@@ -33,6 +33,9 @@ static mojolearn_function_case *MOJOLEARN_FUNCTION_CASES = NULL;
 static int64_t MOJOLEARN_FUNCTION_CASE_COUNT = 0;
 static mojolearn_function_estimator_case *MOJOLEARN_FUNCTION_ESTIMATOR_CASES = NULL;
 static int64_t MOJOLEARN_FUNCTION_ESTIMATOR_CASE_COUNT = 0;
+/* 1 when the case file read was a scoped copy (`# filter` in its header: conformance_reader.h cr_file.filtered), whose
+   X records may be none (function_smoke.c's empty-file check reads it) */
+static int MOJOLEARN_FUNCTION_CASES_FILTERED = 0;
 
 /* gen_function_schema.py CASE_KINDS (a case value's MOJOLEARN_VALUE_*) and CASE_COLUMNS */
 static int64_t fcl_value_kind(const char *kind) {
@@ -460,8 +463,10 @@ static int function_cases_load(void) {
         r = (cr_record *)cr_alloc(1, sizeof(cr_record)); /* the kept record's texts are the cases' */
     }
     free(r);
-    /* lane thin3-core: a malformed record (f.bad, its line on stderr) or a header without `# count X` fails the run */
-    if (rc == 0 && (f.bad || cr_count(&f, 'X') <= 0 || records != cr_count(&f, 'X'))) {
+    /* lane thin3-core: a malformed record (f.bad, its line on stderr) or a header without `# count X` fails the run
+       (lane w11-release-gate: a scoped copy may hold no X; its count line still has to match) */
+    MOJOLEARN_FUNCTION_CASES_FILTERED = f.filtered;
+    if (rc == 0 && (f.bad || (cr_count(&f, 'X') <= 0 && !f.filtered) || records != cr_count(&f, 'X'))) {
         fprintf(stderr, "function_cases_load: %lld X records read, the header counts %lld%s\n", (long long)records,
                 (long long)cr_count(&f, 'X'), f.bad ? " (a malformed record ended the reading)" : "");
         rc = -1;

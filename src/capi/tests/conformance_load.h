@@ -350,8 +350,9 @@ static int conformance_load(void) {
     free(r);
     MOJOLEARN_CONFORMANCE_HASH = f.schema_hash;
     /* lane thin3-core: a malformed record (f.bad, its line on stderr) or a header without its `# count E` line fails
-       the run, as a short count does */
-    if (rc == 0 && (f.bad || cr_count(&f, 'E') <= 0 || fixtures_seen != 1 ||
+       the run, as a short count does (lane w11-release-gate: a scoped copy, `# filter` in its header, may hold no E;
+       its count line is still required to match) */
+    if (rc == 0 && (f.bad || (cr_count(&f, 'E') <= 0 && !f.filtered) || fixtures_seen != 1 ||
                     MOJOLEARN_CONFORMANCE_COUNT != cr_count(&f, 'E'))) {
         fprintf(stderr, "conformance_load: %lld F and %d E records read, the header counts 1 and %lld%s\n",
                 (long long)fixtures_seen, MOJOLEARN_CONFORMANCE_COUNT, (long long)cr_count(&f, 'E'),

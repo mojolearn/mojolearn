@@ -27,8 +27,14 @@
 #                           MOJOLEARN_VERIFY_STRICT=1); a comma list of library units (tools/ops/capi_units.json) only
 #                           their lanes; `none` no lane; the tamper check runs in every scope (lane w9-test-tiers: the
 #                           affected tier passes the units it rebuilt, tools/ops/cpu_box_checks_job.sh)
-#       MOJOLEARN_RESULTS_DIR  results: SUMMARY.md (line 3 `adapters: N green: N red: N skipped: N`, line 4 `result:`),
-#                           logs/<adapter>.log, rc/<adapter>, seconds/<adapter>, toolchains.log, busy_cores.txt
+#       AT_CASES_DIR        THE CASE SCOPE (the affected tier, lane w11-release-gate: tools/ops/check_tiers.py cases):
+#                           an adapter with <dir>/<adapter>.cases replays that copy of the case file (its MOJOLEARN_CASES,
+#                           which every runner reads) and its scope is <dir>/scope.tsv's line; unset, or no file for an
+#                           adapter: every case (`cases all`, the release's and the GitHub workflow's)
+#       MOJOLEARN_RESULTS_DIR  results: SUMMARY.md (line 3 `adapters: N green: N red: N skipped: N`, line 4 `result:`;
+#                           one line per adapter naming its case scope, `cases all` or `cases N of M records: why`),
+#                           logs/<adapter>.log, rc/<adapter>, seconds/<adapter>, cases/<adapter>, toolchains.log,
+#                           busy_cores.txt
 #
 # THE ADAPTERS AND WHAT EACH RUNS (each README's own test command; the core's variables MOJOLEARN_CAPI_DIR /
 # MOJOLEARN_LIB_DIR / MOJOLEARN_RUNTIME_LIB_DIR / MOJOLEARN_LIB_NAME exported to all):
@@ -60,7 +66,9 @@
 set -u
 TREE=$(pwd)
 RES=${MOJOLEARN_RESULTS_DIR:?adapter_tests_job.sh needs MOJOLEARN_RESULTS_DIR (tools/box_persist_run.sh sets it)}
-mkdir -p "$RES/logs" "$RES/rc" "$RES/seconds" && RES=$(cd "$RES" && pwd)
+mkdir -p "$RES/logs" "$RES/rc" "$RES/seconds" "$RES/cases" && RES=$(cd "$RES" && pwd)
+CASES_DIR=${AT_CASES_DIR:-}
+[ -z "$CASES_DIR" ] || CASES_DIR=$(cd "$CASES_DIR" && pwd)
 ADAPTERS=${AT_ADAPTERS:-c,python,cpp,go,rust,julia,r,lean,matlab,mojo}
 LIB_DIR=${AT_LIB_DIR:-$TREE/build/capi}
 RT_DIR=${AT_RUNTIME_LIB_DIR:-$TREE/.pixi/envs/default/lib}
@@ -187,8 +195,16 @@ pids=()
 IFS=, read -ra AS <<< "$ADAPTERS"
 for a in "${AS[@]}"; do
     cmd=$(unit_cmd "$a")
+    # the adapter's case scope (AT_CASES_DIR): its scoped copy of the case file, else every case
+    cases_file=""; echo all > "$RES/cases/$a"
+    if [ -n "$CASES_DIR" ] && [ -f "$CASES_DIR/$a.cases" ]; then
+        cases_file="$CASES_DIR/$a.cases"
+        awk -F '\t' -v a="$a" '$1 == a {print $2; exit}' "$CASES_DIR/scope.tsv" > "$RES/cases/$a" 2> /dev/null
+        [ -s "$RES/cases/$a" ] || echo "a scoped copy ($cases_file)" > "$RES/cases/$a"
+    fi
     (
         s=$(date +%s)
+        [ -z "$cases_file" ] || export MOJOLEARN_CASES="$cases_file"
         # GNU timeout makes itself the leader of a new process group and stops the whole group at the deadline
         timeout -k 30 "$TIMEOUT" bash -c "$cmd" < /dev/null
         echo $? > "$RES/rc/$a"
@@ -206,9 +222,12 @@ for a in "${AS[@]}"; do
     # the Mojo smoke's count line ("<n> of <m> cases passed, <f> failed"), green or red; none: it did not link or run
     # (a smoke that crashed, was stopped or never linked prints none: "no count line", never a count read as passed)
     count=""; [ "$a" = mojo ] && count="; $(grep -a -m 1 -o '[0-9][0-9]* of [0-9][0-9]* cases passed, [0-9][0-9]* failed' "$RES/logs/$a.log" || echo 'no count line')"
+    # its case scope on its line (the release gate, tools/ops/check_tiers.py release_gate, passes an adapter only with
+    # `cases all`)
+    count="$count; cases $(cat "$RES/cases/$a" 2> /dev/null || echo all)"
     case "$rc" in
         0) GREEN=$(( GREEN + 1 )); LINES+=("- $a: green (${secs}s$count)") ;;
-        77) SKIPPED=$(( SKIPPED + 1 )); LINES+=("- $a: skipped: $(grep -m 1 SKIPPED "$RES/logs/$a.log" | cut -c1-200)") ;;
+        77) SKIPPED=$(( SKIPPED + 1 )); LINES+=("- $a: skipped (${count#; }): $(grep -m 1 SKIPPED "$RES/logs/$a.log" | cut -c1-200)") ;;
         124|137) RED=$(( RED + 1 )); LINES+=("- $a: red: stopped at the ${TIMEOUT}s deadline (a hang or a deadlock$count; logs/$a.log)") ;;
         # 128 + a signal 1..31 (a crash: 139 is SIGSEGV; 124/137 above are the deadline's) leaves no error line to quote: name it
         129|1[3-5][0-9]) RED=$(( RED + 1 )); LINES+=("- $a: red: crashed (rc $rc, signal $(( rc - 128 )), ${secs}s$count; logs/$a.log)") ;;
