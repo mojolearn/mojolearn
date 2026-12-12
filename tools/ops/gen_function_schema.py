@@ -477,7 +477,10 @@ CASE_C_TYPES = {"F32": ("float", "%rf"), "F64": ("double", "%r"), "I32": ("int32
                 # audit doors-data I / J: a bool array (MOJOLEARN_DTYPE_BOOL), one byte 0 / 1 an element
                 "BOOL": ("uint8_t", "%d"),
                 # lane caps2-core: int64 nanoseconds since 1970 (MOJOLEARN_DTYPE_DATETIME_NS)
-                "DATETIME_NS": ("int64_t", "%dLL")}
+                "DATETIME_NS": ("int64_t", "%dLL"),
+                # lane w10-glcm: float16 (MOJOLEARN_DTYPE_F16) written as its VALUES, as F32 is; each runner encodes the
+                # IEEE half bits once (models.safetensors.widen_f16's verify-lane case, verify_lane_case)
+                "F16": ("uint16_t", "%r")}
 #: the MOJOLEARN_DTYPE_ code of a case dtype (the generated header writes the name; capi/mojolearn_core.h defines it)
 CASE_DTYPE_PARTS = {"C64": 2, "C128": 2}
 
@@ -2883,8 +2886,9 @@ def verify_lane_case(f, lanes):
         if not all(isinstance(v, dict) and set(v) <= CASE_VALUE_KEYS and v.get("kind") in CASE_KINDS
                    and "{" not in json.dumps(v) for v in values):
             continue
+        # (w10-glcm: and only a dtype of THE ONE dtype table, CASE_C_TYPES: a word no runner knows fails their load)
         if not all(isinstance(a, dict) and set(a) <= CASE_ARRAY_KEYS and isinstance(a.get("data"), list)
-                   for a in arrays):
+                   and a.get("dtype") in CASE_C_TYPES for a in arrays):
             continue
         if sum(len(a["data"]) for a in arrays) > CASE_ELEMENTS_MAX:
             continue
