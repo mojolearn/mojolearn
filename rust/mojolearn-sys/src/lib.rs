@@ -1339,7 +1339,7 @@ pub const MOJOLEARN_VERIFY_OUTCOME_UNSTABLE: i64 = 5;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 435;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 814778661546151297;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 200819280839526122;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -7223,6 +7223,10 @@ extern "C" {
     /// (mojolearn_estimator_attribute_shape_n's rank: a GaussianMixture's covariances_, a Conv2d weight_) read with the flag
     /// is written in the column-major order of ITS extents (the first axis fastest), once, by the core (no adapter reorders
     /// after the copy); a rank-2 read as before.
+    /// Wave 2 (one rule for flag attributes; signature unchanged): a BYTE attribute answers *dtype MOJOLEARN_DTYPE_BOOL
+    /// (16), the kind mojolearn_estimator_attribute_form / _present answer for it, here, in mojolearn_estimator_attribute_item
+    /// / _item_shaped and in mojolearn_estimator_attribute_info; the bytes are the same one byte 0 / 1 an element. A list of
+    /// byte strings (LMTokenizer tokens) stays MOJOLEARN_DTYPE_U8.
     pub fn mojolearn_estimator_attribute(estimator: *const c_char, state: i64, attribute: *const c_char, dst: *mut c_void, dst_bytes: i64, dst_dtype: i64, rows: *mut i64, cols: *mut i64, dtype: *mut i64) -> i64;
     /// As mojolearn_estimator_new_named, with `handles` for MOJOLEARN_VALUE_ESTIMATOR / _ESTIMATOR_LIST values (handles[i]
     /// points at the n handles of an ESTIMATOR_LIST value, NULL for every other value; `handles` itself may be NULL when

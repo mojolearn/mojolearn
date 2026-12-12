@@ -4156,7 +4156,7 @@ def linalg__numeric_mode():
 
 linalg__numeric_mode.__name__ = linalg__numeric_mode.__qualname__ = 'numeric_mode'
 
-_F_linalg_profile = _Function('linalg.profile', {}, result_object=True, omits=('identity_required',))
+_F_linalg_profile = _Function('linalg.profile', {}, result_object=True, omits=('certification_source', 'identity_required', 'qualification', 'experiment_source'))
 
 
 def profile():
@@ -5758,7 +5758,7 @@ def expected_shortfall(pnl, confidence=_FD_F_mcrisk_expected_shortfall[0], *, nu
     """
     return _function_call(_F_mcrisk_expected_shortfall, (('pnl', pnl),), (('confidence', confidence, _FD_F_mcrisk_expected_shortfall[0]), ('numeric_mode', numeric_mode, _FD_F_mcrisk_expected_shortfall[1]), ('device', device, _FD_F_mcrisk_expected_shortfall[2])))
 
-_F_mcrisk_monte_carlo_var = _Function('mcrisk.monte_carlo_var', {}, result_object=True, python_result='namespace')
+_F_mcrisk_monte_carlo_var = _Function('mcrisk.monte_carlo_var', {}, result_object=True, omits=('pnl',), python_result='namespace')
 _FD_F_mcrisk_monte_carlo_var = (0.99, 100000, 'normal', None, None, False, None, None)
 
 
@@ -7276,7 +7276,7 @@ def det_curve(y_true, y_score, *, pos_label=_FD_F_metrics_det_curve[0], sample_w
     """
     return _function_call(_F_metrics_det_curve, (('y_true', y_true), ('y_score', y_score), ('sample_weight', sample_weight)), (('pos_label', pos_label, _FD_F_metrics_det_curve[0]), ('drop_intermediate', drop_intermediate, _FD_F_metrics_det_curve[1]), ('numeric_mode', numeric_mode, _FD_F_metrics_det_curve[2]), ('device', device, _FD_F_metrics_det_curve[3])))
 
-_F_metrics_ranking_report = _Function('metrics.ranking_report', {}, python_result='dict', forms={'roc_fpr': {'python_in': ['roc_curve', 0]}, 'roc_tpr': {'python_in': ['roc_curve', 1]}, 'roc_thresholds': {'python_in': ['roc_curve', 2]}, 'pr_precision': {'python_in': ['precision_recall_curve', 0]}, 'pr_recall': {'python_in': ['precision_recall_curve', 1]}, 'pr_thresholds': {'python_in': ['precision_recall_curve', 2]}})
+_F_metrics_ranking_report = _Function('metrics.ranking_report', {}, omits=('roc_fpr', 'roc_tpr', 'roc_thresholds', 'pr_precision', 'pr_recall', 'pr_thresholds'), python_result='dict', forms={'roc_fpr': {'python_in': ['roc_curve', 0]}, 'roc_tpr': {'python_in': ['roc_curve', 1]}, 'roc_thresholds': {'python_in': ['roc_curve', 2]}, 'pr_precision': {'python_in': ['precision_recall_curve', 0]}, 'pr_recall': {'python_in': ['precision_recall_curve', 1]}, 'pr_thresholds': {'python_in': ['precision_recall_curve', 2]}})
 _FD_F_metrics_ranking_report = (None, False, 'identical', None)
 
 
@@ -9615,7 +9615,7 @@ def accumulate_grads(microbatch_grads, tokens, numeric_mode=_FD_F_training_accum
     """
     return _function_call(_F_training_accumulate_grads, (('microbatch_grads', microbatch_grads),), (('tokens', tokens, _REQUIRED), ('numeric_mode', numeric_mode, _FD_F_training_accumulate_grads[0]), ('device', device, _FD_F_training_accumulate_grads[1])))
 
-_F_training_chunked_lm_head_loss = _Function('training.chunked_lm_head_loss', {}, omits=('d_hidden',))
+_F_training_chunked_lm_head_loss = _Function('training.chunked_lm_head_loss', {}, omits=('d_hidden', 'd_weight'))
 _FD_F_training_chunked_lm_head_loss = (False, None, None)
 
 

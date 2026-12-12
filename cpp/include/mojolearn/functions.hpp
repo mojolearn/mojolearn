@@ -31,7 +31,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(814778661546151297LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(200819280839526122LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -3343,7 +3343,7 @@ inline std::vector<std::string> numeric_mode(const Keywords &keywords = Keywords
 namespace linalg {
 
 /// The matrix-product profile of this library: profile, profile_version, numeric_mode, identity_claimed, dtype, ops, contract, kernel, oracle, certified_shapes, certified_vendors, certification_source, binary.
-/// Python: profile(). Returns the outputs by name: profile (data), profile_version (data), numeric_mode (data), identity_claimed (data), dtype (data), ops (data), contract (data), kernel (data), oracle (data), certified_shapes (data), certified_vendors (data), certification_source (data), binary (data), identity_required (data, when given), qualification (data), experiment_source (data).
+/// Python: profile(). Returns the outputs by name: profile (data), profile_version (data), numeric_mode (data), identity_claimed (data), dtype (data), ops (data), contract (data), kernel (data), oracle (data), certified_shapes (data), certified_vendors (data), certification_source (data, when given), binary (data), identity_required (data, when given), qualification (data, when given), experiment_source (data, when given).
 inline Outputs profile(const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linalg.profile");  // found once per process
     detail::Pack values;
@@ -4878,7 +4878,7 @@ struct monte_carlo_var_params {
 };
 
 /// Monte Carlo value at risk and expected shortfall of a linear portfolio of normal or Student t risk factors.
-/// Python: monte_carlo_var(weights, mean, cov, confidence=0.99, *, n_scenarios=100000, distribution='normal', df=None, random_state=None, return_pnl=False, numeric_mode=None, device=None). Returns the outputs by name: value_at_risk (data), expected_shortfall (data), k (data), pnl (data).
+/// Python: monte_carlo_var(weights, mean, cov, confidence=0.99, *, n_scenarios=100000, distribution='normal', df=None, random_state=None, return_pnl=False, numeric_mode=None, device=None). Returns the outputs by name: value_at_risk (data), expected_shortfall (data), k (data), pnl (data, when given).
 inline Outputs monte_carlo_var(const Input &weights, const Input &mean, const Input &cov, const monte_carlo_var_params &params = monte_carlo_var_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("mcrisk.monte_carlo_var");  // found once per process
     static const char *const names[] = {"weights", "mean", "cov"};
@@ -6282,7 +6282,7 @@ struct ranking_report_params {
 };
 
 /// Binary ROC AUC and average precision of one score vector together, optionally with the ROC and precision-recall curves.
-/// Python: ranking_report(y_true, y_score, *, pos_label=None, sample_weight=None, include_curves=False, numeric_mode='identical', device=None). Returns the outputs by name: roc_auc (data), average_precision (data), roc_fpr (data), roc_tpr (data), roc_thresholds (data), pr_precision (data), pr_recall (data), pr_thresholds (data).
+/// Python: ranking_report(y_true, y_score, *, pos_label=None, sample_weight=None, include_curves=False, numeric_mode='identical', device=None). Returns the outputs by name: roc_auc (data), average_precision (data), roc_fpr (data, when given), roc_tpr (data, when given), roc_thresholds (data, when given), pr_precision (data, when given), pr_recall (data, when given), pr_thresholds (data, when given).
 inline Outputs ranking_report(const Input &y_true, const Input &y_score, const Input &sample_weight = Input(), const ranking_report_params &params = ranking_report_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("metrics.ranking_report");  // found once per process
     static const char *const names[] = {"y_true", "y_score", "sample_weight"};
@@ -8538,7 +8538,7 @@ struct chunked_lm_head_loss_params {
 };
 
 /// Mean cross-entropy of a language-model head without materializing the logits, and optionally its gradients.
-/// Python: chunked_lm_head_loss(hidden, weight, targets, return_grad=False, numeric_mode=None, *, device=None). Returns the outputs by name: loss (data), d_hidden (data, when given), d_weight (data).
+/// Python: chunked_lm_head_loss(hidden, weight, targets, return_grad=False, numeric_mode=None, *, device=None). Returns the outputs by name: loss (data), d_hidden (data, when given), d_weight (data, when given).
 inline Outputs chunked_lm_head_loss(const Input &hidden, const Input &weight, const Input &targets, const chunked_lm_head_loss_params &params = chunked_lm_head_loss_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("training.chunked_lm_head_loss");  // found once per process
     static const char *const names[] = {"hidden", "weight", "targets"};
