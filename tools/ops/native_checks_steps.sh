@@ -1,16 +1,15 @@
 #!/bin/bash
-# tools/ops/native_checks_steps.sh <step> -- THE STEP BODIES OF .github/workflows/native-checks.yml, in one script that
-# the workflow and the rented CPU box (tools/ops/cpu_box_checks_job.sh, tools/cpu_central.sh check) both call, so the
-# check logic has one copy (lane fx-cpu-box-checks, 2026-11-19; before, the bodies were inline YAML and the parse body
-# the workflow env PARSE_GROUP_SH).
+# tools/ops/native_checks_steps.sh <step> -- the step bodies of the native checks on the rented CPU box
+# (tools/ops/cpu_box_checks_job.sh, tools/cpu_central.sh check), one copy of the check logic (lane fx-cpu-box-checks,
+# 2026-11-19). (They were also the bodies of .github/workflows/native-checks.yml, which duplicated the box tiers and
+# was retired 2026-12-12, lane w13-ci, with what existed only for it: the plan's GitHub job matrix and $GITHUB_OUTPUT,
+# the step summary's $GITHUB_STEP_SUMMARY and the NOT RUN rows of a runner with no library.)
 #
-# Run it with the checkout UNDER TEST as the working directory, from whichever tree holds this script: on GitHub the
-# workflow's own commit (checked out sparse at .wf/, github.workflow_sha), on the box the box's tools tree. So the
-# workflow on main still runs on any older ref it checks out, as the inline PARSE_GROUP_SH did.
+# Run it with the checkout UNDER TEST as the working directory, from the box's tools tree, so an older sha is checked
+# the same way.
 #
 #   plan          IN_SUITE all|checks, IN_FILTER, IN_COLUMN (IN_FILTER_FILE: only the names it lists; build and link
-#                 read it too) -> plan.json planned.txt in the working directory; the job
-#                 outputs (count, matrix, sha) go to $GITHUB_OUTPUT when it is set
+#                 read it too) -> planned.txt in the working directory
 #   build         IN_COLUMN; writes NC_OUT (default out)/{results,logs} and NC_BIN (default bin)/ts/<name> for every
 #                 TestSuite check file of the column (tools/ops/native_testsuite.sh build: group programs, then the
 #                 linked checks unless NC_LINK_IN_BUILD=0)
@@ -18,13 +17,11 @@
 #                 against MOJOLEARN_LIB_DIR's library, no core compiled in, no build lock needed); row link-<column>
 #   shard         TASKS (check names), IN_TIMEOUT, IN_COLUMN; runs NC_BIN/ts/<name> once per name into NC_OUT
 #   summary       SOURCE_SHA; MERGED (default merged) holds results/ and planned.txt -> SUMMARY.md, REPORT.txt
-# $GITHUB_STEP_SUMMARY is appended to when it is set.
 #
 # (The parse steps, parse-group and verdict, and the host-parse / device-parse / apple-parse suites elaborated the old
 # Python package's merged binding groups, bindings/merged_build.sh through tools/merged_bindings.py and
 # tools/ops/apple_fast_check.py; they went with those bindings, old-python-core r3, held at 59f6732427.)
 step=${1:-}
-GH_SUMMARY=${GITHUB_STEP_SUMMARY:-/dev/null}
 
 step_plan() {
     set -euo pipefail
@@ -34,13 +31,9 @@ step_plan() {
         *) echo "suite must be all or checks" >&2; exit 2 ;;
     esac
     # IN_FILTER_FILE (the per-change tier's selection, tools/ops/check_tiers.py): only the checks it names
-    python3 tools/ops/native_checks_report.py plan --column "$IN_COLUMN" --filter "$IN_FILTER" \
-        ${IN_FILTER_FILE:+--filter-file "$IN_FILTER_FILE"} --tasks-out planned.txt > plan.json
-    local o=${GITHUB_OUTPUT:-/dev/null}
-    echo "count=$(python3 -c 'import json;print(json.load(open("plan.json"))["count"])')" >> "$o"
-    echo "matrix=$(python3 -c 'import json;print(json.dumps(json.load(open("plan.json"))["matrix"]))')" >> "$o"
-    echo "sha=$(git rev-parse HEAD)" >> "$o"
-    python3 -c 'import json;p=json.load(open("plan.json"));print(p["count"],"checks in",p["shards"],"shards")'
+    python3 tools/ops/native_checks_report.py list --column "$IN_COLUMN" --filter "$IN_FILTER" \
+        ${IN_FILTER_FILE:+--filter-file "$IN_FILTER_FILE"} > planned.txt
+    echo "$(grep -c . planned.txt) checks planned"
 }
 
 step_build() {
@@ -79,7 +72,7 @@ step_link() {
 }
 
 step_shard() {
-    set +e -u  # GitHub's default bash runs with -e: a failing check must not end the shard
+    set +e -u  # a failing check must not end the shard
     local out=${NC_OUT:-out} bindir=${NC_BIN:-bin}
     mkdir -p "$out/results" "$out/logs"
     # fixture cases are tracked as one archive each (tools/fixture_packs.py): recreate their directories
@@ -100,7 +93,6 @@ step_summary() {
     python3 tools/ops/native_checks_report.py summary "$merged/results" --planned "$merged/planned.txt" \
         --notes notes.txt --out SUMMARY.md
     rc=$?
-    cat SUMMARY.md >> "$GH_SUMMARY"
     python3 tools/ops/native_checks_report.py report "$merged/results" > REPORT.txt || true
     head -n 60 REPORT.txt
     exit "$rc"
@@ -113,5 +105,5 @@ case "$step" in
     shard) step_shard ;;
     summary) step_summary ;;
     parse-group|verdict) echo "native_checks_steps: $step parsed the old Python package's merged binding groups, deleted with them (old-python-core r3)" >&2; exit 2 ;;
-    *) sed -n 2,24p "$0"; exit 2 ;;
+    *) sed -n 2,22p "$0"; exit 2 ;;
 esac

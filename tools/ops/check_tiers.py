@@ -43,7 +43,7 @@ kept in every scope where any unit changed (a miss would skip a case the change 
     lib --store DIR --out-dir DIR [--target host] [--mode identical] [--all]
         the column's split library with only its changed units rebuilt (a lock unit's body: the caller holds the box's
         build lock); OUT/changed-units.txt the units rebuilt ("all" / "none" / a comma list)
-    ran --ledger FILE --results DIR --sha S       append each check really run here (not reused, not NOT RUN)
+    ran --ledger FILE --results DIR --sha S       append each check really run here (not reused)
     last --ledger FILE --names FILE --sha S       per check named: the sha it last really ran at (or never)
     since --store DIR [--set SHA --tier T]        the last recorded release run on this box (one small file)
     cases --sha S [--since S] [--tier T] --adapters a,b --units U --out-dir DIR
@@ -521,7 +521,7 @@ def cmd_ran(a) -> int:
     rows = []
     now = int(time.time())
     for r in ncr.read_results(Path(a.results)):
-        if r.get("reused") or r.get("not_run"):
+        if r.get("reused"):
             continue
         rows.append(f"{r['task']}\t{a.sha}\t{now}\t{r['rc']}\n")
     ledger = Path(a.ledger)
@@ -635,14 +635,9 @@ def verdict_rows(run: Path, column_reports: dict | None = None) -> list[tuple[st
     import native_checks_report as ncr
     rows = []
     for r in (ncr.read_results(run / "native") if (run / "native").is_dir() else []):
-        if ncr.not_run(r):
-            verdict = "not-run"
-        elif r.get("reused"):
-            verdict = "reused"
-        else:
-            verdict = "passed" if r["rc"] == 0 else "failed"
+        verdict = "reused" if r.get("reused") else "passed" if r["rc"] == 0 else "failed"
         rows.append(("native", r["task"], verdict, (r.get("reused") or "").split(" ")[0] or "this run",
-                     _cell(r.get("not_run") or r.get("first_error") or "")))
+                     _cell(r.get("first_error") or "")))
     summary = run / "adapters" / "SUMMARY.md"
     words = {"green": "passed", "red": "failed", "skipped": "not-run"}
     for name, word, rest in _ADAPTER_LINE.findall(summary.read_text(errors="replace") if summary.is_file() else ""):

@@ -351,14 +351,14 @@ def test_the_gate_refuses_without_a_record_or_without_the_strict_verify(tmp_path
     assert tiers.release_gate(repo, SHA, ("cpu",))[1] == ["verify cpu: no verdict in the release run"]
 
 
-def test_a_reused_or_not_run_native_verdict_is_not_a_pass(tmp_path):
+def test_a_reused_native_verdict_is_not_a_pass(tmp_path):
+    # (the NOT RUN native row, `not_run:`, went with .github/workflows/native-checks.yml, its only writer; lane w13-ci)
     repo = _tree(tmp_path / "repo")
     run = _run(tmp_path / "nvc-cpuchk-4", ta_rc=0)
     (run / "native/results/ta.txt").write_text("check: ta\nreused: " + "e" * 40 + " t\nrc: 0\n--- first error ---\n")
-    (run / "native/results/tl.txt").write_text("check: tl\nnot_run: no library\nrc: 0\n--- first error ---\n")
     assert tiers.write_latest(repo, run)[0] == 0
     problems = tiers.release_gate(repo, SHA, ("cpu",))[1]
-    assert problems == ["native ta: reused (" + "e" * 40 + ")", "native tl: not-run (no library)"]
+    assert problems == ["native ta: reused (" + "e" * 40 + ")"]
 
 
 def test_device_column_reports_join_the_table_and_a_bad_column_fails(tmp_path):

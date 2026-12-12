@@ -1,5 +1,5 @@
 #!/bin/bash
-# tools/ops/cpu_box_checks_job.sh <sha> <suite> -- the native-checks.yml and tool-tests.yml checks of one commit on the
+# tools/ops/cpu_box_checks_job.sh <sha> <suite> -- the native checks and the tool tests of one commit on the
 # rented CPU box (tools/cpu_central.sh check), every group at once across all the box's cores (lane fx-cpu-box-checks,
 # 2026-11-19; Andrew: "why are we waiting on things? we use runpod?": a GitHub run waited 40 minutes for runners).
 #
@@ -24,12 +24,13 @@
 # The tiers' box state: $CPU_CHECKS_HOME/tiers (last-release.json, ran.tsv) and the verdicts beside the programs
 # ($NC_TS_CACHE/verdicts); copies go into the results (tiers/, verdicts/), which tools/box_persist_run.sh takes to R2.
 # The sha and suite also come from CPU_CHECK_SHA / CPU_CHECK_SUITE (tools/cpu_central.sh check passes them as --env);
-# NC_FILTER (`%` reads as `*`) and NC_TIMEOUT as in native-checks.yml's filter and timeout.
+# NC_FILTER (comma separated globs over check names, `%` reads as `*`) and NC_TIMEOUT (seconds per check, default 900).
 #
-# NO SECOND COPY OF THE CHECK LOGIC. Each unit calls what the workflows call: tools/ops/native_checks_steps.sh plan,
-# build, shard and summary (native-checks.yml calls the same steps), and the ref's own
-# tools/run_tool_tests.sh (tool-tests.yml). The steps script is read from THIS script's tree (the box's tools tree,
-# /root/mojolearn), as the workflow reads it from its own commit, so an older sha is checked the same way.
+# NO SECOND COPY OF THE CHECK LOGIC. Each unit calls tools/ops/native_checks_steps.sh plan, build, link, shard and
+# summary, and the ref's own tools/run_tool_tests.sh (which tool-tests.yml also calls). The steps script is read from
+# THIS script's tree (the box's tools tree, /root/mojolearn), so an older sha is checked the same way. (The GitHub
+# workflow native-checks.yml, which ran the same steps on the free runners and duplicated these tiers, was retired
+# 2026-12-12, lane w13-ci.)
 #
 # PARALLEL PLAN (AGENTS.md hard rules: 100 percent of rented CPU; parallel by default). The units are independent: the
 # checks build, the linked checks (link-cpu: the files importing mojo_api, linked against the C library, LINK_JOBS
@@ -116,7 +117,7 @@ cd "$WT" || exit 2
 say "worktree $WT; pixi install (default)"
 pixi install --locked -e default > "$RES/logs/pixi-install.log" 2>&1 \
     || { say "pixi install failed: $(tail -n 5 "$RES/logs/pixi-install.log")"; exit 2; }
-# The workflows' python3 is the runner's 3.12; the box image's is older, so the pixi env's python runs the steps.
+# The box image's python3 is older than the steps need, so the pixi env's python runs them.
 [ -x "$WT/.pixi/envs/default/bin/python3" ] && export PATH="$WT/.pixi/envs/default/bin:$PATH"
 
 # ---- the tier's selection (THE TIERS above; tools/ops/check_tiers.py select) ----
@@ -131,12 +132,12 @@ if [ "$TIER" != suite ]; then
     SEL_FILE="$RES/tiers/native.txt"; ADAPTERS_SEL=$(tr -d ' \n' < "$RES/tiers/adapters.txt"); TOOLS_LIST="$RES/tiers/tools.txt"
 fi
 
-# ---- plan (the workflow's plan step) ----
+# ---- plan (the steps script's plan step: planned.txt) ----
 case "$SUITE" in native) IN_SUITE=checks ;; *) IN_SUITE=all ;; esac
 if [ "$SUITE" != tools ]; then
     IN_SUITE=$IN_SUITE IN_FILTER=$FILTER IN_FILTER_FILE="$SEL_FILE" IN_COLUMN=cpu bash "$STEPS" plan > "$RES/logs/plan.log" 2>&1 \
         || { say "plan failed: $(tail -n 5 "$RES/logs/plan.log")"; exit 2; }
-    cp plan.json planned.txt "$RES/plan/"
+    cp planned.txt "$RES/plan/"
 fi
 DO_NATIVE=0; DO_TOOLS=0
 case "$SUITE" in native) DO_NATIVE=1 ;; tools) DO_TOOLS=1 ;; all) DO_NATIVE=1; DO_TOOLS=1 ;; esac
@@ -279,7 +280,7 @@ run_unit() {
             cmd=(env TASKS="$(cat "$RES/plan/$name.tasks")" NC_OUT="$RES/native" NC_BIN="$WT/bin" IN_COLUMN=cpu IN_FILTER="$FILTER"
                  IN_TIMEOUT="${NC_TIMEOUT:-900}" bash "$STEPS" shard) ;;
         tools)
-            # tool-tests.yml checks out the whole history (fetch-depth 0) and installs the test env; then the ref's own
+            # the whole history (tests read git history) and the test env; then the ref's own
             # tools/run_tool_tests.sh with one worker per core
             cmd=(bash -c '
                 if [ -f "$0/.git/shallow" ] || [ -f "$(git rev-parse --git-common-dir)/shallow" ]; then
@@ -410,7 +411,7 @@ fi
 # the adapters' part (a tier): adapters: N green: G red: R skipped: S, line 3 of adapters/SUMMARY.md
 AT=""; AF=0; AN=0
 
-# ---- verdicts, through the same steps the workflow runs ----
+# ---- verdicts, through the steps script's summary ----
 # Three outcomes, never folded: PASSED, FAILED (it ran and failed; its first error is listed) and NOT RUN (it never ran
 # or left no result: cannot fit, the build it needs failed, or the job was cut short; its reason is listed).
 TOTAL=0; PASSED=0; FAILED=0; NOTRUN=0; PARTS=(); FIRST=(); NOTRUN_WHY=()
