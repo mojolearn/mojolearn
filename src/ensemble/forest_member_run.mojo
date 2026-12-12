@@ -157,7 +157,7 @@ from ensemble.forest_calls import (
     xf_export_verify,
 )
 from ensemble.forest_fit_request import (
-    XF_CAP_DEVICE_SCAN, XF_CAP_DEV_ROWS, XF_CAP_ET_CODES, XF_RESIDENT_RELEASE, XF_STRICT_RELEASE,
+    XF_CAP_DEVICE_SCAN, XF_CAP_DEV_ROWS, XF_CAP_ET_CODES, XF_RESIDENT_RELEASE, XF_STRICT_RELEASE, XF_P_TREES,
 )
 from ensemble.forest_calls import xf_fit_rows, xf_resident_rows
 from ensemble.forest_entry_table import FOREST_TABLE_RF, FOREST_TABLE_ET
@@ -261,7 +261,7 @@ comptime FM_FLAG_ONE_CLASS = 2097152
 #: (2^47, 2^48), where no shared flag takes a value. FM_FLAG_FIT_LOOP (2^20) and FM_FLAG_ONE_CLASS (2^21) are clear.
 comptime FM_FLAG_FIT_DST = 140737488355328   # 2^47
 # FM_FLAG_TREE_START (2^48): ensemble/forest_member_flags.mojo (lane untangle2-meta, moved unchanged), imported back
-from ensemble.forest_member_flags import FM_FLAG_TREE_START
+from ensemble.forest_member_flags import FM_FLAG_TREE_START, FM_FLAG_TREE_IMPORTANCE, FM_BLOCK_TREE_IMPORTANCES
 #: THE PREDICT SNAPSHOT (wave 5 audit A3b): an EXPORT of `FM_BLOCK_SNAPSHOT`, by name only (never in the index
 #: walk), builds the state's predict route and snapshot if no predict has yet (`_ensure_prepared`: the same one
 #: build a first predict makes, kept in the slot) and returns a view of the slot's snapshot handle word, int64
@@ -303,6 +303,7 @@ comptime FM_FLAG_EXPORT_VERIFY = 1125899906842624   # 2^50
 #: host_tree_native_door.mojo:642) instead of the public regressor's. Family-local bit (2^51 is family-local in other
 #: members too, core/member_abi.mojo:557, :663); off (every other import): nothing changes.
 comptime FM_FLAG_HOST_SAVED = 2251799813685248   # 2^51
+# FM_FLAG_TREE_IMPORTANCE / FM_BLOCK_TREE_IMPORTANCES (lane w4-core-owed): ensemble/forest_member_flags.mojo
 #: THE C PATH'S SURFACE (lane M-TREES, pass 3: the parity rows of TREE, FOREST and EXTRA_TREES, served by name through
 #: the schemas' methods and attributes; the Python doors keep their own, bindings/trees_public_auxiliary_door.mojo):
 #: `fit_loop_` as the Python door's tuple, float64 1 x 2 [iterations, milliseconds] (core/fit_loop_clock.mojo
@@ -413,6 +414,8 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
     var scalars: List[Float64]
     #: the fitted (or imported) feature importances; empty: none
     var imp: List[Float32]
+    #: each tree's own feature importances, trees x features (FM_FLAG_TREE_IMPORTANCE); empty: none
+    var tree_imp: List[Float32]
     #: the last fit's out-of-bag outputs (word 11): `oob_rows` x `oob_cols`
     #: float64 words and the one score word; empty: none
     var oob_out: List[Float64]
@@ -514,6 +517,7 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
         self.leaves = List[Float32]()
         self.scalars = List[Float64]()
         self.imp = List[Float32]()
+        self.tree_imp = List[Float32]()
         self.oob_out = List[Float64]()
         self.oob_score = List[Float64]()
         self.oob_rows = 0
@@ -1455,6 +1459,12 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
             if slot[].et:
                 raise Error("NotImplementedError: mojolearn: the ExtraTrees fit computes no feature importances")
             importances = True
+    # FM_FLAG_TREE_IMPORTANCE (lane w4-core-owed): each tree's vector too, after the forest's in the one buffer
+    var tree_importance = (call[].flags & FM_FLAG_TREE_IMPORTANCE) != 0
+    if tree_importance:
+        if slot[].et or (call[].flags & FM_FLAG_FIT_DST) != 0 or len(slot[].ints) <= XF_P_TREES:
+            raise Error("member ABI: per-tree importances are an RF-layout fit's own (no fit destinations)")
+        importances = True
     # THE CLASS WEIGHTS (lane M-TREES, FM_OPTION_CLASS_WEIGHT): option word 1 = FOREST_CW_BALANCED, the schemas'
     # constructor `class_weight='balanced'` packed as a fit option word of every fit of the state (spec C21); the
     # row weights are made below from this fit's codes (core/forest_class_weight.mojo). One compare per fit.
@@ -1682,7 +1692,8 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     var to_caller = (call[].flags & FM_FLAG_FIT_DST) != 0
     var imp = List[Float32]()
     if importances and not to_caller:
-        imp = List[Float32](length=cols, fill=0.0)
+        # the forest's vector, then (FM_FLAG_TREE_IMPORTANCE) each tree's: cols x (1 + trees) words, once per fit
+        imp = List[Float32](length=cols * (1 + (slot[].ints[XF_P_TREES] if tree_importance else 0)), fill=0.0)
     # The out-of-bag outputs the estimator's oob fit writes (zero-filled, as
     # its `admitted_array` destinations): rows x classes (classifier) or rows
     # float64 words, and the one score word. Moved into the slot after the
@@ -1736,6 +1747,7 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     var request = forest_request(config, key, rows, cols, classes, x_addr, y_addr, fit,
         weighted and slot[].classifier and slot[].et)
     request.y_codes = y_codes
+    request.tree_importance = tree_importance
     # XF_W_OUTPUTS: 0 for a one-output fit (lane trees-multioutput); a multi-output regressor's target count (lane
     # trees-multi2)
     request.outputs = mo.n_outputs if mo.multi() else (targets if targets > 1 else 0)
@@ -1765,6 +1777,13 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
         raise Error("RuntimeError: mojolearn core: the forest regressor exported " + String(slot[].outputs)
             + " leaf values a node for " + String(targets) + " targets")
     slot[].mo = mo^  # one move per fit (the empty shape for a one-output fit)
+    slot[].tree_imp = List[Float32]()
+    if tree_importance:
+        # the trees' vectors after the forest's (one copy per such fit), the forest's vector kept as before
+        slot[].tree_imp = List[Float32](capacity=len(imp) - cols)
+        for k in range(cols, len(imp)):  # small-loop(the trees' importances: trees x features words, once per fit)
+            slot[].tree_imp.append(imp[k])
+        imp.resize(cols, 0.0)
     if importances and not to_caller:
         slot[].imp = imp^
     slot[].fit_loop = [Float64(loop_words[0]), Float64(loop_words[1])]
@@ -2201,6 +2220,12 @@ def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
                 call[].dst = MemberMatrix(model[index], slot[].nodes, slot[].outputs, MEMBER_F32)
             else:
                 call[].dst = MemberMatrix(model[index], 1, _model_count(slot, index), _dtype_of(index))
+    elif block == FM_BLOCK_TREE_IMPORTANCES and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # each tree's own importances (FM_FLAG_TREE_IMPORTANCE), trees x features; by name only
+        if len(slot[].tree_imp) == 0 or slot[].features < 1:
+            raise Error("AttributeError: this " + estimator + " member was fitted without per-tree importances")
+        call[].dst = MemberMatrix(Int(slot[].tree_imp.unsafe_ptr()), len(slot[].tree_imp) // slot[].features,
+                                  slot[].features, MEMBER_F32)
     elif block == MEMBER_BLOCK_FEATURE_IMPORTANCES and len(slot[].imp) > 0:
         call[].dst = MemberMatrix(Int(slot[].imp.unsafe_ptr()), 1, len(slot[].imp), MEMBER_F32)
     elif block == MEMBER_BLOCK_FEATURE_IMPORTANCES:

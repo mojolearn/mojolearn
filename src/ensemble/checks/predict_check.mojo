@@ -1582,12 +1582,18 @@ def run_checks() raises:
         trees=imp_trees^, rf_params=reg_params.copy(), n_features=2
     )
     var importances: List[Float32] = [0.0, 0.0]
-    compute_feature_importances_host(imp_forest, importances)
+    var per_tree = List[Float32]()
+    compute_feature_importances_host(imp_forest, importances, per_tree)
     var acc0 = 200.0 / 240.0
     var acc1 = 40.0 / 240.0 + 330.0 / 330.0
     var tot = acc0 + acc1
     var want0 = Float32(acc0 / tot)
     var want1 = Float32(acc1 / tot)
+    # each tree's own vector (lane w4-core-owed: a batched Bagging's member tree's feature_importances_)
+    if (len(per_tree) != 4 or per_tree[0] != Float32(200.0 / 240.0) or per_tree[1] != Float32(40.0 / 240.0)
+            or per_tree[2] != Float32(0.0) or per_tree[3] != Float32(1.0)):
+        failures += 1
+        print("  FAIL per-tree importances: expected [0.8333, 0.1667, 0, 1]")
     if importances[0] != want0 or importances[1] != want1:
         failures += 1
         print(
@@ -1617,7 +1623,8 @@ def run_checks() raises:
         trees=inf_trees^, rf_params=reg_params.copy(), n_features=2
     )
     var inf_imp: List[Float32] = [0.0, 0.0]
-    compute_feature_importances_host(inf_forest, inf_imp)
+    var inf_per_tree = List[Float32]()
+    compute_feature_importances_host(inf_forest, inf_imp, inf_per_tree)
     if inf_imp[0] != 1.0 or inf_imp[1] != 0.0:
         failures += 1
         print(

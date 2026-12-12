@@ -195,13 +195,14 @@ def meta_nested_of_plan(var plan: MemberPlan) raises -> MetaNested:
     return nested^
 
 
-def meta_nested_of_handle(handle: Int, served_fit_words: Int = 0) raises -> MetaNested:
+def meta_nested_of_handle(handle: Int, served_fit_words: Int = 0, search_ok: Bool = False) raises -> MetaNested:
     """The clone of the nested C state `handle` (module note). 0 is refused (None is the schema's NONE, read by the
     caller); a stale or made-up handle in the state table's words. `served_fit_words`: the fit option words the
-    calling kind turns into its own words (bit k: option word k; `_options_refused`)."""
+    calling kind turns into its own words (bit k: option word k; `_options_refused`). `search_ok`: the calling kind
+    admits a nested search again at each of its fits (RFE: `meta_rfe_renew`); every other kind refuses one."""
     if handle == 0:
         raise Error("ValueError: mojolearn core C API: a nested estimator handle is 0 (pass None as NONE)")
-    return meta_nested_of_state(member_state_find(handle), served_fit_words, handle)
+    return meta_nested_of_state(member_state_find(handle), served_fit_words, handle, search_ok)
 
 
 def _options_refused(family: Int, words: List[Float64], served: Int) -> Bool:
@@ -346,7 +347,8 @@ def meta_nested_carry(mut plan: MemberPlan, family: Int, name: String, fit_words
     plan.fit_flags = (fit_flags & ~_TREE_SCHEMA_FIT_FLAGS) if zero_free else fit_flags
 
 
-def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0, handle: Int = 0) raises -> MetaNested:
+def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0, handle: Int = 0,
+                         search_ok: Bool = False) raises -> MetaNested:
     """The clone of the nested C state `entry` holds (module note): this library's route of its family and kind, its
     construction words, its record's kind-exact mask, class name and named values; a nested META's plan store entry
     deep-copied (`owned`); a leaf's fit option words and flags carried on its plan (`meta_nested_carry`). Refusals
@@ -369,13 +371,17 @@ def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0, handl
         # not ensemble_member_v2, so the library check below would call it "made by another core library"
         raise Error("NotImplementedError: mojolearn core C API: an IterativeImputer is not taken as a nested "
             + "estimator in the C path (c_pending: no META kind admits a transform-only member)")
-    if family == MEMBER_FAMILY_ENSEMBLE and (entry[].plan.kind == META_SEARCH_CLASSIFIER
-                                             or entry[].plan.kind == META_SEARCH_REGRESSOR):
-        # lane p3-e1c SHARED NEED 1: a search state's plan is the one its LAST fit minted (core/meta_admit_search.mojo
-        # `meta_search_renew`: that fit's candidates and labels); cloned as a nested member it would fit those
-        raise Error("NotImplementedError: mojolearn core C API: a search nested in another meta-estimator is not "
-            + "served yet (owed: its admission per outer fit, core/meta_admit_search.mojo `meta_search_renew` on the "
-            + "clone): " + entry[].record.name)
+    # A SEARCH as a nested estimator (lane w4-core-owed; was refused, lane p3-e1c SHARED NEED 1): its state's plan is
+    # the one its LAST fit (or its construction) minted; the clone made here carries that plan for the outer
+    # admission's reading (mask, type, a dotted getter's path), and the outer kind admits the search again at each of
+    # ITS fits from the search's settings and that fit's labels (core/meta_admit_select.mojo `meta_rfe_renew` ->
+    # model_selection/meta_admit_search.mojo `meta_search_nested_plan`), as scikit-learn's RFE fits a clone of it.
+    # A kind that admits nothing per fit (`search_ok` False) would fit the stale plan: refused in words
+    if family == MEMBER_FAMILY_ENSEMBLE and not search_ok and (entry[].plan.kind == META_SEARCH_CLASSIFIER
+                                                               or entry[].plan.kind == META_SEARCH_REGRESSOR):
+        raise Error("NotImplementedError: mojolearn core C API: a search is taken as the nested estimator of an RFE; "
+            + "this meta-estimator admits nothing at its fit, so it would fit the search's last candidates: "
+            + entry[].record.name)
     var plan = MemberPlan()
     if family == MEMBER_FAMILY_ENSEMBLE:
         plan = meta_route(family, MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, -1)

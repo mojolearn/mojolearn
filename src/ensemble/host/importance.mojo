@@ -9,9 +9,16 @@ from core.soft_f64 import (SF64_INF, SF64_ONE, sf64_add, sf64_div,
     sf64_from_f32, sf64_from_int, sf64_gt, sf64_mul, sf64_to_f32)
 
 
-def rf_host_importance(forest: RfHostForest, features: Int, output_addr: Int) raises:
+def rf_host_importance(forest: RfHostForest, features: Int, output_addr: Int, tree_addr: Int = 0) raises:
+    """`tree_addr` nonzero (lane w4-core-owed): each tree's own normalized vector (the one the forest accumulates:
+    the decision tree's feature_importances_) written there too, n_trees x features float32, zeros for a skipped
+    tree; the device column's `compute_feature_importances_host` `per_tree`, the same arithmetic."""
     if features < 1 or output_addr == 0:
         raise Error("RF feature importance requires positive feature count and an output buffer")
+    var per_tree = MutPointer[Float32,MutUntrackedOrigin](unsafe_from_address=tree_addr)
+    if tree_addr != 0:
+        for k in range(forest.n_trees * features):
+            per_tree[k] = Float32(0)
     var accumulated = List[UInt64](length=features,fill=UInt64(0))
     for t in range(forest.n_trees):
         var lo = Int(forest.offsets[t])
@@ -36,7 +43,10 @@ def rf_host_importance(forest: RfHostForest, features: Int, output_addr: Int) ra
             total = sf64_add(total,infinite[c] if has_infinite else finite[c])
         if sf64_gt(total,UInt64(0)):
             for c in range(features):
-                accumulated[c] = sf64_add(accumulated[c],sf64_div(infinite[c] if has_infinite else finite[c],total))
+                var share = sf64_div(infinite[c] if has_infinite else finite[c],total)
+                accumulated[c] = sf64_add(accumulated[c],share)
+                if tree_addr != 0:
+                    per_tree[t * features + c] = sf64_to_f32(share)
     var total = UInt64(0)
     for c in range(features):
         total = sf64_add(total,accumulated[c])

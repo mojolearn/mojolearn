@@ -224,6 +224,10 @@ def rf_multi_classifier_fit_forest[ROWMAJOR: Bool = False](
         if len(forest.feature_importances_) != n_cols:
             raise Error("RF feature importance output does not match feature count")
         unsafe_memcpy(dest=_f32_ptr(params.importance), src=forest.feature_importances_.unsafe_ptr(), count=n_cols)
+        if params.tree_importance:
+            # XF_SHAPE_TREE_IMPORTANCE (lane w4-core-owed): each tree's vector after the forest's
+            unsafe_memcpy(dest=_f32_ptr(params.importance + 4 * n_cols), src=forest.tree_importances_.unsafe_ptr(),
+                          count=len(forest.tree_importances_))
     return forest^
 
 
@@ -384,4 +388,8 @@ def rf_multi_regressor_fit_forest[ROWMAJOR: Bool = False](
         if len(forest.feature_importances_) != n_cols:
             raise Error("RF feature importance output does not match feature count")
         unsafe_memcpy(dest=_f32_ptr(params.importance), src=forest.feature_importances_.unsafe_ptr(), count=n_cols)
+        if params.tree_importance:
+            # XF_SHAPE_TREE_IMPORTANCE (lane w4-core-owed): each tree's vector after the forest's
+            unsafe_memcpy(dest=_f32_ptr(params.importance + 4 * n_cols), src=forest.tree_importances_.unsafe_ptr(),
+                          count=len(forest.tree_importances_))
     return forest^

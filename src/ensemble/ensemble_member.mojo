@@ -314,7 +314,7 @@ from xtrees.trees_forest_run import forest_export_counts
 # lane untangle3: the forest member's head and slot-count words from their homes (core / the forest member's words
 # leaf), not the forest member's run
 from core.member_admit_words import FM_HEAD
-from ensemble.forest_member_flags import FM_WORD_SLOTS
+from ensemble.forest_member_flags import FM_WORD_SLOTS, FM_FLAG_TREE_IMPORTANCE
 from ensemble.forest_config_run import (
     FOREST_RF_SLOT_BINS, FOREST_RF_SLOT_MAX_SAMPLES, ForestConfig, forest_target_need, forest_target_check,
     FOREST_TARGET_ANY, FOREST_TARGET_POISSON,
@@ -4181,6 +4181,10 @@ def _fit_bag_batched(slot: _SlotPtr, call: _CallPtr, k: Int, n_rows: Int, bootst
     if slot[].words[META_BAG_IMAGE_BINS] != 0.0:
         bins = xf_dt_default_bins(entry_ref_gil_free(plan.route.entry))
         _slot_words_int(plan, FOREST_RF_SLOT_BINS, bins)
+    # each member tree's own feature importances (lane w4-core-owed: estimators_' trees answer feature_importances_,
+    # as scikit-learn's bagged trees do; ensemble/meta_admit_result.mojo `_batched_trees`): the forest's importance
+    # body writes every tree's vector (one pass over the nodes per fit, trees x features words)
+    plan.fit_flags |= FM_FLAG_TREE_IMPORTANCE
     slot[].plans = [plan^]
     slot[].masks = [slot[].base_masks[1]]
     # The tree's class_weight (lane mf-split4): the forest's row weights over
