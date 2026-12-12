@@ -108,7 +108,10 @@ def test_image_zoom_refuses_a_callable_zoom():
 @pytest.mark.parametrize("name", ["MiniBatchKMeans", "KMeans"])
 def test_a_callback_initializer_is_refused_without_calling_it(name):
     calls = []
-    with pytest.raises(TypeError, match="explicit initial centers"):
+    # (w2-python: the core's words, which the adapter no longer writes: KMeans' C path "init is a name or an int code,
+    # got <function ...>", MiniBatchKMeans' member schema "init takes str or array ..."; was this adapter's own
+    # "explicit initial centers". What the test is for stays: the callable is never called)
+    with pytest.raises(TypeError, match="init (is a name or an int code|takes str or array)"):
         getattr(ml, name)(n_clusters=2, init=_poison(calls), numeric_mode="identical").fit(
             np.ones((4, 2), dtype=np.float32))
     assert calls == []
@@ -158,7 +161,9 @@ def test_agglo_connectivity_callable_is_refused_without_call():
 def test_agglo_c_refusal_does_not_call_numpy_formatters(value):
     calls = []
     with np.printoptions(formatter={"all": _poison(calls)}):
-        with pytest.raises(NotImplementedError, match="c=.*refused"):
+        # (w2-python: a one-element array for the int `c` is the core's TypeError "c takes int, not ... got (7.0,)"; a
+        # 0-d one its NotImplementedError "c=... refused": both the core's words; no formatter runs for either)
+        with pytest.raises((NotImplementedError, TypeError), match="c=.*refused|c takes int"):
             _agglo(c=value).fit(_agglo_x())
     assert calls == []
 
@@ -243,7 +248,8 @@ def test_kmeans_a_hooked_parameter_is_refused_before_python_hooks(field, kind):
 
 def test_kmeans_callable_init_is_refused_without_calling_it():
     calls = []
-    with pytest.raises(TypeError, match="Python init callbacks are not accepted"):
+    # (w2-python: the core's words; was this adapter's own "Python init callbacks are not accepted")
+    with pytest.raises(TypeError, match="init is a name or an int code"):
         _kmeans(init=_poison(calls)).fit(_kmeans_data())
     assert calls == []
 
@@ -252,10 +258,14 @@ def test_kmeans_callable_init_is_refused_without_calling_it():
     ("init", "metric", "init must be one of"),
     ("metric", "oversampling_factor", "metric must be one of"),
     ("factor", "tol", "oversampling_factor must be a float"),
-    ("X", "n_clusters", "2-D"),
-    ("clusters", "tol", "exceeds n_samples"),
-    ("centers", "tol", "init_centroids must be"),
-    ("weights", "tol", "sample_weight"),
+    # (w2-python: the core's order and words. X's rank refusal is the core's "Expected a 2D array"; an object the core
+    # cannot read is refused at its parameter's stage, before any check of the fit's data (src/core/member_schema.mojo
+    # `_kind_phase`, core-owed-a: "tol takes no <HookedScalar object> ..."), so a hooked tol now precedes the data
+    # stages' refusals; was this adapter's own order. The hooks are never run either way)
+    ("X", "n_clusters", "2-?D"),
+    ("clusters", "tol", "tol takes no"),
+    ("centers", "tol", "tol takes no"),
+    ("weights", "tol", "tol takes no"),
     ("tol", "random_state", "could not convert string to float"),
     ("tol", "max_iter", "could not convert string to float"),
 ])
@@ -357,7 +367,9 @@ def _user_run(model):
 
 def test_a_python_callable_user_model_is_refused():
     calls = []
-    with pytest.raises(TypeError, match="never run"):
+    # (w2-python: the core's words "... is a callable; the core reads no callable (... never called inside an
+    # operation)"; was "never run")
+    with pytest.raises(TypeError, match="the core reads no callable"):
         _user_run(ml.bayes.UserModel(_poison(calls)))
     assert calls == []
 
@@ -383,7 +395,9 @@ def test_program_fit_refuses_a_python_iterable_and_an_unopened_batch_source():
         prog = s.capture(inputs=[xs, xl], outputs=[loss])
         opt = s.optimizer("sgd", lr=0.1)
         batches = iter([(np.zeros((2, 4, F), np.float32), np.ones((2, 1), np.float32))])
-        with pytest.raises(TypeError, match="mojolearn.ops.BatchSource"):
+        # (w2-python: a Python iterator is an object the core cannot read, refused at the parameter in the core's
+        # words "Program: source takes no <list_iterator object> ..."; was this adapter's own BatchSource text)
+        with pytest.raises(TypeError, match="source takes no"):
             prog.fit(source=batches, optimizer=opt, parameters=[w], loss="output")
 
         class Loader(ops.BatchSource):
@@ -524,7 +538,9 @@ def test_a_callable_lr_schedule_is_refused_without_calling_it():
     y = np.arange(8, dtype=np.float32) / 8
     est = ml.RNNRegressor(hidden_size=4, max_epochs=1, batch_size=4, random_state=7)
     est.lr_schedule = _poison(calls)
-    with pytest.raises(TypeError, match="built-in native schedule"):
+    # (w2-python: the core's words "lr_schedule=<function ...> is a callable; the core reads no callable"; was
+    # "built-in native schedule")
+    with pytest.raises(TypeError, match="lr_schedule=.* is a callable"):
         est.fit(x, y)
     assert calls == []
 
@@ -540,7 +556,9 @@ def test_parallel_fit_kmeans_refuses_protocol_objects_without_executing_them(arg
         x = poison
     else:
         kwargs[argument] = poison
-    with pytest.raises((TypeError, ValueError)):
+    # (w2-python: on a CPU column the core refuses fit_kmeans first, NotImplementedError "has no kernel on this
+    # library's column": the core's words. What the test is for stays: no hook of the object runs, on any column)
+    with pytest.raises((TypeError, ValueError, NotImplementedError)):
         ml.parallel_classical.fit_kmeans(estimator, x, **kwargs)
     assert calls == []
 

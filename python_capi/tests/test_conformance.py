@@ -1117,9 +1117,25 @@ def by_name(path, out, wanted=()):
         return _result_object_fields(out)
     if isinstance(out, types.SimpleNamespace):
         return dict(vars(out))
+    # w2-python: the outputs Python ANSWERS (the runtime's `_function_call_body` drop): the sizes outputs the core cut
+    # another by and the result words leave the answer, so a single answered output is the answer itself, whatever its
+    # form (butina's tuple of tuples, a SparseOutput); was zipped with the function's every output name, so
+    # members.0 read item 0 of members' first cluster ("same(1, [1.0, 0.0])") and graph.indptr found no graph
+    answered = _answered_names(slot)
+    zipped = slot.fn_forms.get("python_zip")
+    if zipped and isinstance(out, list):
+        # (a "python_zip" answer, default_folds' [(train, test), ...], supported_ops' [(op, subset), ...]: each zipped
+        # output its items in order, as the C reads "<output>.<j>")
+        cols = list(zip(*out)) if out else [()] * len(zipped)
+        return _with_words(slot, {n: list(c) for n, c in zip(zipped, cols)}, wanted)
+    if len(answered) == 1 and len(names) > 1 and not (isinstance(out, tuple) and hasattr(out, "_fields")
+                                                      and set(out._fields) & set(names)):
+        return _with_words(slot, {answered[0]: out}, wanted)
     if isinstance(out, tuple) and hasattr(out, "_fields"):
         # a named tuple (a tuple-bunch's other outputs are its attributes too: scipy's KstestResult)
-        d = {f: getattr(out, f) for f in out._fields}
+        # (w2-python: its items by position under `_fields`; lu_factor's kept LUPair (lu, piv) names its items so but
+        # holds them as a tuple only: getattr raised "'LUPair' object has no attribute 'lu'")
+        d = dict(zip(out._fields, out))
         d.update((k, v) for k, v in getattr(out, "__dict__", {}).items() if not k.startswith("_"))
         for n, v in zip(names, out):
             d.setdefault(n, v)
@@ -1127,8 +1143,10 @@ def by_name(path, out, wanted=()):
     if isinstance(out, tuple):
         # (lane owed-py: a shorter tuple holds the outputs that exist for these values, in order: named by the outputs
         # the case expects when they are as many, qr(mode='raw')'s (h, tau); was zipped from the first names)
-        present = [n for n in names if n in wanted]
-        return dict(zip(present if len(out) < len(names) and len(present) == len(out) else names, out))
+        # (w2-python: zipped with the ANSWERED outputs: a sizes output or a result word is no item of the tuple)
+        present = [n for n in answered if n in wanted]
+        return _with_words(slot, dict(zip(present if len(out) < len(answered) and len(present) == len(out)
+                                          else answered, out)), wanted)
     bunch = slot.fn_forms.get("python_bunch")
     if bunch and len(names) > 1:
         # (lane owed-py: a tuple-bunch whose other fields do not exist for these values answers its one field itself,
@@ -1146,9 +1164,33 @@ def by_name(path, out, wanted=()):
             and any(hasattr(out, n) for n in names):
         # a record class's object (lowbit.BF16Weight): its outputs as its attributes
         return {n: getattr(out, n) for n in names if hasattr(out, n)}
+    # w2-python: ONE value of a function of several outputs that exist for some values only (the runtime answers the
+    # outputs present: signal.butter(output='sos') its sos, dpss one window) is the one the case expects among them
+    named = [n for n in answered if n in wanted]
+    if len(named) == 1:
+        return _with_words(slot, {named[0]: out}, wanted)
     # (a function of no visible output, parallel_classical.fit_arima answering its estimator: the one answer unnamed;
     # names[0] raised IndexError)
     return {names[0]: out} if names else {"": out}
+
+
+def _answered_names(slot):
+    """The outputs a function's Python answer holds, in order: its outputs less the sizes outputs the core cuts another
+    by and the result words (the runtime's `_function_call_body` drop: `sizes_outputs`, forms' "result_word")."""
+    gone = set(slot.sizes_outputs)
+    gone.update(form["result_word"] for form in slot.forms.values() if form.get("result_word"))
+    return [n for n in slot.out_names if n not in gone]
+
+
+def _with_words(slot, fields, wanted):
+    """`fields` with each RESULT WORD the case expects (catboost_auto_learning_rate's has_rate) read from the answer
+    as Python states it: the output it marks is present (1) or None (0), the runtime's reading of the word (w2-python;
+    "returns no output has_rate")."""
+    for name, form in slot.forms.items():
+        word = form.get("result_word")
+        if word and word in wanted and word not in fields:
+            fields[word] = 0.0 if fields.get(name) is None else 1.0
+    return fields
 
 
 FUNCTION_CASES = [f for f in C.FUNCTION_CASES if not f.get("skip")]
@@ -1374,6 +1416,14 @@ class _Skipped(Exception):
     """A word this runner cannot run: the call is SKIPPED with its reason (the case reports it by name)."""
 
 
+class _Held:
+    """A make held until the fit that gives a construct_input class its data (w2-python, `_MemberCase.make`): the
+    C's make then fit is Python's one constructor call with that data (`remake`). It answers nothing else."""
+
+    def __init__(self, name):
+        self._NAME = name
+
+
 def _member_column_matches(word):
     """mc_column_matches: True / False on this library's column; an unknown word fails the case."""
     gpu, fast = COLUMN["device"] == "gpu", COLUMN["numeric_mode"] == "fast"
@@ -1387,8 +1437,10 @@ def _member_column_matches(word):
 
 
 def _case_text(text):
-    """mc_text: every "{case_dir}" replaced."""
-    return text.replace("{case_dir}", CASE_DIR) if isinstance(text, str) else text
+    """mc_text: every "{case_dir}" replaced; a repository path ("src/...", "build/...") under the repository root, as
+    the function cases read it (`repository_text`): the C runner runs at the root, pytest in python_capi (w2-python:
+    "BpeTokenizer rank file does not exist: .../python_capi/src/checks/oracle_fixtures/tokenizer_lm1/ranks.tsv")."""
+    return repository_text(text.replace("{case_dir}", CASE_DIR)) if isinstance(text, str) else text
 
 
 def _number(x):
@@ -1458,8 +1510,10 @@ class _Field:
 
     @property
     def joined(self):
-        """mc_joined_text: every TEXT value, NULs read as newlines (contains / not_contains search them all)."""
-        return None if self.texts is None else "\n".join(self.texts).replace("\0", "\n")
+        """mc_joined_text: every TEXT value, NULs read as newlines (contains / not_contains search them all). Each value
+        ends with its newline, as each C value ends with its NUL (w2-python: "the text lacks 'x0\\nx1\\nx2\\n'" of
+        get_feature_names_out and the classes' texts, the last value had no newline)."""
+        return None if self.texts is None else "".join(t + "\n" for t in self.texts).replace("\0", "\n")
 
     def word(self, i):
         """mc_word: element i as an exact int64 (a handle, a tensor id, a count: never through a double when it is
@@ -1558,7 +1612,10 @@ class _MemberCase:
             elif kind == "array" and not c.get("cols"):
                 v = np.asarray([_number(x) for x in c["value"]], dtype=np.float64)  # version 2 `vector`
             elif kind == "array":
-                v = np.asarray([[_number(x) for x in row] for row in c["value"]], dtype=np.float64)
+                # (w2-python, the flat-with-cols rule of the Go and C++ runners: rows of `cols`, so an empty value is
+                # (0, cols), csmoke_c.p3xnb_svgp_inducing_empty; was 1-D (0,))
+                flat = [_number(x) for row in c["value"] for x in (row if isinstance(row, list) else [row])]
+                v = np.asarray(flat, dtype=np.float64).reshape(-1, int(c["cols"]))
             elif kind == "str":
                 v = _case_text(c["value"])
             elif kind == "texts":
@@ -2182,7 +2239,21 @@ class _MemberCase:
             # manifest's "delivered_by" values) are data too, None when the case gives none (the C's make by name sends
             # no array block; the arrays come by the "construct_with" call), never the not-given object)
             data |= set(getattr(cls, "_DELIVERED", ())) | set(_delivered_params(cls_name))
-            return cls(**params, **absent_as_none(cls, params, data))
+            given = dict(params, **absent_as_none(cls, params, data))
+            ci = (_api()["estimators"].get(cls_name) or {}).get("construct_input")
+            if ci and given.get(ci) is None:
+                # w2-python (BatchFeed(batches), p1c_p1c_feed): a class whose constructor takes the fit's data
+                # ("construct_input") and is refused without it ("BatchFeed.fit() missing 1 required positional
+                # argument: 'batches'", the core's construction) is made in ONE call with the later fit's array, as a
+                # Python user makes it: the make is held (`_Held`) and the C's fit makes it (`remake`), its refusal
+                # checked there (p1c_p1c_feed_rank3). A class the core makes without its data is made now, as before
+                try:
+                    return cls(**given)
+                except TypeError as e:
+                    if "missing 1 required positional argument: '%s'" % ci not in str(e):
+                        raise
+                    return _Held(cls_name)
+            return cls(**given)
         if callable(cls) and cls_name in getattr(gen, "PUBLIC_DEFS", ()):
             # lane fix-convc-audit (the C runner's rule, src/capi/tests/member_cases_run.h `mc_make`): a module-level
             # maker of another class (LanguageModel makes a Sequential, C56) answers a state of the class the core
@@ -2255,6 +2326,7 @@ class _MemberCase:
         name = call["name"] if hasattr(obj, call["name"]) else (m.get("python_name") or call["name"])
         bound = getattr(obj, name)
         # a required argument the case does not give is None (the C passes NULL: IPWEstimator.fit's optional X)
+        kwargs = _dict_argument(bound, kwargs)
         kwargs.update(absent_as_none(bound, kwargs, method_data(m)))
         star = next((a["name"] for a in m.get("arrays") or () if a.get("variadic")), None)
         return _answer_fields(obj, call["name"], call_with_star(bound, kwargs, star))
@@ -2275,8 +2347,8 @@ class _MemberCase:
         "construct_input") and offers no such method."""
         cls_name = getattr(obj, "_NAME", type(obj).__name__)
         e = _api()["estimators"].get(cls_name) or {}
-        return (bool(e.get("construct_input")) and call.get("name") == "fit" and not hasattr(obj, "fit")
-                and id(obj) in self.made)
+        return (bool(e.get("construct_input")) and call.get("name") == "fit"
+                and (isinstance(obj, _Held) or not hasattr(obj, "fit")) and id(obj) in self.made)
 
     def remake(self, obj, call):
         """The state made again by its class with the construct values it was made with and the fit's one array as the
@@ -2346,7 +2418,10 @@ class _MemberCase:
             raise _Skipped(why)
         star = slot_of(path).star
         kwargs.update({k: v for k, v in absent_as_none(fn, kwargs, function_data(path)).items() if k != star})
-        return _function_fields(path, call_function(fn, path, kwargs))
+        # (w2-python: the call's expectation names, so an answer of the outputs present for these values is named by
+        # them, as the function cases name it: fn673's zpk (z, p, k) tuple, fn680's sos alone)
+        wanted = tuple(x["name"] for x in call.get("expect") or () if x.get("name"))
+        return _function_fields(path, call_function(fn, path, kwargs), wanted)
 
     def run_call(self, k, call):
         """mc_call: one call, then the refusal that applies here or else every expectation that applies."""
@@ -2571,7 +2646,30 @@ class _Fields(dict):
     path = None
 
 
-def _function_fields(path, returned):
+def _dict_argument(fn, kwargs):
+    """The C's NAMED ARRAY BLOCK as Python's one dict argument (w2-python; mc_method passes the arrays by their keys:
+    load_state_dict's "norm.weight", MoEBlock.set_weights' "router"): when the method takes no **kwargs, the keywords
+    it has no parameter for become ONE dict under its one required parameter not given (state_dict, sd), as a Python
+    user calls block.load_state_dict({name: array}); was spread as keywords ("got an unexpected keyword argument
+    'norm.weight'"). Any other call is as given."""
+    try:
+        params = inspect.signature(fn).parameters
+    except (TypeError, ValueError):
+        return kwargs
+    if any(p.kind == p.VAR_KEYWORD for p in params.values()):
+        return kwargs
+    # (only the call's ARRAYS: an unknown keyword a case gives as a value stays a keyword, refused as Python refuses it)
+    loose = [k for k in kwargs if k not in params and isinstance(kwargs[k], np.ndarray)]
+    free =[n for n, p in params.items() if n not in kwargs and p.default is p.empty
+            and p.kind in (p.POSITIONAL_OR_KEYWORD, p.KEYWORD_ONLY)]
+    if not loose or len(free) != 1:
+        return kwargs
+    out = {k: v for k, v in kwargs.items() if k in params}
+    out[free[0]] = {k: kwargs[k] for k in loose}
+    return out
+
+
+def _function_fields(path, returned, wanted=()):
     """mc_function's answer (version 2): a function's Python return as {output name: value}, by the function's output
     names as the function cases read them (`by_name`): a result class (a dict of its fields) or a result object by
     its fields, a named tuple / tuple by position, one output by its name (else "")."""
@@ -2581,7 +2679,7 @@ def _function_fields(path, returned):
     elif isinstance(returned, rt._ResultObject):
         fields = _Fields(_result_object_fields(returned))
     else:
-        d = by_name(path, returned)
+        d = by_name(path, returned, wanted)
         if isinstance(d, dict) and len(names) != 1 and (set(d) <= set(names) or slot_of(path).star is not None):
             fields = _Fields(d)
         else:
@@ -2765,7 +2863,19 @@ def _expect_text(f, want):
             return f.json == json.loads(want)
         except ValueError:
             return False
-    return bool(f.texts) and f.texts[0] == want
+    if f.texts and f.texts[0] == want:
+        return True
+    # w2-python (HFConfig.get's value, csmoke_b.p3lm3_hfconfig_from_text): a JSON output the adapter decoded to ONE
+    # plain value is that value: the number 32 for the text "32", the str x for the JSON text "x" (quoted); was "(no
+    # text)" / x against "x"
+    try:
+        decoded = json.loads(want)
+    except ValueError:
+        return False
+    if isinstance(decoded, str):
+        return bool(f.texts) and f.texts[0] == decoded
+    return (isinstance(decoded, (int, float)) and not isinstance(decoded, bool) and f.texts is None
+            and isinstance(f.obj, (int, float, np.integer, np.floating)) and f.obj == decoded)
 
 
 MEMBER_CASES = list(C.MEMBER_CASES)

@@ -5970,8 +5970,11 @@ class _Estimator:
             return self._fit_keyword_arrays(slot, X, y, w, kw)
         # audit runtime-decisions: X or y given as its columns (`_Columns`) goes as named arrays the core stacks
         X, y, cols_x, cols_y = _columns_apart(X, y)
-        x = _NO_IN if (X is None and (cols_x is not None or not slot.inputs & _IN["X"])) else _x_in(
-            X, xdtype=slot.xdtype)
+        # (w2-python: X None is NO X (NULL), as the C runner passes it, whether or not the method takes one: the core
+        # admits an optional X absent (IPWEstimator.fit, the causal learners) and refuses a required one in its words;
+        # was this adapter's own refusal of None, "X: an object of type NoneType is not read ...", ahead of the core's
+        # checks, csmoke_a.causal_ipw_* and conv_c.py186 / py189 / py194)
+        x = _NO_IN if X is None else _x_in(X, xdtype=slot.xdtype)
         # ABI 14 (core-labels-out row 4): y AS THE CALLER HOLDS IT, classes MOJOLEARN_CLASSES_GIVEN: the core routes it by
         # the method's schema inputs (labels encoded, targets cast, a y taken as given kept) and refuses in its words;
         # a waiting set_params is applied by the core before the fit (core-params row 16). A y is TEXT or described:
@@ -6230,8 +6233,8 @@ class _Estimator:
 
     def _call_x(self, slot, X):
         """X of a call: absent for a method without X (or an optional X not given), else by the copy rule."""
-        if X is None and (not slot.inputs & _IN["X"] or slot.x_optional):
-            return _NO_IN
+        if X is None:
+            return _NO_IN  # (w2-python: NO X, the core's to admit or refuse in its words; see `_fit`)
         return _x_in(X, xdtype=slot.xdtype)
 
     def _apply(self, slot, X, y, w, kw, inputs=None):
@@ -7544,7 +7547,9 @@ def _function_array(a, key):
         code = DTYPE_I64 if (_is_int(a) and not _is_bool(a)) else DTYPE_F64
         cell = (c_int64 if code == DTYPE_I64 else c_double)(a)
         return _In(ctypes.addressof(cell), 1, 1, code, cell, True, 0), 0, ()
-    if isinstance(a, (list, tuple)) or _is_text_labels(a):
+    if _is_seq(a) or _is_text_labels(a):
+        # (w2-python: the sequence test by type, `_is_seq`, here and in `_function_call_body`; isinstance() read a
+        # caller's `__class__` property twice per array, test_parallel_fit_kmeans_refuses_protocol_objects...[X])
         # ABI 10 (decision (c)): an array of str labels (a metric's y_true / y_pred) as TEXT, rank 1: the values'
         # UTF-8 bytes, each followed by a NUL, in one buffer (one join, one encode). adapters-a-owed: a list as a y is
         # read (`_y_in`: str labels by one join, any other list by its one numpy layout: text as numpy lays it out,
@@ -7635,7 +7640,7 @@ def _function_call_body(f, arrays, values, outs=()):
         if a is None:
             continue
         fr = from_result.get(key)
-        if fr is not None and not hasattr(a, "__array_interface__") and not isinstance(a, (list, tuple)):
+        if fr is not None and not hasattr(a, "__array_interface__") and not _is_seq(a):
             # (lane wiring-core, parity-main G08 W1: a dict or result object given for the array is read at its field:
             # woe_binning's result given as woe_transform's binning, as origin/main read `_binning`; layout only)
             a = a[fr] if isinstance(a, dict) else getattr(a, fr)
@@ -7663,7 +7668,7 @@ def _function_call_body(f, arrays, values, outs=()):
                 else ((key, a),)
         else:
             # an ARRAY LIST: a sequence of arrays, the key repeated once per item, in order (audit-p3-f3a L1)
-            if hasattr(a, "__array_interface__") or not isinstance(a, (list, tuple)):
+            if hasattr(a, "__array_interface__") or not _is_seq(a):
                 raise TypeError("%s is a list or tuple of arrays" % key)
             items = tuple((key, item) for item in a)
         listed = form is not None and form != "per_key"
@@ -7834,6 +7839,12 @@ def _function_call_body(f, arrays, values, outs=()):
                 if read is None:
                     read = _result_form(result.value)
                 outputs[k] = _nested_output(result.value, f.out_names[k], read)
+                if outputs[k] is None:
+                    # w2-python (the shared reader rule of the Go, Rust, Lean and C++ adapters): a list output whose
+                    # items the core wrote as RESULT fields no output names (lowbit.pack's "w" / "b",
+                    # deeponet_backward's "branch_weights_0") is those fields by their own names. Read only when the
+                    # nested read found nothing: no cost for any other call
+                    outputs[k] = _loose_fields(result.value, f, f.out_names[k], read)
             elif f.out_names[k] in f.sparse_outputs and result.value:
                 if read is None:
                     read = _result_form(result.value)
@@ -8029,15 +8040,16 @@ def _function_call_body(f, arrays, values, outs=()):
         # (lane wiring-core, parity-main G14 W6: an item given as a Python list / tuple comes back a list, as
         # origin/main's resample returned it: `out.tolist()`; layout only)
         given_items = next((a for key, a in arrays if key == f.star), None) or ()
-        as_list = [isinstance(x, (list, tuple)) and not hasattr(x, "__array_interface__") for x in given_items]
+        # (w2-python: by type, `_is_seq`: isinstance() read a caller's `__class__` hook)
+        as_list = [_is_seq(x) and not hasattr(x, "__array_interface__") for x in given_items]
         if not per:
             return None  # no array given: the core answers no output (resample())
         if len(per) == 1 and not isinstance(per[0], list):
             # the core answered ONE item as itself (the manifest's "one_item_itself": resample(X) is X's rows; lane
             # last-py, core11 item 3: was this adapter's "one output of one array" rule)
-            one = per[0]
-            return one.tolist() if as_list[:1] == [True] and hasattr(one, "tolist") else one
-        return [(o[i].tolist() if i < len(as_list) and as_list[i] and hasattr(o[i], "tolist") else o[i])
+            return _given_form(per[0], given_items[0] if given_items else None, as_list[:1] == [True])
+        return [_given_form(o[i], given_items[i] if i < len(given_items) else None,
+                            i < len(as_list) and as_list[i])
                 for i in range(min(len(o) for o in per)) for o in per]
     if no == 1:
         return outputs[0]
@@ -8046,6 +8058,19 @@ def _function_call_body(f, arrays, values, outs=()):
     present = tuple(o for k, o in enumerate(outputs)
                     if not (o is None and gone_at[k] and not f.forms.get(names[k], {}).get("optional")))
     return present[0] if len(present) == 1 else present
+
+
+def _given_form(out, given, as_list):
+    """A *arrays item's answer in the container the caller gave it (layout only, once per item per call): a Python
+    list / tuple a list (`tolist`, as origin/main's resample); a numpy str / bytes array its own str dtype, where the
+    core's TEXT field reads as numpy's object array (w2-python, test_resample_keeps_the_rows_and_dtype_of_every_layout
+    [text]: the same values, the caller's dtype '<U4' kept). Any other answer as the core gave it."""
+    if as_list:
+        return out.tolist() if hasattr(out, "tolist") else out
+    if (_np is not None and type(given) is _np.ndarray and given.dtype.kind in "US" and type(out) is _np.ndarray
+            and out.dtype.kind == "O"):
+        return out.astype(given.dtype)
+    return out
 
 
 def _ints_of(v, cast=int):
@@ -8413,6 +8438,25 @@ def _nested_output(result, name, read=None):
     shared by every output of the call (lane fields-form). Layout only."""
     made = _nest_flat(_result_fields(result, read, name))
     return made.get(name) if isinstance(made, dict) else made
+
+
+def _loose_fields(result, f, name, read):
+    """The RESULT fields that no output of `f` names and that sit under no list output's "<output>." prefix (w2-python,
+    the reader rule wave2-w2-adapters-b-for-others.md item 16): those named "<name>_<i>" as the list of output `name`'s
+    items in index order (deeponet_backward's branch_weights_0, ...); else, for a function of ONE list output, every
+    such field as {its name: value} (lowbit.pack's {"w": ..., "b": ...}); else None. Layout only, once per call."""
+    directory = read[3]
+    outs = set(f.out_names)
+    heads = tuple(f.list_outputs.values())
+    loose = [n for n in directory if n not in outs and not n.startswith(heads) and not n.startswith("@")]
+    head = name + "_"
+    mine = [n for n in loose if n.startswith(head) and n[len(head):].isdigit()]
+    if mine:
+        mine.sort(key=lambda n: int(n[len(head):]))
+        return [_result_field(result, n, None, directory) for n in mine]
+    if len(f.list_outputs) == 1 and loose:
+        return {n: _result_field(result, n, None, directory) for n in loose}
+    return None
 
 
 #: a sparse output's parts (CSR), field NAME.<part>
