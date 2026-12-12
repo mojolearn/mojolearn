@@ -194,14 +194,15 @@ void note(const std::string &left) { std::printf("LEFT: %s\n", left.c_str()); }
 /// run is LEFT by its column refusal (parallel_classical's 3 on a CPU library); any other LEFT one must be of this list
 /// (no succeeding case, no verify values without a made state, no refused case in the same words), else the run fails:
 /// tokenizer_for and diffusion_pseudotime (their verify values make an estimator state), read_pairs, verify_compare and
-/// verify_challenge (they read files), single_cell_plan (no case).
+/// verify_challenge (they read files), exporters.onnx.write (it writes a file; the record has no case and verify_none),
+/// single_cell_plan (no case).
 std::size_t g_refusals_left = 0;
 /// audit r8-cpp-rust: function cases of another column (a "gpu" case on a CPU library), not replayed, as the C
 /// runner's case_skip: counted and printed in the summary.
 std::size_t g_cases_other_column = 0;
 const char *const kRefusalsLeftOk[] = {"lm_corpus.tokenizer_for", "manifold.diffusion_pseudotime",
                                        "adapters.medimage.read_pairs", "verify_compare", "verify_challenge",
-                                       "adapters.single_cell.single_cell_plan"};
+                                       "exporters.onnx.write", "adapters.single_cell.single_cell_plan"};
 
 // ---- values (a value read AS ITS KIND first: plan.stated_value) -------------------------------------------------------
 
@@ -1479,8 +1480,15 @@ bool flat_numbers(const mojolearn::Outputs::Entry &e, mojolearn::Outputs::Entry 
     for (const mojolearn::NestedValue &item : *e.tree) {  // small-loop(the container's few items)
         if (item.form() != Form::value) return false;
         const mojolearn::Outputs::Entry &leaf = item.entry();
-        if (leaf.kind != MOJOLEARN_OUTPUT_KIND_SCALAR) return false;
-        v.push_back(leaf.number);
+        if (leaf.kind == MOJOLEARN_OUTPUT_KIND_SCALAR) {
+            v.push_back(leaf.number);
+        } else if (leaf.is_text || !leaf.texts.empty() || leaf.array.dtype() < 0 || leaf.array.size() != 1) {
+            return false;
+        } else {
+            // a rank-0 (one-element) array leaf is one number, as the C runner reads it (trim_propensity's band items:
+            // "output band holds 0 values", the leaves were taken for scalars only)
+            v.push_back(element(leaf.array, 0));
+        }
     }
     const std::int64_t n = static_cast<std::int64_t>(v.size());
     part = mojolearn::Outputs::Entry{};
@@ -1573,11 +1581,19 @@ void expect_output(const mojolearn::Outputs &out, const FunctionExpect &x, const
 }
 
 /// Two calls' outputs: the same bits.
-bool same_bits(const mojolearn::Outputs &a, const mojolearn::Outputs &b) {
+bool same_bits(const mojolearn::Outputs &a, const mojolearn::Outputs &b, const std::string &path) {
     if (a.size() != b.size()) return false;
     for (std::size_t k = 0; k < a.size(); ++k) {
         const mojolearn::Outputs::Entry &x = a[k], &y = b[k];
         if (x.present != y.present) return false;
+        // a state-handle output of the function (registry::state_handle_outputs, the manifest's handle_family): the
+        // dynamic FunctionTable answers its handle as a plain word, a NEW state each call; present in both is the same
+        // answer (was compared: compute_propensity_score's p_model, lm_corpus.prepare's corpus "gave other bits")
+        bool handle = false;
+        for (const auto &h : registry::state_handle_outputs) {  // small-loop(seven pairs)
+            handle = handle || (path == h.first && x.name == h.second);
+        }
+        if (handle) continue;
         // NEW states (a state-handle output, the schema's handle_family: compute_propensity_score's p_model,
         // lm_corpus.prepare's corpus; or an ESTIMATOR field: audit r8-cpp-rust) are distinct objects each call by
         // design, as Python's two calls return two objects: present in both, the same count of them, is the same
@@ -1700,7 +1716,7 @@ void function_record(const Node &f, const mojolearn::Column &col) {
             check::expect_ok(
                 __LINE__,
                 [&] {
-                    if (same_bits(out, run(call, c.values))) {
+                    if (same_bits(out, run(call, c.values), path)) {
                         check::pass();
                     } else {
                         check::fail(__LINE__, what + ": the same call twice gave other bits");
@@ -1798,7 +1814,7 @@ void function_record(const Node &f, const mojolearn::Column &col) {
                 note(path + ": its stated refusal needs values no succeeding case gives (" + got + ")");
                 ++g_refusals_left;  // (audit r8-cpp-rust: counted, printed in the summary)
                 bool listed = other_column;
-                for (const char *ok : kRefusalsLeftOk) listed = listed || path == ok;  // small-loop(six names)
+                for (const char *ok : kRefusalsLeftOk) listed = listed || path == ok;  // small-loop(seven names)
                 if (!listed) {
                     check::fail(__LINE__, path + ": its stated refusal was LEFT, and it is not one of the functions "
                                                  "stated to have no values that reach it (kRefusalsLeftOk)");

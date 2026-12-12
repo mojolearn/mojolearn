@@ -2325,11 +2325,11 @@ def estimators_text(plans):
                     "        Ok(%s { inner: Estimator::make_static(%s, params)? })" % (structs[cls], c_lit(e["name"])),
                     "    }", ""]
         out += ["}", ""]
-    out += registry_rs(emitted)
+    out += registry_rs(emitted, plans["functions"])
     return "\n".join(out).rstrip("\n") + "\n"
 
 
-def registry_rs(emitted):
+def registry_rs(emitted, functions=()):
     """THE CONFORMANCE RUNNER'S REGISTRY (lane thin2-g1, adapters-dedup-PLAN.md Layer 3): `estimators::registry`, a
     `#[doc(hidden)]` module (no documented API is added) holding what the generated types are, which the one case file
     (src/capi/tests/conformance.cases, read by tests/conformance.rs) does not hold: FITS (the types offered with a fit)
@@ -2391,6 +2391,14 @@ def registry_rs(emitted):
             "",
             "    /// The estimators offered as types with a fit, by Python name.",
             "    pub static FITS: &[&str] = &[%s];" % ", ".join(rust_str(n) for n in fits),
+            "",
+            # the state-handle outputs (the manifest's "handle_family"), the Mojo runner's FN_STATE_HANDLE_OUTPUTS and
+            # Lean's stateHandleOutputs: the runner's "same call twice" asks such an output only to be there in both
+            # calls (a NEW state each call; the dynamic call_function has no forms to say so)
+            "    /// The functions' state-handle outputs, as (path, output): each call answers a new state there.",
+            "    pub static STATE_HANDLE_OUTPUTS: &[(&str, &str)] = &[%s];" % ", ".join(
+                "(%s, %s)" % (rust_str(f["path"]), rust_str(o["name"]))
+                for f in functions for o in f.get("outputs") or [] if "handle_family" in o),
             "",
             "    /// A list-form method's per-output call (the generated `<method>_outputs`): the type built from `params`",
             "    /// (each set by name), fitted on (x, y); each part's (rows, cols), and whether the one-array form refused.",

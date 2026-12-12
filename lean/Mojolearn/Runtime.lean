@@ -574,6 +574,12 @@ opaque modelFormat (bytes : @& ByteArray) : IO String
 @[extern "ml_lean_method_info"]
 opaque methodInfo (cls method : @& String) : IO (Array Int64)
 
+/-- A function's required arrays by path: the count of its arrays the core does not mark optional (mojolearn_function_
+array), for the runners (a function with no succeeding case that requires arrays has no values to replay its stated
+refusal with, as cpp/tests/conformance.cpp `required_arrays`). -/
+@[extern "ml_lean_function_required_arrays"]
+opaque functionRequiredArrays (path : @& String) : IO Nat
+
 /-- Lane forms-c (for tests): the mojolearn_table a `Table` X is laid out as, read back without a core call:
 #[rows, cols, pieces], then per piece #[kind, feature, rows, flags, count, values' dtype code (-1 for text cells),
 values' extent (-1)], a text piece followed by its rows tags, its rows + 1 offsets and its text bytes, a codes piece by

@@ -311,6 +311,18 @@ def test_round2_state_family_and_handle_family():
     assert '{"cv", false, true, 7, "cv", false, false}' in text
 
 
+def test_registry_lists_the_state_handle_outputs():
+    # w2-adapters-b: the runner's "same call twice" skips a handle_family output by (path, output), as Lean's
+    # stateHandleOutputs (the dynamic FunctionTable answers the handle as a plain word)
+    f = {"path": "m.f", "name": "f", "module": "m", "doc": "F.", "params": [],
+         "arrays": [{"name": "a", "dtypes": ["F64"], "optional": False, "rank": 1}],
+         "signature": [{"name": "a", "array": True}],
+         "outputs": [{"name": "cv", "kind": "scalar", "dtype": "I64", "handle_family": 7}]}
+    text = cpp.registry_hpp(manifest([estimator([fit()])], functions=[f]))
+    assert "std::array<std::pair<const char *, const char *>, 1> state_handle_outputs" in text
+    assert 'std::pair<const char *, const char *>{"m.f", "cv"}' in text
+
+
 def test_split_ends_are_the_cores():
     # lane adapters-thin (K3 (a)): the cut, its ends and offsets are the core's; the adapter reads the output nested
     text = _fn_text([{"name": "members", "kind": "data", "dtype": "I64", "split_by": "offsets",

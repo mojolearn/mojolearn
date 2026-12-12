@@ -531,14 +531,14 @@ func applyForms(out Outputs, forms []outputForm, keys []string, values []Value,
 			if out[k].Array == nil {
 				continue
 			}
-			w, ok := out[k].Array.(*Matrix[int64])
-			if !ok || len(w.Data)%2 != 0 {
+			w, ok := int64Words(out[k].Array)
+			if !ok || len(w)%2 != 0 {
 				return nil, newError("RuntimeError", fmt.Sprintf("mojolearn: the states of %s are not the core's "+
 					"(family, handle) rows", f.name))
 			}
-			models := make([]Estimator, len(w.Data)/2)
+			models := make([]Estimator, len(w)/2)
 			for i := range models { // small-loop(the call's fitted models, one per fold)
-				fam, h := w.Data[2*i], w.Data[2*i+1]
+				fam, h := w[2*i], w[2*i+1]
 				if h == 0 {
 					continue // (a failed fit: nil)
 				}

@@ -627,8 +627,9 @@ def replayCase (t : IO.Ref Tally) (c : J) (fixtures : Array (String × Fixture))
           expectError (Estimator.make name kw) text
         else
           let (x, y) ← dataOf name fx
-          let e ← Estimator.make name kw
-          expectError (fitOf e x y keywords) text
+          -- the construction inside the refusal too (as the C++ and Rust runners): a value the core refuses at
+          -- construction where the case states the fit stage is the same refusal (was thrown outside it)
+          expectError (Estimator.make name kw >>= fun e => fitOf e x y keywords) text
   -- lane last-g3 (the C smoke's ABI 6 cases): numeric labels (the codes x 10, float64, given as held: the core encodes
   -- them) predicted back as labels, classes_ [0, 10] float64; a target axis (y and 2 y) predicted as two columns
   if (c.get "labels").isTrue then
@@ -640,9 +641,18 @@ def replayCase (t : IO.Ref Tally) (c : J) (fixtures : Array (String × Fixture))
       for i in [0:p.size] do
         let v := p.getFloat i.toUSize
         check (v == 0.0 || v == 10.0) s!"labelled predict row {i}: {v}"
-      let cls ← (← e.attr "classes_").toNDArray
-      check (cls.dtype == .f64 && cls.size == 2 && cls.getFloat 0 == 0.0 && cls.getFloat 1 == 10.0)
-        s!"classes_ of numeric labels is {cls.dtype.name} of {cls.size} values"
+      match ← e.attr "classes_" with
+      | .list items | .tuple items =>
+        -- a CONTAINER attribute (ExtraTreesClassifier / GaussianProcessClassifier classes_, core/
+        -- member_container_result.mojo) answers its items: the two labels as numbers (was "expected an array, got
+        -- [0.000000, 10.000000]")
+        let vs := items.filterMap Value.float?
+        check (items.size == 2 && vs.size == 2 && vs[0]! == 0.0 && vs[1]! == 10.0)
+          s!"classes_ of numeric labels is {(Value.list items).render}"
+      | v =>
+        let cls ← v.toNDArray
+        check (cls.dtype == .f64 && cls.size == 2 && cls.getFloat 0 == 0.0 && cls.getFloat 1 == 10.0)
+          s!"classes_ of numeric labels is {cls.dtype.name} of {cls.size} values"
   let targets := match c.get "targets" with
     | .int k => k.toNat
     | _ => 0
@@ -653,8 +663,14 @@ def replayCase (t : IO.Ref Tally) (c : J) (fixtures : Array (String × Fixture))
       let ys := (Array.range fx.rows).foldl
         (fun acc i => (acc.push (fx.y[i]?.getD 0.0)).push (2.0 * fx.y[i]?.getD 0.0)) (#[] : Array Float)
       fitOf e x (some (NDArray.ofFloatArray ⟨ys⟩ #[fx.rows, targets])) keywords
-      let p ← (← e.call "predict" x).toNDArray
-      check (p.shape == #[fx.rows, targets]) s!"predict shape {p.shape}"
+      -- one prediction column per target where the estimator has a predict (the core's answer, mojolearn_estimator_
+      -- method, as the Rust and C++ runners' has_method): UMAP's supervised fit takes a target axis with no predict,
+      -- as in Python (was called: "'UMAP' object has no attribute 'predict'")
+      match ← (Runtime.methodInfo name "predict").toBaseIO with
+      | .ok _ =>
+        let p ← (← e.call "predict" x).toNDArray
+        check (p.shape == #[fx.rows, targets]) s!"predict shape {p.shape}"
+      | .error _ => pure ()
   -- lane last-g3 (the C smoke's column_conformance_case mode part): on a fast library the case's `on_fast` side
   -- (served: made and fitted; else refused at its stage); an identical library answers numeric_mode='fast'
   let md := c.get "mode"
@@ -682,8 +698,7 @@ def replayCase (t : IO.Ref Tally) (c : J) (fixtures : Array (String × Fixture))
               expectError (Estimator.make name kw) text
             else
               let (x, y) ← dataOf name fx
-              let e ← Estimator.make name kw
-              expectError (fitOf e x y keywords) text
+              expectError (Estimator.make name kw >>= fun e => fitOf e x y keywords) text
   -- lane thin6-g3 (decided item 8; tools/ops/gen_member_schema.py `column_cases`): the device case of THIS column.
   -- On a GPU library device='cpu' is SERVED ("served": the core forwards it to libmojolearn_core beside it,
   -- core/column_forward.mojo): construct and fit, expect success. On the CPU library device='gpu' is refused at its
@@ -706,9 +721,10 @@ def replayCase (t : IO.Ref Tally) (c : J) (fixtures : Array (String × Fixture))
           if (d.get "stage").text == "construct" then
             expectError (Estimator.make name kw) text
           else
+            -- (the construction inside the refusal: GEE / MixedLM / MixedGLM refuse device='gpu' at their construction
+            -- on a CPU library, the case's stage the fit; was thrown outside expectError)
             let (x, y) ← dataOf name fx
-            let e ← Estimator.make name kw
-            expectError (fitOf e x y keywords) text
+            expectError (Estimator.make name kw >>= fun e => fitOf e x y keywords) text
   if (c.get "digest").isTrue && column[2]! == "identical" then
     runOne t s!"{name}: the fitted digest" do
       let (x, y) ← dataOf name fx
@@ -1139,6 +1155,8 @@ partial def mcLookup (v : Value) (path : String) : Option Value :=
   -- a result object (Value.record: Python's dataclass of named fields, npde's npde_tests) and a text-keyed map are
   -- walked by their field names as Value.fields is (was: "no output npde_tests.n", the RESULT field the C runner reads)
   | .record _ fs => mcLookup (.fields fs) path
+  -- a nested value the reader keeps whole (Value.tree) is walked as its content
+  | .tree x => mcLookup x path
   | .map kvs =>
     mcLookup (.fields (kvs.filterMap fun (k, x) => match k with
       | .text s => some (s, x)
@@ -2190,6 +2208,14 @@ def xCall (cs : J) (skipKey : String) : IO (Except String (Array (String × Opti
     | .ok nd => arrays := arrays.push ((a.get "key").text, some nd)
   return .ok (arrays, kw)
 
+/-- The functions whose stated refusal no values reach (no succeeding case, no verify values without a made state, no
+refused case in the same words), as cpp/tests/conformance.cpp `kRefusalsLeftOk`: tokenizer_for and diffusion_pseudotime
+(their verify values make an estimator state), read_pairs, verify_compare, verify_challenge and exporters.onnx.write
+(they read or write files), single_cell_plan (no case). Any other LEFT one fails. -/
+def refusalsLeftOK : Array String := #["lm_corpus.tokenizer_for", "manifold.diffusion_pseudotime",
+  "adapters.medimage.read_pairs", "verify_compare", "verify_challenge", "exporters.onnx.write",
+  "adapters.single_cell.single_cell_plan"]
+
 /-- The call must refuse in exactly `want` (the core's words). -/
 def xRefused (path : String) (arrays : Array (String × Option NDArray)) (kw : Kwargs) (want what : String) :
     IO Unit := do
@@ -2253,7 +2279,12 @@ def xExpect (ans : Value) (x : J) (what : String) : IO Unit := do
     if got != want then throw (bad s!"shape {got}, expected {want}")
   let values := (x.get "values").items
   let tol := ((x.get "tolerance").number?).getD 0.0
-  let got := f.values
+  -- a BF16 output's elements as their raw 16 bits (a function case states them so, as function_smoke.c and the Go,
+  -- Rust and C++ runners compare them; was each element's value: linalg.to_bf16 "bits: [0] = 1, expected 16256")
+  let got := if f.dtype == DType.bf16.name then
+      (Array.range (f.raw.size / 2)).map fun i =>
+        Float.ofNat ((f.raw.get! (2 * i)).toNat + 256 * (f.raw.get! (2 * i + 1)).toNat)
+    else f.values
   if got.size != values.size then throw (bad s!"{got.size} elements, expected {values.size}")
   for i in [0:got.size] do
     let want := (values[i]!.number?).getD (0.0 / 0.0)
@@ -2291,7 +2322,7 @@ def xTwice (a b : Value) (path what : String) : IO Unit := do
 
 /-- One function record (kind X): the record's skip word reported; each case this runner cannot pass LEFT (skipped);
 then the function's checks as one test. -/
-def replayFunction (t : IO.Ref Tally) (r : J) : IO Unit := do
+def replayFunction (t : IO.Ref Tally) (r : J) (column : Array String) : IO Unit := do
   let path := (r.get "function").text
   let why := (r.get "skip").text
   if !why.isEmpty then
@@ -2300,27 +2331,69 @@ def replayFunction (t : IO.Ref Tally) (r : J) : IO Unit := do
   let cases := (r.get "cases").items
   let mut good : Array J := #[]
   for cs in cases do  -- driver-loop: over the function's cases
+    -- a case of another column is not replayed (the C runner's case_skip, as the Go, Rust and C++ runners: a fast
+    -- library's set_numeric_mode case on an identical one answered 'identical'); an unknown column word fails
+    let w := (cs.get "column").text
+    match mcColumn column (if w.isEmpty then "any" else w) with
+    | some false =>
+      skip t s!"function {path} case ({(cs.get "source").text})" s!"a case of column {w}, not this library's"
+      continue
+    | Option.none =>
+      runOne t s!"function {path} case ({(cs.get "source").text})"
+        (throw (IO.userError s!"a column word this runner does not know: {w}"))
+      continue
+    | some true => pure ()
     match ← xCall cs "" with
     | .error left => skip t s!"function {path} case ({(cs.get "source").text})" s!"LEFT: {left}"
     | .ok _ => good := good.push cs
   let refused : J → Bool := fun cs => !(cs.get "refusal").text.isEmpty
   runOne t s!"function {path}" do
-    -- the unknown keyword and the stated refusal, on the first succeeding case's values (none: no values)
-    let base? := good.find? fun cs => !refused cs
-    if base?.isSome || cases.isEmpty then
+    -- the unknown keyword and the stated refusal, on the first succeeding case's values; with none, a refused case of
+    -- the stated refusal's very words (its values reach that check), else the record's verify values (no state made,
+    -- no array), else no values, and a function that requires arrays is not replayed (cpp/tests/conformance.cpp's
+    -- rule; was no values at once: "stated refusal refused with <fn>() missing N required positional arguments")
+    let st := r.get "refusal"
+    let statedText := (st.get "text").text
+    let verify := r.get "verify"
+    let verifyBase : Option J := match verify with
+      | .obj _ =>
+        if (verify.get "makes").isNull && (verify.get "arrays").items.isEmpty && !(verify.get "values").items.isEmpty
+        then some verify else Option.none
+      | _ => Option.none
+    let base? := (good.find? fun cs => !refused cs)
+      <|> (if statedText.isEmpty then Option.none else good.find? fun cs => (cs.get "refusal").text == statedText)
+      <|> verifyBase
+    let required ← if base?.isSome then pure 0 else Runtime.functionRequiredArrays path
+    if required == 0 then
       let base := base?.getD J.null
       let .ok (arrays, kw) ← xCall base "" | throw (IO.userError s!"{path}: its first case's values")
       xRefused path arrays (kw.push ("bogus", .bool true)) (r.get "unknown_keyword").text s!"{path} unknown keyword"
-      let st := r.get "refusal"
       if let .obj _ := st then
         let param := (st.get "param").text
         let call ← xCall base param
         match call, xStated (st.get "kind").text (st.get "value") with
         | .ok (arrays, kw), some value =>
-          xRefused path arrays (kw.push (param, value)) (st.get "text").text s!"{path} stated refusal"
+          if base?.isSome then
+            xRefused path arrays (kw.push (param, value)) statedText s!"{path} stated refusal"
+          else
+            -- no values reach the other arguments: a function requiring some is refused for them first (the core's
+            -- order: keys, then missing, then each param), one this column does not run answers its column refusal
+            -- first: that stated refusal is LEFT in the core's words, failed unless listed (refusalsLeftOK)
+            match ← (Runtime.function Runtime.noSlot path arrays (kw.push (param, value))).toBaseIO with
+            | .ok _ => throw (IO.userError s!"function conformance: {path} stated refusal was not refused (expected: {statedText})")
+            | .error e =>
+              let got := toString e
+              let missing := mcHas got "() missing " && mcHas got " required "
+              let otherColumn := mcHas got "has no kernel on this library's column"
+              if (missing || otherColumn) && got != statedText then
+                IO.println s!"LEFT: {path}: its stated refusal needs values no succeeding case gives ({got})"
+                unless otherColumn || refusalsLeftOK.contains path do
+                  throw (IO.userError s!"function conformance: {path}: its stated refusal was LEFT, and it is not one of the functions stated to have no values that reach it (refusalsLeftOK)")
+              else unless got == statedText do
+                throw (IO.userError s!"function conformance: {path} stated refusal refused with {repr got}, expected {repr statedText}")
         | _, _ => IO.println s!"SKIP function {path}: LEFT: its stated refusal's value"
     else
-      IO.println s!"function conformance: {path} has no succeeding case: the unknown keyword and the stated refusal are not replayed"
+      IO.println s!"function conformance: {path} takes {required} arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed"
     let twice := match r.get "twice" with
       | .bool b => b
       | _ => true
@@ -2433,7 +2506,7 @@ def main (args : List String) : IO UInt32 := do
       runOne t s!"{(entry.get "estimator").text}.{(entry.get "method").text}: one array per output (the list form)"
         (testSplit entry)
     else if kind == 'M' then mcRunCase t column entry
-    else if kind == 'X' then replayFunction t entry
+    else if kind == 'X' then replayFunction t entry column
     replayed := match replayed.findIdx? (·.1 == kind) with
       | some i => replayed.modify i fun (c, n) => (c, n + 1)
       | none => replayed.push (kind, 1)

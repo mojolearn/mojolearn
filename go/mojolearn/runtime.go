@@ -3972,8 +3972,12 @@ func (m *Model) attribute(name string) (Array, error) {
 			return nil, err
 		}
 		ptr = dv.ptr
-		if dt <= C.MOJOLEARN_DTYPE_I64 {
-			want = dt // the presented dtype (the core converts once: classes_ in the labels' dtype)
+		if dt <= C.MOJOLEARN_DTYPE_I64 || dt != sdt {
+			// the presented dtype (the core converts once: classes_ in the labels' dtype). A presented dtype other
+			// than the stored one (classes_ of a fit on bool labels: presented BOOL, stored int64) is asked by name
+			// too, as python_capi's _read_present does (was -1, the stored 8-byte words into a 1-byte-element dst:
+			// "the attribute needs 16 bytes, dst holds 2", conv_c.fn275_fit_forest_*_bool_labels)
+			want = dt
 		}
 	}
 	if ptr != nil {
@@ -4778,6 +4782,19 @@ func (m *Model) AttributeModels(name string) ([]*Model, error) {
 	return m.statesOf(read, name)
 }
 
+// int64Words is the int64 words of a RESULT field of any rank (a rank-0 field is a *Tensor[int64] of no extents, a
+// rank 1 or 2 one a *Matrix[int64]; resultField): one state's (family, handle) fields are rank 0 (a GPR's kernel_
+// "answered no int64 families" when only the Matrix was taken). The caller's states and pairs read through it.
+func int64Words(a Array) ([]int64, bool) {
+	switch w := a.(type) {
+	case *Matrix[int64]:
+		return w.Data, true
+	case *Tensor[int64]:
+		return w.Data, true
+	}
+	return nil, false
+}
+
 // statesOf wraps the states a handle-valued attribute's RESULT holds (its "family" field and the field named as the
 // attribute: one handle each) as new models the caller owns (AttributeModels, AttributeResult; lane go-api: the body
 // of AttributeModels, moved here unchanged). The caller holds m.mu and frees the RESULT. Lane fields-form: both fields
@@ -4789,47 +4806,47 @@ func (m *Model) statesOf(read *resultRead, name string) ([]*Model, error) {
 	if err != nil {
 		return nil, err
 	}
-	f, ok := families.(*Matrix[int64])
+	f, ok := int64Words(families)
 	if !ok {
 		return nil, newError("RuntimeError", fmt.Sprintf("mojolearn: %s's attribute %s answered no int64 families",
 			m.name, name))
 	}
 	handles, err := read.field(name)
-	h, ok := handles.(*Matrix[int64])
-	if err == nil && (!ok || len(h.Data) != len(f.Data)) {
+	h, ok := int64Words(handles)
+	if err == nil && (!ok || len(h) != len(f)) {
 		err = newError("RuntimeError", fmt.Sprintf("mojolearn: %s's attribute %s answered no int64 handles", m.name,
 			name))
 	}
 	if err != nil {
 		if ok {
-			for i := range h.Data {
-				if i < len(f.Data) && h.Data[i] != 0 {
-					fam, st := C.int64_t(f.Data[i]), C.int64_t(h.Data[i])
+			for i := range h {
+				if i < len(f) && h[i] != 0 {
+					fam, st := C.int64_t(f[i]), C.int64_t(h[i])
 					_ = ccall("member_free", func() C.int64_t { return C.mojolearn_member_free(fam, st) })
 				}
 			}
 		}
 		return nil, err
 	}
-	out := make([]*Model, len(h.Data))
+	out := make([]*Model, len(h))
 	// driver-loop: over the attribute's states (one, or a list's items: one class and one capability read each)
-	for i := range h.Data {
-		if h.Data[i] == 0 {
+	for i := range h {
+		if h[i] == 0 {
 			// audit go-api: an absent handle is Python's None (core/member_result.mojo RESULT_FORM_STATE: "absent
 			// handle: None"; a search's scorer_ with scoring=None): a nil model, nothing to wrap or free
 			continue
 		}
-		if out[i], err = wrapClass(C.int64_t(f.Data[i]), C.int64_t(h.Data[i])); err != nil {
+		if out[i], err = wrapClass(C.int64_t(f[i]), C.int64_t(h[i])); err != nil {
 			// the wrapped ones are closed and the rest freed: none leaks (wrapClass freed its own; Release of a nil
 			// model is nothing)
 			for _, w := range out[:i] {
 				_ = w.Release()
 			}
-			for j := i + 1; j < len(h.Data); j++ {
-				if h.Data[j] == 0 {
+			for j := i + 1; j < len(h); j++ {
+				if h[j] == 0 {
 					continue
 				}
-				fam, st := C.int64_t(f.Data[j]), C.int64_t(h.Data[j])
+				fam, st := C.int64_t(f[j]), C.int64_t(h[j])
 				_ = ccall("member_free", func() C.int64_t { return C.mojolearn_member_free(fam, st) })
 			}
 			return nil, err
@@ -5958,6 +5975,14 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 				cols = int64(s[1])
 			}
 			a, dv, err = newMatrixOf(DType(sdtypes[k]), rows, cols)
+			if sranks[k] == 1 && err == nil {
+				// a rank-1 DST output is a vector (Python's 1-D array), as resultField marks a rank-1 RESULT field
+				// (was an (n, 1) matrix: cumulative_dynamic_auc's auc, brier_score's brier_scores, npde's npde,
+				// conformal folds "shape [n 1] differs from the expected shape [n]")
+				if v, ok := a.(interface{ markVector() }); ok {
+					v.markVector()
+				}
+			}
 		} else {
 			extents := make([]int, sranks[k])
 			for i := range extents {
@@ -6034,7 +6059,11 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 		if out[k].Absent || out[k].Array != nil || result == 0 {
 			continue
 		}
-		if f.inResult(f.names[k]) {
+		_, plain := rd.index[f.names[k]]
+		if f.inResult(f.names[k]) || (!plain && !(len(f.byKey) > 0 && f.isByKey(f.names[k]))) {
+			// a nested output, or one the RESULT keeps as dotted fields only (a CSR output: distances.indptr, .indices,
+			// .data, .shape; was read as one field by its name: "KeyError: the result has no field 'distances'" in
+			// neighbors_graph, shared_neighbors_graph, fingerprint_radius_neighbors_graph, spatial_neighbors)
 			if !keptRead {
 				if kept, err = rd.outputs(nil); err != nil {
 					return nil, err
@@ -6067,6 +6096,20 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 			return nil, err
 		}
 		out[k].Array = a
+	}
+	if keptRead && len(f.byKey) == 0 { // (a by-key output holds those fields already)
+		// every public RESULT field by its own name, as the C runner reads any field (the Mojo adapter's every_field):
+		// a field no output of the function names (lowbit.pack's w and b of its nested weights, deeponet_backward's
+		// branch_weights_0) is one more Output of its name; nothing more is read (the RESULT's one read, above)
+		named := make(map[string]bool, nOut)
+		for _, n := range f.names { // small-loop(the function's outputs, a handful)
+			named[n] = true
+		}
+		for _, x := range kept { // small-loop(the RESULT's fields, a handful)
+			if !named[x.Name] && x.Name != "" && x.Name[0] != '@' {
+				out = append(out, x)
+			}
+		}
 	}
 	// (lane adapters-thin: a list or per-item output is one nested Output of its name, read above; deleted: the
 	// "<name>_<i>" fields appended after the outputs)

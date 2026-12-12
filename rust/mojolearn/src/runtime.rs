@@ -1377,17 +1377,27 @@ pub enum Target<'a> {
     Text(&'a PackedText),
     /// Class codes 0 .. classes-1 and the class count.
     Codes {
-        /// One code per row.
+        /// One code per row and output, row-major.
         codes: &'a [i32],
         /// The class count.
         classes: usize,
+        /// The outputs (columns): 1 a vector of codes (rank 1), more a rows x outputs matrix (several outputs).
+        outputs: usize,
     },
 }
 
 impl<'a> Target<'a> {
     /// Class codes 0 .. classes-1, passed as they are.
     pub fn codes(codes: &'a [i32], classes: usize) -> Self {
-        Target::Codes { codes, classes }
+        Target::Codes { codes, classes, outputs: 1 }
+    }
+
+    /// Class codes of several outputs: a row-major rows x `outputs` matrix of codes 0 .. classes-1 (scikit-learn's 2-D
+    /// integer y; the core encodes each output's classes), passed as it is. A length that is no whole number of rows is
+    /// refused.
+    pub fn codes_outputs(codes: &'a [i32], outputs: usize, classes: usize) -> Result<Self> {
+        shape_check(codes.len(), if outputs == 0 { 0 } else { codes.len() / outputs }, outputs, "Target::codes_outputs")?;
+        Ok(Target::Codes { codes, classes, outputs })
     }
 
     // (Deleted, lane behind-c-a E2: `targets` and `word`, y's columns and dtype word for the sizing ask: the ask is
@@ -3379,14 +3389,17 @@ impl YArg {
         })
     }
 
-    fn codes(codes: &[i32], classes: usize) -> Result<Self> {
+    fn codes(codes: &[i32], classes: usize, outputs: usize) -> Result<Self> {
+        // several outputs (Target::codes_outputs): rows x outputs, rank 2 (was always one column of codes.len() rows:
+        // a 6 x 2 codes y reached the core as 12 rows, "y has 12 rows, X has 6")
+        let outputs = outputs.max(1);
         Ok(YArg {
             data: codes.as_ptr().cast::<c_void>(),
-            rows: word(codes.len(), "y's rows")?,
-            cols: 1,
+            rows: word(codes.len() / outputs, "y's rows")?,
+            cols: word(outputs, "y's outputs")?,
             dtype: sys::MOJOLEARN_DTYPE_I32,
             classes: word(classes, "the class count")?,
-            matrix: false,
+            matrix: outputs > 1,
         })
     }
 }
@@ -4100,7 +4113,7 @@ impl Estimator {
         match y {
             Target::Numeric(v) => Ok(YArg::view(v, sys::MOJOLEARN_CLASSES_GIVEN)),
             Target::Text(t) => YArg::text(t, sys::MOJOLEARN_CLASSES_GIVEN),
-            Target::Codes { codes, classes } => YArg::codes(codes, classes),
+            Target::Codes { codes, classes, outputs } => YArg::codes(codes, classes, outputs),
         }
     }
 
@@ -4623,7 +4636,7 @@ impl Estimator {
             None => Ok(YArg::none()),
             Some(Target::Numeric(v)) => Ok(YArg::view(v, 0)),
             Some(Target::Text(t)) => YArg::text(t, 0),
-            Some(Target::Codes { codes, classes }) => YArg::codes(codes, classes),
+            Some(Target::Codes { codes, classes, outputs }) => YArg::codes(codes, classes, outputs),
         }
     }
 
@@ -5155,7 +5168,10 @@ impl Estimator {
     pub(crate) fn attribute_labels(&self, attribute: &CStr) -> Result<Labels> {
         let form = self.attr_form(attribute)?;
         let (rows, cols, _) = self.attr_size(attribute)?;
-        if form[0] == sys::MOJOLEARN_PRESENT_TEXTS {
+        // a CONTAINER attribute's form is PRESENT_RESULT with the TEXT dtype (ExtraTreesClassifier / GPC classes_ of a fit
+        // on text, core/member_container_result.mojo), read as every TEXT attribute is, as Go's Model.attribute (was
+        // copied as float64: "a TEXT attribute ... is copied as stored: pass dst_dtype -1 or MOJOLEARN_DTYPE_TEXT, not 1")
+        if form[0] == sys::MOJOLEARN_PRESENT_TEXTS || form[5] == sys::MOJOLEARN_DTYPE_TEXT {
             return Ok(Labels::Text(TextLabels { labels: texts_of(&self.attr_bytes(attribute, rows, cols)?) }));
         }
         match form[5] {
@@ -8063,6 +8079,13 @@ impl<'a> FunctionCall<'a> {
                 }
                 (None, None) => {} // absent for these values
             }
+        }
+        if let Some(rest) = kept.filter(|_| cell.by_key.is_empty()) {
+            // every public RESULT field no output of the function names, by its own name, as the C runner reads any
+            // field (the Mojo adapter's every_field; Go's function call): from the RESULT's one read above, nothing more
+            // read (lowbit.pack's w and b, deeponet_backward's branch_weights_0: "no output w")
+            let named = |n: &str| meta.outputs.iter().any(|(o, _)| o.to_bytes() == n.as_bytes());
+            items.extend(rest.items.into_iter().filter(|(n, _)| !n.starts_with('@') && !named(n.as_str())));
         }
         // ABI 11: a function's WARNINGS are on its RESULT (mojolearn_result_notice); no RESULT, none kept
         let warnings = if result.0 != 0 { read_notices(result.0)? } else { Vec::new() };

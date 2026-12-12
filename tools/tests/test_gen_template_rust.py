@@ -218,6 +218,14 @@ def test_round2_state_family_and_handle_family():
     assert "given:" not in text
 
 
+def test_registry_lists_the_state_handle_outputs():
+    # w2-adapters-b: the runner's "same call twice" skips a handle_family output by (path, output), as Lean's
+    # stateHandleOutputs (the dynamic call_function answers the handle as a plain word)
+    text = rs.estimators_text(manifest([], functions=[_fn([
+        {"name": "cv", "kind": "scalar", "dtype": "I64", "handle_family": 7}])]))
+    assert 'pub static STATE_HANDLE_OUTPUTS: &[(&str, &str)] = &[("m.f", "cv")];' in text
+
+
 def test_split_ends_are_the_cores():
     # lane adapters-thin (K3 (a)): the cut, its ends and offsets are the core's; the adapter reads the output whole
     text = rs.functions_text(manifest([], functions=[_fn([

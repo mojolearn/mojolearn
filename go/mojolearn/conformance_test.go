@@ -95,7 +95,19 @@ type functionCase struct {
 	// replaces, activity_begin / _end start and read one record): its case is called once, never compared twice
 	once  bool
 	cases []functionInlineCase
+	// verify: the record's verify values when they make no state and take no array (the core verify lane's succeeding
+	// call: cheby1 / cheby2, mc_barrier / mc_american), the values a stated refusal is replayed with when no case
+	// succeeds (cpp/tests/conformance.cpp's rule); nil: none
+	verify *functionInlineCase
 }
+
+// refusalsLeftOK: the functions whose stated refusal no values reach (no succeeding case, no verify values without a
+// made state, no refused case in the same words), as cpp/tests/conformance.cpp kRefusalsLeftOk: tokenizer_for and
+// diffusion_pseudotime (their verify values make an estimator state), read_pairs, verify_compare, verify_challenge and
+// exporters.onnx.write (they read or write files), single_cell_plan (no case). Any other LEFT one fails the run.
+var refusalsLeftOK = map[string]bool{"lm_corpus.tokenizer_for": true, "manifold.diffusion_pseudotime": true,
+	"adapters.medimage.read_pairs": true, "verify_compare": true, "verify_challenge": true,
+	"adapters.single_cell.single_cell_plan": true, "exporters.onnx.write": true}
 
 // functionInlineCase is one lane case of a function, inline in capi/tests/conformance.cases (lane P3-W1B):
 // its named values, its arrays as data, its expected outputs and its refusal ("": the call succeeds).
@@ -810,6 +822,22 @@ func TestFunctionConformance(t *testing.T) {
 					break
 				}
 			}
+			// with no succeeding case, the values of a refused case of this column refused in the stated refusal's very
+			// words (its values reach that check: forecast_arima's estimator, require_vocabulary's tokenizer,
+			// verify_install_reference's produced), else the record's verify values (cheby1 / cheby2, mc_barrier /
+			// mc_american), so the stated refusal is compared, not failed on a missing argument (cpp/tests/
+			// conformance.cpp's rule)
+			if good == nil && fc.refusal != nil {
+				for i := range fc.cases {
+					if fc.cases[i].refusal == fc.refusal.text && mcColumnMatches(fc.cases[i].column, col) == 1 {
+						good = &fc.cases[i]
+						break
+					}
+				}
+			}
+			if good == nil {
+				good = fc.verify
+			}
 			if good == nil {
 				for _, ic := range fc.cases {
 					if strings.Contains(ic.refusal, "has no kernel on this library's column") {
@@ -851,6 +879,27 @@ func TestFunctionConformance(t *testing.T) {
 				}
 				bad = append(bad, With(fc.refusal.param, fc.refusal.value))
 				_, err := fc.fn.call(arrays, bad)
+				if good == nil && err != nil {
+					// no values reach the function's other arguments, so one that requires some is refused for them
+					// first (the core's order: keys, then missing, then each param), and a function this column does
+					// not run answers its column refusal first: that stated refusal is LEFT with the core's words, and
+					// fails unless the function is listed (refusalsLeftOK; cpp/tests/conformance.cpp's rule)
+					got := err.Error()
+					if e, ok := err.(*Error); ok {
+						got = e.Text
+					}
+					missing := strings.Contains(got, "() missing ") && strings.Contains(got, " required ")
+					otherColumn := strings.Contains(got, "has no kernel on this library's column")
+					if (missing || otherColumn) && got != fc.refusal.text {
+						fmt.Printf("LEFT: %s: its stated refusal needs values no succeeding case gives (%s)\n", fc.path,
+							got)
+						if !otherColumn && !refusalsLeftOK[fc.path] {
+							t.Errorf("%s: its stated refusal was LEFT, and it is not one of the functions stated to "+
+								"have no values that reach it (refusalsLeftOK)", fc.path)
+						}
+						return
+					}
+				}
 				expectRefusal(t, err, fc.refusal.text)
 			}
 		})
@@ -891,31 +940,31 @@ func replayFunctionCase(t *testing.T, fc functionCase, ic functionInlineCase) {
 				t.Errorf("%s %s: shape %v, expected %v (%s)", fc.path, x.name, o.Array.Shape(), x.shape, ic.source)
 			}
 		}
-		if x.hasContains {
-			// lane mrun2-g1 (function_smoke.c, lane cases2): a TEXT field holding the substring, its values' NULs read
-			// as newlines (every value, each followed by one)
-			joined, text := "", found && !o.Absent
-			switch a := o.Array.(type) {
-			case Labels:
-				for _, s := range a {
+		if x.hasContains || x.hasText {
+			// a TEXT field read by the member runner's one reader, outputField, as the C runner reads a RESULT field (a
+			// dotted name walks the nested value: resample's resampled.0; a rank-0 TEXT, numeric_mode's value or
+			// solve_qp's status, is a TextValue): was o.Get(name) with Labels alone for an exact text ("no TEXT field")
+			f, ok := outputField(out, x.name)
+			text := ok && f.isText
+			var values []string
+			if text {
+				values = textValues(f.text)
+			}
+			if x.hasContains {
+				// lane mrun2-g1 (function_smoke.c, lane cases2): a TEXT field holding the substring, its values' NULs
+				// read as newlines (every value, each followed by one)
+				joined := ""
+				for _, s := range values {
 					joined += s + "\n"
 				}
-			case TextValue:
-				joined = string(a) + "\n"
-			default:
-				text = false
-			}
-			if !text || !strings.Contains(joined, x.contains) {
-				t.Errorf("%s %s: no TEXT field holding %q (%s): %.600s", fc.path, x.name, x.contains, ic.source, joined)
-			}
-			continue
-		}
-		if x.hasText {
-			// an exact TEXT, compared with the field's first value (function_smoke.c: up to the first NUL)
-			labels, ok := o.Array.(Labels)
-			if !found || !ok {
+				if !text || !strings.Contains(joined, x.contains) {
+					t.Errorf("%s %s: no TEXT field holding %q (%s): %.600s", fc.path, x.name, x.contains, ic.source,
+						joined)
+				}
+			} else if !text {
+				// an exact TEXT, compared with the field's first value (function_smoke.c: up to the first NUL)
 				t.Errorf("%s %s: no TEXT field (%s)", fc.path, x.name, ic.source)
-			} else if first := firstLabel(labels); first != x.text {
+			} else if first := firstLabel(values); first != x.text {
 				t.Errorf("%s %s: text\n  got:  %s\n  want: %s\n  (%s)", fc.path, x.name, first, x.text, ic.source)
 			}
 			continue
@@ -961,7 +1010,7 @@ func replayFunctionCase(t *testing.T, fc functionCase, ic functionInlineCase) {
 }
 
 // firstLabel is a TEXT field's first value ("" when it holds none).
-func firstLabel(l Labels) string {
+func firstLabel(l []string) string {
 	if len(l) == 0 {
 		return ""
 	}
@@ -997,6 +1046,18 @@ func outputFloats(t *testing.T, o Outputs, name string) ([]float64, bool) {
 	f, ok := outputField(o, name)
 	if !ok || f.none {
 		return nil, false
+	}
+	if f.dtype == BF16 {
+		// a BF16 element as its raw 16 bits: a function case states them so, as function_smoke.c and
+		// cpp/tests/conformance.cpp compare them (the member runner reads a BF16 element as its value, as the C member
+		// runner's mc_double; was that value here since bf16Floats was folded onto outputField: linalg.to_bf16 and
+		// lowbit.BF16Weight 'bits[0] = 1, expected 16256')
+		words := decodeAs[BFloat16](f.raw)
+		bits := make([]float64, len(words))
+		for i, w := range words { // small-loop(one output's elements, in a test)
+			bits[i] = float64(w)
+		}
+		return bits, true
 	}
 	return f.values, true
 }

@@ -274,11 +274,11 @@ func (o Outputs) State(name string) (Estimator, error) {
 	if !ok || out.Array == nil {
 		return nil, nil
 	}
-	w, ok := out.Array.(*Matrix[int64])
-	if !ok || len(w.Data) != 2 {
+	w, ok := int64Words(out.Array)
+	if !ok || len(w) != 2 {
 		return nil, newError("RuntimeError", fmt.Sprintf("mojolearn: output %s holds no (family, handle) pair", name))
 	}
-	sm, err := wrapClass(C.int64_t(w.Data[0]), C.int64_t(w.Data[1]))
+	sm, err := wrapClass(C.int64_t(w[0]), C.int64_t(w[1]))
 	if err != nil {
 		return nil, err
 	}

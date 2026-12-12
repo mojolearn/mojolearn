@@ -474,13 +474,15 @@ struct FunctionCase {
 /// verify values and same-words refused cases reach 8 of them. A function this column does not run is LEFT by its
 /// column refusal (parallel_classical's 3 on a CPU library); any other LEFT one must be of this list, else the run
 /// fails: tokenizer_for and diffusion_pseudotime (their verify values make an estimator state), read_pairs,
-/// verify_compare and verify_challenge (they read files), single_cell_plan (no case). As the C++ runner's list.
-const SCHEMA_REFUSALS_LEFT_OK: [&str; 6] = [
+/// verify_compare and verify_challenge (they read files), exporters.onnx.write (it writes a file; the record has no
+/// case and verify_none), single_cell_plan (no case). As the C++ runner's list.
+const SCHEMA_REFUSALS_LEFT_OK: [&str; 7] = [
     "lm_corpus.tokenizer_for",
     "manifold.diffusion_pseudotime",
     "adapters.medimage.read_pairs",
     "verify_compare",
     "verify_challenge",
+    "exporters.onnx.write",
     "adapters.single_cell.single_cell_plan",
 ];
 static SCHEMA_REFUSALS_LEFT: AtomicUsize = AtomicUsize::new(0);
@@ -1017,9 +1019,23 @@ fn fit_by_form(case: &Case, est: &mut Estimator, options: &Options<'_>) -> Resul
     }
     let options = case.fit_keywords.iter().fold(options.clone(), |o, (k, v)| o.keyword(k, value(v)));
     let options = &options;
-    match case.fit_form.as_str() {
+    // the fit's inputs as the core describes them (cpp/tests/conformance.cpp `fit_case`, capi_smoke.c): a fit taking
+    // no X is y only whatever the record's form (a forecaster's series, a model whose arrays are its constructor's:
+    // was given X, "exogenous regressors are not implemented", "fit() takes no data"), and an X of rank 3 is the
+    // fixture's rows x cols as n x cols x 1 (was the matrix: "X must be 3-D", "X must have at least 3 dimensions")
+    let inputs = est.method_info("fit")?.inputs();
+    let form = match case.fit_form.as_str() {
+        f if inputs & mojolearn_sys::MOJOLEARN_INPUT_X == 0 && f != "y_column" && f != "y_pairs" => "y_only",
+        f => f,
+    };
+    match form {
         "y_only" => {
-            let y = y_of(est, fx)?;
+            // targets of a y-only fit are one row of the fixture's targets (capi_smoke.c's form: a series of n
+            // observations; was a vector, n observations of one row read as "n_obs=1")
+            let y = match y_of(est, fx)? {
+                Some(Target::Numeric(_)) => Some(Target::from(MatrixView::new(&fx.y, 1, fx.rows)?)),
+                other => other,
+            };
             est.fit_without_x(y, options)
         }
         "label_counts" => {
@@ -1035,9 +1051,25 @@ fn fit_by_form(case: &Case, est: &mut Estimator, options: &Options<'_>) -> Resul
         }
         _ => {
             let y = y_of(est, fx)?;
-            est.fit(x_of(fx), y, options)
+            if inputs & mojolearn_sys::MOJOLEARN_INPUT_X3 != 0 {
+                est.fit(mojolearn::View::sequences(&fx.x, fx.rows, fx.cols, 1)?, y, options)
+            } else {
+                est.fit(x_of(fx), y, options)
+            }
         }
     }
+}
+
+/// Whether the case's fit takes a matrix X (its form xy and its X of rank 2): the numeric and text labels and the
+/// target axis are replayed only then (they fit and predict a matrix X), as cpp/tests/conformance.cpp's `xy`.
+fn fits_matrix_x(case: &Case) -> bool {
+    let inputs = match Estimator::new(&case.estimator, &params(case, None)).and_then(|m| m.method_info("fit")) {
+        Ok(fit) => fit.inputs(),
+        Err(_) => return true, // (the labels case reports the construction's refusal itself)
+    };
+    !matches!(case.fit_form.as_str(), "y_only" | "label_counts" | "y_column" | "y_pairs")
+        && inputs & mojolearn_sys::MOJOLEARN_INPUT_X != 0
+        && inputs & mojolearn_sys::MOJOLEARN_INPUT_X3 == 0
 }
 
 /// The refusal's text must be the case's text EXACTLY: the adapter passes the core's whole text through, so any
@@ -1174,6 +1206,12 @@ fn the_abi_6_cases_unknown_fit_keyword_numeric_labels_target_axis() {
         let got = Estimator::new(est, &params(case, None))
             .and_then(|mut model| fit_by_form(case, &mut model, &Options::new().keyword("bogus", true)));
         expect_refused(failures, &format!("{est} fit(bogus=True)"), got, &case.unknown_keyword);
+        if (case.labels || case.targets > 0) && !fits_matrix_x(case) {
+            // (the C++ runner's note: GRU / LSTM / RNN classifiers take X of rank 3; was fitted on the matrix: "X
+            // must be 3-D")
+            println!("LEFT: {est}: its labels / target-axis cases fit and predict a matrix X, which its fit form (y only, label counts, or X of rank 3) does not take");
+            return;
+        }
         if case.labels {
             if let Err(e) = labels_case(case, fx) {
                 failures.push(format!("{est}: numeric labels: {e}"));
@@ -1525,6 +1563,16 @@ fn same_bits(a: &Outputs, b: &Outputs) -> bool {
     a.len() == b.len() && a.iter().zip(b.iter()).all(|((na, oa), (nb, ob))| na == nb && same_output(oa, ob))
 }
 
+/// Two calls of function `path`: the same bits (same_bits), save its state-handle outputs (registry::
+/// STATE_HANDLE_OUTPUTS, the manifest's handle_family), which the dynamic call answers as a plain word, a NEW state
+/// each call: present in both is the same answer (was compared: lm_corpus.prepare's corpus, compute_propensity_score's
+/// p_model "the same call twice gave ...").
+fn same_answer(path: &str, a: &Outputs, b: &Outputs) -> bool {
+    let handle = |n: &str| registry::STATE_HANDLE_OUTPUTS.iter().any(|&(p, o)| p == path && o == n);
+    a.len() == b.len()
+        && a.iter().zip(b.iter()).all(|((na, oa), (nb, ob))| na == nb && (handle(na) || same_output(oa, ob)))
+}
+
 /// One output of two equal calls, bit for bit. Audit r8-cpp-rust: a nested List / Tuple / Map, a Bool, a None, a
 /// Sparse, a Given and a States output fell to "different" (round 8's one "same call twice" line was lm_corpus.prepare,
 /// whose TokenizedCorpus is a NEW state each call). NEW states are distinct objects by design, as Python's two calls
@@ -1712,7 +1760,7 @@ fn every_served_function_replays_its_cases_refusals_and_unknown_keyword() {
             }
             if f.twice {
                 match call_case(&f.path, Some(case), None) {
-                    Ok(again) if same_bits(&again, &out) => {}
+                    Ok(again) if same_answer(&f.path, &again, &out) => {}
                     other => failures.push(format!("{what}: the same call twice gave {other:?}")),
                 }
             }

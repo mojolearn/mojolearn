@@ -469,21 +469,18 @@ void text_labels() {
           std::memcmp(numbers_after.data(), numbers_before.data(),
                       static_cast<std::size_t>(numbers_before.size()) * sizeof(double)) == 0);
 
-    // a refused refit (a NaN in X: the forests' admission, capi/mojolearn_core.h "ADMISSION") changes nothing of the
-    // model's view of its labels. Nothing is predicted after it: Python leaves a forest UNFITTED after a refused refit
-    // (bindings/mojolearn/tests/test_forest_protocol.py:106-118), which the core's state need not match yet (SHARED
-    // NEED of audit-a3-cpp), so no test here pins either answer.
+    // a refused refit (a NaN in X: the forests' admission, capi/mojolearn_core.h "ADMISSION") leaves the forest
+    // UNFITTED, as Python does (the old package's test_failed_refit_cannot_reuse_old_model, test_forest_protocol.py:
+    // 106-118 at 216b2387dc: not __sklearn_is_fitted__ after the refused fit), which the core now matches: it has no
+    // classes_ to answer (was expected to keep the first fit's {"B", "a", "b"}, the stale half of this check; the
+    // 2026-12-12 run's one runtime failure)
     std::vector<float> holed(kX);
     holed[0] = std::numeric_limits<float>::quiet_NaN();
-    // KNOWN FAILING UNTIL THE CORE IS FIXED (audit-a3-cpp SHARED NEED 1): every refusal of the core carries its Python
-    // class word by rule, and Python raises this one as ValueError (bindings/mojolearn/tests/test_trees_nonfinite_
-    // refusals.py:54-64); the core's text (core/admitted_rows_plan.mojo:36) has none, so an adapter cannot map it to
-    // its exception type. Round two's lane dropped the class word from this expectation to match the defect; the test
-    // keeps Python's form.
+    // every refusal of the core carries its Python class word by rule, and Python raises this one as ValueError
+    // (test_trees_nonfinite_refusals.py:54-64 of the old package); the core's text carries it (the 2026-12-12 run)
     check::expect_error(__LINE__, [&] { rf.fit(Input(holed.data(), kRows, kCols), three); },
-                        "ValueError: Input X contains NaN or infinity (RandomForestClassifier).",
-                        "a refused refit [KNOWN FAILING: core/admitted_rows_plan.mojo:36 has no class word]");
-    CHECK(rf.classes_text() == (std::vector<std::string>{"B", "a", "b"}));
+                        "ValueError: Input X contains NaN or infinity (RandomForestClassifier).", "a refused refit");
+    CHECK(rf.classes_text().empty());
 }
 
 void output_sizes() {
