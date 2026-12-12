@@ -2721,7 +2721,7 @@ _F_sparse_encode = _Function('sparse_encode', {'gram': 'array|None', 'cov': 'arr
 _FD_F_sparse_encode = (None, None, 'lasso_lars', None, None, True, 1000, None, True, 0, False, None, None)
 
 
-def sparse_encode(X, dictionary, *, gram=_FD_F_sparse_encode[0], cov=_FD_F_sparse_encode[1], algorithm=_FD_F_sparse_encode[2], n_nonzero_coefs=_FD_F_sparse_encode[3], alpha=_FD_F_sparse_encode[4], copy_cov=_FD_F_sparse_encode[5], init=None, max_iter=_FD_F_sparse_encode[6], n_jobs=_FD_F_sparse_encode[7], check_input=_FD_F_sparse_encode[8], verbose=_FD_F_sparse_encode[9], positive=_FD_F_sparse_encode[10], numeric_mode=_FD_F_sparse_encode[11], device=_FD_F_sparse_encode[12], **_ignored):
+def sparse_encode(X, dictionary, *, gram=_FD_F_sparse_encode[0], cov=_FD_F_sparse_encode[1], algorithm=_FD_F_sparse_encode[2], n_nonzero_coefs=_FD_F_sparse_encode[3], alpha=_FD_F_sparse_encode[4], copy_cov=_FD_F_sparse_encode[5], init=None, max_iter=_FD_F_sparse_encode[6], n_jobs=_FD_F_sparse_encode[7], check_input=_FD_F_sparse_encode[8], verbose=_FD_F_sparse_encode[9], positive=_FD_F_sparse_encode[10], numeric_mode=_FD_F_sparse_encode[11], device=_FD_F_sparse_encode[12]):
     """Sparse-code each row of X against a fixed dictionary (scikit-learn's sparse_encode): 'lasso_lars' and 'lasso_cd'
     solve the same Lasso problem by coordinate descent; 'lars', 'omp' and 'threshold' as scikit-learn. The six other
     scikit-learn keywords are accepted and ignored.

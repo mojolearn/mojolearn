@@ -1539,8 +1539,12 @@ def method_lines(e, m):
     is_fit = m["op"] in ("FIT", "PARTIAL_FIT")
     takes_y = "y" in names and m["op"] in Y_OPS
     takes_w = "sample_weight" in names and (is_fit or m["op"] == "SCORE")
-    given = ("_given(_D%s, (%s%s), _K%s)" % (slot, ", ".join(p["name"] for p in kw), "," if len(kw) == 1 else "",
-                                             slot)) if kw else "None"
+    # (w5-python: a **name param is a NEW dict at every call, never its default object None: given empty it is not
+    # given (`name or None`), else every KernelPCA.fit_transform(X) sent params={} and was refused "unexpected keyword
+    # argument 'params'"; one truth test per call of such a method)
+    given = ("_given(_D%s, (%s%s), _K%s)" % (slot, ", ".join(("(%s or None)" % p["name"]) if p["name"] == var_kw
+                                                             else p["name"] for p in kw),
+                                             "," if len(kw) == 1 else "", slot)) if kw else "None"
     if fit_keyword_arrays(m):
         given = "_with_arrays(%s, (%s,))" % (given, ", ".join("(%r, %s)" % (a, a) for a in fit_keyword_arrays(m)))
     if dict_kw:
@@ -2352,7 +2356,7 @@ def _class_body(e):
         it = m.get("iterated")
         if isinstance(it, dict) and it.get("window") and id(m) not in renamed:
             renamed[id(m)] = "_%s_all" % def_name(m)
-            iterated.append((def_name(m), it["window"], it["total"], int(it["chunk"])))
+            iterated.append((def_name(m), it["window"], int(it["chunk"])))
     # genfix3 G3-2: a method Python exposes as a READ-ONLY PROPERTY of its name (manifest "python_property": true,
     # Sequential.layers): the method's def private, the property calls it (no callable method of that name)
     read_props = []
@@ -2380,19 +2384,23 @@ def _class_body(e):
         out += ["", "    @property", "    def %s(self):" % pname,
                 '        """Python\'s tuple of the items (one per index below %s)."""' % count,
                 "        return tuple(self._read_result(%r))" % pname.encode("utf-8")]
-    for pname, window, total, chunk in iterated:
-        # audit doors-meta H: Python's lazy form, generated: the count once, then one window call per `chunk` splits
+    for pname, window, chunk in iterated:
+        # audit doors-meta H: Python's lazy form, generated: one window call per `chunk` splits, until a window comes
+        # back short (the core cuts the last one). w5-python: the count call first (get_n_splits) is deleted: it
+        # answered split's refusals in get_n_splits' words ("'<' not supported ..." for scikit-learn's "'<=' ...") and
+        # cost one more core call; the first window refuses in split's words, at the first next() as Python's does
         out += ["", "    def %s(self, *args, **kwargs):" % pname,
                 '        """Python\'s %s, lazily: generator of (train, test), %d splits read from the core at a time '
                 '(%s)."""' % (pname, chunk, window),
-                "        count = self.%s(*args, **kwargs)" % total,
-                "        total = int(count[0]) if hasattr(count, '__len__') else int(count)",
                 "        X = args[0] if args else kwargs.get('X')",
                 "",
                 "        def windows():",
                 "            start = 0",
-                "            while start < total:",
-                "                yield from self.%s(X, start=start, count=%d)" % (window, chunk),
+                "            while True:",
+                "                window = self.%s(X, start=start, count=%d)" % (window, chunk),
+                "                yield from window",
+                "                if len(window) < %d:" % chunk,
+                "                    return",
                 "                start += %d" % chunk,
                 "        return windows()"]
     for pname, private in read_props:
@@ -3032,8 +3040,8 @@ def function_lines(f, def_name=None):
             kw_pre.append("    %s, _shard_counts = _shards_flat(%s, %r, %r)" % (
                 a["name"], a["name"], ps["shards_text"], ps["tensors_text"]))
             values = [(n, "_shard_counts", "None") if n == hidden_p else (n, expr, dflt) for n, expr, dflt in values]
-    if f.get("python_kwargs_ignored") and not any(s.startswith("**") for s in args):
-        args = list(args) + ["**_ignored"]  # lane wiring-core (G02 W11): Python's ignored **kwargs, sent nowhere
+    # (w5-python: deleted "python_kwargs_ignored", `**_ignored`: an unknown keyword was silently swallowed; it is refused
+    # as Python refuses it, the function cases' "unknown_keyword")
     unknown = bool(f.get("core_unknown")) and not any(s.startswith("**") for s in args)
     if unknown:
         # lane owed-py (the manifest's "core_unknown": clip_grad_norm_, cross_entropy): the core refuses an unknown

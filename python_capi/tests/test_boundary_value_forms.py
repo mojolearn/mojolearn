@@ -412,11 +412,15 @@ def test_label_encoder_reads_a_mixed_list_as_numpys_text(y, want):
     assert _values(np.asarray(enc.classes_)) == want
 
 
-@pytest.mark.parametrize("y, named", [(np.array([1, "a"], dtype=object), "int"),
-                                      (np.array(["a", 2.5], dtype=object), "float"),
-                                      ([None, 1], "NoneType"), (["a", None], "NoneType")])
-def test_label_encoder_refuses_mixed_objects_in_the_cores_words(y, named):
-    with pytest.raises(TypeError, match="'<' not supported between instances of '%s' and 'str'" % named):
+# (w5-python: [None, 1] holds no str, so no comparison with a str is made: the core names the kinds it holds, as
+# scikit-learn's encoders do ("uniformly strings or numbers. Got ['NoneType', 'int']"); was expected to name a str)
+@pytest.mark.parametrize("y, words", [
+    (np.array([1, "a"], dtype=object), "'<' not supported between instances of 'int' and 'str'"),
+    (np.array(["a", 2.5], dtype=object), "'<' not supported between instances of 'float' and 'str'"),
+    ([None, 1], "text labels hold no str: every value is 'NoneType', 'int'"),
+    (["a", None], "'<' not supported between instances of 'NoneType' and 'str'")])
+def test_label_encoder_refuses_mixed_objects_in_the_cores_words(y, words):
+    with pytest.raises(TypeError, match=words):
         ml.LabelEncoder().fit(y)
 
 

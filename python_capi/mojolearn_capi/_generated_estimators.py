@@ -18932,7 +18932,7 @@ class TokenBatches(_Estimator):
         return self._named(_M_TokenBatches_describe, None, None, None, None)
 
     def data_schedule(self, **extra):
-        return self._named(_M_TokenBatches_data_schedule, None, None, None, _given(_D_M_TokenBatches_data_schedule, (extra,), _K_M_TokenBatches_data_schedule))
+        return self._named(_M_TokenBatches_data_schedule, None, None, None, _given(_D_M_TokenBatches_data_schedule, ((extra or None),), _K_M_TokenBatches_data_schedule))
 
     vocabulary = _TextAttribute('vocabulary', 'json', 'The vocabulary identity record (schema, sha256, n_vocab).')
     batch = _LiveAttribute('batch', _Attribute('batch', 0, 3, 'Rows per batch.'))
@@ -31673,14 +31673,15 @@ class LeavePOut(_Estimator):
 
     def split(self, *args, **kwargs):
         """Python's split, lazily: generator of (train, test), 4096 splits read from the core at a time (split_window)."""
-        count = self.get_n_splits(*args, **kwargs)
-        total = int(count[0]) if hasattr(count, '__len__') else int(count)
         X = args[0] if args else kwargs.get('X')
 
         def windows():
             start = 0
-            while start < total:
-                yield from self.split_window(X, start=start, count=4096)
+            while True:
+                window = self.split_window(X, start=start, count=4096)
+                yield from window
+                if len(window) < 4096:
+                    return
                 start += 4096
         return windows()
 _set_docs(LeavePOut, (('_split_all', (9020, 1, 50, 51, 52, 53, 468, 469, 8992, 9001, 1, 56, 57, 8994, 8995), 8), ('split_window', (9021, 1, 50, 51, 52, 53, 7931, 9022, 9023, 9024, 1, 56, 57, 8994, 8995), 8), ('get_n_splits', (8996, 1, 50, 51, 52, 53, 468, 469, 8992, 9001, 1, 56, 57, 8998), 8),), _doc)
@@ -35616,7 +35617,7 @@ class KernelPCA(_Estimator):
         return self._fit(_M_KernelPCA_fit, X, None, None, None)
 
     def fit_transform(self, X, y=None, **params):
-        return self._fit(_M_KernelPCA_fit_transform, X, None, None, _given(_D_M_KernelPCA_fit_transform, (params,), _K_M_KernelPCA_fit_transform))
+        return self._fit(_M_KernelPCA_fit_transform, X, None, None, _given(_D_M_KernelPCA_fit_transform, ((params or None),), _K_M_KernelPCA_fit_transform))
 
     def transform(self, X):
         return self._apply(_M_KernelPCA_transform, X, None, None, None)

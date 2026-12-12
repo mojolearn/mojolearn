@@ -836,20 +836,23 @@ def case_array(a):
     return arr.reshape(a["rows"], a["cols"]) if a.get("cols", 0) else arr
 
 
-def case_arrays(case, path):
-    """The case's arrays as the function's arguments: a key given once its array; a key REPEATED, the items of an
-    ARRAY LIST in order (a list); "<list>.<name>" an item of a named ARRAY LIST (a dict {name: array})."""
+def case_arrays(case, path, read=None):
+    """The case's arrays as the function's arguments (`read` makes each, `case_array` by default): a key given once its
+    array; a key REPEATED, the items of an ARRAY LIST in order (a list); "<list>.<name>" an item of a named ARRAY LIST
+    or of a "per_key" dict (a dict {name: array}). A "per_key" array given under its own key is that one array, as the
+    C passes it (w5-python: bayes.rhat's data was sent as a list of one array, "got shape (1, 2, ...)")."""
+    read = read or case_array
     lists = slot_of(path).lists
     out = {}
-    for a in case.get("arrays", []):
+    for a in case.get("arrays") or ():
         key = a["key"]
         head, dot, name = key.partition(".")
-        if dot and lists.get(head) == "named":
-            out.setdefault(head, {})[name] = case_array(a)
-        elif lists.get(key) is not None:
-            out.setdefault(key, []).append(case_array(a))
+        if dot and lists.get(head) in ("named", "per_key"):
+            out.setdefault(head, {})[name] = read(a)
+        elif lists.get(key) not in (None, "per_key"):
+            out.setdefault(key, []).append(read(a))
         else:
-            out[key] = case_array(a)
+            out[key] = read(a)
     return out
 
 
@@ -862,7 +865,10 @@ def python_function_args(path, kwargs):
     for whole, (lo, hi) in (f.get("python_pair") or {}).items():
         if lo in kwargs or hi in kwargs:
             kwargs[whole] = (kwargs.pop(lo, None), kwargs.pop(hi, None))
-    shards = f.get("python_shards")
+    # (w5-python: the manifest states "python_shards" on its list array, ordered_sum_gradients' parts; was read at the
+    # function's top only, so shard_tensors reached Python's def: "unexpected keyword argument 'shard_tensors'")
+    shards = f.get("python_shards") or next(
+        (a["python_shards"] for a in f.get("arrays", ()) if a.get("python_shards")), None)
     if shards and shards.get("counts") in kwargs:
         counts = [int(c) for c in np.ravel(np.asarray(kwargs.pop(shards["counts"]))).tolist()]
         listed = next((a["name"] for a in f.get("arrays", ()) if a.get("list") and a["name"] in kwargs), None)
@@ -873,6 +879,12 @@ def python_function_args(path, kwargs):
                 cut.append(list(flat[start:start + c]))
                 start += c
             kwargs[listed] = cut
+    kw_to = f.get("python_kwargs_to")
+    if kw_to and hasattr(kwargs.get(kw_to["param"]), "get_params"):
+        # (w5-python: the C's state param that Python spells as its class's keywords, rank_genes_groups' estimator ->
+        # Scanpy's **kwds: the state's own parameters as those keywords; was passed as estimator= and refused by
+        # LogisticRegression's constructor, "unexpected keyword argument 'estimator'")
+        kwargs.update(kwargs.pop(kw_to["param"]).get_params(deep=False))
     tuples = {}
     for a in f.get("arrays", ()):  # driver-loop: over the function's arrays (a few)
         pt = a.get("python_tuple")
@@ -892,7 +904,9 @@ def parts_left(path, fn, kwargs):
         taken = set(inspect.signature(fn).parameters)
     except (TypeError, ValueError):
         return None
-    for a in f.get("arrays", ()):
+    # (w5-python: a param too, digest's structure, "adapter_filled": "value"; was the arrays only, so digest(structure=..)
+    # was called and refused "unexpected keyword argument 'structure'")
+    for a in tuple(f.get("arrays", ())) + tuple(f.get("params", ())):
         whole = a.get("part_of") or a.get("adapter_filled")
         if whole and a["name"] in kwargs and a["name"] not in taken:
             return "the case gives %s, a part of the value %s Python takes whole" % (a["name"], whole)
@@ -1115,6 +1129,8 @@ def by_name(path, out, wanted=()):
     # shape ())
     if isinstance(out, rt._ResultObject):
         return _result_object_fields(out)
+    if isinstance(out, rt._Record):
+        return _record_fields(slot, out)
     if isinstance(out, types.SimpleNamespace):
         return dict(vars(out))
     # w2-python: the outputs Python ANSWERS (the runtime's `_function_call_body` drop): the sizes outputs the core cut
@@ -1127,9 +1143,16 @@ def by_name(path, out, wanted=()):
         # (a "python_zip" answer, default_folds' [(train, test), ...], supported_ops' [(op, subset), ...]: each zipped
         # output its items in order, as the C reads "<output>.<j>")
         cols = list(zip(*out)) if out else [()] * len(zipped)
-        return _with_words(slot, {n: list(c) for n, c in zip(zipped, cols)}, wanted)
-    if len(answered) == 1 and len(names) > 1 and not (isinstance(out, tuple) and hasattr(out, "_fields")
-                                                      and set(out._fields) & set(names)):
+        fields = {n: list(c) for n, c in zip(zipped, cols)}
+        # (w5-python: the answer holds the zipped outputs only, so another output the case reads is the one thing the
+        # list states besides them, its length: supported_ops' count, "the number of pairs (Python's list length)")
+        fields.update((n, len(out)) for n in wanted if n in names and n not in fields)
+        return _with_words(slot, fields, wanted)
+    record = isinstance(out, tuple) and hasattr(out, "_fields")
+    # (w5-python: a ONE-output function's answer is that output whatever its form, by its name: shared_neighbors_graph's
+    # SparseOutput (was read by its fields, so graph.indptr found "graph" = its data), numeric_profile_measured's {}
+    # (was the dict of outputs itself, so "returns no output value"), a tuple (was zipped: its item 0 the output)
+    if len(answered) == 1 and not (record and set(out._fields) & set(names)):
         return _with_words(slot, {answered[0]: out}, wanted)
     if isinstance(out, tuple) and hasattr(out, "_fields"):
         # a named tuple (a tuple-bunch's other outputs are its attributes too: scipy's KstestResult)
@@ -1174,6 +1197,19 @@ def by_name(path, out, wanted=()):
     return {names[0]: out} if names else {"": out}
 
 
+def _record_fields(slot, rec):
+    """A result class's answer (`rt._Record`) as {output name: value}: its own fields, and each part's (osqp's
+    results.info) fields under the outputs they hold, by the class spec's mapping (w5-python: solve_qp's status_val is
+    info.status_val; was the record's top fields only, "no output status_val (answers digest_, info, ...)")."""
+    fields = dict(rec)
+    spec = slot.result_class or ("", None, ())
+    for attribute, _part, mapping in spec[2]:
+        part = rec.get(attribute)
+        if part is not None:
+            fields.update((output, part.get(py)) for py, output in mapping)
+    return fields
+
+
 def _answered_names(slot):
     """The outputs a function's Python answer holds, in order: its outputs less the sizes outputs the core cuts another
     by and the result words (the runtime's `_function_call_body` drop: `sizes_outputs`, forms' "result_word")."""
@@ -1206,6 +1242,10 @@ def test_function_cases(entry):
         pytest.skip("the function's lane owes an inline case (capi/tests/conformance.cases)")
     left = []
     for case in entry["cases"]:
+        if not _member_column_matches(case.get("column")):
+            # (w5-python: a case of another column, function_gpu_cases_*'s "gpu_fast_cuda_hip", runs on that column only,
+            # as function_cases_load.h `fcl_column`; was run on every column: linalg.matmul's float64 GEMM on the CPU)
+            continue
         why = case_left(case)
         if why:
             # lane FIX-TEMPLATES: a case this runner cannot pass is LEFT with its reason (the R runner's rule: the
@@ -1236,6 +1276,14 @@ def test_function_cases(entry):
                 # it (the core's RESULT notice, x_decomp/fn_entry.mojo `_singular_notice`): a nonzero diagonal number
                 # i is the RuntimeWarning "Diagonal number i is exactly zero. Singular matrix.", 0 is no such warning
                 # (was LEFT, so the expectation could never fail)
+                if expect["name"] == "warning":
+                    # (w5-python: a metric's "warning" word, d2_*_score's bit 1 "fewer than two samples", is the call's
+                    # notice raised as Python's warning (UndefinedMetricWarning, a UserWarning): nonzero is a warning
+                    # caught, 0 none. Was read as solve's RuntimeWarning text, so it could never pass)
+                    texts = [str(w.message) for w in caught]
+                    for i in expect.get("values") or [0]:
+                        assert bool(int(i)) == bool(texts), (path, expect["name"], case.get("source"), int(i), texts)
+                    continue
                 texts = [str(w.message) for w in caught if issubclass(w.category, RuntimeWarning)]
                 for i in expect.get("values") or [0]:
                     said = "Diagonal number %d is exactly zero. Singular matrix." % int(i)
@@ -1321,6 +1369,11 @@ def test_function_cases(entry):
         unknown = entry["unknown_keyword"]
         if held != entry["function"]:
             unknown = unknown.replace(entry["function"] + "(", held + "(", 1)
+        kw_to = (_api()["functions"].get(held) or {}).get("python_kwargs_to")
+        if kw_to:
+            # (w5-python: Python's **kwds of such a def are its target class's keywords (Scanpy's rank_genes_groups
+            # **kwds, LogisticRegression's), so an unknown one is refused by that class's constructor in Python's words)
+            unknown = "TypeError: %s.__init__() got an unexpected keyword argument 'bogus'" % kw_to["class"]
         refuses(lambda: call_function(fn, held, kwargs), unknown)
     if left:
         pytest.skip("LEFT: " + "; ".join(left))
@@ -1781,7 +1834,10 @@ class _MemberCase:
             else:
                 raise _Broken("array %s: its fill could not be read (rule %r)" % (a["key"], rule))
             doubles.append(v)
-            words.append(w if w is not None else int(v))  # C's (int64_t)v: truncation toward zero
+            if not real:
+                # C's (int64_t)v: truncation toward zero. (w5-python: an integer dtype's only: a float fill's "nan" /
+                # "inf" has no int, "cannot convert float NaN to integer" refused every float case holding one)
+                words.append(w if w is not None else int(v))
         if real:
             return np.asarray(doubles, dtype=np.float64).astype(_ARRAY_DTYPES[dtype])
         ints = np.asarray(words, dtype=np.int64)
@@ -2297,6 +2353,13 @@ class _MemberCase:
             # a variadic block array (Program.run(*arrays)) given once is still its list
             if a.get("variadic") and a["name"] in c_args and a["name"] not in repeated:
                 c_args[a["name"]] = [c_args[a["name"]]]
+        for spec in (m.get("python_ragged") or {}).values():
+            # (w5-python: a ragged input's LABEL-SET form, its values key given per sample with no counts, given ONCE is
+            # one sample's set, Python's list of one (MultiLabelBinarizer.transform([[4, 1]])); was the array itself,
+            # read as two samples of no shape)
+            values = spec.get("values")
+            if spec.get("counts") not in c_args and values in c_args and values not in repeated:
+                c_args[values] = [c_args[values]]
         classes = call.get("classes")
         # (audit fix-py-conf: only a COUNT of class codes, classes > 0. MOJOLEARN_CLASSES_GIVEN (-2: "y as the caller
         # holds it", member_cases_run.h passes it to mojolearn_member_fit as is) and MOJOLEARN_CLASSES_LABELS (-1) are
@@ -2329,7 +2392,13 @@ class _MemberCase:
         kwargs = _dict_argument(bound, kwargs)
         kwargs.update(absent_as_none(bound, kwargs, method_data(m)))
         star = next((a["name"] for a in m.get("arrays") or () if a.get("variadic")), None)
-        return _answer_fields(obj, call["name"], call_with_star(bound, kwargs, star))
+        returned = call_with_star(bound, kwargs, star)
+        if isinstance(returned, (types.GeneratorType, _LIST_ITERATOR)):
+            # (w5-python: Python's split answers an iterator of (train, test), lazily for LeavePOut, which refuses at its
+            # first next() as scikit-learn's generator does; the C's split answers every split at once, so the iterator
+            # is run here, its refusal the call's, its pairs read as "<k>.0" / "<k>.1" (py265: was the iterator object)
+            return _Fields((str(k), pair) for k, pair in enumerate(returned))
+        return _answer_fields(obj, call["name"], returned)
 
     def changes_state(self, call):
         """Whether `call` changes the state it is made on: set_params, or a method the manifest names a FIT / PARTIAL_FIT
@@ -2398,17 +2467,7 @@ class _MemberCase:
         fn = function_of(path)
         if fn is None:
             raise AttributeError("mojolearn_capi offers no function %s" % path)
-        kwargs = {}
-        lists = slot_of(path).lists
-        for a in call.get("arrays") or ():
-            key = a["key"]
-            head, dot, item = key.partition(".")
-            if dot and lists.get(head) == "named":
-                kwargs.setdefault(head, {})[item] = self.array(a)
-            elif lists.get(key) is not None:
-                kwargs.setdefault(key, []).append(self.array(a))
-            else:
-                kwargs[key] = self.array(a)
+        kwargs = case_arrays(call, path, self.array)  # (w5-python: the function cases' one rule; was a copy of it here)
         kwargs.update(self.values(call.get("values") or ()))
         # lane fix-py-conf: the Python function's form of the C arguments, absent required ones None (`function_kwargs`'
         # rules); a case giving the C parts of a value Python takes whole is SKIPPED with that reason
@@ -2418,10 +2477,9 @@ class _MemberCase:
             raise _Skipped(why)
         star = slot_of(path).star
         kwargs.update({k: v for k, v in absent_as_none(fn, kwargs, function_data(path)).items() if k != star})
-        # (w2-python: the call's expectation names, so an answer of the outputs present for these values is named by
-        # them, as the function cases name it: fn673's zpk (z, p, k) tuple, fn680's sos alone)
-        wanted = tuple(x["name"] for x in call.get("expect") or () if x.get("name"))
-        return _function_fields(path, call_function(fn, path, kwargs), wanted)
+        # (w2-python: the outputs the case reads of this call, so an answer of the outputs present for these values is
+        # named by them, as the function cases name it: fn673's zpk (z, p, k) tuple, fn680's sos alone)
+        return _function_fields(path, call_function(fn, path, kwargs), _wanted_outputs(self.r, call))
 
     def run_call(self, k, call):
         """mc_call: one call, then the refusal that applies here or else every expectation that applies."""
@@ -2660,7 +2718,7 @@ def _dict_argument(fn, kwargs):
         return kwargs
     # (only the call's ARRAYS: an unknown keyword a case gives as a value stays a keyword, refused as Python refuses it)
     loose = [k for k in kwargs if k not in params and isinstance(kwargs[k], np.ndarray)]
-    free =[n for n, p in params.items() if n not in kwargs and p.default is p.empty
+    free = [n for n, p in params.items() if n not in kwargs and p.default is p.empty
             and p.kind in (p.POSITIONAL_OR_KEYWORD, p.KEYWORD_ONLY)]
     if not loose or len(free) != 1:
         return kwargs
@@ -2669,13 +2727,37 @@ def _dict_argument(fn, kwargs):
     return out
 
 
+def _output_head(path):
+    """An output path's first name: "graph" of "graph.indptr", "path" of "path[0]"."""
+    return path.split(".", 1)[0].split("[", 1)[0]
+
+
+def _wanted_outputs(record, call):
+    """The outputs a member case reads of one function call: its expectations' "of" (a member expectation names its
+    output by "of", never "name": w5-python, the w2-python reading of "name" found none, so fn680's sos alone was named
+    b, qr's R named Q), and every later "<as>.<output>" reference to its answer ($b.sos)."""
+    heads = [_output_head(x.get("of") or "") for x in call.get("expect") or ()]
+    alias = call.get("as")
+    if alias:
+        prefix, stack = alias + ".", [record.get("calls") or ()]
+        while stack:  # driver-loop: over the case's JSON values
+            v = stack.pop()
+            if isinstance(v, dict):
+                stack.extend(v.values())
+            elif isinstance(v, list):
+                stack.extend(v)
+            elif isinstance(v, str) and v.startswith(prefix):
+                heads.append(_output_head(v[len(prefix):]))
+    return tuple(h for h in heads if h)
+
+
 def _function_fields(path, returned, wanted=()):
     """mc_function's answer (version 2): a function's Python return as {output name: value}, by the function's output
     names as the function cases read them (`by_name`): a result class (a dict of its fields) or a result object by
     its fields, a named tuple / tuple by position, one output by its name (else "")."""
     names = slot_of(path).out_names
     if isinstance(returned, rt._Record):
-        fields = _Fields(returned)
+        fields = _Fields(_record_fields(slot_of(path), returned))
     elif isinstance(returned, rt._ResultObject):
         fields = _Fields(_result_object_fields(returned))
     else:
@@ -2805,6 +2887,10 @@ def _slot_of_method(cls_name, method):
         if s.estimator == key and s.name == name:
             return s
     return None
+
+
+#: the iterator a splitter's split answers (the runtime's `iter(made)`, flat "iter")
+_LIST_ITERATOR = type(iter([]))
 
 
 def _answer_fields(obj, method, returned):

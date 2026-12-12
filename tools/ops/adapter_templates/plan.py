@@ -588,7 +588,6 @@ PYTHON_ONLY_KEYS = {
     "python_zip": "Python's list of tuples of the outputs' items",
     "undefined_returns": "Python returns the caller's own object when the core answers undefined (NaN); a typed "
                          "language returns the NaN",
-    "python_kwargs_ignored": "Python's **_ignored keywords",
     "python_dict_data": "Python's dict of arrays, one call per key",
     "python_bunch": "scipy's tuple-bunch result object",
     "python_class": "the estimator object Python answers for a JSON answer (others construct it from the fields)",

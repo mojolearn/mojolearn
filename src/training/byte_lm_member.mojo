@@ -1486,11 +1486,28 @@ def byte_lm_trainer_load_parameters(state: Int, call: _CallPtr) raises:
     if not c[].awaiting:
         raise Error(_given_once_text())
     var block = LmNamedBlock(call)
+    var dest = Int(c[].core.data.parameters.unsafe_ptr())
+    if len(block.keys) == 1 and block.keys[0] == "parameters":
+        # w5-python: the FLAT form, one array under the parameter's own name (python_capi `_delivered_block` of an
+        # array: {"parameters": its length}), the registry's n_total floats in registry order, as the C's NEW tail takes
+        # the same vector (`_new_trainer`); float32 or float64 cast once by the one admission cast. Was refused "named
+        # parameters must contain the exact configured tensor registry"
+        var total = c[].core.data.n_total
+        var item = 0
+        var kind = _cast_kind(block.dtypes[0] & MEMBER_DTYPE_MASK, item)
+        if kind != CAST_KIND_FLOAT or (total > 0 and block.data[0] == 0):
+            raise Error("TypeError: Byte-LM parameters must be a float32 buffer")
+        if _count(block.dims[0]) != total:
+            raise Error("ValueError: Byte-LM parameters has an unexpected shape")
+        var flat_dims: List[Int] = [total]
+        if not byte_lm_tensor_into(block.data[0], flat_dims, block.dtypes[0], item, kind, dest):
+            raise Error("ValueError: Byte-LM parameters must be finite float32")
+        c[].awaiting = False
+        return
     var names = c[].shape.names()
     var shapes = c[].shape.shapes()
     if len(block.keys) != len(names):
         raise Error("ValueError: Byte-LM named parameters must contain the exact configured tensor registry")
-    var dest = Int(c[].core.data.parameters.unsafe_ptr())
     var offset = 0
     for i in range(len(names)):  # driver-loop: admit each configured parameter tensor once (model structure)
         var j = _find(block.keys, names[i], i)

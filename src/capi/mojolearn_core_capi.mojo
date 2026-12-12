@@ -1043,6 +1043,7 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
             String("y") if (call.y.data != 0 and (call.y.dtype & MEMBER_LAYOUT_DEVICE) != 0) else String("sample_weight"))
         raise Error("TypeError: " + which + " is a device array (MOJOLEARN_LAYOUT_DEVICE): an estimator reads host "
             + "arrays; copy it to the host first (PyTorch: .cpu(), CuPy: .get(), JAX: jax.device_get)")
+    var x_rank3 = False  # w5-python: X admitted as n x t x f (its y may then be of that rank too)
     if (call.x.dtype & MEMBER_LAYOUT_SPARSE) != 0 and sparse_parts_described(call.x.data):
         # lane core12 (last-py N2): a sparse X whose parts are strided descriptors, admitted once into the plain
         # descriptor every sparse reader takes (core/sparse_strided_parts.mojo); one AND for every other call
@@ -1068,6 +1069,7 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
         # MATLAB's 1 x n X(:).') is taken by pointer as before; a non-dense one is copied exactly, then cast to int64
         # once by `member_call_ids_x`. One Bool for every other call
         var a = admission_array(desc, accept, x_ranks, "X", ids, not given and not ids, held.x)
+        x_rank3 = a.rank == 3
         var steps = 0
         if a.rank == 3 and x_vector < METHOD_X_LEAD_ROWS:
             steps = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=desc)[7])  # extents[1]
@@ -1109,13 +1111,18 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
         # lane core12 (last-g2 FOR core 6): a y taken as given also takes R's 4-byte LOGICAL (MOJOLEARN_DTYPE_BOOL32)
         # as it is (by pointer when dense, laid out once otherwise): the label dtype the dense y path keeps, so no
         # adapter keeps a dense LGLSXP branch beside the described y
+        # w5-python: beside an n x t x f X, a y of the same rank 3 (an NN block's backward grad_output, the schema's
+        # y:F32[n,t,f]) is admitted too, its rows the first extent and its other extents one row each, as the plain C
+        # call lends it; was refused "y must have 1 or 2 dimensions, got 3" before the member read the call. A y of rank
+        # 3 beside any other X is still refused in those words. One Bool per call
         var a = admission_array(call.y.data, (ADMIT_ACCEPT_GIVEN | (1 << MEMBER_BOOL32)) if given
-                                else ADMIT_ACCEPT_CORE_REALS, ADMIT_RANK_1_OR_2, "y", True, False, held.y)
+                                else ADMIT_ACCEPT_CORE_REALS, ADMIT_RANK_1_OR_2 | ((1 << 3) if x_rank3 else 0), "y",
+                                True, False, held.y)
         if a.copied:  # lane doors-data D1: one Bool for a y read by pointer (audit doors-data A: the load moved in)
             var source = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call.y.data)[1])  # word 1: dtype
             if source != (a.dtype & 255) and member_present_keeps_label_dtype(source):
                 held.y_source = source
-        call.y = MemberMatrix(a.address, a.rows, a.cols, a.dtype | (MEMBER_Y_MATRIX if a.rank == 2 else 0))
+        call.y = MemberMatrix(a.address, a.rows, a.cols, a.dtype | (MEMBER_Y_MATRIX if a.rank >= 2 else 0))
         if a.rows == 0:
             call.y.data = a.address if a.address != 0 else 1  # a given empty y stays given (decision (o))
     if (call.weights.dtype & TABLE_X) != 0 and call.weights.data != 0:
