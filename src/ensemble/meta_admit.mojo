@@ -128,7 +128,7 @@ from ensemble.ensemble_member import meta_plan_adopt_foreign
 from core.column_forward import column_forward_owned, column_forward_clone, column_forward_free
 from core.member_abi import MEMBER_LENT_NONE, MEMBER_LENT_EVAL_X, MEMBER_LENT_Y  # lane nested-meta P3 a3
 from core.member_abi import MEMBER_CW_FORM_OPTION, MEMBER_CW_FORM_GIVEN, MEMBER_CW_FORM_TAIL  # lane nested-meta P3 b
-from core.member_families import MEMBER_FAMILY_XLINEAR  # lane nested-meta P3 b: x_linear's MEMBER_CW_GIVEN table
+from core.member_class_weight import member_cw_given_family  # the MEMBER_CW_GIVEN families' table (lane core-owed-e)
 from core.member_plan_cw import member_plan_cw_spec  # lane nested-meta P3 b
 from core.member_schema_types import SCHEMA_ESTIMATOR_REGRESSOR  # lane nested-meta: `meta_nested_lend`'s slot rule
 # lane split-seams-a: the META words and types live in core/meta_words.mojo (moved unchanged; the shared code names
@@ -301,11 +301,16 @@ def meta_nested_carry(mut plan: MemberPlan, family: Int, name: String, fit_words
             if zero_free:
                 plan.cw_form = MEMBER_CW_FORM_TAIL if (served_fit_words & 2) != 0 else MEMBER_CW_FORM_OPTION
                 plan.cw_word = 1
-            elif family == MEMBER_FAMILY_XLINEAR:
+            elif member_cw_given_family(family):
                 # nested-meta AUDIT C: under a kind that serves class_weight as its own tail (Bagging / AdaBoost,
                 # `served_fit_words` bit 1: the dict's weights become the caller rows, `_tree_class_rows`), the tail
-                # alone weighs it (a dict packs no x_linear word, so its fit is then unweighted by class): a GIVEN
-                # table as well would weigh every row twice
+                # alone weighs it (a dict packs no word for these families, core/member_schema.mojo `_union`, so the
+                # fit is then unweighted by class): a GIVEN table as well would weigh every row twice. Lane
+                # core-owed-e: every MEMBER_CW_GIVEN family (x_linear, SGD, LogisticRegression, LinearSVC, SVC; was
+                # x_linear only, the other four refused as META_NESTED_CW_DICT though their fits read the table). The
+                # plan's table is float32 (`MemberPlan.cw_given`): the float64 readers widen it exactly, so a nested
+                # SVC's bounds take the weight rounded once to float32 (LogisticRegression / LinearSVC narrow their
+                # row weights to float32 anyway: the same words as their standalone fit)
                 plan.cw_form = MEMBER_CW_FORM_TAIL if (served_fit_words & 2) != 0 else MEMBER_CW_FORM_GIVEN
             else:
                 raise Error(String(META_NESTED_CW_DICT) + name)
