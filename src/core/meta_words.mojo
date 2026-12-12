@@ -52,6 +52,10 @@ comptime META_ITERIMP = 16
 #: (that range is the older kinds' NEW check), accepted by NEW by name (core/ensemble_member.mojo `_pipe_kind`).
 comptime META_PIPE_CLASSIFIER = 17
 comptime META_PIPE_REGRESSOR = 18
+#: Lane w25-pipeline, THE UNION KIND (ensemble/meta_union_run.mojo): FeatureUnion (19) and ColumnTransformer (20), one
+#: body, the entries independent units; accepted by NEW by name like the Pipeline kinds.
+comptime META_UNION = 19
+comptime META_COLUMNS = 20
 comptime META_PARAM_COUNT = 6
 #: NEW parameter [5] (lane mf-door7, 2026-11-23): 1.0 marks a SERVING search plan (the admission of a fitted
 #: search for a caller that only predicts: bindings/member_ensemble_boundary_door.mojo

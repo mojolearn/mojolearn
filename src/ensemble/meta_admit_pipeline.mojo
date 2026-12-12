@@ -58,16 +58,16 @@ def _names_repr(names: List[String]) -> String:
     return text + "]"
 
 
-def _names_refusal(names: List[String]) -> String:
-    """scikit-learn's `_BaseComposition._validate_names` in its order and words; empty when the names pass."""
+def meta_names_refusal(names: List[String], params: List[String]) -> String:
+    """scikit-learn's `_BaseComposition._validate_names` in its order and words (repeated names, a name that is one of
+    the class's constructor arguments `params`, given sorted, a name holding "__"); empty when the names pass. ONE BODY
+    for Pipeline, FeatureUnion and ColumnTransformer (ensemble/meta_admit_union.mojo)."""
     for i in range(len(names)):  # small-loop(the step names)
         for j in range(i + 1, len(names)):  # small-loop(the later names)
             if names[i] == names[j]:
                 return "ValueError: Names provided are not unique: " + _names_repr(names)
     var conflict = List[String]()
-    # Pipeline's constructor arguments (scikit-learn 1.6+: `get_params(deep=False)`'s keys), in sorted order
-    var params: List[String] = ["memory", "steps", "transform_input", "verbose"]
-    for p in range(len(params)):  # small-loop(Pipeline's four constructor arguments)
+    for p in range(len(params)):  # small-loop(the class's constructor arguments)
         for i in range(len(names)):  # small-loop(the step names)
             if names[i] == params[p]:
                 conflict.append(params[p].copy())
@@ -98,7 +98,9 @@ def meta_admit_pipeline(e: SchemaEstimator, keys: List[String], values: List[Sch
     var names = List[String](capacity=count)
     for s in range(count):  # small-loop(the steps, once per construction)
         names.append(listed.keys[s].copy() if s < len(listed.keys) else String(""))
-    var bad_names = _names_refusal(names)
+    # Pipeline's constructor arguments (scikit-learn 1.6+: `get_params(deep=False)`'s keys), sorted
+    var params: List[String] = ["memory", "steps", "transform_input", "verbose"]
+    var bad_names = meta_names_refusal(names, params)
     if bad_names.byte_length() > 0:
         return _refused(META_PIPE_REGRESSOR, cap, bad_names^, made, nested)
     var words = List[Float64](capacity=1 + count)
