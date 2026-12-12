@@ -163,7 +163,7 @@ from model_selection.msel_refusal_words import MSEL_NO_FITS_WORDS, MSEL_REFIT_CA
 from model_selection.msel_split_spec_run import MselSplitSpec, MSEL_SPEC_NONE, msel_spec_grouped
 from model_selection.msel_split_plan_run import msel_seed_refusal
 from core.result_store import ResultArray
-# lane w6-core: cv_results_ / best_params_ answer the candidates' VALUES (`_candidate_values`, `_best_values`)
+# lane w6-core: cv_results_ / best_params_ answer the candidates' VALUES (`_cv_candidate_fields`, `_best_values`)
 from core.result_store import ResultNesting
 from core.answer_fields import answer_value_fields, answer_join, answer_texts, answer_none
 # the SPLIT family's contract (lane N-SPLIT, core/split_member.mojo module note "THE CONTRACT FOR OTHER LANES", at
@@ -2162,7 +2162,7 @@ def meta_search_attribute(entry: MemberStatePtr, name: String) raises -> List[Re
                       [m]); with return_train_score split<i>_train_score and mean_train_score; and the candidates:
                       `params_grid` (int64 [m], each candidate's dict in the grid list), and scikit-learn's `params`
                       (a list of each candidate's dict of values) and, per grid key in sorted order (Python's
-                      sorted(set(chain(candidates)))), `param_<key>` (the candidates' values: `_candidate_values`;
+                      sorted(set(chain(candidates)))), `param_<key>` (the candidates' values: `_cv_candidate_fields`;
                       lane w6-core, was the index of each value among those given)
       best_params_    the best candidate's dict of values, one field per key (`_best_values`; was its indices)
       best_index_     int64 scalar; best_score_ float64 scalar
@@ -2221,7 +2221,7 @@ def meta_search_attribute(entry: MemberStatePtr, name: String) raises -> List[Re
     for c in range(m):  # driver-loop: over the candidates (their dicts)
         grids.append(candidates[c].grid)
     out.append(_i64_array(String("params_grid"), grids, 1))
-    _candidate_values(record, candidates, _sorted_keys(record, candidates), out)
+    _cv_candidate_fields(record, candidates, _sorted_keys(record, candidates), out)
     ref w = fitted.words
     for j in range(tables):  # small-loop(the scorers' tables, in their order)
         var suffix = String("")
@@ -2472,7 +2472,7 @@ def _starts(record: MemberSchemaRecord) -> List[Int]:
     return starts^
 
 
-def _candidate_values(record: MemberSchemaRecord, candidates: List[_Candidate], keys: List[String],
+def _cv_candidate_fields(record: MemberSchemaRecord, candidates: List[_Candidate], keys: List[String],
                       mut out: List[ResultArray]) raises:
     """lane w6-core (wave5-w5-python-failures: cv_results_ had no `params`; the core answered grid INDICES and no
     adapter may map them): cv_results_'s candidates as the VALUES the caller gave, scikit-learn's two forms:
