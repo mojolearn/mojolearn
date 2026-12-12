@@ -2053,6 +2053,14 @@ print.mojolearn_model <- function(x, ...) {
 # the ONE None form; an empty array, rank 1 of 0 elements, is an array; lane del-g2: was rank 1)
 .ml_none_item <- structure(list(), class = "mojolearn_none_item")
 
+# The extents of an array R holds with no dim (a vector): its length, rank 1. (wave 2) A RANK-0 array, numpy's scalar
+# array, has no R form (one element is a vector of rank 1): a length-one vector carrying the attribute
+# mojolearn_rank = 0L is described with no extents, and the core reads it as the scalar array it is (its answer then
+# has the scalar's shape, not a row's). Read once per array argument.
+.ml_vector_shape <- function(a) {
+  if (length(a) == 1L && identical(attr(a, "mojolearn_rank"), 0L)) integer(0) else as.integer(length(a))
+}
+
 .ml_function_array <- function(a) {
   if (inherits(a, "mojolearn_none_item")) return(list(NULL, integer(0), FALSE, "none"))
   # lane forms-c (ABI 15): a data frame given as an array (a fit's eval_set X) is THE TABLE X (`.ml_table`; the glue's
@@ -2078,9 +2086,9 @@ print.mojolearn_model <- function(x, ...) {
     d <- dim(a)
     if (form == "datetime") {
       # the third word TRUE: R's column-major order at any rank (the glue's descriptor strides; no aperm copy)
-      return(list(as.vector(unclass(a)), as.integer(if (is.null(d)) length(a) else d), !is.null(d), form))
+      return(list(as.vector(unclass(a)), if (is.null(d)) .ml_vector_shape(a) else as.integer(d), !is.null(d), form))
     }
-    if (is.null(d)) return(list(as.vector(a), as.integer(length(a)), FALSE, form))
+    if (is.null(d)) return(list(as.vector(a), .ml_vector_shape(a), FALSE, form))
     if (length(d) == 2L) return(list(as.vector(a), as.integer(d), TRUE, form))
     # (lane thin8-g2: rank above 2 as R holds it, the third word TRUE: the glue describes it; the aperm copy is deleted)
     return(list(a, as.integer(d), TRUE, form))
@@ -2097,7 +2105,7 @@ print.mojolearn_model <- function(x, ...) {
   if (!is.numeric(a)) stop("an array argument is numeric", call. = FALSE)
   d <- dim(a)
   if (is.null(d)) {
-    return(list(if (is.integer(a)) as.vector(a) else as.double(a), as.integer(length(a)), FALSE))
+    return(list(if (is.integer(a)) as.vector(a) else as.double(a), .ml_vector_shape(a), FALSE))
   }
   if (length(d) == 2L) {
     return(list(if (is.integer(a)) as.vector(a) else as.double(a), as.integer(d), TRUE))

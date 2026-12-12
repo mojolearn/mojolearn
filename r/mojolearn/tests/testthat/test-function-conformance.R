@@ -95,29 +95,35 @@ for (fc in function_conformance$functions) local({
       if (!is.null(fc$refusal)) {
         values <- base$values
         values[fc$refusal$param] <- list(fc$refusal$value)
-        if (length(good) == 0L) {
-          # (wave 2, as the C++ and Rust runners: no succeeding case gives the function's other values, so a function
-          # that requires some is refused for them first, "cheby1() missing 3 required positional arguments", the
-          # core's order; so is a call of another column's kernel: that stated refusal cannot be reached here and is
-          # LEFT with the core's words; any other answer is compared)
-          got <- tryCatch({ fc_call(fc$path, base$arrays, values); "" }, error = function(e) conditionMessage(e))
-          if ((grepl("() missing ", got, fixed = TRUE) && grepl(" required ", got, fixed = TRUE)) ||
-              grepl("has no kernel on this library's column", got, fixed = TRUE)) {
-            if (!identical(got, fc$refusal$text)) {
-              left <- c(left, sprintf("%s: its stated refusal needs values no succeeding case gives (%s)", fc$path, got))
-            }
-          } else {
-            expect_true(grepl(fc$refusal$text, got, fixed = TRUE),
-                        info = sprintf("%s: the stated refusal: got \"%s\"", fc$path, got))
-          }
+        # the call is always made and the core decides; NULL: it served the call
+        got <- tryCatch({ fc_call(fc$path, base$arrays, values); NULL }, error = function(e) conditionMessage(e))
+        if (is.null(got) && !is.null(fc$refusal$whole_float)) {
+          # (wave 2) a whole float the core read as R's untyped int and served (helper mlc_whole_float_why)
+          left <- c(left, sprintf("%s: %s", fc$path, fc$refusal$whole_float))
+        } else if (length(good) == 0L && !is.null(got) && !identical(got, fc$refusal$text) &&
+                   ((grepl("() missing ", got, fixed = TRUE) && grepl(" required ", got, fixed = TRUE)) ||
+                    grepl("has no kernel on this library's column", got, fixed = TRUE))) {
+          # (wave 2, as the C++, Rust, Go and Lean runners: no succeeding case gives the function's other values, so a
+          # function that requires some is refused for them first, "cheby1() missing 3 required positional
+          # arguments", the core's order; so is a call of another column's kernel: that stated refusal cannot be
+          # reached here and is LEFT with the core's words; any other answer is compared)
+          left <- c(left, sprintf("%s: its stated refusal needs values no succeeding case gives (%s)", fc$path, got))
         } else {
-          expect_error(fc_call(fc$path, base$arrays, values), fc$refusal$text, fixed = TRUE)
+          expect_true(!is.null(got) && grepl(fc$refusal$text, got, fixed = TRUE),
+                      info = sprintf("%s: the stated refusal: got \"%s\"", fc$path, if (is.null(got)) "(served)" else got))
         }
       }
     }
     for (case in runnable) {
       if (!is.null(case$refusal)) {
-        expect_error(fc_call(fc$path, case$arrays, case$values), case$refusal, fixed = TRUE)
+        got <- tryCatch({ fc_call(fc$path, case$arrays, case$values); NULL }, error = function(e) conditionMessage(e))
+        if (is.null(got) && !is.null(case$whole_float)) {
+          left <- c(left, sprintf("%s (%s): %s", fc$path, case$source, case$whole_float))
+        } else {
+          expect_true(!is.null(got) && grepl(case$refusal, got, fixed = TRUE),
+                      info = sprintf("%s (%s): the stated refusal: got \"%s\"", fc$path, case$source,
+                                     if (is.null(got)) "(served)" else got))
+        }
         next
       }
       out <- fc_call(fc$path, case$arrays, case$values)
