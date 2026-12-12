@@ -61,6 +61,8 @@ from model_selection.meta_admit_search import meta_search_notices_keep
 from ensemble.ensemble_member import meta_state_view, meta_state_nested_plan, meta_state_nested_words
 from ensemble.ensemble_member import meta_plan_foreign  # lane meta-rest (core/seam_meta_foreign.mojo)
 from core.seam_ids_foreign import SEAM_META_PLAN_FOREIGN
+from core.seam_ids_a import SEAM_META_NAMES_OUT  # lane w28-compose
+from ensemble.meta_names_run import meta_names_out
 from parallel.parallel_member import parallel_member_attach
 from parallel.parallel_drive import par_twin_release_handle
 # audit verify-parts: core/seam_verify.mojo's socket call (ids core/seam_ids_verify.mojo). Lane seams (2026-12-10): its
@@ -99,6 +101,13 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
             meta_admit_result(MemberStatePtr(unsafe_from_address=split_int(pp, np, 1)), name[]))
     elif seam == SEAM_META_SEARCH_NOTICES_KEEP:
         meta_search_notices_keep(MemberStatePtr(unsafe_from_address=split_int(pp, np, 1)))
+    elif seam == SEAM_META_NAMES_OUT:
+        # lane w28-compose: a composition's get_feature_names_out (ensemble/meta_names_run.mojo)
+        var record = MutPointer[MemberSchemaRecord, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))
+        var keys = _KeysAt(unsafe_from_address=split_int(aa, na, 2))
+        var values = _ValuesAt(unsafe_from_address=split_int(aa, na, 3))
+        MutPointer[ResultArray, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 4))[] = meta_names_out(
+            _PlanAt(unsafe_from_address=split_int(aa, na, 0))[], record[], split_int(pp, np, 1), keys[], values[])
     elif seam == SEAM_META_ADMIT_RELEASE:
         meta_admit_release(_PlanAt(unsafe_from_address=split_int(aa, na, 0))[])
     elif seam == SEAM_META_CAUSAL_RELEASE:

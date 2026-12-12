@@ -23,6 +23,9 @@ from ensemble.meta_admit_causal import meta_admit_causal_release
 from ensemble.meta_admit_result import meta_fitted_clone
 from model_selection.meta_admit_search import meta_search_notices_keep
 from ensemble.ensemble_member import meta_state_view, meta_state_nested_plan, meta_state_nested_words
+from ensemble.meta_names_run import meta_names_out  # lane w28-compose
+from core.meta_words import meta_names_serves
+from core.member_schema_state import MemberSchemaRecord
 # (the Parallel / Conformal state calls of core/member_state_ops.mojo are core/seam_meta_state.mojo, the cross-vendor
 # port word of core/core_verify.mojo is core/seam_cross_vendor.mojo: conformal_member imports member_host_params, which
 # imports this module, so one module each keeps the import graph free of a cycle)
@@ -46,6 +49,20 @@ def seam_meta_admit_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, 
 def seam_meta_admit_result(entry: MemberStatePtr, name: String) raises -> List[ResultArray]:
     """core/meta_admit_named.mojo `meta_admit_result` (once per RESULT attribute read of a META state)."""
     return meta_admit_result(entry, name)
+
+
+@always_inline
+def seam_meta_names_serves(plan: MemberPlan) -> Bool:
+    """core/meta_words.mojo `meta_names_serves` (lane w28-compose: once per NAMES call; model-free)."""
+    return meta_names_serves(plan)
+
+
+@always_inline
+def seam_meta_names_out(plan: MemberPlan, record: MemberSchemaRecord, state: Int, keys: List[String],
+                        values: List[SchemaValue]) raises -> ResultArray:
+    """ensemble/meta_names_run.mojo `meta_names_out` (lane w28-compose: get_feature_names_out of a Pipeline,
+    FeatureUnion or ColumnTransformer, once per call)."""
+    return meta_names_out(plan, record, state, keys, values)
 
 
 @always_inline
