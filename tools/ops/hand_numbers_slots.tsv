@@ -21,6 +21,7 @@ capi/split/front/autograd/seam_nnrt_entries.mojo	SplitNnrtEntries	MojolearnSplit
 capi/split/front/core/seam_admit.mojo	SplitXDeferred	MojolearnSplitXDeferredV1	1	acb077810293982a	099a2a8770
 capi/split/front/ensemble/seam_rsf.mojo	SplitRsfEntries	MojolearnSplitRsfEntriesV1	1	95ed157ab9eb1d9b	d71367efbcc853f284b255dad11c04ced649dee4
 capi/split/front/gaussian_process/seam_prob.mojo	SplitProbEntries	MojolearnSplitProbEntriesV1	1	f350bfe544ad58da	b576b810349e680fb0fbe18247bb71d475090e95
+capi/split/front/kernel_methods/seam_km.mojo	SplitKmEntry	MojolearnSplitKmEntryV1	1	eddb28e71cd3b7ad	b030685429
 capi/split/front/neighbors/seam_entries.mojo	SplitNbrEntries	MojolearnSplitNbrEntriesV1	1	f47cb80dbf962b2c	8e85548640
 capi/split/front/x_decomp/seam_linalg.mojo	SplitLinalgEntries	MojolearnSplitLinalgEntriesV2	2	6a1cc41d62b2ab2d	021dc2bc4f0228f176bc06e8172b4c62cdc62be1
 capi/split/front/x_prep/seam_prep.mojo	SplitPrepEntries	MojolearnSplitPrepEntriesV2	2	67d0d9becaa641b2	021dc2bc4f0228f176bc06e8172b4c62cdc62be1
