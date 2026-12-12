@@ -107,6 +107,12 @@ def test_every_row_has_a_key_that_moves_only_with_its_own_inputs(tmp_path):
     s6 = _tree(root, edits)
     k6 = {(k, n): key for k, n, key, _ in _keys(root, s6)}
     assert {n for (k, n) in k4 if k == "verify" and k4[(k, n)] != k6[(k, n)]} == {"cpu/cluster", "cpu/linear"}
+    # what RUNS the adapters (their scheduler, the toolchain installs) moves no key (lane w32-tools-audit)
+    for rel in VT.ADAPTER_MACHINERY:
+        edits[rel] = "# edited\n"
+    s7 = _tree(root, edits)
+    k7 = {(k, n): key for k, n, key, _ in _keys(root, s7)}
+    assert k6 == k7
 
 
 def test_a_key_that_cannot_be_computed_is_named_never_dropped(tmp_path):
@@ -166,18 +172,24 @@ def test_the_plan_carries_unchanged_keys_and_runs_only_stale_or_missing_rows(tmp
                     str(tmp_path / "planned.txt"), "--adapters", "all", "--units", "all", "--results", str(results),
                     "--cores", "4"]) == 0
     printed = capsys.readouterr().out
-    assert (out / "run-native.txt").read_text() == "tl\n"               # tl's key moved; ta and tb carried
+    # tl's key moved; tb FAILED at the same key and runs again (lane w32-tools-audit: no key holds the tooling, so a
+    # machinery fix must be able to turn a red row green); ta carried
+    assert (out / "run-native.txt").read_text() == "tb\ntl\n"
     # go is missing and verify linear stale: the C runner runs for the unit (its log is the verify's)
     assert (out / "run-adapters.txt").read_text().strip() == "c,go"
     assert (out / "run-units.txt").read_text().strip() == "linear"
     assert (out / "run-forms.txt").read_text().strip() == "go"
-    assert ("EVIDENCE PLAN: 4 rows really run (2 stale, 1 missing, 1 for the verify lanes), 11 carried (1 of them "
-            "failed, unchanged)") in printed
+    assert ("EVIDENCE PLAN: 5 rows really run (2 stale, 1 missing, 1 failed before, 1 for the verify lanes), "
+            "10 carried;") in printed
     assert "estimated wall time about" in printed and "EVIDENCE tree-hash fallbacks: 1 (native tb: core/x.mojo" in printed
-    # a carried check's result is its stored run's, marked reused with that sha: a failure stays a failure
-    r = ncr.parse_result(results / "tb.txt")
-    assert r["rc"] == 1 and r["reused"].startswith(OLD) and ncr.failed(r)
-    assert "native tb: failed at 0000000000" in (out / "carried-red.txt").read_text()
+    # the estimate holds the compiles of the two checks that run (90 s each on 4 cores) and their last run times
+    assert "EVIDENCE seconds %d" % VT.estimate({"native": ["tb", "tl"], "adapter": ["c", "go"], "verify": []},
+                                               VT.read_table(table)[1], 4) in printed
+    assert VT.estimate({"native": ["tb", "tl"], "adapter": [], "verify": []}, {}, 4) == (2 * 120 + 2 * 90) // 4
+    # a carried check's result is its stored run's, marked reused with that sha; a failed one is not carried
+    r = ncr.parse_result(results / "ta.txt")
+    assert r["rc"] == 0 and r["reused"].startswith(OLD)
+    assert not (results / "tb.txt").exists() and not (out / "carried-red.txt").exists()
     # --all (check <sha> release --all) carries nothing
     assert VT.main(["plan", "--keys", str(keys), "--table", str(table), "--out", str(tmp_path / "all"), "--native",
                     str(tmp_path / "planned.txt"), "--units", "all", "--all"]) == 0

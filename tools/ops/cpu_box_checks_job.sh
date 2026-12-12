@@ -609,14 +609,8 @@ if [ -n "$FORMS_SEL" ]; then
     fi
 fi
 grep -h '^TOOLS: ' "$RES/logs/tools.log" 2> /dev/null | head -n 1 | sed 's/^/- /' > "$RES/tool-notes.txt"
-# a carried adapter or verify row that FAILED at an earlier sha with the same key is still a failure of this code (a
-# carried native check is already counted, through its reused result): counted failed, named, never rerun
-if [ "$TIER" != suite ] && [ -s "$EV/carried-red.txt" ]; then
-    while IFS= read -r l; do
-        case "$l" in native\ *) continue ;; esac
-        TOTAL=$(( TOTAL + 1 )); FAILED=$(( FAILED + 1 )); FIRST+=("- carried $l")
-    done < "$EV/carried-red.txt"
-fi
+# (Removed 2026-12-12, lane w32-tools-audit: the carried red rows, counted failed and never rerun. A failed row is never
+# carried now: it runs again in every job until it passes, tools/ops/verdict_table.py plan.)
 if [ "$TIER" = affected ] && [ "$TOTAL" -eq 0 ]; then
     # the change reaches no check, no library unit, no adapter and no tool test (tiers/selection.txt says why)
     RESULT="green"; EXIT=0; PARTS+=("affected: the change reaches nothing this tier runs (tiers/selection.txt)")

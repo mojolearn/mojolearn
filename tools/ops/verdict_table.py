@@ -9,12 +9,13 @@ THE ROWS (kind, name) and their KEYS (sha256 over canonical JSON; the commit is 
 same inputs have the same key):
   native <check>     every native check of the CPU column (tools/ops/native_checks_report.py testsuite_paths). Its
                      verdict key, tools/ops/native_testsuite_cache.py check_fields: its own source closure, the run-time
-                     data its literals name, the runner files, the flags, the toolchain; a LINKED check (it imports
-                     mojo_api, so its answers are the C library's) also the library key
+                     data its literals name, the member copy it is compiled from, the flags, the compiler (never the
+                     check machinery: KEYS DEPEND ON CHECK INPUTS, COMPILER AND FLAGS ONLY there); a LINKED check (it
+                     imports mojo_api, so its answers are the C library's) also the library key
   adapter <name>     each of the ten adapter suites replaying every conformance case: the blobs of every file it reads
                      (its own tree, its generator template, the shared value forms and ABI, the case file:
-                     tools/ops/check_tiers.py ADAPTER_PATHS, TEMPLATE_ADAPTER, ALL_ADAPTERS, CASES), pixi.toml and
-                     pixi.lock, and the library key
+                     tools/ops/check_tiers.py ADAPTER_PATHS, TEMPLATE_ADAPTER, ALL_ADAPTERS, CASES, less
+                     ADAPTER_MACHINERY, what runs them), pixi.toml and pixi.lock, and the library key
   verify cpu/<unit>  the C runner's verify lanes of one library unit (MOJOLEARN_VERIFY_UNITS): the unit's verify key
                      (tools/ops/capi_split.py verify_keys: its closure, the front's, its references, flags, toolchain)
                      and the C runner's files (src/capi/tests/, tools/ops/capi_smoke.sh)
@@ -29,8 +30,12 @@ exact code last really ran), job (the box job's results tag), seconds, log (its 
 THE ACCUMULATION. Every run, of any tier, UPDATES ONLY THE ROWS IT REALLY RAN (`update`): a native check that ran (not
 carried), an adapter that replayed every case (a scoped replay of the affected tier is not the suite; a failure is
 recorded whatever its scope), the verify units its C runner ran. A row whose key is unchanged keeps its verdict, sha
-and log. A run CARRIES, never reruns, every row whose stored key equals its key now (`plan`), passed or failed:
-unchanged code gives the same answer (AGENTS.md "Every check runs once per content"). The table is overwritten in
+and log. A run CARRIES, never reruns, every PASSED (or owed) row whose stored key equals its key now (`plan`): unchanged
+code gives the same answer (AGENTS.md "Every check runs once per content"). A FAILED row runs again in every run until
+it passes (lane w32-tools-audit, 2026-12-12): keys hold check inputs, compiler and flags only, never the tooling
+(tools/ops/native_testsuite_cache.py KEYS DEPEND ON CHECK INPUTS, COMPILER AND FLAGS ONLY), so a failure the
+machinery caused (box job cpc1-0101: the forms and tools units red on the box's environment) is turned green by
+fixing the machinery, never carried red until the check's own code moves. The table is overwritten in
 place on the box ($CPU_CHECKS_HOME/tiers/table/: verdicts.tsv and logs/; a new box starts from the committed
 docs/tests/latest/), and a copy goes into every job's results (verdict-table/), which tools/box_persist_run.sh keeps in R2:
 the complete history is there, never in the tree.
@@ -46,9 +51,10 @@ device columns; `gate` is THE RELEASE GATE (tools/release_capi.py freeze-commit 
     keys --sha S --out FILE [--tier T] [--names FILE] [--adapters all|a,b] [--flags F] [--timeout T] [--unit-keys-out F]
         every row's key at S (one line each; `-` when a native key cannot be computed); the unit keys for `lib`
     plan --keys FILE --table DIR --out DIR [--native FILE] [--adapters a,b] [--units all] [--results DIR] [--all]
-        the rows to really run (stale or missing) and the carried ones; DIR/run-native.txt, run-adapters.txt,
-        run-units.txt, run-forms.txt, carried.txt, carried-red.txt; the carried native checks' results into --results
-        (marked `reused:`); prints EVIDENCE lines: the counts, the estimated wall time, the tree-hash fallbacks
+        the rows to really run (stale, missing or failed) and the carried ones; DIR/run-native.txt, run-adapters.txt,
+        run-units.txt, run-forms.txt, carried.txt; the carried native checks' results into --results (marked
+        `reused:`); prints EVIDENCE lines: the counts, the estimated wall time (and `EVIDENCE seconds N`), the
+        tree-hash fallbacks
     update --table DIR --keys FILE --run RES --sha S --job TAG [--units U]   the rows RES really ran, nothing else
     last --table DIR --names FILE                     per check: the sha it last really ran at
     write --run DIR [--repo R]                        docs/tests/latest/ from a fetched job (tools/cpu_central.sh evidence)
@@ -97,6 +103,10 @@ DEVICE_COLUMNS = ("cpu", "metal", "cuda", "ptx", "hip")
 C_RUNNER = CT.ADAPTER_PATHS["c"]
 #: the toolchain pin the adapters' test environments come from
 TOOLCHAIN = ("pixi.toml", "pixi.lock")
+#: what RUNS the adapter suites (their scheduler and the toolchain installs), in no adapter key (lane w32-tools-audit:
+#: keys depend on check inputs, compiler and flags only); still selected by a change (check_tiers.ALL_ADAPTERS), and a
+#: failed row always runs again, so a fix here turns a red adapter green
+ADAPTER_MACHINERY = ("tools/ops/adapter_tests_job.sh", "tools/ops/adapter_toolchains.sh")
 #: the largest single log the repository copy takes
 MAX_BYTES = 20 * 1024 * 1024
 #: a row never timed: the estimate, seconds
@@ -192,6 +202,8 @@ def adapter_reads(adapter: str, path: str) -> bool:
     """A file whose change can change ADAPTER's suite: its own files, its generator template (another adapter's
     template is not its input), what every adapter reads, the case file, the toolchain pin."""
     name = Path(path).name
+    if path in ADAPTER_MACHINERY:
+        return False
     if path.startswith("tools/ops/adapter_templates/") and name in CT.TEMPLATE_ADAPTER:
         return CT.TEMPLATE_ADAPTER[name] == adapter
     return (CT._under(path, CT.ADAPTER_PATHS[adapter]) or CT._under(path, CT.ALL_ADAPTERS)
@@ -267,13 +279,14 @@ def fallbacks(notes: dict) -> list[str]:
 
 def plan(keys: dict, rows: dict, table: Path, native=None, adapters=None, units: bool = False,
          everything: bool = False) -> tuple[dict, list, dict]:
-    """({"native": [...], "adapter": [...], "verify": [units]}, carried rows, {stale, missing, for_verify}) over the rows
-    KEYS has, restricted to the NATIVE checks and ADAPTERS given (None: every keyed one) and to the verify units when
-    UNITS. A row is carried when its stored key equals its key now (and, for a native check, its result text is beside
-    the table: the reused result is written from it); otherwise it runs. EVERYTHING carries nothing (`release --all`).
+    """({"native": [...], "adapter": [...], "verify": [units]}, carried rows, {stale, missing, failed, for_verify}) over
+    the rows KEYS has, restricted to the NATIVE checks and ADAPTERS given (None: every keyed one) and to the verify units
+    when UNITS. A row is carried when its stored key equals its key now and it did not fail (and, for a native check, its
+    result text is beside the table: the reused result is written from it); otherwise it runs. EVERYTHING carries
+    nothing (`release --all`).
     A verify unit to run makes the C runner run (its log is the verify's): then the C runner is not carried."""
     run = {"native": [], "adapter": [], "verify": []}
-    carried, stale, missing, for_verify = [], 0, 0, 0
+    carried, stale, missing, failed, for_verify = [], 0, 0, 0, 0
     for (kind, name), key in sorted(keys.items()):
         if kind == "native" and native is not None and name not in native:
             continue
@@ -282,13 +295,17 @@ def plan(keys: dict, rows: dict, table: Path, native=None, adapters=None, units:
         if kind == "verify" and not units:
             continue
         row = rows.get((kind, name))
-        usable = (row is not None and key != NO_KEY and row["key"] == key
+        # a FAILED row always runs again (module note THE ACCUMULATION): its key holds no tooling, so a fix to the
+        # machinery that made it fail (an environment, a runner, a box) must be able to turn it green
+        usable = (row is not None and key != NO_KEY and row["key"] == key and row["verdict"] != "failed"
                   and (kind != "native" or (table / "logs" / "native" / f"{name}.txt").is_file()))
         if usable and not everything:
             carried.append(row)
             continue
         if row is None or key == NO_KEY:
             missing += 1
+        elif row["key"] == key and row["verdict"] == "failed" and not everything:
+            failed += 1
         else:
             stale += 1
         run[kind].append(name.split("/", 1)[1] if kind == "verify" else name)
@@ -301,7 +318,7 @@ def plan(keys: dict, rows: dict, table: Path, native=None, adapters=None, units:
         carried = [r for r in carried if (r["kind"], r["name"]) != ("adapter", "c")]
         for_verify = 1
     run["adapter"].sort(key=lambda a: CT.ADAPTERS.index(a) if a in CT.ADAPTERS else len(CT.ADAPTERS))
-    return run, carried, {"stale": stale, "missing": missing, "for_verify": for_verify}
+    return run, carried, {"stale": stale, "missing": missing, "failed": failed, "for_verify": for_verify}
 
 
 def reused_result(text: str, row: dict) -> str:
@@ -313,15 +330,20 @@ def reused_result(text: str, row: dict) -> str:
 
 
 def estimate(run: dict, rows: dict, cores: int) -> int:
-    """Seconds: the native checks' last times spread over the cores, plus the slowest adapter (they run side by side);
-    a row never timed counts DEFAULT_SECONDS. The library build is not in it."""
+    """Seconds: the native checks' compiles (native_testsuite_groups.DEFAULT_CHECK_SECONDS a check, the planner's own
+    default) and their last run times, both spread over the cores, plus the slowest adapter (they run side by side); a
+    row never timed counts DEFAULT_SECONDS. The library build is not in it. (Lane w32-tools-audit: the compiles were
+    left out, so a full re-key read "about 30 min" for a job that compiled for hours.)"""
+    import native_testsuite_groups as ntg
+
     def secs(kind, name):
         row = rows.get((kind, name))
         try:
             return int(row["seconds"]) if row and row["seconds"] else DEFAULT_SECONDS[kind]
         except ValueError:
             return DEFAULT_SECONDS[kind]
-    native = sum(secs("native", n) for n in run["native"]) / max(1, cores)
+    native = (sum(secs("native", n) for n in run["native"]) + ntg.DEFAULT_CHECK_SECONDS * len(run["native"])) \
+        / max(1, cores)
     adapter = max([secs("adapter", a) for a in run["adapter"]] or [0])
     return int(native + adapter)
 
@@ -352,21 +374,20 @@ def cmd_plan(a) -> int:
     (out / "run-forms.txt").write_text(",".join(x for x in run["adapter"] if x in CT.FORMS_ADAPTERS) + "\n")
     (out / "carried.txt").write_text("".join(f"CARRIED {r['kind']} {r['name']} {r['verdict']} at {r['ran_sha'][:10]}\n"
                                              for r in carried))
-    red = [r for r in carried if r["verdict"] == "failed"]
-    (out / "carried-red.txt").write_text("".join(f"{r['kind']} {r['name']}: failed at {r['ran_sha'][:10]} (unchanged "
-                                                 f"since): {r['detail']}\n" for r in red))
     n_run = sum(len(v) for v in run.values())
     cores = a.cores or os.cpu_count() or 1
     falls = fallbacks(notes)
-    why = f"{counts['stale']} stale, {counts['missing']} missing" + (
+    why = f"{counts['stale']} stale, {counts['missing']} missing, {counts['failed']} failed before" + (
         f", {counts['for_verify']} for the verify lanes" if counts["for_verify"] else "")
-    lines = [f"EVIDENCE PLAN: {n_run} rows really run ({why}), {len(carried)} carried "
-             f"({len(red)} of them failed, unchanged); estimated wall time about "
-             f"{max(1, round(estimate(run, rows, cores) / 60))} min on {cores} cores (the library build not included)",
+    secs = estimate(run, rows, cores)
+    lines = [f"EVIDENCE PLAN: {n_run} rows really run ({why}), {len(carried)} carried; estimated wall time about "
+             f"{max(1, round(secs / 60))} min on {cores} cores (the native compiles included, the library build not)",
              f"EVIDENCE run: {len(run['native'])} native checks, adapters {','.join(run['adapter']) or 'none'}, verify "
              f"units {','.join(run['verify']) or 'none'}",
-             f"EVIDENCE tree-hash fallbacks: {len(falls)}" + (f" ({'; '.join(falls[:5])})" if falls else "")]
-    lines += [f"EVIDENCE carried failed: {r['kind']} {r['name']} at {r['ran_sha'][:10]}" for r in red[:20]]
+             f"EVIDENCE tree-hash fallbacks: {len(falls)}" + (f" ({'; '.join(falls[:5])})" if falls else ""),
+             # the machine-readable estimate the job sets its own wall-clock cap from (tools/ops/cpu_box_checks_job.sh
+             # THE CAP FROM THE PLAN)
+             f"EVIDENCE seconds {secs}"]
     (out / "plan.txt").write_text("\n".join(lines) + "\n")
     print("\n".join(lines))
     return 0

@@ -120,17 +120,21 @@ FORMS_ALL = ("src/capi/tests/stub/", "tools/ops/adapter_forms.sh", "tools/ops/ge
 #: the case values the core answers: a change here is a change of the core's expectations, replayed by the C runner
 CASES = ("src/capi/tests/conformance.cases",)
 #: THE CHECK MACHINERY (lane w26-evidence, item 6: a change to any of the old list selected every check, 880 of 880).
-#: A file is now selected for what it can affect. RUN_MACHINERY builds the program every check runs in or runs it
-#: (native_testsuite_cache.RUN_INPUTS, in every verdict key) and the toolchain is in every key: a change there reaches
-#: every check. MACHINERY decides which checks run, how a verdict is kept or read, or where a program is cached, and
-#: changes no check's program or run: it selects no native check, only the tool tests that name it (select_tools). The
-#: generators of the generated sources are keyed by the checks that import what they write
-#: (native_testsuite_cache.generated_inputs), so they reach exactly those checks.
-RUN_MACHINERY = ("tools/ops/native_testsuite.sh", "tools/ops/native_checks_steps.sh",
-                 "tools/ops/native_testsuite_groups.py", "tools/fixture_packs.py", "pixi.toml", "pixi.lock")
+#: A file is now selected for what it can affect. RUN_MACHINERY is the toolchain pin: the compiler is in every key, so a
+#: change there may reach every check (the keys then decide: a check whose compiler did not move is carried).
+#: MACHINERY decides which checks run, how they are grouped, compiled side by side, run, kept or read, or where a
+#: program is cached, and is in no check's key (lane w32-tools-audit, 2026-12-12: keys depend on check inputs, compiler
+#: and flags only; the build and run scripts were RUN_MACHINERY, in every verdict key, and box job cpc1-0101 compiled and
+#: ran all 884 checks for a tooling change): it selects no native check, only the tool tests that name it
+#: (select_tools). What a script changes in what a check COMPILES is keyed where it lands (the flags, the member copy,
+#: the generated sources by their inputs, native_testsuite_cache.generated_inputs). A check that failed runs again
+#: whatever its key (verdict_table.plan), so a machinery fix reruns the red rows.
+RUN_MACHINERY = ("pixi.toml", "pixi.lock")
 MACHINERY = ("tools/ops/native_testsuite_cache.py", "tools/ops/native_checks_report.py", "tools/ops/check_sources.py",
              "tools/bincache.py", "tools/generated_sources.py", "tools/ops/box_cores_lib.sh", "tools/ops/check_tiers.py",
-             "tools/ops/verdict_table.py")
+             "tools/ops/verdict_table.py", "tools/ops/native_testsuite.sh", "tools/ops/native_checks_steps.sh",
+             "tools/ops/native_testsuite_groups.py", "tools/fixture_packs.py", "tools/ops/cpu_box_checks_job.sh",
+             "tools/ops/box_mem_sched.sh")
 #: the library's build inputs besides its Mojo sources
 LIBRARY_BUILD = ("tools/ops/capi_build.sh", "tools/ops/capi_split.py", "tools/ops/capi_units.json",
                  "tools/ops/host_math.py", "pixi.toml", "pixi.lock")
@@ -199,7 +203,7 @@ def select_native(repo: Path, column: str, changed: list[str], lib: list[str]) -
     fallback = {n: u for n in names for u in [sources.key_closure(paths[n])[1]] if u}
     hit = [p for p in changed if _under(p, RUN_MACHINERY)]
     if hit:
-        return {n: f"the check runner or toolchain changed ({hit[0]}): in every check's key" for n in names}, names, \
+        return {n: f"the toolchain pin changed ({hit[0]}): the compiler is in every check's key" for n in names}, names, \
             fallback
     files = {(repo / p).resolve(): p for p in changed}
     mojo = [p for p in changed if p.endswith(".mojo")]
