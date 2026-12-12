@@ -1175,7 +1175,11 @@ def _kind_phase(e: SchemaEstimator, j: Int, value_in: SchemaValue, finals: List[
         # refuses an object), else Python's TypeError naming it. Never packed
         var callable_text = String("")
         for k in range(len(p.kind_texts)):  # small-loop(the parameter's kind texts: the first one it has)
-            if callable_text.byte_length() == 0 and p.kind_texts[k].byte_length() > 0:
+            # lane w3-core: a kind text that names a callable among the forms it takes (RFE importance_getter "must be
+            # 'auto', a str or a callable", scikit-learn's) is no refusal of a callable: the TypeError below names it
+            # (Python's test_rfe_refuses_a_callable_importance_getter_without_calling_it). Refusal path only
+            if (callable_text.byte_length() == 0 and p.kind_texts[k].byte_length() > 0
+                    and p.kind_texts[k].find("or a callable") < 0):
                 callable_text = p.kind_texts[k].copy()
         if callable_text.byte_length() == 0:
             callable_text = ("TypeError: {estimator}: " + p.name + "={repr} is a callable; the core reads no "
