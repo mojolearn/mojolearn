@@ -71,16 +71,10 @@ relations, options and refusals. Fixtures are the old tests' hand values:
 Moderate: at most 80 rows; serial.
 """
 from std.math import log, isfinite, nan
-from checks.numerics import portable_exp64
-
-
-@always_inline
-def exp(x: Float64) -> Float64:
-    """The reference exp of the 1e-14 relations (the old tests' NumPy exp, correctly rounded but for the last bit):
-    the library's one float64 exp (Cody-Waite reduction and the Cephes rational form, about one ulp). std.math's float64
-    exp is not that close: hazard_ratios_ (the core's portable exp) and the survival function (the w64 kernels' exp),
-    two independent forms, both failed 1e-14 against it on the box (run cpc1-0083)."""
-    return portable_exp64(x)
+# The reference exp of the 1e-14 relations (the old tests' NumPy exp) is the C library's (checks/libm_ref.mojo):
+# std.math's float64 exp is not that close (hazard_ratios_ and the survival function both failed 1e-14 against it on
+# box run cpc1-0083), and the product's own portable exp would compare hazard_ratios_ with itself.
+from checks.libm_ref import libm_exp as exp
 from checks.native_tests.testsuite_cases import require
 from core.member_schema_types import SCHEMA_VALUE_NONE
 from checks.native_tests.parity_b_common import (

@@ -58,7 +58,7 @@ def _with_state(h: Int, method: String, x: List[Float32], b: Int, l: Int, st: In
     var kw = Kw()
     put_handle(kw, "state", st)
     var block = Block()
-    var out = pc_call(h, method, x, b, l * _DM, l, kw, block)
+    var out = pc_call(h, method, x, b, l * _DM, l, kw, block, True)  # rank 3, L = 1 included
     require(len(out) > 0, method + " answered no field")
     return f64s(out[0])
 

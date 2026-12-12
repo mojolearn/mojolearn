@@ -35,7 +35,7 @@ from sequence.seq_wide import (
     seq_wide_session_unpin, seq_wide_session_settle, wide_item,
 )
 from autograd.nn_optim import NN_SCHED_COSINE, NN_SCHED_LINEAR_WARMUP, NN_SCHED_ONE_CYCLE
-from checks.numerics import identical_exp64
+from checks.libm_ref import libm_exp, libm_tanh
 
 
 # ---------------------------------------------------------------- lane seq-dtypes2: the next layers by hand
@@ -137,11 +137,11 @@ def test_seq_wide_next_layers_by_hand() raises:
 
 
 def _sig(v: Float64) -> Float64:
-    # lane nf-rest (2026-12-12; cpc1-0083: "gru final state 0.13910051198732382 != 0.1391005119874269", 7e-13
-    # apart): the hand computation's exp and tanh are the portable binary64 ones (checks/numerics.mojo
-    # identical_exp64, core/tails64.mojo tanh64, the latter checked against the math tables within 2 ulp below), not
-    # std.math's, which are not accurate to the 64 ulps this case allows
-    return 1.0 / (1.0 + identical_exp64(-v))
+    # cpc1-0083 ("gru final state 0.13910051198732382 != 0.1391005119874269", 7e-13 apart): std.math's exp and tanh
+    # are not accurate to the 64 ulps this case allows, so the hand computation uses the C library's
+    # (checks/libm_ref.mojo). Never the product's own identical_exp64 / tanh64: the GRU kernel uses them, and the
+    # case would compare the product with itself
+    return 1.0 / (1.0 + libm_exp(-v))
 
 
 def test_seq_wide_gru_by_hand() raises:
@@ -157,11 +157,11 @@ def test_seq_wide_gru_by_hand() raises:
         var got = _pred64(_v2([2, 1], rows, [0.0, 0.0, 0.0], WIDE_F64), p, x, 2)
         var r1 = _sig(0.5)
         var z1 = _sig(-0.5)
-        var n1 = tanh64(1.0 + 0.1 + r1 * 0.2)
+        var n1 = libm_tanh(1.0 + 0.1 + r1 * 0.2)
         var h1 = n1 + z1 * (0.0 - n1)
         var r2 = _sig(-0.25 + 0.25 * h1)
         var z2 = _sig(0.25 + 0.5 * h1)
-        var n2 = tanh64(-0.5 + 0.1 + r2 * (-h1 + 0.2))
+        var n2 = libm_tanh(-0.5 + 0.1 + r2 * (-h1 + 0.2))
         var h2 = n2 + z2 * (h1 - n2)
         assert_true(_near(got, h2, 64.0), "gru final state " + String(got) + " != " + String(h2))
 

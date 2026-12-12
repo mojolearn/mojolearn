@@ -1213,6 +1213,13 @@ def _sequence(m: MemberMatrix, d: Int, step: Bool) raises -> _Seq:
     (B, 1, d_model). The door's refusals (`_neural_input`, bindings/neural_block_public_door.mojo:881-885)."""
     if not m.given() or m.dtype != MEMBER_F32 or m.stride != m.cols:
         raise Error("TypeError: neural block: x must be a C-contiguous float32 buffer")
+    if not step and m.steps == 0:
+        # a 2-D X (the C API's steps word is extents[1] of a rank-3 X, 0 for a matrix): only a step reads (B, d_model)
+        # as one token per row. forward / decode / backward refuse it as the old door did (`_neural_input`, step False:
+        # rank 3 only); torch would read a 2-D input as one unbatched sequence (L, d_model), never as (B, 1, d_model),
+        # so taking it as B one-token rows answered a different question silently. One compare per call.
+        raise Error("neural block: x must be (B, L, d_model) with positive B and L and the weights' d_model "
+                    + String(d) + ", got a 2-D x of shape (" + String(m.rows) + ", " + String(m.cols) + ")")
     var l = m.steps if m.steps > 0 else (m.cols // d if d > 0 else 0)
     if m.rows < 1 or l < 1 or l * d != m.cols:
         raise Error("neural block: x must be (B, L, d_model)" + (String(" -- or (B, d_model) for a step --") if step
