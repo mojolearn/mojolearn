@@ -818,14 +818,22 @@ for i = 1:numel(F.functions)
         end
         T = run_one(T, [f.path ': an unknown keyword'], ...
                     @() expect_error(@() fcall(f, base.arrays, base.values, {'bogus', true}), f.unknown_keyword));
-        if isstruct(f.refusal) && ~isempty(good)
-            T = run_one(T, [f.path ': its stated refusal'], @() stated_refusal_case(f, base));
-        elseif isstruct(f.refusal)
+        if isstruct(f.refusal)
             % (wave 5, cpc1-0084: 15 functions, mc_barrier, cheby1, verify_compare ...: with no succeeding case the call
-            % holds the refused value alone and the core first refuses the missing positional arguments, in Python's
-            % words, as Python does; the Julia and C runners do not replay a stated refusal without a succeeding case)
-            T.skipped = T.skipped + 1;
-            fprintf('SKIP %s: its stated refusal has no succeeding case to take the other arguments from\n', f.path);
+            % holds the refused value alone, and a function that requires other values is refused for them first,
+            % "cheby1() missing 3 required positional arguments", the core's order, as Python's; so is a call of
+            % another column's kernel. That stated refusal cannot be reached here and is SKIPPED with the core's words,
+            % as the R, C++, Rust, Go and Lean runners LEAVE it; any other answer is compared)
+            why = '';
+            if isempty(good)
+                why = unreachable_refusal(f, base);
+            end
+            if isempty(why)
+                T = run_one(T, [f.path ': its stated refusal'], @() stated_refusal_case(f, base));
+            else
+                T.skipped = T.skipped + 1;
+                fprintf('SKIP %s: its stated refusal needs values no succeeding case gives (%s)\n', f.path, why);
+            end
         end
         if ~isempty(good)
             T = run_one(T, [f.path ': its public file'], @() public_file_case(f, base));
@@ -864,7 +872,8 @@ args = [reshape(arrays.', 1, []), reshape(values.', 1, []), extra];
 [names, outs] = mojolearn.Model.call_function_all(f.path, f.spec, args{:});
 end
 
-function stated_refusal_case(f, base)
+function values = refused_values(f, base)
+% the base call's values with the stated refusal's value in its parameter's place
 values = base.values;
 j = find(strcmp(values(:, 1), f.refusal.param), 1);
 if isempty(j)
@@ -872,7 +881,25 @@ if isempty(j)
 else
     values{j, 2} = f.refusal.value;
 end
-expect_error(@() fcall(f, base.arrays, values, {}), f.refusal.text);
+end
+
+function why = unreachable_refusal(f, base)
+% the core's words when the stated refusal cannot be reached without a succeeding case (module note above); '' else
+why = '';
+try
+    fcall(f, base.arrays, refused_values(f, base), {});
+catch err
+    got = err.message;
+    if isempty(strfind(got, f.refusal.text)) && ...
+       ((~isempty(strfind(got, '() missing ')) && ~isempty(strfind(got, ' required '))) || ...
+        ~isempty(strfind(got, 'has no kernel on this library''s column')))
+        why = got;
+    end
+end
+end
+
+function stated_refusal_case(f, base)
+expect_error(@() fcall(f, base.arrays, refused_values(f, base), {}), f.refusal.text);
 end
 
 function public_file_case(f, base)
