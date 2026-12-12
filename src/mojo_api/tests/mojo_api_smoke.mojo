@@ -258,7 +258,7 @@ def column_transformer_case() raises:
     var y: List[Float32] = [0.0, 0.0, 0.0]
     ct.fit(x, y, 3, 2)
     var got = ct.transform(x, 3, 2)
-    var r = sqrt(1.5)
+    var r: Float64 = 1.224744871391589  # sqrt(1.5): (x - mean) / population std of [1, 2, 3], written out
     var want: List[Float64] = [-r, 10.0, 0.0, 20.0, r, 30.0]
     _require(len(got) == 6, "ColumnTransformer transform size " + String(len(got)) + " (expected 6)")
     for k in range(6):  # small-loop(the 3 x 2 answer)
