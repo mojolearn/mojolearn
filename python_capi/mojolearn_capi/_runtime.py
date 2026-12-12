@@ -4459,6 +4459,10 @@ def _record_type(name, make, constants, repr_field, doc=""):
         value = self.__dict__.get(repr_field) if repr_field else None
         if value is None:
             return object.__repr__(self)
+        if isinstance(value, (list, tuple)) and len(value) == 1:
+            # (w5-python: the repr output is a TEXT field of ONE value, read as a list of one str: that str;
+            # test_lowbit_weights_are_classes got "['BF16Weight(shape=(2, 3))']". Once per repr, layout only)
+            value = value[0]
         return value.decode("utf-8") if isinstance(value, (bytes, bytearray)) else str(value)
 
     body = {"__init__": __init__, "__repr__": __repr__, "__doc__": doc or "The %s object." % name,
