@@ -588,29 +588,37 @@ install; a refusal of either where the old package served it is a defect to fix 
 "decided design" and never a decision to put to Andrew. And: "do everything everything everything before compiling":
 every owed lane, audit, leftover and restore lands in the integration branch first; then one compile, then one fix wave.
 
-### No maintained documentation of verify success or failure (Andrew, 2026-12-04)
+### Test results in the repository: the latest release run only (Andrew, 2026-12-12)
 
-- We run the checks. We maintain NO documentation of whether they passed or failed: no summary, README, status
-  page, table, badge, changelog line or doc sentence saying verify, a release check, a gate or a column passed,
-  failed, agreed or did not. Such text goes out of date and is wrong the day after it is written.
-- This covers every plain-text file in the repository: Markdown, text and docs pages, `CHANGELOG.md`,
-  `docs/MODULAR_ASKS.md` (a request to Modular states what we need and what it costs, never that a verify run
-  agreed), README files, release notes and generated files alike. No tool writes such a file either: the
-  release evidence set has no `SUMMARY.md`, and a SOFT failure leaves only `soft-failures.json` and a
-  notification, no text file.
-- The tools' own machine records (JSON, logs) may be kept as raw records. Nothing is written from them for people
-  to read as a verdict, and no doc is updated to say a check passed or failed.
-- Generators: a tool may write a doc only from facts it reads out of the code (names, versions, option lists, the
-  API reference: `tools/docs_facts.py`, `docs-site/tools/gen_api.py`, `gen_models.py`). No tool writes a status,
-  verdict or coverage report as a committed text file, and no check fails because such a report is stale. A
-  generator that does is deleted together with its output (the release `SUMMARY.md` writer and
-  `tools/verification_matrix.py` were, 2026-12-04).
-- No tests of docs: a test whose only job is to check a doc (that it exists, its rows, its wording, that it is not
-  stale) is deleted with the doc, not kept up to date. A test checks code.
-- No dated result write-ups: a run's result is not written up as Markdown in the repository (bench, docs,
-  experiments, verification and module folders alike). Design docs and contracts state what is pinned and why,
-  never which runs agreed.
-- A check's result is what `python -m mojolearn verify` prints when someone runs it, nothing else.
+Replaces "No maintained documentation of verify success or failure" (2026-12-04; text in
+docs/rules/RULES_HISTORY.md). Andrew, 2026-12-12: "i want the latest tests full logs INSIDE the repo but overwritten
+every time... proof that it works for people to see"; "OVERWRITING THE OLD IS KEY BECUASE I DON'T WANT A FUCKING
+PILE UP"; "yes summary and readme there, replace the rule".
+
+- `docs/tests/latest/` holds the full logs, the summary, the verdict table and a README of the LATEST run, written
+  only by the tool (`tools/ops/check_tiers.py latest`). Each write deletes the tier's directory and writes it fresh:
+  never a dated or sha-named file, never a second copy, no pile-up. Every run's complete history is kept outside the
+  repository (R2 and `~/mojolearn-evidence/`).
+- Orchestrator's reading, not Andrew's words: what is committed there is the `release` tier's run, so what people
+  see between releases is the last release's result; per-change (`affected`) runs are not committed.
+- Nobody writes or edits a pass/fail statement by hand anywhere else (README, docs pages, changelog, release notes):
+  that text goes stale. The tool's files under `docs/tests/latest/` are the one place, and they are regenerated,
+  never edited.
+- No test checks a doc's wording, and no check fails because a written report is stale.
+
+### Test tiers (Andrew, 2026-12-12)
+
+Andrew: "we should mostly be using UNIT tests and the end to end tests are ad hoc ONLY WHEN WE HAVE NOT RUN THEM IN A
+LONG TIME"; "maybe the full ad hoc is also done at the release only"; "per change should be ... LIGHT".
+
+- `affected` (the default, per change): `tools/cpu_central.sh check <sha>` rebuilds only the library units whose
+  sources changed, compiles and runs only the native checks that import a changed file, replays conformance through
+  the C runner only, runs a language adapter only when that adapter's own files changed, and runs no verify lanes
+  except the changed units' and the tamper check. A check whose inputs did not change reuses its stored verdict.
+- `release` (once, on the frozen source; orchestrator only): every native check, all ten adapters replaying every
+  case, strict verify of every lane on every device. Nothing publishes unless all of it is green for the exact sha.
+- No full run between releases unless Andrew or the orchestrator asks for one by name. No box or GPU is rented to
+  rerun tests whose inputs did not change.
 
 ### One release carries every improvement in progress (Andrew, 2026-12-07)
 

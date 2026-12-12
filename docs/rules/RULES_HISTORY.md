@@ -1307,3 +1307,32 @@ have python test work. remove that agents.md stuff it was only meant for the OLD
 - **No new Python tests (Andrew, 2026-12-09).** The Python adapter is a thin wrapper. No lane writes a new Python
   test file. What is missing from the old Python adapter goes into the core, and its check is a Mojo native check or
   a verify lane.
+
+## Replaced 2026-12-12: "No maintained documentation of verify success or failure"
+
+Andrew, 2026-12-12: "yes summary and readme there, replace the rule." Replaced by "Test results in the repository: the
+latest release run only" in AGENTS.md. The text as it stood:
+
+### No maintained documentation of verify success or failure (Andrew, 2026-12-04)
+
+- We run the checks. We maintain NO documentation of whether they passed or failed: no summary, README, status
+  page, table, badge, changelog line or doc sentence saying verify, a release check, a gate or a column passed,
+  failed, agreed or did not. Such text goes out of date and is wrong the day after it is written.
+- This covers every plain-text file in the repository: Markdown, text and docs pages, `CHANGELOG.md`,
+  `docs/MODULAR_ASKS.md` (a request to Modular states what we need and what it costs, never that a verify run
+  agreed), README files, release notes and generated files alike. No tool writes such a file either: the
+  release evidence set has no `SUMMARY.md`, and a SOFT failure leaves only `soft-failures.json` and a
+  notification, no text file.
+- The tools' own machine records (JSON, logs) may be kept as raw records. Nothing is written from them for people
+  to read as a verdict, and no doc is updated to say a check passed or failed.
+- Generators: a tool may write a doc only from facts it reads out of the code (names, versions, option lists, the
+  API reference: `tools/docs_facts.py`, `docs-site/tools/gen_api.py`, `gen_models.py`). No tool writes a status,
+  verdict or coverage report as a committed text file, and no check fails because such a report is stale. A
+  generator that does is deleted together with its output (the release `SUMMARY.md` writer and
+  `tools/verification_matrix.py` were, 2026-12-04).
+- No tests of docs: a test whose only job is to check a doc (that it exists, its rows, its wording, that it is not
+  stale) is deleted with the doc, not kept up to date. A test checks code.
+- No dated result write-ups: a run's result is not written up as Markdown in the repository (bench, docs,
+  experiments, verification and module folders alike). Design docs and contracts state what is pinned and why,
+  never which runs agreed.
+- A check's result is what `python -m mojolearn verify` prints when someone runs it, nothing else.
