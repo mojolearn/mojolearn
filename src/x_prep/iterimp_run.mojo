@@ -1005,18 +1005,23 @@ struct IterImpMember(Copyable, Movable):
     `cw_refusal` (set by the door, lane mf-left4): the estimator's own words
     for a class_weight it refuses, read at UNPACK; a classifier step raises
     them before its fit, where the estimator's own fit raised them ("": none).
-    `marker_word` (set by the door, lane mf-iterimp7): for a kind that reads
-    -1 in y as unlabeled (LabelPropagation / LabelSpreading), the plan word
-    each classifier step writes its -1 class's code into
-    (`iterimp_marker_code`), as model selection's units write it after their
-    encode; -1: a kind without one."""
+    `unlabeled` (set by the owner from the estimator's schema row, C43:
+    LabelPropagation / LabelSpreading, whose fit reads the label -1 as an
+    unlabeled row): each classifier step hands the core's C43 codes (the -1
+    class's rows coded -1, the other classes 0 .. k-2: `iterimp_unlabeled_codes`)
+    and its class values without -1, as the estimator's own fit reads the
+    step's target (`classes = classes[classes != -1]`). wave34 (parity_a
+    members row 13): the old `marker_word` (the deleted Python door's word
+    [13]) was never set by the core owner, and the schema form does not read
+    word [13] (cluster/xneighbors_member.mojo LP_UNLABELED_CODES), so -1 was
+    fitted as one more class."""
     var plan: MemberPlan
     var borrows: Bool
     var posterior: Bool
     var classifier: Bool
     var code_dtype: Int
     var cw_refusal: String
-    var marker_word: Int
+    var unlabeled: Bool
 
     def __init__(out self, var plan: MemberPlan, borrows: Bool, posterior: Bool):
         self.plan = plan^
@@ -1025,7 +1030,7 @@ struct IterImpMember(Copyable, Movable):
         self.classifier = False
         self.code_dtype = MEMBER_I32
         self.cw_refusal = String("")
-        self.marker_word = -1
+        self.unlabeled = False
 
 
 def iterimp_marker_code(classes: List[Float32]) -> Int:
@@ -1037,6 +1042,33 @@ def iterimp_marker_code(classes: List[Float32]) -> Int:
         if classes[c] == Float32(-1.0):
             return c
     return -1
+
+
+def iterimp_unlabeled_codes(mut codes: List[Int32], m: Int, marker: Int):
+    """The core's C43 codes of a step's target in place (wave34): the marker
+    class's rows (code `marker`, the -1 label's) become -1 and every code
+    above it moves down by one, so the labeled classes are 0 .. k-2 in the
+    ascending order of their values. One pass, rows split across the host
+    cores (as `iterimp_class_codes`)."""
+    if m <= 0 or marker < 0:
+        return
+    var split = _run_split(m, m)
+    var units = split[0]
+    var chunk = split[1]
+    var dp = _I32P(unsafe_from_address=Int(codes.unsafe_ptr()))
+
+    def _part(unit: Int) {imm m, imm chunk, imm marker, imm dp}:
+        var lo = min(unit * chunk, m)
+        var hi = min(lo + chunk, m)
+        for i in range(lo, hi):  # cpu-route: one task's codes of a classifier step's target (C43 form)
+            var code = Int(dp[i])
+            if code == marker:
+                dp[i] = Int32(-1)
+            elif code > marker:
+                dp[i] = Int32(code - 1)
+
+    host_parallelize(_part, units)
+    _ = len(codes)  # the codes the tasks wrote stay alive past them
 
 
 struct IterImpMemberFit(Movable):
@@ -1292,15 +1324,17 @@ def _member_step[R: IterImpRunner](mut runner: R, work_on: Bool, bounds: List[Fl
         # at this first classifier fit, after the target's class read (the
         # arena is left as a refusing fit leaves it).
         raise Error(member.cw_refusal)
-    var step_plan = member.plan.copy()
-    step_plan.classes = len(classes)
-    if member.marker_word >= 0:
-        # LabelPropagation / LabelSpreading: the -1 class is the unlabeled
+    if member.unlabeled:
+        # LabelPropagation / LabelSpreading (C43): the -1 class is the unlabeled
         # marker (its rows join the graph, not classes_), as the estimator's
-        # own fit reads the step's target (lane mf-iterimp7)
+        # own fit reads the step's target: its rows coded -1, the classes
+        # without it (the step's predict answers codes of these classes)
         var marker = iterimp_marker_code(classes)
         if marker >= 0:
-            step_plan.params[member.marker_word] = Float64(marker)
+            iterimp_unlabeled_codes(codes, gathered.mob, marker)
+            _ = classes.pop(marker)
+    var step_plan = member.plan.copy()
+    step_plan.classes = len(classes)
     # A class_weight dict keyed by the target's values (lane mf-adm3): the
     # table over this step's classes, as the step's own fit reads the dict
     # against its labels ('balanced' reads the codes in the fit itself).
