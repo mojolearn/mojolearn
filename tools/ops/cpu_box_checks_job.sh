@@ -8,6 +8,21 @@
 #         all     the two
 # (suite parse, every release host and `identical` device group of the old Python package's merged bindings parsed and
 # elaborated, went with those bindings, old-python-core r3, held at 59f6732427.)
+#
+# THE TIERS (lane w9-test-tiers, 2026-12-12; tools/ops/check_tiers.py says what each selects). CPU_CHECK_TIER:
+#   suite     (the default of a direct call) the suite above exactly as before: no selection, no verdict reuse
+#   affected  (tools/cpu_central.sh check's default) the native checks the change reaches (check_tiers.py select,
+#             since CPU_CHECK_SINCE or the box's last release record), less those with a stored verdict for their
+#             unchanged key (native_testsuite_cache.py VERDICT REUSE); the library with only its changed units rebuilt
+#             (unit lib-cpu: check_tiers.py lib, the box's store $CPU_CHECKS_HOME/lib/<column>); the linked checks
+#             against it; the changed adapters (unit adapters: tools/ops/adapter_tests_job.sh) with the verify lanes of
+#             the rebuilt units only plus the tamper check (MOJOLEARN_VERIFY_UNITS); the tool test files that name a
+#             changed tool. Every check not run is listed with the sha it last really ran at (tiers/last.txt).
+#   release   every native check, every adapter, every tool test, every unit rebuilt, the strict verify of every lane
+#             (MOJOLEARN_VERIFY_STRICT=1, MOJOLEARN_VERIFY_UNITS=all); a release run that leaves nothing unrun is
+#             recorded on the box (tiers/last-release.json) as the next affected run's <since>.
+# The tiers' box state: $CPU_CHECKS_HOME/tiers (last-release.json, ran.tsv) and the verdicts beside the programs
+# ($NC_TS_CACHE/verdicts); copies go into the results (tiers/, verdicts/), which tools/box_persist_run.sh takes to R2.
 # The sha and suite also come from CPU_CHECK_SHA / CPU_CHECK_SUITE (tools/cpu_central.sh check passes them as --env);
 # NC_FILTER (`%` reads as `*`) and NC_TIMEOUT as in native-checks.yml's filter and timeout.
 #
@@ -36,6 +51,11 @@
 # 1.64 GB), a tool test file 0.5 GiB x cores.
 # Order: the checks build first (it gates every check), then the tool tests; the check slices
 # go to the front when the build passes. Busy cores of total are printed every minute and in SUMMARY.md.
+# A TIER (THE TIERS above) adds lib-cpu beside build-cpu (both lock units, so the box's build lock runs them one
+# after the other: the library's changed units side by side inside capi_split.py, the unit groups side by side
+# inside native_testsuite.sh), then link-cpu and the adapters unit at once when the library is ready (the adapters run
+# every selected adapter at once, each on the cores, adapter_tests_job.sh), and the slices as before. The selection
+# and the verdict keys before them are one parse of the import graph across the cores (check_sources.SourceGraph).
 #
 # Results ($MOJOLEARN_RESULTS_DIR, persisted to R2 by tools/box_persist_run.sh): SUMMARY.md (line 3: checks: N passed: N
 # failed: N not run: N; line 4: result: green | red: ...; lines 5-7: verdict compile|native|tools: green (N) | red: ...
@@ -53,10 +73,13 @@ STEPS="$TOOLS/tools/ops/native_checks_steps.sh"
 BASE=${CPU_CHECKS_HOME:-/root/cpu-checks}
 SRC=$BASE/src
 PRE=0; [ "${1:-}" = --preflight ] && { PRE=1; shift; }
-SHA=${1:-${CPU_CHECK_SHA:-}}; SUITE=${2:-${CPU_CHECK_SUITE:-all}}
-usage() { echo "usage: cpu_box_checks_job.sh <40-hex sha> [native|tools|all]" >&2; exit 2; }
+SHA=${1:-${CPU_CHECK_SHA:-}}; SUITE=${2:-${CPU_CHECK_SUITE:-all}}; TIER=${3:-${CPU_CHECK_TIER:-suite}}
+usage() { echo "usage: cpu_box_checks_job.sh <40-hex sha> [native|tools|all] [suite|affected|release]" >&2; exit 2; }
 [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || usage
 case "$SUITE" in native|tools|all) ;; *) usage ;; esac
+case "$TIER" in suite) ;; affected|release) SUITE=all ;; *) usage ;; esac
+SINCE=${CPU_CHECK_SINCE:-}
+[ -z "$SINCE" ] || [[ "$SINCE" =~ ^[0-9a-f]{7,40}$ ]] || usage
 export PATH="/root/.pixi/bin:$PATH"
 
 if [ "$PRE" = 1 ]; then
@@ -96,15 +119,53 @@ pixi install --locked -e default > "$RES/logs/pixi-install.log" 2>&1 \
 # The workflows' python3 is the runner's 3.12; the box image's is older, so the pixi env's python runs the steps.
 [ -x "$WT/.pixi/envs/default/bin/python3" ] && export PATH="$WT/.pixi/envs/default/bin:$PATH"
 
+# ---- the tier's selection (THE TIERS above; tools/ops/check_tiers.py select) ----
+TIERS=$BASE/tiers; TSC=${NC_TS_CACHE-$BASE/ts-cache}
+SEL_FILE=""; ADAPTERS_SEL=""; TOOLS_LIST=""
+mkdir -p "$TIERS" "$RES/tiers" "$RES/plan"
+if [ "$TIER" != suite ]; then
+    [ -n "$SINCE" ] || [ "$TIER" = release ] || SINCE=$(python3 tools/ops/check_tiers.py since --store "$TIERS" 2> /dev/null)
+    python3 tools/ops/check_tiers.py select --sha "$SHA" ${SINCE:+--since "$SINCE"} --tier "$TIER" --column cpu \
+        --out "$RES/tiers" > "$RES/logs/select.log" 2>&1 || { say "selection failed: $(tail -n 5 "$RES/logs/select.log")"; exit 2; }
+    grep -v '^  SELECT ' "$RES/logs/select.log" | while IFS= read -r l; do say "$l"; done
+    SEL_FILE="$RES/tiers/native.txt"; ADAPTERS_SEL=$(tr -d ' \n' < "$RES/tiers/adapters.txt"); TOOLS_LIST="$RES/tiers/tools.txt"
+fi
+
 # ---- plan (the workflow's plan step) ----
 case "$SUITE" in native) IN_SUITE=checks ;; *) IN_SUITE=all ;; esac
 if [ "$SUITE" != tools ]; then
-    IN_SUITE=$IN_SUITE IN_FILTER=$FILTER IN_COLUMN=cpu bash "$STEPS" plan > "$RES/logs/plan.log" 2>&1 \
+    IN_SUITE=$IN_SUITE IN_FILTER=$FILTER IN_FILTER_FILE="$SEL_FILE" IN_COLUMN=cpu bash "$STEPS" plan > "$RES/logs/plan.log" 2>&1 \
         || { say "plan failed: $(tail -n 5 "$RES/logs/plan.log")"; exit 2; }
-    mkdir -p "$RES/plan"; cp plan.json planned.txt "$RES/plan/"
+    cp plan.json planned.txt "$RES/plan/"
 fi
 DO_NATIVE=0; DO_TOOLS=0
 case "$SUITE" in native) DO_NATIVE=1 ;; tools) DO_TOOLS=1 ;; all) DO_NATIVE=1; DO_TOOLS=1 ;; esac
+# a tier runs the tool tests only when it selected some (check_tiers.py select_tools)
+[ "$TIER" = suite ] || [ -s "$TOOLS_LIST" ] || { DO_TOOLS=0; say "tool tests: none selected (no changed tool is named by a test file)"; }
+
+# ---- VERDICT REUSE (tools/ops/native_testsuite_cache.py): run.txt is what this job compiles and runs ----
+# affected: a planned core-compiled check whose verdict key has a stored verdict is not compiled and not run (its stored
+# result is written, marked reused); release: every check runs, and both tiers store the verdicts of what ran
+RUN_FILE=""
+[ ! -f "$RES/plan/planned.txt" ] || cp "$RES/plan/planned.txt" "$RES/plan/run.txt"
+if [ "$TIER" != suite ] && [ -s "$RES/plan/planned.txt" ]; then
+    mkdir -p "$RES/native/results"
+    ts_flags=$(bash tools/ops/native_testsuite.sh flags cpu)
+    if python3 tools/ops/native_testsuite_cache.py check-keys --column cpu --names "$RES/plan/planned.txt" \
+            --flags "$ts_flags" --timeout "${NC_TIMEOUT:-900}" --fields-dir "$RES/tiers/check-keys" \
+            > "$RES/tiers/check-keys.txt" 2> "$RES/logs/check-keys.log"; then
+        say "verdict keys: $(grep -c . "$RES/tiers/check-keys.txt") of $(grep -c . "$RES/plan/planned.txt") planned checks (linked checks have none: they always run)"
+    else
+        : > "$RES/tiers/check-keys.txt"; say "verdict keys failed (logs/check-keys.log): every planned check runs"
+    fi
+    if [ "$TIER" = affected ] && [ -s "$RES/tiers/check-keys.txt" ]; then
+        NC_TS_CACHE="$TSC" python3 tools/ops/native_testsuite_cache.py verdicts reuse --keys "$RES/tiers/check-keys.txt" \
+            --planned "$RES/plan/planned.txt" --results "$RES/native/results" --remaining "$RES/plan/run.txt" \
+            > "$RES/tiers/reused.txt" 2> "$RES/logs/reuse.log" || cp "$RES/plan/planned.txt" "$RES/plan/run.txt"
+        say "$(grep -m 1 'verdicts reused' "$RES/tiers/reused.txt")"
+    fi
+    RUN_FILE="$RES/plan/run.txt"
+fi
 
 # ---- the units: name<TAB>class<TAB>estimate kB; the command is built by run_unit from the name ----
 GIB=1048576
@@ -119,7 +180,10 @@ peak_src() {  # <class>: where its estimate comes from
 QUEUE=()      # pending unit lines, in start order
 # (a fourth field `lock`: the unit compiles the core, so tools/ops/box_mem_sched.sh admits it only with the box's build
 # lock taken in the same decision as its memory; THE BUILD LOCK there, lane w8-boxlock)
-[ "$DO_NATIVE" = 1 ] && [ -s "$RES/plan/planned.txt" ] && QUEUE+=("build-cpu	build-cpu	$(peak_of build-cpu $(( 40 * GIB )))	lock")
+# (a tier compiles only what it runs: run.txt; with every planned check's verdict reused there is nothing to build)
+NEED_BUILD=0
+[ "$DO_NATIVE" = 1 ] && [ -s "$RES/plan/run.txt" ] && NEED_BUILD=1
+[ "$NEED_BUILD" = 1 ] && QUEUE+=("build-cpu	build-cpu	$(peak_of build-cpu $(( 40 * GIB )))	lock")
 # THE LINKED CHECKS (lane parity-link, 2026-12-11; tools/ops/native_testsuite.sh header): the check files that import
 # mojo_api link the CPU column's C library and compile no core, so they are a unit of their own beside build-cpu,
 # outside the build lock, reserving one linked compile's peak (NC_TS_LINK_PEAK_MB, default 3000 MB: an estimate until
@@ -132,7 +196,20 @@ LINK_LIB_DIR=${MOJOLEARN_LIB_DIR:-$WT/build/capi}
 LINK_PEAK=$(peak_of link-cpu $(( ${NC_TS_LINK_PEAK_MB:-3000} * 1024 )))
 LINK_JOBS=$(( BUDGET_KB / LINK_PEAK )); [ "$LINK_JOBS" -le "$CORES" ] || LINK_JOBS=$CORES; [ "$LINK_JOBS" -ge 1 ] || LINK_JOBS=1
 LINK_UNIT=""
-if [ "$DO_NATIVE" = 1 ] && [ -s "$RES/plan/planned.txt" ]; then
+# THE TIERS' LIBRARY (unit lib-cpu, a lock unit: tools/ops/check_tiers.py lib): the box's store
+# $BASE/lib/host-identical keeps the last split library built here, and only the units whose reuse key moved are
+# rebuilt (none: no compile at all), then the library is copied into this job's tree; the linked checks (link-cpu) and
+# the adapters (unit adapters) are queued when it is ready. Needed when this job runs a check or an adapter.
+LIB_STORE=$BASE/lib/host-identical
+LIB_QUEUED=0
+if [ "$TIER" != suite ]; then
+    if { [ "$DO_NATIVE" = 1 ] && [ -s "$RES/plan/run.txt" ]; } || [ -n "$ADAPTERS_SEL" ]; then
+        LINK_LIB_DIR=$WT/build/capi
+        [ "$DO_NATIVE" = 1 ] && [ -s "$RES/plan/run.txt" ] && LINK_UNIT=link-cpu
+        LIB_QUEUED=1
+        QUEUE+=("lib-cpu	lib-cpu	$(peak_of lib-cpu $(( 40 * GIB )))	lock")
+    fi
+elif [ "$DO_NATIVE" = 1 ] && [ -s "$RES/plan/planned.txt" ]; then
     if [ -f "$LINK_LIB_DIR/libmojolearn_core.so" ] || [ -f "$LINK_LIB_DIR/libmojolearn_core.dylib" ]; then
         LINK_UNIT=link-cpu; QUEUE+=("link-cpu	link-cpu	$(( LINK_JOBS * LINK_PEAK ))")
     else
@@ -143,6 +220,8 @@ if [ "$DO_NATIVE" = 1 ] && [ -s "$RES/plan/planned.txt" ]; then
         [ "$LIBCORE_LINK_JOBS" -ge 1 ] || LIBCORE_LINK_JOBS=1
     fi
 fi
+VERIFY_UNITS=""   # set when lib-cpu is done: the rebuilt units (affected) or all (release)
+AD_PEAK=$(peak_of adapters $(( 32 * GIB )))
 TT_PEAK=$(peak_of tool-test-file $(( GIB / 2 )))
 [ "$DO_TOOLS" = 1 ] && QUEUE+=("tools	tool-test-file	$(( TT_PEAK * CORES ))")
 
@@ -156,31 +235,33 @@ run_unit() {
             # not compiled (tools/ops/native_testsuite_cache.py); NC_TS_CACHE= (empty) compiles everything.
             # NC_TS_URLS (staged by tools/nvidia_central.sh central_submit): also reuse programs any box built, through
             # R2; this job's own new programs are recorded in its results (ts-uploads/) for the Mac's promote
-            # NC_TS_GROUPS FROM THE ALLOCATION (lane cicd-eval, 2026-12-10): the group programs are one-thread compiles
-            # side by side, so 14 groups (native_testsuite_groups.py's default, kept for the R2 cache layout) used at
-            # most 14 of cpc1's 32 cores (cpc1-0002, 2026-12-10). Here the count is the cores, bounded by the memory
-            # budget over one group compile's measured peak (NC_TS_GROUP_PEAK_MB, 7.0 GB measured on the host column),
-            # never under 14; NC_TS_GROUPS set by the caller wins. A box of another core count plans other groups,
-            # so its programs miss the R2 cache of a different count (the same box's cache still hits)
-            ts_groups=${NC_TS_GROUPS:-}
-            if [ -z "$ts_groups" ]; then
-                ts_groups=$(( BUDGET_KB / (${NC_TS_GROUP_PEAK_MB:-7500} * 1024) ))
-                [ "$ts_groups" -le "$CORES" ] || ts_groups=$CORES
-                [ "$ts_groups" -ge 14 ] || ts_groups=14
-            fi
-            say "native checks: $ts_groups group programs ($CORES cores)"
+            # THE GROUPS ARE THE LIBRARY UNITS (tools/ops/native_testsuite_groups.py GROUPS BY PRODUCT UNIT, lane
+            # w9-test-tiers): one group program per unit of tools/ops/capi_units.json, never a count from the cores (the
+            # NC_TS_GROUPS count, from 2026-12-10, moved every member on a box of another size: removed); the units'
+            # groups compile side by side, one compiler thread each, as many as the memory admits
             # ONE BUILD JOB AT A TIME ON THE BOX (lane cicd-eval; `mojo build` segfaulted beside other builds,
             # 2026-12-10): this unit is a `lock` unit, started only while this job holds $BASE/build.lock (the
             # scheduler took it with the unit's memory; a wait past BUILD_LOCK_WAIT ends the row rc 75 naming the
             # holder). It no longer waits in `flock` here: it did so holding its ledger entry, which deadlocked cpc1
             # on 2026-12-12 (lane w8-boxlock; tools/ops/build_lock_lib.sh THE ORDER)
-            cmd=(env NC_OUT="$RES/native" NC_BIN="$WT/bin" IN_COLUMN=cpu IN_FILTER="$FILTER"
-                 NC_TS_CACHE="${NC_TS_CACHE-$BASE/ts-cache}" NC_LINK_IN_BUILD=0
-                 NC_TS_GROUPS="$ts_groups" NC_TS_UPLOADS="$RES/ts-uploads" bash "$STEPS" build) ;;
+            cmd=(env NC_OUT="$RES/native" NC_BIN="$WT/bin" IN_COLUMN=cpu IN_FILTER="$FILTER" IN_FILTER_FILE="$RUN_FILE"
+                 NC_TS_CACHE="$TSC" NC_LINK_IN_BUILD=0 NC_TS_UPLOADS="$RES/ts-uploads" bash "$STEPS" build) ;;
         link-cpu)
             # the linked checks (QUEUE note): no build lock, LINK_JOBS one-thread compiles side by side
-            cmd=(env NC_OUT="$RES/native" NC_BIN="$WT/bin" IN_COLUMN=cpu IN_FILTER="$FILTER" MOJOLEARN_LIB_DIR="$LINK_LIB_DIR"
-                 NC_LINK_JOBS="$LINK_JOBS" NC_LINK_BUILD_LIB=0 bash "$STEPS" link) ;;
+            cmd=(env NC_OUT="$RES/native" NC_BIN="$WT/bin" IN_COLUMN=cpu IN_FILTER="$FILTER" IN_FILTER_FILE="$RUN_FILE"
+                 MOJOLEARN_LIB_DIR="$LINK_LIB_DIR" NC_LINK_JOBS="$LINK_JOBS" NC_LINK_BUILD_LIB=0 bash "$STEPS" link) ;;
+        lib-cpu)
+            # THE TIERS' LIBRARY (QUEUE note): only the changed units rebuilt in the box's store, copied here; a lock
+            # unit (the scheduler holds the build lock for it); release rebuilds every unit
+            cmd=(python3 tools/ops/check_tiers.py lib --store "$LIB_STORE" --out-dir "$LINK_LIB_DIR"
+                 $([ "$TIER" = release ] && echo --all)) ;;
+        adapters)
+            # the selected adapters over this job's library (tools/ops/adapter_tests_job.sh: every one at once): the
+            # verify lanes of VERIFY_UNITS only, plus the tamper check (src/capi/tests/smoke_verify.h,
+            # lean/Tests/Main.lean); release: every lane, strictly
+            cmd=(env MOJOLEARN_RESULTS_DIR="$RES/adapters" AT_ADAPTERS="$ADAPTERS_SEL" AT_LIB_DIR="$LINK_LIB_DIR"
+                 MOJOLEARN_VERIFY_UNITS="$VERIFY_UNITS" MOJOLEARN_VERIFY_STRICT="$([ "$TIER" = release ] && echo 1)"
+                 bash tools/ops/adapter_tests_job.sh) ;;
         libcore-cpu)
             # the CPU column's library first (native_testsuite.sh link_prepare; a `lock` unit, so this job holds the build
             # lock for it), then the linked checks within this unit's reservation
@@ -200,7 +281,10 @@ run_unit() {
                 # --filter (NC_FILTER, comma globs) selects tool test files by basename; it was not passed
                 # here, so a filtered tools check ran every file (fx-tooltests, 2026-11-21).
                 files=()
-                if [ "$4" != "*" ]; then
+                if [ -n "$5" ]; then
+                    # a tier: the tool test files tools/ops/check_tiers.py selected
+                    mapfile -t files < "$5"
+                elif [ "$4" != "*" ]; then
                     IFS=, read -ra globs <<< "$4"
                     for p in tools/test_*.py tools/tests/test_*.py; do
                         for g in "${globs[@]}"; do
@@ -210,7 +294,7 @@ run_unit() {
                     [ "${#files[@]}" -gt 0 ] || { echo "TOOLS: --filter $4 matches no tool test file" >&2; exit 2; }
                 fi
                 MOJOLEARN_TOOL_TESTS_OUT="$2/tools" MOJOLEARN_TEST_PY="$PWD/.pixi/envs/test/bin/python" MOJOLEARN_TEST_WORKERS="$3" \
-                    bash tools/run_tool_tests.sh "${files[@]}"' "$SRC" "$BASE" "$RES" "$CORES" "$FILTER") ;;
+                    bash tools/run_tool_tests.sh "${files[@]}"' "$SRC" "$BASE" "$RES" "$CORES" "$FILTER" "$TOOLS_LIST") ;;
         *) echo "unknown unit $name" >&2; UNIT_PID=''; return 2 ;;
     esac
     rm -f "$RES/rc/$name"
@@ -227,19 +311,42 @@ run_unit() {
 SCHED_HOME=$BASE; SCHED_TAG=$TAG; BUSY_FILE="$RES/busy_cores.txt"
 sched_on_done() {  # <name> <rc>: the check slices are queued first once the build passes and the link unit is done
     local name=$1 rc=$2 n s est i lines
+    if [ "$name" = lib-cpu ]; then
+        # THE TIERS' LIBRARY is ready (or failed): the linked checks and the adapters follow it
+        if [ "$rc" = 0 ]; then
+            VERIFY_UNITS=$(tr -d ' \n' < "$LINK_LIB_DIR/changed-units.txt" 2> /dev/null)
+            [ "$TIER" = release ] && VERIFY_UNITS=all
+            lines=()
+            [ -z "$LINK_UNIT" ] || lines+=("link-cpu	link-cpu	$(( LINK_JOBS * LINK_PEAK ))")
+            [ -z "$ADAPTERS_SEL" ] || lines+=("adapters	adapters	$AD_PEAK")
+            [ ${#lines[@]} -eq 0 ] || sched_front "${lines[@]}"
+            say "library ready (units rebuilt: ${VERIFY_UNITS:-?}): ${LINK_UNIT:-no linked checks}; adapters ${ADAPTERS_SEL:-none} with the verify lanes of units ${VERIFY_UNITS:-none} and the tamper check"
+        else
+            say "the library did not build (rc $rc): the linked checks and the adapters are not run"
+            mkdir -p "$RES/notrun"
+            for u in $LINK_UNIT $([ -n "$ADAPTERS_SEL" ] && echo adapters); do
+                echo "the library (unit lib-cpu) did not build (rc $rc; logs/lib-cpu.log)" > "$RES/notrun/$u"
+            done
+            [ -z "$LINK_UNIT" ] || echo 2 > "$RES/rc/$LINK_UNIT"
+            name=$LINK_UNIT
+        fi
+        [ -n "$LINK_UNIT" ] && [ "$name" = "$LINK_UNIT" ] || return 0
+    fi
     [ "$name" = build-cpu ] || [ "$name" = "$LINK_UNIT" ] || return 0
-    # both programs' sets must exist before any slice runs (a linked check run early would read MISSING)
-    [ -f "$RES/rc/build-cpu" ] || return 0
+    # both programs' sets must exist before any slice runs (a linked check run early would read MISSING); a job with
+    # nothing core-compiled to build (a tier whose run list holds linked checks only) has no build-cpu to wait for
+    [ "$NEED_BUILD" = 0 ] || [ -f "$RES/rc/build-cpu" ] || return 0
     [ -z "$LINK_UNIT" ] || [ -f "$RES/rc/$LINK_UNIT" ] || { say "$name done; the check slices wait for $LINK_UNIT"; return 0; }
-    rc=$(cat "$RES/rc/build-cpu")
+    rc=0; [ "$NEED_BUILD" = 0 ] || rc=$(cat "$RES/rc/build-cpu")
     if [ "$rc" = 0 ]; then
-        # the checks dealt into one slice per core (each slice runs its checks one by one, like a shard)
-        n=$(grep -c . "$RES/plan/planned.txt")
+        # the checks dealt into one slice per core (each slice runs its checks one by one, like a shard); a tier deals
+        # its run list (the planned checks whose verdicts were not reused)
+        n=$(grep -c . "$RES/plan/run.txt")
         s=$(( n < CORES ? n : CORES ))
         est=$(peak_of check $(( 2 * GIB )))
         lines=()
         for i in $(seq 0 $(( s - 1 ))); do
-            awk -v s="$s" -v i="$i" 'NF && (NR - 1) % s == i' "$RES/plan/planned.txt" | tr '\n' ' ' > "$RES/plan/shard-$i.tasks"
+            awk -v s="$s" -v i="$i" 'NF && (NR - 1) % s == i' "$RES/plan/run.txt" | tr '\n' ' ' > "$RES/plan/shard-$i.tasks"
             lines+=("shard-$i	check	$est")
         done
         [ ${#lines[@]} -eq 0 ] || sched_front "${lines[@]}"
@@ -251,6 +358,7 @@ sched_on_done() {  # <name> <rc>: the check slices are queued first once the bui
 sched_pending_note() {
     if [ -n "${SCHED_PID[build-cpu]:-}" ]; then echo "the check slices are queued when build-cpu passes"; fi
     if [ -n "$LINK_UNIT" ] && [ -n "${SCHED_PID[$LINK_UNIT]:-}" ]; then echo "the check slices also wait for $LINK_UNIT"; fi
+    if [ -n "${SCHED_PID[lib-cpu]:-}" ]; then echo "the linked checks and the adapters are queued when lib-cpu is done"; fi
 }
 SAMPLER=$(busy_sampler "$BUSY_FILE" 60)
 # the plan: every unit with its estimate (measured on this box, else the default) against the shared budget
@@ -276,6 +384,23 @@ for t in "$RES"/time/*.txt; do
     printf '%s\t%s\n' "$class" "$kb"
 done > "$RES/peaks.tsv"
 ( flock 9; cat "$RES/peaks.tsv" >> "$BASE/peaks.tsv" ) 9> "$BASE/peaks.lock"
+
+# ---- the tiers' records: the verdicts of what really ran, the ledger, the last sha of every check not run ----
+if [ "$TIER" != suite ] && [ "$DO_NATIVE" = 1 ]; then
+    if [ -s "$RES/tiers/check-keys.txt" ]; then
+        NC_TS_CACHE="$TSC" python3 tools/ops/native_testsuite_cache.py verdicts store --keys "$RES/tiers/check-keys.txt" \
+            --results "$RES/native/results" --sha "$SHA" --record "$RES/verdicts" >> "$RES/logs/reuse.log" 2>&1
+    fi
+    ( flock 9; python3 tools/ops/check_tiers.py ran --ledger "$TIERS/ran.tsv" --results "$RES/native" --sha "$SHA"
+      cp "$TIERS/ran.tsv" "$RES/tiers/ran.tsv" ) 9> "$TIERS/ran.lock" >> "$RES/logs/reuse.log" 2>&1
+    # every check of the column this job did not really run: skipped by the selection, or its verdict reused
+    { cat "$RES/tiers/native-skipped.txt" 2> /dev/null; sed -n 's/^REUSED //p' "$RES/tiers/reused.txt" 2> /dev/null; } \
+        | sort -u > "$RES/tiers/not-run.txt"
+    python3 tools/ops/check_tiers.py last --ledger "$TIERS/ran.tsv" --names "$RES/tiers/not-run.txt" \
+        > "$RES/tiers/last.txt" 2>> "$RES/logs/reuse.log"
+fi
+# the adapters' part (a tier): adapters: N green: G red: R skipped: S, line 3 of adapters/SUMMARY.md
+AT=""; AF=0; AN=0
 
 # ---- verdicts, through the same steps the workflow runs ----
 # Three outcomes, never folded: PASSED, FAILED (it ran and failed; its first error is listed) and NOT RUN (it never ran
@@ -308,13 +433,24 @@ if [ "$DO_NATIVE" = 1 ]; then
     mv -f SUMMARY.md REPORT.txt notes.txt "$RES/native/" 2> /dev/null
     planned=$(grep -c . "$RES/plan/planned.txt" 2> /dev/null || echo 0)
     brc=$(cat "$RES/rc/build-cpu" 2> /dev/null || echo none)
-    # the build is a unit of its own: passed, failed (first error) or not run
-    if [ "$planned" -gt 0 ]; then
+    # the build is a unit of its own: passed, failed (first error) or not run (a tier with every verdict reused builds
+    # nothing: NEED_BUILD 0)
+    if [ "$planned" -gt 0 ] && [ "$NEED_BUILD" = 1 ]; then
         TOTAL=$(( TOTAL + 1 )); CT=$(( ${CT:-0} + 1 ))
         case "$brc" in
             0) PASSED=$(( PASSED + 1 )) ;;
             none) NOTRUN=$(( NOTRUN + 1 )); CN=$(( CN + 1 )); NOTRUN_WHY+=("- build-cpu: $(why_not_run build-cpu)") ;;
             *) FAILED=$(( FAILED + 1 )); CF=$(( CF + 1 )); FIRST+=("- build-cpu (rc $brc): $(unit_error build-cpu "$RES/native/logs/build-cpu.log" "$RES/logs/build-cpu.log")") ;;
+        esac
+    fi
+    # the tiers' library (lib-cpu) is a compile unit too
+    if [ "$LIB_QUEUED" = 1 ]; then
+        librc=$(cat "$RES/rc/lib-cpu" 2> /dev/null || echo none)
+        TOTAL=$(( TOTAL + 1 )); CT=$(( ${CT:-0} + 1 ))
+        case "$librc" in
+            0) PASSED=$(( PASSED + 1 )) ;;
+            none) NOTRUN=$(( NOTRUN + 1 )); CN=$(( CN + 1 )); NOTRUN_WHY+=("- lib-cpu: $(why_not_run lib-cpu)") ;;
+            *) FAILED=$(( FAILED + 1 )); CF=$(( CF + 1 )); FIRST+=("- lib-cpu (rc $librc): $(unit_error lib-cpu "$RES/logs/lib-cpu.log")") ;;
         esac
     fi
     # the link unit (QUEUE note) is a compile unit too: its own setup failure (each linked check's compile is its row)
@@ -371,8 +507,28 @@ if [ "$DO_TOOLS" = 1 ]; then
         NOTRUN_WHY+=("- tools: $(why_not_run tools)")
     fi
 fi
+if [ -n "$ADAPTERS_SEL" ]; then
+    # one row per selected adapter (tools/ops/adapter_tests_job.sh SUMMARY.md line 3; red = failed, the job's own
+    # missing summary = every selected adapter not run)
+    al=$(sed -n 3p "$RES/adapters/SUMMARY.md" 2> /dev/null)
+    if [[ "$al" =~ ^adapters:\ ([0-9]+)\ green:\ ([0-9]+)\ red:\ ([0-9]+)\ skipped:\ ([0-9]+) ]]; then
+        an=${BASH_REMATCH[1]}; ag=${BASH_REMATCH[2]}; ar=${BASH_REMATCH[3]}; as=${BASH_REMATCH[4]}
+        TOTAL=$(( TOTAL + an )); PASSED=$(( PASSED + ag )); FAILED=$(( FAILED + ar )); NOTRUN=$(( NOTRUN + as ))
+        AT=$an; AF=$ar; AN=$as
+        PARTS+=("adapters ($ADAPTERS_SEL; verify lanes of units ${VERIFY_UNITS:-none} and the tamper check): $al")
+        while IFS= read -r l; do FIRST+=("- adapter ${l#- }"); done < <(grep -E '^- [a-z]+: red' "$RES/adapters/SUMMARY.md" | cut -c1-240)
+    else
+        an=$(tr ',' '\n' <<< "$ADAPTERS_SEL" | grep -c .)
+        TOTAL=$(( TOTAL + an )); NOTRUN=$(( NOTRUN + an )); AT=$an; AN=$an
+        PARTS+=("adapters ($ADAPTERS_SEL): no summary: counted not run")
+        NOTRUN_WHY+=("- adapters: $(why_not_run adapters)")
+    fi
+fi
 grep -h '^TOOLS: ' "$RES/logs/tools.log" 2> /dev/null | head -n 1 | sed 's/^/- /' > "$RES/tool-notes.txt"
-if [ "$FAILED" -eq 0 ] && [ "$NOTRUN" -eq 0 ] && [ "$TOTAL" -gt 0 ]; then RESULT="green"; EXIT=0
+if [ "$TIER" = affected ] && [ "$TOTAL" -eq 0 ]; then
+    # the change reaches no check, no library unit, no adapter and no tool test (tiers/selection.txt says why)
+    RESULT="green"; EXIT=0; PARTS+=("affected: the change reaches nothing this tier runs (tiers/selection.txt)")
+elif [ "$FAILED" -eq 0 ] && [ "$NOTRUN" -eq 0 ] && [ "$TOTAL" -gt 0 ]; then RESULT="green"; EXIT=0
 elif [ "$FAILED" -gt 0 ]; then RESULT="red: $FAILED failed, $NOTRUN not run"; EXIT=1
 elif [ "$TOTAL" -eq 0 ]; then RESULT="red: nothing was checked"; EXIT=3
 else RESULT="red: $NOTRUN not run"; EXIT=3; fi
@@ -384,15 +540,21 @@ part_verdict() {  # <total or ""> <failed> <not run>: green | red: ... | not in 
     else echo "green ($1)"; fi
 }
 {
-    echo "# CPU box checks ${SHA:0:10} suite $SUITE"
+    echo "# CPU box checks ${SHA:0:10} suite $SUITE tier $TIER"
     echo
     echo "checks: $TOTAL  passed: $PASSED  failed: $FAILED  not run: $NOTRUN"
     echo "result: $RESULT"
     echo "verdict compile: $(part_verdict "$CT" "$CF" "$CN")"
     echo "verdict native: $(part_verdict "$NT" "$NF" "$NN")"
     echo "verdict tools: $(part_verdict "$TT" "$TF" "$TN")"
+    echo "verdict adapters: $(part_verdict "$AT" "$AF" "$AN")"
     echo
     for l in "${PARTS[@]}"; do echo "- $l"; done
+    if [ "$TIER" != suite ]; then
+        echo "- tier $TIER${SINCE:+ since ${SINCE:0:10}}: $(grep -m 1 '^native: ' "$RES/tiers/selection.txt" 2> /dev/null)"
+        echo "- $(grep -m 1 'verdicts reused' "$RES/tiers/reused.txt" 2> /dev/null || echo 'no verdict reused')"
+        echo "- library: units rebuilt $(tr -d '\n' < "$LINK_LIB_DIR/changed-units.txt" 2> /dev/null || echo '-')"
+    fi
     cat "$RES/tool-notes.txt"
     echo "- busy cores of $CORES: $BUSY (sampled every 60 s); wall ${WALL}s"
     echo "- parallel plan: units admitted by memory (budget $(( BUDGET_KB / GIB )) GiB of $(( TOTAL_KB / GIB )), one ledger shared by every job on the box; a unit waits for memory, never skipped), estimates from measured peaks ($BASE/peaks.tsv; this job's in peaks.tsv)"
@@ -403,8 +565,23 @@ part_verdict() {  # <total or ""> <failed> <not run>: green | red: ... | not in 
     echo
     echo "## not run"
     if [ ${#NOTRUN_WHY[@]} -eq 0 ]; then echo "none"; else for l in "${NOTRUN_WHY[@]}"; do echo "$l"; done; fi
+    if [ -s "$RES/tiers/last.txt" ]; then
+        # staleness made visible (Andrew, 2026-12-12): every check this job did not really run, with the sha it last
+        # really ran at; the whole list in tiers/last.txt
+        echo
+        echo "## not run in this job: the sha each last really ran at"
+        tail -n 1 "$RES/tiers/last.txt"
+        grep '^LAST ' "$RES/tiers/last.txt" | head -n 40
+    fi
 } > "$RES/SUMMARY.md"
 cat "$RES/SUMMARY.md"
+# THE RELEASE RECORD on the box (one small file, a copy in the results for R2): a release run that left nothing unrun
+# is the next affected run's <since>
+if [ "$TIER" = release ] && [ "$NOTRUN" -eq 0 ] && [ "$TOTAL" -gt 0 ]; then
+    python3 "$WT/tools/ops/check_tiers.py" --repo "$WT" since --store "$TIERS" --set "$SHA" --tier release > /dev/null \
+        && cp "$TIERS/last-release.json" "$RES/tiers/last-release.json"
+fi
+printf '%s\n' 'tiers/*' 'verdicts/*' >> "$RES/persist-keep.txt"
 # the worktree goes (its results are in $RES); the shared repo and the measured peaks stay
 cd / || true
 ( flock 9; git -C "$SRC" worktree remove --force "$WT" ) 9> "$BASE/src.lock" > /dev/null 2>&1 || true
