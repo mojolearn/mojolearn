@@ -113,7 +113,7 @@ from mojo_api.capi_extern import (
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_U64, MEMBER_I16, MEMBER_BOOL, MEMBER_C128,
     MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_TRANSFORM, MEMBER_CLASSES_GIVEN,
 )
-from mojo_api.member import TreeValue
+from mojo_api.member import named_dict
 
 comptime PARITY_TAIL4_CASES = 30
 
@@ -1334,13 +1334,13 @@ def _profile_before_path() raises:
     require(not has(nonsense, "FileNotFoundError"), "numeric_profile='nonsense_v9' reached the path first")
     _refused(_load_refusal(pk, _vals(named_text(missing), named_text("int8_v1"))), "not offered",
              "numeric_profile='int8_v1'")
-    var t = TreeValue()
-    t.dict(2)
-    t.text_value(String("preset"))
-    t.text_value(String("fp32_v1"))
-    t.text_value(String("no_such_part"))
-    t.text_value(String("fixed15_v1"))
-    _refused(_load_refusal(pk, _vals(named_text(missing), t.value())), "no_such_part",
+    # the per-part profile in its C form, a DICT with TEXT values (transformer/numeric_profile_spec.mojo
+    # `np_spec_from_value`; mojo_api/capi_pack.mojo packs the texts after the keys); a TREE, as this case built it,
+    # is refused by the parameter's kind words before any part is read
+    var profile_keys: List[String] = ["preset", "no_such_part"]
+    var profile = named_dict(profile_keys, List[Float64](length=2, fill=0.0))
+    profile.texts = ["fp32_v1", "fixed15_v1"]
+    _refused(_load_refusal(pk, _vals(named_text(missing), profile^)), "no_such_part",
              "a profile naming no_such_part")
     _refused(_load_refusal(one_key("path"), one_value(named_text(missing))), "FileNotFoundError",
              "a missing path with no profile")
