@@ -56,6 +56,7 @@ from core.member_abi import (
 )
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.member_state_table import member_state_find
+from core.seed_u64 import seed_u64_parse, SEED_TEXT_OK  # lane nf-pa: BatchSource state words of 2**63 or more
 from core.member_schema_types import SchemaValue, SchemaEstimator, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_BOOL
 from core.package_version_read import package_version  # audit changed-only D1: the version, read at run time
 from core.native_descriptor_abi import NativeDescriptorError
@@ -2352,6 +2353,17 @@ def _source_new(params: Int, count: Int) raises -> SessionSlot:
     return slot^
 
 
+def _state_u64(text: String, field: String) raises -> UInt64:
+    """A BatchSource state's unsigned 64-bit word (its decimal text, core/seed_u64.mojo `seed_u64_parse`), refused in
+    the load's words when it is no such number. Once per load_state_dict."""
+    var code = SEED_TEXT_OK
+    var value = seed_u64_parse(text, code)
+    if code != SEED_TEXT_OK:
+        raise Error("ValueError: BatchSource.load_state_dict: the state's " + field
+                    + " is not an unsigned 64-bit decimal: '" + text + "'")
+    return value
+
+
 def _source_method(slot: _SlotPtr, query: Int, a: SessionArgs, mut sink: SessionSink) raises:
     """BatchSource.state_dict / load_state_dict / next_records (bindings/batch_source_pyapi_door.mojo); the state
     dict travels as JSON text (its values include texts and a tuple of names: no C DICT holds them)."""
@@ -2396,8 +2408,11 @@ def _source_method(slot: _SlotPtr, query: Int, a: SessionArgs, mut sink: Session
         part.present = True
         part.epoch = _json_int(doc, root, "epoch", 0)
         part.consumed = _json_int(doc, root, "consumed", 0)
-        part.fingerprint = UInt64(atol(json_string(doc, json_member(doc, root, "fingerprint"))))
-        part.seed = UInt64(atol(json_string(doc, json_member(doc, root, "seed"))))
+        # lane nf-pa: the two words are unsigned 64-bit decimals (state_dict writes String(UInt64)); `atol` refused every
+        # one of 2**63 or more ("too large to store in Int", box run 0083 parity_a program rows 13, 15-17): the ONE
+        # unsigned reader, core/seed_u64.mojo
+        part.fingerprint = _state_u64(json_string(doc, json_member(doc, root, "fingerprint")), "fingerprint")
+        part.seed = _state_u64(json_string(doc, json_member(doc, root, "seed")), "seed")
         part.batch = _json_int(doc, root, "batch_size", 1)
         part.bucket = _json_int(doc, root, "bucket_batches", 1)
         part.shuffle = json_truthy(doc, json_member(doc, root, "shuffle"))
