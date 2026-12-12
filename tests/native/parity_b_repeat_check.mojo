@@ -31,9 +31,9 @@ from mojo_api.capi_extern import SCHEMA_VALUE_NONE
 from native.parity_b_common import (
     Kw, Failures, pb_new, pb_new0, pb_free, pb_fit, pb_fit_y2, pb_fit_labels, pb_fit_transform, pb_fit_steps,
     pb_fit_codes_steps, pb_call, pb_call_steps, pb_score, pb_attr, pb_param, pb_state_save, pb_state_load, pb_clone, pb_used,
-    pb_made_fit_refusal, pb_call_y, f64s, det, det_x, fl, same_values, has_words, shown,
+    pb_made_fit_refusal, pb_score_y2, f64s, det, det_x, fl, same_values, has_words, shown,
 )
-from std.math import nan
+from std.math import nan, isfinite
 from native.parity_b_common import ResultArray
 
 
@@ -280,8 +280,10 @@ def check_mlp_multi_output() raises:
             both.append(-y[i])
         pb_fit_y2(h, _table(), 96, 6, both, 2)
         require(len(f64s(pb_call(h, String("predict"), _table(), 96, 6)[0])) == 192, "predict is not 96 x 2")
-        var s = pb_call_y(h, String("score"), _table(), 96, 6, both, Kw())
-        require(len(f64s(s[0])) == 1, "score is not one value")
+        # y as the 96 x 2 matrix it was fitted on (pb_call_y handed the 192 values as one 192-row column, so the
+        # member saw a one-column y against its two outputs); the core's composed R^2 scores both targets
+        var s = pb_score_y2(h, _table(), 96, 6, both, 2)
+        require(isfinite(s), "score is not one finite value: " + String(s))
     finally:
         pb_free(h)
 

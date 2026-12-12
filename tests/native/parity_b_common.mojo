@@ -651,6 +651,15 @@ def pb_score(handle: Int, x: List[Float32], rows: Int, cols: Int, y: List[Float3
     return f64s(out[0])[0]
 
 
+def pb_score_y2(handle: Int, x: List[Float32], rows: Int, cols: Int, y: List[Float32], targets: Int) raises -> Float64:
+    """score(X, y) on a float32 y matrix of rows x `targets` (row-major; a multi-output regressor's, as `pb_fit_y2`
+    fits it): the core's one value."""
+    var ym = MemberMatrix(Int(y.unsafe_ptr()), rows, targets, MEMBER_F32)
+    var out = _call(handle, String("score"), x, rows, cols, ym, Kw())
+    _ = len(y)
+    return f64s(out[0])[0]
+
+
 def pb_score_codes(handle: Int, x: List[Float32], rows: Int, cols: Int, codes: List[Int32]) raises -> Float64:
     """score(X, y) on int32 class codes."""
     var ym = MemberMatrix(Int(codes.unsafe_ptr()), rows, 1, MEMBER_I32)
