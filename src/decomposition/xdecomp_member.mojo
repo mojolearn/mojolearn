@@ -255,6 +255,7 @@ from core.member_abi import (
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_IGNORES_Y, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
+from core.member_abi import MEMBER_IMPORT_SET  # lane w14-core item 2: `_assigned`
 from core.member_abi import MEMBER_GIL_FREE
 from core.member_abi import MEMBER_X_UNTESTED, MEMBER_X_FROM_SPARSE, MEMBER_DERIVED, MEMBER_X_FINITE
 from core.member_abi import MEMBER_STATE_UNTESTED, MEMBER_HOME_DEVICE, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY
@@ -3015,26 +3016,34 @@ def _export_rp(slot: _Slot, call: _Call) raises:
     call[].out_cols = held
 
 
+def _assigned(slot: _Slot, call: _Call) raises -> Bool:
+    """THE ASSIGNMENT of a fitted attribute (core/member_schema_run.mojo `schema_attribute_assign`, MEMBER_IMPORT_SET:
+    `components_ = a`, ALS `item_factors = a`): one family block of a FITTED state replaced at its fitted size, the
+    state kept fitted. True when it was one (the caller returns); False for every other import (a load walk into a fresh
+    state). ONE body for every kind whose fitted blocks are `slot.blocks[block - XDECOMP_BLOCK_COMPONENTS]` (lane w14-core
+    item 2: was the random projections' own copy, lane core10; IncrementalPCA and ALS cleared the state, so the
+    assignment unfitted them). Once per assignment; two compares for every other import."""
+    if (call[].flags & MEMBER_IMPORT_SET) == 0 or not slot[].fitted:
+        return False
+    var estimator = _name(slot)
+    var at = call[].block - XDECOMP_BLOCK_COMPONENTS
+    if at < 0 or at >= len(slot[].blocks) or len(slot[].blocks[at]) == 0:
+        raise Error("AttributeError: " + estimator + ": this fitted block (" + String(call[].block) + ") is not "
+            + "assignable")
+    var size = call[].x.rows * call[].x.cols
+    if size != len(slot[].blocks[at]):
+        raise Error("ValueError: " + estimator + ": the assigned block has " + String(size) + " values, the fitted "
+            + "one " + String(len(slot[].blocks[at])))
+    var words = List[Float32](length=size, fill=0.0)
+    _dense(call[].x, "a fitted block", estimator)
+    unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=size)
+    slot[].blocks[at] = words^
+    return True
+
+
 def _import_rp(slot: _Slot, call: _Call) raises:
     var estimator = _name(slot)
     var block = call[].block
-    if slot[].fitted and (call[].flags & MEMBER_IMPORT_DONE) == 0 and len(slot[].blocks) == 2 and (
-            block == XDECOMP_BLOCK_COMPONENTS or block == XDECOMP_BLOCK_RP_INVERSE):
-        # lane core10 (api-fix FOR core10 4; core/member_schema_run.mojo `schema_attribute_assign`: an IMPORT of ONE
-        # block with flags 0 into a FITTED state is an attribute assignment, `components_ = a`): that block replaced at
-        # its fitted size, the state kept fitted (was: cleared, so the assignment unfitted the projection). A load
-        # walk imports into a fresh state, which is never fitted here. Once per assignment
-        var at = block - XDECOMP_BLOCK_COMPONENTS
-        var size = call[].x.rows * call[].x.cols
-        if size != len(slot[].blocks[at]):
-            raise Error("ValueError: " + estimator + ": the assigned block has " + String(size) + " values, the fitted "
-                + "one " + String(len(slot[].blocks[at])))
-        var words = List[Float32](length=size, fill=0.0)
-        if size > 0:
-            _dense(call[].x, "a fitted block", estimator)
-            unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=size)
-        slot[].blocks[at] = words^
-        return
     if slot[].fitted or len(slot[].blocks) != 2:
         slot[].clear()
         slot[].blocks.append(List[Float32]())
@@ -4183,6 +4192,8 @@ def _import(slot: _Slot, call: _Call) raises:
     var estimator = _name(slot)
     var block = call[].block
     _release(slot)
+    if _assigned(slot, call):
+        return  # a fitted attribute assigned (MEMBER_IMPORT_SET): the state stays fitted (lane w14-core item 2)
     if slot[].kind() == XDECOMP_KIND_NMF:
         _import_nmf(slot, call)
         return

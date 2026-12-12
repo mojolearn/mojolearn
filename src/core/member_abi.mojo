@@ -354,8 +354,11 @@ comptime MEMBER_IMPORT_DONE = 2
 #: `call.flags` of MEMBER_OP_IMPORT (lane w4-core-owed, THE SETTABLE ATTRIBUTE): `call.block` is a block a schema
 #: attribute marked settable reads (its param "settable"), `call.x` its words with the new values written at the
 #: attributes' places (a None value: no words); the LIVE state takes them, checked in its own words, or refuses with
-#: nothing changed. Sent only by core/member_host_params.mojo `_set_live`, only to a kind whose schema marks the param
-#: (a member that takes it: transformer/causal_member.mojo, mamba/nn_block_member.mojo); no other member sees it.
+#: nothing changed. Sent by core/member_host_params.mojo `_set_live`, only to a kind whose schema marks the param
+#: (a member that takes it: transformer/causal_member.mojo, mamba/nn_block_member.mojo), and (lane w14-core item 2) by
+#: core/member_schema_run.mojo `schema_attribute_assign` for a fitted attribute the schema marks "assignable": `call.x`
+#: the whole block at its fitted shape, into a FITTED state, which replaces that block and stays fitted (scikit-learn's
+#: `est.components_ = a`; a member that tells an assignment by "fitted and not MEMBER_IMPORT_DONE" reads it the same).
 comptime MEMBER_IMPORT_SET = 8
 #: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_PREDICT / MEMBER_OP_SCORE /
 #: MEMBER_OP_TRANSFORM: the caller has NOT tested X for non-finite values
