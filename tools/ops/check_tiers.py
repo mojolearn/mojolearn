@@ -425,16 +425,19 @@ def cmd_cases(a) -> int:
     index = case_index(text, classes, functions)
     for x in adapters:
         if x == "c":
-            # its runner's own code (the case file and the case sources beside it are values, scoped below)
+            # its runner's own code, or what every runner reads (the case file and the case sources beside it are
+            # values, scoped below)
             if any(p == "tools/ops/capi_smoke.sh" or (p.startswith("src/capi/tests/") and p.endswith((".c", ".h")))
-                   for p in changed):
-                keep, why = None, "its own files changed"
+                   or (_under(p, ALL_ADAPTERS) and Path(p).name not in TEMPLATE_ADAPTER) for p in changed):
+                keep, why = None, "its own files or a shared adapter input changed"
             else:
-                try:
-                    old = git(repo, "show", f"{a.since}:{CASES_FILE}")
-                except subprocess.CalledProcessError:
-                    old = ""
-                moved = set(text.split("\n")) - set(old.split("\n")) if CASES_FILE in changed else set()
+                moved: set = set()
+                if CASES_FILE in changed:
+                    try:
+                        old = git(repo, "show", f"{a.since}:{CASES_FILE}")
+                    except subprocess.CalledProcessError:
+                        old = ""   # the file is new since <since>: every record changed
+                    moved = set(text.split("\n")) - set(old.split("\n")) - {""}
                 keep = c_keep(a.units or "none", moved)
                 why = f"the cases of units {a.units or 'none'}" + (f" and {len(moved)} changed records" if moved else "")
         else:
