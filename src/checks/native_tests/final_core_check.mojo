@@ -12,8 +12,8 @@
 3. THE "device" VALUE OF A CALL (core/column_forward.mojo `column_forward_named_device`): read from the caller's C words
    (keys, kinds, texts): the TEXT under "device", "" when absent, not TEXT or keys NULL.
 4. THE LAST-ERROR SLOT IN CORE (core/last_error.mojo): `last_error_store` keeps a text as given, `last_error_get`
-   answers its length and copies it NUL-ended; capi/capi_error.mojo `capi_error_set` classes then stores ("ValueError: "
-   in front of a text naming no class).
+   answers its length and copies it NUL-ended. (capi/capi_error.mojo `capi_error_set`, which classes then stores, is
+   checked through the built library: tests/native/core9_check.mojo.)
 5. THE ROOT-0 WORK ADDRESS (core/device_work_lock.mojo DEVICE_WORK_ROOT0, lock-fix2 2(b)): on a thread bound to a plan
    rooted at device 3, a plain take selects device 3's record and a ROOT-0 take device 0's; a plain take made while the
    thread holds device 0's record nests in it (no second record taken); `member_family_root0_context` names x_decomp,
@@ -22,7 +22,7 @@
 
 FAIL-PROOF EDITS (each must make a case fail): drop the DATA test in `_takes_no_dst` (case 1); drop the split_by scan
 (case 1, the sizes output); make `_dst_flat` row-major only (case 2); compare kinds without the `& 63` mask (case 3, the
-flagged TEXT); store without classing in `capi_error_set` (case 4); ignore `pinned` in `_record` (case 5: device 3's
+flagged TEXT); store without classing in `capi_error_set` (tests/native/core9_check.mojo); ignore `pinned` in `_record` (case 5: device 3's
 record); drop the record-0 owner test (case 5: the nested take answers device 3's record).
 Not checked here (RUN OWED, two GPUs or two libraries): the device pool's context key (core/device_pool.mojo), the C
 root's member device rule at construction / set_params (capi `_new_named`, `_estimator_set_params_locked`).
@@ -36,7 +36,6 @@ from core.function_call import (
 from core.member_abi import MEMBER_F32
 from core.column_forward import column_forward_named_device
 from core.last_error import last_error_store, last_error_get
-from capi.capi_error import capi_error_set
 from core.device_work_lock import (
     device_work_at, device_work_at_root0, device_work_take, device_work_give, device_work_plan_bind,
     device_work_plan_unbind, DEVICE_WORK_ROOT0, DeviceWorkHold, device_work_lend_at, device_work_lend_end,
@@ -144,8 +143,9 @@ def _error_is(expected: String) -> Bool:
 def test_last_error_in_core() raises:
     last_error_store(String("RuntimeError: kept as given"))
     require(_error_is(String("RuntimeError: kept as given")), "the core store keeps the text")
-    capi_error_set(String("no class word here"))
-    require(_error_is(String("ValueError: no class word here")), "capi_error_set classes before it stores")
+    # (lane w11-checks-capi: the C layer's classing before it stores, capi/capi_error.mojo `capi_error_set`, is asked of
+    # the built library by tests/native/core9_check.mojo `test_default_class_added`; nothing outside src/capi imports
+    # capi)
 
 
 def test_root0_work_address() raises:
