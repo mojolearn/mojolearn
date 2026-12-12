@@ -68,8 +68,9 @@ param_range of ints sets int values; a NUMBERS value is floats (fractions, float
 library (as split_descriptor). A MULTI-OUTPUT y (lane w22-meta; scikit-learn's tools hand the estimator its 2-D y)
 is taken by cross_val_score, cross_validate and cross_val_predict(method='predict') (every output's predictions, a
 classifier's decoded with each output's labels: core/member_labels.mojo `member_labels_decode_columns`); a
-multi-output cross_val_predict of predict_proba / decision_function / predict_log_proba (scikit-learn's list of
-per-output arrays) is refused in words.
+multi-output classifier's cross_val_predict of predict_proba / predict_log_proba answers scikit-learn's list of
+per-output arrays (lane w27-core: "predictions.<j>", "predictions" a LIST of the RESULT's nesting); decision_function
+and a non-classifier's response over several outputs are refused in words.
 
 CARE: once per call: one carrier construction, one fit (its RUN parallel inside), one export of its words, the
 outputs' bytes allocated once; the per-call reads below run over the units or folds (a few) and, for
@@ -113,6 +114,7 @@ from ensemble.ensemble_member import meta_state_search_failures_read  # audit do
 from model_selection.msel_search_run import msel_all_fits_failed_words  # audit doors-meta (P2)
 from model_selection.msel_route_entries import meta_route_entries  # lane untangle2-meta: not the Ensemble rows
 from core.result_store import ResultArray, result_mint, result_notices_append
+from core.result_store import ResultNesting  # lane w27-core: a multi-output predict_proba's LIST
 from core.fn_entry_kit import (
     fn_text, fn_numbers, fn_word_int, fn_given, field_bytes, field_vector, field_matrix, field_f64, field_i64, field_text,
 )
@@ -393,11 +395,12 @@ def _carrier_fit(handle: Int, r: _Request, tool: List[Float64], targets: Int) ra
     """`_carrier_fit_sized` with the tool tail as given (no buffer sized by the fit's classes)."""
     var words = tool.copy()  # the tail's seven words, once per call
     var unused = List[UInt8]()
-    _carrier_fit_sized(handle, r, words, targets, False, False, unused)
+    var no_blocks = List[List[UInt8]]()
+    _carrier_fit_sized(handle, r, words, targets, False, False, unused, no_blocks)
 
 
 def _carrier_fit_sized(handle: Int, r: _Request, mut tool: List[Float64], targets: Int, sized: Bool, proba: Bool,
-                       mut buffer: List[UInt8]) raises:
+                       mut buffer: List[UInt8], mut blocks: List[List[UInt8]]) raises:
     """The carrier's fit through the C fit's core steps (core/member_state_ops.mojo `member_state_fit`: the fit-time
     admission, the member fit, what the fit changed kept in the record), with THE CV TOOLS' tail written on the fit's
     state between the admission (which makes that state) and the member fit (which reads it), and THE TARGETS
@@ -419,7 +422,21 @@ def _carrier_fit_sized(handle: Int, r: _Request, mut tool: List[Float64], target
     var y_view = MemberMatrix(r.y, r.n, r.y_cols, r.y_dtype) if r.y != 0 else MemberMatrix()
     var classes = MEMBER_CLASSES_LABELS if r.classifier and r.y != 0 else 0
     var meta_fit = meta_admit_renew(entry, y_view, classes, r.n, r.d, keys, values)
-    if sized:
+    if sized and len(meta_fit.counts) > 1:
+        # lane w27-core (wave24-w24-audit item 3: was refused): a MULTI-OUTPUT classifier's predict_proba /
+        # predict_log_proba, scikit-learn's LIST of per-output (n, classes_j) arrays: one float64 block per output,
+        # the RUN's per-output buffers (model_selection/msel_search_run.mojo `_place_multi_proba`: width word minus
+        # the outputs, the dst word the address of the blocks' addresses, kept in `buffer`). Once per call
+        var outputs = len(meta_fit.counts)
+        buffer = List[UInt8](length=8 * outputs, fill=UInt8(0))
+        var addresses = _IntP(unsafe_from_address=Int(buffer.unsafe_ptr()))
+        blocks = List[List[UInt8]](capacity=outputs)
+        for j in range(outputs):  # small-loop(the outputs: one result block each)
+            blocks.append(List[UInt8](length=max(8 * r.n * meta_fit.counts[j], 8), fill=UInt8(0)))
+            addresses[j] = Int(blocks[j].unsafe_ptr())
+        tool[3] = Float64(Int(buffer.unsafe_ptr()))
+        tool[4] = Float64(-outputs)
+    elif sized:
         var k = meta_fit.classes() if meta_fit.encoded() else 0
         var width = k if (proba or k > 2) else 1
         buffer = List[UInt8](length=max(8 * r.n * width, 8), fill=UInt8(0))
@@ -720,12 +737,18 @@ def _cross_val_predict(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     var two_d = False
     var integral = False
     var outputs = r.y_cols if r.y != 0 else 1
-    if outputs > 1 and respond != MEMBER_OP_PREDICT:
-        # lane w22-meta: scikit-learn answers a LIST of per-output arrays for these methods of a multi-output
-        # estimator; the C result has no such list field for this tool yet
+    # lane w27-core (wave24-w24-audit item 3): a multi-output CLASSIFIER's predict_proba / predict_log_proba answer
+    # scikit-learn's LIST of per-output (n, classes_j) arrays: "predictions.<j>", "predictions" a LIST in the RESULT's
+    # nesting (core/result_store.mojo), sized by the carrier's admission (`_carrier_fit_sized`'s blocks)
+    var listed = outputs > 1 and r.classifier and respond == MEMBER_OP_PREDICT_PROBA
+    if outputs > 1 and respond != MEMBER_OP_PREDICT and not listed:
+        # lane w22-meta: a multi-output decision_function (no multi-output classifier has one: MultiOutputClassifier
+        # does not) and a multi-output non-classifier's response are not served
         raise Error("NotImplementedError: mojolearn core C API: cross_val_predict of a multi-output y answers "
-                    + "method='predict' (every output's column); method='predict_proba', 'decision_function' and "
-                    + "'predict_log_proba' (scikit-learn's list of per-output arrays) are not served for several outputs")
+                    + "method='predict' (every output's column) and a classifier's 'predict_proba' / "
+                    + "'predict_log_proba' (a list of per-output arrays); method='"
+                    + (String("decision_function") if method == 2 else (String("predict_log_proba") if method == 3
+                       else String("predict_proba"))) + "' is not served for several outputs")
     # a classifier's response other than predict: its width is the class count, which the carrier's fit-time
     # admission counts in its one encode of y (`_carrier_fit_sized`; audit-misc: no second encode here)
     var sized = r.classifier and respond != MEMBER_OP_PREDICT
@@ -754,6 +777,7 @@ def _cross_val_predict(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     if not sized:
         buffer = List[UInt8](length=max(8 * n * width, 8), fill=UInt8(0))
     var dst = Int(buffer.unsafe_ptr()) if n > 0 and not sized else 0
+    var blocks = List[List[UInt8]]()  # a listed response's per-output blocks (`_carrier_fit_sized`)
     var tool = _tool(False, respond, False, dst, width, dtype, log)
     # cv None / int with no error_score (cross_val_predict raises every failure, as scikit-learn's)
     var handle = _carrier(r, _cv_value(r.cv), SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("raise")), False)
@@ -761,12 +785,30 @@ def _cross_val_predict(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     var notices = List[String]()
     var categories = List[Int]()
     try:
-        _carrier_fit_sized(handle, r, tool, 0, sized, respond == MEMBER_OP_PREDICT_PROBA, buffer)
+        _carrier_fit_sized(handle, r, tool, 0, sized, respond == MEMBER_OP_PREDICT_PROBA, buffer, blocks)
         _carrier_notices(handle, notices, categories)
-        if sized:
+        if sized and not listed:
             width = Int(tool[4])
             two_d = width > 1 or respond == MEMBER_OP_PREDICT_PROBA
-        if integral:
+        if listed:
+            # each output's block moved into its own field (no copy), "predictions" listed as their LIST
+            if len(blocks) != outputs:
+                raise Error("RuntimeError: cross_val_predict invariant: a multi-output classifier carrier sized "
+                            + String(len(blocks)) + " blocks for " + String(outputs) + " outputs")
+            var entry = member_state_find(handle)
+            ref labels = entry[].record.labels
+            if len(labels) != outputs:
+                raise Error("RuntimeError: cross_val_predict invariant: a multi-output classifier carrier kept "
+                            + String(len(labels)) + " label lists for " + String(outputs) + " outputs")
+            var nesting = ResultNesting()
+            for j in range(outputs):  # small-loop(the outputs: one field each)
+                var data = List[UInt8]()
+                swap(data, blocks[j])
+                fields.append(field_matrix(String("predictions.") + String(j), MEMBER_F64, n, labels[j].count(),
+                                           data^))
+            nesting.as_list(String("predictions"), outputs)
+            fields.extend(nesting.fields())
+        elif integral:
             var entry = member_state_find(handle)
             ref labels = entry[].record.labels
             if len(labels) == 0:

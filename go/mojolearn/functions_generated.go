@@ -8885,7 +8885,7 @@ func ModelSelectionCrossValidateDevice(v string) Option { return With("device", 
 // ModelSelectionCrossValidateDeviceNone sets device to None.
 func ModelSelectionCrossValidateDeviceNone() Option { return With("device", None()) }
 
-var fnModelSelectionCrossValPredict = &function{path: "model_selection.cross_val_predict"}
+var fnModelSelectionCrossValPredict = &function{path: "model_selection.cross_val_predict", forms: []outputForm{{name: "predictions", nested: true}}}
 
 // ModelSelectionCrossValPredict is model_selection.cross_val_predict: Return each row's prediction from the fold that held it out.
 // Its arrays: x (F32); y (labels, nil: not given); groups (F32/F64/I32/I64, nil: not given).

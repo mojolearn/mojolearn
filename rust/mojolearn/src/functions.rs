@@ -24140,7 +24140,7 @@ pub mod model_selection {
         }
     }
 
-    static F_CROSS_VAL_PREDICT: FunctionCell = FunctionCell::new(c"model_selection.cross_val_predict");
+    static F_CROSS_VAL_PREDICT: FunctionCell = FunctionCell::formed(c"model_selection.cross_val_predict", &[], &[OutputForm { name: "predictions", nested: true, ..OutputForm::BASE }]);
 
     /// Training and test scores for each value of one parameter.
     ///

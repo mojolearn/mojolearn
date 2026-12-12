@@ -7355,7 +7355,7 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "model_selection.get_scorer" = list(arrays = c(), outputs = c(scorer = "scalar"), handles = list("scorer" = list(family = 57))),
   "model_selection.scorer_call" = list(arrays = c("X", "y", "sample_weight"), outputs = c(score = "scalar")),
   "model_selection.cross_validate" = list(arrays = c("X", "y", "groups"), outputs = c(fit_time = "data", score_time = "data", test_score = "data", train_score = "data", estimator = "data", estimator_family = "data", indices_train = "data", indices_train_ends = "data", indices_test = "data", indices_test_ends = "data"), state_rows = c("estimator"), nested = c("indices_train", "indices_test"), sizes = c("estimator_family", "indices_test_ends", "indices_train_ends")),
-  "model_selection.cross_val_predict" = list(arrays = c("X", "y", "groups"), outputs = c(predictions = "data")),
+  "model_selection.cross_val_predict" = list(arrays = c("X", "y", "groups"), outputs = c(predictions = "data"), nested = c("predictions")),
   "model_selection.validation_curve" = list(arrays = c("X", "y", "groups"), outputs = c(train_scores = "data", test_scores = "data")),
   "model_selection.learning_curve" = list(arrays = c("X", "y", "groups"), outputs = c(train_sizes_abs = "data", train_scores = "data", test_scores = "data", fit_times = "data", score_times = "data")),
   "model_selection.permutation_test_score" = list(arrays = c("X", "y", "groups"), outputs = c(score = "data", permutation_scores = "data", pvalue = "data")),
