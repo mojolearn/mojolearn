@@ -35,6 +35,10 @@ from core.member_families import MEMBER_FAMILY_SEQMC
 from core.member_state_table import member_state_find
 from core.cluster_member_words import member_words_append_text
 from core.seed_u64 import seed_word_of
+from core.seqmc_pf_words import (
+    SEQMC_KIND_USER as _KIND_USER, SEQMC_PF_MODEL_KIND_WORD as _PF_MODEL_KIND_WORD,
+    SEQMC_PF_MODEL_COUNT_WORD as _PF_MODEL_COUNT_WORD, SEQMC_PF_WORDS as _PF_WORDS,
+)
 from seqmc.hmm_em import HMM_P_START, HMM_P_TRANS, HMM_P_EMIT, HMM_P_COVARS
 
 #: the estimator kinds of core/schema/seqmc.json
@@ -45,12 +49,14 @@ comptime SEQMC_KIND_LINEAR_GAUSS = 3
 comptime SEQMC_KIND_MV_LINEAR_GAUSS = 4
 comptime SEQMC_KIND_STOCH_VOL = 5
 comptime SEQMC_KIND_BEARINGS = 6
-comptime SEQMC_KIND_USER = 7
+comptime SEQMC_KIND_USER = _KIND_USER
 
-#: ParticleFilter's NEW words before the model's (core/schema/seqmc.json "words": 8): the model's kind and count
-comptime SEQMC_PF_MODEL_KIND_WORD = 6
-comptime SEQMC_PF_MODEL_COUNT_WORD = 7
-comptime SEQMC_PF_WORDS = 8
+#: ParticleFilter's NEW words before the model's (core/schema/seqmc.json "words": 8): the model's kind and count.
+#: lane w5-verify: defined once in core/seqmc_pf_words.mojo, which the fitted digest also reads (the user model's
+#: program paths are not settings)
+comptime SEQMC_PF_MODEL_KIND_WORD = _PF_MODEL_KIND_WORD
+comptime SEQMC_PF_MODEL_COUNT_WORD = _PF_MODEL_COUNT_WORD
+comptime SEQMC_PF_WORDS = _PF_WORDS
 
 #: the door's refusal of a model that is not one of the specifications (bindings/seqmc_pf_door.mojo:110)
 comptime SEQMC_PF_MODEL_TEXT = "TypeError: ParticleFilter: model must be one of mojolearn.seqmc.LinearGauss, MVLinearGauss, StochVol, BearingsOnly or UserStateSpace; a Python model class is never called"

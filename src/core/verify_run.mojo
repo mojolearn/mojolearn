@@ -3698,9 +3698,43 @@ def _function_digest_with(lane: VerifyLane, keys_in: List[String], values_in: Li
                     fields.append(ResultArray(field.name.copy(), 4, 1, n_after, 0, after_bytes^))
                     continue
                 var state_out = False
+                var handle_scalar = False
                 for q in range(len(plan[].layout.outputs)):  # small-loop(the function's outputs)
-                    if plan[].layout.outputs[q].is_state and plan[].layout.outputs[q].name == field.name:
+                    if plan[].layout.outputs[q].name != field.name:
+                        continue
+                    if plan[].layout.outputs[q].is_state:
                         state_out = True
+                    elif plan[].layout.outputs[q].given_param.byte_length() > 0:
+                        # lane w5-verify (2026-12-12): a handle-valued SCALAR of a result-object function (schema
+                        # "handle_of" with "given_param": compute_propensity_score's p_model, check_cv's cv,
+                        # get_scorer's scorer, tokenizer_for / require_vocabulary's tokenizer) holds a state table
+                        # NUMBER. Hashed as that I64 word it made the digest depend on how many states the run held
+                        # before the call (the pool's order): causal.compute_propensity_score and
+                        # compute_propensity_score gave three digests in three runs (box logs Dec 11 x2, cpc1-0084).
+                        # The number is never hashed: the state's member digest is, as a STATE output's
+                        handle_scalar = True
+                if handle_scalar and len(field.data) >= 8:
+                    var given = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(
+                        field.data.unsafe_ptr()))[len(field.data) // 8 - 1])
+                    var given_hex = String("none")
+                    if given != 0:
+                        var given_entry = member_state_find(given)
+                        given_hex = member_digest_hex(given_entry[].plan, given_entry[].record, given_entry[].state)
+                        var lent = False
+                        for q in range(len(held)):  # small-loop(the made states: a few)
+                            if held[q] == given:
+                                lent = True
+                        if not lent:
+                            # a state the call made for the caller (p_model None): the lane owns it, freed here
+                            var given_family = given_entry[].family
+                            member_state_free(given_family, given)
+                    var given_raw = given_hex.as_bytes()
+                    var given_bytes = List[UInt8](capacity=max(len(given_raw), 1))
+                    for i in range(len(given_raw)):  # small-loop(the 64 hex digits of one digest)
+                        given_bytes.append(given_raw[i])
+                    var n_given = len(given_bytes)
+                    fields.append(ResultArray(field.name.copy(), 4, 1, n_given, 0, given_bytes^))
+                    continue
                 if state_out and len(field.data) >= 8:
                     # lm1b W-V3 (wired by lane integ2): a STATE output is hashed as the minted state's member digest,
                     # never its handle number; the state is freed after (the lane owns it)
