@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: cpu gpu
 """import_model over the old fixture models and operation sweeps (lane checks-a run 4, 2026-12-09; suite module, no
-`main`: checks/native_tests/parity_a_public_check.mojo runs it). Old test: python_capi/tests/test_parity_import_lower.py
+`main`: checks/native_tests/parity_a_public_check.mojo ran it; a linked check of its own since lane parity-link). Old test: python_capi/tests/test_parity_import_lower.py
 on origin/archive/python-tests-disaster-20261209 (from bindings/mojolearn/tests/test_import_lower_native.py), whose
 models came from tools/oracle/onnx_fixture.py there; that writer is ported in parity_a_graphs.mojo and every model
 file is written by this check into its scratch directory (removed after). import_model is the function by name
@@ -19,7 +20,8 @@ was the deleted Python lowering; what is checked is what it held beyond it.
        ("bfloat16 inputs") and the nodes gelu_bad, pool_rect, pad_reflect, argmax_last, resize; conv_strides,
        slice_steps and cast_int lower (not named)
 """
-from checks.native_tests.testsuite_cases import check_cases_serial, require
+from std.testing import TestSuite
+from checks.native_tests.testsuite_base import check_cases_serial, require
 from checks.native_tests.parity_a_public import (
     has, expect_words, one_key, one_value, call, NdArg, nd_f32, nd_i64, admit_named, fields_bytes, same_byte_lists,
     adopt_output,
@@ -33,8 +35,8 @@ from checks.native_tests.parity_a_graphs import (
 from checks.native_tests.parity_a_public import pseudo
 from mojo_api.member import Member, NamedOutputs, TreeValue, named_text
 from mojo_api.functions import FunctionArray
-from core.member_abi import MEMBER_OP_PREDICT
-from core.member_schema_types import SchemaValue
+from mojo_api.values import SchemaValue
+from mojo_api.capi_extern import MEMBER_OP_PREDICT
 
 comptime PARITY_IMPORT_CASES = 3
 comptime BATCH = 3
@@ -614,3 +616,11 @@ def import_case(index: Int) raises:
 
 def run_checks() raises:
     check_cases_serial("parity_a import", PARITY_IMPORT_CASES, import_case)
+
+
+def test_import_fixtures_and_sweeps() raises:
+    run_checks()
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

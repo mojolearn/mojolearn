@@ -20,8 +20,8 @@ from checks.native_tests.parity_a_public import NdArg, nd_f32, nd_i64, admit_fla
 from checks.native_tests.parity_a_files import write_bytes
 from mojo_api.member import Member, NamedOutputs, named_int, named_float, named_bool, named_text, named_tensors, named_integers
 from mojo_api.estimators_generated import Session, Program
-from core.member_abi import MEMBER_F32, MEMBER_I64, MEMBER_OP_PREDICT
-from core.member_schema_types import SchemaValue
+from mojo_api.values import SchemaValue
+from mojo_api.capi_extern import MEMBER_F32, MEMBER_I64, MEMBER_OP_PREDICT
 
 
 # ---- session calls
