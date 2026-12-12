@@ -1,4 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: cpu
+# LINKED (lane w11-checks-capi, 2026-12-12): was checks/native_tests/parity_b_models2_suite.mojo and its wrapper
+# parity_b_models2_check.mojo, which compiled the core in; the steps are native.parity_b_common's over the built C
+# library (tests/native/parity_b_common.mojo), same cases, same assertions and words.
 """NMF, PCA, ANN INDEXES, IVF EXTEND, KERNEL RIDGE, PHENOGRAPH AND RANDOM PROJECTION AT THE CORE'S BOUNDARY (lane
 checks-b, 2026-12-09): old rows with no successor check (ids of checks-b-work/missing.tsv in brackets), driven by name
 (checks/native_tests/parity_b_common.mojo). References are the old tests' values or definitions:
@@ -56,20 +60,15 @@ Not written: [161] a non-array object as X (a Python object; no Mojo form); [283
 Light: at most 80 rows; serial.
 """
 from std.math import isfinite, isnan, nan
-from checks.native_tests.testsuite_cases import require
-from checks.native_tests.parity_b_common import (
-    Kw, Failures, Sparse, pb_new, pb_new0, pb_free, pb_fit, pb_fit_kw, pb_fit_y2, pb_fit_codes, pb_fit_predict,
-    pb_fit_sparse, pb_fit_transform, pb_fit_refusal, pb_made_fit_refusal, pb_call, pb_call_kw, pb_call_refusal,
-    pb_attr, pb_attr_refusal, pb_container, pb_field, pb_state_save, pb_state_load, pb_used, pb_partial_fit_codes, f64s, det,
-    det_x, fl, same_values, all_close, has_words, shown, count_of,
+from std.testing import TestSuite
+from checks.native_tests.testsuite_base import require
+from native.parity_b_common import (
+    Kw, Failures, Sparse, ResultArray, pb_new, pb_new0, pb_free, pb_fit, pb_fit_kw, pb_fit_y2, pb_fit_codes,
+    pb_fit_predict, pb_fit_sparse, pb_fit_transform, pb_fit_transform_kw, pb_fit_refusal, pb_made_fit_refusal, pb_call,
+    pb_call_kw, pb_call_refusal, pb_attr, pb_attr_refusal, pb_container, pb_field, pb_state_save, pb_state_load,
+    pb_used, pb_partial_fit_codes, pb_partial_fit_x, f64s, det, det_x, fl, same_values, all_close, has_words, shown,
+    count_of,
 )
-from core.result_store import ResultArray
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_OP_PARTIAL_FIT, MEMBER_OP_TRANSFORM, MEMBER_OP_FIT,
-)
-from core.member_state_table import member_state_find
-from core.member_state_ops import member_state_fit
-from core.member_schema_types import SchemaValue
 
 
 # ---- NMF [157] [158] [160] [162]
@@ -131,22 +130,7 @@ def check_nmf_transform_keeps_fit() raises:
 
 def _fit_transform_kw(h: Int, x: List[Float32], kw: Kw) raises -> List[Float64]:
     """fit_transform with the fit's keywords (W, H): a TRANSFORM fit output into a float32 6 x 2 dst."""
-    var entry = member_state_find(h)
-    var call = MemberCall(entry[].plan.route, entry[].state)
-    call.x = MemberMatrix(Int(x.unsafe_ptr()), 6, 3, MEMBER_F32)
-    call.y = MemberMatrix()
-    call.weights = MemberMatrix()
-    call.classes = 0
-    call.flags = 0
-    call.fit_output = MEMBER_OP_TRANSFORM
-    var dst = List[Float32](length=12, fill=Float32(0.0))
-    call.dst = MemberMatrix(Int(dst.unsafe_ptr()), 6, 2, MEMBER_F32)
-    member_state_fit(entry, call, MEMBER_OP_FIT, 6, 3, kw.keys, kw.values)
-    _ = len(x)
-    var got = List[Float64](capacity=12)
-    for i in range(12):  # small-loop(12 values)
-        got.append(Float64(dst[i]))
-    return got^
+    return pb_fit_transform_kw(h, x, 6, 3, 2, kw)
 
 
 def check_nmf_method_shapes() raises:
@@ -309,16 +293,7 @@ def _ivf() raises -> Int:
 
 def _extend(h: Int, x: List[Float32], rows: Int, cols: Int) raises:
     """IVFIndex.extend (its schema op PARTIAL_FIT) on rows x cols float32 rows."""
-    var entry = member_state_find(h)
-    var call = MemberCall(entry[].plan.route, entry[].state)
-    call.x = MemberMatrix(Int(x.unsafe_ptr()), rows, cols, MEMBER_F32)
-    call.y = MemberMatrix()
-    call.weights = MemberMatrix()
-    call.classes = 0
-    call.flags = 0
-    call.fit_output = 0
-    member_state_fit(entry, call, MEMBER_OP_PARTIAL_FIT, rows, cols, List[String](), List[SchemaValue]())
-    _ = len(x)
+    pb_partial_fit_x(h, x, rows, cols, Kw())
 
 
 def check_ivf_extend_appends() raises:
@@ -731,3 +706,71 @@ def run_checks() raises:
     except error:
         failures.note(String("rp_inverse_sparse"), error)
     failures.raise_if_any(String("parity_b models2"))
+
+
+def test_nmf_refused_fit_publishes_nothing() raises:
+    check_nmf_refused_fit_publishes_nothing()
+
+
+def test_nmf_transform_keeps_fit() raises:
+    check_nmf_transform_keeps_fit()
+
+
+def test_nmf_method_shapes() raises:
+    check_nmf_method_shapes()
+
+
+def test_nmf_ignored_w_h() raises:
+    check_nmf_ignored_w_h()
+
+
+def test_pca_full_wide_fast() raises:
+    check_pca_full_wide_fast()
+
+
+def test_ann_search_stable() raises:
+    check_ann_search_stable()
+
+
+def test_ivf_extend_appends() raises:
+    check_ivf_extend_appends()
+
+
+def test_ivf_extend_refused_unchanged() raises:
+    check_ivf_extend_refused_unchanged()
+
+
+def test_kernel_ridge_column_target() raises:
+    check_kernel_ridge_column_target()
+
+
+def test_phenograph_graph() raises:
+    check_phenograph_graph()
+
+
+def test_phenograph_labels_and_cut() raises:
+    check_phenograph_labels_and_cut()
+
+
+def test_phenograph_leiden_forms() raises:
+    check_phenograph_leiden_forms()
+
+
+def test_phenograph_refusals() raises:
+    check_phenograph_refusals()
+
+
+def test_phenograph_non_finite() raises:
+    check_phenograph_non_finite()
+
+
+def test_rp_inverse_gaussian() raises:
+    check_rp_inverse_gaussian()
+
+
+def test_rp_inverse_sparse() raises:
+    check_rp_inverse_sparse()
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

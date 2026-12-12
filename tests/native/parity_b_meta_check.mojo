@@ -1,4 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: cpu
+# LINKED (lane w11-checks-capi, 2026-12-12): was checks/native_tests/parity_b_meta_suite.mojo and its wrapper
+# parity_b_meta_check.mojo, which compiled the core in; the steps are native.parity_b_common's over the built C
+# library (tests/native/parity_b_common.mojo), same cases, same assertions and words.
 """META-ESTIMATORS AND RECURRENT SCORES AT THE CORE'S BOUNDARY (lane checks-b, 2026-12-09): old rows with no successor
 check (parity-audit-E chunks 5 to 8; ids of checks-b-work/missing.tsv in brackets), driven by name with nested
 estimators passed as state handles (checks/native_tests/parity_b_common.mojo `Kw.put_estimator(s)`).
@@ -35,14 +39,16 @@ installation.
 Light: a few dozen rows; serial.
 """
 from std.math import isfinite, nan
-from checks.native_tests.testsuite_cases import require
-from core.member_schema_types import SCHEMA_VALUE_NONE, SchemaValue
-from checks.native_tests.parity_b_common import (
+from std.testing import TestSuite
+from checks.native_tests.testsuite_base import require
+from mojo_api.capi_extern import SCHEMA_VALUE_NONE
+from native.parity_b_common import (
     Kw, Failures, pb_new, pb_new0, pb_free, pb_fit, pb_fit_codes, pb_call, pb_set_params, pb_set_params_refusal,
     pb_param, pb_fit_transform, pb_fit_transform_f64, pb_fit_steps, pb_fit_codes_steps, pb_call_steps,
-    pb_score_steps, pb_score_codes_steps, pb_result, pb_grid, text_value, pb_call_refusal, f64s, det, det_x,
+    pb_score_steps, pb_score_codes_steps, pb_result, pb_call_refusal, f64s, det, det_x,
     same_values, all_close, has_words, shown,
 )
+from native.parity_a_public import grid_texts
 
 
 # ---- recurrent scores [12] [13]
@@ -325,10 +331,11 @@ def check_search_hands_device() raises:
         var skw = Kw()
         skw.put_estimator(String("estimator"), voting)
         skw.put_int(String("cv"), 2)
+        # the param_grid {voting: [hard]} given at construction, as a caller gives it (a TREE value the core reads at
+        # construction); was the in-place grid entry added after it (core/member_host_door.mojo member_host_grid)
+        var hard: List[String] = ["hard"]
+        skw.put_value(String("param_grid"), grid_texts(String("voting"), hard))
         search = pb_new(String("GridSearchCV"), skw)
-        var hard = List[SchemaValue]()
-        hard.append(text_value(String("hard")))
-        pb_grid(search, 0, String("voting"), hard)
         var x = det_x(24, 3, 0)
         var codes = List[Int32](capacity=24)
         for i in range(24):  # small-loop(24 rows)
@@ -502,3 +509,51 @@ def run_checks() raises:
     except error:
         failures.note(String("iterimp_classifier_step"), error)
     failures.raise_if_any(String("parity_b meta"))
+
+
+def test_recurrent_classifier_score() raises:
+    check_recurrent_classifier_score()
+
+
+def test_recurrent_regressor_score() raises:
+    check_recurrent_regressor_score()
+
+
+def test_stacking_fit_transform() raises:
+    check_stacking_fit_transform()
+
+
+def test_stacking_n_jobs() raises:
+    check_stacking_n_jobs()
+
+
+def test_meta_device_default() raises:
+    check_meta_device_default()
+
+
+def test_meta_device_words() raises:
+    check_meta_device_words()
+
+
+def test_meta_device_cpu() raises:
+    check_meta_device_cpu()
+
+
+def test_search_hands_device() raises:
+    check_search_hands_device()
+
+
+def test_iterimp_one_step() raises:
+    check_iterimp_one_step()
+
+
+def test_iterimp_transform_repeats() raises:
+    check_iterimp_transform_repeats()
+
+
+def test_iterimp_classifier_step() raises:
+    check_iterimp_classifier_step()
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

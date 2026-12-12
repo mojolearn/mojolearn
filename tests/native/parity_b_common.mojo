@@ -387,17 +387,28 @@ def pb_partial_fit_codes(handle: Int, x: List[Float32], rows: Int, cols: Int, co
     _ = len(codes)
 
 
+def pb_partial_fit_x(handle: Int, x: List[Float32], rows: Int, cols: Int, kw: Kw) raises:
+    """A PARTIAL_FIT on X alone (no y) with its keywords (IVFIndex.extend: its schema op PARTIAL_FIT)."""
+    _fit_call(handle, x, rows, cols, MemberMatrix(), 0, MemberMatrix(), MEMBER_OP_PARTIAL_FIT, kw)
+
+
 def _fit_into(handle: Int, x: List[Float32], rows: Int, cols: Int, y: MemberMatrix, classes: Int, fit_output: Int,
-              dst: MemberMatrix) raises:
+              dst: MemberMatrix, kw: Kw) raises:
     """A fit that also writes `fit_output`'s answer for the training rows into `dst` (fit_transform, fit_predict:
-    mojolearn_member_call_named with the fit output in its flags and one dst)."""
+    mojolearn_member_call_named with the fit output in its flags, one dst and the fit's keywords)."""
     var m = _adopt(handle)
     try:
-        m.fit_output(MemberMatrix(Int(x.unsafe_ptr()), rows, cols, MEMBER_F32), y, MemberMatrix(), classes,
-                     fit_output, dst)
+        m._fit(MemberMatrix(Int(x.unsafe_ptr()), rows, cols, MEMBER_F32), y, MemberMatrix(), classes, MEMBER_OP_FIT,
+               fit_output, dst, kw.keys, kw.values)
     finally:
         _give_back(m)
     _ = len(x)
+
+
+def pb_fit_transform_kw(handle: Int, x: List[Float32], rows: Int, cols: Int, out_cols: Int,
+                        kw: Kw) raises -> List[Float64]:
+    """fit_transform with the fit's keywords (NMF's W, H): a TRANSFORM fit output into a float32 rows x out_cols dst."""
+    return _fit_output(handle, x, rows, cols, MemberMatrix(), 0, out_cols, kw)
 
 
 def pb_fit_transform(handle: Int, x: List[Float32], rows: Int, cols: Int, y: List[Float32],
@@ -405,7 +416,7 @@ def pb_fit_transform(handle: Int, x: List[Float32], rows: Int, cols: Int, y: Lis
     """fit_transform (a fit whose fit_output is TRANSFORM, written into a float32 dst of rows x out_cols, as the C
     fit with a fit output writes it): the dst's values."""
     var ym = MemberMatrix(Int(y.unsafe_ptr()), rows, 1, MEMBER_F32) if len(y) > 0 else MemberMatrix()
-    var out = _fit_output(handle, x, rows, cols, ym, 0, out_cols)
+    var out = _fit_output(handle, x, rows, cols, ym, 0, out_cols, Kw())
     _ = len(y)
     return out^
 
@@ -414,16 +425,16 @@ def pb_fit_transform_codes(handle: Int, x: List[Float32], rows: Int, cols: Int, 
                            out_cols: Int) raises -> List[Float64]:
     """fit_transform of a classifier-shaped transformer (LDA) on int32 class codes."""
     var ym = MemberMatrix(Int(codes.unsafe_ptr()), rows, 1, MEMBER_I32)
-    var out = _fit_output(handle, x, rows, cols, ym, classes, out_cols)
+    var out = _fit_output(handle, x, rows, cols, ym, classes, out_cols, Kw())
     _ = len(codes)
     return out^
 
 
 def _fit_output(handle: Int, x: List[Float32], rows: Int, cols: Int, y: MemberMatrix, classes: Int,
-                out_cols: Int) raises -> List[Float64]:
+                out_cols: Int, kw: Kw) raises -> List[Float64]:
     var dst = List[Float32](length=rows * out_cols, fill=Float32(0.0))
     _fit_into(handle, x, rows, cols, y, classes, MEMBER_OP_TRANSFORM,
-              MemberMatrix(Int(dst.unsafe_ptr()), rows, out_cols, MEMBER_F32))
+              MemberMatrix(Int(dst.unsafe_ptr()), rows, out_cols, MEMBER_F32), kw)
     var out = List[Float64](capacity=rows * out_cols)
     for i in range(rows * out_cols):  # small-loop(a check's few output values)
         out.append(Float64(dst[i]))
@@ -436,7 +447,7 @@ def pb_fit_transform_f64(handle: Int, x: List[Float32], rows: Int, cols: Int, y:
     var ym = MemberMatrix(Int(y.unsafe_ptr()), rows, 1, MEMBER_F32) if len(y) > 0 else MemberMatrix()
     var dst = List[Float64](length=rows * out_cols, fill=0.0)
     _fit_into(handle, x, rows, cols, ym, 0, MEMBER_OP_TRANSFORM,
-              MemberMatrix(Int(dst.unsafe_ptr()), rows, out_cols, MEMBER_F64))
+              MemberMatrix(Int(dst.unsafe_ptr()), rows, out_cols, MEMBER_F64), Kw())
     _ = len(y)
     return dst^
 
@@ -445,7 +456,8 @@ def pb_fit_predict(handle: Int, x: List[Float32], rows: Int, cols: Int, y: List[
     """fit_predict whose schema output is I32[n] (cluster labels): a fit with fit_output PREDICT into an int32 dst."""
     var ym = MemberMatrix(Int(y.unsafe_ptr()), rows, 1, MEMBER_F32) if len(y) > 0 else MemberMatrix()
     var dst = List[Int32](length=rows, fill=Int32(0))
-    _fit_into(handle, x, rows, cols, ym, 0, MEMBER_OP_PREDICT, MemberMatrix(Int(dst.unsafe_ptr()), rows, 1, MEMBER_I32))
+    _fit_into(handle, x, rows, cols, ym, 0, MEMBER_OP_PREDICT, MemberMatrix(Int(dst.unsafe_ptr()), rows, 1, MEMBER_I32),
+              Kw())
     _ = len(y)
     var got = List[Float64](capacity=rows)
     for i in range(rows):  # small-loop(a check's labels)
@@ -1078,11 +1090,6 @@ def pb_container(handle: Int, name: String) raises -> List[ResultArray]:
     """A CONTAINER fitted attribute (graph_: a csr container read as fields indptr / data / indices / shape;
     mojolearn_estimator_result on a container)."""
     return pb_result(handle, name)
-
-
-def text_value(v: String) -> SchemaValue:
-    """A TEXT value without a name (a grid candidate)."""
-    return SchemaValue(SCHEMA_VALUE_TEXT, 0.0, v.copy())
 
 
 def pb_attr_refusal(handle: Int, name: String) raises -> String:
