@@ -228,7 +228,7 @@ def test_ocsvm_precomputed_refuses_rectangle() raises:
 
 def test_kpca_precomputed_words() raises:
     var words: List[Float64] = [Float64(XNEIGHBORS_KIND_KERNEL_PCA), Float64(KPCA_PRECOMPUTED), -1.0, 1.0, 0.0,
-        0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+        0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0]  # lane w7-core: twelve words ([10] fit_inverse_transform 0, [11] alpha)
     var x = _rows(_N, _D, 7)
     var state = _new(words)
     var refused = String("")

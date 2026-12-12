@@ -19,7 +19,9 @@ slots are the ones each family's Python door fills (cited per family below):
                        column kernels>]] (KPCA_NATIVE_COUNT), third x_decomp_host_v1 / x_decomp_device_v1, the
                        eigensolver and reduction entries of the x_decomp image (bindings/kpca_native_door.mojo:227-252
                        `kpca_member_route`; the image's tables: bindings/_mojolearn_x_decomp_host.mojo:54, :77-81,
-                       bindings/_mojolearn_x_decomp.mojo:98, :129-134); OneClassSVM (2) on a FAST device library
+                       bindings/_mojolearn_x_decomp.mojo:98, :129-134), fourth the kernel methods provider of the
+                       column (km_host_v1 / km_native_v1: fit_inverse_transform's pre-image map, lane w7-core);
+                       OneClassSVM (2) on a FAST device library
                        second the module's resident solve (below); every other kind entry only
   XCLUSTER 25          entry kmeans_variants_host_v1, flags VARIANTS_CAPABILITIES;   kmeans_variants_device_v1 ...
                        second cluster_centroid_fit_host_v1 (MeanShift, AffinityPropagation);
@@ -115,6 +117,10 @@ from cluster.xneighbors_member import (
 from x_decomp.kpca_native_api import KPCA_NATIVE_COUNT
 from x_decomp.seam_linalg import seam_kpca_eigen, seam_xd_table
 from x_neighbors.kapprox_dev import XN_KPCA_RESIDENT
+# KernelPCA's fourth slot (lane w7-core): the kernel methods provider of this column, whose KernelRidge fit and predict
+# are the pre-image map of fit_inverse_transform=True (kernel_methods/seam_km.mojo; once per route)
+from kernel_methods.seam_km import seam_km_table
+from kernel_methods.descriptor_schema import KERNEL_METHOD_OPERATIONS
 from x_neighbors.descriptor_schema import XN_OPERATION_COUNT
 from x_neighbors.kfeat_words import kfeat_flags, XN_KFEAT_ANY
 from x_neighbors.nan_cells_words import nc_fit_lean
@@ -296,6 +302,8 @@ def _host_slots(mut route: DeviceRoute, family: Int, kind: Int) raises:
             route.has_second = True
             route.third = EntryRef(seam_xd_table(), entry_ref_word(m, v, XD_OPERATION_COUNT))
             route.has_third = True
+            route.fourth = EntryRef(seam_km_table(), entry_ref_word(m, v, KERNEL_METHOD_OPERATIONS))
+            route.has_fourth = True
     elif family == MEMBER_FAMILY_XCLUSTER:
         route.entry = EntryRef(kmeans_variants_host_v1, entry_ref_word(m, v, KMEANS_VARIANTS_COUNT))
         route.flags = KMeansVariantsDriver(route.entry.call).metadata(VARIANTS_CAPABILITIES)
@@ -378,6 +386,8 @@ def _device_slots(mut route: DeviceRoute, family: Int, kind: Int) raises:
             route.has_second = True
             route.third = EntryRef(seam_xd_table(), entry_ref_word(m, v, XD_OPERATION_COUNT))
             route.has_third = True
+            route.fourth = EntryRef(seam_km_table(), entry_ref_word(m, v, KERNEL_METHOD_OPERATIONS))
+            route.has_fourth = True
         elif kind == XNEIGHBORS_KIND_OCSVM:
             comptime if m == 0 and OCSVM_CLS2_RES:
                 # OneClassSVM's resident solve on a FAST device image (the module's `ocsvm_resident_native_api_v1`,
@@ -569,7 +579,7 @@ def fam2d_route_words(family: Int, kind: Int, plan: MemberPlan, mut words: List[
             # the deleted x_decomp/kpca_descriptor_boundary_run.mojo:117, at 7389456f98^; the info is KPCANeighborInfo[DEVICE, RESIDENT],
             # core/kpca_native_info.mojo:19-20, RESIDENT False on the host image, XN_KPCA_RESIDENT on the device image:
             # bindings/_mojolearn_x_neighbors_host.mojo:20, bindings/_mojolearn_x_neighbors.mojo:22)
-            _grow(words, 11)
+            _grow(words, 12)  # the schema's twelve (lane w7-core: [10] fit_inverse_transform, [11] alpha)
             var resident = False
             comptime if not MEMBER_ROUTE_COLUMN_HOST:
                 resident = XN_KPCA_RESIDENT

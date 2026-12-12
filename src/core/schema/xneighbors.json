@@ -332,7 +332,7 @@
       "role": "transformer",
       "doc": "Kernel principal component analysis.",
       "signature": ["n_components", "*", "kernel", "gamma", "degree", "coef0", "kernel_params", "alpha", "fit_inverse_transform", "eigen_solver", "tol", "max_iter", "iterated_power", "remove_zero_eig", "random_state", "copy_X", "n_jobs", "numeric_mode", "device"],
-      "words": 11,
+      "words": 12,
       "fixed": {"0": 3.0},
       "params": [
         {
@@ -349,15 +349,14 @@
         },
         {
           "name": "fit_inverse_transform",
-          "type": "refuse_unless_default",
-          "refuse_if": "truthy",
+          "type": "truthy",
           "default": false,
-          "refuse_text": "NotImplementedError: KernelPCA: fit_inverse_transform=True is not implemented (the learned pre-image map that inverse_transform needs); construct KernelPCA with fit_inverse_transform=False",
+          "pack": {"word": 10},
           "kind_texts": ["", "", "", "", "", "", "", ""],
-          "note": "lane fix-py: eight empty kind texts (none derived from 'value'): the old package read this by Python's truth, so a false container ([], (), {}, an empty set, np.array([0])) is False, as test_kpca_false_containers_keep_their_truth says",
+          "note": "lane fix-py: eight empty kind texts (none derived from 'value'): the old package read this by Python's truth, so a false container ([], (), {}, an empty set, np.array([0])) is False, as test_kpca_false_containers_keep_their_truth says. lane w7-core: served (was refused): the pre-image map is learned at fit (NEW word 10)",
           "stage": "fit",
           "value": "bool",
-          "doc": "Must be False."
+          "doc": "Learn the pre-image map (kernel ridge from the transformed training rows back to X) that inverse_transform applies."
         },
         {
           "name": "kernel_params",
@@ -437,7 +436,7 @@
           "value": "bool",
           "doc": "Drop components with zero eigenvalue."
         },
-        {"name": "alpha", "type": "ignored", "default": 1.0, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "float", "doc": "Ridge of the pre-image map; not read (fit_inverse_transform is refused)."},
+        {"name": "alpha", "type": "number", "default": 1.0, "pack": {"word": 11}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "min": {"value": 0.0, "inclusive": true, "text": "ValueError: The 'alpha' parameter of KernelPCA must be a float in the range [0, inf). Got {repr} instead."}, "stage": "fit", "value": "float", "note": "lane w7-core: read (fit_inverse_transform's pre-image ridge, NEW word 11); scikit-learn's constraint Interval(Real, 0, None, closed='left')", "doc": "Ridge of the pre-image map that fit_inverse_transform learns."},
         {"name": "tol", "type": "ignored", "default": 0, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "float", "doc": "Accepted for scikit-learn compatibility; ignored."},
         {"name": "max_iter", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; ignored."},
         {"name": "iterated_power", "type": "ignored", "default": "auto", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|str", "doc": "Accepted for scikit-learn compatibility; ignored."},
@@ -461,6 +460,7 @@
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]",
          "params": [{"name": "params", "type": "ignored", "default": null, "python_var_kwargs": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "dict|None", "doc": "Ignored (scikit-learn's KernelPCA.fit_transform(X, y=None, **params): a pipeline's fit parameters).", "note": "lane api-fix (api-parity2-a row 23; old old mojolearn._decomp_kernel_pca at 216b2387dc, params 'Ignored')."}]},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]", "note": "lane w7-core: scikit-learn's K(X, X_transformed_fit_) @ dual_coef_ (cluster/xneighbors_member.mojo _kp_inverse); a state fitted without fit_inverse_transform refuses it in scikit-learn's NotFittedError words"},
         {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "python_positional": ["input_features"],"names": {"attribute": "eigenvalues_", "axis": 0, "ignores_input": true}, "note": "lane lack-b: kernelpca<i> over eigenvalues_.shape[0] (old door neighbors_feature_names_pyapi_door `_kpca_names`), the core's PREFIXED rule (core/member_names.mojo)", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility; not used."}]}
       ],
       "attributes": [
@@ -469,6 +469,8 @@
         {"name": "X_fit_", "block": "FAMILY", "shape": "[n,d]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): KPCA_BLOCK_ROWS, the training rows transform reads (cluster/xneighbors_member.mojo :2320-2328); with the centerer's two blocks below, hashed by digest_", "doc": "The training rows transform computes the kernel against."},
         {"name": "K_fit_rows_", "block": "FAMILY+3", "shape": "[n]", "dtype": "F32", "note": "rt4r2-walk: KPCA_BLOCK_COLUMNS, the kernel centerer's column means transform reads", "doc": "Column means of the training kernel (the kernel centerer's)."},
         {"name": "K_fit_all_", "block": "FAMILY+4", "shape": "scalar", "dtype": "F32", "note": "rt4r2-walk: KPCA_BLOCK_TOTAL, the kernel centerer's mean transform reads", "doc": "Mean of the training kernel."},
+        {"name": "dual_coef_", "block": "FAMILY+6", "shape": "[n,d]", "dtype": "F32", "note": "lane w7-core: KPCA_BLOCK_DUAL, fit_inverse_transform=True only", "doc": "Dual coefficients of the pre-image map (only with fit_inverse_transform=True)."},
+        {"name": "X_transformed_fit_", "block": "FAMILY+7", "shape": "[n,c]", "dtype": "F32", "note": "lane w7-core: KPCA_BLOCK_TRANSFORMED, fit_inverse_transform=True only", "doc": "The transformed training rows the pre-image map was fitted on (only with fit_inverse_transform=True)."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
       ]
     },

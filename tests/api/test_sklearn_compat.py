@@ -351,10 +351,7 @@ UNFITTED_EXEMPT = {
 #: Methods documented as never available, whatever the fitted state: they
 #: raise NotImplementedError before and after fit, so there is no fitted-state
 #: error to check. Each says why.
-ALWAYS_UNSUPPORTED = {
-    # fit_inverse_transform (the learned pre-image) is not implemented
-    ("KernelPCA", "inverse_transform"),
-}
+ALWAYS_UNSUPPORTED = set()  # (KernelPCA.inverse_transform left: fit_inverse_transform is served, lane w7-core)
 
 
 @pytest.mark.parametrize("name", sorted(set(ESTIMATOR_NAMES) - UNFITTED_EXEMPT))

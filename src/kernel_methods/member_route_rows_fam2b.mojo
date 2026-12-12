@@ -93,8 +93,8 @@ from x_neighbors.descriptor_schema import XN_OPERATION_COUNT
 from kernel_methods.kernel_ridge_member import kernel_ridge_member_v2
 from kernel_methods.kernel_approx_member import kernel_approx_member_v2
 from kernel_methods.descriptor_schema import KERNEL_METHOD_OPERATIONS
-from kernel_methods.descriptor_host import km_host_v1
-from kernel_methods.native_descriptor_dispatch import km_native_v1
+# the provider table of this column (km_host_v1 / km_native_v1), one name shared with KernelPCA's row (lane w7-core)
+from kernel_methods.seam_km import seam_km_table
 # NaiveBayes, Discriminant, Gp: their rows moved unchanged to core/member_route_rows_fam2bp.mojo (lane split-build
 # round 3: the split library's kernel unit measured 12.0 GiB with all six families)
 
@@ -164,7 +164,7 @@ def fam2b_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> Memb
             route.fourth = EntryRef(nbr_xn_host_entry(), entry_ref_word(m, v, XN_OPERATION_COUNT))
             route.has_fourth = True
         else:
-            route.entry = EntryRef(km_host_v1, entry_ref_word(m, v, KERNEL_METHOD_OPERATIONS))
+            route.entry = EntryRef(seam_km_table(), entry_ref_word(m, v, KERNEL_METHOD_OPERATIONS))
             route.flags = _metadata(route.entry.call, _KM_OP_CAPABILITIES)
     else:
         if family == MEMBER_FAMILY_KERNEL_SVM:
@@ -176,7 +176,7 @@ def fam2b_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> Memb
             route.fourth = EntryRef(nbr_xn_device_entry(), entry_ref_word(m, v, XN_OPERATION_COUNT))
             route.has_fourth = True
         else:
-            route.entry = EntryRef(km_native_v1, entry_ref_word(m, v, KERNEL_METHOD_OPERATIONS))
+            route.entry = EntryRef(seam_km_table(), entry_ref_word(m, v, KERNEL_METHOD_OPERATIONS))
             route.flags = _metadata(route.entry.call, _KM_OP_CAPABILITIES)
     if family == MEMBER_FAMILY_KERNEL_SVM:
         plan.member = MemberRef(EntryRef(kernel_svm_member_v2, 0), 0)

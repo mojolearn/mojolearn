@@ -3222,8 +3222,11 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
             var found = False
             if word != 0:
                 var minted_by = result_at(word)
+                # (lane w7-core: or the output nested under its name, "<name>.<...>": classification_report's
+                # output_dict dict; the prefix is built once per such output, not per field)
+                var under = ov.name + "."
                 for q in range(len(minted_by[].arrays)):  # small-loop(the entry RESULT's fields)
-                    if minted_by[].arrays[q].name == ov.name:
+                    if minted_by[].arrays[q].name == ov.name or minted_by[].arrays[q].name.startswith(under):
                         found = True
             if not found:
                 bits[k] = UInt8(0)

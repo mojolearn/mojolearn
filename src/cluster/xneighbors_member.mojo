@@ -96,11 +96,17 @@ eigensolver `KPCANativeDriver.eigen`, as bindings/kpca_native_door.mojo
 runs them. Route slots: `entry` = the x_neighbors native operations entry of
 the estimator's decomposition route (its neighbors connection), `second` =
 the eigensolver image's KernelPCA entry, `third` = that image's reduction
-entry. MEMBER_OP_NEW parameters (count 11): [0] kind 3, [1] kernel code (the
+entry, `fourth` = the column's kernel methods provider (fit_inverse_transform's
+pre-image map: KernelRidge's fit and predict on the transformed rows, lane
+w7-core). MEMBER_OP_NEW parameters (count 12): [0] kind 3, [1] kernel code (the
 `kpca_kernels` table), [2] n_components (-1 None), [3] eigen_solver 'auto'
 (0 / 1), [4] the image's resident route (0 / 1), [5] gamma given (0: 1 /
 features), [6] gamma, [7] degree, [8] coef0, [9] remove_zero_eig, [10]
-reserved, 0 (was the old-items switch, deleted 2026-12-02). A precomputed kernel is the kernel word
+fit_inverse_transform (0 / 1; was reserved), [11] alpha (the pre-image ridge).
+INVERSE_TRANSFORM (fit_inverse_transform only): rows x features float32 from
+rows x kept; blocks 70 dual_coef_ float32 rows x features and 71
+X_transformed_fit_ float32 rows x kept (eight blocks by index then; six
+otherwise). A precomputed kernel is the kernel word
 KPCA_PRECOMPUTED (lane mf-nbr6): a square X at fit, queries of one column per
 fitted row, in `kpca_fit` / `kpca_transform`'s words.
 Views: X float32 rows x features (host, dense; no y, weights, index or
@@ -285,6 +291,13 @@ from core.sparse_result import sparse_csr_result  # lane parity-large-c (G15)
 from core.member_abi import MEMBER_SEEDS_LENT
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
 from core.member_abi import MEMBER_FAMILY_QUERY  # lane fix-classical: the SVGP queries' sizing ask
+from core.member_abi import MEMBER_OP_INVERSE_TRANSFORM, MEMBER_CAN_INVERSE_TRANSFORM  # lane w7-core: KernelPCA's pre-image
+# KernelPCA's pre-image map (fit_inverse_transform=True, lane w7-core): KernelRidge's fit and predict on the route's
+# fourth slot, the kernel methods provider (kernel_methods/seam_km.mojo), on the transformed rows
+from kernel_methods.native_call_run import KmKernel, km_krr_fit_call, km_krr_predict_call, KM_OP_KRR_PREDICT
+from kernel_methods.km_door_run import km_check_nonnegative
+from core.native_descriptor_call import native_descriptor_leased_call
+from core.family_cast_impl import family_min_f32
 from core.device_route import DEVICE_GPU
 # lane vdf-scope-cluster3: THE FOLD X WORD (core/fold_x_device.mojo), the member side (lane vdf-scope-linear).
 from core.member_fold_x import (
@@ -313,7 +326,7 @@ from x_decomp.kpca_run import (
 )
 from x_decomp.kpca_member_words import (
     KPCA_BLOCK_ROWS, KPCA_BLOCK_VALUES, KPCA_BLOCK_VECTORS, KPCA_BLOCK_COLUMNS, KPCA_BLOCK_TOTAL,
-    KPCA_BLOCK_GAMMA, KPCA_QUERY_CURRENT, KPCA_FIT_ALPHAS, KPCA_QUERY_WORDS,
+    KPCA_BLOCK_GAMMA, KPCA_QUERY_CURRENT, KPCA_FIT_ALPHAS, KPCA_QUERY_WORDS, KPCA_BLOCK_DUAL, KPCA_BLOCK_TRANSFORMED,
 )
 from cluster.pcs_native_api import PCSFitPlan, PCSNativeDriver, pcs_options, pcs_feature_width
 from neighbors.chi2_run import (
@@ -432,7 +445,15 @@ comptime KP_BLOCK_VECTORS = KPCA_BLOCK_VECTORS
 comptime KP_BLOCK_COLUMNS = KPCA_BLOCK_COLUMNS
 comptime KP_BLOCK_TOTAL = KPCA_BLOCK_TOTAL
 comptime KP_BLOCK_GAMMA = KPCA_BLOCK_GAMMA
+comptime KP_BLOCK_DUAL = KPCA_BLOCK_DUAL
+comptime KP_BLOCK_TRANSFORMED = KPCA_BLOCK_TRANSFORMED
 comptime _KP_BLOCKS = 6
+#: a state with fit_inverse_transform=True also holds dual_coef_ and X_transformed_fit_ (`_kp_blocks`)
+comptime _KP_BLOCKS_INVERSE = 8
+#: the KernelPCA kernel codes (the `kpca_kernels` table: linear 0, poly 1, rbf 2, sigmoid 3, laplacian 4, cosine 5,
+#: chi2 6, additive_chi2 7) as the kernel methods provider's (kernel_methods/km_door_run.mojo: precomputed is its 4,
+#: so laplacian .. additive_chi2 are 5 .. 8)
+comptime _KP_KM_SHIFT_FROM = 4
 comptime PC_BLOCK_INDEX_HASH = MEMBER_BLOCK_FAMILY
 comptime PC_BLOCK_BIT_HASH = MEMBER_BLOCK_FAMILY + 1
 comptime PC_BLOCK_FEATURES = MEMBER_BLOCK_FAMILY + 2
@@ -596,6 +617,13 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
     var kp_total: List[Float32]
     var kp_alphas: List[Float32]
     var kp_alphas_ready: Bool
+    # fit_inverse_transform=True (lane w7-core): NEW words [10] and [11]; the pre-image map's dual_coef_ (rows x
+    # features), X_transformed_fit_ (rows x kept) and the provider's fit info word
+    var kp_inverse: Bool
+    var kp_ridge: Float64
+    var kp_dual: List[Float32]
+    var kp_transformed: List[Float32]
+    var kp_info: Int
     # PolynomialCountSketch words (kind 4) and its two hash tables.
     var pc_degree: Int
     var pc_components: Int
@@ -804,6 +832,11 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.kp_total = List[Float32]()
         self.kp_alphas = List[Float32]()
         self.kp_alphas_ready = False
+        self.kp_inverse = False
+        self.kp_ridge = 1.0
+        self.kp_dual = List[Float32]()
+        self.kp_transformed = List[Float32]()
+        self.kp_info = 0
         self.pc_degree = 2
         self.pc_components = 100
         self.pc_gamma = 1.0
@@ -970,6 +1003,8 @@ def _mint(words: _F64P, count: Int) raises -> Int:
         state.kp_degree = Int(words[7])
         state.kp_coef0 = words[8]
         state.kp_remove_zero = words[9] != 0.0
+        state.kp_inverse = words[10] != 0.0
+        state.kp_ridge = words[11]
     elif state.kind == XNEIGHBORS_KIND_PCS:
         # THE SCHEMA'S SIX WORDS (core/schema/xneighbors.json PolynomialCountSketch: [kind, gamma, degree, coef0,
         # n_components, random_state's int64 bits (None: 0)]). lane fix-classical (smoke 2afcec3334: "degree and
@@ -1485,6 +1520,14 @@ def _rows_fold_kind(kind: Int) -> Bool:
 
 def _lp_kind(kind: Int) -> Bool:
     return kind == XNEIGHBORS_KIND_LABEL_PROPAGATION or kind == XNEIGHBORS_KIND_LABEL_SPREADING
+
+
+@always_inline
+def _kp_folds(slot: _SlotPtr) -> Bool:
+    """False only for a KernelPCA state with fit_inverse_transform=True (lane w7-core): its pre-image fit reads X's host
+    words as KernelRidge's targets, which a device fold's rows are not, so it takes no device fold (MEMBER_CAN_ROW_INDEX
+    clear: the caller gathers the fold's host rows, as for every kind outside `_rows_fold_kind`). One compare."""
+    return slot[].kind != XNEIGHBORS_KIND_KERNEL_PCA or not slot[].kp_inverse
 
 
 def _rows_kept(kind: Int) -> Bool:
@@ -2041,6 +2084,9 @@ def _kp_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var transformed = call[].fit_output == MEMBER_OP_TRANSFORM
     if call[].fit_output != 0 and not transformed:
         member_unsupported(estimator, call[].fit_output)
+    if slot[].kp_inverse and slot[].kp_kernel == KPCA_PRECOMPUTED:
+        # scikit-learn's KernelPCA.fit, after its parameter check and before X's (lane w7-core)
+        raise Error("ValueError: Cannot fit_inverse_transform with a precomputed kernel.")
     _dense(call[].x, MEMBER_F32, "X", estimator)
     var rows = call[].x.rows
     var features = call[].x.cols
@@ -2055,6 +2101,8 @@ def _kp_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var route = KPCAFitRoute(rows, slot[].kp_requested, slot[].kp_kernel, slot[].kp_auto, slot[].kp_resident)
     slot[].fitted = False
     slot[].kp_alphas_ready = False
+    slot[].kp_dual = List[Float32]()
+    slot[].kp_transformed = List[Float32]()
     # The fitted column means and total (the door's `_fit_cols`, `_fit_all`).
     slot[].kp_columns = List[Float32](length=max(rows, 1), fill=Float32(0.0))
     slot[].kp_total = List[Float32](length=1, fill=Float32(0.0))
@@ -2087,12 +2135,104 @@ def _kp_fit(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].features = features
     slot[].kp_gamma = gamma
     slot[].kp_kept = kept
+    if slot[].kp_inverse:
+        _kp_fit_inverse(slot, call, near)  # before the state is fitted: a refusal there leaves it unfitted
     slot[].fitted = True
     if transformed:
         _dense(call[].dst, MEMBER_F32, "the transform buffer", estimator)
         if call[].dst.rows != rows or call[].dst.cols != kept:
             raise Error("ValueError: the transform buffer holds " + String(kept) + " components per row of X")
-        _kp_fit_alphas(slot, near, call[].dst.data)
+        if slot[].kp_inverse:
+            # fit_transform's result IS X_transformed_fit_ (the same unscaled alphas): copied, not computed twice
+            if rows * kept > 0:
+                unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
+                    src=slot[].kp_transformed.unsafe_ptr(), count=rows * kept)
+        else:
+            _kp_fit_alphas(slot, near, call[].dst.data)
+
+
+def _kp_km_kernel(slot: _SlotPtr) -> KmKernel:
+    """The fitted kernel in the kernel methods provider's words (the `_KP_KM_SHIFT_FROM` note): the code, degree, the
+    gamma the fit used (scikit-learn's gamma_, as float32 as the KernelPCA kernels read it) and coef0."""
+    var code = slot[].kp_kernel
+    if code >= _KP_KM_SHIFT_FROM:
+        code += 1
+    return KmKernel(code, slot[].kp_degree, slot[].kp_gamma, slot[].kp_coef0)
+
+
+def _kp_chi2_refuse(slot: _SlotPtr, address: Int, count: Int) raises:
+    """scikit-learn's chi2 kernels refuse negative input (its `_fit_inverse_transform` / `inverse_transform` run them
+    on the transformed rows): the provider's words, a parallel host minimum, chi2 kernels only (KernelRidge's rule)."""
+    if (slot[].kp_kernel == 6 or slot[].kp_kernel == 7) and count > 0:
+        km_check_nonnegative(Float64(family_min_f32(_F32P(unsafe_from_address=address), count)), "KernelPCA")
+
+
+def _kp_fit_inverse(slot: _SlotPtr, call: _CallPtr, near: KPCANeighborDriver) raises:
+    """scikit-learn's `KernelPCA._fit_inverse_transform` (lane w7-core): X_transformed_fit_ = eigenvectors_ *
+    sqrt(eigenvalues_) (fit_transform's unscaled alphas, `_kp_fit_alphas`), then the kernel ridge of X on it with
+    `alpha`: dual_coef_ = solve(K(X_t, X_t) + alpha I, X). That ridge IS KernelRidge's fit (the same kernel, ridge and
+    solve), so it runs as the kernel methods provider's KernelRidge fit on the route's fourth slot (host or device
+    column, the provider's own parallel kernels; no second kernel matrix or solve is written). Once per fit."""
+    if not call[].route.has_fourth:
+        raise Error("member ABI: a KernelPCA member with fit_inverse_transform=True needs the route's kernel methods "
+            + "entry (fourth)")
+    var rows = slot[].rows
+    var kept = slot[].kp_kept
+    var features = slot[].features
+    slot[].kp_transformed = List[Float32](length=max(rows * kept, 1), fill=Float32(0.0))
+    if kept > 0:
+        _kp_fit_alphas(slot, near, Int(slot[].kp_transformed.unsafe_ptr()))
+    _kp_chi2_refuse(slot, Int(slot[].kp_transformed.unsafe_ptr()), rows * kept)
+    slot[].kp_dual = List[Float32](length=max(rows * features, 1), fill=Float32(0.0))
+    var scalars = List[Float64](length=3, fill=0.0)
+    # ORDER MATCHES kernel_methods/native_call_run.mojo `km_krr_fit_call`: x (the transformed rows), y (X, the
+    # caller's fit rows, read during this call), dual_out, scalars_out; n, d (kept), t (features), kernel, alpha
+    var fit = km_krr_fit_call(False, Int(slot[].kp_transformed.unsafe_ptr()), call[].x.data,
+        Int(slot[].kp_dual.unsafe_ptr()), Int(scalars.unsafe_ptr()), rows, kept, features, _kp_km_kernel(slot),
+        slot[].kp_ridge)
+    slot[].kp_info = native_descriptor_leased_call(call[].route.fourth.call, 0, fit.operation, fit.a, fit.p, fit.f)
+    _ = scalars^
+
+
+def _kp_inverse(slot: _SlotPtr, call: _CallPtr) raises:
+    """`KernelPCA.inverse_transform` (lane w7-core): scikit-learn's K(X, X_transformed_fit_) @ dual_coef_, which is
+    KernelRidge's predict of the fitted pre-image map: the provider's predict on the route's fourth slot over the
+    state's own words (read only: concurrent calls share nothing mutable). The provider uploads the fitted words per
+    call on a device column (a resident copy, as KernelRidge's member keeps one, is a later optimization of this new
+    method, not a cost added to an existing path)."""
+    var estimator = _name(slot)
+    if not slot[].fitted:
+        raise Error("NotFittedError: mojolearn: call fit before inverse_transform")
+    if not slot[].kp_inverse:
+        raise Error("NotFittedError: The fit_inverse_transform parameter was not set to True when instantiating and "
+            + "hence the inverse transform is not available.")
+    _whole(call, estimator)
+    _dense(call[].x, MEMBER_F32, "X", estimator)
+    var rows = call[].x.rows
+    var kept = slot[].kp_kept
+    var features = slot[].features
+    if call[].x.cols != kept:
+        # scikit-learn's pairwise check of K(X, X_transformed_fit_)
+        raise Error("ValueError: Incompatible dimension for X and Y matrices: X.shape[1] == " + String(call[].x.cols)
+            + " while Y.shape[1] == " + String(kept))
+    _dense(call[].dst, MEMBER_F32, "the inverse_transform buffer", estimator)
+    if call[].dst.rows != rows or call[].dst.cols != features:
+        raise Error("ValueError: the inverse_transform buffer holds " + String(features) + " features per row of X")
+    if rows == 0:
+        return
+    if not call[].route.has_fourth:
+        raise Error("member ABI: a KernelPCA member with fit_inverse_transform=True needs the route's kernel methods "
+            + "entry (fourth)")
+    _kp_chi2_refuse(slot, call[].x.data, rows * kept)
+    # ORDER MATCHES `km_krr_predict_call`: n, d (kept), t (features), kernel, alpha, info, q; then x_fit (the
+    # transformed rows), dual, x_new, out
+    var predict = km_krr_predict_call(KM_OP_KRR_PREDICT, slot[].rows, kept, features, _kp_km_kernel(slot),
+        slot[].kp_ridge, slot[].kp_info, rows)
+    predict.address(Int(slot[].kp_transformed.unsafe_ptr()))
+    predict.address(Int(slot[].kp_dual.unsafe_ptr()))
+    predict.address(call[].x.data)
+    predict.address(call[].dst.data)
+    _ = native_descriptor_leased_call(call[].route.fourth.call, 0, predict.operation, predict.a, predict.p, predict.f)
 
 
 def _kp_fit_alphas(slot: _SlotPtr, near: KPCANeighborDriver, dst: Int) raises:
@@ -2210,9 +2350,10 @@ def _kp_export(slot: _SlotPtr, call: _CallPtr) raises:
         _lof_own_rows(slot, call, False)
         return
     var block = call[].block
+    var blocks = _KP_BLOCKS_INVERSE if slot[].kp_inverse else _KP_BLOCKS
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-        if block < 0 or block >= _KP_BLOCKS:
-            raise Error("member ABI: a KernelPCA member has six fitted blocks")
+        if block < 0 or block >= blocks:
+            raise Error("member ABI: a KernelPCA member has " + String(blocks) + " fitted blocks")
         block = KP_BLOCK_ROWS + block
     if block == KP_BLOCK_ROWS:
         _lof_own_rows(slot, call, True)
@@ -2228,10 +2369,19 @@ def _kp_export(slot: _SlotPtr, call: _CallPtr) raises:
     elif block == KP_BLOCK_GAMMA:
         slot[].offset_word[0] = slot[].kp_gamma
         call[].dst = MemberMatrix(Int(slot[].offset_word.unsafe_ptr()), 1, 1, MEMBER_F64)
+    elif block == KP_BLOCK_DUAL or block == KP_BLOCK_TRANSFORMED:
+        if not slot[].kp_inverse:
+            # scikit-learn sets dual_coef_ / X_transformed_fit_ only with fit_inverse_transform=True
+            raise Error("AttributeError: 'KernelPCA' object has no attribute '"
+                + ("dual_coef_" if block == KP_BLOCK_DUAL else "X_transformed_fit_") + "'")
+        if block == KP_BLOCK_DUAL:
+            call[].dst = MemberMatrix(Int(slot[].kp_dual.unsafe_ptr()), slot[].rows, slot[].features)
+        else:
+            call[].dst = MemberMatrix(Int(slot[].kp_transformed.unsafe_ptr()), slot[].rows, slot[].kp_kept)
     else:
         raise Error("member ABI: a KernelPCA member has no fitted block " + String(block))
     call[].block = block
-    call[].out_cols = _KP_BLOCKS
+    call[].out_cols = blocks
 
 
 def _kp_import(slot: _SlotPtr, call: _CallPtr) raises:
@@ -2267,6 +2417,17 @@ def _kp_import(slot: _SlotPtr, call: _CallPtr) raises:
             slot[].kp_columns = words^
         else:
             slot[].kp_total = words^
+    elif (block == KP_BLOCK_DUAL or block == KP_BLOCK_TRANSFORMED) and slot[].kp_inverse:
+        # the pre-image map's words (lane w7-core); the provider's fit info word is not read by its predict
+        _dense(call[].x, MEMBER_F32, "a fitted block", estimator)
+        slot[].fitted = False
+        var words = List[Float32](length=max(count, 1), fill=Float32(0.0))
+        if count > 0:
+            unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
+        if block == KP_BLOCK_DUAL:
+            slot[].kp_dual = words^
+        else:
+            slot[].kp_transformed = words^
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a KernelPCA member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
@@ -2276,6 +2437,9 @@ def _kp_import(slot: _SlotPtr, call: _CallPtr) raises:
             or len(slot[].kp_vectors) != rows * slot[].kp_kept or len(slot[].kp_columns) < rows
             or len(slot[].kp_total) < 1):
         raise Error("KernelPCA: fitted query buffers do not cover the fitted row count")
+    if slot[].kp_inverse and (len(slot[].kp_dual) < rows * slot[].features
+            or len(slot[].kp_transformed) < rows * slot[].kp_kept):
+        raise Error("KernelPCA: the pre-image map's dual_coef_ and X_transformed_fit_ do not cover the fitted rows")
     slot[].fitted = True
 
 
@@ -3974,6 +4138,10 @@ def _capabilities(slot: _SlotPtr) -> Int:
     # copied them. Every other kind owns its fitted words.
     if slot[].kind == XNEIGHBORS_KIND_LOF:
         return (_LOF_NOVELTY if slot[].novelty else _LOF_OUTLIER) | MEMBER_BORROWS_FIT
+    if slot[].kind == XNEIGHBORS_KIND_KERNEL_PCA and slot[].kp_inverse:
+        # fit_inverse_transform=True (lane w7-core): inverse_transform served; no fold of device rows (the pre-image
+        # fit reads X's host words as its targets, so the caller gathers a fold's host rows: `_kp_folds`)
+        return _TRANSFORMER | MEMBER_CAN_INVERSE_TRANSFORM | MEMBER_BORROWS_FIT
     if slot[].kind == XNEIGHBORS_KIND_KERNEL_PCA or (slot[].kind == XNEIGHBORS_KIND_IMPUTER and not slot[].im_mask):
         return _TRANSFORMER | MEMBER_BORROWS_FIT
     if slot[].kind == XNEIGHBORS_KIND_OCSVM:
@@ -4020,9 +4188,10 @@ def _new(call: _CallPtr) raises:
         if words[5] != 0.0 and words[5] != 1.0 and words[5] != 2.0:
             raise Error("member ABI: unknown OneClassSVM gamma code")
     elif kind == XNEIGHBORS_KIND_KERNEL_PCA:
-        if call[].param_count != 11:
-            raise Error("member ABI: a KernelPCA member takes eleven parameters (kind, kernel, n_components, "
-                + "auto solver, resident, gamma given, gamma, degree, coef0, remove_zero_eig, reserved)")
+        if call[].param_count != 12:
+            raise Error("member ABI: a KernelPCA member takes twelve parameters (kind, kernel, n_components, "
+                + "auto solver, resident, gamma given, gamma, degree, coef0, remove_zero_eig, fit_inverse_transform, "
+                + "alpha)")
     elif kind == XNEIGHBORS_KIND_PCS:
         if call[].param_count != 6:
             raise Error("member ABI: a PolynomialCountSketch member takes six parameters (kind, gamma, degree, "
@@ -4126,9 +4295,9 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_CAPABILITIES:
         if call[].state == 0:
             return (_NC_EUCLIDEAN | _LOF_NOVELTY | _OCSVM | _TRANSFORMER | _SVGP | _LABEL_PROP | MEMBER_BORROWS_FIT
-                | _fold_bits(call))
+                | MEMBER_CAN_INVERSE_TRANSFORM | _fold_bits(call))
         var held = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
-        if _rows_fold_kind(held[].kind):
+        if _rows_fold_kind(held[].kind) and _kp_folds(held):
             # THE FITTED-ROWS SLOT (lane vdf-scope-cluster5): a state whose rows are resident borrows nothing.
             var bits = _capabilities(held) | _fold_bits(call)
             if held[].rows_slot >= 0:
@@ -4207,7 +4376,8 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
             if not slot[].fitted:
                 raise Error("member ABI: a KernelPCA member's output width is known after its fit")
             call[].classes = 0
-            call[].out_cols = slot[].kp_kept
+            # inverse_transform answers the fitted width (lane w7-core); every other ask the kept components
+            call[].out_cols = slot[].features if call[].flags == MEMBER_OP_INVERSE_TRANSFORM else slot[].kp_kept
             return 0
         if slot[].kind == XNEIGHBORS_KIND_PCS:
             call[].classes = 0
@@ -4230,7 +4400,7 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
         _outputs(slot[].kind, slot[].classes if slot[].fitted else call[].classes, call)
         return 0
     if (call[].row_index.rows > 0 and call[].column_index.rows == 0 and call[].route.device == DEVICE_GPU
-            and _rows_fold_kind(slot[].kind) and _rows_fold_operation(slot[].kind, operation)):
+            and _rows_fold_kind(slot[].kind) and _kp_folds(slot) and _rows_fold_operation(slot[].kind, operation)):
         # A fold over the WHOLE host X: its rows taken on the device (lanes vdf-scope-cluster5 / 6).
         _rows_fold_op(slot, call, operation)
         return 0
@@ -4353,6 +4523,8 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
             _kp_fit(slot, call)
         elif operation == MEMBER_OP_TRANSFORM:
             _kp_transform(slot, call)
+        elif operation == MEMBER_OP_INVERSE_TRANSFORM:
+            _kp_inverse(slot, call)
         elif operation == MEMBER_OP_EXPORT:
             _kp_export(slot, call)
         elif operation == MEMBER_OP_IMPORT:
