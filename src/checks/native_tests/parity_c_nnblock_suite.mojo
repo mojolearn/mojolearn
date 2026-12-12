@@ -354,11 +354,15 @@ def _ragged_ok(h: Int, x: List[Float32]) raises:
 
 
 def _step_without_state(h: Int) raises -> String:
+    """step(x, None): state given as None (its NONE kind text, "state is required"); a state not given at all is
+    Python's missing positional argument instead, which is what this helper sent before."""
     var x = List[Float32](length=_DM, fill=Float32(0))
     var block = Block()
     var said = String("")
+    var kw = Kw()
+    kw.put_none("state")
     try:
-        _ = pc_call(h, String("step"), x, 1, _DM, 1, Kw(), block)
+        _ = pc_call(h, String("step"), x, 1, _DM, 1, kw, block)
     except error:
         said = String(error)
     return said^
