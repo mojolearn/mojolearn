@@ -302,21 +302,19 @@ def test_table_x_reads_the_plan():
 
 
 def test_x_form_info():
-    """lane thin5-g2 (thin4-core D1 a, plan.X_FORM_KEYS): a method stating an x form carries `'xform', true` in its
-    method_info (Model.m passes it to the gateway, which describes a vector or an array X and sizes the answer by
-    mojolearn_member_output_form_x, in X's terms); any other method, and a method without X, does not."""
-    for key in ("x_vector_row", "x_vector_column", "x_any_rank", "x_lead_rows"):
-        assert ", 'xform', true" in mt.method_info(mt.plan.method_plan(method("pdf", **{key: True}))), key
-    assert "'xform'" not in mt.method_info(mt.plan.method_plan(method("pdf")))
-    assert "'xform'" not in mt.method_info(mt.plan.method_plan(method("sample", inputs=(), x_any_rank=True)))
+    """Wave 32 (12931cfbaf): no 'xform' method mark: the gateway presents the answer of every X it describes in X's
+    terms (ml_x_terms_dst), as Python and Julia do; the mark had limited that to plan.X_FORM_KEYS methods, and
+    InverseRealSHT's (nlat, nlon) answer came back as 1 x nlat*nlon."""
+    for key in ("x_vector_row", "x_vector_column", "x_any_rank", "x_lead_rows", None):
+        assert "'xform'" not in mt.method_info(mt.plan.method_plan(method("pdf", **({key: True} if key else {})))), key
     mex = (ROOT / "matlab" / "mojolearn" / "private" / "mojolearn_mex.c").read_text()
-    # lane behind-c-b (E2): one ask, mojolearn_member_call_form with the call's own arguments; 'xform' picks only the
-    # presentation of an answer in X's terms (ml_x_terms_dst)
+    # lane behind-c-b (E2): one ask, mojolearn_member_call_form with the call's own arguments
     assert "ml_member_call_form(family, state, op, flags, x->data, x->rows, x->cols, x->dtype, yv, ny," in mex
     assert "X(member_call_form)" in mex and "X(member_output_form_x)" not in mex
-    assert "int to_dst = by_x ? ml_x_terms_dst(form) : !ML_RESULT_FORMED(form[7]);" in mex
+    assert "int by_x = in.x.data != NULL && (in.x.dtype & MOJOLEARN_LAYOUT_STRIDED) != 0;" in mex
+    assert "int to_dst = (by_x ? ml_x_terms_dst(form) : !ML_RESULT_FORMED(form[7])) && !ML_COMPLEX_FORM(form);" in mex
     model = (ROOT / PKG / "Model.m").read_text()
-    assert "double(result) + 2 * double(isfield(mi, 'xform'))" in model
+    assert "isfield(mi, 'xform')" not in model and "double(result) + 4 * grid);" in model
 
 
 def test_round2_function_output_keys():
