@@ -37547,6 +37547,7 @@ def _layout_347() -> FunctionLayout:
     lay.arrays.append(a0^)
     var o0 = FunctionOutputSpec(String("passed"), 0, 3, 0, 3)
     o0.elements = 1
+    o0.text_form = 2
     lay.outputs.append(o0^)
     var o1 = FunctionOutputSpec(String("report"), 2, 4, 1, 1)
     o1.capacity_slot = 6

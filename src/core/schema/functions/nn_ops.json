@@ -60,8 +60,8 @@
         {"name": "device", "type": "device", "default": null, "stage": "construct", "value": "str|None", "doc": "Where the check runs: None on this library's column."}
       ],
       "outputs": [
-        {"name": "passed", "kind": "scalar", "dtype": "I64", "pack": {"address": 3}, "elements": 1, "doc": "1 when every input agrees, else 0 (Python's True / False)."},
-        {"name": "report", "kind": "data", "dtype": "U8", "text": "json", "pack": {"address": 1}, "capacity": {"int": 6}, "bound": "1048576", "count": "result", "doc": "The check as JSON: passed, message, mismatches (the inputs that disagree) and entries (one object per float input: input, shape, difference, tolerance, agrees, and analytical / numerical, or expected_max / worst against an expected rule)."}
+        {"name": "passed", "kind": "scalar", "dtype": "I64", "pack": {"address": 3}, "elements": 1, "text": "bool", "doc": "1 when every input agrees, else 0 (Python's True / False)."},
+        {"name": "report", "kind": "data", "dtype": "U8", "text": "json", "python_hidden": true, "pack": {"address": 1}, "capacity": {"int": 6}, "bound": "1048576", "count": "result", "doc": "The check as JSON: passed, message, mismatches (the inputs that disagree) and entries (one object per float input: input, shape, difference, tolerance, agrees, and analytical / numerical, or expected_max / worst against an expected rule)."}
       ]
     },
     {
