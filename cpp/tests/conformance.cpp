@@ -194,14 +194,15 @@ void note(const std::string &left) { std::printf("LEFT: %s\n", left.c_str()); }
 /// run is LEFT by its column refusal (parallel_classical's 3 on a CPU library); any other LEFT one must be of this list
 /// (no succeeding case, no verify values without a made state, no refused case in the same words), else the run fails:
 /// tokenizer_for and diffusion_pseudotime (their verify values make an estimator state), read_pairs, verify_compare and
-/// verify_challenge (they read files), single_cell_plan (no case).
+/// verify_challenge (they read files), exporters.onnx.write (it writes a file; the record has no case and verify_none),
+/// single_cell_plan (no case).
 std::size_t g_refusals_left = 0;
 /// audit r8-cpp-rust: function cases of another column (a "gpu" case on a CPU library), not replayed, as the C
 /// runner's case_skip: counted and printed in the summary.
 std::size_t g_cases_other_column = 0;
 const char *const kRefusalsLeftOk[] = {"lm_corpus.tokenizer_for", "manifold.diffusion_pseudotime",
                                        "adapters.medimage.read_pairs", "verify_compare", "verify_challenge",
-                                       "adapters.single_cell.single_cell_plan"};
+                                       "exporters.onnx.write", "adapters.single_cell.single_cell_plan"};
 
 // ---- values (a value read AS ITS KIND first: plan.stated_value) -------------------------------------------------------
 
@@ -1806,7 +1807,7 @@ void function_record(const Node &f, const mojolearn::Column &col) {
                 note(path + ": its stated refusal needs values no succeeding case gives (" + got + ")");
                 ++g_refusals_left;  // (audit r8-cpp-rust: counted, printed in the summary)
                 bool listed = other_column;
-                for (const char *ok : kRefusalsLeftOk) listed = listed || path == ok;  // small-loop(six names)
+                for (const char *ok : kRefusalsLeftOk) listed = listed || path == ok;  // small-loop(seven names)
                 if (!listed) {
                     check::fail(__LINE__, path + ": its stated refusal was LEFT, and it is not one of the functions "
                                                  "stated to have no values that reach it (kRefusalsLeftOk)");

@@ -474,13 +474,15 @@ struct FunctionCase {
 /// verify values and same-words refused cases reach 8 of them. A function this column does not run is LEFT by its
 /// column refusal (parallel_classical's 3 on a CPU library); any other LEFT one must be of this list, else the run
 /// fails: tokenizer_for and diffusion_pseudotime (their verify values make an estimator state), read_pairs,
-/// verify_compare and verify_challenge (they read files), single_cell_plan (no case). As the C++ runner's list.
-const SCHEMA_REFUSALS_LEFT_OK: [&str; 6] = [
+/// verify_compare and verify_challenge (they read files), exporters.onnx.write (it writes a file; the record has no
+/// case and verify_none), single_cell_plan (no case). As the C++ runner's list.
+const SCHEMA_REFUSALS_LEFT_OK: [&str; 7] = [
     "lm_corpus.tokenizer_for",
     "manifold.diffusion_pseudotime",
     "adapters.medimage.read_pairs",
     "verify_compare",
     "verify_challenge",
+    "exporters.onnx.write",
     "adapters.single_cell.single_cell_plan",
 ];
 static SCHEMA_REFUSALS_LEFT: AtomicUsize = AtomicUsize::new(0);
