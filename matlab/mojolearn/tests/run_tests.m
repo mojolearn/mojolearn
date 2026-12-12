@@ -875,12 +875,15 @@ for i = 1:numel(F.functions)
                 fprintf('SKIP %s: its stated refusal needs values no succeeding case gives (%s)\n', f.path, why);
             end
         end
-        if ~isempty(good)
-            T = run_one(T, [f.path ': its public file'], @() public_file_case(f, base));
-        end
     end
     for k = 1:numel(runnable)
         T = run_one(T, sprintf('%s (%s)', f.path, runnable{k}.source), @() function_case(f, runnable{k}));
+    end
+    % (wave 23, box job cpc1-0095: the public file's call ran before the cases and made their first call's state:
+    % set_numeric_profile('fp32_v1') there, then its case's "returns the previous default, 'fixed15_v1'" read
+    % "fp32_v1"; the file is called after the cases, which see the process as the C runner's cases do)
+    if ~isempty(good)
+        T = run_one(T, [f.path ': its public file'], @() public_file_case(f, base));
     end
     if f.owes_case
         T.skipped = T.skipped + 1;
