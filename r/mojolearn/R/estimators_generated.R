@@ -750,7 +750,7 @@
 # LEFT: KNNImputer.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "169141209515605079"
+.ml_schema_hash <- "814778661546151297"
 .ml_abi_version <- 15L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L)
@@ -7081,7 +7081,7 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "survival.survival_along_path" = list(arrays = c("path_id", "start", "stop", "X", "norm_mean", "params", "baseline_timeline", "baseline_cumulative_hazard", "times", "strata"), outputs = c(cumulative_hazard = "data", survival_function = "data")),
   "survival.concordance_index_time_varying" = list(arrays = c("start", "stop", "event", "predicted_scores", "strata"), outputs = c(concordance_index = "scalar")),
   "survival.cox_elastic_net_path" = list(arrays = c("X", "durations", "event_observed", "alphas", "penalty_factor", "weights", "strata", "entry"), outputs = c(alphas_ = "data", coef_path = "data", deviance_ratio = "data", log_likelihood = "data", n_iter = "data", n_nonzero = "data", converged = "data")),
-  "causal.compute_propensity_score" = list(arrays = c("X", "treatment", "X_pred", "treatment_pred"), outputs = c(p = "array", coef_ = "array", intercept_ = "scalar", n_iter_ = "scalar", n_features_in_ = "scalar", p_model = "scalar")),
+  "causal.compute_propensity_score" = list(arrays = c("X", "treatment", "X_pred", "treatment_pred"), outputs = c(p = "array", coef_ = "array", intercept_ = "scalar", n_iter_ = "scalar", n_features_in_ = "scalar", p_model = "scalar"), handles = list("p_model" = list(family = 54))),
   "causal.trim_propensity" = list(arrays = c("propensity"), outputs = c(keep = "array", band = "array"), nested = c("band")),
   "causal.overlap_diagnostics" = list(arrays = c("X", "treatment", "propensity"), outputs = c(propensity_min = "array", propensity_max = "array", propensity_mean = "array", common_support = "array", n_outside_support = "scalar", effective_sample_size = "array", smd_unweighted = "data", smd_weighted = "data"), result_class = list(r_class = "mojolearn_overlap_result", parts = list())),
   "causal.uplift_curve" = list(arrays = c("y_true", "uplift", "treatment"), outputs = c(x = "data", y = "data")),
@@ -7090,7 +7090,7 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "causal.perfect_qini_curve" = list(arrays = c("y_true", "treatment"), outputs = c(x = "data", y = "data")),
   "causal.uplift_auc_score" = list(arrays = c("y_true", "uplift", "treatment"), outputs = c(score = "scalar")),
   "causal.qini_auc_score" = list(arrays = c("y_true", "uplift", "treatment"), outputs = c(score = "scalar")),
-  "compute_propensity_score" = list(arrays = c("X", "treatment", "X_pred", "treatment_pred"), outputs = c(p = "array", coef_ = "array", intercept_ = "scalar", n_iter_ = "scalar", n_features_in_ = "scalar", p_model = "scalar")),
+  "compute_propensity_score" = list(arrays = c("X", "treatment", "X_pred", "treatment_pred"), outputs = c(p = "array", coef_ = "array", intercept_ = "scalar", n_iter_ = "scalar", n_features_in_ = "scalar", p_model = "scalar"), handles = list("p_model" = list(family = 54))),
   "trim_propensity" = list(arrays = c("propensity"), outputs = c(keep = "array", band = "array"), nested = c("band")),
   "overlap_diagnostics" = list(arrays = c("X", "treatment", "propensity"), outputs = c(propensity_min = "array", propensity_max = "array", propensity_mean = "array", common_support = "array", n_outside_support = "scalar", effective_sample_size = "array", smd_unweighted = "data", smd_weighted = "data"), result_class = list(r_class = "mojolearn_overlap_result", parts = list())),
   "uplift_curve" = list(arrays = c("y_true", "uplift", "treatment"), outputs = c(x = "data", y = "data")),
@@ -8797,13 +8797,13 @@ parallel_classical$fit_gaussian_mixture <- function(estimator, X, ..., devices =
 # Score rows with a fitted GaussianMixture, row blocks spread across GPUs: the value estimator.<method>(X) returns.
 parallel_classical$predict_gaussian_mixture <- function(estimator, X, ..., devices = c(0.0), method = "predict") .ml_function_call("parallel_classical.predict_gaussian_mixture", list(X = X), list(estimator = estimator, devices = devices, method = method)[c(!missing(estimator), !missing(devices), !missing(method))], list(...))
 
-# resample.bootstrap with the replicates spread across GPUs: equal to resample.bootstrap(data, ...) with the same arguments.
+# resample.bootstrap with the replicates spread across GPUs (across the host's cores on the CPU): equal to resample.bootstrap(data, ...) with the same arguments.
 parallel_classical$bootstrap <- function(data, ..., devices = c(0.0), statistic = "mean", n_resamples = 9999, confidence_level = 0.95, method = "percentile", alternative = "two-sided", random_state = 0, q_or_prop = 0.5, r_first = 0, numeric_mode = NULL, paired = TRUE) .ml_function_call("parallel_classical.bootstrap", list(data = data), list(devices = devices, statistic = statistic, n_resamples = n_resamples, confidence_level = confidence_level, method = method, alternative = alternative, random_state = random_state, q_or_prop = q_or_prop, r_first = r_first, numeric_mode = numeric_mode, paired = paired)[c(!missing(devices), !missing(statistic), !missing(n_resamples), !missing(confidence_level), !missing(method), !missing(alternative), !missing(random_state), !missing(q_or_prop), !missing(r_first), !missing(numeric_mode), !missing(paired))], list(...))
 
-# resample.permutation_test with the permutations spread across GPUs: equal to resample.permutation_test(x, y, ...) with the same arguments.
+# resample.permutation_test with the permutations spread across GPUs (across the host's cores on the CPU): equal to resample.permutation_test(x, y, ...) with the same arguments.
 parallel_classical$permutation_test <- function(x, y, ..., devices = c(0.0), statistic = "diff_means", n_resamples = 9999, alternative = "two-sided", random_state = 0, r_first = 0, numeric_mode = NULL, permutation_type = "independent") .ml_function_call("parallel_classical.permutation_test", list(x = x, y = y), list(devices = devices, statistic = statistic, n_resamples = n_resamples, alternative = alternative, random_state = random_state, r_first = r_first, numeric_mode = numeric_mode, permutation_type = permutation_type)[c(!missing(devices), !missing(statistic), !missing(n_resamples), !missing(alternative), !missing(random_state), !missing(r_first), !missing(numeric_mode), !missing(permutation_type))], list(...))
 
-# resample.monte_carlo_integrate with the samples spread across GPUs: equal to the one-GPU result.
+# resample.monte_carlo_integrate with the samples spread across GPUs (across the host's cores on the CPU): equal to the one-GPU result.
 parallel_classical$monte_carlo_integrate <- function(integrand, lower, upper, n_samples, ..., devices = c(0.0), random_state = 0, i_first = 0, numeric_mode = NULL) .ml_function_call("parallel_classical.monte_carlo_integrate", list(), list(integrand = integrand, lower = lower, upper = upper, n_samples = n_samples, devices = devices, random_state = random_state, i_first = i_first, numeric_mode = numeric_mode)[c(!missing(integrand), !missing(lower), !missing(upper), !missing(n_samples), !missing(devices), !missing(random_state), !missing(i_first), !missing(numeric_mode))], list(...))
 
 # Fit HDBSCAN with the core-distance and pairwise-distance rows computed across GPUs; the state is fitted in place, equal to a one-GPU fit.

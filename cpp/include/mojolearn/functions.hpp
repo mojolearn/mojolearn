@@ -31,7 +31,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(169141209515605079LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(814778661546151297LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -1269,7 +1269,7 @@ struct compute_propensity_score_params {
 /// Propensity scores from a logistic regression of the treatment on the covariates (causalml's compute_propensity_score).
 /// Python: compute_propensity_score(X, treatment, p_model=None, X_pred=None, treatment_pred=None, calibrate_p=False, clip_bounds=(0.001, 0.999), device=None). Returns the outputs by name: p (array), coef_ (array), intercept_ (scalar), n_iter_ (scalar), n_features_in_ (scalar), p_model (scalar).
 inline Outputs compute_propensity_score(const Input &X, const Input &treatment, const Input &X_pred = Input(), const Input &treatment_pred = Input(), const compute_propensity_score_params &params = compute_propensity_score_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("causal.compute_propensity_score");  // found once per process
+    static const detail::FunctionTable table("causal.compute_propensity_score", {}, {{"p_model", false, true, 54, "p_model", false, false}});  // found once per process
     static const char *const names[] = {"X", "treatment", "X_pred", "treatment_pred"};
     const Input arrays[] = {X, treatment, X_pred, treatment_pred};
     detail::Pack values = params.pack();
@@ -1473,7 +1473,7 @@ struct compute_propensity_score_params {
 /// Propensity scores from a logistic regression of the treatment on the covariates (causalml's compute_propensity_score).
 /// Python: compute_propensity_score(X, treatment, p_model=None, X_pred=None, treatment_pred=None, calibrate_p=False, clip_bounds=(0.001, 0.999), device=None). Returns the outputs by name: p (array), coef_ (array), intercept_ (scalar), n_iter_ (scalar), n_features_in_ (scalar), p_model (scalar).
 inline Outputs compute_propensity_score(const Input &X, const Input &treatment, const Input &X_pred = Input(), const Input &treatment_pred = Input(), const compute_propensity_score_params &params = compute_propensity_score_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("compute_propensity_score");  // found once per process
+    static const detail::FunctionTable table("compute_propensity_score", {}, {{"p_model", false, true, 54, "p_model", false, false}});  // found once per process
     static const char *const names[] = {"X", "treatment", "X_pred", "treatment_pred"};
     const Input arrays[] = {X, treatment, X_pred, treatment_pred};
     detail::Pack values = params.pack();
@@ -9174,7 +9174,7 @@ struct bootstrap_params {
     detail::Pack pack() const { return detail::pack_fields<bootstrap_params>(*this, false, {{"devices", &bootstrap_params::devices}, {"statistic", &bootstrap_params::statistic}, {"n_resamples", &bootstrap_params::n_resamples}, {"confidence_level", &bootstrap_params::confidence_level}, {"method", &bootstrap_params::method}, {"alternative", &bootstrap_params::alternative}, {"random_state", &bootstrap_params::random_state}, {"q_or_prop", &bootstrap_params::q_or_prop}, {"r_first", &bootstrap_params::r_first}, {"numeric_mode", &bootstrap_params::numeric_mode}, {"paired", &bootstrap_params::paired}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// resample.bootstrap with the replicates spread across GPUs: equal to resample.bootstrap(data, ...) with the same arguments.
+/// resample.bootstrap with the replicates spread across GPUs (across the host's cores on the CPU): equal to resample.bootstrap(data, ...) with the same arguments.
 /// Python: bootstrap(data, *, devices=(0,), statistic='mean', n_resamples=9999, confidence_level=0.95, method='percentile', alternative='two-sided', random_state=0, q_or_prop=0.5, r_first=0, numeric_mode=None, paired=True). Returns the outputs by name: point_estimate (scalar), distribution (array), sorted_distribution (array), standard_error (scalar), confidence_interval (array), order_low (scalar), order_high (scalar).
 inline Outputs bootstrap(const std::vector<Input> &data, const bootstrap_params &params = bootstrap_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("parallel_classical.bootstrap");  // found once per process
@@ -9212,7 +9212,7 @@ struct permutation_test_params {
     detail::Pack pack() const { return detail::pack_fields<permutation_test_params>(*this, false, {{"devices", &permutation_test_params::devices}, {"statistic", &permutation_test_params::statistic}, {"n_resamples", &permutation_test_params::n_resamples}, {"alternative", &permutation_test_params::alternative}, {"random_state", &permutation_test_params::random_state}, {"r_first", &permutation_test_params::r_first}, {"numeric_mode", &permutation_test_params::numeric_mode}, {"permutation_type", &permutation_test_params::permutation_type}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// resample.permutation_test with the permutations spread across GPUs: equal to resample.permutation_test(x, y, ...) with the same arguments.
+/// resample.permutation_test with the permutations spread across GPUs (across the host's cores on the CPU): equal to resample.permutation_test(x, y, ...) with the same arguments.
 /// Python: permutation_test(x, y, *, devices=(0,), statistic='diff_means', n_resamples=9999, alternative='two-sided', random_state=0, r_first=0, numeric_mode=None, permutation_type='independent'). Returns the outputs by name: statistic (scalar), null_distribution (array), pvalue (scalar), count_less (scalar), count_greater (scalar).
 inline Outputs permutation_test(const Input &x, const Input &y, const permutation_test_params &params = permutation_test_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("parallel_classical.permutation_test");  // found once per process
@@ -9241,7 +9241,7 @@ struct monte_carlo_integrate_params {
     detail::Pack pack() const { return detail::pack_fields<monte_carlo_integrate_params>(*this, false, {{"integrand", &monte_carlo_integrate_params::integrand}, {"lower", &monte_carlo_integrate_params::lower}, {"upper", &monte_carlo_integrate_params::upper}, {"n_samples", &monte_carlo_integrate_params::n_samples}, {"devices", &monte_carlo_integrate_params::devices}, {"random_state", &monte_carlo_integrate_params::random_state}, {"i_first", &monte_carlo_integrate_params::i_first}, {"numeric_mode", &monte_carlo_integrate_params::numeric_mode}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// resample.monte_carlo_integrate with the samples spread across GPUs: equal to the one-GPU result.
+/// resample.monte_carlo_integrate with the samples spread across GPUs (across the host's cores on the CPU): equal to the one-GPU result.
 /// Python: monte_carlo_integrate(integrand, lower, upper, n_samples, *, devices=(0,), random_state=0, i_first=0, numeric_mode=None). Returns the outputs by name: integral (scalar), mean (scalar), volume (scalar), closed_form (scalar).
 inline Outputs monte_carlo_integrate(const monte_carlo_integrate_params &params = monte_carlo_integrate_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("parallel_classical.monte_carlo_integrate");  // found once per process

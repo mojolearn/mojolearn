@@ -1,5 +1,5 @@
 function varargout = bootstrap(varargin)
-%BOOTSTRAP  resample.bootstrap with the replicates spread across GPUs: equal to resample.bootstrap(data, ...) with the same arguments.
+%BOOTSTRAP  resample.bootstrap with the replicates spread across GPUs (across the host's cores on the CPU): equal to resample.bootstrap(data, ...) with the same arguments.
 %   [point_estimate, distribution, sorted_distribution, standard_error, confidence_interval, order_low, order_high] = mojolearn.parallel_classical.bootstrap(data, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     data: an array (F32), or a cell of them.

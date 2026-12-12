@@ -24,7 +24,7 @@ classdef ImportedTreeModel < mojolearn.Model
         objective_  % The objective the model was trained with, as the source library names it.
         format_  % The model's format: 'xgboost', 'lightgbm' or 'catboost'.
         feature_names  % The feature names stored in the model file, or None when it stores none (LightGBM stores Column_0, ... when none were given).
-        classes_  % The class labels 0 .. n_classes_ - 1, for a classifier objective only.
+        classes_  % The class labels the model was trained with (its own integer or text labels), for a classifier objective only.
     end
 
     methods

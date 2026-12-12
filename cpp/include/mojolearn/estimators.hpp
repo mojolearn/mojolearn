@@ -214,7 +214,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 169141209515605079LL;
+inline constexpr std::int64_t schema_hash = 814778661546151297LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -3001,7 +3001,7 @@ public:
     std::string objective_() { return text_attribute("objective_"); }  ///< objective_: The objective the model was trained with, as the source library names it.
     std::string format_() { return text_attribute("format_"); }  ///< format_: The model's format: 'xgboost', 'lightgbm' or 'catboost'.
     std::vector<std::string> feature_names() { return texts_attribute("feature_names"); }  ///< feature_names: The feature names stored in the model file, or None when it stores none (LightGBM stores Column_0, ... when none were given).
-    template <class T = std::int64_t> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: The class labels 0 .. n_classes_ - 1, for a classifier objective only.
+    template <class T = double> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: The class labels the model was trained with (its own integer or text labels), for a classifier objective only.
 };
 
 /// Extra-trees classifier with scikit-learn's defaults.

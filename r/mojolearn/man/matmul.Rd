@@ -7,8 +7,8 @@
 matmul(a, b, ..., transpose_a = FALSE, transpose_b = FALSE, identical = TRUE, device = NULL)
 }
 \arguments{
-\item{a}{an array (F32/F64/I32/I64/BF16/I8).}
-\item{b}{an array (F32/F64/I32/I64/BF16/I8).}
+\item{a}{an array (F32/I32/I64/BF16/I8).}
+\item{b}{an array (F32/I32/I64/BF16/I8).}
 \item{transpose_a}{The stored a is the transpose of the left operand (OP_TN) (default FALSE).}
 \item{transpose_b}{The stored b is the transpose of the right operand (OP_NT); both flags together are refused (default FALSE).}
 \item{identical}{Require the identical build (refused in another); False uses this library's build with no identity claim (default TRUE).}

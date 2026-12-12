@@ -2,8 +2,8 @@ function varargout = matmul(varargin)
 %MATMUL  Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required.
 %   [product] = mojolearn.matmul(a, b, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     a: an array (F32/F64/I32/I64/BF16/I8).
-%     b: an array (F32/F64/I32/I64/BF16/I8).
+%     a: an array (F32/I32/I64/BF16/I8).
+%     b: an array (F32/I32/I64/BF16/I8).
 %     transpose_a: The stored a is the transpose of the left operand (OP_TN) (bool, default false).
 %     transpose_b: The stored b is the transpose of the right operand (OP_NT); both flags together are refused (bool, default false).
 %     identical: Require the identical build (refused in another); False uses this library's build with no identity claim (bool, default true).

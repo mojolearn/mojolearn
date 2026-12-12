@@ -361,7 +361,7 @@ impl<'a> ComputePropensityScore<'a> {
     }
 }
 
-static F_COMPUTE_PROPENSITY_SCORE: FunctionCell = FunctionCell::new(c"compute_propensity_score");
+static F_COMPUTE_PROPENSITY_SCORE: FunctionCell = FunctionCell::formed(c"compute_propensity_score", &[], &[OutputForm { name: "p_model", handle: true, handle_family: 54, ..OutputForm::BASE }]);
 
 /// Rows whose propensity score lies inside a trimming band (Crump, Hotz, Imbens and Mitnik's rule, or fixed bounds).
 ///
@@ -10399,7 +10399,7 @@ pub mod causal {
         }
     }
 
-    static F_COMPUTE_PROPENSITY_SCORE: FunctionCell = FunctionCell::new(c"causal.compute_propensity_score");
+    static F_COMPUTE_PROPENSITY_SCORE: FunctionCell = FunctionCell::formed(c"causal.compute_propensity_score", &[], &[OutputForm { name: "p_model", handle: true, handle_family: 54, ..OutputForm::BASE }]);
 
     /// Rows whose propensity score lies inside a trimming band (Crump, Hotz, Imbens and Mitnik's rule, or fixed bounds).
     ///
@@ -27272,7 +27272,7 @@ pub mod parallel_classical {
 
     static F_PREDICT_GAUSSIAN_MIXTURE: FunctionCell = FunctionCell::new(c"parallel_classical.predict_gaussian_mixture");
 
-    /// resample.bootstrap with the replicates spread across GPUs: equal to resample.bootstrap(data, ...) with the same arguments.
+    /// resample.bootstrap with the replicates spread across GPUs (across the host's cores on the CPU): equal to resample.bootstrap(data, ...) with the same arguments.
     ///
     /// Its outputs: `point_estimate` (scalar), `distribution` (array), `sorted_distribution` (array), `standard_error` (scalar), `confidence_interval` (array), `order_low` (scalar), `order_high` (scalar). Optional arguments through [`Bootstrap`].
     pub fn bootstrap<'a>(data: impl IntoIterator<Item = ArrayRef<'a>>) -> Bootstrap<'a> {
@@ -27379,7 +27379,7 @@ pub mod parallel_classical {
 
     static F_BOOTSTRAP: FunctionCell = FunctionCell::new(c"parallel_classical.bootstrap");
 
-    /// resample.permutation_test with the permutations spread across GPUs: equal to resample.permutation_test(x, y, ...) with the same arguments.
+    /// resample.permutation_test with the permutations spread across GPUs (across the host's cores on the CPU): equal to resample.permutation_test(x, y, ...) with the same arguments.
     ///
     /// Its outputs: `statistic` (scalar), `null_distribution` (array), `pvalue` (scalar), `count_less` (scalar), `count_greater` (scalar). Optional arguments through [`PermutationTest`].
     pub fn permutation_test<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> PermutationTest<'a> {
@@ -27466,7 +27466,7 @@ pub mod parallel_classical {
 
     static F_PERMUTATION_TEST: FunctionCell = FunctionCell::new(c"parallel_classical.permutation_test");
 
-    /// resample.monte_carlo_integrate with the samples spread across GPUs: equal to the one-GPU result.
+    /// resample.monte_carlo_integrate with the samples spread across GPUs (across the host's cores on the CPU): equal to the one-GPU result.
     ///
     /// Its outputs: `integral` (scalar), `mean` (scalar), `volume` (scalar), `closed_form` (scalar). Optional arguments through [`MonteCarloIntegrate`].
     pub fn monte_carlo_integrate<'a>(integrand: impl Into<Value>, lower: impl Into<Value>, upper: impl Into<Value>, n_samples: i64) -> MonteCarloIntegrate<'a> {

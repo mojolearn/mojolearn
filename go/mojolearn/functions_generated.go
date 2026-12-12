@@ -1382,7 +1382,7 @@ func SurvivalCoxElasticNetPathMaxIter(v int64) Option { return With("max_iter", 
 // SurvivalCoxElasticNetPathTies sets ties: Tied event times: Breslow's (scikit-survival's and glmnet's, the default) or Efron's (CoxPHFitter's). One of 'efron', 'breslow'. Default: 'breslow'.
 func SurvivalCoxElasticNetPathTies(v string) Option { return With("ties", Str(v)) }
 
-var fnCausalComputePropensityScore = &function{path: "causal.compute_propensity_score"}
+var fnCausalComputePropensityScore = &function{path: "causal.compute_propensity_score", forms: []outputForm{{name: "p_model", handle: true, handleFamily: 54, given: "p_model"}}}
 
 // CausalComputePropensityScore is causal.compute_propensity_score: Propensity scores from a logistic regression of the treatment on the covariates (causalml's compute_propensity_score).
 // Its arrays: x (F32); treatment (F64); xPred (F32, nil: not given); treatmentPred (F32/F64/I32/I64, nil: not given).
@@ -1550,7 +1550,7 @@ func CausalQiniAucScoreDevice(v string) Option { return With("device", Str(v)) }
 // CausalQiniAucScoreDeviceNone sets device to None.
 func CausalQiniAucScoreDeviceNone() Option { return With("device", None()) }
 
-var fnComputePropensityScore = &function{path: "compute_propensity_score"}
+var fnComputePropensityScore = &function{path: "compute_propensity_score", forms: []outputForm{{name: "p_model", handle: true, handleFamily: 54, given: "p_model"}}}
 
 // ComputePropensityScore is compute_propensity_score: Propensity scores from a logistic regression of the treatment on the covariates (causalml's compute_propensity_score).
 // Its arrays: x (F32); treatment (F64); xPred (F32, nil: not given); treatmentPred (F32/F64/I32/I64, nil: not given).
@@ -4692,7 +4692,7 @@ func LinalgFastMatmulBf16Out(a Array) Option { return Dst("product", a) }
 var fnMatmul = &function{path: "matmul"}
 
 // Matmul is matmul: Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required.
-// Its arrays: a (F32/F64/I32/I64/BF16/I8); b (F32/F64/I32/I64/BF16/I8).
+// Its arrays: a (F32/I32/I64/BF16/I8); b (F32/I32/I64/BF16/I8).
 // Its options: MatmulTransposeA, MatmulTransposeB, MatmulOut, MatmulIdentical, MatmulDevice.
 // It returns the function's outputs by name: product (array).
 func Matmul(a Array, b Array, opts ...Option) (Outputs, error) {
@@ -10544,7 +10544,7 @@ func ParallelClassicalPredictGaussianMixtureMethod(v string) Option {
 
 var fnParallelClassicalBootstrap = &function{path: "parallel_classical.bootstrap"}
 
-// ParallelClassicalBootstrap is parallel_classical.bootstrap: resample.bootstrap with the replicates spread across GPUs: equal to resample.bootstrap(data, ...) with the same arguments.
+// ParallelClassicalBootstrap is parallel_classical.bootstrap: resample.bootstrap with the replicates spread across GPUs (across the host's cores on the CPU): equal to resample.bootstrap(data, ...) with the same arguments.
 // Its arrays: data (a list of arrays, F32).
 // Its options: ParallelClassicalBootstrapDevices, ParallelClassicalBootstrapStatistic, ParallelClassicalBootstrapNResamples, ParallelClassicalBootstrapConfidenceLevel, ParallelClassicalBootstrapMethod, ParallelClassicalBootstrapAlternative, ParallelClassicalBootstrapRandomState, ParallelClassicalBootstrapQOrProp, ParallelClassicalBootstrapRFirst, ParallelClassicalBootstrapNumericMode, ParallelClassicalBootstrapPaired.
 // It returns the function's outputs by name: point_estimate (scalar), distribution (array), sorted_distribution (array), standard_error (scalar), confidence_interval (array), order_low (scalar), order_high (scalar).
@@ -10594,7 +10594,7 @@ func ParallelClassicalBootstrapPaired(v bool) Option { return With("paired", Boo
 
 var fnParallelClassicalPermutationTest = &function{path: "parallel_classical.permutation_test"}
 
-// ParallelClassicalPermutationTest is parallel_classical.permutation_test: resample.permutation_test with the permutations spread across GPUs: equal to resample.permutation_test(x, y, ...) with the same arguments.
+// ParallelClassicalPermutationTest is parallel_classical.permutation_test: resample.permutation_test with the permutations spread across GPUs (across the host's cores on the CPU): equal to resample.permutation_test(x, y, ...) with the same arguments.
 // Its arrays: x (F32); y (F32).
 // Its options: ParallelClassicalPermutationTestDevices, ParallelClassicalPermutationTestStatistic, ParallelClassicalPermutationTestNResamples, ParallelClassicalPermutationTestAlternative, ParallelClassicalPermutationTestRandomState, ParallelClassicalPermutationTestRFirst, ParallelClassicalPermutationTestNumericMode, ParallelClassicalPermutationTestPermutationType.
 // It returns the function's outputs by name: statistic (scalar), null_distribution (array), pvalue (scalar), count_less (scalar), count_greater (scalar).
@@ -10641,7 +10641,7 @@ func ParallelClassicalPermutationTestPermutationType(v string) Option {
 
 var fnParallelClassicalMonteCarloIntegrate = &function{path: "parallel_classical.monte_carlo_integrate"}
 
-// ParallelClassicalMonteCarloIntegrate is parallel_classical.monte_carlo_integrate: resample.monte_carlo_integrate with the samples spread across GPUs: equal to the one-GPU result.
+// ParallelClassicalMonteCarloIntegrate is parallel_classical.monte_carlo_integrate: resample.monte_carlo_integrate with the samples spread across GPUs (across the host's cores on the CPU): equal to the one-GPU result.
 // Its options: ParallelClassicalMonteCarloIntegrateIntegrand, ParallelClassicalMonteCarloIntegrateLower, ParallelClassicalMonteCarloIntegrateUpper, ParallelClassicalMonteCarloIntegrateNSamples, ParallelClassicalMonteCarloIntegrateDevices, ParallelClassicalMonteCarloIntegrateRandomState, ParallelClassicalMonteCarloIntegrateIFirst, ParallelClassicalMonteCarloIntegrateNumericMode.
 // It returns the function's outputs by name: integral (scalar), mean (scalar), volume (scalar), closed_form (scalar).
 func ParallelClassicalMonteCarloIntegrate(opts ...Option) (Outputs, error) {

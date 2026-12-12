@@ -93,7 +93,7 @@ const _F_survival_proportional_hazard_test = _Function("survival.proportional_ha
 const _F_survival_survival_along_path = _Function("survival.survival_along_path")
 const _F_survival_concordance_index_time_varying = _Function("survival.concordance_index_time_varying")
 const _F_survival_cox_elastic_net_path = _Function("survival.cox_elastic_net_path")
-const _F_causal_compute_propensity_score = _Function("causal.compute_propensity_score")
+const _F_causal_compute_propensity_score = _Function("causal.compute_propensity_score"; handles = Dict{String,Tuple{Int64,String}}("p_model" => (54, "p_model")))
 const _F_causal_trim_propensity = _Function("causal.trim_propensity")
 const _F_causal_overlap_diagnostics = _Function("causal.overlap_diagnostics")
 const _F_causal_uplift_curve = _Function("causal.uplift_curve")
@@ -102,7 +102,7 @@ const _F_causal_perfect_uplift_curve = _Function("causal.perfect_uplift_curve")
 const _F_causal_perfect_qini_curve = _Function("causal.perfect_qini_curve")
 const _F_causal_uplift_auc_score = _Function("causal.uplift_auc_score")
 const _F_causal_qini_auc_score = _Function("causal.qini_auc_score")
-const _F_compute_propensity_score = _Function("compute_propensity_score")
+const _F_compute_propensity_score = _Function("compute_propensity_score"; handles = Dict{String,Tuple{Int64,String}}("p_model" => (54, "p_model")))
 const _F_trim_propensity = _Function("trim_propensity")
 const _F_overlap_diagnostics = _Function("overlap_diagnostics")
 const _F_uplift_curve = _Function("uplift_curve")
@@ -1357,8 +1357,8 @@ export host_predict_proba
 
 Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required.
 
-- `a`: an array (F32/F64/I32/I64/BF16/I8).
-- `b`: an array (F32/F64/I32/I64/BF16/I8).
+- `a`: an array (F32/I32/I64/BF16/I8).
+- `b`: an array (F32/I32/I64/BF16/I8).
 - `transpose_a` (default `false`): The stored a is the transpose of the left operand (OP_TN).
 - `transpose_b` (default `false`): The stored b is the transpose of the right operand (OP_NT); both flags together are refused.
 - `out` (default `nothing`): The destination buffer the product is written into.
@@ -8344,7 +8344,7 @@ predict_gaussian_mixture(X; estimator, devices = Mojolearn._UNSET, method = Mojo
 """
     bootstrap(data; devices, statistic, n_resamples, confidence_level, method, alternative, random_state, q_or_prop, r_first, numeric_mode, paired, kwargs...)
 
-resample.bootstrap with the replicates spread across GPUs: equal to resample.bootstrap(data, ...) with the same arguments.
+resample.bootstrap with the replicates spread across GPUs (across the host's cores on the CPU): equal to resample.bootstrap(data, ...) with the same arguments.
 
 - `data`: a list of arrays (F32).
 - `devices` (default `[0]`): Distinct GPU indices, the first the root.
@@ -8366,7 +8366,7 @@ bootstrap(data; devices = Mojolearn._UNSET, statistic = Mojolearn._UNSET, n_resa
 """
     permutation_test(x, y; devices, statistic, n_resamples, alternative, random_state, r_first, numeric_mode, permutation_type, kwargs...)
 
-resample.permutation_test with the permutations spread across GPUs: equal to resample.permutation_test(x, y, ...) with the same arguments.
+resample.permutation_test with the permutations spread across GPUs (across the host's cores on the CPU): equal to resample.permutation_test(x, y, ...) with the same arguments.
 
 - `x`: an array (F32).
 - `y`: an array (F32).
@@ -8386,7 +8386,7 @@ permutation_test(x, y; devices = Mojolearn._UNSET, statistic = Mojolearn._UNSET,
 """
     monte_carlo_integrate(; integrand, lower, upper, n_samples, devices, random_state, i_first, numeric_mode, kwargs...)
 
-resample.monte_carlo_integrate with the samples spread across GPUs: equal to the one-GPU result.
+resample.monte_carlo_integrate with the samples spread across GPUs (across the host's cores on the CPU): equal to the one-GPU result.
 
 - `integrand` (required): 'const', 'sum' or 'product', or its code.
 - `lower` (required): Lower corner of the box, 2 values.

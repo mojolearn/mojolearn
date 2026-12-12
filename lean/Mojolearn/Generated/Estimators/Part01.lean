@@ -2724,8 +2724,8 @@ def format_ (m : ImportedTreeModel) : IO Value := Runtime.attr m.model "format_"
 /-- The feature names stored in the model file, or None when it stores none (LightGBM stores Column_0, ... when none were given). (Python's `feature_names`, shape [d].) -/
 def featureNames (m : ImportedTreeModel) : IO Value := Runtime.attr m.model "feature_names"
 
-/-- The class labels 0 .. n_classes_ - 1, for a classifier objective only. (Python's `classes_`, shape [c].) -/
-def classes_ (m : ImportedTreeModel) : IO Value := Runtime.attrDense m.model "classes_" 3
+/-- The class labels the model was trained with (its own integer or text labels), for a classifier objective only. (Python's `classes_`, shape [c].) -/
+def classes_ (m : ImportedTreeModel) : IO Value := Runtime.attr m.model "classes_"
 
 mojolearn_common ImportedTreeModel "ImportedTreeModel"
 

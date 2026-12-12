@@ -1,5 +1,5 @@
 function varargout = monte_carlo_integrate(varargin)
-%MONTE_CARLO_INTEGRATE  resample.monte_carlo_integrate with the samples spread across GPUs: equal to the one-GPU result.
+%MONTE_CARLO_INTEGRATE  resample.monte_carlo_integrate with the samples spread across GPUs (across the host's cores on the CPU): equal to the one-GPU result.
 %   [integral, mean, volume, closed_form] = mojolearn.parallel_classical.monte_carlo_integrate(integrand, lower, upper, n_samples, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     integrand: 'const', 'sum' or 'product', or its code (str|int, required).

@@ -32,7 +32,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 169141209515605079;
+pub const SCHEMA_HASH: i64 = 814778661546151297;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -4051,7 +4051,7 @@ impl ImportedTreeModel {
         #[doc = " The objective the model was trained with, as the source library names it (`scalar`, text)."] ro objective_() -> Vec<String> = attribute_text(c"objective_");
         #[doc = " The model's format: 'xgboost', 'lightgbm' or 'catboost' (`scalar`, text)."] ro format_() -> Vec<String> = attribute_text(c"format_");
         #[doc = " The feature names stored in the model file, or None when it stores none (LightGBM stores Column_0, ... when none were given) (`[d]`, text)."] ro feature_names() -> Vec<String> = attribute_text(c"feature_names");
-        #[doc = " The class labels 0 .. n_classes_ - 1, for a classifier objective only (`[c]`, I64)."] ro classes_() -> Matrix<i64> = attribute_matrix(c"classes_");
+        #[doc = " The class labels the model was trained with (its own integer or text labels), for a classifier objective only (`[c]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
     }
 
     crate::runtime::estimator_members!("ImportedTreeModel", ["cpu", "gpu"], ["identical", "fast"]);

@@ -128,6 +128,9 @@ comptime FN_SURVIVAL_CONCORDANCE_INDEX_TIME_VARYING = "survival.concordance_inde
 comptime FN_SURVIVAL_COX_ELASTIC_NET_PATH = "survival.cox_elastic_net_path"
 #: Propensity scores from a logistic regression of the treatment on the covariates (causalml's compute_propensity_score).
 comptime FN_CAUSAL_COMPUTE_PROPENSITY_SCORE = "causal.compute_propensity_score"
+#: causal.compute_propensity_score's p_model is a state handle: FunctionOutputs.take_handle("p_model", FN_CAUSAL_COMPUTE_PROPENSITY_SCORE_P_MODEL_HANDLE_FAMILY), unless FunctionOutputs.handle("p_model") is the estimator you gave as FN_CAUSAL_COMPUTE_PROPENSITY_SCORE_P_MODEL_GIVEN_PARAM.
+comptime FN_CAUSAL_COMPUTE_PROPENSITY_SCORE_P_MODEL_HANDLE_FAMILY = 54
+comptime FN_CAUSAL_COMPUTE_PROPENSITY_SCORE_P_MODEL_GIVEN_PARAM = "p_model"
 #: Rows whose propensity score lies inside a trimming band (Crump, Hotz, Imbens and Mitnik's rule, or fixed bounds).
 comptime FN_CAUSAL_TRIM_PROPENSITY = "causal.trim_propensity"
 #: Overlap and balance diagnostics of a propensity score (the fields of Python's OverlapResult).
@@ -146,6 +149,9 @@ comptime FN_CAUSAL_UPLIFT_AUC_SCORE = "causal.uplift_auc_score"
 comptime FN_CAUSAL_QINI_AUC_SCORE = "causal.qini_auc_score"
 #: Propensity scores from a logistic regression of the treatment on the covariates (causalml's compute_propensity_score).
 comptime FN_COMPUTE_PROPENSITY_SCORE = "compute_propensity_score"
+#: compute_propensity_score's p_model is a state handle: FunctionOutputs.take_handle("p_model", FN_COMPUTE_PROPENSITY_SCORE_P_MODEL_HANDLE_FAMILY), unless FunctionOutputs.handle("p_model") is the estimator you gave as FN_COMPUTE_PROPENSITY_SCORE_P_MODEL_GIVEN_PARAM.
+comptime FN_COMPUTE_PROPENSITY_SCORE_P_MODEL_HANDLE_FAMILY = 54
+comptime FN_COMPUTE_PROPENSITY_SCORE_P_MODEL_GIVEN_PARAM = "p_model"
 #: Rows whose propensity score lies inside a trimming band (Crump, Hotz, Imbens and Mitnik's rule, or fixed bounds).
 comptime FN_TRIM_PROPENSITY = "trim_propensity"
 #: Overlap and balance diagnostics of a propensity score (the fields of Python's OverlapResult).
@@ -856,11 +862,11 @@ comptime FN_PARALLEL_CLASSICAL_FIT_DBSCAN = "parallel_classical.fit_dbscan"
 comptime FN_PARALLEL_CLASSICAL_FIT_GAUSSIAN_MIXTURE = "parallel_classical.fit_gaussian_mixture"
 #: Score rows with a fitted GaussianMixture, row blocks spread across GPUs: the value estimator.<method>(X) returns.
 comptime FN_PARALLEL_CLASSICAL_PREDICT_GAUSSIAN_MIXTURE = "parallel_classical.predict_gaussian_mixture"
-#: resample.bootstrap with the replicates spread across GPUs: equal to resample.bootstrap(data, ...) with the same arguments.
+#: resample.bootstrap with the replicates spread across GPUs (across the host's cores on the CPU): equal to resample.bootstrap(data, ...) with the same arguments.
 comptime FN_PARALLEL_CLASSICAL_BOOTSTRAP = "parallel_classical.bootstrap"
-#: resample.permutation_test with the permutations spread across GPUs: equal to resample.permutation_test(x, y, ...) with the same arguments.
+#: resample.permutation_test with the permutations spread across GPUs (across the host's cores on the CPU): equal to resample.permutation_test(x, y, ...) with the same arguments.
 comptime FN_PARALLEL_CLASSICAL_PERMUTATION_TEST = "parallel_classical.permutation_test"
-#: resample.monte_carlo_integrate with the samples spread across GPUs: equal to the one-GPU result.
+#: resample.monte_carlo_integrate with the samples spread across GPUs (across the host's cores on the CPU): equal to the one-GPU result.
 comptime FN_PARALLEL_CLASSICAL_MONTE_CARLO_INTEGRATE = "parallel_classical.monte_carlo_integrate"
 #: Fit HDBSCAN with the core-distance and pairwise-distance rows computed across GPUs; the state is fitted in place, equal to a one-GPU fit.
 comptime FN_PARALLEL_CLASSICAL_FIT_HDBSCAN = "parallel_classical.fit_hdbscan"

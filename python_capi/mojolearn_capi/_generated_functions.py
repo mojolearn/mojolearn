@@ -1402,7 +1402,7 @@ def cox_elastic_net_path(X, durations, event_observed=None, *, alphas=None, n_al
     """
     return _function_call(_F_survival_cox_elastic_net_path, (('X', X), ('durations', durations), ('event_observed', event_observed), ('alphas', alphas), ('penalty_factor', penalty_factor), ('weights', weights), ('strata', strata), ('entry', entry)), (('n_alphas', n_alphas, _FD_F_survival_cox_elastic_net_path[0]), ('alpha_min_ratio', alpha_min_ratio, _FD_F_survival_cox_elastic_net_path[1]), ('l1_ratio', l1_ratio, _FD_F_survival_cox_elastic_net_path[2]), ('normalize', normalize, _FD_F_survival_cox_elastic_net_path[3]), ('tol', tol, _FD_F_survival_cox_elastic_net_path[4]), ('max_iter', max_iter, _FD_F_survival_cox_elastic_net_path[5]), ('ties', ties, _FD_F_survival_cox_elastic_net_path[6])))
 
-_F_causal_compute_propensity_score = _Function('causal.compute_propensity_score', {'clip_bounds': 'tuple|list|array'}, result_object=True)
+_F_causal_compute_propensity_score = _Function('causal.compute_propensity_score', {'clip_bounds': 'tuple|list|array'}, result_object=True, forms={'p_model': {'given_param': 'p_model', 'handle_family': 54}})
 _FD_F_causal_compute_propensity_score = (None, False, (0.001, 0.999), None)
 
 
@@ -1633,7 +1633,7 @@ def causal__qini_auc_score(y_true, uplift, treatment, negative_effect=_FD_F_caus
 
 causal__qini_auc_score.__name__ = causal__qini_auc_score.__qualname__ = 'qini_auc_score'
 
-_F_compute_propensity_score = _Function('compute_propensity_score', {'clip_bounds': 'tuple|list|array'}, result_object=True)
+_F_compute_propensity_score = _Function('compute_propensity_score', {'clip_bounds': 'tuple|list|array'}, result_object=True, forms={'p_model': {'given_param': 'p_model', 'handle_family': 54}})
 _FD_F_compute_propensity_score = (None, False, (0.001, 0.999), None)
 
 
@@ -4678,8 +4678,8 @@ def _top__matmul(a, b, *, transpose_a=_FD_F_matmul[0], transpose_b=_FD_F_matmul[
 
     Parameters
     ----------
-    a : array (F32/F64/I32/I64/BF16/I8)
-    b : array (F32/F64/I32/I64/BF16/I8)
+    a : array (F32/I32/I64/BF16/I8)
+    b : array (F32/I32/I64/BF16/I8)
     transpose_a : bool, default=False
         The stored a is the transpose of the left operand (OP_TN).
     transpose_b : bool, default=False
@@ -10346,8 +10346,8 @@ _FD_F_parallel_classical_bootstrap = ([0], 'mean', 9999, 0.95, 'percentile', 'tw
 
 
 def parallel_classical__bootstrap(data, *, devices=_FD_F_parallel_classical_bootstrap[0], statistic=_FD_F_parallel_classical_bootstrap[1], n_resamples=_FD_F_parallel_classical_bootstrap[2], confidence_level=_FD_F_parallel_classical_bootstrap[3], method=_FD_F_parallel_classical_bootstrap[4], alternative=_FD_F_parallel_classical_bootstrap[5], random_state=_FD_F_parallel_classical_bootstrap[6], q_or_prop=_FD_F_parallel_classical_bootstrap[7], r_first=_FD_F_parallel_classical_bootstrap[8], numeric_mode=_FD_F_parallel_classical_bootstrap[9], paired=_FD_F_parallel_classical_bootstrap[10]):
-    """resample.bootstrap with the replicates spread across GPUs: equal to resample.bootstrap(data, ...) with the same
-    arguments.
+    """resample.bootstrap with the replicates spread across GPUs (across the host's cores on the CPU): equal to
+    resample.bootstrap(data, ...) with the same arguments.
 
     Parameters
     ----------
@@ -10389,8 +10389,8 @@ _FD_F_parallel_classical_permutation_test = ([0], 'diff_means', 9999, 'two-sided
 
 
 def parallel_classical__permutation_test(x, y, *, devices=_FD_F_parallel_classical_permutation_test[0], statistic=_FD_F_parallel_classical_permutation_test[1], n_resamples=_FD_F_parallel_classical_permutation_test[2], alternative=_FD_F_parallel_classical_permutation_test[3], random_state=_FD_F_parallel_classical_permutation_test[4], r_first=_FD_F_parallel_classical_permutation_test[5], numeric_mode=_FD_F_parallel_classical_permutation_test[6], permutation_type=_FD_F_parallel_classical_permutation_test[7]):
-    """resample.permutation_test with the permutations spread across GPUs: equal to resample.permutation_test(x, y,
-    ...) with the same arguments.
+    """resample.permutation_test with the permutations spread across GPUs (across the host's cores on the CPU): equal
+    to resample.permutation_test(x, y, ...) with the same arguments.
 
     Parameters
     ----------
@@ -10427,7 +10427,8 @@ _FD_F_parallel_classical_monte_carlo_integrate = ([0], 0, 0, None)
 
 
 def parallel_classical__monte_carlo_integrate(integrand, lower, upper, n_samples, *, devices=_FD_F_parallel_classical_monte_carlo_integrate[0], random_state=_FD_F_parallel_classical_monte_carlo_integrate[1], i_first=_FD_F_parallel_classical_monte_carlo_integrate[2], numeric_mode=_FD_F_parallel_classical_monte_carlo_integrate[3]):
-    """resample.monte_carlo_integrate with the samples spread across GPUs: equal to the one-GPU result.
+    """resample.monte_carlo_integrate with the samples spread across GPUs (across the host's cores on the CPU): equal
+    to the one-GPU result.
 
     Parameters
     ----------

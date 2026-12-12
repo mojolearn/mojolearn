@@ -898,7 +898,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 169141209515605079
+comptime MOJO_API_SCHEMA_HASH = 814778661546151297
 
 
 trait MojolearnModel:
@@ -8240,7 +8240,7 @@ struct ImportedTreeModel(MojolearnModel, Movable):
         return self.member.attribute_text(String("format_"))
 
     def classes_(self) raises -> List[Float64]:
-        """The class labels 0 .. n_classes_ - 1, for a classifier objective only (shape [c], I64)."""
+        """The class labels the model was trained with (its own integer or text labels), for a classifier objective only (shape [c], the labels' dtype; as float64)."""
         return self.member.attribute_as_f64(String("classes_"))
 
     @staticmethod

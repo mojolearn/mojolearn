@@ -1,5 +1,5 @@
 function varargout = permutation_test(varargin)
-%PERMUTATION_TEST  resample.permutation_test with the permutations spread across GPUs: equal to resample.permutation_test(x, y, ...) with the same arguments.
+%PERMUTATION_TEST  resample.permutation_test with the permutations spread across GPUs (across the host's cores on the CPU): equal to resample.permutation_test(x, y, ...) with the same arguments.
 %   [statistic, null_distribution, pvalue, count_less, count_greater] = mojolearn.parallel_classical.permutation_test(x, y, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x: an array (F32).
