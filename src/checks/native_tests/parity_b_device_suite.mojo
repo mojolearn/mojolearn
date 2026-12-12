@@ -76,7 +76,10 @@ def _has_device_param(index: Int) raises -> Bool:
         if e.params[p].name == "device":
             # a construct-stage device (265 of the schema's 312 device parameters, 2026-12-09); a fit- or call-stage
             # device (Binarizer, Normalizer, ...) is refused at that stage, which this walk does not reach
-            return e.params[p].enum_text.find(_UNKNOWN_WORDS) >= 0 and e.params[p].stage == SCHEMA_STAGE_CONSTRUCT
+            # an ALIAS's fixed device (HostStandardScaler's 'cpu', spec C9: not a keyword of the alias) is no device
+            # parameter of the alias
+            return (e.params[p].enum_text.find(_UNKNOWN_WORDS) >= 0 and e.params[p].stage == SCHEMA_STAGE_CONSTRUCT
+                    and not e.params[p].alias_fixed)
     return False
 
 
@@ -89,9 +92,13 @@ def _one_estimator(name: String) raises:
         var tpu = Kw()
         tpu.put_text(String("device"), String("tpu"))
         var said = pb_set_params_refusal(handle, tpu)
-        require(has_words(said, _UNKNOWN_WORDS), "set_params(device='tpu') answered '" + said + "'")
-        var after = pb_param(handle, String("device"))
-        require(after.kind == SCHEMA_VALUE_NONE, "a refused set_params(device='tpu') changed device")
+        # a class with no set_params in Python (the copulas, the optimizers, Session, RandomStream, the Mamba blocks:
+        # core/member_host_door.mojo `member_host_set_params_refusal`) answers Python's AttributeError for any
+        # set_params; the set_params rule is the old test's for the classes that have one
+        if not has_words(said, "object has no attribute 'set_params'"):
+            require(has_words(said, _UNKNOWN_WORDS), "set_params(device='tpu') answered '" + said + "'")
+            var after = pb_param(handle, String("device"))
+            require(after.kind == SCHEMA_VALUE_NONE, "a refused set_params(device='tpu') changed device")
     finally:
         pb_free(handle)
     var unknown: List[String] = [String("tpu"), String("GPU"), String(" cpu"), String(""), String("None")]
