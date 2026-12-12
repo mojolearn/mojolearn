@@ -23,7 +23,8 @@ frees a local at its last named use). One step per call; serial by nature (a sta
 """
 from checks.native_tests.testsuite_cases import require
 from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_FAMILY_QUERY, MEMBER_OP_FIT,
+    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_FAMILY_QUERY,
+    MEMBER_OP_FIT,
     MEMBER_OP_PARTIAL_FIT, MEMBER_OP_TRANSFORM, MEMBER_OP_PREDICT,
 )
 from core.member_schema import schema_find
@@ -195,10 +196,18 @@ def pb_new_refusal(name: String, kw: Kw) raises -> String:
 
 def _fit_call(handle: Int, x: List[Float32], rows: Int, cols: Int, y: MemberMatrix, classes: Int,
               weights: MemberMatrix, operation: Int, kw: Kw, steps: Int = 0) raises:
+    _fit_call_at(handle, Int(x.unsafe_ptr()), MEMBER_F32, rows, cols, y, classes, weights, operation, kw, steps)
+    _ = len(x)  # read through the fit's view (AGENTS.md part 6)
+
+
+def _fit_call_at(handle: Int, x_at: Int, x_dtype: Int, rows: Int, cols: Int, y: MemberMatrix, classes: Int,
+                 weights: MemberMatrix, operation: Int, kw: Kw, steps: Int = 0) raises:
+    """The fit of an X at address `x_at` in dtype word `x_dtype` (float32 rows, or the uint8 bytes of packed
+    fingerprints); the caller keeps X alive past the call."""
     var entry = member_state_find(handle)
     var call = MemberCall(entry[].plan.route, entry[].state)
     if rows > 0:
-        call.x = MemberMatrix(Int(x.unsafe_ptr()), rows, cols, MEMBER_F32)
+        call.x = MemberMatrix(x_at, rows, cols, x_dtype)
         call.x.steps = steps  # a rank-3 X's T (cols = T * F), as the C entry sets it; 0 a matrix
     else:
         call.x = MemberMatrix()
@@ -208,7 +217,15 @@ def _fit_call(handle: Int, x: List[Float32], rows: Int, cols: Int, y: MemberMatr
     call.flags = 0
     call.fit_output = 0
     member_state_fit(entry, call, operation, rows, cols, kw.keys, kw.values)
-    _ = len(x)  # read through the fit's view (AGENTS.md part 6)
+
+
+def pb_fit_labels_u8(handle: Int, x: List[UInt8], rows: Int, cols: Int, y: List[Float32]) raises:
+    """A classifier's fit on NUMERIC labels of a uint8 X (bit-packed fingerprint rows, numpy.packbits' form)."""
+    var ym = MemberMatrix(Int(y.unsafe_ptr()), rows, 1, MEMBER_F32)
+    _fit_call_at(handle, Int(x.unsafe_ptr()), MEMBER_U8, rows, cols, ym, MEMBER_CLASSES_LABELS, MemberMatrix(),
+                 MEMBER_OP_FIT, Kw())
+    _ = len(x)
+    _ = len(y)
 
 
 def pb_fit(handle: Int, x: List[Float32], rows: Int, cols: Int, y: List[Float32]) raises:
@@ -464,6 +481,21 @@ def pb_fit_codes_refusal(handle: Int, x: List[Float32], rows: Int, cols: Int, co
 
 def _call(handle: Int, method: String, x: List[Float32], rows: Int, cols: Int, y: MemberMatrix,
           kw: Kw, steps: Int = 0) raises -> List[ResultArray]:
+    var kept = _call_at(handle, method, Int(x.unsafe_ptr()), MEMBER_F32, rows, cols, y, kw, steps)
+    _ = len(x)  # read through the call's view (AGENTS.md part 6)
+    return kept^
+
+
+def pb_call_u8(handle: Int, method: String, x: List[UInt8], rows: Int, cols: Int) raises -> List[ResultArray]:
+    """Method `method` on a uint8 X (bit-packed fingerprint rows)."""
+    var kept = _call_at(handle, method, Int(x.unsafe_ptr()), MEMBER_U8, rows, cols, MemberMatrix(), Kw())
+    _ = len(x)
+    return kept^
+
+
+def _call_at(handle: Int, method: String, x_at: Int, x_dtype: Int, rows: Int, cols: Int, y: MemberMatrix,
+             kw: Kw, steps: Int = 0) raises -> List[ResultArray]:
+    """Method `method` on an X at address `x_at` in dtype word `x_dtype`; the caller keeps X alive past the call."""
     var entry = member_state_find(handle)
     ref e = schema_estimator_ref(entry[].record.index)[]
     var which = schema_method_find(e, method)
@@ -475,11 +507,11 @@ def _call(handle: Int, method: String, x: List[Float32], rows: Int, cols: Int, y
     # X there, as the C library's callers pass it (capi/mojolearn_core_capi.mojo `member_array_block`); every other
     # method takes it as call.x
     var block = MemberArrayBlock()
-    var a_data: List[Int] = [Int(x.unsafe_ptr())]
+    var a_data: List[Int] = [x_at]
     var a_ranks: List[Int64] = [2]
     var a_extents: List[Int64] = [Int64(rows), Int64(cols)]
     var a_shapes: List[Int] = [Int(a_extents.unsafe_ptr())]
-    var a_dtypes: List[Int64] = [Int64(MEMBER_F32)]
+    var a_dtypes: List[Int64] = [Int64(x_dtype)]
     var in_block = rows > 0 and len(e.methods[which].arrays) > 0 and e.methods[which].arrays[0].name == "X"
     if in_block:
         call.x = MemberMatrix()
@@ -488,7 +520,7 @@ def _call(handle: Int, method: String, x: List[Float32], rows: Int, cols: Int, y
         member_array_block_into(block, call, 1, Int(a_data.unsafe_ptr()), Int(a_ranks.unsafe_ptr()),
                                 Int(a_shapes.unsafe_ptr()), Int(a_dtypes.unsafe_ptr()))
     elif rows > 0:
-        call.x = MemberMatrix(Int(x.unsafe_ptr()), rows, cols, MEMBER_F32)
+        call.x = MemberMatrix(x_at, rows, cols, x_dtype)
         call.x.steps = steps
     else:
         call.x = MemberMatrix()
@@ -500,7 +532,6 @@ def _call(handle: Int, method: String, x: List[Float32], rows: Int, cols: Int, y
         call.block = query
     var kept = List[ResultArray]()
     member_host_call_result(entry[].plan, entry[].record, op, call, kw.keys, kw.values, kept)
-    _ = len(x)
     _ = len(block.ptrs)  # the block's words (and its casts) read through call.arrays above
     _ = len(a_data)
     _ = len(a_ranks)

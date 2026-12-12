@@ -30,8 +30,8 @@ with no successor check (ids of checks-b-work/missing.tsv in brackets), driven b
   check_radius_text_labels       [426] text classes 'a', 'b': classes_ ['a', 'b'], predict([1.5]) the index of 'a'
                                  (the core writes class indexes for a text fit; every adapter maps them through
                                  classes_), an outlier label 'z' answered without refusal
-  check_radius_fingerprint       [419] metric 'tanimoto' on 60 packed fingerprints (16 bytes each, the values the
-                                 core's float32 cast reads): predict_proba rows sum to 1 (1e-6)
+  check_radius_fingerprint       [419] metric 'tanimoto' on 60 packed fingerprints (16 bytes each, uint8 rows
+                                 as numpy.packbits gives them): predict_proba rows sum to 1 (1e-6)
 
 Moved to the function conformance owner (item 2 of the RESULT): [92] estimator.check is the function `check`
 (core/schema/functions/check.json), not an estimator method.
@@ -41,7 +41,8 @@ Light: at most 240 rows; serial.
 from checks.native_tests.testsuite_cases import require
 from core.member_schema_types import SCHEMA_VALUE_NONE
 from checks.native_tests.parity_b_common import (
-    Kw, Failures, Sparse, pb_new, pb_new0, pb_free, pb_fit, pb_fit_codes, pb_fit_labels, pb_fit_predict,
+    Kw, Failures, Sparse, pb_new, pb_new0, pb_free, pb_fit, pb_fit_codes, pb_fit_labels, pb_fit_labels_u8,
+    pb_call_u8, pb_fit_predict,
     pb_fit_text_labels, pb_fit_sparse, pb_call, pb_call_kw, pb_call_sparse, pb_call_rows0_refusal, pb_attr,
     pb_attr_texts, pb_param, pb_save, pb_load, pb_used, pb_score, pb_field, f64s, det, det_x, fl, same_values,
     same_texts, shown_texts, all_close, has_words, shown,
@@ -429,7 +430,9 @@ def check_radius_text_labels() raises:
 
 
 def check_radius_fingerprint() raises:
-    var packed = List[Float32](capacity=60 * 16)
+    # numpy.packbits' uint8 rows, as the old test passed them (the core refuses a float array of fingerprints in the
+    # old door's words: they are integer words of bits, never numbers it casts)
+    var packed = List[UInt8](capacity=60 * 16)
     var y = List[Float32](capacity=60)
     for i in range(60):  # small-loop(60 fingerprints)
         var parity = 0
@@ -440,7 +443,7 @@ def check_radius_fingerprint() raises:
                     byte |= 1 << (7 - bit)
                     if b < 2:
                         parity += 1
-            packed.append(Float32(byte))
+            packed.append(UInt8(byte))
         y.append(Float32(parity % 2))
     var kw = Kw()
     kw.put_float(String("radius"), 0.9)
@@ -448,11 +451,11 @@ def check_radius_fingerprint() raises:
     kw.put_text(String("outlier_label"), String("most_frequent"))
     var h = pb_new(String("RadiusNeighborsClassifier"), kw)
     try:
-        pb_fit_labels(h, packed, 60, 16, y, 1)
-        var head = List[Float32](capacity=128)
+        pb_fit_labels_u8(h, packed, 60, 16, y)
+        var head = List[UInt8](capacity=128)
         for i in range(128):  # small-loop(eight rows)
             head.append(packed[i])
-        var proba = f64s(pb_call(h, String("predict_proba"), head, 8, 16)[0])
+        var proba = f64s(pb_call_u8(h, String("predict_proba"), head, 8, 16)[0])
         var width = len(proba) // 8
         for i in range(8):  # small-loop(eight rows)
             var s = 0.0
