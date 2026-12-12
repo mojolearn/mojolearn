@@ -280,13 +280,35 @@ def _step_y(mask: Int, classifier: Bool, call: MemberCall, mut step: MemberCall,
         if len(out.label_values) == 0 or not call.y.dense_host(MEMBER_I32):
             raise Error(String(PIPE_STEP_Y_CODES) + String(s))
         if out.label_block < 0:
-            var codes = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=call.y.data)
-            var targets = List[Float32](capacity=max(call.y.rows, 1))
-            for i in range(call.y.rows):  # driver-loop: over the fit's rows (their label values, once per fit)
-                var c = Int(codes[i])
-                if c < 0 or c >= len(out.label_values):
+            # each row's label value by its class code, row tasks across the host cores (was one serial pass over the
+            # rows); a code outside the values flags its task and is refused after the tasks
+            var n = call.y.rows
+            var k = len(out.label_values)
+            var targets = List[Float32](length=max(n, 1), fill=Float32(0.0))
+            var tasks = max(1, min(n, native_unit_cores()))
+            var per = (n + tasks - 1) // tasks
+            var flags = List[UInt8](length=tasks, fill=UInt8(0))
+            var codes_at = call.y.data
+            var t_at = Int(targets.unsafe_ptr())
+            var v_at = Int(out.label_values.unsafe_ptr())
+            var f_at = Int(flags.unsafe_ptr())
+
+            def _part(t: Int) {imm codes_at, imm t_at, imm v_at, imm f_at, imm k, imm n, imm per}:
+                var codes = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes_at)
+                var dst = _F32P(unsafe_from_address=t_at)
+                var values = _F32P(unsafe_from_address=v_at)
+                for i in range(t * per, min(n, t * per + per)):
+                    var c = Int(codes[i])
+                    if c < 0 or c >= k:
+                        MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=f_at)[t] = UInt8(1)
+                    else:
+                        dst[i] = values[c]
+
+            host_parallelize(_part, tasks)
+            for t in range(tasks):  # small-loop(the row tasks' flags)
+                if flags[t] != UInt8(0):
                     raise Error("member ABI: a Pipeline's class code is outside its label values")
-                targets.append(out.label_values[c])
+            _ = len(out.label_values)  # read by the tasks above
             out.blocks.append(targets^)
             out.label_block = len(out.blocks) - 1
         step.y = MemberMatrix(Int(out.blocks[out.label_block].unsafe_ptr()), call.y.rows, 1, MEMBER_F32)
