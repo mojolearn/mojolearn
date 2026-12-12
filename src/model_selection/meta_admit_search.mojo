@@ -2010,7 +2010,21 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
         var known = settings.halving.by_samples or _is_param(hne, settings.halving.resource)
         if not known and settings.halving.resource.find("__") > 0:
             known = _nested_target(record.nested_keys[0], record.nested_values[0], settings.halving.resource)[0] >= 0
-        var n_classes = labels.count if labels.count > 0 else classes
+        # np.unique(y).shape[0]: the distinct labels over every output (a multi-output fit keeps each output's label
+        # words one after the other and `count` 0, so `classes`, MEMBER_CLASSES_LABELS -1, made min_resources_
+        # negative; one output: its count)
+        var n_classes = labels.count
+        if n_classes == 0 and len(labels.words) > 0:
+            for i in range(len(labels.words)):  # small-loop(every output's label words, once per halving fit)
+                var first = True
+                for j in range(i):  # small-loop(the label words before it)
+                    if labels.words[j] == labels.words[i]:
+                        first = False
+                        break
+                if first:
+                    n_classes += 1
+        elif n_classes == 0:
+            n_classes = max(classes, 1)
         halving_resources(settings.halving, rows, _halving_splits(settings, entry, fit_keys, fit_values, rows),
                           n_classes, classifier, known, hne.name, _halving_constant(settings))
         if settings.randomized:
