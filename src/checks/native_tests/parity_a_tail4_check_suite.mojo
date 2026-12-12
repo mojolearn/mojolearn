@@ -96,7 +96,9 @@ from checks.native_tests.parity_a_public import (
     same_f64, same_bytes, call, call_refusal, line_x, line_y, NdArg, nd_f32, nd_i64, nd_absent, admit_simple, fields_bytes,
     same_byte_lists, field_shape, shape_is, ints2, ints3, ints4, kv_add, linked_cpu,
 )
-from checks.native_tests.parity_a_files import tag_file, saved_members, saved_index, saved_bytes, i32_words, i64_payload_of_i32
+from checks.native_tests.parity_a_files import (
+    tag_file, saved_members, saved_index, saved_bytes, i32_words, i64_payload_of_i32, codec_self_check,
+)
 from mojo_api.member import (
     Member, Value, NamedOutputs, named_text, named_int, named_float, named_bool, named_none, named_array,
     named_integers, f32_matrix, apply_float64,
@@ -1408,6 +1410,11 @@ def run_checks() raises:
 
 def test_long_tail_four() raises:
     run_checks()
+
+
+def test_check_codec_known_vectors() raises:
+    """The check's own CRC-32 and stored-zip codec (the model-file edits) against its published vectors."""
+    codec_self_check()
 
 
 def main() raises:

@@ -54,7 +54,9 @@ from checks.native_tests.parity_a_public import (
     has, expect_words, one_key, one_value, made, pseudo, same_bytes, same_f32, NdArg, nd_f32, admit_flags,
     admit_named, fields_bytes, same_byte_lists, field_shape, shape_is, ints2, ints3,
 )
-from checks.native_tests.parity_a_files import scratch_dir, drop_dir, write_bytes, write_text, read_bytes, sha256_hex
+from checks.native_tests.parity_a_files import (
+    scratch_dir, drop_dir, write_bytes, write_text, read_bytes, sha256_hex, codec_self_check,
+)
 from checks.native_tests.parity_a_graphs import json_int, le_bytes
 from mojo_api.member import (
     Member, NamedOutputs, TreeValue, Value, named_int, named_float, named_bool, named_text, named_none, named_array,
@@ -961,6 +963,11 @@ def run_checks() raises:
 
 def test_language_models_and_checkpoint_files() raises:
     run_checks()
+
+
+def test_check_codec_known_vectors() raises:
+    """The check's own SHA-256 (the file digest's reference) against its published vectors."""
+    codec_self_check()
 
 
 def main() raises:
