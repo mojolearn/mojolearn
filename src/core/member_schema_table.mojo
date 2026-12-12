@@ -2584,6 +2584,7 @@ comptime _T2083: StaticString = "NotImplementedError: KNNImputer: weights must b
 comptime _T2084: StaticString = "mojolearn: inducing_points is empty, shape (0, {array_cols}): Found array with 0 sample(s) (shape=(0, {array_cols})) while a minimum of 1 is required."
 comptime _T2085: StaticString = "mojolearn: inducing_points must be 2-D, got 1-D shape ({array_cols},). Reshape your data either using array.reshape(-1, 1) if your data has a single feature or array.reshape(1, -1) if it contains a single sample."
 comptime _T2086: StaticString = "float-float"
+comptime _T2087: StaticString = "TypeError: logsumexp: {@P} must be one integer"
 
 
 def schema_estimator_name(index: Int) -> String:
@@ -68890,7 +68891,7 @@ def _estimator_267() -> SchemaEstimator:
     # logsumexp.axis
     var m172_p1 = SchemaParam("axis", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m172_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m172_p1, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
+    schema_kind_texts(m172_p1, e.name, "", "", "", "", "", _T2087, _T1, _T2, "", "")
     m172_p1.untyped_rule = 1
     m172_p1.required = True
     m172.params.append(m172_p1^)
