@@ -253,7 +253,7 @@ from core.member_abi import (
     MEMBER_CAN_IMPORT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_TEST_ROWS,
     MEMBER_BORROWS_FIT, MEMBER_GIL_FREE, MEMBER_GIL_DOOR, MEMBER_CAN_SCORE, MEMBER_CAN_MULTI_OUTPUT, MEMBER_OP_SCORE,
     MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_EXPORT_OWN, MEMBER_IMPORT_DONE,
-    MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, MEMBER_CAN_TRANSFORM, MEMBER_OP_TRANSFORM, MEMBER_FIT_OPTIONS,
+    MEMBER_BLOCK_NOTICES, MEMBER_CAN_NOTICES, MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, MEMBER_CAN_TRANSFORM, MEMBER_OP_TRANSFORM, MEMBER_FIT_OPTIONS,
     MEMBER_READS_Y_GIVEN, MEMBER_HOME_HOST, MEMBER_CAN_STEPS, MEMBER_CAN_ROW_INDEX, MEMBER_X_UNTESTED,
     MEMBER_Y_UNTESTED, MEMBER_Y_COLUMNS, member_publish, member_call_from_spans, member_unsupported,
 )
@@ -1509,6 +1509,8 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     # The nested fit notices, in fit order: the nested member index and its words.
     var notice_owner: List[Int]
     var notice_words: List[List[Float64]]
+    # lane w17-core: the notices above flattened for one MEMBER_BLOCK_NOTICES read (`_export`; the view it hands out)
+    var notice_flat: List[Float64]
     # THE NOTICE PHASES (audit L7f, a public Stacking FIT under THE DOOR'S FOLDS): how many of the notices
     # above the full set's fits left (its members' notices first, then the folds', then the final's); -1
     # otherwise. The PACK raises each phase where the door raised it (`meta_state_notice_cut`).
@@ -1693,6 +1695,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.iota = List[Int32]()
         self.notice_owner = List[Int]()
         self.notice_words = List[List[Float64]]()
+        self.notice_flat = List[Float64]()
         self.notice_cut = -1
         self.fail_notices = List[List[Float64]]()
         self.words = List[Float64]()
@@ -1992,6 +1995,11 @@ def _kind_mask(kind: Int, flag: Bool, masks: List[Int]) -> Int:
     var mask = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_BORROWS_FIT
     if _classifier_kind(kind):
         mask |= MEMBER_CAN_CLASSIFIER
+    if _bag_kind(kind):
+        # lane w17-core (w17-python C3): a bag's fit keeps notices (scikit-learn's bootstrap=False sample_weight
+        # UserWarning, `_bag_fit`), exported as MEMBER_BLOCK_NOTICES (`_export`) and rendered by
+        # mojolearn_estimator_notice; without the bit no adapter read them
+        mask |= MEMBER_CAN_NOTICES
     if _search_kind(kind):
         # THE SEARCH KIND: what every candidate answers (the refitted best may
         # be any of them); a fit takes no sample weights.
@@ -7509,8 +7517,21 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
             if slot[].fold_states[u] != 0:
                 member_own(slot[].base_plans[slot[].fold_owner[u]], slot[].fold_states[u])
         return
-    _fitted(slot)
     var block = call[].block
+    if block == MEMBER_BLOCK_NOTICES and call[].flags != MEMBER_BLOCK_BY_INDEX:
+        # lane w17-core (w17-python C3): the fit's notices in fit order (every nested member's and the state's own),
+        # flattened once per read into `notice_flat` (core/member_notices.mojo `member_notices_take` copies the view);
+        # rows 0 when there are none, as every member answers. A read never hands them over (the PACK's
+        # `meta_state_notices` does)
+        slot[].notice_flat = List[Float64]()
+        for i in range(len(slot[].notice_words)):  # small-loop(the fit's notices: a few triples)
+            for j in range(len(slot[].notice_words[i])):  # small-loop(one notice's words)
+                slot[].notice_flat.append(slot[].notice_words[i][j])
+        var flat_n = len(slot[].notice_flat) // 3
+        call[].dst = MemberMatrix(Int(slot[].notice_flat.unsafe_ptr()) if flat_n > 0 else 0, flat_n, 3, MEMBER_F64)
+        call[].block = block
+        return
+    _fitted(slot)
     if block == META_BLOCK_FORWARD and call[].flags != MEMBER_BLOCK_BY_INDEX:
         _export_forward(slot, call)
         return
