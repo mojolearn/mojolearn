@@ -282,6 +282,9 @@ mlc_array <- function(a) {
     # mojolearn_rank = 0 (R/model.R `.ml_vector_shape`): the core reads it with no extents, as the C runner sends it
     if (length(shape) > 0L) v <- aperm(array(v, dim = rev(shape)), rev(seq_along(shape)))
     else if (length(v) == 1L) v <- structure(v, mojolearn_rank = 0L)
+  } else if (length(shape) == 1L) {
+    # (wave 5: a case's own shape of one extent is a vector, whatever its rows / cols say: pretokenize's data, shape
+    # [11] with rows 11 and cols 1, was an 11 x 1 matrix the core refused 'data must be 1-dimensional')
   } else if ((!is.null(a$cols) && a$cols != 0) || length(shape) == 2L) {
     rc <- if (length(shape) == 2L) shape else c(a$rows, a$cols)
     v <- matrix(v, nrow = rc[[1L]], ncol = rc[[2L]], byrow = TRUE)
@@ -348,7 +351,9 @@ mlc_function_case <- function(c, positions, position_params = character(0)) {
     vals <- if (length(x$values) == 0L) double(0) else vapply(x$values, mlc_elem, numeric(1))
     # an output of positions is expected 1-based (plan.expected_values: R sends base 1, the core adds it); the core's
     # "no position" is -1 in every base (decided item 4), not shifted
-    if (x$name %in% positions) vals <- ifelse(vals >= 0, vals + 1, vals)
+    # (wave 5: a nested item of a position output, train.0 / members.1, is positions too: its output is the part before
+    # the first dot; r.log default_folds 6 and butina_clustering 4 expected them 0-based)
+    if (sub("\\..*$", "", x$name) %in% positions) vals <- ifelse(vals >= 0, vals + 1, vals)
     out <- list(name = x$name, values = vals, tolerance = mlc_elem(if (is.null(x$tolerance)) 0 else x$tolerance))
     if (!is.null(x$text)) out$text <- x$text
     # lane mrun2-g2 (cases2: function_smoke.c's econtains): a substring the TEXT output holds

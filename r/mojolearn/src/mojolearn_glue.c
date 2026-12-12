@@ -1868,8 +1868,14 @@ static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP 
     if (result != 0) {
         /* ABI 15 (lane adapters-thin K3): a NESTED result (a cut output's "<out>.<j>", a list output's "<out>.<i>")
          * rides whole on attr "ml_tree" (ml_result_list: its fields and form); R/model.R reads each nested output by
-         * its name with `.ml_result_read` (no cut, no "<list>_<name>_<i>" parsing). Its form from the one read above. */
-        if (form[2] != 0) {
+         * its name with `.ml_result_read` (no cut, no "<list>_<name>_<i>" parsing). Its form from the one read above.
+         * (wave 5, r.log neighbors_graph / spatial_neighbors / shared_neighbors_graph: an output kept only as dotted
+         * fields, a CSR output's .indptr / .indices / .data / .shape, rides too though the form names no nesting: the
+         * tree was never attached and R/model.R answered 'no output named distances.indptr'. One scan of the
+         * RESULT's few names, only when the form names none.) */
+        int dotted = form[2] != 0;
+        for (int64_t i = 0; i < d.count && !dotted; i++) dotted = strchr(ml_dir_name(&d, i), '.') != NULL;
+        if (dotted) {
             SEXP tree = PROTECT(ml_result_list_of(result, ML_LIST_DOTTED, form, &d));
             Rf_setAttrib(out, Rf_install("ml_tree"), tree);
             UNPROTECT(1);

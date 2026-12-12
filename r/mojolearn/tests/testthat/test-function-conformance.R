@@ -195,8 +195,21 @@ for (fc in function_conformance$functions) local({
                                    x$name, x$tolerance))
       }
       if (isTRUE(fc$twice)) {
-        # the same call twice: the same outputs, bit for bit
-        expect_identical(fc_call(fc$path, case$arrays, case$values), out)
+        # the same call twice: the same outputs, bit for bit. (wave 5, r.log compute_propensity_score / lm_corpus.prepare:
+        # a state-handle output, p_model / corpus, is a NEW state each call, as Python's two calls answer two objects:
+        # asked only to be there in both, as the MATLAB and Mojo runners' is_state rule; every other output identical)
+        again <- fc_call(fc$path, case$arrays, case$values)
+        expect_identical(names(again), names(out))
+        is_state <- function(o) inherits(o, "mojolearn_model") ||
+          (is.list(o) && length(o) > 0L && all(vapply(o, inherits, logical(1), what = "mojolearn_model")))
+        for (k in intersect(names(out), names(again))) {
+          if (is_state(out[[k]])) {
+            expect_true(is_state(again[[k]]) && length(again[[k]]) == length(out[[k]]),
+                        info = sprintf("%s (%s): the same call twice gives no state for %s", fc$path, case$source, k))
+          } else {
+            expect_identical(again[[k]], out[[k]])
+          }
+        }
       }
     }
     if (isTRUE(fc$owes_case)) left <- c(left, sprintf("%s owes a case (no inline case in the schema)", fc$path))
