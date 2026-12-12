@@ -1561,6 +1561,16 @@ fn same_bits(a: &Outputs, b: &Outputs) -> bool {
     a.len() == b.len() && a.iter().zip(b.iter()).all(|((na, oa), (nb, ob))| na == nb && same_output(oa, ob))
 }
 
+/// Two calls of function `path`: the same bits (same_bits), save its state-handle outputs (registry::
+/// STATE_HANDLE_OUTPUTS, the manifest's handle_family), which the dynamic call answers as a plain word, a NEW state
+/// each call: present in both is the same answer (was compared: lm_corpus.prepare's corpus, compute_propensity_score's
+/// p_model "the same call twice gave ...").
+fn same_answer(path: &str, a: &Outputs, b: &Outputs) -> bool {
+    let handle = |n: &str| registry::STATE_HANDLE_OUTPUTS.iter().any(|&(p, o)| p == path && o == n);
+    a.len() == b.len()
+        && a.iter().zip(b.iter()).all(|((na, oa), (nb, ob))| na == nb && (handle(na) || same_output(oa, ob)))
+}
+
 /// One output of two equal calls, bit for bit. Audit r8-cpp-rust: a nested List / Tuple / Map, a Bool, a None, a
 /// Sparse, a Given and a States output fell to "different" (round 8's one "same call twice" line was lm_corpus.prepare,
 /// whose TokenizedCorpus is a NEW state each call). NEW states are distinct objects by design, as Python's two calls
@@ -1748,7 +1758,7 @@ fn every_served_function_replays_its_cases_refusals_and_unknown_keyword() {
             }
             if f.twice {
                 match call_case(&f.path, Some(case), None) {
-                    Ok(again) if same_bits(&again, &out) => {}
+                    Ok(again) if same_answer(&f.path, &again, &out) => {}
                     other => failures.push(format!("{what}: the same call twice gave {other:?}")),
                 }
             }
