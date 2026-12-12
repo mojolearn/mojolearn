@@ -582,6 +582,36 @@ def _sequence_yval_codes(mut held: _SeqBlockHeld, labels: MemberLabels, est: Str
     held.dtypes[_SEQ_FA_YVAL] = Int64(MEMBER_I32)
 
 
+def _sequence_yval_source_codes(mut held: _SeqBlockHeld, est: String) raises:
+    """A STREAMED recurrent classifier's validation y_val (fit(source=, validation_data=(X_val, y_val[, lengths_val]))):
+    the fit has no labels to code it by (the source's targets are class indices already, `batch_source_class_scan`),
+    so integer class indices are taken as given, converted ONCE to the int32 codes the member reads (the core's one
+    converter, row tasks across the host's cores); the member checks them against the source's classes. A float or
+    other dtype is refused in words (it was refused as 'reaches the member as int32 class codes', an int64 yv the old
+    door took). Once per such fit."""
+    var at = held.ptrs[_SEQ_FA_YVAL]
+    var word = Int(held.dtypes[_SEQ_FA_YVAL])
+    var kind = word & 255
+    if kind == MEMBER_I32 and (word & MEMBER_LAYOUT_COLUMN_MAJOR) == 0:
+        return
+    if kind != MEMBER_I64 and kind != MEMBER_I32 and kind != MEMBER_U8:
+        raise Error("TypeError: " + est + ".fit(source=): validation_data's y_val holds the source's class indices, "
+            + "integers, got dtype word " + String(word))
+    var rank = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=held.ranks)[_SEQ_FA_YVAL])
+    var r = 1
+    for k in range(rank - 1):  # small-loop(the leading extents of y_val)
+        r *= _seq_extent(held, _SEQ_FA_YVAL, k)
+    var c = _seq_extent(held, _SEQ_FA_YVAL, rank - 1) if rank > 0 else 1
+    held.codes = List[Int32](length=max(r * c, 1), fill=Int32(0))
+    var column_major = (word & MEMBER_LAYOUT_COLUMN_MAJOR) != 0 and r > 1 and c > 1
+    if column_major:
+        member_convert(at, kind, r, Int(held.codes.unsafe_ptr()), MEMBER_I32, c, r, True)
+    else:
+        member_convert(at, kind, c, Int(held.codes.unsafe_ptr()), MEMBER_I32, r, c, False)
+    held.ptrs[_SEQ_FA_YVAL] = Int(held.codes.unsafe_ptr())
+    held.dtypes[_SEQ_FA_YVAL] = Int64(MEMBER_I32)
+
+
 def _step_weights(mut call: MemberCall, rows: Int, per: Int, mut held: List[Float32]) raises -> Int:
     """A per-step score's sample_weight (lane mlpseq WIRING 2; Python's `xseq_rnn_sequence_score` over
     `xseq_run_step_weights` without lengths: every step valid): n T words (one per step, a vector or dense n x T rows)
@@ -1670,6 +1700,12 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
                 # the member reads y as the caller gave it (TargetEncoder's 'auto' tests int64 / float64 y in its own
                 # dtype; audit-p3-m-prep SN7), no float32 cast; its layout bit resolved (lane AUDIT-W2-CORE)
                 call.y = member_host_as_given(call.y, yg_held)
+        if (seq and (mask & MEMBER_CAN_CLASSIFIER) != 0 and len(seq_block.ptrs) > _SEQ_FA_YVAL
+                and seq_block.ptrs[_SEQ_FA_YVAL] != 0):
+            # a recurrent classifier fitted on class indices, not labels (fit(source=): the source's targets; or codes
+            # given with their count): validation_data's y_val integer indices as given, int32 once. One family test
+            # (`seq`) for every other fit
+            _sequence_yval_source_codes(seq_block, est)
         member_host_admit(plan.family, kind, mask, MEMBER_OP_FIT, call.x, call.y, MemberMatrix(), call.classes, est,
                           deferred)
     # lack-b3 W-OUTLIER (lane wire-core3): RadiusNeighborsClassifier given an outlier_label (NEW word [5] 2, packed by
