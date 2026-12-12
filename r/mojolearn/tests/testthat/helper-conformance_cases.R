@@ -263,6 +263,12 @@ mlc_array <- function(a) {
   data <- if (is.null(a$data)) list() else a$data
   if (dtype == "TEXT") return(list(value = if (length(data) == 0L) character(0) else vapply(data, as.character, "")))
   if (!(dtype %in% mlc_case_dtypes)) return(list(why = sprintf("R cannot pass the array %s of dtype %s", a$key, dtype)))
+  # (wave 17, r.log fft.fft 'out has shape': a complex64 out= the core writes IN PLACE, a dtype R holds no array of
+  # (R's complex is C128: the glue's "c64" tag is cast by the core for an input, never for a dst): LEFT with that
+  # reason, as BF16 is)
+  if (identical(a$key, "out") && dtype == "C64") {
+    return(list(why = sprintf("R cannot pass the array out of dtype %s: R holds no such array for the core to write in place", dtype)))
+  }
   nums <- vapply(data, mlc_elem, numeric(1))
   if (dtype %in% c("C64", "C128")) {
     if (length(nums) %% 2L) return(list(why = sprintf("R cannot pass the array %s: a complex array gives (re, im) pairs", a$key)))
@@ -397,6 +403,8 @@ mlc_build_functions <- function(file) {
       # (the function's arrays: the keyword checks need a succeeding case's arrays when it takes any; r_template
       # counted the non-optional ones, which the runtime's table does not mark)
       required_arrays = length(spec$arrays), owes_case = isTRUE(fc$owes_case), twice = !identical(fc$twice, FALSE),
+      # (wave 17: the outputs the case states as JSON texts, its "data_outputs": R presents a "json" text parsed)
+      data_outputs = if (is.null(fc$data_outputs)) character(0) else as.character(unlist(fc$data_outputs)),
       cases = lapply(fc$cases, mlc_function_case, positions = spec$positions,
                      position_params = if (is.null(spec$position_params)) character(0) else spec$position_params))
   }

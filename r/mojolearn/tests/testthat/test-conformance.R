@@ -46,7 +46,10 @@ case_xy <- function(case, fx) {
   # covariates, the recurrent classifiers): the C runner keeps the fixture's X there and drops it only for a fit with
   # no X input at all (capi_smoke.c case_fit_of); dropping it on NO_X alone made IPWEstimator's fit refuse "X is
   # required when p is not given")
-  if (identical(case$fit_form, "y_only") || (bit("no_x") && !bit("X") && !is.null(y))) X <- NULL
+  # (wave 17, box job cpc1-0092: a fit of NO data input at all, VAR's, its endog the constructor's, is given no X either,
+  # as testsets.jl `no_x_at_all` and capi_smoke.c case_fit_call pass none; the fixture's X went and the core refused it,
+  # "VAR.fit() takes no data", 2 errors)
+  if (identical(case$fit_form, "y_only") || (bit("no_x") && !bit("X"))) X <- NULL
   # (w12-audit: a forecaster's series y ("y:F32[s,o]") goes as the fixture's vector, as a user passes it: the core
   # takes a rank-1 y as ONE series, 1 x n (core/member_state_ops.mojo `member_state_y_series`); wave 10's reshape
   # here is reverted)
