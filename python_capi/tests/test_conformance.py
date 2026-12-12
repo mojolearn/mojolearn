@@ -869,11 +869,15 @@ def python_function_args(path, kwargs):
     # function's top only, so shard_tensors reached Python's def: "unexpected keyword argument 'shard_tensors'")
     shards = f.get("python_shards") or next(
         (a["python_shards"] for a in f.get("arrays", ()) if a.get("python_shards")), None)
-    if shards and shards.get("counts") in kwargs:
-        counts = [int(c) for c in np.ravel(np.asarray(kwargs.pop(shards["counts"]))).tolist()]
-        listed = next((a["name"] for a in f.get("arrays", ()) if a.get("list") and a["name"] in kwargs), None)
+    listed = next((a["name"] for a in f.get("arrays", ()) if a.get("list") and a["name"] in kwargs), None) \
+        if shards else None
+    if shards and (shards.get("counts") in kwargs or listed is not None):
+        # (w10-python: no counts given is the C form's "shard_tensors None, one tensor per shard", ordered_sum_gradients'
+        # second case: each array its own shard; the list of arrays was passed whole and refused by the shards layout)
+        flat = (kwargs[listed] if isinstance(kwargs[listed], list) else [kwargs[listed]]) if listed is not None else []
+        counts = ([int(c) for c in np.ravel(np.asarray(kwargs.pop(shards["counts"]))).tolist()]
+                  if shards.get("counts") in kwargs else [1] * len(flat))
         if listed is not None:
-            flat = kwargs[listed] if isinstance(kwargs[listed], list) else [kwargs[listed]]
             cut, start = [], 0
             for c in counts:  # driver-loop: over the shards
                 cut.append(list(flat[start:start + c]))
