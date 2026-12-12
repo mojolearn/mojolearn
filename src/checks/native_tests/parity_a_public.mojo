@@ -58,6 +58,12 @@ def linked_cpu() raises -> Bool:
     return linked_column()[1] == VENDOR_CPU
 
 
+def linked_device_word() raises -> String:
+    """'cpu' for the CPU column's library, else 'gpu': the device= word of this column (was a compile-time choice on
+    -D MOJOLEARN_COLUMN_CPU in each suite)."""
+    return String("cpu") if linked_cpu() else String("gpu")
+
+
 def linked_vendor() raises -> Int:
     """The linked library's vendor word (MOJOLEARN_VENDOR_*): was core/member_route_rule.mojo MEMBER_ROUTE_VENDOR."""
     return linked_column()[1]
