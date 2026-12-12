@@ -131,6 +131,10 @@ from gbdt.fit_calls import (
     xg_caps, xg_slot_nan, xg_slot_category_fit,
 )
 from gbdt.fit_request import XG_CAP_RESIDENT, XG_CAP_SLOT_X, XG_CAP_FIT_SLOT_X
+from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
+from core.member_device_io import (
+    MemberHandoffSaved, member_is_handoff, member_handoff_enter, member_handoff_read_view,
+)
 from core.member_fold_x import (
     MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_index, member_fold_take_f32,
     member_fold_take_view, member_fold_store_ready,
@@ -1030,6 +1034,61 @@ def _fold_pairs(call: _CallPtr, fold: MemberFoldX, base_rows: Int, mut keep: Lis
     var pairs = MemberMatrix(Int(keep.unsafe_ptr()), total, 2, MEMBER_I64)
     var weights = MemberMatrix(Int(keep_w.unsafe_ptr()), total, 1) if weighted else MemberMatrix()
     return (pairs, weights)
+
+
+def _handoff_device(slot: _SlotPtr, call: _CallPtr, operation: Int) -> Bool:
+    """Whether this operation reads a slot X on the device: the fold route's own rule (`_fold_op`): a fit on an image
+    whose trainer reads the slot (no text keys), a query of a fitted model with no category map through the resident
+    predict that reads it. One capability call (the image's words)."""
+    var caps = 0
+    try:
+        caps = xg_caps(entry_ref_gil_free(call[].route.entry))
+    except:
+        return False
+    var device: Bool
+    if operation == MEMBER_OP_FIT:
+        device = (caps & XG_CAP_FIT_SLOT_X) != 0 and call[].cat_keys.rows == 0
+    else:
+        device = (slot[].fitted and len(slot[].cat_map) == 0 and (caps & XG_CAP_RESIDENT) != 0
+                  and (caps & XG_CAP_SLOT_X) != 0)
+    return device and member_fold_store_ready(call)
+
+
+def _handoff_op[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
+    """THE DEVICE HAND-OFF (lane w29-device-io; core/member_abi.mojo): FIT / PREDICT / PREDICT_PROBA / DECISION /
+    SCORE of a hand-off X. Where the fold route reads its slot on the device (`_handoff_device`), the slot's fold word
+    (core/member_device_io.mojo `member_handoff_enter`: its deferred test on the device); a fitted model with a
+    category map (the host binning of its keys) reads the slot's words home once (counted, RUC_HANDOFF) and runs the
+    host route, the one host step of this family on a device chain. Views and flags restored on every path."""
+    var name = _name(slot[].kind)
+    if not _fold_kind(slot[].kind):
+        raise Error("TypeError: a " + name + " member reads a hand-off X only as a fitting kind")
+    var device = _handoff_device(slot, call, operation)
+    var x = call[].x
+    var home = List[Float32]()
+    var saved = MemberHandoffSaved(x, call[].flags)
+    if device:
+        saved = member_handoff_enter(call, name)
+    else:
+        if call[].row_index.rows > 0 or call[].column_index.rows > 0:
+            raise Error("TypeError: a " + name + " member reads a hand-off X whole (no row or column index)")
+        home = List[Float32](length=max(x.rows * x.cols, 1), fill=Float32(0))
+        member_handoff_read_view(call[].route, x, Int(home.unsafe_ptr()))
+        call[].x = MemberMatrix(Int(home.unsafe_ptr()), x.rows, x.cols)
+    try:
+        if operation == MEMBER_OP_FIT:
+            _fit[I](slot, call)
+        elif operation == MEMBER_OP_PREDICT:
+            _predict(slot, call)
+        elif operation == MEMBER_OP_PREDICT_PROBA:
+            _proba(slot, call)
+        elif operation == MEMBER_OP_DECISION:
+            _decision(slot, call)
+        else:
+            _score(slot, call)
+    finally:
+        saved.restore(call)
+    _ = len(home)  # read through the call above
 
 
 def _fold_op[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
@@ -3230,7 +3289,8 @@ def _fold_caps(kind: Int, call: _CallPtr) -> Int:
     """MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE for a fold kind on a route
     whose image reads the fold word (the fold route, `_fold_op`), else 0."""
     if _fold_kind(kind) and _route_slot_x(call):
-        return MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
+        # THE DEVICE HAND-OFF (lane w29-device-io): the same kinds read a hand-off X (`_handoff_op`)
+        return MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT
     return 0
 
 
@@ -3374,7 +3434,11 @@ def _member[I: GbdtMemberImage](operation: Int, address: Int) raises -> Int:
         if call[].row_index.rows > 0:
             raise Error("member ABI: a Gbdt member takes a table X's keys without a row index")
         _table_keys(slot, call, operation, table_keys, eval_table_keys)
-    if call[].row_index.rows > 0 and (operation == MEMBER_OP_FIT or operation == MEMBER_OP_PREDICT
+    if member_is_handoff(call[].x) and (operation == MEMBER_OP_FIT or operation == MEMBER_OP_PREDICT
+            or operation == MEMBER_OP_PREDICT_PROBA or operation == MEMBER_OP_DECISION
+            or operation == MEMBER_OP_SCORE):
+        _handoff_op[I](slot, call, operation)  # THE DEVICE HAND-OFF (lane w29-device-io)
+    elif call[].row_index.rows > 0 and (operation == MEMBER_OP_FIT or operation == MEMBER_OP_PREDICT
             or operation == MEMBER_OP_PREDICT_PROBA or operation == MEMBER_OP_DECISION
             or operation == MEMBER_OP_SCORE):
         _fold_op[I](slot, call, operation)
