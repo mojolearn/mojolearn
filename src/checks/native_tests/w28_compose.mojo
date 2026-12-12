@@ -39,6 +39,12 @@ EXPECTED VALUES ARE DERIVED INDEPENDENTLY, never read from the class under test:
               numbers (the labels' values), predict_proba equals the steps by hand.
       case 7  TransformedTargetRegressor(LinearRegression, KBinsDiscretizer(n_bins=2, encode='ordinal')) leaves the
               check_inverse warning (notice 26); check_inverse=False leaves none.
+      case 8  a search inside a Pipeline (GridSearchCV(Ridge, {"alpha": [0.5]}) as the final step) and a Pipeline inside
+              VotingRegressor (one member) answer as the steps by hand (Ridge(alpha=0.5) / LinearRegression after
+              StandardScaler).
+      case 9  save / load (model file), pickle (state blob) and clone + fit of Pipeline, FeatureUnion,
+              TransformedTargetRegressor and HalvingGridSearchCV answer bit for bit as the fitted state.
+    (Already in src/checks/native_tests/w25_pipeline.mojo: a Pipeline inside GridSearchCV with a `step__param` grid.)
     Fail-proof: in model_selection/msel_halving_run.mojo `_top_k`, keep the FIRST candidates instead of the last: case 0's
     iteration 1 rows differ.
 """
@@ -46,7 +52,7 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from checks.native_tests.parity_b_common import (
     Kw, pb_new, pb_new0, pb_free, pb_grid, pb_fit, pb_call, f64s, pb_fit_refusal, pb_result, pb_field, pb_param,
-    pb_fit_labels,
+    pb_fit_labels, pb_save, pb_load, pb_state_save, pb_state_load, pb_clone,
 )
 from ensemble.ensemble_member import meta_state_notices_read
 from core.host_parallel import host_parallelize
@@ -584,8 +590,165 @@ def _case_check_inverse() raises -> Bool:
     return ok
 
 
+def _scaled_linear(x: List[Float32], y: List[Float32], name: String, alpha: Float64) raises -> List[Float64]:
+    """By hand: StandardScaler fitted alone, its transform rounded to float32, then `name` (Ridge with `alpha`, or
+    LinearRegression) fitted on it and y; its predict."""
+    var xt = _transformed(String("StandardScaler"), x)
+    var kw = Kw()
+    if alpha > 0.0:
+        kw.put_float(String("alpha"), alpha)
+    var est = pb_new(name, kw)
+    var out = List[Float64]()
+    try:
+        pb_fit(est, xt, _ROWS, _COLS, y)
+        out = f64s(pb_call(est, String("predict"), xt, _ROWS, _COLS)[0])
+    finally:
+        pb_free(est)
+    return out^
+
+
+def _scaler_pipe(final: Int) raises -> Int:
+    """Pipeline([("scaler", StandardScaler()), ("final", <final>)]) (the step handles cloned at construction)."""
+    var scaler = pb_new0(String("StandardScaler"))
+    var pipe = 0
+    try:
+        var kw = Kw()
+        var handles: List[Int] = [scaler, final]
+        kw.put_estimators(String("steps"), [String("scaler"), String("final")], handles)
+        pipe = pb_new(String("Pipeline"), kw)
+    finally:
+        pb_free(scaler)
+    return pipe
+
+
+def _case_nested() raises -> Bool:
+    """A search inside a Pipeline: Pipeline([StandardScaler, GridSearchCV(Ridge(), {"alpha": [0.5]}, cv=2)]).predict
+    equals StandardScaler then Ridge(alpha=0.5) by hand (the search's one candidate refitted on every row); a Pipeline
+    inside VotingRegressor([("p", Pipeline([StandardScaler, LinearRegression]))]) predicts as the steps by hand (the mean
+    of one member is that member)."""
+    var x = _x()
+    var y = _plane(x)
+    var want_ridge = _scaled_linear(x, y, String("Ridge"), 0.5)
+    var want_lin = _scaled_linear(x, y, String("LinearRegression"), 0.0)
+    var ridge = pb_new0(String("Ridge"))
+    var gs = 0
+    var pipe = 0
+    var lin = pb_new0(String("LinearRegression"))
+    var inner = 0
+    var vote = 0
+    var ok = False
+    try:
+        var gkw = Kw()
+        gkw.put_estimator(String("estimator"), ridge)
+        gkw.put_int(String("cv"), 2)
+        gs = pb_new(String("GridSearchCV"), gkw)
+        var alphas: List[Float64] = [0.5]
+        pb_grid(gs, 0, String("alpha"), _floats(alphas))
+        pipe = _scaler_pipe(gs)
+        pb_fit(pipe, x, _ROWS, _COLS, y)
+        ok = _same(f64s(pb_call(pipe, String("predict"), x, _ROWS, _COLS)[0]), want_ridge)
+        inner = _scaler_pipe(lin)
+        var vkw = Kw()
+        var members: List[Int] = [inner]
+        vkw.put_estimators(String("estimators"), [String("p")], members)
+        vote = pb_new(String("VotingRegressor"), vkw)
+        pb_fit(vote, x, _ROWS, _COLS, y)
+        ok = ok and _same(f64s(pb_call(vote, String("predict"), x, _ROWS, _COLS)[0]), want_lin)
+    finally:
+        if vote != 0:
+            pb_free(vote)
+        if inner != 0:
+            pb_free(inner)
+        if pipe != 0:
+            pb_free(pipe)
+        if gs != 0:
+            pb_free(gs)
+        pb_free(lin)
+        pb_free(ridge)
+    return ok
+
+
+def _round_trips(handle: Int, method: String, x: List[Float32], y: List[Float32]) raises -> Bool:
+    """The fitted state `handle`'s answer to `method` on x, equal bit for bit from: its model file loaded back
+    (save / load), its state blob loaded back (pickle), and its clone fitted on the same data."""
+    var want = f64s(pb_call(handle, method, x, _ROWS, _COLS)[0])
+    var ok = len(want) > 0
+    var loaded = pb_load(pb_save(handle))
+    try:
+        ok = ok and _same(f64s(pb_call(loaded, method, x, _ROWS, _COLS)[0]), want)
+    finally:
+        pb_free(loaded)
+    var unpickled = pb_state_load(pb_state_save(handle))
+    try:
+        ok = ok and _same(f64s(pb_call(unpickled, method, x, _ROWS, _COLS)[0]), want)
+    finally:
+        pb_free(unpickled)
+    var cloned = pb_clone(handle)
+    try:
+        pb_fit(cloned, x, _ROWS, _COLS, y)
+        ok = ok and _same(f64s(pb_call(cloned, method, x, _ROWS, _COLS)[0]), want)
+    finally:
+        pb_free(cloned)
+    return ok
+
+
+def _case_round_trips() raises -> Bool:
+    """Save / load, pickle and clone of each composition class answer as the fitted state does, bit for bit: Pipeline
+    (predict), FeatureUnion (transform), TransformedTargetRegressor (predict), HalvingGridSearchCV (predict)."""
+    var x = _x()
+    var y = _plane(x)
+    var lin = pb_new0(String("LinearRegression"))
+    var std = pb_new0(String("StandardScaler"))
+    var mm = pb_new0(String("MinMaxScaler"))
+    var ridge = pb_new0(String("Ridge"))
+    var pipe = 0
+    var union = 0
+    var ttr = 0
+    var hs = 0
+    var ok = False
+    try:
+        pipe = _scaler_pipe(lin)
+        pb_fit(pipe, x, _ROWS, _COLS, y)
+        ok = _round_trips(pipe, String("predict"), x, y)
+        var ukw = Kw()
+        var uhandles: List[Int] = [std, mm]
+        ukw.put_estimators(String("transformer_list"), [String("std"), String("mm")], uhandles)
+        union = pb_new(String("FeatureUnion"), ukw)
+        pb_fit(union, x, _ROWS, _COLS, List[Float32]())
+        ok = ok and _round_trips(union, String("transform"), x, List[Float32]())
+        var tkw = Kw()
+        tkw.put_estimator(String("regressor"), lin)
+        tkw.put_estimator(String("transformer"), std)
+        ttr = pb_new(String("TransformedTargetRegressor"), tkw)
+        pb_fit(ttr, x, _ROWS, _COLS, y)
+        ok = ok and _round_trips(ttr, String("predict"), x, y)
+        var hkw = Kw()
+        hkw.put_estimator(String("estimator"), ridge)
+        hkw.put_int(String("factor"), 2)
+        hkw.put_int(String("cv"), 2)
+        hs = pb_new(String("HalvingGridSearchCV"), hkw)
+        var alphas: List[Float64] = [0.1, 1.0, 10.0, 100.0]
+        pb_grid(hs, 0, String("alpha"), _floats(alphas))
+        pb_fit(hs, x, _ROWS, _COLS, y)
+        ok = ok and _round_trips(hs, String("predict"), x, y)
+    finally:
+        if hs != 0:
+            pb_free(hs)
+        if ttr != 0:
+            pb_free(ttr)
+        if union != 0:
+            pb_free(union)
+        if pipe != 0:
+            pb_free(pipe)
+        pb_free(ridge)
+        pb_free(mm)
+        pb_free(std)
+        pb_free(lin)
+    return ok
+
+
 def test_compose_cases() raises:
-    comptime cases = 8
+    comptime cases = 10
     var failed = List[UInt8](length=cases, fill=UInt8(0))
     var failed_at = Int(failed.unsafe_ptr())
 
@@ -607,8 +770,12 @@ def test_compose_cases() raises:
                 ok = _case_columns_by_name()
             elif c == 6:
                 ok = _case_numbers_step()
-            else:
+            elif c == 7:
                 ok = _case_check_inverse()
+            elif c == 8:
+                ok = _case_nested()
+            else:
+                ok = _case_round_trips()
             if not ok:
                 verdict = UInt8(1)
         except:
@@ -632,6 +799,10 @@ def test_compose_cases() raises:
             + "(verdict " + String(Int(failed[6])) + ")")
     require(failed[7] == UInt8(0), "TransformedTargetRegressor's check_inverse warning (verdict "
             + String(Int(failed[7])) + ")")
+    require(failed[8] == UInt8(0), "a search inside a Pipeline and a Pipeline inside VotingRegressor answer as the "
+            + "steps by hand (verdict " + String(Int(failed[8])) + ")")
+    require(failed[9] == UInt8(0), "save / load, pickle and clone of Pipeline, FeatureUnion, TransformedTargetRegressor "
+            + "and HalvingGridSearchCV answer as the fitted state (verdict " + String(Int(failed[9])) + ")")
     _ = len(failed)
 
 
