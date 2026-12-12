@@ -89,12 +89,12 @@ discovery (`TestSuite.discover_tests[__functions_in_module()]`) elaborates EVERY
 - `tools/ops/native_checks_steps.sh build` runs it (the column's whole build); `shard` runs each check's binary.
   `tools/ops/native_checks_gpu_job.sh` does the same on the L40S.
 - `tools/ops/native_checks_report.py`: a TestSuite check is a file whose SECOND line is `# native-check: cpu`,
-  `# native-check: gpu` or `# native-check: cpu gpu`; `list`/`plan` include it, `testsuite` lists them, `result`
+  `# native-check: gpu` or `# native-check: cpu gpu`; `list` includes it, `testsuite` lists them, `result`
   reads `Summary [ s ] N tests run: P passed , F failed , S skipped` into cases / failed_cases / skipped.
 
-The box job (`tools/ops/cpu_box_checks_job.sh`) and the GitHub workflow read the steps script from their OWN tools
-tree (the box's lane tree, the workflow's commit), so a TestSuite check runs there once that tree holds this change
-(`tools/cpu_central.sh tools <sha>`, orchestrator; main for GitHub). With an older tools tree a converted check reads
+The box job (`tools/ops/cpu_box_checks_job.sh`) reads the steps script from its OWN tools tree (the box's lane tree),
+so a TestSuite check runs there once that tree holds this change (`tools/cpu_central.sh tools <sha>`, orchestrator).
+(The GitHub workflow native-checks.yml, which read it from its own commit, was retired 2026-12-12, lane w13-ci.) With an older tools tree a converted check reads
 "no registered check named <name>": red, never silently skipped.
 
 ## The recipe (one check)
