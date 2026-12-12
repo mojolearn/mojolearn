@@ -43,6 +43,21 @@ key_of as the binding cache):
   and the ptxas version. The commit is not in the key: two commits with the same inputs build the same program.
 A build whose flags or environment name a fault (sabotage) gets no keys: it never reads or fills either level.
 
+THE PROGRAMS THE KEYS FOLLOW (lane w30-groups, 2026-12-12; tools/ops/native_testsuite_groups.py PROGRAMS SIZED FOR
+WALL TIME and ONLY THE SELECTED CHECKS ARE PLANNED). A unit of the plan is now one program of SELECTED checks of one
+library unit, sized for at most 5 minutes' estimated compile; it still gets ONE key, from its members (in order), its
+generated driver and member copies and the union of its members' closures, as every unit before (unit_fields: nothing
+here changed, the key follows whatever the plan holds). A program id (`<unit>_<i>`) is in no key, so the same members
+key the same under another id. What re-keys: a different member set (another selection, or the box's record of
+compiles moving a check to another program), as before when a group gained or lost a member. THE ONE-TIME RE-KEY of
+that lane: every stored program key misses once (no stored program has the new member sets), and since
+native_testsuite.sh and native_testsuite_groups.py are RUN_INPUTS, every native check's verdict key moves too, so the
+first `affected` or `main` run after it compiles and runs every native check once (883 on 2026-12-12: the full build,
+about 45 minutes on 32 cores by the arithmetic in ~/mojolearn-evidence/briefs-20261211/wave30-w30-groups.md, against
+95 minutes as one program per unit). The library and its keys are not touched (capi_split.py, in its build key, was not
+edited), so no library unit, adapter or verify lane reruns for it; tools/ops/adapter_forms.sh's change reruns the light
+forms tier once.
+
 A cached program was linked in another checkout. Its runpath names that checkout's toolchain directory, so the
 runner puts the current checkout's `.pixi/envs/default/lib` on LD_LIBRARY_PATH (same toolchain: it is in the key).
 Checked 2026-11-26 with Mojo 1.2.0: a check built in one directory, the directory deleted, ran and passed from
@@ -359,7 +374,8 @@ RUN_INPUTS = ("tools/ops/native_testsuite.sh", "tools/ops/native_checks_steps.sh
 #: where the checks' run-time data lives (fixtures, oracle values, packed cases): repository-relative
 DATA_ROOTS = ("src/checks", "tests/native", "fixtures", "bench")
 _LITERAL = re.compile(r'"([^"\n]{3,240})"')
-_LINKED = re.compile(r"^[ \t]*(from|import)[ \t]+mojo_api([.\s]|$)", re.M)
+# mojo_api directly, or the linked checks' package `native` (tests/native: mojo_api through it; cpc1-0098, lane w30-groups)
+_LINKED = re.compile(r"^[ \t]*(from|import)[ \t]+(mojo_api|native)([.\s]|$)", re.M)
 
 
 def is_linked(path: Path) -> bool:

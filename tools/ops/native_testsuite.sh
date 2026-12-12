@@ -5,10 +5,12 @@
 # Run with the checkout under test as the working directory (as tools/ops/native_checks_steps.sh is).
 #
 #   build <column> <bindir> <outdir>   compile every TestSuite file of the column, GROUPED (lane ts-build, 2026-11-22;
-#                                      tools/ops/native_testsuite_groups.py): ONE group program PER LIBRARY UNIT of
-#                                      tools/ops/capi_units.json, named after it (`shared` for checks of no unit),
-#                                      planned over every check of the column and built only when a member is selected
-#                                      (IN_FILTER / IN_FILTER_FILE), each one
+#                                      tools/ops/native_testsuite_groups.py): the checks of each LIBRARY UNIT of
+#                                      tools/ops/capi_units.json (`shared` for checks of no unit) split into programs
+#                                      of at most TARGET_SECONDS estimated compile each, never fewer programs than the
+#                                      cores while there are that many checks (PROGRAMS SIZED FOR WALL TIME there),
+#                                      planned over the SELECTED checks only (IN_FILTER / IN_FILTER_FILE: a program
+#                                      never holds a check this run does not run), each one
 #                                      `mojo build`, so the code its members share compiles once per group, not once
 #                                      per file. <bindir>/ts/<name> is a two-line wrapper that runs its group's binary
 #                                      (<bindir>/tsg/group_<k>) with MOJOLEARN_TS_FILE=<name>: same command line
@@ -17,12 +19,12 @@
 #                                      own result (<outdir>/results/<name>.txt, the compile's first errors) and no
 #                                      binary, and its group's other files build on. The plan's singles (a file that
 #                                      cannot share a program) compile alone, as before.
-#                                      Compiles at once
-#                                      = min(allocation cores, remaining allocation memory x 0.8 /
-#                                      NC_TS_GROUP_PEAK_MB) (the measured peak of one group compile: 7.0 GB host column,
-#                                      13.2 GB device column on cpc2; defaults 7500 / 13500 MB);
-#                                      NC_TS_JOBS overrides the concurrent group compiles; a single file's compile is budgeted at
-#                                      NC_TS_PEAK_MB (default 1200: 0.2-1.1 GB measured on cpc1). The step prepares
+#                                      The compiles run side by side (native_testsuite_groups.py compile): up to the
+#                                      allocation's cores (NC_TS_JOBS caps them), longest estimate first, each admitted
+#                                      by its MEASURED peak (the box's record of compiles, NC_TS_COSTS, default
+#                                      $NC_TS_CACHE/compile-costs.tsv; compile_unit appends every compile) through the
+#                                      memory gate the split library uses (tools/ops/capi_split.py MemoryGate), within the
+#                                      box ledger when the build is a box job's unit. The step prepares
 #                                      what the files need itself: the generated sources (tools/generated_sources.py),
 #                                      the fixture packs (tools/fixture_packs.py unpack), the column's defines
 #                                      (NC_DEFINES, default: identical, plus the host column's MOJOLEARN_COLUMN_CPU=1 or
@@ -68,8 +70,10 @@
 # a NOT RUN row for a runner that builds no library, existed only for .github/workflows/native-checks.yml; both were
 # deleted 2026-12-12, lane w13-ci: every runner of these checks is a box job that has or builds the library.)
 #
-# Parallel plan (AGENTS.md hard rules): stable groups are compiled concurrently up to the allocation's core and memory limits.
-# Each group is a one-thread `mojo build` (`-j 1`, Andrew 2026-12-06); the linked checks are one-thread compiles of
+# Parallel plan (AGENTS.md hard rules): the programs are sized so there are at least as many as cores (while there are
+# that many checks) and none is estimated over TARGET_SECONDS, then compiled side by side up to the allocation's cores,
+# each admitted by its measured peak; the runner prints busy cores of total every minute (testsuite compile: BUSY).
+# Each program is a one-thread `mojo build` (`-j 1`, Andrew 2026-12-06); the linked checks are one-thread compiles of
 # the adapter and one file each (about a minute, no core), all at once up to min(cores, memory x 0.8 /
 # NC_TS_LINK_PEAK_MB, default 3000: an ESTIMATE until a job records the first measured peak in the unit lines). The
 # runs are one process per file, dealt across the cores by the caller (cpu_box_checks_job.sh slices,
@@ -114,7 +118,11 @@ column_flags() {
 # ---- the linked checks (header: THE LINKED CHECKS)
 
 # A check file that imports the Mojo adapter.
-is_linked() { grep -qE '^[[:space:]]*(from|import)[[:space:]]+mojo_api([.[:space:]]|$)' "$1"; }
+# Or that imports the linked checks' own package `native` (tests/native, which exists only in the link include root,
+# link_prepare): cpc1-0098, 14 suites (parity_b_misc, models, names, ...) import mojo_api only through
+# native.parity_b_common, were read as core-compiled, grouped, and failed at link with "undefined reference to
+# `mojolearn_estimator_class'" (a core-compiled program links no library). Same pattern: native_testsuite_cache._LINKED.
+is_linked() { grep -qE '^[[:space:]]*(from|import)[[:space:]]+(mojo_api|native)([.[:space:]]|$)' "$1"; }
 
 # link_env <column>: LNK_DIR, LNK_NAME, LNK_RT (the library a linked check links and the Mojo runtime beside it) and
 # LNK_LIB (the library file, empty when absent).
@@ -271,12 +279,24 @@ compile_unit() {
         echo "testsuite build $kind $id reused ${key:0:12} from $from $(( $(date +%s) - t0 ))s"
         return 0
     fi
+    local t1 kb members
+    t1=$(date +%s)
     if [ -x /usr/bin/time ]; then
         /usr/bin/time -v -o "$tm" pixi run mojo build $TS_FLAGS -I src -I . -I "$TS_GEN" -o "$dst" "$src" > "$log" 2>&1
     else
         pixi run mojo build $TS_FLAGS -I src -I . -I "$TS_GEN" -o "$dst" "$src" > "$log" 2>&1
     fi
     rc=$?
+    # THE RECORD OF COMPILES (tools/ops/native_testsuite_groups.py PROGRAMS SIZED FOR WALL TIME): a program that
+    # compiled, its compile seconds (the cache lookup left out), peak kB and members, one line appended to TS_COSTS (the
+    # box's file beside NC_TS_CACHE), from which the next plans size the programs
+    if [ $rc -eq 0 ] && [ -n "${TS_COSTS:-}" ]; then
+        kb=$(awk -F': *' '/Maximum resident/ {print $2}' "$tm" 2> /dev/null)
+        members=$id
+        [ "$kind" = group ] && members=$(awk -v i="$id" '$1 == "group" && $2 == i {for (k = 3; k <= NF; k++) printf "%s%s", (k > 3 ? "," : ""), $k}' "$TS_GEN/plan.txt")
+        [ -n "$kb" ] && [ -n "$members" ] && printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$TS_COLUMN" "$kind" "$id" \
+            "$(( $(date +%s) - t1 ))" "$kb" "$members" >> "$TS_COSTS"
+    fi
     # the lookup's lines (the miss report: the nearest stored key and the first differing field) stay in the log
     if [ -f "$log.get" ]; then cat "$log.get" >> "$log"; miss=$(grep -m 1 '^native_testsuite_cache: R2 miss report:' "$log.get"); rm -f "$log.get"; fi
     [ -n "${miss:-}" ] && echo "testsuite build $kind $id ${miss#native_testsuite_cache: }"
@@ -317,12 +337,9 @@ build)
     # the linked checks (header) leave the group plan; they are built by do_link below (or by `link`, NC_LINK_IN_BUILD=0)
     linked="$out/logs/testsuite-linked-$column.txt"
     split_linked "$list" "$linked"
-    # EVERY core-compiled check of the column, for the group plan (tools/ops/native_testsuite_groups.py GROUPS BY
-    # PRODUCT UNIT: the groups, and so the program keys, never depend on which checks a run selects); $list is what
-    # this run builds and runs
-    all_list="$out/logs/testsuite-all-$column.txt"
-    $PY tools/ops/native_checks_report.py testsuite --column "$column" > "$all_list" || exit 2
-    split_linked "$all_list" "$all_list.linked"
+    # $list is what this run builds and runs, and only it is planned (tools/ops/native_testsuite_groups.py ONLY THE
+    # SELECTED CHECKS ARE PLANNED; removed 2026-12-12, lane w30-groups: the plan over every check of the column,
+    # testsuite-all-<column>.txt, which built a selected check's whole group)
     link_after() { [ "${NC_LINK_IN_BUILD:-1}" = 0 ] || do_link "$column" "$bindir" "$out" "$linked"; }
     n=$(grep -c . "$list")
     [ "$n" -gt 0 ] || { echo "testsuite: no core-compiled TestSuite file on the $column column"; link_after; exit 0; }
@@ -331,25 +348,22 @@ build)
     # (nvc1-0003, 2026-11-22). Same helper the other box jobs use.
     . "$(dirname "$0")/box_cores_lib.sh"
     cores=$(alloc_cores)
-    # Peaks measured on cpc2: 7.0 GB for a host group and 13.2 GB for a device group.
-    gdef=7500; [ "$column" = cpu ] || gdef=13500
-    gpeak=${NC_TS_GROUP_PEAK_MB:-$gdef}
-    compile_slots() {
-        local avail_kb slots
-        avail_kb=$(alloc_mem_kb)
-        # Retain the build's previous fallback on hosts with no memory probe.
-        slots=$(( ${avail_kb:-16777216} * 8 / 10 / ($1 * 1024) ))
-        (( slots > cores )) && slots=$cores
-        (( slots < 1 )) && slots=1
-        echo "$slots"
-    }
-    jobs=${NC_TS_JOBS:-$(compile_slots "$gpeak")}
-    [ "$jobs" -ge 1 ] || jobs=1
+    # (the concurrent compiles: the cores, each admitted by its measured peak in native_testsuite_groups.py compile;
+    # NC_TS_JOBS caps them. Removed 2026-12-12, lane w30-groups: compile_slots, a fixed count from one assumed peak
+    # per group, NC_TS_GROUP_PEAK_MB 7500 / 13500, and per file alone, NC_TS_PEAK_MB 1200, both read once at start)
+    jobs=${NC_TS_JOBS:-$cores}
     gen="$bindir/tsgen"
-    $PY tools/ops/native_testsuite_groups.py plan --column "$column" --list "$all_list" --select "$list" --gen "$gen" \
-        > "$out/logs/testsuite-plan-$column.txt" || { echo "testsuite: group plan failed"; exit 2; }
-    ng=$(grep -c '^group ' "$gen/plan.txt"); ns=$(grep -c '^single ' "$gen/plan.txt"); ni=$(grep -c '^idle ' "$gen/plan.txt")
-    echo "testsuite: building $n selected files on the $column column as $ng group programs (by product unit; $ni groups with no selected member not built) and $ns single files, $jobs compiles at once ($cores cores; $gpeak MB budget per group)"
+    # the box's record of compiles (native_testsuite_groups.py PROGRAMS SIZED FOR WALL TIME), beside the program cache
+    # so it outlives the job; NC_TS_COSTS= (empty) plans from the defaults and records nothing
+    export TS_COSTS=${NC_TS_COSTS-${NC_TS_CACHE:+$NC_TS_CACHE/compile-costs.tsv}} TS_COLUMN=$column
+    [ -z "$TS_COSTS" ] || mkdir -p "$(dirname "$TS_COSTS")"
+    $PY tools/ops/native_testsuite_groups.py plan --column "$column" --list "$list" --gen "$gen" \
+        --costs "$TS_COSTS" --cores "$cores" > "$out/logs/testsuite-plan-$column.txt" || { echo "testsuite: group plan failed"; exit 2; }
+    ng=$(grep -c '^group ' "$gen/plan.txt"); ns=$(grep -c '^single ' "$gen/plan.txt")
+    echo "testsuite: building $n selected files on the $column column as $ng group programs (by product unit, each under $(grep -m 1 -o 'TARGET_SECONDS = [0-9]*' tools/ops/native_testsuite_groups.py | grep -o '[0-9]*$') s estimated, selected checks only) and $ns single files, up to $jobs compiles at once ($cores cores), each admitted by its measured peak"
+    grep '^slow ' "$gen/plan.txt" | while read -r _ s secs how; do
+        echo "testsuite: $s compiles alone in about ${secs}s ($how), over the target: the wall time is at least that"
+    done
     # ONE COMPILER THREAD PER UNIT (AGENTS.md "Compiles", Andrew 2026-12-06; bindings/compile_jobs.sh): every group's
     # `mojo build` runs `-j 1` (MOJOLEARN_COMPILE_JOBS overrides; mojo's default is every thread) and `$jobs` groups
     # compile at once. The `-j` is in TS_FLAGS, so it is in every reuse key (native_testsuite_cache.py `args`): a
@@ -370,23 +384,24 @@ build)
         fi
     fi
     start=$(date +%s)
-    # every group and every planned single at once, up to the worker count (independent compiles)
-    { grep '^group ' "$gen/plan.txt" | awk '{print "group", $2}'; grep '^single ' "$gen/plan.txt" | awk '{print "single", $2}'; } \
-        | xargs -P "$jobs" -n 2 bash -c 'compile_unit "$0" "$1"' | tee "$out/logs/testsuite-units-$column.txt"
+    # every group and every planned single side by side (independent compiles; native_testsuite_groups.py cmd_compile:
+    # longest first, up to the cores, each admitted by its measured peak through the box's memory gate, busy cores of
+    # total every minute)
+    $PY tools/ops/native_testsuite_groups.py compile --gen "$gen" --cores "$cores" --workers "$jobs" \
+        | tee "$out/logs/testsuite-units-$column.txt"
     # a group that did not compile: its files one at a time, so each failing file has its own red row
     : > "$out/logs/testsuite-regroup-$column.txt"
-    # (only its SELECTED files: a member this run does not run gets no program and no row)
+    # (every member is a selected file: only selected checks are planned)
     while read -r _ k members; do
         [ -x "$bindir/tsg/group_$k" ] && continue
-        sel=$(for m in $members; do grep -q "^$m " "$list" && printf '%s ' "$m"; done)
-        echo "testsuite: group $k did not compile (logs/build-ts-group-$k.log); its $(wc -w <<< "$sel") selected files one at a time"
-        [ -z "$sel" ] || printf 'single %s\n' $sel >> "$out/logs/testsuite-regroup-$column.txt"
+        echo "testsuite: group $k did not compile (logs/build-ts-group-$k.log); its $(wc -w <<< "$members") files one at a time"
+        printf 'single %s\n' $members >> "$out/logs/testsuite-regroup-$column.txt"
     done < <(grep '^group ' "$gen/plan.txt")
-    # (a file alone is smaller than a group: its own memory budget, NC_TS_PEAK_MB)
+    # (the same runner; a file alone is admitted by its own share, the plan's `est` line)
     : > "$out/logs/testsuite-units-regroup-$column.txt"
     [ -s "$out/logs/testsuite-regroup-$column.txt" ] && \
-        xargs -P "$(compile_slots "${NC_TS_PEAK_MB:-1200}")" -n 2 bash -c 'compile_unit "$0" "$1"' < "$out/logs/testsuite-regroup-$column.txt" \
-        | tee "$out/logs/testsuite-units-regroup-$column.txt"
+        $PY tools/ops/native_testsuite_groups.py compile --gen "$gen" --cores "$cores" --workers "$jobs" \
+            --units "$out/logs/testsuite-regroup-$column.txt" | tee "$out/logs/testsuite-units-regroup-$column.txt"
     # bin/ts/<name>: the group members' wrappers (singles are their own binary there already)
     while read -r _ k members; do
         [ -x "$bindir/tsg/group_$k" ] || continue
