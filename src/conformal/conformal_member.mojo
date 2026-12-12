@@ -67,7 +67,7 @@ from core.member_schema_types import (
     SCHEMA_VALUE_DICT, SCHEMA_ESTIMATOR_CLASSIFIER, SCHEMA_VALUE_ARRAY,
 )
 from core.member_schema_text import schema_float_repr
-from core.member_host_door import MemberNamed, member_host_fit, member_host_call_result
+from core.member_host_door import MemberNamed, member_host_fit, member_host_call_result, MEMBER_LAYOUT_COLUMN_MAJOR
 from core.member_host_params import member_host_named_state
 from core.member_state_table import member_state_find, member_state_mint, member_state_release
 # lane untangle2-meta (2026-12-09): a nested META plan's release and fit-time admission through core/seam_meta.mojo
@@ -397,6 +397,10 @@ struct _In(Movable):
     var cols: Int
     var rank: Int
     var dtype: Int
+    #: wave 10: a Fortran-order matrix (MOJOLEARN_LAYOUT_COLUMN_MAJOR, R / Julia / MATLAB): kept by pointer; the nested
+    #: estimator's call resolves the layout bit (core/member_host_door.mojo member_host_cast), the rows this member
+    #: reads itself are gathered in that order (`_take_rows`)
+    var column_major: Bool
 
     def __init__(out self):
         self.data = 0
@@ -404,27 +408,31 @@ struct _In(Movable):
         self.cols = 0
         self.rank = 0
         self.dtype = MEMBER_F32
+        self.column_major = False
 
     def matrix(self) -> MemberMatrix:
-        return MemberMatrix(self.data, self.rows, self.cols if self.cols > 0 else 1, self.dtype)
+        return MemberMatrix(self.data, self.rows, self.cols if self.cols > 0 else 1,
+                            self.dtype | (MEMBER_LAYOUT_COLUMN_MAJOR if self.column_major else 0))
 
 
 def _array(call: _CallPtr, i: Int, who: String, name: String) raises -> _In:
-    """Array `i` of the block (the method's declared order): rank 1 or 2, row-major, a numeric dtype."""
+    """Array `i` of the block (the method's declared order): rank 1 or 2, a numeric dtype, C or Fortran order (wave 10,
+    box job cpc1-0089: a Fortran-order X_train / X_conformalize from Julia and MATLAB was refused 'must be row-major (C
+    order)'; it is kept by pointer with `column_major`)."""
     var a = _In()
     if i >= call[].array_count or call[].arrays == 0 or _IntP(unsafe_from_address=call[].arrays)[i] == 0:
         raise Error("TypeError: " + who + "() missing required argument: '" + name + "'")
     a.data = _IntP(unsafe_from_address=call[].arrays)[i]
     a.rank = Int(_I64P(unsafe_from_address=call[].array_ranks)[i]) if call[].array_ranks != 0 else 1
     var word = Int(_I64P(unsafe_from_address=call[].array_dtypes)[i]) if call[].array_dtypes != 0 else MEMBER_F32
-    if (word & 256) != 0:
-        raise Error("ValueError: " + who + ": " + name + " must be row-major (C order)")
     a.dtype = word & MEMBER_DTYPE_MASK
     if a.rank < 1 or a.rank > 2 or call[].array_shapes == 0:
         raise Error("ValueError: " + who + ": " + name + " must be one- or two-dimensional")
     var extents = _I64P(unsafe_from_address=_IntP(unsafe_from_address=call[].array_shapes)[i])
     a.rows = Int(extents[0])
     a.cols = Int(extents[1]) if a.rank == 2 else 0
+    # one row or one column is the same layout either way (the bit dropped)
+    a.column_major = (word & MEMBER_LAYOUT_COLUMN_MAJOR) != 0 and a.rank == 2 and a.rows > 1 and a.cols > 1
     return a^
 
 
@@ -518,7 +526,17 @@ def _take_entry(call: _CallPtr, i: Int, key: String, who: String, mut kw: _Kw) r
         kw.weights = a.matrix()
         return
     var count = a.rows * (a.cols if a.cols > 0 else 1)
-    var words = _f64(a.data, count, a.dtype, who, key)
+    var words: List[Float64]
+    if a.column_major:
+        # a Fortran-order matrix keyword: its rows gathered once into C order, then the one float64 copy
+        var every = List[Int](capacity=a.rows)
+        for r in range(a.rows):  # small-loop(the keyword array's rows, once per such call)
+            every.append(r)
+        var c_order = _take_rows(a, every)
+        words = _f64(Int(c_order.unsafe_ptr()), count, a.dtype, who, key)
+        _ = len(c_order)  # read through its address above (AGENTS.md part 6)
+    else:
+        words = _f64(a.data, count, a.dtype, who, key)
     kw.keys.append(key.copy())
     kw.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, words^, a.cols, List[String]()))
 
@@ -741,8 +759,11 @@ def _renamed(var r: ResultArray, var name: String) -> ResultArray:
 
 
 def _take_rows(a: _In, rows: List[Int]) -> List[UInt8]:
-    """The rows `rows` of a given array in its own dtype (dst row j = src row rows[j]), across the host cores."""
-    var width = member_dtype_bytes(a.dtype) * (a.cols if a.cols > 0 else 1)
+    """The rows `rows` of a given array in its own dtype (dst row j = src row rows[j]), across the host cores; written
+    in C order whatever the given order (a Fortran-order matrix's row j read element by element, `column_major`)."""
+    var item = member_dtype_bytes(a.dtype)
+    var cols = a.cols if a.cols > 0 else 1
+    var width = item * cols
     var n = len(rows)
     var out = List[UInt8](length=max(n * width, 1), fill=UInt8(0))
     if n < 1:
@@ -752,11 +773,18 @@ def _take_rows(a: _In, rows: List[Int]) -> List[UInt8]:
     var rp = _IntP(unsafe_from_address=Int(rows.unsafe_ptr()))
     var units = tasks_for(n, n * width)
     var chunk = host_predict_chunk(n, units)
+    var cm = a.column_major
+    var column = a.rows * item  # a Fortran-order column's bytes
 
-    def body(unit: Int) {imm chunk, imm n, imm src, imm dst, imm width, imm rp}:
+    def body(unit: Int) {imm chunk, imm n, imm src, imm dst, imm width, imm rp, imm cm, imm cols, imm item, imm column}:
         for j in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's taken rows
-            unsafe_memcpy(dest=_U8P(unsafe_from_address=dst + j * width),
-                          src=_U8P(unsafe_from_address=src + rp[j] * width), count=width)
+            if cm:
+                for c in range(cols):  # small-loop(one row's elements, Fortran order)
+                    unsafe_memcpy(dest=_U8P(unsafe_from_address=dst + j * width + c * item),
+                                  src=_U8P(unsafe_from_address=src + c * column + rp[j] * item), count=item)
+            else:
+                unsafe_memcpy(dest=_U8P(unsafe_from_address=dst + j * width),
+                              src=_U8P(unsafe_from_address=src + rp[j] * width), count=width)
 
     host_parallelize(body, units)
     _ = len(rows)
