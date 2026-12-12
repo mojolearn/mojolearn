@@ -31,6 +31,11 @@ from core.archive_member_common import (
     archive_block_of, archive_mode_of_plan, archive_value_int, archive_value_float, archive_value_text,
     archive_i64_vector, archive_enum_table, archive_value_none,
 )
+from core.archive_member_common import archive_classes_member, archive_load_classes  # w2-core-b: TEXT labels
+from core.native_archive_fields import native_archive_field_index
+
+#: w2-core-b: the class names of a k-NN classifier fitted on TEXT labels (a list of str beside the codes' table)
+comptime _KNN_CLASS_NAMES = "class_names"
 
 
 def _no_tables() -> List[List[String]]:
@@ -140,8 +145,14 @@ def archive_save_knn(plan: MemberPlan, record: MemberSchemaRecord, state: Int, k
                         declared[o] = Int(words[o])
             elif len(record.fitted_shape) == 3:
                 declared[0] = record.fitted_shape[2]
+        # w2-core-b (w2-adapters-b item 2; rust the_abi_6 "KNeighborsClassifier: text labels: save"): a ONE-output fit on
+        # TEXT labels saves its targets as the class codes, its table the codes present (every class of a labelled fit
+        # is present), and the class names beside them ("class_names", a list of str: the shared
+        # core/archive_member_common.mojo `archive_classes_member`, the GP / SVM / linear / GBDT files' class table),
+        # which the load restores as the text labels. A several-output text fit keeps the refusal. One compare per save
+        var text_fit = outputs == 1 and len(record.labels) > 0 and record.labels[0].is_text()
         for o in range(outputs):  # driver-loop: over the classifier's outputs
-            var labels = _saved_labels(record, o if per_output else 0)
+            var labels = List[Int]() if text_fit else _saved_labels(record, o if per_output else 0)
             var top = 0
             for i in range(n):  # small-loop(the n targets of one output, once per save)
                 top = max(top, Int(codes[o * targets.stride + i]))
@@ -164,6 +175,9 @@ def archive_save_knn(plan: MemberPlan, record: MemberSchemaRecord, state: Int, k
                     count += 1
             counts.append(count)
         admitted.append(archive_i64_vector(String("class_counts"), counts))
+        if text_fit:
+            # (name order: "class_counts" < "class_names" < "classes")
+            admitted.append(archive_classes_member(plan, record, state, String(_KNN_CLASS_NAMES)))
         admitted.append(archive_i64_vector(String("classes"), classes))
         admitted.append(archive_view_member(String("index"), points, [n, nf]))
         admitted.append(archive_string(String("metric"), _text(record, String("metric"), String(""))))
@@ -239,7 +253,16 @@ def archive_load_knn(members: List[NativeArchiveDecoded], kind: Int) raises -> A
         codes.append(low)
     load.block(ArchiveBlock(MEMBER_BLOCK_FAMILY + 1, 1, n, MEMBER_I32, _i32_bytes(codes)))
     load.classes = count
-    load.labels_i64(labels)
+    var names_at = native_archive_field_index(members, String(_KNN_CLASS_NAMES))
+    if names_at >= 0:
+        # w2-core-b: a fit on TEXT labels (its saved targets the codes 0 .. count-1): the class names restored as the
+        # text labels (the shared `archive_load_classes`, which refuses a table of another form or a short one)
+        archive_load_classes(load, members[names_at])
+        if load.labels_count != count:
+            raise Error("ValueError: mojolearn: the model bytes hold " + String(load.labels_count)
+                + " KNeighborsClassifier class names for " + String(count) + " saved classes")
+    else:
+        load.labels_i64(labels)
     load.fitted_shape(nf, 1, count)
     return load^
 
