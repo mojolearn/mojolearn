@@ -1417,6 +1417,18 @@ f = struct('dtype', class(v), 'shape', size(v), 'values', zeros(0, 1), 'texts', 
 if iscell(v) && ~isempty(v) && all(cellfun(@(e) iscell(e) && numel(e) == 1, v(:)))
     v = cellfun(@(e) e{1}, v, 'UniformOutput', false);
 end
+% (wave 23, box job cpc1-0095: a "container_rows" attribute, GaussianProcessRegressor's optimizer_runs_ of one
+% (iterations, evaluations, stop, log marginal likelihood) tuple per run, is a cell of rows, each a cell of numbers or a
+% numeric vector of one width; its elements are its rows, r x w, as the C runner reads the field: p3gp failed 0 elements
+% against 4. Items keep the class they share, else double)
+if iscell(v) && ~isempty(v) && all(cellfun(@mc_is_number_row, v(:))) && ...
+        numel(unique(cellfun(@numel, v(:)))) == 1
+    rows = cellfun(@mc_number_row, v(:), 'UniformOutput', false);
+    if numel(unique(cellfun(@class, rows, 'UniformOutput', false))) > 1
+        rows = cellfun(@double, rows, 'UniformOutput', false);
+    end
+    v = vertcat(rows{:});
+end
 % (version 2 `from` / `states`: a session tensor is its id, an int64, as the core answers it)
 if isa(v, 'mojolearn.Tensor')
     v = reshape(int64(arrayfun(@(t) t.Id, v)), [], 1);
@@ -1458,6 +1470,27 @@ elseif isnumeric(v) || islogical(v)
     end
     f.stored = x;  % (version 2 `bits`: the elements row-major in their own class, a complex one's parts)
     f.values = double(x);
+end
+end
+
+function tf = mc_is_number_row(e)
+% one row of a "container_rows" answer: a cell of number scalars (a tuple, as the gateway answers it) or a numeric vector
+% of more than one element (a cell of number scalars alone is a list, read below as its numbers)
+num = @(i) (isnumeric(i) || islogical(i)) && isscalar(i) && ~issparse(i);
+tf = (iscell(e) && ~isempty(e) && all(cellfun(num, e(:)))) || ...
+     ((isnumeric(e) || islogical(e)) && isvector(e) && ~isscalar(e) && ~issparse(e));
+end
+
+function r = mc_number_row(e)
+% that row as a 1 x w numeric row, in the class its items share (double when they differ)
+if iscell(e)
+    if numel(unique(cellfun(@class, e(:), 'UniformOutput', false))) == 1
+        r = reshape([e{:}], 1, []);
+    else
+        r = reshape(cellfun(@double, e(:)), 1, []);
+    end
+else
+    r = reshape(e, 1, []);
 end
 end
 
