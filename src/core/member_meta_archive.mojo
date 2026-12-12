@@ -408,9 +408,7 @@ def _open_file(mut w: _Writer, tag: String, version: Int) -> Int:
 def _close_file(mut w: _Writer, total_at: Int) -> List[UInt8]:
     """The file's length written into its length word (at `total_at`) and the bytes moved out of the writer, not copied
     (the writer stays destructible)."""
-    var total = UInt64(len(w.bytes))
-    for k in range(8):  # small-loop(the 8 bytes of the length word)
-        w.bytes[total_at + k] = ((total >> UInt64(8 * k)) & UInt64(255)).cast[DType.uint8]()
+    w.patch(total_at, UInt64(len(w.bytes)))
     var bytes = List[UInt8]()
     swap(bytes, w.bytes)
     return bytes^
@@ -777,9 +775,13 @@ struct _Writer(Movable):
         return at
 
     def close(mut self, at: Int):
-        var length = UInt64(len(self.bytes) - at - 8)
+        self.patch(at, UInt64(len(self.bytes) - at - 8))
+
+    def patch(mut self, at: Int, value: UInt64):
+        """The little-endian word at `at` (written 0 by `open` / `_open_file`) set to `value` (core-owed-d: the one
+        patch of a CHILD's length and a file's total length)."""
         for k in range(8):  # small-loop(the 8 bytes of the length word)
-            self.bytes[at + k] = ((length >> UInt64(8 * k)) & UInt64(255)).cast[DType.uint8]()
+            self.bytes[at + k] = ((value >> UInt64(8 * k)) & UInt64(255)).cast[DType.uint8]()
 
 
 # ------------------------------------------------------------------ the reader
