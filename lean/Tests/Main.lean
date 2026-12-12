@@ -2206,6 +2206,14 @@ def xCall (cs : J) (skipKey : String) : IO (Except String (Array (String × Opti
     | .ok nd => arrays := arrays.push ((a.get "key").text, some nd)
   return .ok (arrays, kw)
 
+/-- The functions whose stated refusal no values reach (no succeeding case, no verify values without a made state, no
+refused case in the same words), as cpp/tests/conformance.cpp `kRefusalsLeftOk`: tokenizer_for and diffusion_pseudotime
+(their verify values make an estimator state), read_pairs, verify_compare, verify_challenge and exporters.onnx.write
+(they read or write files), single_cell_plan (no case). Any other LEFT one fails. -/
+def refusalsLeftOK : Array String := #["lm_corpus.tokenizer_for", "manifold.diffusion_pseudotime",
+  "adapters.medimage.read_pairs", "verify_compare", "verify_challenge", "exporters.onnx.write",
+  "adapters.single_cell.single_cell_plan"]
+
 /-- The call must refuse in exactly `want` (the core's words). -/
 def xRefused (path : String) (arrays : Array (String × Option NDArray)) (kw : Kwargs) (want what : String) :
     IO Unit := do
@@ -2321,22 +2329,52 @@ def replayFunction (t : IO.Ref Tally) (r : J) : IO Unit := do
     | .ok _ => good := good.push cs
   let refused : J → Bool := fun cs => !(cs.get "refusal").text.isEmpty
   runOne t s!"function {path}" do
-    -- the unknown keyword and the stated refusal, on the first succeeding case's values (none: no values)
-    let base? := good.find? fun cs => !refused cs
-    if base?.isSome || cases.isEmpty then
+    -- the unknown keyword and the stated refusal, on the first succeeding case's values; with none, a refused case of
+    -- the stated refusal's very words (its values reach that check), else the record's verify values (no state made,
+    -- no array), else no values, and a function that requires arrays is not replayed (cpp/tests/conformance.cpp's
+    -- rule; was no values at once: "stated refusal refused with <fn>() missing N required positional arguments")
+    let st := r.get "refusal"
+    let statedText := (st.get "text").text
+    let verify := r.get "verify"
+    let verifyBase : Option J := match verify with
+      | .obj _ =>
+        if (verify.get "makes").isNull && (verify.get "arrays").items.isEmpty && !(verify.get "values").items.isEmpty
+        then some verify else Option.none
+      | _ => Option.none
+    let base? := (good.find? fun cs => !refused cs)
+      <|> (if statedText.isEmpty then Option.none else good.find? fun cs => (cs.get "refusal").text == statedText)
+      <|> verifyBase
+    let required ← if base?.isSome then pure 0 else Runtime.functionRequiredArrays path
+    if required == 0 then
       let base := base?.getD J.null
       let .ok (arrays, kw) ← xCall base "" | throw (IO.userError s!"{path}: its first case's values")
       xRefused path arrays (kw.push ("bogus", .bool true)) (r.get "unknown_keyword").text s!"{path} unknown keyword"
-      let st := r.get "refusal"
       if let .obj _ := st then
         let param := (st.get "param").text
         let call ← xCall base param
         match call, xStated (st.get "kind").text (st.get "value") with
         | .ok (arrays, kw), some value =>
-          xRefused path arrays (kw.push (param, value)) (st.get "text").text s!"{path} stated refusal"
+          if base?.isSome then
+            xRefused path arrays (kw.push (param, value)) statedText s!"{path} stated refusal"
+          else
+            -- no values reach the other arguments: a function requiring some is refused for them first (the core's
+            -- order: keys, then missing, then each param), one this column does not run answers its column refusal
+            -- first: that stated refusal is LEFT in the core's words, failed unless listed (refusalsLeftOK)
+            match ← (Runtime.function Runtime.noSlot path arrays (kw.push (param, value))).toBaseIO with
+            | .ok _ => throw (IO.userError s!"function conformance: {path} stated refusal was not refused (expected: {statedText})")
+            | .error e =>
+              let got := toString e
+              let missing := mcHas got "() missing " && mcHas got " required "
+              let otherColumn := mcHas got "has no kernel on this library's column"
+              if (missing || otherColumn) && got != statedText then
+                IO.println s!"LEFT: {path}: its stated refusal needs values no succeeding case gives ({got})"
+                unless otherColumn || refusalsLeftOK.contains path do
+                  throw (IO.userError s!"function conformance: {path}: its stated refusal was LEFT, and it is not one of the functions stated to have no values that reach it (refusalsLeftOK)")
+              else unless got == statedText do
+                throw (IO.userError s!"function conformance: {path} stated refusal refused with {repr got}, expected {repr statedText}")
         | _, _ => IO.println s!"SKIP function {path}: LEFT: its stated refusal's value"
     else
-      IO.println s!"function conformance: {path} has no succeeding case: the unknown keyword and the stated refusal are not replayed"
+      IO.println s!"function conformance: {path} takes {required} arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed"
     let twice := match r.get "twice" with
       | .bool b => b
       | _ => true

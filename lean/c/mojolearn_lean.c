@@ -124,7 +124,7 @@ _Static_assert(sizeof(mojolearn_strided) == MOJOLEARN_STRIDED_WORDS * 8, "mojole
     X(estimator_get_param_items) X(estimator_get_param_sizes) X(estimator_param_names) X(estimator_clone)           \
     X(estimator_class) X(estimator_notice)                                                                           \
     X(state_save) X(state_load) X(model_save) X(model_load_as) X(model_format) X(function_find) X(function_describe) \
-    X(function_output) X(function_call_form) X(function_call) X(result_get) X(result_shape)                         \
+    X(function_output) X(function_array) X(function_call_form) X(function_call) X(result_get) X(result_shape)       \
     X(result_notice) X(result_free) X(verify_run) X(verify_coverage)                                                 \
     X(estimator_get_param_times) X(member_list_counts)                                                               \
     X(estimator_get_param_tree) X(estimator_set_attribute) X(estimator_new_framework)                               \
@@ -4293,6 +4293,26 @@ LEAN_EXPORT lean_obj_res ml_lean_model_format(b_lean_obj_arg bytes, lean_obj_arg
     lean_object *out = lean_mk_string(buf);
     free(buf);
     return lean_io_result_mk_ok(out);
+}
+
+/* A function's required arrays (Runtime.functionRequiredArrays): the count of its arrays the core does not mark
+ * optional (mojolearn_function_array), for the runners, as cpp/tests/conformance.cpp `required_arrays` */
+LEAN_EXPORT lean_obj_res ml_lean_function_required_arrays(b_lean_obj_arg path, lean_obj_arg world) {
+    (void)world;
+    ML_ENSURE();
+    int64_t id = 0, n_params = 0, n_arrays = 0, n_outputs = 0, devices = 0, modes = 0, flags = 0, n = 0;
+    int64_t rc = ml_function_find(lean_string_cstr(path), &id);
+    if (rc != 0) return ml_io_error_text(ml_core_text("mojolearn_function_find", rc));
+    rc = ml_function_describe(id, &n_params, &n_arrays, &n_outputs, &devices, &modes, &flags);
+    if (rc != 0) return ml_io_error_text(ml_core_text("mojolearn_function_describe", rc));
+    char name[1024];
+    for (int64_t k = 0; k < n_arrays; k++) {  /* small-loop(the function's few arrays) */
+        int64_t dtypes = 0, rank = 0, optional = 0;
+        rc = ml_function_array(id, k, name, (int64_t)sizeof name, &dtypes, &rank, &optional);
+        if (rc != 0) return ml_io_error_text(ml_core_text("mojolearn_function_array", rc));
+        if (optional == 0) n++;
+    }
+    return lean_io_result_mk_ok(lean_box((size_t)n));
 }
 
 /* lane forms-c: one built table piece's words appended to `a` (Runtime.lean `tableWords` documents the layout) */
