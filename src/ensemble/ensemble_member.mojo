@@ -6440,7 +6440,19 @@ def _prove_nested_finite(slot: _SlotPtr, call: _CallPtr) raises:
     kind does not test its own rows (no MEMBER_CAN_TEST_ROWS) has X (under MEMBER_X_UNTESTED), then a
     float y (under MEMBER_Y_UNTESTED), proved by ONE host scan each (SIMD tasks across the cores); a member that tests its rows
     refuses them in its own fit, so when every member tests nothing is scanned. A non-finite block raises
-    `META_NONFINITE` with that member's index. Runs before any state is released or fitted."""
+    `META_NONFINITE` with that member's index. Runs before any state is released or fitted.
+    THE SEARCH KIND (and the CV tools' carrier search; lane w4-core-owed, parity_a refusals row 4): not every unit reads
+    a non-finite row, so a search is not refused whole: X found non-finite (one host scan) gives the RUN check_array's
+    words (`x_refusal`, the old door's `meta_plan_search_x_refusal` words of the C path, which hands X untested), and
+    the RUN fails only the units whose train rows hold one (core/msel_search_run.mojo `MselSearchPlan.x_refusal`);
+    error_score='raise' raises them. Before, the C path handed no words and the fold fits ran on the NaN rows."""
+    if _search_kind(slot[].kind):
+        var sx = call[].x
+        if ((call[].flags & MEMBER_X_UNTESTED) != 0 and slot[].x_refusal.byte_length() == 0 and sx.dense_host(MEMBER_F32)
+                and not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=sx.data),
+                                            sx.rows * sx.cols)):
+            slot[].x_refusal = String("ValueError: Input X contains NaN or infinity")
+        return
     var masks = _nested_tester_masks(slot)
     var first = -1
     for u in range(len(masks)):  # driver-loop: over the nested members (one mask test each)
