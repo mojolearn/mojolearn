@@ -644,6 +644,13 @@ struct ArchiveLoad(Movable):
         self.keys.append(name.copy())
         self.values.append(value^)
 
+    def holds(self, name: String) -> Bool:
+        """The loader already named `name` (a scan of the few saved keys, once per load)."""
+        for key in self.keys:  # small-loop(the saved hyperparameter names, once per load)
+            if key == name:
+                return True
+        return False
+
     def block(mut self, var item: ArchiveBlock):
         self.blocks.append(item^)
 
@@ -909,10 +916,12 @@ def archive_load_state(var load: ArchiveLoad, device: Int) raises -> MemberNamed
             raise Error("ValueError: mojolearn core C API: " + load.estimator + " takes no device; load it with "
                 + "MOJOLEARN_DEVICE_DEFAULT")
         load.put("device", archive_value_text(String("gpu") if device == ARCHIVE_DEVICE_GPU else String("cpu")))
-    if load.mode >= 0 and _schema_has_param(index, "numeric_mode"):
+    if load.mode >= 0 and _schema_has_param(index, "numeric_mode") and not load.holds("numeric_mode"):
         # the saved mode is the loaded state's numeric_mode, both modes (was 'fast' only: an identical file loaded
         # with numeric_mode None, so GradientBoosting(numeric_mode='identical') came back as None; box run 0090,
-        # parity_a tail2 row 2)
+        # parity_a tail2 row 2). Once only: a loader that names the mode itself (HostGBDT.from_file, the file's text
+        # or None) keeps it; a second value was refused at the construction ("got multiple values for keyword
+        # argument 'numeric_mode'", box job cpc1-0095, verify lane identity.cover2.host-gbdt.from-file)
         load.put("numeric_mode", archive_value_text(String("fast") if load.mode == 0 else String("identical")))
     var spec_handle = 0
     if load.spec_index >= 0:
