@@ -29,7 +29,8 @@ def test_every_module_has_sources_and_the_files_exist():
     for lane, mods in S.MODULES.items():
         assert mods and all(m in S.SOURCES for m in mods), lane
         for rel in S.module_files(lane):
-            assert os.path.isfile(os.path.join(bb.REPO, rel)), rel
+            # import-root-relative, as modules_source_sha256 reads them (src/, 2026-12-09)
+            assert os.path.isfile(os.path.join(bb.REPO, "src", rel)), rel
 
 
 @pytest.mark.parametrize("vendor", ["apple", "nvidia", "amd"])
