@@ -3972,8 +3972,12 @@ func (m *Model) attribute(name string) (Array, error) {
 			return nil, err
 		}
 		ptr = dv.ptr
-		if dt <= C.MOJOLEARN_DTYPE_I64 {
-			want = dt // the presented dtype (the core converts once: classes_ in the labels' dtype)
+		if dt <= C.MOJOLEARN_DTYPE_I64 || dt != sdt {
+			// the presented dtype (the core converts once: classes_ in the labels' dtype). A presented dtype other
+			// than the stored one (classes_ of a fit on bool labels: presented BOOL, stored int64) is asked by name
+			// too, as python_capi's _read_present does (was -1, the stored 8-byte words into a 1-byte-element dst:
+			// "the attribute needs 16 bytes, dst holds 2", conv_c.fn275_fit_forest_*_bool_labels)
+			want = dt
 		}
 	}
 	if ptr != nil {
