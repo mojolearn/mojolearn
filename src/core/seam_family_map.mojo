@@ -59,7 +59,8 @@ def seam_admit_module(family: Int) -> Int:
         return ADMIT_AT_LINEAR
     if family == MEMBER_FAMILY_PREP or family == MEMBER_FAMILY_SELECT:
         return ADMIT_AT_PREPSEL
-    if family == MEMBER_FAMILY_KERNEL_SVM or family == MEMBER_FAMILY_KERNEL_RIDGE:
+    if (family == MEMBER_FAMILY_KERNEL_SVM or family == MEMBER_FAMILY_KERNEL_RIDGE
+            or family == MEMBER_FAMILY_KERNEL_APPROX):  # lane w6-core: KernelApprox's ignored y (its unit: kernel)
         return ADMIT_AT_KERNEL
     if family == MEMBER_FAMILY_NAIVE_BAYES or family == MEMBER_FAMILY_DISCRIMINANT:
         return ADMIT_AT_PROB

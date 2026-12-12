@@ -1156,7 +1156,7 @@
       "kind": 6,
       "role": "transformer",
       "doc": "Approximate nearest-neighbor index with inverted lists (IVF-Flat).",
-      "signature": ["n_lists", "n_probes", "n_neighbors", "kmeans_n_iters", "metric", "random_state", "*", "device"],
+      "signature": ["n_lists", "n_probes", "n_neighbors", "kmeans_n_iters", "metric", "random_state", "*", "numeric_mode", "device"],
       "words": 8,
       "fixed": {"0": 6.0, "6": -1.0},
       "conformance_construct": {"n_lists": 2, "n_probes": 1},
@@ -1267,6 +1267,7 @@
           "value": "int",
           "doc": "Neighbors returned per query."
         },
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode for this index; None uses the library's.", "note": "lane w6-core (nf-pb left, parity_b_models2 test_ivf_extend_*): accepted as every estimator's numeric_mode"},
         {
           "name": "device",
           "type": "device",

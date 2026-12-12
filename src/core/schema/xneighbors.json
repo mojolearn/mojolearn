@@ -200,7 +200,7 @@
       "kind": 2,
       "role": "outlier_detector",
       "doc": "Unsupervised outlier detection with a one-class support vector machine.",
-      "signature": ["*", "kernel", "degree", "gamma", "coef0", "tol", "nu", "shrinking", "cache_size", "verbose", "max_iter", "numeric_mode"],
+      "signature": ["*", "kernel", "degree", "gamma", "coef0", "tol", "nu", "shrinking", "cache_size", "verbose", "max_iter", "numeric_mode", "device"],
       "words": 14,
       "fixed": {"0": 2.0},
       "params": [
@@ -303,7 +303,8 @@
           "stage": "fit",
           "value": "str|None",
           "doc": "Numeric mode for this estimator."
-        }
+        },
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the estimator fits and predicts: None uses this installation's device.", "note": "lane w6-core (nf-pb left, parity_b_meta test_meta_device_*): the old class's device keyword"}
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "self"},

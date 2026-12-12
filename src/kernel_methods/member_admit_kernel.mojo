@@ -7,8 +7,9 @@ Lane split-wiring (2026-12-09): the NaiveBayes / Discriminant branches (empty X,
 moved unchanged to naive_bayes/member_admit_prob.mojo, the module of the prob unit that holds those families since
 round 3; with them went `kernel_admit_shape` (its only rule was theirs: KernelSvm / KernelRidge have no X-shape rule of
 their own, the caller asks none) and this module's SEAM_ADMIT_SHAPE answer."""
-from core.member_abi import MemberMatrix
-from core.member_families import MEMBER_FAMILY_KERNEL_SVM, MEMBER_FAMILY_KERNEL_RIDGE
+from core.member_abi import MemberMatrix, MEMBER_OP_FIT
+from core.member_families import MEMBER_FAMILY_KERNEL_SVM, MEMBER_FAMILY_KERNEL_RIDGE, MEMBER_FAMILY_KERNEL_APPROX
+from core.ignored_y_admit import ignored_y_check  # lane w6-core: Nystroem / RBFSampler's ignored y
 from kernel_methods.kernel_family_admit import (
     kernel_family_host_admit_x, kernel_family_admit_weights, kernel_svm_fp_admit_shape, kernel_svm_fp_admit_fit,
 )
@@ -28,6 +29,13 @@ def kernel_admit_value(family: Int, kind: Int, kind_mask: Int, operation: Int, x
         # `x_deferred` passed on: a fingerprint fit (audit-p3-m-svm SN2') skips X's float32 scan; a KernelSvm FIT is
         # never deferred otherwise (`member_host_x_deferred` answers False for it)
         kernel_family_host_admit_x(family, kind, operation, x, y, classes, est, x_deferred)
+        return
+    if family == MEMBER_FAMILY_KERNEL_APPROX:
+        # lane w6-core (nf-pb left, parity_b_neighbors test_kernel_features_check_ignored_y): Nystroem / RBFSampler's
+        # fit(X, y) and fit_transform(X, y) check the y scikit-learn ignores, as the old package did, with the manifold
+        # kinds' one body (core/ignored_y_admit.mojo); a fit without y pays two compares
+        if operation == MEMBER_OP_FIT and y.supplied():
+            ignored_y_check(x.rows, y, est)
 
 
 def kernel_admit_weights(family: Int, kind: Int, weights: MemberMatrix, rows: Int) raises:

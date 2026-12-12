@@ -83,9 +83,9 @@
         }
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:batch[n,c]?"], "output": "self", "note": "lane w6-core (nf-pb left): y is ignored, as scikit-learn ignores it, but checked as the old package checked it (core/ignored_y_admit.mojo, from kernel_methods/member_admit_kernel.mojo); the member never reads it"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,q]"},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,q]"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:batch[n,c]?"], "output": "F32[n,q]", "note": "lane w6-core: the ignored y as fit's"},
         {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "components_", "axis": 0}, "note": "decision (a) (M-SVM SN5, wired by W1C-GEN): `nystroem<i>` for i below components_.shape[0] (old mojolearn.kernel_methods, old door feature_names_pack NAMES_PREFIXED)", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
       "attributes": [
@@ -150,9 +150,9 @@
         }
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:batch[n,c]?"], "output": "self", "note": "lane w6-core (nf-pb left): y is ignored, as scikit-learn ignores it, but checked as the old package checked it (core/ignored_y_admit.mojo, from kernel_methods/member_admit_kernel.mojo); the member never reads it"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,q]"},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,q]"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:batch[n,c]?"], "output": "F32[n,q]", "note": "lane w6-core: the ignored y as fit's"},
         {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "random_offset_", "axis": 0}, "note": "decision (a) (M-SVM SN5, wired by W1C-GEN): `rbfsampler<i>` for i below random_offset_.shape[0] (old mojolearn.kernel_methods, old door feature_names_pack NAMES_PREFIXED)", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
       "attributes": [
