@@ -189,13 +189,21 @@ def host_chunk_partials(values: List[Float32], n: Int) -> List[Float32]:
                 slab[t] = ftz(values[(i + 1) % n]) if i < n else Float32(0.0)
             else:
                 slab[t] = ftz(values[i]) if i < n else Float32(0.0)
-        var step = PINNED_SUM_W // 2
-        while step > 0:
-            for t in range(step):
-                slab[t] = ftz(slab[t] + slab[t + step])
-            step //= 2
-        partials.append(slab[0])
+        partials.append(_halving_tree(slab))
     return partials^
+
+
+@always_inline
+def _halving_tree(mut slab: List[Float32]) -> Float32:
+    """`virtual_block_sum`'s halving tree over one filled `PINNED_SUM_W`
+    slab, `slab[t] = ftz(slab[t] + slab[t + step])`; returns `slab[0]`.
+    The one body of `host_chunk_partials` and `host_mc_partials`."""
+    var step = PINNED_SUM_W // 2
+    while step > 0:
+        for t in range(step):
+            slab[t] = ftz(slab[t] + slab[t + step])
+        step //= 2
+    return slab[0]
 
 
 def host_kernel_fold(values: List[Float32], n: Int) -> Float32:
@@ -1006,21 +1014,46 @@ def host_mc_partials[
     lower: List[Float32], span: List[Float32], key: UInt64, i_first: Int, n_samples: Int
 ) -> List[Float32]:
     """`monte_carlo_chunk_kernel[f_id]`'s `partials`: `mc_integrand` at
-    samples `[c*256, (c+1)*256)`, one tree per chunk."""
-    var vals = List[Float32](capacity=n_samples)
-    for i in range(n_samples):
-        comptime if f_id == MC_F_CONST:
-            vals.append(Float32(1.0))
-        else:
-            var x0 = draw_uniform_in(key, i_first + i, 0, lower[0], span[0])
-            var x1 = draw_uniform_in(key, i_first + i, 1, lower[1], span[1])
-            comptime if f_id == MC_F_SUM:
-                vals.append(ftz(x0 + x1))
-            else:
-                vals.append(ftz(identical_mul(x0, x1)))
-    var partials = host_chunk_partials(vals, n_samples)
-    for c in range(len(partials)):
-        partials[c] = ftz(partials[c])
+    samples `[c*256, (c+1)*256)`, one tree per chunk. Each chunk owns one
+    output slot and its tree is fixed by `n_samples` alone, so the chunks
+    run as host tasks (`host_parallelize`) and the task count moves no bit;
+    the caller folds the partials in ascending chunk order, the device's
+    order. No sample list is materialised: each chunk draws its own 256."""
+    var n_chunks = chunk_count(n_samples)
+    var partials = List[Float32](length=n_chunks, fill=Float32(0.0))
+    var pp = partials.unsafe_ptr()
+    var tasks = host_predict_task_count(n_chunks)
+    var chunk = host_predict_chunk(n_chunks, tasks)
+
+    def _chunks(w: Int) {imm lower, imm span, imm key, imm i_first, imm n_samples, imm n_chunks, imm pp, imm chunk}:
+        var slab = List[Float32](length=PINNED_SUM_W, fill=Float32(0.0))
+        var lo = w * chunk
+        var hi = min(lo + chunk, n_chunks)
+        for c in range(lo, hi):
+            for t in range(PINNED_SUM_W):
+                var i = c * PINNED_SUM_W + t
+                if i >= n_samples:
+                    slab[t] = Float32(0.0)
+                    continue
+                comptime if RESAMPLE_HOST_SABOTAGE:
+                    # THE SABOTAGE ARM: chunk boundaries shifted by one value
+                    # (host_chunk_partials' arm over the sample sequence).
+                    i = (i + 1) % n_samples
+                comptime if f_id == MC_F_CONST:
+                    slab[t] = Float32(1.0)
+                else:
+                    var x0 = draw_uniform_in(key, i_first + i, 0, lower[0], span[0])
+                    var x1 = draw_uniform_in(key, i_first + i, 1, lower[1], span[1])
+                    comptime if f_id == MC_F_SUM:
+                        slab[t] = ftz(x0 + x1)
+                    else:
+                        slab[t] = ftz(identical_mul(x0, x1))
+            pp.unsafe_store(c, ftz(_halving_tree(slab)))
+
+    if tasks == 1:
+        _chunks(0)
+    else:
+        host_parallelize(_chunks, tasks)
     return partials^
 
 
@@ -1144,9 +1177,21 @@ def host_resample_indices(n: Int, count: Int, replace: Bool, seed: UInt64) raise
         seed, RESAMPLE_KIND_UTILS_REPLACE if replace else RESAMPLE_KIND_UTILS_PERMUTE
     )
     if replace:
-        var out = List[Int32](capacity=count)
-        for i in range(count):
-            out.append(draw_row_index(key, 0, i, Int32(n)))
+        # each draw a pure function of (key, i): its own slot, so the draws run as host tasks (lane core-owed-e; was
+        # one serial loop over `count`) and the task count moves no bit
+        var out = List[Int32](length=count, fill=Int32(0))
+        var dp = out.unsafe_ptr()
+        var rt = host_predict_task_count(count)
+        var rc = host_predict_chunk(count, rt)
+
+        def _rows(c: Int) {imm dp, imm key, imm rc, imm count, imm n}:
+            for i in range(c * rc, min((c + 1) * rc, count)):
+                dp.unsafe_store(i, draw_row_index(key, 0, i, Int32(n)))
+
+        if rt == 1:
+            _rows(0)
+        else:
+            host_parallelize(_rows, rt)
         return out^
     var kl = List[UInt64](length=n, fill=UInt64(0))
     var kp = MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=Int(kl.unsafe_ptr()))

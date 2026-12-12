@@ -85,17 +85,20 @@ def _refusal_of(packed: List[UInt8], n: Int) -> String:
     return String("")
 
 
+def _mixed(mut packed: List[UInt8], type_name: String):
+    """One non-str value as the C header packs it (MOJOLEARN_TEXT_MIXED): 0xFE, its type name's bytes, NUL."""
+    packed.append(UInt8(MEMBER_LABELS_TEXT_MIXED))
+    var name = type_name.as_bytes()
+    for k in range(len(name)):  # small-loop(a type name's bytes)
+        packed.append(name[k])
+    packed.append(UInt8(0))
+
+
 def test_text_label_mixed_refused() raises:
     # core-owed-b: a non-str value among text labels (MEMBER_LABELS_TEXT_MIXED, capi MOJOLEARN_TEXT_MIXED): 0xFE, its
     # type name, NUL; refused naming that type, before any missing label after it; with no name, the generic words
     var packed = _packed(["a"])
-    packed.append(UInt8(MEMBER_LABELS_TEXT_MIXED))
-    var type_name = String("int")
-    var name = type_name.as_bytes()
-    for k in range(len(name)):  # small-loop(three bytes)
-        packed.append(name[k])
-    _ = type_name.byte_length()
-    packed.append(UInt8(0))
+    _mixed(packed, String("int"))
     packed.append(UInt8(MEMBER_LABELS_TEXT_NA))
     packed.append(UInt8(0))
     var said = _refusal_of(packed, 3)
@@ -109,6 +112,20 @@ def test_text_label_mixed_refused() raises:
     _ = len(bare)
     require(said_bare.startswith("TypeError: text labels hold a value that is not a str"),
             "a non-str label with no type name refused in the generic words, got: " + said_bare)
+
+
+def test_text_labels_no_str_refused() raises:
+    # core-owed-d / -e: text labels holding NO str (an object array of numbers sent as text values) are refused naming
+    # the distinct types seen, in first-seen order, never 'str' (was "'int' and 'str'")
+    var packed = List[UInt8]()
+    _mixed(packed, String("int"))
+    _mixed(packed, String("float"))
+    _mixed(packed, String("int"))
+    var said = _refusal_of(packed, 3)
+    _ = len(packed)
+    require(said == "TypeError: text labels hold no str: every value is 'int', 'float' (labels are all str, or all "
+            + "numbers given as a numeric array)", "labels with no str refused naming the types seen, got: " + said)
+    require(said.find("'str'") < 0, "no 'str' named when no label is a str, got: " + said)
 
 
 def main() raises:

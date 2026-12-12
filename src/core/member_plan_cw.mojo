@@ -84,10 +84,17 @@ def member_plan_cw_write(mut plan: MemberPlan, weights: List[Float64], all_one: 
     if plan.cw_form == MEMBER_CW_FORM_OPTION:
         member_plan_cw_option_table(plan.fit_options, plan.cw_word, weights, all_one)
     elif plan.cw_form == MEMBER_CW_FORM_GIVEN:
-        var table = List[Float32](capacity=len(weights))
-        for c in range(len(weights)):  # small-loop(the fit's classes: the float32 words the member reads)
-            table.append(Float32(weights[c]))
-        plan.cw_given = table^
+        plan.cw_given = member_plan_cw_f32(weights)
+
+
+def member_plan_cw_f32(weights: List[Float64]) -> List[Float32]:
+    """A class-weight table as the float32 MEMBER_CW_GIVEN words a float32 reader takes (x_linear, SGD; the float64
+    readers widen them exactly): one rounding a weight. The one narrowing of a nested plan's table and of a
+    standalone fit's (core/member_host_door.mojo `_fit_steps`; lane core-owed-e: were two loops). Once per fit."""
+    var table = List[Float32](capacity=len(weights))
+    for c in range(len(weights)):  # small-loop(the fit's classes)
+        table.append(Float32(weights[c]))
+    return table^
 
 
 def member_plan_cw_dict(plan: MemberPlan) -> Bool:

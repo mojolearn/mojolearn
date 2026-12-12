@@ -1234,7 +1234,7 @@ struct MemberPlan(Copyable, Movable):
     #   call_options  its call-stage option words (spec C22: MEMBER_FIT_OPTIONS on a non-fit call), handed to every
     #                 nested predict / transform / score / decision call (`member_call_options`)
     #   cw_given      the float32 class-weight table of a class_weight dict whose member reads it as MEMBER_CW_GIVEN
-    #                 (the x_linear classifiers), built over the labels the META's fit hands the nested estimator
+    #                 (core/member_class_weight.mojo `member_cw_given_family`), built over the labels the META's fit hands the nested estimator
     #                 (ensemble/ensemble_member.mojo `meta_state_nested_cw`), lent at every nested fit
     #   lent / lent_rows / lent_cols / lent_slot
     #                 its LENT ARRAY words (the record's aux: MEMBER_SEEDS_LENT), one dense float32 host view: the

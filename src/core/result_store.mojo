@@ -274,8 +274,8 @@ struct ResultArray(Copyable, Movable):
     var data: List[UInt8]
     var shape: List[Int]
     # parity-api (2026-12-09): a rank-2 field of ZERO columns (rows x 0, scikit-learn's (n, 0): core/member_abi.mojo
-    # MEMBER_COLS_ZERO_WIDTH); `cols` 0 alone is a vector of `rows`, so the mark tells them apart. False for every field
-    # but one made by `result_zero_width`
+    # MEMBER_COLS_ZERO_WIDTH). Readers ask `is_zero_width()` (the mark, or rank >= 2 with `cols` 0: a vector is rank 1),
+    # so an unmarked (B, 0) field of any producer holds no element (lane core-owed-e)
     var zero_width: Bool
 
     def __init__(out self, var name: String, dtype: Int, rank: Int, rows: Int, cols: Int, var data: List[UInt8]):
@@ -288,11 +288,19 @@ struct ResultArray(Copyable, Movable):
         self.shape = List[Int]()
         self.zero_width = False
 
+    @always_inline
+    def is_zero_width(self) -> Bool:
+        """The field holds NO element by its shape: marked (`zero_width`), or of rank 2 or more with trailing extents
+        that multiply to 0 (`cols` 0). Lane core-owed-e: read from the shape, so a (B, 0) field is never read as a
+        vector of B out of a placeholder whatever producer built it (core-owed-d marked the ones it found; this covers
+        every other `ResultArray(...)` site). Two compares per read."""
+        return self.zero_width or (self.rank >= 2 and self.cols == 0)
+
     def count(self) -> Int:
         """The field's element count (a TEXT field: its value count)."""
         if self.cols > 0:
             return self.rows * self.cols
-        return 0 if self.zero_width else self.rows  # parity-api: a zero-width field holds no element
+        return 0 if self.is_zero_width() else self.rows  # parity-api: a zero-width field holds no element
 
     def byte_count(self) -> Int:
         """The field's bytes as a read copies them: a TEXT field's whole `data` (its NUL-ended values), else its

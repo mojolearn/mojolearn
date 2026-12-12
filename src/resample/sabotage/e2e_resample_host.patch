@@ -2,27 +2,27 @@ diff --git a/resample/host/resample_host.mojo b/resample/host/resample_host.mojo
 index ad4d76ca73..75c84a749f 100644
 --- a/resample/host/resample_host.mojo
 +++ b/resample/host/resample_host.mojo
-@@ -194,7 +194,10 @@ def host_chunk_partials(values: List[Float32], n: Int) -> List[Float32]:
-             for t in range(step):
-                 slab[t] = ftz(slab[t] + slab[t + step])
-             step //= 2
--        partials.append(slab[0])
-+        var sab = slab[0]  # SABOTAGE e2e: every nonzero host chunk total one ulp up
-+        if sab != Float32(0.0) and sab == sab:
-+            sab = bitcast[DType.float32](bitcast[DType.uint32](sab) + UInt32(1))
-+        partials.append(sab)
-     return partials^
- 
- 
-@@ -1147,6 +1150,7 @@ def host_resample_indices(n: Int, count: Int, replace: Bool, seed: UInt64) raise
-         var out = List[Int32](capacity=count)
-         for i in range(count):
-             out.append(draw_row_index(key, 0, i, Int32(n)))
+@@ -203,7 +203,10 @@ def _halving_tree(mut slab: List[Float32]) -> Float32:
+         for t in range(step):
+             slab[t] = ftz(slab[t] + slab[t + step])
+         step //= 2
+-    return slab[0]
++    var sab = slab[0]  # SABOTAGE e2e: every nonzero host chunk total one ulp up
++    if sab != Float32(0.0) and sab == sab:
++        sab = bitcast[DType.float32](bitcast[DType.uint32](sab) + UInt32(1))
++    return sab
+
+
+ def host_kernel_fold(values: List[Float32], n: Int) -> Float32:
+@@ -1192,6 +1195,7 @@ def host_resample_indices(n: Int, count: Int, replace: Bool, seed: UInt64) raise
+             _rows(0)
+         else:
+             host_parallelize(_rows, rt)
 +        out[0] = Int32((Int(out[0]) + 1) % n)  # SABOTAGE e2e: the first host index one row on
          return out^
      var kl = List[UInt64](length=n, fill=UInt64(0))
      var kp = MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=Int(kl.unsafe_ptr()))
-@@ -1172,6 +1176,7 @@ def host_resample_indices(n: Int, count: Int, replace: Bool, seed: UInt64) raise
+@@ -1217,6 +1221,7 @@ def host_resample_indices(n: Int, count: Int, replace: Bool, seed: UInt64) raise
      var op = ap if in_a else bp
      for q in range(count):
          out.append(op[q])
