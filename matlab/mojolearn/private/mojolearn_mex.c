@@ -204,6 +204,24 @@ static void ml_release_held(void) {
 
 /* ---- 4. errors ------------------------------------------------------------------------------------------------ */
 
+static mxArray *ml_str(const char *s, size_t n);                    /* below */
+
+/* The one raise of this file: the error `id` with the message `text` exactly as given. GNU Octave's mexErrMsgIdAndTxt
+ * puts "<MEX name>: " before every message (libinterp/corefcn/mex.cc), so the core's refusal would not start with its
+ * class word and no case text would match (wave 2, box job cpc1-0080: 392 MATLAB failures were only that prefix):
+ * under Octave the error is raised by error(struct) through mexCallMATLAB, which keeps the message and the identifier
+ * and leaves the MEX with that error; MATLAB keeps mexErrMsgIdAndTxt, which adds nothing. Once per refusal, no loop. */
+static void ml_throw(const char *id, const char *text) {
+#ifdef ML_OCTAVE
+    static const char *f[] = {"message", "identifier"};
+    mxArray *s = mxCreateStructMatrix(1, 1, 2, f);
+    mxSetField(s, 0, "message", ml_str(text, strlen(text)));
+    mxSetField(s, 0, "identifier", mxCreateString(id));
+    mexCallMATLAB(0, NULL, 1, &s, "error");  /* (does not return: Octave rethrows the callee's error) */
+#endif
+    mexErrMsgIdAndTxt(id, "%s", text);
+}
+
 /* This gateway's own refusal (an argument MATLAB gave in a form no core call takes). */
 static void ml_fail(const char *fmt, ...) {
     char text[1024];
@@ -212,13 +230,12 @@ static void ml_fail(const char *fmt, ...) {
     vsnprintf(text, sizeof text, fmt, ap);
     va_end(ap);
     ml_release_held();
-    mexErrMsgIdAndTxt("mojolearn:adapter", "%s", text);
+    ml_throw("mojolearn:adapter", text);
 }
 
 /* (lane behind-c-b, B8: `ml_error_id`, the class word parsed off the refusal text into "mojolearn:<word>", deleted: the
  * core answers it, the refusal RESULT's "kind" field, mojolearn_core_last_error_result) */
 
-static mxArray *ml_str(const char *s, size_t n);                    /* below */
 static mxArray *ml_call_matlab(mxArray *in[], int nin, const char *name);  /* below */
 
 /* A field name MATLAB takes (a letter, then letters, digits or '_'; at most 63) */
@@ -355,8 +372,9 @@ static void ml_raise_core_freeing(const char *what, int64_t rc, int64_t result) 
     ml_result_release(result);
     ml_release_held();
     if (text == NULL || message == NULL) {
-        mexErrMsgIdAndTxt("mojolearn:Error", "mojolearn core: %s failed (code %lld) with no error text", what,
-                          (long long)rc);
+        char none[256];
+        snprintf(none, sizeof none, "mojolearn core: %s failed (code %lld) with no error text", what, (long long)rc);
+        ml_throw("mojolearn:Error", none);
     }
     char id[80];
     snprintf(id, sizeof id, "mojolearn:%.48s", kind != NULL && kind[0] != '\0' ? kind : "Error");
@@ -365,14 +383,14 @@ static void ml_raise_core_freeing(const char *what, int64_t rc, int64_t result) 
      * unimplemented functions), so +mojolearn/Error.m is MATLAB's alone and is never made here: under Octave a refusal
      * keeps its field lines ("\n@<name>: <value>", core/refusal_fields.mojo) in its message, the values not lost, and
      * is raised with the same identifier: the whole text. */
-    mexErrMsgIdAndTxt(id, "%s", text);
+    ml_throw(id, text);
 #endif
     if (fields != NULL) {
         mxArray *in[3] = {mxCreateString(id), ml_str(message, strlen(message)), fields};
         mxArray *e = ml_call_matlab(in, 3, "mojolearn.Error");
         if (e != NULL) mexCallMATLAB(0, NULL, 1, &e, "throw");  /* (leaves the MEX with that error) */
     }
-    mexErrMsgIdAndTxt(id, "%s", message);  /* (no field, or mojolearn.Error could not be made: the message alone) */
+    ml_throw(id, message);  /* (no field, or mojolearn.Error could not be made: the message alone) */
 }
 
 static void ml_raise_core(const char *what, int64_t rc) { ml_raise_core_freeing(what, rc, 0); }
