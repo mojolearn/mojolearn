@@ -118,6 +118,8 @@ from core.member_route_resolve import member_route
 from ensemble.member_route_rows_meta import meta_route
 from core.member_schema_types import SchemaValue, SCHEMA_ESTIMATOR_CLASSIFIER
 from core.member_schema_cache import schema_estimator_ref
+from core.member_schema_cache import schema_find_cached  # lane core-owed-f: a nested dict's option word
+from core.member_schema_types import SCHEMA_PACK_FIT_OPTION  # lane core-owed-f
 from core.member_state_table import MemberStatePtr, member_state_find, MEMBER_STATE_LIBRARY
 from core.native_resolve import native_resolve_word
 from core.native_unit_os_threads_run import native_unit_cores
@@ -251,12 +253,27 @@ def meta_nested_options_refused(family: Int, fit_words: List[Float64], fit_flags
             or len(call_words) > 0)
 
 
+#: Lane core-owed-f: every family whose standalone fit takes a class_weight dict is served nested (GIVEN or OPTION,
+#: `meta_nested_carry`); this guards only an estimator whose own fit refuses a dict (was a c_pending refusal).
 comptime META_NESTED_CW_DICT = (
-    "NotImplementedError: mojolearn core C API: a meta-estimator does not yet read a nested estimator's class_weight"
-    " dict over the labels its own fit hands that estimator (c_pending: the table over each nested fit's classes,"
-    " bindings/member_ensemble_boundary_door.mojo `_child_labels`, `member_cw_fill`); give class_weight None or"
-    " 'balanced': "
+    "TypeError: mojolearn core C API: a nested estimator's class_weight dict is not accepted, as its own fit"
+    " refuses one: "
 )
+
+
+def _cw_option_word(name: String) raises -> Int:
+    """The fit option word at which estimator `name`'s standalone fit takes a class_weight DICT (its schema param
+    `class_weight` packed as a FIT OPTION: MEMBER_CW_DICT there, the table after it, core/member_host_door.mojo
+    `_class_weight_table`), -1 when its schema has none (lane core-owed-f: one rule for the trees and the sequence
+    classifiers, was the trees' word 1 by family). Once per nested estimator given a dict, per construction."""
+    var index = schema_find_cached(name)
+    if index < 0:
+        return -1
+    ref e = schema_estimator_ref(index)[]
+    for j in range(len(e.params)):  # small-loop(the estimator's parameters, once per nested dict)
+        if e.params[j].name == "class_weight":
+            return e.params[j].index if e.params[j].pack == SCHEMA_PACK_FIT_OPTION else -1
+    return -1
 
 
 def meta_nested_carry(mut plan: MemberPlan, family: Int, name: String, fit_words: List[Float64], fit_flags: Int,
@@ -272,7 +289,8 @@ def meta_nested_carry(mut plan: MemberPlan, family: Int, name: String, fit_words
     families' schema flags are left off, as the Python door fits its nested members without them
     (`_TREE_SCHEMA_FIT_FLAGS`). Lane nested-meta: its call-stage option words ride on the plan (`call_options`) and a
     class_weight DICT is kept as its spec (`cw_keys`, `cw_form`) for the META's fit to read over its labels; a dict
-    of any other family stays refused (`META_NESTED_CW_DICT`). Once per nested estimator per construction."""
+    of a family whose own fit refuses one stays refused (`META_NESTED_CW_DICT`). Once per nested estimator per
+    construction."""
     if len(call_words) > 0:
         # its call-stage option words (spec C22; lane nested-meta P3 a2, were refused as META_NESTED_OPTIONS): handed
         # to every nested non-fit call by core/member_abi.mojo `member_call_options`, as its standalone call hands
@@ -294,13 +312,21 @@ def meta_nested_carry(mut plan: MemberPlan, family: Int, name: String, fit_words
     # of a codes kind hands the nested estimator (ensemble/ensemble_member.mojo `_nested_cw_table`): the tree families'
     # table after their class_weight option word (FM_OPTION_CLASS_WEIGHT, word 1: the word Bagging / AdaBoost serve
     # as their own tail, `served_fit_words` bit 1), x_linear's MEMBER_CW_GIVEN table. A kind that fits its nested
-    # estimator on the META's own labels refuses a plan with a dict in its own words (`cw_form` set). Any other
-    # family's dict never reaches a C state (core/member_schema.mojo `_dict_unserved`): refused in words.
+    # estimator on the META's own labels refuses a plan with a dict in its own words (`cw_form` set). Lane
+    # core-owed-f: every family whose standalone fit takes the dict as a FIT OPTION (MEMBER_CW_DICT at its option
+    # word, the table after it: the trees at word 1, the sequence classifiers at word 23; `_cw_option_word`) is served
+    # by that one OPTION form, as every MEMBER_CW_GIVEN family is by GIVEN. The refusal (`META_NESTED_CW_DICT`) is left
+    # only for an estimator whose standalone fit refuses a dict too: every other family (no class_weight, or a
+    # class_weight that is not a dict: the sequence regressors' "class_weight is for classifiers"); its own schema
+    # refuses the dict before a state exists, so the refusal here is a guard for a plan built by hand.
     for k in range(len(keys)):  # small-loop(the nested estimator's named values)
         if keys[k] == "class_weight" and values[k].kind == SCHEMA_VALUE_DICT:
-            if zero_free:
-                plan.cw_form = MEMBER_CW_FORM_TAIL if (served_fit_words & 2) != 0 else MEMBER_CW_FORM_OPTION
-                plan.cw_word = 1
+            var option_word = -1 if member_cw_given_family(family) else _cw_option_word(name)
+            if option_word >= 0:
+                # the word a kind serves as its own tail (Bagging / AdaBoost: the trees' word 1) is TAIL
+                var served = option_word < 62 and (served_fit_words & (1 << option_word)) != 0
+                plan.cw_form = MEMBER_CW_FORM_TAIL if served else MEMBER_CW_FORM_OPTION
+                plan.cw_word = option_word
             elif member_cw_given_family(family):
                 # nested-meta AUDIT C: under a kind that serves class_weight as its own tail (Bagging / AdaBoost,
                 # `served_fit_words` bit 1: the dict's weights become the caller rows, `_tree_class_rows`), the tail
