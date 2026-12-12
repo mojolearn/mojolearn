@@ -201,7 +201,11 @@ def test_x_form_data():
     assert "mojolearn_member_call_form(h->family, h->state, op, flags, xv, rows, cols, x_dtype, yv, ny," in glue
     assert "mojolearn_member_output_form" not in glue
     assert "int to_dst = xform ? ml_x_terms_dst(form) : !ML_RESULT_FORMED(form[7]);" in glue
-    assert '{"ml_call", (DL_FUNC)&ml_call, 8}' in (ROOT / "r" / "mojolearn" / "src" / "init.c").read_text()
+    # wave 32 (0f95ae93f6): the glue presents every described X in X's terms, so `xform` no longer reaches it (R/model.R
+    # keeps spec$xform for the steps word only): ml_call takes 7 arguments, the xform argument gone
+    assert "int xform = in.x != NULL && (in.x_dtype & MOJOLEARN_LAYOUT_STRIDED) != 0;" in glue
+    assert "xform_" not in glue
+    assert '{"ml_call", (DL_FUNC)&ml_call, 7}' in (ROOT / "r" / "mojolearn" / "src" / "init.c").read_text()
 
 
 def test_x_table_data_and_man_page():
