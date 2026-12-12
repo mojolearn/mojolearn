@@ -391,7 +391,7 @@ struct CNamed(Movable):
             self.takes_handles = True
         var n = self.n
         self.words[i] = Int64(kind)
-        MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=self.numbers_at())[i] = number
+        MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=self.numbers_at())[unsafe_offset=i] = number
         self.words[2 * n + i] = integer
         self.words[3 * n + i] = Int64(text)
         self.words[4 * n + i] = Int64(tuple_at)
