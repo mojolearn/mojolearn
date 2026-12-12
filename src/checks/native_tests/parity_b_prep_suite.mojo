@@ -470,12 +470,21 @@ def check_lda_fit_transform() raises:
     var h = pb_new0(String("LinearDiscriminantAnalysis"))
     try:
         pb_fit_codes(h, x, 8, 2, codes, 2)
-        var t = f64s(pb_call(h, String("transform"), x, 8, 2)[0])
+        var t = List[Float64]()
+        try:
+            t = f64s(pb_call(h, String("transform"), x, 8, 2)[0])
+        except error:
+            # names the step (the run cpc1-0083 said only "a LinearDiscriminantAnalysis member has no transform")
+            raise Error("transform of a fitted LDA: " + String(error))
         require(len(t) == 8, "LDA.transform of two classes answers one column, got " + String(len(t)) + " values")
         var h2 = pb_new0(String("LinearDiscriminantAnalysis"))
         try:
             # fit_transform on codes: a fit whose output is transform's (the dst one column)
-            var t2 = pb_fit_transform_codes(h2, x, 8, 2, codes, 2, 1)
+            var t2 = List[Float64]()
+            try:
+                t2 = pb_fit_transform_codes(h2, x, 8, 2, codes, 2, 1)
+            except error:
+                raise Error("fit_transform of LDA: " + String(error))
             require(all_close(t2, t, 1e-5), "fit_transform " + shown(t2) + " is not transform " + shown(t))
         finally:
             pb_free(h2)
