@@ -321,6 +321,12 @@ def _truthy(value: SchemaValue) -> Bool:
         # (NumPy's bool(np.array([0])) is False; the old package read these params by Python's truth). A LENT view is
         # never one element (lent from MOJOLEARN_LENT_MIN_ELEMENTS up)
         return value.numbers[0] != 0.0
+    if value.kind == SCHEMA_VALUE_NUMBERS and len(value.exact) == 1 and len(value.numbers) == 1:
+        # lane w8-core: an INTEGERS value (`exact` set) is an integer ARRAY of the caller's language (NumPy's int64 1-D
+        # array, a Julia / MATLAB vector, an R integer vector: never Python's list, which travels as NUMBERS without
+        # `exact`), so one element's truth is its element's, as bool(np.array([0])) is False (KernelPCA
+        # kernel_params=np.array([0]) is no kernel_params); the list [0] stays truthy
+        return value.exact[0] != 0
     if value.kind == SCHEMA_VALUE_NUMBERS or value.kind == SCHEMA_VALUE_ARRAY or value.kind == SCHEMA_VALUE_DICT:
         return lent_len(value) > 0 or len(value.keys) > 0  # a LENT view's count (lane LENT)
     if value.kind == SCHEMA_VALUE_ESTIMATOR:
