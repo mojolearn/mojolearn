@@ -873,7 +873,11 @@ def rich_info(m, array_kw=False):
     method (the runtime's generic apply). Every field is the method plan's: order (`positional_order`: Python's
     positional names without the variadic array list; an admit method's `admit_order`), the input aliases, the array
     block, the outputs' kinds / classes / text forms, the RESULT fields read as raw bytes (U8)."""
-    outs = m["outputs"]
+    # (wave 27, matlab.log of box job cpc1-0097: a rich method that states no outputs answers the ONE output of its
+    # output form, the plan's `form_outputs` named as the method, as R's rich data and the C runner read it; with none
+    # named call_rich asked no RESULT and read nothing: AgglomerativeClustering.fit_predict answered no labels, the
+    # Sequential's predict / predict_proba no rows. Was: `form_outputs` for the label sets only.)
+    outs = m["outputs"] or m["form_outputs"]
     arrays = list(m["arrays"])
     if array_kw:
         # lane wire-gen2 (lack-a2 W10): a fit's keyword arrays (GradientBoosting's eval_set, group_id, ...) are the
@@ -889,9 +893,9 @@ def rich_info(m, array_kw=False):
         # positional argument, the cell of sets (`fit(model, {[1 2], 3})`), the plan's `positional`, each set a block
         # entry 'y' (Model.m call_rich: a declared array's value before the call's y); its one output the plan's
         # `form_outputs` (named as the method, as the core names it), so transform / fit_transform answer the matrix
-        # (with no output named, call_rich answered [] for transform and the model for fit_transform)
+        # (with no output named, call_rich answered [] for transform and the model for fit_transform; the outputs are
+        # every rich method's rule now, above)
         order = m["positional"]
-        outs = m["outputs"] or m["form_outputs"]
     if m["call"] == "admit" and not array_kw:
         # (lane adapt2: Python's order, block_signature's: the declared arrays that are not held, a variadic one only
         # when Python takes it as ONE positional list (python_positional: step(grads)), then the values not keyword-only)
@@ -1282,6 +1286,8 @@ def identifiers(plans):
     # (lane adapters-thin Layer 2: the two data files; each estimator's schema is a local function of ml_schema_data)
     yield (internal, "file", "local:ml_schema_data", "ml_schema_data")
     yield (internal, "file", "local:ml_function_spec", "ml_function_spec")
+    # (wave 27: the hand-written warning raiser, a package function the MEX's mexCallMATLAB reaches under Octave)
+    yield (internal, "file", "local:ml_warn", "ml_warn")
     for e in estimators:
         yield (pkg, "estimator", e["name"], e["name"])
         yield ("file:" + INTERNAL + "ml_schema_data.m", "file", e["name"], schema_name(e["name"]))

@@ -269,7 +269,9 @@ for k = 1:numel(words)
     warning('error', id);  % (the warning raised as an error of its identifier, read below; off again after)
     got = '';
     try
-        mojolearn.Model.warn({sprintf('notice %d', k)}, k);
+        % (through feval of its full name, as the MEX's mexCallMATLAB reaches it: GNU Octave found no static
+        % mojolearn.Model.warn so, wave 27)
+        feval('mojolearn.internal.ml_warn', {sprintf('notice %d', k)}, k);
     catch err
         got = err.identifier;
     end
@@ -1032,8 +1034,15 @@ for e = 1:numel(k.expect)
     end
     got = row_major(o, x.dtype, numel(x.values));
     % (wave 5: the answer's class and size named, trim_propensity's band 'has 0 values' said neither)
-    check(numel(got) == numel(x.values), '%s has %d values, not %d (a %s of size %s)', x.name, numel(got), ...
-          numel(x.values), class(o), mat2str(size(o)));
+    % (wave 27: a cell answer's items named too, class, size and value each: trim_propensity's band, a cell of size
+    % [2 1] read as 0 values, is [] items (the gateway's None) or struct() items (no "band.<i>" field) -- the next run
+    % says which, and so whether the core answered (None, None) or the reader lost the fields)
+    items = '';
+    if iscell(o)
+        items = strjoin(cellfun(@item_text, o(:)', 'UniformOutput', false), '; ');
+    end
+    check(numel(got) == numel(x.values), '%s has %d values, not %d (a %s of size %s; items: %s)', x.name, ...
+          numel(got), numel(x.values), class(o), mat2str(size(o)), items);
     check(close_to(got, x.values, x.tolerance), '%s differs from its expectation (tolerance %g)', x.name, x.tolerance);
 end
 if f.twice
@@ -1051,6 +1060,14 @@ if f.twice
             check(isequaln(again{j}, outs{j}), 'the same call twice gives another %s', names{j});
         end
     end
+end
+end
+
+function t = item_text(e)
+% one item of a cell answer for a failure message: its class, size and (numbers) its first few values
+t = sprintf('%s %s', class(e), mat2str(size(e)));
+if (isnumeric(e) || islogical(e)) && ~isempty(e)
+    t = [t ' ' mat2str(double(e(1:min(numel(e), 4))))];
 end
 end
 
@@ -1552,7 +1569,14 @@ if nargin < 4
 end
 f = [];
 if ~isstruct(s) || ~isfield(s, 'kind')
-    if ~quiet, mc_fail(c, 'the call holds no output %s', name); end
+    % (wave 27, matlab.log py265 / lack_b2_mlb / p3nn2b_generator: "the call holds no output 0" said nothing of what
+    % the slot held; its class, size and fields are named so the next run settles the cause)
+    if ~quiet
+        held = '';
+        if isstruct(s), held = strjoin(fieldnames(s)', ', '); end
+        mc_fail(c, 'the call holds no output %s (the slot is a %s of size %s; fields: %s)', name, class(s), ...
+                mat2str(size(s)), held);
+    end
     return;
 end
 if isfield(s, 'unknown') && ~isempty(s.unknown) && any(strcmp(s.unknown(:, 1), name))
