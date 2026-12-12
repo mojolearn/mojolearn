@@ -2279,7 +2279,12 @@ def xExpect (ans : Value) (x : J) (what : String) : IO Unit := do
     if got != want then throw (bad s!"shape {got}, expected {want}")
   let values := (x.get "values").items
   let tol := ((x.get "tolerance").number?).getD 0.0
-  let got := f.values
+  -- a BF16 output's elements as their raw 16 bits (a function case states them so, as function_smoke.c and the Go,
+  -- Rust and C++ runners compare them; was each element's value: linalg.to_bf16 "bits: [0] = 1, expected 16256")
+  let got := if f.dtype == DType.bf16.name then
+      (Array.range (f.raw.size / 2)).map fun i =>
+        Float.ofNat ((f.raw.get! (2 * i)).toNat + 256 * (f.raw.get! (2 * i + 1)).toNat)
+    else f.values
   if got.size != values.size then throw (bad s!"{got.size} elements, expected {values.size}")
   for i in [0:got.size] do
     let want := (values[i]!.number?).getD (0.0 / 0.0)
