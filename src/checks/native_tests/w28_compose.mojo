@@ -52,6 +52,8 @@ EXPECTED VALUES ARE DERIVED INDEPENDENTLY, never read from the class under test:
       case 12 (lane w33-compose-audit) an empty ColumnTransformer selection refused before any fit; FeatureUnion with
               verbose_feature_names_out=False over two scalers refused naming ['x0', 'x1', 'x2'] (Counter.most_common);
               HalvingGridSearchCV with factor=0.5 refused at admission (n_iterations_ = -1, worked by hand).
+      case 13 an IterativeImputer(Pipeline) plan taken as a nested plan (a search candidate's) owns its own copy of the
+              Pipeline's entry, named by its word 1 and the nested word 1; over the built-in ridge it owns nothing.
     (Already in src/checks/native_tests/w25_pipeline.mojo: a Pipeline inside GridSearchCV with a `step__param` grid.)
     Fail-proof: in model_selection/msel_halving_run.mojo `_top_k`, keep the FIRST candidates instead of the last: case 0's
     iteration 1 rows differ.
@@ -79,6 +81,8 @@ from checks.native_tests.parity_b_common import texts_of
 from core.member_state_table import member_state_find
 from core.member_host_door import member_host_nested
 from core.seam_meta import seam_meta_names_out
+from ensemble.meta_admit import meta_nested_of_plan, meta_nested_release  # case 13
+from core.meta_iterimp_words import II_OWNER_STORE, II_OWNER_HEAD
 
 comptime _ROWS = 12
 comptime _COLS = 3
@@ -1016,8 +1020,51 @@ def _case_audit_refusals() raises -> Bool:
     return ok
 
 
+def _case_iterimp_nested_plan() raises -> Bool:
+    """Case 13 (wave33-core-causes B): the plan of IterativeImputer(estimator=Pipeline([StandardScaler,
+    LinearRegression])) taken as a nested plan (`meta_nested_of_plan`, every candidate of a GridSearchCV over an
+    IterativeImputer base) is admitted (was refused "a meta member takes six parameters"); by hand: the copy owns one
+    new entry, named by the plan's word 1 (II_OWNER_STORE) AND the nested Pipeline's word 1 (II_OWNER_HEAD + 2), and it
+    is not the imputer state's own entry. IterativeImputer() over its built-in ridge: admitted, owning nothing."""
+    var scale = pb_new0(String("StandardScaler"))
+    var lr = pb_new0(String("LinearRegression"))
+    var pipe = 0
+    var imp = 0
+    var plain = 0
+    var ok = False
+    try:
+        var pkw = Kw()
+        var steps: List[Int] = [scale, lr]
+        pkw.put_estimators(String("steps"), [String("scale"), String("lr")], steps)
+        pipe = pb_new(String("Pipeline"), pkw)
+        var ikw = Kw()
+        ikw.put_estimator(String("estimator"), pipe)
+        imp = pb_new(String("IterativeImputer"), ikw)
+        var own_plan = member_state_find(imp)[].plan.copy()
+        var own_store = Int(own_plan.params[II_OWNER_STORE])
+        var nested = meta_nested_of_plan(own_plan.copy())
+        var made = Int(nested.plan.params[II_OWNER_STORE])
+        ok = (own_store != 0 and len(nested.owned) == 1 and nested.owned[0] == made and made != own_store
+              and Int(nested.plan.params[II_OWNER_HEAD + 2]) == made)
+        meta_nested_release(nested)
+        plain = pb_new0(String("IterativeImputer"))
+        var leaf = meta_nested_of_plan(member_state_find(plain)[].plan.copy())
+        ok = ok and len(leaf.owned) == 0 and Int(leaf.plan.params[II_OWNER_STORE]) == 0
+        meta_nested_release(leaf)
+    finally:
+        if plain != 0:
+            pb_free(plain)
+        if imp != 0:
+            pb_free(imp)
+        if pipe != 0:
+            pb_free(pipe)
+        pb_free(lr)
+        pb_free(scale)
+    return ok
+
+
 def test_compose_cases() raises:
-    comptime cases = 13
+    comptime cases = 14
     var failed = List[UInt8](length=cases, fill=UInt8(0))
     var failed_at = Int(failed.unsafe_ptr())
 
@@ -1049,8 +1096,10 @@ def test_compose_cases() raises:
                 ok = _case_nested_by_name()
             elif c == 11:
                 ok = _case_carriers()
-            else:
+            elif c == 12:
                 ok = _case_audit_refusals()
+            else:
+                ok = _case_iterimp_nested_plan()
             if not ok:
                 verdict = UInt8(1)
         except:
@@ -1085,6 +1134,8 @@ def test_compose_cases() raises:
     require(failed[12] == UInt8(0), "an empty ColumnTransformer selection, repeated names without prefixes and a "
             + "halving schedule with no iteration are refused with their causes (verdict " + String(Int(failed[12]))
             + ")")
+    require(failed[13] == UInt8(0), "an IterativeImputer plan over a Pipeline is taken as a nested plan with its own "
+            + "copy of the Pipeline's entry (verdict " + String(Int(failed[13])) + ")")
     _ = len(failed)
 
 
