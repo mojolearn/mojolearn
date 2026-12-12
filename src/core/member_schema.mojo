@@ -67,8 +67,8 @@ from core.device_route import DEVICE_CPU, DEVICE_GPU, DEVICE_INSTALL
 from core.member_route_rule import member_route_mode_refusal, MEMBER_ROUTE_MODE
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.member_class_weight import MEMBER_CW_DICT, MEMBER_CW_DICT_LIST
+from core.member_class_weight import member_cw_given_family  # the families whose dict class_weight is lent at fit
 from core.cluster_member_words import member_words_append_f32
-from core.member_families import MEMBER_FAMILY_XLINEAR  # parity-main G19: the dict class_weight it lends at fit
 from core.member_families import MEMBER_FAMILY_NN_BLOCK  # lane parity-wiring (PW-4): float32 pieces lent in place
 from core.member_untyped import untyped_marked, untyped_resolve  # lane adapters-thin (MOJOLEARN_VALUE_UNTYPED)
 from core.member_lent import (  # lane LENT (decision (q)): the lent array view, read in place
@@ -1432,9 +1432,10 @@ def _union(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[
             # anything is packed (origin/main providers/python/member_xneighbors_boundary_door.mojo:644, NearestCentroid
             # priors). One compare for every other value
             return _refuse(validate, schema_format_at(p.forms[i].vector_text, value, e, finals, at))
-        if value.kind == SCHEMA_VALUE_DICT and e.family == MEMBER_FAMILY_XLINEAR and p.pack == SCHEMA_PACK_WORD:
-            # parity-main G19: an XLinear classifier's dict class_weight packs NO words (its class-weight word stays
-            # 0); the core's fit matches its keys to the fit's classes and lends the table as MEMBER_CW_GIVEN
+        if value.kind == SCHEMA_VALUE_DICT and p.pack == SCHEMA_PACK_WORD and member_cw_given_family(e.family):
+            # parity-main G19 (XLinear), lane core-owed-d (SGD, LogisticRegression, LinearSVC, SVC: were refused by
+            # `_dict_unserved` below): a classifier's dict class_weight packs NO words (its class-weight word stays 0,
+            # no tail); the core's fit matches its keys to the fit's classes and lends the table as MEMBER_CW_GIVEN
             # (core/member_host_door.mojo `_class_weight_given`), as origin/main's door did
             # (bindings/member_xlinear_boundary_door.mojo:2560-2594). One compare for every other value
             sink.fit_flags |= p.forms[i].fit_flag

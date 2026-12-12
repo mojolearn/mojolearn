@@ -111,6 +111,7 @@ from core.member_abi import MEMBER_CW_GIVEN  # parity-main G19: an XLinear class
 from core.member_abi import MEMBER_U32  # lane wiring-core (G09 W2): a data output stated uint32
 from core.member_abi import MEMBER_NONE  # lane runtime-decisions: an output's "none_negative" field
 from core.member_families import MEMBER_FAMILY_XLINEAR
+from core.member_class_weight import member_cw_given_family, member_cw_given_wide  # lane core-owed-d: dicts lent
 from core.member_schema_types import SCHEMA_UNION, SCHEMA_PACK_WORD
 from core.member_result import member_result_array, member_result_labels, member_result_text_labels
 from core.member_result import member_result_shaped_by  # lane runtime-decisions (an output's "shape_block")
@@ -1234,22 +1235,20 @@ def _cw_match(value: SchemaValue, fit_classes: List[MemberLabels], labelled: Boo
 
 
 def _class_weight_given(e: SchemaEstimator, readv: SchemaGiven, fit_classes: List[MemberLabels], labelled: Bool,
-                        count: Int, mut given: List[Float32]) raises -> Bool:
-    """A DICT class_weight of a member that reads its table as MEMBER_CW_GIVEN (parity-main G19: the XLinear
-    classifiers RidgeClassifier and LogisticRegressionCV, core/xlinear_member.mojo `_fit` / `_logcv_fit`; origin/main's
-    door handed the same table, bindings/member_xlinear_boundary_door.mojo:2560-2594): a union param packed at a word
-    whose final is a dict (the reader packs nothing for it, core/member_schema.mojo `_union`), its weights matched to
-    THIS fit's classes (`_cw_match`) as `count` float32 words in `given`. True when there is one. One pass over the
-    params per fit of such a family; the table only for a state given a dict."""
+                        count: Int, mut given: List[Float64]) raises -> Bool:
+    """A DICT class_weight of a member that reads its table as MEMBER_CW_GIVEN (core/member_class_weight.mojo
+    `member_cw_given_family`: parity-main G19's XLinear classifiers RidgeClassifier and LogisticRegressionCV,
+    origin/main's door handed the same table, bindings/member_xlinear_boundary_door.mojo:2560-2594; lane core-owed-d's
+    SGD, LogisticRegression, LinearSVC and SVC): a union param packed at a word whose final is a dict (the reader packs
+    nothing for it, core/member_schema.mojo `_union`), its weights matched to THIS fit's classes (`_cw_match`) as
+    `count` float64 words in `given` (the caller narrows them for a float32 reader). True when there is one. One pass
+    over the params per fit of such a family; the table only for a state given a dict."""
     for j in range(len(e.params)):  # small-loop(the estimator's parameters, once per fit)
         ref p = e.params[j]
         if (p.reads != SCHEMA_UNION or p.pack != SCHEMA_PACK_WORD or j >= len(readv.finals)
                 or readv.finals[j].kind != SCHEMA_VALUE_DICT):
             continue
-        var weights = _cw_match(readv.finals[j], fit_classes, labelled, count)
-        given = List[Float32](capacity=count)
-        for c in range(count):  # small-loop(the fit's classes)
-            given.append(Float32(weights[c]))
+        given = _cw_match(readv.finals[j], fit_classes, labelled, count)
         return True
     return False
 
@@ -1726,13 +1725,27 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             _class_weight_tables_multi(e, named_read, classes, labels, class_counts, options)
         else:
             _class_weight_table(e, named_read, classes, labels, call.classes, options)
-    # a DICT class_weight of an XLinear classifier (parity-main G19): its table by THIS fit's classes, lent as the
-    # member's MEMBER_CW_GIVEN words (k float32 in `call.y_given`, as origin/main's door lent them); one compare for
-    # every other family
-    var cw_given = List[Float32]()
-    if named >= 0 and plan.family == MEMBER_FAMILY_XLINEAR and call.classes > 0:
-        if _class_weight_given(e, named_read, classes, labels, call.classes, cw_given):
-            call.y_given = MemberMatrix(Int(cw_given.unsafe_ptr()), call.classes, 1)
+    # a DICT class_weight of a classifier whose reader packs no word for it (parity-main G19: XLinear; lane
+    # core-owed-d: SGD, LogisticRegression, LinearSVC, SVC): its table by THIS fit's classes (`_cw_match`, the one
+    # body), lent as the member's MEMBER_CW_GIVEN words in `call.y_given`: k float64 for the float64 readers, k float32
+    # for x_linear and SGD (as origin/main's door lent them). Five compares for every other family
+    var cw_given = List[Float64]()
+    var cw_given32 = List[Float32]()
+    if named >= 0 and call.classes > 0 and member_cw_given_family(plan.family):
+        # a later partial_fit on labels (SGD) matches the FIRST call's classes, the record's, as the table above does
+        var cw_found = False
+        if partial and labels and len(classes) == 0:
+            cw_found = _class_weight_given(e, named_read, record.labels, labels, call.classes, cw_given)
+        else:
+            cw_found = _class_weight_given(e, named_read, classes, labels, call.classes, cw_given)
+        if cw_found:
+            if member_cw_given_wide(plan.family):
+                call.y_given = MemberMatrix(Int(cw_given.unsafe_ptr()), call.classes, 1, MEMBER_F64)
+            else:
+                cw_given32 = List[Float32](capacity=call.classes)
+                for c in range(call.classes):  # small-loop(the fit's classes)
+                    cw_given32.append(Float32(cw_given[c]))
+                call.y_given = MemberMatrix(Int(cw_given32.unsafe_ptr()), call.classes, 1, MEMBER_F32)
             call.flags |= MEMBER_CW_GIVEN
     if named >= 0 and e.classes_option >= 0 and call.classes > 0:
         # spec C42 (C33's data_words): the class count of a labelled fit into its fit option word (HighlyVariable-
@@ -1861,6 +1874,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         call.device_count = 0
     _ = len(eval_codes)  # read by the member through `call.eval_y` during FIT: kept alive past it (W4)
     _ = len(cw_given)  # read by the member through `call.y_given` during FIT (parity-main G19): alive past it
+    _ = len(cw_given32)  # the float32 form of the same table (x_linear, SGD): alive past the FIT too
     _ = len(fit_read.finals)  # read by the member through `call.values` during FIT (dist-train W-4): alive past it
     call.values = 0
     call.value_count = 0

@@ -78,7 +78,7 @@ from core.class_weight_plan import (
 )
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from core.member_abi import MemberPlan, MEMBER_I32, MEMBER_I64, MEMBER_F32
+from core.member_abi import MemberPlan, MemberMatrix, MEMBER_I32, MEMBER_I64, MEMBER_F32, MEMBER_F64, MEMBER_CW_GIVEN
 from core.member_families import (
     MEMBER_FAMILY_LOGISTIC, MEMBER_FAMILY_XLINEAR, MEMBER_FAMILY_SGD, MEMBER_FAMILY_LINEAR_SVM,
     MEMBER_FAMILY_KERNEL_SVM,
@@ -393,16 +393,62 @@ def _balanced_ratios(codes: Int, dtype: Int, n: Int, k: Int) raises -> List[Floa
     return ratios^
 
 
+def member_cw_given_family(family: Int) -> Bool:
+    """A classifier family whose DICT class_weight reaches its fit as MEMBER_CW_GIVEN (lane core-owed-d): the C path's
+    reader packs no word for the dict (core/member_schema.mojo `_union`), the core's fit matches its keys to THIS fit's
+    classes (core/member_host_door.mojo `_cw_match`, the one body every class_weight dict goes through) and lends the
+    k weights in `call.y_given`. Five compares, once per construction or fit given a dict."""
+    return (family == MEMBER_FAMILY_XLINEAR or family == MEMBER_FAMILY_SGD or family == MEMBER_FAMILY_LOGISTIC
+            or family == MEMBER_FAMILY_LINEAR_SVM or family == MEMBER_FAMILY_KERNEL_SVM)
+
+
+def member_cw_given_wide(family: Int) -> Bool:
+    """The MEMBER_CW_GIVEN families whose fit reads the given weights as float64 (the dict's own floats, module note
+    "THE FAMILY STEPS": SVC's per-class bounds, the rows step's `class_weight_rows_plan` narrowing of
+    LogisticRegression and LinearSVC); x_linear and SGD read float32 words in place."""
+    return family == MEMBER_FAMILY_LOGISTIC or family == MEMBER_FAMILY_LINEAR_SVM or family == MEMBER_FAMILY_KERNEL_SVM
+
+
+def member_cw_given_f64(flags: Int, given: MemberMatrix, k: Int, estimator: String,
+                        mut held: List[Float64]) raises -> Int:
+    """FIT: the address of the k float64 class weights of MEMBER_CW_GIVEN (`call.y_given`, host, k x 1), 0 when
+    `flags` has no MEMBER_CW_GIVEN: the caller's float64 words in place, or float32 words widened into `held` (exact).
+    Refused in the ABI's words otherwise. One body for every float64 reader (was SVC's own `_given_class_weights`).
+    Once per fit, k words."""
+    if (flags & MEMBER_CW_GIVEN) == 0:
+        return 0
+    if given.rows * given.cols != k:
+        raise Error("TypeError: a " + estimator + " member reads the given class weights as " + String(k)
+                    + " host words, got " + String(given.rows * given.cols))
+    if given.dense_host(MEMBER_F64):
+        return given.data
+    if not given.dense_host(MEMBER_F32):
+        raise Error("TypeError: a " + estimator + " member reads the given class weights as host float64 or float32 "
+                    + "words")
+    var src = _F32P(unsafe_from_address=given.data)
+    held = List[Float64](capacity=k)
+    for c in range(k):  # driver-loop: over the classes (k words, once per fit)
+        held.append(Float64(src[c]))
+    return Int(held.unsafe_ptr())
+
+
 def member_cw_rows(params: List[Float64], start: Int, codes: Int, dtype: Int, n: Int, k: Int, sample: Int,
-    absent: String, mut rows: List[Float32]) raises -> Int:
+    absent: String, mut rows: List[Float32], given: Int = 0) raises -> Int:
     """FIT, the rows step (LogisticRegression, LinearSVC; module note): the
     address of the fit's float32 row weights. `sample` the caller's float32
-    sample weights (0: none); `rows` holds the words when they are made here.
-    Every class weight 1: `sample` itself, or `n` ones."""
-    var balanced = member_cw_mode(params, start) == MEMBER_CW_BALANCED
+    sample weights (0: none); `rows` holds the words when they are made here;
+    `given` the k float64 weights of a dict lent as MEMBER_CW_GIVEN
+    (`member_cw_given_f64`; 0: the tail decides). Every class weight 1:
+    `sample` itself, or `n` ones."""
+    var balanced = given == 0 and member_cw_mode(params, start) == MEMBER_CW_BALANCED
     var inputs = ClassWeightInputs()
     if balanced:
         inputs.values = _balanced_ratios(codes, dtype, n, k)
+    elif given != 0:
+        # the core matched and admitted the dict over this fit's classes (finite, nonnegative): read as the tail's
+        var table = _F64P(unsafe_from_address=given)
+        for c in range(k):  # driver-loop: over the classes (the lent table)
+            inputs.append_validated(table[c], table[c] == 1.0)
     else:
         member_cw_dict_ready(params, start, k, absent)
         for c in range(k):  # driver-loop: over the classes (the table read at UNPACK, already checked)

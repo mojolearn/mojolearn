@@ -91,7 +91,7 @@ from core.member_abi import (
 from core.member_families import MEMBER_FAMILY_LOGISTIC
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_view, member_fold_store_ready
-from core.member_class_weight import MEMBER_CW_HEAD, MEMBER_CW_NONE, member_cw_mode, member_cw_rows
+from core.member_class_weight import MEMBER_CW_HEAD, MEMBER_CW_NONE, member_cw_mode, member_cw_rows, member_cw_given_f64
 from glm.qn_regressor_member import qn_regressor_member, qn_regressor_member_owns
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -295,10 +295,15 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         sample = call[].weights.data
     # class_weight (lane mf-adm3): the door's row weights, from this fit's
     # own codes; held until the fit returned.
+    # A DICT on the C path (lane core-owed-d) arrives as MEMBER_CW_GIVEN, the core's table over this fit's classes
+    # (core/member_class_weight.mojo `member_cw_given_f64`), through the same rows step; one flag test otherwise.
     var class_rows = List[Float32]()
-    if not admitted and member_cw_mode(p, _PARAMS) != MEMBER_CW_NONE:
+    var given_held = List[Float64]()
+    var given = member_cw_given_f64(call[].flags, call[].y_given, classes, "LogisticRegression", given_held)
+    if not admitted and (given != 0 or member_cw_mode(p, _PARAMS) != MEMBER_CW_NONE):
         sample = member_cw_rows(p, _PARAMS, call[].y.data, call[].y.dtype, rows, classes, sample,
-            "class_weight contains labels absent from y", class_rows)
+            "class_weight contains labels absent from y", class_rows, given)
+    _ = len(given_held)  # the widened words `given` points at, read by the rows step above
     var y = call[].y.data
     # The QN solver reads float32 codes; int codes are cast once per fit.
     var codes = List[Float32]()
