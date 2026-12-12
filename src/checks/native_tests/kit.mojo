@@ -22,7 +22,11 @@ follows.
 What the kit does not cover: a DEVICE buffer that a queued launch reads is
 still the caller's to keep alive until the caller's next drain (`download`
 drains, so a device input named after the download that follows its launch
-is safe).
+is safe). The same holds for a host list whose address (`x.unsafe_ptr()`,
+an address helper, `UnsafePointer(to=x)`) a callee or a task reads: Mojo
+frees a local at its last named use, even inside one expression. The
+keep-alive is `_ = owner^` after the last reader (`_ = len(owner)` where the
+owner is used again later); no helper stands in for it.
 
 The second set (`..._undrained_keep`) leaves the queue undrained for a check
 whose subject is the queue, an ordering or the drain itself. Each returns
