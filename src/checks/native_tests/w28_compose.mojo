@@ -32,6 +32,9 @@ EXPECTED VALUES ARE DERIVED INDEPENDENTLY, never read from the class under test:
       case 4  get_feature_names_out (scikit-learn's rules by hand, over x0 x1 x2): Pipeline(StandardScaler, PCA(2))
               pca0 pca1; FeatureUnion std__x0 .. pca__pca1; ColumnTransformer([("a", StandardScaler, [0, 1]), ("b",
               "passthrough", [2])]) a__x0 a__x1 b__x2.
+      case 5  ColumnTransformer given as one TREE of (name, transformer, columns) entries, columns by name ["c0", "c1"]
+              and index [2], fitted on columns named c0 c1 c2: transform equals StandardScaler alone on columns 0, 1
+              then column 2 (core/meta_make_names.mojo, ensemble/meta_admit_union.mojo `meta_columns_renew`).
     Fail-proof: in model_selection/msel_halving_run.mojo `_top_k`, keep the FIRST candidates instead of the last: case 0's
     iteration 1 rows differ.
 """
@@ -43,6 +46,10 @@ from checks.native_tests.parity_b_common import (
 from core.host_parallel import host_parallelize
 from core.member_schema_types import (
     SchemaValue, SchemaNested, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_HANDLE_PASSTHROUGH,
+    SCHEMA_VALUE_TEXT, SCHEMA_VALUE_INT, SCHEMA_VALUE_ESTIMATOR,
+)
+from core.member_param_tree import (
+    SCHEMA_VALUE_TREE as SCHEMA_VALUE_TREE_KIND, TREE_LIST as TREE_LIST_KIND, TREE_TUPLE as TREE_TUPLE_KIND,
 )
 from checks.native_tests.parity_b_common import texts_of
 from core.member_state_table import member_state_find
@@ -423,8 +430,71 @@ def _case_names() raises -> Bool:
     return ok
 
 
+def _node(mut v: SchemaValue, kind: Int, count: Int, word: Int64, text: String):
+    """One TREE node, pre-order (core/member_param_tree.mojo's layout)."""
+    v.exact.append(Int64(kind | (count << 8)))
+    v.exact.append(word)
+    v.numbers.append(0.0)
+    v.texts.append(text.copy())
+
+
+def _case_columns_by_name() raises -> Bool:
+    """ColumnTransformer([("a", StandardScaler(), ["c0", "c1"]), ("b", "passthrough", [2])]) given as ONE TREE (as an
+    adapter sends the language's list of tuples) and fitted on columns named c0 c1 c2: transform equals StandardScaler
+    fitted alone on columns 0 and 1 (its transform), then column 2 as it is (by hand)."""
+    var x = _x()
+    var left = List[Float32](capacity=_ROWS * 2)
+    for r in range(_ROWS):  # small-loop(the rows: columns 0 and 1)
+        left.append(x[r * _COLS])
+        left.append(x[r * _COLS + 1])
+    var alone = pb_new0(String("StandardScaler"))
+    var scaled = List[Float64]()
+    try:
+        pb_fit(alone, left, _ROWS, 2, List[Float32]())
+        scaled = f64s(pb_call(alone, String("transform"), left, _ROWS, 2)[0])
+    finally:
+        pb_free(alone)
+    var expected = List[Float64](capacity=_ROWS * 3)
+    for r in range(_ROWS):  # small-loop(the rows: the scaled block, then column 2)
+        expected.append(scaled[2 * r])
+        expected.append(scaled[2 * r + 1])
+        expected.append(Float64(x[r * _COLS + 2]))
+    var std = pb_new0(String("StandardScaler"))
+    var ct = 0
+    var ok = False
+    try:
+        var tree = SchemaValue(SCHEMA_VALUE_TREE_KIND, 0.0, String(""))
+        _node(tree, TREE_LIST_KIND, 2, 0, String(""))
+        _node(tree, TREE_TUPLE_KIND, 3, 0, String(""))
+        _node(tree, SCHEMA_VALUE_TEXT, 0, 0, String("a"))
+        _node(tree, SCHEMA_VALUE_ESTIMATOR, 0, Int64(std), String(""))
+        _node(tree, TREE_LIST_KIND, 2, 0, String(""))
+        _node(tree, SCHEMA_VALUE_TEXT, 0, 0, String("c0"))
+        _node(tree, SCHEMA_VALUE_TEXT, 0, 0, String("c1"))
+        _node(tree, TREE_TUPLE_KIND, 3, 0, String(""))
+        _node(tree, SCHEMA_VALUE_TEXT, 0, 0, String("b"))
+        _node(tree, SCHEMA_VALUE_TEXT, 0, 0, String("passthrough"))
+        _node(tree, TREE_LIST_KIND, 1, 0, String(""))
+        _node(tree, SCHEMA_VALUE_INT, 0, 2, String(""))
+        tree.integer = Int64(len(tree.numbers))
+        var kw = Kw()
+        kw.keys.append(String("transformers"))
+        kw.values.append(tree^)
+        ct = pb_new(String("ColumnTransformer"), kw)
+        # the C entry keeps a ColumnTransformer-by-name fit's feature names before its fit
+        # (capi/mojolearn_core_capi.mojo `_feature_names_before_fit`): the same here
+        member_state_find(ct)[].record.feature_names = [String("c0"), String("c1"), String("c2")]
+        pb_fit(ct, x, _ROWS, _COLS, List[Float32]())
+        ok = _same(f64s(pb_call(ct, String("transform"), x, _ROWS, _COLS)[0]), expected)
+    finally:
+        if ct != 0:
+            pb_free(ct)
+        pb_free(std)
+    return ok
+
+
 def test_compose_cases() raises:
-    comptime cases = 5
+    comptime cases = 6
     var failed = List[UInt8](length=cases, fill=UInt8(0))
     var failed_at = Int(failed.unsafe_ptr())
 
@@ -440,8 +510,10 @@ def test_compose_cases() raises:
                 ok = _case_halving_refusals()
             elif c == 3:
                 ok = _case_makers()
-            else:
+            elif c == 4:
                 ok = _case_names()
+            else:
+                ok = _case_columns_by_name()
             if not ok:
                 verdict = UInt8(1)
         except:
@@ -459,6 +531,8 @@ def test_compose_cases() raises:
             + "the steps by hand (verdict " + String(Int(failed[3])) + ")")
     require(failed[4] == UInt8(0), "get_feature_names_out of Pipeline / FeatureUnion / ColumnTransformer as "
             + "scikit-learn names them (verdict " + String(Int(failed[4])) + ")")
+    require(failed[5] == UInt8(0), "ColumnTransformer given as (name, transformer, columns) entries with columns by "
+            + "name equals the entries by hand (verdict " + String(Int(failed[5])) + ")")
     _ = len(failed)
 
 
