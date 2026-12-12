@@ -48,7 +48,7 @@ def test_cross_validate_kept_estimators_outlive_the_fold_buffers(device, name, t
 @pytest.mark.parametrize("device", DEVICES)
 def test_bagging_predicts_the_same_after_the_input_is_freed(device):
     # fx-borrow: a fitted BaggingClassifier holds member states that reference no freed fold. Its members are tree
-    # estimators (k-NN is refused by name: test_bagging_refuses_a_member_that_is_not_a_tree_in_words).
+    # estimators (any other member: test_bagging_over_a_member_that_is_not_a_tree).
     def fit():
         source = X.copy()
         model = make("BaggingClassifier", device, estimator=member("DecisionTreeClassifier", random_state=0),
@@ -110,12 +110,29 @@ def test_search_refit_of_a_forest_classifier_has_classes(device):
 
 @pytest.mark.parametrize("device", DEVICES)
 @pytest.mark.parametrize("name", NOT_BAGGING_MEMBERS)
-def test_bagging_refuses_a_member_that_is_not_a_tree_in_words(device, name):
-    # BaggingClassifier / BaggingRegressor `estimator`: "Must be a mojolearn DecisionTree*, RandomForest* or
-    # ExtraTrees* estimator; any other estimator raises NotImplementedError" (bindings/mojolearn/_expansion_trees.py).
-    # Bagging over other families (GaussianNB's int32 draws among them) through the member ABI is held work
-    # (docs/plans/FUTURE_WORK_2026-11-21.md section 2); this test changes when that lands.
+def test_bagging_over_a_member_that_is_not_a_tree(device, name):
+    # lane w24-audit (was test_bagging_refuses_a_member_that_is_not_a_tree_in_words: the refusal is gone, as the test
+    # said it would be; scikit-learn bags any estimator, ensemble/meta_admit_boost.mojo `_admit_bagging`). With every
+    # row and every feature (bootstrap=False), scikit-learn's BaggingRegressor.predict is the mean of its members'
+    # predictions and BaggingClassifier.predict is the argmax of their mean probabilities (or votes); both are read
+    # here from the bag's own estimators_, after the caller's X is freed.
     target = Y if name.endswith("Regressor") or name == "Ridge" else binary(C)
-    owner = "BaggingRegressor" if target is Y else "BaggingClassifier"
-    with pytest.raises(NotImplementedError, match=f"estimator={name}\\(\\) is not a mojolearn DecisionTree"):
-        make(owner, device, estimator=member(name), n_estimators=3, random_state=0).fit(X, target)
+    regressor = target is Y
+    owner = "BaggingRegressor" if regressor else "BaggingClassifier"
+    source = X.copy()
+    bag = make(owner, device, estimator=member(name), n_estimators=3, bootstrap=False, random_state=0)
+    bag.fit(source, target.copy())
+    del source
+    churn()
+    members = bag.estimators_
+    assert len(members) == 3
+    if regressor:
+        mean = np.mean([np.asarray(m.predict(X_NEW), dtype=np.float64) for m in members], axis=0)
+        assert_same(bag.predict(X_NEW), mean, f"BaggingRegressor({name}) is its members' mean")
+        return
+    if all(hasattr(m, "predict_proba") for m in members):
+        scores = np.mean([np.asarray(m.predict_proba(X_NEW), dtype=np.float64) for m in members], axis=0)
+    else:
+        votes = [np.asarray(m.predict(X_NEW)) for m in members]
+        scores = np.mean([(v[:, None] == bag.classes_[None, :]).astype(np.float64) for v in votes], axis=0)
+    assert_same(bag.predict(X_NEW), bag.classes_[np.argmax(scores, axis=1)], f"BaggingClassifier({name}) predict")
