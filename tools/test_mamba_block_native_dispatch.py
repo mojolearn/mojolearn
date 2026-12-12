@@ -38,7 +38,7 @@ def test_owned_snapshot_mechanism_is_gone():
     for name in ('_m3_export_weights_run', '_mamba3_run_owned', '_m3_install_weights_run', 'owned_weights',
                  'weight_generation'):
         assert name not in NATIVE, name
-    table = (ROOT/'src/core/neural_entry_table.mojo').read_text()
+    table = (ROOT/'src/transformer/neural_entry_table.mojo').read_text()  # out of core/ since ec9c184508
     for name in ('comptime NEURAL_MAMBA3_OWNED_', 'comptime MAMBA3_CAP_OWNED_WEIGHTS'):
         assert name not in table, name
     host = (ROOT/'src/mamba/host/native_block_dispatch.mojo').read_text()
