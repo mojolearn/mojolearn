@@ -297,6 +297,9 @@ def _rfe_no_round() raises:
     _ = rfe.apply(MEMBER_OP_PREDICT, f32_matrix(x, 12, 2, "X"), MemberMatrix(Int(by_rfe.unsafe_ptr()), 12, 1, MEMBER_F64))
     _ = direct.member.apply(MEMBER_OP_PREDICT, f32_matrix(x, 12, 2, "X"),
                             MemberMatrix(Int(by_nb.unsafe_ptr()), 12, 1, MEMBER_F64))
+    # w32-meta (refusals row 10): `x` was last named inside the second f32_matrix, so Mojo freed it before GaussianNB's
+    # predict read X (AGENTS.md part 6): its admission refused the freed words "Input X contains NaN or infinity"
+    _ = len(x)
     _ = len(y)
     for i in range(12):  # small-loop(fixture rows)
         require(by_rfe[i] == by_nb[i], "RFE(GaussianNB) keeping every column predicts other labels at row " + String(i))

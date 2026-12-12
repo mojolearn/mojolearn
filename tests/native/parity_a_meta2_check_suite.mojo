@@ -187,6 +187,9 @@ def _no_round_accepts() raises:
     var nn2 = plain(String("NearestNeighbors"))
     var rfe2 = _rfe(nn2, 3, String(""))
     rfe2.fit_text(f32_matrix(data[0], 24, 3, "X"), texts, MemberMatrix(), List[String](), List[SchemaValue]())
+    # w32-meta (meta2 row 2): `data` was last named inside f32_matrix, so Mojo freed it before the fit read X
+    # (AGENTS.md part 6): RFE's admission refused the freed words "Input X contains NaN or infinity"
+    _ = len(data[0])
     var s2 = bools_of(rfe2, String("support_"))
     require(len(s2) == 3 and s2[0] and s2[1] and s2[2], "RFE(NearestNeighbors) on text labels does not keep every column")
     require(meta_count(rfe2, String("estimator_")) == 1, "RFE(NearestNeighbors) has no estimator_")
@@ -580,6 +583,7 @@ def _weighted_forest() raises:
         own.fit(f32_matrix(sub, 64, len(kept), "X"), MemberMatrix(Int(data[1].unsafe_ptr()), 64, 1, MEMBER_F64),
                 MemberMatrix(Int(w.unsafe_ptr()), 64, 1, MEMBER_F32), MEMBER_CLASSES_GIVEN, one_key("feature_importances"),
                 one_value(named_bool(True)))
+        _ = len(sub)  # w32-meta (meta2 row 14): viewed by the fit above; freed at its last use otherwise (part 6)
         var imp = own.attribute_as_f64(String("feature_importances_"))
         require(len(imp) == len(kept), "feature_importances_ is not one value per kept column")
         var weakest = 0
