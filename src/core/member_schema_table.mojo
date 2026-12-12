@@ -11050,6 +11050,7 @@ def _estimator_42() -> SchemaEstimator:
     var m2_p0 = SchemaParam("rank", SCHEMA_NUMBER, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m2_p0.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
     schema_kind_texts(m2_p0, e.name, "", _T217, _T217, _T217, _T217, _T217, _T217, _T217, "", "")
+    m2_p0.keyword_only = True
     m2.params.append(m2_p0^)
     m2.out_names.append("state")
     m2.out_dtypes.append(5)
@@ -11118,6 +11119,7 @@ def _estimator_42() -> SchemaEstimator:
     var m3_p0 = SchemaParam("rank", SCHEMA_NUMBER, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m3_p0.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
     schema_kind_texts(m3_p0, e.name, "", _T217, _T217, _T217, _T217, _T217, _T217, _T217, "", "")
+    m3_p0.keyword_only = True
     m3.params.append(m3_p0^)
     # export_raw.into
     var m3_p1 = SchemaParam("into", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
@@ -11125,6 +11127,7 @@ def _estimator_42() -> SchemaEstimator:
     schema_kind_texts(m3_p1, e.name, "", "", "", "", "", _T95, _T96, "", "", "")
     m3_p1.untyped_rule = 0
     m3_p1.untyped_parts = 1024
+    m3_p1.keyword_only = True
     m3_p1.c_refuse_default_text = String(_T223)
     m3.params.append(m3_p1^)
     m3.out_names.append("parameters")
@@ -11207,6 +11210,7 @@ def _estimator_42() -> SchemaEstimator:
     var m5_p0 = SchemaParam("rank", SCHEMA_NUMBER, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m5_p0.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
     schema_kind_texts(m5_p0, e.name, "", _T217, _T217, _T217, _T217, _T217, _T217, _T217, "", "")
+    m5_p0.keyword_only = True
     m5.params.append(m5_p0^)
     # export_gradients.into
     var m5_p1 = SchemaParam("into", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
@@ -11214,6 +11218,7 @@ def _estimator_42() -> SchemaEstimator:
     schema_kind_texts(m5_p1, e.name, "", "", "", "", "", _T91, "", _T92, "", "")
     m5_p1.untyped_rule = 0
     m5_p1.untyped_parts = 1
+    m5_p1.keyword_only = True
     m5_p1.c_refuse_default_text = String(_T225)
     m5.params.append(m5_p1^)
     m5.out_names.append("gradients")
@@ -11341,6 +11346,7 @@ def _estimator_42() -> SchemaEstimator:
     schema_kind_texts(m11_p0, e.name, "", "", "", "", "", _T91, "", _T92, "", "")
     m11_p0.untyped_rule = 0
     m11_p0.untyped_parts = 1
+    m11_p0.keyword_only = True
     m11_p0.c_refuse_default_text = String(_T226)
     m11.params.append(m11_p0^)
     m11.out_names.append("total")
@@ -16888,6 +16894,7 @@ def _estimator_75() -> SchemaEstimator:
     schema_kind_texts(m0_p0, e.name, _T167, _T167, "", _T167, _T167, _T167, _T27, _T28, "", "")
     m0_p0.pack = SCHEMA_PACK_WORD
     m0_p0.index = 0
+    m0_p0.keyword_only = True
     m0.params.append(m0_p0^)
     # predict.pred_leaf
     var m0_p1 = SchemaParam("pred_leaf", SCHEMA_TRUTHY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
@@ -16895,6 +16902,7 @@ def _estimator_75() -> SchemaEstimator:
     schema_kind_texts(m0_p1, e.name, _T167, _T167, "", _T167, _T167, _T167, _T27, _T28, "", "")
     m0_p1.pack = SCHEMA_PACK_WORD
     m0_p1.index = 1
+    m0_p1.keyword_only = True
     m0.params.append(m0_p1^)
     # predict.iteration_range
     var m0_p2 = SchemaParam("iteration_range", SCHEMA_INT_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
@@ -16907,6 +16915,7 @@ def _estimator_75() -> SchemaEstimator:
     m0_p2.numbers_tuple = True
     m0_p2.length = 2
     m0_p2.length_text = String(_T466)
+    m0_p2.keyword_only = True
     m0_p2.element_text = String(_T467)
     m0.params.append(m0_p2^)
     # predict.raw_score
@@ -16915,6 +16924,7 @@ def _estimator_75() -> SchemaEstimator:
     schema_kind_texts(m0_p3, e.name, _T167, _T167, "", _T167, _T167, _T167, _T27, _T28, "", "")
     m0_p3.pack = SCHEMA_PACK_WORD
     m0_p3.index = 2
+    m0_p3.keyword_only = True
     m0.params.append(m0_p3^)
     # predict.start_iteration
     var m0_p4 = SchemaParam("start_iteration", SCHEMA_NUMBER, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
@@ -16923,6 +16933,7 @@ def _estimator_75() -> SchemaEstimator:
     m0_p4.pack = SCHEMA_PACK_WORD
     m0_p4.index = 3
     m0_p4.integral_only = True
+    m0_p4.keyword_only = True
     m0.params.append(m0_p4^)
     # predict.num_iteration
     var m0_p5 = SchemaParam("num_iteration", SCHEMA_NUMBER, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
@@ -16931,6 +16942,7 @@ def _estimator_75() -> SchemaEstimator:
     m0_p5.pack = SCHEMA_PACK_WORD
     m0_p5.index = 5
     m0_p5.integral_only = True
+    m0_p5.keyword_only = True
     m0_p5.none_number = -3e+38
     m0.params.append(m0_p5^)
     # predict.missing
@@ -16940,6 +16952,7 @@ def _estimator_75() -> SchemaEstimator:
     m0_p6.pack = SCHEMA_PACK_WORD
     m0_p6.index = 7
     m0_p6.untyped_rule = 0
+    m0_p6.keyword_only = True
     m0.params.append(m0_p6^)
     # predict.pred_contribs
     var m0_p7 = SchemaParam("pred_contribs", SCHEMA_TRUTHY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
@@ -16947,6 +16960,7 @@ def _estimator_75() -> SchemaEstimator:
     schema_kind_texts(m0_p7, e.name, _T167, _T167, "", _T167, _T167, _T167, _T27, _T28, "", "")
     m0_p7.pack = SCHEMA_PACK_WORD
     m0_p7.index = 8
+    m0_p7.keyword_only = True
     m0.params.append(m0_p7^)
     # predict.pred_interactions
     var m0_p8 = SchemaParam("pred_interactions", SCHEMA_TRUTHY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
@@ -16954,6 +16968,7 @@ def _estimator_75() -> SchemaEstimator:
     schema_kind_texts(m0_p8, e.name, _T167, _T167, "", _T167, _T167, _T167, _T27, _T28, "", "")
     m0_p8.pack = SCHEMA_PACK_WORD
     m0_p8.index = 9
+    m0_p8.keyword_only = True
     m0.params.append(m0_p8^)
     # predict.approx_contribs
     var m0_p9 = SchemaParam("approx_contribs", SCHEMA_TRUTHY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
@@ -16961,6 +16976,7 @@ def _estimator_75() -> SchemaEstimator:
     schema_kind_texts(m0_p9, e.name, _T167, _T167, "", _T167, _T167, _T167, _T27, _T28, "", "")
     m0_p9.pack = SCHEMA_PACK_WORD
     m0_p9.index = 10
+    m0_p9.keyword_only = True
     m0.params.append(m0_p9^)
     # predict.pred_contrib
     var m0_p10 = SchemaParam("pred_contrib", SCHEMA_TRUTHY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
@@ -16968,6 +16984,7 @@ def _estimator_75() -> SchemaEstimator:
     schema_kind_texts(m0_p10, e.name, _T167, _T167, "", _T167, _T167, _T167, _T27, _T28, "", "")
     m0_p10.pack = SCHEMA_PACK_WORD
     m0_p10.index = 11
+    m0_p10.keyword_only = True
     m0.params.append(m0_p10^)
     # predict.validate_features
     var m0_p11 = SchemaParam("validate_features", SCHEMA_TRUTHY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
@@ -16975,6 +16992,7 @@ def _estimator_75() -> SchemaEstimator:
     schema_kind_texts(m0_p11, e.name, _T167, _T167, "", _T167, _T167, _T167, _T27, _T28, "", "")
     m0_p11.pack = SCHEMA_PACK_WORD
     m0_p11.index = 12
+    m0_p11.keyword_only = True
     m0.params.append(m0_p11^)
     # predict.strict_shape
     var m0_p12 = SchemaParam("strict_shape", SCHEMA_TRUTHY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
@@ -16982,6 +17000,7 @@ def _estimator_75() -> SchemaEstimator:
     schema_kind_texts(m0_p12, e.name, _T167, _T167, "", _T167, _T167, _T26, _T27, _T28, "", "")
     m0_p12.pack = SCHEMA_PACK_WORD
     m0_p12.index = 13
+    m0_p12.keyword_only = True
     m0.params.append(m0_p12^)
     # predict.training
     var m0_p13 = SchemaParam("training", SCHEMA_TRUTHY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
@@ -16989,6 +17008,7 @@ def _estimator_75() -> SchemaEstimator:
     schema_kind_texts(m0_p13, e.name, _T167, _T167, "", _T167, _T167, _T167, _T27, _T28, "", "")
     m0_p13.pack = SCHEMA_PACK_WORD
     m0_p13.index = 14
+    m0_p13.keyword_only = True
     m0.params.append(m0_p13^)
     m0.sparse_rule = 0
     e.methods.append(m0^)
@@ -27873,6 +27893,7 @@ def _estimator_128() -> SchemaEstimator:
     m2_p0.pack = SCHEMA_PACK_WORD
     m2_p0.index = 0
     m2_p0.untyped_parts = 64
+    m2_p0.keyword_only = True
     m2_p0.spellings.append("cpu")
     m2_p0.codes.append(1.0)
     m2_p0.spellings.append("gpu")
@@ -27908,6 +27929,7 @@ def _estimator_128() -> SchemaEstimator:
     m3_p1.pack = SCHEMA_PACK_WORD
     m3_p1.index = 1
     m3_p1.untyped_parts = 64
+    m3_p1.keyword_only = True
     m3_p1.spellings.append("cpu")
     m3_p1.codes.append(1.0)
     m3_p1.spellings.append("gpu")
@@ -27935,6 +27957,7 @@ def _estimator_128() -> SchemaEstimator:
     m4_p1.pack = SCHEMA_PACK_WORD
     m4_p1.index = 1
     m4_p1.untyped_parts = 64
+    m4_p1.keyword_only = True
     m4_p1.spellings.append("cpu")
     m4_p1.codes.append(1.0)
     m4_p1.spellings.append("gpu")
@@ -33807,12 +33830,14 @@ def _estimator_154() -> SchemaEstimator:
     var m2_p1 = SchemaParam("cached_tokens", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m2_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m2_p1, e.name, "", _T15, _T15, _T15, "", _T15, _T11, _T12, "", "")
+    m2_p1.keyword_only = True
     m2.params.append(m2_p1^)
     # set_layer_state.arithmetic_profile
     var m2_p2 = SchemaParam("arithmetic_profile", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m2_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m2_p2, e.name, _T1012, _T1012, _T1012, "", "", _T5, _T6, _T7, "", "")
     m2_p2.untyped_parts = 64
+    m2_p2.keyword_only = True
     m2.params.append(m2_p2^)
     m2.out_names.append("none")
     m2.out_dtypes.append(-1)
@@ -43016,12 +43041,14 @@ def _estimator_203() -> SchemaEstimator:
     m9_p2.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(m9_p2, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m9_p2.untyped_rule = 0
+    m9_p2.keyword_only = True
     m9.params.append(m9_p2^)
     # to.copy
     var m9_p3 = SchemaParam("copy", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m9_p3.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(m9_p3, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m9_p3.untyped_rule = 0
+    m9_p3.keyword_only = True
     m9.params.append(m9_p3^)
     m9.size_rule = 1
     e.methods.append(m9^)
@@ -43369,12 +43396,14 @@ def _estimator_204() -> SchemaEstimator:
     m9_p2.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(m9_p2, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m9_p2.untyped_rule = 0
+    m9_p2.keyword_only = True
     m9.params.append(m9_p2^)
     # to.copy
     var m9_p3 = SchemaParam("copy", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m9_p3.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(m9_p3, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m9_p3.untyped_rule = 0
+    m9_p3.keyword_only = True
     m9.params.append(m9_p3^)
     m9.size_rule = 1
     e.methods.append(m9^)
@@ -43707,12 +43736,14 @@ def _estimator_205() -> SchemaEstimator:
     m9_p2.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(m9_p2, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m9_p2.untyped_rule = 0
+    m9_p2.keyword_only = True
     m9.params.append(m9_p2^)
     # to.copy
     var m9_p3 = SchemaParam("copy", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m9_p3.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(m9_p3, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m9_p3.untyped_rule = 0
+    m9_p3.keyword_only = True
     m9.params.append(m9_p3^)
     m9.size_rule = 1
     e.methods.append(m9^)
@@ -44333,12 +44364,14 @@ def _estimator_206() -> SchemaEstimator:
     m9_p2.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(m9_p2, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m9_p2.untyped_rule = 0
+    m9_p2.keyword_only = True
     m9.params.append(m9_p2^)
     # to.copy
     var m9_p3 = SchemaParam("copy", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m9_p3.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(m9_p3, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m9_p3.untyped_rule = 0
+    m9_p3.keyword_only = True
     m9.params.append(m9_p3^)
     m9.size_rule = 1
     e.methods.append(m9^)
@@ -45356,6 +45389,7 @@ def _estimator_215() -> SchemaEstimator:
     var m11_p1 = SchemaParam("session", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m11_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m11_p1, e.name, _T1313, _T1313, _T1313, _T1313, "", _T1313, _T433, _T434, "", "")
+    m11_p1.keyword_only = True
     m11_p1.est_fitted = 2
     m11_p1.est_family = 62
     m11_p1.est_kinds.append("Session")
@@ -45394,6 +45428,7 @@ def _estimator_215() -> SchemaEstimator:
     var m12_p2 = SchemaParam("session", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m12_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m12_p2, e.name, _T1313, _T1313, _T1313, _T1313, "", _T1313, _T433, _T434, "", "")
+    m12_p2.keyword_only = True
     m12_p2.est_fitted = 2
     m12_p2.est_family = 62
     m12_p2.est_kinds.append("Session")
@@ -45762,6 +45797,7 @@ def _estimator_216() -> SchemaEstimator:
     var m11_p1 = SchemaParam("session", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m11_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m11_p1, e.name, _T1313, _T1313, _T1313, _T1313, "", _T1313, _T433, _T434, "", "")
+    m11_p1.keyword_only = True
     m11_p1.est_fitted = 2
     m11_p1.est_family = 62
     m11_p1.est_kinds.append("Session")
@@ -45800,6 +45836,7 @@ def _estimator_216() -> SchemaEstimator:
     var m12_p2 = SchemaParam("session", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m12_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m12_p2, e.name, _T1313, _T1313, _T1313, _T1313, "", _T1313, _T433, _T434, "", "")
+    m12_p2.keyword_only = True
     m12_p2.est_fitted = 2
     m12_p2.est_family = 62
     m12_p2.est_kinds.append("Session")
@@ -45988,6 +46025,7 @@ def _estimator_217() -> SchemaEstimator:
     var m2_p1 = SchemaParam("session", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m2_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m2_p1, e.name, _T1313, _T1313, _T1313, _T1313, "", _T1313, _T433, _T434, "", "")
+    m2_p1.keyword_only = True
     m2_p1.est_fitted = 2
     m2_p1.est_family = 62
     m2_p1.est_kinds.append("Session")
@@ -46020,6 +46058,7 @@ def _estimator_217() -> SchemaEstimator:
     var m3_p1 = SchemaParam("session", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m3_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m3_p1, e.name, _T1313, _T1313, _T1313, _T1313, "", _T1313, _T433, _T434, "", "")
+    m3_p1.keyword_only = True
     m3_p1.est_fitted = 2
     m3_p1.est_family = 62
     m3_p1.est_kinds.append("Session")
@@ -46237,6 +46276,7 @@ def _estimator_218() -> SchemaEstimator:
     var m2_p1 = SchemaParam("session", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m2_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m2_p1, e.name, _T1313, _T1313, _T1313, _T1313, "", _T1313, _T433, _T434, "", "")
+    m2_p1.keyword_only = True
     m2_p1.est_fitted = 2
     m2_p1.est_family = 62
     m2_p1.est_kinds.append("Session")
@@ -46269,6 +46309,7 @@ def _estimator_218() -> SchemaEstimator:
     var m3_p1 = SchemaParam("session", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m3_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m3_p1, e.name, _T1313, _T1313, _T1313, _T1313, "", _T1313, _T433, _T434, "", "")
+    m3_p1.keyword_only = True
     m3_p1.est_fitted = 2
     m3_p1.est_family = 62
     m3_p1.est_kinds.append("Session")
@@ -46461,6 +46502,7 @@ def _estimator_219() -> SchemaEstimator:
     var m2_p1 = SchemaParam("session", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m2_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m2_p1, e.name, _T1313, _T1313, _T1313, _T1313, "", _T1313, _T433, _T434, "", "")
+    m2_p1.keyword_only = True
     m2_p1.est_fitted = 2
     m2_p1.est_family = 62
     m2_p1.est_kinds.append("Session")
@@ -46493,6 +46535,7 @@ def _estimator_219() -> SchemaEstimator:
     var m3_p1 = SchemaParam("session", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m3_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m3_p1, e.name, _T1313, _T1313, _T1313, _T1313, "", _T1313, _T433, _T434, "", "")
+    m3_p1.keyword_only = True
     m3_p1.est_fitted = 2
     m3_p1.est_family = 62
     m3_p1.est_kinds.append("Session")
@@ -46705,6 +46748,7 @@ def _estimator_220() -> SchemaEstimator:
     var m2_p1 = SchemaParam("session", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m2_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m2_p1, e.name, _T1313, _T1313, _T1313, _T1313, "", _T1313, _T433, _T434, "", "")
+    m2_p1.keyword_only = True
     m2_p1.est_fitted = 2
     m2_p1.est_family = 62
     m2_p1.est_kinds.append("Session")
@@ -46737,6 +46781,7 @@ def _estimator_220() -> SchemaEstimator:
     var m3_p1 = SchemaParam("session", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m3_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m3_p1, e.name, _T1313, _T1313, _T1313, _T1313, "", _T1313, _T433, _T434, "", "")
+    m3_p1.keyword_only = True
     m3_p1.est_fitted = 2
     m3_p1.est_family = 62
     m3_p1.est_kinds.append("Session")
@@ -46966,6 +47011,7 @@ def _estimator_221() -> SchemaEstimator:
     var m4_p1 = SchemaParam("session", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m4_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m4_p1, e.name, _T1313, _T1313, _T1313, _T1313, "", _T1313, _T433, _T434, "", "")
+    m4_p1.keyword_only = True
     m4_p1.est_fitted = 2
     m4_p1.est_family = 62
     m4_p1.est_kinds.append("Session")
@@ -46998,6 +47044,7 @@ def _estimator_221() -> SchemaEstimator:
     var m5_p1 = SchemaParam("session", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m5_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m5_p1, e.name, _T1313, _T1313, _T1313, _T1313, "", _T1313, _T433, _T434, "", "")
+    m5_p1.keyword_only = True
     m5_p1.est_fitted = 2
     m5_p1.est_family = 62
     m5_p1.est_kinds.append("Session")
@@ -47298,6 +47345,7 @@ def _estimator_222() -> SchemaEstimator:
     var m4_p1 = SchemaParam("session", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m4_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m4_p1, e.name, _T1313, _T1313, _T1313, _T1313, "", _T1313, _T433, _T434, "", "")
+    m4_p1.keyword_only = True
     m4_p1.est_fitted = 2
     m4_p1.est_family = 62
     m4_p1.est_kinds.append("Session")
@@ -47330,6 +47378,7 @@ def _estimator_222() -> SchemaEstimator:
     var m5_p1 = SchemaParam("session", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m5_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m5_p1, e.name, _T1313, _T1313, _T1313, _T1313, "", _T1313, _T433, _T434, "", "")
+    m5_p1.keyword_only = True
     m5_p1.est_fitted = 2
     m5_p1.est_family = 62
     m5_p1.est_kinds.append("Session")
@@ -47614,6 +47663,7 @@ def _estimator_223() -> SchemaEstimator:
     var m4_p1 = SchemaParam("session", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m4_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m4_p1, e.name, _T1313, _T1313, _T1313, _T1313, "", _T1313, _T433, _T434, "", "")
+    m4_p1.keyword_only = True
     m4_p1.est_fitted = 2
     m4_p1.est_family = 62
     m4_p1.est_kinds.append("Session")
@@ -47646,6 +47696,7 @@ def _estimator_223() -> SchemaEstimator:
     var m5_p1 = SchemaParam("session", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m5_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m5_p1, e.name, _T1313, _T1313, _T1313, _T1313, "", _T1313, _T433, _T434, "", "")
+    m5_p1.keyword_only = True
     m5_p1.est_fitted = 2
     m5_p1.est_family = 62
     m5_p1.est_kinds.append("Session")
@@ -47804,6 +47855,7 @@ def _estimator_224() -> SchemaEstimator:
     var m2_p1 = SchemaParam("session", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m2_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m2_p1, e.name, _T1313, _T1313, _T1313, _T1313, "", _T1313, _T433, _T434, "", "")
+    m2_p1.keyword_only = True
     m2_p1.est_fitted = 2
     m2_p1.est_family = 62
     m2_p1.est_kinds.append("Session")
@@ -47836,6 +47888,7 @@ def _estimator_224() -> SchemaEstimator:
     var m3_p1 = SchemaParam("session", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m3_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m3_p1, e.name, _T1313, _T1313, _T1313, _T1313, "", _T1313, _T433, _T434, "", "")
+    m3_p1.keyword_only = True
     m3_p1.est_fitted = 2
     m3_p1.est_family = 62
     m3_p1.est_kinds.append("Session")
@@ -47986,6 +48039,7 @@ def _estimator_225() -> SchemaEstimator:
     var m2_p1 = SchemaParam("session", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m2_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m2_p1, e.name, _T1313, _T1313, _T1313, _T1313, "", _T1313, _T433, _T434, "", "")
+    m2_p1.keyword_only = True
     m2_p1.est_fitted = 2
     m2_p1.est_family = 62
     m2_p1.est_kinds.append("Session")
@@ -48018,6 +48072,7 @@ def _estimator_225() -> SchemaEstimator:
     var m3_p1 = SchemaParam("session", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m3_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m3_p1, e.name, _T1313, _T1313, _T1313, _T1313, "", _T1313, _T433, _T434, "", "")
+    m3_p1.keyword_only = True
     m3_p1.est_fitted = 2
     m3_p1.est_family = 62
     m3_p1.est_kinds.append("Session")
@@ -48249,6 +48304,7 @@ def _estimator_226() -> SchemaEstimator:
     var m4_p1 = SchemaParam("session", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m4_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m4_p1, e.name, _T1313, _T1313, _T1313, _T1313, "", _T1313, _T433, _T434, "", "")
+    m4_p1.keyword_only = True
     m4_p1.est_fitted = 2
     m4_p1.est_family = 62
     m4_p1.est_kinds.append("Session")
@@ -48281,6 +48337,7 @@ def _estimator_226() -> SchemaEstimator:
     var m5_p1 = SchemaParam("session", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m5_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m5_p1, e.name, _T1313, _T1313, _T1313, _T1313, "", _T1313, _T433, _T434, "", "")
+    m5_p1.keyword_only = True
     m5_p1.est_fitted = 2
     m5_p1.est_family = 62
     m5_p1.est_kinds.append("Session")
@@ -48932,6 +48989,7 @@ def _estimator_227() -> SchemaEstimator:
     var m8_p4 = SchemaParam("session", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m8_p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m8_p4, e.name, _T1313, _T1313, _T1313, _T1313, "", _T1313, _T433, _T434, "", "")
+    m8_p4.keyword_only = True
     m8_p4.est_fitted = 2
     m8_p4.est_family = 62
     m8_p4.est_kinds.append("Session")
@@ -49048,6 +49106,7 @@ def _estimator_227() -> SchemaEstimator:
     var m9_p6 = SchemaParam("session", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m9_p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m9_p6, e.name, _T1313, _T1313, _T1313, _T1313, "", _T1313, _T433, _T434, "", "")
+    m9_p6.keyword_only = True
     m9_p6.est_fitted = 2
     m9_p6.est_family = 62
     m9_p6.est_kinds.append("Session")
@@ -49816,6 +49875,7 @@ def _estimator_230() -> SchemaEstimator:
     var m4_p0 = SchemaParam("session", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m4_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m4_p0, e.name, _T1313, _T1313, _T1313, _T1313, "", _T1313, _T433, _T434, "", "")
+    m4_p0.keyword_only = True
     m4_p0.est_fitted = 2
     m4_p0.est_family = 62
     m4_p0.est_kinds.append("Session")
@@ -49849,6 +49909,7 @@ def _estimator_230() -> SchemaEstimator:
     var m5_p1 = SchemaParam("session", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m5_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m5_p1, e.name, _T1313, _T1313, _T1313, _T1313, "", _T1313, _T433, _T434, "", "")
+    m5_p1.keyword_only = True
     m5_p1.est_fitted = 2
     m5_p1.est_family = 62
     m5_p1.est_kinds.append("Session")
@@ -49886,6 +49947,7 @@ def _estimator_230() -> SchemaEstimator:
     var m6_p2 = SchemaParam("session", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m6_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m6_p2, e.name, _T1313, _T1313, _T1313, _T1313, "", _T1313, _T433, _T434, "", "")
+    m6_p2.keyword_only = True
     m6_p2.est_fitted = 2
     m6_p2.est_family = 62
     m6_p2.est_kinds.append("Session")
@@ -50057,6 +50119,7 @@ def _estimator_231() -> SchemaEstimator:
     var m0_p1 = SchemaParam("session", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m0_p1, e.name, _T1313, _T1313, _T1313, _T1313, "", _T1313, _T433, _T434, "", "")
+    m0_p1.keyword_only = True
     m0_p1.est_fitted = 2
     m0_p1.est_family = 62
     m0_p1.est_kinds.append("Session")
@@ -50095,16 +50158,19 @@ def _estimator_231() -> SchemaEstimator:
     var m1_p0 = SchemaParam("dy_tensor", SCHEMA_TENSOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m1_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m1_p0, e.name, "", _T1328, _T1328, _T1328, "", _T1328, _T1328, _T1328, "", "")
+    m1_p0.keyword_only = True
     m1.params.append(m1_p0^)
     # backward.grad_tensor
     var m1_p1 = SchemaParam("grad_tensor", SCHEMA_TENSOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m1_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m1_p1, e.name, "", _T1335, _T1335, _T1335, "", _T1335, _T1335, _T1335, "", "")
+    m1_p1.keyword_only = True
     m1.params.append(m1_p1^)
     # backward.session
     var m1_p2 = SchemaParam("session", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m1_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m1_p2, e.name, _T1313, _T1313, _T1313, _T1313, "", _T1313, _T433, _T434, "", "")
+    m1_p2.keyword_only = True
     m1_p2.est_fitted = 2
     m1_p2.est_family = 62
     m1_p2.est_kinds.append("Session")
@@ -50163,6 +50229,7 @@ def _estimator_231() -> SchemaEstimator:
     var m3_p0 = SchemaParam("session", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m3_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m3_p0, e.name, _T1313, _T1313, _T1313, _T1313, "", _T1313, _T433, _T434, "", "")
+    m3_p0.keyword_only = True
     m3_p0.est_fitted = 2
     m3_p0.est_family = 62
     m3_p0.est_kinds.append("Session")
@@ -50662,6 +50729,7 @@ def _estimator_238() -> SchemaEstimator:
     var m3_p0 = SchemaParam("session", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m3_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m3_p0, e.name, _T1313, _T1313, _T1313, _T1313, "", _T1313, _T433, _T434, "", "")
+    m3_p0.keyword_only = True
     m3_p0.est_fitted = 2
     m3_p0.est_family = 62
     m3_p0.est_kinds.append("Session")
@@ -50695,6 +50763,7 @@ def _estimator_238() -> SchemaEstimator:
     var m4_p1 = SchemaParam("session", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m4_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m4_p1, e.name, _T1313, _T1313, _T1313, _T1313, "", _T1313, _T433, _T434, "", "")
+    m4_p1.keyword_only = True
     m4_p1.est_fitted = 2
     m4_p1.est_family = 62
     m4_p1.est_kinds.append("Session")
@@ -50726,6 +50795,7 @@ def _estimator_238() -> SchemaEstimator:
     var m5_p1 = SchemaParam("session", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m5_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m5_p1, e.name, _T1313, _T1313, _T1313, _T1313, "", _T1313, _T433, _T434, "", "")
+    m5_p1.keyword_only = True
     m5_p1.est_fitted = 2
     m5_p1.est_family = 62
     m5_p1.est_kinds.append("Session")
@@ -51341,6 +51411,7 @@ def _estimator_239() -> SchemaEstimator:
     var m17_p1 = SchemaParam("session", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m17_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m17_p1, e.name, _T1313, _T1313, _T1313, _T1313, "", _T1313, _T433, _T434, "", "")
+    m17_p1.keyword_only = True
     m17_p1.est_fitted = 2
     m17_p1.est_family = 62
     m17_p1.est_kinds.append("Session")
@@ -52118,6 +52189,7 @@ def _estimator_240() -> SchemaEstimator:
     var m17_p1 = SchemaParam("session", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m17_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m17_p1, e.name, _T1313, _T1313, _T1313, _T1313, "", _T1313, _T433, _T434, "", "")
+    m17_p1.keyword_only = True
     m17_p1.est_fitted = 2
     m17_p1.est_family = 62
     m17_p1.est_kinds.append("Session")
@@ -52891,6 +52963,7 @@ def _estimator_241() -> SchemaEstimator:
     var m17_p1 = SchemaParam("session", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m17_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m17_p1, e.name, _T1313, _T1313, _T1313, _T1313, "", _T1313, _T433, _T434, "", "")
+    m17_p1.keyword_only = True
     m17_p1.est_fitted = 2
     m17_p1.est_family = 62
     m17_p1.est_kinds.append("Session")
@@ -61138,6 +61211,7 @@ def _estimator_262() -> SchemaEstimator:
     schema_kind_texts(m109_p8, e.name, "", _T1435, _T1435, _T1435, "", _T1435, _T11, _T12, "", "")
     m109_p8.pack = SCHEMA_PACK_WORD
     m109_p8.index = 16
+    m109_p8.keyword_only = True
     m109_p8.none_number = 0.0
     m109.params.append(m109_p8^)
     # fit.devices
@@ -61145,22 +61219,26 @@ def _estimator_262() -> SchemaEstimator:
     m109_p9.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m109_p9, e.name, "", _T1436, _T1436, _T1436, "", "", _T1436, _T1436, "", "")
     m109_p9.untyped_parts = 2
+    m109_p9.keyword_only = True
     m109.params.append(m109_p9^)
     # fit.logical_shards
     var m109_p10 = SchemaParam("logical_shards", SCHEMA_IGNORED, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m109_p10.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m109_p10, e.name, "", _T1312, _T1312, _T1312, "", _T1312, _T1312, _T1312, "", "")
+    m109_p10.keyword_only = True
     m109.params.append(m109_p10^)
     # fit.checkpoint_every
     var m109_p11 = SchemaParam("checkpoint_every", SCHEMA_IGNORED, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m109_p11.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m109_p11, e.name, "", _T1312, _T1312, _T1312, "", _T1312, _T1312, _T1312, "", "")
+    m109_p11.keyword_only = True
     m109.params.append(m109_p11^)
     # fit.checkpoint_path
     var m109_p12 = SchemaParam("checkpoint_path", SCHEMA_IGNORED, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m109_p12.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m109_p12, e.name, _T227, _T227, _T227, "", "", _T227, _T227, _T227, "", "")
     m109_p12.untyped_parts = 64
+    m109_p12.keyword_only = True
     m109.params.append(m109_p12^)
     m109.arrays.append(SchemaArray("lengths", 0, 1631, 1, 1, True, False))
     m109.arrays.append(SchemaArray("target_lengths", 0, 1631, 1, 1, True, False))
@@ -61235,17 +61313,20 @@ def _estimator_262() -> SchemaEstimator:
     var m113_p0 = SchemaParam("seed", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m113_p0.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
     schema_kind_texts(m113_p0, e.name, "", _T1312, _T1312, _T1312, _T1312, _T1312, _T1312, _T1312, "", "")
+    m113_p0.keyword_only = True
     m113.params.append(m113_p0^)
     # train_step.devices
     var m113_p1 = SchemaParam("devices", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m113_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m113_p1, e.name, "", _T1436, _T1436, _T1436, "", "", _T1436, _T1436, "", "")
     m113_p1.untyped_parts = 2
+    m113_p1.keyword_only = True
     m113.params.append(m113_p1^)
     # train_step.logical_shards
     var m113_p2 = SchemaParam("logical_shards", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m113_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m113_p2, e.name, "", _T1312, _T1312, _T1312, "", _T1312, _T1312, _T1312, "", "")
+    m113_p2.keyword_only = True
     m113.params.append(m113_p2^)
     m113.out_names.append("loss")
     m113.out_dtypes.append(1)
@@ -61273,17 +61354,20 @@ def _estimator_262() -> SchemaEstimator:
     var m114_p0 = SchemaParam("seed", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m114_p0.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
     schema_kind_texts(m114_p0, e.name, "", _T1312, _T1312, _T1312, _T1312, _T1312, _T1312, _T1312, "", "")
+    m114_p0.keyword_only = True
     m114.params.append(m114_p0^)
     # train_steps.devices
     var m114_p1 = SchemaParam("devices", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m114_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m114_p1, e.name, "", _T1436, _T1436, _T1436, "", "", _T1436, _T1436, "", "")
     m114_p1.untyped_parts = 2
+    m114_p1.keyword_only = True
     m114.params.append(m114_p1^)
     # train_steps.logical_shards
     var m114_p2 = SchemaParam("logical_shards", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m114_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m114_p2, e.name, "", _T1312, _T1312, _T1312, "", _T1312, _T1312, _T1312, "", "")
+    m114_p2.keyword_only = True
     m114.params.append(m114_p2^)
     m114.out_names.append("losses")
     m114.out_dtypes.append(-1)
@@ -61311,6 +61395,7 @@ def _estimator_262() -> SchemaEstimator:
     var m115_p0 = SchemaParam("seed", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m115_p0.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
     schema_kind_texts(m115_p0, e.name, "", _T1312, _T1312, _T1312, _T1312, _T1312, _T1312, _T1312, "", "")
+    m115_p0.keyword_only = True
     m115.params.append(m115_p0^)
     m115.out_names.append("loss")
     m115.out_dtypes.append(1)
@@ -61408,6 +61493,7 @@ def _estimator_262() -> SchemaEstimator:
     m119_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m119_p0.untyped_rule = 0
     m119_p0.untyped_parts = 64
+    m119_p0.keyword_only = True
     m119.params.append(m119_p0^)
     m119.out_names.append("value")
     m119.out_dtypes.append(4)
@@ -61502,23 +61588,27 @@ def _estimator_262() -> SchemaEstimator:
     m123_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m123_p1, e.name, _T1440, _T1440, _T1440, "", "", _T1440, _T1440, _T1440, "", "")
     m123_p1.untyped_parts = 64
+    m123_p1.keyword_only = True
     m123.params.append(m123_p1^)
     # load_state_dict.names
     var m123_p2 = SchemaParam("names", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m123_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m123_p2, e.name, _T1441, _T1441, _T1441, _T1441, "", _T1441, _T1441, "", "", "")
     m123_p2.untyped_parts = 1024
+    m123_p2.keyword_only = True
     m123.params.append(m123_p2^)
     # load_state_dict.prefix
     var m123_p3 = SchemaParam("prefix", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m123_p3.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String(""))
     schema_kind_texts(m123_p3, e.name, _T1242, _T1242, _T1242, "", _T1242, _T1242, _T1242, _T1242, "", "")
     m123_p3.untyped_parts = 64
+    m123_p3.keyword_only = True
     m123.params.append(m123_p3^)
     # load_state_dict.strict
     var m123_p4 = SchemaParam("strict", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m123_p4.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
     m123_p4.untyped_rule = 0
+    m123_p4.keyword_only = True
     m123.params.append(m123_p4^)
     m123.out_names.append("self")
     m123.out_dtypes.append(-1)
@@ -61610,12 +61700,14 @@ def _estimator_262() -> SchemaEstimator:
     m127_p2.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(m127_p2, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m127_p2.untyped_rule = 0
+    m127_p2.keyword_only = True
     m127.params.append(m127_p2^)
     # to.copy
     var m127_p3 = SchemaParam("copy", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m127_p3.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(m127_p3, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m127_p3.untyped_rule = 0
+    m127_p3.keyword_only = True
     m127.params.append(m127_p3^)
     m127.out_names.append("self")
     m127.out_dtypes.append(-1)
@@ -61743,36 +61835,43 @@ def _estimator_262() -> SchemaEstimator:
     var m130_p9 = SchemaParam("progress", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m130_p9.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     m130_p9.untyped_rule = 0
+    m130_p9.keyword_only = True
     m130.params.append(m130_p9^)
     # sliding_window_inference.process_fn
     var m130_p10 = SchemaParam("process_fn", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m130_p10.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m130_p10.untyped_rule = 0
+    m130_p10.keyword_only = True
     m130.params.append(m130_p10^)
     # sliding_window_inference.buffer_steps
     var m130_p11 = SchemaParam("buffer_steps", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m130_p11.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m130_p11.untyped_rule = 0
+    m130_p11.keyword_only = True
     m130.params.append(m130_p11^)
     # sliding_window_inference.with_coord
     var m130_p12 = SchemaParam("with_coord", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m130_p12.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     m130_p12.untyped_rule = 0
+    m130_p12.keyword_only = True
     m130.params.append(m130_p12^)
     # sliding_window_inference.sw_device
     var m130_p13 = SchemaParam("sw_device", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m130_p13.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m130_p13.untyped_rule = 0
+    m130_p13.keyword_only = True
     m130.params.append(m130_p13^)
     # sliding_window_inference.device
     var m130_p14 = SchemaParam("device", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m130_p14.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m130_p14.untyped_rule = 0
+    m130_p14.keyword_only = True
     m130.params.append(m130_p14^)
     # sliding_window_inference.buffer_dim
     var m130_p15 = SchemaParam("buffer_dim", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m130_p15.default_value = SchemaValue(SCHEMA_VALUE_INT, -1.0, String(""))
     m130_p15.untyped_rule = 1
+    m130_p15.keyword_only = True
     m130.params.append(m130_p15^)
     m130.out_names.append("output")
     m130.out_dtypes.append(0)
@@ -64781,12 +64880,14 @@ def _estimator_267() -> SchemaEstimator:
     m89_p2.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
     schema_kind_texts(m89_p2, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m89_p2.untyped_rule = 1
+    m89_p2.keyword_only = True
     m89.params.append(m89_p2^)
     # rotary.theta
     var m89_p3 = SchemaParam("theta", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m89_p3.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 10000.0, String(""))
     schema_kind_texts(m89_p3, e.name, "", "", "", "", "", _T122, _T76, _T77, "", "")
     m89_p3.untyped_rule = 0
+    m89_p3.keyword_only = True
     m89.params.append(m89_p3^)
     m89.out_names.append("result")
     m89.out_dtypes.append(3)
@@ -64811,12 +64912,14 @@ def _estimator_267() -> SchemaEstimator:
     m90_p0.default_value = SchemaValue(SCHEMA_VALUE_INT, 1.0, String(""))
     schema_kind_texts(m90_p0, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m90_p0.untyped_rule = 1
+    m90_p0.keyword_only = True
     m90.params.append(m90_p0^)
     # mamba_block.batch_size
     var m90_p1 = SchemaParam("batch_size", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m90_p1.default_value = SchemaValue(SCHEMA_VALUE_INT, 1.0, String(""))
     schema_kind_texts(m90_p1, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m90_p1.untyped_rule = 1
+    m90_p1.keyword_only = True
     m90.params.append(m90_p1^)
     # mamba_block.dt_limit
     var m90_p2 = SchemaParam("dt_limit", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
@@ -64825,12 +64928,14 @@ def _estimator_267() -> SchemaEstimator:
     m90_p2.untyped_rule = 0
     m90_p2.untyped_parts = 4
     m90_p2.numbers_tuple = True
+    m90_p2.keyword_only = True
     m90.params.append(m90_p2^)
     # mamba_block.requires_grad
     var m90_p3 = SchemaParam("requires_grad", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m90_p3.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(m90_p3, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m90_p3.untyped_rule = 0
+    m90_p3.keyword_only = True
     m90.params.append(m90_p3^)
     m90.out_names.append("block")
     m90.out_dtypes.append(3)
@@ -64889,6 +64994,7 @@ def _estimator_267() -> SchemaEstimator:
     schema_kind_texts(m92_p0, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m92_p0.untyped_rule = 1
     m92_p0.required = True
+    m92_p0.keyword_only = True
     m92.params.append(m92_p0^)
     # attention_block.max_positions
     var m92_p1 = SchemaParam("max_positions", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
@@ -64896,36 +65002,42 @@ def _estimator_267() -> SchemaEstimator:
     schema_kind_texts(m92_p1, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m92_p1.untyped_rule = 1
     m92_p1.required = True
+    m92_p1.keyword_only = True
     m92.params.append(m92_p1^)
     # attention_block.batch_size
     var m92_p2 = SchemaParam("batch_size", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m92_p2.default_value = SchemaValue(SCHEMA_VALUE_INT, 1.0, String(""))
     schema_kind_texts(m92_p2, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m92_p2.untyped_rule = 1
+    m92_p2.keyword_only = True
     m92.params.append(m92_p2^)
     # attention_block.n_kv_heads
     var m92_p3 = SchemaParam("n_kv_heads", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m92_p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m92_p3, e.name, "", "", "", "", "", _T82, _T11, _T12, "", "")
     m92_p3.untyped_rule = 1
+    m92_p3.keyword_only = True
     m92.params.append(m92_p3^)
     # attention_block.window
     var m92_p4 = SchemaParam("window", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m92_p4.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
     schema_kind_texts(m92_p4, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m92_p4.untyped_rule = 1
+    m92_p4.keyword_only = True
     m92.params.append(m92_p4^)
     # attention_block.requires_grad
     var m92_p5 = SchemaParam("requires_grad", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m92_p5.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(m92_p5, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m92_p5.untyped_rule = 0
+    m92_p5.keyword_only = True
     m92.params.append(m92_p5^)
     # attention_block.rope_theta
     var m92_p6 = SchemaParam("rope_theta", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m92_p6.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 10000.0, String(""))
     schema_kind_texts(m92_p6, e.name, "", "", "", "", "", _T122, _T76, _T77, "", "")
     m92_p6.untyped_rule = 0
+    m92_p6.keyword_only = True
     m92.params.append(m92_p6^)
     # attention_block.rope_scaling
     var m92_p7 = SchemaParam("rope_scaling", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
@@ -64933,24 +65045,28 @@ def _estimator_267() -> SchemaEstimator:
     schema_kind_texts(m92_p7, e.name, "", "", "", "", "", _T5, _T6, _T7, "", "")
     m92_p7.untyped_rule = 0
     m92_p7.untyped_parts = 64
+    m92_p7.keyword_only = True
     m92.params.append(m92_p7^)
     # attention_block.rope_dim
     var m92_p8 = SchemaParam("rope_dim", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m92_p8.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m92_p8, e.name, "", "", "", "", "", _T82, _T11, _T12, "", "")
     m92_p8.untyped_rule = 1
+    m92_p8.keyword_only = True
     m92.params.append(m92_p8^)
     # attention_block.qkv_bias
     var m92_p9 = SchemaParam("qkv_bias", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m92_p9.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(m92_p9, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m92_p9.untyped_rule = 0
+    m92_p9.keyword_only = True
     m92.params.append(m92_p9^)
     # attention_block.o_bias
     var m92_p10 = SchemaParam("o_bias", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m92_p10.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(m92_p10, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m92_p10.untyped_rule = 0
+    m92_p10.keyword_only = True
     m92.params.append(m92_p10^)
     # attention_block.norm
     var m92_p11 = SchemaParam("norm", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
@@ -64958,18 +65074,21 @@ def _estimator_267() -> SchemaEstimator:
     schema_kind_texts(m92_p11, e.name, "", "", "", "", "", _T21, _T22, _T23, "", "")
     m92_p11.untyped_rule = 0
     m92_p11.untyped_parts = 64
+    m92_p11.keyword_only = True
     m92.params.append(m92_p11^)
     # attention_block.norm_eps
     var m92_p12 = SchemaParam("norm_eps", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m92_p12.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1e-06, String(""))
     schema_kind_texts(m92_p12, e.name, "", "", "", "", "", _T122, _T76, _T77, "", "")
     m92_p12.untyped_rule = 0
+    m92_p12.keyword_only = True
     m92.params.append(m92_p12^)
     # attention_block.norm_bias
     var m92_p13 = SchemaParam("norm_bias", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m92_p13.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(m92_p13, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m92_p13.untyped_rule = 0
+    m92_p13.keyword_only = True
     m92.params.append(m92_p13^)
     # attention_block.mlp
     var m92_p14 = SchemaParam("mlp", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
@@ -64977,24 +65096,28 @@ def _estimator_267() -> SchemaEstimator:
     schema_kind_texts(m92_p14, e.name, "", "", "", "", "", _T21, _T22, _T23, "", "")
     m92_p14.untyped_rule = 0
     m92_p14.untyped_parts = 64
+    m92_p14.keyword_only = True
     m92.params.append(m92_p14^)
     # attention_block.mlp_bias
     var m92_p15 = SchemaParam("mlp_bias", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m92_p15.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(m92_p15, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m92_p15.untyped_rule = 0
+    m92_p15.keyword_only = True
     m92.params.append(m92_p15^)
     # attention_block.qk_norm
     var m92_p16 = SchemaParam("qk_norm", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m92_p16.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(m92_p16, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m92_p16.untyped_rule = 0
+    m92_p16.keyword_only = True
     m92.params.append(m92_p16^)
     # attention_block.attn_softcap
     var m92_p17 = SchemaParam("attn_softcap", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m92_p17.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m92_p17, e.name, "", "", "", "", "", _T189, _T142, _T143, "", "")
     m92_p17.untyped_rule = 0
+    m92_p17.keyword_only = True
     m92.params.append(m92_p17^)
     m92.out_names.append("block")
     m92.out_dtypes.append(3)
@@ -65192,6 +65315,7 @@ def _estimator_267() -> SchemaEstimator:
     var m96_p10 = SchemaParam("weight_hr", SCHEMA_TENSOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m96_p10.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m96_p10, e.name, "", _T1312, _T1312, _T1312, "", _T1312, _T1312, _T1312, "", "")
+    m96_p10.keyword_only = True
     m96.params.append(m96_p10^)
     m96.out_names.append("output")
     m96.out_dtypes.append(3)
@@ -65407,12 +65531,14 @@ def _estimator_267() -> SchemaEstimator:
     m99_p3.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
     schema_kind_texts(m99_p3, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m99_p3.untyped_rule = 1
+    m99_p3.keyword_only = True
     m99.params.append(m99_p3^)
     # conv_block.pool_size
     var m99_p4 = SchemaParam("pool_size", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m99_p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m99_p4, e.name, "", "", "", "", "", _T82, _T11, _T12, "", "")
     m99_p4.untyped_rule = 1
+    m99_p4.keyword_only = True
     m99.params.append(m99_p4^)
     m99.out_names.append("result")
     m99.out_dtypes.append(3)
@@ -65553,36 +65679,42 @@ def _estimator_267() -> SchemaEstimator:
     m103_p2.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
     schema_kind_texts(m103_p2, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m103_p2.untyped_rule = 1
+    m103_p2.keyword_only = True
     m103.params.append(m103_p2^)
     # lm_pick.do_sample
     var m103_p3 = SchemaParam("do_sample", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m103_p3.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(m103_p3, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m103_p3.untyped_rule = 0
+    m103_p3.keyword_only = True
     m103.params.append(m103_p3^)
     # lm_pick.temperature
     var m103_p4 = SchemaParam("temperature", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m103_p4.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String(""))
     schema_kind_texts(m103_p4, e.name, "", "", "", "", "", _T122, _T76, _T77, "", "")
     m103_p4.untyped_rule = 0
+    m103_p4.keyword_only = True
     m103.params.append(m103_p4^)
     # lm_pick.top_k
     var m103_p5 = SchemaParam("top_k", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m103_p5.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
     schema_kind_texts(m103_p5, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m103_p5.untyped_rule = 1
+    m103_p5.keyword_only = True
     m103.params.append(m103_p5^)
     # lm_pick.top_p
     var m103_p6 = SchemaParam("top_p", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m103_p6.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String(""))
     schema_kind_texts(m103_p6, e.name, "", "", "", "", "", _T122, _T76, _T77, "", "")
     m103_p6.untyped_rule = 0
+    m103_p6.keyword_only = True
     m103.params.append(m103_p6^)
     # lm_pick.seed
     var m103_p7 = SchemaParam("seed", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m103_p7.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
     schema_kind_texts(m103_p7, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m103_p7.untyped_rule = 1
+    m103_p7.keyword_only = True
     m103.params.append(m103_p7^)
     m103.out_names.append("result")
     m103.out_dtypes.append(3)
@@ -66326,12 +66458,14 @@ def _estimator_267() -> SchemaEstimator:
     m123_p1.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(m123_p1, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m123_p1.untyped_rule = 0
+    m123_p1.keyword_only = True
     m123.params.append(m123_p1^)
     # run.optimize
     var m123_p2 = SchemaParam("optimize", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m123_p2.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(m123_p2, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m123_p2.untyped_rule = 0
+    m123_p2.keyword_only = True
     m123.params.append(m123_p2^)
     m123.out_names.append("outputs")
     m123.out_dtypes.append(0)
@@ -66384,6 +66518,7 @@ def _estimator_267() -> SchemaEstimator:
     m124_p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m124_p3, e.name, _T31, _T31, _T31, _T1312, "", "", "", _T1312, "", "")
     m124_p3.untyped_parts = 2
+    m124_p3.keyword_only = True
     m124_p3.tensor_list = True
     m124.params.append(m124_p3^)
     # scan.reverse
@@ -66391,23 +66526,27 @@ def _estimator_267() -> SchemaEstimator:
     m124_p4.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(m124_p4, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m124_p4.untyped_rule = 0
+    m124_p4.keyword_only = True
     m124.params.append(m124_p4^)
     # scan.lengths
     var m124_p5 = SchemaParam("lengths", SCHEMA_TENSOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m124_p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m124_p5, e.name, "", _T1312, _T1312, _T1312, "", _T1312, _T1312, _T1312, "", "")
+    m124_p5.keyword_only = True
     m124.params.append(m124_p5^)
     # scan.counter
     var m124_p6 = SchemaParam("counter", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m124_p6.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
     schema_kind_texts(m124_p6, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m124_p6.untyped_rule = 1
+    m124_p6.keyword_only = True
     m124.params.append(m124_p6^)
     # scan.checkpoint_every
     var m124_p7 = SchemaParam("checkpoint_every", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m124_p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m124_p7, e.name, "", "", "", "", "", _T82, _T11, _T12, "", "")
     m124_p7.untyped_rule = 1
+    m124_p7.keyword_only = True
     m124.params.append(m124_p7^)
     m124.out_names.append("ys")
     m124.out_dtypes.append(3)
@@ -66464,6 +66603,7 @@ def _estimator_267() -> SchemaEstimator:
     m125_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m125_p2, e.name, _T31, _T31, _T31, _T1312, "", "", "", _T1312, "", "")
     m125_p2.untyped_parts = 2
+    m125_p2.keyword_only = True
     m125_p2.tensor_list = True
     m125.params.append(m125_p2^)
     # checkpoint.counter
@@ -66471,12 +66611,14 @@ def _estimator_267() -> SchemaEstimator:
     m125_p3.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
     schema_kind_texts(m125_p3, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m125_p3.untyped_rule = 1
+    m125_p3.keyword_only = True
     m125.params.append(m125_p3^)
     # checkpoint.recompute
     var m125_p4 = SchemaParam("recompute", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m125_p4.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
     schema_kind_texts(m125_p4, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m125_p4.untyped_rule = 0
+    m125_p4.keyword_only = True
     m125.params.append(m125_p4^)
     m125.out_names.append("outputs")
     m125.out_dtypes.append(3)
@@ -66604,6 +66746,7 @@ def _estimator_267() -> SchemaEstimator:
     var m127_p1 = SchemaParam("source", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m127_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m127_p1, e.name, _T1462, _T1462, _T1462, _T1462, "", _T1462, _T433, _T434, "", "")
+    m127_p1.keyword_only = True
     m127_p1.est_fitted = 2
     m127_p1.est_family = 62
     m127_p1.est_kinds.append("BatchSource")
@@ -66774,18 +66917,21 @@ def _estimator_267() -> SchemaEstimator:
     m131_p3.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
     schema_kind_texts(m131_p3, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m131_p3.untyped_rule = 1
+    m131_p3.keyword_only = True
     m131.params.append(m131_p3^)
     # save_state.epoch
     var m131_p4 = SchemaParam("epoch", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m131_p4.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
     schema_kind_texts(m131_p4, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m131_p4.untyped_rule = 1
+    m131_p4.keyword_only = True
     m131.params.append(m131_p4^)
     # save_state.step
     var m131_p5 = SchemaParam("step", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m131_p5.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
     schema_kind_texts(m131_p5, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m131_p5.untyped_rule = 1
+    m131_p5.keyword_only = True
     m131.params.append(m131_p5^)
     m131.x_table = False
     m131.admit = True
@@ -66888,6 +67034,7 @@ def _estimator_267() -> SchemaEstimator:
     schema_kind_texts(m133_p2, e.name, "", "", "", "", "", _T5, _T6, _T7, "", "")
     m133_p2.untyped_rule = 0
     m133_p2.untyped_parts = 64
+    m133_p2.keyword_only = True
     m133.params.append(m133_p2^)
     m133.out_names.append("handles")
     m133.out_dtypes.append(3)
@@ -66932,36 +67079,42 @@ def _estimator_267() -> SchemaEstimator:
     m135_p2.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String(""))
     schema_kind_texts(m135_p2, e.name, "", "", "", "", "", _T122, _T76, _T77, "", "")
     m135_p2.untyped_rule = 0
+    m135_p2.keyword_only = True
     m135.params.append(m135_p2^)
     # optimizer.nesterov
     var m135_p3 = SchemaParam("nesterov", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m135_p3.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(m135_p3, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m135_p3.untyped_rule = 0
+    m135_p3.keyword_only = True
     m135.params.append(m135_p3^)
     # optimizer.beta1
     var m135_p4 = SchemaParam("beta1", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m135_p4.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.9, String(""))
     schema_kind_texts(m135_p4, e.name, "", "", "", "", "", _T122, _T76, _T77, "", "")
     m135_p4.untyped_rule = 0
+    m135_p4.keyword_only = True
     m135.params.append(m135_p4^)
     # optimizer.beta2
     var m135_p5 = SchemaParam("beta2", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m135_p5.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.999, String(""))
     schema_kind_texts(m135_p5, e.name, "", "", "", "", "", _T122, _T76, _T77, "", "")
     m135_p5.untyped_rule = 0
+    m135_p5.keyword_only = True
     m135.params.append(m135_p5^)
     # optimizer.eps
     var m135_p6 = SchemaParam("eps", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m135_p6.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1e-08, String(""))
     schema_kind_texts(m135_p6, e.name, "", "", "", "", "", _T122, _T76, _T77, "", "")
     m135_p6.untyped_rule = 0
+    m135_p6.keyword_only = True
     m135.params.append(m135_p6^)
     # optimizer.weight_decay
     var m135_p7 = SchemaParam("weight_decay", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m135_p7.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String(""))
     schema_kind_texts(m135_p7, e.name, "", "", "", "", "", _T122, _T76, _T77, "", "")
     m135_p7.untyped_rule = 0
+    m135_p7.keyword_only = True
     m135.params.append(m135_p7^)
     # optimizer.schedule
     var m135_p8 = SchemaParam("schedule", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
@@ -66969,54 +67122,63 @@ def _estimator_267() -> SchemaEstimator:
     schema_kind_texts(m135_p8, e.name, "", "", "", "", "", _T21, _T22, _T23, "", "")
     m135_p8.untyped_rule = 0
     m135_p8.untyped_parts = 64
+    m135_p8.keyword_only = True
     m135.params.append(m135_p8^)
     # optimizer.step_size
     var m135_p9 = SchemaParam("step_size", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m135_p9.default_value = SchemaValue(SCHEMA_VALUE_INT, 1.0, String(""))
     schema_kind_texts(m135_p9, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m135_p9.untyped_rule = 1
+    m135_p9.keyword_only = True
     m135.params.append(m135_p9^)
     # optimizer.gamma
     var m135_p10 = SchemaParam("gamma", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m135_p10.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.1, String(""))
     schema_kind_texts(m135_p10, e.name, "", "", "", "", "", _T122, _T76, _T77, "", "")
     m135_p10.untyped_rule = 0
+    m135_p10.keyword_only = True
     m135.params.append(m135_p10^)
     # optimizer.alpha
     var m135_p11 = SchemaParam("alpha", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m135_p11.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.99, String(""))
     schema_kind_texts(m135_p11, e.name, "", "", "", "", "", _T122, _T76, _T77, "", "")
     m135_p11.untyped_rule = 0
+    m135_p11.keyword_only = True
     m135.params.append(m135_p11^)
     # optimizer.centered
     var m135_p12 = SchemaParam("centered", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m135_p12.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(m135_p12, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m135_p12.untyped_rule = 0
+    m135_p12.keyword_only = True
     m135.params.append(m135_p12^)
     # optimizer.lr_decay
     var m135_p13 = SchemaParam("lr_decay", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m135_p13.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String(""))
     schema_kind_texts(m135_p13, e.name, "", "", "", "", "", _T122, _T76, _T77, "", "")
     m135_p13.untyped_rule = 0
+    m135_p13.keyword_only = True
     m135.params.append(m135_p13^)
     # optimizer.initial_accumulator_value
     var m135_p14 = SchemaParam("initial_accumulator_value", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m135_p14.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String(""))
     schema_kind_texts(m135_p14, e.name, "", "", "", "", "", _T122, _T76, _T77, "", "")
     m135_p14.untyped_rule = 0
+    m135_p14.keyword_only = True
     m135.params.append(m135_p14^)
     # optimizer.clip_grad_norm
     var m135_p15 = SchemaParam("clip_grad_norm", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m135_p15.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m135_p15, e.name, "", "", "", "", "", _T189, _T142, _T143, "", "")
     m135_p15.untyped_rule = 0
+    m135_p15.keyword_only = True
     m135.params.append(m135_p15^)
     # optimizer.clip_grad_value
     var m135_p16 = SchemaParam("clip_grad_value", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m135_p16.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m135_p16, e.name, "", "", "", "", "", _T189, _T142, _T143, "", "")
     m135_p16.untyped_rule = 0
+    m135_p16.keyword_only = True
     m135.params.append(m135_p16^)
     m135.out_names.append("optimizer")
     m135.out_dtypes.append(3)
@@ -67241,36 +67403,42 @@ def _estimator_267() -> SchemaEstimator:
     m142_p3.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String(""))
     schema_kind_texts(m142_p3, e.name, "", "", "", "", "", _T122, _T76, _T77, "", "")
     m142_p3.untyped_rule = 0
+    m142_p3.keyword_only = True
     m142.params.append(m142_p3^)
     # param_group_optimizer.nesterov
     var m142_p4 = SchemaParam("nesterov", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m142_p4.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(m142_p4, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m142_p4.untyped_rule = 0
+    m142_p4.keyword_only = True
     m142.params.append(m142_p4^)
     # param_group_optimizer.beta1
     var m142_p5 = SchemaParam("beta1", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m142_p5.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.9, String(""))
     schema_kind_texts(m142_p5, e.name, "", "", "", "", "", _T122, _T76, _T77, "", "")
     m142_p5.untyped_rule = 0
+    m142_p5.keyword_only = True
     m142.params.append(m142_p5^)
     # param_group_optimizer.beta2
     var m142_p6 = SchemaParam("beta2", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m142_p6.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.999, String(""))
     schema_kind_texts(m142_p6, e.name, "", "", "", "", "", _T122, _T76, _T77, "", "")
     m142_p6.untyped_rule = 0
+    m142_p6.keyword_only = True
     m142.params.append(m142_p6^)
     # param_group_optimizer.eps
     var m142_p7 = SchemaParam("eps", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m142_p7.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1e-08, String(""))
     schema_kind_texts(m142_p7, e.name, "", "", "", "", "", _T122, _T76, _T77, "", "")
     m142_p7.untyped_rule = 0
+    m142_p7.keyword_only = True
     m142.params.append(m142_p7^)
     # param_group_optimizer.weight_decay
     var m142_p8 = SchemaParam("weight_decay", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m142_p8.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String(""))
     schema_kind_texts(m142_p8, e.name, "", "", "", "", "", _T122, _T76, _T77, "", "")
     m142_p8.untyped_rule = 0
+    m142_p8.keyword_only = True
     m142.params.append(m142_p8^)
     # param_group_optimizer.schedule
     var m142_p9 = SchemaParam("schedule", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
@@ -67278,54 +67446,63 @@ def _estimator_267() -> SchemaEstimator:
     schema_kind_texts(m142_p9, e.name, "", "", "", "", "", _T21, _T22, _T23, "", "")
     m142_p9.untyped_rule = 0
     m142_p9.untyped_parts = 64
+    m142_p9.keyword_only = True
     m142.params.append(m142_p9^)
     # param_group_optimizer.step_size
     var m142_p10 = SchemaParam("step_size", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m142_p10.default_value = SchemaValue(SCHEMA_VALUE_INT, 1.0, String(""))
     schema_kind_texts(m142_p10, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m142_p10.untyped_rule = 1
+    m142_p10.keyword_only = True
     m142.params.append(m142_p10^)
     # param_group_optimizer.gamma
     var m142_p11 = SchemaParam("gamma", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m142_p11.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.1, String(""))
     schema_kind_texts(m142_p11, e.name, "", "", "", "", "", _T122, _T76, _T77, "", "")
     m142_p11.untyped_rule = 0
+    m142_p11.keyword_only = True
     m142.params.append(m142_p11^)
     # param_group_optimizer.alpha
     var m142_p12 = SchemaParam("alpha", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m142_p12.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.99, String(""))
     schema_kind_texts(m142_p12, e.name, "", "", "", "", "", _T122, _T76, _T77, "", "")
     m142_p12.untyped_rule = 0
+    m142_p12.keyword_only = True
     m142.params.append(m142_p12^)
     # param_group_optimizer.centered
     var m142_p13 = SchemaParam("centered", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m142_p13.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(m142_p13, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m142_p13.untyped_rule = 0
+    m142_p13.keyword_only = True
     m142.params.append(m142_p13^)
     # param_group_optimizer.lr_decay
     var m142_p14 = SchemaParam("lr_decay", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m142_p14.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String(""))
     schema_kind_texts(m142_p14, e.name, "", "", "", "", "", _T122, _T76, _T77, "", "")
     m142_p14.untyped_rule = 0
+    m142_p14.keyword_only = True
     m142.params.append(m142_p14^)
     # param_group_optimizer.initial_accumulator_value
     var m142_p15 = SchemaParam("initial_accumulator_value", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m142_p15.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String(""))
     schema_kind_texts(m142_p15, e.name, "", "", "", "", "", _T122, _T76, _T77, "", "")
     m142_p15.untyped_rule = 0
+    m142_p15.keyword_only = True
     m142.params.append(m142_p15^)
     # param_group_optimizer.clip_grad_norm
     var m142_p16 = SchemaParam("clip_grad_norm", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m142_p16.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m142_p16, e.name, "", "", "", "", "", _T189, _T142, _T143, "", "")
     m142_p16.untyped_rule = 0
+    m142_p16.keyword_only = True
     m142.params.append(m142_p16^)
     # param_group_optimizer.clip_grad_value
     var m142_p17 = SchemaParam("clip_grad_value", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m142_p17.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m142_p17, e.name, "", "", "", "", "", _T189, _T142, _T143, "", "")
     m142_p17.untyped_rule = 0
+    m142_p17.keyword_only = True
     m142.params.append(m142_p17^)
     m142.out_names.append("optimizer")
     m142.out_dtypes.append(3)
@@ -67615,12 +67792,14 @@ def _estimator_267() -> SchemaEstimator:
     schema_kind_texts(m150_p2, e.name, "", "", "", "", "", "", _T1029, _T1030, "", "")
     m150_p2.untyped_rule = 0
     m150_p2.untyped_parts = 2
+    m150_p2.keyword_only = True
     m150.params.append(m150_p2^)
     # custom_op.outputs
     var m150_p3 = SchemaParam("outputs", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m150_p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m150_p3, e.name, "", "", "", "", "", _T82, _T11, _T12, "", "")
     m150_p3.untyped_rule = 1
+    m150_p3.keyword_only = True
     m150.params.append(m150_p3^)
     m150.out_names.append("op")
     m150.out_dtypes.append(3)
@@ -72027,12 +72206,14 @@ def _estimator_268() -> SchemaEstimator:
     m0_p0.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(m0_p0, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m0_p0.untyped_rule = 0
+    m0_p0.keyword_only = True
     m0.params.append(m0_p0^)
     # run.optimize
     var m0_p1 = SchemaParam("optimize", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p1.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(m0_p1, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m0_p1.untyped_rule = 0
+    m0_p1.keyword_only = True
     m0.params.append(m0_p1^)
     m0.out_names.append("outputs")
     m0.out_dtypes.append(0)
@@ -72059,6 +72240,7 @@ def _estimator_268() -> SchemaEstimator:
     m1_p0.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(m1_p0, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m1_p0.untyped_rule = 0
+    m1_p0.keyword_only = True
     m1.params.append(m1_p0^)
     m1.out_names.append("report")
     m1.out_dtypes.append(5)
@@ -72084,12 +72266,14 @@ def _estimator_268() -> SchemaEstimator:
     m2_p0.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(m2_p0, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m2_p0.untyped_rule = 0
+    m2_p0.keyword_only = True
     m2.params.append(m2_p0^)
     # profile.optimize
     var m2_p1 = SchemaParam("optimize", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m2_p1.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(m2_p1, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m2_p1.untyped_rule = 0
+    m2_p1.keyword_only = True
     m2.params.append(m2_p1^)
     m2.out_names.append("outputs")
     m2.out_dtypes.append(0)
@@ -72146,6 +72330,7 @@ def _estimator_268() -> SchemaEstimator:
     m3_p2.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(m3_p2, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m3_p2.untyped_rule = 0
+    m3_p2.keyword_only = True
     m3.params.append(m3_p2^)
     m3.out_names.append("outputs")
     m3.out_dtypes.append(0)
@@ -72172,12 +72357,14 @@ def _estimator_268() -> SchemaEstimator:
     m4_p0.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(m4_p0, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m4_p0.untyped_rule = 0
+    m4_p0.keyword_only = True
     m4.params.append(m4_p0^)
     # run_dynamic.profile
     var m4_p1 = SchemaParam("profile", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m4_p1.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(m4_p1, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m4_p1.untyped_rule = 0
+    m4_p1.keyword_only = True
     m4.params.append(m4_p1^)
     m4.out_names.append("outputs")
     m4.out_dtypes.append(0)
@@ -72235,6 +72422,7 @@ def _estimator_268() -> SchemaEstimator:
     schema_kind_texts(m5_p2, e.name, "", _T31, _T31, _T1463, "", "", "", _T1463, "", "")
     m5_p2.untyped_rule = 0
     m5_p2.untyped_parts = 2
+    m5_p2.keyword_only = True
     m5_p2.tensor_list = True
     m5_p2.tensor_scalar_list = True
     m5_p2.scalar_as_list = 1
@@ -72311,6 +72499,7 @@ def _estimator_268() -> SchemaEstimator:
     m6_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m6_p0, e.name, _T1426, _T1426, _T1426, _T1426, _T1426, _T1426, _T1389, _T1390, "", "")
     m6_p0.required = True
+    m6_p0.keyword_only = True
     m6_p0.est_fitted = 2
     m6_p0.est_family = 62
     m6_p0.est_kinds.append("Program")
@@ -72321,6 +72510,7 @@ def _estimator_268() -> SchemaEstimator:
     schema_kind_texts(m6_p1, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m6_p1.untyped_rule = 1
     m6_p1.required = True
+    m6_p1.keyword_only = True
     m6.params.append(m6_p1^)
     # vjp_while.parameters
     var m6_p2 = SchemaParam("parameters", SCHEMA_TENSOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
@@ -72328,6 +72518,7 @@ def _estimator_268() -> SchemaEstimator:
     schema_kind_texts(m6_p2, e.name, "", _T31, _T31, _T1463, "", "", "", _T1463, "", "")
     m6_p2.untyped_rule = 0
     m6_p2.untyped_parts = 2
+    m6_p2.keyword_only = True
     m6_p2.tensor_list = True
     m6_p2.tensor_scalar_list = True
     m6_p2.scalar_as_list = 1
@@ -72404,6 +72595,7 @@ def _estimator_268() -> SchemaEstimator:
     m7_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m7_p0, e.name, _T1426, _T1426, _T1426, _T1426, _T1426, _T1426, _T1389, _T1390, "", "")
     m7_p0.required = True
+    m7_p0.keyword_only = True
     m7_p0.est_fitted = 2
     m7_p0.est_family = 62
     m7_p0.est_kinds.append("Program")
@@ -72414,24 +72606,28 @@ def _estimator_268() -> SchemaEstimator:
     schema_kind_texts(m7_p1, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m7_p1.untyped_rule = 1
     m7_p1.required = True
+    m7_p1.keyword_only = True
     m7.params.append(m7_p1^)
     # while_loop.optimize
     var m7_p2 = SchemaParam("optimize", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m7_p2.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(m7_p2, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m7_p2.untyped_rule = 0
+    m7_p2.keyword_only = True
     m7.params.append(m7_p2^)
     # while_loop.check_every
     var m7_p3 = SchemaParam("check_every", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m7_p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m7_p3, e.name, "", "", "", "", "", _T82, _T11, _T12, "", "")
     m7_p3.untyped_rule = 1
+    m7_p3.keyword_only = True
     m7.params.append(m7_p3^)
     # while_loop.iteration
     var m7_p4 = SchemaParam("iteration", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m7_p4.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(m7_p4, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m7_p4.untyped_rule = 0
+    m7_p4.keyword_only = True
     m7.params.append(m7_p4^)
     m7.out_names.append("outputs")
     m7.out_dtypes.append(0)
@@ -72481,12 +72677,14 @@ def _estimator_268() -> SchemaEstimator:
     schema_kind_texts(m8_p0, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m8_p0.untyped_rule = 1
     m8_p0.required = True
+    m8_p0.keyword_only = True
     m8.params.append(m8_p0^)
     # decode.state
     var m8_p1 = SchemaParam("state", SCHEMA_TENSOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m8_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m8_p1, e.name, _T31, _T31, _T31, _T1472, "", "", "", _T1472, "", "")
     m8_p1.untyped_parts = 2
+    m8_p1.keyword_only = True
     m8_p1.tensor_list = True
     m8.params.append(m8_p1^)
     # decode.unroll
@@ -72494,12 +72692,14 @@ def _estimator_268() -> SchemaEstimator:
     m8_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m8_p2, e.name, "", "", "", "", "", _T82, _T11, _T12, "", "")
     m8_p2.untyped_rule = 1
+    m8_p2.keyword_only = True
     m8.params.append(m8_p2^)
     # decode.iteration
     var m8_p3 = SchemaParam("iteration", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m8_p3.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(m8_p3, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m8_p3.untyped_rule = 0
+    m8_p3.keyword_only = True
     m8.params.append(m8_p3^)
     m8.out_names.append("outputs")
     m8.out_dtypes.append(0)
@@ -72549,6 +72749,7 @@ def _estimator_268() -> SchemaEstimator:
     schema_kind_texts(m9_p0, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m9_p0.untyped_rule = 1
     m9_p0.required = True
+    m9_p0.keyword_only = True
     m9.params.append(m9_p0^)
     # fit.parameters
     var m9_p1 = SchemaParam("parameters", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
@@ -72556,6 +72757,7 @@ def _estimator_268() -> SchemaEstimator:
     schema_kind_texts(m9_p1, e.name, "", "", "", "", "", "", _T1454, _T1455, "", "")
     m9_p1.untyped_rule = 1
     m9_p1.untyped_parts = 2
+    m9_p1.keyword_only = True
     m9.params.append(m9_p1^)
     # fit.loss
     var m9_p2 = SchemaParam("loss", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
@@ -72563,53 +72765,62 @@ def _estimator_268() -> SchemaEstimator:
     schema_kind_texts(m9_p2, e.name, "", "", "", "", "", _T21, _T22, _T23, "", "")
     m9_p2.untyped_rule = 0
     m9_p2.untyped_parts = 64
+    m9_p2.keyword_only = True
     m9.params.append(m9_p2^)
     # fit.epochs
     var m9_p3 = SchemaParam("epochs", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m9_p3.default_value = SchemaValue(SCHEMA_VALUE_INT, 10.0, String(""))
     schema_kind_texts(m9_p3, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m9_p3.untyped_rule = 1
+    m9_p3.keyword_only = True
     m9.params.append(m9_p3^)
     # fit.batch_size
     var m9_p4 = SchemaParam("batch_size", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m9_p4.default_value = SchemaValue(SCHEMA_VALUE_INT, 32.0, String(""))
     schema_kind_texts(m9_p4, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m9_p4.untyped_rule = 1
+    m9_p4.keyword_only = True
     m9.params.append(m9_p4^)
     # fit.shuffle
     var m9_p5 = SchemaParam("shuffle", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m9_p5.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
     schema_kind_texts(m9_p5, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m9_p5.untyped_rule = 0
+    m9_p5.keyword_only = True
     m9.params.append(m9_p5^)
     # fit.seed
     var m9_p6 = SchemaParam("seed", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m9_p6.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
     schema_kind_texts(m9_p6, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m9_p6.untyped_rule = 1
+    m9_p6.keyword_only = True
     m9.params.append(m9_p6^)
     # fit.huber_delta
     var m9_p7 = SchemaParam("huber_delta", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m9_p7.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String(""))
     schema_kind_texts(m9_p7, e.name, "", "", "", "", "", _T122, _T76, _T77, "", "")
     m9_p7.untyped_rule = 0
+    m9_p7.keyword_only = True
     m9.params.append(m9_p7^)
     # fit.tol
     var m9_p8 = SchemaParam("tol", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m9_p8.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m9_p8, e.name, "", "", "", "", "", _T189, _T142, _T143, "", "")
     m9_p8.untyped_rule = 0
+    m9_p8.keyword_only = True
     m9.params.append(m9_p8^)
     # fit.n_iter_no_change
     var m9_p9 = SchemaParam("n_iter_no_change", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m9_p9.default_value = SchemaValue(SCHEMA_VALUE_INT, 5.0, String(""))
     schema_kind_texts(m9_p9, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m9_p9.untyped_rule = 1
+    m9_p9.keyword_only = True
     m9.params.append(m9_p9^)
     # fit.source
     var m9_p10 = SchemaParam("source", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m9_p10.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m9_p10, e.name, _T1433, _T1433, _T1433, _T1433, "", _T1433, _T433, _T434, "", "")
+    m9_p10.keyword_only = True
     m9_p10.est_fitted = 2
     m9_p10.est_family = 62
     m9_p10.est_kinds.append("BatchSource")
@@ -72619,6 +72830,7 @@ def _estimator_268() -> SchemaEstimator:
     m9_p11.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m9_p11, e.name, "", "", "", "", "", _T82, _T11, _T12, "", "")
     m9_p11.untyped_rule = 1
+    m9_p11.keyword_only = True
     m9.params.append(m9_p11^)
     # fit.schedule
     var m9_p12 = SchemaParam("schedule", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
@@ -72627,17 +72839,20 @@ def _estimator_268() -> SchemaEstimator:
     m9_p12.untyped_rule = 0
     m9_p12.untyped_parts = 4
     m9_p12.numbers_tuple = True
+    m9_p12.keyword_only = True
     m9.params.append(m9_p12^)
     # fit.validation
     var m9_p13 = SchemaParam("validation", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m9_p13.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
     schema_kind_texts(m9_p13, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m9_p13.untyped_rule = 1
+    m9_p13.keyword_only = True
     m9.params.append(m9_p13^)
     # fit.validation_program
     var m9_p14 = SchemaParam("validation_program", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m9_p14.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m9_p14, e.name, _T1426, _T1426, _T1426, _T1426, "", _T1426, _T433, _T434, "", "")
+    m9_p14.keyword_only = True
     m9_p14.est_fitted = 2
     m9_p14.est_family = 62
     m9_p14.est_kinds.append("Program")
@@ -72647,28 +72862,33 @@ def _estimator_268() -> SchemaEstimator:
     m9_p15.default_value = SchemaValue(SCHEMA_VALUE_INT, 1.0, String(""))
     schema_kind_texts(m9_p15, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m9_p15.untyped_rule = 1
+    m9_p15.keyword_only = True
     m9.params.append(m9_p15^)
     # fit.targets
     var m9_p16 = SchemaParam("targets", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m9_p16.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(m9_p16, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m9_p16.untyped_rule = 0
+    m9_p16.keyword_only = True
     m9.params.append(m9_p16^)
     # fit.checkpoint_every
     var m9_p17 = SchemaParam("checkpoint_every", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m9_p17.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m9_p17, e.name, "", _T1312, _T1312, _T1312, "", _T1312, _T11, _T12, "", "")
+    m9_p17.keyword_only = True
     m9.params.append(m9_p17^)
     # fit.checkpoint_path
     var m9_p18 = SchemaParam("checkpoint_path", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m9_p18.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m9_p18, e.name, _T227, _T227, _T227, "", "", _T5, _T6, _T7, "", "")
     m9_p18.untyped_parts = 64
+    m9_p18.keyword_only = True
     m9.params.append(m9_p18^)
     # fit.grad_scaler
     var m9_p19 = SchemaParam("grad_scaler", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m9_p19.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m9_p19, e.name, _T1473, _T1473, _T1473, _T1473, "", _T1473, _T433, _T434, "", "")
+    m9_p19.keyword_only = True
     m9_p19.est_fitted = 2
     m9_p19.est_family = 66
     m9_p19.est_kinds.append("GradScaler")
@@ -72747,6 +72967,7 @@ def _estimator_268() -> SchemaEstimator:
     schema_kind_texts(m10_p2, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m10_p2.untyped_rule = 1
     m10_p2.required = True
+    m10_p2.keyword_only = True
     m10.params.append(m10_p2^)
     # fit_if.parameters
     var m10_p3 = SchemaParam("parameters", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
@@ -72754,6 +72975,7 @@ def _estimator_268() -> SchemaEstimator:
     schema_kind_texts(m10_p3, e.name, "", "", "", "", "", "", _T1454, _T1455, "", "")
     m10_p3.untyped_rule = 1
     m10_p3.untyped_parts = 2
+    m10_p3.keyword_only = True
     m10.params.append(m10_p3^)
     # fit_if.loss
     var m10_p4 = SchemaParam("loss", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
@@ -72761,54 +72983,63 @@ def _estimator_268() -> SchemaEstimator:
     schema_kind_texts(m10_p4, e.name, "", "", "", "", "", _T21, _T22, _T23, "", "")
     m10_p4.untyped_rule = 0
     m10_p4.untyped_parts = 64
+    m10_p4.keyword_only = True
     m10.params.append(m10_p4^)
     # fit_if.epochs
     var m10_p5 = SchemaParam("epochs", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m10_p5.default_value = SchemaValue(SCHEMA_VALUE_INT, 10.0, String(""))
     schema_kind_texts(m10_p5, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m10_p5.untyped_rule = 1
+    m10_p5.keyword_only = True
     m10.params.append(m10_p5^)
     # fit_if.batch_size
     var m10_p6 = SchemaParam("batch_size", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m10_p6.default_value = SchemaValue(SCHEMA_VALUE_INT, 32.0, String(""))
     schema_kind_texts(m10_p6, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m10_p6.untyped_rule = 1
+    m10_p6.keyword_only = True
     m10.params.append(m10_p6^)
     # fit_if.shuffle
     var m10_p7 = SchemaParam("shuffle", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m10_p7.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
     schema_kind_texts(m10_p7, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m10_p7.untyped_rule = 0
+    m10_p7.keyword_only = True
     m10.params.append(m10_p7^)
     # fit_if.seed
     var m10_p8 = SchemaParam("seed", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m10_p8.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
     schema_kind_texts(m10_p8, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m10_p8.untyped_rule = 1
+    m10_p8.keyword_only = True
     m10.params.append(m10_p8^)
     # fit_if.huber_delta
     var m10_p9 = SchemaParam("huber_delta", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m10_p9.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String(""))
     schema_kind_texts(m10_p9, e.name, "", "", "", "", "", _T122, _T76, _T77, "", "")
     m10_p9.untyped_rule = 0
+    m10_p9.keyword_only = True
     m10.params.append(m10_p9^)
     # fit_if.tol
     var m10_p10 = SchemaParam("tol", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m10_p10.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m10_p10, e.name, "", "", "", "", "", _T189, _T142, _T143, "", "")
     m10_p10.untyped_rule = 0
+    m10_p10.keyword_only = True
     m10.params.append(m10_p10^)
     # fit_if.n_iter_no_change
     var m10_p11 = SchemaParam("n_iter_no_change", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m10_p11.default_value = SchemaValue(SCHEMA_VALUE_INT, 5.0, String(""))
     schema_kind_texts(m10_p11, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m10_p11.untyped_rule = 1
+    m10_p11.keyword_only = True
     m10.params.append(m10_p11^)
     # fit_if.targets
     var m10_p12 = SchemaParam("targets", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m10_p12.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(m10_p12, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m10_p12.untyped_rule = 0
+    m10_p12.keyword_only = True
     m10.params.append(m10_p12^)
     m10.out_names.append("self")
     m10.out_dtypes.append(-1)
@@ -72865,22 +73096,26 @@ def _estimator_268() -> SchemaEstimator:
     var m11_p1 = SchemaParam("stages", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m11_p1.default_value = SchemaValue(SCHEMA_VALUE_INT, 2.0, String(""))
     schema_kind_texts(m11_p1, e.name, "", _T1312, _T1312, _T1312, _T1312, _T1312, _T1, _T2, "", "")
+    m11_p1.keyword_only = True
     m11.params.append(m11_p1^)
     # partition.tensor_shards
     var m11_p2 = SchemaParam("tensor_shards", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m11_p2.default_value = SchemaValue(SCHEMA_VALUE_INT, 1.0, String(""))
     schema_kind_texts(m11_p2, e.name, "", _T1312, _T1312, _T1312, _T1312, _T1312, _T1, _T2, "", "")
+    m11_p2.keyword_only = True
     m11.params.append(m11_p2^)
     # partition.microbatches
     var m11_p3 = SchemaParam("microbatches", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m11_p3.default_value = SchemaValue(SCHEMA_VALUE_INT, 2.0, String(""))
     schema_kind_texts(m11_p3, e.name, "", _T1312, _T1312, _T1312, _T1312, _T1312, _T1, _T2, "", "")
+    m11_p3.keyword_only = True
     m11.params.append(m11_p3^)
     # partition.optimizer
     var m11_p4 = SchemaParam("optimizer", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m11_p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m11_p4, e.name, "", _T1312, _T1312, _T1312, _T1312, _T1312, _T1, _T2, "", "")
     m11_p4.required = True
+    m11_p4.keyword_only = True
     m11.params.append(m11_p4^)
     # partition.parameters
     var m11_p5 = SchemaParam("parameters", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
@@ -72888,11 +73123,13 @@ def _estimator_268() -> SchemaEstimator:
     m11_p5.default_value = SchemaValue(m11_p5_default^)
     schema_kind_texts(m11_p5, e.name, _T1474, _T1474, _T1474, _T1474, _T1474, "", _T1029, _T1030, "", "")
     m11_p5.untyped_parts = 2
+    m11_p5.keyword_only = True
     m11.params.append(m11_p5^)
     # partition.seed
     var m11_p6 = SchemaParam("seed", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m11_p6.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
     schema_kind_texts(m11_p6, e.name, "", _T1312, _T1312, _T1312, _T1312, _T1312, _T1, _T2, "", "")
+    m11_p6.keyword_only = True
     m11.params.append(m11_p6^)
     m11.out_names.append("program")
     m11.out_dtypes.append(3)
@@ -72923,12 +73160,14 @@ def _estimator_268() -> SchemaEstimator:
     var m12_p1 = SchemaParam("logical_shards", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m12_p1.default_value = SchemaValue(SCHEMA_VALUE_INT, 2.0, String(""))
     schema_kind_texts(m12_p1, e.name, "", _T1312, _T1312, _T1312, _T1312, _T1312, _T1, _T2, "", "")
+    m12_p1.keyword_only = True
     m12.params.append(m12_p1^)
     # distribute.optimizer
     var m12_p2 = SchemaParam("optimizer", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m12_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m12_p2, e.name, "", _T1312, _T1312, _T1312, _T1312, _T1312, _T1, _T2, "", "")
     m12_p2.required = True
+    m12_p2.keyword_only = True
     m12.params.append(m12_p2^)
     # distribute.parameters
     var m12_p3 = SchemaParam("parameters", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
@@ -72936,11 +73175,13 @@ def _estimator_268() -> SchemaEstimator:
     m12_p3.default_value = SchemaValue(m12_p3_default^)
     schema_kind_texts(m12_p3, e.name, _T1474, _T1474, _T1474, _T1474, _T1474, "", _T1029, _T1030, "", "")
     m12_p3.untyped_parts = 2
+    m12_p3.keyword_only = True
     m12.params.append(m12_p3^)
     # distribute.seed
     var m12_p4 = SchemaParam("seed", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m12_p4.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
     schema_kind_texts(m12_p4, e.name, "", _T1312, _T1312, _T1312, _T1312, _T1312, _T1, _T2, "", "")
+    m12_p4.keyword_only = True
     m12.params.append(m12_p4^)
     m12.out_names.append("program")
     m12.out_dtypes.append(3)
@@ -72974,6 +73215,7 @@ def _estimator_268() -> SchemaEstimator:
     m13_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m13_p1, e.name, _T1426, _T1426, _T1426, _T1426, _T1426, _T1426, _T1389, _T1390, "", "")
     m13_p1.required = True
+    m13_p1.keyword_only = True
     m13_p1.est_fitted = 2
     m13_p1.est_family = 62
     m13_p1.est_kinds.append("Program")
@@ -72982,6 +73224,7 @@ def _estimator_268() -> SchemaEstimator:
     var m13_p2 = SchemaParam("otherwise", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m13_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m13_p2, e.name, _T1426, _T1426, _T1426, _T1426, "", _T1426, _T433, _T434, "", "")
+    m13_p2.keyword_only = True
     m13_p2.est_fitted = 2
     m13_p2.est_family = 62
     m13_p2.est_kinds.append("Program")
@@ -72991,18 +73234,21 @@ def _estimator_268() -> SchemaEstimator:
     m13_p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m13_p3, e.name, "", "", "", "", "", _T82, _T11, _T12, "", "")
     m13_p3.untyped_rule = 1
+    m13_p3.keyword_only = True
     m13.params.append(m13_p3^)
     # save_control.optimizer
     var m13_p4 = SchemaParam("optimizer", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m13_p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m13_p4, e.name, "", "", "", "", "", _T82, _T11, _T12, "", "")
     m13_p4.untyped_rule = 1
+    m13_p4.keyword_only = True
     m13.params.append(m13_p4^)
     # save_control.seed
     var m13_p5 = SchemaParam("seed", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m13_p5.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
     schema_kind_texts(m13_p5, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m13_p5.untyped_rule = 1
+    m13_p5.keyword_only = True
     m13.params.append(m13_p5^)
     m13.out_names.append("bytes")
     m13.out_dtypes.append(3)
@@ -73037,11 +73283,13 @@ def _estimator_268() -> SchemaEstimator:
     schema_kind_texts(m14_p1, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m14_p1.untyped_rule = 1
     m14_p1.required = True
+    m14_p1.keyword_only = True
     m14.params.append(m14_p1^)
     # save_training.source
     var m14_p2 = SchemaParam("source", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m14_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m14_p2, e.name, _T1475, _T1475, _T1475, _T1475, "", _T1475, _T433, _T434, "", "")
+    m14_p2.keyword_only = True
     m14_p2.est_fitted = 2
     m14_p2.est_family = 62
     m14_p2.est_kinds.append("BatchSource")
@@ -73078,6 +73326,7 @@ def _estimator_268() -> SchemaEstimator:
     m15_p1.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
     schema_kind_texts(m15_p1, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m15_p1.untyped_rule = 0
+    m15_p1.keyword_only = True
     m15.params.append(m15_p1^)
     m15.x_table = False
     m15.admit = True
@@ -73204,6 +73453,7 @@ def _estimator_269() -> SchemaEstimator:
     m2_p1.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
     schema_kind_texts(m2_p1, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m2_p1.untyped_rule = 0
+    m2_p1.keyword_only = True
     m2.params.append(m2_p1^)
     m2.x_table = False
     m2.admit = True
@@ -73241,6 +73491,7 @@ def _estimator_269() -> SchemaEstimator:
     m5_p0.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(m5_p0, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m5_p0.untyped_rule = 0
+    m5_p0.keyword_only = True
     m5.params.append(m5_p0^)
     m5.out_names.append("report")
     m5.out_dtypes.append(5)
@@ -73266,12 +73517,14 @@ def _estimator_269() -> SchemaEstimator:
     m6_p0.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(m6_p0, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m6_p0.untyped_rule = 0
+    m6_p0.keyword_only = True
     m6.params.append(m6_p0^)
     # profile.optimize
     var m6_p1 = SchemaParam("optimize", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m6_p1.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(m6_p1, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m6_p1.untyped_rule = 0
+    m6_p1.keyword_only = True
     m6.params.append(m6_p1^)
     m6.out_names.append("outputs")
     m6.out_dtypes.append(0)
@@ -73328,6 +73581,7 @@ def _estimator_269() -> SchemaEstimator:
     m7_p2.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(m7_p2, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m7_p2.untyped_rule = 0
+    m7_p2.keyword_only = True
     m7.params.append(m7_p2^)
     m7.out_names.append("outputs")
     m7.out_dtypes.append(0)
@@ -73354,12 +73608,14 @@ def _estimator_269() -> SchemaEstimator:
     m8_p0.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(m8_p0, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m8_p0.untyped_rule = 0
+    m8_p0.keyword_only = True
     m8.params.append(m8_p0^)
     # run_dynamic.profile
     var m8_p1 = SchemaParam("profile", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m8_p1.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(m8_p1, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m8_p1.untyped_rule = 0
+    m8_p1.keyword_only = True
     m8.params.append(m8_p1^)
     m8.out_names.append("outputs")
     m8.out_dtypes.append(0)
@@ -73417,6 +73673,7 @@ def _estimator_269() -> SchemaEstimator:
     schema_kind_texts(m9_p2, e.name, "", _T31, _T31, _T1463, "", "", "", _T1463, "", "")
     m9_p2.untyped_rule = 0
     m9_p2.untyped_parts = 2
+    m9_p2.keyword_only = True
     m9_p2.tensor_list = True
     m9_p2.tensor_scalar_list = True
     m9_p2.scalar_as_list = 1
@@ -73493,6 +73750,7 @@ def _estimator_269() -> SchemaEstimator:
     m10_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m10_p0, e.name, _T1459, _T1459, _T1459, _T1459, _T1459, _T1459, _T1389, _T1390, "", "")
     m10_p0.required = True
+    m10_p0.keyword_only = True
     m10_p0.est_fitted = 2
     m10_p0.est_family = 62
     m10_p0.est_kinds.append("Program")
@@ -73503,6 +73761,7 @@ def _estimator_269() -> SchemaEstimator:
     schema_kind_texts(m10_p1, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m10_p1.untyped_rule = 1
     m10_p1.required = True
+    m10_p1.keyword_only = True
     m10.params.append(m10_p1^)
     # vjp_while.parameters
     var m10_p2 = SchemaParam("parameters", SCHEMA_TENSOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
@@ -73510,6 +73769,7 @@ def _estimator_269() -> SchemaEstimator:
     schema_kind_texts(m10_p2, e.name, "", _T31, _T31, _T1463, "", "", "", _T1463, "", "")
     m10_p2.untyped_rule = 0
     m10_p2.untyped_parts = 2
+    m10_p2.keyword_only = True
     m10_p2.tensor_list = True
     m10_p2.tensor_scalar_list = True
     m10_p2.scalar_as_list = 1
@@ -73586,6 +73846,7 @@ def _estimator_269() -> SchemaEstimator:
     m11_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m11_p0, e.name, _T1459, _T1459, _T1459, _T1459, _T1459, _T1459, _T1389, _T1390, "", "")
     m11_p0.required = True
+    m11_p0.keyword_only = True
     m11_p0.est_fitted = 2
     m11_p0.est_family = 62
     m11_p0.est_kinds.append("Program")
@@ -73596,24 +73857,28 @@ def _estimator_269() -> SchemaEstimator:
     schema_kind_texts(m11_p1, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m11_p1.untyped_rule = 1
     m11_p1.required = True
+    m11_p1.keyword_only = True
     m11.params.append(m11_p1^)
     # while_loop.optimize
     var m11_p2 = SchemaParam("optimize", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m11_p2.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(m11_p2, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m11_p2.untyped_rule = 0
+    m11_p2.keyword_only = True
     m11.params.append(m11_p2^)
     # while_loop.check_every
     var m11_p3 = SchemaParam("check_every", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m11_p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m11_p3, e.name, "", "", "", "", "", _T82, _T11, _T12, "", "")
     m11_p3.untyped_rule = 1
+    m11_p3.keyword_only = True
     m11.params.append(m11_p3^)
     # while_loop.iteration
     var m11_p4 = SchemaParam("iteration", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m11_p4.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(m11_p4, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m11_p4.untyped_rule = 0
+    m11_p4.keyword_only = True
     m11.params.append(m11_p4^)
     m11.out_names.append("outputs")
     m11.out_dtypes.append(0)
@@ -73663,12 +73928,14 @@ def _estimator_269() -> SchemaEstimator:
     schema_kind_texts(m12_p0, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m12_p0.untyped_rule = 1
     m12_p0.required = True
+    m12_p0.keyword_only = True
     m12.params.append(m12_p0^)
     # decode.state
     var m12_p1 = SchemaParam("state", SCHEMA_TENSOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m12_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m12_p1, e.name, _T31, _T31, _T31, _T1472, "", "", "", _T1472, "", "")
     m12_p1.untyped_parts = 2
+    m12_p1.keyword_only = True
     m12_p1.tensor_list = True
     m12.params.append(m12_p1^)
     # decode.unroll
@@ -73676,12 +73943,14 @@ def _estimator_269() -> SchemaEstimator:
     m12_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m12_p2, e.name, "", "", "", "", "", _T82, _T11, _T12, "", "")
     m12_p2.untyped_rule = 1
+    m12_p2.keyword_only = True
     m12.params.append(m12_p2^)
     # decode.iteration
     var m12_p3 = SchemaParam("iteration", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m12_p3.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(m12_p3, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m12_p3.untyped_rule = 0
+    m12_p3.keyword_only = True
     m12.params.append(m12_p3^)
     m12.out_names.append("outputs")
     m12.out_dtypes.append(0)
@@ -73731,6 +74000,7 @@ def _estimator_269() -> SchemaEstimator:
     schema_kind_texts(m13_p0, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m13_p0.untyped_rule = 1
     m13_p0.required = True
+    m13_p0.keyword_only = True
     m13.params.append(m13_p0^)
     # fit.parameters
     var m13_p1 = SchemaParam("parameters", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
@@ -73738,6 +74008,7 @@ def _estimator_269() -> SchemaEstimator:
     schema_kind_texts(m13_p1, e.name, "", "", "", "", "", "", _T1454, _T1455, "", "")
     m13_p1.untyped_rule = 1
     m13_p1.untyped_parts = 2
+    m13_p1.keyword_only = True
     m13.params.append(m13_p1^)
     # fit.loss
     var m13_p2 = SchemaParam("loss", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
@@ -73745,53 +74016,62 @@ def _estimator_269() -> SchemaEstimator:
     schema_kind_texts(m13_p2, e.name, "", "", "", "", "", _T21, _T22, _T23, "", "")
     m13_p2.untyped_rule = 0
     m13_p2.untyped_parts = 64
+    m13_p2.keyword_only = True
     m13.params.append(m13_p2^)
     # fit.epochs
     var m13_p3 = SchemaParam("epochs", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m13_p3.default_value = SchemaValue(SCHEMA_VALUE_INT, 10.0, String(""))
     schema_kind_texts(m13_p3, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m13_p3.untyped_rule = 1
+    m13_p3.keyword_only = True
     m13.params.append(m13_p3^)
     # fit.batch_size
     var m13_p4 = SchemaParam("batch_size", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m13_p4.default_value = SchemaValue(SCHEMA_VALUE_INT, 32.0, String(""))
     schema_kind_texts(m13_p4, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m13_p4.untyped_rule = 1
+    m13_p4.keyword_only = True
     m13.params.append(m13_p4^)
     # fit.shuffle
     var m13_p5 = SchemaParam("shuffle", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m13_p5.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
     schema_kind_texts(m13_p5, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m13_p5.untyped_rule = 0
+    m13_p5.keyword_only = True
     m13.params.append(m13_p5^)
     # fit.seed
     var m13_p6 = SchemaParam("seed", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m13_p6.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
     schema_kind_texts(m13_p6, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m13_p6.untyped_rule = 1
+    m13_p6.keyword_only = True
     m13.params.append(m13_p6^)
     # fit.huber_delta
     var m13_p7 = SchemaParam("huber_delta", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m13_p7.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String(""))
     schema_kind_texts(m13_p7, e.name, "", "", "", "", "", _T122, _T76, _T77, "", "")
     m13_p7.untyped_rule = 0
+    m13_p7.keyword_only = True
     m13.params.append(m13_p7^)
     # fit.tol
     var m13_p8 = SchemaParam("tol", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m13_p8.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m13_p8, e.name, "", "", "", "", "", _T189, _T142, _T143, "", "")
     m13_p8.untyped_rule = 0
+    m13_p8.keyword_only = True
     m13.params.append(m13_p8^)
     # fit.n_iter_no_change
     var m13_p9 = SchemaParam("n_iter_no_change", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m13_p9.default_value = SchemaValue(SCHEMA_VALUE_INT, 5.0, String(""))
     schema_kind_texts(m13_p9, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m13_p9.untyped_rule = 1
+    m13_p9.keyword_only = True
     m13.params.append(m13_p9^)
     # fit.source
     var m13_p10 = SchemaParam("source", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m13_p10.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m13_p10, e.name, _T1477, _T1477, _T1477, _T1477, "", _T1477, _T433, _T434, "", "")
+    m13_p10.keyword_only = True
     m13_p10.est_fitted = 2
     m13_p10.est_family = 62
     m13_p10.est_kinds.append("BatchSource")
@@ -73801,6 +74081,7 @@ def _estimator_269() -> SchemaEstimator:
     m13_p11.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m13_p11, e.name, "", "", "", "", "", _T82, _T11, _T12, "", "")
     m13_p11.untyped_rule = 1
+    m13_p11.keyword_only = True
     m13.params.append(m13_p11^)
     # fit.schedule
     var m13_p12 = SchemaParam("schedule", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
@@ -73809,17 +74090,20 @@ def _estimator_269() -> SchemaEstimator:
     m13_p12.untyped_rule = 0
     m13_p12.untyped_parts = 4
     m13_p12.numbers_tuple = True
+    m13_p12.keyword_only = True
     m13.params.append(m13_p12^)
     # fit.validation
     var m13_p13 = SchemaParam("validation", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m13_p13.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
     schema_kind_texts(m13_p13, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m13_p13.untyped_rule = 1
+    m13_p13.keyword_only = True
     m13.params.append(m13_p13^)
     # fit.validation_program
     var m13_p14 = SchemaParam("validation_program", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m13_p14.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m13_p14, e.name, _T1459, _T1459, _T1459, _T1459, "", _T1459, _T433, _T434, "", "")
+    m13_p14.keyword_only = True
     m13_p14.est_fitted = 2
     m13_p14.est_family = 62
     m13_p14.est_kinds.append("Program")
@@ -73829,28 +74113,33 @@ def _estimator_269() -> SchemaEstimator:
     m13_p15.default_value = SchemaValue(SCHEMA_VALUE_INT, 1.0, String(""))
     schema_kind_texts(m13_p15, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m13_p15.untyped_rule = 1
+    m13_p15.keyword_only = True
     m13.params.append(m13_p15^)
     # fit.targets
     var m13_p16 = SchemaParam("targets", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m13_p16.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(m13_p16, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m13_p16.untyped_rule = 0
+    m13_p16.keyword_only = True
     m13.params.append(m13_p16^)
     # fit.checkpoint_every
     var m13_p17 = SchemaParam("checkpoint_every", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m13_p17.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m13_p17, e.name, "", _T1312, _T1312, _T1312, "", _T1312, _T11, _T12, "", "")
+    m13_p17.keyword_only = True
     m13.params.append(m13_p17^)
     # fit.checkpoint_path
     var m13_p18 = SchemaParam("checkpoint_path", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m13_p18.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m13_p18, e.name, _T227, _T227, _T227, "", "", _T5, _T6, _T7, "", "")
     m13_p18.untyped_parts = 64
+    m13_p18.keyword_only = True
     m13.params.append(m13_p18^)
     # fit.grad_scaler
     var m13_p19 = SchemaParam("grad_scaler", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m13_p19.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m13_p19, e.name, _T1478, _T1478, _T1478, _T1478, "", _T1478, _T433, _T434, "", "")
+    m13_p19.keyword_only = True
     m13_p19.est_fitted = 2
     m13_p19.est_family = 66
     m13_p19.est_kinds.append("GradScaler")
@@ -73929,6 +74218,7 @@ def _estimator_269() -> SchemaEstimator:
     schema_kind_texts(m14_p2, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m14_p2.untyped_rule = 1
     m14_p2.required = True
+    m14_p2.keyword_only = True
     m14.params.append(m14_p2^)
     # fit_if.parameters
     var m14_p3 = SchemaParam("parameters", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
@@ -73936,6 +74226,7 @@ def _estimator_269() -> SchemaEstimator:
     schema_kind_texts(m14_p3, e.name, "", "", "", "", "", "", _T1454, _T1455, "", "")
     m14_p3.untyped_rule = 1
     m14_p3.untyped_parts = 2
+    m14_p3.keyword_only = True
     m14.params.append(m14_p3^)
     # fit_if.loss
     var m14_p4 = SchemaParam("loss", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
@@ -73943,54 +74234,63 @@ def _estimator_269() -> SchemaEstimator:
     schema_kind_texts(m14_p4, e.name, "", "", "", "", "", _T21, _T22, _T23, "", "")
     m14_p4.untyped_rule = 0
     m14_p4.untyped_parts = 64
+    m14_p4.keyword_only = True
     m14.params.append(m14_p4^)
     # fit_if.epochs
     var m14_p5 = SchemaParam("epochs", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m14_p5.default_value = SchemaValue(SCHEMA_VALUE_INT, 10.0, String(""))
     schema_kind_texts(m14_p5, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m14_p5.untyped_rule = 1
+    m14_p5.keyword_only = True
     m14.params.append(m14_p5^)
     # fit_if.batch_size
     var m14_p6 = SchemaParam("batch_size", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m14_p6.default_value = SchemaValue(SCHEMA_VALUE_INT, 32.0, String(""))
     schema_kind_texts(m14_p6, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m14_p6.untyped_rule = 1
+    m14_p6.keyword_only = True
     m14.params.append(m14_p6^)
     # fit_if.shuffle
     var m14_p7 = SchemaParam("shuffle", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m14_p7.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
     schema_kind_texts(m14_p7, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m14_p7.untyped_rule = 0
+    m14_p7.keyword_only = True
     m14.params.append(m14_p7^)
     # fit_if.seed
     var m14_p8 = SchemaParam("seed", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m14_p8.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
     schema_kind_texts(m14_p8, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m14_p8.untyped_rule = 1
+    m14_p8.keyword_only = True
     m14.params.append(m14_p8^)
     # fit_if.huber_delta
     var m14_p9 = SchemaParam("huber_delta", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m14_p9.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String(""))
     schema_kind_texts(m14_p9, e.name, "", "", "", "", "", _T122, _T76, _T77, "", "")
     m14_p9.untyped_rule = 0
+    m14_p9.keyword_only = True
     m14.params.append(m14_p9^)
     # fit_if.tol
     var m14_p10 = SchemaParam("tol", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m14_p10.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m14_p10, e.name, "", "", "", "", "", _T189, _T142, _T143, "", "")
     m14_p10.untyped_rule = 0
+    m14_p10.keyword_only = True
     m14.params.append(m14_p10^)
     # fit_if.n_iter_no_change
     var m14_p11 = SchemaParam("n_iter_no_change", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m14_p11.default_value = SchemaValue(SCHEMA_VALUE_INT, 5.0, String(""))
     schema_kind_texts(m14_p11, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m14_p11.untyped_rule = 1
+    m14_p11.keyword_only = True
     m14.params.append(m14_p11^)
     # fit_if.targets
     var m14_p12 = SchemaParam("targets", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m14_p12.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(m14_p12, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m14_p12.untyped_rule = 0
+    m14_p12.keyword_only = True
     m14.params.append(m14_p12^)
     m14.out_names.append("self")
     m14.out_dtypes.append(-1)
@@ -74047,22 +74347,26 @@ def _estimator_269() -> SchemaEstimator:
     var m15_p1 = SchemaParam("stages", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m15_p1.default_value = SchemaValue(SCHEMA_VALUE_INT, 2.0, String(""))
     schema_kind_texts(m15_p1, e.name, "", _T1312, _T1312, _T1312, _T1312, _T1312, _T1, _T2, "", "")
+    m15_p1.keyword_only = True
     m15.params.append(m15_p1^)
     # partition.tensor_shards
     var m15_p2 = SchemaParam("tensor_shards", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m15_p2.default_value = SchemaValue(SCHEMA_VALUE_INT, 1.0, String(""))
     schema_kind_texts(m15_p2, e.name, "", _T1312, _T1312, _T1312, _T1312, _T1312, _T1, _T2, "", "")
+    m15_p2.keyword_only = True
     m15.params.append(m15_p2^)
     # partition.microbatches
     var m15_p3 = SchemaParam("microbatches", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m15_p3.default_value = SchemaValue(SCHEMA_VALUE_INT, 2.0, String(""))
     schema_kind_texts(m15_p3, e.name, "", _T1312, _T1312, _T1312, _T1312, _T1312, _T1, _T2, "", "")
+    m15_p3.keyword_only = True
     m15.params.append(m15_p3^)
     # partition.optimizer
     var m15_p4 = SchemaParam("optimizer", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m15_p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m15_p4, e.name, "", _T1312, _T1312, _T1312, _T1312, _T1312, _T1, _T2, "", "")
     m15_p4.required = True
+    m15_p4.keyword_only = True
     m15.params.append(m15_p4^)
     # partition.parameters
     var m15_p5 = SchemaParam("parameters", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
@@ -74070,11 +74374,13 @@ def _estimator_269() -> SchemaEstimator:
     m15_p5.default_value = SchemaValue(m15_p5_default^)
     schema_kind_texts(m15_p5, e.name, _T1474, _T1474, _T1474, _T1474, _T1474, "", _T1029, _T1030, "", "")
     m15_p5.untyped_parts = 2
+    m15_p5.keyword_only = True
     m15.params.append(m15_p5^)
     # partition.seed
     var m15_p6 = SchemaParam("seed", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m15_p6.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
     schema_kind_texts(m15_p6, e.name, "", _T1312, _T1312, _T1312, _T1312, _T1312, _T1, _T2, "", "")
+    m15_p6.keyword_only = True
     m15.params.append(m15_p6^)
     m15.out_names.append("program")
     m15.out_dtypes.append(3)
@@ -74105,12 +74411,14 @@ def _estimator_269() -> SchemaEstimator:
     var m16_p1 = SchemaParam("logical_shards", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m16_p1.default_value = SchemaValue(SCHEMA_VALUE_INT, 2.0, String(""))
     schema_kind_texts(m16_p1, e.name, "", _T1312, _T1312, _T1312, _T1312, _T1312, _T1, _T2, "", "")
+    m16_p1.keyword_only = True
     m16.params.append(m16_p1^)
     # distribute.optimizer
     var m16_p2 = SchemaParam("optimizer", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m16_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m16_p2, e.name, "", _T1312, _T1312, _T1312, _T1312, _T1312, _T1, _T2, "", "")
     m16_p2.required = True
+    m16_p2.keyword_only = True
     m16.params.append(m16_p2^)
     # distribute.parameters
     var m16_p3 = SchemaParam("parameters", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
@@ -74118,11 +74426,13 @@ def _estimator_269() -> SchemaEstimator:
     m16_p3.default_value = SchemaValue(m16_p3_default^)
     schema_kind_texts(m16_p3, e.name, _T1474, _T1474, _T1474, _T1474, _T1474, "", _T1029, _T1030, "", "")
     m16_p3.untyped_parts = 2
+    m16_p3.keyword_only = True
     m16.params.append(m16_p3^)
     # distribute.seed
     var m16_p4 = SchemaParam("seed", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m16_p4.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
     schema_kind_texts(m16_p4, e.name, "", _T1312, _T1312, _T1312, _T1312, _T1312, _T1, _T2, "", "")
+    m16_p4.keyword_only = True
     m16.params.append(m16_p4^)
     m16.out_names.append("program")
     m16.out_dtypes.append(3)
@@ -74156,6 +74466,7 @@ def _estimator_269() -> SchemaEstimator:
     m17_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m17_p1, e.name, _T1459, _T1459, _T1459, _T1459, _T1459, _T1459, _T1389, _T1390, "", "")
     m17_p1.required = True
+    m17_p1.keyword_only = True
     m17_p1.est_fitted = 2
     m17_p1.est_family = 62
     m17_p1.est_kinds.append("Program")
@@ -74164,6 +74475,7 @@ def _estimator_269() -> SchemaEstimator:
     var m17_p2 = SchemaParam("otherwise", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m17_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m17_p2, e.name, _T1459, _T1459, _T1459, _T1459, "", _T1459, _T433, _T434, "", "")
+    m17_p2.keyword_only = True
     m17_p2.est_fitted = 2
     m17_p2.est_family = 62
     m17_p2.est_kinds.append("Program")
@@ -74173,18 +74485,21 @@ def _estimator_269() -> SchemaEstimator:
     m17_p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m17_p3, e.name, "", "", "", "", "", _T82, _T11, _T12, "", "")
     m17_p3.untyped_rule = 1
+    m17_p3.keyword_only = True
     m17.params.append(m17_p3^)
     # save_control.optimizer
     var m17_p4 = SchemaParam("optimizer", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m17_p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m17_p4, e.name, "", "", "", "", "", _T82, _T11, _T12, "", "")
     m17_p4.untyped_rule = 1
+    m17_p4.keyword_only = True
     m17.params.append(m17_p4^)
     # save_control.seed
     var m17_p5 = SchemaParam("seed", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m17_p5.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
     schema_kind_texts(m17_p5, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m17_p5.untyped_rule = 1
+    m17_p5.keyword_only = True
     m17.params.append(m17_p5^)
     m17.out_names.append("bytes")
     m17.out_dtypes.append(3)
@@ -74219,11 +74534,13 @@ def _estimator_269() -> SchemaEstimator:
     schema_kind_texts(m18_p1, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     m18_p1.untyped_rule = 1
     m18_p1.required = True
+    m18_p1.keyword_only = True
     m18.params.append(m18_p1^)
     # save_training.source
     var m18_p2 = SchemaParam("source", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m18_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m18_p2, e.name, _T1479, _T1479, _T1479, _T1479, "", _T1479, _T433, _T434, "", "")
+    m18_p2.keyword_only = True
     m18_p2.est_fitted = 2
     m18_p2.est_family = 62
     m18_p2.est_kinds.append("BatchSource")
@@ -74376,39 +74693,46 @@ def _estimator_271() -> SchemaEstimator:
     m0_p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("mse"))
     schema_kind_texts(m0_p0, e.name, _T1480, _T1480, _T1480, "", _T1480, _T21, _T22, _T23, "", "")
     m0_p0.untyped_parts = 64
+    m0_p0.keyword_only = True
     m0.params.append(m0_p0^)
     # fit.epochs
     var m0_p1 = SchemaParam("epochs", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p1.default_value = SchemaValue(SCHEMA_VALUE_INT, 10.0, String(""))
     schema_kind_texts(m0_p1, e.name, "", _T1481, _T1481, _T1481, _T1481, _T1481, _T1, _T2, "", "")
+    m0_p1.keyword_only = True
     m0.params.append(m0_p1^)
     # fit.batch_size
     var m0_p2 = SchemaParam("batch_size", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p2.default_value = SchemaValue(SCHEMA_VALUE_INT, 32.0, String(""))
     schema_kind_texts(m0_p2, e.name, "", _T1481, _T1481, _T1481, _T1481, _T1481, _T1, _T2, "", "")
+    m0_p2.keyword_only = True
     m0.params.append(m0_p2^)
     # fit.shuffle
     var m0_p3 = SchemaParam("shuffle", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p3.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
     schema_kind_texts(m0_p3, e.name, "", "", "", _T1481, _T1481, _T1481, _T27, _T28, "", "")
     m0_p3.untyped_rule = 0
+    m0_p3.keyword_only = True
     m0.params.append(m0_p3^)
     # fit.huber_delta
     var m0_p4 = SchemaParam("huber_delta", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p4.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String(""))
     schema_kind_texts(m0_p4, e.name, "", "", _T1481, _T1481, _T1481, _T1481, _T76, _T77, "", "")
     m0_p4.untyped_rule = 0
+    m0_p4.keyword_only = True
     m0.params.append(m0_p4^)
     # fit.checkpoint_every
     var m0_p5 = SchemaParam("checkpoint_every", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m0_p5, e.name, "", _T1312, _T1312, _T1312, "", _T1312, _T11, _T12, "", "")
+    m0_p5.keyword_only = True
     m0.params.append(m0_p5^)
     # fit.checkpoint_path
     var m0_p6 = SchemaParam("checkpoint_path", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(m0_p6, e.name, _T227, _T227, _T227, "", "", _T5, _T6, _T7, "", "")
     m0_p6.untyped_parts = 64
+    m0_p6.keyword_only = True
     m0.params.append(m0_p6^)
     m0.out_names.append("loss_curve")
     m0.out_dtypes.append(0)
@@ -74563,18 +74887,21 @@ def _estimator_271() -> SchemaEstimator:
     schema_kind_texts(m3_p2, e.name, "", "", "", "", "", _T5, _T6, _T7, "", "")
     m3_p2.untyped_rule = 0
     m3_p2.untyped_parts = 64
+    m3_p2.keyword_only = True
     m3.params.append(m3_p2^)
     # join.connect_timeout
     var m3_p3 = SchemaParam("connect_timeout", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m3_p3.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 60.0, String(""))
     schema_kind_texts(m3_p3, e.name, "", "", "", "", "", _T122, _T76, _T77, "", "")
     m3_p3.untyped_rule = 0
+    m3_p3.keyword_only = True
     m3.params.append(m3_p3^)
     # join.timeout
     var m3_p4 = SchemaParam("timeout", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m3_p4.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 120.0, String(""))
     schema_kind_texts(m3_p4, e.name, "", "", "", "", "", _T122, _T76, _T77, "", "")
     m3_p4.untyped_rule = 0
+    m3_p4.keyword_only = True
     m3.params.append(m3_p4^)
     m3.x_table = False
     m3.admit = True
@@ -74785,28 +75112,33 @@ def _estimator_272() -> SchemaEstimator:
     m0_p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("mse"))
     schema_kind_texts(m0_p0, e.name, _T1480, _T1480, _T1480, "", _T1480, _T21, _T22, _T23, "", "")
     m0_p0.untyped_parts = 64
+    m0_p0.keyword_only = True
     m0.params.append(m0_p0^)
     # fit.epochs
     var m0_p1 = SchemaParam("epochs", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p1.default_value = SchemaValue(SCHEMA_VALUE_INT, 10.0, String(""))
     schema_kind_texts(m0_p1, e.name, "", _T1481, _T1481, _T1481, _T1481, _T1481, _T1, _T2, "", "")
+    m0_p1.keyword_only = True
     m0.params.append(m0_p1^)
     # fit.batch_size
     var m0_p2 = SchemaParam("batch_size", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p2.default_value = SchemaValue(SCHEMA_VALUE_INT, 32.0, String(""))
     schema_kind_texts(m0_p2, e.name, "", _T1481, _T1481, _T1481, _T1481, _T1481, _T1, _T2, "", "")
+    m0_p2.keyword_only = True
     m0.params.append(m0_p2^)
     # fit.shuffle
     var m0_p3 = SchemaParam("shuffle", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p3.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
     schema_kind_texts(m0_p3, e.name, "", "", "", _T1481, _T1481, _T1481, _T27, _T28, "", "")
     m0_p3.untyped_rule = 0
+    m0_p3.keyword_only = True
     m0.params.append(m0_p3^)
     # fit.huber_delta
     var m0_p4 = SchemaParam("huber_delta", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p4.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String(""))
     schema_kind_texts(m0_p4, e.name, "", "", _T1481, _T1481, _T1481, _T1481, _T76, _T77, "", "")
     m0_p4.untyped_rule = 0
+    m0_p4.keyword_only = True
     m0.params.append(m0_p4^)
     m0.out_names.append("loss_curve")
     m0.out_dtypes.append(0)
@@ -82588,6 +82920,7 @@ def _estimator_324() -> SchemaEstimator:
     schema_kind_texts(m0_p1, e.name, "", "", "", "", "", _T432, _T433, _T434, "", "")
     m0_p1.handle_option = 16
     m0_p1.untyped_rule = 0
+    m0_p1.keyword_only = True
     m0_p1.est_fitted = 2
     m0_p1.est_family = 62
     m0_p1.est_kinds.append("BatchSource")
@@ -82606,6 +82939,7 @@ def _estimator_324() -> SchemaEstimator:
     schema_kind_texts(m1_p0, e.name, "", "", "", "", "", _T432, _T433, _T434, "", "")
     m1_p0.handle_option = 16
     m1_p0.untyped_rule = 0
+    m1_p0.keyword_only = True
     m1_p0.est_fitted = 2
     m1_p0.est_family = 62
     m1_p0.est_kinds.append("BatchSource")
@@ -82617,6 +82951,7 @@ def _estimator_324() -> SchemaEstimator:
     m1_p1.pack = SCHEMA_PACK_WORD
     m1_p1.index = 17
     m1_p1.truncate = True
+    m1_p1.keyword_only = True
     m1_p1.none_number = 0.0
     m1_p1.has_low = True
     m1_p1.low = 1.0
@@ -83335,6 +83670,7 @@ def _estimator_325() -> SchemaEstimator:
     schema_kind_texts(m0_p1, e.name, "", "", "", "", "", _T432, _T433, _T434, "", "")
     m0_p1.handle_option = 16
     m0_p1.untyped_rule = 0
+    m0_p1.keyword_only = True
     m0_p1.est_fitted = 2
     m0_p1.est_family = 62
     m0_p1.est_kinds.append("BatchSource")
@@ -83353,6 +83689,7 @@ def _estimator_325() -> SchemaEstimator:
     schema_kind_texts(m1_p0, e.name, "", "", "", "", "", _T432, _T433, _T434, "", "")
     m1_p0.handle_option = 16
     m1_p0.untyped_rule = 0
+    m1_p0.keyword_only = True
     m1_p0.est_fitted = 2
     m1_p0.est_family = 62
     m1_p0.est_kinds.append("BatchSource")
@@ -83364,6 +83701,7 @@ def _estimator_325() -> SchemaEstimator:
     m1_p1.pack = SCHEMA_PACK_WORD
     m1_p1.index = 17
     m1_p1.truncate = True
+    m1_p1.keyword_only = True
     m1_p1.none_number = 0.0
     m1_p1.has_low = True
     m1_p1.low = 1.0
@@ -84111,6 +84449,7 @@ def _estimator_326() -> SchemaEstimator:
     schema_kind_texts(m0_p1, e.name, "", "", "", "", "", _T432, _T433, _T434, "", "")
     m0_p1.handle_option = 16
     m0_p1.untyped_rule = 0
+    m0_p1.keyword_only = True
     m0_p1.est_fitted = 2
     m0_p1.est_family = 62
     m0_p1.est_kinds.append("BatchSource")
@@ -84129,6 +84468,7 @@ def _estimator_326() -> SchemaEstimator:
     schema_kind_texts(m1_p0, e.name, "", "", "", "", "", _T432, _T433, _T434, "", "")
     m1_p0.handle_option = 16
     m1_p0.untyped_rule = 0
+    m1_p0.keyword_only = True
     m1_p0.est_fitted = 2
     m1_p0.est_family = 62
     m1_p0.est_kinds.append("BatchSource")
@@ -84140,6 +84480,7 @@ def _estimator_326() -> SchemaEstimator:
     m1_p1.pack = SCHEMA_PACK_WORD
     m1_p1.index = 17
     m1_p1.truncate = True
+    m1_p1.keyword_only = True
     m1_p1.none_number = 0.0
     m1_p1.has_low = True
     m1_p1.low = 1.0
@@ -84858,6 +85199,7 @@ def _estimator_327() -> SchemaEstimator:
     schema_kind_texts(m0_p1, e.name, "", "", "", "", "", _T432, _T433, _T434, "", "")
     m0_p1.handle_option = 16
     m0_p1.untyped_rule = 0
+    m0_p1.keyword_only = True
     m0_p1.est_fitted = 2
     m0_p1.est_family = 62
     m0_p1.est_kinds.append("BatchSource")
@@ -84876,6 +85218,7 @@ def _estimator_327() -> SchemaEstimator:
     schema_kind_texts(m1_p0, e.name, "", "", "", "", "", _T432, _T433, _T434, "", "")
     m1_p0.handle_option = 16
     m1_p0.untyped_rule = 0
+    m1_p0.keyword_only = True
     m1_p0.est_fitted = 2
     m1_p0.est_family = 62
     m1_p0.est_kinds.append("BatchSource")
@@ -84887,6 +85230,7 @@ def _estimator_327() -> SchemaEstimator:
     m1_p1.pack = SCHEMA_PACK_WORD
     m1_p1.index = 17
     m1_p1.truncate = True
+    m1_p1.keyword_only = True
     m1_p1.none_number = 0.0
     m1_p1.has_low = True
     m1_p1.low = 1.0
@@ -85638,6 +85982,7 @@ def _estimator_328() -> SchemaEstimator:
     schema_kind_texts(m0_p1, e.name, "", "", "", "", "", _T432, _T433, _T434, "", "")
     m0_p1.handle_option = 16
     m0_p1.untyped_rule = 0
+    m0_p1.keyword_only = True
     m0_p1.est_fitted = 2
     m0_p1.est_family = 62
     m0_p1.est_kinds.append("BatchSource")
@@ -85656,6 +86001,7 @@ def _estimator_328() -> SchemaEstimator:
     schema_kind_texts(m1_p0, e.name, "", "", "", "", "", _T432, _T433, _T434, "", "")
     m1_p0.handle_option = 16
     m1_p0.untyped_rule = 0
+    m1_p0.keyword_only = True
     m1_p0.est_fitted = 2
     m1_p0.est_family = 62
     m1_p0.est_kinds.append("BatchSource")
@@ -85667,6 +86013,7 @@ def _estimator_328() -> SchemaEstimator:
     m1_p1.pack = SCHEMA_PACK_WORD
     m1_p1.index = 17
     m1_p1.truncate = True
+    m1_p1.keyword_only = True
     m1_p1.none_number = 0.0
     m1_p1.has_low = True
     m1_p1.low = 1.0
@@ -86389,6 +86736,7 @@ def _estimator_329() -> SchemaEstimator:
     schema_kind_texts(m0_p1, e.name, "", "", "", "", "", _T432, _T433, _T434, "", "")
     m0_p1.handle_option = 16
     m0_p1.untyped_rule = 0
+    m0_p1.keyword_only = True
     m0_p1.est_fitted = 2
     m0_p1.est_family = 62
     m0_p1.est_kinds.append("BatchSource")
@@ -86407,6 +86755,7 @@ def _estimator_329() -> SchemaEstimator:
     schema_kind_texts(m1_p0, e.name, "", "", "", "", "", _T432, _T433, _T434, "", "")
     m1_p0.handle_option = 16
     m1_p0.untyped_rule = 0
+    m1_p0.keyword_only = True
     m1_p0.est_fitted = 2
     m1_p0.est_family = 62
     m1_p0.est_kinds.append("BatchSource")
@@ -86418,6 +86767,7 @@ def _estimator_329() -> SchemaEstimator:
     m1_p1.pack = SCHEMA_PACK_WORD
     m1_p1.index = 17
     m1_p1.truncate = True
+    m1_p1.keyword_only = True
     m1_p1.none_number = 0.0
     m1_p1.has_low = True
     m1_p1.low = 1.0
