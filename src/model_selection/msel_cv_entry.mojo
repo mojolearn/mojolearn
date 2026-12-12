@@ -90,6 +90,7 @@ from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_OP_PREDICT,
     MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, member_outputs,
 )
+from core.member_abi import MemberPlan, member_output_dtype  # lane w22-meta: the width and dtype of an unfitted plan
 from core.member_labels import MEMBER_CLASSES_LABELS, MemberLabels, member_labels_decode_rows
 from core.member_labels import member_labels_decode_columns  # lane w22-meta: a multi-output cross_val_predict
 from core.member_schema import schema_find
@@ -736,9 +737,19 @@ def _cross_val_predict(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
             width = outputs
             two_d = True
     elif not r.classifier:
-        width = max(member_outputs(member_state_find(r.estimator)[].plan, respond, 1, 1), 1)
+        # lane w22-meta (GaussianMixture / BayesianGaussianMixture predict_proba: "a cv tool response of 2 columns for 1
+        # placed"): the width is asked of the estimator's plan WITH its construction words (the record's: what its
+        # NEW read; the table entry's plan need not carry them), so a member that sizes an unfitted response from its
+        # words (a mixture's n_components columns) answers it, over X's columns
+        width = max(member_outputs(_asked_plan(r.estimator), respond, r.d, outputs), 1)
         two_d = width > 1 or respond == MEMBER_OP_PREDICT_PROBA
-    var dtype = MEMBER_I64 if integral else MEMBER_F64
+    var answers_ids = False
+    if respond == MEMBER_OP_PREDICT and not r.classifier and outputs == 1:
+        # lane w22-meta: a clusterer's predict (a mixture's component ids, int32) placed as int64 words, as
+        # scikit-learn's cross_val_predict answers its labels (was float64)
+        var plan_dtype = member_output_dtype(_asked_plan(r.estimator), respond, r.d, 1, MEMBER_F32)
+        answers_ids = plan_dtype == MEMBER_I32 or plan_dtype == MEMBER_I64
+    var dtype = MEMBER_I64 if integral or answers_ids else MEMBER_F64
     var buffer = List[UInt8]()
     if not sized:
         buffer = List[UInt8](length=max(8 * n * width, 8), fill=UInt8(0))
@@ -802,6 +813,16 @@ def _cross_val_predict(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     _free(handle)
     _ = len(buffer)  # written by the RUN through `dst`: alive past the fit
     return _mint(fields^, notices, categories)
+
+
+def _asked_plan(handle: Int) raises -> MemberPlan:
+    """The estimator state's plan with its construction words (the record's `words`: what its NEW read), for a width
+    or dtype asked before any fit (core/member_abi.mojo `member_outputs`); once per call (lane w22-meta)."""
+    var entry = member_state_find(handle)
+    var plan = entry[].plan.copy()
+    if len(entry[].record.words) > 0:
+        plan.params = entry[].record.words.copy()
+    return plan^
 
 
 def _label_text(labels: MemberLabels, c: Int) -> String:
