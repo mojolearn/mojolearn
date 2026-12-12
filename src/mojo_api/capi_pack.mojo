@@ -38,7 +38,7 @@ from mojo_api.values import MemberMatrix, SchemaValue, SCHEMA_INTEGERS_BOOLS, sl
 # capi/capi_abi.mojo and the C root itself, and five words copied here by hand: MOJOLEARN_DTYPE_TEXT, _DTYPE_NONE,
 # _COLS_ZERO_WIDTH, _DEVICE_DEFAULT, _X_STEPS_SHIFT)
 from mojo_api.capi_extern import (
-    MEMBER_F32, MEMBER_F64, MEMBER_I64, MEMBER_C64, MEMBER_C128,
+    MEMBER_F32, MEMBER_F64, MEMBER_I64, MEMBER_C64, MEMBER_C128, MEMBER_DATETIME_NS,
     SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
     SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST,
     SCHEMA_VALUE_DATETIMES, SCHEMA_VALUE_CALLABLE, SCHEMA_VALUE_BYTES, SCHEMA_VALUE_TREE, ADMIT_STRIDED_WORDS,
@@ -810,9 +810,11 @@ def dir_f64(d: ResultDir, result: Int, name: String) raises -> List[Float64]:
 
 
 def dir_i64(d: ResultDir, result: Int, name: String) raises -> List[Int64]:
-    """Field `name`'s elements as int64 (`result_i64`'s answer): an int64 field copied from its stored bytes."""
+    """Field `name`'s elements as int64 (`result_i64`'s answer): an int64 or datetime64[ns] field (int64 nanoseconds
+    since 1970) copied from its stored bytes. (wave2 w2-mojo: a DATETIME_NS field went to `result_i64`, which the core
+    refused, "not dtype 15": resample's datetime column; its stored words are the answer, copied, no conversion.)"""
     var k = d.at(result, name)
-    if k >= 0 and d.word(k, 1) == MEMBER_I64:
+    if k >= 0 and (d.word(k, 1) == MEMBER_I64 or d.word(k, 1) == MEMBER_DATETIME_NS):
         var out = List[Int64](length=_elements(d.size(k)), fill=Int64(0))
         if d.copy_into(k, Int(out.unsafe_ptr()), len(out) * 8):
             return out^
