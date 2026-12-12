@@ -1480,8 +1480,15 @@ bool flat_numbers(const mojolearn::Outputs::Entry &e, mojolearn::Outputs::Entry 
     for (const mojolearn::NestedValue &item : *e.tree) {  // small-loop(the container's few items)
         if (item.form() != Form::value) return false;
         const mojolearn::Outputs::Entry &leaf = item.entry();
-        if (leaf.kind != MOJOLEARN_OUTPUT_KIND_SCALAR) return false;
-        v.push_back(leaf.number);
+        if (leaf.kind == MOJOLEARN_OUTPUT_KIND_SCALAR) {
+            v.push_back(leaf.number);
+        } else if (leaf.is_text || !leaf.texts.empty() || leaf.array.dtype() < 0 || leaf.array.size() != 1) {
+            return false;
+        } else {
+            // a rank-0 (one-element) array leaf is one number, as the C runner reads it (trim_propensity's band items:
+            // "output band holds 0 values", the leaves were taken for scalars only)
+            v.push_back(element(leaf.array, 0));
+        }
     }
     const std::int64_t n = static_cast<std::int64_t>(v.size());
     part = mojolearn::Outputs::Entry{};
