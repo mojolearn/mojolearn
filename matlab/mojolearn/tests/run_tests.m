@@ -363,7 +363,11 @@ check(isequal(t, {{'w', 1}, {'b', 2}}), 'a cell of tuples is passed on whole (on
 h = mojolearn.digest({[], true, int64(3), 'ab', uint8([0 1]), 1, struct('k', int32([1 2]))});
 if iscell(h), h = h{1}; end
 h = char(h);
-check(numel(h) == 64 && all(ismember(h, '0123456789abcdef')), 'digest of a nested value: %s', h);
+% (wave 23, box job cpc1-0095: digest's output is the core's JSON text, a JSON string, "<64 hex digits>" with its
+% quotes (core/schema/functions/runtime.json digest "text": "json"; Model.text_value returns a JSON document as its text,
+% as every language does); this asked for the bare digits)
+check(numel(h) == 66 && h(1) == '"' && h(end) == '"' && all(ismember(h(2:end - 1), '0123456789abcdef')), ...
+      'digest of a nested value: %s', h);
 opt = mojolearn.SGD({single([0.5 -1 0.25])}, 'lr', 0.5);
 opt.step({single([0.25 0.5 -0.5])});
 p = opt.held_params();
@@ -871,12 +875,15 @@ for i = 1:numel(F.functions)
                 fprintf('SKIP %s: its stated refusal needs values no succeeding case gives (%s)\n', f.path, why);
             end
         end
-        if ~isempty(good)
-            T = run_one(T, [f.path ': its public file'], @() public_file_case(f, base));
-        end
     end
     for k = 1:numel(runnable)
         T = run_one(T, sprintf('%s (%s)', f.path, runnable{k}.source), @() function_case(f, runnable{k}));
+    end
+    % (wave 23, box job cpc1-0095: the public file's call ran before the cases and made their first call's state:
+    % set_numeric_profile('fp32_v1') there, then its case's "returns the previous default, 'fixed15_v1'" read
+    % "fp32_v1"; the file is called after the cases, which see the process as the C runner's cases do)
+    if ~isempty(good)
+        T = run_one(T, [f.path ': its public file'], @() public_file_case(f, base));
     end
     if f.owes_case
         T.skipped = T.skipped + 1;
@@ -945,6 +952,17 @@ args = [reshape(base.arrays.', 1, []), reshape(base.values.', 1, [])];
 % leading arguments by position, digest(value, varargin), is given them by position, in its declared order, read from
 % its own first line; every other argument by name
 where = which(f.matlab_name);
+if isempty(where)
+    % (wave 23, box job cpc1-0095: GNU Octave's `which` finds no package function, so digest(value, varargin) read no
+    % leading argument and was given its case's names as name-value pairs, "digest() takes its parameters as name-value
+    % pairs"; the file is found where its package name puts it, beside this runner's tests/ directory)
+    parts = strsplit(f.matlab_name, '.');
+    where = fullfile(fileparts(fileparts(mfilename('fullpath'))), strjoin(strcat('+', parts(1:end - 1)), filesep), ...
+                     [parts{end} '.m']);
+    if ~exist(where, 'file')
+        where = '';
+    end
+end
 lead = {};
 if ~isempty(where)
     tok = regexp(fileread(where), 'function\s+[^=\n]*=\s*\w+\(([^)]*)\)', 'tokens', 'once');
@@ -1084,6 +1102,10 @@ for p = parts(2:end)  % the name's segments (a handful)
         o = o{i + 1};
     elseif isstruct(o) && isscalar(o) && isfield(o, s)
         o = o.(s);
+    elseif isstruct(o) && isscalar(o) && isfield(o, mojolearn.Model.field_name(s))
+        % (wave 23, box job cpc1-0095: a key that is no MATLAB field name, classification_report's 'class 0', is the
+        % struct's field under the name the adapter makes valid, Model.field_name; "no output named report.class 0...")
+        o = o.(mojolearn.Model.field_name(s));
     elseif isa(o, 'containers.Map') && isKey(o, s)
         o = o(s);
     elseif issparse(o) && ismatrix(o) && any(strcmp(s, {'indptr', 'indices', 'data', 'shape'}))
@@ -1417,6 +1439,18 @@ f = struct('dtype', class(v), 'shape', size(v), 'values', zeros(0, 1), 'texts', 
 if iscell(v) && ~isempty(v) && all(cellfun(@(e) iscell(e) && numel(e) == 1, v(:)))
     v = cellfun(@(e) e{1}, v, 'UniformOutput', false);
 end
+% (wave 23, box job cpc1-0095: a "container_rows" attribute, GaussianProcessRegressor's optimizer_runs_ of one
+% (iterations, evaluations, stop, log marginal likelihood) tuple per run, is a cell of rows, each a cell of numbers or a
+% numeric vector of one width; its elements are its rows, r x w, as the C runner reads the field: p3gp failed 0 elements
+% against 4. Items keep the class they share, else double)
+if iscell(v) && ~isempty(v) && all(cellfun(@mc_is_number_row, v(:))) && ...
+        numel(unique(cellfun(@numel, v(:)))) == 1
+    rows = cellfun(@mc_number_row, v(:), 'UniformOutput', false);
+    if numel(unique(cellfun(@class, rows, 'UniformOutput', false))) > 1
+        rows = cellfun(@double, rows, 'UniformOutput', false);
+    end
+    v = vertcat(rows{:});
+end
 % (version 2 `from` / `states`: a session tensor is its id, an int64, as the core answers it)
 if isa(v, 'mojolearn.Tensor')
     v = reshape(int64(arrayfun(@(t) t.Id, v)), [], 1);
@@ -1458,6 +1492,27 @@ elseif isnumeric(v) || islogical(v)
     end
     f.stored = x;  % (version 2 `bits`: the elements row-major in their own class, a complex one's parts)
     f.values = double(x);
+end
+end
+
+function tf = mc_is_number_row(e)
+% one row of a "container_rows" answer: a cell of number scalars (a tuple, as the gateway answers it) or a numeric vector
+% of more than one element (a cell of number scalars alone is a list, read below as its numbers)
+num = @(i) (isnumeric(i) || islogical(i)) && isscalar(i) && ~issparse(i);
+tf = (iscell(e) && ~isempty(e) && all(cellfun(num, e(:)))) || ...
+     ((isnumeric(e) || islogical(e)) && isvector(e) && ~isscalar(e) && ~issparse(e));
+end
+
+function r = mc_number_row(e)
+% that row as a 1 x w numeric row, in the class its items share (double when they differ)
+if iscell(e)
+    if numel(unique(cellfun(@class, e(:), 'UniformOutput', false))) == 1
+        r = reshape([e{:}], 1, []);
+    else
+        r = reshape(cellfun(@double, e(:)), 1, []);
+    end
+else
+    r = reshape(e, 1, []);
 end
 end
 
@@ -1578,6 +1633,11 @@ for j = 1:numel(parts)  % small-loop(a dotted name's few parts)
         v = v{str2double(p) + 1};
     elseif isstruct(v) && isscalar(v) && isvarname(p) && isfield(v, p)
         v = v.(p);
+    elseif isstruct(v) && isscalar(v) && isfield(v, mojolearn.Model.field_name(p))
+        % (wave 23, box job cpc1-0095: the one nested reader names a field that is no MATLAB name by Model.field_name,
+        % an item segment "0" the field 'x0' (Model.read_result): a split's pairs "<j>.0" / "<j>.1", a ragged output's
+        % rows "0", "1" were "the call holds no output 0" in py265, lack_b2_mlb and p3nn2b_generator)
+        v = v.(mojolearn.Model.field_name(p));
     elseif isa(v, 'containers.Map') && isKey(v, p)
         v = v(p);
     else
@@ -1794,6 +1854,7 @@ function a = mc_array(c, m)
 % (the earlier output as the adapter answered it)
 ref = g(m, 'ref', '');
 direct = any(strcmp(g(m, 'to', ''), {'x', 'y', 'weights'}));
+weights = strcmp(g(m, 'to', ''), 'weights');
 if ischar(ref) && ~isempty(ref)
     f = mc_read_ref(c, ref);
     if isempty(f)
@@ -1809,7 +1870,7 @@ if ischar(ref) && ~isempty(ref)
     if prod(shape) ~= numel(x)
         mc_broken('array %s: %s holds %d elements, the reshape asks %d', g(m, 'key', ''), ref, numel(x), prod(shape));
     end
-    a = mc_shaped_array(x, shape, direct);
+    a = mc_shaped_array(x, shape, direct, weights);
     return;
 end
 key = g(m, 'key', '');
@@ -1854,7 +1915,7 @@ elseif strcmp(dtype, 'BOOL')
 else
     x = cast(x, cls);
 end
-a = keep_complex(mc_shaped_array(x, shape, direct), any(strcmp(dtype, {'C64', 'C128'})));
+a = keep_complex(mc_shaped_array(x, shape, direct, weights), any(strcmp(dtype, {'C64', 'C128'})));
 end
 
 function a = keep_complex(a, cplx)
@@ -1872,7 +1933,10 @@ else
 end
 end
 
-function a = mc_shaped_array(x, shape, direct)
+function a = mc_shaped_array(x, shape, direct, weights)
+if nargin < 4
+    weights = false;  % (the weights are read as a vector by the gateway: their rank is never stated)
+end
 % row-major elements x under `shape`: X, y and sample_weight of rank 2 or less as MATLAB's own array (a rank-1 one a
 % column), any other with its shape stated (mojolearn.Model.shaped)
 if numel(shape) == 0
@@ -1887,7 +1951,10 @@ elseif numel(shape) == 1
     end
 elseif numel(shape) == 2
     a = reshape(x, shape(2), shape(1)).';
-    if ~direct
+    % (wave 23, box job cpc1-0095: a direct X / y of rank 2 with an extent of 1, KaplanMeierFitter's (1, 6) durations,
+    % is a MATLAB vector the gateway reads as rank 1: the case's refusal "durations must be one-dimensional" was never
+    % met; its rank is stated, as for every other array (the gateway reads a stated X and, since this wave, a stated y)
+    if ~direct || (any(shape == 1) && ~weights)
         a = mojolearn.Model.shaped(a, shape);
     end
 else
@@ -2083,7 +2150,7 @@ for k = 1:numel(construct)
                 item = mc_copy(item);
                 item('value') = mc_text(item('value'));
             end
-            [value, why] = stated(g(item, 'kind', ''), g(item, 'value', []));
+            [value, why] = stated(g(item, 'kind', ''), g(item, 'value', []), g(item, 'cols', 0));
             if ~isempty(why)
                 mc_skip('MATLAB cannot pass a construct value: the value %s: %s', param, why);
             end
@@ -2934,7 +3001,11 @@ for k = 1:numel(list)
     if isfield(answer, 'models') && strcmp(of, answer.names{1}) && at < numel(answer.models)
         m = answer.models{at + 1};
         owned = c('owned');
-        c('owned') = owned(~cellfun(@(e) isequal(e, m), owned));
+        % (wave 23, box job cpc1-0095, 4 member cases: isequal of two models compares their properties, and Octave reads
+        % every Dependent property to do it, each an attribute of the core: a nested tree's fit_loop_ and a nested
+        % NaiveBayes / Gp state's fitted shape were refused, "the runner could not make the call"; a model is its state
+        % handle, compared as that number)
+        c('owned') = owned(~cellfun(@(e) isa(e, 'mojolearn.Model') && isequal(e.Handle, m.Handle), owned));
         slots(as) = struct('kind', 'state', 'model', m, 'cls', m.Estimator);
         continue;
     end
@@ -3237,12 +3308,18 @@ end
 % write (no mojolearn.<Estimator>); a value MATLAB cannot pass as its kind (stated_m: "MATLAB cannot pass ..."); a case
 % array of a dtype MATLAB has no type for (CASE_DTYPES: BF16)
 
-function [v, why] = stated(kind, value)
+function [v, why] = stated(kind, value, cols)
 % matlab_template.stated_m, at run time (plan.stated_value then MATLAB's form): an int an int64, a whole float
 % mojolearn.Model.as_float (else the gateway reads it by the parameter's type), a tuple / integers / array of one element
-% and a matrix of one row or column with their rank stated (mojolearn.Model.shaped)
+% and a matrix of one row or column with their rank stated (mojolearn.Model.shaped). `cols` (optional): an array value's
+% stated width, the record's "cols" (wave 23, box job cpc1-0095: SVGP's inducing_points of 0 x 3, "value": [] with
+% "cols": 3, went as an empty vector and the core answered "must be 2-D, got 1-D shape (0,)", not its emptiness refusal)
 v = [];
 why = '';
+if nargin >= 3 && strcmp(kind, 'array') && cols > 0 && isempty(value)
+    v = mojolearn.Model.shaped(zeros(0, cols), [0, cols]);
+    return;
+end
 if ischar(value) && any(strcmp(kind, {'int', 'float', 'bool'}))
     w = lower(strtrim(value));
     if strcmp(kind, 'bool')
@@ -3273,10 +3350,11 @@ switch kind
             why = 'the stated value is no float';
             return;
         end
-        v = double(value);
-        if isfinite(v) && v == fix(v)
-            v = mojolearn.Model.as_float(v);
-        end
+        % (wave 23, box job cpc1-0095: a float the record states is Python's float, typed, every value; an untyped
+        % double is also read as the list of it where the parameter takes a list, so MinMaxScaler(feature_range=0.5)
+        % met "feature_range must contain two numeric endpoints", not the scalar's refusal the case states. Was: only a
+        % whole float typed)
+        v = mojolearn.Model.as_float(double(value));
     case 'bool'
         if ~(islogical(value) || (isnumeric(value) && any(value == [0 1])))
             why = 'the stated value is no bool';
@@ -3330,7 +3408,7 @@ pairs = cell(0, 2);
 why = '';
 for k = 1:numel(list)
     c = list{k};
-    [v, w] = stated(g(c, 'kind', ''), g(c, 'value', []));
+    [v, w] = stated(g(c, 'kind', ''), g(c, 'value', []), g(c, 'cols', 0));
     if ~isempty(w)
         why = sprintf('the value %s: %s', g(c, 'param', ''), w);
         return;
@@ -3388,7 +3466,10 @@ for k = 1:numel(files)
     % (wave 17, matlab.log 'Error: class not found: MException': +mojolearn/Error.m is the hand-written refusal class,
     % MATLAB's alone (an MException subclass; mojolearn_mex.c never makes it under Octave, whose MException is no
     % classdef), no generated estimator class, as Model is not)
-    if any(strcmp(n, {'Model', 'Error'}))
+    % (wave 23, box job cpc1-0095: Windows.m, the hand-written lazy split iterator, was listed as a generated class with
+    % no case; a generated class file carries the generator's mark, every hand-written one (Model, Error, Tensor,
+    % Windows) does not, so the list is read from the mark, never kept by name)
+    if isempty(strfind(fileread(fullfile(pkg, files(k).name)), 'GENERATED by tools/ops/gen_adapters.py'))
         continue;
     end
     if ~octave

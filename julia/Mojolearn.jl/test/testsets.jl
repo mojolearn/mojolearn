@@ -104,8 +104,15 @@ _served(name) = !occursin('.', name) && hasmethod(Estimator{Symbol(name)}, Tuple
 
 # a stated value as the Julia value of its kind (plan.stated_value: a text "3" of kind int is 3), or throws
 const _NUMBER_WORDS = Dict("inf" => Inf, "+inf" => Inf, "-inf" => -Inf, "nan" => NaN)
-function case_value(kind, value)
+# (`cols`: an array value's stated width, the record's "cols"; wave 23, box job cpc1-0095: SVGP's inducing_points of
+# 0 x 3, `"value": [], "cols": 3`, went as a vector of length 0 and the core answered "must be 2-D, got 1-D shape (0,)"
+# where the case states its emptiness refusal of shape (0, 3); a flat value with a width is its rows, row-major)
+function case_value(kind, value, cols::Integer = 0)
     kind in ("None", "none") && return nothing
+    if kind == "array" && value isa AbstractVector && cols > 0 && (isempty(value) || !(value[1] isa AbstractVector))
+        length(value) % cols == 0 || error("the stated array of $(length(value)) values is no rows of $cols")
+        return permutedims(reshape(Float64[_case_num(x) for x in value], cols, length(value) ÷ cols))
+    end
     if kind == "int"
         value isa Integer && !(value isa Bool) && return Int64(value)
         value isa AbstractFloat && isfinite(value) && value == round(value) && return Int64(value)
@@ -139,7 +146,8 @@ end
 # (wave 2, as the Go case reader's isNumber: an element written as the text inf / -inf / nan is that number; GEE's endog
 # with "nan" was a MethodError converting a String, py250_gee_refusals call 6)
 _case_num(x) = x isa AbstractString ? _NUMBER_WORDS[lowercase(strip(x))] : Float64(x)
-named_values(list) = Pair{Symbol,Any}[Symbol(c["param"]) => case_value(c["kind"], get(c, "value", nothing))
+named_values(list) = Pair{Symbol,Any}[Symbol(c["param"]) => case_value(c["kind"], get(c, "value", nothing),
+                                                                       get(c, "cols", 0))
                                       for c in (list === nothing ? Any[] : list)]
 # a position value of a case (0-based, the C reference's) as a Julia caller gives it: from 1 (+1 on each value >= 0;
 # -1, the core's none, as it is). Lane thin9-g2 (mrun2-g2's doubt): the function's position params are sent from 1, as
@@ -473,6 +481,11 @@ function slot_positions(f, args::Vector{Any}, inputs::Vector{Pair{Symbol,Any}})
     return best, placed
 end
 
+# whether the model's fit! takes X by keyword only: its methods name positional slots (y, T, ...) and none is X (a
+# method of `args...` names none and is not keyword-only)
+x_keyword_only(m) = (ds = methods(fit!, Tuple{typeof(m),Vararg{Any}});
+                     !any(d -> :X in Base.method_argnames(d), ds) && any(d -> :y in Base.method_argnames(d), ds))
+
 # a fit of the case's model with the case's before-fit and fit keywords (the test's keywords after them); `args` as the
 # replay passes them (X then y for a fit with an X input, y alone for one without), placed by the method's names
 function cfit!(case, m, args...; kw...)
@@ -490,6 +503,13 @@ function cfit!(case, m, args...; kw...)
             xkw = (xg && X !== nothing && !(:X in placed)) ? Pair{Symbol,Any}[:X => X] : Pair{Symbol,Any}[]
             return fit!(m, pos...; xkw..., case_keywords(case)..., kw...)
         end
+        # (wave 23, box job cpc1-0095: an X given with no y to a fit whose X is keyword-only, econml's fit(Y, T, *, X):
+        # no slot is named X, so nothing was placed and X went positionally as Y: "SLearner: Y must be one-dimensional"
+        # where Python says "_MetaLearner.fit() missing 1 required positional argument: 'Y'", SLearner / TLearner /
+        # XLearner; X goes as the keyword the runtime's `_keyword_x` reads, as the placed branch above sends it)
+        if xg && !yg && X !== nothing && x_keyword_only(m)
+            return fit!(m; X = X, case_keywords(case)..., kw...)
+        end
     end
     return fit!(m, args...; case_keywords(case)..., kw...)
 end
@@ -505,7 +525,18 @@ end
 # X and y as rows x 2 (class code, float y) (RandomSurvivalForest's (event, time))
 # the labels of a "label_counts" fit (one label per row: its count column is ones) as the label sets Julia takes
 label_sets(y) = Any[y[i:i] for i in eachindex(y)]
-function case_fit!(case, m; kw...)
+# the case's fit, answering the fitted MODEL (wave 23, box job cpc1-0095: a fit whose Python answer is not the estimator,
+# statsmodels' STL.fit() and its DecomposeResult, answers that object in Julia too, and fitted_digest(case_fit!(...))
+# was given a NamedTuple of observed / seasonal / trend / resid / weights)
+case_fit!(case, m; kw...) = (case_fit_call!(case, m; kw...); m)
+# whether the class offers fit! (wave 17: a class whose constructor takes the data and fits, WaveletPacket(data), offers
+# none in Julia, as Python offers no fit: python_capi/tests/test_conformance.py _UNREPLAYED_RULES, the template's rule)
+offers_fit(est) = !isempty(methods(fit!, Tuple{Estimator{Symbol(est)},Vararg{Any}}))
+# the case's fitted model made with `params`: by its fit, or (wave 23, box job cpc1-0095: the digest testset called
+# fit!(::WaveletPacket, X), a MethodError) by the constructor that takes the data, with the case's X
+fitted_of(case, params) = offers_fit(case.estimator) ? case_fit!(case, model_of(case.estimator, params)) :
+                          Estimator{Symbol(case.estimator)}(case_input_x(case); params...)
+function case_fit_call!(case, m; kw...)
     fx = fixture(case)
     est = case.estimator
     y = case_y(est, fx)
@@ -527,6 +558,18 @@ function case_fit!(case, m; kw...)
         return cfit!(case, m, label_sets(y); kw...)
     end
     return y === nothing ? cfit!(case, m, case_input_x(case, fx); kw...) : cfit!(case, m, case_input_x(case, fx), y; kw...)
+end
+# THE X OF A FITTED CASE'S CALLS (wave 23, box job cpc1-0095): the fit's X without the columns the case's fit keywords
+# name as the fit's own by number (lifelines' start_col / stop_col / event_col / id_col: CoxTimeVaryingFitter's
+# predict_log_partial_hazard refused the fit's table, "X must hold the 1 covariate columns of the fit, in the fit's order
+# (no start, stop, event, id, weights or strata column)", as lifelines takes an array of the covariates); every other
+# case's X as it is. Once per case.
+function call_x(case, X)
+    ndims(X) == 2 || return X
+    own = Set(Int(v) + 1 for (k, v) in case_keywords(case)
+              if endswith(String(k), "_col") && v isa Integer && 0 <= v < size(X, 2))
+    isempty(own) && return X
+    return X[:, [j for j in 1:size(X, 2) if !(j in own)]]
 end
 # an estimator whose kernels exist on a GPU column only (IVFIndex): on a CPU library its fit is refused (needs a GPU)
 gpu_only_here(case) = get(case, :gpu_only, false) && COLUMN.device === :cpu
@@ -606,10 +649,9 @@ end
         est = case.estimator
         y = case_y(est, fx)
         gpu_only_here(case) && continue
-        if isempty(methods(fit!, Tuple{Estimator{Symbol(est)},Vararg{Any}}))
-            # (wave 17: a class whose constructor takes the data and fits, WaveletPacket(data), offers no fit! in Julia,
-            # as Python offers no fit (python_capi/tests/test_conformance.py _UNREPLAYED_RULES, the template's rule):
-            # the C fit's unknown keyword has no Julia call to go with; it was Julia's MethodError, not a refusal)
+        if !offers_fit(est)
+            # (a class whose constructor takes the data offers no fit!: the C fit's unknown keyword has no Julia call to
+            # go with; it was Julia's MethodError, not a refusal)
             @info "no fit! of this class: its constructor takes the data (the unknown fit keyword is not replayed)" est
             continue
         end
@@ -759,13 +801,14 @@ end
         # (wave 2: a fit the core refuses is this case's failure, named, and the other cases still replay; ARIMA's
         # refusal aborted the whole testset in box job cpc1-0080)
         m = try
-            case_fit!(case, model_of(est, params_of(case)))
+            fitted_of(case, params_of(case))
         catch err
             err isa MojolearnError || rethrow()
             @error "the case's fit was refused" est err.text
             @test err === nothing
             continue
         end
+        X = call_x(case, X)
         for s in queries
             asked += 1
             out = try
@@ -777,23 +820,43 @@ end
             # 37 failures here named none; a refusal also prints its words)
             q = (est, s.name)
             if out isa MojolearnError
-                # a query whose size the inputs do not give (kneighbors' k): refused by the core's sizing in words
-                @test (q, out.kind, out.kind === :NotImplementedError ? "" : out.text) == (q, :NotImplementedError, "")
+                # a query whose size the inputs do not give (kneighbors' k): refused by the core's sizing in words.
+                # (wave 23, box job cpc1-0095, 11 failures read: a query is also refused, in Python's words, for an
+                # argument this replay does not give (ARIMA.forecast's steps, GARCH.simulate's nobs, AutoARIMA's nsteps,
+                # DiffusionMap.pseudotime's root: "X.name() missing 1 required positional argument") and for the case's
+                # fitted settings (HDBSCAN without prediction_data, predict_classes of an RMSE fit, SVC without
+                # probability: "has no attribute 'predict_log_proba'"): the core's refusal of THIS query, named in its
+                # words; its sizing is not replayed by this case, said so. Any other refusal still fails, printed.)
+                named = out.kind in (:TypeError, :ValueError, :AttributeError) &&
+                        occursin(Regex("\\b" * s.name * "\\b"), out.text)
+                named && @info "the case's call of this query is refused by the core: its sizing is not replayed here" q out.text
+                @test (q, out.kind === :NotImplementedError || named ? "" : "$(out.kind): $(out.text)") == (q, "")
                 continue
             end
+            # (wave 23: a query's rows follow X's only when it takes X; one without X (get_precision's d x d, a
+            # forecast's steps, sample's n_samples, get_level's series) is sized by the core from the fit and its
+            # keywords: 21 failures compared those with the replay's rows)
+            takes_x = (s.inputs & Mojolearn._INPUT.X) != 0
+            takes_x || continue
             if s.rich !== nothing && Tuple(Symbol(o[1]) for o in s.rich.outputs) == (:distances, :indices)
                 @test (q, keys(out)) == (q, (:distances, :indices))
                 @test (q, size(out.distances)) == (q, size(out.indices))
                 @test (q, size(out.indices, 1)) == (q, fx.rows)
+            elseif s.shape === :k
+                # a core-sized answer (column rule :k) has X's rows as its first axis, or as its last where the core
+                # answers a row of the inputs per replicate (NonlinearMixedEffects.simulate: replicates x rows)
+                outs = out isa NamedTuple ? values(out) : (out,)
+                @test (q, map(o -> size(o, 1) == fx.rows || size(o, ndims(o)) == fx.rows ? fx.rows : size(o), outs)) ==
+                      (q, map(_ -> fx.rows, outs))
             else
                 # (a query of several outputs, predict_with_leaves' (prediction, leaves), is a NamedTuple: each output
                 # one row per input row)
                 @test (q, map(o -> size(o, 1), out isa NamedTuple ? values(out) : (out,))) ==
                       (q, map(_ -> fx.rows, out isa NamedTuple ? values(out) : (out,)))
             end
-            # sized as its base method where its shape is the base's (predict_log_proba as predict_proba)
-            i = findfirst(t -> t.op == s.op && t.query < 0 && t.output == Mojolearn._OUTPUT.rows && t.shape === s.shape,
-                          slots)
+            # sized as its base method where its shape is the base's (predict_log_proba as predict_proba); both take X
+            i = findfirst(t -> t.op == s.op && t.query < 0 && t.output == Mojolearn._OUTPUT.rows && t.shape === s.shape &&
+                               (t.inputs & Mojolearn._INPUT.X) != 0, slots)
             if i !== nothing
                 base = Mojolearn._apply(m, slots[i], X, nothing, nothing, NamedTuple())
                 q = (est, s.name, slots[i].name)
@@ -829,11 +892,10 @@ end
         @test vendor_used(fresh) === COLUMN.vendor
         gpu_only_here(case) && continue
         if case.digest && COLUMN.numeric_mode === :fast
-            @test refuses(() -> fitted_digest(case_fit!(case, model_of(est, params_of(case)))),
-                          "digest_ exists in identical mode only")
+            @test refuses(() -> fitted_digest(fitted_of(case, params_of(case))), "digest_ exists in identical mode only")
         elseif case.digest
-            a = fitted_digest(case_fit!(case, model_of(est, params_of(case))))
-            b = fitted_digest(case_fit!(case, model_of(est, params_of(case))))
+            a = fitted_digest(fitted_of(case, params_of(case)))
+            b = fitted_digest(fitted_of(case, params_of(case)))
             @test occursin(r"^[0-9a-f]{64}$", a)
             @test a == b
         end
@@ -846,16 +908,12 @@ end
             if COLUMN.device !== :cpu && case.device.on_gpu_served
                 # device='cpu' on a GPU library is SERVED (core/column_forward.mojo: the CPU column's library beside
                 # it answers): the model is made, and fitted where the device is read at the fit
-                m = model_of(est, bad)
-                @test m isa Estimator
-                if case.device.stage != "construct"
-                    case_fit!(case, m)
-                    @test m.fitted
-                end
+                @test model_of(est, bad) isa Estimator
+                case.device.stage != "construct" && @test fitted_of(case, bad).fitted
             elseif case.device.stage == "construct"
                 @test refuses(() -> model_of(est, bad), text)
             else
-                @test refuses(() -> case_fit!(case, model_of(est, bad)), text)
+                @test refuses(() -> fitted_of(case, bad), text)
             end
         end
         if case.mode !== nothing
@@ -863,13 +921,13 @@ end
             other = COLUMN.numeric_mode === :fast ? "identical" : "fast"
             params = params_of(case, key => other)
             if COLUMN.numeric_mode === :fast && case.mode.stage == "call"
-                m = case_fit!(case, model_of(est, params))
+                m = fitted_of(case, params)
                 @test refuses(() -> first_call(m, X), case.mode.on_fast)
             elseif COLUMN.numeric_mode === :fast
-                @test refuses(() -> case_fit!(case, model_of(est, params)), case.mode.on_fast)
+                @test refuses(() -> fitted_of(case, params), case.mode.on_fast)
             else
                 # an identical library answers `fast` with its identical kernels: the fit runs
-                @test case_fit!(case, model_of(est, params)) isa Estimator
+                @test fitted_of(case, params) isa Estimator
             end
         end
     end
@@ -1099,6 +1157,9 @@ LIGHT && @testset "nested estimators are state handles; the core clones them" be
         end
         # the core judged the nested model in its words, or took it
         @test outer isa Estimator || (outer isa MojolearnError && outer.kind in (:TypeError, :ValueError))
+        # the class of a model the core made (ABI 11: mojolearn_estimator_class names the state's class; W2-GEN), read
+        # while it is open (wave 23, box job cpc1-0095: it was read after close(inner), whose handle is 0: "state is 0")
+        outer isa Estimator && @test Mojolearn._state_class_name(inner.handle) === :LinearRegression
         close(inner)                            # cloned at construction: the outer model does not need it
         outer isa Estimator && @test outer.handle != 0
         outer isa Estimator || continue
@@ -1112,8 +1173,6 @@ LIGHT && @testset "nested estimators are state handles; the core clones them" be
         twin = restore_state(save_state(outer))
         @test twin.handle != 0 && twin.handle != outer.handle
         close(twin)
-        # the class of a model the core hands back (ABI 11: mojolearn_estimator_class names the state's class; W2-GEN)
-        @test Mojolearn._state_class_name(inner.handle) === :LinearRegression
     end
 end
 

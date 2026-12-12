@@ -2061,7 +2061,11 @@ classdef Model < handle
                 end
                 v = [];
                 if isKey(given, name), v = given(name); remove(given, name); end
-                if r.array_variadic(a) && r.arrays_named && isstruct(v)
+                % (wave 23, box job cpc1-0095: a stated-shape array, mojolearn.Model.shaped's {mojolearn_shaped, data,
+                % shape}, is ONE array, never a named block's struct of arrays: SplitConformalRegressor's 1-D y_train
+                % went as three entries named mojolearn_shaped / data / shape, "mojolearn_shaped must hold numbers")
+                named_struct = isstruct(v) && ~isfield(v, 'mojolearn_shaped');
+                if r.array_variadic(a) && r.arrays_named && named_struct
                     % audit fix-cpp-args (2026-12-10): a named block's list given as a struct (the conformal
                     % fit_params_arrays = struct('sample_weight', w)) goes under the caller's field names, as R's and
                     % C++'s do; it went whole under the list's own name and the core found no entry by key
@@ -2081,7 +2085,7 @@ classdef Model < handle
                         keys{end + 1} = name; %#ok<AGROW>
                         arrays{end + 1} = mojolearn.Model.rich_array(items{k}, r.array_dtypes{a}); %#ok<AGROW>
                     end
-                elseif r.arrays_named && isstruct(v)
+                elseif r.arrays_named && named_struct
                     fns = fieldnames(v);
                     for k = 1:numel(fns)
                         keys{end + 1} = fns{k}; %#ok<AGROW>
@@ -2121,7 +2125,12 @@ classdef Model < handle
             end
             [kk, kv, kt] = mojolearn.Model.keywords(kw, mi);
             flags = 0;
-            if core(7) >= 0
+            if (core(1) == mojolearn.Model.OP_FIT || core(1) == mojolearn.Model.OP_PARTIAL_FIT) && core(2) ~= 0
+                % (wave 23, box job cpc1-0095: a FIT of the rich form with a fit output, AgglomerativeClustering's
+                % fit_predict with its connectivity block, asks its output as the plain fit does, op FIT with the fit
+                % output in the flags' query field; it went with flags 0, a plain fit, and answered no labels)
+                flags = core(2);
+            elseif core(7) >= 0
                 flags = core(7) + 1;
             end
             nout = numel(r.out_names);

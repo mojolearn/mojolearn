@@ -114,6 +114,11 @@ must(rline(rec, 'value n'), 'integer=3');
 must(rline(rec, 'value name'), 'kind=TEXT', 'text=hi');
 must(rline(rec, 'value flag'), 'kind=BOOL');
 must(rline(rec, 'value pair'), 'sum=3');
+% (wave 23) a containers.Map is a mapping as a struct is: ONE TREE value (text keys and number keys alike)
+rec = echo('cw', containers.Map({'a', 'b'}, {1, 2}), 'nk', containers.Map([0 1], {1.5, 3}), 'st', struct('a', 1));
+must(rline(rec, 'value cw'), 'kind=TREE');
+must(rline(rec, 'value nk'), 'kind=TREE');
+must(rline(rec, 'value st'), 'kind=TREE');
 end
 
 function t_dtypes_read()

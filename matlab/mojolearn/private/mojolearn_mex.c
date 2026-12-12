@@ -1383,6 +1383,32 @@ static const void *ml_y_of(const mxArray *y, int64_t *rows, int64_t *cols, int64
     *cols = 0;
     *dtype = MOJOLEARN_DTYPE_F64;
     if (ml_is_none(y)) return NULL;
+    if (mxIsStruct(y) && mxGetField(y, 0, "mojolearn_shaped") != NULL) {
+        /* (wave 23, box job cpc1-0095) mojolearn.Model.shaped(y, shape): a y whose rank MATLAB's own array does not say
+         * (a (1, n) row or an (n, 1) column of rank 2, a vector of rank 1), as X's stated shape is read: DESCRIBED with
+         * the stated rank and extents over its data in MATLAB's order, the core taking it as given (KaplanMeierFitter's
+         * (1, 6) durations met no "one-dimensional" refusal as a MATLAB row). mxMalloc'd scratch of the command. */
+        const mxArray *shape = mxGetField(y, 0, "shape"), *data = mxGetField(y, 0, "data");
+        size_t rank = shape != NULL ? mxGetNumberOfElements(shape) : 0;
+        if (data == NULL || rank < 1 || rank > 2 || mxIsComplex(data) || mxIsSparse(data) ||
+            (!mxIsNumeric(data) && !mxIsLogical(data))) {
+            ml_fail("y: a stated shape is {mojolearn_shaped, data, shape} of rank 1 or 2 over numbers");
+        }
+        const double *sv = ml_as_double(shape);
+        int64_t ext[2] = {(int64_t)sv[0], rank == 2 ? (int64_t)sv[1] : 1};
+        if (ext[0] < 0 || ext[1] < 0 || ext[0] * ext[1] != (int64_t)mxGetNumberOfElements(data)) {
+            ml_fail("y: the stated shape does not hold its data's %llu elements",
+                    (unsigned long long)mxGetNumberOfElements(data));
+        }
+        int64_t cdt = ml_class_dtype(mxGetClassID(data));
+        if (cdt < 0) ml_fail("y of class %s is not read by the core", mxGetClassName(data));
+        mojolearn_strided *st = (mojolearn_strided *)mxMalloc(sizeof *st);
+        ml_strided_col(st, mxGetData(data), cdt, (int)rank, ext, mxGetElementSize(data));
+        *rows = ext[0];
+        *cols = ext[1];
+        *dtype = MOJOLEARN_LAYOUT_STRIDED;
+        return (const void *)st;
+    }
     if (mxIsCell(y)) {
         int64_t count = 0;
         const void *buf = ml_pack_texts(y, "y", &count, NULL, 1);
@@ -2140,6 +2166,22 @@ static void ml_value_of(const mxArray *v, const char *key, const char *types, ml
         out->kinds[i] = MOJOLEARN_VALUE_TEXTS;
         out->texts[i] = ml_pack_texts(v, key, &count, NULL, 0);
         out->integers[i] = count;
+        return;
+    }
+    if (mxIsClass(v, "containers.Map")) {
+        /* (wave 23, box job cpc1-0095, 15 member cases: class_weight, optimizer_options, options, fun_args, metric_params,
+         * scaling_method_params, outlier_params, parameters and load_state_dict's state given as MATLAB's own mapping
+         * were refused here, "a value of class containers.Map is not a parameter value", though a containers.Map
+         * INSIDE a value was already a dict node) a containers.Map is a MAPPING as a struct is: ONE TREE whose root is
+         * its dict node (ml_tree_node: keys() order, each key node, text or number, then its value node); the core
+         * reads it as the DICT value and refuses it in the parameter's words where the type takes none */
+        ml_tree t = {0, 0, NULL, NULL, NULL, 0, 0};
+        ml_tree_node(&t, v, key);
+        out->kinds[i] = MOJOLEARN_VALUE_TREE;
+        out->integers[i] = t.n;
+        out->handles[i] = t.words;
+        out->tuples[i] = t.numbers;
+        out->texts[i] = t.texts;
         return;
     }
     if (mxIsComplex(v) || mxIsSparse(v) || (!mxIsNumeric(v) && !mxIsLogical(v))) {

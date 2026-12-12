@@ -1229,6 +1229,10 @@ def _call(case, c, index, man):
         n["values"] = _values(case, c.get("values", []), allowed, lenient, index)
         n["arrays"] = _arrays(case, c.get("arrays", []), None, index, lenient, function=f or {})
         outputs = None  # entry-made RESULT fields carry names the manifest does not list
+        # (wave 23, box job cpc1-0095: a function's outputs marked positions were not marked on its expectations, so
+        # Julia and MATLAB, which answer them from 1, failed fn444 resample_indices' range [0, 4999] on 5000 and py107
+        # fingerprint_kneighbors' not_in [29] on 30; the function's manifest outputs mark them as a method's do)
+        positions = _positions_of(f.get("outputs")) if f else frozenset()
     elif op == "result":
         name = c["result"]
         if not isinstance(name, str) or not name:

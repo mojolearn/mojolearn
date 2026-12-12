@@ -2222,7 +2222,11 @@ function _call_rich(@nospecialize(m::Estimator),s::_Method, args::Tuple, kwargs,
     two = Int64[2]
     want = false
     any_dst = false
-    flags = s.query >= 0 ? s.query + 1 : Int64(0)
+    # (wave 23, box job cpc1-0095: a FIT of the rich form with a fit output, AgglomerativeClustering.fit_predict with its
+    # connectivity block, asks its output as `_fit!` does, op FIT with the fit output in the flags' query field; it went
+    # with flags 0, a plain fit, and its RESULT held no labels: "the call answers no output", 2 member cases)
+    flags = (s.op == _OP_FIT || s.op == _OP_PARTIAL_FIT) && s.fit_output != 0 ? s.fit_output :
+            s.query >= 0 ? s.query + 1 : Int64(0)
     value = Ref{Float64}(0.0)
     # THE ONE MEMBER CALL (`_member_call`; audit of lane behind-c-b, the collapse: this form's own ccall, its RESULT read
     # and free are deleted): the array block, one dst per tensor / int / state output (the words below), the RESULT read
