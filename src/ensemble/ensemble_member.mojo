@@ -8663,6 +8663,16 @@ def meta_state_words(state: Int) raises -> List[Float64]:
     return slot[].words.copy()
 
 
+def meta_state_words_set(state: Int, words: List[Float64]) raises:
+    """THE FIT-TIME ADMISSION (lane w28-compose: a ColumnTransformer's columns by name resolved from the fit's feature
+    names, ensemble/meta_admit_union.mojo `meta_columns_renew`): the state's kind words replaced, BEFORE its fit, by
+    words of the same length. Once per such fit."""
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
+    if len(words) != len(slot[].words):
+        raise Error("member ABI: a meta member's renewed kind words must keep their length")
+    slot[].words = words.copy()
+
+
 def meta_state_nested_plan(state: Int, u: Int, family: Int, kind: Int) raises -> MemberPlan:
     """THE RESTORE OF A NESTED STATE (lane META-SAVE, core/member_meta_archive.mojo): the plan nested state `u` of an
     UNFITTED META state (made by name, before its IMPORT) is made on, for a saved nested state of member `family` and
