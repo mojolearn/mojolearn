@@ -583,15 +583,16 @@ function estimator_coverage(C)
 % THE REPLAY CANNOT PASS BY DOING NOTHING (audit-matlab): it has cases, and every class the generator wrote (C.offered)
 % has its cases or a stated reason (C.skipped); a stale generated file without the list fails here too
 check(isfield(C, 'offered'), 'conformance_generated.m has no list of the generated classes: regenerate it');
-check(~isempty(C.cases), 'the replay has no estimator case');
-covered = [cellfun(@(c) c.estimator, C.cases, 'UniformOutput', false), reshape(C.skipped(:, 1), 1, [])];
-missing = setdiff(C.offered, covered);
-check(isempty(missing), '%d generated classes have no case and no reason: %s', numel(missing), strjoin(missing, ', '));
-% (wave 2) a generated classdef that does not load (C.unloadable, Octave's lookup) fails here with its own words
+% (wave 2) a generated classdef Octave's parser refuses (C.unloadable) fails here with its own words; first, so a
+% later check's failure never hides it (wave 5: the empty-replay check below threw before it was reached)
 if isfield(C, 'unloadable') && ~isempty(C.unloadable)
     lines = strcat(C.unloadable(:, 1), {': '}, C.unloadable(:, 2));
     check(false, '%d generated classes do not load as classes: %s', size(C.unloadable, 1), strjoin(lines.', ' | '));
 end
+check(~isempty(C.cases), 'the replay has no estimator case');
+covered = [cellfun(@(c) c.estimator, C.cases, 'UniformOutput', false), reshape(C.skipped(:, 1), 1, [])];
+missing = setdiff(C.offered, covered);
+check(isempty(missing), '%d generated classes have no case and no reason: %s', numel(missing), strjoin(missing, ', '));
 % (each case makes its model through mojolearn.<Estimator> itself, make_case: a class missing from the path fails there)
 end
 
@@ -3225,16 +3226,18 @@ for k = 1:numel(files)
         continue;
     end
     % (wave 2, box job cpc1-0080: every one of the 225 estimator records was SKIPPED "not offered" under GNU Octave,
-    % whose exist(name, 'class') accepts the option and does not implement it: 0 for every class.) Under Octave the
-    % class is loaded by meta.class.fromName; a generated file that does not load as a class is a FAILURE named with
-    % Octave's words (estimator_coverage), never a skip (GaussianProcessRegressor: "class not found")
-    try
-        mc = meta.class.fromName(['mojolearn.' n]);
-        if ~isempty(mc)
-            offered{end + 1} = n; %#ok<AGROW>
-        end
-    catch err
-        if strncmp(fileread(fullfile(pkg, files(k).name)), 'classdef', 8)
+    % whose exist(name, 'class') accepts the option and does not implement it: 0 for every class. Wave 5, box job
+    % cpc1-0084: meta.class.fromName answered nothing for every class too, the same 225 skips.) Under Octave every
+    % generated classdef file IS offered: its cases make it through mojolearn.<Estimator> and fail there in Octave's
+    % words when it does not load. Its parse error, if any, is read once by Octave's own parser (__parse_file__) and
+    % is a FAILURE named with Octave's words (estimator_coverage; GaussianProcessRegressor's 14 member cases were
+    % "class not found" with no reason given)
+    file = fullfile(pkg, files(k).name);
+    if strncmp(fileread(file), 'classdef', 8)
+        offered{end + 1} = n; %#ok<AGROW>
+        try
+            feval('__parse_file__', file);  % (by name: MATLAB's parser takes no identifier with a leading _)
+        catch err
             unloadable(end + 1, :) = {n, err.message}; %#ok<AGROW>
         end
     end
