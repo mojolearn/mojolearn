@@ -386,6 +386,13 @@ def python_inputs(m, c_args):
             out[names[0]] = v
             continue
         cols = np.asarray(v)
+        if cols.ndim == 2 and cols.shape[1] != len(names):
+            # (w17-python, conv_b.p3nlme_estimator call 31: the C's X of another column count than the Python names
+            # (NonlinearMixedEffects.fit(ID, TIME, DV) given a 3-column X) has no Python spelling: Python takes each
+            # column by its own name. Was cut to the first names' columns, so the call reached the core as a different
+            # call and met another refusal; the call is SKIPPED with its reason)
+            raise _Skipped("%s has %d columns; Python takes it as the %d columns %s one by one, so this C form has no "
+                           "Python call" % (key, cols.shape[1], len(names), "/".join(names)))
         for j, n in enumerate(names):  # driver-loop: over the columns Python takes one by one
             out[n] = cols[:, j] if cols.ndim == 2 else cols
     return out
