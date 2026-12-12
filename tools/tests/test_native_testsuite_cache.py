@@ -416,7 +416,7 @@ def test_the_runner_refuses_a_program_with_an_rpath_outside_the_checkout():
     run = (ROOT / "tools/ops/native_testsuite.sh").read_text()
     run = run[run.index("\nrun)"):]
     assert run.index('LD_LIBRARY_PATH="$PWD/.pixi/envs/default/lib') < run.index("readelf -d \"$prog\"")
-    assert "(RPATH)" in run and "refused: DT_RPATH" in run and "tsg/group_[0-9]*" in run
+    assert "(RPATH)" in run and "refused: DT_RPATH" in run and "tsg/group_[A-Za-z0-9_]*" in run  # unit-named groups (w9-test-tiers)
 
 
 def test_a_miss_names_the_nearest_stored_key_and_the_first_differing_field(tmp_path):
