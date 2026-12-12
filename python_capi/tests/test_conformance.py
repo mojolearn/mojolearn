@@ -2389,7 +2389,12 @@ class _MemberCase:
         kwargs = _dict_argument(bound, kwargs)
         kwargs.update(absent_as_none(bound, kwargs, method_data(m)))
         star = next((a["name"] for a in m.get("arrays") or () if a.get("variadic")), None)
-        return _answer_fields(obj, call["name"], call_with_star(bound, kwargs, star))
+        returned = call_with_star(bound, kwargs, star)
+        if isinstance(returned, types.GeneratorType):
+            # (w5-python: Python's lazy split refuses at its first next(), as scikit-learn's generator does; the C's split
+            # answers every split at once, so the generator is run here, its refusal the call's)
+            returned = list(returned)
+        return _answer_fields(obj, call["name"], returned)
 
     def changes_state(self, call):
         """Whether `call` changes the state it is made on: set_params, or a method the manifest names a FIT / PARTIAL_FIT
