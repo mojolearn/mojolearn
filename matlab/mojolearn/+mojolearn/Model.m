@@ -1289,8 +1289,10 @@ classdef Model < handle
         % f1322d801b.)
 
         function v = text_value(v, form)
-            % lane wire-gen (G2): bytes the core answers as a text: 'utf8' a char row, 'json' the decoded value
-            % (jsondecode), 'bool' logical, 'uint8' the bytes; any other form as given
+            % lane wire-gen (G2): bytes the core answers as a text: 'utf8' and 'json' a char row (a JSON document is
+            % its text, as the core answers it and every other language returns it; wave 2: the jsondecode here is
+            % deleted, GNU Octave has none and the cases compare the text), 'bool' logical, 'uint8' the bytes; any
+            % other form as given
             if isempty(form)
                 return;
             end
@@ -1302,7 +1304,7 @@ classdef Model < handle
             end
             switch form
                 case 'json'
-                    v = jsondecode(char(v));
+                    v = char(v);
                 case 'bool'
                     v = logical(v);
                 case 'uint8'
@@ -1708,7 +1710,7 @@ classdef Model < handle
                             return;
                         case 'param'
                             present = true;
-                        otherwise  % 'json_of': the hidden method's one JSON output, decoded (jsondecode)
+                        otherwise  % 'json_of': the hidden method's one JSON output, its text (`text_value`)
                             method = s.answer_values{k};
                             v = obj.call_rich(mojolearn.Model.core_method(obj.Estimator, method), ...
                                               mojolearn.Model.method_schema(s, method), {});
@@ -1722,7 +1724,7 @@ classdef Model < handle
             end
             % lane adopt-r-matlab (core-forms B1): EVERY OTHER ANSWER THE CORE ASSEMBLES is one 'present'
             % (mojolearn_estimator_present): the construction's value as get_params writes it, a composed object
-            % (monitor_: a struct of its fields), a byte text ("text": utf8 a char row, json decoded by `text_value`), a
+            % (monitor_: a struct of its fields), a byte text ("text": utf8 and json a char row, `text_value`), a
             % list of byte strings ("ragged_lengths": a column cell of uint8 rows), keyed states (a containers.Map), a
             % handle-valued attribute's models, a meta-estimator's RESULT attribute. (Deleted: `compose`'s 1 + 2k reads,
             % 'attribute_raw' reads, `keyed_map`'s two reads, `attribute_models`' 'attribute_states'.)
@@ -2258,7 +2260,7 @@ classdef Model < handle
             % 'present', mojolearn_estimator_present: ONE core call) in MATLAB's form: an answer of states as models
             % (`present_models`), any other by the one nested reader, a nested estimator the model given
             % (`answer_value`); the construction's value (`param`) the field named as the attribute; a text's form
-            % MATLAB's to present ("json" decoded, `text_value`); a list of byte strings (`ragged`) a column cell.
+            % MATLAB's to present ("json" its text, `text_value`); a list of byte strings (`ragged`) a column cell.
             % (mode: 1 the construction's value, whose nested estimators are the handles given; 2 a byte text or byte
             % strings, uint8; every other answer's estimators NEW states the gateway holds and Model adopts)
             text = isfield(s, 'text_names') && any(strcmp(s.text_names, name));
