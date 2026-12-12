@@ -158,7 +158,9 @@ def pipe_mask(classifier: Bool, masks: List[Int], words: List[Float64]) -> Int:
     answers them; score when the final scores or predicts (a composed score); transform when the final transforms
     or is passthrough; inverse_transform when every fitted step has it; no sample weights (Pipeline.fit takes none,
     scikit-learn routes them by step name); MEMBER_IGNORES_Y when no step reads y; the GIL bits every step has."""
-    var mask = MEMBER_CAN_FIT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_BORROWS_FIT
+    # MEMBER_CAN_NOTICES always (lane w29-device-io): a fit on a GPU route names its host steps
+    # (MEMBER_NOTICE_HOST_STEP), whichever steps carry notices of their own; one notices read per fitted Pipeline
+    var mask = MEMBER_CAN_FIT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_BORROWS_FIT | MEMBER_CAN_NOTICES
     if classifier:
         mask |= MEMBER_CAN_CLASSIFIER
     var final = pipe_final_plan(words)

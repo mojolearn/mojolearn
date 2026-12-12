@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# native-check: cpu
+# native-check: cpu gpu
 """THE PIPELINE KIND (lane w25-pipeline, 2026-12-12): scikit-learn's Pipeline made by name and driven through the
 core's C steps (core/member_state_ops.mojo `member_state_new_named` / `member_state_fit`, core/member_host_door.mojo
 `member_host_call_result`), its body ensemble/meta_pipeline_run.mojo. The cases run in parallel (one per host task),
@@ -29,13 +29,32 @@ running its steps by hand").
       case 6  TransformedTargetRegressor(LinearRegression(), transformer=StandardScaler()).predict equals the scaler
               fitted on y, LinearRegression fitted on its float32-rounded transform, the predict rounded to float32 and
               inverse-transformed by the scaler (ensemble/meta_ttr_run.mojo).
+      case 7  THE DEVICE HAND-OFF (lane w29-device-io; core/member_abi.mojo, core/member_device_io.mojo):
+              Pipeline([("scaler", StandardScaler()), ("ridge", Ridge())]) and the classifier pipeline of case 0, fitted
+              and asked predict / predict_proba / score. On the column the library runs (every case above runs there
+              too: on a GPU build the Pipeline's blocks between the steps are hand-off slots, so cases 0 to 3 already
+              assert "the Pipeline on the device equals the steps run by hand on the device", bit for bit): the
+              answers equal the steps by hand; no step is named a host step (no MEMBER_NOTICE_HOST_STEP text); where
+              the binary also makes a state on device='cpu' (the host column), the same Pipeline there answers the
+              same bits.
+      case 8  THE HOST STEPS ARE NAMED: Pipeline([("scaler", StandardScaler()), ("nb", GaussianNB())]) (GaussianNB's
+              member has no device form): on a GPU column its fit names step 1 (fit and predict) as a host step in a
+              UserWarning text, on the host column nothing; its predict_proba equals the steps by hand either way.
+    THE NO-DOWNLOAD ASSERTION (test_pipeline_cases, around the parallel run): the carrier's crossings counter
+    (core/resident_upload_count.mojo RUC_HANDOFF: every host <-> device move the hand-off helper makes,
+    `member_handoff_read` / `_put` / `_write`) does not move; on a GPU column the hand-off slots counter
+    (RUC_HANDOFF_SLOTS) does, so the device route was taken. Both counters exist in the native checks' GPU build only
+    (`-D MOJOLEARN_RESIDENT_UPLOAD_COUNT=1`, the existing device-copy counter of checks/native_tests/
+    resident_second_call.mojo); on the host column both stay 0, and no slot is made there.
     Fail-proof: drop the float32 rounding of a float64 step output in ensemble/meta_pipeline_run.mojo `_through` (hand
-    the next step the float64 block as float32 words): cases 0, 1 and 3 differ.
+    the next step the float64 block as float32 words): cases 0, 1 and 3 differ. Drop `fold_x_emit`'s slot branch
+    (core/fold_x_device.mojo: download into the negative word): case 7 fails on a GPU column. Make `_through` read
+    every slot home (`member_handoff_read_view`): the crossings counter moves.
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from checks.native_tests.parity_b_common import (
-    Kw, pb_new, pb_new0, pb_free, pb_grid, pb_fit, pb_fit_labels, pb_call, f64s, pb_fit_refusal,
+    Kw, pb_new, pb_new0, pb_free, pb_grid, pb_fit, pb_fit_labels, pb_call, f64s, pb_fit_refusal, pb_score,
 )
 from core.host_parallel import host_parallelize
 from core.member_host_door import member_host_nested
@@ -43,6 +62,9 @@ from core.member_state_table import member_state_find
 from core.member_schema_types import (
     SchemaValue, SchemaNested, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_HANDLE_PASSTHROUGH,
 )
+from core.device_route import DEVICE_CPU
+from core.member_notice_text import member_notices_render
+from core.resident_upload_count import RUC_HANDOFF, RUC_HANDOFF_SLOTS, RESIDENT_UPLOAD_COUNT, resident_upload_copies
 
 comptime _ROWS = 12
 comptime _COLS = 3
@@ -355,8 +377,137 @@ def _case_ttr() raises -> Bool:
     return ok
 
 
+def _host_step_texts(handle: Int) raises -> Int:
+    """How many of the state's fit notices name a host step (MEMBER_NOTICE_HOST_STEP's words, core/member_notice_text
+    .mojo)."""
+    var entry = member_state_find(handle)
+    var texts = member_notices_render(entry[].plan, entry[].state)
+    var count = 0
+    for i in range(texts.count()):  # small-loop(a fit's notices)
+        if texts.texts[i].find("on host views") >= 0:
+            count += 1
+    return count
+
+
+def _on_device(handle: Int) raises -> Bool:
+    """The state runs on a GPU route (the library's column)."""
+    return member_state_find(handle)[].plan.route.device != DEVICE_CPU
+
+
+def _ridge_pipe(x: List[Float32], y: List[Float32], device: String, mut host_steps: Int,
+                mut gpu: Bool) raises -> List[Float64]:
+    """Pipeline(StandardScaler, Ridge(alpha=0.5)) made on `device` ("": the library's column), fitted on (x, y): its
+    predict, then score appended; `host_steps` its host-step notices, `gpu` whether it ran on a GPU route."""
+    var skw = Kw()
+    var rkw = Kw()
+    rkw.put_float(String("alpha"), 0.5)
+    if device.byte_length() > 0:
+        skw.put_text(String("device"), device)
+        rkw.put_text(String("device"), device)
+    var scaler = pb_new(String("StandardScaler"), skw)
+    var ridge = 0
+    var pipe = 0
+    var out = List[Float64]()
+    try:
+        ridge = pb_new(String("Ridge"), rkw)
+        var kw = Kw()
+        var names: List[String] = [String("scaler"), String("ridge")]
+        var handles: List[Int] = [scaler, ridge]
+        _steps(kw, names, handles)  # the Pipeline runs its steps where they were made (their routes)
+        pipe = pb_new(String("Pipeline"), kw)
+        pb_fit(pipe, x, _ROWS, _COLS, y)
+        gpu = _on_device(scaler)  # the steps' route (the hand-off follows the steps, not the Pipeline's own)
+        host_steps = _host_step_texts(pipe)
+        out = f64s(pb_call(pipe, String("predict"), x, _ROWS, _COLS)[0])
+        out.append(pb_score(pipe, x, _ROWS, _COLS, y))
+    finally:
+        if pipe != 0:
+            pb_free(pipe)
+        if ridge != 0:
+            pb_free(ridge)
+        pb_free(scaler)
+    return out^
+
+
+def _case_device() raises -> Bool:
+    """Case 7 (module note): the hand-off chain equals the steps by hand on the column it runs, names no host step,
+    and (where the binary makes a host-column state) equals the host column bit for bit."""
+    var x = _x()
+    var y = _plane(x)
+    var expected = _by_hand_linear(x, y, String("Ridge"), 0.5)
+    var host_steps = 0
+    var gpu = False
+    var got = _ridge_pipe(x, y, String(""), host_steps, gpu)
+    if len(got) != _ROWS + 1 or host_steps != 0:
+        return False
+    var predicted = List[Float64](capacity=_ROWS)
+    for r in range(_ROWS):  # small-loop(the rows' predictions)
+        predicted.append(got[r])
+    if not _same(predicted, expected):
+        return False
+    if not _case_classifier():  # the classifier chain of case 0, run again inside this case's counters' window
+        return False
+    if not gpu:
+        return True
+    # THE HOST COLUMN: the same Pipeline made on device='cpu', when this binary can make one there
+    var cpu_steps = 0
+    var cpu_gpu = True
+    var on_host = List[Float64]()
+    try:
+        on_host = _ridge_pipe(x, y, String("cpu"), cpu_steps, cpu_gpu)
+    except error:
+        if String(error).find("device") >= 0:
+            return True  # no host column in this binary (its library serves the GPU column only)
+        raise error^
+    return not cpu_gpu and cpu_steps == 0 and _same(on_host, got)
+
+
+def _case_host_step() raises -> Bool:
+    """Case 8 (module note): a step with no device form is NAMED on a GPU column, never on the host column; the
+    answer equals the steps by hand either way."""
+    var x = _x()
+    var xt = _scaled(x)
+    var nb = pb_new0(String("GaussianNB"))
+    var expected = List[Float64]()
+    try:
+        pb_fit_labels(nb, xt, _ROWS, _COLS, _groups(), 1)
+        expected = f64s(pb_call(nb, String("predict_proba"), xt, _ROWS, _COLS)[0])
+    finally:
+        pb_free(nb)
+    var scaler = pb_new0(String("StandardScaler"))
+    var clf = pb_new0(String("GaussianNB"))
+    var pipe = 0
+    var ok = False
+    try:
+        var kw = Kw()
+        var names: List[String] = [String("scaler"), String("nb")]
+        var handles: List[Int] = [scaler, clf]
+        _steps(kw, names, handles)
+        pipe = pb_new(String("Pipeline"), kw)
+        pb_fit_labels(pipe, x, _ROWS, _COLS, _groups(), 1)
+        var named = _host_step_texts(pipe)
+        var gpu = _on_device(scaler)
+        ok = named >= 1 if gpu else named == 0
+        ok = ok and _same(f64s(pb_call(pipe, String("predict_proba"), x, _ROWS, _COLS)[0]), expected)
+    finally:
+        if pipe != 0:
+            pb_free(pipe)
+        pb_free(clf)
+        pb_free(scaler)
+    return ok
+
+
 def test_pipeline_cases() raises:
-    comptime cases = 7
+    comptime cases = 9
+    # THE NO-DOWNLOAD ASSERTION (module note): the carrier's crossings and slots, around every case
+    var crossings = resident_upload_copies(RUC_HANDOFF)
+    var slots = resident_upload_copies(RUC_HANDOFF_SLOTS)
+    var probe = pb_new0(String("StandardScaler"))
+    var gpu = False
+    try:
+        gpu = _on_device(probe)
+    finally:
+        pb_free(probe)
     var failed = List[UInt8](length=cases, fill=UInt8(0))
     var failed_at = Int(failed.unsafe_ptr())
 
@@ -376,8 +527,12 @@ def test_pipeline_cases() raises:
                 ok = _case_name_refusal()
             elif c == 5:
                 ok = _case_union()
-            else:
+            elif c == 6:
                 ok = _case_ttr()
+            elif c == 7:
+                ok = _case_device()
+            else:
+                ok = _case_host_step()
             if not ok:
                 verdict = UInt8(1)
         except:
@@ -399,6 +554,18 @@ def test_pipeline_cases() raises:
             + "transform side by side (verdict " + String(Int(failed[5])) + ")")
     require(failed[6] == UInt8(0), "TransformedTargetRegressor(LinearRegression, StandardScaler).predict equals the "
             + "steps by hand (verdict " + String(Int(failed[6])) + ")")
+    require(failed[7] == UInt8(0), "the device hand-off chain equals the steps by hand, names no host step and "
+            + "equals the host column (verdict " + String(Int(failed[7])) + ")")
+    require(failed[8] == UInt8(0), "a step with no device form is named a host step on a GPU column only (verdict "
+            + String(Int(failed[8])) + ")")
+    var moved = resident_upload_copies(RUC_HANDOFF) - crossings
+    require(moved == 0, "no block crossed the bus between two device steps (" + String(moved)
+            + " host crossings of the hand-off helper)")
+    var made = resident_upload_copies(RUC_HANDOFF_SLOTS) - slots
+    if gpu and RESIDENT_UPLOAD_COUNT:
+        require(made > 0, "the device route was taken on the GPU column (hand-off slots made)")
+    else:
+        require(made == 0, "no hand-off slot is made on the host column")
     _ = len(failed)
 
 
