@@ -124,7 +124,8 @@ def check_pinball() raises:
     _near(_reg("mean_pinball_loss", _given(0.3, 0), words, y, p, notes), 0.4, "mean_pinball_loss alpha 0.3")
     var bad: List[String] = ["1.5"]
     var got = _raised("mean_pinball_loss", _given(1.5, 0), bad, y, p)
-    require(got == "alpha must be a real number in [0, 1]", "alpha refusal: " + got)
+    # the class word since fn-gaps item 2 (37e8b78f54: every metrics refusal carries it; lane nf-rest, 2026-12-12)
+    require(got == "ValueError: alpha must be a real number in [0, 1]", "alpha refusal: " + got)
 
 
 def check_tweedie() raises:

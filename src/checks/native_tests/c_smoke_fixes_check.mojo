@@ -136,15 +136,17 @@ def test_index_base_add_body() raises:
     # the index base of a 1-based state's positions (lane wiring-core; core/index_base.mojo
     # `index_base_add`, which the C library calls for every positions attribute, method output and RESULT
     # field; capi/tests/smoke_index_base.h drives it through OPTICS ordering_ / predecessor_): base 1 adds one to every
-    # int32 and int64 position, the core's none word -1 becoming 0; base 0 leaves them as they are
+    # int32 and int64 position >= 0, the core's none word -1 staying -1 in every base (Andrew, 2026-12-09, decided item
+    # 4; lane thin6-core 2ef23d2f87: core/index_base.mojo module note; lane nf-rest, 2026-12-12: this case still
+    # expected -1 to become 0); base 0 leaves them as they are
     var p64: List[Int64] = [-1, 0, 4]
     var p32: List[Int32] = [-1, 0, 4]
     index_base_add(Int(p64.unsafe_ptr()), 3, MEMBER_I64, 1)
     index_base_add(Int(p32.unsafe_ptr()), 3, MEMBER_I32, 1)
-    require(p64[0] == 0 and p64[1] == 1 and p64[2] == 5, "int64 positions at base 1 are the core's plus one")
-    require(p32[0] == 0 and p32[1] == 1 and p32[2] == 5, "int32 positions at base 1 are the core's plus one")
+    require(p64[0] == -1 and p64[1] == 1 and p64[2] == 5, "int64 positions at base 1 are the core's plus one")
+    require(p32[0] == -1 and p32[1] == 1 and p32[2] == 5, "int32 positions at base 1 are the core's plus one")
     index_base_add(Int(p64.unsafe_ptr()), 3, MEMBER_I64, 0)
-    require(p64[0] == 0 and p64[1] == 1 and p64[2] == 5, "int64 positions at base 0 are unchanged")
+    require(p64[0] == -1 and p64[1] == 1 and p64[2] == 5, "int64 positions at base 0 are unchanged")
     _ = len(p64)  # written through the addresses above
     _ = len(p32)
 
@@ -366,13 +368,16 @@ def test_causal_lm_generate_and_stream_ids() raises:
 def test_index_base_add() raises:
     # rt4 round 2: THE INDEX BASE of a 1-based language's state (core/index_base.mojo `index_base_add`, the C entry's
     # `_add_base`; capi/tests/smoke_index_base.h): positions read at base 1 are base 0's plus one and the none word -1
-    # becomes 0, int64 and int32 alike (arm capi/sabotage/c_index_base_not_applied.patch adds 0)
+    # stays -1 (decided item 4, thin6-core; was: becomes 0), int64 and int32 alike (arm
+    # capi/sabotage/c_index_base_not_applied.patch adds 0)
     var wide: List[Int64] = [-1, 0, 4]
     var narrow: List[Int32] = [-1, 2, 7]
     index_base_add(Int(wide.unsafe_ptr()), len(wide), MEMBER_I64, 1)
     index_base_add(Int(narrow.unsafe_ptr()), len(narrow), MEMBER_I32, 1)
-    require(wide[0] == 0 and wide[1] == 1 and wide[2] == 5, "int64 positions at base 1")
-    require(narrow[0] == 0 and narrow[1] == 3 and narrow[2] == 8, "int32 positions at base 1")
+    require(wide[0] == -1 and wide[1] == 1 and wide[2] == 5, "int64 positions at base 1")
+    require(narrow[0] == -1 and narrow[1] == 3 and narrow[2] == 8, "int32 positions at base 1")
+    _ = len(wide)  # written through the addresses above
+    _ = len(narrow)
 
 
 def main() raises:

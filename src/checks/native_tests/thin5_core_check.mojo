@@ -345,9 +345,17 @@ def test_method_container_of_one_and_rows() raises:
 
 
 def test_bool32_strided_refused() raises:
-    """Lane core-audit (thin5-core D2 e): R's 4-byte logical travels as a DENSE y only; a STRIDED descriptor of BOOL32
-    (here every other row of a 4 x 2 block) is refused in words naming it, never read as int32 or float."""
+    """A STRIDED descriptor of R's 4-byte logical (BOOL32; here every other row of a 4 x 2 block) is admitted as the
+    int32 it is stored as and laid out once (lane core12, e754908fef: a described y takes BOOL32; its admission kind
+    is the signed integer kind, so a y of core reals converts it like any int32). Lane nf-rest, 2026-12-12: was a
+    refusal in words (thin5-core D2 e, from before core12), stale since the product supports it; the name is kept for
+    the check list. Only rows 0 and 2 (true) are read; rows 1 and 3 hold 0 (false), so a read that ignored the row
+    stride gives a 0."""
     var words = List[Int32](length=8, fill=Int32(1))
+    for r in range(4):  # small-loop(the 4 x 2 block's rows)
+        if r % 2 == 1:
+            words[r * 2] = Int32(0)
+            words[r * 2 + 1] = Int32(0)
     var desc = List[Int64](length=ADMIT_STRIDED_WORDS, fill=Int64(0))
     desc[0] = Int64(Int(words.unsafe_ptr()))
     desc[1] = Int64(MEMBER_BOOL32)
@@ -357,13 +365,22 @@ def test_bool32_strided_refused() raises:
     desc[14] = 16  # byte stride of a row: two rows of 2 x 4 bytes
     desc[15] = 4
     var held = List[UInt64]()
-    var said = String("")
-    try:
-        _ = admission_array(Int(desc.unsafe_ptr()), ADMIT_ACCEPT_CORE_REALS, ADMIT_RANK_2, String("y"), False, False,
+    var a = admission_array(Int(desc.unsafe_ptr()), ADMIT_ACCEPT_CORE_REALS, ADMIT_RANK_2, String("y"), False, False,
                             held)
-    except e:
-        said = String(e)
-    require(said.find("bool32 (4-byte logical)") >= 0, "a strided BOOL32 descriptor was not refused in words: " + said)
+    require(a.copied and a.rows == 2 and a.cols == 2, "a strided BOOL32 y is laid out once as 2 x 2")
+    var code = a.dtype & 255
+    for i in range(4):  # small-loop(the four admitted words)
+        var v = Float64(0.0)
+        if code == MEMBER_I32:
+            v = Float64(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=a.address)[i])
+        elif code == MEMBER_I64:
+            v = Float64(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=a.address)[i])
+        elif code == MEMBER_F64:
+            v = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a.address)[i]
+        else:
+            v = Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a.address)[i])
+        require(v == 1.0, "admitted strided BOOL32 word " + String(i) + " is " + String(v) + ", not 1 (true)")
+    _ = len(held)  # the admitted copy is read through its address above
     _ = len(words)  # read through the descriptor's address above
     _ = len(desc)
 

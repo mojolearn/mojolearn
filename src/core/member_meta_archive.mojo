@@ -313,14 +313,13 @@ def meta_handover_save_into(plan: MemberPlan, mut record: MemberSchemaRecord, st
     a class whose Python `save` refuses still refuses there (the hand-over is the check driver's, not a public save).
     The same two-call protocol and record field as `meta_model_save_into` (the bytes built once at the sizing call,
     kept for the copy). Cost: one compare chain by class name per call (twice per check), nothing in any loop."""
-    if (plan.family == MEMBER_FAMILY_ENSEMBLE or not record.named()
-            or archive_class_format(record.name).byte_length() > 0):
-        return meta_model_save_into(plan, record, state, buf, cap)
+    # lane nf-rest (2026-12-12): the bytes are `meta_handover_bytes`'s (one choice for the hand-over, the state blob and
+    # the thread checks' digest; was a second copy of the choice here, through `meta_model_save_into`)
     _drop_state_blob(record)  # lane core-state: the record's save_bytes is shared with mojolearn_state_save
     var bytes = List[UInt8]()
     swap(bytes, record.save_bytes)  # the record keeps nothing unless put back below
     if buf == 0 or len(bytes) == 0:
-        bytes = meta_archive_save(plan, record, state)
+        bytes = meta_handover_bytes(plan, record, state)
     var n = len(bytes)
     if buf == 0:
         swap(bytes, record.save_bytes)  # kept for the copy call
@@ -366,7 +365,7 @@ def meta_state_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, a
     var fitted = record.fitted or _held_family(plan.family)
     var inner = List[UInt8]()
     if fitted:
-        inner = _handover_bytes(plan, record, state)
+        inner = meta_handover_bytes(plan, record, state)
     elif plan.family != MEMBER_FAMILY_ENSEMBLE and not _fits(record.index):
         inner = meta_archive_save(plan, record, state)  # a class with no fit: its settings are its whole state
         fitted = True
@@ -632,14 +631,26 @@ def meta_fitted_meta_clone(index: Int, keys: List[String], values: List[SchemaVa
     return handle
 
 
-def _handover_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[UInt8]:
-    """The fitted state's bytes by `meta_handover_save_into`'s rule (a META or a held family: "mojolearn-meta-1"; a
-    class whose own model file the core writes: that file; any other class: "mojolearn-meta-1" over the state), as a
-    list (the state blob's inner bytes). Once per save."""
+def meta_handover_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[UInt8]:
+    """The state's hand-over bytes (`meta_handover_save_into`, the state blob's inner bytes, the thread checks'
+    digest): a state not made by name is refused in the model file's words; a META or a held family:
+    "mojolearn-meta-1"; a class whose own model file the core writes: that file, or, when that file refuses the
+    fitted state's settings (DBSCAN / HDBSCAN fitted without prediction data, a ward AgglomerativeClustering: the
+    Python `save` refusals, which stay mojolearn_model_save's), "mojolearn-meta-1" over the state, which
+    `meta_archive_load` makes back by name as for any class without a file (lane nf-rest, 2026-12-12: such a fitted
+    state had no hand-over and no state blob, so it could not be pickled or moved to the other column); any other
+    class: "mojolearn-meta-1" over the state. Once per save."""
+    if not record.named():
+        return archive_model_save(plan, record, state)  # refused in its words (made by mojolearn_member_new)
     if plan.family == MEMBER_FAMILY_ENSEMBLE or _held_family(plan.family):
         return meta_archive_save(plan, record, state)
     if archive_class_format(record.name).byte_length() > 0:
-        return archive_model_save(plan, record, state)
+        if not record.fitted:
+            return archive_model_save(plan, record, state)  # the NotFittedError words of the class's save
+        try:
+            return archive_model_save(plan, record, state)
+        except:
+            pass  # the class's file refuses these settings: the walk below carries the fitted state
     return meta_archive_save(plan, record, state)
 
 

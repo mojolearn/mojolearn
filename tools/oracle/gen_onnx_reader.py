@@ -461,7 +461,9 @@ def generate(root, jobs):
                 fh.write(text)
     with open(os.path.join(base, "cases.txt"), "w", encoding="utf-8", newline="\n") as fh:
         for (cid, path, _), files in zip(cases, results):
-            n = sum(1 for f in files if f.startswith(cid + ".r") and not f.endswith(".shapes"))
+            # the resolutions `<cid>.r<k>` only (lane nf-rest, 2026-12-12: `<cid>.read` also starts with `<cid>.r`, so
+            # every count was one too many and the check opened a `.r<n>.shapes` no case has)
+            n = sum(1 for f in files if f.startswith(cid + ".r") and f[len(cid) + 2:].isdigit())
             fh.write(f"{cid} {path} {n}\n")
     written = []
     for here, _, files in os.walk(base):
