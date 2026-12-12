@@ -39690,6 +39690,8 @@ def _estimator_194() -> SchemaEstimator:
     p3.low_inclusive = True
     p3.low_text = String(_T1202)
     p3.fitted_rows_text = String(_T1202)
+    p3.call_ops.append(4)
+    p3.call_ops.append(1)
     e.params.append(p3^)
     # query_tile
     var p4 = SchemaParam("query_tile", SCHEMA_NUMBER, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
