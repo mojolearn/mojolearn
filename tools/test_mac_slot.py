@@ -211,9 +211,10 @@ def test_shared_deadline_includes_queue_and_execution(env, tmp_path):
     owner = Scheduler(env)
     assert owner.attempt(False, ["owner"])
     marker = tmp_path / "started"
-    # queue + the launcher's and the child's starts (two interpreters, 2x margin each) + 0.4 s of execution: the
-    # same 0.8 s as before on an idle machine, and still room for the child to run when every core is busy
-    deadline = time.monotonic() + hold + 4 * start + .4
+    # queue + the launcher's and the child's starts (two interpreters, 2x margin each) + 0.4 s of execution, never
+    # under 3 s past the queue: a bare interpreter start under-reads the launcher's (it imports more), and on the CPU
+    # box with every core busy (job 0101, 2026-12-12) the scaled 0.8 s still killed the child before it ran
+    deadline = time.monotonic() + hold + max(3.0, 4 * start + .4)
     p = launch(env, "--deadline", str(deadline), "run", sys.executable, "-c",
                "import pathlib,time,sys;pathlib.Path(sys.argv[1]).touch();time.sleep(30)", str(marker))
     try:
