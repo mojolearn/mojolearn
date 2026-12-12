@@ -856,14 +856,14 @@ def meta_admit_carry(from_plan: MemberPlan, to_plan: MemberPlan):
     var old = meta_admit_handle(from_plan)
     if old == 0:
         return
-    var new = meta_admit_handle(to_plan)
-    if new == 0 or new == old:
-        if new != old:
+    var fresh = meta_admit_handle(to_plan)
+    if fresh == 0 or fresh == old:
+        if fresh != old:
             meta_plan_release(old)
         return
     try:
         var owned: List[Int] = [old]
-        meta_plan_adopt(new, owned)
+        meta_plan_adopt(fresh, owned)
     except:
         meta_plan_release(old)
 
