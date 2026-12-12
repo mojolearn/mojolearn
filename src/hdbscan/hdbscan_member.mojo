@@ -1061,10 +1061,16 @@ def _import(slot: _Slot, call: _Call) raises:
     if len(slot[].options) > 7 and slot[].options[7] == 0.0:
         # THE STATE WALK of a state fitted without prediction_data (NEW word [7]): no training rows and no prediction
         # data, as its fit kept none; labels_, core_distances_, probabilities_ and the whole condensed tree instead
+        # lane w19-core (cpc1-0094 c.log "HDBSCAN restore: import of block 9 (name 68)"): the walk carries the
+        # children, sizes, inverse map and probabilities_ EMPTY when the state holds none (`_export`: a fit that kept
+        # none of them, a state loaded from its file), so each is whole or empty here, as `_export` answers it; the
+        # labels, core distances, parents and lambdas stay required
         if (n < 2 or slot[].features < 1 or len(slot[].labels) != n or len(slot[].core) != n
-                or len(slot[].probs) != n or len(fs.tree_parents) != n_edges or len(fs.tree_lambdas) != n_edges
-                or len(fs.tree_children) != n_edges or len(fs.tree_sizes) != n_edges
-                or len(fs.inverse) != max(sel, 1)):
+                or (len(slot[].probs) != n and len(slot[].probs) != 0)
+                or len(fs.tree_parents) != n_edges or len(fs.tree_lambdas) != n_edges
+                or (len(fs.tree_children) != n_edges and len(fs.tree_children) != 0)
+                or (len(fs.tree_sizes) != n_edges and len(fs.tree_sizes) != 0)
+                or (len(fs.inverse) != max(sel, 1) and len(fs.inverse) != 0)):
             raise Error("member ABI: a loaded HDBSCAN state fitted without prediction data needs its scalars, labels_, "
                 + "core_distances_, probabilities_ and the condensed tree (parents, children, lambdas, sizes, inverse)")
         slot[].owned = True
