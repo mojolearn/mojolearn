@@ -112,6 +112,7 @@ from ensemble.ensemble_member import (
 )
 from core.meta_words import META_PIPE_CLASSIFIER, META_PIPE_REGRESSOR  # lane w25-pipeline: named_steps
 from core.meta_words import META_UNION, META_COLUMNS  # lane w25-pipeline: named_transformers(_), transformers_
+from core.meta_words import META_TTR  # lane w25-pipeline: regressor_, transformer_
 from core.member_schema_types import SCHEMA_HANDLE_PASSTHROUGH  # lane w25-pipeline: a 'passthrough' step
 # lane seams (2026-12-10): the owner's steps through the digest's seam (core/seam_verify.mojo: the direct call in the
 # single library, the prep unit in a split build), not the owner's module (rule b)
@@ -391,6 +392,12 @@ def meta_nested_result(entry: MemberStatePtr, name: String) raises -> List[Resul
             handles.append(_clone_unit(record, view, 0, foreign))
             families.append(view.plans[0].family)
             return _handles_result(String("estimator_"), handles, families)
+        if kind == META_TTR and (name == "regressor_" or (name == "transformer_" and len(view.states) > 1)):
+            # lane w25-pipeline: TransformedTargetRegressor's fitted regressor (plan 0) and transformer (plan 1)
+            var at = 0 if name == "regressor_" else 1
+            handles.append(_clone_unit(record, view, at, foreign))
+            families.append(view.plans[at].family)
+            return _handles_result(name.copy(), handles, families)
         var list_name = String("")
         if name == "named_steps" and (kind == META_PIPE_CLASSIFIER or kind == META_PIPE_REGRESSOR):
             list_name = String("steps")
@@ -570,7 +577,7 @@ def _nested_of(view: MetaStateView, u: Int) -> Int:
     var kind = view.kind
     if (kind == META_VOTE_CLASSIFIER or kind == META_VOTE_REGRESSOR or kind == META_STACK_CLASSIFIER
             or kind == META_STACK_REGRESSOR or kind == META_PIPE_CLASSIFIER or kind == META_PIPE_REGRESSOR
-            or kind == META_UNION or kind == META_COLUMNS):
+            or kind == META_UNION or kind == META_COLUMNS or kind == META_TTR):
         return u  # (lane w25-pipeline: a Pipeline's fitted steps in order, as its clones were made)
     return 0
 

@@ -86,6 +86,46 @@
         {"name": "named_transformers_", "result": true, "note": "a RESULT: mojolearn_estimator_result(state, 'named_transformers_'): one NEW state handle per entry in entry order (0 with family -1 for 'drop' / 'passthrough'), the fitted entries, yours to free (ensemble/meta_admit_result.mojo)", "shape": "[m]", "dtype": "I64", "doc": "The fitted transformers by name."},
         {"name": "transformers_", "result": true, "note": "a RESULT, read as named_transformers_ (the fitted entries in order)", "shape": "[m]", "dtype": "I64", "doc": "The fitted transformers."}
       ]
+    },
+    {
+      "name": "TransformedTargetRegressor",
+      "modules": ["compose"],
+      "conformance_verify": {"make": [{"estimator": "LinearRegression"}, {"estimator": "StandardScaler"}], "refs": {"regressor": 0, "transformer": 1}, "call": {"method": "predict"}, "note": "expected: LinearRegression fitted on StandardScaler's float32-rounded transform of y, its predict inverse-transformed by the scaler"},
+      "kind": 21,
+      "role": "regressor",
+      "doc": "Fit a regressor on a transformed target and predict on the original target's scale.",
+      "note": "lane w25-pipeline: THE TRANSFORMED-TARGET KIND (ensemble/meta_ttr_run.mojo, admission ensemble/meta_admit_ttr.mojo). func / inverse_func are Python callables, which do not run in the core: refused at fit in words naming a transformer as the alternative; check_inverse's UserWarning is not raised yet (exact gap).",
+      "signature": ["regressor", "*", "transformer", "func", "inverse_func", "check_inverse"],
+      "words": 6,
+      "params": [
+        {"name": "regressor", "type": "estimator", "default": null,
+         "default_estimator": {"name": "LinearRegression", "params": {}},
+         "kind_texts": ["TypeError: mojolearn: {estimator} requires a mojolearn estimator; got int", "TypeError: mojolearn: {estimator} requires a mojolearn estimator; got float", "TypeError: mojolearn: {estimator} requires a mojolearn estimator; got bool", "TypeError: mojolearn: {estimator} requires a mojolearn estimator; got str", ""],
+         "stage": "fit", "value": "estimator|None",
+         "doc": "The regressor fitted on the transformed target, cloned at construction; None uses LinearRegression()."},
+        {"name": "transformer", "type": "estimator", "default": null,
+         "kind_texts": ["TypeError: mojolearn: {estimator} requires a mojolearn estimator; got int", "TypeError: mojolearn: {estimator} requires a mojolearn estimator; got float", "TypeError: mojolearn: {estimator} requires a mojolearn estimator; got bool", "TypeError: mojolearn: {estimator} requires a mojolearn estimator; got str", ""],
+         "stage": "fit", "value": "estimator|None",
+         "doc": "A transformer with inverse_transform, fitted on y and applied to it; None leaves y as it is."},
+        {"name": "func", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "callable|None",
+         "doc": "Only None is accepted (a Python function cannot run in the core): give a transformer instead."},
+        {"name": "inverse_func", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "callable|None",
+         "doc": "Only None is accepted (a Python function cannot run in the core): give a transformer instead."},
+        {"name": "check_inverse", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool",
+         "doc": "Accepted; the inverse check's warning is not raised."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "self"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F64[n]",
+         "note": "The regressor's predict, then the transformer's inverse_transform (in its own dtype)."},
+        {"name": "score", "op": "SCORE", "score": "member", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "F64",
+         "note": "R^2 of predict (ensemble/meta_ttr_run.mojo `ttr_score`)."}
+      ],
+      "attributes": [
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in fit."},
+        {"name": "regressor_", "result": true, "note": "a RESULT: mojolearn_estimator_result(state, 'regressor_'): a NEW state handle of the fitted regressor, yours to free (ensemble/meta_admit_result.mojo)", "shape": "scalar", "dtype": "I64", "doc": "The fitted regressor."},
+        {"name": "transformer_", "result": true, "note": "a RESULT: mojolearn_estimator_result(state, 'transformer_'): a NEW state handle of the fitted transformer, yours to free (absent without a transformer)", "shape": "scalar", "dtype": "I64", "doc": "The fitted target transformer."}
+      ]
     }
   ]
 }
