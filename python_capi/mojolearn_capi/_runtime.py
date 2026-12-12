@@ -539,6 +539,24 @@ class GradcheckError(RuntimeError):
         super().__init__(message)
         self.mismatches = list(mismatches) if mismatches is not None else []
 
+    @property
+    def report(self):
+        """The core's report of the check (its refusal field "report", the JSON gradcheck answers as `report`)."""
+        return self.__dict__.get("_report")
+
+    @report.setter
+    def report(self, value):
+        # (w10-python: the refusal's "report" field, set by `_exception` as the field's text, is the JSON report; its
+        # "mismatches" are this exception's, one dict per disagreeing input. Refusal path only, layout only)
+        if type(value) is str:
+            try:
+                value = _json.loads(value)
+            except ValueError:
+                pass
+        self.__dict__["_report"] = value
+        if isinstance(value, dict):
+            self.mismatches = list(value.get("mismatches") or ())
+
 
 #: lane parity: the core refusal words that name a class of this package (not a Python builtin), and the public
 #: modules each class is laid out in besides the package itself (python_capi/mojolearn_capi/__init__.py); the parity
