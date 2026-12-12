@@ -2062,7 +2062,13 @@ function _call_rich(@nospecialize(m::Estimator),s::_Method, args::Tuple, kwargs,
     for n in r.unused
         delete!(given, n)  # (adapters4, difference 2: an unused slot's value is dropped, as Python passes nothing)
     end
-    X = pop!(given, "X", nothing)
+    # (wave 17, julia.log of box job cpc1-0092: an X the method DECLARES among its arrays (Sequential.train_step /
+    # train_steps / evaluate / loss_and_grads, SplitConformalRegressor.predict_interval, Tree/KernelExplainer.shap_values,
+    # SCVI.get_latent_representation / get_elbo, Conv2d / BatchNorm2d.transform: 52 methods, none ragged) is the array
+    # block's entry "X" in its declared place, as Python's `_block_arrays` and the C runner send it; it was popped here
+    # as the call's X and the core answered "missing 1 required positional argument: 'X'". A ragged X keeps its items.)
+    x_in_block = !r.ragged && any(a -> a[1] == "X", r.arrays)
+    X = x_in_block ? nothing : pop!(given, "X", nothing)
     # (lane mlb-fix: y is taken as the call's y below, AFTER the declared arrays: a method whose array is named "y" (THE
     # LABEL SETS, MultiLabelBinarizer: its samples' label sets, one block entry "y" each) has its value in the block.
     # Was: popped here first, so the sets went as one y and the block was empty)
@@ -2073,7 +2079,11 @@ function _call_rich(@nospecialize(m::Estimator),s::_Method, args::Tuple, kwargs,
     # (Deleted: the items' join here and their lengths sent as y. Lane thin8-g2, capi-root2 g2 #1: an id item goes as
     # the caller holds it, by THE COPY RULE; the core casts float64 / int32 ids to int64 once in its parallel join and
     # refuses a non-whole id in words. Deleted: the Vector{Int64} copy of every item.)
-    ragged = r.ragged && X !== nothing ?
+    # (wave 17, box job cpc1-0092: an X of NUMBERS given to a ragged method is the JOINED form, the C caller's: the items'
+    # bytes or ids back to back, the lengths as y (encode_batch, BpeVocabularyTrainer.train, decode_batch); it goes as the
+    # call's X below and the core cuts it by y. It was taken as items, one per element: String(::UInt8) / an id per
+    # item and the core's "give no y". Items are a vector of texts or of vectors.)
+    ragged = r.ragged && X !== nothing && !(X isa AbstractArray{<:Number}) ?
              (r.x_dtype === :U8 ? Any[e isa Vector{UInt8} ? e : e isa AbstractVector{UInt8} ? Vector{UInt8}(e) :
                                       Vector{UInt8}(codeunits(String(e))) for e in X] :
                                   Any[e for e in X]) : nothing
@@ -2090,6 +2100,10 @@ function _call_rich(@nospecialize(m::Estimator),s::_Method, args::Tuple, kwargs,
         # (lane thin9-g2, core10 item 4: ids as the caller holds them, a dense Vector of Int64 / Int32 / Float64 /
         # Float32 by pointer; the core casts them to int64 once and refuses a non-whole id in words. Any other form is
         # copied once by THE COPY RULE. Deleted: the Vector{Int64} copy of every ids X)
+        # (wave 17, julia.log decode 'Vector{Int64}(::Matrix{Int64})': ids held as a one-row or one-column matrix, the
+        # C form (1, n), are its ids in order: `vec` views the same memory, no copy; any other matrix is copied once
+        # in row-major order, as the C caller lays it out)
+        X isa AbstractMatrix && (X = min(size(X)...) <= 1 ? vec(X) : vec(permutedims(X)))
         ids = X isa Union{Vector{Int64},Vector{Int32},Vector{Float64},Vector{Float32}} ? X : Vector{Int64}(X)
         xa = _Arr(ids, Int64(1), Int64(length(ids)), _dword(eltype(ids)), ids !== X)
     end
@@ -2162,7 +2176,7 @@ function _call_rich(@nospecialize(m::Estimator),s::_Method, args::Tuple, kwargs,
             else
                 push_array!(name, a, describe)
             end
-        elseif !optional && name != "X" && name != "sample_weight"
+        elseif !optional && (name != "X" || x_in_block) && name != "sample_weight"
             # lane fix-julia-r audit (fix-cpp-args finding, as C++ / Rust / Go): a REQUIRED declared array not given
             # keeps its slot as the one None form (no data, rank 0): the core reads some blocks by POSITION (conformal
             # X_train, y_train, X_conformalize, y_conformalize), so leaving it out put the next array in its slot, read

@@ -561,6 +561,32 @@ function mc_function(model, method::String)
     return nothing
 end
 
+# X, y and the named values in the positional slots of their own NAMES in the Julia method that places the most of them
+# (wave 17, box job
+# cpc1-0092: y given without X, IPWEstimator.fit(y; treatment, p) and StratifiedKFold.split(y), went as the keyword y,
+# which the core refuses ("unexpected keyword argument 'y'"), because only the first free slot was tried). A slot
+# before the last placed one and not given is its generated default (`nothing` for X / y, `_UNSET` otherwise: the
+# wrapper drops it). Answers (the positional values, the keys placed); an input no slot names goes by keyword.
+function mc_positions(f, args::Vector{Any}, inputs::Vector{Pair{Symbol,Any}})
+    best, placed = Any[], Symbol[]
+    isempty(inputs) && return best, placed
+    for d in methods(f, Tuple{map(typeof, args)...,Vararg{Any}})  # driver-loop: over the function's methods for the model
+        names = Base.method_argnames(d)[2:end]  # (without the function itself)
+        d.isva && (names = names[1:end-1])      # (a vararg slot takes no input by name)
+        length(names) > length(args) || continue
+        rest = names[length(args)+1:end]
+        found = Tuple{Int,Symbol,Any}[(i, k, v) for (k, v) in inputs for i in (findfirst(==(k), rest),) if i !== nothing]
+        length(found) > length(placed) || continue
+        vals = Any[n === :X || n === :y ? nothing : Mojolearn._UNSET for n in rest[1:maximum(first, found)]]
+        for (i, _, v) in found
+            vals[i] = v
+        end
+        applicable(f, args..., vals...) || continue
+        best, placed = vals, Symbol[k for (_, k, _) in found]
+    end
+    return best, placed
+end
+
 # [mc_method] a method call through its Julia function: X, y and sample_weight where the function takes them, the
 # declared arrays and the values by keyword
 function mc_method(c::McCase, on::McState, method::String, call)
@@ -597,19 +623,13 @@ function mc_method(c::McCase, on::McState, method::String, call)
         # Explicit generated methods can take X or y positionally even when they also
         # accept keywords (kneighbors, for example). Follow the actual Julia method.
         args = f === on.model ? Any[] : Any[on.model]
-        for (key, v) in ((:X, X), (:y, y))
-            v === nothing && continue
-            if applicable(f, args..., v)
-                definition = which(f, Tuple{map(typeof, args)...,typeof(v)})
-                names = Base.method_argnames(definition)
-                index = length(args) + 2  # names includes the function itself
-                if index <= length(names) && names[index] === key
-                    push!(args, v)
-                    continue
-                end
-            end
-            push!(kw, key => v)
-        end
+        # (a value whose name is a positional slot goes there too: HFConfig's getindex(model, key), a protocol with no
+        # keywords, was called with the keyword key and Julia's MethodError was the answer)
+        inputs = Pair{Symbol,Any}[k => v for (k, v) in ((:X, X), (:y, y)) if v !== nothing]
+        append!(inputs, kw)
+        vals, placed = mc_positions(f, args, inputs)
+        append!(args, vals)
+        kw = Pair{Symbol,Any}[p for p in inputs if !(p.first in placed)]
         w === nothing || push!(kw, :sample_weight => w)
         return f(args...; kw...)
     end
@@ -644,6 +664,9 @@ function mc_public_function(c::McCase, path::String, call)
     end
     arrays = (; (Symbol(k) => (length(items[k]) == 1 ? items[k][1] : items[k]) for k in order)...)
     got = Mojolearn._function_call(f, arrays, (; values...), ())
+    # (wave 17: a function of no output, parallel_classical.fit_arima writing the estimator it is given, answers what
+    # `_function_call` answers, read by name; `f.out_names[1]` was a BoundsError, fn265 x4)
+    isempty(f.out_names) && return got
     # (wave 2: one output answered beside the RESULT's fields of their own names is already a NamedTuple holding it)
     one = Symbol(f.out_names[1])
     got isa NamedTuple && (length(f.out_names) != 1 || hasproperty(got, one)) && return got
