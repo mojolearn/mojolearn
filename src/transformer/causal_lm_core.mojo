@@ -258,6 +258,11 @@ struct CausalCoreModel(Movable):
     var tied: Bool
     var limited: Bool
     var max_positions: Int
+    #: a transformer's position ceiling, min(max_position_embeddings, 8192), and the config's own
+    #: max_position_embeddings (0 for a Mamba model: no ceiling): the build's rule, kept so the settable
+    #: max_positions (transformer/causal_member.mojo `_set_max_positions`) checks the same bounds
+    var position_cap: Int
+    var config_cap: Int
     var embed: List[Float32]
     var norm: List[Float32]
     var head: List[Float32]
@@ -324,6 +329,8 @@ struct CausalCoreModel(Movable):
         self.tied = False
         self.limited = False
         self.max_positions = 0
+        self.position_cap = 0
+        self.config_cap = 0
         self.embed = List[Float32]()
         self.norm = List[Float32]()
         self.head = List[Float32]()
@@ -918,6 +925,8 @@ def causal_core_build(p: CausalPlanView, var tensors: Dict[String, CausalTensor]
             raise Error("UnsupportedModel: max_positions exceeds max_position_embeddings or transformer ceiling 8192")
         m.limited = True
         m.max_positions = mp
+        m.position_cap = cap
+        m.config_cap = config_cap
     elif max_positions_given:
         m.limited = True
         m.max_positions = max_positions

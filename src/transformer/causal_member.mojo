@@ -2300,25 +2300,26 @@ def _set_max_positions(slot: _SlotPtr, call: _CallPtr) raises:
     """THE SETTABLE ATTRIBUTE of a CausalLM (lane w4-core-owed; Python's `model.max_positions = 3`: core/
     member_host_params.mojo `_set_live` hands attribute block FAMILY + 10's words, one int64, or none for None): the
     model's position limit, checked as the construction checks it (transformer/causal_lm_core.mojo: positive; a
-    transformer's within its ceiling 8192, and it keeps a limit). Every read takes the model's words at the read
+    transformer's within max_position_embeddings and 8192, None its ceiling; a Mamba model's None: no limit). Every read takes the model's words at the read
     (`_read_program` / the host decode plan read `m.limited` / `m.max_positions`), so an OPEN stream sees the new limit
     at its next read and refuses a read past it in the read's words. Once per set_params."""
     if call[].block != MEMBER_BLOCK_FAMILY + 10:
         raise Error("member ABI: a CausalLM sets max_positions only (attribute block FAMILY + 10)")
+    # w7-audit: None and the ceiling follow the build's rule (causal_lm_core.mojo causal_core_build, the kept
+    # position_cap / config_cap): a transformer given None takes its ceiling, as at construction (was refused), and a
+    # value past max_position_embeddings is refused as the build refuses it (only 8192 was checked)
     var m = _model_of(slot)
+    var transformer = m[].kind_name == "transformer"
     if not call[].x.given():
-        if m[].kind_name == "transformer":
-            raise Error("ValueError: CausalLM: a transformer model keeps a position limit (max_positions within "
-                        + "max_position_embeddings and 8192)")
-        m[].limited = False
-        m[].max_positions = 0
+        m[].limited = transformer
+        m[].max_positions = m[].position_cap if transformer else 0
         return
     if not call[].x.dense_host(MEMBER_I64) or call[].x.rows * call[].x.cols != 1:
         raise Error("member ABI: CausalLM.max_positions is one int64 word")
     var mp = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)[0])
     if mp < 1:
         raise Error("ValueError: CausalLM: max_positions must be positive")
-    if m[].kind_name == "transformer" and mp > 8192:
+    if transformer and (mp > m[].config_cap or mp > 8192):
         raise Error("UnsupportedModel: max_positions exceeds max_position_embeddings or transformer ceiling 8192")
     m[].limited = True
     m[].max_positions = mp

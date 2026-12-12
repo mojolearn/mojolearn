@@ -536,29 +536,41 @@ def _set_live(plan: MemberPlan, state: Int, mut record: MemberSchemaRecord, keys
     else a float64 word), imported back with MEMBER_IMPORT_SET, one import per block (so the member checks the keys of
     one block together, in its own words, and changes nothing on a refusal); a None value sends an attribute with a block
     of its own no words (CausalLM.max_positions = None). Then the record's named values say the new ones (get_params).
-    Values other than an integer (or None) are refused in the param's kind words. Once per set_params; a handful of
+    Values other than an integer (or None for an attribute with a block of its own) are refused in the param's kind
+    words. Keys over two blocks: a block refused after an earlier block was set puts the earlier block's exported words
+    back (one more import each), so a refusal leaves the whole state as it was. Once per set_params; a handful of
     words."""
     ref e = schema_estimator_ref(_live_class(record))[]
     var done = List[Bool](length=len(keys), fill=False)
     for k in range(len(keys)):  # small-loop(the given keys: the values' kinds first, before any state changes)
         var v = values[k].kind
-        if v != SCHEMA_VALUE_INT and v != SCHEMA_VALUE_NONE and not (
-                v == SCHEMA_VALUE_FLOAT and values[k].number == Float64(Int(values[k].number))):
+        # w7-audit: None only for an attribute with a block of its own (its value is the block's absence); a SCALARS
+        # word has no None (TransformerState.batch_size = None kept the old word and the record said None)
+        var none_ok = v == SCHEMA_VALUE_NONE and e.attributes[_attribute_at(e, keys[k])].block != MEMBER_BLOCK_SCALARS
+        if v != SCHEMA_VALUE_INT and not none_ok and not (
+                v == SCHEMA_VALUE_FLOAT and abs(values[k].number) < 9.0e15
+                and values[k].number == Float64(Int(values[k].number))):
             raise Error("TypeError: " + e.name + "." + keys[k] + " must be an integer")
+    # w7-audit: the blocks already set and their words before the set (a later block's refusal puts them back)
+    var set_blocks = List[Int]()
+    var set_words = List[List[UInt64]]()
+    var set_dtypes = List[Int]()
     for k in range(len(keys)):  # driver-loop: over the given keys (one import per attribute block)
         if done[k]:
             continue
         ref first = e.attributes[_attribute_at(e, keys[k])]
         var block = first.block
-        var out = MemberCall(plan.route, state)
-        out.block = block
-        _ = member_call(plan.member, MEMBER_OP_EXPORT, out)
-        var dtype = out.dst.dtype & 255
-        var count = out.dst.rows * out.dst.cols if out.dst.data != 0 else 0
+        var got = MemberCall(plan.route, state)
+        got.block = block
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, got)
+        var dtype = got.dst.dtype & 255
+        var count = got.dst.rows * got.dst.cols if got.dst.data != 0 else 0
         var words = List[UInt64](length=count, fill=0)
-        var src = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=out.dst.data)
+        var src = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=got.dst.data)
         for i in range(count):  # small-loop(the block's words: a scalars block or one value)
             words[i] = src[i]
+        var before = words.copy()
+        var before_dtype = dtype
         var none = False
         for j in range(k, len(keys)):  # small-loop(the given keys of this block)
             ref attr = e.attributes[_attribute_at(e, keys[j])]
@@ -577,13 +589,15 @@ def _set_live(plan: MemberPlan, state: Int, mut record: MemberSchemaRecord, keys
             else:
                 words[attr.index] = bitcast[DType.uint64](Float64(whole))
                 dtype = MEMBER_F64
-        var into = MemberCall(plan.route, state)
-        into.block = block
-        into.flags = MEMBER_IMPORT_SET
-        if not (none and block != MEMBER_BLOCK_SCALARS):
-            into.x = MemberMatrix(Int(words.unsafe_ptr()), 1, len(words), dtype)
-        _ = member_call(plan.member, MEMBER_OP_IMPORT, into)
-        _ = len(words)  # read by the IMPORT through `into.x`
+        try:
+            _set_block(plan, state, block, words, dtype, none)
+        except error:
+            for b in range(len(set_blocks) - 1, -1, -1):  # small-loop(the blocks already set, last first)
+                _set_block(plan, state, set_blocks[b], set_words[b], set_dtypes[b], len(set_words[b]) == 0)
+            raise error^
+        set_blocks.append(block)
+        set_words.append(before^)
+        set_dtypes.append(before_dtype)
     for k in range(len(keys)):  # small-loop(the given keys: the record's named values)
         var at = -1
         for i in range(len(record.keys)):  # small-loop(the state's named values)
@@ -594,6 +608,18 @@ def _set_live(plan: MemberPlan, state: Int, mut record: MemberSchemaRecord, keys
         else:
             record.keys.append(keys[k].copy())
             record.values.append(values[k].copy())
+
+
+def _set_block(plan: MemberPlan, state: Int, block: Int, words: List[UInt64], dtype: Int, none: Bool) raises:
+    """One MEMBER_IMPORT_SET of `block` (`_set_live`): its words, or none (an attribute with a block of its own set to
+    None)."""
+    var into = MemberCall(plan.route, state)
+    into.block = block
+    into.flags = MEMBER_IMPORT_SET
+    if not none:
+        into.x = MemberMatrix(Int(words.unsafe_ptr()), 1, len(words), dtype)
+    _ = member_call(plan.member, MEMBER_OP_IMPORT, into)
+    _ = len(words)  # read by the IMPORT through `into.x`
 
 
 def _last_cut(key: String) -> Int:
