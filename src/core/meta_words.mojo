@@ -309,32 +309,56 @@ def meta_carrier_renews(plan: MemberPlan) -> Bool:
     return plan.params[META_PARAM_SERVING] == META_PARAM_RENEW_NESTED
 
 
-#: NEW parameter [5] of a ColumnTransformer plan with columns given by NAME (lane w28-compose): its fit-time admission
-#: resolves them from the fit's feature names (ensemble/meta_admit_union.mojo `meta_columns_renew`). Written by
-#: ensemble/meta_admit_union.mojo `meta_admit_union`; NEW does not read word 5.
-comptime META_PARAM_RENEW_COLUMNS = 3.0
+#: NEW parameter [3] of a Pipeline / ColumnTransformer plan (lane w28-compose; its OWN word, never word 5, which a
+#: carrier of a nested search takes, META_PARAM_RENEW_NESTED: the two marks live together): the fold count word, which
+#: these kinds do not read (only Stacking, CalibratedClassifierCV and the searches do). For a ColumnTransformer:
+#: META_PARAM_RENEW_COLUMNS, its columns given by NAME, resolved from each fit's feature names
+#: (ensemble/meta_admit_union.mojo `meta_columns_renew`); for a classifier Pipeline: META_PARAM_RENEW_LABELS, a step
+#: that reads y as numbers, fitted on the labels' values (ensemble/meta_admit_pipeline.mojo `meta_pipe_renew`). Written by
+#: those admissions. The word is a set of bits: RENEW_COLUMNS 1, RENEW_LABELS 2, and RENEW_NESTED_NAMES 4 (a Pipeline,
+#: FeatureUnion or ColumnTransformer one of whose nested estimators is a ColumnTransformer by name that reads the
+#: carrier's own X: a Pipeline's first fitted step, a FeatureUnion's entry; its columns are resolved into that nested
+#: plan from the carrier fit's feature names, ensemble/meta_admit_union.mojo `meta_nested_columns_renew`).
+comptime META_PARAM_KIND_RENEW = 3
+comptime META_PARAM_RENEW_COLUMNS = 1
+comptime META_PARAM_RENEW_LABELS = 2
+comptime META_PARAM_RENEW_NESTED_NAMES = 4
+
+
+@always_inline
+def _kind_renew(plan: MemberPlan, kind: Int, bit: Int) -> Bool:
+    if plan.family != MEMBER_FAMILY_ENSEMBLE or len(plan.params) != META_PARAM_COUNT or Int(plan.params[0]) != kind:
+        return False
+    return (Int(plan.params[META_PARAM_KIND_RENEW]) & bit) != 0
 
 
 def meta_columns_renews(plan: MemberPlan) -> Bool:
-    """Whether a state on `plan` is a ColumnTransformer whose columns are given by name (`META_PARAM_RENEW_COLUMNS`).
-    Three compares."""
-    if plan.family != MEMBER_FAMILY_ENSEMBLE or len(plan.params) != META_PARAM_COUNT:
-        return False
-    return Int(plan.params[0]) == META_COLUMNS and plan.params[META_PARAM_SERVING] == META_PARAM_RENEW_COLUMNS
-
-
-#: NEW parameter [5] of a classifier Pipeline plan one of whose steps reads y as numbers (lane w28-compose): its
-#: fit-time admission encodes the fit's labels and writes their values into the state (ensemble/meta_admit_pipeline.mojo
-#: `meta_pipe_renew`). Written by ensemble/meta_admit_pipeline.mojo `meta_admit_pipeline`; NEW does not read word 5.
-comptime META_PARAM_RENEW_LABELS = 4.0
+    """Whether a state on `plan` is a ColumnTransformer whose columns are given by name (`META_PARAM_RENEW_COLUMNS` in
+    its own word). Three compares."""
+    return _kind_renew(plan, META_COLUMNS, META_PARAM_RENEW_COLUMNS)
 
 
 def meta_pipe_renews(plan: MemberPlan) -> Bool:
     """Whether a state on `plan` is a classifier Pipeline with a step that reads y as numbers
-    (`META_PARAM_RENEW_LABELS`). Three compares."""
+    (`META_PARAM_RENEW_LABELS` in its own word). Three compares."""
+    return _kind_renew(plan, META_PIPE_CLASSIFIER, META_PARAM_RENEW_LABELS)
+
+
+def meta_nested_names_renews(plan: MemberPlan) -> Bool:
+    """Whether a state on `plan` is a composition one of whose nested estimators is a ColumnTransformer by name on the
+    carrier's own X (`META_PARAM_RENEW_NESTED_NAMES`). A few compares."""
     if plan.family != MEMBER_FAMILY_ENSEMBLE or len(plan.params) != META_PARAM_COUNT:
         return False
-    return Int(plan.params[0]) == META_PIPE_CLASSIFIER and plan.params[META_PARAM_SERVING] == META_PARAM_RENEW_LABELS
+    var kind = Int(plan.params[0])
+    if kind != META_PIPE_CLASSIFIER and kind != META_PIPE_REGRESSOR and kind != META_UNION and kind != META_COLUMNS:
+        return False
+    return (Int(plan.params[META_PARAM_KIND_RENEW]) & META_PARAM_RENEW_NESTED_NAMES) != 0
+
+
+def meta_names_at_fit(plan: MemberPlan) -> Bool:
+    """Whether a fit of a state on `plan` reads its feature names in its fit-time admission (a ColumnTransformer by
+    name, or a composition holding one): the C entry keeps them before the fit. A few compares."""
+    return meta_columns_renews(plan) or meta_nested_names_renews(plan)
 
 
 def meta_admit_renews(plan: MemberPlan) -> Bool:
@@ -345,4 +369,4 @@ def meta_admit_renews(plan: MemberPlan) -> Bool:
     w28-compose), a classifier Pipeline with a step that reads y as numbers (`meta_pipe_renews`, lane w28-compose). The C owner's fit asks it once per fit: a state of any other family pays one family compare (inside
     each test). ONE question for every kind."""
     return (meta_search_renews(plan) or meta_vote_renews(plan) or meta_rfe_renews(plan) or meta_carrier_renews(plan)
-            or meta_columns_renews(plan) or meta_pipe_renews(plan))
+            or meta_columns_renews(plan) or meta_pipe_renews(plan) or meta_nested_names_renews(plan))

@@ -47,7 +47,8 @@ from std.memory import bitcast
 from core.member_abi import MemberMatrix, MEMBER_IGNORES_Y, MEMBER_CAN_CLASSIFIER, MEMBER_I64
 from core.member_labels import MEMBER_CLASSES_LABELS
 from core.member_state_table import MemberStatePtr
-from core.meta_words import META_PARAM_COUNT, META_PARAM_SERVING, META_PARAM_RENEW_LABELS, MetaAdmitFit
+from core.meta_words import META_PARAM_COUNT, META_PARAM_KIND_RENEW, META_PARAM_RENEW_LABELS, MetaAdmitFit
+from core.meta_words import META_PARAM_RENEW_NESTED_NAMES, meta_columns_renews
 from ensemble.meta_admit import meta_admit_encode
 from ensemble.ensemble_member import meta_state_label_values
 
@@ -140,15 +141,24 @@ def meta_admit_pipeline(e: SchemaEstimator, keys: List[String], values: List[Sch
         return _refused(kind, cap, final_bad^, made, nested)
     # lane w28-compose: a classifier pipeline with a step that reads y and is no classifier (a transformer that reads
     # the target as numbers) is fitted on the labels' VALUES: its fit-time admission writes them (`meta_pipe_renew`)
-    var reads_numbers = False
+    var marks = 0
     if kind == META_PIPE_CLASSIFIER:
         for u in range(len(made)):  # small-loop(the fitted steps)
             if (made[u].mask & MEMBER_IGNORES_Y) == 0 and (made[u].mask & MEMBER_CAN_CLASSIFIER) == 0:
-                reads_numbers = True
+                marks |= META_PARAM_RENEW_LABELS
+    # a ColumnTransformer by name as the FIRST fitted step reads the pipeline's own X: its columns are resolved from the
+    # pipeline fit's feature names (ensemble/meta_admit_union.mojo `meta_nested_columns_renew`)
+    for s in range(count):  # small-loop(the steps: the first fitted one)
+        var u = Int(words[1 + s])
+        if u < 0:
+            continue
+        if meta_columns_renews(made[u].plan):
+            marks |= META_PARAM_RENEW_NESTED_NAMES
+        break
     var plan = _admitted(kind, 0.0, 0, cap, made, List[Float64](), List[Int](), words^, String(""), nested,
                          MselSplitSpec())
-    if reads_numbers and len(plan.params) == META_PARAM_COUNT:
-        plan.params[META_PARAM_SERVING] = META_PARAM_RENEW_LABELS
+    if marks != 0 and len(plan.params) == META_PARAM_COUNT:
+        plan.params[META_PARAM_KIND_RENEW] = Float64(marks)  # its own word (word 5 may mark a nested search)
     return plan^
 
 

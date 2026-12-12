@@ -45,6 +45,8 @@ EXPECTED VALUES ARE DERIVED INDEPENDENTLY, never read from the class under test:
               StandardScaler).
       case 9  save / load (model file), pickle (state blob) and clone + fit of Pipeline, FeatureUnion,
               TransformedTargetRegressor and HalvingGridSearchCV answer bit for bit as the fitted state.
+      case 10 Pipeline([ColumnTransformer by name (a TREE), GridSearchCV(Ridge, {"alpha": [0.5]})]) on columns named
+              c0 c1 c2: the nested by-name renew (word 3) beside the nested search's (word 5); predict equals by hand.
     (Already in src/checks/native_tests/w25_pipeline.mojo: a Pipeline inside GridSearchCV with a `step__param` grid.)
     Fail-proof: in model_selection/msel_halving_run.mojo `_top_k`, keep the FIRST candidates instead of the last: case 0's
     iteration 1 rows differ.
@@ -480,23 +482,9 @@ def _case_columns_by_name() raises -> Bool:
     var ct = 0
     var ok = False
     try:
-        var tree = SchemaValue(SCHEMA_VALUE_TREE_KIND, 0.0, String(""))
-        _node(tree, TREE_LIST_KIND, 2, 0, String(""))
-        _node(tree, TREE_TUPLE_KIND, 3, 0, String(""))
-        _node(tree, SCHEMA_VALUE_TEXT, 0, 0, String("a"))
-        _node(tree, SCHEMA_VALUE_ESTIMATOR, 0, Int64(std), String(""))
-        _node(tree, TREE_LIST_KIND, 2, 0, String(""))
-        _node(tree, SCHEMA_VALUE_TEXT, 0, 0, String("c0"))
-        _node(tree, SCHEMA_VALUE_TEXT, 0, 0, String("c1"))
-        _node(tree, TREE_TUPLE_KIND, 3, 0, String(""))
-        _node(tree, SCHEMA_VALUE_TEXT, 0, 0, String("b"))
-        _node(tree, SCHEMA_VALUE_TEXT, 0, 0, String("passthrough"))
-        _node(tree, TREE_LIST_KIND, 1, 0, String(""))
-        _node(tree, SCHEMA_VALUE_INT, 0, 2, String(""))
-        tree.integer = Int64(len(tree.numbers))
         var kw = Kw()
         kw.keys.append(String("transformers"))
-        kw.values.append(tree^)
+        kw.values.append(_ct_tree(std))
         ct = pb_new(String("ColumnTransformer"), kw)
         # the C entry keeps a ColumnTransformer-by-name fit's feature names before its fit
         # (capi/mojolearn_core_capi.mojo `_feature_names_before_fit`): the same here
@@ -506,6 +494,92 @@ def _case_columns_by_name() raises -> Bool:
     finally:
         if ct != 0:
             pb_free(ct)
+        pb_free(std)
+    return ok
+
+
+def _ct_tree(std: Int) -> SchemaValue:
+    """[("a", <std>, ["c0", "c1"]), ("b", "passthrough", [2])] as ONE TREE, as an adapter sends the language's list."""
+    var tree = SchemaValue(SCHEMA_VALUE_TREE_KIND, 0.0, String(""))
+    _node(tree, TREE_LIST_KIND, 2, 0, String(""))
+    _node(tree, TREE_TUPLE_KIND, 3, 0, String(""))
+    _node(tree, SCHEMA_VALUE_TEXT, 0, 0, String("a"))
+    _node(tree, SCHEMA_VALUE_ESTIMATOR, 0, Int64(std), String(""))
+    _node(tree, TREE_LIST_KIND, 2, 0, String(""))
+    _node(tree, SCHEMA_VALUE_TEXT, 0, 0, String("c0"))
+    _node(tree, SCHEMA_VALUE_TEXT, 0, 0, String("c1"))
+    _node(tree, TREE_TUPLE_KIND, 3, 0, String(""))
+    _node(tree, SCHEMA_VALUE_TEXT, 0, 0, String("b"))
+    _node(tree, SCHEMA_VALUE_TEXT, 0, 0, String("passthrough"))
+    _node(tree, TREE_LIST_KIND, 1, 0, String(""))
+    _node(tree, SCHEMA_VALUE_INT, 0, 2, String(""))
+    tree.integer = Int64(len(tree.numbers))
+    return tree^
+
+
+def _case_nested_by_name() raises -> Bool:
+    """A ColumnTransformer by name nested in a Pipeline that ALSO nests a search (the two fit-time marks in their own
+    words): Pipeline([("ct", ColumnTransformer([("a", StandardScaler(), ["c0", "c1"]), ("b", "passthrough", [2])])),
+    ("gs", GridSearchCV(Ridge(), {"alpha": [0.5]}, cv=2))]) fitted on columns named c0 c1 c2 predicts as, by hand,
+    StandardScaler on columns 0, 1 and column 2 (float32-rounded), then Ridge(alpha=0.5) fitted on that."""
+    var x = _x()
+    var y = _plane(x)
+    var left = List[Float32](capacity=_ROWS * 2)
+    for r in range(_ROWS):  # small-loop(the rows: columns 0 and 1)
+        left.append(x[r * _COLS])
+        left.append(x[r * _COLS + 1])
+    var alone = pb_new0(String("StandardScaler"))
+    var ridge_alone = 0
+    var expected = List[Float64]()
+    try:
+        pb_fit(alone, left, _ROWS, 2, List[Float32]())
+        var scaled = f64s(pb_call(alone, String("transform"), left, _ROWS, 2)[0])
+        var xt = List[Float32](capacity=_ROWS * 3)
+        for r in range(_ROWS):  # small-loop(the rows: the scaled block, then column 2)
+            xt.append(Float32(scaled[2 * r]))
+            xt.append(Float32(scaled[2 * r + 1]))
+            xt.append(x[r * _COLS + 2])
+        var rkw = Kw()
+        rkw.put_float(String("alpha"), 0.5)
+        ridge_alone = pb_new(String("Ridge"), rkw)
+        pb_fit(ridge_alone, xt, _ROWS, _COLS, y)
+        expected = f64s(pb_call(ridge_alone, String("predict"), xt, _ROWS, _COLS)[0])
+    finally:
+        if ridge_alone != 0:
+            pb_free(ridge_alone)
+        pb_free(alone)
+    var std = pb_new0(String("StandardScaler"))
+    var ridge = pb_new0(String("Ridge"))
+    var ct = 0
+    var gs = 0
+    var pipe = 0
+    var ok = False
+    try:
+        var ckw = Kw()
+        ckw.keys.append(String("transformers"))
+        ckw.values.append(_ct_tree(std))
+        ct = pb_new(String("ColumnTransformer"), ckw)
+        var gkw = Kw()
+        gkw.put_estimator(String("estimator"), ridge)
+        gkw.put_int(String("cv"), 2)
+        gs = pb_new(String("GridSearchCV"), gkw)
+        var alphas: List[Float64] = [0.5]
+        pb_grid(gs, 0, String("alpha"), _floats(alphas))
+        var kw = Kw()
+        var handles: List[Int] = [ct, gs]
+        kw.put_estimators(String("steps"), [String("ct"), String("gs")], handles)
+        pipe = pb_new(String("Pipeline"), kw)
+        member_state_find(pipe)[].record.feature_names = [String("c0"), String("c1"), String("c2")]
+        pb_fit(pipe, x, _ROWS, _COLS, y)
+        ok = _same(f64s(pb_call(pipe, String("predict"), x, _ROWS, _COLS)[0]), expected)
+    finally:
+        if pipe != 0:
+            pb_free(pipe)
+        if gs != 0:
+            pb_free(gs)
+        if ct != 0:
+            pb_free(ct)
+        pb_free(ridge)
         pb_free(std)
     return ok
 
@@ -753,7 +827,7 @@ def _case_round_trips() raises -> Bool:
 
 
 def test_compose_cases() raises:
-    comptime cases = 10
+    comptime cases = 11
     var failed = List[UInt8](length=cases, fill=UInt8(0))
     var failed_at = Int(failed.unsafe_ptr())
 
@@ -779,8 +853,10 @@ def test_compose_cases() raises:
                 ok = _case_check_inverse()
             elif c == 8:
                 ok = _case_nested()
-            else:
+            elif c == 9:
                 ok = _case_round_trips()
+            else:
+                ok = _case_nested_by_name()
             if not ok:
                 verdict = UInt8(1)
         except:
@@ -808,6 +884,8 @@ def test_compose_cases() raises:
             + "steps by hand (verdict " + String(Int(failed[8])) + ")")
     require(failed[9] == UInt8(0), "save / load, pickle and clone of Pipeline, FeatureUnion, TransformedTargetRegressor "
             + "and HalvingGridSearchCV answer as the fitted state (verdict " + String(Int(failed[9])) + ")")
+    require(failed[10] == UInt8(0), "a ColumnTransformer by name nested in a Pipeline that also nests a search "
+            + "answers as the steps by hand (verdict " + String(Int(failed[10])) + ")")
     _ = len(failed)
 
 

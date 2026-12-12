@@ -42,9 +42,12 @@ from ensemble.meta_union_run import (
     UNION_SEL_REMAINDER, UNION_SEL_NAMES, UNION_HEAD, UNION_ENTRY_WORDS,
 )
 # lane w28-compose: columns by name, resolved at each fit (`meta_columns_renew`)
-from core.meta_words import META_PARAM_COUNT, META_PARAM_SERVING, META_PARAM_RENEW_COLUMNS, MetaAdmitFit
+from core.meta_words import META_PARAM_COUNT, META_PARAM_KIND_RENEW, META_PARAM_RENEW_COLUMNS, MetaAdmitFit
+from core.meta_words import META_PARAM_RENEW_NESTED_NAMES, meta_columns_renews
+from core.meta_words import META_PIPE_CLASSIFIER, META_PIPE_REGRESSOR
 from core.member_state_table import MemberStatePtr
 from ensemble.ensemble_member import meta_state_words, meta_state_words_set
+from ensemble.ensemble_member import meta_state_plans, meta_plan_words, meta_plan_words_set  # lane w28-compose
 
 comptime _COLUMNS_BY_NAME = (
     "ValueError: mojolearn core C API: a ColumnTransformer entry's columns are an index, a list of indices, a slice, "
@@ -112,6 +115,7 @@ def meta_admit_union(e: SchemaEstimator, keys: List[String], values: List[Schema
     words.append(0.0)  # the entry count, written below
     var entries = 0
     var by_name = False
+    var nested_names = False
     for s in range(count):  # small-loop(the entries: one clone each, once per construction)
         var h = Int(listed.handles[s])
         var code = UNION_DROP if h == SCHEMA_HANDLE_DROP else (UNION_PASSTHROUGH if h == SCHEMA_HANDLE_PASSTHROUGH
@@ -141,6 +145,9 @@ def meta_admit_union(e: SchemaEstimator, keys: List[String], values: List[Schema
                 return _refused(kind, cap, "TypeError: All estimators should implement fit and transform, or can be "
                     + "'drop' or 'passthrough' specifiers. '" + t + "()' (type <class 'mojolearn." + t + "'>) doesn't.",
                     made, nested)
+            if not columns_kind and meta_columns_renews(made[code].plan):
+                # lane w28-compose: a FeatureUnion entry that is a ColumnTransformer by name reads the union's own X
+                nested_names = True
         words.append(Float64(code))
         words.append(_weight_of(weights, names[s]))
         words.append(Float64(sel))
@@ -174,8 +181,11 @@ def meta_admit_union(e: SchemaEstimator, keys: List[String], values: List[Schema
     words[0] = Float64(entries)
     var plan = _admitted(kind, 0.0, 0, cap, made, List[Float64](), List[Int](), words^, String(""), nested,
                          MselSplitSpec())
-    if by_name and len(plan.params) == META_PARAM_COUNT:
-        plan.params[META_PARAM_SERVING] = META_PARAM_RENEW_COLUMNS  # lane w28-compose: `meta_columns_renew` at each fit
+    var marks = (META_PARAM_RENEW_COLUMNS if by_name else 0) | (META_PARAM_RENEW_NESTED_NAMES if nested_names else 0)
+    if marks != 0 and len(plan.params) == META_PARAM_COUNT:
+        # lane w28-compose: `meta_columns_renew` / `meta_nested_columns_renew` at each fit; its own word (word 5 may
+        # mark a nested search)
+        plan.params[META_PARAM_KIND_RENEW] = Float64(marks)
     return plan^
 
 
@@ -188,11 +198,45 @@ def meta_columns_renew(entry: MemberStatePtr) raises -> MetaAdmitFit:
     no feature names leaves them unresolved (-1), which the fit refuses in scikit-learn's words ("Specifying the
     columns using strings is only supported for dataframes."). Once per fit: a scan of the names per named column."""
     ref record = entry[].record
-    var texts = List[String]()
-    for k in range(len(record.keys)):  # small-loop(the state's named values)
-        if record.keys[k] == "transformers":
-            texts = record.values[k].texts.copy()
     var words = meta_state_words(entry[].state)
+    _resolve_names(words, _names_table(record.keys, record.values), record.feature_names)
+    meta_state_words_set(entry[].state, words)
+    return MetaAdmitFit()
+
+
+def _names_table(keys: List[String], values: List[SchemaValue]) -> List[String]:
+    """A ColumnTransformer's named columns table (its transformers value's texts)."""
+    for k in range(len(keys)):  # small-loop(the named values)
+        if keys[k] == "transformers":
+            return values[k].texts.copy()
+    return List[String]()
+
+
+def meta_nested_columns_renew(entry: MemberStatePtr) raises:
+    """THE FIT-TIME ADMISSION OF A COMPOSITION HOLDING A ColumnTransformer BY NAME on its own X (lane w28-compose;
+    core/meta_words.mojo META_PARAM_RENEW_NESTED_NAMES: a Pipeline's first fitted step, a FeatureUnion's entry): that
+    nested plan's entry words resolved from THIS carrier fit's feature names (`_resolve_names`, the one body), written into
+    its plan store entry (ensemble/ensemble_member.mojo `meta_plan_words_set`), which the carrier's fit copies into the
+    nested state it makes. Once per carrier fit: one plan read and write per such nested estimator."""
+    ref record = entry[].record
+    var plans = meta_state_plans(entry[].state)
+    var kind = Int(entry[].plan.params[0])
+    var pipe = kind == META_PIPE_CLASSIFIER or kind == META_PIPE_REGRESSOR
+    for u in range(len(plans)):  # small-loop(the nested estimators)
+        if pipe and u > 0:
+            break  # a Pipeline: its first fitted step only (the next steps read a transformed array)
+        if not meta_columns_renews(plans[u]) or u >= len(record.nested_keys):
+            continue
+        var handle = Int(plans[u].params[1])
+        var words = meta_plan_words(handle)
+        _resolve_names(words, _names_table(record.nested_keys[u], record.nested_values[u]), record.feature_names)
+        meta_plan_words_set(handle, words)
+
+
+def _resolve_names(mut words: List[Float64], texts: List[String], feature_names: List[String]) raises:
+    """Each UNION_SEL_NAMES run of a ColumnTransformer's entry words given its columns' indices among
+    `feature_names` (-1 when the fit has none: the fit refuses in scikit-learn's words); a name the fit's columns do not
+    hold refused in scikit-learn's words. THE ONE BODY of the own and the nested renew."""
     if len(words) < UNION_HEAD:
         raise Error("member ABI: a ColumnTransformer member's entry words are malformed")
     var at = UNION_HEAD
@@ -207,13 +251,11 @@ def meta_columns_renew(entry: MemberStatePtr) raises -> MetaAdmitFit:
             for j in range(n):  # small-loop(the entry's named columns)
                 var found = -1
                 if first + j < len(texts):
-                    for c in range(len(record.feature_names)):  # small-loop(the fit's columns)
-                        if record.feature_names[c] == texts[first + j]:
+                    for c in range(len(feature_names)):  # small-loop(the fit's columns)
+                        if feature_names[c] == texts[first + j]:
                             found = c
                             break
-                if found < 0 and len(record.feature_names) > 0:
+                if found < 0 and len(feature_names) > 0:
                     raise Error("ValueError: A given column is not a column of the dataframe")
                 words[at + UNION_ENTRY_WORDS + 2 + j] = Float64(found)
         at += UNION_ENTRY_WORDS + k
-    meta_state_words_set(entry[].state, words)
-    return MetaAdmitFit()
