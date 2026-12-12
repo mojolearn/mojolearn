@@ -1566,6 +1566,11 @@ fn numbers(out: &FunctionOutput) -> Vec<f64> {
         // (re, im) parts, the case's form)
         FunctionOutput::Array(a) if a.u32s().is_some() => a.u32s().unwrap_or_default().iter().map(|&x| f64::from(x)).collect(),
         FunctionOutput::Array(a) if a.i8s().is_some() => a.i8s().unwrap_or_default().iter().map(|&x| f64::from(x)).collect(),
+        // (lane w22-tools: I16 / U16 / U64, held as bytes since lane w20-forms, by their typed readers; were compared
+        // byte by byte; a u64 above 2^53 rounds, as the case's JSON number does)
+        FunctionOutput::Array(a) if a.i16s().is_some() => a.i16s().unwrap_or_default().iter().map(|&x| f64::from(x)).collect(),
+        FunctionOutput::Array(a) if a.u16s().is_some() => a.u16s().unwrap_or_default().iter().map(|&x| f64::from(x)).collect(),
+        FunctionOutput::Array(a) if a.u64s().is_some() => a.u64s().unwrap_or_default().iter().map(|&x| x as f64).collect(),
         FunctionOutput::Array(a) if a.complex64().is_some() => {
             a.complex64().unwrap_or_default().iter().flat_map(|p| [f64::from(p[0]), f64::from(p[1])]).collect()
         }
