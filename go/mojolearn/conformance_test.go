@@ -940,31 +940,31 @@ func replayFunctionCase(t *testing.T, fc functionCase, ic functionInlineCase) {
 				t.Errorf("%s %s: shape %v, expected %v (%s)", fc.path, x.name, o.Array.Shape(), x.shape, ic.source)
 			}
 		}
-		if x.hasContains {
-			// lane mrun2-g1 (function_smoke.c, lane cases2): a TEXT field holding the substring, its values' NULs read
-			// as newlines (every value, each followed by one)
-			joined, text := "", found && !o.Absent
-			switch a := o.Array.(type) {
-			case Labels:
-				for _, s := range a {
+		if x.hasContains || x.hasText {
+			// a TEXT field read by the member runner's one reader, outputField, as the C runner reads a RESULT field (a
+			// dotted name walks the nested value: resample's resampled.0; a rank-0 TEXT, numeric_mode's value or
+			// solve_qp's status, is a TextValue): was o.Get(name) with Labels alone for an exact text ("no TEXT field")
+			f, ok := outputField(out, x.name)
+			text := ok && f.isText
+			var values []string
+			if text {
+				values = textValues(f.text)
+			}
+			if x.hasContains {
+				// lane mrun2-g1 (function_smoke.c, lane cases2): a TEXT field holding the substring, its values' NULs
+				// read as newlines (every value, each followed by one)
+				joined := ""
+				for _, s := range values {
 					joined += s + "\n"
 				}
-			case TextValue:
-				joined = string(a) + "\n"
-			default:
-				text = false
-			}
-			if !text || !strings.Contains(joined, x.contains) {
-				t.Errorf("%s %s: no TEXT field holding %q (%s): %.600s", fc.path, x.name, x.contains, ic.source, joined)
-			}
-			continue
-		}
-		if x.hasText {
-			// an exact TEXT, compared with the field's first value (function_smoke.c: up to the first NUL)
-			labels, ok := o.Array.(Labels)
-			if !found || !ok {
+				if !text || !strings.Contains(joined, x.contains) {
+					t.Errorf("%s %s: no TEXT field holding %q (%s): %.600s", fc.path, x.name, x.contains, ic.source,
+						joined)
+				}
+			} else if !text {
+				// an exact TEXT, compared with the field's first value (function_smoke.c: up to the first NUL)
 				t.Errorf("%s %s: no TEXT field (%s)", fc.path, x.name, ic.source)
-			} else if first := firstLabel(labels); first != x.text {
+			} else if first := firstLabel(values); first != x.text {
 				t.Errorf("%s %s: text\n  got:  %s\n  want: %s\n  (%s)", fc.path, x.name, first, x.text, ic.source)
 			}
 			continue
@@ -1010,7 +1010,7 @@ func replayFunctionCase(t *testing.T, fc functionCase, ic functionInlineCase) {
 }
 
 // firstLabel is a TEXT field's first value ("" when it holds none).
-func firstLabel(l Labels) string {
+func firstLabel(l []string) string {
 	if len(l) == 0 {
 		return ""
 	}
