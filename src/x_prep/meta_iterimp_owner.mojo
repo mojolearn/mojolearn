@@ -44,9 +44,9 @@ C_PENDING (refused in words, never silently different; core/schema/ensemble_sele
 initial_imputer_ (fitted estimators as attributes: no ABI 9 value form hands out a state handle as an attribute,
 audit-p3-e1d SHARED NEED 8); a supplied estimator that is itself a meta-estimator (core/meta_admit_select.mojo: its
 plan store clone has no owner here); a LabelPropagation / LabelSpreading step's unlabeled marker (their C
-construction is c_pending, core/schema/xneighbors.json, so no such handle exists: `marker_word` stays -1); a
-classifier made with a class_weight dict and a DecisionTree* with splitter='random' (refused at construction,
-core/meta_admit_select.mojo `_iterimp_pending`, audit-p3-e1d).
+construction is c_pending, core/schema/xneighbors.json, so no such handle exists: `marker_word` stays -1). (Lane w6-core:
+a DecisionTree* with splitter='random' is served, its tree made by name runs its inner ExtraTrees forest; a class_weight
+dict was served by nested-meta AUDIT H.)
 
 Cost (AGENTS.md "Care"): per construction one route read, one capability call and one NEW of the inner state; per
 fit the door's UNPACK words (a handful of lists over the columns), the kind's RUN, and ONCE the transform steps (the

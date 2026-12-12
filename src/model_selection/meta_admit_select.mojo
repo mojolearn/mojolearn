@@ -553,26 +553,12 @@ def _bound_words(v: SchemaValue, default: Float64, mut words: List[Float64]):
     words.append(default if v.kind == SCHEMA_VALUE_NONE else _number(v, default))
 
 
-def _iterimp_pending(clone: MetaNested) -> String:
-    """C_PENDING of a supplied IterativeImputer estimator (audit-p3-e1d; refused at construction, never run
-    differently): (1) a DecisionTree* with splitter='random': the Python door fits each step on the tree's inner
-    one-tree ExtraTrees forest (bindings/prep_iterimp_native_door.mojo `_member` :781-795, `forest_dt_random_inner`;
-    `_held_steps` :1296-1306 predicts through it), while the C clone is the tree's own member; that the two give the
-    same bits is not established (lane E1b refuses the same base for AdaBoost, core/meta_admit_boost.mojo); (2) a
-    classifier made with a class_weight DICT: the door reads its KEYED tail over each step's values
-    (`member_cw_fill_keyed` :831-838), the C nested state keeps the dict keyed by the user's labels for the host
-    fit, which the steps do not run. Empty otherwise. Once per construction."""
-    for k in range(len(clone.keys)):  # small-loop(the nested estimator's named values, once per construction)
-        if (clone.plan.family == MEMBER_FAMILY_TREE and clone.keys[k] == "splitter"
-                and clone.values[k].kind == SCHEMA_VALUE_TEXT and clone.values[k].text == "random"):
-            return ("NotImplementedError: mojolearn core C API: IterativeImputer does not yet take a " + clone.name
-                    + " with splitter='random' (c_pending: the Python route fits each step on its inner ExtraTrees "
-                    + "forest, bindings/prep_iterimp_native_door.mojo `_member`; the C steps would fit the tree's own "
-                    + "member, not yet shown to give the same bits)")
-        # (2) a class_weight DICT: served (nested-meta AUDIT H): its keys and weights ride in the owner's words
-        # (core/member_plan_own.mojo) and each classifier step reads them over its values (x_prep/iterimp_run.mojo,
-        # core/member_plan_cw.mojo `member_plan_cw_values`)
-    return String("")
+# (Deleted, lane w6-core: `_iterimp_pending`, its last refusal: a DecisionTree* with splitter='random' as the supplied
+# estimator. Lane M-TREES makes such a tree BY NAME on the Tree route's second entry with its inner one-tree ExtraTrees
+# words (core/meta_admit_boost.mojo module note: AdaBoost and Bagging serve it since lane p3-e0b), so each step's
+# fit and predict on the clone's own member runs the inner forest the old Python door ran (`forest_dt_random_inner`).
+# The class_weight DICT case was already served (nested-meta AUDIT H: core/member_plan_own.mojo,
+# core/member_plan_cw.mojo `member_plan_cw_values`). nf-pb left: parity_b_meta test_iterimp_*.)
 
 
 def _iterimp_own(clone: MetaNested, mut own: List[Float64]):
@@ -604,10 +590,6 @@ def _admit_iterimp(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
         # the owner's NEW puts them back on its plan (x_prep/meta_iterimp_owner.mojo `_own_words`), so every step's
         # fit and predict hands them (x_prep/iterimp_run.mojo `member_fit_own`, `member_call_staged`)
         _iterimp_own(clone, own)
-        var pending = _iterimp_pending(clone)
-        if pending.byte_length() > 0:
-            meta_nested_release(clone)
-            raise Error(pending)
         words[II_OWNER_FAMILY] = Float64(clone.plan.family)
         words[II_OWNER_NESTED_KIND] = Float64(clone.plan.kind)
         words[II_OWNER_INDEX] = Float64(clone.index)
