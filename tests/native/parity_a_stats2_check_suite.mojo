@@ -200,7 +200,7 @@ struct HeldCcr(Movable):
         values.append(SchemaValue(levels.copy()))
         values.append(named_int(4))
         values.append(named_int(0))
-        self.ccr = CrossConformalRegressor(wrapped=Member(String("CrossConformalRegressor"), keys, values))
+        self.ccr = CrossConformalRegressor(wrapped=Member(String("CrossConformalRegressor"), keys^, values^))
 
 
 def _cross_regressor() raises:
@@ -274,7 +274,7 @@ def _digests() raises:
     values.append(lr.estimator_value())
     values.append(named_float(0.8))
     values.append(named_bool(False))
-    var scr = SplitConformalRegressor(wrapped=Member(String("SplitConformalRegressor"), keys, values))
+    var scr = SplitConformalRegressor(wrapped=made(String("SplitConformalRegressor"), keys, values))
     var before = String("")
     try:
         before = scr.digest()
@@ -296,7 +296,7 @@ def _digests() raises:
     _ = scr.predict_interval(f32_matrix(x, 3, 2, "X"))
     _ = scr.predict(f32_matrix(x, 3, 2, "X"))
     require(scr.digest() == first, "a read-only call moved the digest")
-    var other = SplitConformalRegressor(wrapped=Member(String("SplitConformalRegressor"), keys, values))
+    var other = SplitConformalRegressor(wrapped=Member(String("SplitConformalRegressor"), keys^, values^))
     _ = other.fit(f32_matrix(x, 10, 2, "X"), f32_matrix(y, 10, 1, "y"), List[MemberMatrix](), List[String]())
     var xo = List[Float32]()
     var yo = List[Float32]()
@@ -313,7 +313,7 @@ def _digests() raises:
     kv.append(named_float(0.8))
     kv.append(named_int(3))
     kv.append(named_int(1))
-    var ccr = CrossConformalRegressor(wrapped=Member(String("CrossConformalRegressor"), kk, kv))
+    var ccr = CrossConformalRegressor(wrapped=Member(String("CrossConformalRegressor"), kk^, kv^))
     _ = ccr.fit_conformalize(f32_matrix(x, 20, 2, "X"), f32_matrix(y, 20, 1, "y"), List[MemberMatrix](), List[String]())
     var cd = ccr.digest()
     _ = ccr.predict_interval(f32_matrix(x, 4, 2, "X"))
@@ -339,7 +339,7 @@ def _prefit() raises:
     var values = List[SchemaValue]()
     values.append(est.estimator_value())
     values.append(named_float(0.9))
-    var scr = SplitConformalRegressor(wrapped=Member(String("SplitConformalRegressor"), keys, values))
+    var scr = SplitConformalRegressor(wrapped=Member(String("SplitConformalRegressor"), keys^, values^))
     var xc = List[Float32]()
     var yc = List[Float32]()
     for i in range(60, 100):  # small-loop(rows 30-49)
@@ -384,7 +384,7 @@ def _classifier() raises:
     values.append(named_bool(False))
     values.append(named_text("aps"))
     values.append(named_int(3))
-    var scc = SplitConformalClassifier(wrapped=Member(String("SplitConformalClassifier"), keys, values))
+    var scc = SplitConformalClassifier(wrapped=Member(String("SplitConformalClassifier"), keys^, values^))
     _ = scc.fit(f32_matrix(even_x, 30, 2, "X"), f32_matrix(even_y, 30, 1, "y"), List[MemberMatrix](), List[String]())
     _ = scc.conformalize(f32_matrix(odd_x, 30, 2, "X"), f32_matrix(odd_y, 30, 1, "y"), List[MemberMatrix](),
                          List[String]())
@@ -409,7 +409,7 @@ def _classifier() raises:
     var pv = List[SchemaValue]()
     pv.append(fitted.estimator_value())
     pv.append(named_float(0.8))
-    var pre = SplitConformalClassifier(wrapped=Member(String("SplitConformalClassifier"), pk, pv))
+    var pre = SplitConformalClassifier(wrapped=Member(String("SplitConformalClassifier"), pk^, pv^))
     var unknown: List[Float32] = [0.0, 1.0, 2.0, 0.0]
     var words = String("")
     try:
@@ -663,7 +663,7 @@ def _matching() raises:
         var v = named_int(0) if which == 0 else (named_float(-1.0) if which == 1 else named_int(4))
         var problem = String("")
         try:
-            var bad = Member(String("NearestNeighborMatch"), one_key(settings[which]), one_value(v))
+            var bad = Member(String("NearestNeighborMatch"), one_key(settings[which]), one_value(v^))
             _ = _match_call(bad, 1, List[Float32]())
         except e:
             problem = String(e)
