@@ -254,9 +254,12 @@ struct MetaStateView(Movable):
 
 @always_inline
 def meta_admit_handle(plan: MemberPlan) -> Int:
-    """The plan store handle a META plan names (NEW word 1); 0 for a plan that names none (an IterativeImputer
-    plan, a plan of another family). (core/meta_admit.mojo)"""
-    if plan.family != MEMBER_FAMILY_ENSEMBLE or len(plan.params) < 2 or Int(plan.params[0]) == META_ITERIMP:
+    """The plan store handle a META plan names (NEW word 1); 0 for a plan that names none (a plan of another family,
+    an IterativeImputer over a leaf or its built-in ridge: its word 1, II_OWNER_STORE, is 0). An IterativeImputer over
+    a meta-estimator names the deep copy of that estimator's entry in word 1 (lane w33-iterimp), which its plan owns:
+    answered here so every release path frees it with the imputer (was excluded: the copy leaked once per
+    construction). (core/meta_admit.mojo)"""
+    if plan.family != MEMBER_FAMILY_ENSEMBLE or len(plan.params) < 2:
         return 0
     return Int(plan.params[1])
 
