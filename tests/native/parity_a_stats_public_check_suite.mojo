@@ -140,7 +140,9 @@ def _tiny_pvalues() raises:
     var key: List[String] = ["pvals"]
     var res = call(String("multipletests"), one_key("method"), one_value(named_text("bonferroni")), key, _pvals(p))
     var corrected = res.get("pvals_corrected")
-    require(len(corrected) == 3 and corrected[0] == 3.0 * 1e-60, "bonferroni of 1e-60 over 3 tests is not 3e-60")
+    # the float64 product statsmodels forms (pvals * m), at run time: `3.0 * 1e-60` is a literal product, folded
+    # exactly and rounded once, which is not the rounded word of 1e-60 times 3
+    require(len(corrected) == 3 and corrected[0] == p[0] * Float64(3), "bonferroni of 1e-60 over 3 tests is not 3e-60")
     require(res.get("reject")[0] != 0.0, "a p-value of 1e-60 is not rejected")
 
 
