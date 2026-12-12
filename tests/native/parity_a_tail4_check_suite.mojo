@@ -684,8 +684,9 @@ def _mlp_int64() raises:
     var before = m.member.digest()
     var label: List[Float64] = [9007199254740996.0]  # 2**53 + 4
     var problem = String("")
+    var one_row = List[Float32](length=2, fill=1.0)  # one row of X (f32_matrix refuses x's 4 values as (1, 2))
     try:
-        m.member.partial_fit(f32_matrix(x, 1, 2, "X"), MemberMatrix(Int(label.unsafe_ptr()), 1, 1, MEMBER_F64),
+        m.member.partial_fit(f32_matrix(one_row, 1, 2, "X"), MemberMatrix(Int(label.unsafe_ptr()), 1, 1, MEMBER_F64),
                              MemberMatrix(), MEMBER_CLASSES_GIVEN, List[String](), List[SchemaValue]())
     except error:
         problem = String(error)
