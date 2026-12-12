@@ -50,8 +50,10 @@
 #
 # THE LINKED CHECKS (lane parity-link, 2026-12-11). A check file that imports mojo_api (the Mojo adapter) reaches the
 # product through the BUILT C library, as every language does (src/mojo_api/LINKING.md): it is compiled WITHOUT the
-# core (no column or mode define, an include root holding only checks/ and mojo_api/, so a core import fails the
-# build instead of compiling a second core into the program: two copies of the core's process state in one process)
+# core (no column or mode define, an include root holding only checks/, mojo_api/ and tests/native/ as the package
+# `native`, so a core import fails the build instead of compiling a second core into the program: two copies of the
+# core's process state in one process). They live in tests/native/ (tests of the adapter over the library, not core
+# checks: lane cxa-parity, 2026-12-12), which the adapter fence (tools/ops/check_python_only_in_adapter.py) exempts.
 # and linked against the job's library: MOJOLEARN_LIB_DIR (default ./build/capi), MOJOLEARN_LIB_NAME (default
 # mojolearn_core on the cpu column, mojolearn_core_<NC_LIB_TARGET, default sm_89>_identical on the gpu column: the
 # GPU column's library) and MOJOLEARN_RUNTIME_LIB_DIR (default ./.pixi/envs/default/lib), the variables
@@ -122,7 +124,7 @@ link_env() {
     for f in "$LNK_DIR/lib$LNK_NAME.so" "$LNK_DIR/lib$LNK_NAME.dylib"; do [ -f "$f" ] && LNK_LIB=$f && break; done
 }
 
-# link_prepare <column> <bindir>: the include root (only checks/ and mojo_api/, symlinked) and TS_LINK_FLAGS (one
+# link_prepare <column> <bindir>: the include root (only checks/, mojo_api/ and tests/native/ as `native`, symlinked) and TS_LINK_FLAGS (one
 # compiler thread, the target, the LINKING.md linker words), exported for link_unit; builds the library first when
 # NC_LINK_BUILD_LIB=1 and it is missing. Returns 1 when there is no library to link.
 link_prepare() {
@@ -145,6 +147,7 @@ link_prepare() {
     mkdir -p "$TS_LINK_INC"
     ln -sfn "$PWD/src/checks" "$TS_LINK_INC/checks"
     ln -sfn "$PWD/src/mojo_api" "$TS_LINK_INC/mojo_api"
+    ln -sfn "$PWD/tests/native" "$TS_LINK_INC/native"   # the linked checks' package (their helpers: native.parity_a_*)
     local dtags=""
     [ "$(uname -s)" = Linux ] && dtags="-Xlinker --disable-new-dtags"
     TS_LINK_FLAGS="-j ${MOJOLEARN_COMPILE_JOBS:-1} $TS_TARGET -Xlinker -L$LNK_DIR -Xlinker -l$LNK_NAME $dtags -Xlinker -rpath -Xlinker $LNK_DIR -Xlinker -rpath -Xlinker $LNK_RT"
@@ -161,8 +164,11 @@ link_compile() {
         echo "error: refused: $src links the core library and imports the core (two copies of its process state): $hits" > "$log"
         return 2
     fi
-    staged="$TS_LINK_INC/${src#src/}"
-    [ "$staged" = "$TS_LINK_INC/$src" ] && staged="$PWD/$src"   # (a file outside src/: tests/native)
+    case "$src" in
+        tests/native/*) staged="$TS_LINK_INC/native/${src#tests/native/}" ;;   # the package `native` (link_prepare)
+        src/*) staged="$TS_LINK_INC/${src#src/}" ;;
+        *) staged="$PWD/$src" ;;
+    esac
     pixi run mojo build $TS_LINK_FLAGS -I "$TS_LINK_INC" -o "$dst" "$staged" > "$log" 2>&1
 }
 

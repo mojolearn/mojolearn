@@ -41,7 +41,7 @@ from std.collections import Optional
 from std.math import nan, inf
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import check_cases_serial, require
-from checks.native_tests.parity_a_public import (
+from native.parity_a_public import (
     expect_words, one_key, one_value, new_refusal, call, call_refusal, has, blobs_x, blobs_codes, line_x, line_y,
     same_bytes, same_f32, same_i32,
 )

@@ -54,7 +54,7 @@ functions through mojo_api/functions.mojo (the C entry's body), estimators by na
 from std.math import isinf, isnan, sqrt
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import check_cases_serial, require
-from checks.native_tests.parity_a_public import (
+from native.parity_a_public import (
     expect_words, one_key, one_value, call, call_refusal, pseudo, fit_y, fit_refused, made, plain, predict64,
     same_f64, near_f64, linked_mode_name,
 )

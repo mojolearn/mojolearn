@@ -17,7 +17,7 @@ image.json) through mojo_api/functions.mojo; every answer is the output "out", f
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import check_cases_serial, require
-from checks.native_tests.parity_a_public import one_key, one_value, call
+from native.parity_a_public import one_key, one_value, call
 from mojo_api.member import named_text, named_int, named_bool, named_float, named_numbers
 from mojo_api.functions import FunctionArray, FunctionOutputs
 from mojo_api.values import SchemaValue

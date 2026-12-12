@@ -50,7 +50,7 @@ The rule and its words: core/device_route.mojo (the device words) and core/membe
 from std.collections import Optional
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import check_cases_serial, require
-from checks.native_tests.parity_a_public import (
+from native.parity_a_public import (
     has, expect_words, expect_none, new_refusal, one_key, one_value, call_refusal, is_none, is_text,
     blobs_x, blobs_codes, blobs_codes3, line_x, line_y, same_bytes, same_f32, same_i32, linked_cpu, linked_vendor,
     linked_identical, linked_mode_name, linked_device_word,

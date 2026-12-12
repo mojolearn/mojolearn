@@ -31,11 +31,11 @@ cannot compile in). NIfTI-1's datatype codes: DT_UINT8 2, DT_INT16 4.
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import check_cases_serial, require
-from checks.native_tests.parity_a_public import (
+from native.parity_a_public import (
     has, expect_words, one_key, one_value, made, call, call_refusal, pseudo, same_f64, NdArg, nd_f32, admit_flags,
     ints2, ints4, text_bytes,
 )
-from checks.native_tests.parity_a_files import scratch_dir, drop_dir, write_bytes, set_le, set_f32_le, put_le, gzip_stored
+from native.parity_a_files import scratch_dir, drop_dir, write_bytes, set_le, set_f32_le, put_le, gzip_stored
 from mojo_api.member import Member, named_int, named_float, named_bool, named_text, named_texts, f32_matrix
 from mojo_api.functions import FunctionArray, FunctionOutputs
 from mojo_api.values import MemberMatrix, SchemaValue

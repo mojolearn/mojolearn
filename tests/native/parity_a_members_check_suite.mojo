@@ -73,7 +73,7 @@ fitted directly. Inputs are `pseudo` draws (the invariants hold for any input).
 from std.math import nan, isnan
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import check_cases_serial, require
-from checks.native_tests.parity_a_public import (
+from native.parity_a_public import (
     expect_words, one_key, one_value, call_refusal, pseudo, take_cols, take_rows, take_f64, fit_y, fit_w, fit_refused,
     made, plain, predict64, est_list, grid_reals, grid_ints, every_fold, folds_of, complement, meta_state, meta_count,
     bools_of, same_f64, near_f64, linked_mode_name,

@@ -28,7 +28,8 @@ a program of these suites imports nothing of core/, capi/ or a family directory:
 the header's words mojo_api/capi_extern.mojo's, and the column and mode are the LINKED library's, read at run time
 (`linked_column`: mojolearn_core_column), never a compile-time define of this program (it is built with none).
 tools/ops/native_testsuite.sh `link` builds them against the job's library with an include root that holds only
-checks/ and mojo_api/, so a core import fails the build instead of compiling a second core into the program.
+checks/, mojo_api/ and tests/native/ (as `native`), so a core import fails the build instead of compiling a second
+core into the program. They are in tests/native/ (lane cxa-parity: tests of the adapter over the library).
 """
 from mojo_api.member import Member, TreeValue, FoldPairs, NamedOutputs, f32_matrix, apply_float64
 from mojo_api.functions import FunctionArray, FunctionOutputs, AnsweredState, function_id, function_call

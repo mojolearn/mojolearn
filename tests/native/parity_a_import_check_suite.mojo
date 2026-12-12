@@ -22,17 +22,17 @@ was the deleted Python lowering; what is checked is what it held beyond it.
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import check_cases_serial, require
-from checks.native_tests.parity_a_public import (
+from native.parity_a_public import (
     has, expect_words, one_key, one_value, call, NdArg, nd_f32, nd_i64, admit_named, fields_bytes, same_byte_lists,
     adopt_output,
 )
-from checks.native_tests.parity_a_files import scratch_dir, drop_dir
-from checks.native_tests.parity_a_graphs import (
+from native.parity_a_files import scratch_dir, drop_dir
+from native.parity_a_graphs import (
     OnnxTensor, t_f32, t_i64, t_f16, t_f64, t_bf16, fx_values, fx_weight, value_info, value_info_open, node, no_attrs,
     attrs1, attrs2, attrs3, a_int, a_float, a_str, a_ints, a_tensor, write_model, ONNX_F32, ONNX_I64, ONNX_BOOL,
     ONNX_BF16,
 )
-from checks.native_tests.parity_a_public import pseudo
+from native.parity_a_public import pseudo
 from mojo_api.member import Member, NamedOutputs, TreeValue, named_text
 from mojo_api.functions import FunctionArray
 from mojo_api.values import SchemaValue

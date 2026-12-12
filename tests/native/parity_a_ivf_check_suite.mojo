@@ -17,7 +17,7 @@ Data: 40 rows x 4 in four separated groups (fixed values); queries the first 5 r
 from std.collections import Optional
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import check_cases_serial, require
-from checks.native_tests.parity_a_public import same_f32
+from native.parity_a_public import same_f32
 from mojo_api.member import Value
 from mojo_api.estimators_generated import IVFIndex
 

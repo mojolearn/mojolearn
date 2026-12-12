@@ -23,7 +23,7 @@ from std.collections import Optional
 from std.math import nan
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import check_cases_serial, require
-from checks.native_tests.parity_a_public import (
+from native.parity_a_public import (
     expect_words, one_key, one_value, new_refusal, same_bytes, same_f32, same_i32, is_text, linked_mode_name,
 )
 from mojo_api.member import Member, Value, NamedOutputs, named_int

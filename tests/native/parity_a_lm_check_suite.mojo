@@ -50,14 +50,14 @@ from std.memory import bitcast
 from std.os.path import getsize
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import check_cases_serial, require
-from checks.native_tests.parity_a_public import (
+from native.parity_a_public import (
     has, expect_words, one_key, one_value, made, pseudo, same_bytes, same_f32, NdArg, nd_f32, admit_flags,
     admit_named, fields_bytes, same_byte_lists, field_shape, shape_is, ints2, ints3,
 )
-from checks.native_tests.parity_a_files import (
+from native.parity_a_files import (
     scratch_dir, drop_dir, write_bytes, write_text, read_bytes, sha256_hex, codec_self_check,
 )
-from checks.native_tests.parity_a_graphs import json_int, le_bytes
+from native.parity_a_graphs import json_int, le_bytes
 from mojo_api.member import (
     Member, NamedOutputs, TreeValue, Value, named_int, named_float, named_bool, named_text, named_none, named_array,
     named_integers, named_numbers,

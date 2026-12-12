@@ -35,7 +35,7 @@ j holds log1p(((i * 7 + j * 3) % 5) + 2 [gene j of cell i's group]), so each gro
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import check_cases_serial, require
-from checks.native_tests.parity_a_public import has, expect_words, expect_none, call, call_refusal
+from native.parity_a_public import has, expect_words, expect_none, call, call_refusal
 from mojo_api.member import named_text, named_int, named_float, named_bool, named_array
 from mojo_api.functions import FunctionArray, FunctionOutputs
 from mojo_api.estimators_generated import LogisticRegression

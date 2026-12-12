@@ -66,7 +66,7 @@ from std.math import nan, inf, isnan
 from std.memory import bitcast
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import check_cases_serial, require
-from checks.native_tests.parity_a_public import (
+from native.parity_a_public import (
     expect_words, one_key, one_value, call, call_refusal, pseudo, take_cols, take_rows, take_f64, fit_y, fit_w,
     fit_refused, made, plain, predict64, est_list, same_f64, same_f32, same_bytes, meta_count, blobs_x, blobs_codes,
     line_x, line_y, linked_mode, linked_mode_name,

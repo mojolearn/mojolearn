@@ -22,7 +22,7 @@ test_parity_device_write_key_object.py. Embedding through its typed wrapper (moj
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import check_cases_serial, require
-from checks.native_tests.parity_a_public import (
+from native.parity_a_public import (
     expect_words, one_key, one_value, new_refusal, made, plain, fit_y, predict64, grid_reals, every_fold, meta_state,
     is_none, same_f32, same_f64, same_bytes, blobs_x, blobs_codes, linked_device_word,
 )
