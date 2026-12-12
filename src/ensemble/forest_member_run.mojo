@@ -580,7 +580,7 @@ struct _ForestStore[name: StaticString]:
     through a generic from outside it, with no precedent in the tree). Each forward is inlined: the call costs what
     `MemberStore`'s own does."""
 
-    comptime S = MemberStore[ForestMemberSlot, Self.name, 11, "forest", _CHUNK, _INDEX_SPAN]
+    comptime S = MemberStore[ForestMemberSlot, Self.name, 12, "forest", _CHUNK, _INDEX_SPAN]
 
     @staticmethod
     @always_inline
