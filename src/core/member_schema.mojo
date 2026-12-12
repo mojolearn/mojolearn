@@ -1213,14 +1213,18 @@ def _kind_phase(e: SchemaEstimator, j: Int, value_in: SchemaValue, finals: List[
         # the parameter's own words for a value of no kind it takes (its first kind text, as Python's isinstance chain
         # refuses an object), else Python's TypeError naming it. Never packed
         var callable_text = String("")
+        var names_callable = False
         for k in range(len(p.kind_texts)):  # small-loop(the parameter's kind texts: the first one it has)
             # lane w3-core: a kind text that names a callable among the forms it takes (RFE importance_getter "must be
             # 'auto', a str or a callable", scikit-learn's) is no refusal of a callable: the TypeError below names it
-            # (Python's test_rfe_refuses_a_callable_importance_getter_without_calling_it). Refusal path only
-            if (callable_text.byte_length() == 0 and p.kind_texts[k].byte_length() > 0
-                    and p.kind_texts[k].find("or a callable") < 0):
+            # (Python's test_rfe_refuses_a_callable_importance_getter_without_calling_it). w10-python: ANY such text
+            # decides it; the generator's later kind texts (the NUMBERS "takes str, not a tuple of numbers") were
+            # taken as the first other one. Refusal path only
+            if p.kind_texts[k].find("or a callable") >= 0:
+                names_callable = True
+            elif callable_text.byte_length() == 0 and p.kind_texts[k].byte_length() > 0:
                 callable_text = p.kind_texts[k].copy()
-        if callable_text.byte_length() == 0:
+        if callable_text.byte_length() == 0 or names_callable:
             callable_text = ("TypeError: {estimator}: " + p.name + "={repr} is a callable; the core reads no "
                 + "callable (Python callables, hooks and closures are never called inside an operation)")
         _ = _refuse(validate, schema_format_at(callable_text, value, e, finals, at))
