@@ -333,6 +333,13 @@ mlc_function_case <- function(c, positions, position_params = character(0)) {
     values[v$key] <- list(s$value)
   }
   if (is.null(why)) for (a in c$arrays) {
+    # (wave 2: a RANK-0 array, a stated shape of no extents (one angle as a scalar array), has no R form: one R element
+    # is a vector of rank 1, whose answer is a row (1 x 4 for the scalar's 4). Its values still replay; a case that
+    # states an output's shape is LEFT with this reason)
+    if (!is.null(a$shape) && length(a$shape) == 0L && any(vapply(c$expect, function(x) !is.null(x$shape), logical(1)))) {
+      why <- sprintf("R cannot pass the rank-0 array %s (one R element is a vector of rank 1) for the stated output shape", a$key)
+      break
+    }
     s <- mlc_array(a)
     if (!is.null(s$why)) { why <- s$why; break }
     arrays[[length(arrays) + 1L]] <- s$value
