@@ -3567,11 +3567,27 @@ def member_host_grid(mut record: MemberSchemaRecord, grid: Int, key: String, val
             raise Error("ValueError: mojolearn core C API: " + e.name + "'s grid keys are checked by the nested "
                 + "estimator's schema: make its estimator by name and give it before the grid")
         ref nested = schema_estimator_ref(nested_index)[]  # read in place (lane LOOP-SPINE)
-        var one: List[String] = [key.copy()]
+        # lane w31-bc (parity_b_meta test_search_hands_device, cpc1-0098): each candidate is checked as Python's
+        # clone(estimator).set_params(key=v) is, ON the nested estimator's own settings (kept in the record at the
+        # search's construction, `member_host_nested_fit`), with the key set; the key alone was checked, so a nested
+        # class with a required parameter (VotingClassifier's estimators) refused every grid "missing 1 required
+        # positional argument". One copy of the nested settings per grid entry
+        var base_keys = List[String]()
+        var base_values = List[SchemaValue]()
+        if len(record.nested_index) > 0 and record.nested_index[0] == nested_index:
+            base_keys = record.nested_keys[0].copy()
+            base_values = record.nested_values[0].copy()
+        var at = -1
+        for k in range(len(base_keys)):  # small-loop(the nested estimator's named values)
+            if base_keys[k] == key:
+                at = k
+        if at < 0:
+            at = len(base_keys)
+            base_keys.append(key.copy())
+            base_values.append(values[0].copy())
         for k in range(len(values)):  # small-loop(the candidates of one grid entry, once per entry)
-            var v = List[SchemaValue]()
-            v.append(values[k].copy())
-            schema_check_on(nested, one, v, SCHEMA_STAGE_CONSTRUCT, True)
+            base_values[at] = values[k].copy()
+            schema_check_on(nested, base_keys, base_values, SCHEMA_STAGE_CONSTRUCT, True)
     record.grid_dicts.append(grid)
     record.grid_keys.append(key.copy())
     record.grid_counts.append(len(values))
