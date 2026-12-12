@@ -85,7 +85,7 @@ LEAN_KEYWORDS = name_rule.RESERVED["lean"]
 RUNTIME_NAMES = {
     "DType", "Buffer", "NDArray", "EstimatorPointed", "Estimator", "Nested", "Value", "Kwargs", "Arg", "Runtime",
     "column", "version", "verify", "verifyCoverage", "VerifyRow", "CoverageRow", "Generated", "Tests", "schemaHash",
-    "load", "Tensor",
+    "load", "Tensor", "stateHandleOutputs",
     "abiVersion", "packageVersion", "Array", "String", "Float", "FloatArray", "ByteArray", "Option", "IO", "Bool",
     "Nat", "Int", "Int64", "UInt8", "UInt32", "UInt64", "USize", "Unit", "Except", "List", "Prod", "Init", "Lean",
     "Std", "Lake", "Mojolearn"}
