@@ -1898,10 +1898,9 @@ classdef Model < handle
                 varargout = {mojolearn.internal.mojolearn_mex('call', h, obj.Family, core(1), core(7), X, y, w)};
                 return;
             end
-            % (thin5-g2: a method stating an x form, the method data's 'xform': the gateway sizes its answer by the form
-            % given X, in X's terms, and takes an array X of any rank in that form)
-            out = mojolearn.internal.mojolearn_mex('call', h, obj.Family, core(1), core(7), X, y, w, ...
-                                                   double(isfield(mi, 'xform')));
+            % (the gateway sizes the answer of a described X in X's terms, as the core presents it; wave 32: for every
+            % method, the 'xform' mark that limited it deleted)
+            out = mojolearn.internal.mojolearn_mex('call', h, obj.Family, core(1), core(7), X, y, w);
             out = mojolearn.Model.formed_value(out);  % (lane adapters-thin K2: TEXT labels, THE LIST FORM)
             varargout = {out};  % (a list of one matrix per output, or the labels: the answer as the core gives it)
             if max(nargout, 1) > 1
@@ -2257,14 +2256,13 @@ classdef Model < handle
             if names_call
                 op = mojolearn.Model.OP_NAMES;
             end
-            % (want_result: 1 the RESULT kept; thin5-g2: 2 added for a method stating an x form, the method data's
-            % 'xform': the gateway's form given X)
+            % (want_result: 1 the RESULT kept; wave 32: no 2, the 'xform' mark: every described X is in X's terms)
             % (lane adopt-r-matlab, core-forms B3: 4 added for a grid candidate's values, the method data's 'grid': its
             % nested estimators are the handles given)
             grid = isfield(mi, 'grid');
             [outs, value, fn, fv, nt, nc, meta] = mojolearn.internal.mojolearn_mex('call_named', obj.live(), obj.Family, ...
                                                           op, flags, X, y, w, kk, kv, kt, n_dst, dtypes, ranks, ...
-                                                          double(result) + 2 * double(isfield(mi, 'xform')) + 4 * grid);
+                                                          double(result) + 4 * grid);
             % new states adopted FIRST, then the warnings (a warning the caller made an error must not leave states
             % nothing owns; audit-matlab)
             fv = cellfun(@(v) mojolearn.Model.adopt_field(v), fv, 'UniformOutput', false);
