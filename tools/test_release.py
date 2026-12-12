@@ -304,7 +304,7 @@ def _publish_ready(tmp_path, monkeypatch, publish):
     for step in ("audit", "smoke-macos", "candidate", "gate-nvidia", "gate-amd", "admit"):
         r.state["steps"][step] = dict(status="done", line="fixture")
     r.ledger = lambda: (True, [])
-    monkeypatch.setattr(RC.CT, "release_gate", lambda repo, sha, columns: (True, []))
+    monkeypatch.setattr(RC.VT, "release_gate", lambda repo, sha, columns: (True, []))
     # (lane w22-tools: the verdict table's upload to the candidate, a gh call, recorded instead of run)
     r.uploads = []
     monkeypatch.setattr(RC, "run", lambda cmd, *a, **kw: r.uploads.append(cmd) or 0)
@@ -319,7 +319,7 @@ def test_the_gated_verdict_table_goes_with_the_candidate_before_any_publish(tmp_
     r.gh_run = lambda workflow, inputs, log: order.append(("dispatch", len(r.uploads))) or "1"
     r.step_publish()
     up = [c for c in r.uploads if c[:3] == ["gh", "release", "upload"]]
-    assert len(up) == 1 and up[0][3] == r.candidate_tag and up[0][-1].endswith("docs/tests/latest/release/verdicts.tsv")
+    assert len(up) == 1 and up[0][3] == r.candidate_tag and up[0][-1].endswith("docs/tests/latest/verdicts.tsv")
     assert order == [("dispatch", 1)]
 
 
@@ -353,11 +353,11 @@ def test_a_testpypi_run_does_not_mark_the_pypi_steps_done(tmp_path, monkeypatch)
 
 # ---------------------------------------------------------------- THE RELEASE GATE (lane w11-release-gate, 2026-12-12)
 # (replaces the native-checks step's tests: tools/release_native_checks.py, the GitHub runners' native checks only, is
-# deleted; the release is gated on the release tier's verdict table, tools/ops/check_tiers.py release_gate)
+# deleted; the release is gated on THE EVIDENCE TABLE of the commit, tools/ops/verdict_table.py release_gate)
 def test_publish_refuses_on_a_failing_release_gate_over_every_column(tmp_path, monkeypatch):
     r = _publish_ready(tmp_path, monkeypatch, "pypi")
     seen, calls = [], []
-    monkeypatch.setattr(RC.CT, "release_gate",
+    monkeypatch.setattr(RC.VT, "release_gate",
                         lambda repo, sha, columns: seen.append((sha, columns)) or (False, ["adapter go: failed (x)"]))
     r.gh_run = lambda *a, **kw: calls.append(a)
     with pytest.raises(RC.Failed, match="release gate blocks publication .*adapter go: failed"):
@@ -366,28 +366,35 @@ def test_publish_refuses_on_a_failing_release_gate_over_every_column(tmp_path, m
 
 
 def _tier_repo(root):
-    """A checkout with one core-compiled check and one linked suite of the CPU column (the gate's expected list)."""
+    """A checkout with one core-compiled check and one linked suite of the CPU column (the gate's expected list) and
+    one library unit (its verify row)."""
     for rel in ("src/checks/native_tests/ta.mojo", "tests/native/tl.mojo"):
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
         (root / rel).write_text("# SPDX-License-Identifier: Apache-2.0\n# native-check: cpu\n")
+    put(root / "tools/ops/capi_units.json", {"units": [{"unit": "core"}]})
     return root
 
 
 def _tier_run(dest, commit=COMMIT, go="green", tl_rc=0):
-    """A fetched release run: SUMMARY.md, the native results, the adapters' SUMMARY.md and the C runner's verify."""
-    res = dest / "res"
-    put(res / "SUMMARY.md", "# CPU box checks %s suite all tier release\n\nchecks: 13\nresult: green\n\n- source %s; "
-                            "tools tree x; box y\n" % (commit[:10], commit))
-    for name, rc in (("ta", 0), ("tl", tl_rc)):
-        put(res / "native" / "results" / ("%s.txt" % name), "check: %s\nrc: %d\n--- first error ---\n%s\n" % (
-            name, rc, "FAIL [ 0.1 ] test_x" if rc else ""))
-    lines = ["# adapter tests %s column mojolearn_core" % commit, "", "adapters: 10 green: 10 red: 0 skipped: 0",
-             "result: green", ""]
-    lines += ["- %s: %s (3s; cases all)" % (a, go if a == "go" else "green") for a in RC.CT.ADAPTERS]
-    put(res / "adapters" / "SUMMARY.md", "\n".join(lines) + "\n")
-    put(res / "adapters" / "logs" / "c.log", "capi_smoke: verify 12 lanes: 11 matched, 0 differ, 0 owed, 0 refused, "
-                                             "1 not on this column\n")
-    return res
+    """A fetched release job's verdict-table/ as the box leaves it (lane w26-evidence): the keys of every row at the
+    commit and the box's table after the job's update (ta and the verify unit carried from an earlier sha, the rest run
+    here)."""
+    ev = dest / "res" / "verdict-table"
+    keys = [("native", "ta", "k-ta", ""), ("native", "tl", "k-tl", ""), ("verify", "cpu/core", "k-core", "")]
+    keys += [("adapter", a, "k-" + a, "") for a in RC.CT.ADAPTERS]
+    RC.VT.write_keys(ev / "keys.tsv", commit, "release", keys)
+
+    def row(kind, name, verdict, sha=commit, detail=""):
+        return dict(kind=kind, name=name, verdict=verdict, key="k-" + name.split("/")[-1], ran_sha=sha,
+                    ran_date="2026-12-12", job="cpuchk-t1", seconds="3", log="", detail=detail)
+    rows = {("native", "ta"): row("native", "ta", "passed", "b" * 40),
+            ("native", "tl"): row("native", "tl", "passed" if tl_rc == 0 else "failed", detail="FAIL [ 0.1 ] test_x"),
+            ("verify", "cpu/core"): row("verify", "cpu/core", "passed", "b" * 40, "12 lanes: 11 matched")}
+    for a in RC.CT.ADAPTERS:
+        rows[("adapter", a)] = row("adapter", a, "failed" if a == "go" and go == "red" else "passed",
+                                   detail="(3s; cases all)")
+    RC.VT.write_table(ev / "table", rows, sha=commit, job="cpuchk-t1")
+    return ev
 
 
 def _freezing(tmp_path, monkeypatch, summary_rcs, **run_kw):
@@ -429,9 +436,11 @@ def test_the_freeze_submits_the_release_run_once_then_reads_writes_and_gates_it(
         r.step_freeze_commit()
     assert sum("check" in c for c in calls) == 1                               # submitted once
     assert "frozen at %s" % COMMIT in r.step_freeze_commit() and r.commit == COMMIT
-    table = (RC.ROOT / "docs/tests/latest/release/verdicts.tsv").read_text()
-    assert table.startswith("# %s tier release sha %s run cpuchk-t1" % (RC.CT.VERDICT_FORMAT, COMMIT))
-    assert "native\ttl\tpassed\tthis run" in table and "verify\tcpu\tpassed" in table
+    table = (RC.ROOT / "docs/tests/latest/verdicts.tsv").read_text()
+    assert table.startswith("# %s sha %s tier release" % (RC.VT.FORMAT, COMMIT))
+    # a row proven at an earlier sha with the same key is carried with that sha (lane w26-evidence)
+    assert "native\tta\tpassed\tk-ta\t" + "b" * 40 in table and "verify\tcpu/core\tpassed" in table
+    assert "native\ttl\tpassed\tk-tl\t" + COMMIT in table
     # a later freeze of the same commit reads the record: nothing submitted, fetched or summarized again
     n = len(calls)
     r.state.pop("commit")
@@ -441,7 +450,7 @@ def test_the_freeze_submits_the_release_run_once_then_reads_writes_and_gates_it(
 
 @pytest.mark.parametrize("kw,named", [(dict(go="red"), "adapter go: failed"),
                                       (dict(tl_rc=1), "native tl: failed"),
-                                      (dict(commit="d" * 40), "no SUMMARY.md of cccccccccccc")])
+                                      (dict(commit="d" * 40), "no evidence table of cccccccccccc")])
 def test_the_freeze_refuses_a_red_or_foreign_release_run_by_name(tmp_path, monkeypatch, kw, named):
     r, _ = _freezing(tmp_path, monkeypatch, [1, 1], **kw)
     with pytest.raises(RC.Owed):
@@ -457,12 +466,12 @@ def test_the_admitted_columns_join_the_verdict_table_and_the_publish_gate_reads_
         r.step_freeze_commit()
     r.step_freeze_commit()
     reports = {c: put(r.rel / "reports" / ("%s.json" % c), evidence(c)) for c in RC.COLUMNS}
-    ok, problems = RC.CT.release_gate(RC.ROOT, COMMIT, tuple(RC.COLUMNS))
+    ok, problems = RC.VT.release_gate(RC.ROOT, COMMIT, tuple(RC.COLUMNS))
     assert not ok and sorted(p.split(":")[0] for p in problems) == ["verify cuda", "verify hip", "verify metal",
                                                                      "verify ptx"]
-    rc, _ = RC.CT.write_latest(RC.ROOT, RC.ROOT / "docs/tests/latest/release", column_reports=reports)
-    assert rc == 0 and RC.CT.release_gate(RC.ROOT, COMMIT, tuple(RC.COLUMNS)) == (True, [])
-    assert RC.CT.release_gate(RC.ROOT, "e" * 40, ("cpu",))[1][0].startswith("the release run record is of cccc")
+    rc, _ = RC.VT.add_columns(RC.ROOT, reports, COMMIT)
+    assert rc == 0 and RC.VT.release_gate(RC.ROOT, COMMIT, tuple(RC.COLUMNS)) == (True, [])
+    assert RC.VT.release_gate(RC.ROOT, "e" * 40, ("cpu",))[1][0].startswith("the evidence table is of cccc")
 
 
 def test_a_measurement_build_runs_build_linux_only():

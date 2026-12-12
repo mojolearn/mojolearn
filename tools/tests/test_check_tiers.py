@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
-"""tools/ops/check_tiers.py and the verdict reuse of tools/ops/native_testsuite_cache.py (lane w9-test-tiers,
-2026-12-12): what the affected tier selects from a diff, which verdicts it reuses, the library units it rebuilds, and
-the one fixed place in the repo the latest run of a tier is written to. No compiler, no box: a git tree in tmp."""
+"""tools/ops/check_tiers.py and the verdict keys of tools/ops/native_testsuite_cache.py (lane w9-test-tiers,
+2026-12-12; lane w26-evidence): what the affected tier selects from a diff, what a key holds (the generated sources by
+their inputs, the linked package, the library), the library units it rebuilds and the case scope. The evidence table
+itself: tools/tests/test_verdict_table.py. No compiler, no box: a git tree in tmp."""
 from __future__ import annotations
 
 import importlib.util
@@ -126,10 +127,53 @@ def test_a_template_selects_its_adapter_and_a_shared_input_selects_all_ten(tmp_p
     assert adapters == list(tiers.ADAPTERS)
 
 
-def test_the_check_machinery_selects_every_native_check(tmp_path):
+def test_the_check_runner_selects_every_native_check_and_the_rest_of_the_machinery_none(tmp_path):
+    # lane w26-evidence, item 6: the runner and the toolchain are in every check's key; a selection, cache or report
+    # file is in none, so it selects only the tool tests that name it (here none), never 880 of 880
     root = _tree(tmp_path / "r")
     native, _, _ = _select(root, tmp_path, {"tools/ops/native_testsuite.sh": "# edited\n"})
     assert native == ["ta", "tb", "tl"]
+    for rel in tiers.MACHINERY:
+        native, adapters, _ = _select(root, tmp_path, {rel: "# edited by the test\n"})
+        assert native == [] and adapters == [], rel
+
+
+def test_a_generated_source_is_keyed_by_its_inputs_and_the_linked_package_resolves(tmp_path):
+    # lane w26-evidence, item 6: the two import forms the walker could not follow (the first affected run: 880 of 880)
+    root = _tree(tmp_path / "r")
+    _change(root, {
+        "src/core/printable.mojo": "from core.unicode_printable_generated import RANGES\n",
+        "src/checks/native_tests/tg.mojo": HEAD + "from core.printable import RANGES\n",
+        "tools/tokenizer/gen_unicode_printable.py": "# the generator\n",
+        "src/tokenizer/impl/unicode_class.mojo": "# the pin\n",
+        "tests/native/helper.mojo": "def h() -> Int:\n    return 5\n",
+        "tests/native/tn.mojo": HEAD + "from mojo_api import api\nfrom native.helper import h\n"})
+    k0 = {n: f for n, f in cache.check_fields(root.resolve(), "cpu", ["tg", "tn"], FLAGS, "900", ENV, library="L")}
+    assert k0["tg"]["unresolved"] == [] and "tree" not in k0["tg"]          # no tree-hash fallback
+    assert "tokenizer/impl/unicode_class.mojo" in k0["tg"]["source"]       # the generator's pin is an input
+    assert "tools/tokenizer/gen_unicode_printable.py" in k0["tg"]["source"]
+    assert k0["tn"]["unresolved"] == [] and "tests/native/helper.mojo" in k0["tn"]["source"]
+    # the generated file written (as the testsuite's prepare does) changes no key: its inputs are the key
+    (root / "src/core/unicode_printable_generated.mojo").write_text("comptime RANGES = 1\n")
+    k1 = {n: cache.key_of(f) for n, f in cache.check_fields(root.resolve(), "cpu", ["tg"], FLAGS, "900", ENV)}
+    assert k1["tg"] == cache.key_of(k0["tg"])
+    (root / "src/core/unicode_printable_generated.mojo").unlink()   # gitignored in the repository: never committed
+    # its generator edited moves exactly the checks that import it, and the selection says why
+    native, _, _ = _select(root, tmp_path, {"tools/tokenizer/gen_unicode_printable.py": "# edited\n"})
+    assert native == ["tg"]
+    since, sha = _change(root, {"src/core/only_b.mojo": "def b() -> Int:\n    return 30\n"})
+    out = tmp_path / "sel2"
+    assert tiers.main(["--repo", str(root), "select", "--sha", sha, "--since", since, "--out", str(out)]) == 0
+    assert "tree-hash fallbacks: 0" in (out / "selection.txt").read_text()
+
+
+def test_every_gitignored_generated_source_has_its_inputs():
+    # a new generated .mojo under src/ that the walker cannot key by its inputs would fall back to the tree hash
+    ignored = [ln.strip().lstrip("/") for ln in (ROOT / ".gitignore").read_text().splitlines()
+               if ln.strip().startswith(("src/", "/src/")) and ln.strip().endswith(".mojo")]
+    assert ignored and set(ignored) <= set(cache.generated_inputs()), set(ignored) - set(cache.generated_inputs())
+    for rel, inputs in cache.generated_inputs().items():
+        assert all((ROOT / i).exists() for i in inputs), (rel, inputs)
 
 
 def test_a_data_file_selects_the_check_whose_literal_names_it_and_an_unnamed_one_selects_all(tmp_path):
@@ -182,8 +226,8 @@ def test_the_tool_tests_workflow_runs_the_selection(tmp_path):
 def test_release_and_a_box_without_a_record_select_everything(tmp_path):
     root = _tree(tmp_path / "r")
     sha = _git(root, "rev-parse", "HEAD")
-    for extra in (["--tier", "release"], []):
-        out = tmp_path / ("rel" if extra else "none")
+    for extra in (["--tier", "release"], ["--tier", "main"], []):
+        out = tmp_path / (extra[1] if extra else "none")
         assert tiers.main(["--repo", str(root), "select", "--sha", sha, "--out", str(out), *extra]) == 0
         assert (out / "native.txt").read_text().split() == ["ta", "tb", "tl"]
         assert (out / "adapters.txt").read_text().strip() == ",".join(tiers.ADAPTERS)
@@ -218,194 +262,18 @@ def test_a_verdict_key_moves_with_its_own_closure_and_data_only_and_a_linked_che
     assert other["ta"] != k2["ta"]  # the timeout is an input
 
 
-def _result(results: Path, name: str, rc: int) -> None:
-    results.mkdir(parents=True, exist_ok=True)
-    (results / f"{name}.txt").write_text(f"check: {name}\nrc: {rc}\nseconds: 3\ncases: 2\nfailed_cases: {int(rc != 0)}\n"
-                                         f"skipped: 0\n--- first error ---\n{'FAIL [ 0.1 ] test_x' if rc else ''}\n")
-
-
-def test_stored_verdicts_are_reused_pass_or_fail_with_the_sha_they_ran_at(tmp_path):
+def test_a_linked_check_is_keyed_with_the_library_and_moves_with_it(tmp_path):
+    # lane w26-evidence: the evidence table keys a linked check by its own closure AND the library key
     root = _tree(tmp_path / "r")
-    store = tmp_path / "ts-cache"
-    keys = _check_keys(root)
-    first = tmp_path / "run1/results"
-    _result(first, "ta", 0)
-    _result(first, "tb", 1)
-    _result(first, "tl", 0)
-    assert cache.store(keys, store, first, "a" * 40, tmp_path / "record") == 2
-    assert len(list((tmp_path / "record").rglob("*.json"))) == 2
-    # tb unchanged, ta's module edited: tb's failing verdict is reused, ta and the linked tl run
-    (root / "src/core/only_a.mojo").write_text("def a() -> Int:\n    return 20\n")
-    second = tmp_path / "run2/results"
-    reused, remaining = cache.reuse(_check_keys(root), store, ["ta", "tb", "tl"], second)
-    assert reused == ["tb"] and remaining == ["ta", "tl"]
-    r = ncr.parse_result(second / "tb.txt")
-    assert r["rc"] == 1 and r["reused"].startswith("a" * 40) and ncr.failed(r)
-    text, bad = ncr.summarize(ncr.read_results(second.parent), ["tb"])
-    assert "reused: 1" in text.splitlines()[2] and bad == 1 and "reused from " + "a" * 40 in text
-    # a reused result is never stored again as a fresh run
-    assert cache.store(_check_keys(root), store, second, "b" * 40, None) == 0
-    # a damaged entry is a miss, never a verdict
-    entry = next(store.rglob("*.json"))
-    entry.write_text("{")
-    assert cache.verdict_get(store, entry.stem) is None
+    one = {n: cache.key_of(f) for n, f in cache.check_fields(root.resolve(), "cpu", ["ta", "tl"], FLAGS, "900", ENV,
+                                                             library="L1")}
+    two = {n: cache.key_of(f) for n, f in cache.check_fields(root.resolve(), "cpu", ["ta", "tl"], FLAGS, "900", ENV,
+                                                             library="L2")}
+    assert sorted(one) == ["ta", "tl"] and one["tl"] != two["tl"] and one["ta"] == two["ta"]
 
 
-def test_verdicts_seed_a_new_box_from_fetched_records(tmp_path):
-    record = tmp_path / "record"
-    rec = cache.verdict_put(None, "c" * 64, "ta", "check: ta\nrc: 0\n", "d" * 40)
-    (record / "cc").mkdir(parents=True)
-    (record / "cc" / f"{'c' * 64}.json").write_text(json.dumps(rec))
-    assert cache.seed(tmp_path / "box", [record]) == 1
-    assert cache.verdict_get(tmp_path / "box", "c" * 64)["check"] == "ta"
-    assert cache.seed(tmp_path / "box", [record]) == 0
-
-
-# ---- the ledger and the one fixed place in the repo ----------------------------------------------------------------
-
-def test_the_ledger_names_the_sha_each_skipped_check_last_really_ran_at(tmp_path, capsys):
-    results = tmp_path / "native/results"
-    _result(results, "ta", 0)
-    (results / "tb.txt").write_text("check: tb\nreused: " + "e" * 40 + " t\nrc: 0\n--- first error ---\n")
-    ledger = tmp_path / "ran.tsv"
-    assert tiers.main(["ran", "--ledger", str(ledger), "--results", str(tmp_path / "native"), "--sha", "f" * 40]) == 0
-    assert [ln.split("\t")[0] for ln in ledger.read_text().splitlines()] == ["ta"]  # the reused one did not run
-    (tmp_path / "names.txt").write_text("ta\ntb\n")
-    capsys.readouterr()
-    assert tiers.main(["last", "--ledger", str(ledger), "--names", str(tmp_path / "names.txt")]) == 0
-    out = capsys.readouterr().out
-    assert "LAST ta: last really ran at ffffffffff" in out and "LAST tb: never really ran on this box" in out
-
-
-SHA = "abcdef0123" + "4" * 30
-
-
-def _run(path: Path, tier: str = "release", sha: str = SHA, ta_rc: int = 1, adapters=None, verify=True) -> Path:
-    """A fetched box run: SUMMARY.md, ta's result and log (a credential, a box path), a library, the adapters'
-    SUMMARY.md (every adapter green with every case unless ADAPTERS says otherwise) and the C runner's strict verify."""
-    _result(path / "native/results", "ta", ta_rc)
-    _result(path / "native/results", "tb", 0)
-    _result(path / "native/results", "tl", 0)
-    (path / "native/logs").mkdir(parents=True)
-    (path / "native/logs/ta.log").write_text(f"/root/cpu-checks/wt/{path.name}/src/core/a.mojo:3: error: x\n"
-                                             "R2_SECRET_ACCESS_KEY=abc\nthe tokenizer table is fine\n")
-    (path / "SUMMARY.md").write_text(f"# CPU box checks {sha[:10]} suite all tier {tier}\n\nchecks: 1\nresult: red\n\n"
-                                     f"- source {sha}; tools tree x; box y\n")
-    (path / "libs").mkdir()
-    (path / "libs/libmojolearn_core.so").write_bytes(b"\0ELF")
-    lines = (adapters or {}).copy()
-    rows = [f"- {a}: {lines.get(a, 'green (3s; cases all)')}" for a in tiers.ADAPTERS]
-    (path / "adapters/logs").mkdir(parents=True)
-    (path / "adapters/SUMMARY.md").write_text("# adapter tests\n\nadapters: 10 green: 10 red: 0 skipped: 0\n\n"
-                                              + "\n".join(rows) + "\n")
-    if verify:
-        (path / "adapters/logs/c.log").write_text("capi_smoke: verify 9 lanes: 9 matched, 0 differ, 0 owed, 0 refused, "
-                                                  "0 not on this column\n")
-    return path
-
-
-def test_latest_writes_the_release_run_whole_drops_credentials_and_box_paths_and_refuses_a_huge_file(tmp_path,
-                                                                                                    monkeypatch):
-    repo = tmp_path / "repo"
-    run = _run(tmp_path / "nvc-cpuchk-1")
-    stale = repo / "docs/tests/latest/affected/old-file.txt"   # an older layout's affected copy: gone with the rewrite
-    stale.parent.mkdir(parents=True)
-    stale.write_text("from an older run\n")
-    args = ["--repo", str(repo), "latest", "--run", str(run)]
-    assert tiers.main(args) == 0
-    dest = repo / "docs/tests/latest/release"
-    log = (dest / "native/logs/ta.log").read_text()
-    assert "src/core/a.mojo:3: error: x" in log and "/root/cpu-checks" not in log
-    assert "R2_SECRET" not in log and "tokenizer table" in log
-    assert not stale.exists() and not (dest / "libs").exists()
-    table = (dest / "verdicts.tsv").read_text().splitlines()
-    assert table[0] == f"# {tiers.VERDICT_FORMAT} tier release sha {SHA} run nvc-cpuchk-1"
-    assert table[1] == "kind\tname\tverdict\tran_at\tdetail"
-    assert "native\tta\tfailed\tthis run\tFAIL [ 0.1 ] test_x" in table
-    assert "adapter\tgo\tpassed\tthis run\t(3s; cases all)" in table
-    assert "verify\tcpu\tpassed\tthis run\t9 lanes: 9 matched, 0 differ, 0 owed, 0 refused" in table
-    readme = (repo / "docs/tests/latest/README.md").read_text()
-    assert SHA in readme and f"tools/cpu_central.sh check {SHA} release" in readme and "ta" in readme
-    snapshot = {p: p.read_bytes() for p in dest.rglob("*") if p.is_file()}
-    assert tiers.main(args) == 0  # idempotent: the same run gives the same bytes
-    assert {p: p.read_bytes() for p in dest.rglob("*") if p.is_file()} == snapshot
-    monkeypatch.setattr(tiers, "LATEST_MAX_BYTES", 10)
-    assert tiers.main(args) == 1  # a file over the limit: refused in words, nothing written
-    assert {p: p.read_bytes() for p in dest.rglob("*") if p.is_file()} == snapshot
-
-
-def test_an_affected_run_is_never_written_into_the_repository(tmp_path, capsys):
-    repo = tmp_path / "repo"
-    run = _run(tmp_path / "nvc-cpuchk-2", tier="affected")
-    assert tiers.main(["--repo", str(repo), "latest", "--run", str(run)]) == 1
-    assert "only the release run is written" in capsys.readouterr().out
-    assert not (repo / "docs/tests").exists()
-
-
-# ---- THE RELEASE GATE --------------------------------------------------------------------------------------------
-
-def _gate_repo(tmp_path: Path, **run_kw) -> Path:
-    """A checkout with ta (core-compiled) and tl (a linked suite of tests/native), and the release run written."""
-    repo = _tree(tmp_path / "repo")
-    assert tiers.write_latest(repo, _run(tmp_path / "nvc-cpuchk-3", **run_kw))[0] == 0
-    return repo
-
-
-def test_the_gate_passes_only_the_exact_sha_with_every_check_adapter_case_and_column(tmp_path):
-    repo = _gate_repo(tmp_path, ta_rc=0)
-    assert tiers.release_gate(repo, SHA, ("cpu",)) == (True, [])
-    ok, problems = tiers.release_gate(repo, "f" * 40, ("cpu",))
-    assert not ok and problems[0].startswith("the release run record is of abcdef012344, not ffffffffffff")
-    ok, problems = tiers.release_gate(repo, SHA, ("cpu", "cuda"))
-    assert problems == ["verify cuda: no verdict in the release run"]
-    assert tiers.main(["--repo", str(repo), "gate", "--sha", SHA]) == 0
-    assert tiers.main(["--repo", str(repo), "gate", "--sha", SHA, "--columns", "cpu,hip"]) == 1
-
-
-def test_the_gate_names_a_failed_check_a_scoped_or_red_adapter_and_a_missing_linked_suite(tmp_path):
-    repo = _gate_repo(tmp_path, adapters={"go": "green (3s; cases 12 of 90 records: forms X)",
-                                          "rust": "red (rc 1, 4s; cases all): FAILED: x"})
-    (repo / "tests/native/tm.mojo").write_text(HEAD + "from mojo_api import api\n")   # a suite the run never ran
-    ok, problems = tiers.release_gate(repo, SHA, ("cpu",))
-    assert not ok
-    assert any(p.startswith("native ta: failed (FAIL") for p in problems)
-    assert "native tm: no verdict in the release run" in problems
-    assert any(p.startswith("adapter go: passed without every conformance case replayed") for p in problems)
-    assert any(p.startswith("adapter rust: failed") for p in problems)
-
-
-def test_the_gate_refuses_without_a_record_or_without_the_strict_verify(tmp_path):
-    repo = _tree(tmp_path / "bare")
-    ok, problems = tiers.release_gate(repo, SHA)
-    assert not ok and problems[0].startswith("no release run record") and "check " + SHA + " release" in problems[0]
-    repo = _gate_repo(tmp_path, ta_rc=0, verify=False)
-    assert tiers.release_gate(repo, SHA, ("cpu",))[1] == ["verify cpu: no verdict in the release run"]
-
-
-def test_a_reused_native_verdict_is_not_a_pass(tmp_path):
-    # (the NOT RUN native row, `not_run:`, went with .github/workflows/native-checks.yml, its only writer; lane w13-ci)
-    repo = _tree(tmp_path / "repo")
-    run = _run(tmp_path / "nvc-cpuchk-4", ta_rc=0)
-    (run / "native/results/ta.txt").write_text("check: ta\nreused: " + "e" * 40 + " t\nrc: 0\n--- first error ---\n")
-    assert tiers.write_latest(repo, run)[0] == 0
-    problems = tiers.release_gate(repo, SHA, ("cpu",))[1]
-    assert problems == ["native ta: reused (" + "e" * 40 + ")"]
-
-
-def test_device_column_reports_join_the_table_and_a_bad_column_fails(tmp_path):
-    repo = _gate_repo(tmp_path, ta_rc=0)
-    good = {"format": "x", "exit": 0, "cells": [{"outcome": "MATCHED"}, {"outcome": "NOT_ON_COLUMN"}]}
-    bad = {"format": "x", "exit": 1, "cells": [{"outcome": "MATCHED"}, {"outcome": "DIFFERS"}]}
-    reports = {}
-    for column, doc in (("metal", good), ("cuda", good), ("ptx", good), ("hip", bad), ("cpu", bad)):
-        reports[column] = tmp_path / f"{column}.json"
-        reports[column].write_text(json.dumps(doc))
-    # the repository copy itself is the run (the release tool's admit when it holds no fetched run)
-    assert tiers.write_latest(repo, repo / "docs/tests/latest/release", column_reports=reports)[0] == 0
-    ok, problems = tiers.release_gate(repo, SHA, tiers.DEVICE_COLUMNS)
-    # the run's own CPU row is kept (a report never replaces it); hip's DIFFERS fails it
-    assert problems == ["verify hip: failed (2 lanes, exit 1; outcomes DIFFERS)"]
-    assert (repo / "docs/tests/latest/release/native/logs/ta.log").is_file()   # the logs survived the rewrite
+# (the stored-verdict tests of native_testsuite_cache's NC_TS_CACHE store, the ledger, `latest` and `gate` moved with
+# the store to THE EVIDENCE TABLE: tools/tests/test_verdict_table.py, lane w26-evidence)
 
 
 # ---- THE CASE SCOPE ----------------------------------------------------------------------------------------------

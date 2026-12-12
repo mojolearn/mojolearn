@@ -2739,10 +2739,34 @@ static SEXP ml_result_list_formed(int64_t result, int how) {
 static SEXP ml_result_list_of(int64_t result, int how, const int64_t *form, const ml_dir *d) {
     int64_t *all = (int64_t *)ml_alloc(d->count > 0 ? d->count : 1, sizeof(int64_t));
     int64_t kept = 0;
+    /* (wave 27, box job cpc1-0097, trim_propensity's band read NA NA: a TUPLE OUTPUT OF SCALARS is ONE field of its own
+     * name, "band" (two float64 values), whose "@nesting" path is "band" (a leaf: its elements are the items). The
+     * dotted-only list dropped that field, so R/model.R `.ml_nesting` met the path with no field and made two empty
+     * items, which replaced the output. A field that is itself a nesting path is kept too: its paths read once, only
+     * for a nested RESULT.) */
+    SEXP paths = R_NilValue;
+    int n_paths_protect = 0;
+    if ((how & ML_LIST_DOTTED) && form[2] != 0) {
+        int64_t pat = ml_dir_find(d, "@nesting");
+        if (pat >= 0) {
+            paths = PROTECT(ml_result_field_at(result, d, pat, 0));
+            n_paths_protect = 1;
+        }
+    }
     for (int64_t k = 0; k < d->count; k++) {
-        if ((how & ML_LIST_DOTTED) && strchr(ml_dir_name(d, k), '.') == NULL) continue;
+        const char *name = ml_dir_name(d, k);
+        if ((how & ML_LIST_DOTTED) && strchr(name, '.') == NULL) {
+            int is_path = 0;
+            if (TYPEOF(paths) == STRSXP) {
+                for (R_xlen_t p = 0; p < XLENGTH(paths) && !is_path; p++) {  /* (the RESULT's few nesting paths) */
+                    is_path = !strcmp(CHAR(STRING_ELT(paths, p)), name);
+                }
+            }
+            if (!is_path) continue;
+        }
         all[kept++] = k;
     }
+    if (n_paths_protect) UNPROTECT(1);
     SEXP out = PROTECT(Rf_allocVector(VECSXP, (R_xlen_t)kept));
     SEXP names = PROTECT(Rf_allocVector(STRSXP, (R_xlen_t)kept));
     if (form[0] == MOJOLEARN_RESULT_FORM_SHARED_TABLE && kept > 0) {

@@ -38,7 +38,7 @@ EXPECTED VALUES ARE DERIVED INDEPENDENTLY, never read from the class under test:
       case 6  Pipeline([("sel", SelectKBest(k=2)), ("clf", LogisticRegression())]) on labels: SelectKBest reads y as
               numbers (the labels' values), predict_proba equals the steps by hand.
       case 7  TransformedTargetRegressor(LinearRegression, KBinsDiscretizer(n_bins=2, encode='ordinal')) leaves the
-              check_inverse warning (notice 26); check_inverse=False leaves none.
+              check_inverse warning (notice 27); check_inverse=False leaves none.
       case 8  a search inside a Pipeline (GridSearchCV(Ridge, {"alpha": [0.5]}) as the final step) and a Pipeline inside
               VotingRegressor (one member) answer as the steps by hand (Ridge(alpha=0.5) / LinearRegression after
               StandardScaler).
@@ -55,6 +55,7 @@ from checks.native_tests.parity_b_common import (
     pb_fit_labels, pb_save, pb_load, pb_state_save, pb_state_load, pb_clone,
 )
 from ensemble.ensemble_member import meta_state_notices_read
+from core.member_notices import MEMBER_NOTICE_TTR_INVERSE
 from core.host_parallel import host_parallelize
 from core.member_schema_types import (
     SchemaValue, SchemaNested, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_HANDLE_PASSTHROUGH,
@@ -554,7 +555,7 @@ def _case_numbers_step() raises -> Bool:
 def _case_check_inverse() raises -> Bool:
     """TransformedTargetRegressor(LinearRegression(), transformer=KBinsDiscretizer(n_bins=2, encode='ordinal')): its
     inverse_transform gives the bin centres, not the targets, so the fit leaves scikit-learn's check_inverse warning
-    (notice code 26); with check_inverse=False it leaves none."""
+    (notice code 27, MEMBER_NOTICE_TTR_INVERSE); with check_inverse=False it leaves none."""
     var x = _x()
     var y = _plane(x)
     var ok = True
@@ -579,7 +580,7 @@ def _case_check_inverse() raises -> Bool:
             for i in range(len(words)):  # small-loop(the fit's notice lists)
                 var t = 0
                 while t + 3 <= len(words[i]):  # small-loop(one list's triples)
-                    warned = warned or Int(words[i][t]) == 26
+                    warned = warned or Int(words[i][t]) == MEMBER_NOTICE_TTR_INVERSE
                     t += 3
             ok = ok and (warned == (flag == 0))
         finally:

@@ -358,11 +358,14 @@ OUTPUT_KEYS = {"name", "kind", "dtype", "shape", "pack", "result", "capacity", "
                # RESULT's "@present" when the entry's RESULT holds no such field (FunctionOutputSpec.entry_may_omit);
                # any other output the RESULT lacks is a core omission the adapters refuse, never read as absent
                "entry_omits",
-               # lane w7-core: true on an entry output of an entry_result function that the ENTRY may answer as a
-               # MAPPING keyed by the data, its fields "<output>.<key>[.<...>]" in the dotted grammar
-               # (core/result_store.mojo; keys written as core/result_keys.mojo's segments): classification_report's
-               # output_dict dict. Read nested by every adapter (manifest "core_nested"); found present by its prefix
-               "mapping",
+               # lane w7-core, generalized by lane w27-core (was "mapping": the one form of a nested entry output): true
+               # on an entry output of an entry_result function that the ENTRY may answer NESTED in the dotted grammar
+               # (core/result_store.mojo), its fields "<output>.<key>[.<...>]" and its forms in "@nesting": a MAPPING
+               # keyed by the data (keys written as core/result_keys.mojo's segments; classification_report's
+               # output_dict dict) or a LIST of per-item values ("<output>.<i>"; cross_val_predict's per-output
+               # predict_proba arrays of a multi-output classifier). Read nested by every adapter (manifest
+               # "core_nested"); found present by its prefix
+               "entry_nested",
                # lane owed-py (manifest only): true: Python's answer leaves this output out (solve's singular: numpy's
                # solve returns x; the singular matrix is the call's RuntimeWarning, its RESULT notice)
                "python_hidden"} | STATE_OUTPUT_KEYS
@@ -384,7 +387,7 @@ def nested_container(o):
     return bool((o.get("container") in OUTPUT_CONTAINER_FORMS and "split_by" not in o)
                 or (o.get("python_nested") == "tuple" and isinstance(o.get("split_by"), str))
                 or o.get("python_fields")
-                or o.get("mapping") is True)  # lane w7-core: the entry's own mapping keyed by the data
+                or o.get("entry_nested") is True)  # lane w7-core / w27-core: the entry's own mapping or list
 #: the notice categories (capi mojolearn_estimator_notice / mojolearn_result_notice: 1 UserWarning, 2 RuntimeWarning,
 #: 3 UndefinedMetricWarning)
 NOTICE_CATEGORIES = {"user": 1, "runtime": 2, "undefined_metric": 3}
@@ -1384,11 +1387,12 @@ def check_output(gen, f, o, w, req, outs):
         # lane owed-py: the presence of a field of the entry's own RESULT (FunctionOutputSpec.entry_may_omit)
         gen.problem(w, "entry_omits takes true, on a plain entry output of an entry_result function (a field the entry "
                        "writes for some calls only)")
-    if "mapping" in o and (o["mapping"] is not True or entry is not True or f.get("entry_result") is not True
-                           or o.get("list") or o.get("sparse") or "per_item" in o or "container" in o):
-        # lane w7-core: the entry writes the mapping's fields into its own RESULT
-        gen.problem(w, "mapping takes true, on a plain entry output of an entry_result function (a mapping keyed by "
-                       "the data, written nested by the entry)")
+    if "entry_nested" in o and (o["entry_nested"] is not True or entry is not True
+                                or f.get("entry_result") is not True or o.get("list") or o.get("sparse")
+                                or "per_item" in o or "container" in o):
+        # lane w7-core / w27-core: the entry writes the nested value's fields (and its "@nesting") into its own RESULT
+        gen.problem(w, "entry_nested takes true, on a plain entry output of an entry_result function (a mapping keyed "
+                       "by the data or a list of per-item values, written nested by the entry)")
     for key in ("list", "sparse", "positions"):
         if key in o and o[key] is not True:
             gen.problem(w, "%s takes true" % key)

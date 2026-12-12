@@ -1374,7 +1374,7 @@ pub const MOJOLEARN_VERIFY_OUTCOME_UNSTABLE: i64 = 5;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 439;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 821781521610504778;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 170820039308954932;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -1429,8 +1429,10 @@ pub const MOJOLEARN_NOTICE_RADIUS_NAN: i64 = 23;
 pub const MOJOLEARN_NOTICE_NUMERIC_SPEED: i64 = 24;
 /// `#define MOJOLEARN_NOTICE_RADIUS_OUTLIER` of the header.
 pub const MOJOLEARN_NOTICE_RADIUS_OUTLIER: i64 = 25;
+/// `#define MOJOLEARN_NOTICE_HOST_STEP` of the header.
+pub const MOJOLEARN_NOTICE_HOST_STEP: i64 = 26;
 /// `#define MOJOLEARN_NOTICE_TTR_INVERSE` of the header.
-pub const MOJOLEARN_NOTICE_TTR_INVERSE: i64 = 26;
+pub const MOJOLEARN_NOTICE_TTR_INVERSE: i64 = 27;
 /// `#define MOJOLEARN_NOTICE_CATEGORY_USER` of the header.
 pub const MOJOLEARN_NOTICE_CATEGORY_USER: i64 = 1;
 /// `#define MOJOLEARN_NOTICE_CATEGORY_RUNTIME` of the header.

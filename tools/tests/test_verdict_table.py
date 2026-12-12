@@ -1,0 +1,374 @@
+# SPDX-License-Identifier: Apache-2.0
+"""tools/ops/verdict_table.py, THE EVIDENCE TABLE (lane w26-evidence, 2026-12-12): the keys of every row, the plan that
+carries what did not change and runs the rest, the update that records only what really ran, the repository copy written
+only all green for one sha, the release gate over it, and tools/cpu_central.sh check <sha> main. No compiler, no box:
+a git tree in tmp and fetched-run directories built here."""
+from __future__ import annotations
+
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tools" / "ops")]
+
+
+def _load(name: str, rel: str):
+    spec = importlib.util.spec_from_file_location(name, ROOT / rel)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+ncr = _load("native_checks_report", "tools/ops/native_checks_report.py")
+VT = _load("verdict_table", "tools/ops/verdict_table.py")
+CT = VT.CT
+
+SHA = "abcdef0123" + "4" * 30
+OLD = "0" * 40
+HEAD = "# SPDX-License-Identifier: Apache-2.0\n# native-check: cpu\n"
+FLAGS = ["-j", "1", "-D", "MOJOLEARN_NUMERIC_IDENTICAL=1"]
+ENV = {"PATH": os.environ.get("PATH", "")}
+UNITS = {"cluster": "u-cluster", "linear": "u-linear"}
+
+
+def _git(root: Path, *args: str) -> str:
+    return subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True, text=True,
+                          env=dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t",
+                                   GIT_COMMITTER_EMAIL="t@t")).stdout.strip()
+
+
+def _tree(root: Path, extra: dict | None = None) -> str:
+    """Checks ta (core-compiled) and tl (linked), adapter files, a compiler stub; committed. The sha."""
+    files = {"src/checks/__init__.mojo": "", "src/checks/native_tests/__init__.mojo": "", "src/core/__init__.mojo": "",
+             "src/core/a.mojo": "def a() -> Int:\n    return 1\n", "src/mojo_api/__init__.mojo": "def api() -> Int:\n    return 2\n",
+             "src/checks/native_tests/ta.mojo": HEAD + "from core.a import a\n",
+             "tests/native/tl.mojo": HEAD + "from mojo_api import api\n",
+             "go/mojolearn/x.go": "package mojolearn\n", "julia/src/x.jl": "# julia\n",
+             "src/capi/tests/smoke.c": "/* the C runner */\n", "src/capi/mojolearn_api.json": "{}\n",
+             "tools/ops/adapter_templates/go_template.py": "# go\n",
+             "tools/ops/adapter_templates/julia_template.py": "# julia\n",
+             "tools/ops/capi_units.json": json.dumps({"units": [{"unit": u} for u in sorted(UNITS)]})}
+    files.update(extra or {})
+    for rel, text in files.items():
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_text(text)
+    mojo = root / ".pixi/envs/default/bin/mojo"
+    mojo.parent.mkdir(parents=True, exist_ok=True)
+    mojo.write_text("#!/bin/sh\necho 'Mojo 1.2.0 (test)'\n")
+    mojo.chmod(0o755)
+    (root / ".gitignore").write_text(".pixi/\n")
+    if not (root / ".git").exists():
+        _git(root, "init", "-q")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-q", "-m", "tree")
+    return _git(root, "rev-parse", "HEAD")
+
+
+def _keys(root: Path, sha: str, units=UNITS) -> list:
+    return VT.compute_keys(root.resolve(), sha, ["ta", "tl"], FLAGS, "900", CT.ADAPTERS, dict(units), ENV)
+
+
+# ---- 1. the keys: what decides each row's answer ---------------------------------------------------------------------
+
+def test_every_row_has_a_key_that_moves_only_with_its_own_inputs(tmp_path):
+    root = tmp_path / "r"
+    s1 = _tree(root)
+    k1 = {(k, n): key for k, n, key, _ in _keys(root, s1)}
+    assert set(k1) == ({("native", "ta"), ("native", "tl"), ("verify", "cpu/cluster"), ("verify", "cpu/linear")}
+                       | {("adapter", a) for a in CT.ADAPTERS})
+    assert VT.NO_KEY not in k1.values()   # the linked check tl is keyed (with the library key)
+    # an adapter file moves that adapter only; its template too; another adapter's template never (edits accumulate)
+    edits = {"go/mojolearn/x.go": "package mojolearn // edited\n"}
+    s2 = _tree(root, edits)
+    k2 = {(k, n): key for k, n, key, _ in _keys(root, s2)}
+    assert [r for r in k1 if k1[r] != k2[r]] == [("adapter", "go")]
+    edits["tools/ops/adapter_templates/julia_template.py"] = "# julia edited\n"
+    s3 = _tree(root, edits)
+    k3 = {(k, n): key for k, n, key, _ in _keys(root, s3)}
+    assert [r for r in k2 if k2[r] != k3[r]] == [("adapter", "julia")]
+    # a shared adapter input moves every adapter and nothing native
+    edits["src/capi/mojolearn_api.json"] = '{"x": 1}\n'
+    s4 = _tree(root, edits)
+    k4 = {(k, n): key for k, n, key, _ in _keys(root, s4)}
+    assert sorted(n for (k, n) in k3 if k3[(k, n)] != k4[(k, n)]) == sorted(CT.ADAPTERS)
+    assert k3[("native", "ta")] == k4[("native", "ta")] and k3[("native", "tl")] == k4[("native", "tl")]
+    # one unit's key moves its verify row, the linked check and every adapter (the library key), never ta
+    k5 = {(k, n): key for k, n, key, _ in _keys(root, s4, dict(UNITS, cluster="u-cluster-2"))}
+    moved = {r for r in k4 if k4[r] != k5[r]}
+    assert ("verify", "cpu/cluster") in moved and ("verify", "cpu/linear") not in moved
+    assert ("native", "tl") in moved and ("native", "ta") not in moved and ("adapter", "go") in moved
+    # the C runner's files move every verify row
+    edits["src/capi/tests/smoke.c"] = "/* edited */\n"
+    s6 = _tree(root, edits)
+    k6 = {(k, n): key for k, n, key, _ in _keys(root, s6)}
+    assert {n for (k, n) in k4 if k == "verify" and k4[(k, n)] != k6[(k, n)]} == {"cpu/cluster", "cpu/linear"}
+
+
+def test_a_key_that_cannot_be_computed_is_named_never_dropped(tmp_path):
+    root = tmp_path / "r"
+    sha = _tree(root)
+    rows = VT.compute_keys(root.resolve(), sha, ["ta", "nosuch"], FLAGS, "900", ("c",), dict(UNITS),
+                           {"PATH": "", "MOJOLEARN_SABOTAGE": "1"})   # a fault in the environment: no native key
+    assert [(k, n, key) for k, n, key, _ in rows if k == "native"] == [("native", "ta", "-"), ("native", "nosuch", "-")]
+
+
+# ---- 3. the plan: carried or really run ------------------------------------------------------------------------------
+
+def _row(kind, name, key, verdict="passed", sha=OLD, seconds="10", detail="", log=""):
+    return dict(kind=kind, name=name, verdict=verdict, key=key, ran_sha=sha, ran_date="2026-12-01", job="cpuchk-old",
+                seconds=seconds, log=log, detail=detail)
+
+
+def _write_keys(path: Path, keys: dict, sha=SHA, tier="main", notes=None):
+    VT.write_keys(path, sha, tier, [(k, n, key, (notes or {}).get((k, n), "")) for (k, n), key in sorted(keys.items())])
+
+
+def _keyset():
+    keys = {("native", "ta"): "K-ta", ("native", "tb"): "K-tb", ("native", "tl"): "K-tl",
+            ("verify", "cpu/cluster"): "K-vc", ("verify", "cpu/linear"): "K-vl"}
+    keys.update({("adapter", a): "K-" + a for a in CT.ADAPTERS})
+    return keys
+
+
+def _table(tmp_path: Path) -> Path:
+    """A box table holding ta (passed, same key), tb (failed, same key), tl (stale key), every adapter but go at its
+    key (go missing), verify cluster at its key, linear stale."""
+    table = tmp_path / "table"
+    rows = {("native", "ta"): _row("native", "ta", "K-ta", log="logs/native/ta.log"),
+            ("native", "tb"): _row("native", "tb", "K-tb", "failed", detail="FAIL [ 0.1 ] test_x",
+                                   log="logs/native/tb.log"),
+            ("native", "tl"): _row("native", "tl", "K-old", log="logs/native/tl.log"),
+            ("verify", "cpu/cluster"): _row("verify", "cpu/cluster", "K-vc"),
+            ("verify", "cpu/linear"): _row("verify", "cpu/linear", "K-old")}
+    rows.update({("adapter", a): _row("adapter", a, "K-" + a, detail="(3s; cases all)", seconds="300")
+                 for a in CT.ADAPTERS if a != "go"})
+    VT.write_table(table, rows, sha=OLD, job="cpuchk-old")
+    for n, rc in (("ta", 0), ("tb", 1), ("tl", 0)):
+        (table / "logs/native").mkdir(parents=True, exist_ok=True)
+        (table / f"logs/native/{n}.txt").write_text(f"check: {n}\nrc: {rc}\nseconds: 10\n--- first error ---\n"
+                                                    f"{'FAIL [ 0.1 ] test_x' if rc else ''}\n")
+        (table / f"logs/native/{n}.log").write_text(f"log of {n}\n")
+    return table
+
+
+def test_the_plan_carries_unchanged_keys_and_runs_only_stale_or_missing_rows(tmp_path, capsys):
+    table = _table(tmp_path)
+    keys = tmp_path / "keys.tsv"
+    _write_keys(keys, _keyset(), notes={("native", "tb"): "tree-hash fallback: core/x.mojo: import gone.module"})
+    (tmp_path / "planned.txt").write_text("ta\ntb\ntl\n")
+    out, results = tmp_path / "ev", tmp_path / "native/results"
+    assert VT.main(["plan", "--keys", str(keys), "--table", str(table), "--out", str(out), "--native",
+                    str(tmp_path / "planned.txt"), "--adapters", "all", "--units", "all", "--results", str(results),
+                    "--cores", "4"]) == 0
+    printed = capsys.readouterr().out
+    assert (out / "run-native.txt").read_text() == "tl\n"               # tl's key moved; ta and tb carried
+    # go is missing and verify linear stale: the C runner runs for the unit (its log is the verify's)
+    assert (out / "run-adapters.txt").read_text().strip() == "c,go"
+    assert (out / "run-units.txt").read_text().strip() == "linear"
+    assert (out / "run-forms.txt").read_text().strip() == "go"
+    assert ("EVIDENCE PLAN: 4 rows really run (2 stale, 1 missing, 1 for the verify lanes), 11 carried (1 of them "
+            "failed, unchanged)") in printed
+    assert "estimated wall time about" in printed and "EVIDENCE tree-hash fallbacks: 1 (native tb: core/x.mojo" in printed
+    # a carried check's result is its stored run's, marked reused with that sha: a failure stays a failure
+    r = ncr.parse_result(results / "tb.txt")
+    assert r["rc"] == 1 and r["reused"].startswith(OLD) and ncr.failed(r)
+    assert "native tb: failed at 0000000000" in (out / "carried-red.txt").read_text()
+    # --all (check <sha> release --all) carries nothing
+    assert VT.main(["plan", "--keys", str(keys), "--table", str(table), "--out", str(tmp_path / "all"), "--native",
+                    str(tmp_path / "planned.txt"), "--units", "all", "--all"]) == 0
+    assert (tmp_path / "all/run-native.txt").read_text() == "ta\ntb\ntl\n"
+    assert (tmp_path / "all/run-adapters.txt").read_text().strip() == ",".join(CT.ADAPTERS)
+
+
+def test_the_affected_tier_plans_only_what_it_selected(tmp_path):
+    table = _table(tmp_path)
+    keys = tmp_path / "keys.tsv"
+    _write_keys(keys, _keyset())
+    (tmp_path / "sel.txt").write_text("ta\n")
+    out = tmp_path / "ev"
+    assert VT.main(["plan", "--keys", str(keys), "--table", str(table), "--out", str(out), "--native",
+                    str(tmp_path / "sel.txt"), "--adapters", ""]) == 0
+    assert (out / "run-native.txt").read_text() == "" and (out / "run-adapters.txt").read_text().strip() == ""
+    assert (out / "run-units.txt").read_text().strip() == "none"   # the affected tier keeps its changed units
+
+
+# ---- 1. the update: only what really ran -----------------------------------------------------------------------------
+
+def _run(path: Path, adapters: dict, native: dict, c_verify: str | None) -> Path:
+    for name, rc in native.items():
+        (path / "native/results").mkdir(parents=True, exist_ok=True)
+        (path / f"native/results/{name}.txt").write_text(f"check: {name}\nrc: {rc}\nseconds: 7\n--- first error ---\n"
+                                                         f"{'FAIL [ 0.1 ] test_y' if rc else ''}\n")
+        (path / "native/logs").mkdir(parents=True, exist_ok=True)
+        (path / f"native/logs/{name}.log").write_text(f"/root/cpu-checks/wt/{path.name}/src/core/a.mojo:3: x\n"
+                                                      "R2_SECRET_ACCESS_KEY=abc\nthe tokenizer table is fine\n")
+    (path / "adapters/logs").mkdir(parents=True, exist_ok=True)
+    (path / "adapters/SUMMARY.md").write_text("# adapter tests\n\nadapters: n\n\n"
+                                              + "".join(f"- {a}: {line}\n" for a, line in adapters.items()))
+    for a in adapters:
+        (path / f"adapters/logs/{a}.log").write_text(f"log of {a}\n" + ((c_verify or "") if a == "c" else ""))
+    return path
+
+
+def test_an_update_records_only_the_rows_really_run_and_keeps_every_other(tmp_path):
+    table = _table(tmp_path)
+    keys = _keyset()
+    run = _run(tmp_path / "cpuchk-new", {"c": "green (40s; cases all)", "go": "green (20s; cases 5 of 90 records: x)",
+                                         "julia": "red (rc 1, 9s; cases 4 of 90 records: y): FAILED: z"},
+               {"tl": 0}, "capi_smoke: verify 4 lanes: 4 matched, 0 differ, 0 owed, 0 refused, 0 not on this column\n")
+    (run / "native/results/ta.txt").write_text("check: ta\nreused: " + OLD + " 2026-12-01\nrc: 0\n--- first error ---\n")
+    n, total = VT.update(table, keys, run, SHA, "cpuchk-new", "linear")
+    _, rows = VT.read_table(table)
+    assert n == 4   # tl, adapter c (every case), julia's failure (any scope), verify linear
+    assert rows[("native", "tl")]["ran_sha"] == SHA and rows[("native", "tl")]["key"] == "K-tl"
+    assert rows[("native", "ta")]["ran_sha"] == OLD                    # carried (reused): untouched
+    assert rows[("adapter", "c")]["verdict"] == "passed" and rows[("adapter", "c")]["seconds"] == "40"
+    assert ("adapter", "go") not in rows                               # a scoped green replay is not the suite
+    assert rows[("adapter", "julia")]["verdict"] == "failed" and rows[("adapter", "julia")]["ran_sha"] == SHA
+    assert rows[("verify", "cpu/linear")]["verdict"] == "passed" and rows[("verify", "cpu/linear")]["key"] == "K-vl"
+    assert rows[("verify", "cpu/cluster")]["ran_sha"] == OLD           # not in this run's units
+    assert (table / rows[("native", "tl")]["log"]).read_text().startswith("/root/cpu-checks")   # raw on the box
+    assert (table / "logs/native/tl.txt").is_file() and (table / "logs/native/ta.txt").is_file()
+    # an owed lane is RECORD OWED (a round never reds on it), a differing lane a failure
+    run2 = _run(tmp_path / "cpuchk-n2", {"c": "green (40s; cases all)"}, {},
+                "capi_smoke: verify 4 lanes: 3 matched, 0 differ, 1 owed, 0 refused, 0 not on this column\n")
+    VT.update(table, keys, run2, SHA, "cpuchk-n2", "all")
+    _, rows = VT.read_table(table)
+    assert rows[("verify", "cpu/cluster")]["verdict"] == "owed" and rows[("verify", "cpu/linear")]["verdict"] == "owed"
+    # the old C log no row names any more is gone: overwritten in place, no pile-up
+    assert not (table / "logs/verify/cpu.cpuchk-new.log").exists() and (table / "logs/verify/cpu.cpuchk-n2.log").is_file()
+
+
+def test_last_names_the_sha_each_check_not_run_last_really_ran_at(tmp_path, capsys):
+    table = _table(tmp_path)
+    (tmp_path / "names.txt").write_text("ta\nzz\n")
+    assert VT.main(["last", "--table", str(table), "--names", str(tmp_path / "names.txt")]) == 0
+    out = capsys.readouterr().out
+    assert "LAST ta: last really ran at 0000000000 (2026-12-01, passed)" in out and "LAST zz: no recorded run" in out
+
+
+# ---- 2. the repository copy: all green for one sha, or nothing ------------------------------------------------------
+
+def _job(tmp_path: Path, tier="main", rows=None, keys=None, name="job") -> Path:
+    """A fetched job: res/verdict-table/{keys.tsv, table/} as the box leaves it."""
+    ev = tmp_path / name / "res" / "verdict-table"
+    keys = keys if keys is not None else _keyset()
+    _write_keys(ev / "keys.tsv", keys, tier=tier)
+    rows = rows if rows is not None else {r: _row(r[0], r[1], key, detail="(3s; cases all)" if r[0] == "adapter" else "",
+                                                  log=f"logs/native/{r[1]}.log" if r[0] == "native" else "")
+                                          for r, key in keys.items()}
+    VT.write_table(ev / "table", rows, sha=SHA, job="cpuchk-x")
+    for (k, n), row in rows.items():
+        if k == "native":
+            (ev / "table/logs/native").mkdir(parents=True, exist_ok=True)
+            (ev / f"table/logs/native/{n}.log").write_text(f"/root/cpu-checks/wt/x/src/a.mojo:1: ok\nAPI_TOKEN=s\n{n}\n")
+            (ev / f"table/logs/native/{n}.txt").write_text(f"check: {n}\nrc: 0\n")
+    return tmp_path / name
+
+
+def test_the_repository_copy_is_written_only_all_green_and_names_every_row_that_is_not(tmp_path, capsys):
+    repo = tmp_path / "repo"
+    keys = _keyset()
+    rows = {r: _row(r[0], r[1], key, detail="(3s; cases all)") for r, key in keys.items()}
+    rows[("native", "tb")]["verdict"] = "failed"
+    rows[("native", "tl")]["key"] = "K-older"
+    del rows[("adapter", "go")]
+    bad = _job(tmp_path, rows=rows, name="bad")
+    assert VT.main(["--repo", str(repo), "write", "--run", str(bad)]) == 1
+    out = capsys.readouterr().out
+    assert "native tb: failed at 0000000000" in out and "native tl: stale" in out and "adapter go: missing" in out
+    assert not (repo / "docs/tests").exists()                          # nothing written
+    # an affected job is never the repository copy
+    assert VT.main(["--repo", str(repo), "write", "--run", str(_job(tmp_path, tier="affected", name="aff"))]) == 1
+    assert not (repo / "docs/tests").exists()
+    # all green: written whole, every row naming the sha that proved it, logs cleaned
+    stale = repo / "docs/tests/latest/release/old.txt"                 # an older layout: gone with the rewrite
+    stale.parent.mkdir(parents=True)
+    stale.write_text("old\n")
+    good = _job(tmp_path, name="good")
+    assert VT.main(["--repo", str(repo), "write", "--run", str(good)]) == 0
+    dest = repo / "docs/tests/latest"
+    table = (dest / "verdicts.tsv").read_text().splitlines()
+    assert table[0] == f"# {VT.FORMAT} sha {SHA} tier main" and table[1] == "\t".join(VT.COLUMNS)
+    assert f"native\tta\tpassed\tK-ta\t{OLD}" in "\n".join(table) and not stale.exists()
+    log = (dest / "logs/native/ta.log").read_text()
+    assert "/root/cpu-checks" not in log and "API_TOKEN" not in log and "src/a.mojo:1: ok" in log
+    readme = (dest / "README.md").read_text()
+    assert SHA in readme and "A row's sha is the commit at which that exact code last ran." in readme
+    assert "tools/cpu_central.sh check <ran_sha> native --filter <name>" in readme
+    snapshot = {p: p.read_bytes() for p in dest.rglob("*") if p.is_file()}
+    assert VT.main(["--repo", str(repo), "write", "--run", str(good)]) == 0   # idempotent
+    assert {p: p.read_bytes() for p in dest.rglob("*") if p.is_file()} == snapshot
+
+
+def test_an_owed_verify_unit_passes_the_merge_gate_never_the_release(tmp_path):
+    keys = _keyset()
+    rows = {r: _row(r[0], r[1], key, detail="(3s; cases all)") for r, key in keys.items()}
+    rows[("verify", "cpu/linear")]["verdict"] = "owed"
+    repo = tmp_path / "repo"
+    assert VT.write_latest(repo, _job(tmp_path, rows=rows, name="m"))[0] == 0               # main: RECORD OWED
+    rc, line = VT.write_latest(repo, _job(tmp_path, tier="release", rows=rows, name="r"))
+    assert rc == 1 and "verify cpu/linear: owed" in line                                    # release: strict
+
+
+# ---- 3. THE RELEASE GATE over the accumulated table ------------------------------------------------------------------
+
+def _gate_repo(tmp_path: Path, tier="release") -> Path:
+    repo = tmp_path / "repo"
+    _tree(repo, {"src/checks/native_tests/tb.mojo": HEAD})
+    assert VT.write_latest(repo, _job(tmp_path, tier=tier, name="g"))[0] == 0
+    return repo
+
+
+def test_the_gate_takes_rows_proven_at_earlier_shas_for_the_exact_commit_only(tmp_path):
+    repo = _gate_repo(tmp_path)
+    # every row was proven at OLD with the key it has at SHA: carried, so the gate passes for SHA
+    assert VT.release_gate(repo, SHA, ("cpu",)) == (True, [])
+    ok, problems = VT.release_gate(repo, "f" * 40, ("cpu",))
+    assert not ok and problems[0].startswith("the evidence table is of abcdef012344, not ffffffffffff")
+    assert VT.release_gate(repo, SHA, ("cpu", "cuda"))[1] == ["verify cuda: no verdict in the evidence table"]
+    assert VT.main(["--repo", str(repo), "gate", "--sha", SHA]) == 0
+    assert VT.main(["--repo", str(repo), "gate", "--sha", SHA, "--columns", "cpu,hip"]) == 1
+
+
+def test_the_gate_names_a_check_or_unit_the_table_lacks(tmp_path):
+    repo = _gate_repo(tmp_path)
+    (repo / "tests/native/tm.mojo").write_text(HEAD + "from mojo_api import api\n")   # a check no run has proven
+    (repo / "tools/ops/capi_units.json").write_text(json.dumps({"units": [{"unit": u} for u in
+                                                                          ("cluster", "linear", "trees")]}))
+    problems = VT.release_gate(repo, SHA, ("cpu",))[1]
+    assert problems == ["native tm: no verdict in the evidence table",
+                        "verify cpu/trees: no verdict in the evidence table"]
+    assert VT.release_gate(tmp_path / "bare", SHA)[1][0].startswith("no evidence table")
+
+
+def test_device_columns_join_the_table_admitted_at_the_commit(tmp_path):
+    repo = _gate_repo(tmp_path)
+    good = {"exit": 0, "cells": [{"outcome": "MATCHED"}, {"outcome": "NOT_ON_COLUMN"}]}
+    bad = {"exit": 1, "cells": [{"outcome": "MATCHED"}, {"outcome": "DIFFERS"}]}
+    reports = {}
+    for column, doc in (("cpu", good), ("metal", good), ("cuda", good), ("ptx", good), ("hip", bad)):
+        reports[column] = tmp_path / f"{column}.json"
+        reports[column].write_text(json.dumps(doc))
+    assert VT.add_columns(repo, reports, SHA)[0] == 0
+    assert VT.release_gate(repo, SHA, VT.DEVICE_COLUMNS)[1] == ["verify hip: failed (2 lanes, exit 1; outcomes DIFFERS)"]
+    assert (repo / "docs/tests/latest/logs/native/ta.log").is_file()   # the logs survived the rewrite
+    assert VT.add_columns(repo, reports, "e" * 40)[0] == 1             # never onto another commit's table
+
+
+# ---- 4. tools/cpu_central.sh check <sha> main: the merge gate's pieces ------------------------------------------------
+
+def test_the_merge_gate_is_main_plus_the_evidence_write():
+    central = (ROOT / "tools/cpu_central.sh").read_text()
+    job = (ROOT / "tools/ops/cpu_box_checks_job.sh").read_text()
+    assert "affected|main|release) tier=$1" in central and "verdict_table.py\" --repo \"$ROOT\" write" in central
+    assert "affected|main|release) SUITE=all" in job and "--units all" in job
+    # the C runner replays every case in the merge gate, and the strict verify stays the release's
+    tiers = (ROOT / "tools/ops/check_tiers.py").read_text()
+    assert 'a.tier in ("release", "main") or not a.since' in tiers
+    assert '"$([ "$TIER" = release ] && echo 1)"' in job

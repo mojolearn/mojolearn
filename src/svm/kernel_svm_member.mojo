@@ -1743,7 +1743,25 @@ def _kernel_svm_member(operation: Int, address: Int) raises -> Int:
         # answers no fold (its X is the kernel matrix: rows AND columns).
         if _route_fold(call) and not (call[].state != 0 and _precomputed_state(call[].state)):
             bits |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
+            # THE DEVICE HAND-OFF (lane w29-device-io): a computed kernel's fits and queries read a hand-off X as they
+            # read THE FOLD X WORD (below); a 'precomputed' state answers neither
+            if call[].state != 0:
+                bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT
         return bits
+    if (member_is_handoff(call[].x) and call[].state != 0 and (operation == MEMBER_OP_FIT
+            or operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_DECISION
+            or operation == MEMBER_OP_PREDICT_PROBA or operation == MEMBER_OP_SCORE)):
+        # THE DEVICE HAND-OFF (lane w29-device-io): the slot's fold word, read by the entries `_fold_op` feeds
+        var held = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
+        if Int(held[].params[1]) == SVC_KERNEL_PRECOMPUTED or not _route_fold(call):
+            raise Error("TypeError: a " + _name(held) + " member reads a hand-off X only with a computed kernel on a "
+                        + "GPU route with the device table")
+        var saved = member_handoff_enter(call, _name(held))
+        try:
+            _ = _kernel_svm_member_whole(operation, address)
+        finally:
+            saved.restore(call)
+        return 0
     # A device-home X is the caller's DeviceRows fold (MEMBER_ENTRY_TESTS, `_rows_of`), never this host-X route.
     if (call[].row_index.rows > 0 and call[].column_index.rows == 0 and call[].route.device == DEVICE_GPU
             and call[].x.home == MEMBER_HOME_HOST

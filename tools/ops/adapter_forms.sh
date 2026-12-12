@@ -123,11 +123,20 @@ forms_py() {
 unit_cmd() {
     case "$1" in
         python)
+            # BOX FIX (lane w30-groups, 2026-12-12): on the CPU box the job's worktree has no installed `test`
+            # environment (the tools unit installs it, beside or never), so this read "skipped: no Python with numpy
+            # and pytest" while pixi was there. Without an installed one, the pixi `test` environment through pixi
+            # itself, as tools/ops/adapter_tests_job.sh's python unit runs it (`pixi run -e test`; pixi installs the
+            # locked environment first); a skip only where there is no pixi either
             local py
             py=$(forms_py)
-            { [ -n "$py" ] && "$py" -c 'import numpy, pytest' > /dev/null 2>&1; } \
-                || { echo "SKIP no Python with numpy and pytest (pixi install -e test, or set MOJOLEARN_TEST_PY)"; return; }
-            echo "'$py' -m pytest -q -p no:cacheprovider python_capi/tests/test_stub_forms.py" ;;
+            if [ -n "$py" ] && "$py" -c 'import numpy, pytest' > /dev/null 2>&1; then
+                echo "'$py' -m pytest -q -p no:cacheprovider python_capi/tests/test_stub_forms.py"
+            elif have pixi && [ -f pixi.toml ]; then
+                echo "pixi run --locked -e test python -m pytest -q -p no:cacheprovider python_capi/tests/test_stub_forms.py"
+            else
+                echo "SKIP no Python with numpy and pytest and no pixi (pixi install -e test, or set MOJOLEARN_TEST_PY)"
+            fi ;;
         go)
             have go || { echo "SKIP no go"; return; }
             echo ". go/mojolearn/mojolearn_env.sh && cd go/mojolearn && go test -count=1 -tags mojolearn_stub_forms -run TestStubForms ./..." ;;
@@ -157,9 +166,21 @@ unit_cmd() {
             have lake || { echo "SKIP no lake (elan)"; return; }
             echo "cd lean && lake build Mojolearn:shared && lib=\$(ls .lake/build/lib/*Mojolearn*.$EXT 2> /dev/null | head -n 1) && [ -n \"\$lib\" ] && lake env lean --load-dynlib=\"\$lib\" --run StubForms.lean" ;;
         mojo)
-            if have mojo; then MOJO=mojo; elif have pixi && pixi run mojo --version > /dev/null 2>&1; then MOJO="pixi run mojo"; else
-                echo "SKIP no Mojo toolchain (the light tier needs none; this one unit does)"; return; fi
-            echo "$MOJO build -j 1 -I src -o '$W/mojo_stub_forms' -Xlinker -L'$STUB' -Xlinker -lmojolearn_core -Xlinker -rpath -Xlinker '$STUB' src/mojo_api/tests/stub_forms.mojo && '$W/mojo_stub_forms'" ;;
+            # BOX FIX (lane w30-groups, 2026-12-12): a bare `mojo` was taken first, and on the box that is the pixi
+            # environment's binary on the PATH without the environment's activation: "unable to locate module 'std'".
+            # The compile now goes through pixi exactly as the Mojo conformance runner's (tools/ops/adapter_tests_job.sh
+            # mojo unit: `pixi run mojo build -j 1 -I src ...`), a bare mojo only where there is no pixi. The run puts
+            # the REAL Mojo runtime ($CONDA_PREFIX/lib inside pixi) before this run's stub directory on the loader path:
+            # the stub directory's runtime libraries are empty stand-ins for the adapters' loaders (step 1), and a
+            # Mojo-compiled program needs the real ones; the core it links is still the stub's (the only one there)
+            if have pixi && [ -f pixi.toml ] && pixi run mojo --version > /dev/null 2>&1; then
+                echo "pixi run mojo build -j 1 -I src -o '$W/mojo_stub_forms' -Xlinker -L'$STUB' -Xlinker -lmojolearn_core -Xlinker -rpath -Xlinker '$STUB' src/mojo_api/tests/stub_forms.mojo" \
+                     "&& pixi run bash -c 'LD_LIBRARY_PATH=\"\$CONDA_PREFIX/lib:\$0\" exec \"\$1\"' '$STUB' '$W/mojo_stub_forms'"
+            elif have mojo; then
+                echo "mojo build -j 1 -I src -o '$W/mojo_stub_forms' -Xlinker -L'$STUB' -Xlinker -lmojolearn_core -Xlinker -rpath -Xlinker '$STUB' src/mojo_api/tests/stub_forms.mojo && '$W/mojo_stub_forms'"
+            else
+                echo "SKIP no Mojo toolchain (the light tier needs none; this one unit does)"
+            fi ;;
         *) echo "SKIP unknown adapter $1 (adapters: $ALL)" ;;
     esac
 }

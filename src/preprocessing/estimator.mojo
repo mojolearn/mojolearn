@@ -12,6 +12,7 @@ comptime _DEVCTX_SLOT = "MojolearnPreprocessingContextIdenticalV3" if _DEVCTX_MO
 
 from metrics.checks.device_io import upload_f32
 from core.device_scan import device_first_nonfinite
+from core.fold_x_device import fold_x_emit  # THE DEVICE HAND-OFF's output form (lane w29-device-io)
 from core.device_pool import pool_give, pool_take
 from preprocessing.minmax import PREP_CLS2_MINMAX_FUSED, PREP_CLS2_MINMAX_POOL, minmax_fit_flagged
 from preprocessing.minmax import minmax_fit_fast_dev, minmax_fit_flagged_dev
@@ -323,8 +324,9 @@ def minmax_transform_on(
     if device_first_nonfinite(ctx,dout,n*d) >= 0:
         ok = -1 if device_first_nonfinite(ctx,dx,n*d) >= 0 else 0
     else:
-        ctx.enqueue_copy(dst_ptr=output,src_buf=dout)
-        ctx.synchronize()
+        # THE DEVICE HAND-OFF (lane w29-device-io): a host `output` gets the download as before; a negative word (a
+        # hand-off slot, core/fold_x_word.mojo) one device copy into the slot (core/fold_x_device.mojo `fold_x_emit`)
+        fold_x_emit(ctx, dout, Int(output), n*d)
     _ = dout^; _ = dm^; _ = ds^
     return ok
 
@@ -365,8 +367,8 @@ def standard_transform_on(
     if device_first_nonfinite(ctx,dout,n*d) >= 0:
         ok = -1 if device_first_nonfinite(ctx,dx,n*d) >= 0 else 0
     else:
-        ctx.enqueue_copy(dst_ptr=output,src_buf=dout)
-        ctx.synchronize()
+        # THE DEVICE HAND-OFF (lane w29-device-io): the download, or one device copy into a hand-off slot
+        fold_x_emit(ctx, dout, Int(output), n*d)
     _ = dout^; _ = ds^; _ = dm^
     return ok
 

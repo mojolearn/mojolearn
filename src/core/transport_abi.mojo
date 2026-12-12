@@ -31,7 +31,23 @@ comptime XP_DEV_READ = 8       # a: [dst]                          i: [id, n_wor
 # (2 d float32 words at out) from the n x d float32 C-order host X at x. Only a GPU x_prep image built with
 # PREP3_MAXABS ships it; every other publisher refuses it as unknown.
 comptime XP_MAXABS_FIT_DIRECT = 9  # a: [x, out]                  i: [n, d]               -> 2 d
-comptime XP_OP_COUNT = 10
+# Lane w29-device-io (2026-12-12), an addition: a fresh slot of n_words unspecified words, no upload (the store's
+# `create`): THE DEVICE HAND-OFF's output slot (core/member_device_io.mojo `member_handoff_new`), written by a member's
+# entry before any read. The x_prep store's entries ship it; any other store refuses it as unknown.
+comptime XP_DEV_CREATE = 10        # (none)                           i: [n_words]            -> slot id
+# Lane w29-device-io, an addition: the slot's first n_words words overwritten from host memory (the store's `write`;
+# waits): THE FALLBACK of a hand-off slot whose writer finished on the host (core/member_device_io.mojo
+# `member_handoff_write`, counted). Same shippers as XP_DEV_CREATE.
+comptime XP_DEV_WRITE = 11         # a: [src]                          i: [id, n_words]        -> 0
+# Lane w29-device-io, an addition: whether the slot's first n_words float32 words are all finite, tested ON THE DEVICE
+# (core/input_device.mojo `device_buffer_all_finite`, one status word home): a deferred finite test of a hand-off X
+# (core/member_device_io.mojo `member_handoff_enter`). Same shippers as XP_DEV_CREATE.
+comptime XP_DEV_FINITE = 12        # (none)                           i: [id, n_words]        -> 1 finite / 0 not
+# Lane w29-device-io, an addition: columns of one slot into a column range of another (the store's `columns`: a
+# union's column gather and side-by-side placement on the device, times a float32 weight when `scale`; the weight's
+# float32 bits travel as an integer word, the ABI carries no floats). Same shippers as XP_DEV_CREATE.
+comptime XP_DEV_COLUMNS = 13       # a: [cols int32]                  i: [src_id, n, d, k, dst_id, total, offset, scale, weight_bits] -> 0
+comptime XP_OP_COUNT = 14
 
 
 def xp_schema(op: Int) raises -> Tuple[Int, Int]:
@@ -56,6 +72,14 @@ def xp_schema(op: Int) raises -> Tuple[Int, Int]:
         return (1, 2)
     if op == XP_MAXABS_FIT_DIRECT:
         return (2, 2)
+    if op == XP_DEV_CREATE:
+        return (0, 1)
+    if op == XP_DEV_WRITE:
+        return (1, 2)
+    if op == XP_DEV_FINITE:
+        return (0, 2)
+    if op == XP_DEV_COLUMNS:
+        return (1, 9)
     raise Error("x_prep transport ABI: unknown operation " + String(op))
 
 

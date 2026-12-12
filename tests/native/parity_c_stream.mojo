@@ -675,7 +675,10 @@ def check_recurrent_weights() raises:
         _fit_fresh_weights(by_record, root, w, n, 1)
         var by_step = _tagger_with(Kw())
         held.append(by_step)
-        _fit_fresh_weights(by_step, root, ws, n, SHARD_LONGEST)
+        # the C call carries sample_weight's ROW count only (a vector: mojolearn_member_call_named takes no weight
+        # columns), so one weight a step is the flat n * max_length vector the member reads as per-step
+        # (sequence/sequence_member.mojo `count == n * longest`); given as n rows of 4 it read the first n words
+        _fit_fresh_weights(by_step, root, ws, n * SHARD_LONGEST, 1)
         require(_same_attr(by_record, by_step, String("params_")), "a weight a record differs from it at every step")
         require(not _same_attr(by_record, plain, String("params_")), "sample_weight did not move the fit")
         var h0 = List[Float32](capacity=n * 4)

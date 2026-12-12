@@ -8635,7 +8635,7 @@ def cross_validate(estimator, X, y=None, *, groups=None, scoring=_FD_F_model_sel
     """
     return _function_call(_F_model_selection_cross_validate, (('X', X), ('y', y), ('groups', groups)), (('estimator', estimator, _REQUIRED), ('scoring', scoring, _FD_F_model_selection_cross_validate[0]), ('cv', cv, _FD_F_model_selection_cross_validate[1]), ('n_jobs', n_jobs, _FD_F_model_selection_cross_validate[2]), ('return_train_score', return_train_score, _FD_F_model_selection_cross_validate[3]), ('return_estimator', return_estimator, _FD_F_model_selection_cross_validate[4]), ('return_indices', return_indices, _FD_F_model_selection_cross_validate[5]), ('error_score', error_score, _FD_F_model_selection_cross_validate[6]), ('device', device, _FD_F_model_selection_cross_validate[7])))
 
-_F_model_selection_cross_val_predict = _Function('model_selection.cross_val_predict', {})
+_F_model_selection_cross_val_predict = _Function('model_selection.cross_val_predict', {}, nested_outputs=('predictions',))
 _FD_F_model_selection_cross_val_predict = (None, None, 'predict', None)
 
 

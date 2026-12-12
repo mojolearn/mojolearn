@@ -751,7 +751,7 @@
 # LEFT: KNNImputer.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "821781521610504778"
+.ml_schema_hash <- "170820039308954932"
 .ml_abi_version <- 15L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L)
@@ -7395,7 +7395,7 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "model_selection.get_scorer" = list(arrays = c(), outputs = c(scorer = "scalar"), handles = list("scorer" = list(family = 57))),
   "model_selection.scorer_call" = list(arrays = c("X", "y", "sample_weight"), outputs = c(score = "scalar")),
   "model_selection.cross_validate" = list(arrays = c("X", "y", "groups"), outputs = c(fit_time = "data", score_time = "data", test_score = "data", train_score = "data", estimator = "data", estimator_family = "data", indices_train = "data", indices_train_ends = "data", indices_test = "data", indices_test_ends = "data"), state_rows = c("estimator"), nested = c("indices_train", "indices_test"), sizes = c("estimator_family", "indices_test_ends", "indices_train_ends")),
-  "model_selection.cross_val_predict" = list(arrays = c("X", "y", "groups"), outputs = c(predictions = "data")),
+  "model_selection.cross_val_predict" = list(arrays = c("X", "y", "groups"), outputs = c(predictions = "data"), nested = c("predictions")),
   "model_selection.validation_curve" = list(arrays = c("X", "y", "groups"), outputs = c(train_scores = "data", test_scores = "data")),
   "model_selection.learning_curve" = list(arrays = c("X", "y", "groups"), outputs = c(train_sizes_abs = "data", train_scores = "data", test_scores = "data", fit_times = "data", score_times = "data")),
   "model_selection.permutation_test_score" = list(arrays = c("X", "y", "groups"), outputs = c(score = "data", permutation_scores = "data", pvalue = "data")),

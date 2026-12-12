@@ -438,7 +438,7 @@ static mxArray *ml_version_value(void) {
 
 /* adapters3 (wire6 W6-2, THE PER-CALL NOTICE CHANNEL): a member call made with MOJOLEARN_CALL_NOTICES that answers
  * MOJOLEARN_NOTICED succeeded (its outputs written) and left warnings on the state: `g_noticed` records it, and the
- * command raises them at its end (`ml_warn_noticed`, through +mojolearn/Model.m `warn`: MATLAB's warning with the Python
+ * command raises them at its end (`ml_warn_noticed`, through +mojolearn/+internal/ml_warn.m: MATLAB's warning with the Python
  * class as its id). Nothing is read when the call left none. */
 static int g_noticed = 0;
 /* (Deleted, lane predict-cache: ML_CHECK_N, the raising check of a call made with MOJOLEARN_CALL_NOTICES; its one
@@ -1387,16 +1387,24 @@ static const void *ml_y_of(const mxArray *y, int64_t *rows, int64_t *cols, int64
         /* (wave 23, box job cpc1-0095) mojolearn.Model.shaped(y, shape): a y whose rank MATLAB's own array does not say
          * (a (1, n) row or an (n, 1) column of rank 2, a vector of rank 1), as X's stated shape is read: DESCRIBED with
          * the stated rank and extents over its data in MATLAB's order, the core taking it as given (KaplanMeierFitter's
-         * (1, 6) durations met no "one-dimensional" refusal as a MATLAB row). mxMalloc'd scratch of the command. */
+         * (1, 6) durations met no "one-dimensional" refusal as a MATLAB row). mxMalloc'd scratch of the command.
+         * (wave 27, matlab.log of box job cpc1-0097: any rank 1 .. 8, as the descriptor holds; a layer's backward takes a
+         * (batch, steps, features) gradient y, as Python and the C runner pass it, and the mex refused it before the
+         * core: "of rank 1 or 2", the case's core refusal never met) */
         const mxArray *shape = mxGetField(y, 0, "shape"), *data = mxGetField(y, 0, "data");
         size_t rank = shape != NULL ? mxGetNumberOfElements(shape) : 0;
-        if (data == NULL || rank < 1 || rank > 2 || mxIsComplex(data) || mxIsSparse(data) ||
+        if (data == NULL || rank < 1 || rank > 8 || mxIsComplex(data) || mxIsSparse(data) ||
             (!mxIsNumeric(data) && !mxIsLogical(data))) {
-            ml_fail("y: a stated shape is {mojolearn_shaped, data, shape} of rank 1 or 2 over numbers");
+            ml_fail("y: a stated shape is {mojolearn_shaped, data, shape} of rank 1 to 8 over numbers");
         }
         const double *sv = ml_as_double(shape);
-        int64_t ext[2] = {(int64_t)sv[0], rank == 2 ? (int64_t)sv[1] : 1};
-        if (ext[0] < 0 || ext[1] < 0 || ext[0] * ext[1] != (int64_t)mxGetNumberOfElements(data)) {
+        int64_t ext[8] = {0, 1, 0, 0, 0, 0, 0, 0};
+        uint64_t count = 1;
+        for (size_t a = 0; a < rank; a++) {  /* driver-loop: over the stated axes (at most 8) */
+            if (!ml_whole(sv[a], &ext[a]) || ext[a] < 0) ml_fail("y: a stated shape is whole extents");
+            count *= (uint64_t)ext[a];
+        }
+        if (count != (uint64_t)mxGetNumberOfElements(data)) {
             ml_fail("y: the stated shape does not hold its data's %llu elements",
                     (unsigned long long)mxGetNumberOfElements(data));
         }
@@ -2932,6 +2940,10 @@ static mxArray *ml_output(int64_t rows, int64_t cols, int64_t dtype, int64_t fal
  * 15, lane adapters-thin K2: CALL_FORM_LIST, one array per output of a fit of several) as Model.m `read_result` reads
  * it (ml_formed: the one field, or the list); the RESULT freed. */
 #define ML_RESULT_FORMED(f) ((f) == MOJOLEARN_CALL_FORM_RESULT || (f) == MOJOLEARN_CALL_FORM_LIST)
+/* (wave 27, matlab.log of box job cpc1-0097: an answer the core presents COMPLEX (form word 2 C64 / C128: a forward
+ * spherical transform's coefficients) is read from the RESULT, which `ml_result_field` makes a MATLAB complex array;
+ * `ml_output` makes no complex dst (it made a real one and the core refused it: RealSHT / RealVectorSHT __call__) */
+#define ML_COMPLEX_FORM(form) (((form)[2] & 255) == MOJOLEARN_DTYPE_C64 || ((form)[2] & 255) == MOJOLEARN_DTYPE_C128)
 static mxArray *ml_first_field(int64_t result) {
     g_held_result = result;  /* freed by any later error of this command (ml_release_held) */
     mxArray *v = ml_formed(result);
@@ -3188,7 +3200,7 @@ static void cmd_fit(ML_ARGS) {
     if (op != 0) {
         int64_t form[MOJOLEARN_X_FORM_WORDS] = {0};
         ml_call_form(family, state, fop, flags, &in.x, in.y, in.ny, in.ycols, in.y_dtype, kw.n, form);
-        if (ML_RESULT_FORMED(form[7])) {
+        if (ML_RESULT_FORMED(form[7]) || ML_COMPLEX_FORM(form)) {
             int64_t result = 0;
             ml_member_call(family, state, fop, &in, &kw, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL,
                            flags, &value, &result);
@@ -3244,7 +3256,7 @@ static void cmd_call(ML_ARGS) {
     int kept = ml_formed_call_form(family, state, op, flags, &in, 0, form);
     int by_x = xform && in.x.data != NULL && (in.x.dtype & MOJOLEARN_LAYOUT_STRIDED) != 0;
   formed:;
-    int to_dst = by_x ? ml_x_terms_dst(form) : !ML_RESULT_FORMED(form[7]);
+    int to_dst = (by_x ? ml_x_terms_dst(form) : !ML_RESULT_FORMED(form[7])) && !ML_COMPLEX_FORM(form);
     if (!to_dst) {
         double value = 0.0;
         int64_t result = 0;
@@ -3331,7 +3343,7 @@ static void cmd_call_named(ML_ARGS) {
         } else {
             kept = ml_formed_call_form(family, state, op, flags, &in, kw.n, form);
         }
-        int to_dst = by_x ? ml_x_terms_dst(form) : !ML_RESULT_FORMED(form[7]);
+        int to_dst = (by_x ? ml_x_terms_dst(form) : !ML_RESULT_FORMED(form[7])) && !ML_COMPLEX_FORM(form);
         if (!to_dst) {
             n_dst = 0;
             want = 1;
@@ -3693,13 +3705,15 @@ static void cmd_notices(ML_ARGS) {
 }
 
 /* adapters3 (wire6 W6-2): at the END of a command whose call answered MOJOLEARN_NOTICED (every output already set, any
- * RESULT already read and released), the state's warnings raised through +mojolearn/Model.m `warn`; nothing otherwise. */
+ * RESULT already read and released), the state's warnings raised through +mojolearn/+internal/ml_warn.m; nothing otherwise. */
 static void ml_warn_noticed(int64_t family, int64_t state) {
     if (!g_noticed) return;
     g_noticed = 0;
     mxArray *args[2];
     ml_notices_of(family, state, &args[0], &args[1]);
-    mexCallMATLAB(0, NULL, 2, args, "mojolearn.Model.warn");
+    /* (wave 27: a package function with its own file; GNU Octave's feval finds no static method by a dotted name,
+     * "feval: function 'mojolearn.Model.warn' not found") */
+    mexCallMATLAB(0, NULL, 2, args, "mojolearn.internal.ml_warn");
 }
 
 /* ---- attributes ------------------------------------------------------------------------------------------------ */
@@ -5053,7 +5067,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
      * returning and without this file's error path, which frees them: an allocation that failed, an interrupt) is
      * freed now; the pairs' memory is malloc'd and kept (ml_hold_state). Correct because no command re-enters this MEX
      * (the MATLAB functions it calls, mexCallMATLAB / ml_call_matlab: isscalar, char, keys, values, mojolearn.Error,
-     * mojolearn.Model.warn, never call mojolearn_mex) and a command that returns clears the record (below). */
+     * mojolearn.internal.ml_warn, never call mojolearn_mex) and a command that returns clears the record (below). */
     if (g_held_n > 0 || g_held_result != 0 || g_held_error != 0) ml_release_held();
     g_ml_given = 0;
     g_ml_bytes = 0;

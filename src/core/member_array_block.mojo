@@ -442,3 +442,18 @@ def member_array_block_into(mut block: MemberArrayBlock, mut call: MemberCall, n
     call.array_shapes = Int(block.shapes.unsafe_ptr())
     call.array_dtypes = Int(block.dtypes.unsafe_ptr())
     call.array_keys = block.keys  # 0 for a declared block; a named block's keys (lane core11: admitted entries)
+    # lane w27-core (THE LIFETIME RULE; SAGEConv kept a column-major x's admitted copy for its next backward and read
+    # freed storage): which entries are the core's copies (`held` casts, `admitted` conversions), which die with this
+    # call (MemberCall.array_copied). Once per call, over the block's entries and its few copies; nothing on the
+    # pass-through path above
+    var copied = 0
+    for i in range(len(block.ptrs)):  # small-loop(the block's entries)
+        var p = block.ptrs[i]
+        var mine = False
+        for h in range(len(block.held)):  # small-loop(the core's float32 casts of this call)
+            mine = mine or p == Int(block.held[h].unsafe_ptr())
+        for h in range(len(block.admitted)):  # small-loop(the core's converted copies of this call)
+            mine = mine or p == Int(block.admitted[h].unsafe_ptr())
+        if mine:
+            copied |= 1 << min(i, 63)
+    call.array_copied = copied

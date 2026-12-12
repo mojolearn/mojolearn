@@ -53,7 +53,7 @@ from core.function_call import (
 
 comptime FUNCTION_SCHEMA_COUNT = 563
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`: the manifest covers the functions).
-comptime FUNCTION_SCHEMA_HASH = 821781521610504778
+comptime FUNCTION_SCHEMA_HASH = 170820039308954932
 # The table index of each function (by its public path).
 comptime FUNCTION_INDEX_REFINE = 0
 comptime FUNCTION_INDEX_KNN_GRAPH = 1
@@ -35390,6 +35390,7 @@ def _layout_321() -> FunctionLayout:
     var o0 = FunctionOutputSpec(String("predictions"), 2, -1, FUNCTION_RANK_ANY, -1)
     o0.by_entry = True
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.mismatch_text = String(_T848)

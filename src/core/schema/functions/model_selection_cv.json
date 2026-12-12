@@ -74,7 +74,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "predictions", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "Each row's prediction in row order: a classifier's labels (int64 or float64 by its labels, TEXT for text labels), float64 values, or (n, columns) float64 for predict_proba / decision_function."}
+        {"name": "predictions", "kind": "data", "entry": true, "entry_nested": true, "dtype": "entry", "shape": "[...]", "doc": "Each row's prediction in row order: a classifier's labels (int64 or float64 by its labels, TEXT for text labels), float64 values, or (n, columns) float64 for predict_proba / decision_function. A multi-output classifier's predict_proba / predict_log_proba: a list of one (n, classes) float64 array per output."}
       ],
       "conformance": {"refusal": {"param": "estimator", "kind": "int", "value": 1, "text": "TypeError: cross_val_predict(): estimator is a Mojolearn estimator (a state handle of this library), got 1"},
         "verify": {"makes": [{"estimator": "Ridge", "construct": {"alpha": 0.5}}],

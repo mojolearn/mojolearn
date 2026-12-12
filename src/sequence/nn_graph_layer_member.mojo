@@ -28,7 +28,9 @@ RESULT field of the call. MoEBlock.forward is a TRANSFORM over X (`call.x`, `cal
 HELD VIEWS (Care; the Python layer keeps the array OBJECT, the C member keeps its VIEW): the forward's x of GCNConv
 / SAGEConv and SAGEConv's normalized output (`SageSaved.y`, the forward's dst) are read again by the next backward
 on the host form; the caller keeps those buffers alive and unchanged until then (the adapter holds the language
-object). Nothing is copied for it.
+object). Nothing is copied for it, except where the buffer is the CORE's copy of this call (a cast or a column-major
+admission, MemberCall.array_is_copy), which dies with the call: that x is copied once into the state (`nn_kept_f32`,
+lane w27-core; THE LIFETIME RULE).
 
 RESIDENT FORM (a GPU column; the door's `_gcn_forward_dev` / `_sage_forward_dev` and backwards): the layer's
 resident arrays live in the state's table (fixed slots, `_R_*`; the door's named `XcnnResidentTable`), each
@@ -457,6 +459,7 @@ struct NnArray(Copyable, Movable):
     var dtype: Int
     var column_major: Bool
     var count: Int
+    var copied: Bool  # lane w27-core: the core's copy for this call (MemberCall.array_is_copy), dies with the call
 
     def __init__(out self):
         self.data = 0
@@ -465,6 +468,7 @@ struct NnArray(Copyable, Movable):
         self.dtype = MEMBER_F32
         self.column_major = False
         self.count = 0
+        self.copied = False
 
     def given(self) -> Bool:
         return self.data != 0
@@ -478,6 +482,7 @@ def nn_array(call: _CallP, i: Int) raises -> NnArray:
     if at == 0:
         return a^
     a.data = at
+    a.copied = call[].array_is_copy(i)
     a.rank = Int(_I64P(unsafe_from_address=call[].array_ranks)[i]) if call[].array_ranks != 0 else 0
     var word = Int(_I64P(unsafe_from_address=call[].array_dtypes)[i]) if call[].array_dtypes != 0 else MEMBER_F32
     a.dtype = word & MEMBER_DTYPE_MASK
@@ -692,6 +697,21 @@ def nn_f32_only(a: NnArray, mut scratch: List[Float32], what: String) raises -> 
         raise Error("TypeError: mojolearn: " + what
             + " must be native float32; convert it yourself so the bits that ran are bits you made")
     return nn_real_to_f32(a, scratch, what, False)
+
+
+def nn_kept_f32(address: Int, count: Int, copied: Bool, mut kept: List[Float32]) -> Int:
+    """THE LIFETIME RULE (lane w27-core; SAGEConv kept a column-major x's admitted copy for its next backward and the
+    backward's gradient buffer landed on the freed storage): the float32 words at `address` as the state may read them
+    AFTER this call. The caller's own buffer (`copied` False) stays borrowed (the C contract: kept alive until the next
+    backward); the core's copy of this call (`copied`: it dies with the call) is copied once into `kept`, the state's
+    own list (capacity kept across calls). A `kept` address is already the state's. One compare for a borrowed input."""
+    if not copied or address == Int(kept.unsafe_ptr()):
+        return address
+    if len(kept) != max(count, 1):
+        kept = List[Float32](length=max(count, 1), fill=0)
+    if count > 0:
+        unsafe_memcpy(dest=kept.unsafe_ptr(), src=_F32P(unsafe_from_address=address), count=count)
+    return Int(kept.unsafe_ptr())
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -988,6 +1008,8 @@ def _graph_x(slot: _SlotP, call: _CallP) raises -> Tuple[Int, Int]:
     if not x.given():
         raise Error("TypeError: forward() missing required argument: 'x'")
     var address = nn_f32_only(x, slot[].x_copy, "x")
+    # GCNConv / SAGEConv keep x for the next backward (`x_data`): a copy the core made for this call is owned
+    address = nn_kept_f32(address, x.count, x.copied, slot[].x_copy)
     graph_run_check_graph_x(x.dims, slot[].d)
     return (address, x.dims[0])
 

@@ -35,6 +35,7 @@ the call that read them through an address (AGENTS.md part 6). One step per call
 one call at a time per process: mojo_api/functions.mojo "THREADS").
 """
 from checks.native_tests.testsuite_base import require
+from checks.libm_ref import sqrt, cos, sin, log  # the reference math (`normals`): libm (tools/identity_math_lint.py)
 from mojo_api.member import Member, NamedOutputs, text_labels, text_matrix, _class_of, _family_of
 from mojo_api.values import MemberMatrix, SchemaValue, dtype_bytes
 from mojo_api.capi_extern import (
@@ -1186,6 +1187,24 @@ def det(i: Int, seed: Int) -> Float64:
     the same on every column)."""
     var h = (i * 7919 + seed * 104729 + 1013) % 2003
     return Float64(h) / 1001.5 - 1.0
+
+
+def normals(n: Int, seed: Int) -> List[Float64]:
+    """n standard normals: Box-Muller over a fixed 64-bit LCG (a check's stand-in for a seeded normal draw where the
+    `det` lattice will not do: its values are linear in the index modulo the hash, so features and rows drawn from it
+    are affinely related; the same on every column). Was parity_c_blocks2.mojo `_normals` (lane w31-bc: shared)."""
+    var state = UInt64(seed) * UInt64(6364136223846793005) + UInt64(1442695040888963407)
+    var out = List[Float64](capacity=n)
+    while len(out) < n:  # small-loop(a fixture's draws, two at a time)
+        state = state * UInt64(6364136223846793005) + UInt64(1442695040888963407)
+        var u1 = (Float64(Int(state >> 11)) + 0.5) / 9007199254740992.0
+        state = state * UInt64(6364136223846793005) + UInt64(1442695040888963407)
+        var u2 = (Float64(Int(state >> 11)) + 0.5) / 9007199254740992.0
+        var r = sqrt(-2.0 * log(u1))
+        out.append(r * cos(6.283185307179586 * u2))
+        if len(out) < n:
+            out.append(r * sin(6.283185307179586 * u2))
+    return out^
 
 
 def det_x(rows: Int, cols: Int, seed: Int) -> List[Float32]:

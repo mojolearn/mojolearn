@@ -588,37 +588,44 @@ install; a refusal of either where the old package served it is a defect to fix 
 "decided design" and never a decision to put to Andrew. And: "do everything everything everything before compiling":
 every owed lane, audit, leftover and restore lands in the integration branch first; then one compile, then one fix wave.
 
-### Test results in the repository: the latest release run only (Andrew, 2026-12-12)
+### Test evidence in the repository: what works, proven once (Andrew, 2026-12-12)
 
 Replaces "No maintained documentation of verify success or failure" (2026-12-04; text in
 docs/rules/RULES_HISTORY.md). Andrew, 2026-12-12: "i want the latest tests full logs INSIDE the repo but overwritten
 every time... proof that it works for people to see"; "OVERWRITING THE OLD IS KEY BECUASE I DON'T WANT A FUCKING
-PILE UP"; "yes summary and readme there, replace the rule".
+PILE UP"; "yes summary and readme there, replace the rule"; "i want evidence of things WORKING in main but without
+REDUNDANT runs".
 
-- `docs/tests/latest/` holds the full logs, the summary, the verdict table and a README of the LATEST run, written
-  only by the tool (`tools/ops/check_tiers.py latest`). Each write deletes the tier's directory and writes it fresh:
-  never a dated or sha-named file, never a second copy, no pile-up. Every run's complete history is kept outside the
-  repository (R2 and `~/mojolearn-evidence/`).
-- Orchestrator's reading, not Andrew's words: what is committed there is the `release` tier's run, so what people
-  see between releases is the last release's result; per-change (`affected`) runs are not committed.
+- `docs/tests/latest/` holds the evidence table of the last commit merged to main or released (`verdicts.tsv`, the
+  log of each row's last real run, `README.md`): one row per native check, per adapter suite and per verify unit,
+  with its verdict and the commit at which that exact code last really ran. It is written only by the tool
+  (`tools/cpu_central.sh evidence <id>`), overwritten in place: never a dated or sha-named file, no pile-up. Every
+  run's complete history is kept outside the repository (R2 and `~/mojolearn-evidence/`).
+- It is written only when every row for that commit passed at its current key. The writer refuses a tree with a
+  red, missing or stale row and names them, so the repository only ever shows passing evidence.
+- No redundant runs: a row whose inputs did not change (source closure, compiler, flags, target) keeps its earlier
+  verdict and commit and is not rerun to refresh it, at a merge or at a release.
 - Nobody writes or edits a pass/fail statement by hand anywhere else (README, docs pages, changelog, release notes):
-  that text goes stale. The tool's files under `docs/tests/latest/` are the one place, and they are regenerated,
-  never edited.
-- No test checks a doc's wording, and no check fails because a written report is stale.
+  that text goes stale. No test checks a doc's wording.
 
 ### Test tiers (Andrew, 2026-12-12)
 
 Andrew: "we should mostly be using UNIT tests and the end to end tests are ad hoc ONLY WHEN WE HAVE NOT RUN THEM IN A
 LONG TIME"; "maybe the full ad hoc is also done at the release only"; "per change should be ... LIGHT".
 
+- On the laptop, before any box job: `bash tools/ops/adapter_forms.sh` (every adapter against the stub C library,
+  under a minute) and the tool tests (`tools/run_tool_tests.sh`).
 - `affected` (the default, per change): `tools/cpu_central.sh check <sha>` rebuilds only the library units whose
-  sources changed, compiles and runs only the native checks that import a changed file, replays conformance through
-  the C runner only, runs a language adapter only when that adapter's own files changed, and runs no verify lanes
-  except the changed units' and the tamper check. A check whose inputs did not change reuses its stored verdict.
-- `release` (once, on the frozen source; orchestrator only): every native check, all ten adapters replaying every
-  case, strict verify of every lane on every device. Nothing publishes unless all of it is green for the exact sha.
-- No full run between releases unless Andrew or the orchestrator asks for one by name. No box or GPU is rented to
-  rerun tests whose inputs did not change.
+  sources changed and runs only the native checks, adapters and verify units the change reaches; a row whose key
+  did not change is carried, not rerun.
+- `main` (the gate for merging the integration branch to main; orchestrator's reading of "evidence of things
+  WORKING in main", to be confirmed by Andrew against the 2026-12-09 "merge to main when it compiles"):
+  `tools/cpu_central.sh check <sha> main` runs exactly the rows whose key is stale or missing for that commit; when
+  every row is green, `evidence <id>` writes `docs/tests/latest/` for the merge.
+- `release` (once, on the frozen source; orchestrator only): the same table, strict; rows proven at an earlier
+  commit with the same key are carried; the cross-device verify of changed lanes runs once; nothing publishes unless
+  every row is green for the exact commit. `--all` carries nothing.
+- No box or GPU is rented to rerun tests whose inputs did not change.
 
 ### One release carries every improvement in progress (Andrew, 2026-12-07)
 

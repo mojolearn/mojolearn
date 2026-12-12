@@ -26,8 +26,11 @@ from core.native_descriptor_call import native_descriptor_words, native_descript
 from core.shared_slot import SharedSlot
 from core.store_entry_table import STORE_TRANSPORT_ABI, store_table_publish
 from x_prep.store_slot import x_prep_ctx, X_PREP_STORE
+from core.input_device import device_buffer_all_finite
+from std.memory import bitcast
 from core.transport_abi import (
-    XP_OP_COUNT, XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE, XP_DEV_READ, xp_validate_call,
+    XP_OP_COUNT, XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE, XP_DEV_READ, XP_DEV_CREATE, XP_DEV_WRITE,
+    XP_DEV_FINITE, XP_DEV_COLUMNS, xp_validate_call,
     xp_vendor_word,
 )
 
@@ -49,6 +52,32 @@ def store_transport_op(op: Int, a: List[Int], p: List[Int]) raises -> Int:
         if p[1] < 0 or (p[1] > 0 and a[0] == 0):
             raise Error("x_prep: invalid read buffer")
         X_PREP_STORE.get_or_create_ptr()[].read(x_prep_ctx(), p[0], a[0], p[1])
+        return 0
+    if op == XP_DEV_CREATE:
+        # THE DEVICE HAND-OFF (lane w29-device-io, core/member_abi.mojo): a caller's output slot, no upload; its words
+        # are written by a member's entry (core/fold_x_device.mojo `fold_x_emit`) before any read.
+        if p[0] < 1:
+            raise Error("x_prep: a hand-off slot holds at least one word")
+        return X_PREP_STORE.get_or_create_ptr()[].create(x_prep_ctx(), p[0])
+    if op == XP_DEV_WRITE:
+        # THE FALLBACK of a hand-off slot whose writer finished on the host (lane w29-device-io)
+        if p[1] < 0 or (p[1] > 0 and a[0] == 0):
+            raise Error("x_prep: invalid write buffer")
+        X_PREP_STORE.get_or_create_ptr()[].write(x_prep_ctx(), p[0], a[0], p[1])
+        return 0
+    if op == XP_DEV_FINITE:
+        # a deferred finite test of a hand-off X, on the device (lane w29-device-io)
+        if p[1] < 1:
+            return 1
+        var held = X_PREP_STORE.get_or_create_ptr()[]._held(p[0], p[1])
+        var finite = device_buffer_all_finite(x_prep_ctx(), held, p[1])
+        _ = held^  # the slot's buffer stays referenced past the scan (it synchronized)
+        return 1 if finite else 0
+    if op == XP_DEV_COLUMNS:
+        # a union's column gather / placement on the device (lane w29-device-io)
+        var weight = bitcast[DType.float32](UInt32(p[8]))
+        X_PREP_STORE.get_or_create_ptr()[].columns(x_prep_ctx(), p[0], p[1], p[2], a[0], p[3], p[4], p[5], p[6],
+                                                   weight, p[7] != 0)
         return 0
     raise Error("x_prep transport ABI: unknown operation " + String(op))
 

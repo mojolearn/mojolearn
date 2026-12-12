@@ -15,19 +15,30 @@
 #                                              its last job; the Mac watcher deletes it when the pod stops answering.
 #                                              Installs pixi and seeds the tools tree (/root/mojolearn) at CPC_TOOLS_REF
 #                                              (default: this checkout's HEAD; it must be pushed).
-#   tools/cpu_central.sh check <sha> [affected|release|native|tools|all] [--since SHA] [--filter GLOBS] [--cap MIN] [--timeout S]
-#                                              THE TIERS (lane w9-test-tiers; tools/ops/check_tiers.py):
+#   tools/cpu_central.sh check <sha> [affected|main|release [--all]|native|tools|all] [--since SHA] [--filter GLOBS] [--cap MIN] [--timeout S]
+#                                              THE TIERS (lane w9-test-tiers; tools/ops/check_tiers.py), each over THE
+#                                              EVIDENCE TABLE (lane w26-evidence; tools/ops/verdict_table.py: a row whose
+#                                              key is unchanged is carried, never rerun; the job prints its plan first:
+#                                              rows really run, carried, the estimated wall time):
 #                                                affected  per change, the DEFAULT: what the diff since the box's last
 #                                                          release run (or --since) reaches: the checks whose closure or
-#                                                          data changed less the stored verdicts of unchanged keys, the
-#                                                          changed library units only, the changed adapters (a core
-#                                                          change: the C runner alone), the changed units' verify lanes
-#                                                          and the tamper check; every check not run is listed with the
-#                                                          sha it last really ran at
-#                                                release   ORCHESTRATOR ONLY, once on the frozen source: every check,
-#                                                          every adapter, every unit, every verify lane, strictly
-#                                                          (MOJOLEARN_VERIFY_STRICT=1); recorded as the next <since>
+#                                                          data changed less the rows carried, the changed library
+#                                                          units only, the changed adapters (a core change: the C
+#                                                          runner alone), the changed units' verify lanes and the
+#                                                          tamper check; every check not run is listed with the sha it
+#                                                          last really ran at
+#                                                main      THE GATE FOR MERGING TO MAIN: exactly the rows (native
+#                                                          checks, adapter suites, verify units) whose key is stale or
+#                                                          missing for <sha>; then `evidence <id>`
+#                                                release   ORCHESTRATOR ONLY, once on the frozen source: `main`
+#                                                          strictly (MOJOLEARN_VERIFY_STRICT=1); recorded as the next
+#                                                          <since>; --all carries nothing and rebuilds every unit
 #                                                native|tools|all  one suite exactly as before (no selection, no reuse)
+#   tools/cpu_central.sh evidence <id> [--dest DIR]
+#                                              after a green `main` or `release` job: fetches its results (R2) and
+#                                              writes docs/tests/latest/ (tools/ops/verdict_table.py write) for the
+#                                              orchestrator to commit with the merge; refused, with every row named,
+#                                              unless every row of that sha is present, of its key and passed
 #                                              seeds <sha> on the box (from GitHub; shipped from this checkout when
 #                                              GitHub refuses the box) and queues tools/ops/cpu_box_checks_job.sh under
 #                                              tools/box_persist_run.sh; prints the job id (cpc1-NNNN) and its R2 tag.
@@ -264,11 +275,11 @@ echo BOX nproc=\$(nproc) mem_gib=\$(awk '/MemTotal/ {print int(\$2/1048576)}' /p
     say "check a commit: tools/cpu_central.sh check <sha> [affected (default)|native|tools|all]; then tools/cpu_central.sh summary <id> (exit 0 = green)"
     ;;
 check)
-    sha_in=${1:?check <sha> [affected|release|native|tools|all] [--since SHA] [--filter GLOBS] [--cap MIN] [--timeout S]}; shift
+    sha_in=${1:?check <sha> [affected|main|release [--all]|native|tools|all] [--since SHA] [--filter GLOBS] [--cap MIN] [--timeout S]}; shift
     suite=all; tier=affected
     case "${1:-}" in
         native|tools|all) suite=$1; tier=suite; shift ;;
-        affected|release) tier=$1; shift ;;
+        affected|main|release) tier=$1; shift ;;
     esac
     [ "$tier" != release ] || [ "${MOJOLEARN_ORCHESTRATOR:-0}" = 1 ] \
         || die "check <sha> release is the release's one strict run: MOJOLEARN_ORCHESTRATOR=1 (AGENTS.md RELEASE-ONLY WORK)"
@@ -287,7 +298,11 @@ check)
                 jenv+=(--env "$f"); shift 2 ;;
             --timeout) [[ "${2:-}" =~ ^[1-9][0-9]*$ ]] || die "--timeout S"; jenv+=(--env "NC_TIMEOUT=$2"); shift 2 ;;
             --cap) [[ "${2:-}" =~ ^[1-9][0-9]*$ ]] || die "--cap MIN"; cap=$2; shift 2 ;;
-            *) die "check <sha> [affected|release|native|tools|all] [--since SHA] [--filter GLOBS] [--cap MIN] [--timeout S]: unexpected '$1'" ;;
+            --all)
+                # the operator's word that the release carries nothing (every row really runs, every unit rebuilt)
+                [ "$tier" = release ] || die "--all is for the release tier"
+                jenv+=(--env "CPU_CHECK_ALL=1"); shift ;;
+            *) die "check <sha> [affected|main|release [--all]|native|tools|all] [--since SHA] [--filter GLOBS] [--cap MIN] [--timeout S]: unexpected '$1'" ;;
         esac
     done
     sha=$(git -C "$ROOT" rev-parse --verify -q "$sha_in^{commit}") || die "no commit $sha_in in this checkout (fetch it first)"
@@ -312,6 +327,28 @@ check)
     [ -z "$hits" ] || tag=$(basename "$(dirname "$(ls -t $hits | head -n 1)")")
     echo "$id"
     say "queued $id on $CPC_KEY: ${sha:0:10} $suite tier $tier${tag:+; results tag $tag (tools/box_persist.py fetch --tag $tag)}; decide on: tools/cpu_central.sh summary $id (its last line RESULT ...; exit 0 only when green)"
+    case "$tier" in main|release) say "its evidence plan (rows really run, carried, the estimated wall time) is the job log's EVIDENCE lines: tools/cpu_central.sh log $id; green, tools/cpu_central.sh evidence $id writes docs/tests/latest/" ;; esac
+    ;;
+evidence)
+    # THE REPOSITORY COPY of a green main or release job (lane w26-evidence; tools/ops/verdict_table.py write): the job
+    # must be green (summary exit 0), its results are fetched from R2, and docs/tests/latest/ is written only when every
+    # row of its sha is present, of its key and passed; otherwise nothing is written and every such row is named
+    id=${1:?evidence <id> [--dest DIR]}; shift
+    dest=""
+    while [ $# -gt 0 ]; do
+        case "$1" in --dest) dest=${2:?--dest DIR}; shift 2 ;; *) die "evidence <id> [--dest DIR]: unexpected '$1'" ;; esac
+    done
+    job_id "$id"
+    bash "$0" summary "$CPC_KEY-$JOB_N" > "$TMPD/evidence-summary.out" 2>&1 \
+        || { tail -n 3 "$TMPD/evidence-summary.out" >&2; die "$CPC_KEY-$JOB_N is not green: docs/tests/latest/ is not written"; }
+    hits=$(grep -lF "$CPC_KEY-$JOB_N	$CPC_LANE	" "${MOJOLEARN_PERSIST_HOME:-$HOME/mojolearn-evidence/box-persist}"/*/job.txt 2> /dev/null || true)
+    # shellcheck disable=SC2086
+    [ -n "$hits" ] || die "no persisted job record names $CPC_KEY-$JOB_N (its R2 tag is unknown)"
+    tag=$(basename "$(dirname "$(ls -t $hits | head -n 1)")")
+    dest=${dest:-$HOME/mojolearn-evidence/verdict-runs/$tag}
+    python3 "$ROOT/tools/box_persist.py" fetch --tag "$tag" --dest "$dest" --extract > "$TMPD/evidence-fetch.log" 2>&1 \
+        || { tail -n 5 "$TMPD/evidence-fetch.log" >&2; die "could not fetch $tag into $dest"; }
+    python3 "$ROOT/tools/ops/verdict_table.py" --repo "$ROOT" write --run "$dest"
     ;;
 build)
     # THE RELEASE BUILD of the C library and the Python adapter's Linux wheels (lane old-python-release, 2026-12-08):
@@ -415,5 +452,5 @@ down)
     MOJOLEARN_NVC_DOWN=1 "$DEVPOD" down "$CPC_KEY"
     rm -f "$NVC_HOME/lanes/$CPC_LANE/pod"
     ;;
-*) sed -n 2,63p "$0"; exit 2 ;;
+*) sed -n 2,75p "$0"; exit 2 ;;
 esac

@@ -121,10 +121,12 @@ fi
 # NC_TS_URLS (staged by tools/nvidia_central.sh central_submit): also reuse programs any box built, through R2; this
 # job's own new programs are recorded in its results (ts-uploads/) for the Mac's promote.
 export NC_TS_UPLOADS="$RES/ts-uploads"
-# THE GROUPS ARE THE LIBRARY UNITS (tools/ops/native_testsuite_groups.py GROUPS BY PRODUCT UNIT, lane w9-test-tiers,
-# 2026-12-12): one program per unit, the same on every pod, so the R2 programs of another pod's size hit; the count
-# from the cores (NC_TS_GROUPS, 2026-12-10) moved every member between pod sizes and is removed
-say "device column: one group program per library unit"
+# THE PROGRAMS (tools/ops/native_testsuite_groups.py GROUPS BY PRODUCT UNIT and PROGRAMS SIZED FOR WALL TIME, lane
+# w30-groups, 2026-12-12): each library unit's selected checks split into programs of at most 5 minutes' estimated
+# compile, at least as many programs as the pod's cores while there are that many checks, compiled side by side, each
+# admitted by its measured peak (the pod's record of compiles beside NC_TS_CACHE); one program per unit left the box
+# at one busy core. A pod of another size plans other programs, so its R2 programs hit only for equal member sets.
+say "device column: each library unit's checks in programs sized for wall time on $(alloc_cores 2> /dev/null || echo '?') cores"
 IN_FILTER="$FILTER" bash tools/ops/native_testsuite.sh build gpu "$BIN_DIR" "$RES" > "$RES/logs/build-gpu.log" 2>&1
 brc=$?
 say "$(grep -m 1 '^testsuite: .* files built' "$RES/logs/build-gpu.log")"

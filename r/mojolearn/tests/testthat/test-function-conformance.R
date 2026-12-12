@@ -217,15 +217,11 @@ for (fc in function_conformance$functions) local({
         if (length(x$shape) > 0L) expect_identical(as.integer(fc_shape(o)), as.integer(x$shape))
         got <- fc_row_major(o)
         expect_length(got, length(x$values))
-        # (wave 27, box job cpc1-0097: trim_propensity's band read "NA NA" and lowbit.unpack's w the int8 codes; the
-        # failure also prints the output as R holds it, its R structure and class, so the next run says which reading
-        # (the nested items, the glue's dtype) gave it)
         expect_true(fc_close(got, x$values, x$tolerance),
-                    info = sprintf("%s (%s): %s differs from its expectation (tolerance %g): got %s, want %s; R holds %s",
-                                   fc$path, case$source, x$name, x$tolerance,
+                    info = sprintf("%s (%s): %s differs from its expectation (tolerance %g): got %s, want %s", fc$path,
+                                   case$source, x$name, x$tolerance,
                                    paste(format(utils::head(unlist(got), 8), digits = 17), collapse = " "),
-                                   paste(format(utils::head(unlist(x$values), 8), digits = 17), collapse = " "),
-                                   substr(paste(utils::capture.output(utils::str(o)), collapse = " | "), 1L, 600L)))
+                                   paste(format(utils::head(unlist(x$values), 8), digits = 17), collapse = " ")))
       }
       if (isTRUE(fc$twice)) {
         # the same call twice: the same outputs, bit for bit. (wave 5, r.log compute_propensity_score / lm_corpus.prepare:

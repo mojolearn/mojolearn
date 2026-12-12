@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 439
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 821781521610504778LL
+#define MOJOLEARN_SCHEMA_HASH 170820039308954932LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -41,7 +41,8 @@
 #define MOJOLEARN_NOTICE_RADIUS_NAN 23
 #define MOJOLEARN_NOTICE_NUMERIC_SPEED 24
 #define MOJOLEARN_NOTICE_RADIUS_OUTLIER 25
-#define MOJOLEARN_NOTICE_TTR_INVERSE 26
+#define MOJOLEARN_NOTICE_HOST_STEP 26
+#define MOJOLEARN_NOTICE_TTR_INVERSE 27
 #define MOJOLEARN_NOTICE_CATEGORY_USER 1
 #define MOJOLEARN_NOTICE_CATEGORY_RUNTIME 2
 #define MOJOLEARN_NOTICE_CATEGORY_UNDEFINED_METRIC 3
