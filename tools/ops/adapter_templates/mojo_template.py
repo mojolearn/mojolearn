@@ -2665,6 +2665,8 @@ EXTERN_WORDS = (
     ("NOTICE_CATEGORY_FIT_FAILED", "MOJOLEARN_NOTICE_CATEGORY_FIT_FAILED"),
     # lane w40-heavy-import: the capability bit the linked thread checks require, and the export walk's index flag
     ("CAPI_GIL_FREE", "MOJOLEARN_GIL_FREE"), ("CAPI_BLOCK_BY_INDEX", "MOJOLEARN_BLOCK_BY_INDEX"),
+    # lane w41-audit: the two-state-calls capability bit (the linked core10_lock_kinds_check reads it in the mask)
+    ("CAPI_STATE_LOCKED", "MOJOLEARN_STATE_LOCKED"),
 )
 #: the header parameter types (rust_template.c_param's) as Mojo words: an int64_t and every pointer is an Int (a
 #: pointer passed as its address), a double a Float64

@@ -12,7 +12,8 @@ differs or is missing, so the header cannot drift:
     MOJOLEARN_DTYPE_<N>    == MEMBER_<N>          core/member_abi.mojo        (F32 F64 I32 I64 U8)
     MOJOLEARN_BLOCK_<N>    == MEMBER_BLOCK_<N>    core/member_abi.mojo
     MOJOLEARN_CAN_<N>      == MEMBER_CAN_<N>      core/member_abi.mojo
-    MOJOLEARN_BORROWS_FIT / _GIL_FREE / _IMPORT_DONE == MEMBER_BORROWS_FIT / _GIL_FREE / _IMPORT_DONE
+    MOJOLEARN_BORROWS_FIT / _GIL_FREE / _IMPORT_DONE / _STATE_LOCKED == MEMBER_BORROWS_FIT / _GIL_FREE / _IMPORT_DONE
+                           / _STATE_LOCKED
     MOJOLEARN_DEVICE_<N>   == DEVICE_<N>          core/device_route.mojo (MOJOLEARN_DEVICE_DEFAULT == DEVICE_INSTALL)
     MOJOLEARN_VENDOR_<N>   == VENDOR_<N>          core/device_route.mojo (ABI 7)
     MOJOLEARN_MODE_FAST / _IDENTICAL == NUMERIC_FAST / NUMERIC_IDENTICAL checks/numerics.mojo; MOJOLEARN_MODE_DEFAULT
@@ -333,7 +334,9 @@ def mojo_name(define):
             return key, target + define[len(prefix):]
     if define in ("MOJOLEARN_BORROWS_FIT", "MOJOLEARN_GIL_FREE", "MOJOLEARN_IMPORT_DONE",
                   # W2 (audit-p3-n-prophet, THE ONE GENERAL PAIR): the as-given capability bits
-                  "MOJOLEARN_X_AS_GIVEN", "MOJOLEARN_Y_AS_GIVEN"):
+                  "MOJOLEARN_X_AS_GIVEN", "MOJOLEARN_Y_AS_GIVEN",
+                  # lane w41-audit: the two-state-calls capability bit (core/member_abi.mojo MEMBER_STATE_LOCKED)
+                  "MOJOLEARN_STATE_LOCKED"):
         return "abi", "MEMBER_" + define[len("MOJOLEARN_"):]
     if define == "MOJOLEARN_CORE_ABI_VERSION":
         return "capi", "CAPI_ABI_VERSION"

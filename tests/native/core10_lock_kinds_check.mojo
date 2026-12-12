@@ -8,8 +8,8 @@
 (seed 0: core/schema/nn_generator.json "required": true) and Sequential made by name answer MOJOLEARN_GIL_FREE and
 MEMBER_STATE_LOCKED in their capability mask (mojolearn_member_capabilities: the kind's own mask, the word the state
 table keeps as the record's mask), so a one-state call of either takes its own state's lock, never the process lock.
-MEMBER_STATE_LOCKED has no header word: its value is core/member_abi.mojo's (2^37), the mask's bit as the C entry
-answers it. Also core11's item 6 (moved from checks/native_tests/core11_check.mojo by the same lane): LSTMRegressor,
+The bit is the header's MOJOLEARN_STATE_LOCKED (core/member_abi.mojo MEMBER_STATE_LOCKED, mirrored and checked by
+tools/ops/check_capi_header.py; lane w41-audit: was its value written here). Also core11's item 6 (moved from checks/native_tests/core11_check.mojo by the same lane): LSTMRegressor,
 LSTMClassifier, Dropout2d and MaxPool2d carry both bits, Conv2d does not carry MEMBER_STATE_LOCKED. Light:
 constructions only, no fit."""
 from std.testing import TestSuite
@@ -17,10 +17,8 @@ from checks.native_tests.testsuite_base import require
 from mojo_api.member import Member
 from mojo_api.values import SchemaValue
 from mojo_api.capi_extern import SCHEMA_VALUE_INT, CAPI_GIL_FREE, mojolearn_member_capabilities
+from mojo_api.capi_extern import CAPI_STATE_LOCKED as _STATE_LOCKED
 from mojo_api.capi_pack import capi_check
-
-#: core/member_abi.mojo MEMBER_STATE_LOCKED (2^37): the capability mask's bit of a kind whose states take their own lock
-comptime _STATE_LOCKED = 137438953472
 
 
 def _int(value: Int) -> SchemaValue:

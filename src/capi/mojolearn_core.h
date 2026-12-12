@@ -1009,6 +1009,9 @@ typedef struct mojolearn_device_array {
  * input in its own dtype (no conversion of its own). */
 #define MOJOLEARN_Y_AS_GIVEN 8589934592
 #define MOJOLEARN_X_AS_GIVEN 34359738368
+/* (with MOJOLEARN_GIL_FREE) the kind's one-state calls run under the state's OWN lock, never the process lock; a call
+ * that names other states takes the process lock, then each named state's lock in ascending handle order (THREADS) */
+#define MOJOLEARN_STATE_LOCKED 137438953472
 
 /* ---- families (core/member_families.mojo MEMBER_FAMILY_*; numbers are never reused) ----------- */
 /* Routed by every library, on its column (core/member_route_resolve.mojo MEMBER_ROUTE_FAMILIES): every family

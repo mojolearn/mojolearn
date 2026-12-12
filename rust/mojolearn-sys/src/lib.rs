@@ -508,6 +508,9 @@ pub const MOJOLEARN_GIL_FREE: i64 = 268435456;
 pub const MOJOLEARN_Y_AS_GIVEN: i64 = 8589934592;
 /// `#define MOJOLEARN_X_AS_GIVEN` of the header.
 pub const MOJOLEARN_X_AS_GIVEN: i64 = 34359738368;
+/// (with MOJOLEARN_GIL_FREE) the kind's one-state calls run under the state's OWN lock, never the process lock; a call
+/// that names other states takes the process lock, then each named state's lock in ascending handle order (THREADS)
+pub const MOJOLEARN_STATE_LOCKED: i64 = 137438953472;
 /// `#define MOJOLEARN_FAMILY_LINEAR` of the header.
 pub const MOJOLEARN_FAMILY_LINEAR: i64 = 0;
 /// `#define MOJOLEARN_FAMILY_LOGISTIC` of the header.
