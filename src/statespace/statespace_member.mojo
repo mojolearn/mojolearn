@@ -46,7 +46,8 @@ the structural fit: FAMILY n_series x k variances, FAMILY+1 1 x k float64 name c
 3 seasonal), FAMILY+2 n_series x 4 (llf, aic, bic, nobs_effective), FAMILY+3 n_series x 2 (iterations, converged),
 FAMILY+4 (n_series * states) x nobs smoothed states, FAMILY+5 (n_series * states^2) x nobs their covariances,
 SCALARS float64 [n_series, nobs, k, states, one series (1 / 0), period]. A call's blocks hold its last results.
-No import (the Python classes have no settable fitted state; save / load is lane S1's).
+A fitted UnobservedComponents walks BY INDEX (SCALARS, then FAMILY .. FAMILY+5) and IMPORTs it back (lane w19-core:
+the core's state blob, pickling and fitted clones); the filters have no fit and no import.
 
 PARALLEL PLAN: the filters (series) are the independent units; RUN deals them over the host's cores (statespace/host.mojo
 `ss_run_host`, SS_HOST_TASKS) or one device thread each (statespace/device.mojo). The member adds per call: the request
@@ -67,6 +68,9 @@ from core.member_abi import (
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS, MEMBER_SEEDS_LENT,
     MEMBER_STEPS_RANK4_BASE, member_call_from_spans, member_unsupported,
 )
+# lane w19-core: UnobservedComponents' state walk (export by index, import) through the walk's common part
+from core.member_abi import MEMBER_OP_IMPORT, MEMBER_CAN_IMPORT, MEMBER_IMPORT_DONE, MEMBER_BLOCK_BY_INDEX
+from core.member_walk import walk_name, walk_take_f32, walk_take_f64
 from core.entry_table import entry_ref_call
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -118,9 +122,10 @@ comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 # MEMBER_GIL_FREE (lane lock-device, 2026-12-09; was the DOOR bit): the store has its lock; the entries
 # (statespace/native_entry.mojo, host_native_entry.mojo) are API tables published once; no other state is reached.
 # So its C calls take no process lock.
-comptime _CAPABILITIES = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_GIL_FREE
+# MEMBER_CAN_IMPORT (lane w19-core): a fitted UnobservedComponents' state walk read back (`_uc_import`)
+comptime _CAPABILITIES = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_GIL_FREE
 comptime _FILTER_CAPABILITIES = MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_GIL_FREE
-comptime _UC_CAPABILITIES = MEMBER_CAN_FIT | MEMBER_CAN_EXPORT | MEMBER_GIL_FREE
+comptime _UC_CAPABILITIES = MEMBER_CAN_FIT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_GIL_FREE
 comptime _FAMILY = "StateSpace"
 
 
@@ -994,6 +999,12 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("ValueError: mojolearn core: " + _class_name(slot[].kind) + " has no results yet: call a method")
     var block = call[].block
     var uc = slot[].kind == SS_MEMBER_UC
+    if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0 and uc:
+        # lane w19-core: THE STATE WALK of a fitted UnobservedComponents (core/member_walk.mojo; was refused "has no
+        # block 0", so the C smoke's restore check skipped it): SCALARS, then its six fitted blocks, which `_uc_import`
+        # reads back by name. The filters have no fit (their blocks are a call's last results): no walk
+        block = walk_name(_uc_walk(), block, "UnobservedComponents")
+        call[].block = block
     # lane doors-data D2 (the deleted door statespace_door.mojo `_outputs`, pykalman's shapes): a filter's RESULT fields
     # are "rank": "call" (core/member_result.mojo `member_result_array` rank -2 reads the view's `steps` word). One
     # filter (X of rank 1 or 2): means (T, n), covariances (T, n, n), the log-likelihood a scalar; n_filters filters
@@ -1033,6 +1044,70 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     call[].out_cols = 7 if uc else 3
 
 
+def _uc_walk() -> List[Int]:
+    """THE STATE WALK of a fitted UnobservedComponents (lane w19-core): SCALARS first (the fit's shape words), then the
+    variances, the name codes, llf / aic / bic / nobs_effective, iterations / converged, the smoothed states and their
+    covariances."""
+    var names: List[Int] = [MEMBER_BLOCK_SCALARS, SS_BLOCK_MEAN, SS_BLOCK_COV, SS_BLOCK_LL, SS_BLOCK_RET,
+                            SS_BLOCK_STATE, SS_BLOCK_SCOV]
+    return names^
+
+
+def _uc_import(slot: _SlotPtr, call: _CallPtr) raises:
+    """THE STATE WALK of an UnobservedComponents read back (lane w19-core; core/member_walk.mojo): each block by the
+    name `_export` answered into the fields `_uc_keep` fills, SCALARS first (a new fit); MEMBER_IMPORT_DONE checks every
+    block against the scalars' shape (series, steps, k, states) and marks the state fitted. No RUN. One copy per
+    block."""
+    comptime _UC = "UnobservedComponents"
+    var block = call[].block
+    var x = call[].x
+    var rows = x.rows if x.rows > 0 else 0
+    var cols = x.cols if x.cols > 0 else 0
+    if block == MEMBER_BLOCK_SCALARS:
+        var words = walk_take_f64(x, _UC, "scalars", SS_SCALAR_COUNT)
+        if len(words) != SS_SCALAR_COUNT:
+            raise Error("member ABI: the " + _UC + " state's scalars block is " + String(SS_SCALAR_COUNT)
+                + " dense host float64 values")
+        slot[].has_result = False
+        slot[].scalars = words^
+    elif len(slot[].scalars) != SS_SCALAR_COUNT:
+        raise Error("member ABI: the " + _UC + " state imports its scalars block first")
+    elif block == SS_BLOCK_MEAN:
+        slot[].b0 = walk_take_f32(x, _UC, "variances")
+        slot[].b0_rows = rows
+        slot[].b0_cols = cols
+    elif block == SS_BLOCK_COV:
+        slot[].names = walk_take_f64(x, _UC, "name codes")
+    elif block == SS_BLOCK_LL:
+        slot[].b2 = walk_take_f32(x, _UC, "criteria")
+        slot[].b2_rows = rows
+        slot[].b2_cols = cols
+    elif block == SS_BLOCK_RET:
+        slot[].b3 = walk_take_f32(x, _UC, "iterations")
+    elif block == SS_BLOCK_STATE:
+        slot[].b4 = walk_take_f32(x, _UC, "smoothed states")
+        slot[].b4_rows = rows
+        slot[].b_cols_uc = cols
+    elif block == SS_BLOCK_SCOV:
+        slot[].b5 = walk_take_f32(x, _UC, "smoothed state covariances")
+        slot[].b5_rows = rows
+    else:
+        raise Error("member ABI: an " + _UC + " member imports no fitted block " + String(block))
+    if (call[].flags & MEMBER_IMPORT_DONE) == 0:
+        return
+    var nf = Int(slot[].scalars[0])
+    var nt = Int(slot[].scalars[1])
+    var k = Int(slot[].scalars[2])
+    var n = Int(slot[].scalars[3])
+    if (nf < 1 or slot[].b0_rows != nf or slot[].b0_cols != k or len(slot[].names) != k or slot[].b2_rows != nf
+            or slot[].b2_cols != 4 or len(slot[].b2) != nf * 4 or len(slot[].b3) != nf * 2
+            or slot[].b4_rows != nf * n or slot[].b5_rows != nf * n * n or slot[].b_cols_uc != nt
+            or len(slot[].b4) != nf * n * nt or len(slot[].b5) != nf * n * n * nt):
+        raise Error("member ABI: a loaded " + _UC + " state needs its scalars and its six fitted blocks in the fit's "
+            + "sizes (series, steps, k, states)")
+    slot[].has_result = True
+
+
 def _capabilities(kind: Int) -> Int:
     if kind == SS_MEMBER_UC:
         return _UC_CAPABILITIES
@@ -1068,6 +1143,8 @@ def _statespace_member(operation: Int, address: Int) raises -> Int:
         _fit(slot, call)
     elif operation == MEMBER_OP_EXPORT:
         _export(slot, call)
+    elif operation == MEMBER_OP_IMPORT and slot[].kind == SS_MEMBER_UC:
+        _uc_import(slot, call)  # lane w19-core
     else:
         member_unsupported(_class_name(slot[].kind), operation)
     return 0
