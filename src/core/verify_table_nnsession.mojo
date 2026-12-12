@@ -20912,9 +20912,9 @@ def _lane_450() raises -> VerifyLane:
 def _lane_451() raises -> VerifyLane:
     var lane = VerifyLane(String("training.rms_norm_backward"), VERIFY_KIND_FUNCTION, String(""), False)
     _kf(lane.keys, lane.values, String("eps"), 1e-06)
-    lane.arrays.append(VerifyArray(String("dy"), 0, _shape([Int64(2), Int64(3)]), verify_hex_bytes(String("0000803f000080bf0000003f0000803e00000040000080bf"))))
-    lane.arrays.append(VerifyArray(String("x"), 0, _shape([Int64(2), Int64(3)]), verify_hex_bytes(String("0000803f0000404000000040000080bf0000003f00000040"))))
-    lane.arrays.append(VerifyArray(String("weight"), 0, _shape([Int64(3)]), verify_hex_bytes(String("000000400000803f0000003f"))))
+    lane.arrays.append(VerifyArray(String("dy"), 0, _shape([Int64(2), Int64(2)]), verify_hex_bytes(String("0000803f0000803f0000803f0000803f"))))
+    lane.arrays.append(VerifyArray(String("x"), 0, _shape([Int64(2), Int64(2)]), verify_hex_bytes(String("0000803f000000400000404000008040"))))
+    lane.arrays.append(VerifyArray(String("weight"), 0, _shape([Int64(2)]), verify_hex_bytes(String("0000803f0000003f"))))
     return lane^
 
 

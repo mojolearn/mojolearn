@@ -861,7 +861,10 @@ def _x_field_form_extents(entry: MemberStatePtr, op: Int, query: Int, x: Int, x_
     are not X's leading product or the row is not one field (the plain rank-2 form stands). Once per sizing call of a
     field-form method: one metadata read of the member's block."""
     var k = _x_field_axes(x, x_vector)
-    if k <= 0 or query < 0:
+    # (w5-glcm: no `query < 0` test: a method without a query field is query -1 in the schema (core/member_schema_types
+    # .mojo SchemaMethod.query), as `_x_vector` looks it up; the spherical transforms' __call__ is such a plain TRANSFORM,
+    # so its dst kept the plain rank-2 (2, 72) where the RESULT call answers (2, 8, 9): Lean fn40 / fn42 / fn45)
+    if k <= 0:
         return
     var m = _method_index(entry[].record, op, query)
     if m < 0:

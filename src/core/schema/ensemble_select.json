@@ -61,7 +61,6 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]?", "sample_weight:F32[n]?"], "output": "self",
-         "note": "y optional in the C form (lane w4-core-owed): RFE.fit(X, None) is refused by the member in check_X_y's words ('RFE requires y to be passed, but the target y is None', ensemble/ensemble_member.mojo `_fit_check`), not the missing-argument TypeError",
          "fit_keywords_of": "estimator",
          "params": [
            {"name": "feature_importances", "type": "truthy", "default": false,
@@ -71,7 +70,7 @@
             "note": "lane parity-main G01 (was c_refuse_unless_default, a regression against origin/main): fit option word 0, read by the RFE kind's FIT (ensemble/ensemble_member.mojo `_fit_rfe`): True keeps the final fit's importance word, so estimator_ (a RESULT) publishes feature_importances_, as origin/main's providers/python/member_rfe_boundary_door.mojo:617-629 `rfe_member_fit_params` (final_importances) and old door prep_select_native_door did; a value that is not a bool is refused in the forest fit door's words.",
             "doc": "A forest estimator's request to compute ``feature_importances_`` in the final fit."}
          ],
-         "note": "y as labels for a classifier estimator (the caller passes MOJOLEARN_CLASSES_LABELS; the RFE classifier kind's mask carries MEMBER_CAN_CLASSIFIER, so the core encodes them), float32 targets for a regressor. sample_weight is RFE.fit's **fit_params sample_weight, handed to every round's fit and the final fit (ensemble/ensemble_member.mojo `_fit_rfe`)."},
+         "note": "y as labels for a classifier estimator (the caller passes MOJOLEARN_CLASSES_LABELS; the RFE classifier kind's mask carries MEMBER_CAN_CLASSIFIER, so the core encodes them), float32 targets for a regressor. sample_weight is RFE.fit's **fit_params sample_weight, handed to every round's fit and the final fit (ensemble/ensemble_member.mojo `_fit_rfe`). y optional in the C form (lane w4-core-owed): RFE.fit(X, None) is refused by the member in check_X_y's words ('RFE requires y to be passed, but the target y is None', ensemble/ensemble_member.mojo `_fit_check`), not the missing-argument TypeError."},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]",
          "note": "the final estimator's predict on the kept columns (`_call_rfe`); a classifier fitted on labels predicts its labels (the core decodes them, core/member_host_door.mojo `_labelled`)."},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},

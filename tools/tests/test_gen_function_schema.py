@@ -395,6 +395,30 @@ def test_manifest_and_conformance(repo):
         "function": "metrics.beta", "skip": "c_pending"}
 
 
+def test_a_function_without_a_succeeding_case_takes_its_verify_lane_call(repo):
+    # w5-glcm (the runners' "LEFT: its stated refusal needs values no succeeding case gives"): the first plain core
+    # verify lane's call is the succeeding case; a lane naming a {verify_dir} path, making a state or expecting a refusal
+    # is not; a function with a succeeding case of its own takes none
+    f = good()
+    checked(f)
+    arrays = [{"key": "y_true", "dtype": "F64", "rows": 2, "data": [1.0, 2.0]}]
+    lanes = [{"name": "l.file", "function": "metrics.beta", "values": [{"key": "p", "kind": "str",
+                                                                         "text": "{verify_dir}/x"}], "arrays": arrays,
+              "verify": {}, "expect_refusal": ""},
+             {"name": "l.refused", "function": "metrics.beta", "values": [], "arrays": arrays, "verify": {},
+              "expect_refusal": "ValueError: no"},
+             {"name": "l.plain", "function": "metrics.beta", "values": [], "arrays": arrays, "verify": {},
+              "expect_refusal": ""}]
+    entry = fn.conformance_entry(gen, f, (), (), lanes)
+    assert entry["owes_case"] is False and entry["cases"] == [{
+        "source": "the core verify lane l.plain: its call succeeds, twice with the same bits (the core verify "
+                  "compares its digest)", "values": [], "arrays": arrays, "expect": [], "refusal": None}]
+    refused = {"function": "metrics.beta", "fixture": "x:1", "arrays": arrays, "refusal": "TypeError: no"}
+    assert len(fn.conformance_entry(gen, f, [refused], (), lanes)["cases"]) == 2
+    own = {"function": "metrics.beta", "fixture": "x:1", "arrays": arrays, "expect": [], "refusal": None}
+    assert len(fn.conformance_entry(gen, f, [own], (), lanes)["cases"]) == 1
+
+
 def test_hidden_outputs(repo):
     # the curves' totals (F0 SHARED NEEDS F1): a hidden output on the frame counts a data output; it is no output of
     # the function's (manifest, header) but is in the layout

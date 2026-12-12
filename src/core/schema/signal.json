@@ -161,7 +161,7 @@
         }
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self", "note": "The C form of the constructor's data (module note); Python decomposes in __init__."},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self", "x_vector_row": true, "note": "The C form of the constructor's data (module note); Python decomposes in __init__. x_vector_row (w5-glcm): a 1-D signal is X of one row, as the module note says, also when it arrives as a rank-1 described X (Lean's fn683 fit of zeros(32) was refused 'Expected a 2D array for X')."},
         {
           "name": "get_level", "op": "PREDICT", "query": 80, "inputs": [], "python_positional": ["level", "order", "decompose"],
           "note": "signal/signal_member.mojo WP_GET_LEVEL (MEMBER_BLOCK_FAMILY + 16). The door checks order before level (old door signal_door); here level comes first (Python's positional order: get_level(level, order='natural', decompose=True)), so the order differs only for a call that is wrong twice. decompose is accepted and not read (every node exists since the fit, as the door never reads it). Lane wiring-rows (parity-main G12 W8): Python answers a list of node objects (path, node_name, level, data) as origin/main's `_Node` (python/mojolearn/_signal_api.py:840, old door signal_door `_wp_node`) from the core's path TEXT values (WP_BLOCK_LEVEL_PATHS) beside the rows.",

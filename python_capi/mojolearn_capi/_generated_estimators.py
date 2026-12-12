@@ -13724,7 +13724,7 @@ class RFE(_Estimator):
     def __init__(self, estimator, *, n_features_to_select=None, step=1, verbose=0, importance_getter='auto', device=None):
         self._construct((estimator, n_features_to_select, step, verbose, importance_getter, device), None, arrays=None, x=None, trees=None)
 
-    def fit(self, X, y, sample_weight=None, *, feature_importances=_D_M_RFE_fit[0], **fit_params):
+    def fit(self, X, y=None, sample_weight=None, *, feature_importances=_D_M_RFE_fit[0], **fit_params):
         return self._fit(_M_RFE_fit, X, y, sample_weight, _kw_given(_given(_D_M_RFE_fit, (feature_importances,), _K_M_RFE_fit), fit_params))
 
     def predict(self, X):
