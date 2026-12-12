@@ -134,7 +134,7 @@ struct MetaNested(Copyable, Movable):
         self.cv_spec = 0
         self.cv_word = -1
 
-    def carried(self, with_owned: Bool) -> MetaNested:
+    def carried(self, with_owned: Bool) -> Self:
         """THE ONE COPY of a clone for another holder (lane w32-meta): every field it was admitted with (its plan, its
         lent array words `aux` with the plan's lent shape and slot, its class index, name and named values, its type,
         its source), its plan store entries `owned` and its minted cv splitter spec `cv_spec` only when `with_owned` (one holder
