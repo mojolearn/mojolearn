@@ -66,7 +66,8 @@ from tools/board_clock_audit.py: torch GPU arms kernel/kernel, every other arm
 whole/whole, never an invented copy time). The digest of the same lane x
 dataset x sha on the other vendor is kept as a raw record in the cell's
 `main_board.identity` (board.json only; BOARD.md states no identity verdict:
-AGENTS.md, "No maintained documentation of verify success or failure").
+AGENTS.md, "Test results in the repository: the latest release run only": a
+pass/fail statement lives only in the tool's files under docs/tests/latest/).
 
 Opponents are withheld (not copied) for an algos or classical2 race whose lane
 settings at this tree's HEAD differ from the settings the opponent race

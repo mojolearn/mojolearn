@@ -4,7 +4,8 @@ catalog (mojolearn.models.catalog(), served by the core through the adapter).
 Only entries whose status is 'verified' are listed (broken or unverified = not documented). With no
 verified entry the page is not written and an old one is removed; user_guide/index.md lists it through a
 glob, so the guide then simply has no such page. The page describes the models and how to check one; it states
-no check outcome (AGENTS.md, "No maintained documentation of verify success or failure").
+no check outcome (AGENTS.md, "Test results in the repository: the latest release run only": a pass/fail
+statement lives only in the tool's files under docs/tests/latest/).
 Usage: python tools/gen_models.py   (from docs-site/, with the documented package installed: the shipped adapter
 over the C library, tools/gen_api.py documented_package; never the old Python package)
 """
