@@ -76,15 +76,20 @@ def _plan(classifier: Bool) raises -> MemberPlan:
 
 
 def _add(mut run: MemberSetRun, classifier: Bool, target: Int, weights: Int, row_draw: Int, row_count: Int,
-         column_draw: Int, column_count: Int, workers: Bool) raises:
+         column_draw: Int, column_count: Int, workers: Bool, turns: Bool = False) raises:
     """One member, with its kind's three answers as `member_set_admit` reads them (`workers`: run it on a host
-    worker whatever its kind says, the mode a `MEMBER_GIL_FREE` kind takes)."""
+    worker whatever its kind says, the mode a `MEMBER_GIL_FREE` kind takes; `turns`: take its turn on the calling
+    thread holding the turn whatever its kind says, MEMBER_SET_TURN_HELD, the mode of a kind with no GIL bit. Lane
+    nf-rest, 2026-12-12: the k-NN kind carries MEMBER_GIL_FREE since lane lock-device, so the turns arm of
+    `case_draws` ran on workers and never reached the turn path; it now asks for it)."""
     var plan = _plan(classifier)
     var mask = member_kind_capabilities(plan)
     var tests = UInt8(1) if (mask & MEMBER_CAN_TEST_ROWS) != 0 else UInt8(0)
     var borrows = UInt8(1) if (mask & MEMBER_BORROWS_FIT) != 0 else UInt8(0)
     var gil = MEMBER_SET_TURN_HELD
-    if workers or (mask & MEMBER_GIL_FREE) != 0:
+    if turns:
+        gil = MEMBER_SET_TURN_HELD
+    elif workers or (mask & MEMBER_GIL_FREE) != 0:
         gil = MEMBER_SET_WORKER
     elif (mask & MEMBER_GIL_DOOR) != 0:
         gil = MEMBER_SET_TURN_RELEASED
@@ -156,7 +161,7 @@ def case_draws(workers: Bool) raises:
     for u in range(6):  # small-loop(fixture: the members)
         var odd = u % 2 == 1
         _add(run, False, Int(y.unsafe_ptr()), 0, Int(draws[u].unsafe_ptr()), len(draws[u]),
-             Int(cols.unsafe_ptr()) if odd else 0, 2 if odd else 0, workers)
+             Int(cols.unsafe_ptr()) if odd else 0, 2 if odd else 0, workers, not workers)
     try:
         member_set_fit(run)
         if workers:
