@@ -85,9 +85,10 @@ jobs:
         uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
         with:
           path: ${{ runner.temp }}/toolchains
-          # (audit cicd-eval: the script's pinned Go / Julia / Rust versions are in the key too; the script also keeps
-          # each toolchain in a directory named by its version, so a prefix-restored older cache is never run)
-          key: adapter-toolchains-${{ matrix.adapter }}-${{ hashFiles('lean/lean-toolchain', 'rust/Cargo.toml', 'go/mojolearn/go.mod', 'julia/Mojolearn.jl/Project.toml', 'tools/ops/adapter_tests_job.sh') }}
+          # (audit cicd-eval: the pinned Go / Julia / Rust versions are in the key too, in tools/ops/adapter_toolchains.sh
+          # since lane w32-tools-audit; each toolchain is kept in a directory named by its version, so a prefix-restored
+          # older cache is never run)
+          key: adapter-toolchains-${{ matrix.adapter }}-${{ hashFiles('lean/lean-toolchain', 'rust/Cargo.toml', 'go/mojolearn/go.mod', 'julia/Mojolearn.jl/Project.toml', 'tools/ops/adapter_toolchains.sh') }}
           restore-keys: adapter-toolchains-${{ matrix.adapter }}-
       - name: Fetch the build's C library (sha256 checked)
         env:

@@ -79,6 +79,17 @@ check "j5 timed out" "[ \"\$(stof $j5)\" = timeout ]"
 check "no sleep 300 survives" "! pgrep -f 'sleep 300' > /dev/null"
 check "a cap over max_cap is refused" "! $Q submit lane-a 1 31 $EV/j3.sh 2>/dev/null"
 
+echo "== THE CAP FROM THE PLAN: a job raises its own cap through \$GQ_JOB_DIR/cap_min, never past plan_max_cap"
+echo 12 > $T/q/plan_max_cap
+jp=$($Q submit lane-a 1 3 "$(job jp 'echo 9 > "$GQ_JOB_DIR/cap_min"; sleep 6')")
+waitst $jp done 30
+check "jp ran past its 3-unit cap to 6 under the raised cap of 9" "[ \"\$(stof $jp)\" = done ] && grep -q 'cap raised to 9min by its plan' $T/q/$jp/log"
+jq=$($Q submit lane-a 1 3 "$(job jq 'echo 99 > "$GQ_JOB_DIR/cap_min"; sleep 300')")
+waitst $jq timeout 40
+check "jq asked for 99, got plan_max_cap 12, and was cut there" "[ \"\$(stof $jq)\" = timeout ] && grep -q 'cap raised to 12min' $T/q/$jq/log"
+pkill -f 'sleep 300'
+rm -f $T/q/plan_max_cap
+
 echo "== cancel: queued, running, and by another lane (refused)"
 j6=$($Q submit lane-a 4 20 "$(job j6 'sleep 200')")
 j7=$($Q submit lane-a 1 20 "$(job j7 'true')")

@@ -30,8 +30,11 @@
 #       ADAPTER_FORMS_TOOLCHAINS  a box's kept toolchains (default AT_TOOLCHAINS, else /root/.cache/mojolearn-toolchains
 #                           when it exists): its Go, Rust, Julia and Lean put on the PATH
 #
-# Exit status: 0 when no adapter is red (a skipped adapter, whose toolchain is absent, is named and is not red), 1 when
-# one is, 2 when the stub itself did not build.
+# Exit status: 0 when no adapter is red (a skipped adapter, whose toolchain is absent, is named and is not red, except
+# under ADAPTER_FORMS_SKIP_RED=1, the box's setting: there a skip is red), 1 when one is, 2 when the stub itself did not
+# build.
+#       ADAPTER_FORMS_INSTALL=1  install the selected adapters' missing toolchains first (tools/ops/adapter_toolchains.sh)
+#       ADAPTER_FORMS_SKIP_RED=1 a skipped adapter is red, naming what was missing
 #
 # WHAT IT CHECKS: that each adapter SENDS every form right (each dtype, rank 0 to 3, row- and column-major, strided
 # views, text labels, every named value kind; read back from the stub's record of the call) and READS every form the
@@ -88,17 +91,24 @@ for rt in libKGENCompilerRTShared libAsyncRTMojoBindings; do
 done
 say "stub: $STUB/libmojolearn_core.$EXT ($(grep -m 1 -o '[0-9]* header functions.*defaults' "$OUT/logs/stub.log"))"
 
-# the toolchains a box keeps (tools/ops/adapter_tests_job.sh installs them once into AT_TOOLCHAINS; AGENTS.md "Keep
-# caches"): put on the PATH when present, so the forms run first on a box finds the same Go, Rust, Julia and Lean
+# THE TOOLCHAINS a box keeps (tools/ops/adapter_toolchains.sh, the same copy tools/ops/adapter_tests_job.sh uses;
+# AGENTS.md "Keep caches"). Lane w32-tools-audit, 2026-12-12 (box job cpc1-0101: forms rc=1 on the box, green on the
+# laptop): this script set the homes but not the pinned Rust toolchain unless AT_RUST_VERSION was exported (rustup was
+# installed with no default toolchain, so cargo refused), and found Go, Julia and Lean only where the adapters job had
+# installed them before, reading "skipped" otherwise. Now: the same environment as the adapters job when the toolchain
+# directory exists; ADAPTER_FORMS_INSTALL=1 (the box job sets it) installs what the selected adapters lack first;
+# ADAPTER_FORMS_SKIP_RED=1 (the box job sets it) makes a skipped adapter RED, naming what was missing: on a box every
+# toolchain is installable, so a skip there is a defect, never a silent pass.
 TC=${ADAPTER_FORMS_TOOLCHAINS:-${AT_TOOLCHAINS:-/root/.cache/mojolearn-toolchains}}
-if [ -d "$TC" ]; then
-    export RUSTUP_HOME="$TC/rustup" CARGO_HOME="$TC/cargo" ELAN_HOME="$TC/elan" JULIA_DEPOT_PATH="$TC/julia-depot"
-    export GOPATH="$TC/gopath" GOMODCACHE="$TC/gopath/pkg/mod" GOCACHE="$TC/gocache"
-    [ -n "${AT_RUST_VERSION:-}" ] && export RUSTUP_TOOLCHAIN="$AT_RUST_VERSION"
-    for d in "$TC"/go-*/bin "$TC"/cargo/bin "$TC"/julia-*/bin "$TC"/elan/bin; do
-        [ -d "$d" ] && PATH="$d:$PATH"
-    done
-    export PATH
+SKIP_RED=${ADAPTER_FORMS_SKIP_RED:-0}
+# shellcheck source=adapter_toolchains.sh
+. "$TREE/tools/ops/adapter_toolchains.sh"
+if [ "${ADAPTER_FORMS_INSTALL:-0}" = 1 ] || [ -d "$TC" ]; then
+    AT_TOOLCHAINS=$TC at_toolchains_env
+    if [ "${ADAPTER_FORMS_INSTALL:-0}" = 1 ]; then
+        say "toolchains: installing what $ADAPTERS lack into $TC (logs/toolchains.log)"
+        at_toolchains_install "$ADAPTERS" "$OUT/logs/toolchains.log"
+    fi
 fi
 
 export MOJOLEARN_CAPI_DIR="$TREE/src/capi" MOJOLEARN_LIB_DIR="$STUB" MOJOLEARN_RUNTIME_LIB_DIR="$STUB"
@@ -214,7 +224,12 @@ for a in "${AS[@]}"; do
     secs=$(cat "$OUT/seconds/$a" 2> /dev/null || echo '?')
     case "$rc" in
         0) echo "$a: green (${secs}s)" ;;
-        skip) echo "$a: skipped: $(head -n 1 "$OUT/logs/$a.log")" ;;
+        skip)
+            if [ "$SKIP_RED" = 1 ]; then
+                RED=$((RED + 1)); echo "$a: red: skipped on a box, where every toolchain is installed: $(head -n 1 "$OUT/logs/$a.log") (logs/toolchains.log)"
+            else
+                echo "$a: skipped: $(head -n 1 "$OUT/logs/$a.log")"
+            fi ;;
         124|137) RED=$((RED + 1)); echo "$a: red: stopped at the ${TIMEOUT}s deadline (logs/$a.log)" ;;
         *) RED=$((RED + 1))
            echo "$a: red (rc $rc, ${secs}s): $(grep -m 1 -a -E 'FAIL|Error|error|panicked|Failed' "$OUT/logs/$a.log" | cut -c1-200)" ;;

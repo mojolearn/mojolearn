@@ -269,11 +269,44 @@ if [ "$TIER" != suite ]; then
             say "the evidence plan failed (logs/evidence-plan.log): every considered row runs"
         fi
         grep '^EVIDENCE' "$RES/logs/evidence-plan.log" 2> /dev/null | while IFS= read -r l; do say "$l"; done
+        # THE CAP FROM THE PLAN (lane w32-tools-audit, 2026-12-12; tools/gpu_queue_box.sh runner): a main or release
+        # run sets its own wall-clock limit from its plan instead of dying at the queue's cap (a full re-key main run of
+        # 884 checks needs more than 3 h): the plan's estimate (EVIDENCE seconds: the native compiles and runs over the
+        # cores, the slowest adapter) plus the library build (CPU_CHECKS_LIB_SECONDS, 3600 until measured), half again
+        # as margin, plus 20 minutes for the summary and the upload, in minutes from this job's start, written to the
+        # queue's $GQ_JOB_DIR/cap_min. The runner only ever raises a cap, never past its plan_max_cap.
+        if [ "$TIER" != affected ] && [ -n "${GQ_JOB_DIR:-}" ] && [ -d "$GQ_JOB_DIR" ]; then
+            psecs=$(sed -n 's/^EVIDENCE seconds \([0-9]*\)$/\1/p' "$RES/logs/evidence-plan.log" 2> /dev/null | tail -n 1)
+            if [[ "${psecs:-}" =~ ^[0-9]+$ ]]; then
+                need=$(( ( $(date +%s) - START + (psecs + ${CPU_CHECKS_LIB_SECONDS:-3600}) * 3 / 2 + 1200 ) / 60 + 5 ))
+                echo "$need" > "$GQ_JOB_DIR/cap_min"
+                say "cap from the plan: $need min from the start (plan ${psecs}s + library ${CPU_CHECKS_LIB_SECONDS:-3600}s, x1.5, + 20 min; the queue raises the cap to it up to its plan_max_cap ${GQ_PLAN_MAX_CAP_MIN:-720} min)"
+                [ "$need" -le "${GQ_PLAN_MAX_CAP_MIN:-720}" ] || say "WARNING: the plan needs $need min, over the queue's plan_max_cap ${GQ_PLAN_MAX_CAP_MIN:-720} min: the job may be cut at that cap"
+            fi
+        fi
     else
         rm -f "$EV/keys.tsv"
         say "the evidence keys failed (logs/keys.log): every considered row runs and the table is not updated"
     fi
     RUN_FILE="$RES/plan/run.txt"
+fi
+
+# ---- THE TEST ENVIRONMENT, ONCE, BEFORE ANY UNIT (lane w32-tools-audit, 2026-12-12) ----
+# Box job cpc1-0101 read tools rc=1 and forms rc=1, both green on the laptop. The tools unit ran `pixi install --locked
+# -e test` into this worktree's .pixi/envs/test while the forms unit, started beside it, ran `pixi run --locked -e test`
+# (which installs the same environment when it is not there yet), and the adapters unit's python runner ran `pixi run -e
+# test` later: two to three installers writing one environment while tests imported from it. The environment is now
+# installed here, once, when any unit needs it, and every unit uses that interpreter (MOJOLEARN_TEST_PY); a failed
+# install ends those units NOT RUN with the install's last lines, never a silent skip.
+TEST_ENV_RED=""
+if [ "$DO_TOOLS" = 1 ] || [ -n "$FORMS_SEL" ] || [ -n "$ADAPTERS_SEL" ]; then
+    if pixi install --locked -e test > "$RES/logs/pixi-install-test.log" 2>&1 && [ -x "$WT/.pixi/envs/test/bin/python" ]; then
+        export MOJOLEARN_TEST_PY="$WT/.pixi/envs/test/bin/python"
+        say "test environment installed once ($MOJOLEARN_TEST_PY): tools, forms and adapters use it"
+    else
+        TEST_ENV_RED="pixi install --locked -e test failed (logs/pixi-install-test.log): $(tail -n 2 "$RES/logs/pixi-install-test.log" | tr '\n' ' ' | cut -c1-200)"
+        say "$TEST_ENV_RED"
+    fi
 fi
 
 # ---- the units: name<TAB>class<TAB>estimate kB; the command is built by run_unit from the name ----
@@ -332,10 +365,17 @@ fi
 VERIFY_UNITS=""   # set when lib-cpu is done: the rebuilt units (affected) or all (release)
 AD_PEAK=$(peak_of adapters $(( 32 * GIB )))
 TT_PEAK=$(peak_of tool-test-file $(( GIB / 2 )))
-[ "$DO_TOOLS" = 1 ] && QUEUE+=("tools	tool-test-file	$(( TT_PEAK * CORES ))")
+mkdir -p "$RES/notrun"
+if [ "$DO_TOOLS" = 1 ]; then
+    if [ -z "$TEST_ENV_RED" ]; then QUEUE+=("tools	tool-test-file	$(( TT_PEAK * CORES ))")
+    else echo "$TEST_ENV_RED" > "$RES/notrun/tools"; fi
+fi
 # THE LIGHT FORMS TIER's unit (FORMS_SEL above): every selected adapter's forms test at once over the stub library; no
 # build lock (it compiles no core); its estimate the measured peak, else 8 GiB (cargo, lake and go builds side by side)
-[ -n "$FORMS_SEL" ] && QUEUE+=("forms	forms	$(peak_of forms $(( 8 * GIB )))")
+if [ -n "$FORMS_SEL" ]; then
+    if [ -z "$TEST_ENV_RED" ]; then QUEUE+=("forms	forms	$(peak_of forms $(( 8 * GIB )))")
+    else echo "$TEST_ENV_RED" > "$RES/notrun/forms"; fi
+fi
 
 # run_unit <name>: starts the unit in the background FROM THIS SHELL (UNIT_PID), so this shell reaps it (a container's
 # pid 1 may not reap an orphan, and kill -0 answers for a zombie); the unit is over when $RES/rc/<name> exists
@@ -387,7 +427,10 @@ run_unit() {
         forms)
             # the light forms tier (QUEUE note): this job's own stub, logs and work trees ($BASE/forms/$TAG: jobs side by
             # side shared one directory, its rc files, its R library and its stub), the box's one cargo target kept
+            # (lane w32-tools-audit: the job's one test environment, the selected adapters' toolchains installed first,
+            # and a skipped adapter is red: on the box every toolchain is installable)
             cmd=(env ADAPTER_FORMS_DIR="$BASE/forms/$TAG" ADAPTER_FORMS_RUST_TARGET="$BASE/forms/rust-target"
+                 ADAPTER_FORMS_INSTALL=1 ADAPTER_FORMS_SKIP_RED=1 MOJOLEARN_TEST_PY="${MOJOLEARN_TEST_PY:-}"
                  bash tools/ops/adapter_forms.sh "$FORMS_SEL") ;;
         libcore-cpu)
             # the CPU column's library first (native_testsuite.sh link_prepare; a `lock` unit, so this job holds the build
@@ -404,7 +447,7 @@ run_unit() {
                 if [ -f "$0/.git/shallow" ] || [ -f "$(git rev-parse --git-common-dir)/shallow" ]; then
                     ( flock 9; git -C "$0" fetch -q --unshallow origin || echo "TOOLS: the box could not unshallow its repo; tests that read git history may fail where GitHub passes" ) 9> "$1/src.lock"
                 fi
-                pixi install --locked -e test || exit 2
+                # (the test environment was installed once by the job before any unit: THE TEST ENVIRONMENT, ONCE)
                 # --filter (NC_FILTER, comma globs) selects tool test files by basename; it was not passed
                 # here, so a filtered tools check ran every file (fx-tooltests, 2026-11-21).
                 files=()
@@ -420,7 +463,7 @@ run_unit() {
                     done
                     [ "${#files[@]}" -gt 0 ] || { echo "TOOLS: --filter $4 matches no tool test file" >&2; exit 2; }
                 fi
-                MOJOLEARN_TOOL_TESTS_OUT="$2/tools" MOJOLEARN_TEST_PY="$PWD/.pixi/envs/test/bin/python" MOJOLEARN_TEST_WORKERS="$3" \
+                MOJOLEARN_TOOL_TESTS_OUT="$2/tools" MOJOLEARN_TEST_PY="${MOJOLEARN_TEST_PY:-$PWD/.pixi/envs/test/bin/python}" MOJOLEARN_TEST_WORKERS="$3" \
                     bash tools/run_tool_tests.sh "${files[@]}"' "$SRC" "$BASE" "$RES" "$CORES" "$FILTER" "$TOOLS_LIST") ;;
         *) echo "unknown unit $name" >&2; UNIT_PID=''; return 2 ;;
     esac

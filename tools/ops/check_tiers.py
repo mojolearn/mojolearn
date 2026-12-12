@@ -111,12 +111,14 @@ TEMPLATE_ADAPTER = {"python_template.py": "python", "cpp_template.py": "cpp", "g
 #: what every adapter reads or is generated from (the shared value forms, the ABI, the generator, the case format)
 ALL_ADAPTERS = ("tools/ops/gen_adapters.py", "tools/ops/adapter_templates/", "src/capi/mojolearn_api.json",
                 "src/capi/mojolearn_core.h", "src/capi/mojolearn_functions.h", "src/capi/mojolearn_estimators.h",
-                "src/core/schema/", "tools/ops/conformance_cases.py", "tools/ops/adapter_tests_job.sh")
+                "src/core/schema/", "tools/ops/conformance_cases.py", "tools/ops/adapter_tests_job.sh",
+                "tools/ops/adapter_toolchains.sh")
 #: THE LIGHT FORMS TIER (lane w18-stub, 2026-12-12; tools/ops/adapter_forms.sh): the adapters with a forms test over
 #: the stub core library, run FIRST for every selected adapter (no library, no Mojo toolchain: seconds to minutes)
 FORMS_ADAPTERS = ("python", "cpp", "go", "rust", "julia", "r", "lean", "matlab", "mojo")
 #: the stub and its tier: a change here runs every adapter's forms test (and only those)
-FORMS_ALL = ("src/capi/tests/stub/", "tools/ops/adapter_forms.sh", "tools/ops/gen_capi_stub.py")
+FORMS_ALL = ("src/capi/tests/stub/", "tools/ops/adapter_forms.sh", "tools/ops/gen_capi_stub.py",
+             "tools/ops/adapter_toolchains.sh")
 #: the case values the core answers: a change here is a change of the core's expectations, replayed by the C runner
 CASES = ("src/capi/tests/conformance.cases",)
 #: THE CHECK MACHINERY (lane w26-evidence, item 6: a change to any of the old list selected every check, 880 of 880).

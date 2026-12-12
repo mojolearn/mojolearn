@@ -633,3 +633,46 @@ def test_the_memory_gates_count_page_cache_as_free(tmp_path, monkeypatch):
     # one reader: the gates' fanout.mem_available_gib is allocation's
     monkeypatch.setattr(allocation, "mem_available_bytes", lambda root=None: 7 * gib)
     assert fanout.mem_available_gib() == 7.0
+
+
+def test_the_adapters_toolchains_are_one_copy_and_the_forms_tier_has_the_pinned_rust():
+    # box job cpc1-0101: forms rc=1 on the box (rustup with no default toolchain; Go, Julia, Lean "skipped")
+    lib = (ROOT / "tools/ops/adapter_toolchains.sh").read_text()
+    assert 'export RUSTUP_TOOLCHAIN="$RUST_VERSION"' in lib and "RUST_VERSION=${AT_RUST_VERSION:-1.83.0}" in lib
+    assert 'flock 5' in lib   # one install at a time on the box (apt's lock)
+    for rel in ("tools/ops/adapter_tests_job.sh", "tools/ops/adapter_forms.sh"):
+        text = (ROOT / rel).read_text()
+        assert "adapter_toolchains.sh" in text and "at_toolchains_env" in text, rel
+        assert "rustup.rs" not in text and "go.dev/dl" not in text and "apt-get install" not in text, rel
+    forms = (ROOT / "tools/ops/adapter_forms.sh").read_text()
+    assert 'at_toolchains_install "$ADAPTERS"' in forms
+    wf = (ROOT / ".github/workflows/adapter-tests.yml").read_text()
+    assert "'tools/ops/adapter_toolchains.sh') }}" in wf   # the pinned versions stay in the runners' cache key
+
+
+def test_a_skipped_forms_adapter_is_red_on_a_box(tmp_path):
+    out = tmp_path / "forms"
+    env = {"PATH": "/usr/bin:/bin:/usr/local/bin", "ADAPTER_FORMS_DIR": str(out), "ADAPTER_FORMS_SKIP_RED": "1",
+           "ADAPTER_FORMS_TOOLCHAINS": str(tmp_path / "no-toolchains"), "HOME": str(tmp_path)}
+    r = subprocess.run(["bash", str(ROOT / "tools/ops/adapter_forms.sh"), "nosuch"], capture_output=True, text=True,
+                       env=env, cwd=ROOT)
+    assert r.returncode == 1, r.stdout + r.stderr
+    assert "nosuch: red: skipped on a box" in r.stdout and "unknown adapter nosuch" in r.stdout
+    env.pop("ADAPTER_FORMS_SKIP_RED")
+    r = subprocess.run(["bash", str(ROOT / "tools/ops/adapter_forms.sh"), "nosuch"], capture_output=True, text=True,
+                       env=env, cwd=ROOT)
+    assert r.returncode == 0 and "nosuch: skipped: SKIP" not in r.stdout and "nosuch: skipped:" in r.stdout
+
+
+def test_the_box_job_installs_the_test_environment_once_and_sets_its_cap_from_the_plan():
+    job = (ROOT / "tools/ops/cpu_box_checks_job.sh").read_text()
+    code = "\n".join(ln for ln in job.splitlines() if not ln.lstrip().startswith("#"))
+    # one install before any unit; the tools unit installs nothing; the forms unit gets that interpreter and red skips
+    assert code.count("pixi install --locked -e test") == 1
+    assert code.index("pixi install --locked -e test") < code.index("sched_loop")
+    assert 'MOJOLEARN_TEST_PY="${MOJOLEARN_TEST_PY:-}"' in code and "ADAPTER_FORMS_SKIP_RED=1" in code
+    assert 'echo "$TEST_ENV_RED" > "$RES/notrun/tools"' in code and 'echo "$TEST_ENV_RED" > "$RES/notrun/forms"' in code
+    # main and release write their own cap from the plan's EVIDENCE seconds into the queue's job dir
+    assert 'echo "$need" > "$GQ_JOB_DIR/cap_min"' in code and "EVIDENCE seconds" in code
+    q = (ROOT / "tools/gpu_queue_box.sh").read_text()
+    assert "PLAN_MAX_CAP_MIN=$(cfg plan_max_cap 720)" in q and "export GQ_JOB_DIR=$d" in q

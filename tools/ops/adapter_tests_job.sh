@@ -73,16 +73,13 @@ ADAPTERS=${AT_ADAPTERS:-c,python,cpp,go,rust,julia,r,lean,matlab,mojo}
 LIB_DIR=${AT_LIB_DIR:-$TREE/build/capi}
 RT_DIR=${AT_RUNTIME_LIB_DIR:-$TREE/.pixi/envs/default/lib}
 LIB_NAME=${AT_LIB_NAME:-mojolearn_core}
-TC=${AT_TOOLCHAINS:-/root/.cache/mojolearn-toolchains}
 TIMEOUT=${AT_TIMEOUT:-3600}
 BLOCKING=${AT_BLOCKING:-0}
-GO_VERSION=${AT_GO_VERSION:-1.23.4}
-JULIA_VERSION=${AT_JULIA_VERSION:-1.11.2}
-# audit cicd-eval (2026-12-10): CACHED BY VERSION. Go and Julia were installed into $TC/go and $TC/julia and kept when
-# present, so a changed AT_GO_VERSION / AT_JULIA_VERSION (or a GitHub cache restored by prefix) silently ran the OLD
-# toolchain; Rust installed whatever `stable` was on the day of the first install. Each now lives in a directory named
-# by its version, and Rust is pinned (rust/Cargo.toml rust-version is 1.77, the floor; this is the version tested).
-RUST_VERSION=${AT_RUST_VERSION:-1.83.0}
+# THE TOOLCHAINS (tools/ops/adapter_toolchains.sh, one copy with the forms tier; lane w32-tools-audit): TC, the pinned
+# Go, Julia and Rust versions (audit cicd-eval, 2026-12-10: CACHED BY VERSION, each in a directory named by its version)
+# shellcheck source=adapter_toolchains.sh
+. "$(dirname "$0")/adapter_toolchains.sh"
+at_toolchains_env
 say() { echo "[$(date -u +%H:%M:%S) adapter-tests] $*"; }
 [ -f "$TREE/src/capi/mojolearn_core.h" ] || { say "run from the checkout under test (no src/capi/mojolearn_core.h in $TREE)"; exit 2; }
 [ -f "$LIB_DIR/lib$LIB_NAME.so" ] || [ -f "$LIB_DIR/lib$LIB_NAME.dylib" ] \
@@ -109,46 +106,7 @@ say "tree $TREE ($(git -C "$TREE" rev-parse --short=12 HEAD 2> /dev/null)); libr
 
 # ---- toolchains, once (kept in $TC; a present toolchain is not installed again) ----
 TCLOG="$RES/toolchains.log"
-export RUSTUP_HOME="$TC/rustup" CARGO_HOME="$TC/cargo" ELAN_HOME="$TC/elan" JULIA_DEPOT_PATH="$TC/julia-depot"
-export GOPATH="$TC/gopath" GOMODCACHE="$TC/gopath/pkg/mod" GOCACHE="$TC/gocache"
-export RUSTUP_TOOLCHAIN="$RUST_VERSION"   # cargo / rustc through rustup run the pinned toolchain
-export PATH="$TC/go-$GO_VERSION/bin:$CARGO_HOME/bin:$ELAN_HOME/bin:$TC/julia-$JULIA_VERSION/bin:$PATH"
-pkgs=()
-{ wanted cpp || wanted c; } && { command -v cmake > /dev/null || pkgs+=(cmake); command -v g++ > /dev/null || pkgs+=(g++); }
-wanted r && { command -v Rscript > /dev/null || pkgs+=(r-base r-base-dev); Rscript -e 'quit(status = !requireNamespace("testthat", quietly = TRUE))' > /dev/null 2>&1 || pkgs+=(r-cran-testthat); }
-wanted matlab && { command -v octave > /dev/null && command -v mkoctfile > /dev/null || pkgs+=(octave liboctave-dev); }
-SUDO=""; [ "$(id -u)" = 0 ] || SUDO="sudo"   # the box runs as root; a GitHub runner has passwordless sudo
-if [ "${#pkgs[@]}" -gt 0 ]; then
-    say "apt: ${pkgs[*]}"
-    { $SUDO env DEBIAN_FRONTEND=noninteractive apt-get update -qq \
-        && $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${pkgs[@]}"; } >> "$TCLOG" 2>&1 \
-        || say "apt-get install ${pkgs[*]} failed (toolchains.log): those adapters will report it"
-fi
-tc_pids=()
-if wanted go && ! "$TC/go-$GO_VERSION/bin/go" version > /dev/null 2>&1; then
-    ( curl -fsSL "https://go.dev/dl/go$GO_VERSION.linux-amd64.tar.gz" -o "$TC/go-$GO_VERSION.tgz" \
-        && rm -rf "$TC/go-$GO_VERSION" "$TC/go-$GO_VERSION.x" && mkdir -p "$TC/go-$GO_VERSION.x" \
-        && tar -C "$TC/go-$GO_VERSION.x" -xzf "$TC/go-$GO_VERSION.tgz" && mv "$TC/go-$GO_VERSION.x/go" "$TC/go-$GO_VERSION" \
-        && rm -rf "$TC/go-$GO_VERSION.x" "$TC/go-$GO_VERSION.tgz" ) >> "$TCLOG.go" 2>&1 & tc_pids+=($!)
-fi
-if wanted rust && ! "$CARGO_HOME/bin/rustup" run "$RUST_VERSION" cargo clippy --version > /dev/null 2>&1; then
-    # rustup once (no default toolchain), then the pinned toolchain with clippy (the README's gate runs clippy)
-    ( { "$CARGO_HOME/bin/rustup" --version > /dev/null 2>&1 \
-          || curl -fsSL https://sh.rustup.rs | sh -s -- -y --no-modify-path --profile minimal --default-toolchain none; } \
-      && "$CARGO_HOME/bin/rustup" toolchain install "$RUST_VERSION" --profile minimal -c clippy ) >> "$TCLOG.rust" 2>&1 & tc_pids+=($!)
-fi
-if wanted julia && ! "$TC/julia-$JULIA_VERSION/bin/julia" --version > /dev/null 2>&1; then
-    ( curl -fsSL "https://julialang-s3.julialang.org/bin/linux/x64/${JULIA_VERSION%.*}/julia-$JULIA_VERSION-linux-x86_64.tar.gz" \
-        -o "$TC/julia-$JULIA_VERSION.tgz" && rm -rf "$TC/julia-$JULIA_VERSION" && mkdir -p "$TC/julia-$JULIA_VERSION" \
-        && tar -C "$TC/julia-$JULIA_VERSION" --strip-components=1 -xzf "$TC/julia-$JULIA_VERSION.tgz" \
-        && rm -f "$TC/julia-$JULIA_VERSION.tgz" ) >> "$TCLOG.julia" 2>&1 & tc_pids+=($!)
-fi
-if wanted lean && ! "$ELAN_HOME/bin/elan" --version > /dev/null 2>&1; then
-    ( curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
-        | sh -s -- -y --no-modify-path --default-toolchain none ) >> "$TCLOG.lean" 2>&1 & tc_pids+=($!)
-fi
-for p in ${tc_pids[@]+"${tc_pids[@]}"}; do wait "$p"; done
-for f in "$TCLOG".*; do [ -f "$f" ] && { echo "== $f"; cat "$f"; } >> "$TCLOG" && rm -f "$f"; done
+at_toolchains_install "$ADAPTERS" "$TCLOG"
 say "toolchains ready in $(( $(date +%s) - START ))s (toolchains.log)"
 
 # ---- the units ----
