@@ -23,6 +23,7 @@ Cost: one compare per given value (`untyped_marked`); the rule only for a marked
 """
 from core.member_schema_types import SchemaValue, SchemaParam, SchemaEstimator, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT
 from core.member_schema_types import SCHEMA_VALUE_NUMBERS  # lane core10 (J2: an untyped scalar as a list of one)
+from core.member_schema_types import SCHEMA_HOOK  # lane w22-core (JM4: a hook's untyped numeric array)
 # lane core-forms (B5): an untyped CONTAINER (a numeric array, a text) read by the parameter's stated value type
 from core.member_schema_types import (
     SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_OBJECT, SCHEMA_INTEGERS_BOOLS, SCHEMA_UNTYPED_ARRAY,
@@ -174,6 +175,14 @@ def _untyped_container(p: SchemaParam, value: SchemaValue) -> SchemaValue:
         out.exact = List[Int64]()
         return out^
     if len(p.kind_texts) > SCHEMA_VALUE_ARRAY and p.kind_texts[SCHEMA_VALUE_ARRAY].byte_length() > 0:
+        out.kind = SCHEMA_VALUE_ARRAY
+        out.exact = List[Int64]()
+        return out^
+    if len(p.kind_texts) > SCHEMA_VALUE_ARRAY and p.reads == SCHEMA_HOOK:
+        # lane w22-core (JM4 of wave23-core-causes-w23-jm; wave 17 item 1): a parameter read by its own hook, whose kind
+        # texts refuse no kind (FastICA's fun_args: the hook reads a dict and fails `.get` on anything else, in Python's
+        # words), takes the numeric array as the ARRAY it is, so its hook answers as for Python's ndarray ("'numpy.
+        # ndarray' object has no attribute 'get'"); was the generic object refusal. Refusal path only
         out.kind = SCHEMA_VALUE_ARRAY
         out.exact = List[Int64]()
         return out^
