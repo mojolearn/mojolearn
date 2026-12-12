@@ -143,6 +143,17 @@ def _untyped_container(p: SchemaParam, value: SchemaValue) -> SchemaValue:
             whole.append(Int64(x))
         out.exact = whole^
         return out^
+    var vector = value.cols == 0 or value.cols == len(value.numbers)
+    if vector and (parts & (SCHEMA_UNTYPED_TUPLE | SCHEMA_UNTYPED_LIST)) != 0 and (parts & SCHEMA_UNTYPED_ARRAY) != 0 and (
+            value.kind == SCHEMA_VALUE_ARRAY):
+        # lane w22-core (JM3 of wave23-core-causes-w23-jm: causal.trim_propensity's bounds, "tuple|list|array|str|None",
+        # from R / MATLAB came back (None, None), where Julia's NUMBERS tuple was read): a numeric VECTOR given untyped
+        # to a parameter that takes a tuple / list as well as an array is the tuple of its numbers, the form Python's
+        # (lower, upper) and Julia's Tuple send; a 2-D array stays the ARRAY below. Once per marked value
+        out.kind = SCHEMA_VALUE_NUMBERS
+        out.cols = 0
+        out.exact = List[Int64]()
+        return out^
     if (parts & SCHEMA_UNTYPED_ARRAY) != 0:
         out.kind = SCHEMA_VALUE_ARRAY
         out.exact = List[Int64]()
