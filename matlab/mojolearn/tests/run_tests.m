@@ -1633,6 +1633,11 @@ for j = 1:numel(parts)  % small-loop(a dotted name's few parts)
         v = v{str2double(p) + 1};
     elseif isstruct(v) && isscalar(v) && isvarname(p) && isfield(v, p)
         v = v.(p);
+    elseif isstruct(v) && isscalar(v) && isfield(v, mojolearn.Model.field_name(p))
+        % (wave 23, box job cpc1-0095: the one nested reader names a field that is no MATLAB name by Model.field_name,
+        % an item segment "0" the field 'x0' (Model.read_result): a split's pairs "<j>.0" / "<j>.1", a ragged output's
+        % rows "0", "1" were "the call holds no output 0" in py265, lack_b2_mlb and p3nn2b_generator)
+        v = v.(mojolearn.Model.field_name(p));
     elseif isa(v, 'containers.Map') && isKey(v, p)
         v = v(p);
     else
