@@ -163,6 +163,9 @@ from model_selection.msel_refusal_words import MSEL_NO_FITS_WORDS, MSEL_REFIT_CA
 from model_selection.msel_split_spec_run import MselSplitSpec, MSEL_SPEC_NONE, msel_spec_grouped
 from model_selection.msel_split_plan_run import msel_seed_refusal
 from core.result_store import ResultArray
+# lane w6-core: cv_results_ / best_params_ answer the candidates' VALUES (`_candidate_values`, `_best_values`)
+from core.result_store import ResultNesting
+from core.answer_fields import answer_value_fields, answer_join, answer_texts, answer_none
 # the SPLIT family's contract (lane N-SPLIT, core/split_member.mojo module note "THE CONTRACT FOR OTHER LANES", at
 # 90c5a5d3fb): a cv given as a SPLIT state handle as the Python door's strict reader writes its spec (the route set,
 # a random_state=None seed drawn once per admission), and ParameterSampler's draw: ONE body for both
@@ -2157,12 +2160,11 @@ def meta_search_attribute(entry: MemberStatePtr, name: String) raises -> List[Re
       cv_results_     per scorer (suffixed '_<name>' for a multi-metric scoring, in its name order)
                       split<i>_test_score, mean_test_score, std_test_score (float64 [m]), rank_test_score (int32
                       [m]); with return_train_score split<i>_train_score and mean_train_score; and the candidates:
-                      `params_grid` (int64 [m], each candidate's dict in the grid list) and, per grid key in sorted
-                      order (Python's sorted(set(chain(candidates)))), `param_<key>` (int64 [m]: the index of the
-                      candidate's value among the values the caller gave for that key, -1 where its dict has none:
-                      scikit-learn's masked entry). The C form of `params` / `param_<key>`: the adapter maps each
-                      index to the value it gave (RESULT "C FORM")
-      best_params_    `params_grid` and `param_<key>` of the best candidate (int64 scalars)
+                      `params_grid` (int64 [m], each candidate's dict in the grid list), and scikit-learn's `params`
+                      (a list of each candidate's dict of values) and, per grid key in sorted order (Python's
+                      sorted(set(chain(candidates)))), `param_<key>` (the candidates' values: `_candidate_values`;
+                      lane w6-core, was the index of each value among those given)
+      best_params_    the best candidate's dict of values, one field per key (`_best_values`; was its indices)
       best_index_     int64 scalar; best_score_ float64 scalar
       n_splits_       int64 scalar; multimetric_ int64 scalar 0 / 1
 
@@ -2200,13 +2202,7 @@ def meta_search_attribute(entry: MemberStatePtr, name: String) raises -> List[Re
             out.append(best^)
             return out^
         var candidates = _drawn(entry, e, fitted)
-        ref best_c = candidates[fitted.best()]
-        out.append(_i64_array(String("params_grid"), [best_c.grid], 0))
-        var best_keys = _sorted_keys(record, candidates)
-        for q in range(len(best_keys)):  # small-loop(the grid's keys)
-            var pick = _pick(record, best_c, best_keys[q])
-            if pick >= 0:
-                out.append(_i64_array("param_" + best_keys[q], [pick], 0))
+        _best_values(record, candidates[fitted.best()], _sorted_keys(record, candidates), out)
         return out^
     if name != "cv_results_":
         raise Error("AttributeError: mojolearn core C API: " + e.name + " has no result attribute "
@@ -2225,12 +2221,7 @@ def meta_search_attribute(entry: MemberStatePtr, name: String) raises -> List[Re
     for c in range(m):  # driver-loop: over the candidates (their dicts)
         grids.append(candidates[c].grid)
     out.append(_i64_array(String("params_grid"), grids, 1))
-    var keys = _sorted_keys(record, candidates)
-    for q in range(len(keys)):  # small-loop(the grid's keys)
-        var picks = List[Int](capacity=m)
-        for c in range(m):  # driver-loop: over the candidates (their value of this key)
-            picks.append(_pick(record, candidates[c], keys[q]))
-        out.append(_i64_array("param_" + keys[q], picks, 1))
+    _candidate_values(record, candidates, _sorted_keys(record, candidates), out)
     ref w = fitted.words
     for j in range(tables):  # small-loop(the scorers' tables, in their order)
         var suffix = String("")
@@ -2462,12 +2453,108 @@ def _sorted_keys(record: MemberSchemaRecord, candidates: List[_Candidate]) -> Li
     return keys^
 
 
-def _pick(record: MemberSchemaRecord, c: _Candidate, key: String) -> Int:
-    """Candidate `c`'s value index of `key` (-1: its dict has no such key)."""
+def _value_index(record: MemberSchemaRecord, starts: List[Int], c: _Candidate, key: String) -> Int:
+    """Where candidate `c`'s value of `key` is in `record.grid_values` (`starts`: each entry's first value, `_starts`);
+    -1 when its dict has no such key."""
     for k in range(len(c.picks)):  # small-loop(the grid entries)
         if c.picks[k] >= 0 and record.grid_keys[k] == key:
-            return c.picks[k]
+            return starts[k] + c.picks[k]
     return -1
+
+
+def _starts(record: MemberSchemaRecord) -> List[Int]:
+    """Each grid entry's first value in `record.grid_values` (the values end to end, `grid_counts` per entry)."""
+    var starts = List[Int](capacity=len(record.grid_counts))
+    var at = 0
+    for k in range(len(record.grid_counts)):  # small-loop(the grid entries)
+        starts.append(at)
+        at += record.grid_counts[k]
+    return starts^
+
+
+def _candidate_values(record: MemberSchemaRecord, candidates: List[_Candidate], keys: List[String],
+                      mut out: List[ResultArray]) raises:
+    """lane w6-core (wave5-w5-python-failures: cv_results_ had no `params`; the core answered grid INDICES and no
+    adapter may map them): cv_results_'s candidates as the VALUES the caller gave, scikit-learn's two forms:
+      params           a LIST of one mapping per candidate, "params.<i>.<key>" (core/answer_fields.mojo
+                       `answer_value_fields`: each value as given, an estimator its handle given)
+      param_<key>      per key in sorted order: int64 [m] when every candidate has the key with an int value, float64 [m]
+                       when every one is an int or a float, TEXT [m] when every one is a str; any other column (an
+                       absent entry: scikit-learn's masked entry, None; a bool, an estimator, a list, mixed kinds) a
+                       LIST of the values, "param_<key>.<i>", an absent one None
+    Was: `param_<key>` the index of the value among those given (-1 absent), which only the old Python door mapped
+    back. Once per cv_results_ read; over the candidates and keys (tens)."""
+    var m = len(candidates)
+    var starts = _starts(record)
+    var nesting = ResultNesting()
+    for q in range(len(keys)):  # small-loop(the grid's keys)
+        var at = List[Int](capacity=m)
+        var ints = True
+        var numbers = True
+        var texts = True
+        for c in range(m):  # driver-loop: over the candidates (their value of this key)
+            var v = _value_index(record, starts, candidates[c], keys[q])
+            at.append(v)
+            var kind = record.grid_values[v].kind if v >= 0 else -1
+            var scalar_text = kind == SCHEMA_VALUE_TEXT and len(record.grid_values[v].texts) == 0
+            ints = ints and kind == SCHEMA_VALUE_INT
+            numbers = numbers and (kind == SCHEMA_VALUE_INT or kind == SCHEMA_VALUE_FLOAT)
+            texts = texts and scalar_text
+        var name = "param_" + keys[q]
+        if m > 0 and ints:
+            var column = List[Int](capacity=m)
+            for c in range(m):  # driver-loop: over the candidates
+                column.append(Int(record.grid_values[at[c]].integer))
+            out.append(_i64_array(name^, column, 1))
+        elif m > 0 and numbers:
+            var column = List[Float64](capacity=m)
+            for c in range(m):  # driver-loop: over the candidates
+                ref v = record.grid_values[at[c]]
+                column.append(Float64(v.integer) if v.kind == SCHEMA_VALUE_INT else v.number)
+            out.append(_f64_array(name^, column))
+        elif m > 0 and texts:
+            var column = List[String](capacity=m)
+            for c in range(m):  # driver-loop: over the candidates
+                column.append(record.grid_values[at[c]].text.copy())
+            out.append(answer_texts(name^, column))
+        else:
+            nesting.as_list(name, m)
+            for c in range(m):  # driver-loop: over the candidates
+                var path = answer_join(name, String(c))
+                if at[c] < 0:
+                    out.append(answer_none(path^))
+                else:
+                    answer_value_fields(record.grid_values[at[c]], path, False, out, nesting)
+    nesting.as_list(String("params"), m)
+    for c in range(m):  # driver-loop: over the candidates (their dicts)
+        var item = answer_join(String("params"), String(c))
+        var given = 0
+        for q in range(len(keys)):  # small-loop(the grid's keys, sorted: ParameterGrid's key order)
+            var v = _value_index(record, starts, candidates[c], keys[q])
+            if v < 0:
+                continue
+            given += 1
+            answer_value_fields(record.grid_values[v], answer_join(item, keys[q]), False, out, nesting)
+        if given == 0:
+            nesting.as_empty_mapping(item)  # ParameterGrid({}): the one candidate {}
+    var extra = nesting.fields()
+    for i in range(len(extra)):  # small-loop(the three nesting fields)
+        out.append(extra[i].copy())
+
+
+def _best_values(record: MemberSchemaRecord, best: _Candidate, keys: List[String],
+                 mut out: List[ResultArray]) raises:
+    """best_params_ as scikit-learn's dict of the best candidate's VALUES, one field per key at the root (each value as
+    given: `answer_value_fields`). Was: `params_grid` and `param_<key>` indices (lane w6-core). Once per read."""
+    var starts = _starts(record)
+    var nesting = ResultNesting()
+    for q in range(len(keys)):  # small-loop(the grid's keys)
+        var v = _value_index(record, starts, best, keys[q])
+        if v >= 0:
+            answer_value_fields(record.grid_values[v], keys[q], False, out, nesting)
+    var extra = nesting.fields()
+    for i in range(len(extra)):  # small-loop(the three nesting fields)
+        out.append(extra[i].copy())
 
 
 def meta_search_notices_keep(entry: MemberStatePtr) raises:

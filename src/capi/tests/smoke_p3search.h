@@ -7,7 +7,7 @@
  * (RUN OWED in the lane's RESULT); never from this library's own output:
  *
  *   grid        GridSearchCV(Ridge(), {'alpha': [0.1, 1.0, 10.0]}, cv=3): the candidates in ParameterGrid's order
- *               (params_grid [0, 0, 0], param_alpha [0, 1, 2]: the indexes of the values given), n_splits_ 3,
+ *               (params_grid [0, 0, 0], param_alpha [0.1, 1.0, 10.0]: the values given), n_splits_ 3,
  *               multimetric_ 0, each mean_test_score the mean of its three split scores, rank_test_score 1 at the
  *               best mean, best_index_ its index (the first among ties: scikit-learn's `rankdata(-means, 'min')`),
  *               best_score_ its mean (bindings/member_ensemble_boundary_door.mojo `_search_pack` :6266-6323);
@@ -136,8 +136,9 @@ static void ps_grid_case(void) {
     int best = 0;
     for (int c = 0; c < 3; c++) {
         CHECK(grid[c] == 0.0, "candidate %d's dict %g, expected 0 (one dict)", c, grid[c]);
-        CHECK(alpha_at[c] == (double)c, "candidate %d's alpha index %g, expected %d (ParameterGrid order)", c,
-              alpha_at[c], c);
+        /* lane w6-core: param_<key> answers scikit-learn's values (was each value's index among those given) */
+        CHECK(alpha_at[c] == alphas[c], "candidate %d's alpha %g, expected %g (ParameterGrid order)", c, alpha_at[c],
+              alphas[c]);
         double mean = (split[0][c] + split[1][c] + split[2][c]) / 3.0;
         double gap = mean - means[c], size = mean < 0.0 ? -mean : mean;
         gap = gap < 0.0 ? -gap : gap;
@@ -389,7 +390,7 @@ static void ps_grid_n_estimators(int64_t state) {
 
 /* audit-p3-e0b: a grid over a META base's OWN parameters (was refused whole in words):
  * GridSearchCV(BaggingRegressor(Ridge(), random_state=0), {'n_estimators': [2, 3]}, cv=3) gives two candidates in
- * ParameterGrid's order (param_n_estimators [0, 1]: the indexes of the values given), best_index_ at the larger mean
+ * ParameterGrid's order (param_n_estimators [2, 3]: the values given), best_index_ at the larger mean
  * (the first among ties), and refit=True predicts as BaggingRegressor(Ridge(), n_estimators=<best>, random_state=0)
  * fitted on every row, bit for bit (scikit-learn's refit fits the best candidate's clone on all the data: the same
  * admission, the same member, the same seed). A nested 'estimator__max_depth' key is served (lane parity-large-c G17;
@@ -409,8 +410,8 @@ static void ps_meta_grid_case(void) {
     ps_grid_n_estimators(search);
     OK(ps_fit(family, search));
     double at[2], means[2], value[1];
-    CHECK(ps_read(search, "cv_results_", "param_n_estimators", at, 2) == 2 && at[0] == 0.0 && at[1] == 1.0,
-          "param_n_estimators [%g %g], expected [0 1]: %s", at[0], at[1], last_error());
+    CHECK(ps_read(search, "cv_results_", "param_n_estimators", at, 2) == 2 && at[0] == 2.0 && at[1] == 3.0,
+          "param_n_estimators [%g %g], expected [2 3] (the values given): %s", at[0], at[1], last_error());
     CHECK(ps_read(search, "cv_results_", "mean_test_score", means, 2) == 2, "mean_test_score: %s", last_error());
     int best = means[1] > means[0] ? 1 : 0;
     CHECK(ps_read(search, "best_index_", "best_index_", value, 1) == 1 && value[0] == (double)best,
@@ -441,9 +442,10 @@ static void ps_meta_grid_case(void) {
     OK(mojolearn_estimator_grid(search, 0, "estimator__max_depth", 2, fk, depths, fi, NULL, NULL, NULL));
     OK(ps_fit(family, search));
     double nested_at[2] = {-1.0, -1.0}, nested_best[1] = {0.0};
-    CHECK(ps_read(search, "cv_results_", "param_estimator__max_depth", nested_at, 2) == 2 && nested_at[0] == 0.0
-              && nested_at[1] == 1.0,
-          "param_estimator__max_depth [%g %g], expected [0 1]: %s", nested_at[0], nested_at[1], last_error());
+    CHECK(ps_read(search, "cv_results_", "param_estimator__max_depth", nested_at, 2) == 2 && nested_at[0] == 1.0
+              && nested_at[1] == 2.0,
+          "param_estimator__max_depth [%g %g], expected [1 2] (the values given): %s", nested_at[0], nested_at[1],
+          last_error());
     CHECK(ps_read(search, "best_index_", "best_index_", nested_best, 1) == 1
               && (nested_best[0] == 0.0 || nested_best[0] == 1.0),
           "best_index_ of the nested grid: %s", last_error());
@@ -497,8 +499,13 @@ static void ps_randomized_case(void) {
     double picked[2], means[2], again_picked[2], again_means[2];
     CHECK(ps_read(search, "cv_results_", "param_alpha", picked, 2) == 2, "param_alpha: %s", last_error());
     CHECK(ps_read(search, "cv_results_", "mean_test_score", means, 2) == 2, "mean_test_score: %s", last_error());
-    CHECK(picked[0] != picked[1] && picked[0] >= 0.0 && picked[0] < 4.0 && picked[1] >= 0.0 && picked[1] < 4.0,
-          "two distinct sampled values: %g, %g", picked[0], picked[1]);
+    int given0 = 0, given1 = 0;
+    for (int k = 0; k < 4; k++) {
+        given0 |= picked[0] == alphas[k];
+        given1 |= picked[1] == alphas[k];
+    }
+    CHECK(picked[0] != picked[1] && given0 && given1, "two distinct sampled values among those given: %g, %g",
+          picked[0], picked[1]);
     OK(ps_fit(family, search));
     CHECK(ps_read(search, "cv_results_", "param_alpha", again_picked, 2) == 2
           && memcmp(again_picked, picked, sizeof picked) == 0, "random_state=0 drew other candidates");
