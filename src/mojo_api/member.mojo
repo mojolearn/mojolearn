@@ -59,7 +59,7 @@ from mojo_api.values import (
 # lane mojo-link-c: the header's words and the library's entries (mojo_api/capi_extern.mojo, generated from the
 # headers; were the core's modules and the C root itself, called in process)
 from mojo_api.capi_extern import (
-    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT,
+    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_DATETIME_NS, MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT,
     # lane predict-cache: the ops of a PLAIN call (`_plain_op`) and the core's own dst check of a kept size
     MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_SCORE, MEMBER_OP_TRANSFORM,
     MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_PREDICT_STD, MEMBER_OP_SCORE_SAMPLES, SCHEMA_OP_NAMES,
@@ -699,8 +699,14 @@ def result_nested_count(d: ResultDir, result: Int, path: String) raises -> Int:
 
 def result_field_f64(d: ResultDir, result: Int, name: String) raises -> List[Float64]:
     """Field `name`'s elements as float64 row-major (from the RESULT's one read `d` when stored so, else one copy by
-    the core), empty when the RESULT has no such field (a nested item with no field)."""
-    if not dir_has(d, result, name):
+    the core), empty when the RESULT has no such field (a nested item with no field) and for a datetime64[ns] field,
+    whose int64 nanoseconds have no float64 form (read them exact with `dir_i64`; wave2 w2-mojo: was a float64 read the
+    core refused, "not dtype 15", resample's datetime item). The field's index is looked up once."""
+    var k = d.at(result, name)
+    if k >= 0:
+        if d.word(k, 1) == MEMBER_DATETIME_NS:
+            return List[Float64]()
+    elif not dir_has(d, result, name):
         return List[Float64]()
     return dir_f64(d, result, name)
 
