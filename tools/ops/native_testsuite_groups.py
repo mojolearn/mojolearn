@@ -8,11 +8,15 @@ members share is compiled once per group.
 
     plan --column C --list LIST [--select SEL] --gen DIR [--costs TSV] [--cores N] [--target-seconds S] [--repo R]
 
-LIST is `native_checks_report.py testsuite` output (`<name> <path>` per line) of EVERY core-compiled check of the
-column: the groups are planned over all of them, so a group's members (and its program key) do not depend on which
-checks a run selects. SEL (same form; default LIST) is what this run runs: only the groups holding a selected check
-are written and built (their other members are built with them and not run), and only selected singles. DIR (in the
-build tree, never tracked) receives, per member of a built group, `ts_<name>.mojo`: a copy of the check file whose
+LIST is `native_checks_report.py testsuite` output (`<name> <path>` per line) of the core-compiled checks this run
+runs; SEL (same form, default LIST) narrows it. ONLY THE SELECTED CHECKS ARE PLANNED (lane w30-groups, 2026-12-12):
+the programs hold selected checks and nothing else, so a check the change reaches never drags the unselected checks of
+its unit into its compile (before, the groups were planned over every check of the column and a group holding one
+selected check was built whole: one changed nnsession check compiled all 104). Why that loses no reuse: in the
+`affected` and `main` tiers a check is selected because its verdict key moved (its source closure, the flags, the
+toolchain or the runner), and every program holding it would miss its key anyway; a run of the same selection again
+(a failed job repeated) plans the same programs while the box's record of compiles has not moved its estimates. DIR (in
+the build tree, never tracked) receives, per member of a built group, `ts_<name>.mojo`: a copy of the check file whose
 `main()` lists its tests by name (see "Why a copy" below), per built group `ts_group_<id>.mojo`: the generated driver,
 and `plan.txt`:
 
@@ -23,7 +27,7 @@ and `plan.txt`:
                                      measured on this box; PROGRAMS SIZED FOR WALL TIME)
     est <name> <seconds> <peak kB>   (per planned check: its share, for a failed group's files rebuilt alone)
     slow <name> <seconds> <how>      (a check over the target alone: `measured-alone` or `share`)
-    idle <id> <n>                    (a group none of whose n members is selected: not built)
+(Removed 2026-12-12, lane w30-groups: `idle <id> <n>`, a group with no selected member; only selected checks are planned.)
 
 GROUPS BY PRODUCT UNIT (lane w9-test-tiers, 2026-12-12). Before, the files were dealt by compile cost into G groups,
 G from the box's cores: every added file, and every box of another core count, moved members between groups, so the
@@ -33,8 +37,9 @@ generated drivers changed and every program key missed (cpc1-0083: 31 misses of 
 those only its root's import closure reaches; a check's unit is the one owning most files of its closure; none:
 `shared`). ONE GROUP PER UNIT, named after it (Andrew, 2026-12-12: "the check groups line up exactly with the library
 units"), so a change in one unit's sources recompiles that unit's group only (and `shared`'s when shared code
-changed), and no membership depends on the machine. A large unit is one long compile: its peak and seconds are
-measured per unit in the build's unit lines (the next jobs' estimates). Every group is core-compiled: no core check imports only the C library's public
+changed). (Lane w30-groups: a unit is now split into programs sized for wall time, below, and only selected checks
+are planned; "one group per unit" and "no membership depends on the machine" went with that, measured above as one
+busy core of 32.) Every group is core-compiled: no core check imports only the C library's public
 surface (2026-12-12: the two that import capi/ import core/ too); the checks of that surface are the linked suites
 of tests/native (tools/ops/native_testsuite.sh THE LINKED CHECKS), never in a group. The `why` line says so per group.
 
@@ -294,7 +299,9 @@ def _entries(path: str) -> list[tuple[str, str]]:
 
 def cmd_plan(a) -> int:
     entries = _entries(a.list)
-    selected = {n for n, _ in _entries(a.select)} if a.select else {n for n, _ in entries}
+    if a.select:  # only the selected checks are planned (module note ONLY THE SELECTED CHECKS ARE PLANNED)
+        selected = {n for n, _ in _entries(a.select)}
+        entries = [(n, p) for n, p in entries if n in selected]
     repo = Path(a.repo).resolve()
     gen = Path(a.gen)
     gen.mkdir(parents=True, exist_ok=True)
@@ -322,11 +329,8 @@ def cmd_plan(a) -> int:
     def peak(m: str) -> float:
         return costs[m][1] if m in costs else peak_default
     programs = split_programs(unit_groups(grouped, unit_of), secs, a.cores, a.target_seconds) if grouped else {}
-    plan, idle, est = [], [], []
+    plan, est = [], []
     for gid, members in programs.items():
-        if not selected.intersection(members):
-            idle.append(f"idle {gid} {len(members)}")
-            continue
         for m in members:
             (gen / f"ts_{m}.mojo").write_text(copies[m])
             est.append(f"est {m} {round(secs(m))} {round(peak(m))}")
@@ -345,9 +349,9 @@ def cmd_plan(a) -> int:
                     f"{sum(m in costs for m in members)}/{len(members)}")
     # a check over the target alone: measured in a program of its own, or its share already over the target
     slow = [f"slow {m} {round(costs[m][0])} {'measured-alone' if costs[m][2] == 1 else 'share'}"
-            for m in sorted(costs) if m in copies and m in selected and costs[m][0] > a.target_seconds]
-    plan += [f"single {n} {why.replace(' ', '_')}" for n, why in singles if n in selected]
-    plan += slow + est + idle
+            for m in sorted(costs) if m in copies and costs[m][0] > a.target_seconds]
+    plan += [f"single {n} {why.replace(' ', '_')}" for n, why in singles]
+    plan += slow + est
     (gen / "plan.txt").write_text("\n".join(plan) + "\n")
     print("\n".join(plan))
     return 0
@@ -456,8 +460,8 @@ def main() -> int:
     c.add_argument("--report-seconds", type=float, default=60.0)
     pl = sub.add_parser("plan")
     pl.add_argument("--column", required=True, choices=("cpu", "gpu"))
-    pl.add_argument("--list", required=True, help="every core-compiled check of the column (`<name> <path>`)")
-    pl.add_argument("--select", default="", help="the checks this run runs (same form; default --list)")
+    pl.add_argument("--list", required=True, help="the core-compiled checks this run runs (`<name> <path>`)")
+    pl.add_argument("--select", default="", help="narrows --list (same form; default all of it)")
     pl.add_argument("--repo", default=".")
     pl.add_argument("--gen", required=True)
     pl.add_argument("--costs", default="", help="the box's record of compiles (NC_TS_COSTS; absent: the defaults)")

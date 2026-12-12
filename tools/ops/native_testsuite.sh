@@ -9,8 +9,8 @@
 #                                      tools/ops/capi_units.json (`shared` for checks of no unit) split into programs
 #                                      of at most TARGET_SECONDS estimated compile each, never fewer programs than the
 #                                      cores while there are that many checks (PROGRAMS SIZED FOR WALL TIME there),
-#                                      planned over every check of the column and built only when a member is selected
-#                                      (IN_FILTER / IN_FILTER_FILE), each one
+#                                      planned over the SELECTED checks only (IN_FILTER / IN_FILTER_FILE: a program
+#                                      never holds a check this run does not run), each one
 #                                      `mojo build`, so the code its members share compiles once per group, not once
 #                                      per file. <bindir>/ts/<name> is a two-line wrapper that runs its group's binary
 #                                      (<bindir>/tsg/group_<k>) with MOJOLEARN_TS_FILE=<name>: same command line
@@ -333,12 +333,9 @@ build)
     # the linked checks (header) leave the group plan; they are built by do_link below (or by `link`, NC_LINK_IN_BUILD=0)
     linked="$out/logs/testsuite-linked-$column.txt"
     split_linked "$list" "$linked"
-    # EVERY core-compiled check of the column, for the group plan (tools/ops/native_testsuite_groups.py GROUPS BY
-    # PRODUCT UNIT: the groups, and so the program keys, never depend on which checks a run selects); $list is what
-    # this run builds and runs
-    all_list="$out/logs/testsuite-all-$column.txt"
-    $PY tools/ops/native_checks_report.py testsuite --column "$column" > "$all_list" || exit 2
-    split_linked "$all_list" "$all_list.linked"
+    # $list is what this run builds and runs, and only it is planned (tools/ops/native_testsuite_groups.py ONLY THE
+    # SELECTED CHECKS ARE PLANNED; removed 2026-12-12, lane w30-groups: the plan over every check of the column,
+    # testsuite-all-<column>.txt, which built a selected check's whole group)
     link_after() { [ "${NC_LINK_IN_BUILD:-1}" = 0 ] || do_link "$column" "$bindir" "$out" "$linked"; }
     n=$(grep -c . "$list")
     [ "$n" -gt 0 ] || { echo "testsuite: no core-compiled TestSuite file on the $column column"; link_after; exit 0; }
@@ -356,10 +353,10 @@ build)
     # so it outlives the job; NC_TS_COSTS= (empty) plans from the defaults and records nothing
     export TS_COSTS=${NC_TS_COSTS-${NC_TS_CACHE:+$NC_TS_CACHE/compile-costs.tsv}} TS_COLUMN=$column
     [ -z "$TS_COSTS" ] || mkdir -p "$(dirname "$TS_COSTS")"
-    $PY tools/ops/native_testsuite_groups.py plan --column "$column" --list "$all_list" --select "$list" --gen "$gen" \
+    $PY tools/ops/native_testsuite_groups.py plan --column "$column" --list "$list" --gen "$gen" \
         --costs "$TS_COSTS" --cores "$cores" > "$out/logs/testsuite-plan-$column.txt" || { echo "testsuite: group plan failed"; exit 2; }
-    ng=$(grep -c '^group ' "$gen/plan.txt"); ns=$(grep -c '^single ' "$gen/plan.txt"); ni=$(grep -c '^idle ' "$gen/plan.txt")
-    echo "testsuite: building $n selected files on the $column column as $ng group programs (by product unit, each under $(grep -m 1 -o 'TARGET_SECONDS = [0-9]*' tools/ops/native_testsuite_groups.py | grep -o '[0-9]*$') s estimated; $ni with no selected member not built) and $ns single files, up to $jobs compiles at once ($cores cores), each admitted by its measured peak"
+    ng=$(grep -c '^group ' "$gen/plan.txt"); ns=$(grep -c '^single ' "$gen/plan.txt")
+    echo "testsuite: building $n selected files on the $column column as $ng group programs (by product unit, each under $(grep -m 1 -o 'TARGET_SECONDS = [0-9]*' tools/ops/native_testsuite_groups.py | grep -o '[0-9]*$') s estimated, selected checks only) and $ns single files, up to $jobs compiles at once ($cores cores), each admitted by its measured peak"
     grep '^slow ' "$gen/plan.txt" | while read -r _ s secs how; do
         echo "testsuite: $s compiles alone in about ${secs}s ($how), over the target: the wall time is at least that"
     done
@@ -390,12 +387,11 @@ build)
         | tee "$out/logs/testsuite-units-$column.txt"
     # a group that did not compile: its files one at a time, so each failing file has its own red row
     : > "$out/logs/testsuite-regroup-$column.txt"
-    # (only its SELECTED files: a member this run does not run gets no program and no row)
+    # (every member is a selected file: only selected checks are planned)
     while read -r _ k members; do
         [ -x "$bindir/tsg/group_$k" ] && continue
-        sel=$(for m in $members; do grep -q "^$m " "$list" && printf '%s ' "$m"; done)
-        echo "testsuite: group $k did not compile (logs/build-ts-group-$k.log); its $(wc -w <<< "$sel") selected files one at a time"
-        [ -z "$sel" ] || printf 'single %s\n' $sel >> "$out/logs/testsuite-regroup-$column.txt"
+        echo "testsuite: group $k did not compile (logs/build-ts-group-$k.log); its $(wc -w <<< "$members") files one at a time"
+        printf 'single %s\n' $members >> "$out/logs/testsuite-regroup-$column.txt"
     done < <(grep '^group ' "$gen/plan.txt")
     # (the same runner; a file alone is admitted by its own share, the plan's `est` line)
     : > "$out/logs/testsuite-units-regroup-$column.txt"
