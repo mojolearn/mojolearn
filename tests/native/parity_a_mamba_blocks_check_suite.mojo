@@ -38,7 +38,7 @@ from native.parity_a_public import (
     has, expect_words, one_key, one_value, made, same_f32, same_bytes, NdArg, admit_nd, fields_bytes, same_byte_lists,
     pseudo,
 )
-from mojo_api.member import Member, NamedOutputs, named_int, named_bool
+from mojo_api.member import Member, NamedOutputs, named_int, named_bool, named_none
 from mojo_api.estimators_generated import Mamba1State, Mamba2State, Mamba3State
 from mojo_api.values import MemberMatrix, SchemaValue, member_used_mode_name
 from mojo_api.capi_extern import MEMBER_F32, MEMBER_OP_TRANSFORM
@@ -295,7 +295,11 @@ def _refusals() raises:
     expect_words(_call_refusal(b1, 1, two, 1, 2, DM, Optional[SchemaValue](st.estimator_value())), "exactly one token",
                  "a step of two tokens")
     var one = List[Float32](length=DM, fill=0.0)
-    expect_words(_call_refusal(b1, 1, one, 1, 1, DM, None), "state is required", "a step without a state")
+    # step(x, None): state given as None, whose refusal is the schema's NONE kind text "state is required" (step's state
+    # is a required positional argument: leaving it out is Python's "missing 1 required positional argument", box run
+    # 0098 row 0 sent no state at all)
+    expect_words(_call_refusal(b1, 1, one, 1, 1, DM, Optional[SchemaValue](named_none())), "state is required",
+                 "a step without a state")
     expect_words(_make_refusal(1, _transposed(1)), "in_proj.weight", "a transposed in_proj.weight")
     var missing = _weights(1, 0)
     var at = missing.index(String("D"))
@@ -309,7 +313,8 @@ def _refusals() raises:
     expect_words(_make_refusal(2, _d40(2)), "multiple of 32", "a Mamba2Block of d_model 40")
     expect_words(_make_refusal(3, _d40(3)), "multiple of 32", "a Mamba3Block of d_model 40")
     var b3 = _block(3, 0)
-    expect_words(_call_refusal(b3, 1, one, 1, 1, DM, None), "state is required", "a Mamba-3 step without a state")
+    expect_words(_call_refusal(b3, 1, one, 1, 1, DM, Optional[SchemaValue](named_none())), "state is required",
+                 "a Mamba-3 step without a state")
     var st3 = _state(b3, 3, 1)
     expect_words(_call_refusal(b3, 1, two, 1, 2, DM, Optional[SchemaValue](st3.estimator_value())), "exactly one token",
                  "a Mamba-3 step of two tokens")
