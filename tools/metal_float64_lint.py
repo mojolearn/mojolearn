@@ -256,7 +256,9 @@ def parse(job):
         if not stack or skipped:
             continue
         entry = stack[-1][1]
-        if _F64.search(line):
+        # a `comptime assert` naming DType.float64 is a compile-time test, not a float64 value in the kernel (the
+        # seq_wide guards that refuse a float64 compute type on an Apple GPU): not a site
+        if _F64.search(line) and not line.lstrip().startswith("comptime assert"):
             entry[2].append(ln + 1)
         for c in _CALL.finditer(line):
             entry[3].add(c.group(1))

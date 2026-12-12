@@ -157,7 +157,7 @@ comptime _CLOSED = "RuntimeError: this ImportedTreeModel has been closed"
 # from the release and its model handle is released from it after the unlock. V3 / 3: the slot moved (generation /
 # live from the slot to the store's cell; the store became MemberStoreTable[ImportMemberSlot]); V2 / 2: lane
 # concurrency.
-comptime _STORE = MemberStore[ImportMemberSlot, "MojolearnImportedTreeMemberStoreV3", 3, "ImportedTreeModel", _CHUNK, _INDEX_SPAN, _CLOSED]
+comptime _STORE = MemberStore[ImportMemberSlot, "MojolearnImportedTreeMemberStoreV4", 4, "ImportedTreeModel", _CHUNK, _INDEX_SPAN, _CLOSED]
 comptime _Slot = MutPointer[ImportMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 
