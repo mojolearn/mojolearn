@@ -25779,6 +25779,11 @@ def LanguageModel(config=_C_LanguageModelD[0], *, parameters=_C_LanguageModelD[1
     return Sequential._construct_named(b'LanguageModel', (config, parameters, lr, betas, eps, weight_decay, numeric_mode, device, ignore_index), _C_LanguageModelD, _C_LanguageModelS)
 
 
+
+def predict_labels(model, X, dtype=_D_M_Sequential_predict_labels[0]):
+    return model.predict_labels(X=X, dtype=dtype)
+
+
 # ---- Session
 
 _M_Session_close = _Method('Session', 'close', 0, outputs=(), admit=True, out_specs=())
@@ -35994,6 +35999,7 @@ _METHODS = (_M_IVFPQIndex_fit, _M_IVFPQIndex_search, _M_IVFSQIndex_fit, _M_IVFSQ
 #: {public submodule: the estimators it holds} (the import paths of origin/main's package:
 #: mojolearn.linear_model.Ridge)
 MODULES = {
+    'adapters.medimage': ('predict_labels',),
     'bayes': ('HMC', 'HierarchicalNormalModel', 'LinearRegressionModel', 'LogisticRegressionModel', 'MCMC', 'MultivariateNormalModel', 'NUTS', 'RandomWalkMetropolis', 'UserModel'),
     'calibration': ('CalibratedClassifierCV',),
     'causal': ('DRLearner', 'IPWEstimator', 'LogisticRegressionPropensityModel', 'NearestNeighborMatch', 'SLearner', 'TLearner', 'XLearner'),

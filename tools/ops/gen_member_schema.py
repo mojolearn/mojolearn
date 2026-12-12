@@ -6842,7 +6842,11 @@ def manifest_admit_method(m, inputs):
                 # lane wiring-core: an admit method's Python answer form (dict_of / list / namespace / scalar)
                 "python_answer",
                 # lane wire5-gen (leftovers3 W-LO13): a method the C form adds (a private method in Python)
-                "c_only"):
+                "c_only",
+                # lane w10-python: an admit method's module-level Python form, as manifest_method carries it
+                # (Sequential.predict_labels as adapters.medimage.predict_labels(model, X, dtype=): the admit entry
+                # dropped the three keys, so the Python template never generated the function)
+                "python_function", "python_function_module", "python_function_self"):
         if key in m:
             out[key] = copy.deepcopy(m[key])
     if "arrays" in m:
