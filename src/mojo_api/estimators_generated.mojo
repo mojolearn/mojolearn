@@ -876,13 +876,11 @@ One public call is one member operation (serial by nature; the member's RUN is p
    SVGP: save / load: the model file does not serve this class
 """
 from std.collections import Optional
-from core.member_abi import (
-    MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32,
+from mojo_api.capi_extern import (
+    MEMBER_F32, MEMBER_F64, MEMBER_I32, SCHEMA_OP_NAMES, MEMBER_CLASSES_LABELS, MEMBER_CLASSES_GIVEN,
     MEMBER_OP_DECISION, MEMBER_OP_FIT, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_PARTIAL_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_PREDICT_STD, MEMBER_OP_SCORE, MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_TRANSFORM,
 )
-from core.member_schema_types import SchemaValue, SCHEMA_OP_NAMES
-from core.member_used import member_used_mode_name, member_used_vendor_name
-from core.member_labels import MEMBER_CLASSES_LABELS, MEMBER_CLASSES_GIVEN
+from mojo_api.values import MemberMatrix, SchemaValue, member_used_mode_name, member_used_vendor_name, lent_view_f32
 from mojo_api.member import (
     Member, MemberWords, Value, f32_matrix, i32_matrix, labels_matrix, weights_matrix, out_matrix, apply_float32,
     text_values,
@@ -1082,13 +1080,13 @@ struct IVFPQIndex(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -1176,13 +1174,13 @@ struct IVFSQIndex(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -1273,13 +1271,13 @@ struct IVFRaBitQIndex(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -1347,13 +1345,13 @@ struct CagraIndex(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -1436,13 +1434,13 @@ struct MCMC(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -1471,13 +1469,13 @@ struct MultivariateNormalModel(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -1510,13 +1508,13 @@ struct LinearRegressionModel(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -1548,13 +1546,13 @@ struct LogisticRegressionModel(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -1585,13 +1583,13 @@ struct HierarchicalNormalModel(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -1620,13 +1618,13 @@ struct UserModel(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -1652,13 +1650,13 @@ struct RandomWalkMetropolis(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -1690,13 +1688,13 @@ struct HMC(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -1727,13 +1725,13 @@ struct NUTS(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -1945,13 +1943,13 @@ struct CoxTimeVaryingFitter(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -2089,13 +2087,13 @@ struct ComBat(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -2154,13 +2152,13 @@ struct LogisticRegressionPropensityModel(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -2273,13 +2271,13 @@ struct IPWEstimator(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -2445,13 +2443,13 @@ struct DRLearner(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -2520,13 +2518,13 @@ struct NearestNeighborMatch(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -2602,13 +2600,13 @@ struct SLearner(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -2684,13 +2682,13 @@ struct TLearner(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -2768,13 +2766,13 @@ struct XLearner(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -2856,13 +2854,13 @@ struct ElasticNet(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -2943,13 +2941,13 @@ struct Lasso(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -3019,13 +3017,13 @@ struct Cholesky(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -3152,13 +3150,13 @@ struct CNNClassifier(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -3283,13 +3281,13 @@ struct SplitConformalRegressor(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -3426,13 +3424,13 @@ struct SplitConformalClassifier(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -3542,13 +3540,13 @@ struct CrossConformalRegressor(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -3672,13 +3670,13 @@ struct ConformalizedQuantileRegressor(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -3744,13 +3742,13 @@ struct GaussianCopula(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -3813,13 +3811,13 @@ struct StudentTCopula(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -3889,13 +3887,13 @@ struct ClaytonCopula(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -3965,13 +3963,13 @@ struct GumbelCopula(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -4041,13 +4039,13 @@ struct FrankCopula(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -4118,13 +4116,13 @@ struct EmpiricalCovariance(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -4196,13 +4194,13 @@ struct ShrunkCovariance(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -4278,13 +4276,13 @@ struct LedoitWolf(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -4359,13 +4357,13 @@ struct OAS(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -4407,13 +4405,13 @@ struct BatchFeed(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -4449,13 +4447,13 @@ struct LearningRateTable(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -4512,13 +4510,13 @@ struct Coordinator(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -4791,13 +4789,13 @@ struct ParallelByteLanguageModelTrainer(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -4911,13 +4909,13 @@ struct Worker(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -4989,13 +4987,13 @@ struct CSP(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -5056,13 +5054,13 @@ struct SPoC(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -5111,13 +5109,13 @@ struct Xdawn(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -5230,13 +5228,13 @@ struct DARTRegressor(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -5401,13 +5399,13 @@ struct DARTClassifier(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -5514,13 +5512,13 @@ struct PCA(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -5612,13 +5610,13 @@ struct TruncatedSVD(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -5703,13 +5701,13 @@ struct KernelDensity(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -5791,13 +5789,13 @@ struct DBSCAN(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -5964,13 +5962,13 @@ struct LinearDiscriminantAnalysis(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -6112,13 +6110,13 @@ struct QuadraticDiscriminantAnalysis(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -6272,13 +6270,13 @@ struct BaggingClassifier(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -6376,13 +6374,13 @@ struct BaggingRegressor(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -6524,13 +6522,13 @@ struct AdaBoostClassifier(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -6612,13 +6610,13 @@ struct AdaBoostRegressor(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -6722,13 +6720,13 @@ struct GridSearchCV(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -6834,13 +6832,13 @@ struct RandomizedSearchCV(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -6975,13 +6973,13 @@ struct RFE(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -7078,13 +7076,13 @@ struct IterativeImputer(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -7234,13 +7232,13 @@ struct VotingClassifier(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -7324,13 +7322,13 @@ struct VotingRegressor(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -7463,13 +7461,13 @@ struct StackingClassifier(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -7553,13 +7551,13 @@ struct StackingRegressor(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -7656,13 +7654,13 @@ struct OneVsRestClassifier(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -7765,13 +7763,13 @@ struct CalibratedClassifierCV(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -7827,13 +7825,13 @@ struct MultiOutputRegressor(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -7933,13 +7931,13 @@ struct MultiOutputClassifier(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -8037,13 +8035,13 @@ struct TreeExplainer(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -8106,13 +8104,13 @@ struct KernelExplainer(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -8171,13 +8169,13 @@ struct PermutationExplainer(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -8247,13 +8245,13 @@ struct ImportedTreeModel(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -8440,13 +8438,13 @@ struct ExtraTreesClassifier(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -8563,13 +8561,13 @@ struct ExtraTreesRegressor(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -8632,13 +8630,13 @@ struct RealSHT(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -8701,13 +8699,13 @@ struct InverseRealSHT(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -8770,13 +8768,13 @@ struct RealVectorSHT(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -8839,13 +8837,13 @@ struct InverseRealVectorSHT(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -8884,13 +8882,13 @@ struct ARIMA(MojolearnModelFile, Movable):
     def class_name() -> String:
         return String("ARIMA")
 
-    def fit(mut self, y: List[Float32], rows: Int, cols: Int, *, exog: Optional[List[Float64]] = None, exog_cols: Int = 0) raises:
+    def fit(mut self, y: List[Float32], rows: Int, cols: Int, *, exog: Optional[List[Float32]] = None, exog_cols: Int = 0) raises:
         """`fit`: y, exog -> self."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
         if exog:
             fit_keys.append(String("exog"))
-            fit_values.append(named_array(exog.value(), exog_cols))
+            fit_values.append(lent_view_f32(Int(exog.value().unsafe_ptr()), len(exog.value()), exog_cols))
         self.member.fit(MemberMatrix(), f32_matrix(y, rows, cols, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def forecast(mut self, steps: Int, exog: Optional[List[Float32]] = None, *, exog_cols: Int = 1) raises -> NamedOutputs:
@@ -9027,13 +9025,13 @@ struct ARIMA(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -9087,13 +9085,13 @@ struct AutoTheta(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -9147,13 +9145,13 @@ struct Theta(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -9207,13 +9205,13 @@ struct OptimizedTheta(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -9267,13 +9265,13 @@ struct DynamicTheta(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -9327,13 +9325,13 @@ struct DynamicOptimizedTheta(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -9392,13 +9390,13 @@ struct ETS(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -9455,13 +9453,13 @@ struct DampedETS(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -9505,13 +9503,13 @@ struct CrostonClassic(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -9555,13 +9553,13 @@ struct CrostonOptimized(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -9605,13 +9603,13 @@ struct CrostonSBA(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -9713,13 +9711,13 @@ struct GARCH(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -9810,13 +9808,13 @@ struct VAR(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -9892,13 +9890,13 @@ struct STL(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -10038,13 +10036,13 @@ struct ExponentialSmoothing(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -10130,13 +10128,13 @@ struct AutoARIMA(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -10362,13 +10360,13 @@ struct RandomForestClassifier(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -10509,13 +10507,13 @@ struct RandomForestRegressor(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -10774,13 +10772,13 @@ struct GradientBoosting(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -11114,13 +11112,13 @@ struct GradientBoostingClassifier(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -11300,13 +11298,13 @@ struct GradientBoostingRegressor(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -11452,13 +11450,13 @@ struct OrderedRMSE(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -11584,13 +11582,13 @@ struct ExperimentalTwoLevelFeatureFreq(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -11686,13 +11684,13 @@ struct HostGBDT(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -11769,13 +11767,13 @@ struct VariogramModel(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -11874,13 +11872,13 @@ struct SimpleKriging(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -11978,13 +11976,13 @@ struct OrdinaryKriging(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -12088,13 +12086,13 @@ struct UniversalKriging(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -12197,13 +12195,13 @@ struct OrdinaryKriging3D(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -12353,13 +12351,13 @@ struct GaussianProcessRegressor(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -12520,13 +12518,13 @@ struct GaussianProcessClassifier(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -12566,13 +12564,13 @@ struct ConstantKernel(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -12612,13 +12610,13 @@ struct WhiteKernel(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -12658,13 +12656,13 @@ struct RBF(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -12705,13 +12703,13 @@ struct Matern(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -12751,13 +12749,13 @@ struct TanimotoKernel(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -12797,13 +12795,13 @@ struct MinMaxKernel(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -12840,13 +12838,13 @@ struct Sum(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -12883,13 +12881,13 @@ struct Product(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -12933,13 +12931,13 @@ struct PageRank(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -12995,13 +12993,13 @@ struct Louvain(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -13060,13 +13058,13 @@ struct Leiden(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -13114,13 +13112,13 @@ struct PAGA(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -13192,13 +13190,13 @@ struct PhenoGraph(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -13337,13 +13335,13 @@ struct HDBSCAN(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -13431,13 +13429,13 @@ struct AgglomerativeClustering(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -13537,13 +13535,13 @@ struct IsolationForest(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -13630,13 +13628,13 @@ struct Nystroem(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -13712,13 +13710,13 @@ struct RBFSampler(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -13794,13 +13792,13 @@ struct KernelRidge(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -13958,13 +13956,13 @@ struct SVC(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -14058,13 +14056,13 @@ struct SVR(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -14189,13 +14187,13 @@ struct KMeans(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -14259,13 +14257,13 @@ struct LinearRegression(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -14336,13 +14334,13 @@ struct Ridge(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -14469,13 +14467,13 @@ struct LinearSVC(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -14558,13 +14556,13 @@ struct LinearSVR(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -14649,13 +14647,13 @@ struct ByteLanguageModelConfig(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -14740,13 +14738,13 @@ struct LanguageModelConfig(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -14922,13 +14920,13 @@ struct SmallByteLanguageModelTrainer(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -15089,13 +15087,13 @@ struct LanguageModelTrainer(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -15168,13 +15166,13 @@ struct LanguageModelInference(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -15538,13 +15536,13 @@ struct CausalLM(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -15908,13 +15906,13 @@ struct ParallelCausalLM(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -16008,13 +16006,13 @@ struct CausalLMState(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -16072,13 +16070,13 @@ struct GenerationStream(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -16180,13 +16178,13 @@ struct Checkpoint(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -16279,13 +16277,13 @@ struct SafetensorsFile(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -16457,13 +16455,13 @@ struct Tokenizer(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -16565,13 +16563,13 @@ struct HFConfig(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -16736,13 +16734,13 @@ struct ModelPlan(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -16811,13 +16809,13 @@ struct TensorInfo(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -16879,13 +16877,13 @@ struct BpeTokenizer(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -16932,13 +16930,13 @@ struct GPT2Tokenizer(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -16975,13 +16973,13 @@ struct BpeVocabularyTrainer(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -17080,13 +17078,13 @@ struct TrainedBpeVocabulary(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -17157,13 +17155,13 @@ struct TokenizedCorpus(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -17274,13 +17272,13 @@ struct TokenBatches(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -17404,13 +17402,13 @@ struct LogisticRegression(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -17492,13 +17490,13 @@ struct QNRegressor(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -17609,13 +17607,13 @@ struct UMAP(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -17781,13 +17779,13 @@ struct GEE(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -17988,13 +17986,13 @@ struct MixedLM(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -18165,13 +18163,13 @@ struct MixedGLM(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -18198,13 +18196,13 @@ struct Gaussian(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -18231,13 +18229,13 @@ struct Binomial(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -18264,13 +18262,13 @@ struct Poisson(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -18295,13 +18293,13 @@ struct Independence(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -18326,13 +18324,13 @@ struct Exchangeable(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -18359,13 +18357,13 @@ struct Autoregressive(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -18492,13 +18490,13 @@ struct GaussianMixture(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -18632,13 +18630,13 @@ struct MLPRegressor(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -18830,13 +18828,13 @@ struct MLPClassifier(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -19002,13 +19000,13 @@ struct GaussianNB(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -19167,13 +19165,13 @@ struct MultinomialNB(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -19341,13 +19339,13 @@ struct BernoulliNB(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -19507,13 +19505,13 @@ struct ComplementNB(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -19686,13 +19684,13 @@ struct CategoricalNB(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -19796,13 +19794,13 @@ struct NearestNeighbors(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -19974,13 +19972,13 @@ struct KNeighborsClassifier(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -20100,13 +20098,13 @@ struct KNeighborsRegressor(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -20171,13 +20169,13 @@ struct RadiusNeighbors(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -20345,13 +20343,13 @@ struct RadiusNeighborsClassifier(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -20461,13 +20459,13 @@ struct RadiusNeighborsRegressor(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -20564,13 +20562,13 @@ struct IVFIndex(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -20910,13 +20908,13 @@ struct NonlinearMixedEffects(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -21006,13 +21004,13 @@ struct Mamba1Block(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -21100,13 +21098,13 @@ struct Mamba2Block(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -21210,13 +21208,13 @@ struct Mamba3Block(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -21329,13 +21327,13 @@ struct TransformerBlock(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -21374,13 +21372,13 @@ struct Mamba1DecodeSession(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -21419,13 +21417,13 @@ struct Mamba2DecodeSession(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -21464,13 +21462,13 @@ struct Mamba3DecodeSession(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -21509,13 +21507,13 @@ struct TransformerDecodeSession(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -21572,13 +21570,13 @@ struct Mamba1State(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -21634,13 +21632,13 @@ struct Mamba2State(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -21731,13 +21729,13 @@ struct Mamba3State(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -21828,13 +21826,13 @@ struct TransformerState(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -22096,13 +22094,13 @@ struct Conv2d(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -22368,13 +22366,13 @@ struct Conv1d(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -22533,13 +22531,13 @@ struct MaxPool2d(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -22682,13 +22680,13 @@ struct AvgPool2d(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -22846,13 +22844,13 @@ struct MaxPool1d(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -22994,13 +22992,13 @@ struct AvgPool1d(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -23203,13 +23201,13 @@ struct BatchNorm2d(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -23412,13 +23410,13 @@ struct BatchNorm1d(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -23557,13 +23555,13 @@ struct Dropout2d(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -23667,13 +23665,13 @@ struct AdaptiveAvgPool2d(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -23788,13 +23786,13 @@ struct AdaptiveMaxPool2d(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -24035,13 +24033,13 @@ struct BasicBlock(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -24269,13 +24267,13 @@ struct Generator(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -24417,13 +24415,13 @@ struct GCNConv(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -24589,13 +24587,13 @@ struct SAGEConv(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -24764,13 +24762,13 @@ struct MoEBlock(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -24887,13 +24885,13 @@ struct Embedding(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -24936,13 +24934,13 @@ struct Conv3d(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -24987,13 +24985,13 @@ struct ConvTranspose2d(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -25038,13 +25036,13 @@ struct ConvTranspose3d(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -25079,13 +25077,13 @@ struct Upsample(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -25120,13 +25118,13 @@ struct AFNO2D(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -25225,13 +25223,13 @@ struct LayerNorm(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -25643,13 +25641,13 @@ struct SGD(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -26058,13 +26056,13 @@ struct Adam(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -26473,13 +26471,13 @@ struct AdamW(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -26700,13 +26698,13 @@ struct RMSprop(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -26922,13 +26920,13 @@ struct Adagrad(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -27144,13 +27142,13 @@ struct Lion(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -27363,13 +27361,13 @@ struct Adafactor(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -27604,13 +27602,13 @@ struct LAMB(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -27823,13 +27821,13 @@ struct Adamax(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -28044,13 +28042,13 @@ struct NAdam(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -28295,13 +28293,13 @@ struct GradScaler(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -28346,13 +28344,13 @@ struct ParamGroup(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -28435,13 +28433,13 @@ struct StepLR(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -28519,13 +28517,13 @@ struct ExponentialLR(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -28628,13 +28626,13 @@ struct OneCycleLR(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -28729,13 +28727,13 @@ struct ConstantLR(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -28828,13 +28826,13 @@ struct WarmupLinearLR(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -28927,13 +28925,13 @@ struct WarmupCosineLR(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -29285,13 +29283,13 @@ struct SCVI(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -29798,13 +29796,13 @@ struct Sequential(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -34507,13 +34505,13 @@ struct Session(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -34981,13 +34979,13 @@ struct Program(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -35471,13 +35469,13 @@ struct ImportedProgram(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -35545,13 +35543,13 @@ struct GraphIR(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -35780,13 +35778,13 @@ struct DistributedProgram(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -35990,13 +35988,13 @@ struct PartitionedProgram(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -36087,13 +36085,13 @@ struct BatchSource(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -36120,13 +36118,13 @@ struct UserObjective(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -36193,13 +36191,13 @@ struct ParallelForestPredictor(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -36259,13 +36257,13 @@ struct ParallelQueries(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -36325,13 +36323,13 @@ struct ReferenceShardedNeighbors(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -36391,13 +36389,13 @@ struct DistributedIVFIndex(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -36514,13 +36512,13 @@ struct PLSRegression(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -36630,13 +36628,13 @@ struct PLSCanonical(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -36745,13 +36743,13 @@ struct CCA(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -36822,13 +36820,13 @@ struct RobustScaler(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -36897,13 +36895,13 @@ struct MaxAbsScaler(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -36960,13 +36958,13 @@ struct Binarizer(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -37023,13 +37021,13 @@ struct Normalizer(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -37097,13 +37095,13 @@ struct PolynomialFeatures(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -37184,13 +37182,13 @@ struct QuantileTransformer(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -37272,13 +37270,13 @@ struct PowerTransformer(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -37355,13 +37353,13 @@ struct SimpleImputer(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -37447,13 +37445,13 @@ struct KBinsDiscretizer(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -37536,13 +37534,13 @@ struct SplineTransformer(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -37626,13 +37624,13 @@ struct OrdinalEncoder(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -37720,13 +37718,13 @@ struct OneHotEncoder(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -37816,13 +37814,13 @@ struct TargetEncoder(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -37890,13 +37888,13 @@ struct Log1pTransformer(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -37972,13 +37970,13 @@ struct ArcsinhTransformer(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -38058,13 +38056,13 @@ struct TotalCountNormalizer(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -38153,13 +38151,13 @@ struct ClippedStandardScaler(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -38234,13 +38232,13 @@ struct RegressOut(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -38363,13 +38361,13 @@ struct HighlyVariableGenes(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -38419,13 +38417,13 @@ struct LabelEncoder(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -38486,13 +38484,13 @@ struct LabelBinarizer(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -38559,13 +38557,13 @@ struct MultiLabelBinarizer(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -38665,13 +38663,13 @@ struct Scrublet(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -38850,13 +38848,13 @@ struct RandomStream(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -38926,13 +38924,13 @@ struct Sobol(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -38992,13 +38990,13 @@ struct Halton(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -39093,13 +39091,13 @@ struct StandardScaler(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -39209,13 +39207,13 @@ struct MinMaxScaler(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -39276,13 +39274,13 @@ struct make_scorer(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -39351,13 +39349,13 @@ struct VarianceThreshold(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -39436,13 +39434,13 @@ struct SelectKBest(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -39542,13 +39540,13 @@ struct CategoricalHMM(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -39660,13 +39658,13 @@ struct GaussianHMM(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -39736,13 +39734,13 @@ struct ParticleFilter(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -39771,13 +39769,13 @@ struct LinearGauss(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -39814,13 +39812,13 @@ struct MVLinearGauss(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -39848,13 +39846,13 @@ struct StochVol(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -39890,13 +39888,13 @@ struct BearingsOnly(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -39927,13 +39925,13 @@ struct UserStateSpace(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -40033,13 +40031,13 @@ struct LSTMRegressor(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -40143,13 +40141,13 @@ struct LSTMClassifier(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -40249,13 +40247,13 @@ struct GRURegressor(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -40359,13 +40357,13 @@ struct GRUClassifier(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -40465,13 +40463,13 @@ struct RNNRegressor(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -40575,13 +40573,13 @@ struct RNNClassifier(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -40720,13 +40718,13 @@ struct SGDClassifier(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -40815,13 +40813,13 @@ struct SGDRegressor(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -40951,13 +40949,13 @@ struct Perceptron(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -41075,13 +41073,13 @@ struct PassiveAggressiveClassifier(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -41162,13 +41160,13 @@ struct PassiveAggressiveRegressor(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -41254,13 +41252,13 @@ struct SGDOneClassSVM(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -41302,13 +41300,13 @@ struct Pelt(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -41393,13 +41391,13 @@ struct WaveletPacket(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -41501,13 +41499,13 @@ struct SpectralClustering(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -41570,13 +41568,13 @@ struct SpectralEmbedding(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -41638,13 +41636,13 @@ struct DiffusionMap(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -41673,13 +41671,13 @@ struct KFold(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -41708,13 +41706,13 @@ struct StratifiedKFold(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -41743,13 +41741,13 @@ struct GroupKFold(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -41778,13 +41776,13 @@ struct StratifiedGroupKFold(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -41814,13 +41812,13 @@ struct TimeSeriesSplit(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -41846,13 +41844,13 @@ struct LeaveOneOut(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -41897,13 +41895,13 @@ struct LeavePOut(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -41929,13 +41927,13 @@ struct LeaveOneGroupOut(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -41963,13 +41961,13 @@ struct LeavePGroupsOut(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -41995,13 +41993,13 @@ struct PredefinedSplit(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -42027,13 +42025,13 @@ struct _IterableCV(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -42065,13 +42063,13 @@ struct ShuffleSplit(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -42103,13 +42101,13 @@ struct GroupShuffleSplit(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -42141,13 +42139,13 @@ struct StratifiedShuffleSplit(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -42176,13 +42174,13 @@ struct RepeatedKFold(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -42211,13 +42209,13 @@ struct RepeatedStratifiedKFold(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -42262,13 +42260,13 @@ struct ParameterGrid(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -42308,13 +42306,13 @@ struct ParameterSampler(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -42344,13 +42342,13 @@ struct PermutationMethod(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -42378,13 +42376,13 @@ struct MonteCarloMethod(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -42454,13 +42452,13 @@ struct KalmanFilter(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -42512,13 +42510,13 @@ struct ExtendedKalmanFilter(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -42573,13 +42571,13 @@ struct UnscentedKalmanFilter(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -42682,13 +42680,13 @@ struct UnobservedComponents(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -42876,13 +42874,13 @@ struct KaplanMeierFitter(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -43125,13 +43123,13 @@ struct CoxPHFitter(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -43244,13 +43242,13 @@ struct AalenJohansenFitter(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -43423,13 +43421,13 @@ struct FineGrayFitter(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -43517,13 +43515,13 @@ struct CauseSpecificCoxFitter(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -43679,13 +43677,13 @@ struct WeibullAFTFitter(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -43841,13 +43839,13 @@ struct ExponentialAFTFitter(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -44003,13 +44001,13 @@ struct LogNormalAFTFitter(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -44165,13 +44163,13 @@ struct LogLogisticAFTFitter(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -44280,13 +44278,13 @@ struct RandomSurvivalForest(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -44487,13 +44485,13 @@ struct DecisionTreeClassifier(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -44629,13 +44627,13 @@ struct DecisionTreeRegressor(MojolearnModelFile, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -44738,13 +44736,13 @@ struct RandomTreesEmbedding(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -44831,13 +44829,13 @@ struct HostForest(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -44908,13 +44906,13 @@ struct TSNE(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -45044,13 +45042,13 @@ struct MiniBatchKMeans(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -45160,13 +45158,13 @@ struct BisectingKMeans(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -45233,13 +45231,13 @@ struct MeanShift(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -45320,13 +45318,13 @@ struct OPTICS(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -45401,13 +45399,13 @@ struct AffinityPropagation(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -45573,13 +45571,13 @@ struct BayesianGaussianMixture(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -45665,13 +45663,13 @@ struct Harmony(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -45756,13 +45754,13 @@ struct SelfOrganizingMap(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -45875,13 +45873,13 @@ struct FlowSOM(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -45985,13 +45983,13 @@ struct IncrementalPCA(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -46091,13 +46089,13 @@ struct NMF(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -46170,13 +46168,13 @@ struct GaussianRandomProjection(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -46256,13 +46254,13 @@ struct SparseRandomProjection(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -46356,13 +46354,13 @@ struct FastICA(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -46467,13 +46465,13 @@ struct FactorAnalysis(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -46560,13 +46558,13 @@ struct DictionaryLearning(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -46654,13 +46652,13 @@ struct MiniBatchDictionaryLearning(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -46732,13 +46730,13 @@ struct SparseCoder(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -46827,13 +46825,13 @@ struct SparsePCA(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -46917,13 +46915,13 @@ struct MiniBatchSparsePCA(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -47008,13 +47006,13 @@ struct MinCovDet(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -47124,13 +47122,13 @@ struct EllipticEnvelope(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -47234,13 +47232,13 @@ struct LatentDirichletAllocation(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -47347,13 +47345,13 @@ struct Isomap(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -47429,13 +47427,13 @@ struct LocallyLinearEmbedding(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -47509,13 +47507,13 @@ struct MDS(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -47570,13 +47568,13 @@ struct ClassicalMDS(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -47672,13 +47670,13 @@ struct AlternatingLeastSquares(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -47744,13 +47742,13 @@ struct PoissonRegressor(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -47816,13 +47814,13 @@ struct GammaRegressor(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -47890,13 +47888,13 @@ struct TweedieRegressor(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -47969,13 +47967,13 @@ struct HuberRegressor(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -48076,13 +48074,13 @@ struct BayesianRidge(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -48168,13 +48166,13 @@ struct ARDRegression(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -48252,13 +48250,13 @@ struct Lars(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -48338,13 +48336,13 @@ struct LassoLars(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -48411,13 +48409,13 @@ struct QuantileRegressor(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -48525,13 +48523,13 @@ struct RidgeClassifier(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -48606,13 +48604,13 @@ struct RidgeCV(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -48700,13 +48698,13 @@ struct LassoCV(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -48807,13 +48805,13 @@ struct ElasticNetCV(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -48954,13 +48952,13 @@ struct LogisticRegressionCV(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -49056,13 +49054,13 @@ struct IsotonicRegression(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -49179,13 +49177,13 @@ struct NearestCentroid(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -49266,13 +49264,13 @@ struct LocalOutlierFactor(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -49361,13 +49359,13 @@ struct OneClassSVM(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -49457,13 +49455,13 @@ struct KernelPCA(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -49527,13 +49525,13 @@ struct PolynomialCountSketch(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -49595,13 +49593,13 @@ struct AdditiveChi2Sampler(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -49664,13 +49662,13 @@ struct SkewedChi2Sampler(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -49788,13 +49786,13 @@ struct LabelPropagation(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -49913,13 +49911,13 @@ struct LabelSpreading(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -49990,13 +49988,13 @@ struct KNNImputer(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^
 
@@ -50090,12 +50088,12 @@ struct SVGP(MojolearnModel, Movable):
 
     @staticmethod
     def kernel_devices() -> List[String]:
-        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
     def kernel_modes() -> List[String]:
-        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
         var names: List[String] = ["identical", "fast"]
         return names^

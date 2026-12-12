@@ -4,33 +4,44 @@ fixtures and expected values of core/tests/core_member_smoke.mojo (StandardScale
 oracle; KMeans two groups of 6 rows, seed 7) and capi/tests/capi_smoke.c (LinearRegression y = 1 + 2 x0 - 3 x1;
 Ridge alpha 1 without intercept: [7/8, 11/8]; RandomForestClassifier 10 trees split at x0 >= 10), plus the
 refusals: a NaN in X refused in the Python door's words, a wrong column count, an unrouted family, an empty X.
-No Python, no bindings/, no capi/. Build and run from the repository root (the CPU column's defines, as the core
-smoke test):
+No Python, no bindings/, nothing of the core compiled: the program links the built C library libmojolearn_core (lane
+mojo-link-c, 2026-12-11), as every other language's tests do, and runs on that library's column. Build and run from
+the repository root (src/mojo_api/LINKING.md; MOJOLEARN_LIB_DIR the library's directory, MOJOLEARN_LIB_NAME its name,
+mojolearn_core for the CPU column, MOJOLEARN_RUNTIME_LIB_DIR the Mojo runtime's):
 
-    pixi run mojo build -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_CPU=1 -I . \
-        -o build/core-only/mojo_api_smoke mojo_api/tests/mojo_api_smoke.mojo
-    env -i PATH=/usr/bin:/bin build/core-only/mojo_api_smoke
+    pixi run mojo build -j 1 -I src -o build/mojo_api_smoke \
+        -Xlinker -L$MOJOLEARN_LIB_DIR -Xlinker -l$MOJOLEARN_LIB_NAME \
+        -Xlinker -rpath -Xlinker $MOJOLEARN_LIB_DIR -Xlinker -rpath -Xlinker $MOJOLEARN_RUNTIME_LIB_DIR \
+        src/mojo_api/tests/mojo_api_smoke.mojo
+    build/mojo_api_smoke
 
-or with no Python adapter present: `bash tools/ops/core_only_build.sh mojo_api/tests/mojo_api_smoke.mojo`.
-It prints `mojo_api_smoke: PASS` and exits 0, or raises with the failed claim.
+It runs every case and prints one line per case (PASS, or FAIL with the failed claim or the core's words), a count line,
+then `mojo_api_smoke: PASS` and exits 0, or exits 1 when any case failed.
 """
 from std.math import sqrt, nan
+from std.sys import exit
 from std.collections import Optional
-from core.member_families import MEMBER_FAMILY_FFT
 from mojo_api.member import (
     Member, apply_int32, apply_float32, f32_matrix, out_matrix, named_int, named_text, named_integers, named_texts,
     named_tuple_texts,
 )
-from mojo_api.functions import DigestOf, FunctionOutputs
-from core.member_param_tree import tree_digest_structure  # lane adapters-thin: the core's structure text of a TREE
+from mojo_api.functions import DigestOf, FunctionOutputs, digest
 # lane forms-b: explicit folds, the named-value list, the pinned float32 state value
 from mojo_api.member import FoldPairs, Value, lend_f32
 # lane forms-c: THE TABLE X and the notice categories
 from mojo_api.member import Table, notice_category_name
-from core.admission_table import TABLE_X, TABLE_COLUMN_WORDS, TABLE_COLUMN_NUMBERS, TABLE_COLUMN_CELLS, TABLE_COLUMN_CODES
 from std.memory import ArcPointer
-from core.member_abi import MemberMatrix, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM, MEMBER_F32
-from core.member_schema_types import SchemaValue
+# lane mojo-link-c: the header's words (mojo_api/capi_extern.mojo), the adapter's values and the linked library's column
+# and schema (were core/member_families.mojo, core/admission_table.mojo, core/member_abi.mojo,
+# core/member_schema_types.mojo, core/member_schema_table.mojo SCHEMA_HASH and core/member_route_rule.mojo's compiled
+# MEMBER_ROUTE_MODE: the column is the linked library's, read at run time)
+from mojo_api.capi_extern import (
+    MEMBER_FAMILY_FFT, TABLE_X, TABLE_COLUMN_WORDS, TABLE_COLUMN_NUMBERS, TABLE_COLUMN_CELLS, TABLE_COLUMN_CODES,
+    MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM, MEMBER_F32, MODE_FAST, SCHEMA_VALUE_NONE, SCHEMA_VALUE_INT,
+    SCHEMA_VALUE_TEXT, TREE_LIST, mojolearn_core_schema_hash,
+)
+from mojo_api.values import MemberMatrix, SchemaValue
+from mojo_api.capi_pack import core_column
 from mojo_api.estimators_generated import (
     StandardScaler, MinMaxScaler, KMeans, LinearRegression, Ridge, RandomForestClassifier, MOJO_API_SCHEMA_HASH,
     LinearDiscriminantAnalysis, SGD, ConstantLR,
@@ -41,8 +52,6 @@ from mojo_api.estimators_generated import (
 # replayed by mojo_api/tests/conformance_runner.mojo (the generated function_conformance_generated.mojo and
 # run_split_conformance are gone)
 from mojo_api.tests.conformance_runner import run_conformance_cases
-from core.member_schema_table import SCHEMA_HASH
-from core.member_route_rule import MEMBER_ROUTE_MODE
 
 comptime _N = 8
 comptime _D = 3
@@ -381,12 +390,13 @@ def arima_forecast_case() raises:
         refused = String(error)
     _require(refused.find("the model was fit without any regression") >= 0, "ARIMA must pass future regressors to the fitted model: " + refused)
 
-    var past = List[Float64]()
-    for i in range(60):
-        past.append(Float64(i % 5))
-        past.append(Float64(i % 3))
+    # (cxa-mojo-link: exog is float32 at fit as at forecast / predict, the schema's dtype; was List[Float64] at fit)
+    var past = List[Float32]()
+    for i in range(60):  # small-loop(fixture rows)
+        past.append(Float32(i % 5))
+        past.append(Float32(i % 3))
     var regression = ARIMA()
-    regression.fit(series, 2, 30, exog=Optional[List[Float64]](past^), exog_cols=2)
+    regression.fit(series, 2, 30, exog=Optional[List[Float32]](past^), exog_cols=2)
     var future: List[Float32] = [1, 0, 2, 1, 3, 2, 4, 1, 0, 0, 1, 2]
     var with_exog = regression.forecast(3, Optional[List[Float32]](future^), exog_cols=2)
     var dims = with_exog.shape_of(with_exog.name_at(0))
@@ -439,7 +449,7 @@ def function_case() raises:
     """The one case file's function cases (kind X) and split cases (kind S), replayed through the Mojo function call
     (mojo_api/functions.mojo) and Member's list form (mojo_api/tests/conformance_runner.mojo); the file's function
     schema must be the core's."""
-    var replayed = run_conformance_cases(SCHEMA_HASH)
+    var replayed = run_conformance_cases(mojolearn_core_schema_hash())
     print("mojo_api_smoke: conformance cases replayed: " + String(replayed))
 
 
@@ -461,8 +471,9 @@ def named_case() raises:
     """The generated structs are made BY NAME (lane ADAPTER-GEN): the schema they came from is the core's; a fit
     stage refusal arrives at fit with the core's text (Python's timing), an int above 2**53 is refused, never
     rounded."""
-    _require(MOJO_API_SCHEMA_HASH == SCHEMA_HASH, "generated from schema " + String(MOJO_API_SCHEMA_HASH)
-             + ", core built from " + String(SCHEMA_HASH))
+    var library_schema = mojolearn_core_schema_hash()  # the linked library's (was the core's, compiled in)
+    _require(MOJO_API_SCHEMA_HASH == library_schema, "generated from schema " + String(MOJO_API_SCHEMA_HASH)
+             + ", linked library built from " + String(library_schema))
     var x = List[Float32](length=12 * _D, fill=1.0)
     var model = KMeans(n_clusters=0)
     var text = String("")
@@ -527,8 +538,8 @@ def digest_case() raises:
     _require(text.byte_length() > 0, "an unfitted StandardScaler's digest was not refused")
     a.fit(x, _N, _D)
     b.fit(x, _N, _D)
-    comptime if MEMBER_ROUTE_MODE == 0:
-        # a fast binary's model has no digest, in digest_'s words (lane AUDIT-CAPIDEV)
+    if core_column()[2] == MODE_FAST:
+        # a fast library's model has no digest, in digest_'s words (lane AUDIT-CAPIDEV)
         var refused = String("")
         try:
             _ = a.digest()
@@ -561,7 +572,7 @@ def abi10_case() raises:
                 x[(g * _GROUP + i) * _D + j] = Float32(g * 10) + Float32(((i + j) % 3) - 1) * Float32(0.25)
     var model = KMeans(n_clusters=2, random_state=7)
     model.fit(x, rows, _D)
-    comptime if MEMBER_ROUTE_MODE != 0:
+    if core_column()[2] != MODE_FAST:
         var t = model.member.training_digest()
         _require(t.byte_length() == 64, "KMeans training digest length " + String(t.byte_length()))
     var used = model.member.used()
@@ -617,6 +628,18 @@ def abi10_case() raises:
              "GaussianMixture(full) covariances_ shape rank " + String(shape[0]))
 
 
+def _digest_text(answer: FunctionOutputs) raises -> String:
+    """digest's one output "value" (its JSON text) as one String, whichever form the answer holds it in."""
+    var k = answer.index("value")
+    _require(k >= 0 and answer.present[k], "digest answered no value")
+    var text = String("")
+    for t in answer.texts[k]:  # small-loop(the one JSON text)
+        text += t
+    for v in answer.values[k]:  # small-loop(the JSON text's bytes, when answered as numbers)
+        text += chr(Int(v))
+    return text^
+
+
 def second_wave_case() raises:
     """Lane adapt2: one light case per second-wave form (tuple texts, the digest structure builder, held arrays bound at
     construction and stepped in place, a class's constant)."""
@@ -633,8 +656,37 @@ def second_wave_case() raises:
     d.tree.none()
     d.tree.integer(3)
     d.tree.text_value("ab")
-    var structure = tree_digest_structure(d.tree.value())
-    _require(structure == "l3;Ni3;s6162;", "digest structure text: " + structure)
+    # lane mojo-link-c: the TREE's node words as the C contract reads them (kind | count << 8, then the INT's value or a
+    # TEXT's byte length + 1), checked here; the structure text the core writes from them ("l3;Ni3;s6162;" for this
+    # value) is the core's, checked by its native check src/checks/native_tests/adapters_dedup_check.mojo (this
+    # program no longer compiles core/member_param_tree.mojo `tree_digest_structure` to call it in process)
+    var tree = d.tree.value()
+    var want_words: List[Int64] = [Int64(TREE_LIST | (3 << 8)), 0, Int64(SCHEMA_VALUE_NONE), 0, Int64(SCHEMA_VALUE_INT), 3,
+                                   Int64(SCHEMA_VALUE_TEXT), 3]
+    _require(len(tree.numbers) == 4 and len(tree.texts) == 4 and len(tree.exact) == len(want_words),
+             "digest TREE: " + String(len(tree.numbers)) + " nodes, " + String(len(tree.exact)) + " node words")
+    for k in range(len(want_words)):  # small-loop(the 8 node words of one fixture value)
+        _require(tree.exact[k] == want_words[k], "digest TREE node word " + String(k) + " is " + String(tree.exact[k])
+                 + ", not " + String(want_words[k]))
+    _require(tree.texts[3] == "ab", "digest TREE text leaf: " + tree.texts[3])
+    # cxa-mojo-link: and through the C entry, that the core READS these words as the value they describe (the structure
+    # text compare left with the in-process call): an equal tree digests the same, a tree differing in one text byte
+    # does not
+    var twin = DigestOf()
+    twin.tree.list(3)
+    twin.tree.none()
+    twin.tree.integer(3)
+    twin.tree.text_value("ab")
+    var other = DigestOf()
+    other.tree.list(3)
+    other.tree.none()
+    other.tree.integer(3)
+    other.tree.text_value("ac")
+    var dd = _digest_text(digest(d^))
+    var dt = _digest_text(digest(twin^))
+    var dx = _digest_text(digest(other^))
+    _require(dd.byte_length() > 0 and dd == dt and dd != dx,
+             "digest of a TREE through the C entry: " + dd + " / equal tree " + dt + " / other tree " + dx)
     var p: List[Float32] = [0.5, -1.0, 0.25]
     var g: List[Float32] = [0.25, 0.5, -0.5]
     var held = List[MemberMatrix]()
@@ -645,7 +697,8 @@ def second_wave_case() raises:
     _ = opt.step(grads)
     _require(p[0] == 0.375 and p[1] == -1.25 and p[2] == 0.5, "SGD stepped the held params in place")
     _ = len(p) + len(g)  # (alive past the views' last use: AGENTS.md part 6)
-    var schedule = ConstantLR()
+    # peak_lr is required (the core refuses ConstantLR() in Python's words: "missing 1 required positional argument")
+    var schedule = ConstantLR(peak_lr=Optional[Value](Value.number(0.1)))
     _require(schedule.kind() == "constant", "the class's constant")
 
 
@@ -780,26 +833,73 @@ def forms_c_case() raises:
              "the notice categories 4 .. 8 named")
 
 
+def _run_case(which: Int) raises:
+    """Case `which` of `_CASE_NAMES` (the same order)."""
+    if which == 0:
+        forms_c_case()
+    elif which == 1:
+        forms_b_case()
+    elif which == 2:
+        second_wave_case()
+    elif which == 3:
+        named_case()
+    elif which == 4:
+        abi10_case()
+    elif which == 5:
+        digest_case()
+    elif which == 6:
+        minmax_case()
+    elif which == 7:
+        scaler_case()
+    elif which == 8:
+        kmeans_case()
+    elif which == 9:
+        linear_case()
+    elif which == 10:
+        forest_case()
+    elif which == 11:
+        core_admit_case()
+    elif which == 12:
+        text_labels_case()
+    elif which == 13:
+        stl_case()
+    elif which == 14:
+        y_only_fit_case()
+    elif which == 15:
+        arima_forecast_case()
+    elif which == 16:
+        function_case()
+    elif which == 17:
+        unrouted_case()
+    else:
+        # the core's size rule for a query of another op's shape (core/schema "size_as": predict_log_proba as
+        # predict_proba): this case is expected to pass
+        sizing_case()
+
+
 def main() raises:
-    forms_c_case()
-    forms_b_case()
-    second_wave_case()
-    named_case()
-    abi10_case()
-    digest_case()
-    minmax_case()
-    scaler_case()
-    kmeans_case()
-    linear_case()
-    forest_case()
-    core_admit_case()
-    text_labels_case()
-    stl_case()
-    y_only_fit_case()
-    arima_forecast_case()
-    function_case()
-    unrouted_case()
-    # the core's size rule for a query of another op's shape (a2-r RESULT, SHARED NEEDS 1) is on lane/pass3 (lane
-    # AUDIT-W1B: core/schema "size_as": predict_log_proba as predict_proba): this case is expected to pass
-    sizing_case()
+    """EVERY case runs (cxa-mojo-link: was one unhandled exception at the first failing case, hiding every later one):
+    one line per case, `mojo_api_smoke: <case> PASS` or `mojo_api_smoke: <case> FAIL: <the core's words>`, then the
+    count line; exit 1 when any failed. The cases are independent units (each makes its own states; the error text is
+    per calling thread; the adapter's process slots are locked), so the C rules allow them on several threads, but
+    they run serially: a case is milliseconds of fixture work and most kinds take the core's one process-wide lock
+    (capi/mojolearn_core.h THREADS), so threads would mostly wait on it; the conformance cases (function_case) are the
+    bulk and a host splits those by process."""
+    var names: List[String] = [
+        "forms_c_case", "forms_b_case", "second_wave_case", "named_case", "abi10_case", "digest_case", "minmax_case",
+        "scaler_case", "kmeans_case", "linear_case", "forest_case", "core_admit_case", "text_labels_case", "stl_case",
+        "y_only_fit_case", "arima_forecast_case", "function_case", "unrouted_case", "sizing_case",
+    ]
+    var failed = 0
+    for k in range(len(names)):  # driver-loop: over the smoke's cases
+        try:
+            _run_case(k)
+            print("mojo_api_smoke: " + names[k] + " PASS")
+        except error:
+            failed += 1
+            print("mojo_api_smoke: " + names[k] + " FAIL: " + String(error))
+    print("mojo_api_smoke: " + String(len(names) - failed) + " of " + String(len(names)) + " cases passed, "
+          + String(failed) + " failed")
+    if failed > 0:
+        exit(1)
     print("mojo_api_smoke: PASS")
