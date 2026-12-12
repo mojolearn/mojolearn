@@ -153,10 +153,14 @@ unit_cmd() {  # <adapter>: the unit's shell command, run with cwd = the tree
         r) echo "mkdir -p '$W/rlib' && R_LIBS='$W/rlib' R CMD INSTALL --library='$W/rlib' r/mojolearn && R_LIBS='$W/rlib' Rscript -e 'testthat::test_dir(\"r/mojolearn/tests/testthat\", package = \"mojolearn\", load_package = \"installed\", stop_on_failure = TRUE)'" ;;
         lean) echo "cd lean && lake test" ;;
         matlab) echo "octave --no-gui --quiet --eval \"addpath('matlab/mojolearn/tests'); exit(run_tests())\"" ;;
-        # src/mojo_api/LINKING.md: the adapter linked against the library under test, no core define, no core compile
-        mojo) echo "mkdir -p '$W/mojo' && pixi run mojo build -j 1 -I src -o '$W/mojo/mojo_api_smoke'" \
+        # src/mojo_api/LINKING.md: the adapter linked against the library under test, no core define, no core compile.
+        # A failed link says so (the summary's reason); the run also names both directories in LD_LIBRARY_PATH like the
+        # rust unit (LINKING.md: the same as the rpaths), since ld's default DT_RUNPATH does not serve the library's own
+        # dependency on the Mojo runtime
+        mojo) echo "mkdir -p '$W/mojo' && { pixi run mojo build -j 1 -I src -o '$W/mojo/mojo_api_smoke'" \
                    "-Xlinker -L'$LIB_DIR' -Xlinker -l'$LIB_NAME' -Xlinker -rpath -Xlinker '$LIB_DIR' -Xlinker -rpath -Xlinker '$RT_DIR'" \
-                   "src/mojo_api/tests/mojo_api_smoke.mojo && '$W/mojo/mojo_api_smoke'" ;;
+                   "src/mojo_api/tests/mojo_api_smoke.mojo || { rc=\$?; echo \"FAILED: the mojo link build (rc \$rc)\"; exit \$rc; }; }" \
+                   "&& LD_LIBRARY_PATH='$LIB_DIR:$RT_DIR'\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH} '$W/mojo/mojo_api_smoke'" ;;
         *) echo "echo 'unknown adapter $1'; exit 2" ;;
     esac
 }
@@ -183,12 +187,15 @@ GREEN=0; RED=0; SKIPPED=0; LINES=()
 for a in "${AS[@]}"; do
     rc=$(cat "$RES/rc/$a" 2> /dev/null || echo none); secs=$(cat "$RES/seconds/$a" 2> /dev/null || echo ?)
     # the Mojo smoke's count line ("<n> of <m> cases passed, <f> failed"), green or red; none: it did not link or run
+    # (a smoke that crashed, was stopped or never linked prints none: "no count line", never a count read as passed)
     count=""; [ "$a" = mojo ] && count="; $(grep -a -m 1 -o '[0-9][0-9]* of [0-9][0-9]* cases passed, [0-9][0-9]* failed' "$RES/logs/$a.log" || echo 'no count line')"
     case "$rc" in
         0) GREEN=$(( GREEN + 1 )); LINES+=("- $a: green (${secs}s$count)") ;;
         77) SKIPPED=$(( SKIPPED + 1 )); LINES+=("- $a: skipped: $(grep -m 1 SKIPPED "$RES/logs/$a.log" | cut -c1-200)") ;;
         124|137) RED=$(( RED + 1 )); LINES+=("- $a: red: stopped at the ${TIMEOUT}s deadline (a hang or a deadlock$count; logs/$a.log)") ;;
-        *) RED=$(( RED + 1 )); LINES+=("- $a: red (rc $rc, ${secs}s$count): $(grep -m 1 -a -i -E 'error|fail|panic' "$RES/logs/$a.log" | cut -c1-200)") ;;
+        # 128 + a signal 1..31 (a crash: 139 is SIGSEGV; 124/137 above are the deadline's) leaves no error line to quote: name it
+        129|1[3-5][0-9]) RED=$(( RED + 1 )); LINES+=("- $a: red: crashed (rc $rc, signal $(( rc - 128 )), ${secs}s$count; logs/$a.log)") ;;
+        *) RED=$(( RED + 1 )); LINES+=("- $a: red (rc $rc, ${secs}s$count): $(grep -m 1 -a -E '^FAILED: ' "$RES/logs/$a.log" || grep -m 1 -a -i -E 'error|fail|panic' "$RES/logs/$a.log" | cut -c1-200)") ;;
     esac
 done
 RESULT=green; [ "$RED" -gt 0 ] && RESULT="red: $RED adapter(s)"
