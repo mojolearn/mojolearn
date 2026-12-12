@@ -49,8 +49,14 @@
 # of the allocation's memory; a unit that does not fit WAITS until memory frees (2026-11-20: six checks queued behind
 # cpc1-0001 each ended in a minute with every unit "no result"); a unit larger than the budget runs when nothing else is
 # reserved, and only one larger than the whole allocation is "cannot fit: needs N GiB of M". A compile unit runs ONE
-# compiler thread since 2026-12-06 (AGENTS.md "Compiles": -j 1, so the TestSuite group builds fill the cores side by
-# side; native_testsuite.sh packs its own groups up to the cores), and run_tool_tests.sh workers =
+# compiler thread since 2026-12-06 (AGENTS.md "Compiles": -j 1), so BUILD-CPU IS MANY PROGRAMS SIDE BY SIDE (lane
+# w30-groups, 2026-12-12; tools/ops/native_testsuite_groups.py PROGRAMS SIZED FOR WALL TIME and cmd_compile): the
+# selected checks are split into programs of at most 5 minutes' estimated compile (the box's record of compiles,
+# $NC_TS_CACHE/compile-costs.tsv), never fewer programs than $CORES while there are that many checks, compiled longest
+# first up to $CORES at once, each admitted by its measured peak within this unit's ledger entry, which grows to what
+# its compiles reserve and never takes another job's memory (tools/ops/box_memory_gate.py BoxLedger); busy cores of
+# total every minute in native/logs/build-cpu.log (`testsuite compile: BUSY`). Before, one program per library unit:
+# the largest (nnsession 104 checks) compiled alone for an hour at one busy core of 32 (cpc1-0098). run_tool_tests.sh workers =
 # cores, so memory, not cores, bounds the count. Estimates are MEASURED (at two or more threads before 2026-12-06;
 # that a one-thread unit peaks no higher is an ASSUMPTION until this job's first one-thread run records the units'
 # peaks, tools/build_sizing.py): each unit

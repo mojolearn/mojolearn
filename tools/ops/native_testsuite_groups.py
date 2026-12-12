@@ -353,9 +353,107 @@ def cmd_plan(a) -> int:
     return 0
 
 
+def compile_units(gen: Path, units_file: str = "") -> list[tuple[str, str, float, float]]:
+    """[(kind, id, estimated seconds, estimated peak kB)], longest first (ties by id): the plan's `group` and `single`
+    units, or UNITS_FILE's `<kind> <id>` lines (a failed group's files, `single <name>`). A unit's estimate is its
+    `cost` line, else its check's `est` line, else 0 s and 0 kB (the gate then admits it on the memory it reads)."""
+    plan = (gen / "plan.txt").read_text().splitlines()
+    cost: dict[str, tuple[float, float]] = {}
+    for line in plan:
+        f = line.split()
+        if len(f) >= 4 and f[0] in ("cost", "est"):
+            if f[0] == "cost" or f[1] not in cost:
+                cost[f[1]] = (float(f[2]), float(f[3]))
+    rows = Path(units_file).read_text().splitlines() if units_file else plan
+    units = [(f[0], f[1]) for f in (r.split() for r in rows) if len(f) >= 2 and f[0] in ("group", "single")]
+    out = [(k, i) + cost.get(i, (0.0, 0.0)) for k, i in units]
+    return sorted(out, key=lambda u: (-u[2], u[1]))
+
+
+def cmd_compile(a) -> int:
+    """THE COMPILES SIDE BY SIDE (lane w30-groups, 2026-12-12; AGENTS.md hard rules: 100 percent of rented CPU, parallel
+    by default). Every unit is one `compile_unit <kind> <id>` (tools/ops/native_testsuite.sh, exported to this process's
+    environment), one compiler thread each. Up to --workers at once (the allocation's cores, or NC_TS_JOBS), longest
+    estimate first so the long compiles start at once, each admitted by its MEASURED peak (the plan's `cost` line: the
+    box's record of compiles) through the shared memory gate (tools/ops/box_memory_gate.py MemoryGate, the one
+    tools/ops/capi_split.py admits the split library's units with): within the memory this allocation has, and, when
+    this build is a unit of a box job (SCHED_LEDGER_ENTRY / SCHED_BUDGET_KB, tools/ops/box_mem_sched.sh UNIT MEMORY THAT
+    GROWS), within the box's budget less every other job's entries, its own ledger entry kept at what its compiles
+    reserve. A unit alone always starts. Every minute: busy cores of total (the allocation's CPU counter,
+    tools/ops/allocation.py), running, waiting and done. Each unit's own line goes to stdout when it ends."""
+    import subprocess
+    import threading
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+    import allocation
+    import box_memory_gate as bmg
+    units = compile_units(Path(a.gen), a.units)
+    if not units:
+        return 0
+    workers = max(1, min(a.workers or a.cores, len(units)))
+    gate = bmg.MemoryGate(a.reserve_gib, ledger=bmg.BoxLedger.from_env())
+    cond = threading.Condition()
+    out_lock = threading.Lock()
+    state = {"running": 0, "done": 0}
+    stop = threading.Event()
+    print(f"testsuite compile: {len(units)} units, up to {workers} at once ({a.cores} cores), longest first, each "
+          f"admitted by its measured peak (memory for compiles now {gate.base:.1f} GiB"
+          f"{', within the box ledger' if gate.ledger is not None else ''})", flush=True)
+
+    def report():
+        before = allocation.usage_sample()
+        while not stop.wait(a.report_seconds):
+            now = allocation.usage_sample()
+            busy = allocation.busy_cores(before, now)
+            before = now
+            with cond:
+                line = (f"testsuite compile: BUSY {busy if busy is not None else '?'} of {a.cores} cores; running "
+                        f"{state['running']}, waiting {len(units) - state['running'] - state['done']}, done "
+                        f"{state['done']} of {len(units)}; {gate.gib:.1f} GiB reserved by these compiles")
+            with out_lock:
+                print(line, flush=True)
+
+    def run(unit):
+        kind, ident, _, kb = unit
+        need = kb / 1048576.0
+        with cond:
+            while gate.n >= workers or not gate.admit(need):
+                cond.wait(timeout=30.0)  # woken when a compile ends; the timeout re-reads memory other jobs freed
+            state["running"] += 1
+        try:
+            r = subprocess.run(["bash", "-c", 'compile_unit "$0" "$1"', kind, ident], stdin=subprocess.DEVNULL,
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            text = r.stdout.decode(errors="replace")
+        finally:
+            with cond:
+                gate.finish(need)
+                state["running"] -= 1
+                state["done"] += 1
+                cond.notify_all()
+        with out_lock:
+            sys.stdout.write(text if text.endswith("\n") or not text else text + "\n")
+            sys.stdout.flush()
+
+    reporter = threading.Thread(target=report, daemon=True)
+    reporter.start()
+    try:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            list(pool.map(run, units))
+    finally:
+        stop.set()
+    return 0
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = p.add_subparsers(dest="cmd", required=True)
+    c = sub.add_parser("compile", help="compile the plan's units side by side (cmd_compile)")
+    c.add_argument("--gen", required=True)
+    c.add_argument("--units", default="", help="`<kind> <id>` lines to compile instead of the plan's units")
+    c.add_argument("--cores", type=int, required=True, help="the allocation's cores")
+    c.add_argument("--workers", type=int, default=0, help="at most this many at once (NC_TS_JOBS; default the cores)")
+    c.add_argument("--reserve-gib", type=float, default=2.0, help="memory kept free of compiles (the job's own shell)")
+    c.add_argument("--report-seconds", type=float, default=60.0)
     pl = sub.add_parser("plan")
     pl.add_argument("--column", required=True, choices=("cpu", "gpu"))
     pl.add_argument("--list", required=True, help="every core-compiled check of the column (`<name> <path>`)")
@@ -366,7 +464,7 @@ def main() -> int:
     pl.add_argument("--cores", type=int, default=1, help="the allocation's cores: never fewer programs while there are checks")
     pl.add_argument("--target-seconds", type=float, default=TARGET_SECONDS)
     a = p.parse_args()
-    return cmd_plan(a)
+    return cmd_compile(a) if a.cmd == "compile" else cmd_plan(a)
 
 
 if __name__ == "__main__":
