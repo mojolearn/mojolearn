@@ -186,7 +186,7 @@ test_that("a refused set_params leaves the state", {
 test_that("a construction with an array block and x is one call", {
   w <- matrix(c(1, 3, 2, 4), nrow = 2)
   m <- mojolearn:::.ml_construct("KMeans", list(n_clusters = 4L),
-                                 arrays = list(weights = mojolearn::as_float32(w), bias = c(5L, 6L, 7L)),
+                                 arrays = list(weights = w, bias = c(5L, 6L, 7L)),
                                  x = matrix(c(1, 2, 3), nrow = 1))
   expect_false(is.null(m$state))
   expect_equal(as.numeric(get_params(m)$n_clusters), 4)
