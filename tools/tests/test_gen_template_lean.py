@@ -444,6 +444,8 @@ def test_constants_typed():
     assert 'def MIXED : Value := Value.list #[Value.int 1, Value.text "a", Value.none]' in text
     assert "def schemaHash : UInt64 := 7" in text and "def load : IO Unit := Runtime.expectSchema schemaHash" in text
     assert "initialize" not in text
+    # lane go-mixins: the state-handle outputs' table (none offered here), read by the runner's "same call twice"
+    assert "def stateHandleOutputs : Array (String × String) := #[]" in text
     # lane adapter-names: a keyword constant is renamed with "_" (names.ident), its doc giving the core name
     assert "def end_ : " in text and "Its core name is `end`." in text
     assert not any("keyword" in why for _, _, why in left)

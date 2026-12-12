@@ -208,6 +208,17 @@ def test_compose_attribute_and_none_attribute():
     assert "func (e *T) Gone() (Array, error) { return nil, nil }" in text
 
 
+def test_shared_attribute_is_its_mixin_after_the_model():
+    # lane go-mixins: a shared fitted attribute is its runtime_mixins.go accessor (no generated method), embedded after
+    # *Model so modelOf's first-field read holds (the regex still matched e.base() and every accessor was written out)
+    attrs = [{"name": "n_features_in_", "dtype": "I64", "rank": 0, "shape": "[]", "doc": "Features."},
+             {"name": "coef_", "dtype": "F32", "rank": 1, "shape": "[d]", "doc": "C."}]
+    text = render(manifest([estimator(attributes=attrs)]))[ESTIMATORS]
+    assert ("type T struct {\n\t*Model\n\tcloner[T]\n\tnFeaturesInScalar[int64]\n\tcoefVector[float32]\n}") in text
+    assert "*e = T{m, cloner[T]{m}, nFeaturesInScalar[int64]{m}, coefVector[float32]{m}}" in text
+    assert "func (e *T) NFeaturesIn(" not in text and "func (e *T) Coef(" not in text
+
+
 def test_state_attribute_gives_typed_estimators():
     attrs = [{"name": "best_estimator_", "state": True, "dtype": "F64", "doc": "The best."}]
     text = render(manifest([estimator(attributes=attrs)]))[ESTIMATORS]

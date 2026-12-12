@@ -2270,16 +2270,23 @@ def xFlat (ans : Value) : Array (String × Array Float) :=
   | .fields fs => fs.map fun (k, v) => (k, elems v)
   | v => #[("", elems v)]
 
-/-- The same call twice: the same outputs, value for value. -/
-def xTwice (a b : Value) (what : String) : IO Unit := do
+/-- The same call twice: the same outputs, value for value; a state-handle output of `path` (stateHandleOutputs, the
+schema's handle_family: compute_propensity_score's p_model, lm_corpus.prepare's corpus) only there in both, as
+Python's two calls answer two objects (the Mojo runner's `_state_output`). One output alone is under "": a function
+with one output that is a handle. -/
+def xTwice (a b : Value) (path what : String) : IO Unit := do
   let fa := xFlat a
   let fb := xFlat b
   if fa.size != fb.size then
     throw (IO.userError s!"function conformance: {what}: two calls answer {fa.size} and {fb.size} outputs")
+  let handle : String → Bool := fun k =>
+    stateHandleOutputs.any fun (p, o) => p == path && (o == k || (k.isEmpty && fa.size == 1))
   for i in [0:fa.size] do
     let (k, xs) := fa[i]!
     let ys := fb[i]!.2
-    if xs.size != ys.size || (Array.range xs.size).any (fun j => !xSame xs[j]! ys[j]!) then
+    if xs.size != ys.size then
+      throw (IO.userError s!"function conformance: {what}: two calls differ in {k}")
+    if !handle k && (Array.range xs.size).any (fun j => !xSame xs[j]! ys[j]!) then
       throw (IO.userError s!"function conformance: {what}: two calls differ in {k}")
 
 /-- One function record (kind X): the record's skip word reported; each case this runner cannot pass LEFT (skipped);
@@ -2327,7 +2334,7 @@ def replayFunction (t : IO.Ref Tally) (r : J) : IO Unit := do
       else
         let ans ← Runtime.function Runtime.noSlot path arrays kw
         for x in (cs.get "expect").items do xExpect ans x what
-        if twice then xTwice ans (← Runtime.function Runtime.noSlot path arrays kw) what
+        if twice then xTwice ans (← Runtime.function Runtime.noSlot path arrays kw) path what
     if (r.get "owes_case").isTrue then
       IO.println s!"function conformance: {path} owes a case (no inline case in the schema)"
 

@@ -19,6 +19,9 @@ def packageVersion : String := "0.9.1"
 /-- Loads the core library now and checks that it was built from the schema these files were generated from (the library is loaded at the first call otherwise, checked against the C header). -/
 def load : IO Unit := Runtime.expectSchema schemaHash
 
+/-- The functions' state-handle outputs, as (path, output): each call answers a new state there. -/
+def stateHandleOutputs : Array (String × String) := #[("causal.compute_propensity_score", "p_model"), ("compute_propensity_score", "p_model"), ("lm_corpus.prepare", "corpus"), ("lm_corpus.require_vocabulary", "tokenizer"), ("lm_corpus.tokenizer_for", "tokenizer"), ("model_selection.check_cv", "cv"), ("model_selection.get_scorer", "scorer")]
+
 end Mojolearn
 
 namespace Mojolearn.Astro

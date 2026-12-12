@@ -1932,7 +1932,9 @@ def method_mixin(m):
 
 
 _ACCESSOR_FORMS = {"attributeScalar": "scalar", "attributeVector": "vector", "attributeAs": "matrix"}
-_ACCESSOR_EXPR = re.compile(r'^(attributeScalar|attributeVector|attributeAs)\[(\w+)\]\(e\.base\(\), "(\w+)"\)$')
+# (lane go-mixins: the read is through modelOf(e) since adapters-b-owed; this still matched e.base(), so no accessor
+# took its mixin and estimators_generated.go grew by ~1,900 lines of per-type accessors)
+_ACCESSOR_EXPR = re.compile(r'^(attributeScalar|attributeVector|attributeAs)\[(\w+)\]\(modelOf\(e\), "(\w+)"\)$')
 
 
 def accessor_mixin(a):

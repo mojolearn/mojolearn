@@ -115,11 +115,9 @@ func (m *Model) callAdmit(md *methodInfo, arrays []Array, keys []string, outs []
 		if err != nil {
 			return nil, err
 		}
-		extents := v.extents
-		if !v.tensor {
-			extents = []C.int64_t{C.int64_t(v.rows), C.int64_t(v.cols)}
-		}
-		b.ptrs[i], b.ranks[i], b.shapes[i], b.dtypes[i] = blockWord(v, extents, &pin)
+		// (lane go-mixins: the keyword arrays' rank rule, memberExtents: a Vector at rank 1, a Matrix (n x 1 included)
+		// and a Table at rank 2, a Tensor its own extents; was every non-tensor at rank 2, a Vector as (n, 1))
+		b.ptrs[i], b.ranks[i], b.shapes[i], b.dtypes[i] = blockWord(v, memberExtents(v), &pin)
 	}
 	if keys != nil || len(extra.ptrs) > 0 {
 		// the names: interned (keyCString, as blockOf's: a method's declared names and a block's own keys)
