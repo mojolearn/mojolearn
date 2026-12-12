@@ -340,9 +340,11 @@ def _keep_scalars(method: SchemaMethod, call: MemberCall, mut kept: List[ResultA
 
 
 def pc_call(handle: Int, method: String, x: List[Float32], rows: Int, cols: Int, steps: Int, kw: Kw,
-            mut block: Block) raises -> List[ResultArray]:
+            mut block: Block, seq: Bool = False) raises -> List[ResultArray]:
     """Method `method` of the state by its schema name (its op and query from the schema), with X (rows 0: none; a
-    rank-3 X when steps > 1), the keywords and the array block (empty: none); the kept RESULT fields."""
+    rank-3 X when steps > 1, or when `seq` and steps >= 1: a (B, 1, d) sequence, as the C API's steps word carries
+    extents[1] of any rank-3 X; steps 0 or 1 without `seq` is a 2-D X), the keywords and the array block (empty:
+    none); the kept RESULT fields."""
     var entry = member_state_find(handle)
     ref e = schema_estimator_ref(entry[].record.index)[]
     var which = schema_method_find(e, method)
@@ -352,7 +354,7 @@ def pc_call(handle: Int, method: String, x: List[Float32], rows: Int, cols: Int,
     var call = MemberCall(entry[].plan.route, entry[].state)
     if rows > 0:
         call.x = MemberMatrix(Int(x.unsafe_ptr()), rows, cols, MEMBER_F32)
-        if steps > 1:
+        if steps > 1 or (seq and steps == 1):
             call.x.steps = steps
     else:
         call.x = MemberMatrix()

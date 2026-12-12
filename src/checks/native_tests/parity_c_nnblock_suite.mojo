@@ -198,7 +198,7 @@ def _x(b: Int, l: Int, seed: Int) -> List[Float32]:
 
 def _forward(h: Int, x: List[Float32], b: Int, l: Int, kw: Kw) raises -> List[Float64]:
     var block = Block()
-    var out = pc_call(h, String("forward"), x, b, l * _DM, l, kw, block)
+    var out = pc_call(h, String("forward"), x, b, l * _DM, l, kw, block, True)  # rank 3, L = 1 included
     require(len(out) > 0, "forward answered no field")
     return f64s(out[0])
 
