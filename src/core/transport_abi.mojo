@@ -35,7 +35,11 @@ comptime XP_MAXABS_FIT_DIRECT = 9  # a: [x, out]                  i: [n, d]     
 # `create`): THE DEVICE HAND-OFF's output slot (core/member_device_io.mojo `member_handoff_new`), written by a member's
 # entry before any read. The x_prep store's entries ship it; any other store refuses it as unknown.
 comptime XP_DEV_CREATE = 10        # (none)                           i: [n_words]            -> slot id
-comptime XP_OP_COUNT = 11
+# Lane w29-device-io, an addition: the slot's first n_words words overwritten from host memory (the store's `write`;
+# waits): THE FALLBACK of a hand-off slot whose writer finished on the host (core/member_device_io.mojo
+# `member_handoff_write`, counted). Same shippers as XP_DEV_CREATE.
+comptime XP_DEV_WRITE = 11         # a: [src]                          i: [id, n_words]        -> 0
+comptime XP_OP_COUNT = 12
 
 
 def xp_schema(op: Int) raises -> Tuple[Int, Int]:
@@ -62,6 +66,8 @@ def xp_schema(op: Int) raises -> Tuple[Int, Int]:
         return (2, 2)
     if op == XP_DEV_CREATE:
         return (0, 1)
+    if op == XP_DEV_WRITE:
+        return (1, 2)
     raise Error("x_prep transport ABI: unknown operation " + String(op))
 
 

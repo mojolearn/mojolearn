@@ -43,7 +43,7 @@ from core.device_route import DeviceRoute, DEVICE_CPU
 from core.entry_table import EntryRef, entry_ref_unresolved
 from core.store_entry_table import xp_store_ref
 from core.prep_entry_table import xp_transport_call
-from core.transport_abi import XP_DEV_CREATE, XP_DEV_PUT, XP_DEV_READ, XP_DEV_FREE
+from core.transport_abi import XP_DEV_CREATE, XP_DEV_PUT, XP_DEV_READ, XP_DEV_FREE, XP_DEV_WRITE
 from core.fold_x_word import fold_x_word
 from core.resident_upload_count import resident_upload_note, RUC_HANDOFF, RUC_HANDOFF_SLOTS
 
@@ -170,6 +170,18 @@ def member_handoff_read(h: MemberHandoff, address: Int) raises:
     var dst: List[Int] = [address]
     _ = xp_transport_call(h.store, XP_DEV_READ, dst, [h.slot, h.rows * h.cols])
     resident_upload_note(RUC_HANDOFF, h.rows * h.cols)
+
+
+def member_handoff_write_view(route: DeviceRoute, view: MemberMatrix, address: Int) raises:
+    """THE FALLBACK into a caller's slot: the rows x cols host float32 words at `address` overwrite the hand-off VIEW's
+    slot (one upload, counted, RUC_HANDOFF). For a member whose device route finished one call on the host (the
+    scalers' per-column NaN restore)."""
+    if view.rows * view.cols <= 0:
+        return
+    var store = xp_store_ref(route.mode, route.vendor)
+    var source: List[Int] = [address]
+    _ = xp_transport_call(store, XP_DEV_WRITE, source, [view.data, view.rows * view.cols])
+    resident_upload_note(RUC_HANDOFF, view.rows * view.cols)
 
 
 def member_handoff_read_view(route: DeviceRoute, view: MemberMatrix, address: Int) raises:

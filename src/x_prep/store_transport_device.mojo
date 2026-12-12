@@ -27,7 +27,8 @@ from core.shared_slot import SharedSlot
 from core.store_entry_table import STORE_TRANSPORT_ABI, store_table_publish
 from x_prep.store_slot import x_prep_ctx, X_PREP_STORE
 from core.transport_abi import (
-    XP_OP_COUNT, XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE, XP_DEV_READ, XP_DEV_CREATE, xp_validate_call,
+    XP_OP_COUNT, XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE, XP_DEV_READ, XP_DEV_CREATE, XP_DEV_WRITE,
+    xp_validate_call,
     xp_vendor_word,
 )
 
@@ -56,6 +57,12 @@ def store_transport_op(op: Int, a: List[Int], p: List[Int]) raises -> Int:
         if p[0] < 1:
             raise Error("x_prep: a hand-off slot holds at least one word")
         return X_PREP_STORE.get_or_create_ptr()[].create(x_prep_ctx(), p[0])
+    if op == XP_DEV_WRITE:
+        # THE FALLBACK of a hand-off slot whose writer finished on the host (lane w29-device-io)
+        if p[1] < 0 or (p[1] > 0 and a[0] == 0):
+            raise Error("x_prep: invalid write buffer")
+        X_PREP_STORE.get_or_create_ptr()[].write(x_prep_ctx(), p[0], a[0], p[1])
+        return 0
     raise Error("x_prep transport ABI: unknown operation " + String(op))
 
 

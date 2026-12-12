@@ -27,7 +27,11 @@ Views: X dense row-major host float32 (NaN allowed, as the estimators allow
 it: the core fills and restores it); StandardScaler fit reads
 `call.weights` (dense host float32, one per row; MEMBER_CAN_SAMPLE_WEIGHT for
 kind 0 only: a MinMaxScaler member refuses a given weight). No y, no column
-index, no device-home view. ROW INDEX and SCOPE (lane vdf-scope-neural2;
+index, no device-home view. THE DEVICE HAND-OFF (lane w29-device-io; core/member_abi.mojo, answered with
+MEMBER_DEVICE_X_FIT | _X_TRANSFORM | _DST_TRANSFORM on the direct slot route below): X may be a hand-off slot (copied
+once device to device into the member store, `_rows_for`) and transform's dst a hand-off slot (written by the direct
+slot kernels, preprocessing/estimator.mojo `fold_x_emit`); a NaN X's per-column restore is the one host step (a
+counted bounce of the dst). ROW INDEX and SCOPE (lane vdf-scope-neural2;
 answered only on a route holding the GPU image's preprocessing member store,
 `SCALER_ROUTE_STORE`, x_prep/prep_member_store.mojo): `call.row_index`
 names rows of the WHOLE X (and of the whole sample weights); with the
@@ -120,6 +124,11 @@ from core.seq_member_rows import (
 )
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
 from core.member_abi import MEMBER_GIL_FREE
+from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM
+from core.member_device_io import (
+    member_is_handoff, member_x_word, member_handoff_route, member_handoff_read_view, member_handoff_write_view,
+)
+from core.arena_cache_run import arena_cache_put
 # SCALER_ROUTE_DIRECT and SCALER_ROUTE_STORE (the route's two flag bits) moved unchanged to core/scaler_route_words.mojo
 # (lane untangle-front, 2026-12-09: core/member_route_rows.mojo writes them, and shared code never imports family code)
 from core.scaler_route_words import SCALER_ROUTE_DIRECT, SCALER_ROUTE_STORE
@@ -233,9 +242,55 @@ def _dense(view: MemberMatrix, what: String, estimator: String) raises:
         raise Error("TypeError: a " + estimator + " member reads " + what + " as a dense host float32 view")
 
 
+def _dense_or_handoff(view: MemberMatrix, what: String, estimator: String) raises:
+    """X or dst of FIT / TRANSFORM: a dense host float32 view, or THE DEVICE HAND-OFF's slot (lane w29-device-io; the
+    kind answers MEMBER_DEVICE_* only on a route with the direct slot kernels, `_handoff_route`)."""
+    if member_is_handoff(view):
+        if view.dtype != MEMBER_F32 or view.stride != view.cols or view.offset != 0 or view.rows <= 0:
+            raise Error("TypeError: a " + estimator + " member reads " + what + " as a float32 hand-off slot")
+        return
+    _dense(view, what, estimator)
+
+
+def _handoff_route(call: _Call) -> Bool:
+    """THE DEVICE HAND-OFF on this route (lane w29-device-io): the image's preprocessing member store and direct slot
+    kernels (THE RESIDENT ROUTE) and the x_prep store of the hand-off. Asked with the capabilities only."""
+    return (seq_rows_route(call[].route) and (call[].route.flags & SCALER_ROUTE_DIRECT) != 0
+            and member_handoff_route(call[].route))
+
+
+def _rows_for(call: _Call, estimator: String, dst_out: Bool) raises -> SeqRows:
+    """THE RESIDENT ROUTE's rows of one operation (core/seq_member_rows.mojo `member_rows_open`), and THE DEVICE
+    HAND-OFF (lane w29-device-io): a hand-off X is copied ONCE device to device into a fresh slot of the member store
+    (`scaler_xprep_to_prep`, the preprocessing context; freed by `seq_rows_close` through `route.fifth`), read in place
+    by the direct slot kernels; a host X whose output is a hand-off slot (`dst_out`: the first step of a chain) is put
+    ONCE into the member store (the upload the direct host kernel makes anyway), so the slot kernels write the slot.
+    Every other call: `member_rows_open`, unchanged."""
+    if member_is_handoff(call[].x):
+        if call[].row_index.rows > 0 or call[].column_index.rows > 0:
+            raise Error("TypeError: a " + estimator + " member reads a hand-off X whole (no row or column index)")
+        var n = call[].x.rows
+        var d = call[].x.cols
+        var prep = scaler_xprep_to_prep(call[].x.data, n * d)
+        var rows = SeqRows(n, d, -(prep + 1), 0)
+        rows.taken = prep
+        return rows^
+    var held = member_rows_open(call, 0, estimator, String(SCALER_STORE_PREFIX))
+    if dst_out and held.x >= 0:
+        var taken = -1
+        try:
+            taken = arena_cache_put(call[].route.fifth, held.x, held.n * held.d)
+        except error:
+            seq_rows_close(call, held)
+            raise error^
+        held.x = -(taken + 1)
+        held.taken = taken
+    return held^
+
+
 def _fit(slot: _Slot, call: _Call) raises:
     var estimator = _name(slot)
-    _dense(call[].x, "X", estimator)
+    _dense_or_handoff(call[].x, "X", estimator)
     if call[].fit_output != 0 and call[].fit_output != MEMBER_OP_TRANSFORM:
         member_unsupported(estimator, call[].fit_output)
     var n = seq_rows_count(call)
@@ -261,13 +316,14 @@ def _fit(slot: _Slot, call: _Call) raises:
     var calls = _calls(call)
     slot[].clear()
     if call[].fit_output == MEMBER_OP_TRANSFORM:
-        _dense(call[].dst, "the output buffer", estimator)
+        _dense_or_handoff(call[].dst, "the output buffer", estimator)
         if call[].dst.rows != n or call[].dst.cols != d:
             raise Error("ValueError: the output buffer holds one value per element of X")
     # THE RESIDENT ROUTE (core/seq_member_rows.mojo): X in the scope's
     # preprocessing store and the fold taken on the device, or the rows on the
-    # host (X as given, or the fold gathered there).
-    var held = member_rows_open(call, 0, estimator, String(SCALER_STORE_PREFIX))
+    # host (X as given, or the fold gathered there); THE DEVICE HAND-OFF: a
+    # hand-off X, or a hand-off dst, keeps the rows in the member store (`_rows_for`).
+    var held = _rows_for(call, estimator, call[].fit_output == MEMBER_OP_TRANSFORM and member_is_handoff(call[].dst))
     var transformed = False
     try:
         transformed = _fit_rows(slot, call, calls, held, n, d, weight)
@@ -564,7 +620,9 @@ def _transform(slot: _Slot, call: _Call, inverse: Bool) raises:
     var estimator = _name(slot)
     if not slot[].fitted:
         raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
-    var held = member_rows_open(call, 0, estimator, String(SCALER_STORE_PREFIX))
+    # THE DEVICE HAND-OFF (lane w29-device-io): `_rows_for` keeps a hand-off X, or a host X written to a hand-off dst,
+    # in the member store; every other call opens its rows as before
+    var held = _rows_for(call, estimator, member_is_handoff(call[].dst))
     try:
         _transform_held(slot, call, held, inverse)
     finally:
@@ -588,8 +646,8 @@ def _transform_held(slot: _Slot, call: _Call, mut held: SeqRows, inverse: Bool) 
     """transform / inverse_transform of the operation's rows `held`: a
     store slot read in place by SCALER_OP_TRANSFORM_SLOT, or host words."""
     var estimator = _name(slot)
-    _dense(call[].x, "X", estimator)
-    _dense(call[].dst, "the output buffer", estimator)
+    _dense_or_handoff(call[].x, "X", estimator)
+    _dense_or_handoff(call[].dst, "the output buffer", estimator)
     var n = held.n
     var d = slot[].features
     if call[].x.cols != d:
@@ -628,13 +686,20 @@ def _transform_held(slot: _Slot, call: _Call, mut held: SeqRows, inverse: Bool) 
     # NaN restore run their programs over an x_prep copy of the slot
     # (`scaler_transform_slot_finish`), and invalid rows take the core's
     # refusals, which read no X.
+    # THE DEVICE HAND-OFF (lane w29-device-io): a hand-off dst is written by the direct slot kernels through its word
+    # (core/fold_x_device.mojo `fold_x_emit`); `_rows_for` made `held.x` a member store slot for every such call
+    var handoff_dst = member_is_handoff(call[].dst)
+    if handoff_dst and not (held.x < 0 and calls.direct()):
+        raise Error("TypeError: a " + estimator + " member writes a hand-off dst only on its direct slot route")
+    var dst_word = member_x_word(call[].dst)
     if held.x < 0 and calls.direct() and not scaler_transform_rows_valid(rows, d):
+        # the core's refusals read neither X nor dst (they raise first)
         scaler_transform_core(calls, spec, rows, _F32P(unsafe_from_address=Int(0)), n, d,
-            _F32P(unsafe_from_address=call[].dst.data))
+            _F32P(unsafe_from_address=Int(0) if handoff_dst else call[].dst.data))
         raise Error(estimator + ": the fitted statistics were refused")  # not reached: the core raised
     if held.x < 0 and calls.direct():
         var a: Array[Int, 3] = [Int(rows + 3 * d) if not standard else Int(rows + 2 * d),
-                                Int(rows + 2 * d) if not standard else Int(rows + 3 * d), call[].dst.data]
+                                Int(rows + 2 * d) if not standard else Int(rows + 3 * d), dst_word]
         var p: Array[Int, 8] = [-held.x - 1, n, d, 0 if standard else 1, 1 if inverse else 0,
                                 1 if spec.with_mean else 0, 1 if spec.with_std else 0, 1 if spec.clip else 0]
         var f: Array[Float64, 2] = [Float64(spec.lower) if not standard else 0.0,
@@ -665,7 +730,18 @@ def _transform_held(slot: _Slot, call: _Call, mut held: SeqRows, inverse: Bool) 
                         scaler_prep_free(prep_id)
                 finally:
                     scaler_xprep_free(fill_xp)
-            scaler_transform_slot_restore(calls, rows, x_slot, n, d, _F32P(unsafe_from_address=call[].dst.data))
+            if handoff_dst:
+                # THE DEVICE HAND-OFF's one host step of this member (lane w29-device-io; listed in its report): the
+                # per-column NaN restore program reads and writes host dst words, so a hand-off dst comes home once
+                # and goes back once (both counted, core/member_device_io.mojo RUC_HANDOFF). Only a NaN X or an
+                # all-NaN fitted column takes it; same program, same words.
+                var bounce = List[Float32](length=max(n * d, 1), fill=Float32(0))
+                member_handoff_read_view(call[].route, call[].dst, Int(bounce.unsafe_ptr()))
+                scaler_transform_slot_restore(calls, rows, x_slot, n, d, _F32P(unsafe_from_address=Int(bounce.unsafe_ptr())))
+                member_handoff_write_view(call[].route, call[].dst, Int(bounce.unsafe_ptr()))
+                _ = len(bounce)  # read by the write above
+            else:
+                scaler_transform_slot_restore(calls, rows, x_slot, n, d, _F32P(unsafe_from_address=call[].dst.data))
         finally:
             scaler_xprep_free(x_slot)
         return
@@ -805,6 +881,11 @@ def _scaler_member(operation: Int, address: Int) raises -> Int:
         # store reads a fold's rows of the whole X.
         if seq_rows_route(call[].route):
             mask |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
+            # THE DEVICE HAND-OFF (lane w29-device-io; core/member_abi.mojo): both kinds fit and transform a hand-off X
+            # and write transform's (and fit_transform's) dst into a hand-off slot on the direct slot route
+            # (`_rows_for`, `_transform_held`; preprocessing/estimator.mojo `fold_x_emit`)
+            if _handoff_route(call):
+                mask |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
         # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none; round 4's "0
         # released sites" was the door's Python boundary): the store has its lock, the preprocessing member store
         # (preprocessing/scaler_slot_runs.mojo: core DeviceStore) and the arena cache theirs, the scaler cores read the
