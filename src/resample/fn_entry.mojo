@@ -389,6 +389,8 @@ def _element_bytes(dtype: Int) raises -> Int:
         return 4
     if d == MEMBER_F64 or d == MEMBER_I64 or d == 19 or d == 11 or d == 15:  # U64, C64, DATETIME_NS
         return 8
+    if d == 20 or d == 23:  # lane w8-core: DATETIME / TIMEDELTA ticks of their own unit
+        return 8
     if d == 4 or d == 10 or d == 16:  # U8, I8, BOOL
         return 1
     if d == 6 or d == 7 or d == 17 or d == 18:  # F16, BF16, I16, U16

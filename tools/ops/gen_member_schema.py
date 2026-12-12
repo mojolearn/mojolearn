@@ -7111,6 +7111,8 @@ CORE_WORDS = {
     # lane old-python-core r3 NA: int32 elements with R's NA (INT32_MIN), read as NaN by the core (R's integer / logical)
     "STRIDED_INT_NA": 4,
     "DTYPE_I16": 17, "DTYPE_U16": 18, "DTYPE_U64": 19, "DTYPE_DATETIME": 20, "SPARSE_DENSIFY": 4,
+    # lane w8-core: duration ticks of a unit, and a RESULT directory's words per field (word 14: the time unit word)
+    "DTYPE_TIMEDELTA": 23, "RESULT_FIELD_WORDS": 15,
     "VALUE_STRIDED": 64,
     # core-params W9
     "VALUE_TREE": 16, "TREE_LIST": 20, "TREE_TUPLE": 21, "TREE_DICT": 22, "TREE_ARRAY": 23,

@@ -228,6 +228,11 @@ pub const MOJOLEARN_DTYPE_DATETIME_F64: i64 = 21;
 /// words), a regressor's targets (cast to float32); after a fit on such labels classes_ and predict answer in this
 /// dtype (allocate 4 bytes a value). Core mirror: core/member_abi.mojo MEMBER_BOOL32.
 pub const MOJOLEARN_DTYPE_BOOL32: i64 = 22;
+/// (lane w8-core) int64 DURATION ticks of `unit` x `count` (numpy timedelta64; NaT INT64_MIN). Taken only as given, in its
+/// unit, by an argument whose dtypes take it (resample's arrays, with MOJOLEARN_DTYPE_DATETIME): such an array's rows come
+/// back in the same dtype and unit (a RESULT field's unit word, mojolearn_result_fields word 14); refused in words
+/// anywhere else. A MOJOLEARN_DTYPE_DATETIME array given there is likewise kept in its unit (never made nanoseconds).
+pub const MOJOLEARN_DTYPE_TIMEDELTA: i64 = 23;
 /// or-ed into a mojolearn_sparse's flags (lane core-admission, row 34): make the matrix dense for a method that takes
 /// dense X only; the descriptor's last word is then the largest element count made dense (0: 5e7).
 pub const MOJOLEARN_SPARSE_DENSIFY: i64 = 4;
@@ -1215,11 +1220,17 @@ pub const MOJOLEARN_CALL_FORM_SCALAR: i64 = 5;
 /// mojolearn_result_free: a caller copies them itself (memcpy) where it reads the field as stored, and reads
 /// any other form (another dtype, column-major, two planes) with mojolearn_result_get
 /// j 13      1 for a zero-width field (MOJOLEARN_COLS_ZERO_WIDTH), else 0
+/// j 14      (lane w8-core) THE TIME UNIT WORD of a MOJOLEARN_DTYPE_DATETIME / _TIMEDELTA field: its int64 ticks' unit,
+/// numpy's NPY_DATETIMEUNIT number (the mojolearn_strided `unit` words) in the low 8 bits and its multiplier
+/// (the `count` word, at least 1) above them (datetime64[10s]: 7 | 10 << 8); -1 for every other field. A
+/// language with a time type of that unit builds it from the ticks; one without reads the ticks as int64
+/// (mojolearn_result_get answers them as int64 for dst_dtype -1, I64 or the field's own code) and the unit
+/// word beside them
 /// `names`: every public name NUL-ended back to back (mojolearn_result_form's word 3 bytes). *names_length (may be
 /// NULL) is answered first, always; words and names both NULL ask it alone. n_fields below the public field count or
 /// names_cap below the names' bytes is refused in words and nothing is written. The '@' form fields and the notices
 /// are not listed (read them by name). Any thread (RESULT HANDLES).
-pub const MOJOLEARN_RESULT_FIELD_WORDS: i64 = 14;
+pub const MOJOLEARN_RESULT_FIELD_WORDS: i64 = 15;
 /// ABI 15 (lane fields-form, 2026-12-11; same bump, an addition: ABI 15 has not shipped): A WHOLE RESULT IN ONE CALL,
 /// so a small RESULT is read with ONE call after the call that minted it (was mojolearn_result_form, then
 /// mojolearn_result_fields, then each '@' form field by name). form[MOJOLEARN_RESULT_READ_WORDS], always written:

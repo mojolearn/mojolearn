@@ -8682,7 +8682,7 @@ def mojolearn_result_form(result: Int, form: Int) abi("C") -> Int:
         return _refused(String(error))
 
 
-comptime _RESULT_FIELD_WORDS = 14  # capi/mojolearn_core.h MOJOLEARN_RESULT_FIELD_WORDS
+comptime _RESULT_FIELD_WORDS = 15  # capi/mojolearn_core.h MOJOLEARN_RESULT_FIELD_WORDS (lane w8-core: 14 -> 15, the unit)
 
 
 def _result_names_bytes(kept: FunctionResultPtr) -> Int:
@@ -8751,6 +8751,7 @@ def _result_field_words(kept: FunctionResultPtr, index: Int, storage: Int, words
     w[base + 3 + FUNCTION_RANK_MAX] = Int64(field.byte_count())
     w[base + 4 + FUNCTION_RANK_MAX] = Int64(Int(field.data.unsafe_ptr()) if len(field.data) > 0 else 0)
     w[base + 5 + FUNCTION_RANK_MAX] = Int64(1 if field.is_zero_width() else 0)
+    w[base + 6 + FUNCTION_RANK_MAX] = Int64(field.unit)  # lane w8-core: a DATETIME / TIMEDELTA field's unit word, else -1
     return end
 
 

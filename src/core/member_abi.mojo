@@ -747,6 +747,11 @@ comptime MEMBER_U64 = 19
 #: as a label). Taken as labels (widened once to int64 0 / 1, as BOOL is) and as a regressor's targets (cast to
 #: float32), and the dtype a classifier's classes_ and predict answer in after a fit on such labels
 comptime MEMBER_BOOL32 = 22
+#: lane w8-core (capi MOJOLEARN_DTYPE_DATETIME 20 / MOJOLEARN_DTYPE_TIMEDELTA 23): int64 ticks of a unit kept as given,
+#: a date-time since 1970 (NaT INT64_MIN) or a duration; the unit travels beside the dtype (FunctionView.unit,
+#: ResultArray.unit), never folded into it. Taken by a function array whose "dtypes" lists "DATETIME" (resample)
+comptime MEMBER_DATETIME = 20
+comptime MEMBER_TIMEDELTA = 23
 #: lane doors-data D2: an export view's `steps` word below this, for a RESULT output whose rank the member decides
 #: ("rank": "call", out_ranks -2; core/member_result.mojo `member_result_array`), is a RANK-4 field with square trailing
 #: axes: (rows, T, s, s) with T = MEMBER_STEPS_RANK4_BASE - steps and s * s = cols / T (a filter's covariances per
@@ -781,7 +786,7 @@ def member_dtype_bytes(dtype: Int) -> Int:
         return 1
     if code == MEMBER_I16 or code == MEMBER_U16:
         return 2
-    if code == MEMBER_U64:
+    if code == MEMBER_U64 or code == MEMBER_DATETIME or code == MEMBER_TIMEDELTA:
         return 8
     if code == MEMBER_C128:
         return 16

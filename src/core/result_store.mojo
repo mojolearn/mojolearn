@@ -59,6 +59,7 @@ from core.member_abi import (
     member_dtype_bytes, MEMBER_ESTIMATOR,
 )
 from core.member_abi import MEMBER_BOOL  # lane thin3-core: a bool field read column-major
+from core.member_abi import MEMBER_DATETIME, MEMBER_TIMEDELTA  # lane w8-core: tick fields read as their int64 ticks
 from core.member_convert import member_convert
 from core.host_parallel import host_parallelize  # lane thin2-core (row 37): the column-major N-d read
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -273,6 +274,9 @@ struct ResultArray(Copyable, Movable):
     var cols: Int
     var data: List[UInt8]
     var shape: List[Int]
+    # lane w8-core: the TIME UNIT WORD of a DATETIME / TIMEDELTA field (core/function_call.mojo `function_unit_word`:
+    # numpy's unit number | its multiplier << 8; capi mojolearn_result_fields word 14), -1 for every other field
+    var unit: Int
 
     def __init__(out self, var name: String, dtype: Int, rank: Int, rows: Int, cols: Int, var data: List[UInt8]):
         self.name = name^
@@ -282,6 +286,7 @@ struct ResultArray(Copyable, Movable):
         self.cols = cols
         self.data = data^
         self.shape = List[Int]()
+        self.unit = -1
 
     @always_inline
     def is_zero_width(self) -> Bool:
@@ -865,9 +870,13 @@ def result_copy(field: ResultArray, dst: Int, dst_bytes: Int, dst_dtype: Int) ra
     # per element: get_params' / present's estimator a parameter holds, a function's state output) is copied as its
     # int64 words, read as stored or asked as int64 / 13 (was refused: result_item_bytes answers 0 for 13, "a result
     # field is read as float32, float64, int32 or int64, not dtype 13", so every adapter's as-stored read of it failed)
-    var stored = MEMBER_I64 if field.dtype == MEMBER_ESTIMATOR else field.dtype
+    # lane w8-core: a DATETIME / TIMEDELTA field (ticks of its unit word, ResultArray.unit) is its int64 ticks the same
+    # way: as stored, or asked as int64, its own code, or any real dst (a language with no time type reads the ticks
+    # and the unit word)
+    var ticks = field.dtype == MEMBER_DATETIME or field.dtype == MEMBER_TIMEDELTA
+    var stored = MEMBER_I64 if field.dtype == MEMBER_ESTIMATOR or ticks else field.dtype
     var wanted = stored if dst_dtype < 0 else (dst_dtype & (RESULT_LAYOUT_COLUMN_MAJOR - 1))
-    if wanted == MEMBER_ESTIMATOR:
+    if wanted == MEMBER_ESTIMATOR or (ticks and wanted == field.dtype):
         wanted = MEMBER_I64
     if (field.dtype == MEMBER_C64 or field.dtype == MEMBER_C128) and (wanted == MEMBER_F32 or wanted == MEMBER_F64
                                                                         or (field.dtype == MEMBER_C64 and wanted == MEMBER_C128)):

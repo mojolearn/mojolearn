@@ -725,6 +725,11 @@ typedef struct mojolearn_sparse {
  * words), a regressor's targets (cast to float32); after a fit on such labels classes_ and predict answer in this
  * dtype (allocate 4 bytes a value). Core mirror: core/member_abi.mojo MEMBER_BOOL32. */
 #define MOJOLEARN_DTYPE_BOOL32 22
+/* (lane w8-core) int64 DURATION ticks of `unit` x `count` (numpy timedelta64; NaT INT64_MIN). Taken only as given, in its
+ * unit, by an argument whose dtypes take it (resample's arrays, with MOJOLEARN_DTYPE_DATETIME): such an array's rows come
+ * back in the same dtype and unit (a RESULT field's unit word, mojolearn_result_fields word 14); refused in words
+ * anywhere else. A MOJOLEARN_DTYPE_DATETIME array given there is likewise kept in its unit (never made nanoseconds). */
+#define MOJOLEARN_DTYPE_TIMEDELTA 23
 /* MOJOLEARN_DTYPE_DATETIME_F64: converted once to int64 nanoseconds where the argument takes DATETIME_NS: the whole
  * ticks and the fraction apart (the whole part exact), the fraction rounded to the nearest nanosecond, a half up; a
  * value outside int64 nanoseconds, or a unit of Y, M or finer than ns, refused in words. */
@@ -2519,11 +2524,17 @@ int64_t mojolearn_result_form(int64_t result, int64_t *form);
  *             mojolearn_result_free: a caller copies them itself (memcpy) where it reads the field as stored, and reads
  *             any other form (another dtype, column-major, two planes) with mojolearn_result_get
  *   j 13      1 for a zero-width field (MOJOLEARN_COLS_ZERO_WIDTH), else 0
+ *   j 14      (lane w8-core) THE TIME UNIT WORD of a MOJOLEARN_DTYPE_DATETIME / _TIMEDELTA field: its int64 ticks' unit,
+ *             numpy's NPY_DATETIMEUNIT number (the mojolearn_strided `unit` words) in the low 8 bits and its multiplier
+ *             (the `count` word, at least 1) above them (datetime64[10s]: 7 | 10 << 8); -1 for every other field. A
+ *             language with a time type of that unit builds it from the ticks; one without reads the ticks as int64
+ *             (mojolearn_result_get answers them as int64 for dst_dtype -1, I64 or the field's own code) and the unit
+ *             word beside them
  * `names`: every public name NUL-ended back to back (mojolearn_result_form's word 3 bytes). *names_length (may be
  * NULL) is answered first, always; words and names both NULL ask it alone. n_fields below the public field count or
  * names_cap below the names' bytes is refused in words and nothing is written. The '@' form fields and the notices
  * are not listed (read them by name). Any thread (RESULT HANDLES). */
-#define MOJOLEARN_RESULT_FIELD_WORDS 14
+#define MOJOLEARN_RESULT_FIELD_WORDS 15
 int64_t mojolearn_result_fields(int64_t result, int64_t *words, int64_t n_fields, char *names, int64_t names_cap,
                                 int64_t *names_length);
 

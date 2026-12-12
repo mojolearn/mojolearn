@@ -109,6 +109,10 @@ comptime ADMIT_DTYPE_DATETIME = 20
 #: lane core-asks (AC-2): FLOAT64 ticks of word 3's unit x word 5's count (R's POSIXct: double seconds since 1970);
 #: NaN is NaT. Converted ONCE to nanoseconds where the argument takes DATETIME_NS (`admission_datetime_f64_ns`).
 comptime ADMIT_DTYPE_DATETIME_F64 = 21
+#: lane w8-core (capi MOJOLEARN_DTYPE_TIMEDELTA): int64 DURATION ticks of word 3's unit x word 5's count (numpy
+#: timedelta64; NaT INT64_MIN). Taken only AS GIVEN, in its unit, where the argument takes it (a function array whose
+#: dtypes list "DATETIME": resample); anywhere else refused in words (a duration is no date-time and no real number)
+comptime ADMIT_DTYPE_TIMEDELTA = 23
 
 #: numpy's NPY_DATETIMEUNIT numbers (word 3)
 comptime ADMIT_UNIT_Y = 0
@@ -142,6 +146,7 @@ comptime _NS_PER_DAY = Int64(86400000000000)
 #: element kinds of the converter (CAST_KIND_* for real numbers, these two beyond them)
 comptime _KIND_COMPLEX = 5
 comptime _KIND_TIME = 6
+comptime _KIND_DURATION = 7  # lane w8-core: ADMIT_DTYPE_TIMEDELTA, copied in its unit only
 
 comptime _WordsP = MutPointer[Int64, MutUntrackedOrigin]
 
@@ -235,6 +240,8 @@ def admission_item_bytes(code: Int) -> Int:
         return 8
     if code == ADMIT_DTYPE_U64 or code == ADMIT_DTYPE_DATETIME or code == ADMIT_DTYPE_DATETIME_F64:
         return 8
+    if code == ADMIT_DTYPE_TIMEDELTA:
+        return 8
     if code == MEMBER_F32 or code == MEMBER_I32 or code == MEMBER_U32 or code == MEMBER_BOOL32:
         return 4  # (lane core12: R's 4-byte logical, BOOL32, an element type of a described y)
     if code == ADMIT_DTYPE_F16 or code == MEMBER_BF16 or code == ADMIT_DTYPE_I16 or code == ADMIT_DTYPE_U16:
@@ -267,6 +274,8 @@ def _kind(code: Int) -> Int:
         return _KIND_COMPLEX
     if code == MEMBER_DATETIME_NS or code == ADMIT_DTYPE_DATETIME or code == ADMIT_DTYPE_DATETIME_F64:
         return _KIND_TIME
+    if code == ADMIT_DTYPE_TIMEDELTA:
+        return _KIND_DURATION
     return -1
 
 
@@ -341,6 +350,8 @@ def admission_dtype_name(code: Int, unit: Int = ADMIT_UNIT_NS, count: Int = 1) -
         return "datetime64[" + (String(count) if count > 1 else String("")) + _unit_text(unit) + "]"
     if code == ADMIT_DTYPE_DATETIME_F64:
         return "float64 date-time[" + (String(count) if count > 1 else String("")) + _unit_text(unit) + "]"
+    if code == ADMIT_DTYPE_TIMEDELTA:
+        return "timedelta64[" + (String(count) if count > 1 else String("")) + _unit_text(unit) + "]"
     return "dtype " + String(code)
 
 
@@ -737,8 +748,16 @@ def _convert_one(src: Int, kind: Int, item: Int, source: Int, swap: Bool, target
         var ticks = bitcast[DType.int64](_load(src, 8, swap))
         if shift != 0 and ticks != _NAT:
             ticks -= shift  # (the Rata Die epoch to 1970, in the source's own ticks: no overflow of the unit's scaling)
+        if target == source:
+            # lane w8-core: kept in its own unit (the argument takes ADMIT_DTYPE_DATETIME as given): only the layout,
+            # byte order and epoch change
+            _store(dst, 8, bitcast[DType.uint64](ticks))
+            return True
         var ns = ticks if source == MEMBER_DATETIME_NS else admission_datetime_ns(ticks, unit, count)
         _store(dst, 8, bitcast[DType.uint64](ns))
+        return True
+    if kind == _KIND_DURATION:
+        _store(dst, 8, _load(src, 8, swap))  # lane w8-core: duration ticks in their unit (target == source only)
         return True
     var raw = _load(src, item, swap)
     if target == MEMBER_C128:
@@ -1038,7 +1057,13 @@ def admission_array(desc: Int, accept: Int, ndims: Int, arg: String, integer_to:
     # 3. / 4. what the argument cannot take at all
     var complex_ok = _takes(accept, MEMBER_C64) or _takes(accept, MEMBER_C128)
     var target = -1
-    if kind == _KIND_TIME:
+    if kind == _KIND_DURATION and not _takes(accept, source):
+        # lane w8-core: a duration is taken only as given, in its unit (no nanosecond or real-number form of it)
+        raise Error("TypeError: " + arg + " holds " + admission_dtype_name(source, unit, count)
+            + " values: the core takes " + (String("real or complex") if complex_ok else String("real")) + " numbers")
+    elif kind == _KIND_TIME and _takes(accept, source):
+        target = source  # lane w8-core: int64 ticks kept in their unit (a strided or swapped array laid out in C order)
+    elif kind == _KIND_TIME:
         if not _takes(accept, MEMBER_DATETIME_NS):
             raise Error("TypeError: " + arg + " holds " + admission_dtype_name(source, unit, count)
                 + " values: the core takes " + (String("real or complex") if complex_ok else String("real")) + " numbers")
