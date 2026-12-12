@@ -17,7 +17,10 @@ committed as a binary.
 """
 from std.memory import bitcast
 from native.parity_a_public import NdArg, nd_f32, nd_i64, admit_flags, admit_core, one_key, one_value
-from native.parity_a_files import write_bytes, put_le, text_bytes
+from native.parity_a_files import (
+    write_bytes, put_le, text_bytes, pb_varint_put, pb_key, pb_int, pb_bytes, pb_str, pb_float, pb_packed,
+    pb_packed_floats,
+)
 from mojo_api.member import Member, NamedOutputs, named_int, named_float, named_bool, named_text, named_tensors, named_integers
 from mojo_api.estimators_generated import Session, Program
 from mojo_api.values import SchemaValue
@@ -175,54 +178,8 @@ comptime ONNX_F64 = 11
 comptime ONNX_BF16 = 16
 
 
-# (cxa-parity: the buffer parameter is `dst`, never `out`: AGENTS.md part 6; the little-endian words are
-# parity_a_files.mojo `put_le`, one body for the zip, npy, gzip, NIfTI and protobuf writers)
-
-
-def pb_varint_put(mut dst: List[UInt8], v: Int):
-    var u = UInt64(v)
-    while u >= UInt64(0x80):  # small-loop(a varint's bytes: at most ten)
-        dst.append(UInt8(Int(u & UInt64(0x7F))) | UInt8(0x80))
-        u = u >> 7
-    dst.append(UInt8(Int(u)))
-
-
-def pb_key(mut dst: List[UInt8], num: Int, wire: Int):
-    pb_varint_put(dst, num * 8 + wire)
-
-
-def pb_int(mut dst: List[UInt8], num: Int, v: Int):
-    pb_key(dst, num, 0)
-    pb_varint_put(dst, v)
-
-
-def pb_bytes(mut dst: List[UInt8], num: Int, b: List[UInt8]):
-    pb_key(dst, num, 2)
-    pb_varint_put(dst, len(b))
-    dst.extend(b.copy())
-
-
-def pb_str(mut dst: List[UInt8], num: Int, s: String):
-    pb_bytes(dst, num, text_bytes(s))
-
-
-def pb_float(mut dst: List[UInt8], num: Int, x: Float32):
-    pb_key(dst, num, 5)
-    put_le(dst, UInt64(bitcast[DType.uint32](x)), 4)
-
-
-def pb_packed(mut dst: List[UInt8], num: Int, values: List[Int]):
-    var inner = List[UInt8]()
-    for i in range(len(values)):  # small-loop(a few ints)
-        pb_varint_put(inner, values[i])
-    pb_bytes(dst, num, inner)
-
-
-def pb_packed_floats(mut dst: List[UInt8], num: Int, values: List[Float32]):
-    var inner = List[UInt8](capacity=4 * len(values))
-    for i in range(len(values)):  # small-loop(a few floats)
-        put_le(inner, UInt64(bitcast[DType.uint32](values[i])), 4)
-    pb_bytes(dst, num, inner)
+# (the protobuf wire writers pb_* moved to parity_a_files.mojo, lane w22-core: one body for this module and
+# parity_c_common2.mojo's ONNX fixtures, which import that light module only)
 
 
 def le_bytes(word: UInt64, width: Int) -> List[UInt8]:
