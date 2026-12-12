@@ -84,6 +84,9 @@
 # Same SUMMARY.txt format.
 # Exit 0 only when every step passed.
 set -u
+# lane w6-core: THE STRICT WORD (src/capi/tests/smoke_verify.h `verify_strict`, lean/Tests/Main.lean testVerify): the
+# verify smoke fails on any lane that DIFFERS from its reference; a development round's smokes count it as record owed
+export MOJOLEARN_VERIFY_STRICT=1
 [ $# -eq 2 ] || { echo "usage: $0 WHEEL_DIR OUT" >&2; exit 2; }
 WHEEL_DIR=$(cd "$1" && pwd) || exit 2
 mkdir -p "$2" && OUT=$(cd "$2" && pwd) || exit 2

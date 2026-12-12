@@ -73,6 +73,10 @@ case "$FORM" in split|single) ;; *) echo "CAPI_FORM is split or single, got '$FO
 [ "$FORM" = single ] && [ "${CAPI_VERIFY:-quick}" = full ] \
     && { echo "REFUSING: CAPI_FORM=single with CAPI_VERIFY=full: the release ships the split library (header, CAPI_FORM)" >&2; exit 2; }
 export PATH="/root/.pixi/bin:$PATH"
+# lane w6-core: THE STRICT WORD (src/capi/tests/smoke_verify.h `verify_strict`, lean/Tests/Main.lean testVerify): every
+# smoke or test this release run starts fails on a lane that DIFFERS from its reference (core_verify_column.sh fails on
+# a MISMATCH in every mode); a development round counts such a lane as record owed
+export MOJOLEARN_VERIFY_STRICT=1
 
 . "$TOOLS/tools/ops/box_cores_lib.sh"
 RES=${MOJOLEARN_RESULTS_DIR:?capi_release_build_job.sh needs MOJOLEARN_RESULTS_DIR (set by tools/box_persist_run.sh)}
