@@ -1,10 +1,25 @@
 name: Light checks
 
-# Manual only (2026-10-01): no workflow runs by itself on a push or a PR; merges are decided by measurements on the
-# boxes. One Linux runner, Python only, no Mojo build, no bindings, no matrix, a hard ten minute cap. Run it by hand
-# when wanted (gh workflow run light-checks.yml).
+# Manual only (2026-10-01) for the `light` and `unicode` jobs: they run by hand (gh workflow run light-checks.yml). One
+# Linux runner, Python only, no Mojo build, no bindings, no matrix, a hard ten minute cap.
+# The `forms` job (lane w18-stub, 2026-12-12; the brief's "a job ... on push for the adapters whose toolchains the free
+# runners have") also starts on a push that changes an adapter it runs, the header or the stub: the light adapter tier,
+# tools/ops/adapter_forms.sh, over the stub core library (no core build, no Mojo toolchain).
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - "python_capi/**"
+      - "go/**"
+      - "rust/**"
+      - "cpp/**"
+      - "src/capi/mojolearn_core.h"
+      - "src/capi/mojolearn_estimators.h"
+      - "src/capi/mojolearn_functions.h"
+      - "src/capi/tests/stub/**"
+      - "tools/ops/adapter_forms.sh"
+      - "tools/ops/gen_capi_stub.py"
+      - "tools/ops/adapter_templates/**"
 
 permissions:
   contents: read
@@ -15,6 +30,7 @@ concurrency:
 
 jobs:
   light:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -120,6 +136,7 @@ jobs:
     # in --check mode: the class table's text must hash to the pin in src/tokenizer/impl/unicode_class.mojo. Its own
     # job because the pin is CPython 3.14's unicodedata (16.0.0), which ubuntu-latest's python3 is not, and setting
     # up another interpreter would change python3 under the steps above. Nothing is written.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -132,3 +149,29 @@ jobs:
           python-version: "3.14"
       - name: The tokenizer's Unicode tables are what their generators write
         run: sh tools/tokenizer/gen_unicode_table.sh --check
+
+  forms:
+    # lane w18-stub (2026-12-12): THE LIGHT ADAPTER TIER (tools/ops/adapter_forms.sh): the stub core library built with
+    # cc from src/capi/tests/stub/mojolearn_stub.c (its exports generated from the header), then each adapter's forms
+    # test over it, side by side. The free runner has the toolchains of python, go, rust and cpp; julia, r, matlab
+    # (octave), lean and mojo are not on ubuntu-latest and run where their toolchains are (the box's affected tier runs
+    # every selected adapter's forms first, tools/ops/check_tiers.py forms.txt).
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: The Python forms test's two packages
+        run: |
+          python3 -m venv /tmp/forms-venv
+          /tmp/forms-venv/bin/pip install --quiet pytest==8.3.5 numpy==2.2.6
+          echo "/tmp/forms-venv/bin" >> "$GITHUB_PATH"
+      - name: Each adapter's forms over the stub core library (python, go, rust, cpp)
+        run: |
+          bash tools/ops/adapter_forms.sh python,go,rust,cpp
+      - name: The adapters' logs
+        if: always()
+        run: |
+          for f in build/adapter_forms/logs/*.log; do echo "::group::$f"; tail -n 60 "$f"; echo "::endgroup::"; done
