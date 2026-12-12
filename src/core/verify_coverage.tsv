@@ -820,9 +820,9 @@ parallel_classical.predict_gaussian_process	function	1	1	parallel_classical.pred
 parallel_classical.fit_dbscan	function	1	1	parallel_classical.fit_dbscan[gpu]		-
 parallel_classical.fit_gaussian_mixture	function	1	1	parallel_classical.fit_gaussian_mixture[gpu]		-
 parallel_classical.predict_gaussian_mixture	function	1	1	parallel_classical.predict_gaussian_mixture[gpu]		-
-parallel_classical.bootstrap	function	1	1	parallel_classical.bootstrap[gpu]		-
-parallel_classical.permutation_test	function	1	1	parallel_classical.permutation_test[gpu]		-
-parallel_classical.monte_carlo_integrate	function	1	1	parallel_classical.monte_carlo_integrate[gpu]		-
+parallel_classical.bootstrap	function	1	1	parallel_classical.bootstrap[]		-
+parallel_classical.permutation_test	function	1	1	parallel_classical.permutation_test[]		-
+parallel_classical.monte_carlo_integrate	function	1	1	parallel_classical.monte_carlo_integrate[]		-
 parallel_classical.fit_hdbscan	function	1	1	parallel_classical.fit_hdbscan[gpu]		-
 parallel_classical.fit_cholesky	function	1	1	parallel_classical.fit_cholesky[gpu]		-
 parallel_classical.solve_cholesky	function	1	1	parallel_classical.solve_cholesky[gpu]		-
