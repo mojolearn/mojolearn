@@ -709,6 +709,7 @@ def _theta_one(name: String) raises:
     for t in range(48):  # small-loop(observations)
         first.append(y[t])
     single.fit(MemberMatrix(), f32_matrix(first, 1, 48, "y"), MemberMatrix(), 0)
+    _ = len(first)  # viewed by the fit above (part 6)
     var s = single.call_result(MEMBER_OP_PREDICT, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), h_keys,
                                one_value(named_int(7)))
     var j = s.index(String("mean"))
@@ -877,6 +878,7 @@ def _mlp_int64() raises:
     except error:
         problem = String(error)
     _ = len(label)
+    _ = len(one_row)  # viewed by the partial_fit above; freed at its last named use otherwise (AGENTS.md part 6)
     _refused(problem, "not one of the fitted classes", "a float label 2**53 + 4")
     var floats: List[Float64] = [9007199254740995.0, 9007199254741004.0]
     problem = String("")
@@ -887,6 +889,7 @@ def _mlp_int64() raises:
     except error:
         problem = String(error)
     _ = len(classes)
+    _ = len(x)  # viewed by the partial_fit above (part 6)
     _refused(problem, "classes must match", "float classes after int64 classes")
     require(m.member.digest() == before, "a refused partial_fit changed the state")
 

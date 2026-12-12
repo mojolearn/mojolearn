@@ -662,6 +662,7 @@ def _ipca_ivf_refusals() raises:
         before = String(e)
     require(before.byte_length() > 0, "IVFIndex.extend before fit was admitted")
     ivf.member.fit(f32_matrix(x, 30, 3, "X"), MemberMatrix(), MemberMatrix(), MEMBER_CLASSES_GIVEN)
+    _ = len(x)  # viewed by the fit above; freed at its last named use otherwise (AGENTS.md part 6)
     var wide = pseudo(4 * 4, 72)
     var width = String("")
     try:
@@ -701,11 +702,15 @@ def _krr_refusals() raises:
     var short = List[Float32](length=5, fill=1.0)
     var other = plain(String("KernelRidge"))
     var length = String("")
+    # was f32_matrix(line_x(), ...): the temporary list was freed once f32_matrix returned, before the fit read X
+    # (AGENTS.md part 6); a named list, named after the fit
+    var lx = line_x()
     try:
-        other.fit(f32_matrix(line_x(), 8, 2, "X"), MemberMatrix(Int(t.unsafe_ptr()), 8, 1, MEMBER_F64),
+        other.fit(f32_matrix(lx, 8, 2, "X"), MemberMatrix(Int(t.unsafe_ptr()), 8, 1, MEMBER_F64),
                   MemberMatrix(Int(short.unsafe_ptr()), 5, 1, MEMBER_F32), MEMBER_CLASSES_GIVEN)
     except e:
         length = String(e)
+    _ = len(lx)
     _ = len(t)
     _ = len(short)
     require(length.byte_length() > 0, "KernelRidge admitted a sample_weight of another length")
@@ -849,6 +854,7 @@ def _score_is_accuracy() raises:
                       MemberMatrix(Int(w.unsafe_ptr()), 20, 1, MEMBER_F32))
     _ = len(y)
     _ = len(w)
+    _ = len(x)  # viewed by both scores above (part 6)
     require(s == Float64(right) / 20.0, "score is not the accuracy of predict")
     require(sw == wr / wt, "the weighted score is not the weighted accuracy of predict")
 
@@ -944,6 +950,7 @@ def _score_shapes() raises:
     except e:
         problem = String(e)
     _ = len(longer)
+    _ = len(x)  # viewed by the score above (part 6)
     require(problem.byte_length() > 0, "LinearRegression.score admitted y one row longer than X")
 
 

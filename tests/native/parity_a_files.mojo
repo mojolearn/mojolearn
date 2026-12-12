@@ -533,4 +533,5 @@ def i64_payload_of_i32(words: List[Int32]) -> List[UInt8]:
     var out = List[UInt8](length=8 * len(wide), fill=UInt8(0))
     if len(wide) > 0:
         unsafe_memcpy(dest=out.unsafe_ptr(), src=wide.unsafe_ptr().bitcast[UInt8](), count=8 * len(wide))
+    _ = len(wide)  # read by the copy above; its last named use was inside the call's arguments (AGENTS.md part 6)
     return out^

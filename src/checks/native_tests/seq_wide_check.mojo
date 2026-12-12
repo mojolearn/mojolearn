@@ -414,6 +414,7 @@ def _session_steps(dtype: Int, held: Bool) raises -> List[UInt8]:
     else:
         var h: List[Float16] = [0.5, -0.25, 2.0, 0.125]
         unsafe_memcpy(dest=p.unsafe_ptr(), src=h.unsafe_ptr().bitcast[UInt8](), count=8)
+        _ = h.unsafe_ptr()  # read by the copy above; freed at its last named use otherwise (AGENTS.md part 6)
     var cfg = WideConfig()
     cfg.loss = WIDE_LOSS_MSE
     cfg.opt = WIDE_OPT_SGD
