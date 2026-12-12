@@ -35,6 +35,47 @@ type arrayBlock struct {
 	shapes []*C.int64_t
 }
 
+// blockWord is ONE array of an array block as the C call takes it (lane adapters-b-owed: the one builder of the
+// member block, the construction's block, a method's admitted arrays and a function's arrays; each had its own copy):
+// its data pointer, its rank and shape (ext, which the caller chose), its dtype word, with every buffer pinned on pin
+// for the call (the view's descriptor buffers, its data and ext).
+func blockWord(v arrayView, ext []C.int64_t, pin *runtime.Pinner) (unsafe.Pointer, C.int64_t, *C.int64_t, C.int64_t) {
+	v.pinTo(pin)
+	if v.ptr != nil {
+		pin.Pin(v.ptr)
+	}
+	var shape *C.int64_t
+	if len(ext) > 0 {
+		pin.Pin(&ext[0])
+		shape = &ext[0]
+	}
+	return v.ptr, C.int64_t(len(ext)), shape, C.int64_t(v.dtype)
+}
+
+// push appends one array (blockWord) under the C name key.
+func (b *arrayBlock) push(key *C.char, v arrayView, ext []C.int64_t, pin *runtime.Pinner) {
+	ptr, rank, shape, dtype := blockWord(v, ext, pin)
+	b.keys = append(b.keys, key)
+	b.ptrs = append(b.ptrs, ptr)
+	b.ranks = append(b.ranks, rank)
+	b.dtypes = append(b.dtypes, dtype)
+	b.shapes = append(b.shapes, shape)
+}
+
+// memberExtents is the rank and shape of a block array as the caller's Array states it (a keyword array, a
+// construction's array): a Tensor's own extents; a *Table (eval_set's X) rank 2 rows x cols whatever its width, its
+// dtype word MOJOLEARN_X_TABLE (capi/mojolearn_core.h "A TABLE X"; lane forms-c); a Matrix rank 2, one column included
+// (`matrix`, lane last-g1: never guessed from its width: an n x 1 Matrix went as a vector); a Vector rank 1.
+func memberExtents(v arrayView) []C.int64_t {
+	if len(v.extents) > 0 {
+		return v.extents
+	}
+	if v.cols <= 1 && !v.matrix && v.dtype != C.MOJOLEARN_X_TABLE {
+		return []C.int64_t{C.int64_t(v.rows)}
+	}
+	return []C.int64_t{C.int64_t(v.rows), C.int64_t(v.cols)}
+}
+
 // blockOf is the array block of the options' KeywordArrays (a tuple's items in order, an absent one left out), every
 // buffer pinned on pin for the call (lane wire-gen2's fitArrays block, shared by the dynamic call).
 func blockOf(opts []CallOption, pin *runtime.Pinner) (arrayBlock, error) {
@@ -45,34 +86,14 @@ func blockOf(opts []CallOption, pin *runtime.Pinner) (arrayBlock, error) {
 			continue
 		}
 		for _, a := range o.arrays {
-			v, err := viewOf(a)
+			v, err := givenViewOf(a)
 			if err != nil {
 				return b, err
 			}
 			if v.absent {
 				continue
 			}
-			pinViews(pin, v)
-			ext := v.extents
-			if len(ext) == 0 {
-				ext = []C.int64_t{C.int64_t(v.rows), C.int64_t(v.cols)}
-				// (lane forms-c: a *Table, eval_set's X, is rank 2 rows x cols whatever its width, its dtype word
-				// MOJOLEARN_X_TABLE: capi/mojolearn_core.h "A TABLE X"; a rank-3 or higher array is a Tensor, whose
-				// extents are its own; lane last-g1: a Matrix, one column included, is rank 2 as the caller's Array
-				// states it (`matrix`), never guessed from its width: an n x 1 Matrix went as a vector)
-				if v.cols <= 1 && !v.matrix && v.dtype != C.MOJOLEARN_X_TABLE {
-					ext = ext[:1]
-				}
-			}
-			if v.ptr != nil {
-				pin.Pin(v.ptr)
-			}
-			pin.Pin(&ext[0])
-			b.keys = append(b.keys, keyCString(o.key))
-			b.ptrs = append(b.ptrs, v.ptr)
-			b.ranks = append(b.ranks, C.int64_t(len(ext)))
-			b.dtypes = append(b.dtypes, C.int64_t(v.dtype))
-			b.shapes = append(b.shapes, &ext[0])
+			b.push(keyCString(o.key), v, memberExtents(v), pin)
 		}
 	}
 	return b, nil
@@ -142,11 +163,11 @@ func (m *Model) callDynamic(md *methodInfo, x, y Array, opts []CallOption) (Outp
 	if err := m.live(); err != nil {
 		return nil, math.NaN(), err
 	}
-	xv, err := viewOf(x)
+	xv, err := givenViewOf(x)
 	if err != nil {
 		return nil, math.NaN(), err
 	}
-	yv, err := yViewOf(y)
+	yv, err := givenViewOf(y)
 	if err != nil {
 		return nil, math.NaN(), err
 	}
@@ -154,7 +175,7 @@ func (m *Model) callDynamic(md *methodInfo, x, y Array, opts []CallOption) (Outp
 	if err != nil {
 		return nil, math.NaN(), err
 	}
-	wv, err := yViewOf(weight)
+	wv, err := givenViewOf(weight)
 	if err != nil {
 		return nil, math.NaN(), err
 	}

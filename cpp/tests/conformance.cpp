@@ -1004,7 +1004,11 @@ struct CaseArray {
     std::string key;
     std::int64_t rows = 0;
     std::int64_t cols = 0;
-    std::vector<std::int64_t> shape;  // empty: rows x cols (a vector when cols is 0)
+    std::vector<std::int64_t> shape;  // its extents when has_shape (empty: a RANK-0 array, Python's float)
+    // The case states a shape (its "shape" a list, [] included); else rows x cols (a vector when cols is 0). Was
+    // `!shape.empty()`, so a rank-0 array (shape []) went as a (1,) vector: mcrisk / astro answered (1,)-shaped
+    // outputs, pharmadev's dose and portfolio's weight_bounds were refused as arrays.
+    bool has_shape = false;
     std::variant<std::vector<float>, std::vector<double>, std::vector<std::int32_t>, std::vector<std::int64_t>,
                  std::vector<std::uint8_t>, std::vector<std::uint32_t>, std::vector<std::int8_t>,
                  std::vector<std::complex<float>>, std::vector<std::complex<double>>, std::string,
@@ -1016,13 +1020,13 @@ struct CaseArray {
 
     /// The case's extents: its shape, else rows x cols (a vector when cols is 0).
     std::vector<std::int64_t> extents() const {
-        if (!shape.empty()) return shape;
+        if (has_shape) return shape;
         if (cols > 0) return {rows, cols};
         return {rows};
     }
     template <class T>
     Input view(const std::vector<T> &d) const {
-        if (!shape.empty()) return Input::shaped(d.data(), shape);
+        if (has_shape) return Input::shaped(d.data(), shape);
         if (cols > 0) return Input(d.data(), {rows, cols});
         return Input(d.data(), {rows});
     }
@@ -1105,6 +1109,7 @@ bool case_array(const Node &a, CaseArray &out, std::string &why) {
     out.key = a.get("key").text();
     out.rows = a.get("rows").integer();
     out.cols = a.get("cols").integer();
+    out.has_shape = a.get("shape").kind() == 'a';
     for (const Node &e : a.get("shape").items()) out.shape.push_back(e.integer());
     const std::string dtype = a.get("dtype").text();
     const Node data = a.get("data");
@@ -1183,7 +1188,7 @@ bool case_array(const Node &a, CaseArray &out, std::string &why) {
     std::int64_t want = 1;
     if (std::holds_alternative<std::string>(out.data)) {
         want = out.rows;  // a TEXT array: rows values (its cols is the byte width)
-    } else if (!out.shape.empty()) {
+    } else if (out.has_shape) {
         for (std::int64_t e : out.shape) want *= e;
     } else {
         want = out.rows * (out.cols > 0 ? out.cols : 1);
@@ -1405,8 +1410,97 @@ bool matches(double expected, double actual, double tolerance, bool f32) {
     return std::fabs(expected - actual) <= tolerance;
 }
 
+/// A copy of an array (AnyArray owns its bytes and only moves): a sparse part read as its own output.
+mojolearn::AnyArray copy_of(const mojolearn::AnyArray &a) {
+    std::vector<std::int64_t> shape(static_cast<std::size_t>(a.rank() > 0 ? a.rank() : 0));
+    for (std::size_t k = 0; k < shape.size(); ++k) shape[k] = a.extent(k);
+    mojolearn::AnyArray out(a.dtype(), a.rank(), shape.data());
+    if (a.bytes() > 0 && a.raw() != nullptr) std::memcpy(out.raw(), a.raw(), static_cast<std::size_t>(a.bytes()));
+    return out;
+}
+
+/// The output an expectation names, as the C runner reads the RESULT field of that name: the output itself, else
+/// "<output>.<segment>..." walked through the output's nested value (a list's item "total.0", a mapping's key, a
+/// sparse matrix's part "graph.indptr" / "indices" / "data"). nullptr when nothing answers it (the case fails and the
+/// run goes on). Was: Outputs::at threw KeyError for every dotted name and the uncaught throw ended the whole run.
+const mojolearn::Outputs::Entry *named_output(const mojolearn::Outputs &out, const std::string &name,
+                                              mojolearn::Outputs::Entry &part) {
+    if (const mojolearn::Outputs::Entry *e = out.find(name)) return e;
+    const std::size_t dot = name.find('.');
+    if (dot == std::string::npos) return nullptr;
+    const mojolearn::Outputs::Entry *root = out.find(name.substr(0, dot));
+    if (root == nullptr || !root->tree) return nullptr;
+    const mojolearn::NestedValue *v = root->tree.get();
+    std::size_t at = dot + 1;
+    while (at <= name.size()) {  // driver-loop: over the name's few segments
+        const std::size_t end = std::min(name.find('.', at), name.size());
+        const std::string seg = name.substr(at, end - at);
+        at = end + 1;
+        using Form = mojolearn::NestedValue::Form;
+        if (v->form() == Form::csr) {
+            if (at <= name.size()) return nullptr;  // (a sparse part is a leaf)
+            const mojolearn::SparseResult &s = v->sparse();
+            part = mojolearn::Outputs::Entry{};
+            part.name = name;
+            part.kind = MOJOLEARN_OUTPUT_KIND_ARRAY;
+            part.present = true;
+            if (seg == "indptr") part.array = copy_of(s.indptr);
+            else if (seg == "indices") part.array = copy_of(s.indices);
+            else if (seg == "data") part.array = copy_of(s.data);
+            else return nullptr;
+            return &part;
+        }
+        if (v->form() == Form::list || v->form() == Form::tuple) {
+            char *stop = nullptr;
+            const unsigned long k = std::strtoul(seg.c_str(), &stop, 10);
+            if (seg.empty() || stop == nullptr || *stop != '\0' || k >= v->size()) return nullptr;
+            v = &(*v)[k];
+        } else if (v->form() == Form::mapping) {
+            const mojolearn::NestedValue *next = nullptr;
+            for (std::size_t k = 0; k < v->size(); ++k) {  // small-loop(one mapping's keys)
+                if (v->key(k) == seg) next = &(*v)[k];
+            }
+            if (next == nullptr) return nullptr;
+            v = next;
+        } else {
+            return nullptr;
+        }
+    }
+    if (v->form() != mojolearn::NestedValue::Form::value) return nullptr;
+    return &v->entry();
+}
+
+/// A tuple / list output of numbers (trim_propensity's band (0.1, 0.9)) as the C runner reads its one flat RESULT
+/// field: its items' numbers in order, a float64 vector, in `part`. false when an item is not one number.
+bool flat_numbers(const mojolearn::Outputs::Entry &e, mojolearn::Outputs::Entry &part) {
+    using Form = mojolearn::NestedValue::Form;
+    if (!e.tree || (e.tree->form() != Form::list && e.tree->form() != Form::tuple)) return false;
+    std::vector<double> v;
+    for (const mojolearn::NestedValue &item : *e.tree) {  // small-loop(the container's few items)
+        if (item.form() != Form::value) return false;
+        const mojolearn::Outputs::Entry &leaf = item.entry();
+        if (leaf.kind != MOJOLEARN_OUTPUT_KIND_SCALAR) return false;
+        v.push_back(leaf.number);
+    }
+    const std::int64_t n = static_cast<std::int64_t>(v.size());
+    part = mojolearn::Outputs::Entry{};
+    part.name = e.name;
+    part.kind = MOJOLEARN_OUTPUT_KIND_ARRAY;
+    part.present = true;
+    part.array = mojolearn::AnyArray(MOJOLEARN_DTYPE_F64, 1, &n);
+    if (n > 0) std::memcpy(part.array.raw(), v.data(), v.size() * sizeof(double));
+    return true;
+}
+
 void expect_output(const mojolearn::Outputs &out, const FunctionExpect &x, const std::string &what) {
-    const mojolearn::Outputs::Entry &e = out.at(x.name);
+    mojolearn::Outputs::Entry part;
+    const mojolearn::Outputs::Entry *found = named_output(out, x.name, part);
+    if (found == nullptr) {
+        check::fail(__LINE__, what + ": no output " + x.name);
+        return;
+    }
+    mojolearn::Outputs::Entry flat;
+    const mojolearn::Outputs::Entry &e = flat_numbers(*found, flat) ? flat : *found;
     if (!e.present) {
         check::fail(__LINE__, what + ": output " + x.name + " is absent");
         return;

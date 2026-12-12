@@ -823,6 +823,17 @@ def mcCaseDir : IO String := do
 /-- mc_text: `text` with every "{case_dir}" replaced. -/
 def mcText (dir text : String) : String := text.replace "{case_dir}" dir
 
+/-- The repository root as `lake test` sees it (it runs in lean/): "../", else "". -/
+def mcRoot : IO String := do
+  return if ← (System.FilePath.mk "../src/capi/tests").pathExists then "../" else ""
+
+/-- A case VALUE text (a str / texts value or construct value): mc_text, and a repository file ("src/...", which the C
+runner opens from the repository root) opened from `root`. Was: opened from lean/, so every case naming a repository
+fixture (the BPE tokenizer's ranks.tsv and corpus) failed "does not exist". Expected texts keep mcText. -/
+def mcValueText (dir root text : String) : String :=
+  let t := mcText dir text
+  if t.startsWith "src/" then root ++ t else t
+
 /-- mc_dtype_code: a dtype word (conformance_cases.py DTYPES) as the adapter's DType. -/
 def mcDType? : String → Option DType
   | "F32" => some .f32 | "F64" => some .f64 | "I32" => some .i32 | "I64" => some .i64 | "U8" => some .u8
@@ -987,8 +998,8 @@ structure MField where
   part : Nat := 0
   deriving Inhabited
 
-/-- mc_result_field / mc_attribute_field / mc_element: an answer Value as an MField. -/
-def mcField (v : Value) : Except String MField :=
+/-- mc_result_field / mc_attribute_field / mc_element: an answer Value that is not a container, as an MField. -/
+def mcLeaf (v : Value) : Except String MField :=
   match v with
   | .none => .ok { dtype := "NONE" }
   | .int i => .ok { values := #[Float.ofInt i.toInt] }
@@ -1013,6 +1024,31 @@ def mcField (v : Value) : Except String MField :=
   -- (version 2: a state output the adapter adopted, read as its handle, as C reads an ESTIMATOR field's words)
   | .estimator e => .ok { values := #[Float.ofInt (Runtime.stateHandle e).toInt] }
   | other => .error s!"an answer this runner reads no elements of: {other}"
+
+/-- An answer Value as an MField. A tuple or list of leaves (a RESULT field or attribute the core keeps as ONE flat
+field, its "@nesting" a TUPLE / LIST, which the adapter presents as Lean's tuple or list) is read as the C runner reads
+that field (src/capi/tests/member_cases_run.h mc_result_field / mc_attribute_field): its items' elements in order, shape
+[items] then the items' common shape (else the element count), the dtype and stored words only when every item shares
+one stored dtype. Was: every tuple / list answer failed "reads no elements of" (fit_loop_, band, estimators' lists). -/
+def mcField (v : Value) : Except String MField :=
+  match v with
+  | .tuple items | .list items => do
+    let fs ← items.mapM mcLeaf
+    let dt := ((fs[0]?).map (·.dtype)).getD ""
+    let oneDtype := fs.all (·.dtype == dt)
+    let first := ((fs[0]?).map (·.shape)).getD #[]
+    let shape := if fs.all (·.shape == first) then #[fs.size] ++ first
+                 else #[fs.foldl (fun n f => n + f.values.size) 0]
+    let texts := if !fs.isEmpty && fs.all (·.texts.isSome) then
+                   some (fs.foldl (fun a f => a ++ f.texts.getD #[]) #[])
+                 else Option.none
+    let part := ((fs[0]?).map (·.part)).getD 0
+    let words := oneDtype && part != 0 && fs.all (·.part == part)
+    return { dtype := if oneDtype then dt else "", shape := shape,
+             values := fs.foldl (fun a f => a ++ f.values) #[], texts := texts,
+             raw := if words then fs.foldl (fun b f => b ++ f.raw) ByteArray.empty else ByteArray.empty,
+             part := if words then part else 0 }
+  | other => mcLeaf other
 
 /-- mc_close: NaN matches NaN; tolerance = rtol = 0: the same float64 bits; an infinite want exactly; else
 |got - want| <= tolerance + rtol * |want| (abs: both taken sign-free first). -/
@@ -1050,6 +1086,9 @@ structure MCase where
   name : String
   column : Array String
   dir : String
+  /-- The repository root as `lake test` sees it ("../" in lean/, else ""): a case VALUE naming a repository file
+  ("src/...", as the C runner reads it from the root) is opened there (mcValueText). -/
+  root : String := ""
   slots : IO.Ref (Array (String × MSlot))
   keep : IO.Ref (Array NDArray)
   fails : IO.Ref (Array String)
@@ -1097,6 +1136,13 @@ partial def mcLookup (v : Value) (path : String) : Option Value :=
       match path.splitOn "." with
       | head :: rest@(_ :: _) => (fs.find? (·.1 == head)).bind fun (_, x) => mcLookup x (".".intercalate rest)
       | _ => Option.none
+  -- a result object (Value.record: Python's dataclass of named fields, npde's npde_tests) and a text-keyed map are
+  -- walked by their field names as Value.fields is (was: "no output npde_tests.n", the RESULT field the C runner reads)
+  | .record _ fs => mcLookup (.fields fs) path
+  | .map kvs =>
+    mcLookup (.fields (kvs.filterMap fun (k, x) => match k with
+      | .text s => some (s, x)
+      | _ => Option.none)) path
   -- a list's / tuple's item by its 0-based number (CONFORMANCE_MEMBER_CASES.md section 5, "Names of nested outputs":
   -- a method's list output "<output>.<j>", a RESULT read of a list "<j>")
   | .list items | .tuple items =>
@@ -1247,11 +1293,11 @@ def mcValues (c : MCase) (list : J) : IO (Except String Kwargs) := do
       | "int", _ => .ok (.int (Int64.ofInt int))
       | "float", _ => .ok (.float num)
       | "bool", _ => .ok (.bool (int != 0 || num != 0.0))
-      | "str", _ => .ok (.text (mcText c.dir (v.get "text").text))
+      | "str", _ => .ok (.text (mcValueText c.dir c.root (v.get "text").text))
       | "None", _ => .ok .none
       | "numbers", _ => .ok (.numbers ⟨(v.get "tuple").items.filterMap J.number?⟩)
       | "integers", _ => .ok (.integers ((v.get "integers").items.map fun x => Int64.ofInt (mcInt x)))
-      | "texts", _ => .ok (.texts ((v.get "texts").items.map fun x => mcText c.dir x.text))
+      | "texts", _ => .ok (.texts ((v.get "texts").items.map fun x => mcValueText c.dir c.root x.text))
       | "estimator", some (.state e) => .ok (.estimator e)
       | "estimator", _ => .error s!"value {key}: {ref} is no state of this case"
       | "dict", _ => .ok (mcDict v)
@@ -1281,7 +1327,7 @@ def mcConstruct (c : MCase) (list : J) : IO (Except String Kwargs) := do
         | some f => pure (.float f)
         | Option.none => return .error s!"construct value {param} is no number"
       | "bool" => pure (.bool v.isTrue)
-      | "str" => pure (.text (mcText c.dir v.text))
+      | "str" => pure (.text (mcValueText c.dir c.root v.text))
       | "None" => pure .none
       | "numbers" => pure (.numbers ⟨v.items.filterMap J.number?⟩)
       | "array" =>
@@ -1294,7 +1340,7 @@ def mcConstruct (c : MCase) (list : J) : IO (Except String Kwargs) := do
           pure (.array (NDArray.ofFloatArray ⟨flat⟩ #[rows.size, cols]))
       | "dict" => pure (mcDict e)
       | "integers" => pure (.integers (v.items.map fun i => Int64.ofInt (mcInt i)))
-      | "texts" => pure (.texts (v.items.map fun t => mcText c.dir t.text))
+      | "texts" => pure (.texts (v.items.map fun t => mcValueText c.dir c.root t.text))
       | "estimator" =>
         let ref := (e.get "ref").text
         match ← mcState c ref with
@@ -1750,7 +1796,11 @@ def mcExpect (c : MCase) (s : MSlot) (x : J) : IO Unit := do
   for neg in [false, true] do
     let words := x.get (if neg then "not_contains" else "contains")
     if words.isNull then continue
-    let t := f.texts.map fun ts => "\n".intercalate ts.toList
+    -- (mc_joined_text: the C runner reads a TEXT field's NULs as newlines, and every value of a TEXT array is NUL-ended,
+    -- so each value is followed by "\n", the last one too, a rank-0 value included (its one NUL-ended value), as the
+    -- Go, Rust and C++ runners read it. Was "\n" between the values only: every `contains` of a names list ending
+    -- "x2\n" failed; then no newline after a rank-0 value, so a phrase ending "\n" missed it here alone)
+    let t := f.texts.map fun ts => String.join (ts.toList.map (· ++ "\n"))
     for p in words.items do
       let phrase := mcText c.dir p.text  -- (version 2 `case_dir_expect`: {case_dir} replaced)
       let has := match t with
@@ -2024,7 +2074,8 @@ def mcRunCase (t : IO.Ref Tally) (column : Array String) (r : J) : IO Unit := do
   if let some w := unknown[0]? then
     runOne t label (throw (IO.userError s!"{label}: a word this runner does not implement: {w}"))
     return
-  let c : MCase := { lane, name, column, dir := ← mcCaseDir, slots := ← IO.mkRef #[], keep := ← IO.mkRef #[],
+  let c : MCase := { lane, name, column, dir := ← mcCaseDir, root := ← mcRoot, slots := ← IO.mkRef #[],
+                     keep := ← IO.mkRef #[],
                      fails := ← IO.mkRef #[], skips := ← IO.mkRef #[], stop := ← IO.mkRef false,
                      call := ← IO.mkRef (-1), op := ← IO.mkRef "make" }
   try
@@ -2067,9 +2118,8 @@ tolerance: 0 the same value, a NaN met by a NaN), a case's stated refusal in the
 and the function's stated refusal on the first succeeding case's values, and the same call twice answering the same
 values. A value of a kind this runner does not read leaves its case (LEFT, reported skipped, never passed). -/
 
-/-- The repository root as `lake test` sees it (it runs in lean/). -/
-def xRoot : IO String := do
-  return if ← (System.FilePath.mk "../src/capi/tests").pathExists then "../" else ""
+/-- The repository root as `lake test` sees it (it runs in lean/): mcRoot. -/
+def xRoot : IO String := mcRoot
 
 /-- A case text naming a repository file ("src/..."): copied into the case directory, its path there; an output path
 ("build/..."): a path in the case directory; else the text itself (the Mojo runner's `_case_text`). -/
@@ -2183,7 +2233,9 @@ def xExpect (ans : Value) (x : J) (what : String) : IO Unit := do
     | .arr xs => xs.map J.text
     | _ => #[]
   if !hasText && !phrases.isEmpty then
-    let joined := "\n".intercalate (f.texts.getD #[]).toList
+    -- (function_smoke.c's econtains, as the Go, Rust and C++ function runners: each value's NUL read as a newline,
+    -- every value followed by one, a rank-0 value too; was "\n" between the values only)
+    let joined := String.join ((f.texts.getD #[]).toList.map (· ++ "\n"))
     for p in phrases do
       unless mcHas joined p do throw (bad s!"the text lacks \"{p}\"")
     return

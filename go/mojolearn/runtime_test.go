@@ -1105,12 +1105,12 @@ func TestTheSecondWaveForms(t *testing.T) {
 // decision (o): a y GIVEN and empty is a non-NULL pointer with 0 rows (Python's y=[]); a nil y is NULL.
 func TestAGivenEmptyYIsNotAMissingOne(t *testing.T) {
 	for _, y := range []Array{Labels{}, NewMatrix[float64](0, 1)} {
-		v, err := yViewOf(y)
+		v, err := givenViewOf(y)
 		if err != nil || v.absent || v.ptr == nil || v.rows != 0 {
 			t.Errorf("%T given empty: %+v, %v; want a non-NULL pointer with 0 rows", y, v, err)
 		}
 	}
-	if v, err := yViewOf(nil); err != nil || !v.absent || v.ptr != nil {
+	if v, err := givenViewOf(nil); err != nil || !v.absent || v.ptr != nil {
 		t.Errorf("a nil y: %+v, %v; want NULL", v, err)
 	}
 }

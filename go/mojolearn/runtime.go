@@ -208,8 +208,9 @@ func (t *Tensor[T]) DType() DType { return dtypeOf[T]() }
 // Shape returns a copy of the extents.
 func (t *Tensor[T]) Shape() []int { return append([]int(nil), t.Extents...) }
 
-// Array is a *Matrix[T] or a *Tensor[T] of one of the four element types. A nil Array (or a nil *Matrix) is an
-// absent optional array.
+// Array is a *Matrix[T] or a *Tensor[T] of one of the four element types. A nil Array (or a nil *Matrix, *Tensor, ...,
+// or a nil Labels) is an absent optional array; a non-nil one that holds no element (a 0-row Matrix, Labels{}) is
+// GIVEN and empty, Python's y=[], and the core refuses it as an empty array, never as a missing one.
 type Array interface {
 	DType() DType
 	Shape() []int
@@ -373,7 +374,7 @@ func (t *Tensor[T]) view() (arrayView, error) {
 
 // Labels are text class labels, one per row: a classifier's y (Fit, Score), what its Predict returns when it was
 // fitted on text, and its classes_. The core sorts the classes as Python sorts str (by code point) and keeps them;
-// this package encodes nothing.
+// this package encodes nothing. A nil Labels is not given (an absent y); Labels{} is given and empty (Python's y=[]).
 type Labels []string
 
 // DType returns Text.
@@ -405,7 +406,9 @@ func (l Labels) view() (arrayView, error) {
 
 // packText is texts in the TEXT form the core reads: one buffer of NUL-ended UTF-8 values, built in one pass after
 // one pass for the size (the only copy). A text holding a NUL byte is refused: the core finds the values by their
-// NULs.
+// NULs. A Go []string holds neither a missing label nor a value of another type, so the core's two marks for them
+// (C.MOJOLEARN_TEXT_NA, C.MOJOLEARN_TEXT_MIXED: one leading byte 0xFF / 0xFE, never valid UTF-8) are never sent from
+// Go; a string a caller gives that starts with either byte is not valid UTF-8 and reaches the core as given.
 func packText(texts []string) ([]byte, error) {
 	size := 0
 	for _, s := range texts {
@@ -532,13 +535,15 @@ func viewOf(a Array) (arrayView, error) {
 // never written through, since a 0-element array is never read).
 var emptyGiven [8]byte
 
-// yViewOf is y's view as mojolearn_member_fit / _call / _call_named take it: a nil y is NULL (not given); a y that is
-// given and empty (a 0-row Matrix, Labels{}) is a non-NULL pointer with 0 rows, Python's y=[] (ABI 11, decision (o):
-// refused by the core as an empty y in Python's words, not as a missing one). The sample weights take the same view
-// (capi/mojolearn_core.h NULL rule, lane doors-meta D6: a given empty sample_weight is refused, as scikit-learn's
-// check_sample_weight; it was passed as NULL, "none", and ignored).
-func yViewOf(y Array) (arrayView, error) {
-	v, err := viewOf(y)
+// givenViewOf is the view of an array the C call may take as absent (X, y, the sample weights, a construction's or a
+// method's array block, a function's arrays: capi/mojolearn_core.h "NULL = an absent optional array"): a nil Array is
+// NULL (not given); one that is given and empty (a 0-row Matrix, Labels{}, an empty slice) is a non-NULL pointer with
+// no element, so the core refuses it as the empty array it is in Python's words (ABI 11 decision (o): y=[]; lane
+// doors-meta D6: a given empty sample_weight, scikit-learn's check_sample_weight), never as a missing one (was: only y
+// and the weights; an empty X, block or function array went as NULL and was taken as absent). One rule with the C++
+// adapter's Input::block_data. A destination (out=) keeps viewOf.
+func givenViewOf(a Array) (arrayView, error) {
+	v, err := viewOf(a)
 	if err == nil && !v.absent && v.ptr == nil {
 		v.ptr = unsafe.Pointer(&emptyGiven[0])
 	}
@@ -2054,6 +2059,19 @@ type formEntry struct {
 
 func (m *Model) base() *Model { return m }
 
+// modelOf is the model of a generated estimator e, nil for a nil e: every generated method reads its model through it
+// (lane adapters-b-owed, 2026-12-11), so a nil receiver reaches the runtime's own nil-model refusal (nilModel) the way
+// Fit's did, instead of panicking on the promoted e.base() (a selector through a nil pointer). One pointer compare and
+// one load: every generated estimator struct has the embedded *Model as its FIRST field (go_template.py's struct,
+// asserted by test_gen_template_go.py), so e's address is the address of that field. A method promoted from a mixin
+// (runtime_mixins.go) or from the embedded *Model is Go's own selector and cannot pass through here.
+func modelOf[E any](e *E) *Model {
+	if e == nil {
+		return nil
+	}
+	return *(**Model)(unsafe.Pointer(e))
+}
+
 // EstimatorName returns the estimator's Python class name.
 func (m *Model) EstimatorName() string {
 	if m == nil {
@@ -2227,7 +2245,7 @@ func newModelBy(name string, fw *[3]string, opts []Option, akeys []string, array
 func newWithBlock(cname *C.char, p *packed, akeys []string, arrays []Array, x Array, family, state *C.int64_t) error {
 	var pin runtime.Pinner
 	defer pin.Unpin()
-	xv, err := viewOf(x)
+	xv, err := givenViewOf(x)
 	if err != nil {
 		return err
 	}
@@ -2235,54 +2253,38 @@ func newWithBlock(cname *C.char, p *packed, akeys []string, arrays []Array, x Ar
 	if xv.ptr != nil {
 		pin.Pin(xv.ptr)
 	}
-	var ckeys []*C.char
+	// the keys are the caller's (a model's parameter names: not interned, freed after the call)
+	var b arrayBlock
 	defer func() {
-		for _, k := range ckeys {
+		for _, k := range b.keys {
 			C.free(unsafe.Pointer(k))
 		}
 	}()
-	var aptrs []unsafe.Pointer
-	var aranks, adtypes []C.int64_t
-	var ashapes []*C.int64_t
 	named := false
 	// driver-loop: over the construction's arrays (a block's weights, an optimizer's params: once per construction)
 	for i, a := range arrays {
-		v, err := viewOf(a)
+		v, err := givenViewOf(a)
 		if err != nil {
 			return err
 		}
-		pinViews(&pin, v)
-		ext := v.extents
-		if len(ext) == 0 {
-			ext = []C.int64_t{C.int64_t(v.rows), C.int64_t(v.cols)}
-			if v.cols <= 1 {
-				ext = ext[:1]
-			}
-		}
-		if v.ptr != nil {
-			pin.Pin(v.ptr)
-		}
-		pin.Pin(&ext[0])
 		key := ""
 		if i < len(akeys) {
 			key = akeys[i]
 		}
 		named = named || key != ""
-		ckeys = append(ckeys, C.CString(key))
-		aptrs = append(aptrs, v.ptr)
-		aranks = append(aranks, C.int64_t(len(ext)))
-		adtypes = append(adtypes, C.int64_t(v.dtype))
-		ashapes = append(ashapes, &ext[0])
+		// (memberExtents, the keyword arrays' rule: an n x 1 Matrix is rank 2, a Table rank 2; was "one column is a
+		// vector" here alone, so a construction's n x 1 Matrix went as rank 1)
+		b.push(C.CString(key), v, memberExtents(v), &pin)
 	}
-	na := C.int64_t(len(aptrs))
+	na := C.int64_t(len(b.ptrs))
 	var kPtr **C.char
 	var aPtr *unsafe.Pointer
 	var rPtr, dPtr *C.int64_t
 	var sPtr **C.int64_t
 	if na > 0 {
-		aPtr, rPtr, dPtr, sPtr = &aptrs[0], &aranks[0], &adtypes[0], &ashapes[0]
+		aPtr, rPtr, dPtr, sPtr = &b.ptrs[0], &b.ranks[0], &b.dtypes[0], &b.shapes[0]
 		if named {
-			kPtr = &ckeys[0]
+			kPtr = &b.keys[0]
 		}
 	}
 	return ccall("estimator_new", func() C.int64_t {
@@ -2483,11 +2485,11 @@ func (m *Model) fit(md *methodInfo, x, y Array, opts []CallOption) (Array, error
 	if err := m.live(); err != nil {
 		return nil, err
 	}
-	xv, err := viewOf(x)
+	xv, err := givenViewOf(x)
 	if err != nil {
 		return nil, err
 	}
-	yv, err := yViewOf(y)
+	yv, err := givenViewOf(y)
 	if err != nil {
 		return nil, err
 	}
@@ -2495,7 +2497,7 @@ func (m *Model) fit(md *methodInfo, x, y Array, opts []CallOption) (Array, error
 	if err != nil {
 		return nil, err
 	}
-	wv, err := yViewOf(weight)
+	wv, err := givenViewOf(weight)
 	if err != nil {
 		return nil, err
 	}
@@ -2748,11 +2750,11 @@ func (m *Model) call(md *methodInfo, x, y Array, opts []CallOption) (Array, erro
 	if err := m.live(); err != nil {
 		return nil, err
 	}
-	xv, err := viewOf(x)
+	xv, err := givenViewOf(x)
 	if err != nil {
 		return nil, err
 	}
-	yv, err := yViewOf(y)
+	yv, err := givenViewOf(y)
 	if err != nil {
 		return nil, err
 	}
@@ -2760,7 +2762,7 @@ func (m *Model) call(md *methodInfo, x, y Array, opts []CallOption) (Array, erro
 	if err != nil {
 		return nil, err
 	}
-	wv, err := yViewOf(weight)
+	wv, err := givenViewOf(weight)
 	if err != nil {
 		return nil, err
 	}
@@ -2818,11 +2820,11 @@ func (m *Model) score(md *methodInfo, x, y Array, opts []CallOption) (float64, e
 	if err := m.live(); err != nil {
 		return 0, err
 	}
-	xv, err := viewOf(x)
+	xv, err := givenViewOf(x)
 	if err != nil {
 		return 0, err
 	}
-	yv, err := yViewOf(y)
+	yv, err := givenViewOf(y)
 	if err != nil {
 		return 0, err
 	}
@@ -2830,7 +2832,7 @@ func (m *Model) score(md *methodInfo, x, y Array, opts []CallOption) (float64, e
 	if err != nil {
 		return 0, err
 	}
-	wv, err := yViewOf(weight)
+	wv, err := givenViewOf(weight)
 	if err != nil {
 		return 0, err
 	}
@@ -3170,6 +3172,9 @@ func callRagged[T uint8 | int64](m *Model, md *methodInfo, items [][]T, opts []C
 		if len(it) > 0 {
 			b.ptrs[i] = unsafe.Pointer(unsafe.SliceData(it))
 			pin.Pin(b.ptrs[i])
+		} else {
+			// an empty item is GIVEN and empty (givenViewOf's rule): non-NULL, never an absent array (was NULL)
+			b.ptrs[i] = unsafe.Pointer(&emptyGiven[0])
 		}
 		lengths[i] = C.int64_t(len(it))
 		b.ranks[i] = 1
@@ -3279,11 +3284,11 @@ func outputAs[T Number](a Array, name string) (*Matrix[T], error) {
 // none), which the caller frees.
 func (m *Model) callKeep(md *methodInfo, x, y Array, opts []CallOption) (C.int64_t, error) {
 	op := md.op
-	xv, err := viewOf(x)
+	xv, err := givenViewOf(x)
 	if err != nil {
 		return 0, err
 	}
-	yv, err := yViewOf(y)
+	yv, err := givenViewOf(y)
 	if err != nil {
 		return 0, err
 	}
@@ -3291,7 +3296,7 @@ func (m *Model) callKeep(md *methodInfo, x, y Array, opts []CallOption) (C.int64
 	if err != nil {
 		return 0, err
 	}
-	wv, err := yViewOf(weight)
+	wv, err := givenViewOf(weight)
 	if err != nil {
 		return 0, err
 	}
@@ -4022,7 +4027,7 @@ func callList[T Number](m *Model, md *methodInfo, x Array, opts []CallOption) ([
 	if err := m.live(); err != nil {
 		return nil, err
 	}
-	xv, err := viewOf(x)
+	xv, err := givenViewOf(x)
 	if err != nil {
 		return nil, err
 	}
@@ -4030,7 +4035,7 @@ func callList[T Number](m *Model, md *methodInfo, x Array, opts []CallOption) ([
 	if err != nil {
 		return nil, err
 	}
-	wv, err := yViewOf(weight)
+	wv, err := givenViewOf(weight)
 	if err != nil {
 		return nil, err
 	}
@@ -5833,12 +5838,10 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 		return nil, err
 	}
 	defer p.free()
-	var akeys []*C.char
-	var adata []unsafe.Pointer
-	var aranks, adtypes []C.int64_t
-	var ashapes []*C.int64_t
+	var b arrayBlock
+	// driver-loop: over the function's arrays (a few)
 	for _, a := range arrays {
-		v, err := viewOf(a.array)
+		v, err := givenViewOf(a.array)
 		if err != nil {
 			return nil, err
 		}
@@ -5856,20 +5859,7 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 				extents = []C.int64_t{C.int64_t(v.rows), C.int64_t(v.cols)}
 			}
 		}
-		var shape *C.int64_t
-		if len(extents) > 0 {
-			p.pin.Pin(&extents[0])
-			shape = &extents[0]
-		}
-		if v.ptr != nil {
-			p.pin.Pin(v.ptr)
-		}
-		v.pinTo(&p.pin)
-		akeys = append(akeys, p.cstring(a.name))
-		adata = append(adata, v.ptr)
-		aranks = append(aranks, C.int64_t(len(extents)))
-		ashapes = append(ashapes, shape)
-		adtypes = append(adtypes, C.int64_t(v.dtype))
+		b.push(p.cstring(a.name), v, extents, &p.pin)
 	}
 	nOut := len(f.names)
 	width := int(C.MOJOLEARN_FUNCTION_RANK_MAX)
@@ -5881,11 +5871,11 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 	var adataPtr *unsafe.Pointer
 	var aranksPtr, adtypesPtr *C.int64_t
 	var ashapesPtr **C.int64_t
-	if len(akeys) > 0 {
-		akeysPtr, adataPtr, aranksPtr, adtypesPtr, ashapesPtr = &akeys[0], &adata[0], &aranks[0], &adtypes[0],
-			&ashapes[0]
+	if len(b.keys) > 0 {
+		akeysPtr, adataPtr, aranksPtr, adtypesPtr, ashapesPtr = &b.keys[0], &b.ptrs[0], &b.ranks[0], &b.dtypes[0],
+			&b.shapes[0]
 	}
-	nArrays := C.int64_t(len(akeys))
+	nArrays := C.int64_t(len(b.keys))
 	// lane behind-c-a (E4): ONE sizing call, each output's rank, extents, dtype (one that follows an input array's in it)
 	// and CALL FORM from the core (deleted: the second call mojolearn_function_output_dtypes for a generated `follows`
 	// function, and this runtime's allocation rule on the output's kind, rank, extents, dtype and nested / sizes forms)

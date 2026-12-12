@@ -62,6 +62,9 @@ COLUMN_CHOICE = {
 #: keeps (the category map).
 TABLE_FORM = {
     "families": ("GBDT",),
+    # classes of another family that read text and categorical columns too (an imported CatBoost model's categorical
+    # features: core/schema/explain.json ImportedTreeModel); the one table `text_x` reads, never a name in a rule
+    "classes": ("ImportedTreeModel",),
     "x_dtype_word": "X_TABLE",
     "pieces": ("COLUMN_NUMBERS", "COLUMN_CELLS", "COLUMN_FIXED_TEXT", "COLUMN_ARROW", "COLUMN_CODES"),
     # a CODES piece's flags: MOJOLEARN_COLUMN_ONE_BASED for codes that count from 1 (R's factor, Julia's refs)
@@ -1419,9 +1422,9 @@ def estimator_plan(e):
         "result_class_name": rc.get("name") if isinstance(rc, dict) else None,
         "kwargs": e.get("kwargs"),
         "model_format": e.get("model_format"),
-        # Imported CatBoost models may also read categorical columns. The other
-        # EXPLAIN estimators retain their existing input forms.
-        "text_x": e.get("family", "") in TABLE_FORM["families"] or name == "ImportedTreeModel",
+        # lane forms-c: the estimator's family reads a table's text and categorical columns (TABLE_FORM "families"), or
+        # the class does (TABLE_FORM "classes": an imported CatBoost model); any other takes a table of numbers only
+        "text_x": e.get("family", "") in TABLE_FORM["families"] or name in TABLE_FORM["classes"],
     })
 
 

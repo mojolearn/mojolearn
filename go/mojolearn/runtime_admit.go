@@ -111,25 +111,15 @@ func (m *Model) callAdmit(md *methodInfo, arrays []Array, keys []string, outs []
 		if a == nil {
 			continue
 		}
-		v, err := a.view()
+		v, err := givenViewOf(a)
 		if err != nil {
 			return nil, err
 		}
-		v.pinTo(&pin)
 		extents := v.extents
 		if !v.tensor {
 			extents = []C.int64_t{C.int64_t(v.rows), C.int64_t(v.cols)}
 		}
-		if v.ptr != nil {
-			pin.Pin(v.ptr)
-		}
-		b.ptrs[i] = v.ptr
-		b.ranks[i] = C.int64_t(len(extents))
-		b.dtypes[i] = C.int64_t(v.dtype)
-		if len(extents) > 0 {
-			pin.Pin(&extents[0])
-			b.shapes[i] = &extents[0]
-		}
+		b.ptrs[i], b.ranks[i], b.shapes[i], b.dtypes[i] = blockWord(v, extents, &pin)
 	}
 	if keys != nil || len(extra.ptrs) > 0 {
 		// the names: interned (keyCString, as blockOf's: a method's declared names and a block's own keys)

@@ -66,7 +66,7 @@ def test_several_outputs_are_a_tuple_in_pythons_order():
         {"name": "indices", "kind": "array", "dtype": "I64", "shape": "[n,k]", "role": "values"}])
     text = render(manifest([estimator(methods=[method(), kn])]))[ESTIMATORS]
     assert "(r0 *Matrix[float32], r1 *Matrix[int64], err error)" in text
-    assert 'e.base().callTuple(tKneighborsMethod, x, nil, opts)' in text
+    assert 'modelOf(e).callTuple(tKneighborsMethod, x, nil, opts)' in text
     assert 'outputs: []string{"distances", "indices"}' in text
     assert "SHARED NEED 2" not in text
 
@@ -151,7 +151,12 @@ def test_the_constructor_takes_one_typed_parameter_struct():
     assert "params: paramsOf[TParams], wrap: wrapAs[T], fit: tFitMethod" in text
     for gone in ("func (e *T) SetParams(", "func (e *T) base()", "func (e *T) Clone()"):
         assert gone not in text, gone
-    assert "func (e *T) Fit(x Array, opts ...CallOption) error {\n\tif e == nil {" in text
+    # every generated method reads its model through modelOf (runtime.go), which reads the struct's FIRST field: a nil
+    # receiver gets the runtime's nil-model refusal, Fit's included, with no guard of a method's own
+    assert ("func (e *T) Fit(x Array, opts ...CallOption) error {\n"
+            "\t_, err := modelOf(e).fit(tFitMethod, x, nil, opts)") in text
+    assert "if e == nil" not in text and "e.base()" not in text
+    assert "type T struct {\n\t*Model\n" in text
     assert "func TAlpha(" not in text and "func TSeedNone(" not in text
     # a required parameter stays New's typed argument, before the struct
     req = dict(ps[0], name="n", value="int", required=True, default=None)
@@ -182,7 +187,7 @@ def test_result_object_is_a_struct_of_reads():
     assert "type DecomposeResult struct {\n\tObserved []float64\n\tTrend    []float64\n}" in text
     assert "func (e *T) Fit(x Array, opts ...CallOption) (*DecomposeResult, error) {" in text
     # lane adopt-go-cpp (core-forms B2): the fit's one call answers the object; its fields read from that answer
-    assert "\tanswer, _, err := e.base().callDynamic(tFitMethod, x, nil, opts)" in text
+    assert "\tanswer, _, err := modelOf(e).callDynamic(tFitMethod, x, nil, opts)" in text
     assert "func (e *T) tDecomposeResultOf(answer Outputs) (*DecomposeResult, error) {" in text
     assert 'if r.Observed, err = resultVector[float64](answer, "observed"); err != nil {' in text
 
@@ -196,9 +201,9 @@ def test_compose_attribute_and_none_attribute():
     # audit adopt-go-cpp (core-forms B1): ONE Present of the attribute, each field the answer's Output of its Python key
     assert "type Monitor struct {\n\tIter Output\n\tTol  Output\n}" in text
     assert "func (e *T) tMonitorOf() (*Monitor, error) {" in text
-    assert '\tanswer, err := e.base().Present("monitor_")' in text
+    assert '\tanswer, err := modelOf(e).Present("monitor_")' in text
     assert '\tr.Iter, _ = answer.Get("iter")' in text and '\tr.Tol, _ = answer.Get("tol")' in text
-    assert 'e.base().Param("tol")' not in text and "e.NIter()" not in text
+    assert 'modelOf(e).Param("tol")' not in text and "e.NIter()" not in text
     assert "func (e *T) GoneUnderscore" not in text
     assert "func (e *T) Gone() (Array, error) { return nil, nil }" in text
 
@@ -207,7 +212,7 @@ def test_state_attribute_gives_typed_estimators():
     attrs = [{"name": "best_estimator_", "state": True, "dtype": "F64", "doc": "The best."}]
     text = render(manifest([estimator(attributes=attrs)]))[ESTIMATORS]
     assert "func (e *T) BestEstimator() ([]Estimator, error) {" in text
-    assert 'e.base().TypedEstimators("best_estimator_")' in text
+    assert 'modelOf(e).TypedEstimators("best_estimator_")' in text
 
 
 def test_keyword_inputs_and_array_keywords_are_values():
@@ -297,15 +302,15 @@ def test_containers_are_gos_slices_maps_and_csr():
     text = render(manifest([estimator(attributes=attrs)]))[ESTIMATORS]
     # lane adapters-thin (K4, plan attribute "nested"): every container the core writes is ONE nested read
     for go, name in (("LossCurve", "loss_curve_"), ("Runs", "runs_"), ("CiLabels", "ci_labels_"), ("Graph", "graph_")):
-        assert ('func (e *T) %s() (Output, error) { return attributeNested(e.base(), "%s") }' % (go, name)) in text
+        assert ('func (e *T) %s() (Output, error) { return attributeNested(modelOf(e), "%s") }' % (go, name)) in text
     # lane g1-size2: fit_loop_ is the runtime's fitLoopAttr mixin
     assert "\tfitLoopAttr\n" in text and "fitLoopAttr{m}" in text and "func (e *T) FitLoop(" not in text
     assert "attributeTuple" not in text and "csrAttribute" not in text
     # a state attribute keyed by another (plan "keyed_states"): the core's one answer (lane adopt-go-cpp, core-forms B1:
     # runtime_forms.go keyedStates over mojolearn_estimator_present; was the keys read, the states read and dictOf)
     assert "func (e *T) Fitters() (map[int64]Estimator, error) {" in text
-    assert '\treturn keyedStates[int64](e.base(), "fitters_")' in text
-    assert "attributeItems[int64](e.base(), \"causes_\")" not in text
+    assert '\treturn keyedStates[int64](modelOf(e), "fitters_")' in text
+    assert "attributeItems[int64](modelOf(e), \"causes_\")" not in text
 
 
 def test_function_outputs_split_and_container():
@@ -379,9 +384,9 @@ def test_core_containers_are_read_nested():
         attrs = [{"name": "last_state", "container": container, "item_keys": ["a", "b"], "dtype": "F64", "rank": 1,
                   "shape": "[2]", "doc": "S."}]
         text = render(manifest([estimator(attributes=attrs)]))[ESTIMATORS]
-        assert 'func (e *T) LastState() (Output, error) { return attributeNested(e.base(), "last_state") }' in text, \
+        assert 'func (e *T) LastState() (Output, error) { return attributeNested(modelOf(e), "last_state") }' in text, \
             container
-        assert 'attributeVector[float64](e.base(), "last_state")' not in text, container
+        assert 'attributeVector[float64](modelOf(e), "last_state")' not in text, container
 
 
 def test_named_value_is_a_value_kept_as_given():
@@ -513,7 +518,7 @@ def test_a_named_parameter_the_body_never_reads_fails_generation():
         "func (e *Conf) Fit(xTrain map[string]Array, fitParamsArrays map[string]Array, opts ...CallOption) error {",
         "\tarrs_, keys_ := namedArrays(fitParamsArrays) // xTrain",
         '\tkeys_ = append(keys_, "xTrain")',
-        "\treturn e.base().callAdmit(m, arrs_, keys_, opts)",
+        "\treturn modelOf(e).callAdmit(m, arrs_, keys_, opts)",
         "}",
         "func pair(a, b Array) (Array, error) { return a, nil }",
         "func keep(Array, error) {}",
@@ -572,7 +577,7 @@ def test_label_sets_take_y_as_one_array_per_sample():
     text = render(manifest([est]))[ESTIMATORS]
     assert "func (e *T) Fit(y []Array, opts ...CallOption) (*T, error) {" in text
     assert "func (e *T) Transform(y []Array, opts ...CallOption) (Outputs, error) {" in text
-    assert text.count("e.base().callLabelSets(") == 2
+    assert text.count("modelOf(e).callLabelSets(") == 2
 
 
 def test_label_sets_read_from_the_plan():
@@ -586,7 +591,7 @@ def test_label_sets_read_from_the_plan():
     assert mp["label_sets"] and go_template.go_offer_reason(mp) is None and go_template.method_mixin(mp) is None
     text = render(manifest([estimator(methods=[method(inputs=xy, **ragged), ft])]))[ESTIMATORS]
     assert "func (e *T) FitTransform(y []Array, opts ...CallOption) (Outputs, error) {" in text
-    assert text.count("e.base().callLabelSets(") == 2
+    assert text.count("modelOf(e).callLabelSets(") == 2
     assert "FitTransform(x Array" not in text
 
 
@@ -632,7 +637,7 @@ def test_a_core_name_meeting_a_runtime_member_fails_generation():
             render(manifest([e]))
     digest = {"name": "digest_", "dtype": "text", "rank": 0, "shape": "scalar", "doc": "The hash."}
     text = render(manifest([estimator(attributes=[digest])]))[ESTIMATORS]
-    assert 'func (e *T) Digest() (string, error) { return attributeText(e.base(), "digest_") }' in text
+    assert 'func (e *T) Digest() (string, error) { return attributeText(modelOf(e), "digest_") }' in text
 
 
 def test_an_attribute_named_model_takes_the_suffix():
@@ -682,14 +687,14 @@ def test_text_bool_estimator_and_result_attributes_have_accessors():
              {"name": "cv_results_", "dtype": "F64", "rank": 0, "shape": "scalar", "doc": "R.", "result": True}]
     text = render(manifest([estimator(attributes=attrs)]))[ESTIMATORS]
     assert "NOT OFFERED" not in text
-    for want in ('func (e *T) Mode() (string, error) { return attributeText(e.base(), "mode_") }',
-                 'func (e *T) Spec() (JSON, error) { return attributeJSON(e.base(), "spec_") }',
-                 'func (e *T) Names() ([]string, error) { return attributeTexts(e.base(), "names_") }',
-                 'func (e *T) Converged() (bool, error) { return attributeBool(e.base(), "converged_") }',
-                 'func (e *T) Maybe() (*bool, error) { return attributeOptionalBool(e.base(), "maybe_") }',
-                 'func (e *T) Mask() ([]bool, error) { return attributeBoolVector(e.base(), "mask_") }',
-                 'func (e *T) Schedule() (Estimator, error) { return attributeEstimator(e.base(), "schedule") }',
-                 'func (e *T) CvResults() (Outputs, error) { return e.base().AttributeResult("cv_results_") }'):
+    for want in ('func (e *T) Mode() (string, error) { return attributeText(modelOf(e), "mode_") }',
+                 'func (e *T) Spec() (JSON, error) { return attributeJSON(modelOf(e), "spec_") }',
+                 'func (e *T) Names() ([]string, error) { return attributeTexts(modelOf(e), "names_") }',
+                 'func (e *T) Converged() (bool, error) { return attributeBool(modelOf(e), "converged_") }',
+                 'func (e *T) Maybe() (*bool, error) { return attributeOptionalBool(modelOf(e), "maybe_") }',
+                 'func (e *T) Mask() ([]bool, error) { return attributeBoolVector(modelOf(e), "mask_") }',
+                 'func (e *T) Schedule() (Estimator, error) { return attributeEstimator(modelOf(e), "schedule") }',
+                 'func (e *T) CvResults() (Outputs, error) { return modelOf(e).AttributeResult("cv_results_") }'):
         assert want in text, want
 
 
@@ -699,7 +704,7 @@ def test_a_list_of_byte_strings_is_read_item_by_item():
     tokens = [{"name": "tokens", "dtype": "U8", "rank": 1, "shape": "[n]", "doc": "Tokens.", "ragged_lengths": True}]
     text = render(manifest([estimator(attributes=tokens)]))[ESTIMATORS]
     assert "NOT OFFERED" not in text
-    assert 'func (e *T) Tokens() ([][]byte, error) { return attributeByteItems(e.base(), "tokens") }' in text
+    assert 'func (e *T) Tokens() ([][]byte, error) { return attributeByteItems(modelOf(e), "tokens") }' in text
 
 
 def test_a_method_answering_the_model_and_a_number_of_another_operation():
@@ -717,7 +722,7 @@ def test_a_method_answering_the_model_and_a_number_of_another_operation():
     text = render(manifest([estimator(methods=[method(), relu, linear, load, depth])]))[ESTIMATORS]
     assert "NOT OFFERED" not in text
     assert ("func (e *T) Relu(opts ...CallOption) (*T, error) {\n"
-            "\treturn selfOr(e, e.base().callSelf(tReluMethod, nil, nil, opts))\n}") in text
+            "\treturn selfOr(e, modelOf(e).callSelf(tReluMethod, nil, nil, opts))\n}") in text
     # audit go-api: its call asks for its warnings and keeps them as the model's (methodInfo.self); a number's does not
     assert 'var tReluMethod = &methodInfo{name: "relu", op: opTransform' in text
     assert re.search(r'var tReluMethod = &methodInfo\{[^\n]*, self: true\}', text)
@@ -739,11 +744,11 @@ def test_a_method_answering_the_model_and_a_number_of_another_operation():
     blocked = render(manifest([estimator("Block", methods=[method(), named])]))[ESTIMATORS]
     assert "NOT OFFERED" not in blocked
     assert ("func (e *Block) LoadStateDict(stateDict map[string]Array, opts ...CallOption) (*Block, error) {\n"
-            "\treturn selfOr(e, e.base().callSelf(blockLoadStateDictMethod, nil, nil, "
+            "\treturn selfOr(e, modelOf(e).callSelf(blockLoadStateDictMethod, nil, nil, "
             "namedKeywordArrays(stateDict, opts)))\n}") in blocked
     assert go_template.unused_parameters(blocked) == []
     assert ("func (e *T) GetDepth(opts ...CallOption) (int64, error) {\n"
-            "\treturn scalarAs[int64](e.base().callDynamic(tGetDepthMethod, nil, nil, opts))\n}") in text
+            "\treturn scalarAs[int64](modelOf(e).callDynamic(tGetDepthMethod, nil, nil, opts))\n}") in text
     assert go_template.unused_parameters(text) == []
 
 
@@ -753,9 +758,9 @@ def test_a_method_whose_python_answer_is_an_attribute_returns_it():
                    python_answer={"form": "attribute", "values": "state"})
     text = render(manifest([estimator("Session", methods=[close], attributes=[state], role="spec")]))[ESTIMATORS]
     assert ("func (e *Session) Close(opts ...CallOption) (Estimator, error) {\n"
-            "\tif err := e.base().callSelf(sessionCloseMethod, nil, nil, opts); err != nil {\n"
+            "\tif err := modelOf(e).callSelf(sessionCloseMethod, nil, nil, opts); err != nil {\n"
             "\t\tvar zero Estimator\n\t\treturn zero, err\n\t}\n"
-            '\treturn attributeEstimator(e.base(), "state")\n}') in text
+            '\treturn attributeEstimator(modelOf(e), "state")\n}') in text
 
 
 def test_an_admit_methods_positional_keywords_are_no_args_fields():
