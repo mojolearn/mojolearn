@@ -1437,8 +1437,10 @@ def _member_column_matches(word):
 
 
 def _case_text(text):
-    """mc_text: every "{case_dir}" replaced."""
-    return text.replace("{case_dir}", CASE_DIR) if isinstance(text, str) else text
+    """mc_text: every "{case_dir}" replaced; a repository path ("src/...", "build/...") under the repository root, as
+    the function cases read it (`repository_text`): the C runner runs at the root, pytest in python_capi (w2-python:
+    "BpeTokenizer rank file does not exist: .../python_capi/src/checks/oracle_fixtures/tokenizer_lm1/ranks.tsv")."""
+    return repository_text(text.replace("{case_dir}", CASE_DIR)) if isinstance(text, str) else text
 
 
 def _number(x):
@@ -1508,8 +1510,10 @@ class _Field:
 
     @property
     def joined(self):
-        """mc_joined_text: every TEXT value, NULs read as newlines (contains / not_contains search them all)."""
-        return None if self.texts is None else "\n".join(self.texts).replace("\0", "\n")
+        """mc_joined_text: every TEXT value, NULs read as newlines (contains / not_contains search them all). Each value
+        ends with its newline, as each C value ends with its NUL (w2-python: "the text lacks 'x0\\nx1\\nx2\\n'" of
+        get_feature_names_out and the classes' texts, the last value had no newline)."""
+        return None if self.texts is None else "".join(t + "\n" for t in self.texts).replace("\0", "\n")
 
     def word(self, i):
         """mc_word: element i as an exact int64 (a handle, a tensor id, a count: never through a double when it is
@@ -2855,7 +2859,19 @@ def _expect_text(f, want):
             return f.json == json.loads(want)
         except ValueError:
             return False
-    return bool(f.texts) and f.texts[0] == want
+    if f.texts and f.texts[0] == want:
+        return True
+    # w2-python (HFConfig.get's value, csmoke_b.p3lm3_hfconfig_from_text): a JSON output the adapter decoded to ONE
+    # plain value is that value: the number 32 for the text "32", the str x for the JSON text "x" (quoted); was "(no
+    # text)" / x against "x"
+    try:
+        decoded = json.loads(want)
+    except ValueError:
+        return False
+    if isinstance(decoded, str):
+        return bool(f.texts) and f.texts[0] == decoded
+    return (isinstance(decoded, (int, float)) and not isinstance(decoded, bool) and f.texts is None
+            and isinstance(f.obj, (int, float, np.integer, np.floating)) and f.obj == decoded)
 
 
 MEMBER_CASES = list(C.MEMBER_CASES)
