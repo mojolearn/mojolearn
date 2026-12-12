@@ -91,6 +91,8 @@ from core.member_abi import (
 from core.member_families import MEMBER_FAMILY_LOGISTIC
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_view, member_fold_store_ready
+from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
+from core.member_device_io import member_is_handoff, member_x_word
 from core.member_class_weight import MEMBER_CW_HEAD, MEMBER_CW_NONE, member_cw_mode, member_cw_rows, member_cw_given_f64
 from glm.qn_regressor_member import qn_regressor_member, qn_regressor_member_owns
 from core.native_descriptor_abi import NativeDescriptorError
@@ -607,6 +609,8 @@ def _logistic_member(operation: Int, address: Int) raises -> Int:
         var fold = 0
         if call[].route.device == DEVICE_GPU and member_fold_store_ready(call):
             fold = MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
+            # THE DEVICE HAND-OFF (lane w29-device-io): the same entries read a hand-off X (`_handoff_op`)
+            fold |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT
         return (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_DECISION
             | MEMBER_CAN_SCORE | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_SAMPLE_WEIGHT
             | MEMBER_CAN_COEF | MEMBER_CAN_CLASSIFIER | MEMBER_CAN_TEST_ROWS | MEMBER_GIL_FREE | fold)
@@ -636,11 +640,37 @@ def _logistic_member(operation: Int, address: Int) raises -> Int:
     if _resident(call):
         _op(slot, call, operation)
         return 0
+    if member_is_handoff(call[].x):
+        _handoff_op(slot, call, operation)
+        return 0
     if call[].row_index.rows > 0 and call[].column_index.rows == 0 and call[].route.device == DEVICE_GPU:
         _fold_op(slot, call, operation)
         return 0
     _op(slot, call, operation)
     return 0
+
+
+def _handoff_op(slot: _SlotP, call: _CallP, operation: Int) raises:
+    """THE DEVICE HAND-OFF (lane w29-device-io; core/member_abi.mojo): FIT / PREDICT / DECISION / PREDICT_PROBA /
+    SCORE of a hand-off X, read by every QN entry of the device image as THE FOLD X WORD (the routes `_fold_op` reads
+    a fold slot on), which also tests its words on the device (MEMBER_CAN_TEST_ROWS: its status word). The rows never
+    visit the host. The caller's view is restored before this returns or raises."""
+    if operation != MEMBER_OP_FIT and operation != MEMBER_OP_PREDICT and operation != MEMBER_OP_DECISION and (
+            operation != MEMBER_OP_PREDICT_PROBA and operation != MEMBER_OP_SCORE):
+        member_unsupported(_ESTIMATOR, operation)
+    var x = call[].x
+    if (call[].row_index.rows > 0 or call[].column_index.rows > 0 or x.dtype != MEMBER_F32 or x.stride != x.cols
+            or x.offset != 0 or call[].route.device != DEVICE_GPU):
+        raise Error("TypeError: a LogisticRegression member reads a whole float32 hand-off X on a GPU route")
+    var failure = String("")
+    try:
+        call[].x = MemberMatrix(member_x_word(x), x.rows, x.cols)
+        _op(slot, call, operation)
+    except error:
+        failure = String(error)
+    call[].x = x
+    if failure.byte_length() > 0:
+        raise Error(failure)
 
 
 def _op(slot: _SlotP, call: _CallP, operation: Int) raises:
