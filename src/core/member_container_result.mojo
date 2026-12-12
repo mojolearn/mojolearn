@@ -41,7 +41,7 @@ from core.member_schema_types import SCHEMA_CONTAINER_LABELS_DICT  # lane core-a
 from core.result_keys import answer_text_key, answer_int_key, answer_float_key  # lane core-asks (item 3)
 from core.member_schema_run import (
     schema_attribute_read, schema_attribute_copy, schema_attribute_item, schema_attribute_items, schema_attribute_rank,
-    SchemaAttributeRead,
+    SchemaAttributeRead, schema_attribute_item_rank,
 )
 from core.member_schema_run import schema_attribute_given_text  # lane core10 (mechanism 9)
 from core.result_store import ResultArray, ResultNesting, RESULT_SHARED_TABLE
@@ -156,7 +156,7 @@ def member_container_result(plan: MemberPlan, record: MemberSchemaRecord, state:
     if a.container == SCHEMA_CONTAINER_NAMED:
         # lane thin4-core (D1 e): a LIST read's items as one mapping, read item by item (no whole read)
         for j in range(len(a.item_keys)):  # small-loop(the mapping's keys: a handful)
-            out.append(_list_item_bytes(plan, record, state, e, which, j, a.item_keys[j].copy()))
+            out.append(_list_item_bytes(plan, record, state, e, which, j, a.item_keys[j].copy(), True))
         return out^
     var given = schema_attribute_given_text(record, e, which)
     if given.byte_length() > 0:
@@ -526,13 +526,18 @@ def member_result_container(mut result: List[ResultArray], name: String, form: I
 
 
 def _list_item_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator, which: Int,
-                     item: Int, var name: String) raises -> ResultArray:
-    """Item `item` of a list attribute as a rank-1 field of its stored dtype (one copy)."""
+                     item: Int, var name: String, keep_rows: Bool = False) raises -> ResultArray:
+    """Item `item` of a list attribute as a rank-1 field of its stored dtype (one copy). `keep_rows` (a NAMED
+    container's item, lane w22-core): an item of more than one row keeps its rows x cols (the list item rule,
+    core/member_schema_run.mojo `schema_attribute_item_rank`): MCMC.last_state['z'] is (num_chains, n_params) as
+    numpy's, was flattened to (6,); a one-row item (step_size, 1 x chains) stays a vector. The CSR parts stay vectors."""
     var attr = schema_attribute_item(plan, record, state, e, which, item)
     var count = attr.rows * max(attr.cols, 1)
     var bytes = List[UInt8](length=max(attr.bytes(), 8), fill=UInt8(0))
     if count > 0:
         schema_attribute_copy(attr, Int(bytes.unsafe_ptr()), len(bytes))
+    if keep_rows and schema_attribute_item_rank(attr) == 2 and not attr.text:
+        return ResultArray(name^, attr.dtype, 2, attr.rows, attr.cols, bytes^)
     return ResultArray(name^, attr.dtype, 1, count, 0, bytes^)
 
 
