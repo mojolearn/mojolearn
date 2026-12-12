@@ -387,6 +387,7 @@ from core.member_present_entry import PRESENT_CALL_DST, PRESENT_CALL_NONE, PRESE
 from core.member_present_entry import member_present_width_after_fit  # lane fix-csmoke: `_fit_output_result`
 from core.member_host_door import member_host_pending_fit_refuse  # lane fix-csmoke: `_fit_output_result`
 from core.member_host_door import member_host_pending_refuse  # w2-core-b: the sizing entry's pending refusal
+from core.member_host_door import member_host_unfitted_first  # lane w14-core item 4: the fitted check first
 from core.member_abi import member_dtype_bytes  # lane fix-csmoke: `_fit_output_result`'s held dst
 from core.member_abi import MEMBER_FIT_OUTPUT_HELD  # fix-csmoke audit: `_fit_output_after_fit`, one fit
 from core.result_store import result_zero_width  # lane fix-csmoke: a zero-width fit output's field
@@ -3507,6 +3508,17 @@ def _member_call_form(family: Int, state: Int, op: Int, flags: Int, x: Int, rows
         return _arguments("mojolearn_member_call_form: a PARTIAL_FIT writes no output to size")
     var fields = flags & ~CAPI_CALL_NOTICES & ~CAPI_CALL_CHECK_DST & ~CAPI_CALL_KEEP_FORM
     var query = fields & CAPI_QUERY_MASK
+    if not x_given and not y_in and n_keywords == 0 and op != MEMBER_OP_FIT:
+        # lane w14-core item 4: a call that carries NOTHING is asked for the state's fitted check first, in scikit-learn's
+        # order (core/member_host_door.mojo `member_host_unfitted_first`): an adapter that cannot read the caller's X
+        # asks this once and raises the core's NotFittedError, never a second call of its own. Three compares for every
+        # call given an input; a forwarded state's own library answers its form (its member's order)
+        try:
+            var asked = _entry(family, state)
+            if not column_forward_owned(asked[].library):
+                member_host_unfitted_first(asked[].record, op, query - 1)
+        except error:
+            return _refused(String(error))
     var ask_op = op
     var ask_flags = fields
     if (x != 0 and y == 0 and n_keywords == 0 and query == 0 and op != MEMBER_OP_FIT

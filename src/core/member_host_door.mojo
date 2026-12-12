@@ -901,8 +901,14 @@ def _forget_mark(record: MemberSchemaRecord, mut kept: MemberFitKept):
     and keeps scikit-learn's NotFittedError as its call refusal); the member's FIT returning unmarks it. Once per refit
     of such a class only (the NotFittedError text built here, never on another fit)."""
     kept.cleared = True
-    kept.cleared_text = ("NotFittedError: This " + record.name + " instance is not fitted yet. Call 'fit' with "
-        + "appropriate arguments before using this estimator.")
+    kept.cleared_text = _not_fitted_words(record.name)
+
+
+def _not_fitted_words(name: String) -> String:
+    """scikit-learn's NotFittedError words for class `name` (one text for the forgotten refit and the call that carries
+    nothing on an unfitted state). Built on the refusal path only."""
+    return ("NotFittedError: This " + name + " instance is not fitted yet. Call 'fit' with appropriate arguments "
+        + "before using this estimator.")
 
 
 def _no_fit(e: SchemaEstimator) -> Bool:
@@ -1013,6 +1019,20 @@ def member_host_pending_refuse(record: MemberSchemaRecord, operation: Int, query
     predict_proba" from the sizing, never the method's available_when words the call gives. One length test for a
     state with no pending method."""
     _pending_refuse(record, operation, query)
+
+
+def member_host_unfitted_first(record: MemberSchemaRecord, operation: Int, query: Int) raises:
+    """THE FITTED CHECK FIRST (lane w14-core item 4): a non-fit call of a method that reads X, asked with NOTHING (no X,
+    no y, no keyword) on a state of a class with a fit that holds none, is scikit-learn's NotFittedError
+    (`check_is_fitted` runs before the input is read), so an adapter that cannot read the caller's X asks the call's
+    form once with nothing and raises these words, never a second call of its own (was python_capi `_apply`'s second
+    `_apply`). Asked by mojolearn_member_call_form only for a call that carries nothing; a few compares, refusal path
+    and nothing-given asks only. A state with no fit (a splitter, a copula) and an X-less method (sample, a forecast)
+    are their members' to answer."""
+    if (record.fitted or not record.named() or len(record.fit_inputs) == 0 or operation == MEMBER_OP_FIT
+            or operation == MEMBER_OP_PARTIAL_FIT or record.no_x(operation, query)):
+        return
+    raise Error(_not_fitted_words(record.name))
 
 
 def member_host_fit_checks(record: MemberSchemaRecord, operation: Int) raises:
