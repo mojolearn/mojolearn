@@ -95,7 +95,19 @@ type functionCase struct {
 	// replaces, activity_begin / _end start and read one record): its case is called once, never compared twice
 	once  bool
 	cases []functionInlineCase
+	// verify: the record's verify values when they make no state and take no array (the core verify lane's succeeding
+	// call: cheby1 / cheby2, mc_barrier / mc_american), the values a stated refusal is replayed with when no case
+	// succeeds (cpp/tests/conformance.cpp's rule); nil: none
+	verify *functionInlineCase
 }
+
+// refusalsLeftOK: the functions whose stated refusal no values reach (no succeeding case, no verify values without a
+// made state, no refused case in the same words), as cpp/tests/conformance.cpp kRefusalsLeftOk: tokenizer_for and
+// diffusion_pseudotime (their verify values make an estimator state), read_pairs, verify_compare, verify_challenge and
+// exporters.onnx.write (they read or write files), single_cell_plan (no case). Any other LEFT one fails the run.
+var refusalsLeftOK = map[string]bool{"lm_corpus.tokenizer_for": true, "manifold.diffusion_pseudotime": true,
+	"adapters.medimage.read_pairs": true, "verify_compare": true, "verify_challenge": true,
+	"adapters.single_cell.single_cell_plan": true, "exporters.onnx.write": true}
 
 // functionInlineCase is one lane case of a function, inline in capi/tests/conformance.cases (lane P3-W1B):
 // its named values, its arrays as data, its expected outputs and its refusal ("": the call succeeds).
@@ -810,6 +822,22 @@ func TestFunctionConformance(t *testing.T) {
 					break
 				}
 			}
+			// with no succeeding case, the values of a refused case of this column refused in the stated refusal's very
+			// words (its values reach that check: forecast_arima's estimator, require_vocabulary's tokenizer,
+			// verify_install_reference's produced), else the record's verify values (cheby1 / cheby2, mc_barrier /
+			// mc_american), so the stated refusal is compared, not failed on a missing argument (cpp/tests/
+			// conformance.cpp's rule)
+			if good == nil && fc.refusal != nil {
+				for i := range fc.cases {
+					if fc.cases[i].refusal == fc.refusal.text && mcColumnMatches(fc.cases[i].column, col) == 1 {
+						good = &fc.cases[i]
+						break
+					}
+				}
+			}
+			if good == nil {
+				good = fc.verify
+			}
 			if good == nil {
 				for _, ic := range fc.cases {
 					if strings.Contains(ic.refusal, "has no kernel on this library's column") {
@@ -851,6 +879,27 @@ func TestFunctionConformance(t *testing.T) {
 				}
 				bad = append(bad, With(fc.refusal.param, fc.refusal.value))
 				_, err := fc.fn.call(arrays, bad)
+				if good == nil && err != nil {
+					// no values reach the function's other arguments, so one that requires some is refused for them
+					// first (the core's order: keys, then missing, then each param), and a function this column does
+					// not run answers its column refusal first: that stated refusal is LEFT with the core's words, and
+					// fails unless the function is listed (refusalsLeftOK; cpp/tests/conformance.cpp's rule)
+					got := err.Error()
+					if e, ok := err.(*Error); ok {
+						got = e.Text
+					}
+					missing := strings.Contains(got, "() missing ") && strings.Contains(got, " required ")
+					otherColumn := strings.Contains(got, "has no kernel on this library's column")
+					if (missing || otherColumn) && got != fc.refusal.text {
+						fmt.Printf("LEFT: %s: its stated refusal needs values no succeeding case gives (%s)\n", fc.path,
+							got)
+						if !otherColumn && !refusalsLeftOK[fc.path] {
+							t.Errorf("%s: its stated refusal was LEFT, and it is not one of the functions stated to "+
+								"have no values that reach it (refusalsLeftOK)", fc.path)
+						}
+						return
+					}
+				}
 				expectRefusal(t, err, fc.refusal.text)
 			}
 		})

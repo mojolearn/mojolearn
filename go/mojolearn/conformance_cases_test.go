@@ -1064,6 +1064,14 @@ func loadFunctionCases(xs []caseNode) {
 			fmt.Printf("LEFT: %s: %v\n", path, err)
 		}
 		fc.refusal = refusal
+		if v := c.field("verify"); v.kind == 'o' && v.field("makes").null() && len(v.field("arrays").items) == 0 &&
+			len(v.field("values").items) > 0 {
+			// the core verify lane's succeeding call (no state made, no array): the values a stated refusal is
+			// replayed with when no case succeeds (cpp/tests/conformance.cpp's rule); values of no Go form leave none
+			if inline, err := caseInline(v); err == nil {
+				fc.verify = &inline
+			}
+		}
 		for n, ic := range c.field("cases").items {
 			inline, err := caseInline(ic)
 			if err != nil {
