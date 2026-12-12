@@ -92,11 +92,16 @@ def test_ranking_needs_the_rank_side_file():
     races = bb.plan_races("nvidia", ["identical"], ["trees"], ["gbdt-rank-yetirank"])
     assert bb.race_data_keys(races[0]) == ["istella", "istella-rank"]
     assert bb.R2_KEYS["istella-rank"] == "gbm-bench/istella/istella_rank.npz"
-    pins = open(os.path.join(os.path.dirname(HERE), "bench", "results", "dataset_store",
-                             "manifest.tsv")).read()
-    assert "gbm-bench/istella/istella_rank.npz\t" in pins
     races = bb.plan_races("nvidia", ["identical"], ["trees"], ["gbdt-multiclass"])
     assert all(bb.race_data_keys(r) == [r["dataset"]] for r in races)
+    manifest = os.path.join(os.path.dirname(HERE), "bench", "results", "dataset_store", "manifest.tsv")
+    if not os.path.isfile(manifest):
+        # a sparse checkout without bench/results (the integration worktree): the committed pin list is not there,
+        # so only the pin goes unchecked here (everything above still is); full checkouts check it
+        pytest.skip("bench/results/dataset_store/manifest.tsv is not in this checkout (sparse); the rank side file's "
+                    "pin cannot be checked here")
+    with open(manifest) as fh:
+        assert "gbm-bench/istella/istella_rank.npz\t" in fh.read()
 
 
 def test_dry_run_lists_task_races_and_rank_data(capsys):
