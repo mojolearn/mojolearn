@@ -166,6 +166,8 @@ from core.member_abi import (
 )
 from core.member_families import MEMBER_FAMILY_XLINEAR
 from core.device_route import DEVICE_GPU
+from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
+from core.member_device_io import member_is_handoff, member_handoff_enter
 from core.member_fold_x import (
     MemberFoldX, member_fold_x_open, member_fold_x_close,
     member_fold_take_into, member_fold_store_ready, member_fold_store,
@@ -2362,6 +2364,8 @@ def _xlinear_member(operation: Int, address: Int) raises -> Int:
         # THE FOLD X WORD; `_fold_op`.
         if _route_slot_x(call):
             bits |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
+            # THE DEVICE HAND-OFF (lane w29-device-io): the same fits and queries read a hand-off X (below)
+            bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT
         return bits
     if operation == MEMBER_OP_NEW:
         if not call[].params or call[].param_count < 1:
@@ -2436,6 +2440,14 @@ def _xlinear_member(operation: Int, address: Int) raises -> Int:
             call[].out_dtype = MEMBER_DTYPE_UNSAID  # the kind decides (codes or values)
         return 0
     var slot = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
+    if member_is_handoff(call[].x) and operation != MEMBER_OP_EXPORT and operation != MEMBER_OP_IMPORT:
+        # THE DEVICE HAND-OFF (lane w29-device-io): the slot's fold word, read by the entries `_fold_op` feeds
+        var saved = member_handoff_enter(call, _name(slot))
+        try:
+            _op(slot, call, operation)
+        finally:
+            call[].x = saved
+        return 0
     # MEMBER_X_FOLD_GIVEN (lane typed-core-L1 wave 4f): the caller's resident
     # DeviceRows fold is the kind's own door route (`_cls_fit`), not this one;
     # the flag is read only when a row index is given.
