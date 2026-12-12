@@ -321,6 +321,16 @@ def _dense(view: MemberMatrix, dtype: Int, what: String, estimator: String) rais
         raise Error("TypeError: an " + estimator + " member reads " + what + " as a dense host " + kind + " view")
 
 
+def _f32_words(view: MemberMatrix) -> List[Float32]:
+    """A dense float32 view's values copied into an owned list (one copy, no zero fill first): the one body of every
+    float32 block import (parameters, curve, history, a saved checkpoint's moments / order; lane w3-audit fold)."""
+    var count = view.rows * view.cols
+    var words = List[Float32](unsafe_uninit_length=count)
+    if count > 0:
+        unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=view.data), count=count)
+    return words^
+
+
 def _model_entry(route: DeviceRoute) -> XseqNeuralEntry:
     return XseqNeuralEntry(route.entry.call, route.entry.word)
 
@@ -798,9 +808,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
         # an empty curve (a state holding none) exports 1 x 0: its SAVE walk carries it so (lane SFIX-RESTORE)
         if count > 0 or block == _BLOCK_PARAMS:
             _dense(call[].x, MEMBER_F32, "a fitted block", estimator)
-        var words = List[Float32](length=count, fill=0.0)
-        if count > 0:
-            unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
+        var words = _f32_words(call[].x)
         slot[].fitted = False
         if block == _BLOCK_PARAMS:
             slot[].token = 0
@@ -812,10 +820,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
         # `loss_curve_` saved with the state (lane P3 M-MLPSEQ): a loaded state continues partial_fit with its
         # counters check against this history (import it after the parameter block, which clears it)
         _dense(call[].x, MEMBER_F32, "the loss history block", estimator)
-        var count = call[].x.rows * call[].x.cols
-        var words = List[Float32](length=count, fill=0.0)
-        unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
-        slot[].history = words^
+        slot[].history = _f32_words(call[].x)
     elif block == MEMBER_BLOCK_SCALARS or block == _BLOCK_SIZES:
         _dense(call[].x, MEMBER_F64, "a fitted block", estimator)
         var count = call[].x.rows * call[].x.cols
@@ -835,16 +840,12 @@ def _import(slot: _SlotP, call: _CallP) raises:
         # copied into the slot, so a loaded state resumes partial_fit from it; its progress block came first
         if not slot[].checkpoint:
             raise Error("member ABI: an MLP checkpoint's moments / order are imported after its progress block")
-        var count = call[].x.rows * call[].x.cols
-        if count > 0:
+        if call[].x.rows * call[].x.cols > 0:
             _dense(call[].x, MEMBER_F32, "a checkpoint block", estimator)
-        var words = List[Float32](length=count, fill=0.0)
-        if count > 0:
-            unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
         if block == _BLOCK_MOMENTS:
-            slot[].moments = words^
+            slot[].moments = _f32_words(call[].x)
         else:
-            slot[].order = words^
+            slot[].order = _f32_words(call[].x)
     elif block == _BLOCK_MOMENTS or block == _BLOCK_ORDER:
         # LENT, not copied (MEMBER_FIT_CHECKPOINT): the previous moments or
         # shuffle order, read in place by the next PARTIAL_FIT only (the
