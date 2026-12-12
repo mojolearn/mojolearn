@@ -239,7 +239,7 @@ run_unit() {
             # w9-test-tiers): one group program per unit of tools/ops/capi_units.json, never a count from the cores (the
             # NC_TS_GROUPS count, from 2026-12-10, moved every member on a box of another size: removed); the units'
             # groups compile side by side, one compiler thread each, as many as the memory admits
-            # ONE BUILD JOB AT A TIME ON THE BOX (lane cicd-eval; `mojo build` segfaulted beside other builds,
+            # ONE BUILD JOB AT A TIME ON THE BOX (lane cicd-eval; the compiler segfaulted beside other builds,
             # 2026-12-10): this unit is a `lock` unit, started only while this job holds $BASE/build.lock (the
             # scheduler took it with the unit's memory; a wait past BUILD_LOCK_WAIT ends the row rc 75 naming the
             # holder). It no longer waits in `flock` here: it did so holding its ledger entry, which deadlocked cpc1
