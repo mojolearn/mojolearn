@@ -97,6 +97,18 @@ func (n caseNode) number() float64 {
 	return 0
 }
 
+// isNumber: an int, a float, or a number written as the text inf / -inf / nan (what number reads as one)
+func (n caseNode) isNumber() bool {
+	if n.kind == 'i' || n.kind == 'd' {
+		return true
+	}
+	if n.kind != 's' {
+		return false
+	}
+	f, err := strconv.ParseFloat(strings.TrimSpace(n.s), 64)
+	return err == nil && (math.IsInf(f, 0) || math.IsNaN(f))
+}
+
 // truthy is Python's truth of the value (e.get(key) in an `if`).
 func (n caseNode) truthy() bool {
 	switch n.kind {
@@ -753,7 +765,7 @@ func caseValue(kind string, v caseNode, cols int) (Value, error) {
 					return Value{}, fmt.Errorf("an array value that is no matrix of numbers (rank above 2, ragged rows)")
 				}
 				for _, x := range row.items {
-					if x.kind != 'i' && x.kind != 'd' {
+					if !x.isNumber() {
 						return Value{}, fmt.Errorf("an array value that is no matrix of numbers (rank above 2, " +
 							"ragged rows)")
 					}
@@ -766,7 +778,12 @@ func caseValue(kind string, v caseNode, cols int) (Value, error) {
 			return MatrixValue(&Matrix[float64]{Rows: len(v.items), Cols: cols, Data: flat}), nil
 		}
 		if cols != 0 {
-			return Value{}, fmt.Errorf("a flat array value with %d columns stated", cols)
+			// a flat value with its columns stated (SVGP's inducing_points [] with cols 3: a 0 x 3 matrix, as the C
+			// runner's case_construct reads rows = count / cols)
+			if len(v.items)%cols != 0 {
+				return Value{}, fmt.Errorf("a flat array value of %d elements with %d columns stated", len(v.items), cols)
+			}
+			return MatrixValue(&Matrix[float64]{Rows: len(v.items) / cols, Cols: cols, Data: floatsOfNode(v)}), nil
 		}
 		return VectorValue(floatsOfNode(v)), nil
 	}
