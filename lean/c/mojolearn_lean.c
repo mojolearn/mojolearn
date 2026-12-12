@@ -2502,17 +2502,19 @@ static lean_object *ml_result_output(ml_nest *t, int64_t result, const char *nam
     int exact = ml_result_has(result, name), nested = ml_result_has(result, "@nesting");
     /* (a cut or listed output is always listed in "@nesting": without it, the field or none, as before) */
     if (!nested && exact) return ml_result_field(result, name);
-    if (nested) {
-        if (t->names == NULL && ml_nest_open(t, result, nested) != 0) return NULL;
-        if (ml_nest_has(t, name)) return ml_nest_node(t, name);
+    if (!exact) {
+        /* a sparse output the RESULT keeps only as its dotted parts "<name>.indptr" ... (no field of its own name):
+         * the sparse array, as a CSR RESULT is read (was none: "graph.indptr: 0 elements"); one name lookup, only for
+         * an output with no field of its own */
+        char parts[ML_NAME_CAP];
+        if (snprintf(parts, sizeof parts, "%s.indptr", name) < (int)sizeof parts && ml_result_has(result, parts))
+            return ml_result_csr(result, name);
     }
-    /* a sparse output the RESULT keeps only as its dotted parts "<name>.indptr" ... (no field of its own name, not
-     * listed): the sparse array, as a CSR RESULT is read (was none: "graph.indptr: 0 elements"); one name lookup, only
-     * for an output found under neither form */
-    char parts[ML_NAME_CAP];
-    if (snprintf(parts, sizeof parts, "%s.indptr", name) < (int)sizeof parts && ml_result_has(result, parts))
-        return ml_result_csr(result, name);
-    return ml_v_none();
+    if (t->names == NULL && ml_nest_open(t, result, nested) != 0) return NULL;
+    /* the nested value under the name: an output the core cut or listed ("@nesting"), or a mapping output the RESULT
+     * keeps only as dotted fields "<name>.<key>" (npde's npde_tests: the grammar's mapping; was none, "no output
+     * npde_tests.n") */
+    return ml_nest_has(t, name) ? ml_nest_node(t, name) : ml_v_none();
 }
 
 /* adapters4 (genfix4 G4-1): a FIELDS-BY-KEY output (read_h5ad's elements): every RESULT field none of the function's
