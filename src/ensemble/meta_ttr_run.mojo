@@ -34,6 +34,7 @@ from core.member_convert import member_convert
 from core.member_notices import member_notices_take
 from core.member_notices import member_notice_add, MEMBER_NOTICE_TTR_INVERSE  # lane w28-compose: check_inverse
 from core.seam_metrics import seam_score_r2, seam_score_r2_weighted
+from ensemble.meta_pipeline_run import meta_through_block  # ONE BODY: a member's output as a float32 block
 
 comptime TTR_TRANSFORMER = 0
 comptime TTR_CHECK_INVERSE = 1
@@ -106,16 +107,7 @@ def _through(plan: MemberPlan, state: Int, operation: Int, x: Int, n: Int, d: In
     var dtype = asked.out_dtype if asked.out_dtype != MEMBER_DTYPE_UNSAID else MEMBER_F32
     var t = member_call_staged(plan, state)
     t.x = MemberMatrix(x, n, d)
-    block = List[Float32](length=max(n * k, 1), fill=Float32(0.0))
-    if dtype == MEMBER_F32:
-        t.dst = MemberMatrix(Int(block.unsafe_ptr()), n, k, MEMBER_F32)
-        _ = member_call(plan.member, operation, t)
-        return k
-    var wide = List[Int64](length=max(n * k, 1), fill=Int64(0))
-    t.dst = MemberMatrix(Int(wide.unsafe_ptr()), n, k, dtype)
-    _ = member_call(plan.member, operation, t)
-    member_convert(Int(wide.unsafe_ptr()), dtype, k, Int(block.unsafe_ptr()), MEMBER_F32, n, k, False)
-    _ = len(wide)
+    meta_through_block(plan, t, operation, n, k, dtype, block)  # the Pipeline's one body
     return k
 
 

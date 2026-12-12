@@ -311,6 +311,24 @@ def _take_notices(plan: MemberPlan, state: Int, u: Int, mut out: PipeFit):
         pass
 
 
+def meta_through_block(plan: MemberPlan, mut t: MemberCall, operation: Int, n: Int, k: Int, dtype: Int,
+                       mut block: List[Float32]) raises:
+    """The staged call `t` (its x set) of a fitted member's `operation` (TRANSFORM / INVERSE_TRANSFORM) written as a
+    new float32 block of n x k: a float32 output into the block itself; another dtype in its own type, rounded once
+    (`member_convert`), as the next estimator's C admission rounds it. ONE BODY: the Pipeline's host blocks
+    (`_through`) and TransformedTargetRegressor's targets (ensemble/meta_ttr_run.mojo `_through`)."""
+    block = List[Float32](length=max(n * k, 1), fill=Float32(0.0))
+    if dtype == MEMBER_F32:
+        t.dst = MemberMatrix(Int(block.unsafe_ptr()), n, k, MEMBER_F32)
+        _ = member_call(plan.member, operation, t)
+        return
+    var wide = List[Int64](length=max(n * k, 1), fill=Int64(0))  # 8 bytes per element: any member dtype fits
+    t.dst = MemberMatrix(Int(wide.unsafe_ptr()), n, k, dtype)
+    _ = member_call(plan.member, operation, t)
+    member_convert(Int(wide.unsafe_ptr()), dtype, k, Int(block.unsafe_ptr()), MEMBER_F32, n, k, False)
+    _ = len(wide)  # written by the member and read by the rounding above
+
+
 def _through(plan: MemberPlan, state: Int, mask: Int, operation: Int, x: MemberMatrix, device_out: Bool,
              mut blocks: List[List[Float32]], mut slots: List[MemberHandoff]) raises -> MemberMatrix:
     """`x` (a host float32 block, or a hand-off slot the step reads on the device) through the fitted step's
@@ -337,16 +355,8 @@ def _through(plan: MemberPlan, state: Int, mask: Int, operation: Int, x: MemberM
         _ = member_call(plan.member, operation, t)
         _ = len(back)  # read by the call above
         return slots[len(slots) - 1].view()
-    var block = List[Float32](length=max(n * k, 1), fill=Float32(0.0))
-    if dtype == MEMBER_F32:
-        t.dst = MemberMatrix(Int(block.unsafe_ptr()), n, k, MEMBER_F32)
-        _ = member_call(plan.member, operation, t)
-    else:
-        var wide = List[Int64](length=max(n * k, 1), fill=Int64(0))  # 8 bytes per element: any member dtype fits
-        t.dst = MemberMatrix(Int(wide.unsafe_ptr()), n, k, dtype)
-        _ = member_call(plan.member, operation, t)
-        member_convert(Int(wide.unsafe_ptr()), dtype, k, Int(block.unsafe_ptr()), MEMBER_F32, n, k, False)
-        _ = len(wide)  # written by the step and read by the rounding above
+    var block = List[Float32]()
+    meta_through_block(plan, t, operation, n, k, dtype, block)
     _ = len(back)  # read by the call above
     var view = MemberMatrix(Int(block.unsafe_ptr()), n, k)
     blocks.append(block^)  # the List's words do not move with it
