@@ -1,0 +1,171 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+# tools/ops/adapter_forms.sh -- THE LIGHT ADAPTER TIER (lane w18-stub, 2026-12-12). Andrew: "do we have super light tests
+# on the adapters... not end to end just within the adapter down to c level?" Every adapter test before this one needed
+# the real built core library (a 25 to 45 minute build on a rented box). This script needs no Mojo toolchain and no core:
+#
+#   1. builds the STUB core library (src/capi/tests/stub/mojolearn_stub.c, plain C, about a second with cc) as
+#      libmojolearn_core in a directory of its own, its exports completed from the header at build time
+#      (tools/ops/gen_capi_stub.py), beside two empty stand-ins for the Mojo runtime libraries the loaders look for;
+#   2. runs each adapter's FORMS test over it, all adapters at once, one line per adapter:
+#        python  python_capi/tests/test_stub_forms.py (pytest; MOJOLEARN_STUB_FORMS=1)
+#        go      go/mojolearn/stub_forms_test.go (go test -tags mojolearn_stub_forms -run TestStubForms)
+#        rust    rust/mojolearn/tests/stub_forms.rs (RUSTFLAGS=--cfg mojolearn_stub_forms cargo test --test stub_forms)
+#        cpp     cpp/tests/stub_forms.cpp (c++ against the header-only adapter)
+#        julia   julia/Mojolearn.jl/test/stub_forms.jl
+#        r       r/mojolearn/tests/stub_forms.R (the package installed against the stub into a library of this run)
+#        matlab  matlab/mojolearn/tests/run_stub_forms.m (GNU Octave; MATLAB where `matlab` is on the PATH)
+#        lean    lean/StubForms.lean (lake build Mojolearn:shared, then lean --run with that library loaded)
+#        mojo    src/mojo_api/tests/stub_forms.mojo (needs `mojo` or `pixi`: skipped, saying so, where absent)
+#
+#   bash tools/ops/adapter_forms.sh [adapter,adapter,...]      (default: every one)
+#
+#   env ADAPTER_FORMS_DIR   where the stub, the logs and the build trees go (default <tree>/build/adapter_forms; never
+#                           /private/tmp). logs/<adapter>.log holds each adapter's whole output.
+#       ADAPTER_FORMS_TIMEOUT  seconds per adapter (default 1800), where `timeout` / `gtimeout` exists
+#       CC, CXX             the C and C++ compilers (default cc, c++)
+#
+# Exit status: 0 when no adapter is red (a skipped adapter, whose toolchain is absent, is named and is not red), 1 when
+# one is, 2 when the stub itself did not build.
+#
+# WHAT IT CHECKS: that each adapter SENDS every form right (each dtype, rank 0 to 3, row- and column-major, strided
+# views, text labels, every named value kind; read back from the stub's record of the call) and READS every form the
+# core answers (each dtype, DST / scalar / absent / zero-width outputs, CSR, nested and dotted RESULTs, byte strings,
+# label forms, state handles, warnings, every error class word and its fields, a refused set_params leaving the state).
+# WHAT IT CANNOT CATCH: anything the core computes or decides (numbers, refusal words and order, admission, routes, the
+# verify, the real tables' threads): those stay with the conformance cases replayed over the real library.
+#
+# EXPECTED WALL TIME (the slowest unit decides; units run side by side): the stub ~1 s; python, go, cpp, r ~10-60 s each
+# (go and cpp compile the adapter, r installs the package without byte-compiling); rust ~1-3 min cold, seconds warm (its
+# target directory is kept here); julia ~2-5 min cold (the package's precompile; kept in the depot after), lean the
+# longest cold (lake builds the generated modules once, kept in lean/.lake after), mojo ~1 min where present. Warm runs:
+# under a minute or two.
+#
+# PARALLEL PLAN (AGENTS.md hard rules): the units are the adapters, independent processes started at once, each with its
+# own log and exit word; inside a unit the adapter's own tool uses the cores (cargo's jobs, lake's jobs, go's packages).
+# The stub build is serial by nature (two C files, one second).
+set -u
+TREE=$(cd "$(dirname "$0")/../.." && pwd)
+cd "$TREE" || exit 2
+OUT=${ADAPTER_FORMS_DIR:-$TREE/build/adapter_forms}
+ALL=python,go,rust,cpp,julia,r,matlab,lean,mojo
+ADAPTERS=${1:-$ALL}
+CC=${CC:-cc}
+CXX=${CXX:-c++}
+TIMEOUT=${ADAPTER_FORMS_TIMEOUT:-1800}
+mkdir -p "$OUT/stub" "$OUT/logs" "$OUT/rc" "$OUT/seconds" "$OUT/work"
+OUT=$(cd "$OUT" && pwd)
+STUB=$OUT/stub
+W=$OUT/work
+say() { echo "[adapter-forms] $*"; }
+
+# ---- 1. the stub library -------------------------------------------------------------------------------------------
+case "$(uname -s)" in
+    Darwin) EXT=dylib; SHARED=(-dynamiclib -install_name "@rpath/libmojolearn_core.dylib"); RPATH="-Wl,-rpath,$STUB" ;;
+    *) EXT=so; SHARED=(-shared -Wl,-soname,libmojolearn_core.so); RPATH="-Wl,-rpath,$STUB" ;;
+esac
+command -v python3 > /dev/null || { say "python3 is needed to generate the stub's exports from the header"; exit 2; }
+if ! python3 tools/ops/gen_capi_stub.py --out "$STUB/stub_exports_generated.c" > "$OUT/logs/stub.log" 2>&1 \
+    || ! "$CC" -std=c11 -O1 -Wall -fPIC -I src/capi "${SHARED[@]}" -o "$STUB/libmojolearn_core.$EXT" \
+        src/capi/tests/stub/mojolearn_stub.c "$STUB/stub_exports_generated.c" -lpthread -lm >> "$OUT/logs/stub.log" 2>&1
+then
+    say "the stub library did not build (logs/stub.log):"
+    grep -m 5 -B 2 -A 6 -i 'error' "$OUT/logs/stub.log"
+    exit 2
+fi
+# the Mojo runtime's two libraries, which the loaders open before the core (Julia requires them, Python and the C shims
+# open them when present): empty stand-ins, the stub needs neither
+echo 'int mojolearn_stub_runtime_stand_in;' > "$STUB/stand_in.c"
+for rt in libKGENCompilerRTShared libAsyncRTMojoBindings; do
+    "$CC" -fPIC "${SHARED[@]/libmojolearn_core/$rt}" -o "$STUB/$rt.$EXT" "$STUB/stand_in.c" >> "$OUT/logs/stub.log" 2>&1 \
+        || { say "the runtime stand-in $rt did not build (logs/stub.log)"; exit 2; }
+done
+say "stub: $STUB/libmojolearn_core.$EXT ($(grep -m 1 -o '[0-9]* header functions.*defaults' "$OUT/logs/stub.log"))"
+
+export MOJOLEARN_CAPI_DIR="$TREE/src/capi" MOJOLEARN_LIB_DIR="$STUB" MOJOLEARN_RUNTIME_LIB_DIR="$STUB"
+export MOJOLEARN_LIB_NAME=mojolearn_core MOJOLEARN_STUB_FORMS=1
+if [ "$EXT" = so ]; then export LD_LIBRARY_PATH="$STUB${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"; fi
+TO=""
+if command -v timeout > /dev/null; then TO="timeout -k 30 $TIMEOUT"; elif command -v gtimeout > /dev/null; then TO="gtimeout -k 30 $TIMEOUT"; fi
+
+# ---- 2. the units ----------------------------------------------------------------------------------------------------
+have() { command -v "$1" > /dev/null 2>&1; }
+# one unit's command, or "SKIP <why>" when its toolchain is absent
+unit_cmd() {
+    case "$1" in
+        python)
+            python3 -c 'import numpy, pytest' > /dev/null 2>&1 || { echo "SKIP python3 has no numpy / pytest"; return; }
+            echo "python3 -m pytest -q -p no:cacheprovider python_capi/tests/test_stub_forms.py" ;;
+        go)
+            have go || { echo "SKIP no go"; return; }
+            echo ". go/mojolearn/mojolearn_env.sh && cd go/mojolearn && go test -count=1 -tags mojolearn_stub_forms -run TestStubForms ./..." ;;
+        rust)
+            have cargo || { echo "SKIP no cargo"; return; }
+            echo "cd rust && RUSTFLAGS='--cfg mojolearn_stub_forms' CARGO_TARGET_DIR='$W/rust' cargo test -p mojolearn --test stub_forms" ;;
+        cpp)
+            have "$CXX" || { echo "SKIP no $CXX"; return; }
+            echo "'$CXX' -std=c++17 -O0 -pthread -I cpp/include -I src/capi cpp/tests/stub_forms.cpp -L'$STUB' -lmojolearn_core $RPATH -o '$W/cpp_stub_forms' && '$W/cpp_stub_forms'" ;;
+        julia)
+            have julia || { echo "SKIP no julia"; return; }
+            echo "julia --project=julia/Mojolearn.jl -O0 -e 'using Pkg; Pkg.instantiate()' && julia --project=julia/Mojolearn.jl -O0 julia/Mojolearn.jl/test/stub_forms.jl" ;;
+        r)
+            { have R && have Rscript; } || { echo "SKIP no R"; return; }
+            Rscript -e 'quit(status = !requireNamespace("testthat", quietly = TRUE))' > /dev/null 2>&1 \
+                || { echo "SKIP R has no testthat"; return; }
+            echo "rm -rf '$W/rlib' && mkdir -p '$W/rlib' && R CMD INSTALL --no-byte-compile --no-docs --no-multiarch --library='$W/rlib' r/mojolearn && R_LIBS='$W/rlib' Rscript r/mojolearn/tests/stub_forms.R" ;;
+        matlab)
+            if have octave && have mkoctfile; then
+                echo "octave --no-gui --quiet --eval \"addpath('matlab/mojolearn/tests'); exit(run_stub_forms())\""
+            elif have matlab; then
+                echo "matlab -batch \"addpath('matlab/mojolearn/tests'); exit(run_stub_forms())\""
+            else
+                echo "SKIP no octave (with mkoctfile) or matlab"
+            fi ;;
+        lean)
+            have lake || { echo "SKIP no lake (elan)"; return; }
+            echo "cd lean && lake build Mojolearn:shared && lib=\$(ls .lake/build/lib/*Mojolearn*.$EXT 2> /dev/null | head -n 1) && [ -n \"\$lib\" ] && lake env lean --load-dynlib=\"\$lib\" --run StubForms.lean" ;;
+        mojo)
+            if have mojo; then MOJO=mojo; elif have pixi && pixi run mojo --version > /dev/null 2>&1; then MOJO="pixi run mojo"; else
+                echo "SKIP no Mojo toolchain (the light tier needs none; this one unit does)"; return; fi
+            echo "$MOJO build -j 1 -I src -o '$W/mojo_stub_forms' -Xlinker -L'$STUB' -Xlinker -lmojolearn_core -Xlinker -rpath -Xlinker '$STUB' src/mojo_api/tests/stub_forms.mojo && '$W/mojo_stub_forms'" ;;
+        *) echo "SKIP unknown adapter $1 (adapters: $ALL)" ;;
+    esac
+}
+START=$(date +%s)
+IFS=, read -ra AS <<< "$ADAPTERS"
+pids=()
+for a in "${AS[@]}"; do
+    cmd=$(unit_cmd "$a")
+    rm -f "$OUT/rc/$a" "$OUT/seconds/$a"
+    if [ "${cmd#SKIP }" != "$cmd" ]; then
+        echo "${cmd#SKIP }" > "$OUT/logs/$a.log"
+        echo skip > "$OUT/rc/$a"
+        echo 0 > "$OUT/seconds/$a"
+        continue
+    fi
+    (
+        s=$(date +%s)
+        echo "\$ $cmd"
+        $TO bash -c "$cmd" < /dev/null
+        echo $? > "$OUT/rc/$a"
+        echo $(( $(date +%s) - s )) > "$OUT/seconds/$a"
+    ) > "$OUT/logs/$a.log" 2>&1 &
+    pids+=($!)
+done
+say "PARALLEL PLAN: ${#pids[@]} adapter units at once on $(getconf _NPROCESSORS_ONLN 2> /dev/null || echo '?') cores"
+for p in ${pids[@]+"${pids[@]}"}; do wait "$p"; done
+
+RED=0
+for a in "${AS[@]}"; do
+    rc=$(cat "$OUT/rc/$a" 2> /dev/null || echo none)
+    secs=$(cat "$OUT/seconds/$a" 2> /dev/null || echo '?')
+    case "$rc" in
+        0) echo "$a: green (${secs}s)" ;;
+        skip) echo "$a: skipped: $(head -n 1 "$OUT/logs/$a.log")" ;;
+        124|137) RED=$((RED + 1)); echo "$a: red: stopped at the ${TIMEOUT}s deadline (logs/$a.log)" ;;
+        *) RED=$((RED + 1))
+           echo "$a: red (rc $rc, ${secs}s): $(grep -m 1 -a -E 'FAIL|Error|error|panicked|Failed' "$OUT/logs/$a.log" | cut -c1-200)" ;;
+    esac
+done
+say "wall $(( $(date +%s) - START ))s; logs in $OUT/logs"
+[ "$RED" -eq 0 ]
