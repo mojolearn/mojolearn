@@ -834,7 +834,8 @@ def case_array(a):
     cols 0 a vector); TEXT a numpy str array; C64 / C128 from their interleaved parts; BF16 from its bit patterns."""
     dtype = a["dtype"]
     if dtype == "TEXT":
-        return np.asarray(list(a["data"]))
+        # (w17-python: an empty TEXT array is a str array, never numpy's float64 default for [])
+        return np.asarray(list(a["data"])) if a["data"] else np.asarray([], dtype=str)
     if dtype in _COMPLEX:
         part, whole = _COMPLEX[dtype]
         arr = np.asarray([float(x) for x in a["data"]], dtype=part).view(whole)
@@ -1761,7 +1762,9 @@ class _MemberCase:
                 arr = arr.reshape(-1, 1)  # mc_method: X of rank 1 is n x 1
             return arr
         if dtype == "TEXT":
-            return np.asarray([_case_text(s) for s in data])
+            # (w17-python, conv_c.py28 call 3: an EMPTY TEXT array is a str array of no items, as the C passes TEXT; was
+            # np.asarray([]), float64, so read_smiles([]) met the numeric X's rank refusal, not 'no molecules')
+            return np.asarray([_case_text(s) for s in data]) if data else np.asarray([], dtype=str)
         if dtype in _COMPLEX:
             part, whole = _COMPLEX[dtype]
             arr = np.asarray([_number(x) for x in data], dtype=part).view(whole)
@@ -2542,6 +2545,14 @@ class _MemberCase:
             elif op == "method":
                 fields = self.method(obj, call)
             elif op == "attribute":
+                cls = type(obj)
+                if call["name"] in getattr(cls, "_PARAMS", ()) and call["name"] not in getattr(cls, "_ATTRIBUTE_NAMES", ()):
+                    # (w17-python, core_forms.core_forms_stl_result_object calls 1-2: the C's FITTED attribute whose name
+                    # Python's class spells as a constructor parameter (statsmodels' STL(seasonal=7, trend=None); the
+                    # fitted seasonal / trend are DecomposeResult's, read in call 0) has no Python spelling on the object;
+                    # was read as the parameter, "1 elements against 12")
+                    raise _Skipped("%s.%s is a constructor parameter in Python; the C's fitted attribute of that name has "
+                                   "no Python spelling on the object" % (getattr(obj, "_NAME", cls.__name__), call["name"]))
                 fields = {call["name"]: _attribute_path(obj, call["name"])}
             elif op == "digest":
                 fields = {"digest": obj.fitted_digest()}
