@@ -1798,9 +1798,10 @@ static void restore_one(const mojolearn_conformance_case *k) {
     int64_t rf = -1, restored = 0;
     OK(case_new(k, &v, &rf, &restored));
     /* lane SFIX-TS: a kind whose member declares no fitted-state import (MOJOLEARN_CAN_IMPORT clear in its state's
-       capabilities: the FORECAST_X family, AutoARIMA and ProphetForecaster, owed to lane S1's save / load,
-       C_LIBRARY_PASS3_SPEC.md 6; WaveletPacket) cannot be restored: its import must be REFUSED (the declaration
-       holds), and the round trip is skipped in those words; a kind that declares import is restored and compared */
+       capabilities) cannot be restored: its import must be REFUSED (the declaration holds), and the round trip is
+       skipped in those words; a kind that declares import is restored and compared. (lane w19-core: ProphetForecaster,
+       WaveletPacket, GEE / MixedLM / MixedGLM, the HMMs, UnobservedComponents, Harmony, SelfOrganizingMap and FlowSOM
+       now walk and import: they are restored and compared here) */
     int64_t caps = 0;
     OK(mojolearn_member_capabilities(family, state, &caps, NULL, NULL));
     int importable = (caps & MOJOLEARN_CAN_IMPORT) != 0;
