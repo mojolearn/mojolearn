@@ -101,6 +101,7 @@ from x_prep.prep_encode_imputer_run import ImputerFit, ImputerApply
 from x_prep.iterimp_run import (
     IterImpFit, IterImpMember, IterImpStep, IterImpApply, iterimp_member_free,
     iterimp_renew_release,  # lane w35-core: THE PER-STEP RENEW's entries
+    iterimp_steps_free,  # lane w37-audit: the one release of the step states and their entries
 )
 from core.meta_iterimp_words import IterImpHeldStep  # audit layer-ens: moved from x_prep/iterimp_run.mojo
 
@@ -218,6 +219,9 @@ struct _OwnerSlot(Copyable, Movable, Defaultable):
     # carried fit's: a set_params carry hands the entries over with the step states, `_save_export` / `_import`, and the
     # new estimator may renew nothing), 0 with no entry
     var step_renew: Int
+    # lane w37-audit (THE FOREIGN STEP): the other library's C state H of a search or a carrier of a search (the
+    # imputer's own entry's pair (0, H), read at NEW), whose clone that library fits at every step; 0 otherwise
+    var foreign: Int
     var step_j: List[Int]
     var step_nbl: List[List[Int]]
     var step_classes: List[List[Float32]]
@@ -292,6 +296,7 @@ struct _OwnerSlot(Copyable, Movable, Defaultable):
         self.step_entries = List[Int]()
         self.renew = 0
         self.step_renew = 0
+        self.foreign = 0
         self.step_j = List[Int]()
         self.step_nbl = List[List[Int]]()
         self.step_classes = List[List[Float32]]()
@@ -314,7 +319,7 @@ comptime _OWNER_GONE = "RuntimeError: mojolearn: this IterativeImputer member st
 # moved (generation / live from the slot to the store's cell; the store became MemberStoreTable[_OwnerSlot]). V5: the
 # save walk's words (lane iterimp-save, 2026-12-10); V4: _OwnerSlot.nested_aux and the MemberPlan change (lane
 # nested-meta, 2026-12-09); V3: rt4r2-rest slot fields; V2 (lane lack-a2): initial_words / initial_keep.
-# V8 (lane w35-core): _OwnerSlot.step_entries and renew (THE PER-STEP RENEW). V9 (lane w37-audit): step_renew.
+# V8 (lane w35-core): _OwnerSlot.step_entries and renew (THE PER-STEP RENEW). V9 (lane w37-audit): step_renew, foreign.
 comptime _STORE = MemberStore[_OwnerSlot, "MojolearnIterImpOwnerStoreV9", 9, "IterativeImputer", _CHUNK, _INDEX_SPAN, _OWNER_GONE]
 comptime _SlotPtr = MutPointer[_OwnerSlot, MutUntrackedOrigin]
 
@@ -401,6 +406,10 @@ def _new(call: _CallPtr) raises:
             if foreign != 0:
                 nested.member = wrapped.member
                 nested.route = wrapped.route
+                # lane w37-audit (THE FOREIGN STEP): a search or a carrier of one (the renew word set): each step is
+                # H's clone fitted by its library (x_prep/iterimp_run.mojo `iterimp_foreign_step`)
+                if Int(slot.words[II_OWNER_RENEW]) != 0:
+                    slot.foreign = foreign
         nested.classes = 0
         var probe = MemberCall(nested.route)
         nested.member.capabilities = member_call(nested.member, MEMBER_OP_CAPABILITIES, probe)
@@ -440,19 +449,10 @@ def _new(call: _CallPtr) raises:
 def _free_steps(slot: _SlotPtr):
     """The step states this state owns are freed, then each step's admitted plan store entry (lane w35-core, THE
     PER-STEP RENEW: after its state, which was made from it); never raises. Moved unchanged out of `_drop_fit` (lane
-    iterimp-save: the save walk's import of META_BLOCK_NESTED frees a previous partial import's states first)."""
-    for s in range(len(slot[].step_states)):  # driver-loop: over the fitted imputation steps (one state each)
-        if slot[].step_states[s] == 0:
-            continue
-        try:
-            var free = member_call_of(slot[].nested, slot[].step_states[s])
-            member_free(slot[].nested, free)
-        except:
-            pass  # member_call_of builds words only
-    slot[].step_states = List[Int]()
-    # empties the list; nothing for an estimator not renewed (lane w37-audit: through the entries' own address, which a
-    # carried fit brought with them)
-    iterimp_renew_release(slot[].step_renew, slot[].step_entries)
+    iterimp-save: the save walk's import of META_BLOCK_NESTED frees a previous partial import's states first). Lane
+    w37-audit: the one release body (x_prep/iterimp_run.mojo `iterimp_steps_free`, which a FOREIGN step's C state goes
+    through too), through the entries' own address, which a carried fit brought with them."""
+    iterimp_steps_free(slot[].nested, slot[].step_states, slot[].step_renew, slot[].step_entries)
     slot[].step_renew = 0
 
 
@@ -535,6 +535,7 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
             # the imputer's own entry (its source state, or the carrier copy it holds); 0 for every other estimator
             member.renew = slot[].renew
             member.store = Int(slot[].words[II_OWNER_STORE])
+            member.foreign = slot[].foreign  # lane w37-audit: THE FOREIGN STEP (0 for every other estimator)
             admitted = True
     # UNPACK: `_initial_request` :597-622 and `_fit_request` :639-655, from the NEW words
     ref w = slot[].words

@@ -100,6 +100,11 @@ from core.member_abi import (
 )
 from core.member_plan_cw import member_plan_cw_dict, member_plan_cw_values  # nested-meta AUDIT H: a step's dict
 from core.member_notices import member_notices_take
+# lane w37-audit (THE FOREIGN STEP): a search, or a carrier of one, another Mojolearn library made: each step's clone
+# fitted by that library (core/column_forward.mojo), the state read from the process-wide state table
+from core.column_forward import column_forward_clone, column_forward_fit, column_forward_free
+from core.member_state_table import member_state_find
+from core.member_labels import MEMBER_CLASSES_LABELS
 from x_prep.preprocessing_program import prep_program_stage as _stage
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -1024,7 +1029,14 @@ struct IterImpMember(Copyable, Movable):
     or the code address of the search admission's entry (word II_OWNER_RENEW)
     that admits a search, or a carrier of a search, again for each step
     (`iterimp_renew_step`) from the imputer's own plan store entry `store`
-    (word II_OWNER_STORE)."""
+    (word II_OWNER_STORE). `foreign` (lane w37-audit, THE FOREIGN STEP): 0,
+    or the C state H another Mojolearn library made of a search or a carrier
+    of a search (the imputer's own entry's pair (0, H)): every step is H's
+    clone made and fitted BY THAT LIBRARY on the step's rows
+    (`iterimp_foreign_step`), as the same-library renew admits it again per
+    step (was: H's words fitted at member level, never admitted for a step's
+    rows, labels or splits); its C handle is kept negated in the fit's
+    `entries` and freed there (`iterimp_renew_release`)."""
     var plan: MemberPlan
     var borrows: Bool
     var posterior: Bool
@@ -1034,6 +1046,7 @@ struct IterImpMember(Copyable, Movable):
     var unlabeled: Bool
     var renew: Int
     var store: Int
+    var foreign: Int
 
     def __init__(out self, var plan: MemberPlan, borrows: Bool, posterior: Bool):
         self.plan = plan^
@@ -1045,6 +1058,7 @@ struct IterImpMember(Copyable, Movable):
         self.unlabeled = False
         self.renew = 0
         self.store = 0
+        self.foreign = 0
 
 
 def iterimp_marker_code(classes: List[Float32]) -> Int:
@@ -1126,16 +1140,24 @@ def iterimp_member_free(member: IterImpMember, mut fit: IterImpMemberFit):
     """Release every member state of the fit the door's PACK did not hand to
     its estimator (a 0 word: `member_held_adopt` took it); never raises
     (after PACK, or on an error path)."""
-    for s in range(len(fit.states)):  # driver-loop: over the fitted imputation steps (one state each)
-        if fit.states[s] == 0:
+    iterimp_steps_free(member.plan, fit.states, member.renew, fit.entries)
+
+
+def iterimp_steps_free(plan: MemberPlan, mut states: List[Int], renew: Int, mut entries: List[Int]):
+    """THE ONE RELEASE of a supplied estimator's step states (lane w37-audit: was two copies, here and
+    x_prep/meta_iterimp_owner.mojo `_free_steps`): each state freed on `plan`, except a FOREIGN step's (its entry
+    word negative: the other library's C state holds it, freed with that entry), then the entries
+    (`iterimp_renew_release`: after the states made from them); both lists emptied. Never raises."""
+    for s in range(len(states)):  # driver-loop: over the fitted imputation steps (one state each)
+        if states[s] == 0 or (s < len(entries) and entries[s] < 0):
             continue
         try:
-            var call = member_call_of(member.plan, fit.states[s])
-            member_free(member.plan, call)
+            var call = member_call_of(plan, states[s])
+            member_free(plan, call)
         except:
             pass  # member_call_of builds words only; a state that cannot be freed is the store's
-    fit.states = List[Int]()
-    iterimp_renew_release(member.renew, fit.entries)  # lane w35-core: after the states made from them
+    states = List[Int]()
+    iterimp_renew_release(renew, entries)  # lane w35-core: after the states made from them
 
 
 @always_inline
@@ -1165,16 +1187,52 @@ def iterimp_renew_step(member: IterImpMember, y: MemberMatrix, classes: Int, row
     return fresh^
 
 
+def _foreign_free(handle: Int):
+    """THE FOREIGN STEP's C state `handle` freed by the library that made it (its word and family read from the
+    process-wide state table); never raises."""
+    try:
+        var entry = member_state_find(handle)
+        column_forward_free(entry[].library, entry[].family, handle)
+    except:
+        pass  # already gone: the store's
+
+
+def iterimp_foreign_step(template: Int, x: Int, rows: Int, cols: Int, y: Int, labels: Bool) raises -> Int:
+    """THE FOREIGN STEP (lane w37-audit; IterImpMember `foreign`): a clone of C state `template` (a search, or a carrier
+    of a search, another Mojolearn library made) made and FITTED BY THAT LIBRARY on one step's training block: X the
+    host float32 rows x cols at `x`, y the step's float32 targets at `y` (a classifier's: its labels, which that library
+    encodes itself, `labels`, so a class_weight dict and an unlabeled -1 are read against the labels as its own fit
+    reads them; its codes are the ascending order of the values, the step's own). Its fit-time admission (the search's
+    rows, labels and splits) runs there, as scikit-learn fits a clone at every step. Answers the fitted C state; the
+    caller keeps it (negated) in the fit's entries, freed by `iterimp_renew_release`. Once per such step."""
+    var source = member_state_find(template)
+    var library = source[].library
+    var family = source[].family
+    var made = column_forward_clone(library, template)
+    try:
+        column_forward_fit(library, family, made, x, rows, cols, MEMBER_F32, y, MEMBER_F32,
+                           MEMBER_CLASSES_LABELS if labels else 0)
+    except error:
+        column_forward_free(library, family, made)
+        raise error^
+    return made
+
+
 def iterimp_renew_release(renew: Int, mut entries: List[Int]):
     """Each renewed step's admitted plan store entry of `entries` released (II_RENEW_RELEASE), the list emptied; never
-    raises. One compare for an estimator that is not renewed."""
-    if renew == 0 or len(entries) == 0:
-        entries = List[Int]()
+    raises. One compare for an estimator that is not renewed. A negative word is THE FOREIGN STEP's C state (lane
+    w37-audit), freed in its library whatever `renew` is."""
+    if len(entries) == 0:
         return
     var entry = _renew_entry(renew)
     for k in range(len(entries)):  # driver-loop: over the renewed imputation steps (one entry each)
         if entries[k] == 0:
             continue
+        if entries[k] < 0:
+            _foreign_free(-entries[k])  # lane w37-audit: THE FOREIGN STEP's C state, in its library
+            continue
+        if renew == 0:
+            continue  # no release entry (never: an admitted entry always comes with its address)
         try:
             var ints: List[Int] = [entries[k]]
             _ = entry_ref_call(entry, II_RENEW_RELEASE, List[Int](), ints, List[Float64]())
@@ -1372,6 +1430,27 @@ def _member_fit_put[R: IterImpRunner](mut runner: R, work_on: Bool, bounds: List
                        member.code_dtype, gathered, xt, n, dk, j, nc, rng)
 
 
+@always_inline
+def _member_foreign_put[R: IterImpRunner](mut runner: R, work_on: Bool, bounds: List[Float64], member: IterImpMember,
+                                          made: Int, classes: List[Float32], posterior: Bool,
+                                          mut fit: IterImpMemberFit, gathered: _Gathered, xt: Int, n: Int, dk: Int,
+                                          j: Int, nc: Int, mut rng: UInt64) raises -> Tuple[Int, Int]:
+    """THE FOREIGN STEP's put (lane w37-audit): the member state and plan of the fitted C state `made`
+    (`iterimp_foreign_step`, already in `fit.entries` negated: it holds the state, freed with it), kept in
+    `fit.states` beside it, its fit notices taken, then `_member_put` as every step."""
+    var entry = member_state_find(made)
+    var plan = entry[].plan.copy()
+    var state = entry[].state
+    fit.states.append(state)  # held by the C state `made`: `iterimp_steps_free` frees that, never this word
+    fit.classes.append(classes.copy())
+    member_notices_take(plan, state, fit.notices)
+    if gathered.m == 0:
+        runner.release(gathered.handle)
+        return (II_NONE, 0)
+    return _member_put(runner, work_on, bounds, plan, state, posterior, classes, member.code_dtype, gathered, xt, n,
+                       dk, j, nc, rng)
+
+
 def _member_step[R: IterImpRunner](mut runner: R, work_on: Bool, bounds: List[Float64], member: IterImpMember,
                                    mut fit: IterImpMemberFit, xt: Int, mask: Int, n: Int, dk: Int, j: Int,
                                    nbl: List[Int], mut rng: UInt64) raises -> Tuple[Int, Int]:
@@ -1388,6 +1467,13 @@ def _member_step[R: IterImpRunner](mut runner: R, work_on: Bool, bounds: List[Fl
     var gathered = _member_gather(runner, work_on, xt, mask, n, dk, j, nbl, True)
     var a = gathered.a
     if not member.classifier:
+        if member.foreign != 0:
+            # THE FOREIGN STEP (lane w37-audit): H's clone fitted by its library on this step's rows and targets
+            var made = iterimp_foreign_step(member.foreign, a + 4 * gathered.go, gathered.mob, nc,
+                                            a + 4 * gathered.gy, False)
+            fit.entries.append(-made)  # freed by iterimp_member_free on every path (it holds the step's state)
+            return _member_foreign_put(runner, work_on, bounds, member, made, List[Float32](), member.posterior, fit,
+                                       gathered, xt, n, dk, j, nc, rng)
         if member.renew != 0:
             # THE PER-STEP RENEW (lane w35-core): a search (or a carrier of one) admitted again for this step's rows
             # and targets, its entry kept from here (freed by iterimp_member_free on every path, after the state)
@@ -1414,6 +1500,14 @@ def _member_step[R: IterImpRunner](mut runner: R, work_on: Bool, bounds: List[Fl
         if marker >= 0:
             iterimp_unlabeled_codes(codes, gathered.mob, marker)
             _ = classes.pop(marker)
+    if member.foreign != 0:
+        # THE FOREIGN STEP (lane w37-audit): H's clone fitted by its library on this step's rows and LABELS (it
+        # encodes them, as its own fit of a clone does: the same ascending codes, an unlabeled -1 read as its fit reads
+        # it, a class_weight dict against the labels)
+        var made = iterimp_foreign_step(member.foreign, a + 4 * gathered.go, gathered.mob, nc, y, True)
+        fit.entries.append(-made)  # freed by iterimp_member_free on every path (it holds the step's state)
+        return _member_foreign_put(runner, work_on, bounds, member, made, classes, False, fit, gathered, xt, n, dk,
+                                   j, nc, rng)
     var step_plan: MemberPlan
     if member.renew != 0:
         # THE PER-STEP RENEW (lane w35-core): admitted again over this step's codes and class count, its entry kept

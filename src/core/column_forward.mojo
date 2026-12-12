@@ -474,6 +474,30 @@ def column_forward_clone(library: Int, state: Int) raises -> Int:
     return made
 
 
+#: The C root's forwarded entry number of mojolearn_member_fit (capi/mojolearn_core_capi.mojo `_FW_FIT`).
+comptime COLUMN_FORWARD_FIT_ENTRY = 7
+
+
+def column_forward_fit(library: Int, family: Int, state: Int, x: Int, rows: Int, cols: Int, x_dtype: Int, y: Int,
+                       y_dtype: Int, classes: Int) raises:
+    """A plain FIT of C state `state` (member `family`) BY THE LIBRARY THAT MADE IT (`library`), through its
+    mojolearn_member_fit: X a dense rows x cols host buffer of `x_dtype`, y `rows` values of `y_dtype` (`classes` the
+    fit's y role word: 0 targets, a code count, or MOJOLEARN_CLASSES_LABELS for labels it encodes itself), no weights,
+    keywords or fit output. That library's own fit runs whole (its fit-time admission included), as its user's fit of
+    a clone would. Refused in words for a library this one does not forward to, and in the fit's own words (lane
+    w37-audit: an IterativeImputer step over a search or a carrier of a search another library made,
+    x_prep/iterimp_run.mojo `iterimp_foreign_step`). Once per such imputation step."""
+    if not column_forward_owned(library):
+        raise Error("RuntimeError: mojolearn core: state " + String(state) + " was made by a library this "
+            + member_route_column_name() + " library does not forward to (library word " + String(library) + ")")
+    var address = column_forward_entry(COLUMN_FORWARD_FIT_ENTRY, "mojolearn_member_fit", COLUMN_FORWARD_ABI_VERSION,
+                                       column_forward_target(library))
+    var rc = column_call27(address, family, state, x, rows, cols, x_dtype, y, rows, 1, y_dtype, 0, 0, 0, classes, 0, 0,
+                           0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+    if rc != COLUMN_FORWARD_OK:
+        raise Error(_last_refusal())
+
+
 def column_forward_free(library: Int, family: Int, state: Int):
     """Free C state `state` (member `family`) in the library that made it (`library`: a word `column_forward_owned`
     answers True for), through its mojolearn_member_free; the calling thread's last refusal is kept as it was. Never

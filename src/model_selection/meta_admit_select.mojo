@@ -572,17 +572,20 @@ def _iterimp_own(clone: MetaNested, mut own: List[Float64]):
 
 
 def _iterimp_renewed(clone: MetaNested) -> Bool:
-    """THE PER-STEP RENEW (lane w35-core): the supplied estimator is a search or a carrier of a search, cloned from a
-    state of THIS library (a clone the other library made is run as cloned, as a carrier's renew keeps such a search:
-    ensemble/meta_admit_named.mojo `meta_carrier_renew`). A few compares, once per construction."""
+    """THE PER-STEP RENEW (lane w35-core): the supplied estimator is a search or a carrier of a search. Lane w37-audit:
+    also when the other library made it (core/meta_admit.mojo `_meta_nested_foreign`, a negative owned word; was run as
+    cloned, never admitted for a step's rows, labels or splits): then the owner fits that library's clone at every step
+    THERE (x_prep/iterimp_run.mojo `iterimp_foreign_step`) instead of admitting it here, the same behaviour as this
+    library's search. A few compares, once per construction."""
     if clone.plan.family != MEMBER_FAMILY_ENSEMBLE or len(clone.plan.params) != META_PARAM_COUNT:
         return False
+    var foreign = False
     for k in range(len(clone.owned)):  # small-loop(the clone's one owned word)
         if clone.owned[k] < 0:
-            return False  # the other library's clone (core/meta_admit.mojo `_meta_nested_foreign`)
+            foreign = True  # the other library's clone (core/meta_admit.mojo `_meta_nested_foreign`)
     var kind = Int(clone.plan.params[0])
     if kind == META_SEARCH_CLASSIFIER or kind == META_SEARCH_REGRESSOR:
-        return clone.source != 0
+        return foreign or clone.source != 0
     return meta_carrier_renews(clone.plan)
 
 
