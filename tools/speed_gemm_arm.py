@@ -65,6 +65,7 @@ FSPEED-NOTE line: torch, CUDA runtime, cuBLAS (from the handle), driver.
 """
 
 import argparse
+import functools
 import os
 import statistics
 import sys
@@ -172,18 +173,16 @@ def _cupy_sgemm_arm(torch, shapes, args, tf32, versions):
             b = cupy.asarray(b_t)
             c = cupy.empty((m, n), dtype=cupy.float32)
             N, T = 0, 1
+            # (wave 33: the call binds this shape's operands, transposes and leading dimensions; the lambdas read
+            # the loop's a, b, c, m, n, k late, which the linter reported, B023)
             if op == OP_NT:      # A[m,k] B[n,k]: C_cm = B_cm^T . A_cm
-                call = lambda: cublas.sgemm(handle, T, N, n, m, k, alpha.ctypes.data,
-                                            b.data.ptr, k, a.data.ptr, k,
-                                            beta.ctypes.data, c.data.ptr, n)
+                ta, tb, lda, ldb = T, N, k, k
             elif op == OP_TN:    # A[k,m] B[k,n]: C_cm = B_cm . A_cm^T
-                call = lambda: cublas.sgemm(handle, N, T, n, m, k, alpha.ctypes.data,
-                                            b.data.ptr, n, a.data.ptr, m,
-                                            beta.ctypes.data, c.data.ptr, n)
+                ta, tb, lda, ldb = N, T, n, m
             else:                # A[m,k] B[k,n]: C_cm = B_cm . A_cm
-                call = lambda: cublas.sgemm(handle, N, N, n, m, k, alpha.ctypes.data,
-                                            b.data.ptr, n, a.data.ptr, k,
-                                            beta.ctypes.data, c.data.ptr, n)
+                ta, tb, lda, ldb = N, N, n, k
+            call = functools.partial(cublas.sgemm, handle, ta, tb, n, m, k, alpha.ctypes.data,
+                                     b.data.ptr, lda, a.data.ptr, ldb, beta.ctypes.data, c.data.ptr, n)
             call()
             cupy.cuda.runtime.deviceSynchronize()
             got = torch.as_tensor(c, device="cuda")
