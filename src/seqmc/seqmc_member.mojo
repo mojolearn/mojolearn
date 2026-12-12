@@ -1179,7 +1179,8 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("NotFittedError: This ParticleFilter instance is not fitted yet. Call 'filter' with appropriate "
             + "arguments before using this estimator.")
     var walked = -1
-    if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0 and kind != SEQMC_KIND_FILTER:
+    var by_index = (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0  # (the kind is not a flag: kept off the flags line)
+    if by_index and kind != SEQMC_KIND_FILTER:
         # lane w19-core: THE STATE WALK of an HMM (core/member_walk.mojo; was refused "has no block 0", so the C smoke's
         # restore check skipped both): SCALARS, then every parameter block the state holds (startprob_, transmat_,
         # emissionprob_ / means_, covars_ (Gaussian), the monitor's history), which `_import` reads back by name
