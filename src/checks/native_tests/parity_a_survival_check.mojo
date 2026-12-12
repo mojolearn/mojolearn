@@ -26,7 +26,7 @@ route's equality to it is the core verify's.
 from std.testing import TestSuite
 # the reference exp is the C library's (checks/libm_ref.mojo): std.math's float64 exp is off by more than the 1e-14
 # the relations are held to (box run 0083), and the product's own exp would compare the product with itself
-from checks.libm_ref import libm_exp as exp
+from checks.libm_ref import exp
 from checks.native_tests.testsuite_cases import check_cases, require
 from survival.cox import (
     COX_PARTIAL_HAZARD, COX_LOG_PARTIAL_HAZARD, COX_CUMULATIVE_HAZARD, COX_SURVIVAL_FUNCTION, cox_exp_neg_body,

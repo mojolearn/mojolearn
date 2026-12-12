@@ -54,7 +54,7 @@ Harmony:
 Moderate: 600-row fixtures; serial.
 """
 from std.math import isfinite, nan
-from native.libm_ref import sqrt
+from checks.libm_ref import sqrt
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import require
 from mojo_api.capi_extern import SCHEMA_VALUE_NONE

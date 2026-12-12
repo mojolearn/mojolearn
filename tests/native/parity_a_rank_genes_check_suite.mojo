@@ -40,7 +40,7 @@ from mojo_api.member import named_text, named_int, named_float, named_bool, name
 from mojo_api.functions import FunctionArray, FunctionOutputs
 from mojo_api.estimators_generated import LogisticRegression
 from mojo_api.values import SchemaValue
-from native.libm_ref import log1p
+from checks.libm_ref import log1p
 
 comptime PARITY_RANK_CASES = 11
 comptime _PATH = "rank_genes_groups"

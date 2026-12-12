@@ -49,7 +49,7 @@ adapter's `_new_learner` (a Python internal).
 Moderate: 240-row ensembles and short series; serial.
 """
 from std.math import isfinite
-from native.libm_ref import sin
+from checks.libm_ref import sin
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import require
 from mojo_api.capi_extern import SCHEMA_VALUE_NONE

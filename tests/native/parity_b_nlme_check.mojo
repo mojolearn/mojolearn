@@ -62,7 +62,7 @@ The old design: n subjects of five records at times 0, 1, 2, 4, 8, a 100 bolus a
 Moderate: 25 to 40 records, a few iterations; serial.
 """
 from std.math import isfinite, isnan, nan
-from native.libm_ref import log
+from checks.libm_ref import log
 
 comptime _TWO_PI = 6.283185307179586
 from std.testing import TestSuite
