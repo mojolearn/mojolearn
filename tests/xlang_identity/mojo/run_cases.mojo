@@ -5,12 +5,13 @@ verification/records/cross_language_identity/README.md). Every case is made thro
 their class codes with the class count); each output is written in the case's dtype, row-major, to
 <out_dir>/<case>.<output>.bin; <out_dir>/<case>.status is "ok" or the error's text.
 
-The Mojo adapter compiles the core into the program, so the column is chosen at BUILD time by the defines
-tools/ops/capi_build.sh gives the C library of that column (tools/ops/xlang_identity.py passes them, one compiler
-thread):
+The Mojo adapter is linked against the column's built library (src/mojo_api/LINKING.md), so the column and the mode
+are the library's, read at run time: no core define, no core compile (tools/ops/xlang_identity.py builds it so, one
+compiler thread, and checks the program loads that library):
 
-    pixi run mojo build -j 1 <column defines> -I . -I tests/xlang_identity/mojo -o <bin> \
-        tests/xlang_identity/mojo/run_cases.mojo
+    pixi run mojo build -j 1 -I src -I tests/xlang_identity/mojo -o <bin> \
+        -Xlinker -L<lib dir> -Xlinker -l<lib name> -Xlinker -rpath -Xlinker <lib dir> \
+        -Xlinker -rpath -Xlinker <runtime lib dir> tests/xlang_identity/mojo/run_cases.mojo
     <bin> <cases_dir> <out_dir>
 
 The cases are cases_generated.mojo (tools/ops/gen_xlang_identity.py). Serial by nature: eight small fits.

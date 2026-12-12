@@ -30,8 +30,9 @@
 #             is Python over the C interface and holds no Mojo); tests/, bench/, experiments/ exempt; and no
 #             file imports a module of the deleted bindings/ or providers/python/, lane SPLIT)
 #   core      tools/ops/core_only_build.sh --stage-only          count = '-' (pass/fail: the Mojo-only member
-#             test's closure and the Mojo adapter's test (mojo_api/tests/mojo_api_smoke.mojo, lane MOJOAPI) stage
-#             with no adapter module and no Python import; no compile)
+#             test's closure stages with no adapter module and no Python import; no compile. The Mojo adapter's
+#             smoke, mojo_api/tests/mojo_api_smoke.mojo, is an adapter over the built library and links it: the
+#             adapters' tests build and run it, tools/ops/adapter_tests_job.sh's mojo unit)
 #   capi      tools/ops/check_capi_header.py                    count = problems (capi/mojolearn_core.h's defines
 #             mirror the Mojo constants; its functions are the library root's @export functions; lane CAPI)
 #   pypi      tools/ops/check_pypi_in_adapter.py                count = offending lines (PyPI is the Python
@@ -112,7 +113,7 @@ run_one() {
                    --kinds acdef ;;
         hand) python3 tools/ops/check_hand_numbers.py ;;
         adapter) python3 tools/ops/check_python_only_in_adapter.py --adapter-imports ;;
-        core) bash tools/ops/core_only_build.sh --stage-only core/tests/core_member_smoke.mojo mojo_api/tests/mojo_api_smoke.mojo ;;
+        core) bash tools/ops/core_only_build.sh --stage-only core/tests/core_member_smoke.mojo ;;
         capi) python3 tools/ops/check_capi_header.py ;;
         pypi) python3 tools/ops/check_pypi_in_adapter.py ;;
         schema) python3 tools/ops/gen_member_schema.py --check && python3 tools/ops/gen_function_schema.py --check \

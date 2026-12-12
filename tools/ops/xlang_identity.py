@@ -12,9 +12,9 @@ verification/records/cross_language_identity/README.md.
         tools/ops/capi_build.sh writes), hashes every output (SHA-256) and writes <dir>/rows.jsonl (one row per case,
         output and language) and <dir>/box.json (the commit, the library's file, SHA-256, ABI version and schema hash,
         what each language loads, the host, OS, CPU, GPU and driver, each toolchain's version). A linked runner (C,
-        C++, Go, Rust, the R package) is checked to load THAT file (ldd / otool -L: `linked_core`), else its build
-        fails; the dlopen adapters (Python, Julia, MATLAB) open MOJOLEARN_LIB_DIR/lib<MOJOLEARN_LIB_NAME>; the Mojo
-        runner compiles the core in with the column's flags from `capi_build.sh --print-flags`. Identical mode only.
+        C++, Go, Rust, the R package, the Mojo runner: src/mojo_api/LINKING.md) is checked to load THAT file (ldd /
+        otool -L: `linked_core`), else its build fails; the dlopen adapters (Python, Julia, MATLAB) open
+        MOJOLEARN_LIB_DIR/lib<MOJOLEARN_LIB_NAME>. Identical mode only.
         Complete build and run logs: <dir>/logs/; the raw outputs: <dir>/raw/<lang>/ (never committed). A language
         whose toolchain is missing is a row with status "skipped: <why>", never dropped; an output of the wrong size is
         a failed row. stdout: one line per language and one summary line. rc 0 when every language ran (exit 0, every
@@ -37,8 +37,8 @@ library probes and the one-copy record rule are tools/ops/evidence_record.py's (
 PARALLEL PLAN (AGENTS.md hard rules): the unit is a LANGUAGE (its build, its run and the hashing of its outputs); the
 languages are independent and run side by side, workers = min(the cores this process may use, the languages asked),
 capped by MOJOLEARN_TEST_WORKERS when it is set (the laptop sets 4). A language's own runner is serial by nature (a
-few small fits sharing one library load). The Mojo runner compiles the core into its program at ONE compiler thread
-(MOJOLEARN_COMPILE_JOBS, default 1: AGENTS.md "One compiler thread per unit"), the longest unit by far.
+few small fits sharing one library load). The Mojo runner's build (the adapter and the runner, linked against the
+column's library) is ONE compiler thread (MOJOLEARN_COMPILE_JOBS, default 1: AGENTS.md "One compiler thread per unit").
 """
 import argparse
 import collections
@@ -110,15 +110,22 @@ class Run:
                    MOJOLEARN_RUNTIME_LIB_DIR=str(self.rtdir), MOJOLEARN_LIB_NAME=self.libname,
                    XLANG_DEVICE=self.device, XLANG_MODE=self.mode)
         self.env = env
-        # what each language's runner loads (linked_core; the dlopen languages by MOJOLEARN_LIB_DIR / _LIB_NAME; the
-        # Mojo runner compiles the core into itself): written to box.json beside the library's SHA-256
+        # what each language's runner loads (linked_core; the dlopen languages by MOJOLEARN_LIB_DIR / _LIB_NAME):
+        # written to box.json beside the library's SHA-256
         self.loads = {}
 
+    def lib_flags(self):
+        return ["-L%s" % self.libdir, "-l%s" % self.libname]
+
     def link_flags(self):
-        flags = ["-L%s" % self.libdir, "-l%s" % self.libname]
-        if LINUX:
-            flags.append("-Wl,--disable-new-dtags")
-        return flags + ["-Wl,-rpath,%s" % self.libdir, "-Wl,-rpath,%s" % self.rtdir]
+        return self.lib_flags() + (["-Wl,--disable-new-dtags"] if LINUX else []) + \
+            ["-Wl,-rpath,%s" % self.libdir, "-Wl,-rpath,%s" % self.rtdir]
+
+    def mojo_link_flags(self):
+        """src/mojo_api/LINKING.md's linker words, each through -Xlinker: the column's library, then the rpaths of
+        its directory and the Mojo runtime's."""
+        words = self.lib_flags() + ["-rpath", str(self.libdir), "-rpath", str(self.rtdir)]
+        return [a for w in words for a in ("-Xlinker", w)]
 
 
 def need(tool):
@@ -263,24 +270,6 @@ def prep_r(r, log):
     return [rscript, BASE / "r/run_cases.R"], dict(r.env, R_LIBS=libs), first_line([R, "--version"])
 
 
-def column_flags(r, log):
-    """The column's compile flags from their ONE source, tools/ops/capi_build.sh --print-flags (the flags it builds the
-    C library of that target and mode with): the Mojo adapter compiles the core into the program, so its column is the
-    build's."""
-    target = "host" if r.device == "cpu" else r.device
-    cmd = ["bash", ROOT / "tools/ops/capi_build.sh", "--target", target, "--mode", r.mode, "--print-flags"]
-    try:
-        p = subprocess.run([str(c) for c in cmd], capture_output=True, text=True, cwd=str(ROOT), env=r.env,
-                           timeout=120)
-    except (OSError, subprocess.TimeoutExpired) as e:
-        raise Failed("capi_build.sh --print-flags could not run: %s" % e)
-    with open(log, "a") as f:
-        f.write("$ %s\n%s%s" % (" ".join(str(c) for c in cmd), p.stdout, p.stderr))
-    if p.returncode != 0:
-        raise Failed("capi_build.sh --print-flags failed (rc %d): %s" % (p.returncode, log.relative_to(log.parents[1])))
-    return p.stdout.split()
-
-
 def prep_mojo(r, log):
     if (ROOT / "pixi.toml").is_file() and shutil.which("pixi"):
         mojo = ["pixi", "run", "mojo"]
@@ -288,12 +277,12 @@ def prep_mojo(r, log):
         mojo = [need("mojo")]
     exe = r.bins / "xlang_mojo"
     jobs = os.environ.get("MOJOLEARN_COMPILE_JOBS", "1")
-    rc = run_cmd(mojo + ["build", "-j", jobs] + column_flags(r, log) +
-                 ["-I", "src", "-I", ".", "-I", "tests/xlang_identity/mojo", "-o", exe, "tests/xlang_identity/mojo/run_cases.mojo"],
-                 log, r.env)
+    # src/mojo_api/LINKING.md: the adapter and the runner, linked against the column's library (no core define: the
+    # column and the mode are the library's), so the Mojo row is checked against THAT file like the C row
+    rc = run_cmd(mojo + ["build", "-j", jobs, "-I", "src", "-I", "tests/xlang_identity/mojo", "-o", exe] +
+                 r.mojo_link_flags() + ["tests/xlang_identity/mojo/run_cases.mojo"], log, r.env)
     build_or_fail(rc, "Mojo build", log)
-    # no library: the core is compiled into the runner with the column's flags; the record is the program's own bytes
-    r.loads["mojo"] = "compiled in: %s sha256 %s" % (exe, sha256_file(exe))
+    linked_core(r, "mojo", exe, log)
     return [exe], r.env, first_line(mojo + ["--version"], r.env)
 
 

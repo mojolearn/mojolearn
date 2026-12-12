@@ -22,17 +22,17 @@ Python (`tools/ops/check_python_only_in_adapter.py --adapter-imports` enforces a
 | `mojolearn_api.json` | GENERATED: THE MANIFEST every adapter's wrappers are generated from (`tools/ops/gen_adapters.py`) |
 | `tests/conformance.cases` | GENERATED: the conformance cases every adapter replays and every tool reads |
 | (core) `core/member_schema*.mojo` | the schema: table, packing and stages, methods and attributes by name |
-| (core) `core/member_host_door.mojo` | admission + fit / call + the lifetime rule, named construction: shared with `mojo_api/` |
-| (core) `core/member_digest.mojo` | the fitted digest: Python's `digest_` members from the schema's "digest" (spec C45), shared with `mojo_api/` |
+| (core) `core/member_host_door.mojo` | admission + fit / call + the lifetime rule, named construction |
+| (core) `core/member_digest.mojo` | the fitted digest: the `digest_` members from the schema's "digest" (spec C45) |
 | (core) `core/member_route_resolve.mojo` | the member routes of the library's column (host or one GPU vendor), no Python, no image |
 | (core) `core/member_route_rule.mojo` | the library's column and mode, and the request rule (device, mode) with its refusal texts (ABI 7) |
-| (core) `core/member_route_rows.mojo` | each routed family's ONE route row, shared with the Python adapter's member doors (ABI 7) |
+| (core) `core/member_route_rows.mojo` | each routed family's ONE route row (ABI 7) |
 | (core) `core/member_host_surface.mojo` | the doors' input admission, constructor defaults, fitted shape |
 | `tests/capi_smoke.c` | a plain C test (no Python, no Mojo) against the built library |
 
 The member routes (which kernel tables serve a family on the library's column) are resolved in core:
 `core/member_route_resolve.mojo`, over each family's one route row (`core/member_route_rows.mojo`,
-`core/linear_route.mojo`), the rows the Python adapter's member doors fill too. The header's `#define`s mirror the Mojo
+`core/linear_route.mojo`). The header's `#define`s mirror the Mojo
 constants and are checked by `tools/ops/check_capi_header.py` (in `tools/ops/merge_checks.sh` as `capi`).
 
 ## The libraries: one per column and mode (ABI 7)
