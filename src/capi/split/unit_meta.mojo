@@ -55,6 +55,8 @@ from core.meta_words import MetaNested, MetaAdmitFit, MetaStateView
 from training.cross_vendor_member import cross_vendor_port_word
 from ensemble.meta_admit_named import meta_admit_named, meta_admit_renew, meta_admit_result
 from ensemble.meta_admit import meta_admit_release
+from ensemble.meta_admit import meta_admit_carry  # lane w37-audit
+from core.seam_ids_a import SEAM_META_ADMIT_CARRY  # lane w37-audit
 from ensemble.meta_admit_causal import meta_admit_causal_release
 from ensemble.meta_admit_result import meta_fitted_clone
 from model_selection.meta_admit_search import meta_search_notices_keep
@@ -112,6 +114,10 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
         meta_admit_release(_PlanAt(unsafe_from_address=split_int(aa, na, 0))[])
     elif seam == SEAM_META_CAUSAL_RELEASE:
         meta_admit_causal_release(_PlanAt(unsafe_from_address=split_int(aa, na, 0))[])
+    elif seam == SEAM_META_ADMIT_CARRY:
+        # lane w37-audit: once per carried set_params of a fitted META (ensemble/meta_admit.mojo `meta_admit_carry`)
+        meta_admit_carry(_PlanAt(unsafe_from_address=split_int(aa, na, 0))[],
+                         _PlanAt(unsafe_from_address=split_int(aa, na, 1))[])
     elif seam == SEAM_SCHEMA_HOOK:
         split_hooks_answer(aa, na, pp, np)
     elif seam == SEAM_META_ADMIT_NAMED:

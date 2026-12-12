@@ -21,6 +21,7 @@ from core.seam_ids_a import (
     SEAM_META_STATE_NESTED_WORDS, SEAM_META_SEARCH_NOTICES_KEEP,
 )
 from core.seam_ids_a import SEAM_META_NAMES_OUT  # lane w28-compose
+from core.seam_ids_a import SEAM_META_ADMIT_CARRY  # lane w37-audit
 from core.meta_words import meta_names_serves
 from core.member_schema_state import MemberSchemaRecord
 
@@ -71,6 +72,19 @@ def seam_meta_admit_release(plan: MemberPlan):
         _ = plan
     except:
         pass  # never raises, as `meta_admit_release`: the meta unit made this plan, so it is open
+
+
+def seam_meta_admit_carry(from_plan: MemberPlan, to_plan: MemberPlan):
+    if meta_admit_handle(from_plan) == 0:
+        return  # names no plan store entry: the single form's `meta_admit_carry` does nothing either
+    try:
+        var addresses: List[Int] = [Int(UnsafePointer(to=from_plan)), Int(UnsafePointer(to=to_plan))]
+        var ints = List[Int]()
+        _ = split_unit_seam(SPLIT_UNIT_META, SEAM_META_ADMIT_CARRY, addresses, ints^)
+        _ = from_plan
+        _ = to_plan
+    except:
+        pass  # never raises, as `meta_admit_carry`: the meta unit made both plans, so it is open
 
 
 def seam_meta_admit_causal_release(plan: MemberPlan):

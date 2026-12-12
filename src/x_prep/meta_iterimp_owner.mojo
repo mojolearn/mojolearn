@@ -214,6 +214,10 @@ struct _OwnerSlot(Copyable, Movable, Defaultable):
     # with it (`_free_steps`) through `renew` (the code address of word II_OWNER_RENEW; 0: the estimator is not renewed)
     var step_entries: List[Int]
     var renew: Int
+    # lane w37-audit (THE CARRIED STEP ENTRIES): the code address that releases `step_entries` (the fit's `renew`, or a
+    # carried fit's: a set_params carry hands the entries over with the step states, `_save_export` / `_import`, and the
+    # new estimator may renew nothing), 0 with no entry
+    var step_renew: Int
     var step_j: List[Int]
     var step_nbl: List[List[Int]]
     var step_classes: List[List[Float32]]
@@ -287,6 +291,7 @@ struct _OwnerSlot(Copyable, Movable, Defaultable):
         self.step_states = List[Int]()
         self.step_entries = List[Int]()
         self.renew = 0
+        self.step_renew = 0
         self.step_j = List[Int]()
         self.step_nbl = List[List[Int]]()
         self.step_classes = List[List[Float32]]()
@@ -445,7 +450,10 @@ def _free_steps(slot: _SlotPtr):
         except:
             pass  # member_call_of builds words only
     slot[].step_states = List[Int]()
-    iterimp_renew_release(slot[].renew, slot[].step_entries)  # empties the list; nothing for an estimator not renewed
+    # empties the list; nothing for an estimator not renewed (lane w37-audit: through the entries' own address, which a
+    # carried fit brought with them)
+    iterimp_renew_release(slot[].step_renew, slot[].step_entries)
+    slot[].step_renew = 0
 
 
 def _drop_fit(slot: _SlotPtr):
@@ -607,6 +615,7 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
             box.fit.states = List[Int]()  # this state's now
             swap(slot[].step_entries, box.fit.entries)  # lane w35-core: each step's admitted entry, with its state
             box.fit.entries = List[Int]()
+            slot[].step_renew = slot[].renew if len(slot[].step_entries) > 0 else 0  # lane w37-audit: their release
             swap(slot[].step_j, box.fit.seq_j)
             swap(slot[].step_nbl, box.fit.seq_nbl)
             swap(slot[].step_classes, box.fit.classes)
@@ -1181,9 +1190,23 @@ def _save_export(slot: _SlotPtr, call: _CallPtr) raises:
         _save_words(slot)
         call[].dst = _f32_view(Int(slot[].save_f32.unsafe_ptr()), len(slot[].save_f32))
     elif name == META_BLOCK_NESTED:
-        # the step states' handles (the archive reads the states through `meta_iterimp_steps`, not these words)
-        slot[].save_ints = _ints_of(slot[].step_states)
-        _ints_out(slot, call, 1, len(slot[].save_ints))
+        # the step states' handles (the archive reads the states through `meta_iterimp_steps`, not these words). Lane
+        # w37-audit (THE CARRIED STEP ENTRIES): with renewed steps, a second row: each step's admitted plan store entry,
+        # and one more column (row 0: the entries' release address, row 1: 0), so a set_params carry (the one reader of
+        # these words, core/member_host_params.mojo) hands the entries over WITH the states (`_import`); the old state
+        # lets go of both (`_release_steps`). Was: the old state's FREE released the entries under the carried states
+        var n = len(slot[].step_states)
+        if slot[].step_renew == 0 or len(slot[].step_entries) != n or n == 0:
+            slot[].save_ints = _ints_of(slot[].step_states)
+            _ints_out(slot, call, 1, len(slot[].save_ints))
+        else:
+            var words = slot[].step_states.copy()
+            words.append(slot[].step_renew)
+            for s in range(n):  # small-loop(the renewed steps' entries, once per carry or save)
+                words.append(slot[].step_entries[s])
+            words.append(0)
+            slot[].save_ints = _ints_of(words)
+            _ints_out(slot, call, 2, n + 1)
     else:
         slot[].save_ints = [
             Int64(slot[].d), Int64(1 if slot[].shared else 0), Int64(slot[].n_missing), Int64(slot[].n_iter),
@@ -1200,19 +1223,23 @@ def _release_steps(slot: _SlotPtr, u: Int) raises:
     (-1: every one) is let go WITHOUT freeing it (its handle word becomes 0: FREE skips it); the caller owns it now.
     core/member_host_params.mojo's set_params of a fitted state carries the save walk into a new state, which takes the
     step states: the old state releases them before its FREE (and a refused carry's new state releases what it took,
-    which are the old state's). Once per carry. Each step's admitted plan store entry (lane w35-core, THE PER-STEP
-    RENEW) stays this state's and goes at its FREE, as a META carry's nested states outlive the old plan store entry
-    they were made from (core/member_host_params.mojo: "the old member state goes (its META plan store entry with it)"):
-    a member state copies its entry's words at NEW (open doubt, shared with that carry: a later save of the new state
-    reads a nested meta-estimator's foreign pairs from an entry that is gone)."""
+    which are the old state's). Once per carry. Lane w37-audit (THE CARRIED STEP ENTRIES; was the open doubt of lane
+    w35-core: the entries stayed this state's and went at its FREE, under the carried states): each step's admitted plan
+    store entry (THE PER-STEP RENEW) goes with its state, ONE owner each: the carry's import took both (`_save_export`'s
+    second row), so this state lets go of both; the old plan store entry those were made from is adopted by the new
+    state's entry (core/member_host_params.mojo, ensemble/meta_admit.mojo `meta_admit_carry`)."""
     if u == -1:
         for s in range(len(slot[].step_states)):  # driver-loop: over the fitted imputation steps (one state each)
             slot[].step_states[s] = 0
+        slot[].step_entries = List[Int]()  # the new state's now (or, on a refused carry, back with the old one)
+        slot[].step_renew = 0
         return
     if u < 0 or u >= len(slot[].step_states):
         raise Error("member ABI: an IterativeImputer state holds " + String(len(slot[].step_states)) + " step states, "
             + "not step " + String(u))
     slot[].step_states[u] = 0
+    if u < len(slot[].step_entries):
+        slot[].step_entries[u] = 0  # `iterimp_renew_release` skips a 0
 
 
 def _load_refusal(what: String) -> Error:
@@ -1290,8 +1317,24 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         if not slot[].has_member:
             raise _load_refusal("step states for an IterativeImputer whose estimator is the built-in Bayesian ridge")
         var handles = _import_ints(call, "the step states")  # read before any is taken: a refusal takes none
+        # lane w37-audit (THE CARRIED STEP ENTRIES, `_save_export`): two rows from a set_params carry of renewed steps,
+        # the states then the release address, the entries then 0 (a model file's load hands one row: the states)
+        var entries = List[Int]()
+        var release = 0
+        if call[].x.rows == 2:
+            var n = call[].x.cols - 1
+            if n < 1 or handles[2 * n + 1] != 0 or handles[n] == 0:
+                raise _load_refusal("the step states' two rows do not hold the states, the entries and their release")
+            release = handles[n]
+            for s in range(n):  # small-loop(the carried steps' entries, once per carry)
+                entries.append(handles[n + 1 + s])
+            handles.resize(n, 0)
+        elif call[].x.rows > 2:
+            raise _load_refusal("the step states come in " + String(call[].x.rows) + " rows")
         _free_steps(slot)  # a previous partial import's
         slot[].step_states = handles^  # this state's from here (freed by FREE, the next fit or the next import)
+        slot[].step_entries = entries^  # with their release (freed after the states, `_free_steps`)
+        slot[].step_renew = release
     elif name == II_SAVE_HEAD:
         slot[].load_head = _import_ints(call, "the head")
     else:

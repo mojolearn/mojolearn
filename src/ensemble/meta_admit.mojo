@@ -842,6 +842,32 @@ def meta_admit_release(plan: MemberPlan):
         meta_plan_release(handle)
 
 
+def meta_admit_carry(from_plan: MemberPlan, to_plan: MemberPlan):
+    """THE CARRIED FIT'S ENTRY (lane w37-audit, 2026-12-12): set_params of a fitted META (an IterativeImputer included)
+    carries its nested states into the new state (core/member_host_params.mojo), and those states were made from the
+    OLD plan store entry's tree: its nested META copies (whose own nested plans a nested state copied at NEW and a
+    save walk reads: `seam_meta_plan_foreign`), cv splitter specs, foreign clones, search sources and lent words. So
+    the old entry gets ONE owner, the new state's entry, which adopts it (`meta_plan_adopt`, released with it after the
+    new state's FREE has freed the carried states; a deep copy of the new entry never copies it: `_plan_clone_one`
+    starts its `owned` empty) instead of being released under the carried states (was: released at once, so a later
+    save, score or clone of the new state read freed entries). When either plan names no entry, the old one is released
+    as before (a leaf's carried states read no entry). Never raises: a refused adoption releases the old entry, as
+    before. Once per carried set_params."""
+    var old = meta_admit_handle(from_plan)
+    if old == 0:
+        return
+    var new = meta_admit_handle(to_plan)
+    if new == 0 or new == old:
+        if new != old:
+            meta_plan_release(old)
+        return
+    try:
+        var owned: List[Int] = [old]
+        meta_plan_adopt(new, owned)
+    except:
+        meta_plan_release(old)
+
+
 # ------------------------------------------------------------ THE FIT-TIME ADMISSION'S SHARED PARTS (lane p3-e0b)
 #
 # A META's construction cannot read what only its fit knows: the fit's labels (a MultiOutputClassifier's per-output

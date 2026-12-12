@@ -19,6 +19,7 @@ from core.result_store import ResultArray
 from core.meta_words import MetaNested, MetaAdmitFit, MetaStateView
 from ensemble.meta_admit_named import meta_admit_named, meta_admit_renew, meta_admit_result
 from ensemble.meta_admit import meta_admit_release
+from ensemble.meta_admit import meta_admit_carry  # lane w37-audit: THE CARRIED FIT'S ENTRY
 from ensemble.meta_admit_causal import meta_admit_causal_release
 from ensemble.meta_admit_result import meta_fitted_clone
 from model_selection.meta_admit_search import meta_search_notices_keep
@@ -70,6 +71,13 @@ def seam_meta_admit_release(plan: MemberPlan):
     """core/meta_admit.mojo `meta_admit_release` (once per free or failed construction; a plan of another family
     pays `meta_admit_handle`'s compare)."""
     meta_admit_release(plan)
+
+
+@always_inline
+def seam_meta_admit_carry(from_plan: MemberPlan, to_plan: MemberPlan):
+    """ensemble/meta_admit.mojo `meta_admit_carry` (lane w37-audit: the old entry of a carried set_params adopted by the
+    new state's entry; once per carried set_params of a fitted META)."""
+    meta_admit_carry(from_plan, to_plan)
 
 
 @always_inline

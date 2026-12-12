@@ -75,6 +75,7 @@ from core.seam_host_forest import seam_host_forest_new_named  # split-seams-b: t
 # unit in a split build), their words and types from core/meta_words.mojo
 from core.seam_meta import (
     seam_meta_fitted_clone, seam_meta_admit_causal_release, seam_meta_state_view, seam_meta_admit_release,
+    seam_meta_admit_carry,
     seam_meta_admit_named,
 )
 from core.meta_words import (
@@ -1014,7 +1015,15 @@ def _set_plain(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRec
         _ = member_call(plan.member, MEMBER_OP_FREE, old)
     except:
         pass  # the new state is made; the old member's refusal has no state to report on
-    seam_meta_admit_release(plan)
+    if fitted or held_walk:
+        # lane w37-audit (THE CARRIED FIT'S ENTRY): the carried nested states were made from the old plan store entry's
+        # tree, so the new state's entry adopts it (released with the new entry, after the new state's FREE) instead of
+        # it going under them (a later save, score or clone of the new state read freed entries; an IterativeImputer's
+        # steps over a meta-estimator, a CV leaf's spec or another library's clone likewise). Plans that name no entry:
+        # released (nothing) as before
+        seam_meta_admit_carry(plan, made.plan)
+    else:
+        seam_meta_admit_release(plan)
     plan = made.plan.copy()
     state = made.state
     swap(record, made.record)

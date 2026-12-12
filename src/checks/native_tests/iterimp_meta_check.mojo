@@ -42,8 +42,24 @@ THE DATA AND THE ANSWER, BY HAND (5 x 2, x1 = 2 x0, one missing entry):
           alpha 0.1 has slope Sxy / (Sxx + alpha) = 10 / 5.1 about mean x0 3.5 and mean y 7, so
           x1[0] = 7 - 2.5 x 10 / 5.1 = 2.0980392 (within 1e-4); every observed entry as given.
 
+  unit 7  (lane w37-audit, THE CARRIED FIT: set_params of a FITTED meta-estimator then save, load, transform)
+          IterativeImputer(estimator=GridSearchCV(Pipeline([scale, lr]), {"lr__fit_intercept": [True]}, cv=2),
+          max_iter=1): each step admits the search again (its own plan store entry, owning the Pipeline candidates'
+          entries), fitted; set_params(max_iter=1) carries the steps into a new state (core/member_host_params.mojo);
+          the old state is freed with them before: its step entries went at its FREE and its own entry at once, under the
+          carried steps, so the state blob's walk into a step's best_estimator_ Pipeline read a freed entry. Now the
+          entries go WITH the steps (x_prep/meta_iterimp_owner.mojo `_save_export` / `_import`) and the old own entry is
+          adopted by the new one (ensemble/meta_admit.mojo `meta_admit_carry`). By hand: transform after set_params,
+          and after the blob is loaded with the imputer freed, is unit 0's answer (x1[0] = 2 within 1e-4).
+  unit 8  (lane w37-audit, every carrier) Pipeline([("a", Pipeline([("b", Pipeline([scale, lr]))]))]) fitted on
+          x0 = 1..5, y = 2 x0; set_params(verbose=False) carries the fit; the carried "a" state's own nested plan names
+          the OLD innermost copy, which went with the old entry. By hand: predict after set_params, and after the
+          blob is loaded with the Pipeline freed, is 2 4 6 8 10 within 1e-4 (an exact line).
+          Fail-proof (both): restore `seam_meta_admit_release(plan)` for a carried fit: the blob save reads a freed
+          entry and is refused (or reads another state's entry).
+
 The Pipeline's step handles and the Pipeline handle are freed right after the imputer is made (the imputer holds its
-own copies, capi/mojolearn_core.h THREADS). PARALLEL PLAN: the seven units are independent across the host cores
+own copies, capi/mojolearn_core.h THREADS). PARALLEL PLAN: the nine units are independent across the host cores
 (`check_cases`), each with its own states.
 """
 from checks.native_tests.testsuite_cases import check_cases, require
@@ -51,6 +67,7 @@ from checks.native_tests.parity_b_common import (
     Kw, pb_new, pb_new0, pb_free, pb_fit, pb_call, f64s, pb_clone, pb_state_save, pb_state_load,
 )
 from checks.native_tests.parity_b_common import pb_grid  # lane w35-core: the search's grid
+from checks.native_tests.parity_b_common import pb_set_params  # lane w37-audit: units 7, 8
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_BOOL
 from core.meta_iterimp_words import II_OWNER_STORE  # unit 6
 from ensemble.ensemble_member import meta_plan_wrapped  # unit 6
@@ -180,9 +197,127 @@ def _cv_case() raises:
         pb_free(imp)
 
 
+def _pipe(scale: Int, lr: Int) raises -> Int:
+    """Pipeline([("scale", scale), ("lr", lr)]) (the caller frees the steps and the Pipeline)."""
+    var pkw = Kw()
+    var steps: List[Int] = [scale, lr]
+    pkw.put_estimators(String("steps"), [String("scale"), String("lr")], steps)
+    return pb_new(String("Pipeline"), pkw)
+
+
+def _near(label: String, want: List[Float64], got: List[Float64]) raises:
+    """`got` is `want` word for word within 1e-4 (float32 solves of an exact line)."""
+    require(len(got) == len(want), label + ": " + String(len(got)) + " words, by hand " + String(len(want)))
+    for k in range(len(want)):  # small-loop(oracle: one small result)
+        require(abs(got[k] - want[k]) <= 1e-4, label + ": word " + String(k) + " is " + String(got[k])
+            + ", by hand " + String(want[k]))
+
+
+def _carried_search_case() raises:
+    """Unit 7 (module note)."""
+    var scale = pb_new0(String("StandardScaler"))
+    var lr = pb_new0(String("LinearRegression"))
+    var pipe = 0
+    var gs = 0
+    var imp = 0
+    try:
+        pipe = _pipe(scale, lr)
+        var gkw = Kw()
+        gkw.put_estimator(String("estimator"), pipe)
+        gkw.put_int(String("cv"), 2)
+        gs = pb_new(String("GridSearchCV"), gkw)
+        var flags = List[SchemaValue]()
+        flags.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+        pb_grid(gs, 0, String("lr__fit_intercept"), flags)
+        var ikw = Kw()
+        ikw.put_estimator(String("estimator"), gs)
+        ikw.put_int(String("max_iter"), 1)
+        ikw.put_int(String("random_state"), 0)
+        imp = pb_new(String("IterativeImputer"), ikw)
+    finally:
+        if gs != 0:
+            pb_free(gs)
+        if pipe != 0:
+            pb_free(pipe)
+        pb_free(lr)
+        pb_free(scale)
+    var other = 0
+    var by_hand: List[Float64] = [1.0, 2.0, 2.0, 4.0, 3.0, 6.0, 4.0, 8.0, 5.0, 10.0]
+    var label = String("IterativeImputer(GridSearchCV(Pipeline)) after set_params")
+    try:
+        pb_fit(imp, _x(), N, D, List[Float32]())
+        var again = Kw()
+        again.put_int(String("max_iter"), 1)
+        pb_set_params(imp, again)  # the fit carried into a new state, the old one freed
+        _near(label, by_hand, _transform(imp))
+        var bytes = pb_state_save(imp)  # walks every step's best_estimator_ Pipeline (its plan store entry)
+        pb_free(imp)
+        imp = 0
+        other = pb_state_load(bytes)
+        _near(label + ", state blob loaded", by_hand, _transform(other))
+    finally:
+        if other != 0:
+            pb_free(other)
+        if imp != 0:
+            pb_free(imp)
+
+
+def _carried_pipeline_case() raises:
+    """Unit 8 (module note)."""
+    var scale = pb_new0(String("StandardScaler"))
+    var lr = pb_new0(String("LinearRegression"))
+    var b = 0
+    var a = 0
+    var outer = 0
+    try:
+        b = _pipe(scale, lr)
+        var akw = Kw()
+        var a_steps: List[Int] = [b]
+        akw.put_estimators(String("steps"), [String("b")], a_steps)
+        a = pb_new(String("Pipeline"), akw)
+        var okw = Kw()
+        var o_steps: List[Int] = [a]
+        okw.put_estimators(String("steps"), [String("a")], o_steps)
+        outer = pb_new(String("Pipeline"), okw)
+    finally:
+        if a != 0:
+            pb_free(a)
+        if b != 0:
+            pb_free(b)
+        pb_free(lr)
+        pb_free(scale)
+    var x: List[Float32] = [1.0, 2.0, 3.0, 4.0, 5.0]
+    var y: List[Float32] = [2.0, 4.0, 6.0, 8.0, 10.0]
+    var by_hand: List[Float64] = [2.0, 4.0, 6.0, 8.0, 10.0]
+    var label = String("Pipeline(Pipeline(Pipeline)) after set_params")
+    var other = 0
+    try:
+        pb_fit(outer, x, 5, 1, y)
+        var again = Kw()
+        again.put_bool(String("verbose"), False)
+        pb_set_params(outer, again)  # the fit carried into a new state, the old one freed
+        _near(label, by_hand, f64s(pb_call(outer, String("predict"), x, 5, 1)[0]))
+        var bytes = pb_state_save(outer)  # walks the carried "a" state's nested plan (the innermost copy's entry)
+        pb_free(outer)
+        outer = 0
+        other = pb_state_load(bytes)
+        _near(label + ", state blob loaded", by_hand, f64s(pb_call(other, String("predict"), x, 5, 1)[0]))
+    finally:
+        if other != 0:
+            pb_free(other)
+        if outer != 0:
+            pb_free(outer)
+
+
 def meta_case(unit: Int) raises:
     if unit == 6:
         _cv_case()
+        return
+    if unit == 7:
+        _carried_search_case()
+        return
+    if unit == 8:
+        _carried_pipeline_case()
         return
     var search = unit >= 3
     var imp = _search_imputer() if search else _imputer()
@@ -219,7 +354,7 @@ def meta_case(unit: Int) raises:
 
 
 def test_iterimp_meta() raises:
-    check_cases("iterimp_meta", 7, meta_case)
+    check_cases("iterimp_meta", 9, meta_case)
 
 
 def main() raises:
