@@ -36,7 +36,7 @@ from std.math import nan, inf
 from checks.libm_ref import exp, sqrt, cos, sin, log, pow  # the reference math: libm (tools/identity_math_lint.py)
 from checks.native_tests.testsuite_base import require
 from native.parity_b_common import (
-    Kw, Failures, pb_new, pb_free, pb_new_refusal, pb_attr, f64s, has_words, fl, pb_fit_kw, pb_partial_fit_kw,
+    Kw, Failures, pb_new, pb_free, pb_new_refusal, pb_attr, f64s, has_words, fl, pb_fit_kw, pb_partial_fit_kw, normals,
 )
 from native.parity_b_common import ResultArray
 from native.parity_c_common import (
@@ -870,26 +870,10 @@ def check_backward() raises:
 # ---------------------------------------------------------------------------------------------------------- AutoARIMA
 
 
-def _normals(n: Int, seed: Int) -> List[Float64]:
-    """n standard normals: Box-Muller over a fixed 64-bit LCG (the test's own generator; any fixed one serves)."""
-    var state = UInt64(seed) * UInt64(6364136223846793005) + UInt64(1442695040888963407)
-    var out = List[Float64](capacity=n)
-    while len(out) < n:  # small-loop(a series' draws, two at a time)
-        state = state * UInt64(6364136223846793005) + UInt64(1442695040888963407)
-        var u1 = (Float64(Int(state >> 11)) + 0.5) / 9007199254740992.0
-        state = state * UInt64(6364136223846793005) + UInt64(1442695040888963407)
-        var u2 = (Float64(Int(state >> 11)) + 0.5) / 9007199254740992.0
-        var r = sqrt(-2.0 * log(u1))
-        out.append(r * cos(6.283185307179586 * u2))
-        if len(out) < n:
-            out.append(r * sin(6.283185307179586 * u2))
-    return out^
-
-
 def check_autoarima() raises:
     """997: AR(1) 0.7, MA(1) 0.6 and a random walk (n 300, + 3): search(d, p, q in {0, 1}, ic 'aic')."""
     var n = 300
-    var e = _normals(3 * n, 7)
+    var e = normals(3 * n, 7)  # native.parity_b_common (was this file's `_normals`, the same generator)
     var y = List[Float64](length=3 * n, fill=0.0)
     for t in range(1, n):  # small-loop(300 steps of three series)
         y[t] = 0.7 * y[t - 1] + Float64(Float32(e[t]))

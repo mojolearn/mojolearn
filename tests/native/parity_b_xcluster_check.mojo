@@ -60,7 +60,7 @@ from checks.native_tests.testsuite_base import require
 from mojo_api.capi_extern import SCHEMA_VALUE_NONE
 from native.parity_b_common import (
     Kw, Failures, pb_new, pb_new0, pb_free, pb_fit, pb_fit_y_rows_refusal, pb_fit_y2, pb_fit_predict, pb_fit_transform, pb_call, pb_attr,
-    pb_param, pb_made_fit_refusal, f64s, det, fl, same_values, all_close, has_words, shown,
+    pb_param, pb_made_fit_refusal, f64s, det, fl, same_values, all_close, has_words, shown, normals,
 )
 
 
@@ -381,15 +381,19 @@ def check_flowsom_options() raises:
 # ---- Harmony
 
 def _embedding() -> List[Float32]:
-    var centres = List[Float64](capacity=24)
-    for k in range(24):  # small-loop(3 centres x 8)
-        centres.append(3.0 * det(k, 21))
+    """The old test's fixture (test_harmony.py `_embedding`): three cell types with centres drawn N(0, 3^2), noise
+    N(0, 0.4^2), batch 1 shifted by 1.5 along every dimension; the draws from the shared fixed generator.
+    Lane w31-bc (box job cpc1-0098, shift 2.19 of 4.24): the `det` lattice drew each centre's eight features as one
+    value minus a constant step (the hash is linear in the index), so the three centres differed mostly along the
+    all-ones direction, the very direction of the batch shift, and the cell types and the batch could not be told
+    apart; its uniform spread was also smaller (centres 1.73, noise 0.23) than the old test's."""
+    var draws = normals(24 + 600 * 8, 21)
     var z = List[Float32](capacity=600 * 8)
     for i in range(600):  # small-loop(600 rows)
         var c = i % 3
         var b = Float64((i // 3) % 2)
         for j in range(8):  # small-loop(eight features)
-            z.append(Float32(centres[c * 8 + j] + 0.4 * det(i * 8 + j, 23) + 1.5 * b))
+            z.append(Float32(3.0 * draws[c * 8 + j] + 0.4 * draws[24 + i * 8 + j] + 1.5 * b))
     return z^
 
 
@@ -507,8 +511,11 @@ def check_harmony_correction() raises:
         var before = List[Float64](capacity=4800)
         for i in range(4800):  # small-loop(4800 cells)
             before.append(Float64(z[i]))
-        require(_shift(emb) < 0.5 * _shift(before), "the batch shift " + String(_shift(emb)) + " is not below half of "
-                + String(_shift(before)))
+        if not (_shift(emb) < 0.5 * _shift(before)):
+            # the run's own convergence beside the shift (what settles a fixture from a quality loss)
+            raise Error("the batch shift " + String(_shift(emb)) + " is not below half of " + String(_shift(before))
+                        + " (n_iter_ " + shown(pb_attr(h, String("n_iter_"))) + ", objective_ "
+                        + shown(pb_attr(h, String("objective_"))) + ")")
         require(_spread(emb) > 0.5 * _spread(before), "the cells merged: " + String(_spread(emb)))
     finally:
         pb_free(h)
