@@ -31,11 +31,13 @@ from core.device_route import DeviceRoute, DEVICE_CPU
 from core.function_call import FunctionView, function_admit_lists, function_list_none_items, _nest_outputs
 from core.function_digest import function_digest_text, function_digest_field
 from core.result_store import ResultArray
-from core.member_schema_types import SCHEMA_DTYPE_TEXT, SchemaValue, SCHEMA_VALUE_INT
-from core.member_abi import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED
-from core.member_state_ops import member_state_new_named, member_state_free
-from core.member_state_table import member_state_find
-from core.function_route import function_find, function_plan_at
+from core.member_schema_types import SCHEMA_DTYPE_TEXT
+# lane w40-heavy-import (2026-12-12): the lists' and the nesting's readers need the function's schema only: its plan
+# without a route (checks/native_tests/function_plan_kit.mojo; was core/function_route.mojo `function_plan_at`, whose
+# plan build imports every function family), and item 6 (the kinds' masks, which made states by name and so compiled
+# the whole member route) is tests/native/core10_lock_kinds_check.mojo `test_item6_traced_kinds_off_the_process_lock`,
+# the masks read through the C entry: this program was 1,647 s and 20.6 GB alone (job 0101)
+from checks.native_tests.function_plan_kit import schema_plan
 
 #: capi/mojolearn_core.h words a descriptor carries (core/admission_array.mojo ADMIT_DTYPE_*)
 comptime _DT_I16 = 17
@@ -197,16 +199,16 @@ def test_label_sets_take_described_samples() raises:
 
 def test_array_list_none_item_refused() raises:
     # R7: signal.waverec's coefficients, one item given as no array
-    var plan = function_plan_at(function_find(String("signal.waverec")))
+    var plan = schema_plan(String("signal.waverec"))
     var keys: List[String] = ["coeffs", "coeffs"]
-    var items = function_admit_lists(plan[], keys)
+    var items = function_admit_lists(plan, keys)
     var c = List[Float64](length=4, fill=1.0)
     var arrays = List[FunctionView]()
     arrays.append(FunctionView(Int(c.unsafe_ptr()), 4, 0, MEMBER_F64))
     arrays.append(FunctionView.no_array())  # lane core12: the None mark (capi `_c_views`), not `data == 0`
     var refused = String("")
     try:
-        function_list_none_items(plan[], items, arrays)
+        function_list_none_items(plan, items, arrays)
     except error:
         refused = String(error)
     require(refused == "ValueError: mojolearn.signal.waverec: a detail coefficient of None is not available",
@@ -214,7 +216,7 @@ def test_array_list_none_item_refused() raises:
     var whole = List[FunctionView]()
     whole.append(FunctionView(Int(c.unsafe_ptr()), 4, 0, MEMBER_F64))
     whole.append(FunctionView(Int(c.unsafe_ptr()), 4, 0, MEMBER_F64))
-    function_list_none_items(plan[], items, whole)  # every item an array: nothing refused
+    function_list_none_items(plan, items, whole)  # every item an array: nothing refused
     _ = len(c)
 
 
@@ -275,13 +277,13 @@ def test_digest_of_a_flag_field() raises:
 def test_resample_one_item_is_itself() raises:
     # item 3 (needs the regenerated function table: resample's "one_item_itself"): one unnamed array answers
     # "resampled" itself; two answer "resampled.0", "resampled.1" listed as a LIST in "@nesting"
-    var plan = function_plan_at(function_find(String("resample.resample")))
+    var plan = schema_plan(String("resample.resample"))
     var one_items = List[List[Int]]()
     var first: List[Int] = [0]
     one_items.append(first^)
     var fields = List[ResultArray]()
     fields.append(_f64_field("resampled.0", [3.0, 1.0, 2.0]))
-    _nest_outputs(plan[], one_items, fields)
+    _nest_outputs(plan, one_items, fields)
     var found = False
     for i in range(len(fields)):  # small-loop(the RESULT's fields)
         found = found or fields[i].name == "resampled"
@@ -293,7 +295,7 @@ def test_resample_one_item_is_itself() raises:
     var pair = List[ResultArray]()
     pair.append(_f64_field("resampled.0", [3.0, 1.0]))
     pair.append(_f64_field("resampled.1", [4.0, 5.0]))
-    _nest_outputs(plan[], two_items, pair)
+    _nest_outputs(plan, two_items, pair)
     var listed = False
     for i in range(len(pair)):  # small-loop(the RESULT's fields)
         if pair[i].name == "@nesting":
@@ -301,35 +303,7 @@ def test_resample_one_item_is_itself() raises:
     require(listed, "two arrays are a LIST in the RESULT's nesting")
 
 
-def _mask_of(name: String, keys: List[String], values: List[SchemaValue]) raises -> Int:
-    """The kind-exact mask of a state made by name (made, read, freed)."""
-    var h = member_state_new_named(schema_find(name), keys, values)
-    var entry = member_state_find(h)
-    var mask = entry[].record.mask
-    var family = entry[].family
-    member_state_free(family, h)
-    return mask
-
-
-def test_item6_traced_kinds_off_the_process_lock() raises:
-    # item 6: the recurrent models and the CNN layers that keep no other state's words run under their own lock; the
-    # CNN layers that keep a session tensor's words for a later backward (Conv, BatchNorm, BasicBlock) stay
-    var both = MEMBER_GIL_FREE | MEMBER_STATE_LOCKED
-    var none_keys = List[String]()
-    var none_values = List[SchemaValue]()
-    var free: List[String] = ["LSTMRegressor", "LSTMClassifier", "Dropout2d"]
-    for k in range(len(free)):  # small-loop(the freed kinds)
-        require((_mask_of(free[k], none_keys, none_values) & both) == both, free[k] + " carries both bits")
-    var pool_keys: List[String] = ["kernel_size"]
-    var pool_values = List[SchemaValue]()
-    pool_values.append(SchemaValue(SCHEMA_VALUE_INT, 2.0, Int64(2), String("")))
-    require((_mask_of(String("MaxPool2d"), pool_keys, pool_values) & both) == both, "MaxPool2d carries both bits")
-    var conv_keys: List[String] = ["in_channels", "out_channels", "kernel_size"]
-    var conv_values = List[SchemaValue]()
-    for _ in range(3):  # small-loop(three ones)
-        conv_values.append(SchemaValue(SCHEMA_VALUE_INT, 1.0, Int64(1), String("")))
-    require((_mask_of(String("Conv2d"), conv_keys, conv_values) & MEMBER_STATE_LOCKED) == 0,
-            "Conv2d stays on the process lock (its kept session tensor words)")
+# (test_item6_traced_kinds_off_the_process_lock: tests/native/core10_lock_kinds_check.mojo, lane w40-heavy-import)
 
 
 def main() raises:
