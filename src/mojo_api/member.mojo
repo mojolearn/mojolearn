@@ -704,9 +704,13 @@ def result_field_f64(d: ResultDir, result: Int, name: String) raises -> List[Flo
     core refused, "not dtype 15", resample's datetime item). The field's index is looked up once."""
     var k = d.at(result, name)
     if k >= 0:
-        if d.word(k, 1) == MEMBER_DATETIME_NS:
+        # (w5-glcm: a TEXT item too, read as its texts by its own name (`FunctionOutputs.text`, every_field): was refused
+        # 'is text: read it with texts()', resample.resample of a text column, X record 3654)
+        if d.word(k, 1) == MEMBER_DATETIME_NS or d.word(k, 1) == CAPI_DTYPE_TEXT:
             return List[Float64]()
     elif not dir_has(d, result, name):
+        return List[Float64]()
+    elif dir_size(d, result, name)[2] == CAPI_DTYPE_TEXT:
         return List[Float64]()
     return dir_f64(d, result, name)
 
