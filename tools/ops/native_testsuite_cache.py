@@ -169,22 +169,46 @@ class Sources:
         self.gen_modules = {rel[len("src/"):-len(".mojo")].replace("/", "."): rel for rel in self.generated}
         self.memo: dict[Path, tuple[frozenset, tuple, frozenset]] = {}
         self.key_memo: dict[Path, tuple[frozenset, tuple]] = {}
+        self.gen_memo: dict[Path, frozenset] = {}
+
+    def _dotted(self, module: str, importer: Path) -> str | None:
+        """MODULE as an absolute dotted name under src/ (a relative `.c` taken from IMPORTER's directory)."""
+        if not module.startswith("."):
+            return module
+        dots = len(module) - len(module.lstrip("."))
+        base = importer.parent
+        for _ in range(dots - 1):
+            base = base.parent
+        target = base.joinpath(*[p for p in module.lstrip(".").split(".") if p])
+        return ".".join(target.relative_to(self.src).parts) if target.is_relative_to(self.src) else None
 
     def _generated_of(self, missing) -> str | None:
         """The generated file an unresolved import names (absolute `a.b.c` or relative `.c` to its file), or None."""
         if not isinstance(missing, dict):
             return None
-        module = str(missing.get("import", ""))
-        if module.startswith("."):
-            dots = len(module) - len(module.lstrip("."))
-            base = (self.src / str(missing.get("file", ""))).parent
-            for _ in range(dots - 1):
-                base = base.parent
-            target = base.joinpath(*[p for p in module.lstrip(".").split(".") if p])
-            if not target.is_relative_to(self.src):
-                return None
-            module = ".".join(target.relative_to(self.src).parts)
-        return self.gen_modules.get(module)
+        dotted = self._dotted(str(missing.get("import", "")), self.src / str(missing.get("file", "")))
+        return self.gen_modules.get(dotted or "")
+
+    def _gen_imports(self, path: Path) -> frozenset:
+        """The generated files PATH imports, whether or not they exist on disk. The resolver cannot say: an import of
+        a module missing under an existing package (`core.unicode_printable_generated` beside core/__init__.mojo)
+        resolves to the package's __init__.mojo and is reported as nothing missing, so without this a key held the
+        generated file when present and nothing when absent (lane w26-evidence, the sparse laptop checkout). Read once
+        per file per Sources."""
+        if path not in self.gen_memo:
+            hits = set()
+            try:
+                text = path.read_text(errors="replace")
+            except OSError:
+                text = ""
+            if any(m.rsplit(".", 1)[-1] in text for m in self.gen_modules):
+                for module, names in bincache.parse_imports(text):
+                    dotted = self._dotted(module, path)
+                    for name in [dotted] + [f"{dotted}.{n}" for n in names] if dotted else []:
+                        if name in self.gen_modules:
+                            hits.add(self.gen_modules[name])
+            self.gen_memo[path] = frozenset(hits)
+        return self.gen_memo[path]
 
     def _walk(self, root: Path) -> tuple[frozenset, tuple, frozenset]:
         root = root.resolve()
@@ -195,6 +219,7 @@ class Sources:
                 if path in seen:
                     continue
                 seen.add(path)
+                generated |= self._gen_imports(path)
                 dependencies, missing = self.graph.nodes.get(path, ((), ()))
                 for m in missing:
                     gen = self._generated_of(m)

@@ -481,7 +481,9 @@ def test_the_tiers_reach_the_job_and_release_is_the_orchestrators(tmp_path):
     assert 'echo "verdict adapters: $(part_verdict' in job and "check_tiers.py select" in job
     # lane w26-evidence: THE EVIDENCE TABLE is the one store of verdicts (keys, plan before the units, update after)
     assert "verdict_table.py keys" in job and "verdict_table.py plan" in job and "verdict_table.py update" in job
-    assert job.index("verdict_table.py plan") < job.index("sched_loop\n") < job.index("verdict_table.py update")
+    # the calls themselves (the header names both too): the plan before the scheduler runs any unit, the update after
+    assert (job.index("python3 tools/ops/verdict_table.py plan") < job.index("\nsched_loop\n")
+            < job.index("python3 tools/ops/verdict_table.py update"))
     assert "native_testsuite_cache.py verdicts" not in job and "check_tiers.py ran" not in job
     assert "check_tiers.py lib" in job and "MOJOLEARN_VERIFY_UNITS=" in job and "verdict_table.py last" in job
     assert "'verdict-table/*'" in job and "--unit-keys" in job
