@@ -251,7 +251,7 @@ func TestStubFormsStateWarningsErrors(t *testing.T) {
 			t.Errorf("%s: %v", word, err)
 		}
 	}
-	_, err := (&function{path: "stub.refuse"}).call(nil, []Option{With("kind", Str("")), With("field", Bool(true))})
+	_, err = (&function{path: "stub.refuse"}).call(nil, []Option{With("kind", Str("")), With("field", Bool(true))})
 	var e *Error
 	if !errors.As(err, &e) || (e.Kind != "" && e.Kind != "Error") || e.Field("stub_field") != "forty-two" {
 		t.Errorf("no class word: %+v", err)
