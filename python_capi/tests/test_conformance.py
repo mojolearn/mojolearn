@@ -2393,10 +2393,11 @@ class _MemberCase:
         kwargs.update(absent_as_none(bound, kwargs, method_data(m)))
         star = next((a["name"] for a in m.get("arrays") or () if a.get("variadic")), None)
         returned = call_with_star(bound, kwargs, star)
-        if isinstance(returned, types.GeneratorType):
-            # (w5-python: Python's lazy split refuses at its first next(), as scikit-learn's generator does; the C's split
-            # answers every split at once, so the generator is run here, its refusal the call's)
-            returned = list(returned)
+        if isinstance(returned, (types.GeneratorType, _LIST_ITERATOR)):
+            # (w5-python: Python's split answers an iterator of (train, test), lazily for LeavePOut, which refuses at its
+            # first next() as scikit-learn's generator does; the C's split answers every split at once, so the iterator
+            # is run here, its refusal the call's, its pairs read as "<k>.0" / "<k>.1" (py265: was the iterator object)
+            return _Fields((str(k), pair) for k, pair in enumerate(returned))
         return _answer_fields(obj, call["name"], returned)
 
     def changes_state(self, call):
@@ -2886,6 +2887,10 @@ def _slot_of_method(cls_name, method):
         if s.estimator == key and s.name == name:
             return s
     return None
+
+
+#: the iterator a splitter's split answers (the runtime's `iter(made)`, flat "iter")
+_LIST_ITERATOR = type(iter([]))
 
 
 def _answer_fields(obj, method, returned):
