@@ -209,6 +209,16 @@ from core.member_meta_archive import meta_foreign_named, meta_foreign_fitted_han
 from core.member_state_table import MEMBER_STATE_LIBRARY
 from core.member_state_table import member_state_find_held  # lane w22-meta: THE NESTED SEARCH RENEW
 from core.process_lock import ProcessLockScope  # lane w22-meta: a nested search's entry read under its own lock
+# lane w35-core: THE NESTED SEARCH RENEW OF A CARRIER (moved here from ensemble/meta_admit_named.mojo) and THE PER-STEP
+# RENEW of an IterativeImputer (its entry, reached by code address from the prep stack)
+from ensemble.ensemble_member import (
+    META_OVR, META_VOTE_CLASSIFIER, META_STACK_CLASSIFIER, META_BAG_CLASSIFIER, meta_plan_clone, meta_plan_release,
+    meta_plan_nested_renew, meta_plan_search_sources, meta_plan_nested_carriers,
+)
+from core.member_abi import member_kind_capabilities
+from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_report
+from core.meta_iterimp_words import II_RENEW_STEP, II_RENEW_RELEASE
 from core.column_forward import column_forward_free
 from core.category_map import CategoryKeyPtr, category_distinct_sorted  # the halving splits' group count
 from core.device_route import DEVICE_CPU
@@ -1673,7 +1683,7 @@ def _meta_candidate(ne: SchemaEstimator, index: Int, keys: List[String], values:
     elif meta_admit_boost_serves(ne):
         plan = meta_admit_boost(ne, keys, values, made)
     elif meta_admit_select_serves(ne):
-        plan = meta_admit_select(ne, keys, values, made)
+        plan = meta_admit_select(ne, keys, values, made, meta_iterimp_renew_address())
     elif meta_admit_pipeline_serves(ne):
         # lane w32-meta (brief item 6: a Pipeline nests in every carrier): a grid over a Pipeline base
         # (GridSearchCV(Pipeline, {"clf__C": [...]}), scikit-learn's commonest search) re-admits the Pipeline per
@@ -1961,6 +1971,205 @@ def meta_search_fresh_plan(handle: Int, y: MemberMatrix, classes: Int, rows: Int
                         + " is no longer a search")
         minted = meta_search_nested_plan(search, y, classes, rows, cols, fit_keys, fit_values, fit)
     return minted^
+
+
+# ------------------------------------------------------------ THE NESTED SEARCH RENEW OF A CARRIER, ONE BODY
+# (moved unchanged from ensemble/meta_admit_named.mojo by lane w35-core, which imports them back: the IterativeImputer's
+# per-step renew below takes the same body, and this module is the one both admission callers of
+# model_selection/meta_admit_select.mojo reach)
+
+
+def meta_carrier_nested_y(kind: Int, y: MemberMatrix, classes: Int, name: String,
+                          mut fit: MetaAdmitFit) raises -> Tuple[Bool, Int]:
+    """What a carrier of kind `kind` hands its nested estimator as y, as scikit-learn's carriers do: a OneVsRest unit
+    its 0 / 1 indicator (2 codes); a Voting, Stacking or Bagging classifier the label encoder's codes (k codes: the
+    fit's labels ENCODED ONCE into `fit` when it was given labels, which the C owner's fit then takes); every other
+    carrier (a regressor, CalibratedClassifierCV, MultiOutput, a selector, a causal learner) y as given. Answers
+    (codes, their count): True with the code count, or False to hand y and `classes` as given."""
+    if kind == META_OVR:
+        return (True, 2)
+    if kind == META_VOTE_CLASSIFIER or kind == META_STACK_CLASSIFIER or kind == META_BAG_CLASSIFIER:
+        if classes > 0:
+            return (True, classes)
+        if classes == MEMBER_CLASSES_LABELS and y.given():
+            meta_admit_encode(y, name, fit)
+            return (True, fit.labels[0].count())
+    return (False, 0)
+
+
+#: How many carriers deep the renew walks (lane w24-audit): a bound on the walk, far above any composition a user
+#: writes (scikit-learn sets none; each level is one plan entry of metadata).
+comptime _CARRIER_DEPTH = 16
+
+
+def _renew_carriers_deep(copy: Int, coded: Bool, count: Int, y: MemberMatrix, classes: Int, rows: Int, cols: Int,
+                         fit_keys: List[String], fit_values: List[SchemaValue], owner: String) raises:
+    """THE NESTED SEARCH RENEW, CARRIERS DEEP (lane w24-audit; lane w22-meta refused a carrier of a search nested in
+    another carrier): in `copy` (the carrier's entry deep-copied by `meta_carrier_copy_renewed`), every nested carrier's
+    entry (`meta_plan_nested_carriers`: the copy's own) has each of ITS nested searches admitted again for this fit
+    (`meta_search_fresh_plan` from the state it was cloned from, the one body), level by level down the chain, with the
+    y each carrier hands its nested estimator (`meta_carrier_nested_y` over what the level above handed it: codes and
+    their count, or y as given). `coded` / `count`: what the top carrier hands its nested estimators. A walk over a work
+    list, not a recursion (AGENTS.md part 6: no recursion across admission helpers), bounded by `_CARRIER_DEPTH`. The
+    searches are held: the top carrier holds the nested carriers it names (core/member_state_ops.mojo
+    `member_state_hold_callers`), each of which holds its own search. On a raise the caller releases `copy` with every
+    renewed entry it owns. Once per carrier fit: one plan read per nested carrier, one search admission per nested
+    search; nothing per row."""
+    # the work list: per entry four words (entry handle, its kind, codes handed to it 1 / 0, their count)
+    var level = List[Int]()
+    var top = meta_plan_nested_carriers(copy)
+    for i in range(len(top) // 2):  # small-loop(the top carrier's nested carriers)
+        level.append(top[2 * i])
+        level.append(top[2 * i + 1])
+        level.append(1 if coded else 0)
+        level.append(count)
+    var depth = 0
+    while len(level) > 0:  # driver-loop: over the levels of the carrier chain (bounded)
+        depth += 1
+        if depth > _CARRIER_DEPTH:
+            raise Error("ValueError: mojolearn core C API: " + owner + " nests carriers of a search more than "
+                        + String(_CARRIER_DEPTH) + " deep")
+        var below = List[Int]()
+        for i in range(len(level) // 4):  # small-loop(the nested carriers of one level)
+            var handle = level[4 * i]
+            var kind = level[4 * i + 1]
+            var given = level[4 * i + 2] != 0
+            var y_in = MemberMatrix() if given else y
+            var classes_in = level[4 * i + 3] if given else classes
+            var encoded = MetaAdmitFit()  # an encoding `meta_carrier_nested_y` makes for this level only
+            var hands = meta_carrier_nested_y(kind, y_in, classes_in, owner, encoded)
+            var pairs = meta_plan_search_sources(handle)
+            for p in range(len(pairs) // 2):  # small-loop(this carrier's nested searches)
+                var source = pairs[2 * p + 1]
+                if member_state_find_held(source)[].library != MEMBER_STATE_LIBRARY:
+                    continue  # a search the other library made keeps its clone (as at the top level)
+                var inner = MetaAdmitFit()
+                var minted = MemberPlan()
+                if hands[0]:
+                    minted = meta_search_fresh_plan(source, MemberMatrix(), hands[1], rows, cols, fit_keys,
+                                                    fit_values, inner, owner)
+                else:
+                    minted = meta_search_fresh_plan(source, y_in, classes_in, rows, cols, fit_keys, fit_values,
+                                                    inner, owner)
+                try:
+                    meta_plan_nested_renew(handle, pairs[2 * p], minted, member_kind_capabilities(minted))
+                except error:
+                    meta_admit_release(minted)
+                    raise error^
+            var kids = meta_plan_nested_carriers(handle)
+            for j in range(len(kids) // 2):  # small-loop(this carrier's nested carriers)
+                below.append(kids[2 * j])
+                below.append(kids[2 * j + 1])
+                below.append(1 if (hands[0] or given) else 0)
+                below.append(hands[1] if hands[0] else level[4 * i + 3])
+        level = below^
+
+
+def meta_carrier_copy_renewed(handle: Int, kind: Int, multi: Bool, y: MemberMatrix, classes: Int, rows: Int,
+                              cols: Int, fit_keys: List[String], fit_values: List[SchemaValue], owner: String,
+                              mut fit: MetaAdmitFit) raises -> Int:
+    """THE NESTED SEARCH RENEW OF A CARRIER, its copy (moved unchanged out of ensemble/meta_admit_named.mojo
+    `meta_carrier_renew` by lane w35-core, one body for it and the IterativeImputer's per-step renew): a deep copy of
+    the carrier's plan entry `handle` (`meta_plan_clone`), each nested search plan in it replaced by the search
+    admitted again from the state it was cloned from (`meta_plan_search_sources`, `meta_search_fresh_plan`) with the y
+    the carrier of kind `kind` hands it (`meta_carrier_nested_y`), then the carriers below it (`_renew_carriers_deep`).
+    `multi`: a MultiOutputClassifier, whose base search its caller admits once per output (the top level is left).
+    `fit` takes the labels the search encoded when the carrier hands y as given. The caller owns the copy; on a raise
+    it is released with every renewed entry. Once per carrier fit (or per renewed imputation step)."""
+    var given_codes = meta_carrier_nested_y(kind, y, classes, owner, fit)
+    var copy = meta_plan_clone(handle)
+    try:
+        var pairs = List[Int]() if multi else meta_plan_search_sources(copy)
+        for p in range(len(pairs) // 2):  # small-loop(the carrier's nested searches, once per fit)
+            var u = pairs[2 * p]
+            var source = pairs[2 * p + 1]
+            if member_state_find_held(source)[].library != MEMBER_STATE_LIBRARY:
+                continue
+            var inner = MetaAdmitFit()
+            var minted = MemberPlan()
+            if given_codes[0]:
+                minted = meta_search_fresh_plan(source, MemberMatrix(), given_codes[1], rows, cols, fit_keys,
+                                                fit_values, inner, owner)
+            else:
+                minted = meta_search_fresh_plan(source, y, classes, rows, cols, fit_keys, fit_values, inner, owner)
+                if len(fit.labels) == 0 and len(inner.labels) > 0:
+                    fit = inner^  # the labels the search encoded are the carrier fit's (y as given)
+            try:
+                meta_plan_nested_renew(copy, u, minted, member_kind_capabilities(minted))
+            except error:
+                meta_admit_release(minted)
+                raise error^
+        _renew_carriers_deep(copy, given_codes[0], given_codes[1], y, classes, rows, cols, fit_keys, fit_values,
+                             owner)
+    except error:
+        meta_plan_release(copy)  # the copied entry and every clone it owns (the renewed searches' entries included)
+        raise error^
+    return copy
+
+
+# ------------------------------------------------------------ THE PER-STEP RENEW OF AN ITERATIVEIMPUTER (lane w35-core)
+
+
+def _iterimp_step_plan(store: Int, held: MemberPlan, y: MemberMatrix, classes: Int, rows: Int,
+                       cols: Int) raises -> MemberPlan:
+    """One imputation step's plan of an IterativeImputer whose estimator is a search or a carrier of a search
+    (core/meta_iterimp_words.mojo II_OWNER_RENEW; wave33-core-causes.md D): scikit-learn clones the estimator for every
+    step and fits the clone on that step's rows, columns and targets, so the step admits it again HERE: a search from
+    its source state (the imputer's own entry `store` keeps it: `meta_plan_search_sources`; the imputer state holds the
+    caller's search, core/meta_words.mojo `meta_iterimp_renews`) with `y` and `classes` as the step hands them (a
+    regressor's float32 targets, or a classifier's int32 codes and their count) and the step's `rows` x `cols`
+    (`meta_search_fresh_plan`, the one body every renew uses); a carrier from its copy `held` names
+    (`meta_carrier_copy_renewed`, as the carrier's own fit renews it). The caller owns the answer's entry (word 1)."""
+    if held.family != MEMBER_FAMILY_ENSEMBLE or len(held.params) != META_PARAM_COUNT:
+        raise Error("member ABI: an IterativeImputer step renews a meta-estimator plan only")
+    var kind = Int(held.params[0])
+    var fit = MetaAdmitFit()
+    var none_keys = List[String]()
+    var none_values = List[SchemaValue]()
+    var owner = String("IterativeImputer")
+    if kind == META_SEARCH_CLASSIFIER or kind == META_SEARCH_REGRESSOR:
+        var pairs = meta_plan_search_sources(store)
+        if len(pairs) < 2:
+            raise Error("member ABI: an IterativeImputer over a search keeps the search's state in its plan entry")
+        return meta_search_fresh_plan(pairs[1], y, classes, rows, cols, none_keys, none_values, fit, owner)
+    var copy = meta_carrier_copy_renewed(Int(held.params[1]), kind, False, y, classes, rows, cols, none_keys,
+                                         none_values, owner, fit)
+    var plan = held.copy()
+    plan.params[1] = Float64(copy)
+    return plan^
+
+
+def meta_iterimp_renew_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
+    result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """THE PER-STEP RENEW's entry (lane w35-core; core/meta_iterimp_words.mojo II_OWNER_RENEW, II_RENEW_STEP and
+    II_RENEW_RELEASE): the prep stack's IterativeImputer reaches it by its code address (x_prep/iterimp_run.mojo
+    `iterimp_renew_step`, `iterimp_renew_release`). Never published: the admission writes its address into the plan."""
+    try:
+        var ints = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
+        if operation == II_RENEW_RELEASE:
+            if np >= 1 and ints[0] != 0:
+                meta_plan_release(ints[0])
+            return 0
+        if operation != II_RENEW_STEP or na < 3 or np < 4:
+            raise Error("member ABI: an IterativeImputer step's renew takes its plan, the held plan, y and four words")
+        var addresses = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
+        var held = MutPointer[MemberPlan, MutUntrackedOrigin](unsafe_from_address=addresses[1])
+        var y = MutPointer[MemberMatrix, MutUntrackedOrigin](unsafe_from_address=addresses[2])
+        var plan = _iterimp_step_plan(ints[0], held[], y[], ints[1], ints[2], ints[3])
+        MutPointer[MemberPlan, MutUntrackedOrigin](unsafe_from_address=addresses[0])[] = plan^
+        return 0
+    except error:
+        native_descriptor_report(error, context, sink)
+        return 1
+
+
+def meta_iterimp_renew_address() -> Int:
+    """The code address of `meta_iterimp_renew_v1`, which model_selection/meta_admit_select.mojo `_admit_iterimp`
+    writes into an IterativeImputer plan over a search (word II_OWNER_RENEW). Once per META construction."""
+    var entry: NativeDescriptorCall = meta_iterimp_renew_v1
+    var code = UnsafePointer(to=entry).bitcast[Int]()[]
+    _ = entry
+    return code
 
 
 def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: Int, cols: Int,

@@ -48,3 +48,7 @@ comptime SEAM_UMAP_SPECTRAL_REPORT_HOST = 605
 comptime SEAM_META_ENSEMBLE_ENTRY = 606
 #: addresses [the caller's List[IterImpHeldStep] (taken: left empty)]; ints after the id [state, gil]; no answer word.
 comptime SEAM_META_ITERIMP_ADOPT = 607
+#: (lane w35-core) THE IMPUTER'S OWN ENTRY's one nested plan (ensemble/ensemble_member.mojo `meta_plan_wrapped`), once
+#: per IterativeImputer NEW whose word 1 names one: addresses [the caller's MemberPlan (assigned the plan), the caller's
+#: Int (assigned the foreign state H, 0: none)]; ints after the id [the entry handle]; no answer word.
+comptime SEAM_META_ITERIMP_WRAPPED = 608

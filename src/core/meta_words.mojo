@@ -13,6 +13,7 @@ from core.member_abi import MemberPlan, MemberMatrix, MEMBER_CAN_CLASSIFIER, MEM
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_labels import MemberLabels
 from core.member_schema_types import SchemaValue, SchemaEstimator
+from core.meta_iterimp_words import II_OWNER_RENEW  # lane w35-core: `meta_iterimp_renews` (a words leaf)
 
 # ---- the ENSEMBLE kinds and NEW words (core/ensemble_member.mojo, moved unchanged)
 comptime META_VOTE_CLASSIFIER = 0
@@ -255,13 +256,25 @@ struct MetaStateView(Movable):
 @always_inline
 def meta_admit_handle(plan: MemberPlan) -> Int:
     """The plan store handle a META plan names (NEW word 1); 0 for a plan that names none (a plan of another family,
-    an IterativeImputer over a leaf or its built-in ridge: its word 1, II_OWNER_STORE, is 0). An IterativeImputer over
-    a meta-estimator names the deep copy of that estimator's entry in word 1 (lane w33-iterimp), which its plan owns:
-    answered here so every release path frees it with the imputer (was excluded: the copy leaked once per
-    construction). (core/meta_admit.mojo)"""
+    an IterativeImputer over its built-in ridge or a leaf that owns nothing: its word 1, II_OWNER_STORE, is 0). An
+    IterativeImputer whose estimator owns something (a meta-estimator's copy, a CV leaf's cv splitter spec, another
+    library's clone, a search's source) names ITS OWN entry in word 1 (core/meta_iterimp_words.mojo II_OWNER_STORE),
+    answered here so every release path frees it with the imputer, and its foreign pairs are the imputer's own (the
+    save's). (core/meta_admit.mojo)"""
     if plan.family != MEMBER_FAMILY_ENSEMBLE or len(plan.params) < 2:
         return 0
     return Int(plan.params[1])
+
+
+@always_inline
+def meta_iterimp_renews(plan: MemberPlan) -> Bool:
+    """Whether a state on `plan` is an IterativeImputer whose estimator is admitted again at every imputation step (a
+    search, or a carrier of a search: core/meta_iterimp_words.mojo II_OWNER_RENEW): it HOLDS the caller's estimator
+    (core/member_state_ops.mojo `member_state_hold_callers`), whose state each step's admission reads. Three compares,
+    once per construction or set_params."""
+    if plan.family != MEMBER_FAMILY_ENSEMBLE or len(plan.params) <= II_OWNER_RENEW:
+        return False
+    return Int(plan.params[0]) == META_ITERIMP and plan.params[II_OWNER_RENEW] != 0.0
 
 
 def meta_names_serves(plan: MemberPlan) -> Bool:

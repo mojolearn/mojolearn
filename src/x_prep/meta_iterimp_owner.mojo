@@ -25,13 +25,15 @@ iterimp_run.mojo), the same functions, programs and order the Python route runs:
 
 THE NEW WORDS (core/meta_admit_select.mojo `meta_admit_select` writes them from the schema's finals, core/schema/
 ensemble_select.json): II_OWNER_* below, then the supplied estimator's own NEW words (count first) and the two bounds
-(count first; -1: one number for every column). Word 0 is META_ITERIMP and word 1 is 0 (no plan store entry:
-core/meta_admit.mojo `meta_admit_handle` answers 0, so the C free releases nothing of the store for it), except for
-THE NESTED META (lane w33-iterimp, 2026-12-12): a supplied meta-estimator's six plan words name a deep copy of its
-plan store entry, and word 1 names that same copy, which the IMPUTER PLAN owns (released with the plan by the C
-free, deep-copied with it: core/meta_admit_select.mojo `_admit_iterimp`, wave33-core-causes.md items A and B). This
-state only reads it: every imputation step's state is a META state made from it (`member_new`, as Bagging's units
-over a nested Pipeline), refitted on that step's rows and freed with the fit, exactly as a leaf estimator's steps.
+(count first; -1: one number for every column). Word 0 is META_ITERIMP. Word 1 is 0, or THE IMPUTER'S OWN ENTRY (lane
+w35-core, core/meta_iterimp_words.mojo II_OWNER_STORE), which the IMPUTER PLAN owns (released with it by the C free,
+deep-copied with it) and this state only reads, once at NEW (`seam_meta_iterimp_wrapped`): its one nested plan is the
+supplied estimator's as it stands in THIS copy (a meta-estimator's own plan store copy, a CV leaf's own cv splitter
+spec, and for a meta-estimator another library made, that library's member, route and clone). Every imputation step's
+state is made from it (`member_new`, as Bagging's units over a nested Pipeline), refitted on that step's rows and freed
+with the fit, exactly as a leaf estimator's steps; a search, or a carrier of a search, is admitted again for each step
+first (x_prep/iterimp_run.mojo `_member_step`, word II_OWNER_RENEW), and each step's admitted entry is kept beside its
+state (`step_entries`) and released with it.
 
 THE STATE: a slot of this file's own store (`_STORE`, process-wide by name; compiled into the C library only, so one
 copy). It holds the NEW words, its META_ITERIMP state of core/ensemble_member.mojo (`inner`, made at NEW, freed at
@@ -47,8 +49,7 @@ the supplied estimator's step states as its nested states; a loaded state transf
 
 C_PENDING (refused in words, never silently different; core/schema/ensemble_select.json): imputation_sequence_ and
 initial_imputer_ (fitted estimators as attributes: no ABI 9 value form hands out a state handle as an attribute,
-audit-p3-e1d SHARED NEED 8); a supplied meta-estimator made by another Mojolearn library (core/meta_admit_select.mojo
-ITERIMP_NESTED_FOREIGN); a LabelPropagation / LabelSpreading step's unlabeled marker (their C
+audit-p3-e1d SHARED NEED 8); a LabelPropagation / LabelSpreading step's unlabeled marker (their C
 construction is c_pending, core/schema/xneighbors.json, so no such handle exists: `marker_word` stays -1). (Lane w6-core:
 a DecisionTree* with splitter='random' is served, its tree made by name runs its inner ExtraTrees forest; a class_weight
 dict was served by nested-meta AUDIT H.)
@@ -93,11 +94,13 @@ from core.member_store import MemberStore
 # unit compiles the member), so the prep stack imports no META member code
 from core.meta_words import META_ITERIMP, META_PARAM_COUNT
 from ensemble.seam_meta_iterimp import seam_ensemble_member_entry, seam_meta_iterimp_adopt_at
+from ensemble.seam_meta_iterimp import seam_meta_iterimp_wrapped  # lane w35-core: THE IMPUTER'S OWN ENTRY
 from x_prep.meta_iterimp_run import MetaIterImpFitBox, MetaIterImpApplyBox, MetaIterImpOut
 from core.meta_iterimp_words import META_ITERIMP_BOX  # lane seams: moved there from x_prep/meta_iterimp_run.mojo
 from x_prep.prep_encode_imputer_run import ImputerFit, ImputerApply
 from x_prep.iterimp_run import (
     IterImpFit, IterImpMember, IterImpStep, IterImpApply, iterimp_member_free,
+    iterimp_renew_release,  # lane w35-core: THE PER-STEP RENEW's entries
 )
 from core.meta_iterimp_words import IterImpHeldStep  # audit layer-ens: moved from x_prep/iterimp_run.mojo
 
@@ -110,7 +113,7 @@ from core.meta_iterimp_words import (
     II_OWNER_MISSING, II_OWNER_POSTERIOR, II_OWNER_MAX_ITER, II_OWNER_TOL, II_OWNER_NNF, II_OWNER_STRATEGY,
     II_OWNER_FILL, II_OWNER_ORDER, II_OWNER_SKIP, II_OWNER_SEED_LO, II_OWNER_SEED_HI, II_OWNER_INDICATOR,
     II_OWNER_KEEP_EMPTY, II_OWNER_QSELECT, II_OWNER_STATS, II_OWNER_WORK, II_OWNER_REGION, II_OWNER_HEAD,
-    II_OWNER_CAPABILITIES,
+    II_OWNER_CAPABILITIES, II_OWNER_RENEW,
 )
 #: MEMBER_BLOCK_SCALARS: [n_features_in_, n_iter_, n_features_with_missing_, the output width].
 comptime II_OWNER_SCALARS = 4
@@ -207,6 +210,10 @@ struct _OwnerSlot(Copyable, Movable, Defaultable):
     var ridge_steps: List[IterImpStep]
     # a supplied estimator: the step states this state OWNS, their features, neighbours and classes (`_member_pack`)
     var step_states: List[Int]
+    # lane w35-core (THE PER-STEP RENEW): each step's admitted plan store entry (0: none), beside its state, released
+    # with it (`_free_steps`) through `renew` (the code address of word II_OWNER_RENEW; 0: the estimator is not renewed)
+    var step_entries: List[Int]
+    var renew: Int
     var step_j: List[Int]
     var step_nbl: List[List[Int]]
     var step_classes: List[List[Float32]]
@@ -278,6 +285,8 @@ struct _OwnerSlot(Copyable, Movable, Defaultable):
         self.post_side = List[Int]()
         self.ridge_steps = List[IterImpStep]()
         self.step_states = List[Int]()
+        self.step_entries = List[Int]()
+        self.renew = 0
         self.step_j = List[Int]()
         self.step_nbl = List[List[Int]]()
         self.step_classes = List[List[Float32]]()
@@ -300,7 +309,8 @@ comptime _OWNER_GONE = "RuntimeError: mojolearn: this IterativeImputer member st
 # moved (generation / live from the slot to the store's cell; the store became MemberStoreTable[_OwnerSlot]). V5: the
 # save walk's words (lane iterimp-save, 2026-12-10); V4: _OwnerSlot.nested_aux and the MemberPlan change (lane
 # nested-meta, 2026-12-09); V3: rt4r2-rest slot fields; V2 (lane lack-a2): initial_words / initial_keep.
-comptime _STORE = MemberStore[_OwnerSlot, "MojolearnIterImpOwnerStoreV7", 7, "IterativeImputer", _CHUNK, _INDEX_SPAN, _OWNER_GONE]
+# V8 (lane w35-core): _OwnerSlot.step_entries and renew (THE PER-STEP RENEW).
+comptime _STORE = MemberStore[_OwnerSlot, "MojolearnIterImpOwnerStoreV8", 8, "IterativeImputer", _CHUNK, _INDEX_SPAN, _OWNER_GONE]
 comptime _SlotPtr = MutPointer[_OwnerSlot, MutUntrackedOrigin]
 
 
@@ -356,22 +366,36 @@ def _new(call: _CallPtr) raises:
     slot.hi_scalar = hi_scalar
     slot.words = words^
     var family = Int(slot.words[II_OWNER_FAMILY])
+    var store = Int(slot.words[II_OWNER_STORE])
     if family >= 0:
         if family == MEMBER_FAMILY_ENSEMBLE and (
-                m != META_PARAM_COUNT or Int(slot.words[nested_at]) == META_ITERIMP
-                or Int(slot.words[II_OWNER_STORE]) != Int(slot.words[nested_at + 1])):
-            # THE NESTED META (lane w33-iterimp): a meta-estimator's six plan words, naming the plan store copy the
-            # imputer's plan owns (word II_OWNER_STORE, core/meta_admit_select.mojo `_admit_iterimp`); its states are
-            # made from that entry on this library's META route (`member_route` of ENSEMBLE: `meta_route`), as
-            # Bagging's units over a nested Pipeline. Anything else is not an admission's words
-            raise Error("member ABI: an IterativeImputer owner's meta-estimator words name the plan store copy its "
-                + "plan owns (core/meta_admit_select.mojo `_admit_iterimp`)")
+                m != META_PARAM_COUNT or Int(slot.words[nested_at]) == META_ITERIMP or store == 0):
+            # THE NESTED META (lane w33-iterimp): a meta-estimator's six plan words, held by the imputer's own plan
+            # store entry (word II_OWNER_STORE, core/meta_admit_select.mojo `_admit_iterimp`); its states are made from
+            # that entry's plan on this library's META route (`member_route` of ENSEMBLE: `meta_route`), as Bagging's
+            # units over a nested Pipeline. Anything else is not an admission's words
+            raise Error("member ABI: an IterativeImputer owner's meta-estimator words are held by the plan store entry "
+                + "its plan owns (core/meta_admit_select.mojo `_admit_iterimp`)")
         var nested = member_route(family, Int(slot.words[II_OWNER_NESTED_KIND]), MEMBER_ROUTE_DEVICE_DEFAULT,
                                   MEMBER_ROUTE_MODE_DEFAULT, -1)
         nested.kind = Int(slot.words[II_OWNER_NESTED_KIND])
         nested.params = List[Float64](capacity=m)
         for k in range(m):  # small-loop(the supplied estimator's NEW words, once per construction)
             nested.params.append(slot.words[nested_at + k])
+        if store != 0:
+            # THE IMPUTER'S OWN ENTRY (lane w35-core; module note): the estimator's words as THIS copy holds them (the
+            # admission's tail named the first copy's spec, nested copy or foreign clone); for a meta-estimator another
+            # library made, that library's member and route with them (core/meta_admit.mojo `_meta_nested_foreign`:
+            # every step runs there, as a carrier's per-fit nested states do). One seam read per construction
+            var foreign = 0
+            var wrapped = seam_meta_iterimp_wrapped(store, foreign)
+            if len(wrapped.params) != m or wrapped.family != family or wrapped.kind != nested.kind:
+                raise Error("member ABI: an IterativeImputer owner's plan store entry holds another estimator than "
+                    + "its words name")
+            nested.params = wrapped.params.copy()
+            if foreign != 0:
+                nested.member = wrapped.member
+                nested.route = wrapped.route
         nested.classes = 0
         var probe = MemberCall(nested.route)
         nested.member.capabilities = member_call(nested.member, MEMBER_OP_CAPABILITIES, probe)
@@ -386,6 +410,7 @@ def _new(call: _CallPtr) raises:
         slot.has_member = True
         slot.nested_mask = Int(slot.words[II_OWNER_MASK])
         slot.nested_index = Int(slot.words[II_OWNER_INDEX])
+        slot.renew = Int(slot.words[II_OWNER_RENEW])  # lane w35-core: 0 unless a search is renewed per step
     # the kind's own state (core/ensemble_member.mojo `_new_iterimp`: six words, no plan entry), on the x_prep route
     # this state was made on (the admission's plan route: core/meta_admit_select.mojo `_admit_iterimp`)
     var inner = MemberPlan()
@@ -408,8 +433,9 @@ def _new(call: _CallPtr) raises:
 
 
 def _free_steps(slot: _SlotPtr):
-    """The step states this state owns are freed; never raises. Moved unchanged out of `_drop_fit` (lane iterimp-save:
-    the save walk's import of META_BLOCK_NESTED frees a previous partial import's states first)."""
+    """The step states this state owns are freed, then each step's admitted plan store entry (lane w35-core, THE
+    PER-STEP RENEW: after its state, which was made from it); never raises. Moved unchanged out of `_drop_fit` (lane
+    iterimp-save: the save walk's import of META_BLOCK_NESTED frees a previous partial import's states first)."""
     for s in range(len(slot[].step_states)):  # driver-loop: over the fitted imputation steps (one state each)
         if slot[].step_states[s] == 0:
             continue
@@ -419,6 +445,7 @@ def _free_steps(slot: _SlotPtr):
         except:
             pass  # member_call_of builds words only
     slot[].step_states = List[Int]()
+    iterimp_renew_release(slot[].renew, slot[].step_entries)  # empties the list; nothing for an estimator not renewed
 
 
 def _drop_fit(slot: _SlotPtr):
@@ -492,6 +519,10 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
         else:
             member = IterImpMember(slot[].nested.copy(), (mask & MEMBER_BORROWS_FIT) != 0, posterior)
             member.classifier = classifier
+            # lane w35-core (THE PER-STEP RENEW): a search, or a carrier of a search, admitted again at every step from
+            # the imputer's own entry (its source state, or the carrier copy it holds); 0 for every other estimator
+            member.renew = slot[].renew
+            member.store = Int(slot[].words[II_OWNER_STORE])
             admitted = True
     # UNPACK: `_initial_request` :597-622 and `_fit_request` :639-655, from the NEW words
     ref w = slot[].words
@@ -570,6 +601,8 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
             # `_drop_fit`), so the finally's `iterimp_member_free` frees nothing, as before
             swap(slot[].step_states, box.fit.states)
             box.fit.states = List[Int]()  # this state's now
+            swap(slot[].step_entries, box.fit.entries)  # lane w35-core: each step's admitted entry, with its state
+            box.fit.entries = List[Int]()
             swap(slot[].step_j, box.fit.seq_j)
             swap(slot[].step_nbl, box.fit.seq_nbl)
             swap(slot[].step_classes, box.fit.classes)
@@ -1163,7 +1196,11 @@ def _release_steps(slot: _SlotPtr, u: Int) raises:
     (-1: every one) is let go WITHOUT freeing it (its handle word becomes 0: FREE skips it); the caller owns it now.
     core/member_host_params.mojo's set_params of a fitted state carries the save walk into a new state, which takes the
     step states: the old state releases them before its FREE (and a refused carry's new state releases what it took,
-    which are the old state's). Once per carry."""
+    which are the old state's). Once per carry. Each step's admitted plan store entry (lane w35-core, THE PER-STEP
+    RENEW) stays this state's and goes at its FREE, as a META carry's nested states outlive the old plan store entry
+    they were made from (core/member_host_params.mojo: "the old member state goes (its META plan store entry with it)"):
+    a member state copies its entry's words at NEW (open doubt, shared with that carry: a later save of the new state
+    reads a nested meta-estimator's foreign pairs from an entry that is gone)."""
     if u == -1:
         for s in range(len(slot[].step_states)):  # driver-loop: over the fitted imputation steps (one state each)
             slot[].step_states[s] = 0

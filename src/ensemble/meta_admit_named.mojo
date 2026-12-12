@@ -65,6 +65,8 @@ from model_selection.meta_admit_search import meta_search_nested_plan, meta_rene
 from model_selection.meta_admit_select import meta_admit_rfe_over
 # lane w22-meta: THE NESTED SEARCH RENEW of every carrier
 from model_selection.meta_admit_search import meta_search_fresh_plan
+# lane w35-core: a carrier's copy and renew (one body with an IterativeImputer's per-step renew), and that renew's entry
+from model_selection.meta_admit_search import meta_carrier_copy_renewed, meta_iterimp_renew_address
 from core.meta_words import (
     meta_carrier_renews, meta_vote_renews, META_PARAM_RENEW_NESTED, META_PARAM_COUNT, META_PARAM_SERVING,
 )
@@ -99,7 +101,8 @@ def meta_admit_named(e: SchemaEstimator, keys: List[String], values: List[Schema
     if meta_admit_search_serves(e):
         return meta_admit_search(e, keys, values, nested)
     if meta_admit_select_serves(e):
-        return _carrier_marked(meta_admit_select(e, keys, values, nested), nested)
+        # lane w35-core: the per-step renew's entry for an IterativeImputer over a search (II_OWNER_RENEW)
+        return _carrier_marked(meta_admit_select(e, keys, values, nested, meta_iterimp_renew_address()), nested)
     # lane causal (W3; applied by lane wire-core): the seven causal classes (family CAUSAL 54)
     if meta_admit_causal_serves(e):
         return _carrier_marked(meta_admit_causal(e, keys, values, nested), nested)
@@ -189,88 +192,9 @@ def _composition_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int) rai
     return MetaAdmitFit()
 
 
-def _nested_y(kind: Int, y: MemberMatrix, classes: Int, name: String, mut fit: MetaAdmitFit) raises -> Tuple[Bool, Int]:
-    """What a carrier of kind `kind` hands its nested estimator as y, as scikit-learn's carriers do: a OneVsRest unit
-    its 0 / 1 indicator (2 codes); a Voting, Stacking or Bagging classifier the label encoder's codes (k codes: the
-    fit's labels ENCODED ONCE into `fit` when it was given labels, which the C owner's fit then takes); every other
-    carrier (a regressor, CalibratedClassifierCV, MultiOutput, a selector, a causal learner) y as given. Answers
-    (codes, their count): True with the code count, or False to hand y and `classes` as given."""
-    if kind == META_OVR:
-        return (True, 2)
-    if kind == META_VOTE_CLASSIFIER or kind == META_STACK_CLASSIFIER or kind == META_BAG_CLASSIFIER:
-        if classes > 0:
-            return (True, classes)
-        if classes == MEMBER_CLASSES_LABELS and y.given():
-            meta_admit_encode(y, name, fit)
-            return (True, fit.labels[0].count())
-    return (False, 0)
-
-
-#: How many carriers deep the renew walks (lane w24-audit): a bound on the walk, far above any composition a user
-#: writes (scikit-learn sets none; each level is one plan entry of metadata).
-comptime _CARRIER_DEPTH = 16
-
-
-def _renew_carriers_deep(copy: Int, coded: Bool, count: Int, y: MemberMatrix, classes: Int, rows: Int, cols: Int,
-                         fit_keys: List[String], fit_values: List[SchemaValue], owner: String) raises:
-    """THE NESTED SEARCH RENEW, CARRIERS DEEP (lane w24-audit; lane w22-meta refused a carrier of a search nested in
-    another carrier): in `copy` (the carrier's entry deep-copied by `meta_carrier_renew`), every nested carrier's
-    entry (`meta_plan_nested_carriers`: the copy's own) has each of ITS nested searches admitted again for this fit
-    (`meta_search_fresh_plan` from the state it was cloned from, the one body), level by level down the chain, with the
-    y each carrier hands its nested estimator (`_nested_y` over what the level above handed it: codes and their count,
-    or y as given). `coded` / `count`: what the top carrier hands its nested estimators. A walk over a work list, not a
-    recursion (AGENTS.md part 6: no recursion across admission helpers), bounded by `_CARRIER_DEPTH`. The searches are
-    held: the top carrier holds the nested carriers it names (core/member_state_ops.mojo `member_state_hold_callers`),
-    each of which holds its own search. On a raise the caller releases `copy` with every renewed entry it owns. Once
-    per carrier fit: one plan read per nested carrier, one search admission per nested search; nothing per row."""
-    # the work list: per entry four words (entry handle, its kind, codes handed to it 1 / 0, their count)
-    var level = List[Int]()
-    var top = meta_plan_nested_carriers(copy)
-    for i in range(len(top) // 2):  # small-loop(the top carrier's nested carriers)
-        level.append(top[2 * i])
-        level.append(top[2 * i + 1])
-        level.append(1 if coded else 0)
-        level.append(count)
-    var depth = 0
-    while len(level) > 0:  # driver-loop: over the levels of the carrier chain (bounded)
-        depth += 1
-        if depth > _CARRIER_DEPTH:
-            raise Error("ValueError: mojolearn core C API: " + owner + " nests carriers of a search more than "
-                        + String(_CARRIER_DEPTH) + " deep")
-        var below = List[Int]()
-        for i in range(len(level) // 4):  # small-loop(the nested carriers of one level)
-            var handle = level[4 * i]
-            var kind = level[4 * i + 1]
-            var given = level[4 * i + 2] != 0
-            var y_in = MemberMatrix() if given else y
-            var classes_in = level[4 * i + 3] if given else classes
-            var encoded = MetaAdmitFit()  # an encoding `_nested_y` makes for this level only (its own codes count)
-            var hands = _nested_y(kind, y_in, classes_in, owner, encoded)
-            var pairs = meta_plan_search_sources(handle)
-            for p in range(len(pairs) // 2):  # small-loop(this carrier's nested searches)
-                var source = pairs[2 * p + 1]
-                if member_state_find_held(source)[].library != MEMBER_STATE_LIBRARY:
-                    continue  # a search the other library made keeps its clone (as at the top level)
-                var inner = MetaAdmitFit()
-                var minted = MemberPlan()
-                if hands[0]:
-                    minted = meta_search_fresh_plan(source, MemberMatrix(), hands[1], rows, cols, fit_keys,
-                                                    fit_values, inner, owner)
-                else:
-                    minted = meta_search_fresh_plan(source, y_in, classes_in, rows, cols, fit_keys, fit_values,
-                                                    inner, owner)
-                try:
-                    meta_plan_nested_renew(handle, pairs[2 * p], minted, member_kind_capabilities(minted))
-                except error:
-                    meta_admit_release(minted)
-                    raise error^
-            var kids = meta_plan_nested_carriers(handle)
-            for j in range(len(kids) // 2):  # small-loop(this carrier's nested carriers)
-                below.append(kids[2 * j])
-                below.append(kids[2 * j + 1])
-                below.append(1 if (hands[0] or given) else 0)
-                below.append(hands[1] if hands[0] else level[4 * i + 3])
-        level = below^
+# (lane w35-core: `_nested_y`, `_CARRIER_DEPTH` and `_renew_carriers_deep` moved unchanged to
+# model_selection/meta_admit_search.mojo, `meta_carrier_nested_y` and the walk there, with this kind's copy-and-renew of
+# its entry, `meta_carrier_copy_renewed`: one body for a carrier's fit and an IterativeImputer's per-step renew)
 
 
 def meta_carrier_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: Int, cols: Int,
@@ -282,8 +206,9 @@ def meta_carrier_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, row
     (core/ensemble_member.mojo `meta_plan_clone`: every nested clone as its construction made it, so no nested handle
     need still be live), each nested search plan in it replaced by the search admitted again for THIS fit from the state
     it was cloned from (`meta_plan_search_sources`; model_selection/meta_admit_search.mojo `meta_search_fresh_plan`, the
-    one body an RFE's renew and a search over a search use) with the y the carrier hands it (`_nested_y`), as
-    scikit-learn fits a clone of the search inside the carrier (`meta_plan_nested_renew`), then THE SWAP
+    one body an RFE's renew and a search over a search use) with the y the carrier hands it (`meta_carrier_nested_y`),
+    as scikit-learn fits a clone of the search inside the carrier (`meta_plan_nested_renew`; the copy and renew are
+    model_selection/meta_admit_search.mojo `meta_carrier_copy_renewed`, lane w35-core), then THE SWAP
     (model_selection/meta_admit_search.mojo `meta_renew_state`: a NEW state of the copy, the old state and entry go),
     then the carrier's own fit-time admission when it has one (a Stacking's or Calibrated's folds, a
     MultiOutputClassifier's labels: `meta_vote_renew`). The carrier HOLDS its searches (core/member_state_ops.mojo
@@ -293,43 +218,17 @@ def meta_carrier_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, row
     ref record = entry[].record
     var kind = Int(entry[].plan.params[0])
     var fit = MetaAdmitFit()
-    var given_codes = _nested_y(kind, y, classes, record.name, fit)
-    var copy = meta_plan_clone(meta_admit_handle(entry[].plan))
     var multi = kind == META_MULTI_CLASSIFIER
     var multi_source = 0
-    try:
-        var pairs = meta_plan_search_sources(copy)
-        if multi:
-            # a MultiOutputClassifier's base search is admitted once per OUTPUT after the outputs' labels are read
-            # (below); the copy keeps its clone, which the output plans replace in the new state
-            if len(pairs) >= 2 and member_state_find_held(pairs[1])[].library == MEMBER_STATE_LIBRARY:
-                multi_source = pairs[1]
-            pairs = List[Int]()
-        for p in range(len(pairs) // 2):  # small-loop(the carrier's nested searches, once per fit)
-            var u = pairs[2 * p]
-            var source = pairs[2 * p + 1]
-            if member_state_find_held(source)[].library != MEMBER_STATE_LIBRARY:
-                continue
-            var inner = MetaAdmitFit()
-            var minted = MemberPlan()
-            if given_codes[0]:
-                minted = meta_search_fresh_plan(source, MemberMatrix(), given_codes[1], rows, cols, fit_keys,
-                                                fit_values, inner, record.name)
-            else:
-                minted = meta_search_fresh_plan(source, y, classes, rows, cols, fit_keys, fit_values, inner,
-                                                record.name)
-                if len(fit.labels) == 0 and len(inner.labels) > 0:
-                    fit = inner^  # the labels the search encoded are the carrier fit's (y as given)
-            try:
-                meta_plan_nested_renew(copy, u, minted, member_kind_capabilities(minted))
-            except error:
-                meta_admit_release(minted)
-                raise error^
-        _renew_carriers_deep(copy, given_codes[0], given_codes[1], y, classes, rows, cols, fit_keys, fit_values,
-                             record.name)
-    except error:
-        meta_plan_release(copy)  # the copied entry and every clone it owns (the renewed searches' entries included)
-        raise error^
+    if multi:
+        # a MultiOutputClassifier's base search is admitted once per OUTPUT after the outputs' labels are read
+        # (below); the copy keeps its clone, which the output plans replace in the new state (the copy's sources are
+        # its entry's: read here, before the copy)
+        var pairs = meta_plan_search_sources(meta_admit_handle(entry[].plan))
+        if len(pairs) >= 2 and member_state_find_held(pairs[1])[].library == MEMBER_STATE_LIBRARY:
+            multi_source = pairs[1]
+    var copy = meta_carrier_copy_renewed(meta_admit_handle(entry[].plan), kind, multi, y, classes, rows, cols,
+                                         fit_keys, fit_values, record.name, fit)
     var plan = entry[].plan.copy()
     plan.params[1] = Float64(copy)
     meta_renew_state(entry, plan)

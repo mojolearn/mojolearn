@@ -83,6 +83,7 @@ from core.member_host_door import member_host_nested
 from core.seam_meta import seam_meta_names_out
 from ensemble.meta_admit import meta_nested_of_plan, meta_nested_release  # case 13
 from core.meta_iterimp_words import II_OWNER_STORE, II_OWNER_HEAD
+from ensemble.ensemble_member import meta_plan_wrapped  # case 13 (lane w35-core: the imputer's own entry)
 
 comptime _ROWS = 12
 comptime _COLS = 3
@@ -1024,8 +1025,10 @@ def _case_iterimp_nested_plan() raises -> Bool:
     """Case 13 (wave33-core-causes B): the plan of IterativeImputer(estimator=Pipeline([StandardScaler,
     LinearRegression])) taken as a nested plan (`meta_nested_of_plan`, every candidate of a GridSearchCV over an
     IterativeImputer base) is admitted (was refused "a meta member takes six parameters"); by hand: the copy owns one
-    new entry, named by the plan's word 1 (II_OWNER_STORE) AND the nested Pipeline's word 1 (II_OWNER_HEAD + 2), and it
-    is not the imputer state's own entry. IterativeImputer() over its built-in ridge: admitted, owning nothing."""
+    new entry, named by the plan's word 1 (II_OWNER_STORE), not the imputer state's own entry; lane w35-core (THE
+    IMPUTER'S OWN ENTRY): that entry holds the Pipeline's plan, whose word 1 names a Pipeline entry of the COPY's (not
+    the source's), while the source's held Pipeline word 1 is its admission's tail word II_OWNER_HEAD + 2; no foreign
+    pair. IterativeImputer() over its built-in ridge: admitted, owning nothing."""
     var scale = pb_new0(String("StandardScaler"))
     var lr = pb_new0(String("LinearRegression"))
     var pipe = 0
@@ -1044,8 +1047,12 @@ def _case_iterimp_nested_plan() raises -> Bool:
         var own_store = Int(own_plan.params[II_OWNER_STORE])
         var nested = meta_nested_of_plan(own_plan.copy())
         var made = Int(nested.plan.params[II_OWNER_STORE])
+        var foreign = 1
+        var source_held = meta_plan_wrapped(own_store, foreign)
+        var copy_held = meta_plan_wrapped(made, foreign)
         ok = (own_store != 0 and len(nested.owned) == 1 and nested.owned[0] == made and made != own_store
-              and Int(nested.plan.params[II_OWNER_HEAD + 2]) == made)
+              and foreign == 0 and Int(source_held.params[1]) == Int(own_plan.params[II_OWNER_HEAD + 2])
+              and Int(copy_held.params[1]) != 0 and Int(copy_held.params[1]) != Int(source_held.params[1]))
         meta_nested_release(nested)
         plain = pb_new0(String("IterativeImputer"))
         var leaf = meta_nested_of_plan(member_state_find(plain)[].plan.copy())

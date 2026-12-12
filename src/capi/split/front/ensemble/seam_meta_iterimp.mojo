@@ -9,6 +9,8 @@ from core.native_descriptor_abi import NativeDescriptorCall
 from core.split_unit import split_unit_seam
 from core.split_unit_map import SPLIT_UNIT_META
 from core.seam_ids_u3 import SEAM_META_ENSEMBLE_ENTRY, SEAM_META_ITERIMP_ADOPT
+from core.seam_ids_u3 import SEAM_META_ITERIMP_WRAPPED  # lane w35-core
+from core.member_abi import MemberPlan
 
 
 def seam_ensemble_member_entry() raises -> NativeDescriptorCall:
@@ -27,3 +29,14 @@ def seam_meta_iterimp_adopt_at(state: Int, steps: Int, gil: Int) raises:
     var addresses: List[Int] = [steps]
     var ints: List[Int] = [state, gil]
     _ = split_unit_seam(SPLIT_UNIT_META, SEAM_META_ITERIMP_ADOPT, addresses, ints^)
+
+
+def seam_meta_iterimp_wrapped(store: Int, mut foreign: Int) raises -> MemberPlan:
+    var plan = MemberPlan()
+    var held = 0
+    var addresses: List[Int] = [Int(UnsafePointer(to=plan)), Int(UnsafePointer(to=held))]
+    var ints: List[Int] = [store]
+    _ = split_unit_seam(SPLIT_UNIT_META, SEAM_META_ITERIMP_WRAPPED, addresses, ints^)
+    _ = len(plan.params)  # assigned through its address by the unit
+    foreign = held
+    return plan^
