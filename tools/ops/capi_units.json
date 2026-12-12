@@ -61,7 +61,8 @@
    "x_prep/seam_iterimp_owner.mojo": "capi/split/front/x_prep/seam_iterimp_owner.mojo",
    "x_prep/seam_iterimp_run.mojo": "capi/split/front/x_prep/seam_iterimp_run.mojo",
    "x_prep/seam_select_run.mojo": "capi/split/front/x_prep/seam_select_run.mojo",
-   "core/seam_scorer.mojo": "capi/split/front/core/seam_scorer.mojo"
+   "core/seam_scorer.mojo": "capi/split/front/core/seam_scorer.mojo",
+   "kernel_methods/seam_km.mojo": "capi/split/front/kernel_methods/seam_km.mojo"
   },
   "function_rows": ["core/function_rows_verify_commands.mojo"]
  },

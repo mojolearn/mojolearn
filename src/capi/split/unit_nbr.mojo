@@ -13,6 +13,7 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_SEAM, split_int, split_unit_hello, split_put_result, split_unit_fail, split_not_here,
+    split_code_of,
 )
 from core.split_unit_map import SPLIT_UNIT_NBR
 from core.seam_ids_nbr import (
@@ -57,14 +58,6 @@ comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _U32P = MutPointer[UInt32, MutUntrackedOrigin]
 
 
-def _code_of(entry: NativeDescriptorCall) -> Int:
-    """The code address of a thin C entry (core/split_unit.mojo `_split_locate`'s form)."""
-    var held = entry
-    var code = UnsafePointer(to=held).bitcast[Int]()[]
-    _ = held
-    return code
-
-
 def _entry_code(table: Int) raises -> Int:
     # THE COLUMN GUARD (audit untangle-classical H, 2026-12-09): the device tables, the device publisher, the device
     # k-NN searches and the IVF graph enqueue are referenced only in a GPU build (`comptime if not
@@ -73,27 +66,27 @@ def _entry_code(table: Int) raises -> Int:
     # `p3nbr_device_slots`, the device estimators). Unguarded, the host build of this unit elaborated their device
     # kernels with no accelerator target ("target 'unknown' is not supported by this build", as unit_linalg did).
     if table == NBR_TABLE_XN_HOST:
-        return _code_of(xn_native_host_v1)
+        return split_code_of(xn_native_host_v1)
     if table == NBR_TABLE_ANN_HOST:
-        return _code_of(ann_ops_host_v1)
+        return split_code_of(ann_ops_host_v1)
     if table == NBR_TABLE_NB_HOST:
-        return _code_of(neighbors_ops_host_v1)
+        return split_code_of(neighbors_ops_host_v1)
     if table == NBR_TABLE_IVF_HOST:
-        return _code_of(ivf_ops_host_v1)
+        return split_code_of(ivf_ops_host_v1)
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         if table == NBR_TABLE_XN_DEVICE:
-            return _code_of(xn_native_device_v1)
+            return split_code_of(xn_native_device_v1)
         if table == NBR_TABLE_ANN_DEVICE:
-            return _code_of(ann_ops_device_v1)
+            return split_code_of(ann_ops_device_v1)
         if table == NBR_TABLE_NB_DEVICE:
-            return _code_of(neighbors_ops_device_v1)
+            return split_code_of(neighbors_ops_device_v1)
         if table == NBR_TABLE_IVF_DEVICE:
-            return _code_of(ivf_ops_device_v1)
+            return split_code_of(ivf_ops_device_v1)
         # lane untangle2-map: OneClassSVM's resident solve, referenced exactly where the single library's
         # cluster/member_route_rows_fam2d.mojo `_device_slots` references it (`comptime if m == 0 and OCSVM_CLS2_RES`)
         comptime if MEMBER_ROUTE_MODE == 0 and OCSVM_CLS2_RES:
             if table == NBR_TABLE_OC_RESIDENT_DEVICE:
-                return _code_of(OcResidentAPI[OcDeviceResident].entry)
+                return split_code_of(OcResidentAPI[OcDeviceResident].entry)
     raise split_not_here("nbr", "entry table " + String(table) + " on this library's column")
 
 
