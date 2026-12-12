@@ -53,6 +53,44 @@ test_that("arrays sent: a matrix as R holds it, every R type, ranks 0 to 3, text
   expect_true(has(record_line(echo(list(a = t)), "array a"), "dtype=DATETIME_F64", "unit=7"))
 })
 
+test_that("float32 and float16 values: sent in their dtype with no cast; a float32 output answered in one", {
+  # (lane w22-r) R's float value (R/model.R `.ml_float`), made here from its IEEE bytes: as_float32 / as_float16 ask the
+  # core's array_astype, which the stub does not serve. 1.5 and -2 as float32, and as float16 (0x3E00, 0xC000)
+  f32 <- mojolearn:::.ml_float(writeBin(c(1.5, -2), raw(), size = 4L, endian = "little"), "mojolearn_float32")
+  f16 <- mojolearn:::.ml_float(as.raw(c(0x00, 0x3e, 0x00, 0xc0)), "mojolearn_float16")
+  expect_equal(length(f32), 2L)
+  expect_equal(length(f16), 2L)
+  expect_null(dim(f32))
+  l <- record_line(echo(list(a = f32)), "array a")
+  expect_true(has(l, "dtype=F32 ", "rank=1 shape=2", "strides=4", "sum=-0.5"), info = l)
+  l <- record_line(echo(list(a = f16)), "array a")
+  expect_true(has(l, "dtype=F16 ", "rank=1 shape=2", "strides=2", "sum=-0.5"), info = l)
+  # a 2 x 3 float32 value, rows (1 2 3), (4 5 6), in R's column-major order: one descriptor of byte strides 4, 8
+  m <- mojolearn:::.ml_float(writeBin(c(1, 4, 2, 5, 3, 6), raw(), size = 4L, endian = "little"), "mojolearn_float32",
+                             c(2L, 3L))
+  expect_equal(dim(m), c(2L, 3L))
+  expect_equal(length(m), 6L)
+  l <- record_line(echo(list(a = m)), "array a")
+  expect_true(has(l, "dtype=F32 ", "rank=2 shape=2x3", "strides=4,8", "sum=21", "row0=1,2,3"), info = l)
+  # `[` takes the elements' bytes, as R picks them from a matrix: column 2, then row 2
+  expect_true(inherits(m[, 2], "mojolearn_float32"))
+  expect_identical(as.vector(unclass(m[, 2])), writeBin(c(2, 5), raw(), size = 4L, endian = "little"))
+  expect_identical(as.vector(unclass(m[2, ])), writeBin(c(4, 5, 6), raw(), size = 4L, endian = "little"))
+  expect_equal(dim(m[, 2:3, drop = FALSE]), c(2L, 2L))
+  # a call given a float value answers its float32 outputs in one: a DST (stub.ranks r2, float32 2 x 3, written
+  # column-major) and a RESULT field (stub.dtypes f32); its float64 outputs stay doubles
+  r <- stub_call("stub.ranks", list(a = f32))
+  expect_true(inherits(r$r2, "mojolearn_float32"))
+  expect_equal(dim(r$r2), c(2L, 3L))
+  expect_equal(readBin(as.vector(unclass(r$r2)), "double", n = 6L, size = 4L, endian = "little"), c(1, 4, 2, 5, 3, 6))
+  expect_equal(as.numeric(r$r1), c(1, 2, 3))
+  expect_false(inherits(r$r1, "mojolearn_float"))
+  d <- stub_call("stub.dtypes", list(a = f32))
+  expect_true(inherits(d$f32, "mojolearn_float32"))
+  expect_equal(readBin(as.vector(unclass(d$f32)), "double", n = 2L, size = 4L, endian = "little"), c(1.5, -2))
+  expect_equal(as.numeric(d$f64), c(1.5, -2))
+})
+
 test_that("values sent: numbers, integers, text, logical, NULL, tuples", {
   rec <- echo(values = list(alpha = 0.5, n = 3L, name = "hi", flag = TRUE, pair = c(1, 2)))
   expect_true(has(record_line(rec, "value alpha"), "number=0.5"))
