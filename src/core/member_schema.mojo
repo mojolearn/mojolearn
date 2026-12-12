@@ -2309,9 +2309,19 @@ def _nested_reading(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, fina
             if not fits:
                 var text = p.kind_texts[SCHEMA_VALUE_ESTIMATOR].copy() if len(p.kind_texts) > SCHEMA_VALUE_ESTIMATOR else (
                     String(""))
+                if text.byte_length() == 0 and len(p.est_kinds) > 0 and len(p.kind_texts) > 0 and (
+                        p.kind_texts[0].byte_length() > 0):
+                    # lane w22-core (CB1 of wave23-core-causes-w23-python): a param that names its classes says so in
+                    # its own words (Program.fit(source=) "takes a mojolearn.ops.BatchSource"), never a kind text at
+                    # index ESTIMATOR, which would refuse every estimator, the right one included
+                    text = p.kind_texts[0].copy()
                 if text.byte_length() == 0:
                     var wanted = p.est_kinds[0].copy() if len(p.est_kinds) > 0 else String("state of its family")
-                    text = ("TypeError: {estimator}: " + p.name + " must be a " + wanted + " (got a " + got.name + ")")
+                    # a dead handle (an object never constructed, sent as state 0) has no class name: was "(got a )"
+                    var shown = ("got a " + got.name) if got.name.byte_length() > 0 else (
+                        String("got state ") + String(Int(got.handle)) + ", which is not a live estimator state of "
+                        + "this library")
+                    text = ("TypeError: {estimator}: " + p.name + " must be a " + wanted + " (" + shown + ")")
                 return _refuse(validate, schema_format_at(text, value, e, finals, at))
         if _nested_one(e, p, value, 0, finals, at, validate, p.est_roles):
             return True
