@@ -39953,9 +39953,29 @@
    ]
   },
   {
-   "name": "py15_linalg_float64_refused_never_cast",
-   "fixture": "test_parity_linalg.py:24-27, 51-56 (archive) test_float64_is_refused_and_never_cast[qr, eigh, svdvals]: a float64 16 x 4 matrix TypeError 'float32' (a silent downcast loses 29 mantissa bits). The old matrix was a numpy draw: lcg values here (the refusal reads the dtype) (checks-a missing-python 15)",
+   "name": "py15_linalg_float64_cast_once",
+   "fixture": "the definition (d19752d694, linalg.json qr / eigh / svdvals a: cast F32, cast_from F64; was test_parity_linalg.py:24-27, 51-56 (archive) test_float64_is_refused_and_never_cast, stale since the core casts a float64 operand to float32 once): the float64 matrix gives the float32 answer of the same values word for word. The lcg values are drawn in float64 and stored in each dtype, so the float32 operand is the float64 one rounded once, the cast the core does. eigh takes a square matrix (4 x 4; the old 16 x 4 is refused 'a must be square') (checks-a missing-python 15)",
    "calls": [
+    {
+     "function": "linalg.qr",
+     "arrays": [
+      {
+       "key": "a",
+       "dtype": "F32",
+       "shape": [
+        16,
+        4
+       ],
+       "fill": {
+        "rule": "lcg",
+        "seed": 5,
+        "lo": -2,
+        "hi": 2
+       }
+      }
+     ],
+     "as": "$q32"
+    },
     {
      "function": "linalg.qr",
      "arrays": [
@@ -39974,12 +39994,32 @@
        }
       }
      ],
-     "refusal": {
-      "contains": [
-       "TypeError",
-       "float32"
-      ]
-     }
+     "expect": [
+      {
+       "of": "R",
+       "same_as": "$q32.R"
+      }
+     ]
+    },
+    {
+     "function": "linalg.eigh",
+     "arrays": [
+      {
+       "key": "a",
+       "dtype": "F32",
+       "shape": [
+        4,
+        4
+       ],
+       "fill": {
+        "rule": "lcg",
+        "seed": 5,
+        "lo": -2,
+        "hi": 2
+       }
+      }
+     ],
+     "as": "$e32"
     },
     {
      "function": "linalg.eigh",
@@ -39987,6 +40027,35 @@
       {
        "key": "a",
        "dtype": "F64",
+       "shape": [
+        4,
+        4
+       ],
+       "fill": {
+        "rule": "lcg",
+        "seed": 5,
+        "lo": -2,
+        "hi": 2
+       }
+      }
+     ],
+     "expect": [
+      {
+       "of": "w",
+       "same_as": "$e32.w"
+      },
+      {
+       "of": "v",
+       "same_as": "$e32.v"
+      }
+     ]
+    },
+    {
+     "function": "linalg.svdvals",
+     "arrays": [
+      {
+       "key": "a",
+       "dtype": "F32",
        "shape": [
         16,
         4
@@ -39999,12 +40068,7 @@
        }
       }
      ],
-     "refusal": {
-      "contains": [
-       "TypeError",
-       "float32"
-      ]
-     }
+     "as": "$s32"
     },
     {
      "function": "linalg.svdvals",
@@ -40024,12 +40088,12 @@
        }
       }
      ],
-     "refusal": {
-      "contains": [
-       "TypeError",
-       "float32"
-      ]
-     }
+     "expect": [
+      {
+       "of": "values",
+       "same_as": "$s32.values"
+      }
+     ]
     }
    ]
   },
