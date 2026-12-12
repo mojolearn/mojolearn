@@ -16992,6 +16992,7 @@ def _estimator_75() -> SchemaEstimator:
     m0_p13.pack = SCHEMA_PACK_WORD
     m0_p13.index = 14
     m0.params.append(m0_p13^)
+    m0.keyword_sized = True
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var a0 = SchemaAttribute("n_features_in_", 2, 4, 0, 0, 1)

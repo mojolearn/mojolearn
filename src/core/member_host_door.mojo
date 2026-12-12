@@ -4888,7 +4888,9 @@ def _made_record(index: Int, e: SchemaEstimator, keys: List[String], values: Lis
         # keywords (pairs=True: float32 pairs, not complex64) and its shape X's leading axes plus one field's extents,
         # which the keyword-free sizing entries (mojolearn_member_output_form[_x]) cannot answer; the RESULT call sizes
         # with the call's keywords and lays the answer out in X's terms (capi `_x_answer_result`)
-        var field_form = method_x_field_axes(method.x_vector, False) > 0
+        # (w10-python: a "keyword_sized" method, ImportedTreeModel.predict's pred_leaf, takes the same RESULT-for-keywords
+        # bit; ImportedTreeModel.predict(pred_leaf=True) was handed a float32 rows x outputs dst and refused it)
+        var field_form = method_x_field_axes(method.x_vector, False) > 0 or method.keyword_sized
         if (method.role == SCHEMA_ROLE_CLASS_CODES or method.shape_form != 0 or method.list_attribute >= 0
                 or field_form) and record.present_word(method.op, q) < 0:
             # lane audit-move-a (audit-move-c item 5): the presented form of this method's output (role class codes,

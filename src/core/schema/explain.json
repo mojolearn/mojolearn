@@ -169,7 +169,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where predictions run."}
       ],
       "methods": [
-        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "squeeze_single_output": true,
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "squeeze_single_output": true, "keyword_sized": true,
          "note": "the width and dtype are the member's for the call's keywords (xtrees/import_member.mojo OUTPUTS): k outputs (1 for multi:softmax), int32 leaf ids with pred_leaf, the contributions flattened per row (C form of XGBoost's rank-3 / rank-4 layouts). iteration_range is the pair keyword below (parity-main G12).",
          "params": [
            {"name": "output_margin", "keyword_only": true, "type": "truthy", "default": false, "pack": {"option": 0}, "kind_texts": ["TypeError: ImportedTreeModel: output_margin must be True or False", "TypeError: ImportedTreeModel: output_margin must be True or False", "", "TypeError: ImportedTreeModel: output_margin must be True or False", "TypeError: ImportedTreeModel: output_margin must be True or False"], "stage": "call", "value": "bool", "doc": "Return the raw margins."},

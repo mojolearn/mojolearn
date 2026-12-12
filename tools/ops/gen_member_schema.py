@@ -866,6 +866,9 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # axes the rows, given back on the answer; "field_block": the member's export block of ONE field's
                # answer extents (SchemaMethod.field_block, core/member_result.mojo `member_result_field_rows`)
                "x_field_axes", "field_block",
+               # lane w10-python (SchemaMethod.keyword_sized): the output's width / dtype follows the call's keywords
+               # (ImportedTreeModel.predict's pred_leaf): presented MOJOLEARN_CALL_FORM_KEYWORDS
+               "keyword_sized",
                # audit doors-meta H (manifest only): a method whose answer every adapter ITERATES lazily, a window at a
                # time: {"window": <the method answering the splits [start, start + count)>, "total": <the method
                # giving their count>, "chunk": <the splits a window asks>} (LeavePOut.split over split_window)
@@ -5769,6 +5772,9 @@ def method_pass3_lines(e, m, k, texts):
         # bytes / ids X ("X:given[1,n]") given as a rank-1 array is its ONE ROW (1 x n), laid out by the core
         # (METHOD_X_VECTOR_ROW), so no adapter lays it out or chooses a form by the method's dtype
         out.append("    m%d.x_vector = 1" % k)
+    if m.get("keyword_sized") is True:
+        # lane w10-python: presented as a keyword-sized form (core/member_host_door.mojo present word, bit 60)
+        out.append("    m%d.keyword_sized = True" % k)
     if m.get("field_block"):
         # lane fix-convc-audit (THE FIELD FORM): the member's block of one field's answer extents
         out.append("    m%d.field_block = %d" % (k, _block_number(m["field_block"], _ABI)))

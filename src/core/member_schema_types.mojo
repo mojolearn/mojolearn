@@ -1471,6 +1471,11 @@ struct SchemaMethod(Copyable, Movable):
     # ("x_vector_column": n rows of one value, Cholesky.solve's B); 0 none (refused as every rank-1 X). Lane thin4-core:
     # METHOD_X_LEAD_ROWS / METHOD_X_ANY_RANK, an X of any rank (the strided descriptor's rank read by the core)
     var x_vector: Int
+    # lane w10-python (the schema's method "keyword_sized"): the output's width or dtype follows the call's keywords
+    # (ImportedTreeModel.predict(pred_leaf=True): int32 rows x trees, else float32 rows x outputs), which the keyword-free
+    # sizing entries cannot answer: presented as PRESENT_CALL_KEYWORDS, as a field-form method is (a call with keywords
+    # is sized by its keywords in a RESULT; one without writes the caller's dst as before)
+    var keyword_sized: Bool
     # lane fix-convc-audit (THE FIELD FORM; the schema's method "field_block"): the member's export block holding ONE
     # FIELD's answer extents (Python's trailing output axes: a spherical transform's (lmax, mmax) / (2, nlat, nlon));
     # a RESULT answer of this method is laid out as (rows, *extents) with a last axis of 2 when it holds twice their
@@ -1640,6 +1645,7 @@ struct SchemaMethod(Copyable, Movable):
         self.out_text_string = 0
         self.out_text_bool = 0
         self.x_vector = 0
+        self.keyword_sized = False
         self.field_block = -1
         self.ragged_x = 0
         self.x_ids = False
