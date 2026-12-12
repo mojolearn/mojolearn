@@ -1155,6 +1155,8 @@ partial def mcLookup (v : Value) (path : String) : Option Value :=
   -- a result object (Value.record: Python's dataclass of named fields, npde's npde_tests) and a text-keyed map are
   -- walked by their field names as Value.fields is (was: "no output npde_tests.n", the RESULT field the C runner reads)
   | .record _ fs => mcLookup (.fields fs) path
+  -- a nested value the reader keeps whole (Value.tree) is walked as its content
+  | .tree x => mcLookup x path
   | .map kvs =>
     mcLookup (.fields (kvs.filterMap fun (k, x) => match k with
       | .text s => some (s, x)
@@ -2315,7 +2317,7 @@ def xTwice (a b : Value) (path what : String) : IO Unit := do
 
 /-- One function record (kind X): the record's skip word reported; each case this runner cannot pass LEFT (skipped);
 then the function's checks as one test. -/
-def replayFunction (t : IO.Ref Tally) (r : J) : IO Unit := do
+def replayFunction (t : IO.Ref Tally) (r : J) (column : Array String) : IO Unit := do
   let path := (r.get "function").text
   let why := (r.get "skip").text
   if !why.isEmpty then
@@ -2324,6 +2326,18 @@ def replayFunction (t : IO.Ref Tally) (r : J) : IO Unit := do
   let cases := (r.get "cases").items
   let mut good : Array J := #[]
   for cs in cases do  -- driver-loop: over the function's cases
+    -- a case of another column is not replayed (the C runner's case_skip, as the Go, Rust and C++ runners: a fast
+    -- library's set_numeric_mode case on an identical one answered 'identical'); an unknown column word fails
+    let w := (cs.get "column").text
+    match mcColumn column (if w.isEmpty then "any" else w) with
+    | some false =>
+      skip t s!"function {path} case ({(cs.get "source").text})" s!"a case of column {w}, not this library's"
+      continue
+    | Option.none =>
+      runOne t s!"function {path} case ({(cs.get "source").text})"
+        (throw (IO.userError s!"a column word this runner does not know: {w}"))
+      continue
+    | some true => pure ()
     match ← xCall cs "" with
     | .error left => skip t s!"function {path} case ({(cs.get "source").text})" s!"LEFT: {left}"
     | .ok _ => good := good.push cs
@@ -2487,7 +2501,7 @@ def main (args : List String) : IO UInt32 := do
       runOne t s!"{(entry.get "estimator").text}.{(entry.get "method").text}: one array per output (the list form)"
         (testSplit entry)
     else if kind == 'M' then mcRunCase t column entry
-    else if kind == 'X' then replayFunction t entry
+    else if kind == 'X' then replayFunction t entry column
     replayed := match replayed.findIdx? (·.1 == kind) with
       | some i => replayed.modify i fun (c, n) => (c, n + 1)
       | none => replayed.push (kind, 1)
