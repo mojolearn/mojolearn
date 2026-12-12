@@ -104,11 +104,19 @@ def destination(root, relative):
     return path
 
 
+#: where each kind's latest summaries go. Verification results live in the one fixed place of test evidence,
+#: docs/tests/latest/ (AGENTS.md "Test results in the repository"; lane w32-tools-audit, 2026-12-12: this wrote
+#: docs/verification/latest/auto/, a second place the evidence table retired). tools/ops/verdict_table.py write replaces
+#: docs/tests/latest/ whole, so a summary retained under it lasts until the next evidence table is written.
+PLACES = {'measurements': Path('docs') / 'measurements' / 'latest' / 'auto',
+          'verification': Path('docs') / 'tests' / 'latest' / 'auto'}
+
+
 def retain(kind, stream, payload, repo=None):
-    if kind not in ('measurements', 'verification'):
+    if kind not in PLACES:
         raise ValueError('unknown retention category')
     root = repository(repo)
-    path = destination(root, Path('docs') / kind / 'latest' / 'auto' / (slug(stream) + '.json'))
+    path = destination(root, PLACES[kind] / (slug(stream) + '.json'))
     return atomic_json(path, dict(schema='mojolearn.run-summary.v1',
         kind=kind, stream=stream, results=payload,
         scope='Retained results only; no automatic admission, reference regeneration or release qualification.'))
