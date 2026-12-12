@@ -94,6 +94,8 @@ RUNTIME_NAMES = {
     # ABI 11 (lane W2-GEN T-GM)
     "Uint8", "BF16", "Uint32", "Int8", "Complex64", "Complex128", "DatetimeNS", "BFloat16", "Times", "NewTimes",
     "TimesValue", "Dst", "NamedArray", "Load",
+    # lane w20-forms (runtime.go: the RESULT dtypes the light tier found unread)
+    "Int16", "Uint16", "U64", "Datetime", "Timedelta", "Ticks",
     # unexported (runtime.go, conformance_test.go, runtime_test.go)
     "dtypeOf", "arrayView", "viewOf", "splitText", "packText", "newMatrixOf", "newTensorOf",
     "elemSize", "newError", "lastError", "ccall", "bytesPtr", "textOut", "libOnce", "libErr",

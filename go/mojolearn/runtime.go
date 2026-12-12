@@ -116,7 +116,34 @@ const (
 	DatetimeNS DType = C.MOJOLEARN_DTYPE_DATETIME_NS
 	// F16 (adapters4, genfix4 G4-4 / genfix5 G5-1, G5-2): a float16 model's outputs, attributes and RESULT fields
 	F16 DType = C.MOJOLEARN_DTYPE_F16
+	// the integer widths a RESULT may hold (a resample's fields, lane w8-core): Matrix[int16], Matrix[uint16] and
+	// Matrix[uint64] (U64: Uint64 names the seed Value)
+	Int16  DType = C.MOJOLEARN_DTYPE_I16
+	Uint16 DType = C.MOJOLEARN_DTYPE_U16
+	U64    DType = C.MOJOLEARN_DTYPE_U64
+	// int64 ticks of a unit (MOJOLEARN_DTYPE_DATETIME / _TIMEDELTA, lane w8-core): read as Ticks, its unit word beside them
+	Datetime  DType = C.MOJOLEARN_DTYPE_DATETIME
+	Timedelta DType = C.MOJOLEARN_DTYPE_TIMEDELTA
 )
+
+// Ticks is a RESULT field of dtype Datetime or Timedelta: its int64 ticks (Values, a *Matrix[int64] or a *Tensor[int64]
+// shaped as the field) and the core's unit word (low 8 bits numpy's unit number, the bits above the ticks' count of that
+// unit: 10 ms ticks are 8 | 10<<8). An output only; given as an input it is refused.
+type Ticks struct {
+	Values Array
+	Kind   DType
+	Unit   int64
+}
+
+// DType is Datetime or Timedelta.
+func (t Ticks) DType() DType { return t.Kind }
+
+// Shape is the ticks' shape.
+func (t Ticks) Shape() []int { return t.Values.Shape() }
+
+func (t Ticks) view() (arrayView, error) {
+	return arrayView{}, newError("TypeError", "mojolearn: a ticks output is not an array input")
+}
 
 // BFloat16 is one bfloat16 element as its raw 16 bits (the high half of the float32 of the same value): Go has no
 // bfloat16 arithmetic, so a BF16 array is carried, never computed on, here.
@@ -128,7 +155,8 @@ type Float16 uint16
 
 // Number is the element type of a Matrix or a Tensor.
 type Number interface {
-	float32 | float64 | int32 | int64 | uint8 | uint32 | int8 | complex64 | complex128 | BFloat16 | Float16
+	float32 | float64 | int32 | int64 | uint8 | uint32 | int8 | complex64 | complex128 | BFloat16 | Float16 | int16 |
+		uint16 | uint64
 }
 
 func dtypeOf[T Number]() DType {
@@ -154,6 +182,12 @@ func dtypeOf[T Number]() DType {
 		return BF16
 	case Float16:
 		return F16
+	case int16:
+		return Int16
+	case uint16:
+		return Uint16
+	case uint64:
+		return U64
 	default:
 		return Int64
 	}
@@ -561,9 +595,16 @@ func newMatrixOf(dt DType, rows, cols int64) (Array, arrayView, error) {
 		a = NewMatrix[float64](r, c)
 	case Int32:
 		a = NewMatrix[int32](r, c)
-	case Int64, DatetimeNS:
-		// a datetime output is its int64 nanoseconds (the caller makes time.Time of them with time.Unix(0, ns))
+	case Int64, DatetimeNS, Datetime, Timedelta:
+		// a datetime output is its int64 nanoseconds (the caller makes time.Time of them with time.Unix(0, ns)); a
+		// Datetime / Timedelta field its int64 ticks (wrapped as Ticks with its unit word by resultRead.fieldAt)
 		a = NewMatrix[int64](r, c)
+	case Int16:
+		a = NewMatrix[int16](r, c)
+	case Uint16:
+		a = NewMatrix[uint16](r, c)
+	case U64:
+		a = NewMatrix[uint64](r, c)
 	case Uint8, DType(C.MOJOLEARN_DTYPE_BOOL):
 		// (lane doors-data D1: predict of a fit on BoolMatrix answers the labels' bool dtype: one byte 0 / 1, as BoolMatrix)
 		a = NewMatrix[uint8](r, c)
@@ -602,8 +643,14 @@ func newTensorOf(dt DType, extents []int) (Array, arrayView, error) {
 		a = &Tensor[float64]{Extents: extents, Data: make([]float64, count)}
 	case Int32:
 		a = &Tensor[int32]{Extents: extents, Data: make([]int32, count)}
-	case Int64, DatetimeNS:
+	case Int64, DatetimeNS, Datetime, Timedelta:
 		a = &Tensor[int64]{Extents: extents, Data: make([]int64, count)}
+	case Int16:
+		a = &Tensor[int16]{Extents: extents, Data: make([]int16, count)}
+	case Uint16:
+		a = &Tensor[uint16]{Extents: extents, Data: make([]uint16, count)}
+	case U64:
+		a = &Tensor[uint64]{Extents: extents, Data: make([]uint64, count)}
 	case Uint8, DType(C.MOJOLEARN_DTYPE_BOOL):
 		// (lane adopt-go-cpp: a rank-0 BOOL field, get_params' bool, is its one byte 0 / 1, as newMatrixOf's)
 		a = &Tensor[uint8]{Extents: extents, Data: make([]uint8, count)}
@@ -631,7 +678,7 @@ func newTensorOf(dt DType, extents []int) (Array, arrayView, error) {
 func elemSize(dt int64) int64 {
 	switch dt {
 	case int64(Float64), int64(Int64), int64(Complex64), int64(DatetimeNS), C.MOJOLEARN_DTYPE_U64,
-		C.MOJOLEARN_DTYPE_ESTIMATOR:
+		C.MOJOLEARN_DTYPE_ESTIMATOR, C.MOJOLEARN_DTYPE_DATETIME, C.MOJOLEARN_DTYPE_TIMEDELTA:
 		return 8
 	case int64(Complex128):
 		return 16
@@ -3483,7 +3530,7 @@ func (r *resultRead) fieldAt(i int) (Array, error) {
 	}
 	name := r.names[i]
 	stored, addr := w[11], w[12]
-	return shapedField(name, rank, rows, cols, dt, shape, func(ptr unsafe.Pointer, n C.int64_t) error {
+	a, err := shapedField(name, rank, rows, cols, dt, shape, func(ptr unsafe.Pointer, n C.int64_t) error {
 		if n != stored || addr == 0 {
 			// (bytes that do not match the stored size: read by name, as before)
 			cname := keyCString(name)
@@ -3495,6 +3542,12 @@ func (r *resultRead) fieldAt(i int) (Array, error) {
 		C.ml_copy_from(ptr, addr, n)
 		return nil
 	})
+	if err == nil && a != nil && (dt == C.MOJOLEARN_DTYPE_DATETIME || dt == C.MOJOLEARN_DTYPE_TIMEDELTA) {
+		// lane w20-forms (the light tier: a RESULT holding a resample's tick field failed the whole call): the int64
+		// ticks with the unit word the directory lists beside them (word 14), as Julia and Python read them
+		a = Ticks{Values: a, Kind: DType(dt), Unit: int64(w[14])}
+	}
+	return a, err
 }
 
 // readAs is field `name` in T's dtype: its stored bytes when stored as T (no C call), else fieldAs by name (the core

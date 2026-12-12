@@ -140,6 +140,23 @@ func TestStubFormsEveryDtypeRead(t *testing.T) {
 	if a := get(t, out, "c64").Array.(*Matrix[complex64]); a.Data[0] != complex(1, 2) || a.Data[1] != complex(3, -4) {
 		t.Errorf("c64 %v", a.Data)
 	}
+	if a := get(t, out, "i16").Array.(*Matrix[int16]); a.Data[0] != -32768 || a.Data[1] != 32767 {
+		t.Errorf("i16 %v", a.Data)
+	}
+	if a := get(t, out, "u16").Array.(*Matrix[uint16]); a.Data[1] != 65535 {
+		t.Errorf("u16 %v", a.Data)
+	}
+	if a := get(t, out, "u64").Array.(*Matrix[uint64]); a.Data[1] != 1<<64-1 {
+		t.Errorf("u64 %v", a.Data)
+	}
+	if a := get(t, out, "datetime").Array.(Ticks); a.Kind != Datetime || a.Unit != 7|1<<8 ||
+		a.Values.(*Matrix[int64]).Data[1] != 86400 {
+		t.Errorf("datetime %+v", a)
+	}
+	if a := get(t, out, "timedelta").Array.(Ticks); a.Kind != Timedelta || a.Unit != 8|10<<8 ||
+		a.Values.(*Matrix[int64]).Data[1] != -5 {
+		t.Errorf("timedelta %+v", a)
+	}
 	if a := get(t, out, "text").Array.(Labels); len(a) != 3 || a[0] != "a" || a[1] != "bc" || a[2] != "" {
 		t.Errorf("text %q", a)
 	}
