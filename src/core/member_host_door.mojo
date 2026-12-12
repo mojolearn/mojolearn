@@ -166,7 +166,7 @@ from core.meta_words import META_ITERIMP
 from core.cast_in import CAST_KIND_SIGNED, CAST_KIND_FLOAT
 from core.cast_in import CAST_KIND_BOOL  # lane thin4-core: a regressor's BOOL targets
 from core.member_abi import MEMBER_BOOL32  # lane thin4-core (D2): R's 4-byte logical
-from core.member_convert import member_convert
+from core.member_convert import member_convert, member_reorder_words
 from core.member_host_surface import (
     member_host_admit, member_host_admit_weights, member_host_estimator, member_host_shape, member_host_x_deferred,
     member_host_x_flags, member_host_entry_refuse, member_host_admit_shape, member_host_admit_settings,
@@ -427,12 +427,12 @@ def member_host_as_given(view: MemberMatrix, mut held: List[UInt8]) raises -> Me
 
 
 def _reorder_bytes(dtype: Int) raises -> Int:
-    """The element width of a column-major matrix `_reorder_once` reorders: 1, 2, 4 or 8 bytes; any other is refused
-    in words. Once per reordered input."""
+    """The element width of a column-major matrix `_reorder_once` reorders: 1, 2, 4, 8 or 16 bytes (complex128); any
+    other is refused in words. Once per reordered input."""
     var bytes = member_dtype_bytes(dtype)
-    if bytes != 1 and bytes != 2 and bytes != 4 and bytes != 8:
+    if bytes != 1 and bytes != 2 and bytes != 4 and bytes != 8 and bytes != 16:
         raise Error("ValueError: mojolearn core: a column-major matrix of dtype " + String(dtype)
-            + " is not reordered by the core (elements of 1, 2, 4 or 8 bytes are)")
+            + " is not reordered by the core (elements of 1, 2, 4, 8 or 16 bytes are)")
     return bytes
 
 
@@ -444,8 +444,14 @@ def _reorder_once(view: MemberMatrix, dtype: Int, dst: Int) raises -> MemberMatr
     row-major cols x rows one (row stride `rows`): written column-major, that is the caller's matrix row-major. One
     copy per reordered input."""
     var bytes = _reorder_bytes(dtype)
-    var word = MEMBER_U8 if bytes == 1 else MEMBER_U16 if bytes == 2 else MEMBER_I32 if bytes == 4 else MEMBER_I64
-    member_convert(view.data + view.offset * view.stride * bytes, word, view.rows, dst, word, view.cols, view.rows, True)
+    var first = view.data + view.offset * view.stride * bytes
+    if bytes == 16:
+        # complex128 (w7-audit): two uint64 words an element, the same rule word by word (core/member_convert.mojo
+        # `member_reorder_words`; no scalar dtype is 16 bytes wide)
+        member_reorder_words(first, view.rows, dst, view.cols, view.rows, 2)
+    else:
+        var word = MEMBER_U8 if bytes == 1 else MEMBER_U16 if bytes == 2 else MEMBER_I32 if bytes == 4 else MEMBER_I64
+        member_convert(first, word, view.rows, dst, word, view.cols, view.rows, True)
     var dense = MemberMatrix(dst, view.rows, view.cols, dtype)
     dense.steps = view.steps
     return dense
