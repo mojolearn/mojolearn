@@ -363,7 +363,11 @@ check(isequal(t, {{'w', 1}, {'b', 2}}), 'a cell of tuples is passed on whole (on
 h = mojolearn.digest({[], true, int64(3), 'ab', uint8([0 1]), 1, struct('k', int32([1 2]))});
 if iscell(h), h = h{1}; end
 h = char(h);
-check(numel(h) == 64 && all(ismember(h, '0123456789abcdef')), 'digest of a nested value: %s', h);
+% (wave 23, box job cpc1-0095: digest's output is the core's JSON text, a JSON string, "<64 hex digits>" with its
+% quotes (core/schema/functions/runtime.json digest "text": "json"; Model.text_value returns a JSON document as its text,
+% as every language does); this asked for the bare digits)
+check(numel(h) == 66 && h(1) == '"' && h(end) == '"' && all(ismember(h(2:end - 1), '0123456789abcdef')), ...
+      'digest of a nested value: %s', h);
 opt = mojolearn.SGD({single([0.5 -1 0.25])}, 'lr', 0.5);
 opt.step({single([0.25 0.5 -0.5])});
 p = opt.held_params();
@@ -945,6 +949,17 @@ args = [reshape(base.arrays.', 1, []), reshape(base.values.', 1, [])];
 % leading arguments by position, digest(value, varargin), is given them by position, in its declared order, read from
 % its own first line; every other argument by name
 where = which(f.matlab_name);
+if isempty(where)
+    % (wave 23, box job cpc1-0095: GNU Octave's `which` finds no package function, so digest(value, varargin) read no
+    % leading argument and was given its case's names as name-value pairs, "digest() takes its parameters as name-value
+    % pairs"; the file is found where its package name puts it, beside this runner's tests/ directory)
+    parts = strsplit(f.matlab_name, '.');
+    where = fullfile(fileparts(fileparts(mfilename('fullpath'))), strjoin(strcat('+', parts(1:end - 1)), filesep), ...
+                     [parts{end} '.m']);
+    if ~exist(where, 'file')
+        where = '';
+    end
+end
 lead = {};
 if ~isempty(where)
     tok = regexp(fileread(where), 'function\s+[^=\n]*=\s*\w+\(([^)]*)\)', 'tokens', 'once');
