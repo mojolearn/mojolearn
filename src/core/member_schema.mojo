@@ -2704,7 +2704,9 @@ def _bound_by_name(p: SchemaParam) -> Bool:
 
 
 def _missing_refuse(e: SchemaEstimator, j: Int) raises:
-    raise Error("TypeError: " + _callable(e) + "() missing 1 required positional argument: '" + e.params[j].name + "'")
+    # (lane w10-glcm: a method keyword after "*" is Python's keyword-only kind: OrderedRMSE.fit() without permutation)
+    var kind = String("keyword-only") if e.params[j].keyword_only else String("positional")
+    raise Error("TypeError: " + _callable(e) + "() missing 1 required " + kind + " argument: '" + e.params[j].name + "'")
 
 
 def schema_check_missing_none(e: SchemaEstimator) raises:

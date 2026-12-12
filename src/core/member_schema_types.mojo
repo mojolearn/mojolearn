@@ -742,6 +742,9 @@ struct SchemaParam(Copyable, Movable):
     # lane leftovers-a (rt-classical X): a FUNCTION param before "*" in its Python signature (generator
     # gen_function_schema.py `params_lines`): a missing required one is a missing POSITIONAL argument
     var positional: Bool
+    # lane w10-glcm: a METHOD keyword after "*" in its Python signature (schema "keyword_only": true, generator
+    # gen_member_schema.py): a missing required one is a missing KEYWORD-ONLY argument (OrderedRMSE.fit's permutation)
+    var keyword_only: Bool
     var python_pending: Bool   # C8
     var c_refuse_default_text: String  # C27: the C path refuses a value whose reading differs from the default's
     var rows_text: String      # C36: an int above X's rows ({n_samples})
@@ -961,6 +964,7 @@ struct SchemaParam(Copyable, Movable):
         self.dict_text_keys = False
         self.required = False
         self.positional = False
+        self.keyword_only = False
         self.python_pending = False
         self.c_refuse_default_text = String("")
         self.rows_text = String("")
