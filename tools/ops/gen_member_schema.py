@@ -4890,6 +4890,7 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
                        # lane leftovers-a (rt-classical X): a function param before "*" in its signature, set by
                        # gen_function_schema.py `params_lines` (a missing one is a missing POSITIONAL argument)
                        ("_positional", "positional"),
+                       ("_keyword_only", "keyword_only"),  # lane w10-python: a required method keyword after "*"
                        ("hook_default", "hook_default")):  # sfix-gbdt (SchemaParam.hook_default)
         if p.get(key):
             lines.append("    %s.%s = True" % (v, field))
@@ -5414,8 +5415,15 @@ def estimator_lines(i, e, texts, hooks, finishes):
                 c_name(e["name"]), _what(m["name"])), m["c_pending"])))
         if m.get("params"):
             body.append("    m%d.options = %d" % (k, method_options(m)))
+            listed = set(m.get("python_positional") or ())
             for j, q in enumerate(method_params(m)):
                 body.append("    # %s.%s" % (m["name"], q["name"]))
+                if q.get("required") and q["name"] not in listed and m.get("op") == "FIT":
+                    # lane w10-python (SchemaParam.keyword_only): a required fit keyword Python's signature puts after
+                    # "*" (the Python template's rule: a method param not in python_positional), missing in its words.
+                    # FIT methods only: GARCH.simulate's nobs (a PREDICT keyword after "*" too) keeps the positional
+                    # words its C smoke and member state (smoke_p3fcstx.h:370, tsa/forecast_x_member.mojo:563)
+                    q = dict(q, _keyword_only=True)
                 mojo_param(body, q, "m%d_p%d" % (k, j), e, j, texts, "m%d.params" % k, hooks)
         body += method_pass3_lines(e, m, k, texts)
         body.append("    e.methods.append(m%d^)" % k)
