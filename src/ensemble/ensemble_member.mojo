@@ -238,6 +238,11 @@ from core.rfe_source import rfe_select_count, rfe_step_count, rfe_final_plan
 from x_prep.seam_select_run import seam_rfe_fit_run
 from model_selection.msel_search_run import MselSearchPlan, MselSearchResult, msel_search_run, MselOtherTier, msel_search_run_targets
 from model_selection.msel_search_run import SEARCH_SCORE_MEMBER  # lane parity-large-c (G17): `_search_scored`
+# lane w28-compose: HalvingGridSearchCV / HalvingRandomSearchCV, iterations of the one search RUN
+from model_selection.msel_halving_run import (
+    msel_halving_at, msel_halving_run, msel_halving_length, msel_halving_fitted_at, msel_halving_slot,
+    HALVING_BY_SAMPLES, HALVING_CANDIDATES,
+)
 from core.msel_scorer_words import MselScorerOptions, msel_scorer_group_read, msel_multi_output_type  # lane seams
 from core.admitted_refusals import admitted_entry_nonfinite, META_NONFINITE, meta_nonfinite_member
 from core.member_abi import (
@@ -2452,8 +2457,12 @@ def _new(call: _CallPtr) raises:
         if _search_kind(kind):
             var count = Int(slot[].words[META_SEARCH_COUNT]) if len(slot[].words) >= META_SEARCH_WORDS else -1
             var plain = _search_groups_end(slot[].words, count) if count >= 0 else -1
+            # lane w28-compose: or a halving search's tail (its own length)
+            var halving_tail = plain >= 0 and msel_halving_at(slot[].words, plain)
             if (count < 0 or plain < 0
-                    or (len(slot[].words) != plain and len(slot[].words) != plain + META_SEARCH_TOOL_WORDS)
+                    or (len(slot[].words) != plain and len(slot[].words) != plain + META_SEARCH_TOOL_WORDS
+                        and not (halving_tail
+                                 and len(slot[].words) == plain + msel_halving_length(slot[].words, plain)))
                     or len(slot[].masks) != len(slot[].plans) or (slot[].folds < 2 and user_folds == 0 and not splitter)
                     or (count > 0 and (slot[].words[META_SEARCH_REFIT_SCORER] < 0.0
                                        or Int(slot[].words[META_SEARCH_REFIT_SCORER]) >= count))):
@@ -5346,9 +5355,12 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
             plan.scorers.append(code)
         plan.positives.append(positive)
         plan.options.append(opts)
+    # THE HALVING SEARCHES (lane w28-compose): their tail after the scorer groups (model_selection/msel_halving_run.mojo
+    # module note: the schedule the admission decided). One compare for every other search.
+    var halving = msel_halving_at(slot[].words, at)
     # THE CV TOOLS (lane mf-msel5): the optional tail after the scorer groups.
     var tool_at = at
-    var tool = len(slot[].words) == tool_at + META_SEARCH_TOOL_WORDS
+    var tool = not halving and len(slot[].words) == tool_at + META_SEARCH_TOOL_WORDS
     if tool:
         plan.keep = slot[].words[tool_at] != 0.0
         plan.respond = Int(slot[].words[tool_at + 1])
@@ -5414,7 +5426,13 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
         if call[].y_pin != 0 and call[].y.data == plan.y:
             plan.y_pin = call[].y_pin
             plan.y_kept_at = Int(UnsafePointer(to=call[].y_pin_kept))
-    var res = msel_search_run(plan)
+    var rows_cand = List[Int]()
+    var rows_iter = List[Int]()
+    var res: MselSearchResult
+    if halving:
+        res = msel_halving_run(plan, slot[].words, at, slot[].split.route, rows_cand, rows_iter)
+    else:
+        res = msel_search_run(plan)
     slot[].search_fit_failed = res.fit_failed.copy()  # lane w3f3-b: the PACK's warnings
     slot[].search_score_failed = res.score_failed.copy()
     # THE CV TOOLS: the kept unit states are the slot's from here (freed by
@@ -5426,11 +5444,18 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
     for u in range(len(slot[].fold_states)):  # driver-loop: over the kept unit states (their candidates and handles)
         slot[].fold_owner.append(u // max(res.n_splits, 1))
         slot[].fold_words.append(Int64(slot[].fold_states[u]))
-    var best = slot[].base_plans[res.best].copy()
+    var best_slot = res.best
+    if halving:
+        # a halving search's best is a ROW (iteration, candidate): its plan slot (a parameter resource's slots are
+        # iteration-major, model_selection/msel_halving_run.mojo)
+        best_slot = rows_cand[res.best]
+        if slot[].words[at + HALVING_BY_SAMPLES] == 0.0:
+            best_slot += rows_iter[res.best] * Int(slot[].words[at + HALVING_CANDIDATES])
+    var best = slot[].base_plans[best_slot].copy()
     best.classes = k
     best.class_counts = plan.class_counts.copy()
     slot[].plans = [best.copy()]
-    slot[].masks = [slot[].base_masks[res.best]]
+    slot[].masks = [slot[].base_masks[best_slot]]
     # refit=False: no refitted best (state 0: `_nested_outputs` skips it,
     # `_forward_best` refuses, the PACK writes no best_estimator_).
     slot[].states = [res.best_state]
@@ -5469,6 +5494,16 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
                 w.append(res.scorer_train_means[j][c])
     if tool:
         _search_tool_words(res, plan.indices, w)
+    if halving:
+        # THE HALVING TAIL of the fitted words (the PACK's n_resources_ ... and cv_results_ iter / n_resources): the
+        # settings' tail as the admission wrote it, the row count, then per row its candidate and iteration
+        var tail = msel_halving_length(slot[].words, at)
+        for i in range(tail):  # small-loop(the halving tail's words)
+            w.append(slot[].words[at + i])
+        w.append(Float64(len(rows_cand)))
+        for r in range(len(rows_cand)):  # driver-loop: over the halving rows (their candidate and iteration)
+            w.append(Float64(rows_cand[r]))
+            w.append(Float64(rows_iter[r]))
     slot[].search_words = w^
     # THE TARGETS (lane typed-core-L8 wave 5): permutation_test_score's permuted targets, each searched by the
     # same candidates after this search (its tables above are the base target's), one entry each for the PACK.
@@ -5616,14 +5651,20 @@ def _import_search(slot: _SlotPtr, words: _F64P, count: Int) raises:
     # A ONE-CANDIDATE plan (lane META-SAVE: a search made by name and not fitted here, whose one candidate is the
     # base the fitted best was cloned from, as the Python serving plan's is) takes the fit's best index as it is:
     # the words keep it (best_index_, cv_results_), the nested state imported before is the refitted best
+    var imported = List[Float64](capacity=count)
+    for i in range(count):  # small-loop(the imported search words)
+        imported.append(words[i])
     var at = best
+    if len(slot[].base_plans) > 1:
+        # lane w28-compose: a halving search's best is a row (iteration, candidate); its plan slot
+        var halving_at = msel_halving_fitted_at(imported)
+        if halving_at >= 0 and best >= 0:
+            at = msel_halving_slot(imported, halving_at, best)
     if best >= len(slot[].base_plans) and len(slot[].base_plans) == 1:
         at = 0
     if best < 0 or at >= len(slot[].base_plans):
         raise Error("member ABI: a search member's best candidate is not one of its candidates")
-    slot[].search_words = List[Float64](capacity=count)
-    for i in range(count):  # small-loop(the imported search words)
-        slot[].search_words.append(words[i])
+    slot[].search_words = imported^
     slot[].plans = [slot[].base_plans[at].copy()]
     slot[].masks = [slot[].base_masks[at]]
 
