@@ -25,7 +25,7 @@ from mojo_api.member import (
     Member, apply_int32, apply_float32, f32_matrix, out_matrix, named_int, named_text, named_integers, named_texts,
     named_tuple_texts,
 )
-from mojo_api.functions import DigestOf, FunctionOutputs
+from mojo_api.functions import DigestOf, FunctionOutputs, digest
 # lane forms-b: explicit folds, the named-value list, the pinned float32 state value
 from mojo_api.member import FoldPairs, Value, lend_f32
 # lane forms-c: THE TABLE X and the notice categories
@@ -628,6 +628,18 @@ def abi10_case() raises:
              "GaussianMixture(full) covariances_ shape rank " + String(shape[0]))
 
 
+def _digest_text(answer: FunctionOutputs) raises -> String:
+    """digest's one output "value" (its JSON text) as one String, whichever form the answer holds it in."""
+    var k = answer.index("value")
+    _require(k >= 0 and answer.present[k], "digest answered no value")
+    var text = String("")
+    for t in answer.texts[k]:  # small-loop(the one JSON text)
+        text += t
+    for v in answer.values[k]:  # small-loop(the JSON text's bytes, when answered as numbers)
+        text += chr(Int(v))
+    return text^
+
+
 def second_wave_case() raises:
     """Lane adapt2: one light case per second-wave form (tuple texts, the digest structure builder, held arrays bound at
     construction and stepped in place, a class's constant)."""
@@ -657,6 +669,24 @@ def second_wave_case() raises:
         _require(tree.exact[k] == want_words[k], "digest TREE node word " + String(k) + " is " + String(tree.exact[k])
                  + ", not " + String(want_words[k]))
     _require(tree.texts[3] == "ab", "digest TREE text leaf: " + tree.texts[3])
+    # cxa-mojo-link: and through the C entry, that the core READS these words as the value they describe (the structure
+    # text compare left with the in-process call): an equal tree digests the same, a tree differing in one text byte
+    # does not
+    var twin = DigestOf()
+    twin.tree.list(3)
+    twin.tree.none()
+    twin.tree.integer(3)
+    twin.tree.text_value("ab")
+    var other = DigestOf()
+    other.tree.list(3)
+    other.tree.none()
+    other.tree.integer(3)
+    other.tree.text_value("ac")
+    var dd = _digest_text(digest(d^))
+    var dt = _digest_text(digest(twin^))
+    var dx = _digest_text(digest(other^))
+    _require(dd.byte_length() > 0 and dd == dt and dd != dx,
+             "digest of a TREE through the C entry: " + dd + " / equal tree " + dt + " / other tree " + dx)
     var p: List[Float32] = [0.5, -1.0, 0.25]
     var g: List[Float32] = [0.25, 0.5, -0.5]
     var held = List[MemberMatrix]()
