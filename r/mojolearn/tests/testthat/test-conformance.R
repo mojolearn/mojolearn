@@ -47,13 +47,9 @@ case_xy <- function(case, fx) {
   # no X input at all (capi_smoke.c case_fit_of); dropping it on NO_X alone made IPWEstimator's fit refuse "X is
   # required when p is not given")
   if (identical(case$fit_form, "y_only") || (bit("no_x") && !bit("X") && !is.null(y))) X <- NULL
-  # a fit of no X on float targets is a forecaster's series ("y:F32[s,o]"): the fixture's y as ONE series, 1 x rows,
-  # as capi_smoke.c case_fit_of and the Python runner pass it; so is the series beside its times (fixture
-  # series_times: ProphetForecaster). Wave 10 (box job cpc1-0089): the vector y reached the core as rows series of one
-  # observation ("arima_fit: n_obs must be at least 2 (n_obs=1)"). A y_column fit (KaplanMeierFitter) is set below.
-  if (!is.null(y) && !bit("y_codes") && ((bit("no_x") && !bit("X")) || identical(case$fixture, "series_times"))) {
-    y <- matrix(as.double(y), nrow = 1L)
-  }
+  # (w12-audit: a forecaster's series y ("y:F32[s,o]") goes as the fixture's vector, as a user passes it: the core
+  # takes a rank-1 y as ONE series, 1 x n (core/member_state_ops.mojo `member_state_y_series`); wave 10's reshape
+  # here is reverted)
   if (identical(case$fit_form, "label_counts")) X <- matrix(1, nrow = fx$rows, ncol = 1L)
   # (wave 2, as capi_smoke.c case_fit_of's FIT_EPOCHS: an epochs x channels x times fit that takes each epoch's
   # covariance (SPoC) reads the fixture as n epochs of ONE channel x cols samples; the generic n x cols x 1 gave every

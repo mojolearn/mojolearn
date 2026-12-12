@@ -633,13 +633,9 @@ no_x_at_all = bitand(inputs, I.no_x) && ~bitand(inputs, I.X);
 if strcmp(c.fit_form, 'y_only') || (no_x_at_all && ~isempty(y))
     X = [];
 end
-% a fit of no X on float targets is a forecaster's series ("y:F32[s,o]"): the fixture's y as ONE series, 1 x rows, as
-% capi_smoke.c case_fit_of passes it; so is the series beside its times (fixture series_times: ProphetForecaster). A
-% y_column fit (KaplanMeierFitter) is set below. (Wave 10: R's and Julia's rows x 1 y reached the core as rows series
-% of one observation, "arima_fit: n_obs must be at least 2 (n_obs=1)".)
-if ~isempty(y) && ~bitand(inputs, I.y_codes) && (no_x_at_all || strcmp(c.fixture, 'series_times'))
-    y = y.';
-end
+% (w12-audit: a forecaster's series y ("y:F32[s,o]") goes as the fixture's column, as a user passes it: the gateway
+% sends a vector without MOJOLEARN_LAYOUT_Y_MATRIX and the core takes it as ONE series, 1 x n
+% (core/member_state_ops.mojo `member_state_y_series`); wave 10's transpose here is reverted)
 if strcmp(c.fit_form, 'label_counts')
     X = ones(fx.rows, 1);
 end

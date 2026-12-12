@@ -233,7 +233,10 @@ INPUT_BITS = {"X": 1, "y": 2, "codes": 4, "sample_weight": 8, "labels": 16, "cla
               "y_vector": 32768,
               # lane core-forms (T1): no input of its own: the method's "rows_independent" (each output row a function
               # of its own input row and the fitted state alone), or-ed into mojolearn_estimator_method's *inputs
-              "rows_independent": 65536}
+              "rows_independent": 65536,
+              # w12-audit: the fit's y is one series per row ("y:F32[s,o]"): a rank-1 y is ONE series, 1 x n
+              # (core/member_state_ops.mojo `member_state_y_series`)
+              "y_series": 131072}
 #: pass 3 (2.6 "several outputs"): a method's named outputs, each an array whose shape follows from the inputs (a dst:
 #: at most two, lane R1 D8: output 0 the call's dst, output 1 the member's call.y), one scalar, or data-sized (the
 #: member's export block `block` copied into a RESULT the core owns, D9). The kind words are also the function
@@ -1199,6 +1202,7 @@ def core_words():
                 "SCHEMA_INPUT_Y_RAW": INPUT_BITS["y_raw"], "SCHEMA_INPUT_X4": INPUT_BITS["x4"],
                 "SCHEMA_INPUT_Y_VECTOR": INPUT_BITS["y_vector"],
                 "SCHEMA_INPUT_ROWS_INDEPENDENT": INPUT_BITS["rows_independent"],
+                "SCHEMA_INPUT_Y_SERIES": INPUT_BITS["y_series"],
                 "SCHEMA_SIZE_UNKNOWN": SIZE_UNKNOWN,
                 "SCHEMA_SIZE_BASE": SIZE_BASE, "SCHEMA_SIZE_SCALAR": SIZE_SCALAR, "SCHEMA_SIZE_SQUARE": SIZE_SQUARE,
                 "SCHEMA_HANDLE_DROP": -1, "SCHEMA_HANDLE_PASSTHROUGH": -2, "SCHEMA_DTYPE_TEXT": 5,
@@ -4247,6 +4251,9 @@ def method_words(m, abi):
             if len(dims) == 1 and dtype != "batch":
                 # lane old-python-core r2 F1: a vector y; a column-vector y is raveled with a DataConversionWarning
                 mask |= INPUT_BITS["y_vector"]
+            if dims == ["s", "o"] and dtype == "F32":
+                # w12-audit: a forecaster's series y; a rank-1 y is ONE series (the core lays it 1 x n)
+                mask |= INPUT_BITS["y_series"]
         else:
             mask |= INPUT_BITS[name]
         if dtype == "batch":
@@ -7262,7 +7269,9 @@ def manifest_estimators(estimators):
                       "y_optional": INPUT_BITS["y_optional"], "sparse": INPUT_BITS["sparse"],
                       "y_raw": INPUT_BITS["y_raw"], "x4": INPUT_BITS["x4"], "y_vector": INPUT_BITS["y_vector"],
                       # lane core-forms (T1): MOJOLEARN_INPUT_ROWS_INDEPENDENT
-                      "rows_independent": INPUT_BITS["rows_independent"]},
+                      "rows_independent": INPUT_BITS["rows_independent"],
+                      # w12-audit: MOJOLEARN_INPUT_Y_SERIES
+                      "y_series": INPUT_BITS["y_series"]},
            "outputs": OUTPUT_FORMS, "roles": ROLES, "scores": SCORES,
            "classes_labels": CLASSES_LABELS,
            "device_codes": {"gpu": 0, "cpu": 1, "default": 2},

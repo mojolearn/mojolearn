@@ -1347,6 +1347,11 @@ typedef struct mojolearn_device_array {
  * "rows_independent"); a method without it (a signal filter along the rows, a forecast over a horizon, anything that
  * reads other rows) is called once per request. A row-count output (MOJOLEARN_OUTPUT_ROWS) says nothing of it. */
 #define MOJOLEARN_INPUT_ROWS_INDEPENDENT 65536
+/* (w12-audit; additive, signatures unchanged): the fit's y is one series per row (schema "y:F32[s,o]": ARIMA, Theta,
+ * ETS, GARCH, Prophet). A y given as a VECTOR (rank 1, without MOJOLEARN_LAYOUT_Y_MATRIX) is ONE series of its values,
+ * taken by the core as 1 x n (the same words, no copy), as statsmodels' endog: no adapter reshapes it.
+ * SCHEMA_INPUT_Y_SERIES in core/member_schema_types.mojo. */
+#define MOJOLEARN_INPUT_Y_SERIES 131072
 /* Its output: the estimator itself (fit), rows x mojolearn_member_outputs columns of the output dtype, or one
  * double (mojolearn_member_call's *value: score). */
 #define MOJOLEARN_OUTPUT_SELF 0
