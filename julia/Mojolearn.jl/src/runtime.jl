@@ -1188,6 +1188,16 @@ function _define_estimators(rows, kw_docs = String[])
                         w ? :sample_weight : :nothing, :kwargs)
             fname = base ? Expr(:., :Base, QuoteNode(f)) : f
             Core.eval(@__MODULE__, Expr(:(=), Expr(:call, fname, Expr(:parameters, mkws...), args...), call))
+            if base && x == 1
+                # Base's own methods of the name take (f, ::Array) and (f, ::AbstractArray) (Base.filter): against
+                # (model::J, X) each is the more specific in one argument, so filter(kalman, X) was ambiguous (wave 2,
+                # 8 Julia member cases). The same call typed X::AbstractArray and X::Array is more specific in both.
+                for T in (:AbstractArray, :Array)  # driver-loop: over two argument types (once, at load)
+                    targs = copy(args)
+                    targs[2] = Expr(:(::), :X, T)
+                    Core.eval(@__MODULE__, Expr(:(=), Expr(:call, fname, Expr(:parameters, mkws...), targs...), call))
+                end
+            end
         end
     end
     return nothing
