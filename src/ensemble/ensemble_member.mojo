@@ -1211,6 +1211,38 @@ def meta_plan_adopt(handle: Int, owned: List[Int]) raises:
         shared_slot_unlock(lock)
 
 
+def meta_plan_words(handle: Int) raises -> List[Float64]:
+    """Lane w28-compose: a minted plan entry's kind words, copied (a nested ColumnTransformer by name's entry words,
+    read by its carrier's fit-time admission). Once per such fit."""
+    var store = _PLANS.get_or_create_ptr()
+    var address = _plan_lookup(handle)
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    var out = List[Float64]()
+    try:
+        out = _PlanSlotPtr(unsafe_from_address=address)[].words.copy()
+    finally:
+        shared_slot_unlock(lock)
+    return out^
+
+
+def meta_plan_words_set(handle: Int, words: List[Float64]) raises:
+    """Lane w28-compose: a minted plan entry's kind words replaced by words of the same length (a nested
+    ColumnTransformer's columns by name resolved from its carrier fit's feature names), copied into every state NEW makes
+    from it (the carrier's fit makes the nested state after its admission). Once per such fit."""
+    var store = _PLANS.get_or_create_ptr()
+    var address = _plan_lookup(handle)
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var entry = _PlanSlotPtr(unsafe_from_address=address)
+        if len(entry[].words) != len(words):
+            raise Error("member ABI: a plan entry's renewed kind words must keep their length")
+        entry[].words = words.copy()
+    finally:
+        shared_slot_unlock(lock)
+
+
 def meta_plan_split(handle: Int, spec: MselSplitSpec) raises:
     """UNPACK (a stack's, a calibration's or a search's admission, lanes
     mf-split4, mf-split5): THE SPLITTER CV of a minted plan entry, copied
