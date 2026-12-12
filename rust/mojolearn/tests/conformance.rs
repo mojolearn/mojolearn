@@ -1017,9 +1017,23 @@ fn fit_by_form(case: &Case, est: &mut Estimator, options: &Options<'_>) -> Resul
     }
     let options = case.fit_keywords.iter().fold(options.clone(), |o, (k, v)| o.keyword(k, value(v)));
     let options = &options;
-    match case.fit_form.as_str() {
+    // the fit's inputs as the core describes them (cpp/tests/conformance.cpp `fit_case`, capi_smoke.c): a fit taking
+    // no X is y only whatever the record's form (a forecaster's series, a model whose arrays are its constructor's:
+    // was given X, "exogenous regressors are not implemented", "fit() takes no data"), and an X of rank 3 is the
+    // fixture's rows x cols as n x cols x 1 (was the matrix: "X must be 3-D", "X must have at least 3 dimensions")
+    let inputs = est.method_info("fit")?.inputs();
+    let form = match case.fit_form.as_str() {
+        f if inputs & mojolearn_sys::MOJOLEARN_INPUT_X == 0 && f != "y_column" && f != "y_pairs" => "y_only",
+        f => f,
+    };
+    match form {
         "y_only" => {
-            let y = y_of(est, fx)?;
+            // targets of a y-only fit are one row of the fixture's targets (capi_smoke.c's form: a series of n
+            // observations; was a vector, n observations of one row read as "n_obs=1")
+            let y = match y_of(est, fx)? {
+                Some(Target::Numeric(_)) => Some(Target::from(MatrixView::new(&fx.y, 1, fx.rows)?)),
+                other => other,
+            };
             est.fit_without_x(y, options)
         }
         "label_counts" => {
@@ -1035,9 +1049,25 @@ fn fit_by_form(case: &Case, est: &mut Estimator, options: &Options<'_>) -> Resul
         }
         _ => {
             let y = y_of(est, fx)?;
-            est.fit(x_of(fx), y, options)
+            if inputs & mojolearn_sys::MOJOLEARN_INPUT_X3 != 0 {
+                est.fit(mojolearn::View::sequences(&fx.x, fx.rows, fx.cols, 1)?, y, options)
+            } else {
+                est.fit(x_of(fx), y, options)
+            }
         }
     }
+}
+
+/// Whether the case's fit takes a matrix X (its form xy and its X of rank 2): the numeric and text labels and the
+/// target axis are replayed only then (they fit and predict a matrix X), as cpp/tests/conformance.cpp's `xy`.
+fn fits_matrix_x(case: &Case) -> bool {
+    let inputs = match Estimator::new(&case.estimator, &params(case, None)).and_then(|m| m.method_info("fit")) {
+        Ok(fit) => fit.inputs(),
+        Err(_) => return true, // (the labels case reports the construction's refusal itself)
+    };
+    !matches!(case.fit_form.as_str(), "y_only" | "label_counts" | "y_column" | "y_pairs")
+        && inputs & mojolearn_sys::MOJOLEARN_INPUT_X != 0
+        && inputs & mojolearn_sys::MOJOLEARN_INPUT_X3 == 0
 }
 
 /// The refusal's text must be the case's text EXACTLY: the adapter passes the core's whole text through, so any
@@ -1174,6 +1204,12 @@ fn the_abi_6_cases_unknown_fit_keyword_numeric_labels_target_axis() {
         let got = Estimator::new(est, &params(case, None))
             .and_then(|mut model| fit_by_form(case, &mut model, &Options::new().keyword("bogus", true)));
         expect_refused(failures, &format!("{est} fit(bogus=True)"), got, &case.unknown_keyword);
+        if (case.labels || case.targets > 0) && !fits_matrix_x(case) {
+            // (the C++ runner's note: GRU / LSTM / RNN classifiers take X of rank 3; was fitted on the matrix: "X
+            // must be 3-D")
+            println!("LEFT: {est}: its labels / target-axis cases fit and predict a matrix X, which its fit form (y only, label counts, or X of rank 3) does not take");
+            return;
+        }
         if case.labels {
             if let Err(e) = labels_case(case, fx) {
                 failures.push(format!("{est}: numeric labels: {e}"));
