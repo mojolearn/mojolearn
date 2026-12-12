@@ -27,6 +27,10 @@ parallel (one per host task), each on its own states.
               1.0 of 12 rows), a second read answers the same list, and the trees' draws are not all alike (tree ids
               0, 1, 2 seed different draws). Fail-proof: refuse the batched read again, or replay tree 0 for every u.
       case 4  the same bag with bootstrap=False: every item is 0 .. 11 (the forest takes every row in order).
+      case 5  (lane w24-audit) BaggingClassifier(RidgeClassifier(), n_estimators=3, bootstrap=False)
+              .decision_function: every member fits every row of two groups 10 apart, so each member's ridge
+              regression of the targets -1 / +1 is near them and so is the mean (|value| in (0.5, 1.5), the sign the
+              group). Fail-proof: keep decision_function unsupported for Bagging.
 
 Expected values are derived by hand from the fixture (a plane fitted exactly by least squares; a perfectly separated
 pair of groups; the definition of a bootstrap of n rows), not read from the product.
@@ -36,7 +40,7 @@ from checks.native_tests.testsuite_cases import require
 from core.host_parallel import host_parallelize
 from core.member_abi import (
     MemberCall, MemberMatrix, member_call, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_OP_PREDICT,
-    MEMBER_OP_PREDICT_PROBA, MEMBER_OP_EXPORT,
+    MEMBER_OP_PREDICT_PROBA, MEMBER_OP_EXPORT, MEMBER_OP_DECISION,
 )
 from core.member_schema import schema_find
 from core.member_schema_cache import schema_estimator_ref
@@ -244,8 +248,32 @@ def _case_batched_samples(bootstrap: Bool) raises -> Bool:
     return ok
 
 
+def _case_decision() raises -> Bool:
+    """Lane w24-audit: BaggingClassifier(RidgeClassifier(), bootstrap=False).decision_function is the mean of its
+    members' decision functions; on two separated groups its sign is the group (negative for 0, positive for 1)."""
+    var x = _x()
+    var codes = List[Int32](capacity=_ROWS)
+    for r in range(_ROWS):  # small-loop(the rows' group codes)
+        codes.append(Int32(r // 6))
+    var ridge = _made(String("RidgeClassifier"), List[String](), List[SchemaValue]())
+    var bag = 0
+    var ok = True
+    try:
+        bag = _bag(String("BaggingClassifier"), ridge, 3, 0, False)
+        _fit(bag, x, List[Float32](), codes, 2)
+        var mean = _ask(bag, x, MEMBER_OP_DECISION, 1)
+        for r in range(_ROWS):  # small-loop(the fixture's rows)
+            # a ridge fit of the codes 0 / 1 on groups 10 apart: its decision is near -1 on group 0, +1 on group 1
+            ok = ok and ((mean[r] > 0.0) == (r >= 6)) and abs(mean[r]) > 0.5 and abs(mean[r]) < 1.5
+    finally:
+        if bag != 0:
+            member_state_free(_family(String("BaggingClassifier")), bag)
+        member_state_free(_family(String("RidgeClassifier")), ridge)
+    return ok
+
+
 def test_general_bagging() raises:
-    comptime cases = 5
+    comptime cases = 6
     var failed = List[UInt8](length=cases, fill=UInt8(0))
     var failed_at = Int(failed.unsafe_ptr())
 
@@ -259,6 +287,8 @@ def test_general_bagging() raises:
                 ok = _case_classifier_votes()
             elif c == 2:
                 ok = _case_bootstrap_samples()
+            elif c == 5:
+                ok = _case_decision()
             else:
                 ok = _case_batched_samples(c == 3)
             if not ok:
@@ -279,6 +309,8 @@ def test_general_bagging() raises:
             + ")")
     require(failed[4] == UInt8(0), "a batched bag without bootstrap answers every row 0 .. 11 for each member (verdict "
             + String(Int(failed[4])) + ")")
+    require(failed[5] == UInt8(0), "BaggingClassifier(RidgeClassifier).decision_function is its members' mean, the "
+            + "group's sign (verdict " + String(Int(failed[5])) + ")")
     _ = len(failed)
 
 
