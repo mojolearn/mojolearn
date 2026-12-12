@@ -22,7 +22,7 @@ end
 build_mojolearn();
 rehash;
 tests = {@t_library, @t_arrays_sent, @t_values_sent, @t_dtypes_read, @t_ranks_read, @t_nested_read, ...
-         @t_state_warnings_errors, @t_refused_set_params, @t_construction_with_a_block};
+         @t_state_warnings_errors, @t_refused_set_params, @t_construction_with_a_block, @t_list_root_outputs};
 failed = 0;
 for k = 1:numel(tests)
     name = func2str(tests{k});
@@ -165,12 +165,10 @@ function t_state_warnings_errors()
 s = stub_call('stub.state');
 check(isscalar(s.model) && double(s.model) > 0, 'model');
 mojolearn.internal.mojolearn_mex('free', s.model, 0);
+% (wave 33, job 0101 forms "last warning " with no id: GNU Octave sets no lastwarn for a warning that is off, so the two
+% stub warnings are left on (they print) and read back with lastwarn)
 lastwarn('');
-saved = warning();
-warning('off', 'mojolearn:UserWarning');
-warning('off', 'mojolearn:RuntimeWarning');
 w = stub_call('stub.warn');
-warning(saved);
 [msg, id] = lastwarn();
 check(w.value == 1, 'warn value');
 check(strcmp(id, 'mojolearn:RuntimeWarning') && ~isempty(strfind(msg, 'stub warning two')), ['last warning ' id]);
@@ -228,4 +226,23 @@ catch err
     check(strcmp(err.identifier, 'mojolearn:ValueError'), err.identifier);
 end
 check(raised, 'a refused construction with a block');
+end
+
+function t_list_root_outputs()
+% (wave 33) a RESULT that is THE LIST FORM's root (every field path starts at an item segment) for a method whose
+% manifest names several outputs (Generator.dropout's y, key; a split's pairs): one output asked is the whole list;
+% several asked spread the list, item k as output k ([y, key] = ...), the outputs past the list's end empty.
+mi = struct('outputs', {{'y', 'key'}});
+meta = struct('ml_form', [1 1], 'nesting', {{''}}, 'nesting_forms', 2, 'nesting_counts', 2);
+out = mojolearn.Model.result_value({'0', '1'}, {[1 2], int64(9)}, mi, 1, meta);
+check(numel(out) == 1 && iscell(out{1}) && numel(out{1}) == 2 && isequal(out{1}{1}, [1 2]), 'one output: the list');
+out = mojolearn.Model.result_value({'0', '1'}, {[1 2], int64(9)}, mi, 3, meta);
+check(numel(out) == 3 && isequal(out{1}, [1 2]) && out{2} == 9 && isempty(out{3}), 'three outputs: the items spread');
+% a list of pairs: [p1, p2] = ... gives each (train, test) pair whole
+meta = struct('ml_form', [1 1], 'nesting', {{'', '0', '1'}}, 'nesting_forms', [1 2 2], 'nesting_counts', [2 2 2]);
+out = mojolearn.Model.result_value({'0.0', '0.1', '1.0', '1.1'}, {1, 2, 3, 4}, mi, 2, meta);
+check(isequal(out{1}, {1, 2}) && isequal(out{2}, {3, 4}), 'two outputs of a list of pairs: each pair');
+% a root the core sent without its "@nesting" (a mapping of items "0", "1") spreads in the core's order
+out = mojolearn.Model.result_value({'0', '1'}, {5, 6}, mi, 2, struct('ml_form', [1 0]));
+check(out{1} == 5 && out{2} == 6, 'two outputs of an unnested item root');
 end

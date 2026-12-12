@@ -194,6 +194,12 @@ def param_type(p):
             # a tuple of no fixed length (hidden_layer_sizes, an order of any size): a list of numbers
             return LIST, "named_numbers"
         return TUPLE_PREFIX + ", ".join(["Float64"] * p["length"]) + "]", None
+    if p.get("reading") == "param_grid":
+        # (wave 33) a search's param_grid / param_distributions ("dict|list"): ONE TREE value, Value.tree(TreeValue: a
+        # dict of candidate lists, or a list of such dicts), which the core takes out of the named values and checks in
+        # scikit-learn's words (core/member_host_params.mojo member_host_grid_value; the Rust adapter's `grid`). Was not
+        # offered (a union of dict / list forms only), so GridSearchCV and the other searches could not be fitted
+        return MULTI, None
     parts = set(p["value"].split("|")) - {"None"}
     if parts == {ARRAY}:
         return ARRAY, "named_array"

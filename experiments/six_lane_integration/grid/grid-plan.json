@@ -2,7 +2,7 @@
  "aa_pairs": [
   {
    "B_builds": [
-    "05938485f5afe4381b0a"
+    "820850f41f0c72fa2637"
    ],
    "algorithm": "classical:kmeans",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -11,7 +11,7 @@
   },
   {
    "B_builds": [
-    "edb58a11758774dc9693"
+    "c0c3d822a35cc30f27dd"
    ],
    "algorithm": "classical:kmeans",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -20,7 +20,7 @@
   },
   {
    "B_builds": [
-    "05938485f5afe4381b0a"
+    "820850f41f0c72fa2637"
    ],
    "algorithm": "classical:kmeans",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -29,7 +29,7 @@
   },
   {
    "B_builds": [
-    "edb58a11758774dc9693"
+    "c0c3d822a35cc30f27dd"
    ],
    "algorithm": "classical:kmeans",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -38,47 +38,7 @@
   },
   {
    "B_builds": [
-    "b53a930ad441769f020b",
-    "7ae74817427d874e4bce"
-   ],
-   "algorithm": "expanded:autoarima",
-   "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
-   "vendor": "amd",
-   "workload_id": "expanded:autoarima@dataset=synthetic"
-  },
-  {
-   "B_builds": [
-    "fd5b978b5d98136798b8",
-    "4de7ad19fc2bdd67b918"
-   ],
-   "algorithm": "expanded:autoarima",
-   "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
-   "vendor": "nvidia",
-   "workload_id": "expanded:autoarima@dataset=synthetic"
-  },
-  {
-   "B_builds": [
-    "b53a930ad441769f020b",
-    "7ae74817427d874e4bce"
-   ],
-   "algorithm": "expanded:autoarima",
-   "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
-   "vendor": "amd",
-   "workload_id": "expanded:autoarima@dataset=taxi-hourly"
-  },
-  {
-   "B_builds": [
-    "fd5b978b5d98136798b8",
-    "4de7ad19fc2bdd67b918"
-   ],
-   "algorithm": "expanded:autoarima",
-   "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
-   "vendor": "nvidia",
-   "workload_id": "expanded:autoarima@dataset=taxi-hourly"
-  },
-  {
-   "B_builds": [
-    "30aa9edfdf4f32e68aab"
+    "820850f41f0c72fa2637"
    ],
    "algorithm": "expanded:standard-scaler",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -87,7 +47,7 @@
   },
   {
    "B_builds": [
-    "eba31b4c59e8fa7c9d34"
+    "c0c3d822a35cc30f27dd"
    ],
    "algorithm": "expanded:standard-scaler",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -96,7 +56,7 @@
   },
   {
    "B_builds": [
-    "30aa9edfdf4f32e68aab"
+    "820850f41f0c72fa2637"
    ],
    "algorithm": "expanded:standard-scaler",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -105,7 +65,7 @@
   },
   {
    "B_builds": [
-    "eba31b4c59e8fa7c9d34"
+    "c0c3d822a35cc30f27dd"
    ],
    "algorithm": "expanded:standard-scaler",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -114,7 +74,7 @@
   },
   {
    "B_builds": [
-    "936ac09fa904698d5d73"
+    "820850f41f0c72fa2637"
    ],
    "algorithm": "expanded:target-encoder",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -123,7 +83,7 @@
   },
   {
    "B_builds": [
-    "a15415b902bdd9450e0d"
+    "c0c3d822a35cc30f27dd"
    ],
    "algorithm": "expanded:target-encoder",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -132,7 +92,7 @@
   },
   {
    "B_builds": [
-    "936ac09fa904698d5d73"
+    "820850f41f0c72fa2637"
    ],
    "algorithm": "expanded:target-encoder",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -141,7 +101,7 @@
   },
   {
    "B_builds": [
-    "a15415b902bdd9450e0d"
+    "c0c3d822a35cc30f27dd"
    ],
    "algorithm": "expanded:target-encoder",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -150,7 +110,7 @@
   },
   {
    "B_builds": [
-    "be092c0a3311e65dd9f3"
+    "820850f41f0c72fa2637"
    ],
    "algorithm": "gemm:gemm",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -159,7 +119,7 @@
   },
   {
    "B_builds": [
-    "556f7c8ca65049421572"
+    "c0c3d822a35cc30f27dd"
    ],
    "algorithm": "gemm:gemm",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -168,7 +128,7 @@
   },
   {
    "B_builds": [
-    "650495ba5def8541c9f9"
+    "820850f41f0c72fa2637"
    ],
    "algorithm": "more:gmm",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -177,7 +137,7 @@
   },
   {
    "B_builds": [
-    "10ffb956b21fc2def2fe"
+    "c0c3d822a35cc30f27dd"
    ],
    "algorithm": "more:gmm",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -186,7 +146,7 @@
   },
   {
    "B_builds": [
-    "650495ba5def8541c9f9"
+    "820850f41f0c72fa2637"
    ],
    "algorithm": "more:gmm",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -195,7 +155,7 @@
   },
   {
    "B_builds": [
-    "10ffb956b21fc2def2fe"
+    "c0c3d822a35cc30f27dd"
    ],
    "algorithm": "more:gmm",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -204,7 +164,7 @@
   },
   {
    "B_builds": [
-    "21e5e0944044f8cf22a8"
+    "820850f41f0c72fa2637"
    ],
    "algorithm": "more:ivf",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -213,7 +173,7 @@
   },
   {
    "B_builds": [
-    "9774b0dd17ba6c5a228c"
+    "c0c3d822a35cc30f27dd"
    ],
    "algorithm": "more:ivf",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -222,7 +182,7 @@
   },
   {
    "B_builds": [
-    "21e5e0944044f8cf22a8"
+    "820850f41f0c72fa2637"
    ],
    "algorithm": "more:ivf",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -231,7 +191,7 @@
   },
   {
    "B_builds": [
-    "9774b0dd17ba6c5a228c"
+    "c0c3d822a35cc30f27dd"
    ],
    "algorithm": "more:ivf",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -240,7 +200,7 @@
   },
   {
    "B_builds": [
-    "ddf111b8380a210ecea4"
+    "820850f41f0c72fa2637"
    ],
    "algorithm": "neural:cnn-clf",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -249,7 +209,7 @@
   },
   {
    "B_builds": [
-    "1f68963d758df809d97e"
+    "c0c3d822a35cc30f27dd"
    ],
    "algorithm": "neural:cnn-clf",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -258,7 +218,7 @@
   },
   {
    "B_builds": [
-    "f0ed31f0a3100b529e78"
+    "820850f41f0c72fa2637"
    ],
    "algorithm": "neural:lm-forward",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -267,7 +227,7 @@
   },
   {
    "B_builds": [
-    "1e15fb25dd7102098357"
+    "c0c3d822a35cc30f27dd"
    ],
    "algorithm": "neural:lm-forward",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -276,7 +236,7 @@
   },
   {
    "B_builds": [
-    "f0ed31f0a3100b529e78"
+    "820850f41f0c72fa2637"
    ],
    "algorithm": "neural:lm-train-step",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -285,7 +245,7 @@
   },
   {
    "B_builds": [
-    "1e15fb25dd7102098357"
+    "c0c3d822a35cc30f27dd"
    ],
    "algorithm": "neural:lm-train-step",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -294,7 +254,7 @@
   },
   {
    "B_builds": [
-    "6cc82e7c19ec66b24aff"
+    "820850f41f0c72fa2637"
    ],
    "algorithm": "neural:mamba1-forward",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -303,7 +263,7 @@
   },
   {
    "B_builds": [
-    "bb7f5c6d7347a46156aa"
+    "c0c3d822a35cc30f27dd"
    ],
    "algorithm": "neural:mamba1-forward",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -312,7 +272,7 @@
   },
   {
    "B_builds": [
-    "6cc82e7c19ec66b24aff"
+    "820850f41f0c72fa2637"
    ],
    "algorithm": "neural:mamba2-forward",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -321,7 +281,7 @@
   },
   {
    "B_builds": [
-    "bb7f5c6d7347a46156aa"
+    "c0c3d822a35cc30f27dd"
    ],
    "algorithm": "neural:mamba2-forward",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -330,7 +290,7 @@
   },
   {
    "B_builds": [
-    "6cc82e7c19ec66b24aff"
+    "820850f41f0c72fa2637"
    ],
    "algorithm": "neural:mamba3-forward",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -339,7 +299,7 @@
   },
   {
    "B_builds": [
-    "bb7f5c6d7347a46156aa"
+    "c0c3d822a35cc30f27dd"
    ],
    "algorithm": "neural:mamba3-forward",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -348,9 +308,7 @@
   },
   {
    "B_builds": [
-    "6cc82e7c19ec66b24aff",
-    "f245e856a5669f27d4a9",
-    "26d3f23dfb1323b9680f"
+    "820850f41f0c72fa2637"
    ],
    "algorithm": "neural:samba-forward",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -359,9 +317,7 @@
   },
   {
    "B_builds": [
-    "bb7f5c6d7347a46156aa",
-    "f734527f36b07372a42b",
-    "39edf692d437c7138fb5"
+    "c0c3d822a35cc30f27dd"
    ],
    "algorithm": "neural:samba-forward",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -370,9 +326,7 @@
   },
   {
    "B_builds": [
-    "6cc82e7c19ec66b24aff",
-    "f245e856a5669f27d4a9",
-    "26d3f23dfb1323b9680f"
+    "820850f41f0c72fa2637"
    ],
    "algorithm": "neural:samba-train-step",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -381,9 +335,7 @@
   },
   {
    "B_builds": [
-    "bb7f5c6d7347a46156aa",
-    "f734527f36b07372a42b",
-    "39edf692d437c7138fb5"
+    "c0c3d822a35cc30f27dd"
    ],
    "algorithm": "neural:samba-train-step",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -392,7 +344,7 @@
   },
   {
    "B_builds": [
-    "26d3f23dfb1323b9680f"
+    "820850f41f0c72fa2637"
    ],
    "algorithm": "neural:transformer-forward",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -401,7 +353,7 @@
   },
   {
    "B_builds": [
-    "39edf692d437c7138fb5"
+    "c0c3d822a35cc30f27dd"
    ],
    "algorithm": "neural:transformer-forward",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -410,7 +362,7 @@
   },
   {
    "B_builds": [
-    "a5e6570302ff3fc32322"
+    "820850f41f0c72fa2637"
    ],
    "algorithm": "trees:gbdt-rank-pairlogit",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -419,7 +371,7 @@
   },
   {
    "B_builds": [
-    "55a19d7e82720a5d332b"
+    "c0c3d822a35cc30f27dd"
    ],
    "algorithm": "trees:gbdt-rank-pairlogit",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -428,7 +380,7 @@
   },
   {
    "B_builds": [
-    "a5e6570302ff3fc32322"
+    "820850f41f0c72fa2637"
    ],
    "algorithm": "trees:gbdt-rank-yetirank",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -437,7 +389,7 @@
   },
   {
    "B_builds": [
-    "55a19d7e82720a5d332b"
+    "c0c3d822a35cc30f27dd"
    ],
    "algorithm": "trees:gbdt-rank-yetirank",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -446,7 +398,7 @@
   },
   {
    "B_builds": [
-    "a5e6570302ff3fc32322"
+    "820850f41f0c72fa2637"
    ],
    "algorithm": "trees:gbdt-symmetric",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -455,7 +407,7 @@
   },
   {
    "B_builds": [
-    "55a19d7e82720a5d332b"
+    "c0c3d822a35cc30f27dd"
    ],
    "algorithm": "trees:gbdt-symmetric",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -464,7 +416,7 @@
   },
   {
    "B_builds": [
-    "a5e6570302ff3fc32322"
+    "820850f41f0c72fa2637"
    ],
    "algorithm": "trees:gbdt-symmetric",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -473,7 +425,7 @@
   },
   {
    "B_builds": [
-    "55a19d7e82720a5d332b"
+    "c0c3d822a35cc30f27dd"
    ],
    "algorithm": "trees:gbdt-symmetric",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -482,7 +434,7 @@
   },
   {
    "B_builds": [
-    "a5e6570302ff3fc32322"
+    "820850f41f0c72fa2637"
    ],
    "algorithm": "trees:gbdt-symmetric",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -491,7 +443,7 @@
   },
   {
    "B_builds": [
-    "55a19d7e82720a5d332b"
+    "c0c3d822a35cc30f27dd"
    ],
    "algorithm": "trees:gbdt-symmetric",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -500,7 +452,7 @@
   },
   {
    "B_builds": [
-    "a5e6570302ff3fc32322"
+    "820850f41f0c72fa2637"
    ],
    "algorithm": "trees:gbdt-symmetric",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -509,7 +461,7 @@
   },
   {
    "B_builds": [
-    "55a19d7e82720a5d332b"
+    "c0c3d822a35cc30f27dd"
    ],
    "algorithm": "trees:gbdt-symmetric",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -518,7 +470,7 @@
   },
   {
    "B_builds": [
-    "a5e6570302ff3fc32322"
+    "820850f41f0c72fa2637"
    ],
    "algorithm": "trees:gbdt-symmetric",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -527,7 +479,7 @@
   },
   {
    "B_builds": [
-    "55a19d7e82720a5d332b"
+    "c0c3d822a35cc30f27dd"
    ],
    "algorithm": "trees:gbdt-symmetric",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -536,7 +488,7 @@
   },
   {
    "B_builds": [
-    "a5e6570302ff3fc32322"
+    "820850f41f0c72fa2637"
    ],
    "algorithm": "trees:gbdt-symmetric-1000",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -545,7 +497,7 @@
   },
   {
    "B_builds": [
-    "55a19d7e82720a5d332b"
+    "c0c3d822a35cc30f27dd"
    ],
    "algorithm": "trees:gbdt-symmetric-1000",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -554,7 +506,7 @@
   },
   {
    "B_builds": [
-    "a5e6570302ff3fc32322"
+    "820850f41f0c72fa2637"
    ],
    "algorithm": "trees:gbdt-symmetric-1000",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -563,7 +515,7 @@
   },
   {
    "B_builds": [
-    "55a19d7e82720a5d332b"
+    "c0c3d822a35cc30f27dd"
    ],
    "algorithm": "trees:gbdt-symmetric-1000",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -572,7 +524,7 @@
   },
   {
    "B_builds": [
-    "a5e6570302ff3fc32322"
+    "820850f41f0c72fa2637"
    ],
    "algorithm": "trees:gbdt-symmetric-1000",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -581,7 +533,7 @@
   },
   {
    "B_builds": [
-    "55a19d7e82720a5d332b"
+    "c0c3d822a35cc30f27dd"
    ],
    "algorithm": "trees:gbdt-symmetric-1000",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -590,7 +542,7 @@
   },
   {
    "B_builds": [
-    "a5e6570302ff3fc32322"
+    "820850f41f0c72fa2637"
    ],
    "algorithm": "trees:gbdt-symmetric-1000",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -599,7 +551,7 @@
   },
   {
    "B_builds": [
-    "55a19d7e82720a5d332b"
+    "c0c3d822a35cc30f27dd"
    ],
    "algorithm": "trees:gbdt-symmetric-1000",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -608,7 +560,7 @@
   },
   {
    "B_builds": [
-    "a5e6570302ff3fc32322"
+    "820850f41f0c72fa2637"
    ],
    "algorithm": "trees:gbdt-symmetric-1000",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -617,7 +569,7 @@
   },
   {
    "B_builds": [
-    "55a19d7e82720a5d332b"
+    "c0c3d822a35cc30f27dd"
    ],
    "algorithm": "trees:gbdt-symmetric-1000",
    "method": "six_lane_timing.aa_job: both arms load the B (shipped default) build; byte-identical artifacts required",
@@ -665,7 +617,7 @@
       "idn_kmeans_centroid_fold": "off"
      },
      "bindings": [
-      "_mojolearn"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_IDN_KMEANS_CENTROID_FOLD_OFF=1"
@@ -673,7 +625,12 @@
      "global_reach": [],
      "id": "G.classical:kmeans.idn_kmeans_centroid_fold=off",
      "pack": "P001",
-     "packed_extra_defines": [],
+     "packed_extra_defines": [
+      "MOJOLEARN_CLASSICAL_C02_STATS_PAIR=1",
+      "MOJOLEARN_CLASSICAL_C08_TARGET_CODES=1",
+      "MOJOLEARN_NI06_GEMM_ONE_PAGE=1",
+      "MOJOLEARN_TREES_HIST_SYM_FEATURE_PARALLEL=1"
+     ],
      "priority": 1,
      "queued": true,
      "tier": "single",
@@ -720,39 +677,14 @@
   },
   "expanded:autoarima": {
    "all_on": null,
-   "configs": [
-    {
-     "assignment": {
-      "arima_search_reuse": "off"
-     },
-     "bindings": [
-      "_mojolearn_arima",
-      "_mojolearn_tsa"
-     ],
-     "defines": [
-      "MOJOLEARN_ARIMA_FAST_SEARCH_REUSE_OFF=1"
-     ],
-     "global_reach": [],
-     "id": "G.expanded:autoarima.arima_search_reuse=off",
-     "pack": "P002",
-     "packed_extra_defines": [],
-     "priority": 1,
-     "queued": true,
-     "tier": "single",
-     "vendor_default_equivalent": []
-    }
-   ],
+   "configs": [],
    "cross_groups": [],
-   "declared_controls": [
-    "arima_search_reuse"
-   ],
+   "declared_controls": [],
    "deferred": [],
    "deferred_groups": [],
    "dropped_arms": {},
    "dropped_from_all_on": [],
-   "eligible_controls": [
-    "arima_search_reuse"
-   ],
+   "eligible_controls": [],
    "excluded": [],
    "files": [
     "classical-misc"
@@ -767,9 +699,7 @@
    "raw_ids": [
     "expanded:autoarima"
    ],
-   "representative_arms": {
-    "arima_search_reuse": "off"
-   },
+   "representative_arms": {},
    "unmapped_reason": null,
    "unresolved_interactions": [],
    "workload_bindings": [
@@ -818,15 +748,20 @@
       "c02_stats_pair": "on"
      },
      "bindings": [
-      "_mojolearn_preprocessing"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_CLASSICAL_C02_STATS_PAIR=1"
      ],
      "global_reach": [],
      "id": "G.expanded:standard-scaler.c02_stats_pair=on",
-     "pack": "P075",
-     "packed_extra_defines": [],
+     "pack": "P001",
+     "packed_extra_defines": [
+      "MOJOLEARN_CLASSICAL_C08_TARGET_CODES=1",
+      "MOJOLEARN_IDN_KMEANS_CENTROID_FOLD_OFF=1",
+      "MOJOLEARN_NI06_GEMM_ONE_PAGE=1",
+      "MOJOLEARN_TREES_HIST_SYM_FEATURE_PARALLEL=1"
+     ],
      "priority": 1,
      "queued": true,
      "tier": "single",
@@ -880,15 +815,20 @@
       "c08_target_codes": "on"
      },
      "bindings": [
-      "_mojolearn_x_prep"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_CLASSICAL_C08_TARGET_CODES=1"
      ],
      "global_reach": [],
      "id": "G.expanded:target-encoder.c08_target_codes=on",
-     "pack": "P090",
-     "packed_extra_defines": [],
+     "pack": "P001",
+     "packed_extra_defines": [
+      "MOJOLEARN_CLASSICAL_C02_STATS_PAIR=1",
+      "MOJOLEARN_IDN_KMEANS_CENTROID_FOLD_OFF=1",
+      "MOJOLEARN_NI06_GEMM_ONE_PAGE=1",
+      "MOJOLEARN_TREES_HIST_SYM_FEATURE_PARALLEL=1"
+     ],
      "priority": 1,
      "queued": true,
      "tier": "single",
@@ -943,15 +883,20 @@
       "gemm_one_page": "on"
      },
      "bindings": [
-      "_mojolearn_linalg"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_NI06_GEMM_ONE_PAGE=1"
      ],
      "global_reach": [],
      "id": "G.gemm:gemm.gemm_one_page=on",
-     "pack": "P020",
-     "packed_extra_defines": [],
+     "pack": "P001",
+     "packed_extra_defines": [
+      "MOJOLEARN_CLASSICAL_C02_STATS_PAIR=1",
+      "MOJOLEARN_CLASSICAL_C08_TARGET_CODES=1",
+      "MOJOLEARN_IDN_KMEANS_CENTROID_FOLD_OFF=1",
+      "MOJOLEARN_TREES_HIST_SYM_FEATURE_PARALLEL=1"
+     ],
      "priority": 1,
      "queued": true,
      "tier": "single",
@@ -962,14 +907,14 @@
       "gemm_group_slack": "off"
      },
      "bindings": [
-      "_mojolearn_linalg"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_IDN_GEMM_GROUP_SLACK_OFF=1"
      ],
      "global_reach": [],
      "id": "G.gemm:gemm.gemm_group_slack=off",
-     "pack": "P021",
+     "pack": "P002",
      "packed_extra_defines": [],
      "priority": 2,
      "queued": true,
@@ -981,14 +926,14 @@
       "gemm_group_slack": "slack2"
      },
      "bindings": [
-      "_mojolearn_linalg"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_IDN_GEMM_GROUP_SLACK_2=1"
      ],
      "global_reach": [],
      "id": "G.gemm:gemm.gemm_group_slack=slack2",
-     "pack": "P022",
+     "pack": "P003",
      "packed_extra_defines": [],
      "priority": 3,
      "queued": true,
@@ -1000,7 +945,7 @@
       "gemm_kpack_rpt4": "on"
      },
      "bindings": [
-      "_mojolearn_linalg"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_GEMM_KPACK_RPT4=1"
@@ -1009,7 +954,7 @@
       "note: \"Reaches classical callers\""
      ],
      "id": "G.gemm:gemm.gemm_kpack_rpt4=on",
-     "pack": "P023",
+     "pack": "P004",
      "packed_extra_defines": [],
      "priority": 4,
      "queued": true,
@@ -1023,7 +968,7 @@
       "gemm_one_page": "on"
      },
      "bindings": [
-      "_mojolearn_linalg"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_GEMM_KPACK_RPT4=1",
@@ -1034,7 +979,7 @@
       "note: \"Reaches classical callers\""
      ],
      "id": "G.gemm:gemm.all_on",
-     "pack": "P024",
+     "pack": "P005",
      "packed_extra_defines": [],
      "priority": 5,
      "queued": true,
@@ -1047,7 +992,7 @@
       "gemm_one_page": "on"
      },
      "bindings": [
-      "_mojolearn_linalg"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_IDN_GEMM_GROUP_SLACK_OFF=1",
@@ -1055,7 +1000,7 @@
      ],
      "global_reach": [],
      "id": "G.gemm:gemm.gemm_one_page=on+gemm_group_slack=off",
-     "pack": "P025",
+     "pack": "P006",
      "packed_extra_defines": [],
      "priority": 6,
      "queued": true,
@@ -1068,7 +1013,7 @@
       "gemm_one_page": "on"
      },
      "bindings": [
-      "_mojolearn_linalg"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_IDN_GEMM_GROUP_SLACK_2=1",
@@ -1076,7 +1021,7 @@
      ],
      "global_reach": [],
      "id": "G.gemm:gemm.gemm_one_page=on+gemm_group_slack=slack2",
-     "pack": "P026",
+     "pack": "P007",
      "packed_extra_defines": [],
      "priority": 7,
      "queued": true,
@@ -1089,7 +1034,7 @@
       "gemm_one_page": "on"
      },
      "bindings": [
-      "_mojolearn_linalg"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_GEMM_KPACK_RPT4=1",
@@ -1099,7 +1044,7 @@
       "note: \"Reaches classical callers\""
      ],
      "id": "G.gemm:gemm.gemm_one_page=on+gemm_kpack_rpt4=on",
-     "pack": "P027",
+     "pack": "P008",
      "packed_extra_defines": [],
      "priority": 8,
      "queued": true,
@@ -1112,7 +1057,7 @@
       "gemm_kpack_rpt4": "on"
      },
      "bindings": [
-      "_mojolearn_linalg"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_GEMM_KPACK_RPT4=1",
@@ -1122,7 +1067,7 @@
       "note: \"Reaches classical callers\""
      ],
      "id": "G.gemm:gemm.gemm_group_slack=off+gemm_kpack_rpt4=on",
-     "pack": "P028",
+     "pack": "P009",
      "packed_extra_defines": [],
      "priority": 9,
      "queued": true,
@@ -1135,7 +1080,7 @@
       "gemm_kpack_rpt4": "on"
      },
      "bindings": [
-      "_mojolearn_linalg"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_GEMM_KPACK_RPT4=1",
@@ -1145,7 +1090,7 @@
       "note: \"Reaches classical callers\""
      ],
      "id": "G.gemm:gemm.gemm_group_slack=slack2+gemm_kpack_rpt4=on",
-     "pack": "P029",
+     "pack": "P010",
      "packed_extra_defines": [],
      "priority": 10,
      "queued": true,
@@ -1159,7 +1104,7 @@
       "gemm_one_page": "on"
      },
      "bindings": [
-      "_mojolearn_linalg"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_GEMM_KPACK_RPT4=1",
@@ -1170,7 +1115,7 @@
       "note: \"Reaches classical callers\""
      ],
      "id": "G.gemm:gemm.gemm_one_page=on+gemm_group_slack=slack2+gemm_kpack_rpt4=on",
-     "pack": "P030",
+     "pack": "P011",
      "packed_extra_defines": [],
      "priority": 11,
      "queued": true,
@@ -1317,15 +1262,20 @@
       "idn_kmeans_centroid_fold": "off"
      },
      "bindings": [
-      "_mojolearn_mixture"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_IDN_KMEANS_CENTROID_FOLD_OFF=1"
      ],
      "global_reach": [],
      "id": "G.more:gmm.idn_kmeans_centroid_fold=off",
-     "pack": "P074",
-     "packed_extra_defines": [],
+     "pack": "P001",
+     "packed_extra_defines": [
+      "MOJOLEARN_CLASSICAL_C02_STATS_PAIR=1",
+      "MOJOLEARN_CLASSICAL_C08_TARGET_CODES=1",
+      "MOJOLEARN_NI06_GEMM_ONE_PAGE=1",
+      "MOJOLEARN_TREES_HIST_SYM_FEATURE_PARALLEL=1"
+     ],
      "priority": 1,
      "queued": true,
      "tier": "single",
@@ -1376,15 +1326,20 @@
       "idn_kmeans_centroid_fold": "off"
      },
      "bindings": [
-      "_mojolearn_ivf"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_IDN_KMEANS_CENTROID_FOLD_OFF=1"
      ],
      "global_reach": [],
      "id": "G.more:ivf.idn_kmeans_centroid_fold=off",
-     "pack": "P019",
-     "packed_extra_defines": [],
+     "pack": "P001",
+     "packed_extra_defines": [
+      "MOJOLEARN_CLASSICAL_C02_STATS_PAIR=1",
+      "MOJOLEARN_CLASSICAL_C08_TARGET_CODES=1",
+      "MOJOLEARN_NI06_GEMM_ONE_PAGE=1",
+      "MOJOLEARN_TREES_HIST_SYM_FEATURE_PARALLEL=1"
+     ],
      "priority": 1,
      "queued": true,
      "tier": "single",
@@ -1435,7 +1390,7 @@
       "gemm_tile_min_blocks": "192"
      },
      "bindings": [
-      "_mojolearn_x_cnn"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192"
@@ -1444,7 +1399,7 @@
       "note: \"Reaches every gemm_identical tuned-tile caller in the build (classical included)\""
      ],
      "id": "G.neural:cnn-clf.gemm_tile_min_blocks=192",
-     "pack": "P083",
+     "pack": "P012",
      "packed_extra_defines": [],
      "priority": 1,
      "queued": true,
@@ -1456,7 +1411,7 @@
       "gemm_tile_min_blocks": "512"
      },
      "bindings": [
-      "_mojolearn_x_cnn"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512"
@@ -1465,7 +1420,7 @@
       "note: \"Reaches every gemm_identical tuned-tile caller in the build (classical included)\""
      ],
      "id": "G.neural:cnn-clf.gemm_tile_min_blocks=512",
-     "pack": "P084",
+     "pack": "P013",
      "packed_extra_defines": [],
      "priority": 2,
      "queued": true,
@@ -1477,7 +1432,7 @@
       "gemm_tile_min_blocks": "1024"
      },
      "bindings": [
-      "_mojolearn_x_cnn"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024"
@@ -1486,7 +1441,7 @@
       "note: \"Reaches every gemm_identical tuned-tile caller in the build (classical included)\""
      ],
      "id": "G.neural:cnn-clf.gemm_tile_min_blocks=1024",
-     "pack": "P085",
+     "pack": "P014",
      "packed_extra_defines": [],
      "priority": 3,
      "queued": true,
@@ -1498,7 +1453,7 @@
       "gemm_kpack_rpt4": "on"
      },
      "bindings": [
-      "_mojolearn_x_cnn"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_GEMM_KPACK_RPT4=1"
@@ -1507,7 +1462,7 @@
       "note: \"Reaches classical callers\""
      ],
      "id": "G.neural:cnn-clf.gemm_kpack_rpt4=on",
-     "pack": "P086",
+     "pack": "P015",
      "packed_extra_defines": [],
      "priority": 4,
      "queued": true,
@@ -1520,7 +1475,7 @@
       "gemm_tile_min_blocks": "192"
      },
      "bindings": [
-      "_mojolearn_x_cnn"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_GEMM_KPACK_RPT4=1",
@@ -1531,7 +1486,7 @@
       "note: \"Reaches every gemm_identical tuned-tile caller in the build (classical included)\""
      ],
      "id": "G.neural:cnn-clf.all_on",
-     "pack": "P087",
+     "pack": "P016",
      "packed_extra_defines": [],
      "priority": 5,
      "queued": true,
@@ -1544,7 +1499,7 @@
       "gemm_tile_min_blocks": "512"
      },
      "bindings": [
-      "_mojolearn_x_cnn"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_GEMM_KPACK_RPT4=1",
@@ -1555,7 +1510,7 @@
       "note: \"Reaches every gemm_identical tuned-tile caller in the build (classical included)\""
      ],
      "id": "G.neural:cnn-clf.gemm_tile_min_blocks=512+gemm_kpack_rpt4=on",
-     "pack": "P088",
+     "pack": "P017",
      "packed_extra_defines": [],
      "priority": 6,
      "queued": true,
@@ -1568,7 +1523,7 @@
       "gemm_tile_min_blocks": "1024"
      },
      "bindings": [
-      "_mojolearn_x_cnn"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_GEMM_KPACK_RPT4=1",
@@ -1579,7 +1534,7 @@
       "note: \"Reaches every gemm_identical tuned-tile caller in the build (classical included)\""
      ],
      "id": "G.neural:cnn-clf.gemm_tile_min_blocks=1024+gemm_kpack_rpt4=on",
-     "pack": "P089",
+     "pack": "P018",
      "packed_extra_defines": [],
      "priority": 7,
      "queued": true,
@@ -1723,7 +1678,7 @@
       "gemm_tile_min_blocks": "192"
      },
      "bindings": [
-      "_mojolearn_byte_lm"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192"
@@ -1732,7 +1687,7 @@
       "note: \"Reaches every gemm_identical tuned-tile caller in the build (classical included)\""
      ],
      "id": "G.neural:lm-forward.gemm_tile_min_blocks=192",
-     "pack": "P003",
+     "pack": "P019",
      "packed_extra_defines": [],
      "priority": 1,
      "queued": true,
@@ -1744,7 +1699,7 @@
       "gemm_tile_min_blocks": "512"
      },
      "bindings": [
-      "_mojolearn_byte_lm"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512"
@@ -1753,7 +1708,7 @@
       "note: \"Reaches every gemm_identical tuned-tile caller in the build (classical included)\""
      ],
      "id": "G.neural:lm-forward.gemm_tile_min_blocks=512",
-     "pack": "P004",
+     "pack": "P020",
      "packed_extra_defines": [],
      "priority": 2,
      "queued": true,
@@ -1765,7 +1720,7 @@
       "gemm_tile_min_blocks": "1024"
      },
      "bindings": [
-      "_mojolearn_byte_lm"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024"
@@ -1774,7 +1729,7 @@
       "note: \"Reaches every gemm_identical tuned-tile caller in the build (classical included)\""
      ],
      "id": "G.neural:lm-forward.gemm_tile_min_blocks=1024",
-     "pack": "P005",
+     "pack": "P021",
      "packed_extra_defines": [],
      "priority": 3,
      "queued": true,
@@ -1786,7 +1741,7 @@
       "gemm_split_min_leaves": "3"
      },
      "bindings": [
-      "_mojolearn_byte_lm"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3"
@@ -1795,7 +1750,7 @@
       "note: \"the split-plan floor of every gemm_identical caller (classical included)\""
      ],
      "id": "G.neural:lm-forward.gemm_split_min_leaves=3",
-     "pack": "P006",
+     "pack": "P022",
      "packed_extra_defines": [],
      "priority": 4,
      "queued": true,
@@ -1807,7 +1762,7 @@
       "gemm_split_min_leaves": "2"
      },
      "bindings": [
-      "_mojolearn_byte_lm"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=2"
@@ -1816,7 +1771,7 @@
       "note: \"the split-plan floor of every gemm_identical caller (classical included)\""
      ],
      "id": "G.neural:lm-forward.gemm_split_min_leaves=2",
-     "pack": "P007",
+     "pack": "P023",
      "packed_extra_defines": [],
      "priority": 5,
      "queued": true,
@@ -1828,7 +1783,7 @@
       "gemm_kpack_rpt4": "on"
      },
      "bindings": [
-      "_mojolearn_byte_lm"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_GEMM_KPACK_RPT4=1"
@@ -1837,7 +1792,7 @@
       "note: \"Reaches classical callers\""
      ],
      "id": "G.neural:lm-forward.gemm_kpack_rpt4=on",
-     "pack": "P008",
+     "pack": "P024",
      "packed_extra_defines": [],
      "priority": 6,
      "queued": true,
@@ -1851,7 +1806,7 @@
       "gemm_tile_min_blocks": "192"
      },
      "bindings": [
-      "_mojolearn_byte_lm"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_GEMM_KPACK_RPT4=1",
@@ -1864,7 +1819,7 @@
       "note: \"the split-plan floor of every gemm_identical caller (classical included)\""
      ],
      "id": "G.neural:lm-forward.all_on",
-     "pack": "P009",
+     "pack": "P025",
      "packed_extra_defines": [],
      "priority": 7,
      "queued": true,
@@ -2067,29 +2022,10 @@
    "configs": [
     {
      "assignment": {
-      "train_live_status": "on"
-     },
-     "bindings": [
-      "_mojolearn_byte_lm"
-     ],
-     "defines": [
-      "MOJOLEARN_TRAIN_LIVE_STATUS=1"
-     ],
-     "global_reach": [],
-     "id": "G.neural:lm-train-step.train_live_status=on",
-     "pack": "P010",
-     "packed_extra_defines": [],
-     "priority": 1,
-     "queued": true,
-     "tier": "single",
-     "vendor_default_equivalent": []
-    },
-    {
-     "assignment": {
       "gemm_tile_min_blocks": "192"
      },
      "bindings": [
-      "_mojolearn_byte_lm"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192"
@@ -2098,9 +2034,9 @@
       "note: \"Reaches every gemm_identical tuned-tile caller in the build (classical included)\""
      ],
      "id": "G.neural:lm-train-step.gemm_tile_min_blocks=192",
-     "pack": "P011",
+     "pack": "P026",
      "packed_extra_defines": [],
-     "priority": 2,
+     "priority": 1,
      "queued": true,
      "tier": "single",
      "vendor_default_equivalent": []
@@ -2110,7 +2046,7 @@
       "gemm_tile_min_blocks": "512"
      },
      "bindings": [
-      "_mojolearn_byte_lm"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512"
@@ -2119,9 +2055,9 @@
       "note: \"Reaches every gemm_identical tuned-tile caller in the build (classical included)\""
      ],
      "id": "G.neural:lm-train-step.gemm_tile_min_blocks=512",
-     "pack": "P012",
+     "pack": "P027",
      "packed_extra_defines": [],
-     "priority": 3,
+     "priority": 2,
      "queued": true,
      "tier": "single",
      "vendor_default_equivalent": []
@@ -2131,7 +2067,7 @@
       "gemm_tile_min_blocks": "1024"
      },
      "bindings": [
-      "_mojolearn_byte_lm"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024"
@@ -2140,9 +2076,9 @@
       "note: \"Reaches every gemm_identical tuned-tile caller in the build (classical included)\""
      ],
      "id": "G.neural:lm-train-step.gemm_tile_min_blocks=1024",
-     "pack": "P013",
+     "pack": "P028",
      "packed_extra_defines": [],
-     "priority": 4,
+     "priority": 3,
      "queued": true,
      "tier": "single",
      "vendor_default_equivalent": []
@@ -2152,7 +2088,7 @@
       "gemm_split_min_leaves": "3"
      },
      "bindings": [
-      "_mojolearn_byte_lm"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3"
@@ -2161,9 +2097,9 @@
       "note: \"the split-plan floor of every gemm_identical caller (classical included)\""
      ],
      "id": "G.neural:lm-train-step.gemm_split_min_leaves=3",
-     "pack": "P014",
+     "pack": "P029",
      "packed_extra_defines": [],
-     "priority": 5,
+     "priority": 4,
      "queued": true,
      "tier": "single",
      "vendor_default_equivalent": []
@@ -2173,7 +2109,7 @@
       "gemm_split_min_leaves": "2"
      },
      "bindings": [
-      "_mojolearn_byte_lm"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=2"
@@ -2182,9 +2118,9 @@
       "note: \"the split-plan floor of every gemm_identical caller (classical included)\""
      ],
      "id": "G.neural:lm-train-step.gemm_split_min_leaves=2",
-     "pack": "P015",
+     "pack": "P030",
      "packed_extra_defines": [],
-     "priority": 6,
+     "priority": 5,
      "queued": true,
      "tier": "single",
      "vendor_default_equivalent": []
@@ -2194,7 +2130,7 @@
       "gemm_kpack_rpt4": "on"
      },
      "bindings": [
-      "_mojolearn_byte_lm"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_GEMM_KPACK_RPT4=1"
@@ -2203,9 +2139,9 @@
       "note: \"Reaches classical callers\""
      ],
      "id": "G.neural:lm-train-step.gemm_kpack_rpt4=on",
-     "pack": "P016",
+     "pack": "P031",
      "packed_extra_defines": [],
-     "priority": 7,
+     "priority": 6,
      "queued": true,
      "tier": "single",
      "vendor_default_equivalent": []
@@ -2214,17 +2150,15 @@
      "assignment": {
       "gemm_kpack_rpt4": "on",
       "gemm_split_min_leaves": "3",
-      "gemm_tile_min_blocks": "192",
-      "train_live_status": "on"
+      "gemm_tile_min_blocks": "192"
      },
      "bindings": [
-      "_mojolearn_byte_lm"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_GEMM_KPACK_RPT4=1",
       "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-      "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192",
-      "MOJOLEARN_TRAIN_LIVE_STATUS=1"
+      "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192"
      ],
      "global_reach": [
       "note: \"Reaches classical callers\"",
@@ -2232,9 +2166,9 @@
       "note: \"the split-plan floor of every gemm_identical caller (classical included)\""
      ],
      "id": "G.neural:lm-train-step.all_on",
-     "pack": "P017",
+     "pack": "P032",
      "packed_extra_defines": [],
-     "priority": 8,
+     "priority": 7,
      "queued": true,
      "tier": "all_on",
      "vendor_default_equivalent": []
@@ -2242,19 +2176,18 @@
    ],
    "cross_groups": [
     {
-     "duplicates": 0,
+     "duplicates": 1,
      "members": [
       "gemm_tile_min_blocks",
       "gemm_split_min_leaves",
       "gemm_kpack_rpt4"
      ],
-     "new_configs": 17,
+     "new_configs": 16,
      "note": null,
      "product": 24
     }
    ],
    "declared_controls": [
-    "train_live_status",
     "gemm_tile_min_blocks",
     "gemm_split_min_leaves",
     "gemm_kpack_rpt4"
@@ -2262,7 +2195,7 @@
    "deferred": [],
    "deferred_groups": [
     {
-     "configs": 17,
+     "configs": 16,
      "listed": [
       {
        "assignment": {
@@ -2291,14 +2224,6 @@
         "gemm_tile_min_blocks": "192"
        },
        "id": "G.neural:lm-train-step.gemm_tile_min_blocks=192+gemm_split_min_leaves=3"
-      },
-      {
-       "assignment": {
-        "gemm_kpack_rpt4": "on",
-        "gemm_split_min_leaves": "3",
-        "gemm_tile_min_blocks": "192"
-       },
-       "id": "G.neural:lm-train-step.gemm_tile_min_blocks=192+gemm_split_min_leaves=3+gemm_kpack_rpt4=on"
       },
       {
        "assignment": {
@@ -2397,13 +2322,12 @@
       "gemm_kpack_rpt4"
      ],
      "product": 24,
-     "reason": "group cross (17 configs) does not fit the remaining cap (8); generate after one-at-a-time results"
+     "reason": "group cross (16 configs) does not fit the remaining cap (9); generate after one-at-a-time results"
     }
    ],
    "dropped_arms": {},
    "dropped_from_all_on": [],
    "eligible_controls": [
-    "train_live_status",
     "gemm_tile_min_blocks",
     "gemm_split_min_leaves",
     "gemm_kpack_rpt4"
@@ -2430,8 +2354,7 @@
    "representative_arms": {
     "gemm_kpack_rpt4": "on",
     "gemm_split_min_leaves": "3",
-    "gemm_tile_min_blocks": "192",
-    "train_live_status": "on"
+    "gemm_tile_min_blocks": "192"
    },
    "unmapped_reason": null,
    "unresolved_interactions": [],
@@ -2450,7 +2373,7 @@
       "gemm_tile_min_blocks": "192"
      },
      "bindings": [
-      "_mojolearn_mamba"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192"
@@ -2459,7 +2382,7 @@
       "note: \"Reaches every gemm_identical tuned-tile caller in the build (classical included)\""
      ],
      "id": "G.neural:mamba1-forward.gemm_tile_min_blocks=192",
-     "pack": "P031",
+     "pack": "P033",
      "packed_extra_defines": [],
      "priority": 1,
      "queued": true,
@@ -2471,7 +2394,7 @@
       "gemm_tile_min_blocks": "512"
      },
      "bindings": [
-      "_mojolearn_mamba"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512"
@@ -2480,7 +2403,7 @@
       "note: \"Reaches every gemm_identical tuned-tile caller in the build (classical included)\""
      ],
      "id": "G.neural:mamba1-forward.gemm_tile_min_blocks=512",
-     "pack": "P032",
+     "pack": "P034",
      "packed_extra_defines": [],
      "priority": 2,
      "queued": true,
@@ -2492,7 +2415,7 @@
       "gemm_tile_min_blocks": "1024"
      },
      "bindings": [
-      "_mojolearn_mamba"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024"
@@ -2501,7 +2424,7 @@
       "note: \"Reaches every gemm_identical tuned-tile caller in the build (classical included)\""
      ],
      "id": "G.neural:mamba1-forward.gemm_tile_min_blocks=1024",
-     "pack": "P033",
+     "pack": "P035",
      "packed_extra_defines": [],
      "priority": 3,
      "queued": true,
@@ -2513,7 +2436,7 @@
       "gemm_kpack_rpt4": "on"
      },
      "bindings": [
-      "_mojolearn_mamba"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_GEMM_KPACK_RPT4=1"
@@ -2522,7 +2445,7 @@
       "note: \"Reaches classical callers\""
      ],
      "id": "G.neural:mamba1-forward.gemm_kpack_rpt4=on",
-     "pack": "P034",
+     "pack": "P036",
      "packed_extra_defines": [],
      "priority": 4,
      "queued": true,
@@ -2535,7 +2458,7 @@
       "gemm_tile_min_blocks": "192"
      },
      "bindings": [
-      "_mojolearn_mamba"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_GEMM_KPACK_RPT4=1",
@@ -2546,7 +2469,7 @@
       "note: \"Reaches every gemm_identical tuned-tile caller in the build (classical included)\""
      ],
      "id": "G.neural:mamba1-forward.all_on",
-     "pack": "P035",
+     "pack": "P037",
      "packed_extra_defines": [],
      "priority": 5,
      "queued": true,
@@ -2559,7 +2482,7 @@
       "gemm_tile_min_blocks": "512"
      },
      "bindings": [
-      "_mojolearn_mamba"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_GEMM_KPACK_RPT4=1",
@@ -2570,7 +2493,7 @@
       "note: \"Reaches every gemm_identical tuned-tile caller in the build (classical included)\""
      ],
      "id": "G.neural:mamba1-forward.gemm_tile_min_blocks=512+gemm_kpack_rpt4=on",
-     "pack": "P036",
+     "pack": "P038",
      "packed_extra_defines": [],
      "priority": 6,
      "queued": true,
@@ -2583,7 +2506,7 @@
       "gemm_tile_min_blocks": "1024"
      },
      "bindings": [
-      "_mojolearn_mamba"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_GEMM_KPACK_RPT4=1",
@@ -2594,7 +2517,7 @@
       "note: \"Reaches every gemm_identical tuned-tile caller in the build (classical included)\""
      ],
      "id": "G.neural:mamba1-forward.gemm_tile_min_blocks=1024+gemm_kpack_rpt4=on",
-     "pack": "P037",
+     "pack": "P039",
      "packed_extra_defines": [],
      "priority": 7,
      "queued": true,
@@ -2692,7 +2615,7 @@
       "gemm_tile_min_blocks": "192"
      },
      "bindings": [
-      "_mojolearn_mamba"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192"
@@ -2701,7 +2624,7 @@
       "note: \"Reaches every gemm_identical tuned-tile caller in the build (classical included)\""
      ],
      "id": "G.neural:mamba2-forward.gemm_tile_min_blocks=192",
-     "pack": "P038",
+     "pack": "P040",
      "packed_extra_defines": [],
      "priority": 1,
      "queued": true,
@@ -2713,7 +2636,7 @@
       "gemm_tile_min_blocks": "512"
      },
      "bindings": [
-      "_mojolearn_mamba"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512"
@@ -2722,7 +2645,7 @@
       "note: \"Reaches every gemm_identical tuned-tile caller in the build (classical included)\""
      ],
      "id": "G.neural:mamba2-forward.gemm_tile_min_blocks=512",
-     "pack": "P039",
+     "pack": "P041",
      "packed_extra_defines": [],
      "priority": 2,
      "queued": true,
@@ -2734,7 +2657,7 @@
       "gemm_tile_min_blocks": "1024"
      },
      "bindings": [
-      "_mojolearn_mamba"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024"
@@ -2743,7 +2666,7 @@
       "note: \"Reaches every gemm_identical tuned-tile caller in the build (classical included)\""
      ],
      "id": "G.neural:mamba2-forward.gemm_tile_min_blocks=1024",
-     "pack": "P040",
+     "pack": "P042",
      "packed_extra_defines": [],
      "priority": 3,
      "queued": true,
@@ -2755,7 +2678,7 @@
       "gemm_kpack_rpt4": "on"
      },
      "bindings": [
-      "_mojolearn_mamba"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_GEMM_KPACK_RPT4=1"
@@ -2764,7 +2687,7 @@
       "note: \"Reaches classical callers\""
      ],
      "id": "G.neural:mamba2-forward.gemm_kpack_rpt4=on",
-     "pack": "P041",
+     "pack": "P043",
      "packed_extra_defines": [],
      "priority": 4,
      "queued": true,
@@ -2777,7 +2700,7 @@
       "gemm_tile_min_blocks": "192"
      },
      "bindings": [
-      "_mojolearn_mamba"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_GEMM_KPACK_RPT4=1",
@@ -2788,7 +2711,7 @@
       "note: \"Reaches every gemm_identical tuned-tile caller in the build (classical included)\""
      ],
      "id": "G.neural:mamba2-forward.all_on",
-     "pack": "P042",
+     "pack": "P044",
      "packed_extra_defines": [],
      "priority": 5,
      "queued": true,
@@ -2801,7 +2724,7 @@
       "gemm_tile_min_blocks": "512"
      },
      "bindings": [
-      "_mojolearn_mamba"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_GEMM_KPACK_RPT4=1",
@@ -2812,7 +2735,7 @@
       "note: \"Reaches every gemm_identical tuned-tile caller in the build (classical included)\""
      ],
      "id": "G.neural:mamba2-forward.gemm_tile_min_blocks=512+gemm_kpack_rpt4=on",
-     "pack": "P043",
+     "pack": "P045",
      "packed_extra_defines": [],
      "priority": 6,
      "queued": true,
@@ -2825,7 +2748,7 @@
       "gemm_tile_min_blocks": "1024"
      },
      "bindings": [
-      "_mojolearn_mamba"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_GEMM_KPACK_RPT4=1",
@@ -2836,7 +2759,7 @@
       "note: \"Reaches every gemm_identical tuned-tile caller in the build (classical included)\""
      ],
      "id": "G.neural:mamba2-forward.gemm_tile_min_blocks=1024+gemm_kpack_rpt4=on",
-     "pack": "P044",
+     "pack": "P046",
      "packed_extra_defines": [],
      "priority": 7,
      "queued": true,
@@ -2919,7 +2842,7 @@
       "gemm_tile_min_blocks": "192"
      },
      "bindings": [
-      "_mojolearn_mamba"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192"
@@ -2928,7 +2851,7 @@
       "note: \"Reaches every gemm_identical tuned-tile caller in the build (classical included)\""
      ],
      "id": "G.neural:mamba3-forward.gemm_tile_min_blocks=192",
-     "pack": "P045",
+     "pack": "P047",
      "packed_extra_defines": [],
      "priority": 1,
      "queued": true,
@@ -2940,7 +2863,7 @@
       "gemm_tile_min_blocks": "512"
      },
      "bindings": [
-      "_mojolearn_mamba"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512"
@@ -2949,7 +2872,7 @@
       "note: \"Reaches every gemm_identical tuned-tile caller in the build (classical included)\""
      ],
      "id": "G.neural:mamba3-forward.gemm_tile_min_blocks=512",
-     "pack": "P046",
+     "pack": "P048",
      "packed_extra_defines": [],
      "priority": 2,
      "queued": true,
@@ -2961,7 +2884,7 @@
       "gemm_tile_min_blocks": "1024"
      },
      "bindings": [
-      "_mojolearn_mamba"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024"
@@ -2970,7 +2893,7 @@
       "note: \"Reaches every gemm_identical tuned-tile caller in the build (classical included)\""
      ],
      "id": "G.neural:mamba3-forward.gemm_tile_min_blocks=1024",
-     "pack": "P047",
+     "pack": "P049",
      "packed_extra_defines": [],
      "priority": 3,
      "queued": true,
@@ -2982,7 +2905,7 @@
       "gemm_kpack_rpt4": "on"
      },
      "bindings": [
-      "_mojolearn_mamba"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_GEMM_KPACK_RPT4=1"
@@ -2991,7 +2914,7 @@
       "note: \"Reaches classical callers\""
      ],
      "id": "G.neural:mamba3-forward.gemm_kpack_rpt4=on",
-     "pack": "P048",
+     "pack": "P050",
      "packed_extra_defines": [],
      "priority": 4,
      "queued": true,
@@ -3004,7 +2927,7 @@
       "gemm_tile_min_blocks": "192"
      },
      "bindings": [
-      "_mojolearn_mamba"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_GEMM_KPACK_RPT4=1",
@@ -3015,7 +2938,7 @@
       "note: \"Reaches every gemm_identical tuned-tile caller in the build (classical included)\""
      ],
      "id": "G.neural:mamba3-forward.all_on",
-     "pack": "P049",
+     "pack": "P051",
      "packed_extra_defines": [],
      "priority": 5,
      "queued": true,
@@ -3028,7 +2951,7 @@
       "gemm_tile_min_blocks": "512"
      },
      "bindings": [
-      "_mojolearn_mamba"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_GEMM_KPACK_RPT4=1",
@@ -3039,7 +2962,7 @@
       "note: \"Reaches every gemm_identical tuned-tile caller in the build (classical included)\""
      ],
      "id": "G.neural:mamba3-forward.gemm_tile_min_blocks=512+gemm_kpack_rpt4=on",
-     "pack": "P050",
+     "pack": "P052",
      "packed_extra_defines": [],
      "priority": 6,
      "queued": true,
@@ -3052,7 +2975,7 @@
       "gemm_tile_min_blocks": "1024"
      },
      "bindings": [
-      "_mojolearn_mamba"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_GEMM_KPACK_RPT4=1",
@@ -3063,7 +2986,7 @@
       "note: \"Reaches every gemm_identical tuned-tile caller in the build (classical included)\""
      ],
      "id": "G.neural:mamba3-forward.gemm_tile_min_blocks=1024+gemm_kpack_rpt4=on",
-     "pack": "P051",
+     "pack": "P053",
      "packed_extra_defines": [],
      "priority": 7,
      "queued": true,
@@ -3251,9 +3174,7 @@
       "gemm_tile_min_blocks": "192"
      },
      "bindings": [
-      "_mojolearn_mamba",
-      "_mojolearn_training",
-      "_mojolearn_transformer"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192"
@@ -3262,7 +3183,7 @@
       "note: \"Reaches every gemm_identical tuned-tile caller in the build (classical included)\""
      ],
      "id": "G.neural:samba-forward.gemm_tile_min_blocks=192",
-     "pack": "P052",
+     "pack": "P054",
      "packed_extra_defines": [],
      "priority": 1,
      "queued": true,
@@ -3274,9 +3195,7 @@
       "gemm_tile_min_blocks": "512"
      },
      "bindings": [
-      "_mojolearn_mamba",
-      "_mojolearn_training",
-      "_mojolearn_transformer"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512"
@@ -3285,7 +3204,7 @@
       "note: \"Reaches every gemm_identical tuned-tile caller in the build (classical included)\""
      ],
      "id": "G.neural:samba-forward.gemm_tile_min_blocks=512",
-     "pack": "P053",
+     "pack": "P055",
      "packed_extra_defines": [],
      "priority": 2,
      "queued": true,
@@ -3297,9 +3216,7 @@
       "gemm_tile_min_blocks": "1024"
      },
      "bindings": [
-      "_mojolearn_mamba",
-      "_mojolearn_training",
-      "_mojolearn_transformer"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024"
@@ -3308,7 +3225,7 @@
       "note: \"Reaches every gemm_identical tuned-tile caller in the build (classical included)\""
      ],
      "id": "G.neural:samba-forward.gemm_tile_min_blocks=1024",
-     "pack": "P054",
+     "pack": "P056",
      "packed_extra_defines": [],
      "priority": 3,
      "queued": true,
@@ -3320,9 +3237,7 @@
       "gemm_split_min_leaves": "3"
      },
      "bindings": [
-      "_mojolearn_mamba",
-      "_mojolearn_training",
-      "_mojolearn_transformer"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3"
@@ -3331,7 +3246,7 @@
       "note: \"the split-plan floor of every gemm_identical caller (classical included)\""
      ],
      "id": "G.neural:samba-forward.gemm_split_min_leaves=3",
-     "pack": "P055",
+     "pack": "P057",
      "packed_extra_defines": [],
      "priority": 4,
      "queued": true,
@@ -3343,9 +3258,7 @@
       "gemm_kpack_rpt4": "on"
      },
      "bindings": [
-      "_mojolearn_mamba",
-      "_mojolearn_training",
-      "_mojolearn_transformer"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_GEMM_KPACK_RPT4=1"
@@ -3354,7 +3267,7 @@
       "note: \"Reaches classical callers\""
      ],
      "id": "G.neural:samba-forward.gemm_kpack_rpt4=on",
-     "pack": "P056",
+     "pack": "P058",
      "packed_extra_defines": [],
      "priority": 5,
      "queued": true,
@@ -3368,9 +3281,7 @@
       "gemm_tile_min_blocks": "192"
      },
      "bindings": [
-      "_mojolearn_mamba",
-      "_mojolearn_training",
-      "_mojolearn_transformer"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_GEMM_KPACK_RPT4=1",
@@ -3383,7 +3294,7 @@
       "note: \"the split-plan floor of every gemm_identical caller (classical included)\""
      ],
      "id": "G.neural:samba-forward.all_on",
-     "pack": "P057",
+     "pack": "P059",
      "packed_extra_defines": [],
      "priority": 6,
      "queued": true,
@@ -3396,9 +3307,7 @@
       "gemm_split_min_leaves": "3"
      },
      "bindings": [
-      "_mojolearn_mamba",
-      "_mojolearn_training",
-      "_mojolearn_transformer"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_GEMM_KPACK_RPT4=1",
@@ -3409,7 +3318,7 @@
       "note: \"the split-plan floor of every gemm_identical caller (classical included)\""
      ],
      "id": "G.neural:samba-forward.gemm_split_min_leaves=3+gemm_kpack_rpt4=on",
-     "pack": "P058",
+     "pack": "P060",
      "packed_extra_defines": [],
      "priority": 7,
      "queued": true,
@@ -3422,9 +3331,7 @@
       "gemm_tile_min_blocks": "192"
      },
      "bindings": [
-      "_mojolearn_mamba",
-      "_mojolearn_training",
-      "_mojolearn_transformer"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_GEMM_KPACK_RPT4=1",
@@ -3435,7 +3342,7 @@
       "note: \"Reaches every gemm_identical tuned-tile caller in the build (classical included)\""
      ],
      "id": "G.neural:samba-forward.gemm_tile_min_blocks=192+gemm_kpack_rpt4=on",
-     "pack": "P059",
+     "pack": "P061",
      "packed_extra_defines": [],
      "priority": 8,
      "queued": true,
@@ -3448,9 +3355,7 @@
       "gemm_tile_min_blocks": "192"
      },
      "bindings": [
-      "_mojolearn_mamba",
-      "_mojolearn_training",
-      "_mojolearn_transformer"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
@@ -3461,7 +3366,7 @@
       "note: \"the split-plan floor of every gemm_identical caller (classical included)\""
      ],
      "id": "G.neural:samba-forward.gemm_tile_min_blocks=192+gemm_split_min_leaves=3",
-     "pack": "P060",
+     "pack": "P062",
      "packed_extra_defines": [],
      "priority": 9,
      "queued": true,
@@ -3474,9 +3379,7 @@
       "gemm_tile_min_blocks": "512"
      },
      "bindings": [
-      "_mojolearn_mamba",
-      "_mojolearn_training",
-      "_mojolearn_transformer"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_GEMM_KPACK_RPT4=1",
@@ -3487,7 +3390,7 @@
       "note: \"Reaches every gemm_identical tuned-tile caller in the build (classical included)\""
      ],
      "id": "G.neural:samba-forward.gemm_tile_min_blocks=512+gemm_kpack_rpt4=on",
-     "pack": "P061",
+     "pack": "P063",
      "packed_extra_defines": [],
      "priority": 10,
      "queued": true,
@@ -3500,9 +3403,7 @@
       "gemm_tile_min_blocks": "512"
      },
      "bindings": [
-      "_mojolearn_mamba",
-      "_mojolearn_training",
-      "_mojolearn_transformer"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
@@ -3513,7 +3414,7 @@
       "note: \"the split-plan floor of every gemm_identical caller (classical included)\""
      ],
      "id": "G.neural:samba-forward.gemm_tile_min_blocks=512+gemm_split_min_leaves=3",
-     "pack": "P062",
+     "pack": "P064",
      "packed_extra_defines": [],
      "priority": 11,
      "queued": true,
@@ -3527,9 +3428,7 @@
       "gemm_tile_min_blocks": "512"
      },
      "bindings": [
-      "_mojolearn_mamba",
-      "_mojolearn_training",
-      "_mojolearn_transformer"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_GEMM_KPACK_RPT4=1",
@@ -3542,7 +3441,7 @@
       "note: \"the split-plan floor of every gemm_identical caller (classical included)\""
      ],
      "id": "G.neural:samba-forward.gemm_tile_min_blocks=512+gemm_split_min_leaves=3+gemm_kpack_rpt4=on",
-     "pack": "P063",
+     "pack": "P065",
      "packed_extra_defines": [],
      "priority": 12,
      "queued": true,
@@ -3555,9 +3454,7 @@
       "gemm_tile_min_blocks": "1024"
      },
      "bindings": [
-      "_mojolearn_mamba",
-      "_mojolearn_training",
-      "_mojolearn_transformer"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_GEMM_KPACK_RPT4=1",
@@ -3568,7 +3465,7 @@
       "note: \"Reaches every gemm_identical tuned-tile caller in the build (classical included)\""
      ],
      "id": "G.neural:samba-forward.gemm_tile_min_blocks=1024+gemm_kpack_rpt4=on",
-     "pack": "P064",
+     "pack": "P066",
      "packed_extra_defines": [],
      "priority": 13,
      "queued": true,
@@ -3581,9 +3478,7 @@
       "gemm_tile_min_blocks": "1024"
      },
      "bindings": [
-      "_mojolearn_mamba",
-      "_mojolearn_training",
-      "_mojolearn_transformer"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
@@ -3594,7 +3489,7 @@
       "note: \"the split-plan floor of every gemm_identical caller (classical included)\""
      ],
      "id": "G.neural:samba-forward.gemm_tile_min_blocks=1024+gemm_split_min_leaves=3",
-     "pack": "P065",
+     "pack": "P067",
      "packed_extra_defines": [],
      "priority": 14,
      "queued": true,
@@ -3608,9 +3503,7 @@
       "gemm_tile_min_blocks": "1024"
      },
      "bindings": [
-      "_mojolearn_mamba",
-      "_mojolearn_training",
-      "_mojolearn_transformer"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_GEMM_KPACK_RPT4=1",
@@ -3623,7 +3516,7 @@
       "note: \"the split-plan floor of every gemm_identical caller (classical included)\""
      ],
      "id": "G.neural:samba-forward.gemm_tile_min_blocks=1024+gemm_split_min_leaves=3+gemm_kpack_rpt4=on",
-     "pack": "P066",
+     "pack": "P068",
      "packed_extra_defines": [],
      "priority": 15,
      "queued": true,
@@ -3724,9 +3617,7 @@
       "gemm_tile_min_blocks": "192"
      },
      "bindings": [
-      "_mojolearn_mamba",
-      "_mojolearn_training",
-      "_mojolearn_transformer"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192"
@@ -3735,7 +3626,7 @@
       "note: \"Reaches every gemm_identical tuned-tile caller in the build (classical included)\""
      ],
      "id": "G.neural:samba-train-step.gemm_tile_min_blocks=192",
-     "pack": "P067",
+     "pack": "P069",
      "packed_extra_defines": [],
      "priority": 1,
      "queued": true,
@@ -3747,9 +3638,7 @@
       "gemm_tile_min_blocks": "512"
      },
      "bindings": [
-      "_mojolearn_mamba",
-      "_mojolearn_training",
-      "_mojolearn_transformer"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512"
@@ -3758,7 +3647,7 @@
       "note: \"Reaches every gemm_identical tuned-tile caller in the build (classical included)\""
      ],
      "id": "G.neural:samba-train-step.gemm_tile_min_blocks=512",
-     "pack": "P068",
+     "pack": "P070",
      "packed_extra_defines": [],
      "priority": 2,
      "queued": true,
@@ -3770,9 +3659,7 @@
       "gemm_tile_min_blocks": "1024"
      },
      "bindings": [
-      "_mojolearn_mamba",
-      "_mojolearn_training",
-      "_mojolearn_transformer"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024"
@@ -3781,7 +3668,7 @@
       "note: \"Reaches every gemm_identical tuned-tile caller in the build (classical included)\""
      ],
      "id": "G.neural:samba-train-step.gemm_tile_min_blocks=1024",
-     "pack": "P069",
+     "pack": "P071",
      "packed_extra_defines": [],
      "priority": 3,
      "queued": true,
@@ -3793,9 +3680,7 @@
       "gemm_split_min_leaves": "3"
      },
      "bindings": [
-      "_mojolearn_mamba",
-      "_mojolearn_training",
-      "_mojolearn_transformer"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3"
@@ -3804,7 +3689,7 @@
       "note: \"the split-plan floor of every gemm_identical caller (classical included)\""
      ],
      "id": "G.neural:samba-train-step.gemm_split_min_leaves=3",
-     "pack": "P070",
+     "pack": "P072",
      "packed_extra_defines": [],
      "priority": 4,
      "queued": true,
@@ -3816,9 +3701,7 @@
       "gemm_split_min_leaves": "2"
      },
      "bindings": [
-      "_mojolearn_mamba",
-      "_mojolearn_training",
-      "_mojolearn_transformer"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=2"
@@ -3827,7 +3710,7 @@
       "note: \"the split-plan floor of every gemm_identical caller (classical included)\""
      ],
      "id": "G.neural:samba-train-step.gemm_split_min_leaves=2",
-     "pack": "P071",
+     "pack": "P073",
      "packed_extra_defines": [],
      "priority": 5,
      "queued": true,
@@ -3839,9 +3722,7 @@
       "gemm_kpack_rpt4": "on"
      },
      "bindings": [
-      "_mojolearn_mamba",
-      "_mojolearn_training",
-      "_mojolearn_transformer"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_GEMM_KPACK_RPT4=1"
@@ -3850,7 +3731,7 @@
       "note: \"Reaches classical callers\""
      ],
      "id": "G.neural:samba-train-step.gemm_kpack_rpt4=on",
-     "pack": "P072",
+     "pack": "P074",
      "packed_extra_defines": [],
      "priority": 6,
      "queued": true,
@@ -3864,9 +3745,7 @@
       "gemm_tile_min_blocks": "192"
      },
      "bindings": [
-      "_mojolearn_mamba",
-      "_mojolearn_training",
-      "_mojolearn_transformer"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_GEMM_KPACK_RPT4=1",
@@ -3879,7 +3758,7 @@
       "note: \"the split-plan floor of every gemm_identical caller (classical included)\""
      ],
      "id": "G.neural:samba-train-step.all_on",
-     "pack": "P073",
+     "pack": "P075",
      "packed_extra_defines": [],
      "priority": 7,
      "queued": true,
@@ -4087,7 +3966,7 @@
       "gemm_tile_min_blocks": "192"
      },
      "bindings": [
-      "_mojolearn_transformer"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192"
@@ -4108,7 +3987,7 @@
       "gemm_tile_min_blocks": "512"
      },
      "bindings": [
-      "_mojolearn_transformer"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512"
@@ -4129,7 +4008,7 @@
       "gemm_tile_min_blocks": "1024"
      },
      "bindings": [
-      "_mojolearn_transformer"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024"
@@ -4150,7 +4029,7 @@
       "gemm_split_min_leaves": "3"
      },
      "bindings": [
-      "_mojolearn_transformer"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3"
@@ -4171,7 +4050,7 @@
       "gemm_split_min_leaves": "2"
      },
      "bindings": [
-      "_mojolearn_transformer"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=2"
@@ -4192,7 +4071,7 @@
       "gemm_kpack_rpt4": "on"
      },
      "bindings": [
-      "_mojolearn_transformer"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_GEMM_KPACK_RPT4=1"
@@ -4215,7 +4094,7 @@
       "gemm_tile_min_blocks": "192"
      },
      "bindings": [
-      "_mojolearn_transformer"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_GEMM_KPACK_RPT4=1",
@@ -4434,15 +4313,20 @@
       "hist_sym_feature_parallel": "on"
      },
      "bindings": [
-      "_mojolearn_gbdt"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_TREES_HIST_SYM_FEATURE_PARALLEL=1"
      ],
      "global_reach": [],
      "id": "G.trees:gbdt-rank-pairlogit.hist_sym_feature_parallel=on",
-     "pack": "P018",
-     "packed_extra_defines": [],
+     "pack": "P001",
+     "packed_extra_defines": [
+      "MOJOLEARN_CLASSICAL_C02_STATS_PAIR=1",
+      "MOJOLEARN_CLASSICAL_C08_TARGET_CODES=1",
+      "MOJOLEARN_IDN_KMEANS_CENTROID_FOLD_OFF=1",
+      "MOJOLEARN_NI06_GEMM_ONE_PAGE=1"
+     ],
      "priority": 1,
      "queued": true,
      "tier": "single",
@@ -4493,15 +4377,20 @@
       "hist_sym_feature_parallel": "on"
      },
      "bindings": [
-      "_mojolearn_gbdt"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_TREES_HIST_SYM_FEATURE_PARALLEL=1"
      ],
      "global_reach": [],
      "id": "G.trees:gbdt-rank-yetirank.hist_sym_feature_parallel=on",
-     "pack": "P018",
-     "packed_extra_defines": [],
+     "pack": "P001",
+     "packed_extra_defines": [
+      "MOJOLEARN_CLASSICAL_C02_STATS_PAIR=1",
+      "MOJOLEARN_CLASSICAL_C08_TARGET_CODES=1",
+      "MOJOLEARN_IDN_KMEANS_CENTROID_FOLD_OFF=1",
+      "MOJOLEARN_NI06_GEMM_ONE_PAGE=1"
+     ],
      "priority": 1,
      "queued": true,
      "tier": "single",
@@ -4552,15 +4441,20 @@
       "hist_sym_feature_parallel": "on"
      },
      "bindings": [
-      "_mojolearn_gbdt"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_TREES_HIST_SYM_FEATURE_PARALLEL=1"
      ],
      "global_reach": [],
      "id": "G.trees:gbdt-symmetric.hist_sym_feature_parallel=on",
-     "pack": "P018",
-     "packed_extra_defines": [],
+     "pack": "P001",
+     "packed_extra_defines": [
+      "MOJOLEARN_CLASSICAL_C02_STATS_PAIR=1",
+      "MOJOLEARN_CLASSICAL_C08_TARGET_CODES=1",
+      "MOJOLEARN_IDN_KMEANS_CENTROID_FOLD_OFF=1",
+      "MOJOLEARN_NI06_GEMM_ONE_PAGE=1"
+     ],
      "priority": 1,
      "queued": true,
      "tier": "single",
@@ -4615,15 +4509,20 @@
       "hist_sym_feature_parallel": "on"
      },
      "bindings": [
-      "_mojolearn_gbdt"
+      "mojolearn_core"
      ],
      "defines": [
       "MOJOLEARN_TREES_HIST_SYM_FEATURE_PARALLEL=1"
      ],
      "global_reach": [],
      "id": "G.trees:gbdt-symmetric-1000.hist_sym_feature_parallel=on",
-     "pack": "P018",
-     "packed_extra_defines": [],
+     "pack": "P001",
+     "packed_extra_defines": [
+      "MOJOLEARN_CLASSICAL_C02_STATS_PAIR=1",
+      "MOJOLEARN_CLASSICAL_C08_TARGET_CODES=1",
+      "MOJOLEARN_IDN_KMEANS_CENTROID_FOLD_OFF=1",
+      "MOJOLEARN_NI06_GEMM_ONE_PAGE=1"
+     ],
      "priority": 1,
      "queued": true,
      "tier": "single",
@@ -4673,303 +4572,41 @@
  },
  "all_switches": "NOT MEASURED until each config has an A/A floor, scored A/B on NVIDIA and AMD, identity and quality evidence",
  "builds": {
-  "after_packing": 194,
-  "before_packing": 194,
+  "after_packing": 54,
+  "before_packing": 62,
   "packs": [
    {
     "algorithms": [
-     "classical:kmeans"
-    ],
-    "bindings": [
-     "_mojolearn"
-    ],
-    "defines": [
-     "MOJOLEARN_IDN_KMEANS_CENTROID_FOLD_OFF=1"
-    ],
-    "global_reach": false,
-    "id": "P001",
-    "members": [
-     "G.classical:kmeans.idn_kmeans_centroid_fold=off"
-    ]
-   },
-   {
-    "algorithms": [
-     "expanded:autoarima"
-    ],
-    "bindings": [
-     "_mojolearn_arima",
-     "_mojolearn_tsa"
-    ],
-    "defines": [
-     "MOJOLEARN_ARIMA_FAST_SEARCH_REUSE_OFF=1"
-    ],
-    "global_reach": false,
-    "id": "P002",
-    "members": [
-     "G.expanded:autoarima.arima_search_reuse=off"
-    ]
-   },
-   {
-    "algorithms": [
-     "neural:lm-forward"
-    ],
-    "bindings": [
-     "_mojolearn_byte_lm"
-    ],
-    "defines": [
-     "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192"
-    ],
-    "global_reach": true,
-    "id": "P003",
-    "members": [
-     "G.neural:lm-forward.gemm_tile_min_blocks=192"
-    ]
-   },
-   {
-    "algorithms": [
-     "neural:lm-forward"
-    ],
-    "bindings": [
-     "_mojolearn_byte_lm"
-    ],
-    "defines": [
-     "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512"
-    ],
-    "global_reach": true,
-    "id": "P004",
-    "members": [
-     "G.neural:lm-forward.gemm_tile_min_blocks=512"
-    ]
-   },
-   {
-    "algorithms": [
-     "neural:lm-forward"
-    ],
-    "bindings": [
-     "_mojolearn_byte_lm"
-    ],
-    "defines": [
-     "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024"
-    ],
-    "global_reach": true,
-    "id": "P005",
-    "members": [
-     "G.neural:lm-forward.gemm_tile_min_blocks=1024"
-    ]
-   },
-   {
-    "algorithms": [
-     "neural:lm-forward"
-    ],
-    "bindings": [
-     "_mojolearn_byte_lm"
-    ],
-    "defines": [
-     "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3"
-    ],
-    "global_reach": true,
-    "id": "P006",
-    "members": [
-     "G.neural:lm-forward.gemm_split_min_leaves=3"
-    ]
-   },
-   {
-    "algorithms": [
-     "neural:lm-forward"
-    ],
-    "bindings": [
-     "_mojolearn_byte_lm"
-    ],
-    "defines": [
-     "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=2"
-    ],
-    "global_reach": true,
-    "id": "P007",
-    "members": [
-     "G.neural:lm-forward.gemm_split_min_leaves=2"
-    ]
-   },
-   {
-    "algorithms": [
-     "neural:lm-forward"
-    ],
-    "bindings": [
-     "_mojolearn_byte_lm"
-    ],
-    "defines": [
-     "MOJOLEARN_GEMM_KPACK_RPT4=1"
-    ],
-    "global_reach": true,
-    "id": "P008",
-    "members": [
-     "G.neural:lm-forward.gemm_kpack_rpt4=on"
-    ]
-   },
-   {
-    "algorithms": [
-     "neural:lm-forward"
-    ],
-    "bindings": [
-     "_mojolearn_byte_lm"
-    ],
-    "defines": [
-     "MOJOLEARN_GEMM_KPACK_RPT4=1",
-     "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-     "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192"
-    ],
-    "global_reach": true,
-    "id": "P009",
-    "members": [
-     "G.neural:lm-forward.all_on"
-    ]
-   },
-   {
-    "algorithms": [
-     "neural:lm-train-step"
-    ],
-    "bindings": [
-     "_mojolearn_byte_lm"
-    ],
-    "defines": [
-     "MOJOLEARN_TRAIN_LIVE_STATUS=1"
-    ],
-    "global_reach": false,
-    "id": "P010",
-    "members": [
-     "G.neural:lm-train-step.train_live_status=on"
-    ]
-   },
-   {
-    "algorithms": [
-     "neural:lm-train-step"
-    ],
-    "bindings": [
-     "_mojolearn_byte_lm"
-    ],
-    "defines": [
-     "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192"
-    ],
-    "global_reach": true,
-    "id": "P011",
-    "members": [
-     "G.neural:lm-train-step.gemm_tile_min_blocks=192"
-    ]
-   },
-   {
-    "algorithms": [
-     "neural:lm-train-step"
-    ],
-    "bindings": [
-     "_mojolearn_byte_lm"
-    ],
-    "defines": [
-     "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512"
-    ],
-    "global_reach": true,
-    "id": "P012",
-    "members": [
-     "G.neural:lm-train-step.gemm_tile_min_blocks=512"
-    ]
-   },
-   {
-    "algorithms": [
-     "neural:lm-train-step"
-    ],
-    "bindings": [
-     "_mojolearn_byte_lm"
-    ],
-    "defines": [
-     "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024"
-    ],
-    "global_reach": true,
-    "id": "P013",
-    "members": [
-     "G.neural:lm-train-step.gemm_tile_min_blocks=1024"
-    ]
-   },
-   {
-    "algorithms": [
-     "neural:lm-train-step"
-    ],
-    "bindings": [
-     "_mojolearn_byte_lm"
-    ],
-    "defines": [
-     "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3"
-    ],
-    "global_reach": true,
-    "id": "P014",
-    "members": [
-     "G.neural:lm-train-step.gemm_split_min_leaves=3"
-    ]
-   },
-   {
-    "algorithms": [
-     "neural:lm-train-step"
-    ],
-    "bindings": [
-     "_mojolearn_byte_lm"
-    ],
-    "defines": [
-     "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=2"
-    ],
-    "global_reach": true,
-    "id": "P015",
-    "members": [
-     "G.neural:lm-train-step.gemm_split_min_leaves=2"
-    ]
-   },
-   {
-    "algorithms": [
-     "neural:lm-train-step"
-    ],
-    "bindings": [
-     "_mojolearn_byte_lm"
-    ],
-    "defines": [
-     "MOJOLEARN_GEMM_KPACK_RPT4=1"
-    ],
-    "global_reach": true,
-    "id": "P016",
-    "members": [
-     "G.neural:lm-train-step.gemm_kpack_rpt4=on"
-    ]
-   },
-   {
-    "algorithms": [
-     "neural:lm-train-step"
-    ],
-    "bindings": [
-     "_mojolearn_byte_lm"
-    ],
-    "defines": [
-     "MOJOLEARN_GEMM_KPACK_RPT4=1",
-     "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-     "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192",
-     "MOJOLEARN_TRAIN_LIVE_STATUS=1"
-    ],
-    "global_reach": true,
-    "id": "P017",
-    "members": [
-     "G.neural:lm-train-step.all_on"
-    ]
-   },
-   {
-    "algorithms": [
+     "classical:kmeans",
+     "expanded:standard-scaler",
+     "expanded:target-encoder",
+     "gemm:gemm",
+     "more:gmm",
+     "more:ivf",
      "trees:gbdt-rank-pairlogit",
      "trees:gbdt-rank-yetirank",
      "trees:gbdt-symmetric",
      "trees:gbdt-symmetric-1000"
     ],
     "bindings": [
-     "_mojolearn_gbdt"
+     "mojolearn_core"
     ],
     "defines": [
+     "MOJOLEARN_CLASSICAL_C02_STATS_PAIR=1",
+     "MOJOLEARN_CLASSICAL_C08_TARGET_CODES=1",
+     "MOJOLEARN_IDN_KMEANS_CENTROID_FOLD_OFF=1",
+     "MOJOLEARN_NI06_GEMM_ONE_PAGE=1",
      "MOJOLEARN_TREES_HIST_SYM_FEATURE_PARALLEL=1"
     ],
     "global_reach": false,
-    "id": "P018",
+    "id": "P001",
     "members": [
+     "G.classical:kmeans.idn_kmeans_centroid_fold=off",
+     "G.expanded:standard-scaler.c02_stats_pair=on",
+     "G.expanded:target-encoder.c08_target_codes=on",
+     "G.gemm:gemm.gemm_one_page=on",
+     "G.more:gmm.idn_kmeans_centroid_fold=off",
+     "G.more:ivf.idn_kmeans_centroid_fold=off",
      "G.trees:gbdt-rank-pairlogit.hist_sym_feature_parallel=on",
      "G.trees:gbdt-rank-yetirank.hist_sym_feature_parallel=on",
      "G.trees:gbdt-symmetric.hist_sym_feature_parallel=on",
@@ -4978,48 +4615,16 @@
    },
    {
     "algorithms": [
-     "more:ivf"
-    ],
-    "bindings": [
-     "_mojolearn_ivf"
-    ],
-    "defines": [
-     "MOJOLEARN_IDN_KMEANS_CENTROID_FOLD_OFF=1"
-    ],
-    "global_reach": false,
-    "id": "P019",
-    "members": [
-     "G.more:ivf.idn_kmeans_centroid_fold=off"
-    ]
-   },
-   {
-    "algorithms": [
      "gemm:gemm"
     ],
     "bindings": [
-     "_mojolearn_linalg"
-    ],
-    "defines": [
-     "MOJOLEARN_NI06_GEMM_ONE_PAGE=1"
-    ],
-    "global_reach": false,
-    "id": "P020",
-    "members": [
-     "G.gemm:gemm.gemm_one_page=on"
-    ]
-   },
-   {
-    "algorithms": [
-     "gemm:gemm"
-    ],
-    "bindings": [
-     "_mojolearn_linalg"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_IDN_GEMM_GROUP_SLACK_OFF=1"
     ],
     "global_reach": false,
-    "id": "P021",
+    "id": "P002",
     "members": [
      "G.gemm:gemm.gemm_group_slack=off"
     ]
@@ -5029,13 +4634,13 @@
      "gemm:gemm"
     ],
     "bindings": [
-     "_mojolearn_linalg"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_IDN_GEMM_GROUP_SLACK_2=1"
     ],
     "global_reach": false,
-    "id": "P022",
+    "id": "P003",
     "members": [
      "G.gemm:gemm.gemm_group_slack=slack2"
     ]
@@ -5045,13 +4650,13 @@
      "gemm:gemm"
     ],
     "bindings": [
-     "_mojolearn_linalg"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_GEMM_KPACK_RPT4=1"
     ],
     "global_reach": true,
-    "id": "P023",
+    "id": "P004",
     "members": [
      "G.gemm:gemm.gemm_kpack_rpt4=on"
     ]
@@ -5061,7 +4666,7 @@
      "gemm:gemm"
     ],
     "bindings": [
-     "_mojolearn_linalg"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_GEMM_KPACK_RPT4=1",
@@ -5069,7 +4674,7 @@
      "MOJOLEARN_NI06_GEMM_ONE_PAGE=1"
     ],
     "global_reach": true,
-    "id": "P024",
+    "id": "P005",
     "members": [
      "G.gemm:gemm.all_on"
     ]
@@ -5079,14 +4684,14 @@
      "gemm:gemm"
     ],
     "bindings": [
-     "_mojolearn_linalg"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_IDN_GEMM_GROUP_SLACK_OFF=1",
      "MOJOLEARN_NI06_GEMM_ONE_PAGE=1"
     ],
     "global_reach": false,
-    "id": "P025",
+    "id": "P006",
     "members": [
      "G.gemm:gemm.gemm_one_page=on+gemm_group_slack=off"
     ]
@@ -5096,14 +4701,14 @@
      "gemm:gemm"
     ],
     "bindings": [
-     "_mojolearn_linalg"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_IDN_GEMM_GROUP_SLACK_2=1",
      "MOJOLEARN_NI06_GEMM_ONE_PAGE=1"
     ],
     "global_reach": false,
-    "id": "P026",
+    "id": "P007",
     "members": [
      "G.gemm:gemm.gemm_one_page=on+gemm_group_slack=slack2"
     ]
@@ -5113,14 +4718,14 @@
      "gemm:gemm"
     ],
     "bindings": [
-     "_mojolearn_linalg"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_GEMM_KPACK_RPT4=1",
      "MOJOLEARN_NI06_GEMM_ONE_PAGE=1"
     ],
     "global_reach": true,
-    "id": "P027",
+    "id": "P008",
     "members": [
      "G.gemm:gemm.gemm_one_page=on+gemm_kpack_rpt4=on"
     ]
@@ -5130,14 +4735,14 @@
      "gemm:gemm"
     ],
     "bindings": [
-     "_mojolearn_linalg"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_GEMM_KPACK_RPT4=1",
      "MOJOLEARN_IDN_GEMM_GROUP_SLACK_OFF=1"
     ],
     "global_reach": true,
-    "id": "P028",
+    "id": "P009",
     "members": [
      "G.gemm:gemm.gemm_group_slack=off+gemm_kpack_rpt4=on"
     ]
@@ -5147,14 +4752,14 @@
      "gemm:gemm"
     ],
     "bindings": [
-     "_mojolearn_linalg"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_GEMM_KPACK_RPT4=1",
      "MOJOLEARN_IDN_GEMM_GROUP_SLACK_2=1"
     ],
     "global_reach": true,
-    "id": "P029",
+    "id": "P010",
     "members": [
      "G.gemm:gemm.gemm_group_slack=slack2+gemm_kpack_rpt4=on"
     ]
@@ -5164,7 +4769,7 @@
      "gemm:gemm"
     ],
     "bindings": [
-     "_mojolearn_linalg"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_GEMM_KPACK_RPT4=1",
@@ -5172,9 +4777,352 @@
      "MOJOLEARN_NI06_GEMM_ONE_PAGE=1"
     ],
     "global_reach": true,
-    "id": "P030",
+    "id": "P011",
     "members": [
      "G.gemm:gemm.gemm_one_page=on+gemm_group_slack=slack2+gemm_kpack_rpt4=on"
+    ]
+   },
+   {
+    "algorithms": [
+     "neural:cnn-clf"
+    ],
+    "bindings": [
+     "mojolearn_core"
+    ],
+    "defines": [
+     "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192"
+    ],
+    "global_reach": true,
+    "id": "P012",
+    "members": [
+     "G.neural:cnn-clf.gemm_tile_min_blocks=192"
+    ]
+   },
+   {
+    "algorithms": [
+     "neural:cnn-clf"
+    ],
+    "bindings": [
+     "mojolearn_core"
+    ],
+    "defines": [
+     "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512"
+    ],
+    "global_reach": true,
+    "id": "P013",
+    "members": [
+     "G.neural:cnn-clf.gemm_tile_min_blocks=512"
+    ]
+   },
+   {
+    "algorithms": [
+     "neural:cnn-clf"
+    ],
+    "bindings": [
+     "mojolearn_core"
+    ],
+    "defines": [
+     "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024"
+    ],
+    "global_reach": true,
+    "id": "P014",
+    "members": [
+     "G.neural:cnn-clf.gemm_tile_min_blocks=1024"
+    ]
+   },
+   {
+    "algorithms": [
+     "neural:cnn-clf"
+    ],
+    "bindings": [
+     "mojolearn_core"
+    ],
+    "defines": [
+     "MOJOLEARN_GEMM_KPACK_RPT4=1"
+    ],
+    "global_reach": true,
+    "id": "P015",
+    "members": [
+     "G.neural:cnn-clf.gemm_kpack_rpt4=on"
+    ]
+   },
+   {
+    "algorithms": [
+     "neural:cnn-clf"
+    ],
+    "bindings": [
+     "mojolearn_core"
+    ],
+    "defines": [
+     "MOJOLEARN_GEMM_KPACK_RPT4=1",
+     "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192"
+    ],
+    "global_reach": true,
+    "id": "P016",
+    "members": [
+     "G.neural:cnn-clf.all_on"
+    ]
+   },
+   {
+    "algorithms": [
+     "neural:cnn-clf"
+    ],
+    "bindings": [
+     "mojolearn_core"
+    ],
+    "defines": [
+     "MOJOLEARN_GEMM_KPACK_RPT4=1",
+     "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512"
+    ],
+    "global_reach": true,
+    "id": "P017",
+    "members": [
+     "G.neural:cnn-clf.gemm_tile_min_blocks=512+gemm_kpack_rpt4=on"
+    ]
+   },
+   {
+    "algorithms": [
+     "neural:cnn-clf"
+    ],
+    "bindings": [
+     "mojolearn_core"
+    ],
+    "defines": [
+     "MOJOLEARN_GEMM_KPACK_RPT4=1",
+     "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024"
+    ],
+    "global_reach": true,
+    "id": "P018",
+    "members": [
+     "G.neural:cnn-clf.gemm_tile_min_blocks=1024+gemm_kpack_rpt4=on"
+    ]
+   },
+   {
+    "algorithms": [
+     "neural:lm-forward"
+    ],
+    "bindings": [
+     "mojolearn_core"
+    ],
+    "defines": [
+     "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192"
+    ],
+    "global_reach": true,
+    "id": "P019",
+    "members": [
+     "G.neural:lm-forward.gemm_tile_min_blocks=192"
+    ]
+   },
+   {
+    "algorithms": [
+     "neural:lm-forward"
+    ],
+    "bindings": [
+     "mojolearn_core"
+    ],
+    "defines": [
+     "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512"
+    ],
+    "global_reach": true,
+    "id": "P020",
+    "members": [
+     "G.neural:lm-forward.gemm_tile_min_blocks=512"
+    ]
+   },
+   {
+    "algorithms": [
+     "neural:lm-forward"
+    ],
+    "bindings": [
+     "mojolearn_core"
+    ],
+    "defines": [
+     "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024"
+    ],
+    "global_reach": true,
+    "id": "P021",
+    "members": [
+     "G.neural:lm-forward.gemm_tile_min_blocks=1024"
+    ]
+   },
+   {
+    "algorithms": [
+     "neural:lm-forward"
+    ],
+    "bindings": [
+     "mojolearn_core"
+    ],
+    "defines": [
+     "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3"
+    ],
+    "global_reach": true,
+    "id": "P022",
+    "members": [
+     "G.neural:lm-forward.gemm_split_min_leaves=3"
+    ]
+   },
+   {
+    "algorithms": [
+     "neural:lm-forward"
+    ],
+    "bindings": [
+     "mojolearn_core"
+    ],
+    "defines": [
+     "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=2"
+    ],
+    "global_reach": true,
+    "id": "P023",
+    "members": [
+     "G.neural:lm-forward.gemm_split_min_leaves=2"
+    ]
+   },
+   {
+    "algorithms": [
+     "neural:lm-forward"
+    ],
+    "bindings": [
+     "mojolearn_core"
+    ],
+    "defines": [
+     "MOJOLEARN_GEMM_KPACK_RPT4=1"
+    ],
+    "global_reach": true,
+    "id": "P024",
+    "members": [
+     "G.neural:lm-forward.gemm_kpack_rpt4=on"
+    ]
+   },
+   {
+    "algorithms": [
+     "neural:lm-forward"
+    ],
+    "bindings": [
+     "mojolearn_core"
+    ],
+    "defines": [
+     "MOJOLEARN_GEMM_KPACK_RPT4=1",
+     "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
+     "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192"
+    ],
+    "global_reach": true,
+    "id": "P025",
+    "members": [
+     "G.neural:lm-forward.all_on"
+    ]
+   },
+   {
+    "algorithms": [
+     "neural:lm-train-step"
+    ],
+    "bindings": [
+     "mojolearn_core"
+    ],
+    "defines": [
+     "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192"
+    ],
+    "global_reach": true,
+    "id": "P026",
+    "members": [
+     "G.neural:lm-train-step.gemm_tile_min_blocks=192"
+    ]
+   },
+   {
+    "algorithms": [
+     "neural:lm-train-step"
+    ],
+    "bindings": [
+     "mojolearn_core"
+    ],
+    "defines": [
+     "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512"
+    ],
+    "global_reach": true,
+    "id": "P027",
+    "members": [
+     "G.neural:lm-train-step.gemm_tile_min_blocks=512"
+    ]
+   },
+   {
+    "algorithms": [
+     "neural:lm-train-step"
+    ],
+    "bindings": [
+     "mojolearn_core"
+    ],
+    "defines": [
+     "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024"
+    ],
+    "global_reach": true,
+    "id": "P028",
+    "members": [
+     "G.neural:lm-train-step.gemm_tile_min_blocks=1024"
+    ]
+   },
+   {
+    "algorithms": [
+     "neural:lm-train-step"
+    ],
+    "bindings": [
+     "mojolearn_core"
+    ],
+    "defines": [
+     "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3"
+    ],
+    "global_reach": true,
+    "id": "P029",
+    "members": [
+     "G.neural:lm-train-step.gemm_split_min_leaves=3"
+    ]
+   },
+   {
+    "algorithms": [
+     "neural:lm-train-step"
+    ],
+    "bindings": [
+     "mojolearn_core"
+    ],
+    "defines": [
+     "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=2"
+    ],
+    "global_reach": true,
+    "id": "P030",
+    "members": [
+     "G.neural:lm-train-step.gemm_split_min_leaves=2"
+    ]
+   },
+   {
+    "algorithms": [
+     "neural:lm-train-step"
+    ],
+    "bindings": [
+     "mojolearn_core"
+    ],
+    "defines": [
+     "MOJOLEARN_GEMM_KPACK_RPT4=1"
+    ],
+    "global_reach": true,
+    "id": "P031",
+    "members": [
+     "G.neural:lm-train-step.gemm_kpack_rpt4=on"
+    ]
+   },
+   {
+    "algorithms": [
+     "neural:lm-train-step"
+    ],
+    "bindings": [
+     "mojolearn_core"
+    ],
+    "defines": [
+     "MOJOLEARN_GEMM_KPACK_RPT4=1",
+     "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
+     "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192"
+    ],
+    "global_reach": true,
+    "id": "P032",
+    "members": [
+     "G.neural:lm-train-step.all_on"
     ]
    },
    {
@@ -5182,13 +5130,13 @@
      "neural:mamba1-forward"
     ],
     "bindings": [
-     "_mojolearn_mamba"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192"
     ],
     "global_reach": true,
-    "id": "P031",
+    "id": "P033",
     "members": [
      "G.neural:mamba1-forward.gemm_tile_min_blocks=192"
     ]
@@ -5198,13 +5146,13 @@
      "neural:mamba1-forward"
     ],
     "bindings": [
-     "_mojolearn_mamba"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512"
     ],
     "global_reach": true,
-    "id": "P032",
+    "id": "P034",
     "members": [
      "G.neural:mamba1-forward.gemm_tile_min_blocks=512"
     ]
@@ -5214,13 +5162,13 @@
      "neural:mamba1-forward"
     ],
     "bindings": [
-     "_mojolearn_mamba"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024"
     ],
     "global_reach": true,
-    "id": "P033",
+    "id": "P035",
     "members": [
      "G.neural:mamba1-forward.gemm_tile_min_blocks=1024"
     ]
@@ -5230,13 +5178,13 @@
      "neural:mamba1-forward"
     ],
     "bindings": [
-     "_mojolearn_mamba"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_GEMM_KPACK_RPT4=1"
     ],
     "global_reach": true,
-    "id": "P034",
+    "id": "P036",
     "members": [
      "G.neural:mamba1-forward.gemm_kpack_rpt4=on"
     ]
@@ -5246,14 +5194,14 @@
      "neural:mamba1-forward"
     ],
     "bindings": [
-     "_mojolearn_mamba"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_GEMM_KPACK_RPT4=1",
      "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192"
     ],
     "global_reach": true,
-    "id": "P035",
+    "id": "P037",
     "members": [
      "G.neural:mamba1-forward.all_on"
     ]
@@ -5263,14 +5211,14 @@
      "neural:mamba1-forward"
     ],
     "bindings": [
-     "_mojolearn_mamba"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_GEMM_KPACK_RPT4=1",
      "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512"
     ],
     "global_reach": true,
-    "id": "P036",
+    "id": "P038",
     "members": [
      "G.neural:mamba1-forward.gemm_tile_min_blocks=512+gemm_kpack_rpt4=on"
     ]
@@ -5280,14 +5228,14 @@
      "neural:mamba1-forward"
     ],
     "bindings": [
-     "_mojolearn_mamba"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_GEMM_KPACK_RPT4=1",
      "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024"
     ],
     "global_reach": true,
-    "id": "P037",
+    "id": "P039",
     "members": [
      "G.neural:mamba1-forward.gemm_tile_min_blocks=1024+gemm_kpack_rpt4=on"
     ]
@@ -5297,13 +5245,13 @@
      "neural:mamba2-forward"
     ],
     "bindings": [
-     "_mojolearn_mamba"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192"
     ],
     "global_reach": true,
-    "id": "P038",
+    "id": "P040",
     "members": [
      "G.neural:mamba2-forward.gemm_tile_min_blocks=192"
     ]
@@ -5313,13 +5261,13 @@
      "neural:mamba2-forward"
     ],
     "bindings": [
-     "_mojolearn_mamba"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512"
     ],
     "global_reach": true,
-    "id": "P039",
+    "id": "P041",
     "members": [
      "G.neural:mamba2-forward.gemm_tile_min_blocks=512"
     ]
@@ -5329,13 +5277,13 @@
      "neural:mamba2-forward"
     ],
     "bindings": [
-     "_mojolearn_mamba"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024"
     ],
     "global_reach": true,
-    "id": "P040",
+    "id": "P042",
     "members": [
      "G.neural:mamba2-forward.gemm_tile_min_blocks=1024"
     ]
@@ -5345,13 +5293,13 @@
      "neural:mamba2-forward"
     ],
     "bindings": [
-     "_mojolearn_mamba"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_GEMM_KPACK_RPT4=1"
     ],
     "global_reach": true,
-    "id": "P041",
+    "id": "P043",
     "members": [
      "G.neural:mamba2-forward.gemm_kpack_rpt4=on"
     ]
@@ -5361,14 +5309,14 @@
      "neural:mamba2-forward"
     ],
     "bindings": [
-     "_mojolearn_mamba"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_GEMM_KPACK_RPT4=1",
      "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192"
     ],
     "global_reach": true,
-    "id": "P042",
+    "id": "P044",
     "members": [
      "G.neural:mamba2-forward.all_on"
     ]
@@ -5378,14 +5326,14 @@
      "neural:mamba2-forward"
     ],
     "bindings": [
-     "_mojolearn_mamba"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_GEMM_KPACK_RPT4=1",
      "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512"
     ],
     "global_reach": true,
-    "id": "P043",
+    "id": "P045",
     "members": [
      "G.neural:mamba2-forward.gemm_tile_min_blocks=512+gemm_kpack_rpt4=on"
     ]
@@ -5395,14 +5343,14 @@
      "neural:mamba2-forward"
     ],
     "bindings": [
-     "_mojolearn_mamba"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_GEMM_KPACK_RPT4=1",
      "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024"
     ],
     "global_reach": true,
-    "id": "P044",
+    "id": "P046",
     "members": [
      "G.neural:mamba2-forward.gemm_tile_min_blocks=1024+gemm_kpack_rpt4=on"
     ]
@@ -5412,13 +5360,13 @@
      "neural:mamba3-forward"
     ],
     "bindings": [
-     "_mojolearn_mamba"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192"
     ],
     "global_reach": true,
-    "id": "P045",
+    "id": "P047",
     "members": [
      "G.neural:mamba3-forward.gemm_tile_min_blocks=192"
     ]
@@ -5428,13 +5376,13 @@
      "neural:mamba3-forward"
     ],
     "bindings": [
-     "_mojolearn_mamba"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512"
     ],
     "global_reach": true,
-    "id": "P046",
+    "id": "P048",
     "members": [
      "G.neural:mamba3-forward.gemm_tile_min_blocks=512"
     ]
@@ -5444,13 +5392,13 @@
      "neural:mamba3-forward"
     ],
     "bindings": [
-     "_mojolearn_mamba"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024"
     ],
     "global_reach": true,
-    "id": "P047",
+    "id": "P049",
     "members": [
      "G.neural:mamba3-forward.gemm_tile_min_blocks=1024"
     ]
@@ -5460,13 +5408,13 @@
      "neural:mamba3-forward"
     ],
     "bindings": [
-     "_mojolearn_mamba"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_GEMM_KPACK_RPT4=1"
     ],
     "global_reach": true,
-    "id": "P048",
+    "id": "P050",
     "members": [
      "G.neural:mamba3-forward.gemm_kpack_rpt4=on"
     ]
@@ -5476,14 +5424,14 @@
      "neural:mamba3-forward"
     ],
     "bindings": [
-     "_mojolearn_mamba"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_GEMM_KPACK_RPT4=1",
      "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192"
     ],
     "global_reach": true,
-    "id": "P049",
+    "id": "P051",
     "members": [
      "G.neural:mamba3-forward.all_on"
     ]
@@ -5493,14 +5441,14 @@
      "neural:mamba3-forward"
     ],
     "bindings": [
-     "_mojolearn_mamba"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_GEMM_KPACK_RPT4=1",
      "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512"
     ],
     "global_reach": true,
-    "id": "P050",
+    "id": "P052",
     "members": [
      "G.neural:mamba3-forward.gemm_tile_min_blocks=512+gemm_kpack_rpt4=on"
     ]
@@ -5510,14 +5458,14 @@
      "neural:mamba3-forward"
     ],
     "bindings": [
-     "_mojolearn_mamba"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_GEMM_KPACK_RPT4=1",
      "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024"
     ],
     "global_reach": true,
-    "id": "P051",
+    "id": "P053",
     "members": [
      "G.neural:mamba3-forward.gemm_tile_min_blocks=1024+gemm_kpack_rpt4=on"
     ]
@@ -5527,15 +5475,13 @@
      "neural:samba-forward"
     ],
     "bindings": [
-     "_mojolearn_mamba",
-     "_mojolearn_training",
-     "_mojolearn_transformer"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192"
     ],
     "global_reach": true,
-    "id": "P052",
+    "id": "P054",
     "members": [
      "G.neural:samba-forward.gemm_tile_min_blocks=192"
     ]
@@ -5545,15 +5491,13 @@
      "neural:samba-forward"
     ],
     "bindings": [
-     "_mojolearn_mamba",
-     "_mojolearn_training",
-     "_mojolearn_transformer"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512"
     ],
     "global_reach": true,
-    "id": "P053",
+    "id": "P055",
     "members": [
      "G.neural:samba-forward.gemm_tile_min_blocks=512"
     ]
@@ -5563,15 +5507,13 @@
      "neural:samba-forward"
     ],
     "bindings": [
-     "_mojolearn_mamba",
-     "_mojolearn_training",
-     "_mojolearn_transformer"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024"
     ],
     "global_reach": true,
-    "id": "P054",
+    "id": "P056",
     "members": [
      "G.neural:samba-forward.gemm_tile_min_blocks=1024"
     ]
@@ -5581,15 +5523,13 @@
      "neural:samba-forward"
     ],
     "bindings": [
-     "_mojolearn_mamba",
-     "_mojolearn_training",
-     "_mojolearn_transformer"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3"
     ],
     "global_reach": true,
-    "id": "P055",
+    "id": "P057",
     "members": [
      "G.neural:samba-forward.gemm_split_min_leaves=3"
     ]
@@ -5599,15 +5539,13 @@
      "neural:samba-forward"
     ],
     "bindings": [
-     "_mojolearn_mamba",
-     "_mojolearn_training",
-     "_mojolearn_transformer"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_GEMM_KPACK_RPT4=1"
     ],
     "global_reach": true,
-    "id": "P056",
+    "id": "P058",
     "members": [
      "G.neural:samba-forward.gemm_kpack_rpt4=on"
     ]
@@ -5617,9 +5555,7 @@
      "neural:samba-forward"
     ],
     "bindings": [
-     "_mojolearn_mamba",
-     "_mojolearn_training",
-     "_mojolearn_transformer"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_GEMM_KPACK_RPT4=1",
@@ -5627,7 +5563,7 @@
      "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192"
     ],
     "global_reach": true,
-    "id": "P057",
+    "id": "P059",
     "members": [
      "G.neural:samba-forward.all_on"
     ]
@@ -5637,16 +5573,14 @@
      "neural:samba-forward"
     ],
     "bindings": [
-     "_mojolearn_mamba",
-     "_mojolearn_training",
-     "_mojolearn_transformer"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_GEMM_KPACK_RPT4=1",
      "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3"
     ],
     "global_reach": true,
-    "id": "P058",
+    "id": "P060",
     "members": [
      "G.neural:samba-forward.gemm_split_min_leaves=3+gemm_kpack_rpt4=on"
     ]
@@ -5656,16 +5590,14 @@
      "neural:samba-forward"
     ],
     "bindings": [
-     "_mojolearn_mamba",
-     "_mojolearn_training",
-     "_mojolearn_transformer"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_GEMM_KPACK_RPT4=1",
      "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192"
     ],
     "global_reach": true,
-    "id": "P059",
+    "id": "P061",
     "members": [
      "G.neural:samba-forward.gemm_tile_min_blocks=192+gemm_kpack_rpt4=on"
     ]
@@ -5675,16 +5607,14 @@
      "neural:samba-forward"
     ],
     "bindings": [
-     "_mojolearn_mamba",
-     "_mojolearn_training",
-     "_mojolearn_transformer"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
      "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192"
     ],
     "global_reach": true,
-    "id": "P060",
+    "id": "P062",
     "members": [
      "G.neural:samba-forward.gemm_tile_min_blocks=192+gemm_split_min_leaves=3"
     ]
@@ -5694,16 +5624,14 @@
      "neural:samba-forward"
     ],
     "bindings": [
-     "_mojolearn_mamba",
-     "_mojolearn_training",
-     "_mojolearn_transformer"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_GEMM_KPACK_RPT4=1",
      "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512"
     ],
     "global_reach": true,
-    "id": "P061",
+    "id": "P063",
     "members": [
      "G.neural:samba-forward.gemm_tile_min_blocks=512+gemm_kpack_rpt4=on"
     ]
@@ -5713,16 +5641,14 @@
      "neural:samba-forward"
     ],
     "bindings": [
-     "_mojolearn_mamba",
-     "_mojolearn_training",
-     "_mojolearn_transformer"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
      "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512"
     ],
     "global_reach": true,
-    "id": "P062",
+    "id": "P064",
     "members": [
      "G.neural:samba-forward.gemm_tile_min_blocks=512+gemm_split_min_leaves=3"
     ]
@@ -5732,9 +5658,7 @@
      "neural:samba-forward"
     ],
     "bindings": [
-     "_mojolearn_mamba",
-     "_mojolearn_training",
-     "_mojolearn_transformer"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_GEMM_KPACK_RPT4=1",
@@ -5742,7 +5666,7 @@
      "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512"
     ],
     "global_reach": true,
-    "id": "P063",
+    "id": "P065",
     "members": [
      "G.neural:samba-forward.gemm_tile_min_blocks=512+gemm_split_min_leaves=3+gemm_kpack_rpt4=on"
     ]
@@ -5752,16 +5676,14 @@
      "neural:samba-forward"
     ],
     "bindings": [
-     "_mojolearn_mamba",
-     "_mojolearn_training",
-     "_mojolearn_transformer"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_GEMM_KPACK_RPT4=1",
      "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024"
     ],
     "global_reach": true,
-    "id": "P064",
+    "id": "P066",
     "members": [
      "G.neural:samba-forward.gemm_tile_min_blocks=1024+gemm_kpack_rpt4=on"
     ]
@@ -5771,16 +5693,14 @@
      "neural:samba-forward"
     ],
     "bindings": [
-     "_mojolearn_mamba",
-     "_mojolearn_training",
-     "_mojolearn_transformer"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
      "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024"
     ],
     "global_reach": true,
-    "id": "P065",
+    "id": "P067",
     "members": [
      "G.neural:samba-forward.gemm_tile_min_blocks=1024+gemm_split_min_leaves=3"
     ]
@@ -5790,9 +5710,7 @@
      "neural:samba-forward"
     ],
     "bindings": [
-     "_mojolearn_mamba",
-     "_mojolearn_training",
-     "_mojolearn_transformer"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_GEMM_KPACK_RPT4=1",
@@ -5800,7 +5718,7 @@
      "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024"
     ],
     "global_reach": true,
-    "id": "P066",
+    "id": "P068",
     "members": [
      "G.neural:samba-forward.gemm_tile_min_blocks=1024+gemm_split_min_leaves=3+gemm_kpack_rpt4=on"
     ]
@@ -5810,15 +5728,13 @@
      "neural:samba-train-step"
     ],
     "bindings": [
-     "_mojolearn_mamba",
-     "_mojolearn_training",
-     "_mojolearn_transformer"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192"
     ],
     "global_reach": true,
-    "id": "P067",
+    "id": "P069",
     "members": [
      "G.neural:samba-train-step.gemm_tile_min_blocks=192"
     ]
@@ -5828,15 +5744,13 @@
      "neural:samba-train-step"
     ],
     "bindings": [
-     "_mojolearn_mamba",
-     "_mojolearn_training",
-     "_mojolearn_transformer"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512"
     ],
     "global_reach": true,
-    "id": "P068",
+    "id": "P070",
     "members": [
      "G.neural:samba-train-step.gemm_tile_min_blocks=512"
     ]
@@ -5846,15 +5760,13 @@
      "neural:samba-train-step"
     ],
     "bindings": [
-     "_mojolearn_mamba",
-     "_mojolearn_training",
-     "_mojolearn_transformer"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024"
     ],
     "global_reach": true,
-    "id": "P069",
+    "id": "P071",
     "members": [
      "G.neural:samba-train-step.gemm_tile_min_blocks=1024"
     ]
@@ -5864,15 +5776,13 @@
      "neural:samba-train-step"
     ],
     "bindings": [
-     "_mojolearn_mamba",
-     "_mojolearn_training",
-     "_mojolearn_transformer"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3"
     ],
     "global_reach": true,
-    "id": "P070",
+    "id": "P072",
     "members": [
      "G.neural:samba-train-step.gemm_split_min_leaves=3"
     ]
@@ -5882,15 +5792,13 @@
      "neural:samba-train-step"
     ],
     "bindings": [
-     "_mojolearn_mamba",
-     "_mojolearn_training",
-     "_mojolearn_transformer"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=2"
     ],
     "global_reach": true,
-    "id": "P071",
+    "id": "P073",
     "members": [
      "G.neural:samba-train-step.gemm_split_min_leaves=2"
     ]
@@ -5900,15 +5808,13 @@
      "neural:samba-train-step"
     ],
     "bindings": [
-     "_mojolearn_mamba",
-     "_mojolearn_training",
-     "_mojolearn_transformer"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_GEMM_KPACK_RPT4=1"
     ],
     "global_reach": true,
-    "id": "P072",
+    "id": "P074",
     "members": [
      "G.neural:samba-train-step.gemm_kpack_rpt4=on"
     ]
@@ -5918,9 +5824,7 @@
      "neural:samba-train-step"
     ],
     "bindings": [
-     "_mojolearn_mamba",
-     "_mojolearn_training",
-     "_mojolearn_transformer"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_GEMM_KPACK_RPT4=1",
@@ -5928,41 +5832,9 @@
      "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192"
     ],
     "global_reach": true,
-    "id": "P073",
-    "members": [
-     "G.neural:samba-train-step.all_on"
-    ]
-   },
-   {
-    "algorithms": [
-     "more:gmm"
-    ],
-    "bindings": [
-     "_mojolearn_mixture"
-    ],
-    "defines": [
-     "MOJOLEARN_IDN_KMEANS_CENTROID_FOLD_OFF=1"
-    ],
-    "global_reach": false,
-    "id": "P074",
-    "members": [
-     "G.more:gmm.idn_kmeans_centroid_fold=off"
-    ]
-   },
-   {
-    "algorithms": [
-     "expanded:standard-scaler"
-    ],
-    "bindings": [
-     "_mojolearn_preprocessing"
-    ],
-    "defines": [
-     "MOJOLEARN_CLASSICAL_C02_STATS_PAIR=1"
-    ],
-    "global_reach": false,
     "id": "P075",
     "members": [
-     "G.expanded:standard-scaler.c02_stats_pair=on"
+     "G.neural:samba-train-step.all_on"
     ]
    },
    {
@@ -5970,7 +5842,7 @@
      "neural:transformer-forward"
     ],
     "bindings": [
-     "_mojolearn_transformer"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192"
@@ -5986,7 +5858,7 @@
      "neural:transformer-forward"
     ],
     "bindings": [
-     "_mojolearn_transformer"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512"
@@ -6002,7 +5874,7 @@
      "neural:transformer-forward"
     ],
     "bindings": [
-     "_mojolearn_transformer"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024"
@@ -6018,7 +5890,7 @@
      "neural:transformer-forward"
     ],
     "bindings": [
-     "_mojolearn_transformer"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3"
@@ -6034,7 +5906,7 @@
      "neural:transformer-forward"
     ],
     "bindings": [
-     "_mojolearn_transformer"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=2"
@@ -6050,7 +5922,7 @@
      "neural:transformer-forward"
     ],
     "bindings": [
-     "_mojolearn_transformer"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_GEMM_KPACK_RPT4=1"
@@ -6066,7 +5938,7 @@
      "neural:transformer-forward"
     ],
     "bindings": [
-     "_mojolearn_transformer"
+     "mojolearn_core"
     ],
     "defines": [
      "MOJOLEARN_GEMM_KPACK_RPT4=1",
@@ -6078,163 +5950,10 @@
     "members": [
      "G.neural:transformer-forward.all_on"
     ]
-   },
-   {
-    "algorithms": [
-     "neural:cnn-clf"
-    ],
-    "bindings": [
-     "_mojolearn_x_cnn"
-    ],
-    "defines": [
-     "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192"
-    ],
-    "global_reach": true,
-    "id": "P083",
-    "members": [
-     "G.neural:cnn-clf.gemm_tile_min_blocks=192"
-    ]
-   },
-   {
-    "algorithms": [
-     "neural:cnn-clf"
-    ],
-    "bindings": [
-     "_mojolearn_x_cnn"
-    ],
-    "defines": [
-     "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512"
-    ],
-    "global_reach": true,
-    "id": "P084",
-    "members": [
-     "G.neural:cnn-clf.gemm_tile_min_blocks=512"
-    ]
-   },
-   {
-    "algorithms": [
-     "neural:cnn-clf"
-    ],
-    "bindings": [
-     "_mojolearn_x_cnn"
-    ],
-    "defines": [
-     "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024"
-    ],
-    "global_reach": true,
-    "id": "P085",
-    "members": [
-     "G.neural:cnn-clf.gemm_tile_min_blocks=1024"
-    ]
-   },
-   {
-    "algorithms": [
-     "neural:cnn-clf"
-    ],
-    "bindings": [
-     "_mojolearn_x_cnn"
-    ],
-    "defines": [
-     "MOJOLEARN_GEMM_KPACK_RPT4=1"
-    ],
-    "global_reach": true,
-    "id": "P086",
-    "members": [
-     "G.neural:cnn-clf.gemm_kpack_rpt4=on"
-    ]
-   },
-   {
-    "algorithms": [
-     "neural:cnn-clf"
-    ],
-    "bindings": [
-     "_mojolearn_x_cnn"
-    ],
-    "defines": [
-     "MOJOLEARN_GEMM_KPACK_RPT4=1",
-     "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192"
-    ],
-    "global_reach": true,
-    "id": "P087",
-    "members": [
-     "G.neural:cnn-clf.all_on"
-    ]
-   },
-   {
-    "algorithms": [
-     "neural:cnn-clf"
-    ],
-    "bindings": [
-     "_mojolearn_x_cnn"
-    ],
-    "defines": [
-     "MOJOLEARN_GEMM_KPACK_RPT4=1",
-     "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512"
-    ],
-    "global_reach": true,
-    "id": "P088",
-    "members": [
-     "G.neural:cnn-clf.gemm_tile_min_blocks=512+gemm_kpack_rpt4=on"
-    ]
-   },
-   {
-    "algorithms": [
-     "neural:cnn-clf"
-    ],
-    "bindings": [
-     "_mojolearn_x_cnn"
-    ],
-    "defines": [
-     "MOJOLEARN_GEMM_KPACK_RPT4=1",
-     "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024"
-    ],
-    "global_reach": true,
-    "id": "P089",
-    "members": [
-     "G.neural:cnn-clf.gemm_tile_min_blocks=1024+gemm_kpack_rpt4=on"
-    ]
-   },
-   {
-    "algorithms": [
-     "expanded:target-encoder"
-    ],
-    "bindings": [
-     "_mojolearn_x_prep"
-    ],
-    "defines": [
-     "MOJOLEARN_CLASSICAL_C08_TARGET_CODES=1"
-    ],
-    "global_reach": false,
-    "id": "P090",
-    "members": [
-     "G.expanded:target-encoder.c08_target_codes=on"
-    ]
    }
   ]
  },
  "excluded": [
-  {
-   "algorithms": [],
-   "control": "sgd_fast_epoch_resident",
-   "define": "MOJOLEARN_SGD_FAST_EPOCH_RESIDENT",
-   "file": "apple-fast-round2",
-   "reasons": [
-    "grid: exclude (authored)",
-    "not declared by any board algorithm workload"
-   ]
-  },
-  {
-   "algorithms": [],
-   "control": "x_prep_fast_fit_transform_fused",
-   "define": "MOJOLEARN_X_PREP_FAST_FIT_TRANSFORM_FUSED",
-   "file": "apple-fast-round2",
-   "reasons": [
-    "off-board: \"; A/B on the M3 (docs/apple-fast/ab/apple-fast-round2.txt). not on the board lane list as a reached route: the board standard-scaler times fit(X)\"",
-    "off-board (tag off_board)",
-    "grid: exclude (authored)",
-    "not declared by any board algorithm workload"
-   ]
-  },
   {
    "algorithms": [],
    "control": "gmm_fast_ff_cov",
@@ -6295,16 +6014,6 @@
    "file": "neural-gemm-attn-dedupe",
    "reasons": [
     "owed legacy-rule removal A/B (special, see OWED): exact OP_TN 768x768x2048 NVIDIA FS4 rule (dimension targeting)"
-   ]
-  },
-  {
-   "algorithms": [],
-   "control": "ni52_mlp_epoch_order",
-   "define": "MOJOLEARN_IDN_MLP_DEVICE_EPOCH_ORDER",
-   "file": "neural-seq-train-dedupe",
-   "reasons": [
-    "off-board (tag off_board, board off-board (x_sequence))",
-    "not declared by any board algorithm workload"
    ]
   },
   {
@@ -6473,7 +6182,7 @@
     "head": "db19e2107",
     "lane": "apple-fast-round2",
     "path": "experiments/six_lane_integration/grid_controls/apple-fast-round2.json",
-    "sha256": "9218f3f21b5b319b5118f26fda54902d0958c1b918557a01e7658e78a3b3e039"
+    "sha256": "b5441a64e8342e323b24d08f354ad77848158e8bbca2d21e37faf2dbb9f25dac"
    },
    "apple-holes": {
     "branch": "lane/apple-holes",
@@ -6522,14 +6231,14 @@
     "head": "f0bbeef91",
     "lane": "classical-decomp",
     "path": "experiments/six_lane_integration/grid_controls/classical-decomp.json",
-    "sha256": "69b80fbb10ef593047710440b786ce766a739e1ee6c8d06d2037b345f33155fb"
+    "sha256": "7da96027382ff6676eecca3205d65755ed7abd9cada0d19d2a9fe579bd625f65"
    },
    "classical-encoders": {
     "branch": "lane/classical-encoders",
     "head": "c1ebc6314",
     "lane": "classical-encoders",
     "path": "experiments/six_lane_integration/grid_controls/classical-encoders.json",
-    "sha256": "4791b4d2633447c64bf96a84df3832307200fe6394206d2ac3069888ddf6fd5a"
+    "sha256": "7857827b69928d79c338fd47d415f512727263711b73ece2646a641e994ba5e0"
    },
    "classical-fixes": {
     "branch": "lane/classical-fixes",
@@ -6550,7 +6259,7 @@
     "head": "a554ae5a2",
     "lane": "classical-misc",
     "path": "experiments/six_lane_integration/grid_controls/classical-misc.json",
-    "sha256": "701ba4a83bf4343c04ff8a07fed8b6ff5a457869bd9a19f43d009a338d4b3060"
+    "sha256": "291828f5d2377c912a769e11e46e2c4263a2c68a23cbbbd44bb46b3594d3d100"
    },
    "classical-nbda": {
     "branch": "lane/classical-nbda",
@@ -6571,7 +6280,7 @@
     "head": "b512ddf29",
     "lane": "classical-te-gmm",
     "path": "experiments/six_lane_integration/grid_controls/classical-te-gmm.json",
-    "sha256": "e25a3709e286ed151dc202ade988c0b11ecc122fe5aebc4afc9ff6ebf8f4b277"
+    "sha256": "46df847c820ce6a8d848f333ffe6706b7c6304cae588dd46e901e7bad6d18716"
    },
    "cnn-dx-wgrad": {
     "branch": "lane/cnn-dx-wgrad",
@@ -6613,7 +6322,7 @@
     "head": "3b59db56a",
     "lane": "fg-knn-nb",
     "path": "experiments/six_lane_integration/grid_controls/fg-knn-nb.json",
-    "sha256": "21f3930d7f5a4eead7e5cc51bab6f4a18d353dd50e643b7df4826e88bc15ab81"
+    "sha256": "259b43d451a462d1f267da7e8f6d69424be4df0ec799a9e54d5d53b2418200c8"
    },
    "fg-linear": {
     "branch": "lane/fg-linear",
@@ -6627,7 +6336,7 @@
     "head": "385b276e8",
     "lane": "fg-pca",
     "path": "experiments/six_lane_integration/grid_controls/fg-pca.json",
-    "sha256": "d80c10896d684b6c6aab3ba28677ec356ac5aee5a962eba8ed18a37ebd639350"
+    "sha256": "38c0ca20c6f0561068144023d6c26854bad8d38cd69249a387bc4137302420d0"
    },
    "fg-tsne-dbscan": {
     "branch": "lane/fg-tsne-dbscan",
@@ -6641,7 +6350,7 @@
     "head": "02f7aed95",
     "lane": "gap-gemm-layers",
     "path": "experiments/six_lane_integration/grid_controls/gap-gemm-layers.json",
-    "sha256": "1b42986eeb5b80db5d6a732fc9535a43177e6d0797a85d9a6aa660e33511da44"
+    "sha256": "bcc6d1424efd9e981293f6e97abaed8cca1d07e90bc0563ab0de3584d3214a67"
    },
    "gap-ivf": {
     "branch": "lane/gap-ivf",
@@ -6746,7 +6455,7 @@
     "head": "145e8b410",
     "lane": "layernorm-idn",
     "path": "experiments/six_lane_integration/grid_controls/layernorm-idn.json",
-    "sha256": "172111215aa5db80789629aadc5aad6d15c035611c4ad724f65dad0c25634850"
+    "sha256": "4be3f005fecc6213b05c34b51ab65f6991d9766fb37e66241d3dec0cac8290e1"
    },
    "lm-attn-nohost": {
     "branch": "lane/lm-attn-nohost",
@@ -6774,7 +6483,7 @@
     "head": "6e9cd50b2",
     "lane": "lu-resident-pair",
     "path": "experiments/six_lane_integration/grid_controls/lu-resident-pair.json",
-    "sha256": "515794fe97b1fd2da2060d0152ec049f93c95023a540e03825c737bb16aa0342"
+    "sha256": "3ad913bdb62b68ad01dd6ffb8eb8a702ddf95b20490e41c0eceae66df7d4b140"
    },
    "mamba-folds": {
     "branch": "lane/mamba-folds",
@@ -6837,14 +6546,14 @@
     "head": "b81169c61",
     "lane": "neural-seq-train-dedupe",
     "path": "experiments/six_lane_integration/grid_controls/neural-seq-train-dedupe.json",
-    "sha256": "ff0f9ec9adef91029e02e299b06f4b2c7988b3a375c020273fb212caab724279"
+    "sha256": "8717f848b9d5b8f41ef66b11a7100dcc58d0d2b9984ad0502d5cf4ba7622fb7a"
    },
    "neural-small": {
     "branch": "lane/neural-small",
     "head": "a7b55a97b",
     "lane": "neural-small",
     "path": "experiments/six_lane_integration/grid_controls/neural-small.json",
-    "sha256": "8dca9253504ad29e921e0fc1fa7bcf481b34ccf84cc69e0531df391bb8e31d47"
+    "sha256": "1001e068650bcf06552923387d2f725654c74f6aa728343c07c7be3cd11907b7"
    },
    "quality-fix-apple-fast": {
     "branch": "lane/quality-fix-apple-fast",
@@ -6953,20 +6662,20 @@
    }
   },
   "guards": {
-   "asserts": 1740,
+   "asserts": 2049,
    "modules": {
-    "core/experiment_guards_base.mojo": "6c9ec6dc547d7e0c9382c7fa92297b472307ca3705188946d8d1e1cd4a20297b",
-    "core/experiment_guards_cluster.mojo": "69a1bc812545129e37d580e2ec90814ab802a4067fcddcfe5635de9ea9234687",
-    "core/experiment_guards_decomposition.mojo": "42022f8b689c31a779a147330c788a21715481d2484b11938de1563efcdecafd",
-    "core/experiment_guards_kernel.mojo": "9f91d7eee6acdd448a4b40d76181fbe7fd9d11f74837264f8aec84412a26bcd7",
-    "core/experiment_guards_linear.mojo": "4dbe8e4b69ab622fe060450ac1f893e62a58a2902bbfed46e9c009009c2df23f",
-    "core/experiment_guards_neural.mojo": "b7a8eb565d16adef903971f4c9a6cf9b8f77a9d1cce770ebe9adbbc9228e505c",
-    "core/experiment_guards_series.mojo": "f5a011373d6079b4ada55772c5f16ce3006a6aad20eaff7060b9459dfcf6590e",
-    "core/experiment_guards_trees.mojo": "a7e1fbee5b5155847e0db081a38f577d7e74c75f3e2de7c2ce87f783db92dec6",
-    "core/six_lane_experiment_guards.mojo": "43c54102da8672ce4b16e9a419e669a648e0ccbe5207a98ab95d725131bbd7ee"
+    "src/core/experiment_guards_base.mojo": "a552b5fd7f2e2346bbec4791b5c8b02a67a775214c1716cefa51964f051d960a",
+    "src/core/experiment_guards_cluster.mojo": "0ba8999b709ed7ba0a035d0b9325acf2c3acb83f836ac405c06f3969d0f09912",
+    "src/core/experiment_guards_decomposition.mojo": "b7530818c690e5e4e6b4955c5fdda8adb9b947accd62bd6d357a7d0b394a4eb6",
+    "src/core/experiment_guards_kernel.mojo": "02fee3218427677c70622baa131a1d795fe9f2d95b18f8712cff6bed5926b8f5",
+    "src/core/experiment_guards_linear.mojo": "0d8dfff0034c531979f529ef9642e884e8bc47382edd9d10f80459f736418972",
+    "src/core/experiment_guards_neural.mojo": "aa883590119018301c41799a0428c0fb564094a73d44fd2432b9292fc73434b4",
+    "src/core/experiment_guards_series.mojo": "18e08c894a09e88aa3d79db84dd31a399aef270cdbf7f55cc0427e578cddee0a",
+    "src/core/experiment_guards_trees.mojo": "31c86bf8b048c826d0d30687249e22fbe32453ec8b6ef8dcdd6920eaf9ce8fa7",
+    "src/core/six_lane_experiment_guards.mojo": "7ab2c2351bd2e6e93c218f294ccde4ac86ff64843523af44d0edca74aef1b733"
    },
-   "path": "core/six_lane_experiment_guards.mojo",
-   "sha256": "43c54102da8672ce4b16e9a419e669a648e0ccbe5207a98ab95d725131bbd7ee"
+   "path": "src/core/six_lane_experiment_guards.mojo",
+   "sha256": "7ab2c2351bd2e6e93c218f294ccde4ac86ff64843523af44d0edca74aef1b733"
   },
   "stale_not_used": [
    "experiments/six_lane_integration/catalog.json (define lists)",
@@ -7036,7 +6745,7 @@
   }
  ],
  "removed_per_file": {
-  "apple-fast-round2": 2,
+  "apple-fast-round2": 4,
   "apple-holes": 1,
   "apple-slow-paths": 4,
   "attention-tiled-v2": 1,
@@ -7047,7 +6756,7 @@
   "classical-encoders": 11,
   "classical-fixes": 7,
   "classical-kmeans": 24,
-  "classical-misc": 32,
+  "classical-misc": 33,
   "classical-nbda": 8,
   "classical-structural": 3,
   "classical-te-gmm": 2,
@@ -7088,7 +6797,7 @@
   "neural-gemm-attn-dedupe": 58,
   "neural-io-2": 5,
   "neural-ozaki-gemm": 1,
-  "neural-seq-train-dedupe": 88,
+  "neural-seq-train-dedupe": 90,
   "neural-small": 14,
   "quality-fix-apple-fast": 2,
   "samba-resident": 2,
@@ -7109,45 +6818,32 @@
  "schema": "mojolearn.six-lane-grid-plan/1",
  "status": "PLANNED_NOT_RUN",
  "summary": {
-  "a_builds_after_packing": 166,
-  "a_builds_before_packing": 166,
-  "aa_pairs": 68,
+  "a_builds_after_packing": 52,
+  "a_builds_before_packing": 60,
+  "aa_pairs": 64,
   "algorithms": 26,
-  "algorithms_with_configs": 20,
-  "b_builds": 28,
+  "algorithms_with_configs": 19,
+  "b_builds": 2,
   "bindings": [
-   "_mojolearn",
-   "_mojolearn_arima",
-   "_mojolearn_byte_lm",
-   "_mojolearn_gbdt",
-   "_mojolearn_ivf",
-   "_mojolearn_linalg",
-   "_mojolearn_mamba",
-   "_mojolearn_mixture",
-   "_mojolearn_preprocessing",
-   "_mojolearn_training",
-   "_mojolearn_transformer",
-   "_mojolearn_tsa",
-   "_mojolearn_x_cnn",
-   "_mojolearn_x_prep"
+   "mojolearn_core"
   ],
-  "builds_after_packing": 194,
-  "builds_before_packing": 194,
+  "builds_after_packing": 54,
+  "builds_before_packing": 62,
   "cap": 16,
-  "cells": 214,
-  "configs": 93,
-  "configs_per_vendor": 93,
-  "controls": 23,
+  "cells": 208,
+  "configs": 91,
+  "configs_per_vendor": 91,
+  "controls": 18,
   "deferred_configs": 0,
-  "deferred_cross_configs": 65,
+  "deferred_cross_configs": 64,
   "deferred_cross_groups": 4,
-  "excluded_controls": 15,
-  "guard_asserts": 1740,
+  "excluded_controls": 12,
+  "guard_asserts": 2049,
   "mapped_algorithms": 21,
   "packed_multi_member": 1,
-  "packs": 90,
+  "packs": 82,
   "unmapped_algorithms": 5,
-  "workloads": 34
+  "workloads": 32
  },
  "unmapped": [
   {

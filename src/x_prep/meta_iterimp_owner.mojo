@@ -49,8 +49,8 @@ the supplied estimator's step states as its nested states; a loaded state transf
 
 C_PENDING (refused in words, never silently different; core/schema/ensemble_select.json): imputation_sequence_ and
 initial_imputer_ (fitted estimators as attributes: no ABI 9 value form hands out a state handle as an attribute,
-audit-p3-e1d SHARED NEED 8); a LabelPropagation / LabelSpreading step's unlabeled marker (their C
-construction is c_pending, core/schema/xneighbors.json, so no such handle exists: `marker_word` stays -1). (Lane w6-core:
+audit-p3-e1d SHARED NEED 8). A LabelPropagation / LabelSpreading step reads -1 as unlabeled (C43, the schema row's
+`unlabeled`; x_prep/iterimp_run.mojo `iterimp_unlabeled_codes`, wave34). (Lane w6-core:
 a DecisionTree* with splitter='random' is served, its tree made by name runs its inner ExtraTrees forest; a class_weight
 dict was served by nested-meta AUDIT H.)
 
@@ -519,6 +519,10 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
         else:
             member = IterImpMember(slot[].nested.copy(), (mask & MEMBER_BORROWS_FIT) != 0, posterior)
             member.classifier = classifier
+            # C43 (wave34, parity_a members row 13): a LabelPropagation / LabelSpreading step reads -1 as unlabeled
+            # (x_prep/iterimp_run.mojo `iterimp_unlabeled_codes`); one schema read per fit
+            member.unlabeled = classifier and slot[].nested_index >= 0 and schema_estimator_ref(
+                slot[].nested_index)[].unlabeled
             # lane w35-core (THE PER-STEP RENEW): a search, or a carrier of a search, admitted again at every step from
             # the imputer's own entry (its source state, or the carrier copy it holds); 0 for every other estimator
             member.renew = slot[].renew

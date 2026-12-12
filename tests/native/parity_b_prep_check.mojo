@@ -11,7 +11,7 @@ its check (scikit-learn's documented result for that input):
   check_minmax_inverse_round_trip   MinMaxScaler inverse_transform(transform(X)) == X to 1e-5; inverse before fit
                                     refused NotFittedError; inverse of another width refused naming features
   check_maxabs_values_and_nan       MaxAbsScaler: x / max|column| (NaN ignored by the fit), a NaN cell stays NaN
-  check_binarizer_threshold         Binarizer(threshold=0.5): 1 where x > 0.5 else 0; transform before fit refused
+  check_binarizer_threshold         Binarizer(threshold=0.5): 1 where x > 0.5 else 0; transform before fit the same (stateless)
                                     NotFittedError; another width refused naming features
   check_normalizer_l2               Normalizer: each row / its l2 norm; norm='l3' refused in the core's words
   check_polynomial_values           PolynomialFeatures(degree=2): [1, a, b, a^2, a b, b^2]; interaction_only: [1, a, b, ab]
@@ -116,11 +116,14 @@ def check_binarizer_threshold() raises:
     var h = pb_new(String("Binarizer"), kw)
     try:
         var x: List[Float32] = [0.2, 0.5, 0.75, -1.0, 3.0, 0.5001]
-        var early = pb_call_refusal(h, String("transform"), x, 2, 3)
-        require(early.startswith("NotFittedError"), "transform before fit answered '" + early + "'")
+        var want: List[Float64] = [0.0, 0.0, 1.0, 0.0, 1.0, 1.0]
+        # Binarizer is stateless (scikit-learn's requires_fit False, core/schema/prep.json sklearn_tags): transform
+        # before fit answers the same values (validate_data reset=False checks no n_features_in_ yet), never a
+        # NotFittedError (the old expectation contradicted the class's own tag and scikit-learn)
+        var early = f64s(pb_call(h, String("transform"), x, 2, 3)[0])
+        require(same_values(early, want), "Binarizer(0.5).transform before fit = " + shown(early))
         pb_fit(h, x, 2, 3, List[Float32]())
         var got = f64s(pb_call(h, String("transform"), x, 2, 3)[0])
-        var want: List[Float64] = [0.0, 0.0, 1.0, 0.0, 1.0, 1.0]
         require(same_values(got, want), "Binarizer(0.5).transform = " + shown(got))
         var narrow: List[Float32] = [1.0, 2.0]
         var said = pb_call_refusal(h, String("transform"), narrow, 1, 2)

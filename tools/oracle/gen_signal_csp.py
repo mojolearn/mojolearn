@@ -69,10 +69,24 @@ def canonical(filters, patterns):
     return f, p
 
 
+def mixing_of(r, c):
+    """The fixed random mixing of `c` sources: the orthogonal factor of a random matrix (QR, signs fixed by R's
+    diagonal; the same c x c draws as before, so every later draw is unchanged). wave34 (oracle_signal_csp, job 0101:
+    two_default / two_rank_full patterns_ cell 12 at 2.5e-3, the avg-ref and rank-given cases' filters at 1-2%,
+    Xdawn three_classes transform): the old mixing N(0, 1) + 2 I left B = C_0 + C_1 conditioned near 1e3-1e4, and
+    the reduction S = L^-1 A L^-T of the generalized problem (scipy's and Mojolearn's alike) loses cond(B) eps:
+    nothing in float64 (eps 1e-16), cond(B) 6e-8 / gap in float32, outside the cases' 2e-3. With an orthogonal mixing
+    cond(B) is the sources' variance ratio alone (13 for TWO_SCALES), so float32 rounding over the smallest
+    generalized-eigenvalue gap (0.043) is ~2e-5: every case then measures the arithmetic, not the conditioning.
+    Tolerances unchanged."""
+    q, rr = np.linalg.qr(r.normal(size=(c, c)) + 2.0 * np.eye(c))
+    return q * np.sign(np.diag(rr))
+
+
 def epochs(tag, n_per_class, c, t, gains):
     """Epochs of `c` channels mixing `c` sources by a fixed random matrix; class k scales source k by gains[k]."""
     r = rng(tag)
-    mixing = r.normal(size=(c, c)) + 2.0 * np.eye(c)
+    mixing = mixing_of(r, c)
     xs, ys = [], []
     for k, g in enumerate(gains):
         for _ in range(n_per_class):
@@ -95,7 +109,7 @@ def epochs_scaled(tag, n_per_class, c, t, scales):
     rounding: float32 rounding of the covariances (~1e-6 relative) over the smallest gap (0.043) is ~1e-4, inside
     the cases' 2e-3."""
     r = rng(tag)
-    mixing = r.normal(size=(c, c)) + 2.0 * np.eye(c)
+    mixing = mixing_of(r, c)
     xs, ys = [], []
     for k, gains in enumerate(scales):
         for _ in range(n_per_class):
@@ -286,7 +300,7 @@ def gen_spoc():
                   "mojolearn.signal.SPoC(...).fit(X, y)", REGEN)
     r = rng("spoc")
     c, t, n = 6, 128, 30
-    mixing = r.normal(size=(c, c)) + 2.0 * np.eye(c)
+    mixing = mixing_of(r, c)
     y = r.uniform(0.5, 3.0, n)
     xs = []
     for e in range(n):
@@ -359,7 +373,7 @@ def gen_xdawn():
     r = rng("xdawn")
     c, t, n = 5, 64, 24
     template = np.sin(np.linspace(0, 3 * np.pi, t))
-    mixing = r.normal(size=(c, c)) + 2.0 * np.eye(c)
+    mixing = mixing_of(r, c)
     for name, k, nfilter in (("two_classes", 2, 2), ("three_classes", 3, 4)):
         xs, ys = [], []
         for e in range(n):

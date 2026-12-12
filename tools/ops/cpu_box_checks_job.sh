@@ -133,7 +133,20 @@ DISK_FLOOR_GIB=${CPU_CHECKS_DISK_FLOOR_GIB:-20}
 DISK_PRUNE_GIB=${CPU_CHECKS_DISK_PRUNE_GIB:-60}
 PROOT=${BOX_PERSIST_ROOT:-$(dirname "$(dirname "${MOJOLEARN_PERSIST_RUNNER:-/root/box-persist/bin/box_persist_run.sh}")")}
 DISK_RED=""; DISK_LAST=0
-disk_free_gib() { df -Pk "$BASE" 2> /dev/null | awk 'NR == 2 {printf "%d", $4 / 1048576}'; }
+# The least free GiB over every filesystem a unit writes: the job trees ($BASE), the compiler's filesystem cache (the job
+# worktree's pixi environment, share/max/cache/.mojo_cache: job cpc1-0101's ten checks stopped on "cannot write to file
+# to filesystem cache"; resolved, so a linked environment on another disk is the one measured) and the temporary
+# directory. A check that stops on a full disk anyway is a DISK row, never a check failure (native_checks_report.py).
+disk_free_gib() {
+    local p f min=""
+    for p in "$BASE" "${WT:-$BASE}/.pixi/envs/default/share/max/cache" "${TMPDIR:-/tmp}"; do
+        [ -e "$p" ] || continue
+        f=$(df -Pk "$(readlink -f "$p")" 2> /dev/null | awk 'NR == 2 {printf "%d", $4 / 1048576}')
+        [[ "$f" =~ ^[0-9]+$ ]] || continue
+        { [ -z "$min" ] || [ "$f" -lt "$min" ]; } && min=$f
+    done
+    echo "$min"
+}
 disk_prune() {  # the trees of finished, persisted jobs; the library stores but the newest host and sm_89 ones
     local d tag store kept_host='' kept_sm89='' n=0
     for d in "$BASE"/wt/* "$BASE"/forms/*; do
@@ -697,8 +710,11 @@ if [ "$DO_NATIVE" = 1 ]; then
                     [ -f "$t" ] || continue; u=$(basename "$t" .tasks)
                     [ -f "$RES/rc/$u" ] || NOTRUN_WHY+=("- native $u ($(wc -w < "$t" | tr -d ' ') checks): $(why_not_run "$u")")
                 done
-                NOTRUN_WHY+=("- $m native checks have no result file in total (native/REPORT.txt lists them)")
+                NOTRUN_WHY+=("- $m native checks have no result file or stopped on a full disk in total (native/REPORT.txt lists them)")
             fi
+            # the DISK rows (native_checks_report.py disk_full): named here, counted not run, never failed
+            disk_note=$(grep -m 1 '^- DISK: ' "$RES/native/SUMMARY.md" 2> /dev/null)
+            [ -z "$disk_note" ] || NOTRUN_WHY+=("$disk_note")
         fi
     else
         TOTAL=$(( TOTAL + planned )); NOTRUN=$(( NOTRUN + planned )); NT=$planned; NN=$planned

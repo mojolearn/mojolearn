@@ -6,11 +6,14 @@
 column (signal/host/csp_host.mojo: the CPU column of the C library), its filters and patterns put in the generator's
 canonical sign (`_canonical`: each filter row times the sign of its largest-magnitude entry, its pattern row too),
 and every output compared with the case's tolerance and reason. The files are independent units across the host
-cores (`check_cases`).
+cores (`check_cases`). wave34: `test_signal_csp_by_hand`, a well-conditioned case worked by hand (`_csp_by_hand`);
+the generator's mixing is orthogonal (gen_signal_csp.py `mixing_of`: the old one left B conditioned near 1e3-1e4,
+which float32 cannot hold to 2e-3; RUN OWED: regenerate the three fixtures with it).
 
     pixi run mojo run -I . checks/native_tests/oracle_signal_csp.mojo
 """
 from std.testing import TestSuite
+from std.math import log, sqrt
 from checks.native_tests.testsuite_cases import check_cases, require
 from checks.native_tests.oracle_fixture import (
     OracleCase, OracleFile, oracle_read, oracle_index, oracle_check_out, oracle_refused, oracle_answered, widen,
@@ -251,6 +254,102 @@ def _csp_file(unit: Int) raises:
             failures += "\n      " + String(e)
     if failures.byte_length() > 0:
         raise Error(fx.endpoint + " (" + fx.reference + "):" + failures)
+
+
+def _near(got: List[Float32], want: List[Float64], what: String) raises:
+    """rtol 1e-5 + atol 1e-6: the by-hand case is conditioned near 1 (cond(B) 2), so float32 rounding of its few
+    sums is ~1e-7 relative."""
+    require(len(got) == len(want), what + ": " + String(len(got)) + " words, want " + String(len(want)))
+    for i in range(len(want)):  # small-loop(a few words)
+        var g = Float64(got[i])
+        require(abs(g - want[i]) <= 1e-6 + 1e-5 * abs(want[i]),
+                what + " cell " + String(i) + ": got " + String(g) + ", by hand " + String(want[i]))
+
+
+def _csp_by_hand() raises:
+    """wave34: a well-conditioned two-class CSP with every output worked by hand (MNE's definitions; module note of
+    signal/csp.mojo). Two channels, four times, four epochs (classes 0, 1, 0, 1). The sources are the orthogonal
+    time patterns u = [1, 1, -1, -1] and w = [1, -1, 1, -1] (|u|^2 = |w|^2 = T = 4, u . w = 0): class 0 is
+    (2u, 1w), class 1 is (1u, 3w), and every epoch is rotated by R = [[0.6, -0.8], [0.8, 0.6]] (orthogonal).
+      covariances  'concat': sum of the class's Grams / (N_k T), times n / (n - 1), n = N_k T = 8 (f = 8/7):
+                   R^T C_0 R = f diag(4, 1), R^T C_1 R = f diag(1, 9), B = C_0 + C_1 = R f diag(5, 10) R^T
+      eigenvalues  lambda = 4/5 = 0.8 (source u), 1/10 = 0.1 (source w); mutual_info orders |lambda - 0.5|
+                   descending: w (0.4) first, then u (0.3)
+      filters_     v = R e / sqrt(f s), v' B v = 1: w: R (0, sqrt(7/80)), u: R (sqrt(7/40), 0); patterns_ = V' B:
+                   w: R (0, sqrt(80/7)), u: R (sqrt(40/7), 0); each row then in the canonical sign
+      powers       mean_t (v . x_t)^2 = s_class^2 / (f s): w: 1/(80/7) = 0.0875 (class 0), 9 x 0.0875 = 0.7875
+                   (class 1); u: 4 x 7/40 = 0.7 (class 0), 0.175 (class 1)
+      mean_, std_  [0.4375, 0.4375], [0.35, 0.2625] (population std of two values twice)
+      transform    log None: log of the powers; log False: (power - mean_) / std_ = -1 / +1 exactly."""
+    var c = 2
+    var t = 4
+    var n = 4
+    var u: List[Float64] = [1.0, 1.0, -1.0, -1.0]
+    var w: List[Float64] = [1.0, -1.0, 1.0, -1.0]
+    var a: List[Float64] = [2.0, 1.0]  # source u's amplitude per class
+    var b: List[Float64] = [1.0, 3.0]  # source w's
+    var x = List[Float32](length=n * c * t, fill=Float32(0))
+    var codes = List[Int32](length=n, fill=Int32(0))
+    for e in range(n):  # small-loop(fixture epochs)
+        var k = e % 2
+        codes[e] = Int32(k)
+        for s in range(t):  # small-loop(fixture times)
+            var s0 = a[k] * u[s]
+            var s1 = b[k] * w[s]
+            x[(e * c + 0) * t + s] = Float32(0.6 * s0 - 0.8 * s1)
+            x[(e * c + 1) * t + s] = Float32(0.8 * s0 + 0.6 * s1)
+    var req = CspRequest()
+    req.kind = CSP_KIND_CSP
+    req.n = n
+    req.c = c
+    req.t = t
+    req.classes = 2
+    req.n_components = 2
+    req.x = Int(x.unsafe_ptr())
+    req.codes = Int(codes.unsafe_ptr())
+    var fit = csp_fit_host(req)
+    require(fit.rank == 2 and fit.k == 2, "rank " + String(fit.rank) + ", k " + String(fit.k) + " (want 2, 2)")
+    var f = fit.filters.copy()
+    var p = fit.patterns.copy()
+    _canonical(f, p, fit.rank, c)
+    # R applied to (0, z): (-0.8 z, 0.6 z), largest entry negative: flipped; R applied to (z, 0): (0.6 z, 0.8 z)
+    var fw = sqrt(Float64(7.0) / 80.0)
+    var fu = sqrt(Float64(7.0) / 40.0)
+    var pw = sqrt(Float64(80.0) / 7.0)
+    var pu = sqrt(Float64(40.0) / 7.0)
+    var want_f: List[Float64] = [0.8 * fw, -0.6 * fw, 0.6 * fu, 0.8 * fu]
+    var want_p: List[Float64] = [0.8 * pw, -0.6 * pw, 0.6 * pu, 0.8 * pu]
+    _near(f, want_f, "filters_")
+    _near(p, want_p, "patterns_")
+    var want_mean: List[Float64] = [0.4375, 0.4375]
+    var want_std: List[Float64] = [0.35, 0.2625]
+    _near(fit.mean, want_mean, "mean_")
+    _near(fit.std, want_std, "std_")
+    var powers: List[Float64] = [0.0875, 0.7, 0.7875, 0.175]  # (class 0: w, u), (class 1: w, u)
+    for logged in range(2):  # small-loop(log None, log False)
+        var feats = List[Float32](length=n * 2, fill=Float32(0))
+        var tr = CspTransform()
+        tr.n = n
+        tr.c = c
+        tr.t = t
+        tr.k = fit.k
+        tr.into = 0
+        tr.log = logged == 0
+        tr.dst = Int(feats.unsafe_ptr())
+        csp_transform_host(tr, req.x, fit.filters, fit.mean, fit.std)
+        var want = List[Float64](capacity=n * 2)
+        for e in range(n):  # small-loop(fixture epochs)
+            var k = e % 2
+            for j in range(2):  # small-loop(the components)
+                var pw_ = powers[k * 2 + j]
+                want.append(log(pw_) if logged == 0 else (pw_ - want_mean[j]) / want_std[j])
+        _near(feats, want, "transform (log " + ("None" if logged == 0 else "False") + ")")
+    _ = x^
+    _ = codes^
+
+
+def test_signal_csp_by_hand() raises:
+    _csp_by_hand()
 
 
 def test_signal_csp_oracle() raises:

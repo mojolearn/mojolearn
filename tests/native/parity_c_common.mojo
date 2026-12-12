@@ -429,9 +429,10 @@ def call_state(handle: Int, method: String, kw: Kw) raises -> Int:
     # (lane w31-bc: read into a local, then `fields` named again: Mojo frees a local at its last named use, so the
     # address taken in the read was dead before the dereference and the freed bytes were sent as the "handle", which
     # the core refused as no live state: blocks2 / transformer / program checks, AGENTS.md part 6)
-    var handle = Int(_I64P(unsafe_from_address=Int(fields[at].data.unsafe_ptr()))[])
+    # (named `minted`, not `handle`: a `var` of the argument's name is a redefinition the compiler refuses)
+    var minted = Int(_I64P(unsafe_from_address=Int(fields[at].data.unsafe_ptr()))[])
     _ = len(fields)
-    return handle
+    return minted
 
 
 @fieldwise_init

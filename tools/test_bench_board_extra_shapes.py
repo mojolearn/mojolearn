@@ -105,7 +105,19 @@ def test_refine_quality_returns_the_per_arm_dict():
     d = ((X64[C] - Q.astype(np.float64)[:, None, :]) ** 2).sum(-1)
     k = A.LANES["ann-refine"]["params"]["k"]
     exact = np.take_along_axis(C, np.argsort(d, axis=1, kind="stable")[:, :k], 1)
-    q = X.quality("ann-refine", D, {"ours": {"distances": np.zeros(exact.shape), "indices": exact}}, vars(A))
+    # quality() reads our arm's mode policy mask from the loaded core library (mode_policy_bounds.wheel_policy_mask);
+    # no core library here, so a stand-in adapter reports an identical column (mask 0)
+    capi = types.ModuleType("mojolearn_capi")
+    capi.column = lambda: {"numeric_mode": "identical"}
+    old = sys.modules.get("mojolearn_capi")
+    sys.modules["mojolearn_capi"] = capi
+    try:
+        q = X.quality("ann-refine", D, {"ours": {"distances": np.zeros(exact.shape), "indices": exact}}, vars(A))
+    finally:
+        if old is None:
+            sys.modules.pop("mojolearn_capi", None)
+        else:
+            sys.modules["mojolearn_capi"] = old
     assert isinstance(q, dict) and set(q) == {"ours"}
     assert "quality_error" not in q["ours"]
     assert q["ours"]["recall_vs_exact_refine"] == 1.0

@@ -417,19 +417,17 @@ build)
     # total every minute)
     $PY tools/ops/native_testsuite_groups.py compile --gen "$gen" --cores "$cores" --workers "$jobs" --state "$TS_STATE" \
         | tee "$out/logs/testsuite-units-$column.txt"
-    # a group that did not compile: its files one at a time, so each failing file has its own red row
+    # a group that did not compile: its files compiled one at a time IN THE SAME PASS, queued the moment the group failed
+    # (native_testsuite_groups.py cmd_compile, w34-tools 2026-12-12: the second pass after the whole first one left the
+    # box at 25 falling to 1 busy core of 32 for an hour in job cpc1-0101), so each failing file has its own red row.
+    # The list below is the record of those files (every member is a selected file: only selected checks are planned).
     : > "$out/logs/testsuite-regroup-$column.txt"
-    # (every member is a selected file: only selected checks are planned)
     while read -r _ k members; do
         [ -x "$bindir/tsg/group_$k" ] && continue
-        echo "testsuite: group $k did not compile (logs/build-ts-group-$k.log); its $(wc -w <<< "$members") files one at a time"
         printf 'single %s\n' $members >> "$out/logs/testsuite-regroup-$column.txt"
     done < <(grep '^group ' "$gen/plan.txt")
-    # (the same runner; a file alone is admitted by its own share, the plan's `est` line)
+    # (their compile lines are in testsuite-units-<column>.txt with the rest; this file stays for the readers of it)
     : > "$out/logs/testsuite-units-regroup-$column.txt"
-    [ -s "$out/logs/testsuite-regroup-$column.txt" ] && \
-        $PY tools/ops/native_testsuite_groups.py compile --gen "$gen" --cores "$cores" --workers "$jobs" --state "$TS_STATE" \
-            --units "$out/logs/testsuite-regroup-$column.txt" | tee "$out/logs/testsuite-units-regroup-$column.txt"
     # (bin/ts/<name>, the group members' wrappers, are written by unit_ready as each program is built; singles are
     # their own binary there already)
     link_after

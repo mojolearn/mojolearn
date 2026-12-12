@@ -73,6 +73,7 @@ time in. It is a denominator for the identity price and nothing more.
 """
 
 import argparse
+import functools
 import json
 import os
 import re
@@ -211,18 +212,20 @@ def time_matmul(torch, dev, sh, repeats, warmup, dtype=None):
     # is not in the time.
     def cast(t):
         return t if dtype is None else t.to(dtype)
+    # (wave 33: the call binds its operands once, functools.partial over the transposed VIEWS (no copy, the same
+    # logical product); the lambdas read a, b late, which the linter reported as undefined names)
     if op == OP_NT:
         a = cast(torch.rand(m, k, generator=g, dtype=torch.float32).to(dev))
         b = cast(torch.rand(n, k, generator=g, dtype=torch.float32).to(dev))
-        call = lambda: torch.matmul(a, b.t())
+        call = functools.partial(torch.matmul, a, b.t())
     elif op == OP_TN:
         a = cast(torch.rand(k, m, generator=g, dtype=torch.float32).to(dev))
         b = cast(torch.rand(k, n, generator=g, dtype=torch.float32).to(dev))
-        call = lambda: torch.matmul(a.t(), b)
+        call = functools.partial(torch.matmul, a.t(), b)
     else:
         a = cast(torch.rand(m, k, generator=g, dtype=torch.float32).to(dev))
         b = cast(torch.rand(k, n, generator=g, dtype=torch.float32).to(dev))
-        call = lambda: torch.matmul(a, b)
+        call = functools.partial(torch.matmul, a, b)
 
     def sync():
         if dev == "cuda":
@@ -239,7 +242,7 @@ def time_matmul(torch, dev, sh, repeats, warmup, dtype=None):
         call()
         sync()
         samples.append((time.perf_counter() - t0) * 1000.0)
-    del a, b
+    del a, b, call  # (the partial holds the operands: dropped with them, the device memory freed before the next row)
     return statistics.median(samples), min(samples)
 
 

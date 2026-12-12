@@ -4,7 +4,7 @@ The checks of the old package's generation metadata and causal LM doors went wit
 stays checked here.
 """
 from pathlib import Path
-from check_generation_native_boundary import audit
+from check_generation_native_boundary import missing_sources  # src/ and the repository root, as the build
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -14,7 +14,7 @@ def text(path):
 
 
 def test_native_engine_transitive_dependencies_resolve():
-    _, problems = audit(ROOT, ('transformer.native_generation_engine',))
+    _, problems = missing_sources(('transformer.native_generation_engine',))
     assert not problems, problems
 
 

@@ -179,8 +179,21 @@ def read_results(results_dir: Path) -> list[dict]:
 
 # (not_run, a NOT RUN row for a linked check on a runner with no C library, went with .github/workflows/native-checks.yml,
 # its only writer: lane w13-ci, 2026-12-12)
+#: A check that stopped because the MACHINE's disk was full (job cpc1-0101: ten checks, `mojo: error: cannot write to file
+#: to filesystem cache since available space(271814656) is not enough to write 464238908 bytes`) says nothing about the
+#: check: it is a named DISK row, counted not run (never failed), kept out of the evidence table (verdict_table.ran_rows)
+#: so it runs again in the next job, and the job's free-disk guard (cpu_box_checks_job.sh FREE DISK) names the cause.
+_DISK_FULL = re.compile(r"cannot write to file to filesystem cache|No space left on device|ENOSPC|Disk quota exceeded")
+
+
+def disk_full(result: dict) -> bool:
+    """True for a non-zero result whose error is the machine's full disk (_DISK_FULL), not the check's."""
+    return result["rc"] != 0 and bool(_DISK_FULL.search(result.get("error") or "")
+                                      or _DISK_FULL.search(result.get("first_error") or ""))
+
+
 def failed(result: dict) -> bool:
-    return result["rc"] != 0
+    return result["rc"] != 0 and not disk_full(result)
 
 
 def summarize(results: list[dict], planned: list[str] | None = None, notes: list[str] | None = None) -> tuple[str, int]:
@@ -188,15 +201,21 @@ def summarize(results: list[dict], planned: list[str] | None = None, notes: list
     seen = {r["task"] for r in results}
     missing = sorted(set(planned or []) - seen)
     bad = [r for r in results if failed(r)]
+    disk = [r for r in results if disk_full(r)]
     reused = [r for r in results if r.get("reused")]
+    # a disk row is not run (counted with the missing: the job's NOT RUN), never passed and never failed
     lines = [
         "# Native checks",
         "",
-        f"checks: {len(results) + len(missing)}  passed: {len(results) - len(bad)}  failed: {len(bad)}"
-        f"  missing: {len(missing)}  reused: {len(reused)}",
+        f"checks: {len(results) + len(missing)}  passed: {len(results) - len(bad) - len(disk)}  failed: {len(bad)}"
+        f"  missing: {len(missing) + len(disk)}  reused: {len(reused)}",
         "",
     ]
-    lines += [f"- {n}" for n in notes or []]
+    notes = list(notes or [])
+    if disk:
+        notes.append(f"DISK: {len(disk)} checks stopped on the machine's full disk (not run, not a check failure; they "
+                     f"run again in the next job): {', '.join(r['task'] for r in disk)}")
+    lines += [f"- {n}" for n in notes]
     if notes:
         lines.append("")
     lines += ["| check | rc | seconds | cases | failed cases | first error |", "|---|---|---|---|---|---|"]
@@ -207,6 +226,8 @@ def summarize(results: list[dict], planned: list[str] | None = None, notes: list
 
     for r in order:
         msg = r["first_error"].replace("|", "\\|")[:200]
+        if disk_full(r):
+            msg = "DISK FULL (not run): " + msg
         if r.get("reused"):
             # never read as a fresh run: the verdict and the sha it really ran at
             msg = f"reused from {r['reused'][:40]}" + (f": {msg}" if msg else "")
@@ -215,19 +236,23 @@ def summarize(results: list[dict], planned: list[str] | None = None, notes: list
                      f" | {msg} |")
     for name in missing:
         lines.append(f"| {name} | MISSING |  |  |  | no result file (the build failed, or the shard died or never ran it) |")
-    return "\n".join(lines) + "\n", len(bad) + len(missing)
+    return "\n".join(lines) + "\n", len(bad) + len(missing) + len(disk)
 
 
 def report(results: list[dict]) -> str:
     """Failing tasks grouped by normalized first error, largest group first."""
     groups: dict[str, list[dict]] = {}
+    disk = [r["task"] for r in results if disk_full(r)]
     for r in results:
         if failed(r):
             groups.setdefault(group_key(r["first_error"]), []).append(r)
+    head = ([f"DISK: {len(disk)} checks stopped on the machine's full disk (not run, not a check failure): "
+             + ", ".join(disk), ""] if disk else [])
     if not groups:
-        return f"all {len(results)} checks passed\n"
-    out = [f"{sum(len(v) for v in groups.values())} of {len(results)} checks failed, {len(groups)} distinct first errors",
-           ""]
+        tail = f"all {len(results) - len(disk)} other checks passed" if disk else f"all {len(results)} checks passed"
+        return "\n".join(head + [tail]) + "\n"
+    out = head + [f"{sum(len(v) for v in groups.values())} of {len(results)} checks failed, {len(groups)} distinct "
+                  "first errors", ""]
     for key, rs in sorted(groups.items(), key=lambda kv: (-len(kv[1]), kv[0])):
         out.append(f"## {len(rs)} x {key}")
         for r in rs:
@@ -311,7 +336,7 @@ def _cmd_result(a) -> int:
 def _cmd_report(a) -> int:
     results = read_results(Path(a.results_dir))
     sys.stdout.write(report(results))
-    return 1 if any(failed(r) for r in results) else 0
+    return 1 if any(r["rc"] != 0 for r in results) else 0   # a disk row is not green either
 
 
 def main(argv: list[str] | None = None) -> int:

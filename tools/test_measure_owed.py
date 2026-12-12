@@ -504,12 +504,16 @@ class CommittedOwed(unittest.TestCase):
         # retired_lanes with the reason, never left in "lane"
         import bench_board_neural as NEURAL
         host = {l for l, d in NEURAL.DEVICE_OF.items() if d == "cpu"}
-        self.assertIn("mlp-infer", host)
+        self.assertIn("transformer-infer", host)
+        # host lanes the owed record retired whose rows have since left the board with their classes: mlp-infer
+        # (SMALL_MLP_TRAINER, e8d019abd5) and samba-infer (Samba, bfa2349717); the record stays history
+        gone = {"mlp-infer", "samba-infer"}
+        self.assertFalse(gone & set(NEURAL.LANES))
         doc = json.load(open(os.path.join(PC.OUT_DIR, "owed-pre0867.json")))
         for r in doc["rows"]:
             self.assertFalse(host & set(MO.as_list(r.get("lane") or [])), r["id"])
             for l, why in (r.get("retired_lanes") or {}).items():
-                self.assertIn(l, host, r["id"])
+                self.assertIn(l, host | gone, r["id"])
                 self.assertIn("never timed", why, r["id"])
 
     def test_owed_file_shape(self):

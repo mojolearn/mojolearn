@@ -13,6 +13,9 @@ def host(monkeypatch):
         def forward(self, x):calls.append(('forward', x.copy()));return x.copy()
     names = ['TransformerBlock','Mamba1Block','Mamba2Block','Mamba3Block']
     mod = types.SimpleNamespace(**{name: type(name, (Reference,), {}) for name in names})
+    # the bound reads the loaded library's mode policy (mode_policy_bounds.wheel_policy_mask: column(), then
+    # mode_policy_mask() on a fast column); an identical column relaxes no row
+    mod.column = lambda: {'numeric_mode': 'identical'}
     monkeypatch.setattr(n, '_ours_module', lambda: mod)
     return calls
 

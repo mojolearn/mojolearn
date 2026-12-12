@@ -510,8 +510,11 @@ def test_pipeline_cases() raises:
         pb_free(probe)
     var failed = List[UInt8](length=cases, fill=UInt8(0))
     var failed_at = Int(failed.unsafe_ptr())
+    # wave34 (job 0101 "verdict 2" with no words): each case's raised words, so a raise is reported, never hidden
+    var raised = List[String](length=cases, fill=String(""))
+    var raised_at = Int(raised.unsafe_ptr())
 
-    def one_case(c: Int) {imm failed_at}:
+    def one_case(c: Int) {imm failed_at, imm raised_at}:
         var verdict = UInt8(0)
         try:
             var ok = False
@@ -535,29 +538,31 @@ def test_pipeline_cases() raises:
                 ok = _case_host_step()
             if not ok:
                 verdict = UInt8(1)
-        except:
+        except error:
             verdict = UInt8(2)
+            MutPointer[String, MutUntrackedOrigin](unsafe_from_address=raised_at)[c] = String(error)
         MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=failed_at)[c] = verdict
 
     host_parallelize(one_case, cases)
-    require(failed[0] == UInt8(0), "Pipeline(StandardScaler, LogisticRegression).predict_proba equals the steps by hand "
-            + "(verdict " + String(Int(failed[0])) + ")")
-    require(failed[1] == UInt8(0), "a passthrough step is skipped: predict equals the steps by hand (verdict "
-            + String(Int(failed[1])) + ")")
-    require(failed[2] == UInt8(0), "a passthrough final: transform is the last fitted step's own (verdict "
-            + String(Int(failed[2])) + ")")
-    require(failed[3] == UInt8(0), "GridSearchCV over a Pipeline with a step__param grid equals the steps by hand "
-            + "(verdict " + String(Int(failed[3])) + ")")
-    require(failed[4] == UInt8(0), "a step named after a constructor argument is refused in scikit-learn's words "
-            + "(verdict " + String(Int(failed[4])) + ")")
-    require(failed[5] == UInt8(0), "FeatureUnion(StandardScaler, MinMaxScaler).transform equals each one's own "
-            + "transform side by side (verdict " + String(Int(failed[5])) + ")")
-    require(failed[6] == UInt8(0), "TransformedTargetRegressor(LinearRegression, StandardScaler).predict equals the "
-            + "steps by hand (verdict " + String(Int(failed[6])) + ")")
-    require(failed[7] == UInt8(0), "the device hand-off chain equals the steps by hand, names no host step and "
-            + "equals the host column (verdict " + String(Int(failed[7])) + ")")
-    require(failed[8] == UInt8(0), "a step with no device form is named a host step on a GPU column only (verdict "
-            + String(Int(failed[8])) + ")")
+    var what: List[String] = [
+        "Pipeline(StandardScaler, LogisticRegression).predict_proba equals the steps by hand",
+        "a passthrough step is skipped: predict equals the steps by hand",
+        "a passthrough final: transform is the last fitted step's own",
+        "GridSearchCV over a Pipeline with a step__param grid equals the steps by hand",
+        "a step named after a constructor argument is refused in scikit-learn's words",
+        "FeatureUnion(StandardScaler, MinMaxScaler).transform equals each one's own transform side by side",
+        "TransformedTargetRegressor(LinearRegression, StandardScaler).predict equals the steps by hand",
+        "the device hand-off chain equals the steps by hand, names no host step and equals the host column",
+        "a step with no device form is named a host step on a GPU column only",
+    ]
+    var report = String("")
+    for c in range(cases):  # small-loop(the cases' verdicts: every failing case named)
+        if failed[c] != UInt8(0):
+            report += "\n      case " + String(c) + ": " + what[c] + " (verdict " + String(Int(failed[c])) + ")"
+            if raised[c].byte_length() > 0:
+                report += ": raised " + raised[c]
+    require(report.byte_length() == 0, "w25 pipeline cases failed:" + report)
+    _ = len(raised)
     var moved = resident_upload_copies(RUC_HANDOFF) - crossings
     require(moved == 0, "no block crossed the bus between two device steps (" + String(moved)
             + " host crossings of the hand-off helper)")

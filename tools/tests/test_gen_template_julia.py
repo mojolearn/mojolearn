@@ -53,7 +53,8 @@ def manifest(estimators, functions=None, **kw):
          # (every word src/runtime.jl reads by name: render's runtime_names_check fails a manifest without one)
          "value_kinds": {"None": 0, "int": 1, "float": 2, "array": 6, "integers": 11, "texts": 12, "bool": 3,
                          "str": 4, "tuple": 5, "list": 5, "dict": 7, "estimator": 8, "estimator_list": 9},
-         "value_flags": {"lent": 256, "strided": 64}, "inputs": {"y": 1, "sparse": 4096},
+         # (_INPUT.X: the runtime's keyword-only X, b167bce6fc; capi MOJOLEARN_INPUT_X 1, MOJOLEARN_INPUT_Y 2)
+         "value_flags": {"lent": 256, "strided": 64}, "inputs": {"X": 1, "y": 2, "sparse": 4096},
          "outputs": {"rows": 0, "result": 3, "scalar": 2}, "roles": {"values": 0},
          "estimator_list_words": {"drop": -1, "passthrough": -2}, "classes_labels": -1,
          "estimators": estimators, "functions": functions or [], "constants": []}
