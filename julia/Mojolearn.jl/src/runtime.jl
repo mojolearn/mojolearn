@@ -2064,7 +2064,11 @@ function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs, r::_Rich = s.
     if ragged !== nothing
         # (the items go in the array block below)
     elseif r.x_dtype === :U8 && X !== nothing
-        bytes = X isa AbstractVector{UInt8} ? Vector{UInt8}(X) : Vector{UInt8}(codeunits(String(X)))
+        # (wave 5, julia.log p3lm1 encode 'String(::Matrix{UInt8})': a byte text held as a one-row or one-column UInt8
+        # matrix, the C form (1, n), is its bytes in order; any other matrix is no text and String refuses it)
+        bytes = X isa AbstractVector{UInt8} ? Vector{UInt8}(X) :
+                X isa AbstractMatrix{UInt8} && min(size(X)...) <= 1 ? Vector{UInt8}(vec(X)) :
+                Vector{UInt8}(codeunits(String(X)))
         xa = _Arr(bytes, Int64(1), Int64(length(bytes)), _DTYPE_U8, true)
     elseif r.x_dtype === :I64 && X !== nothing
         # (lane thin9-g2, core10 item 4: ids as the caller holds them, a dense Vector of Int64 / Int32 / Float64 /

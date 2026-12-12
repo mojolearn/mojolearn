@@ -179,6 +179,11 @@ function mc_field(x)
         ids = Int64[e.id for e in mc_flat(x)]
         return McField("I64", collect(size(x)), Float64.(ids), nothing, x, UInt64[reinterpret(UInt64, i) for i in ids], 8)
     end
+    # (wave 5, julia.log 16 member failures 'element 0 is outside its 0' / 'dtype Vector{Any}': a "list" container
+    # attribute, fit_loop_ / Cs_ / classes_ of the core's list form, is read by the one nested reader as a tuple or a
+    # Vector{Any} of numbers; its numbers are the elements, in the eltype they share, as the C runner reads the list)
+    x isa Tuple && all(e -> e isa Number, x) && (x = collect(x))
+    x isa AbstractArray && !isempty(x) && !isconcretetype(eltype(x)) && all(e -> e isa Number, x) && (x = identity.(x))
     if x isa Number
         return McField(get(MC_DTYPE_WORDS, typeof(x), string(typeof(x))), Int[], rowmajor(x), nothing, x,
                        mc_stored_words([x]), mc_size_of(typeof(x)))

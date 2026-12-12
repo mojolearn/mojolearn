@@ -176,6 +176,26 @@ def _convert[S: DType, D: DType, TRUTH: Bool = False](src: Int, src_stride: Int,
     _ = len(verdicts)  # written through `bad` above
 
 
+@always_inline
+def _member_code[S: DType]() -> Int:
+    """The MEMBER_ dtype word of a narrow source dtype S that `_to` reaches only through its last branch (-1 for any
+    other: no dst word matches it)."""
+    comptime if S == DType.int8:
+        return MEMBER_I8
+    elif S == DType.uint32:
+        return MEMBER_U32
+    elif S == DType.int16:
+        return MEMBER_I16
+    elif S == DType.uint16:
+        return MEMBER_U16
+    elif S == DType.uint64:
+        return MEMBER_U64
+    elif S == DType.float16:
+        return MEMBER_F16
+    else:
+        return -1
+
+
 def _to[S: DType](src: Int, src_stride: Int, dst: Int, dst_dtype: Int, rows: Int, cols: Int,
                   column_major: Bool) raises:
     if dst_dtype == MEMBER_F64:
@@ -215,8 +235,15 @@ def _to[S: DType](src: Int, src_stride: Int, dst: Int, dst_dtype: Int, rows: Int
                 raise Error("TypeError: mojolearn core: an output is written as float32, float64, int32, int64, bool, "
                     + "uint8 or R's logical, not dtype " + String(dst_dtype))
         else:
-            raise Error("TypeError: mojolearn core: an output is written as float32, float64, int32 or int64, not "
-                + "dtype " + String(dst_dtype))
+            if dst_dtype == _member_code[S]():
+                # lane w5-jrm (2026-12-12; julia.log linalg.quantize_int8 "not dtype 10"): a narrow source (int8
+                # codes, uint32 counts, int16 / uint16 / uint64 / float16 words) into a dst of its OWN dtype, the words
+                # as they are in the caller's layout (a Julia Matrix asks column-major: every such output was refused).
+                # Same row tasks, one compare more only for a dst that was refused before
+                _convert[S, S](src, src_stride, dst, rows, cols, column_major)
+            else:
+                raise Error("TypeError: mojolearn core: an output is written as float32, float64, int32 or int64, "
+                    + "not dtype " + String(dst_dtype))
 
 
 def _to_label[S: DType](src: Int, src_stride: Int, dst: Int, dst_dtype: Int, rows: Int, cols: Int,

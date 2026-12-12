@@ -583,15 +583,16 @@ function estimator_coverage(C)
 % THE REPLAY CANNOT PASS BY DOING NOTHING (audit-matlab): it has cases, and every class the generator wrote (C.offered)
 % has its cases or a stated reason (C.skipped); a stale generated file without the list fails here too
 check(isfield(C, 'offered'), 'conformance_generated.m has no list of the generated classes: regenerate it');
-check(~isempty(C.cases), 'the replay has no estimator case');
-covered = [cellfun(@(c) c.estimator, C.cases, 'UniformOutput', false), reshape(C.skipped(:, 1), 1, [])];
-missing = setdiff(C.offered, covered);
-check(isempty(missing), '%d generated classes have no case and no reason: %s', numel(missing), strjoin(missing, ', '));
-% (wave 2) a generated classdef that does not load (C.unloadable, Octave's lookup) fails here with its own words
+% (wave 2) a generated classdef Octave's parser refuses (C.unloadable) fails here with its own words; first, so a
+% later check's failure never hides it (wave 5: the empty-replay check below threw before it was reached)
 if isfield(C, 'unloadable') && ~isempty(C.unloadable)
     lines = strcat(C.unloadable(:, 1), {': '}, C.unloadable(:, 2));
     check(false, '%d generated classes do not load as classes: %s', size(C.unloadable, 1), strjoin(lines.', ' | '));
 end
+check(~isempty(C.cases), 'the replay has no estimator case');
+covered = [cellfun(@(c) c.estimator, C.cases, 'UniformOutput', false), reshape(C.skipped(:, 1), 1, [])];
+missing = setdiff(C.offered, covered);
+check(isempty(missing), '%d generated classes have no case and no reason: %s', numel(missing), strjoin(missing, ', '));
 % (each case makes its model through mojolearn.<Estimator> itself, make_case: a class missing from the path fails there)
 end
 
@@ -818,7 +819,21 @@ for i = 1:numel(F.functions)
         T = run_one(T, [f.path ': an unknown keyword'], ...
                     @() expect_error(@() fcall(f, base.arrays, base.values, {'bogus', true}), f.unknown_keyword));
         if isstruct(f.refusal)
-            T = run_one(T, [f.path ': its stated refusal'], @() stated_refusal_case(f, base));
+            % (wave 5, cpc1-0084: 15 functions, mc_barrier, cheby1, verify_compare ...: with no succeeding case the call
+            % holds the refused value alone, and a function that requires other values is refused for them first,
+            % "cheby1() missing 3 required positional arguments", the core's order, as Python's; so is a call of
+            % another column's kernel. That stated refusal cannot be reached here and is SKIPPED with the core's words,
+            % as the R, C++, Rust, Go and Lean runners LEAVE it; any other answer is compared)
+            why = '';
+            if isempty(good)
+                why = unreachable_refusal(f, base);
+            end
+            if isempty(why)
+                T = run_one(T, [f.path ': its stated refusal'], @() stated_refusal_case(f, base));
+            else
+                T.skipped = T.skipped + 1;
+                fprintf('SKIP %s: its stated refusal needs values no succeeding case gives (%s)\n', f.path, why);
+            end
         end
         if ~isempty(good)
             T = run_one(T, [f.path ': its public file'], @() public_file_case(f, base));
@@ -857,7 +872,8 @@ args = [reshape(arrays.', 1, []), reshape(values.', 1, []), extra];
 [names, outs] = mojolearn.Model.call_function_all(f.path, f.spec, args{:});
 end
 
-function stated_refusal_case(f, base)
+function values = refused_values(f, base)
+% the base call's values with the stated refusal's value in its parameter's place
 values = base.values;
 j = find(strcmp(values(:, 1), f.refusal.param), 1);
 if isempty(j)
@@ -865,13 +881,52 @@ if isempty(j)
 else
     values{j, 2} = f.refusal.value;
 end
-expect_error(@() fcall(f, base.arrays, values, {}), f.refusal.text);
+end
+
+function why = unreachable_refusal(f, base)
+% the core's words when the stated refusal cannot be reached without a succeeding case (module note above); '' else
+why = '';
+try
+    fcall(f, base.arrays, refused_values(f, base), {});
+catch err
+    got = err.message;
+    if isempty(strfind(got, f.refusal.text)) && ...
+       ((~isempty(strfind(got, '() missing ')) && ~isempty(strfind(got, ' required '))) || ...
+        ~isempty(strfind(got, 'has no kernel on this library''s column')))
+        why = got;
+    end
+end
+end
+
+function stated_refusal_case(f, base)
+expect_error(@() fcall(f, base.arrays, refused_values(f, base), {}), f.refusal.text);
 end
 
 function public_file_case(f, base)
 % the generated function file itself (mojolearn.<module>.<name>), its arguments by name
 args = [reshape(base.arrays.', 1, []), reshape(base.values.', 1, [])];
-feval(f.matlab_name, args{:});
+% (wave 5, cpc1-0084 digest: "digest() takes its parameters as name-value pairs") a generated file that declares
+% leading arguments by position, digest(value, varargin), is given them by position, in its declared order, read from
+% its own first line; every other argument by name
+where = which(f.matlab_name);
+lead = {};
+if ~isempty(where)
+    tok = regexp(fileread(where), 'function\s+[^=\n]*=\s*\w+\(([^)]*)\)', 'tokens', 'once');
+    if ~isempty(tok)
+        lead = strtrim(strsplit(tok{1}, ','));
+        lead = lead(~strcmp(lead, 'varargin') & ~cellfun(@isempty, lead));
+    end
+end
+pos = {};
+for q = 1:numel(lead)
+    j = find(strcmp(args(1:2:end), lead{q}), 1);
+    if isempty(j)
+        break;
+    end
+    pos{end + 1} = args{2 * j}; %#ok<AGROW>
+    args(2 * j - 1:2 * j) = [];
+end
+feval(f.matlab_name, pos{:}, args{:});
 end
 
 function function_case(f, k)
@@ -915,7 +970,9 @@ for e = 1:numel(k.expect)
         check(same_shape(o, x.shape), '%s is %s, not of shape %s', x.name, mat2str(size(o)), mat2str(x.shape));
     end
     got = row_major(o, x.dtype, numel(x.values));
-    check(numel(got) == numel(x.values), '%s has %d values, not %d', x.name, numel(got), numel(x.values));
+    % (wave 5: the answer's class and size named, trim_propensity's band 'has 0 values' said neither)
+    check(numel(got) == numel(x.values), '%s has %d values, not %d (a %s of size %s)', x.name, numel(got), ...
+          numel(x.values), class(o), mat2str(size(o)));
     check(close_to(got, x.values, x.tolerance), '%s differs from its expectation (tolerance %g)', x.name, x.tolerance);
 end
 if f.twice
@@ -1314,6 +1371,17 @@ if isa(v, 'mojolearn.Tensor')
     v = reshape(int64(arrayfun(@(t) t.Id, v)), [], 1);
 elseif iscell(v) && ~isempty(v) && all(cellfun(@(e) isa(e, 'mojolearn.Tensor'), v(:)))
     v = reshape(int64(cellfun(@(t) t.Id, v)), [], 1);
+elseif iscell(v) && ~isempty(v) && all(cellfun(@(e) (isnumeric(e) || islogical(e)) && isscalar(e) && ...
+                                                ~issparse(e), v(:)))
+    % (wave 5, matlab.log ~14 member failures 'element 0 is outside its 0' / 'dtype cell, expected F64': a "list"
+    % container attribute, fit_loop_ / Cs_ / classes_ of the core's list form, is a cell of numbers; its numbers are
+    % the elements, in the class they share (double when they differ), as the C runner reads the list)
+    cls = unique(cellfun(@class, v(:), 'UniformOutput', false));
+    if numel(cls) == 1
+        v = reshape(cellfun(@(e) e, v(:)), [], 1);
+    else
+        v = reshape(cellfun(@double, v(:)), [], 1);
+    end
 end
 f.shape = size(v);
 if isnumeric(v) && isempty(v) && isequal(size(v), [0 0]) && isa(v, 'double')
@@ -3225,16 +3293,18 @@ for k = 1:numel(files)
         continue;
     end
     % (wave 2, box job cpc1-0080: every one of the 225 estimator records was SKIPPED "not offered" under GNU Octave,
-    % whose exist(name, 'class') accepts the option and does not implement it: 0 for every class.) Under Octave the
-    % class is loaded by meta.class.fromName; a generated file that does not load as a class is a FAILURE named with
-    % Octave's words (estimator_coverage), never a skip (GaussianProcessRegressor: "class not found")
-    try
-        mc = meta.class.fromName(['mojolearn.' n]);
-        if ~isempty(mc)
-            offered{end + 1} = n; %#ok<AGROW>
-        end
-    catch err
-        if strncmp(fileread(fullfile(pkg, files(k).name)), 'classdef', 8)
+    % whose exist(name, 'class') accepts the option and does not implement it: 0 for every class. Wave 5, box job
+    % cpc1-0084: meta.class.fromName answered nothing for every class too, the same 225 skips.) Under Octave every
+    % generated classdef file IS offered: its cases make it through mojolearn.<Estimator> and fail there in Octave's
+    % words when it does not load. Its parse error, if any, is read once by Octave's own parser (__parse_file__) and
+    % is a FAILURE named with Octave's words (estimator_coverage; GaussianProcessRegressor's 14 member cases were
+    % "class not found" with no reason given)
+    file = fullfile(pkg, files(k).name);
+    if strncmp(fileread(file), 'classdef', 8)
+        offered{end + 1} = n; %#ok<AGROW>
+        try
+            feval('__parse_file__', file);  % (by name: MATLAB's parser takes no identifier with a leading _)
+        catch err
             unloadable(end + 1, :) = {n, err.message}; %#ok<AGROW>
         end
     end
@@ -3518,8 +3588,10 @@ for i = 1:numel(R.X)  % driver-loop: over the function records (once per session
             name = g(e, 'name', '');
             values = nums(g(e, 'values', {}));
             % an output the manifest marks positions is expected 1-based (Model.m sends "__index_base__" 1); the
-            % core's "no position" is -1 in every base (decided item 4), not shifted
-            if any(strcmp(entry.positions, name))
+            % core's "no position" is -1 in every base (decided item 4), not shifted. (wave 5: a nested item of a position
+            % output, train.0 / members.1, is positions too: its output is the part before the first dot; default_folds
+            % and butina_clustering expected them 0-based)
+            if any(strcmp(entry.positions, strtok(name, '.')))
                 values(values >= 0) = values(values >= 0) + 1;
             end
             text = g(e, 'text', []);

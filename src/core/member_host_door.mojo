@@ -109,6 +109,7 @@ Serial by nature: one member operation per call; the member's RUN, the admission
 from core.member_abi import MEMBER_SEEDS_LENT
 from core.member_abi import MEMBER_CW_GIVEN  # parity-main G19: an XLinear classifier's dict class_weight table
 from core.member_abi import MEMBER_U32  # lane wiring-core (G09 W2): a data output stated uint32
+from core.member_abi import MEMBER_U16  # lane w5-jrm: a column-major 2-byte matrix reordered as its words
 from core.member_abi import MEMBER_NONE  # lane runtime-decisions: an output's "none_negative" field
 from core.member_families import MEMBER_FAMILY_XLINEAR
 from core.member_class_weight import member_cw_given_family, member_cw_given_wide  # lane core-owed-d: dicts lent
@@ -375,9 +376,26 @@ def member_host_cast(view: MemberMatrix, ints: Bool, mut held: List[Float32],
         kind = CAST_KIND_SIGNED
     var same = view  # every other field (stride, offset, home, steps) kept
     if item == 0:
-        if column_major:
-            raise Error("ValueError: mojolearn core: a column-major matrix of dtype " + String(dtype)
-                + " is not cast by the core (float32, float64, int32 and int64 are)")
+        if column_major and view.given():
+            # lane w5-jrm (2026-12-12; julia.log py110 / py111 Tanimoto fingerprints, fn42 complex pairs: "a
+            # column-major matrix of dtype 4 / 16 / 11 is not cast"): a column-major matrix of a dtype passed through
+            # (uint8 / bool fingerprint bytes, complex64 pairs, ...) is reordered ONCE into row-major in its own dtype,
+            # its words copied as an unsigned integer of the same width (core/member_convert.mojo, row tasks; a
+            # same-width copy changes no bit), then passed through as before. Only a call that was refused pays it
+            var bytes = member_dtype_bytes(dtype)
+            var word = MEMBER_U8 if bytes == 1 else MEMBER_U16 if bytes == 2 else MEMBER_I32 if bytes == 4 else (
+                MEMBER_I64 if bytes == 8 else -1)
+            if word < 0:
+                raise Error("ValueError: mojolearn core: a column-major matrix of dtype " + String(dtype)
+                    + " is not reordered by the core (elements of 1, 2, 4 or 8 bytes are)")
+            held = List[Float32](unsafe_uninit_length=(view.rows * view.cols * bytes + 3) // 4)
+            # (a column-major rows x cols block is a row-major cols x rows one: written column-major, it is the
+            # caller's matrix row-major, as `member_host_as_given` reorders it)
+            member_convert(view.data + view.offset * view.stride * bytes, word, view.rows, Int(held.unsafe_ptr()),
+                           word, view.cols, view.rows, True)
+            var dense = MemberMatrix(Int(held.unsafe_ptr()), view.rows, view.cols, dtype)
+            dense.steps = view.steps
+            return dense
         same.dtype = dtype  # passed through: the member takes it or refuses it in its own words
         return same
     if (dtype == MEMBER_F32 and not column_major) or not view.given() or view.cols <= 0:
