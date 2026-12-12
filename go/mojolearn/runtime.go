@@ -6097,6 +6097,20 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 		}
 		out[k].Array = a
 	}
+	if keptRead && len(f.byKey) == 0 { // (a by-key output holds those fields already)
+		// every public RESULT field by its own name, as the C runner reads any field (the Mojo adapter's every_field):
+		// a field no output of the function names (lowbit.pack's w and b of its nested weights, deeponet_backward's
+		// branch_weights_0) is one more Output of its name; nothing more is read (the RESULT's one read, above)
+		named := make(map[string]bool, nOut)
+		for _, n := range f.names { // small-loop(the function's outputs, a handful)
+			named[n] = true
+		}
+		for _, x := range kept { // small-loop(the RESULT's fields, a handful)
+			if !named[x.Name] && x.Name != "" && x.Name[0] != '@' {
+				out = append(out, x)
+			}
+		}
+	}
 	// (lane adapters-thin: a list or per-item output is one nested Output of its name, read above; deleted: the
 	// "<name>_<i>" fields appended after the outputs)
 	if len(f.forms) > 0 {
