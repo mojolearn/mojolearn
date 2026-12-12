@@ -658,8 +658,8 @@
         {"name": "window", "type": "number", "default": 0, "pack": {"word": 6}, "kind_texts": ["", "TypeError: Transformer window requires an ordinary scalar; Python conversion hooks are unsupported", "TypeError: Transformer window requires an ordinary scalar; Python conversion hooks are unsupported", "TypeError: Transformer window requires an ordinary scalar; Python conversion hooks are unsupported", "TypeError: Transformer window requires an ordinary scalar; Python conversion hooks are unsupported", "TypeError: Transformer window requires an ordinary scalar; Python conversion hooks are unsupported", "TypeError: Transformer window requires an ordinary scalar; Python conversion hooks are unsupported", "TypeError: Transformer window requires an ordinary scalar; Python conversion hooks are unsupported"], "stage": "construct", "value": "int", "doc": "Sliding-window size; 0 is full causal attention."}
       ],
       "methods": [
-        {"name": "keys", "op": "TRANSFORM", "query": 1, "inputs": [], "outputs": [{"name": "keys", "kind": "data", "dtype": "F32", "block": "FAMILY+16", "doc": "(B, n_kv_heads, held, head_dim): the used cache, a window's ring in ascending position order."}]},
-        {"name": "values", "op": "TRANSFORM", "query": 2, "inputs": [], "outputs": [{"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY+17", "doc": "As keys(), for the value cache."}]}
+        {"name": "keys", "op": "TRANSFORM", "query": 1, "inputs": [], "outputs": [{"name": "keys", "kind": "data", "dtype": "F32", "block": "FAMILY+16", "shape_block": "FAMILY+18", "doc": "(B, n_kv_heads, held, head_dim): the used cache, a window's ring in ascending position order."}]},
+        {"name": "values", "op": "TRANSFORM", "query": 2, "inputs": [], "outputs": [{"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY+17", "shape_block": "FAMILY+18", "doc": "As keys(), for the value cache."}]}
       ],
       "attributes": [
         {"name": "k_cache", "shape": "[n]", "dtype": "F32", "block": "FAMILY", "shape_block": "FAMILY+96", "doc": "The key cache."},

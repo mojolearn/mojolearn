@@ -374,7 +374,7 @@ def _checkpoint_block(fields: List[ResultArray]) -> Block:
 
 
 def check_checkpoint_policy() raises:
-    """58: a sampled stream's checkpoint names the fp32 policy and resumes to the uninterrupted ids."""
+    """58: a sampled stream's checkpoint (v1: the default policy) resumes to the uninterrupted ids."""
     var directory = scratch_dir(String("lm-policy"))
     var held = List[Int]()
     var m = 0
@@ -393,8 +393,13 @@ def check_checkpoint_policy() raises:
         held.append(part)
         var prefix = _read(part, 2)
         var ck = call0(part, String("state_dict"), Kw())
-        require(text_field(ck, String("sampling_policy")) == "mojolearn.sampling.fp32-compensated.v1",
-                "the checkpoint's sampling_policy is not mojolearn.sampling.fp32-compensated.v1")
+        # A new stream runs the default sampling policy (word 0: transformer/causal_lm_core.mojo causal_stream_new,
+        # CausalCoreStream.sampling_policy; the old door did the same, 216b2387dc bindings/causal_lm_public_door.mojo
+        # :2951), so its checkpoint is v1 with no sampling_policy key; only a resumed v2 checkpoint carries the FP32
+        # policy. The old test's v2 assertion dates from an earlier route and was stale before the move.
+        require(text_field(ck, String("schema")) == "mojolearn.generation.v1",
+                "a new sampled stream's checkpoint schema is not mojolearn.generation.v1")
+        require(field_at(ck, String("sampling_policy")) < 0, "a v1 checkpoint carries a sampling_policy key")
         var block = _checkpoint_block(ck)
         var resumed = state_of(method_call(m, String("resume_generation"), MemberMatrix(), MemberMatrix(), Kw(), block,
                                            True))
@@ -440,8 +445,10 @@ def check_fingerprint() raises:
     var plain = _byte_tokenizer()
     var nfc = 0
     try:
-        require(attr_text(plain, String("fingerprint_")) == _fingerprint_reference(String("None")),
-                "fingerprint_ is not SHA-256 of the rank stream and gpt2/None/16.0.0/()/()")
+        var plain_fp = attr_text(plain, String("fingerprint_"))
+        require(plain_fp == _fingerprint_reference(String("None")),
+                "fingerprint_ is not SHA-256 of the rank stream and gpt2/None/16.0.0/()/(): got " + plain_fp
+                + ", want " + _fingerprint_reference(String("None")))
         var ids = call0(plain, String("encode"), kw_text("text", "hello"))
         var at = field_at(ids, String("ids"))
         require(at >= 0, "encode answered no ids")

@@ -149,17 +149,24 @@ def check_mamba2_step() raises:
         var token = _tokens(2, 1, _DM, Float32(0.0))
         var out = _step(h, token, 2, 1, _DM, st)
         require(len(out) > 0 and len(f64s(out[0])) == 2 * _DM, "step of (2, 1, 32) is not (2, 1, 32)")
-        var x64 = List[Float64](length=2 * _DM, fill=0.25)
-        var kw = Kw()
-        put_handle(kw, "state", st)
-        var b64 = Block()
-        var said = String("")
+        # A float64 x is cast to float32 ONCE by the core's X admission (core/member_host_door.mojo
+        # `member_host_cast`, the product's rule for every float32 surface; the old door refused it): a float64 step on
+        # a fresh state answers the float32 step of the same values on another fresh state, word for word.
+        var st64 = call_state(h, String("allocate_state"), kw_int("batch_size", 2))
+        var st32 = call_state(h, String("allocate_state"), kw_int("batch_size", 2))
         try:
-            _ = pc_call_raw(h, String("step"), Int(x64.unsafe_ptr()), MEMBER_F64, 2, _DM, 1, 0, 0, 0, kw, b64)
-        except error:
-            said = String(error)
-        _ = len(x64)
-        refused_with(said, "x has dtype float64; float32 only", "a float64 step")
+            var x64 = List[Float64](length=2 * _DM, fill=0.25)
+            var kw = Kw()
+            put_handle(kw, "state", st64)
+            var b64 = Block()
+            var out64 = pc_call_raw(h, String("step"), Int(x64.unsafe_ptr()), MEMBER_F64, 2, _DM, 1, 0, 0, 0, kw, b64)
+            _ = len(x64)
+            var out32 = _step(h, List[Float32](length=2 * _DM, fill=Float32(0.25)), 2, 1, _DM, st32)
+            require(len(out64) > 0 and len(out32) > 0 and same64(f64s(out64[0]), f64s(out32[0])),
+                    "a float64 step is not the float32 step of the same values")
+        finally:
+            pb_free(st64)
+            pb_free(st32)
         refused_with(_step_refusal(h, _tokens(2, 2, _DM, Float32(0.0)), 2, 2, _DM, st),
                      "a decode step takes exactly one token per row, got L = 2", "a step of two tokens")
         refused_with(_step_refusal(h, _tokens(2, 1, _DM + 1, Float32(0.0)), 2, 1, _DM + 1, st),
@@ -186,24 +193,27 @@ def check_dropout_backward() raises:
         var d = pc_call(g, String("dropout"), x, 2, 3, 1, kw_float("p", 0.3), block)
         var names: List[String] = ["seed", "stream", "p", "scale", "offset"]
         var values = List[Float64]()
+        # dropout answers the PAIR (y, key): fields "0" and "1.<name>" (core/member_result.mojo
+        # `member_result_pair_dict`, the schema's answer_pair)
+        require(field_at(d, String("0")) >= 0, "dropout answered no values field 0")
         for i in range(5):  # small-loop(the key's five fields)
-            var at = field_at(d, names[i])
+            var at = field_at(d, "1." + names[i])
             require(at >= 0, "dropout answered no key field " + names[i])
             values.append(f64s(d[at])[0])
         var full = _key(names, values, -1, -1)
         var b1 = Block()
         var back = pc_call(g, String("dropout_backward"), x, 2, 3, 1, full, b1)
         require(len(back) > 0 and len(f64s(back[0])) == 6, "dropout_backward is not (2, 3)")
+        # a float64 dy is cast to float32 ONCE by the core's X admission (core/member_host_door.mojo
+        # `member_host_cast`; the old door refused it): the float32 answer of the same values, word for word
         var x64 = List[Float64](length=6, fill=1.0)
         var b2 = Block()
-        var said = String("")
-        try:
-            _ = pc_call_raw(g, String("dropout_backward"), Int(x64.unsafe_ptr()), MEMBER_F64, 2, 3, 1, 0, 0, 0,
-                            _key(names, values, -1, -1), b2)
-        except error:
-            said = String(error)
+        var back64 = pc_call_raw(g, String("dropout_backward"), Int(x64.unsafe_ptr()), MEMBER_F64, 2, 3, 1, 0, 0, 0,
+                                 _key(names, values, -1, -1), b2)
         _ = len(x64)
-        refused_with(said, "Generator input has dtype float64; float32 only", "a float64 dy")
+        require(len(back64) > 0 and same64(f64s(back64[0]), f64s(back[0])),
+                "dropout_backward of a float64 dy is not the float32 answer of the same values")
+        var said = String("")
         var b3 = Block()
         var nan_x = List[Float32](length=6, fill=nan[DType.float32]())
         said = String("")

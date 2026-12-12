@@ -1264,6 +1264,10 @@ def _kind_phase(e: SchemaEstimator, j: Int, value_in: SchemaValue, finals: List[
             return _Read(False, False, value^)
     if ((value.kind == SCHEMA_VALUE_ESTIMATOR or value.kind == SCHEMA_VALUE_ESTIMATOR_LIST)
             and not _takes_estimators(p) and p.reads != SCHEMA_PARAM_GRID
+            # a refuse_unless_default param takes ANY kind and refuses a non-default one in its own words (the
+            # generator's "generic" readings; SGD(param_groups=[...]) answers "pass the parameter groups as `params`",
+            # the old door's, not this kind refusal). Read only for an estimator value
+            and p.reads != SCHEMA_REFUSE_UNLESS_DEFAULT
             # nn2b2 W3 (lane integ2): an "ignored" param whose ESTIMATOR_LIST kind text is "" takes a list of states
             # as it is (Sequential.compile's param_groups: ParamGroup handles the member reads from the finals)
             # lane rt-seq: the same for ONE state (an ESTIMATOR) given to an "ignored" param whose ESTIMATOR kind text is

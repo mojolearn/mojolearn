@@ -44972,6 +44972,8 @@ def _estimator_214() -> SchemaEstimator:
     m0.out_dtypes.append(0)
     m0.out_ranks.append(1)
     m0.out_blocks.append(80)
+    m0.shape_output = 0
+    m0.shape_block = 82
     m0.out_roles.append(0)
     m0.size_rule = -1
     e.methods.append(m0^)
@@ -44981,6 +44983,8 @@ def _estimator_214() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(1)
     m1.out_blocks.append(81)
+    m1.shape_output = 0
+    m1.shape_block = 82
     m1.out_roles.append(0)
     m1.size_rule = -1
     e.methods.append(m1^)
@@ -50270,6 +50274,7 @@ def _estimator_233() -> SchemaEstimator:
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p0.untyped_parts = 70
     p0.required = True
+    p0.hook_default = True
     p0.hook = 7
     e.params.append(p0^)
     # out_channels
@@ -50332,6 +50337,7 @@ def _estimator_234() -> SchemaEstimator:
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p0.untyped_parts = 70
     p0.required = True
+    p0.hook_default = True
     p0.hook = 7
     e.params.append(p0^)
     # out_channels
@@ -50399,6 +50405,7 @@ def _estimator_235() -> SchemaEstimator:
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p0.untyped_parts = 70
     p0.required = True
+    p0.hook_default = True
     p0.hook = 7
     e.params.append(p0^)
     # out_channels
@@ -50465,6 +50472,7 @@ def _estimator_236() -> SchemaEstimator:
     var p0 = SchemaParam("size", SCHEMA_HOOK, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p0.untyped_parts = 70
+    p0.hook_default = True
     p0.hook = 7
     e.params.append(p0^)
     # scale_factor
@@ -50505,6 +50513,7 @@ def _estimator_237() -> SchemaEstimator:
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p0.untyped_parts = 70
     p0.required = True
+    p0.hook_default = True
     p0.hook = 7
     e.params.append(p0^)
     # num_blocks
@@ -58345,6 +58354,7 @@ def _estimator_262() -> SchemaEstimator:
     m0_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m0_p0.untyped_parts = 70
     m0_p0.required = True
+    m0_p0.hook_default = True
     m0_p0.hook = 5
     m0.params.append(m0_p0^)
     # linear.bias
@@ -58377,6 +58387,7 @@ def _estimator_262() -> SchemaEstimator:
     var m5_p0 = SchemaParam("dim", SCHEMA_HOOK, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m5_p0.default_value = SchemaValue(SCHEMA_VALUE_INT, -1.0, String(""))
     m5_p0.untyped_parts = 70
+    m5_p0.hook_default = True
     m5_p0.hook = 5
     m5.params.append(m5_p0^)
     m5.size_rule = 1
@@ -58388,6 +58399,7 @@ def _estimator_262() -> SchemaEstimator:
     var m6_p0 = SchemaParam("eps", SCHEMA_HOOK, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m6_p0.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1e-05, String(""))
     m6_p0.untyped_parts = 70
+    m6_p0.hook_default = True
     m6_p0.hook = 5
     m6.params.append(m6_p0^)
     m6.size_rule = 1
@@ -58400,6 +58412,7 @@ def _estimator_262() -> SchemaEstimator:
     m7_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m7_p0.untyped_parts = 70
     m7_p0.required = True
+    m7_p0.hook_default = True
     m7_p0.hook = 5
     m7.params.append(m7_p0^)
     m7.size_rule = 1
@@ -58411,6 +58424,7 @@ def _estimator_262() -> SchemaEstimator:
     var m8_p0 = SchemaParam("source", SCHEMA_HOOK, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m8_p0.default_value = SchemaValue(SCHEMA_VALUE_INT, -1.0, String(""))
     m8_p0.untyped_parts = 70
+    m8_p0.hook_default = True
     m8_p0.hook = 5
     m8.params.append(m8_p0^)
     m8.size_rule = 1
@@ -58423,6 +58437,7 @@ def _estimator_262() -> SchemaEstimator:
     m9_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m9_p0.untyped_parts = 70
     m9_p0.required = True
+    m9_p0.hook_default = True
     m9_p0.hook = 5
     m9.params.append(m9_p0^)
     m9.size_rule = 1
@@ -58435,6 +58450,7 @@ def _estimator_262() -> SchemaEstimator:
     m10_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m10_p0.untyped_parts = 70
     m10_p0.required = True
+    m10_p0.hook_default = True
     m10_p0.hook = 5
     m10.params.append(m10_p0^)
     m10.size_rule = 1
@@ -58451,6 +58467,7 @@ def _estimator_262() -> SchemaEstimator:
     m12_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m12_p0.untyped_parts = 70
     m12_p0.required = True
+    m12_p0.hook_default = True
     m12_p0.hook = 5
     m12.params.append(m12_p0^)
     # conv2d.kernel_size
@@ -58489,6 +58506,7 @@ def _estimator_262() -> SchemaEstimator:
     m13_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m13_p0.untyped_parts = 70
     m13_p0.required = True
+    m13_p0.hook_default = True
     m13_p0.hook = 5
     m13.params.append(m13_p0^)
     # max_pool2d.stride
@@ -58506,6 +58524,7 @@ def _estimator_262() -> SchemaEstimator:
     m14_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m14_p0.untyped_parts = 70
     m14_p0.required = True
+    m14_p0.hook_default = True
     m14_p0.hook = 5
     m14.params.append(m14_p0^)
     # avg_pool2d.stride
@@ -58523,6 +58542,7 @@ def _estimator_262() -> SchemaEstimator:
     m15_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m15_p0.untyped_parts = 70
     m15_p0.required = True
+    m15_p0.hook_default = True
     m15_p0.hook = 5
     m15.params.append(m15_p0^)
     # conv1d.kernel_size
@@ -58561,6 +58581,7 @@ def _estimator_262() -> SchemaEstimator:
     m16_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m16_p0.untyped_parts = 70
     m16_p0.required = True
+    m16_p0.hook_default = True
     m16_p0.hook = 5
     m16.params.append(m16_p0^)
     # max_pool1d.stride
@@ -58583,6 +58604,7 @@ def _estimator_262() -> SchemaEstimator:
     m17_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m17_p0.untyped_parts = 70
     m17_p0.required = True
+    m17_p0.hook_default = True
     m17_p0.hook = 5
     m17.params.append(m17_p0^)
     # avg_pool1d.stride
@@ -58604,6 +58626,7 @@ def _estimator_262() -> SchemaEstimator:
     var m18_p0 = SchemaParam("output_size", SCHEMA_HOOK, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m18_p0.default_value = SchemaValue(SCHEMA_VALUE_INT, 1.0, String(""))
     m18_p0.untyped_parts = 70
+    m18_p0.hook_default = True
     m18_p0.hook = 5
     m18.params.append(m18_p0^)
     m18.size_rule = 1
@@ -58616,6 +58639,7 @@ def _estimator_262() -> SchemaEstimator:
     m19_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m19_p0.untyped_parts = 70
     m19_p0.required = True
+    m19_p0.hook_default = True
     m19_p0.hook = 5
     m19.params.append(m19_p0^)
     # conv3d.kernel_size
@@ -58659,6 +58683,7 @@ def _estimator_262() -> SchemaEstimator:
     m20_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m20_p0.untyped_parts = 70
     m20_p0.required = True
+    m20_p0.hook_default = True
     m20_p0.hook = 5
     m20.params.append(m20_p0^)
     # max_pool3d.stride
@@ -58696,6 +58721,7 @@ def _estimator_262() -> SchemaEstimator:
     m21_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m21_p0.untyped_parts = 70
     m21_p0.required = True
+    m21_p0.hook_default = True
     m21_p0.hook = 5
     m21.params.append(m21_p0^)
     # avg_pool3d.stride
@@ -58733,6 +58759,7 @@ def _estimator_262() -> SchemaEstimator:
     m22_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m22_p0.untyped_parts = 70
     m22_p0.required = True
+    m22_p0.hook_default = True
     m22_p0.hook = 5
     m22.params.append(m22_p0^)
     m22.size_rule = 1
@@ -58745,6 +58772,7 @@ def _estimator_262() -> SchemaEstimator:
     m23_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m23_p0.untyped_parts = 70
     m23_p0.required = True
+    m23_p0.hook_default = True
     m23_p0.hook = 5
     m23.params.append(m23_p0^)
     # conv_transpose3d.kernel_size
@@ -58792,6 +58820,7 @@ def _estimator_262() -> SchemaEstimator:
     var m24_p0 = SchemaParam("size", SCHEMA_HOOK, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m24_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m24_p0.untyped_parts = 70
+    m24_p0.hook_default = True
     m24_p0.hook = 5
     m24.params.append(m24_p0^)
     # upsample3d.scale_factor
@@ -58819,6 +58848,7 @@ def _estimator_262() -> SchemaEstimator:
     m25_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m25_p0.untyped_parts = 70
     m25_p0.required = True
+    m25_p0.hook_default = True
     m25_p0.hook = 5
     m25.params.append(m25_p0^)
     # batch_norm3d.eps
@@ -58851,6 +58881,7 @@ def _estimator_262() -> SchemaEstimator:
     m26_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m26_p0.untyped_parts = 70
     m26_p0.required = True
+    m26_p0.hook_default = True
     m26_p0.hook = 5
     m26.params.append(m26_p0^)
     # instance_norm3d.eps
@@ -58882,6 +58913,7 @@ def _estimator_262() -> SchemaEstimator:
     var m27_p0 = SchemaParam("source", SCHEMA_HOOK, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m27_p0.default_value = SchemaValue(SCHEMA_VALUE_INT, -1.0, String(""))
     m27_p0.untyped_parts = 70
+    m27_p0.hook_default = True
     m27_p0.hook = 5
     m27.params.append(m27_p0^)
     m27.size_rule = 1
@@ -58894,6 +58926,7 @@ def _estimator_262() -> SchemaEstimator:
     m28_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m28_p0.untyped_parts = 70
     m28_p0.required = True
+    m28_p0.hook_default = True
     m28_p0.hook = 5
     m28.params.append(m28_p0^)
     # concat.axis
@@ -58971,6 +59004,7 @@ def _estimator_262() -> SchemaEstimator:
     var m32_p0 = SchemaParam("approximate", SCHEMA_HOOK, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m32_p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("none"))
     m32_p0.untyped_parts = 70
+    m32_p0.hook_default = True
     m32_p0.hook = 5
     m32.params.append(m32_p0^)
     m32.size_rule = 1
@@ -58990,6 +59024,7 @@ def _estimator_262() -> SchemaEstimator:
     var m35_p0 = SchemaParam("negative_slope", SCHEMA_HOOK, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m35_p0.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.01, String(""))
     m35_p0.untyped_parts = 70
+    m35_p0.hook_default = True
     m35_p0.hook = 5
     m35.params.append(m35_p0^)
     m35.size_rule = 1
@@ -59001,6 +59036,7 @@ def _estimator_262() -> SchemaEstimator:
     var m36_p0 = SchemaParam("alpha", SCHEMA_HOOK, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m36_p0.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String(""))
     m36_p0.untyped_parts = 70
+    m36_p0.hook_default = True
     m36_p0.hook = 5
     m36.params.append(m36_p0^)
     m36.size_rule = 1
@@ -59012,6 +59048,7 @@ def _estimator_262() -> SchemaEstimator:
     var m37_p0 = SchemaParam("num_parameters", SCHEMA_HOOK, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m37_p0.default_value = SchemaValue(SCHEMA_VALUE_INT, 1.0, String(""))
     m37_p0.untyped_parts = 70
+    m37_p0.hook_default = True
     m37_p0.hook = 5
     m37.params.append(m37_p0^)
     # prelu.init
@@ -59044,6 +59081,7 @@ def _estimator_262() -> SchemaEstimator:
     var m42_p0 = SchemaParam("min_val", SCHEMA_HOOK, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m42_p0.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, -1.0, String(""))
     m42_p0.untyped_parts = 70
+    m42_p0.hook_default = True
     m42_p0.hook = 5
     m42.params.append(m42_p0^)
     # hardtanh.max_val
@@ -59064,6 +59102,7 @@ def _estimator_262() -> SchemaEstimator:
     var m44_p0 = SchemaParam("alpha", SCHEMA_HOOK, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m44_p0.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String(""))
     m44_p0.untyped_parts = 70
+    m44_p0.hook_default = True
     m44_p0.hook = 5
     m44.params.append(m44_p0^)
     m44.size_rule = 1
@@ -59087,6 +59126,7 @@ def _estimator_262() -> SchemaEstimator:
     var m48_p0 = SchemaParam("lambd", SCHEMA_HOOK, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m48_p0.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String(""))
     m48_p0.untyped_parts = 70
+    m48_p0.hook_default = True
     m48_p0.hook = 5
     m48.params.append(m48_p0^)
     m48.size_rule = 1
@@ -59098,6 +59138,7 @@ def _estimator_262() -> SchemaEstimator:
     var m49_p0 = SchemaParam("lambd", SCHEMA_HOOK, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m49_p0.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String(""))
     m49_p0.untyped_parts = 70
+    m49_p0.hook_default = True
     m49_p0.hook = 5
     m49.params.append(m49_p0^)
     m49.size_rule = 1
@@ -59110,6 +59151,7 @@ def _estimator_262() -> SchemaEstimator:
     m50_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m50_p0.untyped_parts = 70
     m50_p0.required = True
+    m50_p0.hook_default = True
     m50_p0.hook = 5
     m50.params.append(m50_p0^)
     # threshold.value
@@ -59127,6 +59169,7 @@ def _estimator_262() -> SchemaEstimator:
     var m51_p0 = SchemaParam("dim", SCHEMA_HOOK, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m51_p0.default_value = SchemaValue(SCHEMA_VALUE_INT, -1.0, String(""))
     m51_p0.untyped_parts = 70
+    m51_p0.hook_default = True
     m51_p0.hook = 5
     m51.params.append(m51_p0^)
     m51.size_rule = 1
@@ -59138,6 +59181,7 @@ def _estimator_262() -> SchemaEstimator:
     var m52_p0 = SchemaParam("dim", SCHEMA_HOOK, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m52_p0.default_value = SchemaValue(SCHEMA_VALUE_INT, -1.0, String(""))
     m52_p0.untyped_parts = 70
+    m52_p0.hook_default = True
     m52_p0.hook = 5
     m52.params.append(m52_p0^)
     m52.size_rule = 1
@@ -59149,6 +59193,7 @@ def _estimator_262() -> SchemaEstimator:
     var m53_p0 = SchemaParam("eps", SCHEMA_HOOK, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m53_p0.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1e-06, String(""))
     m53_p0.untyped_parts = 70
+    m53_p0.hook_default = True
     m53_p0.hook = 5
     m53.params.append(m53_p0^)
     m53.size_rule = 1
@@ -59161,6 +59206,7 @@ def _estimator_262() -> SchemaEstimator:
     m54_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m54_p0.untyped_parts = 70
     m54_p0.required = True
+    m54_p0.hook_default = True
     m54_p0.hook = 5
     m54.params.append(m54_p0^)
     # rotary.theta
@@ -59177,6 +59223,7 @@ def _estimator_262() -> SchemaEstimator:
     var m55_p0 = SchemaParam("source", SCHEMA_HOOK, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m55_p0.default_value = SchemaValue(SCHEMA_VALUE_INT, -1.0, String(""))
     m55_p0.untyped_parts = 70
+    m55_p0.hook_default = True
     m55_p0.hook = 5
     m55.params.append(m55_p0^)
     m55.size_rule = 1
@@ -59189,6 +59236,7 @@ def _estimator_262() -> SchemaEstimator:
     m56_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m56_p0.untyped_parts = 70
     m56_p0.required = True
+    m56_p0.hook_default = True
     m56_p0.hook = 5
     m56.params.append(m56_p0^)
     # narrow.start
@@ -59213,6 +59261,7 @@ def _estimator_262() -> SchemaEstimator:
     m57_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m57_p0.untyped_parts = 70
     m57_p0.required = True
+    m57_p0.hook_default = True
     m57_p0.hook = 5
     m57.params.append(m57_p0^)
     # embedding.embedding_dim
@@ -59231,6 +59280,7 @@ def _estimator_262() -> SchemaEstimator:
     m58_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m58_p0.untyped_parts = 70
     m58_p0.required = True
+    m58_p0.hook_default = True
     m58_p0.hook = 5
     m58.params.append(m58_p0^)
     # attention.kv_heads
@@ -59268,6 +59318,7 @@ def _estimator_262() -> SchemaEstimator:
     m59_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m59_p0.untyped_parts = 70
     m59_p0.required = True
+    m59_p0.hook_default = True
     m59_p0.hook = 5
     m59.params.append(m59_p0^)
     # lstm.num_layers
@@ -59305,6 +59356,7 @@ def _estimator_262() -> SchemaEstimator:
     m60_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m60_p0.untyped_parts = 70
     m60_p0.required = True
+    m60_p0.hook_default = True
     m60_p0.hook = 5
     m60.params.append(m60_p0^)
     # gru.num_layers
@@ -59337,6 +59389,7 @@ def _estimator_262() -> SchemaEstimator:
     m61_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m61_p0.untyped_parts = 70
     m61_p0.required = True
+    m61_p0.hook_default = True
     m61_p0.hook = 5
     m61.params.append(m61_p0^)
     # rnn.num_layers
@@ -59369,6 +59422,7 @@ def _estimator_262() -> SchemaEstimator:
     m62_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m62_p0.untyped_parts = 70
     m62_p0.required = True
+    m62_p0.hook_default = True
     m62_p0.hook = 5
     m62.params.append(m62_p0^)
     # batch_norm1d.eps
@@ -59401,6 +59455,7 @@ def _estimator_262() -> SchemaEstimator:
     m63_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m63_p0.untyped_parts = 70
     m63_p0.required = True
+    m63_p0.hook_default = True
     m63_p0.hook = 5
     m63.params.append(m63_p0^)
     # batch_norm2d.eps
@@ -59433,6 +59488,7 @@ def _estimator_262() -> SchemaEstimator:
     m64_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m64_p0.untyped_parts = 70
     m64_p0.required = True
+    m64_p0.hook_default = True
     m64_p0.hook = 5
     m64.params.append(m64_p0^)
     # group_norm.num_channels
@@ -59461,6 +59517,7 @@ def _estimator_262() -> SchemaEstimator:
     m65_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m65_p0.untyped_parts = 70
     m65_p0.required = True
+    m65_p0.hook_default = True
     m65_p0.hook = 5
     m65.params.append(m65_p0^)
     # instance_norm1d.eps
@@ -59493,6 +59550,7 @@ def _estimator_262() -> SchemaEstimator:
     m66_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m66_p0.untyped_parts = 70
     m66_p0.required = True
+    m66_p0.hook_default = True
     m66_p0.hook = 5
     m66.params.append(m66_p0^)
     # instance_norm2d.eps
@@ -59525,6 +59583,7 @@ def _estimator_262() -> SchemaEstimator:
     m67_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m67_p0.untyped_parts = 70
     m67_p0.required = True
+    m67_p0.hook_default = True
     m67_p0.hook = 5
     m67.params.append(m67_p0^)
     m67.size_rule = 1
@@ -59537,6 +59596,7 @@ def _estimator_262() -> SchemaEstimator:
     m68_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m68_p0.untyped_parts = 70
     m68_p0.required = True
+    m68_p0.hook_default = True
     m68_p0.hook = 5
     m68.params.append(m68_p0^)
     # afno2d.num_blocks
@@ -59568,6 +59628,7 @@ def _estimator_262() -> SchemaEstimator:
     var m69_p0 = SchemaParam("d_state", SCHEMA_HOOK, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m69_p0.default_value = SchemaValue(SCHEMA_VALUE_INT, 16.0, String(""))
     m69_p0.untyped_parts = 70
+    m69_p0.hook_default = True
     m69_p0.hook = 5
     m69.params.append(m69_p0^)
     m69.size_rule = 1
@@ -59580,6 +59641,7 @@ def _estimator_262() -> SchemaEstimator:
     m70_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m70_p0.untyped_parts = 70
     m70_p0.required = True
+    m70_p0.hook_default = True
     m70_p0.hook = 5
     m70.params.append(m70_p0^)
     m70.size_rule = 1
@@ -59592,6 +59654,7 @@ def _estimator_262() -> SchemaEstimator:
     m71_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m71_p0.untyped_parts = 70
     m71_p0.required = True
+    m71_p0.hook_default = True
     m71_p0.hook = 5
     m71.params.append(m71_p0^)
     # trapezoid_scan.d_state
@@ -59609,6 +59672,7 @@ def _estimator_262() -> SchemaEstimator:
     var m72_p0 = SchemaParam("vocab", SCHEMA_HOOK, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m72_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m72_p0.untyped_parts = 70
+    m72_p0.hook_default = True
     m72_p0.hook = 5
     m72.params.append(m72_p0^)
     # lm_head.tie
@@ -59630,6 +59694,7 @@ def _estimator_262() -> SchemaEstimator:
     var m74_p0_default: List[Float64] = [0.0, 1e+308]
     m74_p0.default_value = SchemaValue(m74_p0_default^)
     m74_p0.untyped_parts = 70
+    m74_p0.hook_default = True
     m74_p0.hook = 5
     m74.params.append(m74_p0^)
     m74.size_rule = 1
@@ -59646,6 +59711,7 @@ def _estimator_262() -> SchemaEstimator:
     m76_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m76_p0.untyped_parts = 70
     m76_p0.required = True
+    m76_p0.hook_default = True
     m76_p0.hook = 5
     m76.params.append(m76_p0^)
     # transformer_block.intermediate_size
@@ -59734,6 +59800,7 @@ def _estimator_262() -> SchemaEstimator:
     m77_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m77_p0.untyped_parts = 70
     m77_p0.required = True
+    m77_p0.hook_default = True
     m77_p0.hook = 5
     m77.params.append(m77_p0^)
     # moe.num_experts
@@ -59766,6 +59833,7 @@ def _estimator_262() -> SchemaEstimator:
     m78_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m78_p0.untyped_parts = 70
     m78_p0.required = True
+    m78_p0.hook_default = True
     m78_p0.hook = 5
     m78.params.append(m78_p0^)
     # gcn_conv.improved
@@ -59798,6 +59866,7 @@ def _estimator_262() -> SchemaEstimator:
     m79_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m79_p0.untyped_parts = 70
     m79_p0.required = True
+    m79_p0.hook_default = True
     m79_p0.hook = 5
     m79.params.append(m79_p0^)
     # sage_conv.bias
@@ -59815,6 +59884,7 @@ def _estimator_262() -> SchemaEstimator:
     m80_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m80_p0.untyped_parts = 70
     m80_p0.required = True
+    m80_p0.hook_default = True
     m80_p0.hook = 5
     m80.params.append(m80_p0^)
     # gat_conv.heads
@@ -59852,6 +59922,7 @@ def _estimator_262() -> SchemaEstimator:
     m81_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m81_p0.untyped_parts = 70
     m81_p0.required = True
+    m81_p0.hook_default = True
     m81_p0.hook = 5
     m81.params.append(m81_p0^)
     # gin_conv.out_channels
@@ -59875,6 +59946,7 @@ def _estimator_262() -> SchemaEstimator:
     m82_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m82_p0.untyped_parts = 70
     m82_p0.required = True
+    m82_p0.hook_default = True
     m82_p0.hook = 5
     m82.params.append(m82_p0^)
     # spectral_conv1d.modes
@@ -59927,6 +59999,7 @@ def _estimator_262() -> SchemaEstimator:
     m84_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m84_p0.untyped_parts = 70
     m84_p0.required = True
+    m84_p0.hook_default = True
     m84_p0.hook = 5
     m84.params.append(m84_p0^)
     # multihead_attention.num_heads
@@ -60000,6 +60073,7 @@ def _estimator_262() -> SchemaEstimator:
     m85_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m85_p0.untyped_parts = 70
     m85_p0.required = True
+    m85_p0.hook_default = True
     m85_p0.hook = 5
     m85.params.append(m85_p0^)
     # positional_encoding.dropout
@@ -60022,6 +60096,7 @@ def _estimator_262() -> SchemaEstimator:
     m86_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m86_p0.untyped_parts = 70
     m86_p0.required = True
+    m86_p0.hook_default = True
     m86_p0.hook = 5
     m86.params.append(m86_p0^)
     # transformer_encoder_layer.nhead
@@ -60085,6 +60160,7 @@ def _estimator_262() -> SchemaEstimator:
     m87_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m87_p0.untyped_parts = 70
     m87_p0.required = True
+    m87_p0.hook_default = True
     m87_p0.hook = 5
     m87.params.append(m87_p0^)
     # transformer_decoder_layer.nhead
@@ -60242,6 +60318,7 @@ def _estimator_262() -> SchemaEstimator:
     m90_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m90_p0.untyped_parts = 70
     m90_p0.required = True
+    m90_p0.hook_default = True
     m90_p0.hook = 5
     m90.params.append(m90_p0^)
     # conv_transpose1d.kernel_size
@@ -60290,6 +60367,7 @@ def _estimator_262() -> SchemaEstimator:
     m91_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m91_p0.untyped_parts = 70
     m91_p0.required = True
+    m91_p0.hook_default = True
     m91_p0.hook = 5
     m91.params.append(m91_p0^)
     # conv_transpose2d.kernel_size
@@ -60338,6 +60416,7 @@ def _estimator_262() -> SchemaEstimator:
     m92_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m92_p0.untyped_parts = 70
     m92_p0.required = True
+    m92_p0.hook_default = True
     m92_p0.hook = 5
     m92.params.append(m92_p0^)
     m92.size_rule = 1
@@ -60350,6 +60429,7 @@ def _estimator_262() -> SchemaEstimator:
     m93_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m93_p0.untyped_parts = 70
     m93_p0.required = True
+    m93_p0.hook_default = True
     m93_p0.hook = 5
     m93.params.append(m93_p0^)
     m93.size_rule = 1
@@ -60362,6 +60442,7 @@ def _estimator_262() -> SchemaEstimator:
     m94_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m94_p0.untyped_parts = 70
     m94_p0.required = True
+    m94_p0.hook_default = True
     m94_p0.hook = 5
     m94.params.append(m94_p0^)
     m94.size_rule = 1
@@ -60378,6 +60459,7 @@ def _estimator_262() -> SchemaEstimator:
     m96_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m96_p0.untyped_parts = 70
     m96_p0.required = True
+    m96_p0.hook_default = True
     m96_p0.hook = 5
     m96.params.append(m96_p0^)
     m96.size_rule = 1
@@ -60390,6 +60472,7 @@ def _estimator_262() -> SchemaEstimator:
     m97_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m97_p0.untyped_parts = 70
     m97_p0.required = True
+    m97_p0.hook_default = True
     m97_p0.hook = 5
     m97.params.append(m97_p0^)
     m97.size_rule = 1
@@ -60402,6 +60485,7 @@ def _estimator_262() -> SchemaEstimator:
     m98_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m98_p0.untyped_parts = 70
     m98_p0.required = True
+    m98_p0.hook_default = True
     m98_p0.hook = 5
     m98.params.append(m98_p0^)
     # constant_pad1d.value
@@ -60420,6 +60504,7 @@ def _estimator_262() -> SchemaEstimator:
     m99_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m99_p0.untyped_parts = 70
     m99_p0.required = True
+    m99_p0.hook_default = True
     m99_p0.hook = 5
     m99.params.append(m99_p0^)
     # constant_pad2d.value
@@ -60438,6 +60523,7 @@ def _estimator_262() -> SchemaEstimator:
     m100_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m100_p0.untyped_parts = 70
     m100_p0.required = True
+    m100_p0.hook_default = True
     m100_p0.hook = 5
     m100.params.append(m100_p0^)
     m100.size_rule = 1
@@ -60450,6 +60536,7 @@ def _estimator_262() -> SchemaEstimator:
     m101_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m101_p0.untyped_parts = 70
     m101_p0.required = True
+    m101_p0.hook_default = True
     m101_p0.hook = 5
     m101.params.append(m101_p0^)
     m101.size_rule = 1
@@ -60462,6 +60549,7 @@ def _estimator_262() -> SchemaEstimator:
     m102_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m102_p0.untyped_parts = 70
     m102_p0.required = True
+    m102_p0.hook_default = True
     m102_p0.hook = 5
     m102.params.append(m102_p0^)
     m102.size_rule = 1
@@ -60474,6 +60562,7 @@ def _estimator_262() -> SchemaEstimator:
     m103_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m103_p0.untyped_parts = 70
     m103_p0.required = True
+    m103_p0.hook_default = True
     m103_p0.hook = 5
     m103.params.append(m103_p0^)
     m103.size_rule = 1
@@ -60485,6 +60574,7 @@ def _estimator_262() -> SchemaEstimator:
     var m104_p0 = SchemaParam("size", SCHEMA_HOOK, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m104_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m104_p0.untyped_parts = 70
+    m104_p0.hook_default = True
     m104_p0.hook = 5
     m104.params.append(m104_p0^)
     # upsample.scale_factor
@@ -60512,6 +60602,7 @@ def _estimator_262() -> SchemaEstimator:
     m105_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m105_p0.untyped_parts = 70
     m105_p0.required = True
+    m105_p0.hook_default = True
     m105_p0.hook = 5
     m105.params.append(m105_p0^)
     m105.size_rule = 1
@@ -60524,6 +60615,7 @@ def _estimator_262() -> SchemaEstimator:
     m106_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m106_p0.untyped_parts = 70
     m106_p0.required = True
+    m106_p0.hook_default = True
     m106_p0.hook = 5
     m106.params.append(m106_p0^)
     m106.size_rule = 1
@@ -60544,6 +60636,7 @@ def _estimator_262() -> SchemaEstimator:
     var m108_p0 = SchemaParam("loss", SCHEMA_HOOK, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m108_p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("mse"))
     m108_p0.untyped_parts = 70
+    m108_p0.hook_default = True
     m108_p0.hook = 9
     m108.params.append(m108_p0^)
     # compile.optimizer

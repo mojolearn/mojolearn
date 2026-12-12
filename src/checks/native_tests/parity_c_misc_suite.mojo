@@ -10,8 +10,9 @@ Driven by name through checks/native_tests/parity_b_common.mojo and parity_c_com
                            equal word for word to fit().embedding_
   check_bpe_refusals       BpeTokenizer() refused "needs a vocabulary; mojolearn ships none"; from_ranks_file of a
                            missing file refused "does not exist"
-  check_layer_norm         LayerNorm(4).forward refuses a float64 X and a trailing size of 5 or 3; (2, 4) float32 is
-                           answered with its shape
+  check_layer_norm         LayerNorm(4).forward answers a float64 X as the float32 answer of the same values (the
+                           core's one cast; the old door refused it), refuses a trailing size of 5 or 3; (2, 4)
+                           float32 is answered with its shape
 
 Light: 30 x 4 points; serial.
 """
@@ -66,15 +67,20 @@ def check_layer_norm() raises:
     """test_sequence_layers_p2 test_layer_norm_module_refuses_float64_and_wrong_trailing_shape."""
     var ln = pb_new(String("LayerNorm"), kw_int("normalized_shape", 4))
     try:
+        # A float64 X is cast to float32 ONCE by the core's X admission (core/member_host_door.mojo
+        # `member_host_cast`; the product's rule for every float32 surface, b8c778df19), so the old door's float64
+        # refusal is superseded: the float64 answer must be the float32 answer of the same values, word for word.
+        var ok = grid(8, 3, 7, 4)
         var x64 = List[Float64](length=8, fill=0.0)
+        for i in range(8):  # small-loop(fixture)
+            x64[i] = Float64(ok[i])
         var b0 = Block()
-        var said = String("")
-        try:
-            _ = pc_call_raw(ln, String("forward"), Int(x64.unsafe_ptr()), MEMBER_F64, 2, 4, 1, 0, 0, 0, Kw(), b0)
-        except error:
-            said = String(error)
+        var out64 = pc_call_raw(ln, String("forward"), Int(x64.unsafe_ptr()), MEMBER_F64, 2, 4, 1, 0, 0, 0, Kw(), b0)
         _ = len(x64)
-        require(said.byte_length() > 0, "LayerNorm(4).forward of a float64 X was not refused")
+        var b1 = Block()
+        var out32 = pc_call(ln, String("forward"), ok, 2, 4, 1, Kw(), b1)
+        require(len(out64) > 0 and len(out32) > 0 and same64(f64s(out64[0]), f64s(out32[0])),
+                "LayerNorm(4).forward of a float64 X is not the float32 answer of the same values")
         var widths: List[Int] = [5, 3]
         for c in range(2):  # small-loop(2 widths)
             var x = List[Float32](length=2 * widths[c], fill=Float32(0))
@@ -85,7 +91,6 @@ def check_layer_norm() raises:
             except error:
                 r = String(error)
             require(r.byte_length() > 0, "LayerNorm(4).forward of width " + String(widths[c]) + " was not refused")
-        var ok = grid(8, 3, 7, 4)
         var b2 = Block()
         var out = pc_call(ln, String("forward"), ok, 2, 4, 1, Kw(), b2)
         require(len(out) > 0 and len(f64s(out[0])) == 8, "LayerNorm(4).forward of (2, 4) is not (2, 4)")
