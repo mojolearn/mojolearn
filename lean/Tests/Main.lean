@@ -494,10 +494,64 @@ def testTable : IO Unit := do
   let m ← Ridge.new
   expectError (m.fit t (NDArray.vector #[1.0, 2.0, 3.0])) "TypeError: mojolearn: X column 1 holds text"
 
+/-- The natural number after `"<key>": ` in a verify answer (core/verify_documents.mojo `_answer`: {"lines", "exit",
+"report"} with the report's "counts"); none when the key is absent. -/
+def answerNat (text key : String) : Option Nat :=
+  match text.splitOn ("\"" ++ key ++ "\": ") with
+  | _ :: rest :: _ =>
+    let ds := rest.toList.takeWhile Char.isDigit
+    if ds.isEmpty then none else some (ds.foldl (fun n c => n * 10 + (c.toNat - '0'.toNat)) 0)
+  | _ => none
+
+/-- The first lane cell's digest (64 characters) in a verify answer, [] when there is none. -/
+def answerDigest (text : String) : List Char :=
+  match text.splitOn "\"cells\"" with
+  | _ :: cells :: _ =>
+    match cells.splitOn "\"digest\": \"" with
+    | _ :: rest :: _ => rest.toList.take 64
+    | _ => []
+  | _ => []
+
+/-- lane w9-test-tiers: THE VERIFY'S SCOPE, as src/capi/tests/smoke_verify.h reads it. MOJOLEARN_VERIFY_UNITS unset,
+empty or "all": every lane (the release, with MOJOLEARN_VERIFY_STRICT=1); "none": no lane; else a comma list of the
+library's units: their lanes only, through the core's own selection (`verifyLanes (units := ...)`: the lanes run in
+parallel inside the core). The tamper check runs in every scope: MinMaxScaler's lane twice untouched (one digest) and
+once with its first input word moved (another digest), so the verify can still fail. -/
+def testVerifyScope (scope : String) (strict : Bool) : IO Unit := do
+  check (!strict) s!"MOJOLEARN_VERIFY_STRICT=1 with MOJOLEARN_VERIFY_UNITS={scope}: the strict verify runs every lane"
+  if scope != "none" then
+    let ans ← Mojolearn.verifyLanes (units := .given (.text scope))
+    let text := match ans with | .text s => s | _ => ""
+    let code := answerNat text "exit"
+    let ok := code == some 0 || code == some 1 || code == some 4 || code == some 5
+    unless ok do IO.println s!"verify_lanes(units={scope}) answered: {text}"
+    check ok s!"verify_lanes(units={scope}) was refused (exit {repr code})"
+    check (answerNat text "refused" == some 0) s!"verify units {scope}: lanes refused ({repr (answerNat text "refused")})"
+    check (answerNat text "unstable" == some 0) s!"verify units {scope}: lanes unstable ({repr (answerNat text "unstable")})"
+    let differs := (answerNat text "differs").getD 0
+    if differs > 0 then
+      IO.println s!"verify RECORD OWED: {differs} lanes of units {scope} differ from a stale reference (not a pass)"
+  else
+    IO.println "verify scope none: no lane run (the tamper check still runs)"
+  let digestOf := fun (v : Value) => match v with | .text s => answerDigest s | _ => []
+  let plain ← Mojolearn.verifyLanes (lanes := .given (.text "MinMaxScaler"))
+  let again ← Mojolearn.verifyLanes (lanes := .given (.text "MinMaxScaler"))
+  let moved ← Mojolearn.verifyLanes (lanes := .given (.text "MinMaxScaler")) (tamper := .given (.bool true))
+  check ((digestOf plain).length == 64) "MinMaxScaler's lane gave no digest"
+  check (digestOf plain == digestOf again) "MinMaxScaler's lane run twice gave two digests"
+  check ((digestOf moved).length == 64 && digestOf moved != digestOf plain)
+    "MinMaxScaler's lane with its first input word moved gave the untampered digest: the verify cannot fail"
+  let cov ← Mojolearn.verifyCoverage
+  check (cov.size > 0) "the coverage listing is empty"
+
 def testVerify : IO Unit := do
   let col ← Mojolearn.column
   if col[2]! != "identical" then
     expectError Mojolearn.verify ""
+    return
+  let scope := (← IO.getEnv "MOJOLEARN_VERIFY_UNITS").getD ""
+  if scope != "" && scope != "all" then
+    testVerifyScope scope ((← IO.getEnv "MOJOLEARN_VERIFY_STRICT") == some "1")
     return
   let rows ← Mojolearn.verify
   check (rows.size > 0) "the verify ran no lane"
