@@ -100,7 +100,7 @@ from core.member_abi import (
     MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_IMPORT, MEMBER_IMPORT_DONE,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_NOTICES,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_NOTICES, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS,
-    member_publish, member_call_from_spans, member_unsupported,
+    MEMBER_BLOCK_BY_INDEX, member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_GIL_FREE
 from core.member_families import MEMBER_FAMILY_HDBSCAN
@@ -163,6 +163,25 @@ comptime HDB_BLOCK_OFFSETS = MEMBER_BLOCK_FAMILY + 12
 comptime HDB_BLOCK_INDEX_INTO = MEMBER_BLOCK_FAMILY + 13
 #: (lane lack-a3) the scalars in their IMPORT form, EXPORT by name: the six SCALARS words, then n_exemplars
 comptime HDB_BLOCK_SAVED_SCALARS = MEMBER_BLOCK_FAMILY + 14
+#: THE STATE WALK (`_export` with MEMBER_BLOCK_BY_INDEX, `_import`): the scalars' walk form (the seven saved words,
+#: then rows and features), the blocks of a state without prediction data, and with it.
+comptime _WALK_SCALARS = 9
+comptime _WALK_BLOCKS = 9
+comptime _WALK_BLOCKS_PD = 15
+
+
+@always_inline
+def _walk_block(index: Int) -> Int:
+    """The block name at walk index 1 .. _WALK_BLOCKS_PD - 1 (index 0 is the scalars): labels_, core_distances_,
+    probabilities_, the condensed tree (parents, children, lambdas, sizes, inverse map), then the prediction data
+    (_raw_data first, so the import's row count check holds, then deaths, selected, offsets, index_into, exemplars)."""
+    if index <= 3:
+        return HDB_BLOCK_LABELS + index - 1  # LABELS, CORE, PROBABILITIES
+    if index <= 8:
+        return HDB_BLOCK_PARENTS + index - 4  # PARENTS, CHILDREN, LAMBDAS, SIZES, INVERSE
+    if index <= 13:
+        return HDB_BLOCK_RAW + index - 9  # RAW, DEATHS, SELECTED, OFFSETS, INDEX_INTO
+    return HDB_BLOCK_EXEMPLARS
 #: NEW words of THE C FORM: the door's ten and [10], the constructor's `device` was given (1) or None (0).
 comptime HDBSCAN_MEMBER_WORDS_C = 11
 #: A query's default batch_size (the public functions' `batch_size=4096`, bindings/mojolearn/hdbscan.py:366, :421).
@@ -458,6 +477,42 @@ def _export(slot: _Slot, call: _Call) raises:
         return
     if not slot[].fitted or len(slot[].fit_plan) == 0:
         raise Error("NotFittedError: this HDBSCAN member is not fitted yet")
+    if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
+        # THE STATE WALK (core/member_meta_archive.mojo `_save_member`: the hand-over and state blob of a state whose
+        # model file refuses it, fitted without prediction_data, and every HDBSCAN nested in a META). Index 0 is the
+        # scalars in the walk's nine-word form; then labels_, core_distances_, probabilities_ and the condensed tree;
+        # with prediction data its six blocks after. Every word is a fitted value (no address, handle or timing), and
+        # `_import` reads each back by the name answered here. Once per save; one compare for every other export.
+        if not slot[].owned:
+            raise Error("member ABI: an HDBSCAN state fitted by the door is not walked (its arrays are the door's)")
+        var count = _WALK_BLOCKS_PD if len(slot[].prediction_plan) > 0 else _WALK_BLOCKS
+        if block < 0 or block >= count:
+            raise Error("member ABI: this HDBSCAN state has " + String(count) + " fitted blocks")
+        call[].out_cols = count
+        if block == 0:
+            # [n_clusters_, info[0..4], n_exemplars, rows, features]: the import's seven saved words, then the two the
+            # model file carries in its _raw_data shape (a state without prediction data has no _raw_data)
+            slot[].scalars = List[Float64](length=_WALK_SCALARS, fill=0.0)
+            slot[].scalars[0] = Float64(slot[].clusters)
+            for i in range(5):  # small-loop(the fit's five info words)
+                slot[].scalars[1 + i] = Float64(_info(slot, i))
+            slot[].scalars[6] = Float64(slot[].exemplars)
+            slot[].scalars[7] = Float64(slot[].rows)
+            slot[].scalars[8] = Float64(slot[].features)
+            call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, _WALK_SCALARS, MEMBER_F64)
+            call[].block = MEMBER_BLOCK_SCALARS
+            return
+        block = _walk_block(block)
+        ref walked = slot[].fit_plan[0].storage[0]
+        if ((block == HDB_BLOCK_CHILDREN or block == HDB_BLOCK_SIZES) and len(walked.tree_children) < _info(slot, 4)
+                or block == HDB_BLOCK_INVERSE and len(walked.inverse) < max(slot[].clusters, 1)
+                or block == HDB_BLOCK_PROBABILITIES and len(slot[].probs) != slot[].rows):
+            # a state loaded from its model file holds no children / sizes / inverse map and no probabilities_ (the
+            # file does not; it has its prediction data, the only reader of the first three): walked as empty blocks,
+            # which `_import` takes as absent
+            call[].dst = MemberMatrix(0, 0, 0, MEMBER_F32 if block == HDB_BLOCK_PROBABILITIES else MEMBER_I32)
+            call[].block = block
+            return
     if block == HDB_BLOCK_LABELS or block == HDB_BLOCK_CORE or block == HDB_BLOCK_PROBABILITIES:
         if not slot[].owned:
             raise Error("member ABI: an HDBSCAN state fitted by the door holds no labels_ / core_distances_ / "
@@ -916,6 +971,13 @@ def _take_f32(call: _Call, count: Int, what: String) raises -> List[Float32]:
     return read_f32(call[].x.data, count)
 
 
+@always_inline
+def _walked_count(call: _Call, count: Int) -> Int:
+    """`count`, or 0 for an empty block (THE STATE WALK's absent children / sizes / inverse / probabilities_ of a
+    state loaded from its model file); any other length is refused by `_take_*` in its words."""
+    return 0 if call[].x.rows * call[].x.cols == 0 else count
+
+
 def _import(slot: _Slot, call: _Call) raises:
     """(lane lack-a3) IMPORT of an OWNED state from its model file (`mojolearn-hdbscan-2`, core/archive_member_cluster
     .mojo): a READ INTO the state only (module constant note HDB_BLOCK_RAW); nothing of the fit, its kernels or its
@@ -926,10 +988,11 @@ def _import(slot: _Slot, call: _Call) raises:
     var block = call[].block
     if block == MEMBER_BLOCK_SCALARS:
         # the export's six words, then (import only) n_exemplars: the saved exemplar head holds max(n_exemplars, 1)
-        # words, so its length does not say the count
-        if call[].x.rows * call[].x.cols != 7 or not call[].x.dense_host(MEMBER_F64):
+        # words, so its length does not say the count; THE STATE WALK's form adds rows and features (`_export`)
+        var words = call[].x.rows * call[].x.cols
+        if (words != 7 and words != _WALK_SCALARS) or not call[].x.dense_host(MEMBER_F64):
             raise Error("member ABI: an HDBSCAN state imports its scalars as seven dense host float64 words (the six "
-                + "it exports, then n_exemplars)")
+                + "it exports, then n_exemplars), or nine (then rows and features)")
         var w = _Words(unsafe_from_address=call[].x.data)
         var n_exemplars = Int(w[6])
         _release_owned(slot, call)
@@ -944,6 +1007,9 @@ def _import(slot: _Slot, call: _Call) raises:
         slot[].clusters = Int(w[0])
         slot[].exemplars = n_exemplars if n_exemplars > 0 else 0
         slot[].scalars = List[Float64]()
+        if words == _WALK_SCALARS:
+            slot[].rows = Int(w[7])
+            slot[].features = Int(w[8])
         return  # never the completing block
     if len(slot[].fit_plan) == 0:
         raise Error("member ABI: an HDBSCAN state imports its scalars block first")
@@ -963,9 +1029,17 @@ def _import(slot: _Slot, call: _Call) raises:
     elif block == HDB_BLOCK_CORE:
         slot[].core = _take_f32(call, slot[].rows, "core_distances_")
     elif block == HDB_BLOCK_PROBABILITIES:
-        slot[].probs = _take_f32(call, slot[].rows, "probabilities_")
+        # an empty block: the walk of a state loaded from its model file, which holds none (`_export`)
+        slot[].probs = _take_f32(call, _walked_count(call, slot[].rows), "probabilities_")
     elif block == HDB_BLOCK_PARENTS:
         slot[].fit_plan[0].storage[0].tree_parents = _take_i32(call, n_edges, "parents")
+    elif block == HDB_BLOCK_CHILDREN:
+        # THE STATE WALK's condensed tree (the prediction step's input; empty from a state loaded from its file)
+        slot[].fit_plan[0].storage[0].tree_children = _take_i32(call, _walked_count(call, n_edges), "children")
+    elif block == HDB_BLOCK_SIZES:
+        slot[].fit_plan[0].storage[0].tree_sizes = _take_i32(call, _walked_count(call, n_edges), "sizes")
+    elif block == HDB_BLOCK_INVERSE:
+        slot[].fit_plan[0].storage[0].inverse = _take_i32(call, _walked_count(call, max(sel, 1)), "inverse map")
     elif block == HDB_BLOCK_LAMBDAS:
         slot[].fit_plan[0].storage[0].tree_lambdas = _take_f32(call, n_edges, "lambdas")
     elif block == HDB_BLOCK_DEATHS:
@@ -988,6 +1062,18 @@ def _import(slot: _Slot, call: _Call) raises:
         return
     var n = slot[].rows
     ref fs = slot[].fit_plan[0].storage[0]
+    if len(slot[].options) > 7 and slot[].options[7] == 0.0:
+        # THE STATE WALK of a state fitted without prediction_data (NEW word [7]): no training rows and no prediction
+        # data, as its fit kept none; labels_, core_distances_, probabilities_ and the whole condensed tree instead
+        if (n < 2 or slot[].features < 1 or len(slot[].labels) != n or len(slot[].core) != n
+                or len(slot[].probs) != n or len(fs.tree_parents) != n_edges or len(fs.tree_lambdas) != n_edges
+                or len(fs.tree_children) != n_edges or len(fs.tree_sizes) != n_edges
+                or len(fs.inverse) != max(sel, 1)):
+            raise Error("member ABI: a loaded HDBSCAN state fitted without prediction data needs its scalars, labels_, "
+                + "core_distances_, probabilities_ and the condensed tree (parents, children, lambdas, sizes, inverse)")
+        slot[].owned = True
+        slot[].fitted = True
+        return
     if (n < 2 or len(slot[].raw) != n * slot[].features or len(slot[].labels) != n or len(slot[].core) != n
             or len(fs.tree_parents) != n_edges or len(fs.tree_lambdas) != n_edges or len(slot[].deaths) != n_cond
             or len(slot[].selected) != max(sel, 1) or len(slot[].offsets) != sel + 1
