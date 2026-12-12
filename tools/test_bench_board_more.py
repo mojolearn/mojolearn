@@ -254,35 +254,15 @@ def test_unknown_arm_refuses_by_name():
         bbm.build("gmm", "torch-gpu", {"X": np.zeros((4, 2))}, {})
 
 
-def test_mode_readback_uses_the_constant_else_the_tier_directory(tmp_path, monkeypatch):
-    """0.8.22's _mojolearn_solver and _mojolearn_tsa carry no numeric-mode
-    constant (measured on the wheel): the tier then comes from the loaded
-    binary's directory, and the record says how."""
+def test_mode_readback_uses_the_estimator_else_the_library_column():
+    """The tier comes from the estimator's numeric_mode_used(), else the loaded core library's column (the old
+    package's binding constant and tier-directory probes went with its doors, 2026-12-08); the record says how."""
     import types
-    base = tmp_path / "pkg"
-    (base / "identical").mkdir(parents=True)
-    fake = types.ModuleType("mojolearn")
-    backend = types.ModuleType("mojolearn._backend")
-    mods = {"_mojolearn_solver": types.SimpleNamespace(
-                __name__="mojolearn._mojolearn_solver",
-                __file__=str(base / "identical" / "_mojolearn_solver.so")),
-            "_mojolearn_mixture": types.SimpleNamespace(
-                __name__="mojolearn._mojolearn_mixture", __file__=str(base / "_m.so"),
-                mixture_numeric_mode=lambda: 0)}
-    backend.binding = lambda name, mode: mods[name]
-    backend._vendor_fn = lambda short: short.replace("_mojolearn_", "") + "_vendor"
-    backend.tier_dir = lambda m: str(base) if m == "fast" else str(base / m)
-    backend._CODE_MODE = {0: "fast", 1: "identical"}
-    fake._backend = backend
-    monkeypatch.setitem(sys.modules, "mojolearn", fake)
-    monkeypatch.setitem(sys.modules, "mojolearn._backend", backend)
-    est = types.SimpleNamespace()
-    mode, how = bbm._mode_readback(fake, est, "_mojolearn_solver")
-    assert mode == "identical" and "no numeric-mode constant" in how
-    mode, how = bbm._mode_readback(fake, est, "_mojolearn_mixture")
-    assert mode == "fast" and "constant" in how
+    ml = types.SimpleNamespace(column=lambda: {"numeric_mode": "fast", "library": "mojolearn_nvidia_fast"})
+    mode, how = bbm._mode_readback(ml, types.SimpleNamespace())
+    assert mode == "fast" and how == "column() of mojolearn_nvidia_fast"
     est = types.SimpleNamespace(numeric_mode_used=lambda: "identical")
-    assert bbm._mode_readback(fake, est, "_mojolearn_solver") == ("identical", "numeric_mode_used()")
+    assert bbm._mode_readback(ml, est, "_mojolearn_solver") == ("identical", "numeric_mode_used()")
 
 
 def test_gmm_lane_arrays_with_a_constant_column_describe_their_shape():

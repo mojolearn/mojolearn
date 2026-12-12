@@ -6,7 +6,7 @@ checked here.
 """
 from pathlib import Path
 import re
-from check_generation_native_boundary import audit
+from check_generation_native_boundary import missing_sources  # src/ and the repository root, as the build
 
 ROOT = Path(__file__).resolve().parents[1]
 MEMBER = (ROOT / 'src/svm/kernel_svm_member.mojo').read_text()
@@ -23,7 +23,7 @@ def body(name, text):
 
 
 def test_native_settings_and_numerical_dispatch_have_no_provider_backedge():
-    _, errors = audit(ROOT, ('svm.operation_metadata', 'svm.native_descriptor_dispatch'))
+    _, errors = missing_sources(('svm.operation_metadata', 'svm.native_descriptor_dispatch'))
     assert not errors, errors
     for forbidden in ('PythonObject', 'py_call', 'family_call', 'providers.python'):
         assert forbidden not in NATIVE and forbidden not in SETTINGS
@@ -133,5 +133,5 @@ def test_cpu_svm_table_uses_same_schema_and_existing_host_owners():
     assert re.findall(calls,native)
     assert 'dec_addr if nsr * nsc > 0 else dst' in native
     assert 'pairs_addr if mode != EPI_BINARY_CODES else dst' in native
-    _,errors=audit(ROOT,('svm.host.native_descriptor_dispatch',))
+    _,errors=missing_sources(('svm.host.native_descriptor_dispatch',))
     assert not errors,errors

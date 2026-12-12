@@ -248,13 +248,24 @@ def test_ours_arm_mode_follows_the_board(monkeypatch=None):
     identical when unset; ours-fast is fast and ours-base identical whatever the board says."""
     env = os.environ
     old = env.pop(ctd.OURS_MODE_ENV, None)
+    # the worker's core library comes from the board's vendor (bench_board child_env sets it; the CPU library is
+    # identical only and refuses fast): named here, never read from the host the test runs on
+    saved = {k: env.pop(k, None) for k in ("MOJOLEARN_BOARD_VENDOR", "MOJOLEARN_BOARD_TARGET")}
     try:
         assert ctd.ours_arm_mode("ours") == "identical"
         assert ctd.ours_arm_mode("ours-fast") == "fast"
         env[ctd.OURS_MODE_ENV] = "fast"
         assert ctd.ours_arm_mode("ours") == "fast"
         assert ctd.ours_arm_mode("ours-base") == "identical"
-        assert ctd._worker_env("ours", _HERE)["MOJOLEARN_NUMERIC_MODE"] == "fast"
+        env["MOJOLEARN_BOARD_VENDOR"] = "nvidia"
+        worker = ctd._worker_env("ours", _HERE)
+        assert worker["MOJOLEARN_NUMERIC_MODE"] == "fast" and worker["MOJOLEARN_LIB_NAME"] == "mojolearn_core_sm_89_fast"
+        env.pop("MOJOLEARN_BOARD_VENDOR")
+        try:
+            ctd._worker_env("ours", _HERE)
+            raise AssertionError("a fast worker without a board vendor was given the CPU library")
+        except RuntimeError as exc:
+            assert "CPU library is identical only" in str(exc)
         env[ctd.OURS_MODE_ENV] = "bogus"
         try:
             ctd.ours_arm_mode("ours")
@@ -265,6 +276,10 @@ def test_ours_arm_mode_follows_the_board(monkeypatch=None):
         env.pop(ctd.OURS_MODE_ENV, None)
         if old is not None:
             env[ctd.OURS_MODE_ENV] = old
+        for key, value in saved.items():
+            env.pop(key, None)
+            if value is not None:
+                env[key] = value
 
 
 def main():

@@ -78,8 +78,12 @@ def test_install_is_the_users_extra_with_onnx_and_test_dependencies():
 def test_install_refuses_a_missing_or_disagreeing_extra():
     with pytest.raises(ValueError, match=r"declares no \[torch\] extra"):
         smoke.install_commands("py", ["torch"], dict(EXTRAS, torch=[]))
-    with pytest.raises(ValueError, match=r"declares no \[medimage\] extra"):
-        smoke.install_commands("py", ["medimage"], None)
+    with pytest.raises(ValueError, match=r"declares no \[anndata\] extra"):
+        smoke.install_commands("py", ["anndata"], None)
+    # medimage is no extra since 2026-12-09 (the core reads NIfTI and DICOM): its checker's oracles come in as test
+    # packages whatever the wheel declares, so a wheel without a [medimage] extra still installs them
+    cmds = smoke.install_commands("py", ["medimage"], None)
+    assert cmds["install-medimage"][-len(smoke.MEDIMAGE_ORACLES):] == smoke.MEDIMAGE_ORACLES
 
 
 def test_a_wheel_without_the_extra_fails_the_install(tmp_path):

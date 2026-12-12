@@ -362,9 +362,11 @@ class Report(unittest.TestCase):
             r = subprocess.run([sys.executable, os.path.join(HERE, "ops", "attribution_report.py"), "report",
                                 "--res", d, "--vendor", "nvidia", "--arms", "candidate,prior-0.8.55"],
                                capture_output=True, text=True)
-            # seven rows have no run here: exit 7 (a row without timing), each row named by a SUMMARY line
+            # six of the eight rows (attribution_rows.tsv; the Samba row went with Samba, bfa2349717) have no run
+            # here: exit 7 (a row without timing), each row named by a SUMMARY line
             self.assertEqual(r.returncode, AR.EXIT_NO_TIMING, r.stderr)
-            self.assertIn("ATTRIBUTION rows=9 with_timing=2 with_profile=1", r.stdout)
+            self.assertEqual(len(AR.ROWS), 8)
+            self.assertIn("ATTRIBUTION rows=8 with_timing=2 with_profile=1", r.stdout)
             self.assertIn("SUMMARY row=knn timing=ok profile=ok ncu=candidate no-permission,prior-0.8.55 "
                           "no-permission", r.stdout)
             self.assertIn("SUMMARY row=mamba3-forward timing=FAILED(candidate planned: not run", r.stdout)

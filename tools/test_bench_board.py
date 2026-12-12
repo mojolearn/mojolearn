@@ -370,7 +370,9 @@ def test_plan_apple_carries_fast_and_identical_arms():
             assert r["our_arms"] == want, r["id"]
             continue
         modes = sorted(set(r["our_arms"].values()))
-        assert modes == ["fast", "identical"], r["id"]
+        # a fast-only feature (ALGOS lane `modes_only`, lane measure-lists 2026-12-08: seq-amp-fit) plans its modes only
+        only = bb.ALGOS.LANES[r["lane"]].get("modes_only") if r["family"] == "algos" else None
+        assert modes == sorted(only or ["fast", "identical"]), r["id"]
         if r["family"] == "trees":
             # smoke-fixes r13: gbdt-lossguide races its second own configuration (tools/board_pairing.py)
             extra = {a: "identical" for a in bb.PAIR.extra_own_arms(r["lane"])}
@@ -379,7 +381,8 @@ def test_plan_apple_carries_fast_and_identical_arms():
             assert r["our_arms"] == dict({"ours": "identical", "ours-ab": "fast"}, **extra)
             assert all(o.endswith("-cpu") for o in r["opponents"])
         else:
-            assert r["our_arms"] == {"ours": "identical", "ours-fast": "fast"}
+            want = {a: m for a, m in {"ours": "identical", "ours-fast": "fast"}.items() if not only or m in only}
+            assert r["our_arms"] == want
             assert "cuml-gpu" not in r["opponents"]
 
 

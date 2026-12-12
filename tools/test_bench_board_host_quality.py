@@ -13,17 +13,22 @@ def test_float_error_is_reported_not_claimed_identical():
     assert quality.compare({'y': np.array([1., 2.])}, {'y': np.array([1., 2.])}) == {'relative_error_vs_own_host': 0.}
 
 
-def test_installed_host_reference_gets_bundled_libraries_before_import(tmp_path, monkeypatch):
+def test_host_reference_is_the_adapter_on_the_cpu_core_library(tmp_path, monkeypatch):
+    # the own-host reference is the same adapter (mojolearn_capi) on the CPU core library, identical; the child gets
+    # the adapter's package root back on PYTHONPATH and inherits the library directory as it is
     from types import SimpleNamespace
-    package = tmp_path / 'mojolearn'
-    (package / '.libs').mkdir(parents=True)
+    package = tmp_path / 'mojolearn_capi'
+    package.mkdir()
     monkeypatch.setattr(importlib.util, 'find_spec', lambda name: SimpleNamespace(origin=str(package / '__init__.py')))
-    monkeypatch.setattr(quality.sys, 'platform', 'linux')
+    monkeypatch.setenv('PYTHONPATH', '/elsewhere')
+    monkeypatch.setenv('MOJOLEARN_GPU_ARCH', 'sm_89')
     monkeypatch.setenv('LD_LIBRARY_PATH', '/existing/runtime')
     env = quality._child_env()
-    assert env['MOJOLEARN_VENDOR'] == 'cpu'
-    assert env['PYTHONPATH'] == str(tmp_path)
-    assert env['LD_LIBRARY_PATH'] == str(package / '.libs') + ':/existing/runtime'
+    assert env['MOJOLEARN_LIB_NAME'] == quality.HOST_LIBRARY == 'mojolearn_core'
+    assert env['MOJOLEARN_NUMERIC_MODE'] == 'identical'
+    assert env['PYTHONPATH'] == str(tmp_path.resolve())
+    assert 'MOJOLEARN_GPU_ARCH' not in env
+    assert env['LD_LIBRARY_PATH'] == '/existing/runtime'
 
 
 @pytest.mark.parametrize('actual,reference', [
@@ -44,26 +49,8 @@ def test_existing_quality_errors_are_not_replaced(tmp_path):
     assert q == {'ours-fast': {'error': 'real failure'}}
 
 
-def test_host_binding_private_alias_is_hashed(tmp_path):
-    from types import SimpleNamespace
-    from bench_board_host_quality import host_binding_artifacts
-    path = tmp_path / '_mojolearn_training_host.so'; path.write_bytes(b'host fixture')
-    rows = host_binding_artifacts({'mojolearn._host._mojolearn_training_host': SimpleNamespace(__file__=str(path))})
-    assert len(rows) == 1 and rows[0]['file'] == str(path.resolve()) and len(rows[0]['sha256']) == 64
-
-
-def test_actual_gpu_file_refused_even_with_host_alias(tmp_path):
-    from types import SimpleNamespace
-    from bench_board_host_quality import host_binding_artifacts
-    path = tmp_path / '_mojolearn_training.so'; path.write_bytes(b'gpu fixture')
-    with pytest.raises(RuntimeError, match='non-host'):
-        host_binding_artifacts({'pretend_host': SimpleNamespace(__file__=str(path))})
-
-
-def test_no_loaded_binding_refused():
-    from bench_board_host_quality import host_binding_artifacts
-    with pytest.raises(RuntimeError, match='no host binding'):
-        host_binding_artifacts({})
+# (host_binding_artifacts, which hashed the old package's loaded *_host binding files, went with those doors in
+# 1ca8f93945; its three tests went with it: the host reference is the adapter on `mojolearn_core`, tested above.)
 
 
 def test_stateful_reference_matches_warmup_and_sample_history():

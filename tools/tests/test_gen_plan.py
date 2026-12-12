@@ -201,7 +201,8 @@ LATE_KEYS = ("python_answer", "fit_keywords_of", "x_vector_row", "x_vector_colum
              "x_any_rank", "y_structured", "split_by_attribute", "x_lead_rows", "callable_by_name", "type_as_name",
              "tree_value", "named_value", "bools_mask", "item_text", "python_var_kwargs", "container", "item_types",
              "keys_from", "csr_shape", "item_keys", "split_fields", "item_shapes_from", "python_kwargs_to",
-             "returns_param", "python_result", "python_zip", "undefined_returns", "python_kwargs_ignored",
+             "returns_param", "python_result", "python_zip", "undefined_returns",
+             # (python_kwargs_ignored went in w5-python: an unknown keyword is refused; only comments name it)
              "python_dict_data", "python_bunch", "python_class", "split_by", "split_minus", "split_ends",
              "state_family", "python_in", "python_fields", "none_when_result", "result_word", "given_param",
              "python_nested", "flatten", "as_bytes", "as_bytes_text", "none_item_text", "from_result",

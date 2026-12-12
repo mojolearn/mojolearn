@@ -1,7 +1,7 @@
 """Non-building source checks. Actual public execution remains a separate gate."""
 from pathlib import Path
 
-from check_generation_native_boundary import ROOT, audit
+from check_generation_native_boundary import ROOT, audit, missing_sources
 
 
 def source(path):
@@ -9,7 +9,7 @@ def source(path):
 
 
 def test_native_dependency_closure_has_no_missing_source():
-    seen, problems = audit()
+    seen, problems = missing_sources()  # a module a build writes before it compiles is not a missing source
     assert "transformer.transformer_binding_impl" in seen
     assert not problems, problems
 

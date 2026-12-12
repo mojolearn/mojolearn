@@ -372,21 +372,38 @@ def cmd_plan(a) -> int:
     return 0
 
 
-def compile_units(gen: Path, units_file: str = "") -> list[tuple[str, str, float, float]]:
-    """[(kind, id, estimated seconds, estimated peak kB)], longest first (ties by id): the plan's `group` and `single`
-    units, or UNITS_FILE's `<kind> <id>` lines (a failed group's files, `single <name>`). A unit's estimate is its
-    `cost` line, else its check's `est` line, else 0 s and 0 kB (the gate then admits it on the memory it reads)."""
+def plan_estimates(gen: Path) -> tuple[list[str], dict[str, tuple[float, float]], dict[str, list[str]]]:
+    """(the plan's lines, {unit or check: (estimated seconds, peak kB)} from its `cost` lines, else its `est` lines,
+    {group id: its member checks})."""
     plan = (gen / "plan.txt").read_text().splitlines()
     cost: dict[str, tuple[float, float]] = {}
+    groups: dict[str, list[str]] = {}
     for line in plan:
         f = line.split()
         if len(f) >= 4 and f[0] in ("cost", "est"):
             if f[0] == "cost" or f[1] not in cost:
                 cost[f[1]] = (float(f[2]), float(f[3]))
+        elif len(f) >= 3 and f[0] == "group":
+            groups[f[1]] = f[2:]
+    return plan, cost, groups
+
+
+def longest_first(units: list[tuple[str, str]], cost: dict[str, tuple[float, float]]):
+    return sorted(((k, i) + cost.get(i, (0.0, 0.0)) for k, i in units), key=lambda u: (-u[2], u[1]))
+
+
+def compile_units(gen: Path, units_file: str = "") -> list[tuple[str, str, float, float]]:
+    """[(kind, id, estimated seconds, estimated peak kB)], longest first (ties by id): the plan's `group` and `single`
+    units, or UNITS_FILE's `<kind> <id>` lines (a failed group's files, `single <name>`). A unit's estimate is its
+    `cost` line, else its check's `est` line, else 0 s and 0 kB (the gate then admits it on the memory it reads)."""
+    plan, cost, _groups = plan_estimates(gen)
     rows = Path(units_file).read_text().splitlines() if units_file else plan
-    units = [(f[0], f[1]) for f in (r.split() for r in rows) if len(f) >= 2 and f[0] in ("group", "single")]
-    out = [(k, i) + cost.get(i, (0.0, 0.0)) for k, i in units]
-    return sorted(out, key=lambda u: (-u[2], u[1]))
+    return longest_first([(f[0], f[1]) for f in (r.split() for r in rows) if len(f) >= 2 and f[0] in ("group", "single")],
+                         cost)
+
+
+#: compile_unit's own line for a group (tools/ops/native_testsuite.sh): `testsuite build group <k> rc=<rc> ...`
+_GROUP_RC = re.compile(r"^testsuite build group (\S+) rc=(\d+)", re.M)
 
 
 def cmd_compile(a) -> int:
@@ -404,27 +421,34 @@ def cmd_compile(a) -> int:
     tools/ops/allocation.py), running, waiting and done. Each unit's own line goes to stdout when it ends. --state FILE
     holds `running <n> done <n> of <n>`, rewritten at every start and end: the box job reads it to give the cores the
     compiles leave to the checks already built (tools/ops/cpu_box_checks_job.sh THE CHECKS RUN AS THEIR PROGRAMS ARE
-    BUILT)."""
+    BUILT).
+
+    A FAILED GROUP'S FILES IN THE SAME PASS (w34-tools, 2026-12-12): when a group does not compile, its member files
+    are queued at once as singles (longest first) beside the compiles still running, so each failing file gets its own
+    red row without a second pass. Job cpc1-0101 rebuilt them in a second pass after the whole first one: 60 minutes
+    of the first pass's straggler tail (25 falling to 1 busy core of 32) and then the second pass's own tail (18 to 1)
+    ran with nothing else to start; the run averaged 17.7 of 32. --no-regroup keeps a failed group's files unbuilt."""
     import subprocess
     import threading
     import time
-    from concurrent.futures import ThreadPoolExecutor
+    from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
     import allocation
     import capi_split as bmg  # the gate (docstring); tools/ops/ is on the path (module top)
+    _plan, cost, groups = plan_estimates(Path(a.gen))
     units = compile_units(Path(a.gen), a.units)
     if not units:
         return 0
-    workers = max(1, min(a.workers or a.cores, len(units)))
+    workers = max(1, a.workers or a.cores)
     gate = bmg.MemoryGate(a.reserve_gib, ledger=bmg.BoxLedger.from_env())
     cond = threading.Condition()
     out_lock = threading.Lock()
-    state = {"running": 0, "done": 0}
+    state = {"running": 0, "done": 0, "total": len(units)}
     stop = threading.Event()
 
     def publish():  # under cond: the running count for the box job (docstring)
         if a.state:
             tmp = Path(a.state + ".tmp")
-            tmp.write_text(f"running {state['running']} done {state['done']} of {len(units)}\n")
+            tmp.write_text(f"running {state['running']} done {state['done']} of {state['total']}\n")
             tmp.replace(a.state)
     with cond:
         publish()
@@ -440,8 +464,8 @@ def cmd_compile(a) -> int:
             before = now
             with cond:
                 line = (f"testsuite compile: BUSY {busy if busy is not None else '?'} of {a.cores} cores; running "
-                        f"{state['running']}, waiting {len(units) - state['running'] - state['done']}, done "
-                        f"{state['done']} of {len(units)}; {gate.gib:.1f} GiB reserved by these compiles")
+                        f"{state['running']}, waiting {state['total'] - state['running'] - state['done']}, done "
+                        f"{state['done']} of {state['total']}; {gate.gib:.1f} GiB reserved by these compiles")
             with out_lock:
                 print(line, flush=True)
 
@@ -464,15 +488,30 @@ def cmd_compile(a) -> int:
                 state["done"] += 1
                 publish()
                 cond.notify_all()
+        failed = kind == "group" and any(g == ident and rc != "0" for g, rc in _GROUP_RC.findall(text))
+        if failed and not a.no_regroup and groups.get(ident):
+            text += (f"testsuite: group {ident} did not compile (logs/build-ts-group-{ident}.log); its "
+                     f"{len(groups[ident])} files one at a time, queued now\n")
         with out_lock:
             sys.stdout.write(text if text.endswith("\n") or not text else text + "\n")
             sys.stdout.flush()
+        return longest_first([("single", n) for n in groups.get(ident, [])], cost) \
+            if failed and not a.no_regroup else []
 
     reporter = threading.Thread(target=report, daemon=True)
     reporter.start()
     try:
         with ThreadPoolExecutor(max_workers=workers) as pool:
-            list(pool.map(run, units))
+            pending = {pool.submit(run, u) for u in units}
+            while pending:
+                finished, pending = wait(pending, return_when=FIRST_COMPLETED)
+                for f in finished:
+                    extra = f.result()
+                    if extra:   # a failed group's files, beside the compiles still running (docstring)
+                        with cond:
+                            state["total"] += len(extra)
+                            publish()
+                        pending |= {pool.submit(run, u) for u in extra}
     finally:
         stop.set()
     return 0
@@ -489,6 +528,8 @@ def main() -> int:
     c.add_argument("--reserve-gib", type=float, default=2.0, help="memory kept free of compiles (the job's own shell)")
     c.add_argument("--report-seconds", type=float, default=60.0)
     c.add_argument("--state", default="", help="rewrite `running N done N of N` here at every start and end")
+    c.add_argument("--no-regroup", action="store_true",
+                   help="a group that fails leaves its files unbuilt (default: they compile alone in the same pass)")
     pl = sub.add_parser("plan")
     pl.add_argument("--column", required=True, choices=("cpu", "gpu"))
     pl.add_argument("--list", required=True, help="the core-compiled checks this run runs (`<name> <path>`)")
