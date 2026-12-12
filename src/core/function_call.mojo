@@ -848,8 +848,8 @@ struct FunctionPlan(Movable):
 
 struct FunctionView(ImplicitlyCopyable, Movable):
     """A caller's array: `rows` x `cols` elements of `dtype` (MEMBER_*, or-ed with FUNCTION_LAYOUT_COLUMN_MAJOR), row-
-    major unless that bit is set; `cols` 0 is a vector of `rows` elements (rank 1). Not given: address 0 and 0
-    rows. ABI 9 RANKS (lane RECONCILE): `rank` 0 .. FUNCTION_RANK_MAX; a rank 0-2 array is its rows / cols as before
+    major unless that bit is set; `cols` 0 is a vector of `rows` elements (rank 1). Not given: `given()` (the
+    presence word `none`, or NULL data at rank 0). ABI 9 RANKS (lane RECONCILE): `rank` 0 .. FUNCTION_RANK_MAX; a rank 0-2 array is its rows / cols as before
     (rank 0: one element, rows 1, cols 0); a rank > 2 array is its row-major FLAT view, rows = extent 0 and cols =
     the product of the other extents, and `shape_at` the address of the caller's `rank` int64 extents (borrowed for
     the call, read only by `extent` for an axis of such an array; 0 for rank 0-2). A rank > 2 array is row-major."""
@@ -916,7 +916,11 @@ struct FunctionView(ImplicitlyCopyable, Movable):
         return view
 
     def given(self) -> Bool:
-        return self.data != 0 or self.rows > 0
+        """The caller gave this array: the one rule of `function_absent_views` (lane core-owed-d): absent is the
+        presence word (`none`) or the C header's NULL data at rank 0; an EMPTY array (rank >= 1, an extent 0, data may
+        be NULL) is GIVEN (lane core-owed-f: was `data != 0 or rows > 0`, which read an empty NULL array as absent
+        against the `none` note). Two compares."""
+        return not self.none and (self.rank != 0 or self.data != 0)
 
     def count(self) -> Int:
         if self.rank >= 2:
@@ -1271,7 +1275,7 @@ def function_absent_views(plan: FunctionPlan, arrays: List[FunctionView], mut vi
         var at = view_of[i]
         if at < 0 or not lay.arrays[i].optional or lay.arrays[i].list:
             continue
-        if arrays[at].none or (arrays[at].rank == 0 and arrays[at].data == 0):
+        if not arrays[at].given():  # the one rule (`FunctionView.given`)
             view_of[i] = -1
 
 
