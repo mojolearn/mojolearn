@@ -626,6 +626,7 @@ def test_catboost_integer_categories_and_invalid_rows() raises:
     f.close()
     var token = String("-42")
     var hash = Int32(UInt32(category_key_text(Int(token.unsafe_ptr()), token.byte_length())))
+    _ = token^  # read through its address by the hash: named after it
     var h = _load(original.replace("1550966616", String(hash)))
     try:
         var x: List[Float32] = [0, -42, 0, 7]
@@ -781,6 +782,7 @@ def test_catboost_one_hot_tree_shap() raises:
     name; a category that is not an exact integer is refused before the output is written."""
     var token = String("7")
     var hash = Int32(UInt32(category_key_text(Int(token.unsafe_ptr()), token.byte_length())))
+    _ = token^  # read through its address by the hash: named after it
     var model = String("""{"features_info":{"float_features":[{"feature_index":0,"flat_feature_index":0,
 "feature_id":"x","borders":[0.5],"has_nans":false,"nan_value_treatment":"AsIs"}],
 "categorical_features":[{"feature_id":"c","feature_index":0,"flat_feature_index":1,"values":[HASH]}]},
