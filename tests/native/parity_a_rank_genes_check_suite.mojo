@@ -221,9 +221,12 @@ def _refusals() raises:
     var x = _x(24, 7, 3)
     var g = _g(24, 3)
     var m = _kv("method", named_text("logistic"))
-    expect_words(_refused(x, 24, 7, g, m[0], m[1]), "method must be one of", "method='logistic'")
+    # the core's words, which the function conformance pins (core/schema/functions/prep.json enum texts;
+    # capi/tests/function_conformance_parity_markers.json); the old door said "must be one of"
+    expect_words(_refused(x, 24, 7, g, m[0], m[1]), "method must be 'wilcoxon' or 't-test'", "method='logistic'")
     var c = _kv("corr_method", named_text("holm"))
-    expect_words(_refused(x, 24, 7, g, c[0], c[1]), "corr_method must be one of", "corr_method='holm'")
+    expect_words(_refused(x, 24, 7, g, c[0], c[1]), "corr_method must be 'benjamini-hochberg' or 'bonferroni'",
+                 "corr_method='holm'")
     var r = _kv("reference", named_int(7))
     expect_words(_refused(x, 24, 7, g, r[0], r[1]), "ValueError", "reference=7")
     var short = g.copy()
@@ -455,7 +458,9 @@ def _parameter_refusals() raises:
     var c = _kv("groups", _ints(seven))
     expect_words(_refused(x, 24, 7, g, c[0], c[1]), "not a group", "groups=[7]")
     var d = _kv("groups", named_text("some"))
-    expect_words(_refused(x, 24, 7, g, d[0], d[1]), "groups must be", "groups='some'")
+    # a text other than 'all' names one label, which is no group here: the core's words (x_prep/prep_fn_entry.mojo
+    # :696, pinned by the function conformance), as for groups=[7] above; the old door said "groups must be"
+    expect_words(_refused(x, 24, 7, g, d[0], d[1]), "not a group", "groups='some'")
     var zero: List[Int] = [0]
     var keys: List[String] = ["reference", "groups"]
     var values = List[SchemaValue]()
