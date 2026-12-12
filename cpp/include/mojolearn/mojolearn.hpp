@@ -2448,23 +2448,9 @@ inline Pack pack(const Keywords &keywords, std::initializer_list<Named> extra = 
 /// list_into and call_pair, which passed an empty block). No keyword array: nothing allocated, every pointer NULL.
 class ArrayBlock {
 public:
-    explicit ArrayBlock(const Keywords &keywords) {
-        const auto &given = keywords.arrays();
-        const std::size_t n = given.size();
-        if (n == 0) return;
-        keys_.resize(n);
-        ptrs_.resize(n);
-        ranks_.resize(n);
-        dtypes_.resize(n);
-        shapes_.resize(n);
-        for (std::size_t k = 0; k < n; ++k) {  // driver-loop: over the caller's keyword arrays (a few)
-            keys_[k] = given[k].first.c_str();
-            ptrs_[k] = given[k].second.block_data();
-            ranks_[k] = given[k].second.rank();
-            dtypes_[k] = given[k].second.dtype();
-            shapes_[k] = given[k].second.shape();
-        }
-    }
+    /// (the admit form with no declared arrays: every keyword array by name; lane adapters-b-owed: was a second copy of
+    /// the loop below)
+    explicit ArrayBlock(const Keywords &keywords) : ArrayBlock(std::vector<Input>{}, std::vector<std::string>{}, keywords) {}
     /// An ADMIT method's block (lane adopt-go-cpp, core-forms "call_admit's keyword arrays"): its declared arrays in
     /// order (an absent optional one NULL, rank 0), named by `keys` when given, else positional (key "", taken by the
     /// core's member_array_block before the named ones); then the caller's keyword arrays (Keywords::array) by name, which
@@ -2480,20 +2466,32 @@ public:
         ranks_.reserve(total);
         dtypes_.reserve(total);
         shapes_.reserve(total);
-        for (std::size_t k = 0; k < n; ++k) {  // driver-loop: over the method's declared arrays (a few)
-            if (named) keys_.push_back(k < keys.size() ? keys[k].c_str() : "");
-            ptrs_.push_back(arrays[k].block_data());  // (absent: NULL; present and empty: non-NULL)
-            ranks_.push_back(arrays[k].rank());
-            dtypes_.push_back(arrays[k].present() ? arrays[k].dtype() : MOJOLEARN_DTYPE_F32);
-            shapes_.push_back(arrays[k].shape());
-        }
-        for (const auto &e : given) {  // driver-loop: over the caller's keyword arrays (a few)
-            keys_.push_back(e.first.c_str());
-            ptrs_.push_back(e.second.block_data());
-            ranks_.push_back(e.second.rank());
-            dtypes_.push_back(e.second.dtype());
-            shapes_.push_back(e.second.shape());
-        }
+        for (std::size_t k = 0; k < n; ++k)  // driver-loop: over the method's declared arrays (a few)
+            push(named, k < keys.size() ? keys[k].c_str() : "", arrays[k]);
+        for (const auto &e : given) push(true, e.first.c_str(), e.second);  // driver-loop: the caller's keyword arrays
+    }
+    /// A construction's block (mojolearn_estimator_new_with_block): every entry in order, absent ones too; keys sent only
+    /// when some entry is named (lane adapters-b-owed: was its own copy of the loop in Model's constructor).
+    explicit ArrayBlock(const std::vector<std::pair<std::string, Input>> &block) {
+        if (block.empty()) return;
+        const bool named = std::any_of(block.begin(), block.end(), [](const auto &e) { return !e.first.empty(); });
+        if (named) keys_.reserve(block.size());
+        ptrs_.reserve(block.size());
+        ranks_.reserve(block.size());
+        dtypes_.reserve(block.size());
+        shapes_.reserve(block.size());
+        for (const auto &e : block) push(named, e.first.c_str(), e.second);  // driver-loop: the construction's arrays
+    }
+    /// A function's arrays (mojolearn_function_call): the present ones by name, an absent one left out (lane
+    /// adapters-b-owed: was its own copy of the loop in FunctionTable::call_locked).
+    ArrayBlock(const char *const *names, const Input *arrays, std::size_t n) {
+        keys_.reserve(n);
+        ptrs_.reserve(n);
+        ranks_.reserve(n);
+        dtypes_.reserve(n);
+        shapes_.reserve(n);
+        for (std::size_t i = 0; i < n; ++i)  // driver-loop: over the function's arrays (a few)
+            if (arrays[i].present()) push(true, names[i], arrays[i]);
     }
     std::int64_t size() const noexcept { return static_cast<std::int64_t>(ptrs_.size()); }
     const char *const *keys() const noexcept { return keys_.empty() ? nullptr : keys_.data(); }
@@ -2503,6 +2501,16 @@ public:
     const std::int64_t *dtypes() const noexcept { return dtypes_.empty() ? nullptr : dtypes_.data(); }
 
 private:
+    /// One entry (the one form of every array of a block): its pointer (absent: NULL; present and empty: non-NULL,
+    /// Input::block_data), rank, extents and dtype (an absent one F32, rank 0), its key when the block is named.
+    void push(bool named, const char *key, const Input &a) {
+        if (named) keys_.push_back(key);
+        ptrs_.push_back(a.block_data());
+        ranks_.push_back(a.rank());
+        dtypes_.push_back(a.present() ? a.dtype() : MOJOLEARN_DTYPE_F32);
+        shapes_.push_back(a.shape());
+    }
+
     std::vector<const char *> keys_;
     std::vector<const void *> ptrs_;
     std::vector<std::int64_t> ranks_, dtypes_;
@@ -4199,28 +4207,12 @@ protected:
           const Input &x) {
         detail::check_library();
         estimator_ = estimator;
-        const std::size_t n = block.size();
-        std::vector<const char *> keys(n);
-        std::vector<const void *> ptrs(n);
-        std::vector<std::int64_t> ranks(n), dtypes(n);
-        std::vector<const std::int64_t *> shapes(n);
-        bool named = false;
-        for (std::size_t k = 0; k < n; ++k) {  // driver-loop: over the construction's arrays (once)
-            const Input &a = block[k].second;
-            keys[k] = block[k].first.c_str();
-            named = named || !block[k].first.empty();
-            ptrs[k] = a.block_data();  // (absent: NULL; present and empty: non-NULL)
-            ranks[k] = a.rank();
-            dtypes[k] = a.dtype();
-            shapes[k] = a.shape();
-        }
-        const auto *x_data = x.block_data();
+        const detail::ArrayBlock arrays(block);  // (the one builder: absent NULL, present and empty non-NULL)
         detail::check(mojolearn_estimator_new_with_block(
                           estimator, values.size(), values.keys(), values.kinds(), values.numbers(), values.integers(),
-                          values.texts(), values.tuples(), values.handles(), static_cast<std::int64_t>(n),
-                          named && n ? keys.data() : nullptr, n ? ptrs.data() : nullptr, n ? ranks.data() : nullptr,
-                          n ? shapes.data() : nullptr, n ? dtypes.data() : nullptr, x_data, x.rows(), x.cols(),
-                          x.present() ? x.dtype() : MOJOLEARN_DTYPE_F32, &family_, &state_),
+                          values.texts(), values.tuples(), values.handles(), arrays.size(), arrays.keys(),
+                          arrays.ptrs(), arrays.ranks(), arrays.shapes(), arrays.dtypes(), x.block_data(), x.rows(),
+                          x.cols(), x.present() ? x.dtype() : MOJOLEARN_DTYPE_F32, &family_, &state_),
                       "estimator_new");
         lent_ = values.lent();
         try {
@@ -5801,24 +5793,8 @@ private:
 
     Outputs call_locked(const char *const *names, const Input *arrays, std::size_t n_arrays, const Pack &values,
                         std::initializer_list<std::pair<const char *, const Output *>> given) const {
-        std::vector<const char *> keys;
-        std::vector<const void *> data;
-        std::vector<std::int64_t> ranks, dtypes;
-        std::vector<const std::int64_t *> shapes;
-        keys.reserve(n_arrays);
-        data.reserve(n_arrays);
-        ranks.reserve(n_arrays);
-        dtypes.reserve(n_arrays);
-        shapes.reserve(n_arrays);
-        for (std::size_t i = 0; i < n_arrays; ++i) {
-            if (!arrays[i].present()) continue;
-            keys.push_back(names[i]);
-            data.push_back(arrays[i].block_data());
-            ranks.push_back(arrays[i].rank());
-            dtypes.push_back(arrays[i].dtype());
-            shapes.push_back(arrays[i].shape());
-        }
-        const std::int64_t na = static_cast<std::int64_t>(keys.size());
+        const ArrayBlock block(names, arrays, n_arrays);  // (the one builder; the present arrays by name)
+        const std::int64_t na = block.size();
         const std::size_t n = names_.size();
         const std::size_t slots = n > 0 ? n : 1;
         std::vector<std::int64_t> out_ranks(slots, 0), out_dtypes(slots, -1), out_forms(slots, MOJOLEARN_CALL_FORM_NONE);
@@ -5829,8 +5805,7 @@ private:
         // sizes forms.) The given out= below still passes its own dtype.
         check(mojolearn_function_call_form(id_, values.size(), values.keys(), values.kinds(), values.numbers(),
                                            values.integers(), values.texts(), values.tuples(), values.handles(), na,
-                                           na ? keys.data() : nullptr, na ? ranks.data() : nullptr,
-                                           na ? shapes.data() : nullptr, na ? dtypes.data() : nullptr,
+                                           block.keys(), block.ranks(), block.shapes(), block.dtypes(),
                                            out_ranks.data(), out_shapes.data(), out_dtypes.data(), out_forms.data()),
               "function_call_form");
         Outputs result;
@@ -5880,8 +5855,8 @@ private:
         ResultGuard kept;
         const std::int64_t rc = mojolearn_function_call(
             id_, values.size(), values.keys(), values.kinds(), values.numbers(), values.integers(), values.texts(),
-            values.tuples(), values.handles(), na, na ? keys.data() : nullptr, na ? data.data() : nullptr,
-            na ? ranks.data() : nullptr, na ? shapes.data() : nullptr, na ? dtypes.data() : nullptr,
+            values.tuples(), values.handles(), na, block.keys(), block.ptrs(), block.ranks(), block.shapes(),
+            block.dtypes(),
             static_cast<std::int64_t>(n), dsts.data(), out_ranks.data(), dst_shapes.data(), out_dtypes.data(),
             numbers.data(), static_cast<std::int64_t>(n), &kept.handle);
         // (a function may fit or change the estimators it is given: the kept presented forms go stale; call_form)
