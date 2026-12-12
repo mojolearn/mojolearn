@@ -523,8 +523,11 @@ def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: I
     # it TEXT (SCHEMA_DTYPE_TEXT: mixedmodels groups_ of text labels); its U8 block is a uint8 / bool block of numbers
     # (Sequential classes_ of a uint8 / bool y), answered in its own dtype below. A schema TEXT attribute keeps reading
     # a U8 block as text. One compare more per read
+    # A block the MEMBER marks TEXT (SCHEMA_DTYPE_TEXT, never a numeric dtype word) is text whatever the schema's dtype:
+    # CoxPHFitter.strata_ of a fit on TEXT strata (survival/survival_member.mojo export; a numeric fit's is float64)
+    # was refused 'stored with dtype 4, the schema says 1'. A U8 block stays text only where the schema says TEXT
     if a.source == SCHEMA_ATTR_BLOCK and ((view.dtype == MEMBER_U8 and a.dtype == SCHEMA_DTYPE_TEXT)
-                                          or (view.dtype == SCHEMA_DTYPE_TEXT and a.dtype_from_block)):
+                                          or view.dtype == SCHEMA_DTYPE_TEXT):
         # a TEXT export block (audit-p3-n-surv SN-TEXT: label_, ci_labels_, param_names_, a TEXT fit's strata_;
         # audit-p3-n-mixbayes R1-G: groups_ of text labels): the member's UTF-8 values, each followed by a NUL (rows x
         # cols bytes; 0 x 0: no value, Python's None), copied into the one TEXT form; one compare for every other read
