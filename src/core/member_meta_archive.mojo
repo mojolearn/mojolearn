@@ -184,7 +184,7 @@ from core.member_host_params import member_host_class
 from core.member_schema_table import SCHEMA_HASH
 from core.member_schema_types import SCHEMA_VALUE_TEXT
 from core.archive_member_common import (
-    ARCHIVE_DEVICE_GPU, ARCHIVE_DEVICE_CPU, ARCHIVE_DEVICE_DEFAULT, archive_value_text,
+    ARCHIVE_DEVICE_GPU, ARCHIVE_DEVICE_CPU, ARCHIVE_DEVICE_DEFAULT, archive_value_text, archive_named_value,
 )
 # lane meta-rest (THE FOREIGN CHILD): the other library's bytes of a foreign nested META, and the pairs that name it
 from core.column_forward import (
@@ -649,9 +649,71 @@ def meta_handover_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int
             return archive_model_save(plan, record, state)  # the NotFittedError words of the class's save
         try:
             return archive_model_save(plan, record, state)
-        except:
-            pass  # the class's file refuses these settings: the walk below carries the fitted state
+        except error:
+            # lane w6-core (FOLLOWUPS 2026-12-12 07:10): only the class's documented settings refusal falls back to the
+            # walk (`archive_save_settings_refused`, exact words class by class); every other save error is raised.
+            # Was: a bare `except`, so a lost member or a bad block was hidden behind the walk.
+            if not archive_save_settings_refused(String(error), record):
+                raise error^
     return meta_archive_save(plan, record, state)
+
+
+def archive_save_settings_refused(words: String, record: MemberSchemaRecord) -> Bool:
+    """True only for a save refusal that says THIS class (`record.name`, the fitted state's) has no model file, or that
+    its configuration has none, in the exact words of the body that raises it; any other refusal of a save (a lost
+    member, a bad block, another class's words) is not. Read by `meta_handover_bytes` (the walk carries such a state)
+    and the verify round trip (core/verify_run.mojo: nothing to round trip). Moved here from verify_run.mojo
+    `_no_model_file` (lane w6-core) so both read one list. The list, by its raiser:
+      AttributeError '<name>' object has no attribute 'save'     core/seam_archive.mojo, <family>/archive_unit_*.mojo
+      AttributeError '<name>' object has no model file           core/archive_member_entry.mojo (byte LM, kind != 0)
+      DBSCAN / SpectralClustering / AgglomerativeClustering.save: prediction data was not stored
+                                                                 cluster/archive_member_cluster.mojo (fit without
+                                                                 prediction_data)
+      HDBSCAN.save: Prediction data not yet generated            hdbscan/hdbscan_member.mojo (fit without it)
+      AgglomerativeClustering.save: linkage=..., metric=... has no predict rule to save (DEVIATION 2740)
+                                                                 cluster/archive_member_cluster.mojo
+      GaussianMixture.save: the model file holds a fit of the default options only (WIRING fix-classical AUDIT: 2 lanes)
+                                                                 cluster/archive_member_cluster.mojo `archive_save_gmm`
+      save does not store a model fitted on a fingerprint metric / kernel (WIRING fix-classical W3 addendum: 3 lanes)
+                                                                 neighbors/archive_member_neighbors.mojo (metric),
+                                                                 svm/archive_member_svm.mojo (kernel): only when the
+                                                                 state's own metric / kernel is tanimoto, jaccard or minmax
+    Once per refused save."""
+    var name = record.name.copy()
+    if words == "AttributeError: '" + name + "' object has no attribute 'save'":
+        return True
+    if words.startswith("AttributeError: '" + name + "' object has no model file"):
+        return True
+    if name == "DBSCAN" or name == "SpectralClustering" or name == "AgglomerativeClustering":
+        if words.startswith("ValueError: mojolearn " + name + ".save: prediction data was not stored; fit with "):
+            return True
+    if name == "HDBSCAN":
+        if words.startswith("ValueError: mojolearn HDBSCAN.save: Prediction data not yet generated. Fit with "):
+            return True
+    if name == "AgglomerativeClustering":
+        if (words.startswith("NotImplementedError: mojolearn AgglomerativeClustering.save: linkage=")
+                and words.find(" has no predict rule to save (DEVIATION 2740); ") >= 0):
+            return True
+    if name == "GaussianMixture":
+        if words.startswith("NotImplementedError: mojolearn GaussianMixture.save: the model file holds a fit of the "
+                            + "default options only; "):
+            return True
+    if words.startswith("ValueError: mojolearn: save does not store a model fitted on a fingerprint metric ('tanimoto', "):
+        return _fingerprint_setting(record, String("metric"))
+    if words.startswith("ValueError: mojolearn: save does not store a model fitted on a fingerprint kernel ('tanimoto', "):
+        return _fingerprint_setting(record, String("kernel"))
+    return False
+
+
+def _fingerprint_setting(record: MemberSchemaRecord, param: String) -> Bool:
+    """The state's own `param` (its named value) is a fingerprint metric: tanimoto, jaccard or minmax (the raisers'
+    rule, neighbors/archive_member_neighbors.mojo `_fingerprint_refuse`). Once per refused save."""
+    try:
+        var value = archive_named_value(record, param)
+        return value.kind == SCHEMA_VALUE_TEXT and (value.text == "tanimoto" or value.text == "jaccard"
+                                                    or value.text == "minmax")
+    except:
+        return False
 
 
 def _device_word_of(record: MemberSchemaRecord) -> Int:
