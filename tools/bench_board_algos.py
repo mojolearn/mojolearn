@@ -1133,6 +1133,31 @@ _add("randomized-search-cv", xlane="model_selection",
                             "compares best_score_ and the score of every candidate both sampled"],
      notes=[_MS_NOTE + "; RandomizedSearchCV(n_iter=3, random_state=7).fit(X, y) over a list of 6 alphas, "
             "then the refit"])
+# lane w36-tools (2026-12-12): the successive-halving searches (HalvingGridSearchCV / HalvingRandomSearchCV, public
+# names with no lane until now: tools/test_measurement_coverage.py), against scikit-learn's (sklearn.experimental
+# enable_halving_search_cv). Every halving setting is explicit on both arms: factor 3 over n_samples, the default
+# resource bounds of each class, no aggressive elimination, no train scores, the subsample seeded 7.
+_MS_HALVING = dict(factor=3, resource="n_samples", max_resources="auto", aggressive_elimination=False, cv=5,
+                   scoring="r2", refit=True, return_train_score=False, random_state=SEED)
+_MS_HALVING_MISM = list(_MS_MISM) + ["the per-iteration row subsample is each library's own draw from its generator "
+                                     "seeded 7, so the scores of the early iterations may differ; quality compares "
+                                     "best_score_ and the candidates both kept"]
+_add("halving-grid-search-cv", xlane="model_selection",
+     ours=("model_selection.HalvingGridSearchCV", "HalvingGridSearchCV"),
+     kind="fn", task="halving-grid-search", block="reg",
+     params=dict(estimator=_MS_RIDGE, param_grid={"alpha": list(_MS_ALPHAS)}, min_resources="exhaust",
+                 **_MS_HALVING),
+     other={"sklearn-cpu": "sklearn"}, mism=list(_MS_HALVING_MISM),
+     notes=[_MS_NOTE + "; HalvingGridSearchCV(factor=3, resource='n_samples', min_resources='exhaust').fit(X, y) "
+            "over alpha in %s, then the refit" % _MS_ALPHAS])
+_add("halving-random-search-cv", xlane="model_selection",
+     ours=("model_selection.HalvingRandomSearchCV", "HalvingRandomSearchCV"),
+     kind="fn", task="halving-random-search", block="reg",
+     params=dict(estimator=_MS_RIDGE, param_distributions={"alpha": [0.01, 0.1, 1.0, 10.0, 100.0, 1000.0]},
+                 n_candidates=6, min_resources="smallest", **_MS_HALVING),
+     other={"sklearn-cpu": "sklearn"}, mism=list(_MS_HALVING_MISM),
+     notes=[_MS_NOTE + "; HalvingRandomSearchCV(n_candidates=6, factor=3, resource='n_samples', "
+            "min_resources='smallest', random_state=7).fit(X, y) over a list of 6 alphas, then the refit"])
 _add("cross-validate", xlane="model_selection", ours=("model_selection.cross_validate", "cross_validate"),
      kind="fn", task="cv-validate", block="reg",
      params=dict(estimator=_MS_RIDGE, cv=5, scoring="r2", return_train_score=True),
@@ -2268,6 +2293,10 @@ def fit_text(lane):
                 "cv": "cross_val_score(LinearRegression(), X, y, cv=5): 5 fits and scores",
                 "grid-search": "GridSearchCV(Ridge, 4 alphas, cv=5).fit(X, y): 20 fits, scores and the refit",
                 "random-search": "RandomizedSearchCV(Ridge, n_iter=3, cv=5).fit(X, y): 15 fits and the refit",
+                "halving-grid-search": "HalvingGridSearchCV(Ridge, 4 alphas, factor=3, cv=5).fit(X, y): every "
+                                       "iteration's fits on its row subsample and the refit",
+                "halving-random-search": "HalvingRandomSearchCV(Ridge, 6 candidates, factor=3, cv=5).fit(X, y): "
+                                         "every iteration's fits on its row subsample and the refit",
                 "cv-validate": "cross_validate(Ridge, X, y, cv=5, return_train_score=True)",
                 "cv-predict": "cross_val_predict(Ridge, X, y, cv=5): 5 fits and every held-out prediction",
                 "learning-curve": "learning_curve(Ridge, X, y, 5 sizes, cv=5): 25 fits and scores",
@@ -2355,6 +2384,10 @@ QUALITY_TEXT = {
     "cv": "mean fold R2; max |fold score - scikit-learn's|",
     "grid-search": "best_score_ and best alpha; max |mean_test_score - scikit-learn's|",
     "random-search": "best_score_; |best_score_ - scikit-learn's|; max |score| difference on the alphas both sampled",
+    "halving-grid-search": "best_score_ and best alpha; |best_score_ - scikit-learn's|; max |mean_test_score| "
+                           "difference on the alphas both scored",
+    "halving-random-search": "best_score_; |best_score_ - scikit-learn's|; max |score| difference on the alphas "
+                             "both scored",
     "cv-validate": "mean test and train R2; max |fold score - scikit-learn's|",
     "cv-predict": "R2 of the held-out predictions; max |prediction - scikit-learn's| / std(y)",
     "learning-curve": "test R2 per size; max |mean test score - scikit-learn's|",
@@ -6653,9 +6686,12 @@ def _build_linalg(lane, arm, D):
 #: measure-coverage (2026-10-22): the model_selection lanes' tasks run by _ms_run, the same call shape on ours
 #: and scikit-learn (scikit-learn's name of each callable)
 _MS_TASKS = {"grid-search": "GridSearchCV", "random-search": "RandomizedSearchCV",
+             "halving-grid-search": "HalvingGridSearchCV", "halving-random-search": "HalvingRandomSearchCV",
              "cv-validate": "cross_validate", "cv-predict": "cross_val_predict",
              "learning-curve": "learning_curve", "validation-curve": "validation_curve",
              "perm-test-score": "permutation_test_score", "split": "train_test_split"}
+#: the successive-halving searches (scikit-learn serves them after sklearn.experimental.enable_halving_search_cv)
+_MS_HALVING_TASKS = frozenset(("halving-grid-search", "halving-random-search"))
 
 
 def _ms_run(t, call, X, y, p, lib):
@@ -6680,6 +6716,16 @@ def _ms_run(t, call, X, y, p, lib):
         else:
             search = call(est, param_distributions=p["param_distributions"], n_iter=p["n_iter"],
                           random_state=p["random_state"], **kw)
+        search.fit(X, y)
+        return search
+    if t in _MS_HALVING_TASKS:
+        kw = {k: p[k] for k in _MS_HALVING}
+        kw["min_resources"] = p["min_resources"]
+        if t == "halving-grid-search":
+            search = call(est, param_grid=p["param_grid"], **kw, **jobs)
+        else:
+            search = call(est, param_distributions=p["param_distributions"], n_candidates=p["n_candidates"],
+                          **kw, **jobs)
         search.fit(X, y)
         return search
     if t == "cv-validate":
@@ -6715,6 +6761,16 @@ def _ms_outputs(t, r):
         return {"best_score": np.array([float(search.best_score_)]),
                 "best_alpha": np.array([float(search.best_params_["alpha"])]),
                 "alphas": np.array(alphas), "mean_test": _arr(cvr["mean_test_score"], np.float64)}
+    if t in _MS_HALVING_TASKS:
+        # cv_results_ holds a row per candidate per iteration: each alpha's score of the last iteration it ran in
+        search = r
+        cvr = search.cv_results_
+        last = {}
+        for a, m in zip(cvr["params"], _arr(cvr["mean_test_score"], np.float64)):
+            last[float(a["alpha"])] = float(m)
+        return {"best_score": np.array([float(search.best_score_)]),
+                "best_alpha": np.array([float(search.best_params_["alpha"])]),
+                "alphas": np.array(list(last)), "mean_test": np.array(list(last.values()))}
     if t == "cv-validate":
         return {"test": _arr(r["test_score"], np.float64), "train": _arr(r["train_score"], np.float64)}
     if t == "cv-predict":
@@ -6884,6 +6940,8 @@ def _build_fn(lane, arm, D):
     elif t in _MS_TASKS:
         import sklearn
         import sklearn.model_selection as skms
+        if t in _MS_HALVING_TASKS:
+            from sklearn.experimental import enable_halving_search_cv  # noqa: F401  (serves the Halving*SearchCV)
         info["version"] = sklearn.__version__
         call = getattr(skms, _MS_TASKS[t])
         rec = _ms_record(p)
@@ -8547,7 +8605,7 @@ def quality(lane, D, outs):
             elif qk in _MS_TASKS:
                 # measure-coverage (2026-10-22): the model_selection lanes, each against scikit-learn's call
                 other = ref if (ref is not None and arm != "sklearn-cpu") else None
-                if qk in ("grid-search", "random-search"):
+                if qk in ("grid-search", "random-search") or qk in _MS_HALVING_TASKS:
                     e.update(best_score=float(o["best_score"][0]), best_alpha=float(o["best_alpha"][0]))
                     if other is not None:
                         e["abs_best_score_diff_vs_sklearn"] = float(abs(o["best_score"][0] - other["best_score"][0]))

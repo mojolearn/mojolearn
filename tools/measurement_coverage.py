@@ -280,6 +280,12 @@ API_NOT_MEASURED = (
                                     "timed on its own lane; no compute of its own"),
     ("mojolearn.TransformedTargetRegressor", "a composition container: the target transform and the regressor's "
                                              "fit, each timed on its own lane; no compute of its own"),
+    # lane w36-tools (2026-12-12): the composition containers' constructor functions (Pipeline / FeatureUnion /
+    # ColumnTransformer with generated step names); the container they return is the n/a row above
+    ("mojolearn.make_pipeline", "constructs a Pipeline (the composition container above); no compute"),
+    ("mojolearn.make_union", "constructs a FeatureUnion (the composition container above); no compute"),
+    ("mojolearn.make_column_transformer", "constructs a ColumnTransformer (the composition container above); no "
+                                          "compute"),
     ("mojolearn.*DecodeSession", "the decode session of a block: timed by the neural *-decode-n rows (one decode "
                                  "call for all tokens); a per-token loop is never a board row"),
     ("mojolearn.GenerationStream", "a token stream over CausalLM.generate; per-token Python iteration is never a "
