@@ -111,6 +111,13 @@ class NameClash(RuntimeError):
 # Rust's strict and reserved keywords: the one table of them is names.RESERVED["rust"] (lane adapter-names)
 KEYWORDS = name_rule.RESERVED["rust"]
 
+
+def variant_name(name, suffix):
+    """A method's companion name (`<name>_with`, `<name>_outputs`): a keyword's rename suffix `_` is dropped first, so
+    `match_` gives `match_with` (lane w17-core: cpc1-0092 rust.log, clippy non_snake_case on `match__with`)."""
+    base = name[:-1] if name.endswith("_") and name[:-1] in KEYWORDS else name
+    return base + suffix
+
 #: the names the runtime exports at the crate root (src/lib.rs): an estimator struct may not take one
 RUNTIME_NAMES = {"ArrayData", "ArrayElement", "DateTimes", "PACKAGE_VERSION", "SCHEMA_HASH",
                  "ArrayRef", "Attribute", "Column", "ConstValue", "Device", "Dict", "Element", "Error",
@@ -1492,7 +1499,8 @@ def lazy_rs(m, lazy, names):
             "        let x: View<'a> = x.into();",
             "        let total = count_of(&self.%s(Some(x), None)?, %s);" % (total, rust_str(count)),
             "        Ok(Windows::new(Box::new(move |start, count| {",
-            "            self.%s_with(x, &Options::new().keyword(\"start\", start).keyword(\"count\", count))" % window,
+            "            self.%s(x, &Options::new().keyword(\"start\", start).keyword(\"count\", count))" % (
+                variant_name(window, "_with")),
             "        }), total, %d))" % chunk,
             "    }", ""]
 
@@ -1501,7 +1509,7 @@ def method_rs(e, m, kind, detail, cell, names):
     # lane forms-a round 2: the method keys' doc lines, before the method's own (none before nothing)
     lines = method_rs_lines(e, m, kind, detail, cell, names)
     # lane adapter-names: a method the name rule renames (a keyword: match -> match_) gives its core name in the doc
-    # of each of its forms (`match_`, `match__with`, `match__into`, ...); a protocol method keeps Rust's idiom
+    # of each of its forms (`match_`, `match_with`, `match_into`, ...); a protocol method keeps Rust's idiom
     public = str(m["public"])
     if lines and m.get("protocol") not in PROTOCOL:
         note = renamed_doc(public, rust_ident(public, "%s.%s" % (e["name"], public)), "    ")
@@ -1590,7 +1598,7 @@ def _method_rs_lines(e, m, kind, detail, cell, names, renamed):
         out = [head, "    pub fn %s(&mut self, y: &[ArrayRef<'_>]) -> Result<%s> {" % (name, ret),
                "        self.inner.%s(%s.get()?, y, None)" % (call, cell), "    }", ""]
         if keywords:
-            with_ = names.take(name + "_with", "method %s" % m["name"])
+            with_ = names.take(variant_name(name, "_with"), "method %s" % m["name"])
             out += [head, "    ///", "    /// With [`Options`]: the method's keywords."] + keywords_doc(m, "    ") + [
                 "    pub fn %s<'a>(&mut self, y: &[ArrayRef<'_>], options: &Options<'a>) -> Result<%s> {" % (with_, ret),
                 "        self.inner.%s(%s.get()?, y, Some(options))" % (call, cell), "    }", ""]
@@ -1607,7 +1615,7 @@ def _method_rs_lines(e, m, kind, detail, cell, names, renamed):
         out = [head, "    pub fn %s<%s>(&self, items: &[B]) -> Result<Outputs> {" % (name, bound),
                "        self.inner.%s(%s.get()?, items, None)" % (fn, cell), "    }", ""]
         if keywords:
-            with_ = names.take(name + "_with", "method %s" % m["name"])
+            with_ = names.take(variant_name(name, "_with"), "method %s" % m["name"])
             out += [head, "    ///", "    /// With [`Options`]: the method's keywords."] + keywords_doc(m, "    ") + [
                 "    pub fn %s<'a, %s>(&self, items: &[B], options: &Options<'a>) -> Result<Outputs> {" % (with_, bound),
                 "        self.inner.%s(%s.get()?, items, Some(options))" % (fn, cell), "    }", ""]
@@ -1663,7 +1671,7 @@ def _method_rs_lines(e, m, kind, detail, cell, names, renamed):
     if sb:
         if not rust_split_offered(m, kind, detail):
             raise TemplateError("%s answers a list of outputs (list_form) but has no Rust companion form" % where)
-        split = names.take(name + "_outputs", "method %s" % m["name"])
+        split = names.take(variant_name(name, "_outputs"), "method %s" % m["name"])
         # (audit left-rust: the registry's split call uses the names written here, rule 3 included)
         SPLIT_NAMES[(e["name"], m["name"])] = (name, split)
     if protocol == "len":
@@ -1694,7 +1702,7 @@ def _method_rs_lines(e, m, kind, detail, cell, names, renamed):
                 ""]
     variants = [(name, None)]
     if takes_w or keywords:
-        variants.append((names.take(name + "_with", "method %s" % m["name"]), "options"))
+        variants.append((names.take(variant_name(name, "_with"), "method %s" % m["name"]), "options"))
     for ident, opts in variants:
         sig = list(args) + (["options: &Options<'a>"] if opts else [])
         opt_expr = "Some(options)" if opts else "None"
@@ -2128,7 +2136,10 @@ def estimator_rs(e):
     for m, kind, _ in e["rust_methods"]:
         cell = prefix + rust_ident(m["name"], name).upper()
         cells[m["name"]] = cell
-        if kind == "names":
+        if kind == "names" or m is data_fit or iterated_rs(e, m) is not None:
+            # (lane w17-core, cpc1-0092 rust.log dead_code: the constructing fit runs in its builder's build(data),
+            # Estimator::make_block_static by name, never through a cell: BatchFeed / WaveletPacket fit; an iterated
+            # method is its window method's calls, `lazy_rs`: LeavePOut.split)
             continue
         out.append("static %s: MethodCell = MethodCell::new(%s, %s);" % (cell, c_lit(core), c_lit(m["name"])))
     if cells:
@@ -2153,11 +2164,10 @@ def estimator_rs(e):
             if lazy is None:
                 body += method_rs(e, m, kind, detail, cells[m["name"]], names)
             else:
-                # lane adapters-thin (leftover, manifest "iterated": LeavePOut.split over split_window): the
-                # whole-answer method crate-private (`<name>_all`), the public one Python's generator as Rust walks it
-                hidden_m = dict(m, public=str(m["public"]) + "_all")
-                hidden = method_rs(e, hidden_m, kind, detail, cells[m["name"]], names)
-                body += [x.replace("    pub fn ", "    pub(crate) fn ", 1) for x in hidden]
+                # lane adapters-thin (leftover, manifest "iterated": LeavePOut.split over split_window): the public
+                # method is Python's generator as Rust walks it. Lane w17-core: the crate-private whole-answer form
+                # (`<name>_all`) and its cell are gone: nothing called them (cpc1-0092 rust.log dead_code, split_all /
+                # split_all_with / M_LEAVEPOUT__SPLIT); the conformance runner reaches split by name
                 body += lazy_rs(m, lazy, names)
         except (TemplateError, KeyError) as why:
             body += ["    // LEFT: %s.%s: %s" % (name, m["name"], " ".join(str(why).split())), ""]
@@ -2504,9 +2514,14 @@ def function_rs(f, ind, names):
                 # lane forms-a (parity-large-a W-b, THE RECORD SENT AS ITS PARTS): `n` given as a record (read_smiles'
                 # outputs): each part it holds sent under its name (record_part), the whole not given
                 rec = call_names.take(stem + "_record", "argument %s (its record)" % n)
-                optional.append((rec, "&'a Outputs", " ".join(
-                    "if let Some(a) = record_part(%s, %s) { call.array(%s, a); }" % (rec, rust_str(p), c_lit(p))
-                    for p in parts), "`%s` as a record of its parts (%s): read_smiles' outputs" % (
+                # lane w17-core (cpc1-0092 rust.log: clippy suspicious_else_formatting, 29 errors): several parts are
+                # one loop over (name, key) pairs, never `if ... { } if ... { }` on one line
+                sent = ("if let Some(a) = record_part(%s, %s) { call.array(%s, a); }" % (rec, rust_str(parts[0]),
+                                                                                         c_lit(parts[0]))
+                        if len(parts) == 1 else
+                        "for (part, key) in [%s] { if let Some(a) = record_part(%s, part) { call.array(key, a); } }" % (
+                            ", ".join("(%s, %s)" % (rust_str(p), c_lit(p)) for p in parts), rec))
+                optional.append((rec, "&'a Outputs", sent, "`%s` as a record of its parts (%s): read_smiles' outputs" % (
                         n, ", ".join(parts)), True))
         else:
             p = params[n]
@@ -2653,6 +2668,9 @@ def functions_text(plans):
     out += ["#![forbid(unsafe_code)]",
             "// a wrapper takes every required argument of the Python function, as many as it has",
             "#![allow(clippy::too_many_arguments)]",
+            "// one generated form for every call builder: `impl<'a> F<'a>` names the borrow of every input, also where",
+            "// one could be elided (as estimators.rs)",
+            "#![allow(clippy::needless_lifetimes)]",
             ""]
     # lane wire-gen (G0 "result_class"): Python's result class of a function's RESULT, as a Rust name of the same
     # fields ([`Outputs`]: get by name, nested(part, field) for a part's), declared once per class at the crate path
@@ -2753,7 +2771,8 @@ def verify_rust(verify, top_level):
         first = None
         for k, (name, kind) in enumerate(fields):
             reader = "verify_texts" if kind == "text" else "verify_ints"
-            out.append("    let c%d = %s(columns.get(%d));" % (k, reader, k))
+            # (lane w17-core: column 0 as `first()`, clippy get_first in cpc1-0092 rust.log)
+            out.append("    let c%d = %s(%s);" % (k, reader, "columns.first()" if k == 0 else "columns.get(%d)" % k))
             if first is None:
                 first = "c%d" % k
         out += ["    Ok((0..%s.len())" % first, "        .map(|i| %s {" % struct]

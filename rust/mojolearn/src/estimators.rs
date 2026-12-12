@@ -809,7 +809,7 @@ static M_NEARESTNEIGHBORMATCH__ATT_INTERVAL: MethodCell = MethodCell::new(c"Near
 impl NearestNeighborMatch {
     crate::runtime::members! {
         #[doc = " `match` of the Python class: `X` -> its named outputs ([`Outputs`]: `treated_index`, `control_index`). `treatment` by name in [`Options`].\n\n Its core name is `match`."] ro match_['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_NEARESTNEIGHBORMATCH__MATCH_.get()?, x.into(), None, None);
-        #[doc = " [`Self::match_`] with [`Options`]: the method's keywords, `treatment` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `treatment` (array|list, default `None`): Treatment indicator of each row (0 or 1).\n\n Its core name is `match`."] ro match__with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_NEARESTNEIGHBORMATCH__MATCH_.get()?, x.into(), None, Some(options));
+        #[doc = " [`Self::match_`] with [`Options`]: the method's keywords, `treatment` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `treatment` (array|list, default `None`): Treatment indicator of each row (0 or 1).\n\n Its core name is `match`."] ro match_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_NEARESTNEIGHBORMATCH__MATCH_.get()?, x.into(), None, Some(options));
         #[doc = " `estimate_att` of the Python class: `X`, `y` (optional) -> its named outputs ([`Outputs`]: `att`, `stderr`). `y`, `X`, `treatment` by name in [`Options`]."] ro estimate_att['a](y: Option<Target<'a>>, x: impl Into<View<'a>>) -> Outputs = call_result(M_NEARESTNEIGHBORMATCH__ESTIMATE_ATT.get()?, x.into(), y, None);
         #[doc = " [`Self::estimate_att`] with [`Options`]: the method's keywords, `y` by name, `X` by name, `treatment` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `treatment` (array|list, default `None`): Treatment indicator of each row (0 or 1)."] ro estimate_att_with['a](y: Option<Target<'a>>, x: impl Into<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_NEARESTNEIGHBORMATCH__ESTIMATE_ATT.get()?, x.into(), y, Some(options));
         #[doc = " `att_interval` of the Python class: no input -> its named outputs ([`Outputs`]: `lower`, `upper`). `alpha` by name in [`Options`]."] ro att_interval() -> Outputs = call_result(M_NEARESTNEIGHBORMATCH__ATT_INTERVAL.get()?, View::none(), None, None);
@@ -2011,7 +2011,6 @@ impl BatchFeedBuilder {
     }
 }
 
-static M_BATCHFEED__FIT: MethodCell = MethodCell::new(c"BatchFeed", c"fit");
 static M_BATCHFEED__CALL: MethodCell = MethodCell::new(c"BatchFeed", c"call");
 
 impl BatchFeed {
@@ -23140,7 +23139,6 @@ impl WaveletPacketBuilder {
     }
 }
 
-static M_WAVELETPACKET__FIT: MethodCell = MethodCell::new(c"WaveletPacket", c"fit");
 static M_WAVELETPACKET__GET_LEVEL: MethodCell = MethodCell::new(c"WaveletPacket", c"get_level");
 static M_WAVELETPACKET____GETITEM__: MethodCell = MethodCell::new(c"WaveletPacket", c"__getitem__");
 static M_WAVELETPACKET__RECONSTRUCT: MethodCell = MethodCell::new(c"WaveletPacket", c"reconstruct");
@@ -23604,24 +23602,10 @@ impl LeavePOutBuilder {
 
 }
 
-static M_LEAVEPOUT__SPLIT: MethodCell = MethodCell::new(c"LeavePOut", c"split");
 static M_LEAVEPOUT__SPLIT_WINDOW: MethodCell = MethodCell::new(c"LeavePOut", c"split_window");
 static M_LEAVEPOUT__GET_N_SPLITS: MethodCell = MethodCell::new(c"LeavePOut", c"get_n_splits");
 
 impl LeavePOut {
-    /// `split_all` of the Python class: `X` (optional), `y` (optional) -> its (train, test) splits, each a pair of int64 row-index arrays, in Python's order. `groups` by name in [`Options`].
-    pub(crate) fn split_all<'a>(&self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<Vec<(NdArray, NdArray)>> {
-        split_pairs(self.inner.call_result(M_LEAVEPOUT__SPLIT.get()?, x.unwrap_or_else(View::none), y, None)?)
-    }
-
-    /// [`Self::split_all`] with [`Options`]: the method's keywords, `groups` by name.
-    ///
-    /// Its keywords (through [`Options::keyword`]; the core checks them):
-    /// - `groups` (array|list|str|None, default `None`): Ignored; accepted for scikit-learn compatibility.
-    pub(crate) fn split_all_with<'a>(&self, x: Option<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> Result<Vec<(NdArray, NdArray)>> {
-        split_pairs(self.inner.call_result(M_LEAVEPOUT__SPLIT.get()?, x.unwrap_or_else(View::none), y, Some(options))?)
-    }
-
     /// `split` of the Python class, lazily: an iterator of one window of at most 4096 splits read from the core
     /// at a time (`split_window`), each item one (train, test) split.
     pub fn split<'a>(&'a self, x: impl Into<View<'a>>) -> Result<Windows<'a>> {

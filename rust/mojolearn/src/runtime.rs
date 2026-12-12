@@ -1134,8 +1134,11 @@ impl<'a> TableColumn<'a> {
 pub struct Table<'a> {
     rows: usize,
     columns: Vec<TableColumn<'a>>,
-    // the descriptors, kept at stable heap addresses the pieces and the table point at (read by the core only)
+    // the descriptors, kept at stable heap addresses the pieces and the table point at (read by the core only): each
+    // Box keeps its address while the Vec grows, which clippy's vec_box does not see
+    #[allow(clippy::vec_box)]
     _descs: Vec<Box<sys::mojolearn_strided>>,
+    #[allow(clippy::vec_box)]
     _blocks: Vec<Box<sys::mojolearn_column>>,
     _pieces: Vec<sys::mojolearn_column>,
     table: Box<sys::mojolearn_table>,
@@ -1244,6 +1247,7 @@ impl<'a> Table<'a> {
         Ok(Table { rows, columns, _descs: descs, _blocks: blocks, _pieces: pieces, table })
     }
 
+    #[allow(clippy::vec_box)] // the boxes are the stable addresses the pieces point at (Table's fields)
     fn piece(
         kind: &ColumnKind,
         feature: i64,
@@ -1649,6 +1653,8 @@ pub enum Attribute {
 /// or the NEW fitted states it hands out, each an [`Estimator`] of its class that the caller owns (dropping it frees
 /// it).
 #[derive(Debug)]
+// one answer per attribute read (never held in bulk): a Box<Estimator> would only change the type callers match on
+#[allow(clippy::large_enum_variant)]
 pub enum AttributeResult {
     /// A value (MOJOLEARN_RESULT_FORM_VALUE: a number, a text, an array; _FIELDS: the fields by name as a
     /// [`FunctionOutput::Map`], or the list / tuple the core nested; _CSR: a sparse matrix), as the one nested reader
@@ -1709,14 +1715,14 @@ impl AttributeResult {
 pub struct StateRef {
     handle: i64,
     lock: StateLock,
-    /// The class it was made as and its family: what names a fitted clone of it the core hands back as a
-    /// handle-valued attribute ([`Estimator::attribute_estimators`]; the RESULT carries handles and families only).
-    name: Key,
-    family: i64,
+    // (lane w17-core, cpc1-0092 clippy dead_code: the class name and family it was made as were never read, so they
+    // are gone; a handle-valued attribute names its states from the RESULT's own handles and families)
     /// THE LENT RULE (ABI 11, decision (q); header MOJOLEARN_VALUE_LENT): "a state made from it (... a meta-estimator's
     /// nested clone) borrows the same buffer under the same rule, so its life extends to the last such state". The
     /// state's lent values (shared, no copy), so an estimator made with this ref keeps them alive after the nested
     /// estimator itself is dropped. Arc clones of a handful of values, once per hand-out (never per call or per row).
+    /// Held, never read: holding it is its whole job.
+    #[allow(dead_code)]
     keep: Vec<Arc<Value>>,
 }
 
@@ -2698,6 +2704,7 @@ struct Packed<'v> {
     owned_i64: Vec<Vec<i64>>,
     owned_bytes: Vec<Vec<u8>>,
     /// lane forms-a: the strided descriptors of float32 values (boxed: each address stays put while the pack grows)
+    #[allow(clippy::vec_box)]
     owned_desc: Vec<Box<sys::mojolearn_strided>>,
     /// The use locks of the nested states these values pass (held for the call that reads them: [`lock_states`]).
     nested: Vec<&'v StateLock>,
@@ -2813,6 +2820,8 @@ impl<'v> Packed<'v> {
         }
     }
 
+    // (lane w17-core, cpc1-0092 clippy dead_code: only the unit tests below pack a bare value list)
+    #[cfg(test)]
     fn values(values: &'v [Value]) -> Result<Self> {
         let mut p = Packed::empty();
         for value in values {
@@ -3838,8 +3847,6 @@ impl Estimator {
         StateRef {
             handle: self.state,
             lock: Arc::clone(self.use_lock()),
-            name: self.name.clone(),
-            family: self.family,
             keep: self.lent_values(),
         }
     }
@@ -4440,6 +4447,7 @@ impl Estimator {
     /// ONE CALL into one output buffer (lane behind-c-a, E1), [`Estimator::invoke`] with `extra` or-ed into the call's
     /// flags (MOJOLEARN_CALL_CHECK_DST for a caller's dst). (Deleted: the choice of mojolearn_member_call by "no
     /// keywords, X given, no block, no zero width"; audit of lane behind-c-a: its own copy of the C call.)
+    #[allow(clippy::too_many_arguments)] // the C call's own arguments, once per call
     fn call_raw(&self, info: &MethodInfo, x: &View<'_>, y: &YArg, out: &OutBuf, options: Option<&Options<'_>>, value: *mut f64, extra: i64) -> Result<()> {
         // parity-api (2026-12-09): a ZERO-WIDTH output (rows x 0, scikit-learn's (n, 0): the presented form's cols 0, which no
         // other output of this crate has) has no dst a C call can express (a dst of cols 0 is a vector): it is called
@@ -5996,8 +6004,6 @@ impl Estimator {
         given.unwrap_or_else(|| StateRef {
             handle,
             lock: Arc::clone(self.use_lock()),
-            name: Cow::Borrowed(c""),
-            family: -1,
             keep: self.lent_values(),
         })
     }
@@ -7491,7 +7497,9 @@ impl Nesting {
 /// nesting's form; its items 0 .. count-1, a missing one an empty mapping) or a Map. A listed rank-1 leaf becomes its
 /// elements as a list / tuple of numbers (the grammar's leaf rule: a copy of a few words).
 fn nest(items: Vec<(String, FunctionOutput)>, nesting: &Nesting, prefix: &str) -> Vec<(String, FunctionOutput)> {
-    let mut groups: Vec<(String, Option<FunctionOutput>, Vec<(String, FunctionOutput)>)> = Vec::new();
+    // (a group's name, its own value, its members by name; clippy type_complexity)
+    type Group = (String, Option<FunctionOutput>, Vec<(String, FunctionOutput)>);
+    let mut groups: Vec<Group> = Vec::new();
     // ABI 15 (audit core-forms, lane adopt-rust-mojo): an EMPTY mapping (MOJOLEARN_NESTING_MAPPING, count 0) has no
     // field of its own: each such path directly under `prefix` is a group of no children (a Map of nothing below), in
     // the nesting's order, before the fields' groups (a scan of the few listed paths per level)
@@ -7649,9 +7657,6 @@ fn read_warnings(
     Ok(out)
 }
 
-/// One field of a RESULT: a TEXT field (ABI 10, decision (a): *rows values, *cols its byte count, copied as stored) as
-/// its texts, a field whose value is Python's None (ABI 11, MOJOLEARN_DTYPE_NONE: nothing to copy) as None (the output
-/// is then absent, [`Outputs::get`] answers None), every other as an array.
 // (Deleted, lane fields-form: `present_of`, the "@present" probe by a sizing and a copy call. The function call reads
 // it from its RESULT's one read: the uint8 form field (one byte per visible output, 1 exists / 0 absent; absent: every
 // output exists), its stored bytes.)
@@ -7659,6 +7664,9 @@ fn read_warnings(
 // (Deleted, lane fields-form: `form_word`, a TEXT form word ("@handles", "@names", "@result_class", "@given.<output>")
 // by a sizing and a copy call; each is a form field of the RESULT's one read, ResultRead::text_word.)
 
+/// One field of a RESULT: a TEXT field (ABI 10, decision (a): *rows values, *cols its byte count, copied as stored) as
+/// its texts, a field whose value is Python's None (ABI 11, MOJOLEARN_DTYPE_NONE: nothing to copy) as None (the output
+/// is then absent, [`Outputs::get`] answers None), every other as an array.
 fn read_field(result: i64, name: &CStr) -> Result<Option<FunctionOutput>> {
     let (mut rows, mut cols, mut dtype) = (0i64, 0i64, 0i64);
     // SAFETY: dst NULL sizes the field; rows, cols and dtype live locals.
@@ -8189,6 +8197,8 @@ const VALUE_BYTES: i64 = 15;
 
 /// One output of an admit call (lane wire-gen, C55), in the method's output order.
 #[derive(Debug)]
+// a handful per admit call: a Box<Estimator> would only change the type callers match on
+#[allow(clippy::large_enum_variant)]
 pub enum AdmitOutput {
     /// A session tensor id (kind "tensor") or an exact integer (kind "int").
     Word(i64),
@@ -8387,13 +8397,16 @@ impl Estimator {
     }
 }
 
+/// One window call of a [`Windows`]: (start, count) -> that window's (train, test) splits (clippy type_complexity).
+pub(crate) type WindowCall<'s> = Box<dyn FnMut(i64, i64) -> Result<Vec<(NdArray, NdArray)>> + 's>;
+
 /// AN ANSWER READ A WINDOW AT A TIME (lane adapters-thin, leftover; the manifest's "iterated": LeavePOut.split over
 /// split_window): Python's generator as Rust walks it, an iterator whose each item is one window call's splits (at most
 /// `chunk`), each one (train, test) pair of int64 index arrays as the core answers them (lane thin3-g1: the window
 /// RESULT's pairs, moved out, no copy); the total is the core's (one count call, made when it is made). Nothing is
 /// computed here.
 pub struct Windows<'s> {
-    window: Box<dyn FnMut(i64, i64) -> Result<Vec<(NdArray, NdArray)>> + 's>,
+    window: WindowCall<'s>,
     total: i64,
     chunk: i64,
     start: i64,
@@ -8401,7 +8414,7 @@ pub struct Windows<'s> {
 
 impl<'s> Windows<'s> {
     /// thin4-g1: `window` answers a window's (train, test) splits (the generated window method, [`split_pairs`]).
-    pub(crate) fn new(window: Box<dyn FnMut(i64, i64) -> Result<Vec<(NdArray, NdArray)>> + 's>, total: i64, chunk: i64) -> Windows<'s> {
+    pub(crate) fn new(window: WindowCall<'s>, total: i64, chunk: i64) -> Windows<'s> {
         Windows { window, total, chunk: chunk.max(1), start: 0 }
     }
 

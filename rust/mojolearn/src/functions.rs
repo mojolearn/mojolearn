@@ -7,6 +7,9 @@
 #![forbid(unsafe_code)]
 // a wrapper takes every required argument of the Python function, as many as it has
 #![allow(clippy::too_many_arguments)]
+// one generated form for every call builder: `impl<'a> F<'a>` names the borrow of every input, also where
+// one could be elided (as estimators.rs)
+#![allow(clippy::needless_lifetimes)]
 
 /// Python's `OverlapResult`: the outputs of `causal.overlap_diagnostics` by name.
 pub type OverlapResult = crate::Outputs;
@@ -10802,7 +10805,7 @@ pub mod chem {
         /// `molecules` as a record of its parts (atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type): read_smiles' outputs.
         pub fn molecules_record(mut self, molecules_record: &'a Outputs) -> Self {
             let call = &mut self.call;
-            if let Some(a) = record_part(molecules_record, "atom_ptr") { call.array(c"atom_ptr", a); } if let Some(a) = record_part(molecules_record, "atomic_num") { call.array(c"atomic_num", a); } if let Some(a) = record_part(molecules_record, "formal_charge") { call.array(c"formal_charge", a); } if let Some(a) = record_part(molecules_record, "is_aromatic") { call.array(c"is_aromatic", a); } if let Some(a) = record_part(molecules_record, "num_hs") { call.array(c"num_hs", a); } if let Some(a) = record_part(molecules_record, "isotope") { call.array(c"isotope", a); } if let Some(a) = record_part(molecules_record, "bond_ptr") { call.array(c"bond_ptr", a); } if let Some(a) = record_part(molecules_record, "bond_begin") { call.array(c"bond_begin", a); } if let Some(a) = record_part(molecules_record, "bond_end") { call.array(c"bond_end", a); } if let Some(a) = record_part(molecules_record, "bond_type") { call.array(c"bond_type", a); }
+            for (part, key) in [("atom_ptr", c"atom_ptr"), ("atomic_num", c"atomic_num"), ("formal_charge", c"formal_charge"), ("is_aromatic", c"is_aromatic"), ("num_hs", c"num_hs"), ("isotope", c"isotope"), ("bond_ptr", c"bond_ptr"), ("bond_begin", c"bond_begin"), ("bond_end", c"bond_end"), ("bond_type", c"bond_type")] { if let Some(a) = record_part(molecules_record, part) { call.array(key, a); } }
             self
         }
 
@@ -10887,7 +10890,7 @@ pub mod chem {
         /// `molecules` as a record of its parts (atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type): read_smiles' outputs.
         pub fn molecules_record(mut self, molecules_record: &'a Outputs) -> Self {
             let call = &mut self.call;
-            if let Some(a) = record_part(molecules_record, "atom_ptr") { call.array(c"atom_ptr", a); } if let Some(a) = record_part(molecules_record, "atomic_num") { call.array(c"atomic_num", a); } if let Some(a) = record_part(molecules_record, "formal_charge") { call.array(c"formal_charge", a); } if let Some(a) = record_part(molecules_record, "is_aromatic") { call.array(c"is_aromatic", a); } if let Some(a) = record_part(molecules_record, "num_hs") { call.array(c"num_hs", a); } if let Some(a) = record_part(molecules_record, "isotope") { call.array(c"isotope", a); } if let Some(a) = record_part(molecules_record, "bond_ptr") { call.array(c"bond_ptr", a); } if let Some(a) = record_part(molecules_record, "bond_begin") { call.array(c"bond_begin", a); } if let Some(a) = record_part(molecules_record, "bond_end") { call.array(c"bond_end", a); } if let Some(a) = record_part(molecules_record, "bond_type") { call.array(c"bond_type", a); }
+            for (part, key) in [("atom_ptr", c"atom_ptr"), ("atomic_num", c"atomic_num"), ("formal_charge", c"formal_charge"), ("is_aromatic", c"is_aromatic"), ("num_hs", c"num_hs"), ("isotope", c"isotope"), ("bond_ptr", c"bond_ptr"), ("bond_begin", c"bond_begin"), ("bond_end", c"bond_end"), ("bond_type", c"bond_type")] { if let Some(a) = record_part(molecules_record, part) { call.array(key, a); } }
             self
         }
 
@@ -10972,7 +10975,7 @@ pub mod chem {
         /// `molecules` as a record of its parts (atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type): read_smiles' outputs.
         pub fn molecules_record(mut self, molecules_record: &'a Outputs) -> Self {
             let call = &mut self.call;
-            if let Some(a) = record_part(molecules_record, "atom_ptr") { call.array(c"atom_ptr", a); } if let Some(a) = record_part(molecules_record, "atomic_num") { call.array(c"atomic_num", a); } if let Some(a) = record_part(molecules_record, "formal_charge") { call.array(c"formal_charge", a); } if let Some(a) = record_part(molecules_record, "is_aromatic") { call.array(c"is_aromatic", a); } if let Some(a) = record_part(molecules_record, "num_hs") { call.array(c"num_hs", a); } if let Some(a) = record_part(molecules_record, "isotope") { call.array(c"isotope", a); } if let Some(a) = record_part(molecules_record, "bond_ptr") { call.array(c"bond_ptr", a); } if let Some(a) = record_part(molecules_record, "bond_begin") { call.array(c"bond_begin", a); } if let Some(a) = record_part(molecules_record, "bond_end") { call.array(c"bond_end", a); } if let Some(a) = record_part(molecules_record, "bond_type") { call.array(c"bond_type", a); }
+            for (part, key) in [("atom_ptr", c"atom_ptr"), ("atomic_num", c"atomic_num"), ("formal_charge", c"formal_charge"), ("is_aromatic", c"is_aromatic"), ("num_hs", c"num_hs"), ("isotope", c"isotope"), ("bond_ptr", c"bond_ptr"), ("bond_begin", c"bond_begin"), ("bond_end", c"bond_end"), ("bond_type", c"bond_type")] { if let Some(a) = record_part(molecules_record, part) { call.array(key, a); } }
             self
         }
 
@@ -14979,14 +14982,14 @@ pub mod linalg {
         /// `a` as a record of its parts (a_lo, a_exponents): read_smiles' outputs.
         pub fn a_record(mut self, a_record: &'a Outputs) -> Self {
             let call = &mut self.call;
-            if let Some(a) = record_part(a_record, "a_lo") { call.array(c"a_lo", a); } if let Some(a) = record_part(a_record, "a_exponents") { call.array(c"a_exponents", a); }
+            for (part, key) in [("a_lo", c"a_lo"), ("a_exponents", c"a_exponents")] { if let Some(a) = record_part(a_record, part) { call.array(key, a); } }
             self
         }
 
         /// `b` as a record of its parts (b_lo, b_exponents): read_smiles' outputs.
         pub fn b_record(mut self, b_record: &'a Outputs) -> Self {
             let call = &mut self.call;
-            if let Some(a) = record_part(b_record, "b_lo") { call.array(c"b_lo", a); } if let Some(a) = record_part(b_record, "b_exponents") { call.array(c"b_exponents", a); }
+            for (part, key) in [("b_lo", c"b_lo"), ("b_exponents", c"b_exponents")] { if let Some(a) = record_part(b_record, part) { call.array(key, a); } }
             self
         }
 
@@ -34355,7 +34358,7 @@ pub struct VerifyRow {
 /// recorded reference yet, so it is not verified.
 pub fn verify(tamper: bool) -> crate::Result<Vec<VerifyRow>> {
     let columns = crate::runtime::verify_columns(false, if tamper { VERIFY_TAMPER } else { 0 }, &[c"lane", c"kind", c"outcome", c"digest", c"expected", c"text"])?;
-    let c0 = verify_texts(columns.get(0));
+    let c0 = verify_texts(columns.first());
     let c1 = verify_ints(columns.get(1));
     let c2 = verify_ints(columns.get(2));
     let c3 = verify_texts(columns.get(3));
@@ -34400,7 +34403,7 @@ pub struct VerifyCoverageRow {
 /// verify lane, a fixture, a digest and a recorded reference, and why it has no lane.
 pub fn verify_coverage() -> crate::Result<Vec<VerifyCoverageRow>> {
     let columns = crate::runtime::verify_columns(true, 0, &[c"name", c"kind", c"lane", c"fixture", c"digest", c"reference", c"why", c"covered", c"covered_by"])?;
-    let c0 = verify_texts(columns.get(0));
+    let c0 = verify_texts(columns.first());
     let c1 = verify_ints(columns.get(1));
     let c2 = verify_ints(columns.get(2));
     let c3 = verify_ints(columns.get(3));
