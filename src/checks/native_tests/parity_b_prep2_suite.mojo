@@ -429,9 +429,9 @@ def check_rfe_fit_transform() raises:
         kw.put_int(String("step"), 1)
         h = pb_new(String("RFE"), kw)
         var z = pb_fit_transform_codes(h, x, 40, 6, y, 3, 3)
-        var ikw = Kw()
-        ikw.put_bool(String("indices"), True)
-        var keep = f64s(pb_call_kw(h, String("get_support"), List[Float32](), 0, 0, ikw)[0])
+        # RFE's get_support(indices=True) is the core method get_support_indices (core/schema/ensemble_select.json
+        # python_flags: the flag picks the method, it is no keyword of get_support's)
+        var keep = f64s(pb_call(h, String("get_support_indices"), List[Float32](), 0, 0)[0])
         require(len(keep) == 3, "get_support(indices=True) holds " + String(len(keep)))
         for i in range(40):  # small-loop(40 rows)
             for k in range(3):
