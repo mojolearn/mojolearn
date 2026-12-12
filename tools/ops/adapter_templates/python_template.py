@@ -2655,13 +2655,20 @@ def named_ctor_lines(c, cls_name, indent, classmethod_=False):
     and wrapped as `cls_name`; a classmethod of the class ("<Class>.<method>") or a module-level maker."""
     params = c["params"]
     slot = ctor_slot(c)
+    # lane w28-compose: the manifest's estimator-level "python_star": the first parameter taken as *args
+    # (make_pipeline(*steps)); it goes to the core as one list, and the parameters after it are keyword-only
+    star = c.get("python_star") if isinstance(c.get("python_star"), str) else None
     positional, kwonly = [], []
     for k, p in enumerate(params):
+        if star is not None and p["name"] == star:
+            positional.append("*" + p["name"])
+            continue
         text = p["name"] if p.get("required") else "%s=%sD[%d]" % (p["name"], slot, k)
-        (kwonly if p.get("keyword_only") else positional).append(text)
+        (kwonly if (p.get("keyword_only") or star is not None) else positional).append(text)
     first = ["cls"] if classmethod_ else []
-    sig = ", ".join(first + positional + (["*"] + kwonly if kwonly else []))
-    values = "(%s%s)" % (", ".join(p["name"] for p in params), "," if len(params) == 1 else "")
+    sig = ", ".join(first + positional + (["*"] + kwonly if kwonly and star is None else kwonly))
+    values = "(%s%s)" % (", ".join(("list(%s)" % p["name"]) if p["name"] == star else p["name"] for p in params),
+                         "," if len(params) == 1 else "")
     doc = wrap(c.get("doc") or "Make a %s." % cls_name, indent + "    ")
     target = "cls" if classmethod_ else cls_name
     lines = ([indent + "@classmethod"] if classmethod_ else []) + [

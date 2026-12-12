@@ -535,6 +535,8 @@ ESTIMATOR_KEYS = {"closed_text",  # lane wiring-core (G12 W1): a closed object's
                   # DEF (audit-p3-f8 R2-F8b: make_scorer); a constructor taking the data and fitting
                   # (audit-p3-n-sigspec T1: WaveletPacket(data, ...))
                   "modules", "python_def", "construct_input",
+                  # lane w28-compose (manifest only): a named constructor's first parameter Python takes as *args
+                  "python_star",
                   # lane api-fix (via core10, its FOR orchestrator 2; manifest only): the object make_scorer returns is
                   # called as scorer(est, X, y) (scorer.json)
                   "python_call_function",
@@ -2596,6 +2598,14 @@ def check_estimator(e, file_doc):
     if "python_def" in e and (not isinstance(e["python_def"], str)
                               or not re.match(r"^[a-z_][a-z0-9_]*$", e["python_def"])):
         problem(where, "python_def is the module-level def that makes this estimator (make_scorer)")
+    if "python_star" in e and (not e.get("constructs") or not isinstance(e["python_star"], str)
+                               or not e.get("signature") or e["signature"][0] != e["python_star"]
+                               or e["python_star"] not in [q.get("name") for q in e.get("params", [])
+                                                           if isinstance(q, dict)]):
+        # lane w28-compose (manifest only): a named constructor (C56) whose first parameter Python takes as *args
+        # (make_pipeline(*steps), make_union(*transformers), make_column_transformer(*transformers))
+        problem(where, "python_star names the first parameter of a named constructor (\"constructs\") that Python takes "
+                       "as *args")
     if "construct_input" in e:
         # (p1c W-7, lane wire-gen: the constructor's data parameter's NAME: WaveletPacket's "data", BatchFeed's
         # "batches"; given to fit as its X or, when fit declares "arrays" (C54), as its array block)
@@ -7399,7 +7409,7 @@ def manifest_estimators(estimators):
         entry["model_format"] = tag
         # (parity-nn W-NN11, lane parity: "made_by", the methods that make this class (no caller constructor),
         # manifest-visible for the parity tool's comparison)
-        for key in ("python_def", "construct_input", "made_by", "python_call_function"):
+        for key in ("python_def", "construct_input", "made_by", "python_call_function", "python_star"):
             if key in e:
                 entry[key] = e[key]
         # lane wire-gen (WIRE_WAVE1_CONTRACT.md G2): C56 a named constructor ("<Class>.<method>": the class's static

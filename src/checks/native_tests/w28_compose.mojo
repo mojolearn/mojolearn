@@ -26,13 +26,16 @@ EXPECTED VALUES ARE DERIVED INDEPENDENTLY, never read from the class under test:
               [0, 0, 0, 0, 1, 1] and n_resources [4, 4, 4, 4, 8, 8], best_index_ in the last iteration.
       case 2  the halving refusals in scikit-learn's words: a resource among the searched keys, max_resources='auto'
               with a parameter resource, factor=0 (its parameter validation).
+      case 3  make_pipeline(StandardScaler(), StandardScaler(), LinearRegression()) names its steps 'standardscaler-1',
+              'standardscaler-2', 'linearregression' and predicts as the three steps by hand; make_union(StandardScaler(),
+              MinMaxScaler()) names 'standardscaler', 'minmaxscaler' in FeatureUnion's transformer_list.
     Fail-proof: in model_selection/msel_halving_run.mojo `_top_k`, keep the FIRST candidates instead of the last: case 0's
     iteration 1 rows differ.
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from checks.native_tests.parity_b_common import (
-    Kw, pb_new, pb_new0, pb_free, pb_grid, pb_fit, pb_call, f64s, pb_fit_refusal, pb_result, pb_field,
+    Kw, pb_new, pb_new0, pb_free, pb_grid, pb_fit, pb_call, f64s, pb_fit_refusal, pb_result, pb_field, pb_param,
 )
 from core.host_parallel import host_parallelize
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_FLOAT
@@ -267,8 +270,89 @@ def _case_halving_refusals() raises -> Bool:
     return ok
 
 
+def _rounded(values: List[Float64]) -> List[Float32]:
+    """A RESULT's float64 values rounded to float32 (the next estimator's C admission of X)."""
+    var out = List[Float32](capacity=len(values))
+    for i in range(len(values)):  # small-loop(a check's values)
+        out.append(Float32(values[i]))
+    return out^
+
+
+def _transformed(name: String, x: List[Float32]) raises -> List[Float32]:
+    """Transformer `name` fitted alone on x, its transform of x rounded to float32 (one step by hand)."""
+    var est = pb_new0(name)
+    var out = List[Float32]()
+    try:
+        pb_fit(est, x, _ROWS, _COLS, List[Float32]())
+        out = _rounded(f64s(pb_call(est, String("transform"), x, _ROWS, _COLS)[0]))
+    finally:
+        pb_free(est)
+    return out^
+
+
+def _same_texts(a: List[String], b: List[String]) -> Bool:
+    if len(a) != len(b):
+        return False
+    for i in range(len(a)):  # small-loop(a few names)
+        if a[i] != b[i]:
+            return False
+    return True
+
+
+def _case_makers() raises -> Bool:
+    """make_pipeline(StandardScaler(), StandardScaler(), LinearRegression()): a Pipeline whose steps are named
+    'standardscaler-1', 'standardscaler-2', 'linearregression' (scikit-learn's `_name_estimators`, by hand), whose
+    predict equals the three steps by hand; make_union(StandardScaler(), MinMaxScaler()): a FeatureUnion whose
+    transformer_list is named 'standardscaler', 'minmaxscaler'."""
+    var x = _x()
+    var y = _plane(x)
+    var once = _transformed(String("StandardScaler"), x)
+    var twice = _transformed(String("StandardScaler"), once)
+    var lin_alone = pb_new0(String("LinearRegression"))
+    var expected = List[Float64]()
+    try:
+        pb_fit(lin_alone, twice, _ROWS, _COLS, y)
+        expected = f64s(pb_call(lin_alone, String("predict"), twice, _ROWS, _COLS)[0])
+    finally:
+        pb_free(lin_alone)
+    var s1 = pb_new0(String("StandardScaler"))
+    var s2 = pb_new0(String("StandardScaler"))
+    var lin = pb_new0(String("LinearRegression"))
+    var mm = pb_new0(String("MinMaxScaler"))
+    var pipe = 0
+    var union = 0
+    var ok = False
+    try:
+        var kw = Kw()
+        var handles: List[Int] = [s1, s2, lin]
+        kw.put_estimators(String("steps"), List[String](), handles)
+        pipe = pb_new(String("make_pipeline"), kw)
+        var names = pb_param(pipe, String("steps")).keys.copy()
+        var want: List[String] = [String("standardscaler-1"), String("standardscaler-2"), String("linearregression")]
+        ok = _same_texts(names, want)
+        pb_fit(pipe, x, _ROWS, _COLS, y)
+        ok = ok and _same(f64s(pb_call(pipe, String("predict"), x, _ROWS, _COLS)[0]), expected)
+        var ukw = Kw()
+        var uhandles: List[Int] = [s1, mm]
+        ukw.put_estimators(String("transformers"), List[String](), uhandles)
+        union = pb_new(String("make_union"), ukw)
+        var unames = pb_param(union, String("transformer_list")).keys.copy()
+        var uwant: List[String] = [String("standardscaler"), String("minmaxscaler")]
+        ok = ok and _same_texts(unames, uwant)
+    finally:
+        if union != 0:
+            pb_free(union)
+        if pipe != 0:
+            pb_free(pipe)
+        pb_free(mm)
+        pb_free(lin)
+        pb_free(s2)
+        pb_free(s1)
+    return ok
+
+
 def test_compose_cases() raises:
-    comptime cases = 3
+    comptime cases = 4
     var failed = List[UInt8](length=cases, fill=UInt8(0))
     var failed_at = Int(failed.unsafe_ptr())
 
@@ -280,8 +364,10 @@ def test_compose_cases() raises:
                 ok = _case_halving_param()
             elif c == 1:
                 ok = _case_halving_samples()
-            else:
+            elif c == 2:
                 ok = _case_halving_refusals()
+            else:
+                ok = _case_makers()
             if not ok:
                 verdict = UInt8(1)
         except:
@@ -295,6 +381,8 @@ def test_compose_cases() raises:
             + "/ n_resources (verdict " + String(Int(failed[1])) + ")")
     require(failed[2] == UInt8(0), "the halving refusals in scikit-learn's words (verdict " + String(Int(failed[2]))
             + ")")
+    require(failed[3] == UInt8(0), "make_pipeline / make_union name their entries as scikit-learn does and answer as "
+            + "the steps by hand (verdict " + String(Int(failed[3])) + ")")
     _ = len(failed)
 
 

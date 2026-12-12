@@ -62,6 +62,58 @@
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in fit by the first step."},
         {"name": "named_steps", "result": true, "note": "named_steps is a RESULT: read it with mojolearn_estimator_result(state, 'named_steps'): its field named_steps holds one NEW state handle per step in step order (0 with family -1 for 'passthrough' or None), the fitted steps, yours to free with mojolearn_member_free; its field family their families (ensemble/meta_admit_result.mojo)", "shape": "[m]", "dtype": "I64", "doc": "The fitted steps by name."}
       ]
+    },
+    {
+      "name": "make_pipeline",
+      "constructs": "Pipeline",
+      "python_star": "steps",
+      "modules": ["pipeline"],
+      "kind": 17,
+      "role": "transformer",
+      "doc": "Make a Pipeline from the estimators in order, each step named by its class name in lower case (with -1, -2, ... when two steps share one).",
+      "note": "lane w28-compose: scikit-learn's make_pipeline(*steps, memory=None, transform_input=None, verbose=False) as a named constructor (C56): the core names the steps (core/meta_make_names.mojo `meta_name_estimators`, scikit-learn's `_name_estimators`) and makes the Pipeline by name with those named steps (core/member_host_params.mojo `member_host_meta_new_named`), so the state IS a Pipeline (its record, get_params, clone, save and load).",
+      "conformance_verify": {"none": "A named constructor of Pipeline; Pipeline's lane covers the state it makes (src/checks/native_tests/w28_compose.mojo checks the names and the answer)."},
+      "signature": ["steps", "*", "memory", "transform_input", "verbose"],
+      "words": 6,
+      "params": [
+        {"name": "steps", "type": "estimator_list", "required": true, "default": null, "allow": ["drop", "passthrough"],
+         "kind_texts": ["TypeError: 'int' object is not iterable", "TypeError: 'float' object is not iterable", "TypeError: 'bool' object is not iterable", "TypeError: mojolearn core C API: {estimator}'s entries are estimators (state handles), 'passthrough' or None, got {repr}", "TypeError: 'NoneType' object is not iterable"],
+         "stage": "construct", "value": "estimator_list",
+         "doc": "The estimators in order (Python: given one by one); every one but the last is a transformer, and a step may be 'passthrough' or None."},
+        {"name": "memory", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str|None",
+         "doc": "As Pipeline's memory (only None is accepted, at fit)."},
+        {"name": "transform_input", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "list|None",
+         "doc": "As Pipeline's transform_input (only None is accepted, at fit)."},
+        {"name": "verbose", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool",
+         "doc": "As Pipeline's verbose (only False is accepted, at fit)."}
+      ],
+      "methods": [],
+      "attributes": []
+    },
+    {
+      "name": "make_union",
+      "constructs": "FeatureUnion",
+      "python_star": "transformers",
+      "modules": ["pipeline"],
+      "kind": 19,
+      "role": "transformer",
+      "doc": "Make a FeatureUnion from the transformers, each named by its class name in lower case (with -1, -2, ... when two share one).",
+      "note": "lane w28-compose: scikit-learn's make_union(*transformers, n_jobs=None, verbose=False) as a named constructor (C56) of FeatureUnion (core/meta_make_names.mojo: the names, and `transformers` given as FeatureUnion's transformer_list).",
+      "conformance_verify": {"none": "A named constructor of FeatureUnion; FeatureUnion's lane covers the state it makes."},
+      "signature": ["transformers", "*", "n_jobs", "verbose"],
+      "words": 6,
+      "params": [
+        {"name": "transformers", "type": "estimator_list", "required": true, "default": null, "allow": ["drop", "passthrough"],
+         "kind_texts": ["TypeError: 'int' object is not iterable", "TypeError: 'float' object is not iterable", "TypeError: 'bool' object is not iterable", "TypeError: mojolearn core C API: {estimator}'s entries are estimators (state handles), 'passthrough' or None, got {repr}", "TypeError: 'NoneType' object is not iterable"],
+         "stage": "construct", "value": "estimator_list",
+         "doc": "The transformers (Python: given one by one); an entry may be 'drop' or 'passthrough'."},
+        {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|None",
+         "doc": "As FeatureUnion's n_jobs."},
+        {"name": "verbose", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool",
+         "doc": "As FeatureUnion's verbose (only False is accepted, at fit)."}
+      ],
+      "methods": [],
+      "attributes": []
     }
   ]
 }
