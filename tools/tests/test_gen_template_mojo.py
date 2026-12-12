@@ -171,8 +171,10 @@ def test_y_only_fit_series_and_survival_forms():
             "labels": False}
     fit = method(inputs=[y, exog], positional=["y", "exog"])
     text = render(manifest([estimator("A", role="forecaster", methods=[fit])]))[OUT]
-    assert ("    def fit(mut self, y: List[Float32], rows: Int, cols: Int, *, exog: Optional[List[Float64]] = None, "
+    # exog in the schema's dtype (F32 here), as forecast / predict take it, lent for the call (1e4339eeac)
+    assert ("    def fit(mut self, y: List[Float32], rows: Int, cols: Int, *, exog: Optional[List[Float32]] = None, "
             "exog_cols: Int = 0) raises:") in text
+    assert "lent_view_f32(Int(exog.value().unsafe_ptr()), len(exog.value()), exog_cols)" in text
     assert ('        self.member.fit(MemberMatrix(), f32_matrix(y, rows, cols, "y"), MemberMatrix(), '
             'MEMBER_CLASSES_GIVEN, fit_keys, fit_values)') in text
     assert "A.fit: a method without X" not in text
@@ -802,7 +804,10 @@ def test_verify_goes_through_the_c_entries():
               "report": [("lane", "text"), ("kind", "int"), ("outcome", "int")],
               "coverage": [("name", "text"), ("lane", "int")]}
     text = mojo_template.verify_text(verify)
-    assert "from capi.mojolearn_core_capi import mojolearn_core_abi_version, mojolearn_verify_run" in text
+    # the C entries through the adapter's own extern declarations (mojo_api/capi_extern.mojo), the handshake first;
+    # nothing imported from the core's sources
+    assert "from mojo_api.capi_extern import mojolearn_verify_run, mojolearn_verify_coverage" in text
+    assert "    capi_handshake()" in text and "from capi." not in text
     assert "    capi_check(mojolearn_verify_run(VERIFY_ALL, VERIFY_TAMPER if tamper else 0, " in text
     assert "    capi_check(mojolearn_verify_coverage(Int(made.unsafe_ptr())))" in text
     assert "result_free(handle)" in text
