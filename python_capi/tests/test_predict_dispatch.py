@@ -42,8 +42,10 @@ def test_array_keyword_sized_and_passed_to_a_result(monkeypatch):
         return 0
 
     def call(*args):
-        assert args[21] == 1 and args[22][0] == b"lengths"
-        assert args[27] == 0 and args[-1] is not None
+        # (w10-python: mojolearn_member_call_named's handles argument is at 21, so the keyword array count is 22, its
+        # keys 23 and the dst count 28; the indices were the entry's before `handles`, so the test read handles=None)
+        assert args[22] == 1 and args[23][0] == b"lengths"
+        assert args[28] == 0 and args[-1] is not None
         called.append(True)
         return 0
 

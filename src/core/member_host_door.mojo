@@ -1507,7 +1507,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     if keywords:
         # an unknown keyword is refused first, as Python's call refuses it (keywords need a named state: above); the
         # keywords are read ONCE here (the names check) and every stage and the packing reuse the reading
-        var fm = _fit_keyword_method(e, partial, call.fit_output)
+        # (w10-python: a fit output made after the fit, `call.keyword_output`, keeps its method's keyword view)
+        var fm = _fit_keyword_method(e, partial, call.fit_output if call.fit_output != 0 else call.keyword_output)
         fit_at = schema_method_view_ref(named, fm)
         if e.methods[fm].fit_keywords_of >= 0:
             fwd_at = e.methods[fm].options
@@ -1538,7 +1539,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         # refused in Python's binding words here, after the missing y and before any stage or body check (Y's shape
         # check answered first). A fit given keywords made this check above (`schema_check_missing`). Once per fit
         # without keywords: the method's kept view (read in place) and one pass over its parameters
-        var fm = _fit_keyword_method_at(e, partial, call.fit_output)
+        var fm = _fit_keyword_method_at(e, partial, call.fit_output if call.fit_output != 0 else call.keyword_output)
         if fm >= 0:
             var any_required = False
             for k in range(len(e.methods[fm].params)):  # small-loop(the fit method's keywords, once per fit)
@@ -4887,7 +4888,9 @@ def _made_record(index: Int, e: SchemaEstimator, keys: List[String], values: Lis
         # keywords (pairs=True: float32 pairs, not complex64) and its shape X's leading axes plus one field's extents,
         # which the keyword-free sizing entries (mojolearn_member_output_form[_x]) cannot answer; the RESULT call sizes
         # with the call's keywords and lays the answer out in X's terms (capi `_x_answer_result`)
-        var field_form = method_x_field_axes(method.x_vector, False) > 0
+        # (w10-python: a "keyword_sized" method, ImportedTreeModel.predict's pred_leaf, takes the same RESULT-for-keywords
+        # bit; ImportedTreeModel.predict(pred_leaf=True) was handed a float32 rows x outputs dst and refused it)
+        var field_form = method_x_field_axes(method.x_vector, False) > 0 or method.keyword_sized
         if (method.role == SCHEMA_ROLE_CLASS_CODES or method.shape_form != 0 or method.list_attribute >= 0
                 or field_form) and record.present_word(method.op, q) < 0:
             # lane audit-move-a (audit-move-c item 5): the presented form of this method's output (role class codes,

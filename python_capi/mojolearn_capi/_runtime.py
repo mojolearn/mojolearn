@@ -539,6 +539,24 @@ class GradcheckError(RuntimeError):
         super().__init__(message)
         self.mismatches = list(mismatches) if mismatches is not None else []
 
+    @property
+    def report(self):
+        """The core's report of the check (its refusal field "report", the JSON gradcheck answers as `report`)."""
+        return self.__dict__.get("_report")
+
+    @report.setter
+    def report(self, value):
+        # (w10-python: the refusal's "report" field, set by `_exception` as the field's text, is the JSON report; its
+        # "mismatches" are this exception's, one dict per disagreeing input. Refusal path only, layout only)
+        if type(value) is str:
+            try:
+                value = _json.loads(value)
+            except ValueError:
+                pass
+        self.__dict__["_report"] = value
+        if isinstance(value, dict):
+            self.mismatches = list(value.get("mismatches") or ())
+
 
 #: lane parity: the core refusal words that name a class of this package (not a Python builtin), and the public
 #: modules each class is laid out in besides the package itself (python_capi/mojolearn_capi/__init__.py); the parity
@@ -2661,7 +2679,10 @@ def _pack(named, key, x, vtype):
         # 11; test_boundary_value_forms): a 0-d NumPy array is the container of ONE value: that value, read by NumPy's
         # own item() (a number, a str, a bool; an object array's item is the object itself, admitted below by its
         # type like any value). The old package's admission read np.array(0.5) as 0.5. One ndim read per array value
-        x = x.item()
+        # (w10-python, test_kpca_zero_dimensional_text_scalars_convert[S]: a 0-d bytes array is its NumPy bytes_ scalar,
+        # read as the text it holds by the bytes_ rule below, as a 0-d str array is its str; item() gave a Python bytes
+        # value, which travels as BYTES and was refused "gamma takes no <bytes object>")
+        x = x[()] if x.dtype.kind == "S" else x.item()
         t = type(x)
     elif id(t) in _LISTED_IDS:
         # Materialize only an admitted array. Listing mutates a one-shot iterator, and even len(range) can
@@ -4464,9 +4485,13 @@ def _record_type(name, make, constants, repr_field, doc=""):
         value = self.__dict__.get(repr_field) if repr_field else None
         if value is None:
             return object.__repr__(self)
-        if isinstance(value, (list, tuple)) and len(value) == 1:
+        while isinstance(value, (list, tuple)) or (_np is not None and type(value) is _NDARRAY and value.ndim > 0):
             # (w5-python: the repr output is a TEXT field of ONE value, read as a list of one str: that str;
-            # test_lowbit_weights_are_classes got "['BF16Weight(shape=(2, 3))']". Once per repr, layout only)
+            # test_lowbit_weights_are_classes got "['BF16Weight(shape=(2, 3))']". w10-python: the field is read as a
+            # NumPy array of one str too (the previous test took lists only, so the box still printed the brackets).
+            # Once per repr, layout only)
+            if len(value) != 1:
+                break
             value = value[0]
         return value.decode("utf-8") if isinstance(value, (bytes, bytearray)) else str(value)
 
@@ -5022,9 +5047,15 @@ def _answer_form(value, form, *args):
         # the core's path text(s) and the values output (each row one node's for get_level); node_name and level are
         # the path's last character and its length. Layout only: one object per node
         data, paths = _field(value, args[0]), _field(value, "path")
+        # (w10-python, fn683: the path TEXT field is read as a NumPy array of str: wp['ad'].path was "['ad']", the
+        # str() of that array; and a level's data read flat is its rows, one a node, as the schema states)
+        if isinstance(paths, str):
+            paths = [paths]
+        paths = [str(p) for p in paths]  # (np.str_ items as the plain str they hold)
         if form == "node":
-            path = paths[0] if isinstance(paths, (list, tuple)) else str(paths)
-            return _wp_node(path, data)
+            return _wp_node(paths[0] if paths else "", data)
+        if getattr(data, "ndim", 2) == 1 and len(paths) > 1:
+            data = data.reshape(len(paths), -1)
         return [_wp_node(p, data[r]) for r, p in enumerate(paths)]
     raise ValueError("mojolearn:no answer form %r" % (form,))
 
@@ -6265,7 +6296,20 @@ class _Estimator:
         # audit runtime-decisions: X given as its columns (`_Columns`: NonlinearMixedEffects.predict(ID, TIME)) goes as
         # named arrays the core stacks; the call's rows for the output's sizing are a column's length (a shape read)
         X, y, cols_x, cols_y = _columns_apart(X, y)
-        x = _NO_IN if cols_x is not None else self._call_x(slot, X)
+        try:
+            x = _NO_IN if cols_x is not None else self._call_x(slot, X)
+        except TypeError:
+            if X is not None and not d.get("_fitted"):
+                # (w10-python, test_transform_before_fit_is_not_fitted_before_the_input_protocol: scikit-learn checks
+                # fitted before reading X; an X this adapter cannot read on an unfitted estimator is first handed to the
+                # core with no X, so its not-fitted refusal comes in its words; the refusal path only)
+                try:
+                    self._apply(slot, None, None, None, None)
+                except NotFittedError:
+                    raise
+                except Exception:
+                    pass  # (fitted another way, or refused for another reason: the unreadable X is the refusal)
+            raise
         ya = _NO_IN if cols_y is not None else self._call_y(slot, y)
         block = None
         if slot.array_kw and kw and any(_given_value(kw, k) is not None for k in slot.array_kw):
@@ -6370,6 +6414,11 @@ class _Estimator:
         raw = block is not None
         if block is None:
             block = (0, None, None, None, None, None, ())
+            if not fit and slot.array_kw and kw and any(_given_value(kw, k) is not None for k in slot.array_kw):
+                # (w10-python, csmoke_b cases2_p3nbr_ivf_sq_filter: a RESULT method's keyword ARRAYS (IVFSQIndex.search's
+                # filter) go in the call's array block by name, as `_apply` sends them; they went as named values, and
+                # the core refused "search() got an unexpected keyword argument 'filter'")
+                kw, block = _keyword_array_block(slot, kw)
         ragged = isinstance(X, _Ragged)
         if ragged:
             block = _block_arrays((("X", 0, (X.form,), False, True),), (X,))

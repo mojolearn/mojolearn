@@ -66,18 +66,18 @@
            "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "bool", "note": "the door's `_flag` (Python's bool(), old door bayes_mcmc_door)", "doc": "Shape (num_chains, num_draws, ...) when True, else (num_chains * num_draws, ...)."}
          ],
          "outputs": [
-          {"name": "x", "kind": "data", "dtype": "F32", "shape": "member", "block": "FAMILY", "doc": "MultivariateNormalModel's draws."},
-          {"name": "coef", "kind": "data", "dtype": "F32", "shape": "member", "block": "FAMILY+1", "doc": "The regression models' coefficients."},
-          {"name": "intercept", "kind": "data", "dtype": "F32", "shape": "member", "block": "FAMILY+2", "doc": "The regression models' intercept (when fitted)."},
-          {"name": "sigma", "kind": "data", "dtype": "F32", "shape": "member", "block": "FAMILY+3", "doc": "LinearRegressionModel's noise standard deviation."},
-          {"name": "mu", "kind": "data", "dtype": "F32", "shape": "member", "block": "FAMILY+4", "doc": "HierarchicalNormalModel's population mean."},
-          {"name": "tau", "kind": "data", "dtype": "F32", "shape": "member", "block": "FAMILY+5", "doc": "HierarchicalNormalModel's population standard deviation."},
-          {"name": "theta", "kind": "data", "dtype": "F32", "shape": "member", "block": "FAMILY+6", "doc": "HierarchicalNormalModel's group effects, or a one-input UserModel's parameter."},
-          {"name": "eta", "kind": "data", "dtype": "F32", "shape": "member", "block": "FAMILY+7", "doc": "HierarchicalNormalModel's standardized group effects."},
-          {"name": "theta_0", "kind": "data", "dtype": "F32", "shape": "member", "block": "FAMILY+8", "doc": "A UserModel's input 0 (several inputs)."},
-          {"name": "theta_1", "kind": "data", "dtype": "F32", "shape": "member", "block": "FAMILY+9", "doc": "A UserModel's input 1."},
-          {"name": "theta_2", "kind": "data", "dtype": "F32", "shape": "member", "block": "FAMILY+10", "doc": "A UserModel's input 2."},
-          {"name": "theta_3", "kind": "data", "dtype": "F32", "shape": "member", "block": "FAMILY+11", "doc": "A UserModel's input 3."}
+          {"name": "x", "kind": "data", "dtype": "F32", "shape": "member", "block": "FAMILY", "absent_when_empty": true, "doc": "MultivariateNormalModel's draws."},
+          {"name": "coef", "kind": "data", "dtype": "F32", "shape": "member", "block": "FAMILY+1", "absent_when_empty": true, "doc": "The regression models' coefficients."},
+          {"name": "intercept", "kind": "data", "dtype": "F32", "shape": "member", "block": "FAMILY+2", "absent_when_empty": true, "doc": "The regression models' intercept (when fitted)."},
+          {"name": "sigma", "kind": "data", "dtype": "F32", "shape": "member", "block": "FAMILY+3", "absent_when_empty": true, "doc": "LinearRegressionModel's noise standard deviation."},
+          {"name": "mu", "kind": "data", "dtype": "F32", "shape": "member", "block": "FAMILY+4", "absent_when_empty": true, "doc": "HierarchicalNormalModel's population mean."},
+          {"name": "tau", "kind": "data", "dtype": "F32", "shape": "member", "block": "FAMILY+5", "absent_when_empty": true, "doc": "HierarchicalNormalModel's population standard deviation."},
+          {"name": "theta", "kind": "data", "dtype": "F32", "shape": "member", "block": "FAMILY+6", "absent_when_empty": true, "doc": "HierarchicalNormalModel's group effects, or a one-input UserModel's parameter."},
+          {"name": "eta", "kind": "data", "dtype": "F32", "shape": "member", "block": "FAMILY+7", "absent_when_empty": true, "doc": "HierarchicalNormalModel's standardized group effects."},
+          {"name": "theta_0", "kind": "data", "dtype": "F32", "shape": "member", "block": "FAMILY+8", "absent_when_empty": true, "doc": "A UserModel's input 0 (several inputs)."},
+          {"name": "theta_1", "kind": "data", "dtype": "F32", "shape": "member", "block": "FAMILY+9", "absent_when_empty": true, "doc": "A UserModel's input 1."},
+          {"name": "theta_2", "kind": "data", "dtype": "F32", "shape": "member", "block": "FAMILY+10", "absent_when_empty": true, "doc": "A UserModel's input 2."},
+          {"name": "theta_3", "kind": "data", "dtype": "F32", "shape": "member", "block": "FAMILY+11", "absent_when_empty": true, "doc": "A UserModel's input 3."}
          ]},
         {"name": "get_extra_fields", "op": "PREDICT", "query": 2, "inputs": [], "python_positional": ["group_by_chain"],
          "note": "old door bayes_mcmc_door `bayes_get_extra` :568-592: the fields in its fixed order, 'diverging' always (NumPyro's default) and each one run(extra_fields=...) named (absent otherwise: export block -1, R1-E). Ranks as get_samples' (R1-I).",
@@ -86,11 +86,11 @@
            "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "bool", "note": "the door's `_flag` (:575)", "doc": "Shape (num_chains, num_draws) when True, else (num_chains * num_draws,)."}
          ],
          "outputs": [
-          {"name": "accept_prob", "kind": "data", "dtype": "F32", "shape": "member", "block": "FAMILY+13", "doc": "The transition's mean acceptance probability."},
-          {"name": "potential_energy", "kind": "data", "dtype": "F32", "shape": "member", "block": "FAMILY+14", "doc": "The negative log density, up to a constant."},
-          {"name": "diverging", "kind": "data", "dtype": "I64", "shape": "member", "block": "FAMILY+12", "doc": "1 for a divergent transition."},
-          {"name": "num_steps", "kind": "data", "dtype": "I64", "shape": "member", "block": "FAMILY+15", "doc": "Leapfrog steps."},
-          {"name": "tree_depth", "kind": "data", "dtype": "I64", "shape": "member", "block": "FAMILY+16", "doc": "NUTS doublings."}
+          {"name": "accept_prob", "kind": "data", "dtype": "F32", "shape": "member", "block": "FAMILY+13", "absent_when_empty": true, "doc": "The transition's mean acceptance probability."},
+          {"name": "potential_energy", "kind": "data", "dtype": "F32", "shape": "member", "block": "FAMILY+14", "absent_when_empty": true, "doc": "The negative log density, up to a constant."},
+          {"name": "diverging", "kind": "data", "dtype": "I64", "shape": "member", "block": "FAMILY+12", "absent_when_empty": true, "doc": "1 for a divergent transition."},
+          {"name": "num_steps", "kind": "data", "dtype": "I64", "shape": "member", "block": "FAMILY+15", "absent_when_empty": true, "doc": "Leapfrog steps."},
+          {"name": "tree_depth", "kind": "data", "dtype": "I64", "shape": "member", "block": "FAMILY+16", "absent_when_empty": true, "doc": "NUTS doublings."}
          ]},
         {"name": "summary", "op": "PREDICT", "query": 3, "inputs": [], "python_positional": ["var_names"], "nested_result": "__", "rename_block": "FAMILY+200",
          "note": "MCMC.summary (old door bayes_diag_door `bayes_summary` with from_mcmc :274-314; served by audit-p3-n-mixbayes, the lane left it c_pending): the family's one summary body (bayes/diagnostics.mojo `diag_run`, on the device column its typed table operation BAYES_OP_DEVICE_DIAG: lane F6b's function entry calls the same) over each site's stored draws. Python answers a dict of dicts {site: {column: value}}; the RESULT names each value <site>__<column> (SHARED NEED R2-J: the adapters rebuild the nested dict by splitting at '__'; no site or column name holds it). Ranks (R1-I): 0 for a scalar site (Python's float), 1 for a vector site (its parameters). A site var_names does not name, or the target has not, is absent (R1-E). RESULT order is the schema's, not var_names' (doubt).",

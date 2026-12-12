@@ -10833,10 +10833,10 @@ _set_docs(CagraIndex, (('fit', (51, 52, 1, 53, 54, 55, 56, 57, 58, 1, 59, 60, 61
 _M_MCMC_fit = _Method('MCMC', 'fit', 0)
 _D_M_MCMC_fit = (0, [], None)
 _K_M_MCMC_fit = ((b'rng_key', ''), (b'extra_fields', ''), (b'init_params', 'array|list|float|int|None'))
-_M_MCMC_get_samples = _Method('MCMC', 'get_samples', 0, outputs=('x', 'coef', 'intercept', 'sigma', 'mu', 'tau', 'theta', 'eta', 'theta_0', 'theta_1', 'theta_2', 'theta_3'))
+_M_MCMC_get_samples = _Method('MCMC', 'get_samples', 0, outputs=('x', 'coef', 'intercept', 'sigma', 'mu', 'tau', 'theta', 'eta', 'theta_0', 'theta_1', 'theta_2', 'theta_3'), absent=('x', 'coef', 'intercept', 'sigma', 'mu', 'tau', 'theta', 'eta', 'theta_0', 'theta_1', 'theta_2', 'theta_3'))
 _D_M_MCMC_get_samples = (False,)
 _K_M_MCMC_get_samples = ((b'group_by_chain', ''),)
-_M_MCMC_get_extra_fields = _Method('MCMC', 'get_extra_fields', 0, outputs=('accept_prob', 'potential_energy', 'diverging', 'num_steps', 'tree_depth'))
+_M_MCMC_get_extra_fields = _Method('MCMC', 'get_extra_fields', 0, outputs=('accept_prob', 'potential_energy', 'diverging', 'num_steps', 'tree_depth'), absent=('accept_prob', 'potential_energy', 'diverging', 'num_steps', 'tree_depth'))
 _D_M_MCMC_get_extra_fields = (False,)
 _K_M_MCMC_get_extra_fields = ((b'group_by_chain', ''),)
 _M_MCMC_summary = _Method('MCMC', 'summary', 0, outputs=('x__mean', 'x__sd', 'x__mcse_mean', 'x__mcse_sd', 'x__ess_bulk', 'x__ess_tail', 'x__r_hat', 'coef__mean', 'coef__sd', 'coef__mcse_mean', 'coef__mcse_sd', 'coef__ess_bulk', 'coef__ess_tail', 'coef__r_hat', 'intercept__mean', 'intercept__sd', 'intercept__mcse_mean', 'intercept__mcse_sd', 'intercept__ess_bulk', 'intercept__ess_tail', 'intercept__r_hat', 'sigma__mean', 'sigma__sd', 'sigma__mcse_mean', 'sigma__mcse_sd', 'sigma__ess_bulk', 'sigma__ess_tail', 'sigma__r_hat', 'mu__mean', 'mu__sd', 'mu__mcse_mean', 'mu__mcse_sd', 'mu__ess_bulk', 'mu__ess_tail', 'mu__r_hat', 'tau__mean', 'tau__sd', 'tau__mcse_mean', 'tau__mcse_sd', 'tau__ess_bulk', 'tau__ess_tail', 'tau__r_hat', 'theta__mean', 'theta__sd', 'theta__mcse_mean', 'theta__mcse_sd', 'theta__ess_bulk', 'theta__ess_tail', 'theta__r_hat', 'eta__mean', 'eta__sd', 'eta__mcse_mean', 'eta__mcse_sd', 'eta__ess_bulk', 'eta__ess_tail', 'eta__r_hat', 'theta_0__mean', 'theta_0__sd', 'theta_0__mcse_mean', 'theta_0__mcse_sd', 'theta_0__ess_bulk', 'theta_0__ess_tail', 'theta_0__r_hat', 'theta_1__mean', 'theta_1__sd', 'theta_1__mcse_mean', 'theta_1__mcse_sd', 'theta_1__ess_bulk', 'theta_1__ess_tail', 'theta_1__r_hat', 'theta_2__mean', 'theta_2__sd', 'theta_2__mcse_mean', 'theta_2__mcse_sd', 'theta_2__ess_bulk', 'theta_2__ess_tail', 'theta_2__r_hat', 'theta_3__mean', 'theta_3__sd', 'theta_3__mcse_mean', 'theta_3__mcse_sd', 'theta_3__ess_bulk', 'theta_3__ess_tail', 'theta_3__r_hat'), nested='__')
@@ -25779,6 +25779,11 @@ def LanguageModel(config=_C_LanguageModelD[0], *, parameters=_C_LanguageModelD[1
     return Sequential._construct_named(b'LanguageModel', (config, parameters, lr, betas, eps, weight_decay, numeric_mode, device, ignore_index), _C_LanguageModelD, _C_LanguageModelS)
 
 
+
+def predict_labels(model, X, dtype=_D_M_Sequential_predict_labels[0]):
+    return model.predict_labels(X=X, dtype=dtype)
+
+
 # ---- Session
 
 _M_Session_close = _Method('Session', 'close', 0, outputs=(), admit=True, out_specs=())
@@ -35994,6 +35999,7 @@ _METHODS = (_M_IVFPQIndex_fit, _M_IVFPQIndex_search, _M_IVFSQIndex_fit, _M_IVFSQ
 #: {public submodule: the estimators it holds} (the import paths of origin/main's package:
 #: mojolearn.linear_model.Ridge)
 MODULES = {
+    'adapters.medimage': ('predict_labels',),
     'bayes': ('HMC', 'HierarchicalNormalModel', 'LinearRegressionModel', 'LogisticRegressionModel', 'MCMC', 'MultivariateNormalModel', 'NUTS', 'RandomWalkMetropolis', 'UserModel'),
     'calibration': ('CalibratedClassifierCV',),
     'causal': ('DRLearner', 'IPWEstimator', 'LogisticRegressionPropensityModel', 'NearestNeighborMatch', 'SLearner', 'TLearner', 'XLearner'),

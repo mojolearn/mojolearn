@@ -205,9 +205,11 @@ def test_a_state_refuses_scalar_hooks_before_converting_them():
         ml.TransformerState(Hook(), 1, 1, 1, array.array("f", [0]), array.array("f", [0]))
     assert calls == []
     state = _cache_state()
-    state.cached_tokens = Hook()
-    with pytest.raises(TypeError):
-        state.keys()
+    # (w10-python: cached_tokens is a SETTABLE attribute, set on the live state by the core at the assignment
+    # (cb4bca3e0f, core/member_host_params.mojo _set_live), so the hook is refused there, never converted; the old
+    # state stored the object and refused it at its next use, state.keys())
+    with pytest.raises(TypeError, match="cached_tokens"):
+        state.cached_tokens = Hook()
     assert calls == []
 
 

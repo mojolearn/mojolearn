@@ -866,6 +866,9 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # axes the rows, given back on the answer; "field_block": the member's export block of ONE field's
                # answer extents (SchemaMethod.field_block, core/member_result.mojo `member_result_field_rows`)
                "x_field_axes", "field_block",
+               # lane w10-python (SchemaMethod.keyword_sized): the output's width / dtype follows the call's keywords
+               # (ImportedTreeModel.predict's pred_leaf): presented MOJOLEARN_CALL_FORM_KEYWORDS
+               "keyword_sized",
                # audit doors-meta H (manifest only): a method whose answer every adapter ITERATES lazily, a window at a
                # time: {"window": <the method answering the splits [start, start + count)>, "total": <the method
                # giving their count>, "chunk": <the splits a window asks>} (LeavePOut.split over split_window)
@@ -5416,8 +5419,15 @@ def estimator_lines(i, e, texts, hooks, finishes):
                 c_name(e["name"]), _what(m["name"])), m["c_pending"])))
         if m.get("params"):
             body.append("    m%d.options = %d" % (k, method_options(m)))
+            listed = set(m.get("python_positional") or ())
             for j, q in enumerate(method_params(m)):
                 body.append("    # %s.%s" % (m["name"], q["name"]))
+                if q.get("required") and q["name"] not in listed and m.get("op") == "FIT":
+                    # lane w10-python (SchemaParam.keyword_only): a required fit keyword Python's signature puts after
+                    # "*" (the Python template's rule: a method param not in python_positional), missing in its words.
+                    # FIT methods only: GARCH.simulate's nobs (a PREDICT keyword after "*" too) keeps the positional
+                    # words its C smoke and member state (smoke_p3fcstx.h:370, tsa/forecast_x_member.mojo:563)
+                    q = dict(q, keyword_only=True)
                 mojo_param(body, q, "m%d_p%d" % (k, j), e, j, texts, "m%d.params" % k, hooks)
         body += method_pass3_lines(e, m, k, texts)
         body.append("    e.methods.append(m%d^)" % k)
@@ -5763,6 +5773,9 @@ def method_pass3_lines(e, m, k, texts):
         # bytes / ids X ("X:given[1,n]") given as a rank-1 array is its ONE ROW (1 x n), laid out by the core
         # (METHOD_X_VECTOR_ROW), so no adapter lays it out or chooses a form by the method's dtype
         out.append("    m%d.x_vector = 1" % k)
+    if m.get("keyword_sized") is True:
+        # lane w10-python: presented as a keyword-sized form (core/member_host_door.mojo present word, bit 60)
+        out.append("    m%d.keyword_sized = True" % k)
     if m.get("field_block"):
         # lane fix-convc-audit (THE FIELD FORM): the member's block of one field's answer extents
         out.append("    m%d.field_block = %d" % (k, _block_number(m["field_block"], _ABI)))
@@ -6836,7 +6849,11 @@ def manifest_admit_method(m, inputs):
                 # lane wiring-core: an admit method's Python answer form (dict_of / list / namespace / scalar)
                 "python_answer",
                 # lane wire5-gen (leftovers3 W-LO13): a method the C form adds (a private method in Python)
-                "c_only"):
+                "c_only",
+                # lane w10-python: an admit method's module-level Python form, as manifest_method carries it
+                # (Sequential.predict_labels as adapters.medimage.predict_labels(model, X, dtype=): the admit entry
+                # dropped the three keys, so the Python template never generated the function)
+                "python_function", "python_function_module", "python_function_self"):
         if key in m:
             out[key] = copy.deepcopy(m[key])
     if "arrays" in m:
