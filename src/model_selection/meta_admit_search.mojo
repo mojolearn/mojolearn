@@ -1180,6 +1180,11 @@ def _scorers(e: SchemaEstimator, ne: SchemaEstimator, settings: _Settings, class
     var shared_from = -1  # where the labels' value words sit in `out.sels`: written once per fit, every row reads them
     var has_decision = _has_op(ne, MEMBER_OP_DECISION)
     out.all_missing = True
+    # w31-pa (box run 0098, parity_a search row 16: a make_scorer(response_method='transform') search over
+    # StandardScaler refused "'StandardScaler' object has no attribute 'predict'"): a candidate needs predict only
+    # when a scorer row reads it (a predict row, or a stand-in row's accuracy / r2 over predict); a transform /
+    # predict_proba / decision_function row does not (scikit-learn's `_check_response_method` asks the scorer's own)
+    var predicts = False
     for j in range(len(settings.names)):  # driver-loop: over the scorers (once per fit)
         ref name = settings.names[j]
         _scorer_known(name)
@@ -1223,6 +1228,7 @@ def _scorers(e: SchemaEstimator, ne: SchemaEstimator, settings: _Settings, class
             out.codes.append(stand)
             out.positives.append(-1)
             out.options.append(ropts)
+            predicts = True  # the stand-in row reads predict
             continue
         out.all_missing = False
         var opts = settings.spec_opts[j] if j < len(settings.spec_opts) else MselScorerOptions()
@@ -1351,6 +1357,10 @@ def _scorers(e: SchemaEstimator, ne: SchemaEstimator, settings: _Settings, class
             out.needs |= MEMBER_CAN_DECISION
         elif row.op == MEMBER_OP_TRANSFORM:
             out.needs |= MEMBER_CAN_TRANSFORM  # lane doors-meta P2: a regression row over transform's block
+        else:
+            predicts = True
+    if not predicts:
+        out.needs &= ~MEMBER_CAN_PREDICT
     if out.all_missing:
         out.needs &= ~MEMBER_CAN_PREDICT  # every scorer lacks its response (:4878-4881): the units are only fitted
     return out^
