@@ -6592,6 +6592,11 @@ def _fit_check(slot: _SlotPtr, call: _CallPtr) raises:
     # with y=None hands no y (the search RUN's target-free words).
     var y_free = (_search_kind(slot[].kind) and not _classifier_kind(slot[].kind) and call[].y.rows == 0
                   and call[].y.data == 0)
+    if not y_free and call[].y.given() and call[].y.rows != call[].x.rows:
+        # lane nf-pa: scikit-learn's check_consistent_length words before the ABI's (a RFE / search given a short y:
+        # box run 0083, parity_a meta row 6); one compare per fit
+        raise Error("ValueError: Found input variables with inconsistent numbers of samples: [" + String(call[].x.rows)
+                    + ", " + String(call[].y.rows) + "]")
     if not y_free and (not call[].y.dense_host(y_dtype) or call[].y.rows != call[].x.rows
             or (call[].y.cols != 1 and not two_d) or call[].y.cols < 1):
         raise Error("TypeError: a " + name + " member reads y as one dense host column of "

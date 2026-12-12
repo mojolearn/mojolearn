@@ -194,7 +194,9 @@ def _medimg_empty() raises:
     var iou = call(String("medimg.compute_iou"), one_key("ignore_empty"), one_value(named_bool(False)), _ykeys(),
                    _pair(-1, -1)).get("out")
     require(len(iou) == 2 and iou[0] == 1.0, "IoU of empty channels with ignore_empty=False is not 1")
-    var hd = call(String("medimg.compute_hausdorff_distance"), none_k, none_v, _ykeys(), _pair(-1, 0)).get("out")
+    # the truth's square in channel 1: compute_hausdorff_distance drops channel 0 by default (MONAI's
+    # include_background=False, medimg.json), so a square in channel 0 left two empty channels (NaN, not inf)
+    var hd = call(String("medimg.compute_hausdorff_distance"), none_k, none_v, _ykeys(), _pair(-1, 1)).get("out")
     require(len(hd) >= 1 and isinf(hd[0]), "Hausdorff distance of an empty prediction is not inf")
     var both = call(String("medimg.compute_hausdorff_distance"), none_k, none_v, _ykeys(), _pair(-1, -1)).get("out")
     require(len(both) >= 1 and isnan(both[0]), "Hausdorff distance of two empty surfaces is not NaN")

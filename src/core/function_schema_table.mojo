@@ -1471,7 +1471,7 @@ comptime _T846: StaticString = "TypeError: {estimator}: {@P} takes str or float 
 comptime _T847: StaticString = "ValueError: The 'error_score' parameter of cross_validate must be 'raise' or a real number. Got {repr} instead."
 comptime _T848: StaticString = "ValueError: Found input variables with inconsistent numbers of samples"
 comptime _T849: StaticString = "ValueError: mojolearn core C API: cross_val_predict(): cv={repr} folds is above 2**31 - 1, which the C library does not take"
-comptime _T850: StaticString = "ValueError: cross_val_predict: method must be 'predict', 'predict_proba', 'decision_function' or 'predict_log_proba', got {repr}"
+comptime _T850: StaticString = "ValueError: The 'method' parameter of cross_val_predict must be a str among {'decision_function', 'predict', 'predict_log_proba', 'predict_proba'}. Got {repr} instead."
 comptime _T851: StaticString = "TypeError: {@P} must be an exact string"
 comptime _T852: StaticString = "TypeError: {@E}: {@P} must be a sequence of values"
 comptime _T853: StaticString = "TypeError: {@E}: {@P} must be a sequence of numbers (the C library's form)"

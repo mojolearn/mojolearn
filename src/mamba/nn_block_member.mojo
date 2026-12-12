@@ -233,6 +233,7 @@ comptime NNB_BLOCK_REPORTS = 64
 comptime NNB_BLOCK_MADE = 80
 comptime NNB_BLOCK_KEYS = 16
 comptime NNB_BLOCK_VALUES = 17
+comptime NNB_BLOCK_CACHE_SHAPE = 18  # keys() / values()' extents (a TransformerState's int64 block, its outputs' shape_block)
 comptime NNB_BLOCK_STATE_HANDLE = 0
 
 # ---- option words
@@ -409,6 +410,7 @@ struct NNBlockSlot(Copyable, Movable, Defaultable):
     var scalars: List[Float64]
     var ints: List[Int64]
     var view: List[Float32]
+    var extents: List[Int64]  # a TransformerState's keys() / values() extents (NNB_BLOCK_CACHE_SHAPE)
 
     def __init__(out self):
         self.kind = -1
@@ -470,6 +472,7 @@ struct NNBlockSlot(Copyable, Movable, Defaultable):
         self.scalars = List[Float64]()
         self.ints = List[Int64]()
         self.view = List[Float32]()
+        self.extents = List[Int64]()
 
     def piece_ptr(self, i: Int) -> Int:
         """Piece i's float32 elements: the caller's buffer of a lent piece, else the state's own. One compare."""
@@ -2634,6 +2637,13 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
             var hd = slot[].head_dim
             call[].dst = MemberMatrix(Int(slot[].view.unsafe_ptr()), len(slot[].view) // hd if hd > 0 else 0, hd,
                                       MEMBER_F32)
+        elif kind == NNB_STATE + NNB_TRANSFORMER and k == NNB_BLOCK_CACHE_SHAPE:
+            # keys() / values()' extents (B, n_kv_heads, held, head_dim), the schema's "shape_block" of both outputs
+            # (core/member_host_door.mojo lays the copied field out at them; the old door answered that 4-D array).
+            # Four words, once per keys() / values() call
+            var held = min(slot[].cached, slot[].window) if slot[].window > 0 else slot[].cached
+            slot[].extents = [Int64(slot[].batch), Int64(slot[].n_kv_heads), Int64(held), Int64(slot[].head_dim)]
+            call[].dst = MemberMatrix(Int(slot[].extents.unsafe_ptr()), 1, len(slot[].extents), MEMBER_I64)
         else:
             raise Error("member ABI: an NN_BLOCK state has no block " + String(block))
     elif kind >= NNB_SESSION:

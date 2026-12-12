@@ -44,7 +44,7 @@ from core.member_abi import (
     MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_CAPABILITIES,
     MEMBER_CAN_FIT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_PREDICT, MEMBER_CAN_TRANSFORM,
     MEMBER_BLOCK_FAMILY, MEMBER_IMPORT_DONE, MEMBER_IGNORES_Y, MEMBER_BLOCK_SCALARS, MEMBER_F64, MEMBER_I32,
-    MEMBER_CAN_ROW_INDEX,
+    MEMBER_CAN_ROW_INDEX, MEMBER_GIL_FREE,
 )
 from core.member_families import (
     MEMBER_FAMILY_XCLUSTER, MEMBER_FAMILY_XDECOMP, MEMBER_FAMILY_DISCRIMINANT, MEMBER_FAMILY_PREP,
@@ -210,8 +210,9 @@ def test_optics_words_and_sizes() raises:
     _new(1, words, call)
     try:
         var mask = member_call(_ref(1), MEMBER_OP_CAPABILITIES, call)
-        require(mask == (MEMBER_CAN_FIT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_IGNORES_Y),
-                "OPTICS kind mask is not FIT | EXPORT | IMPORT | IGNORES_Y")
+        # MEMBER_GIL_FREE: every x_cluster kind since lane lock-device (2026-12-09; lane nf-rest 2026-12-12 adds it here)
+        require(mask == (MEMBER_CAN_FIT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_IGNORES_Y | MEMBER_GIL_FREE),
+                "OPTICS kind mask is not FIT | EXPORT | IMPORT | IGNORES_Y | GIL_FREE")
         call.x = MemberMatrix(Int(x.unsafe_ptr()), 4, 2)
         require(_raises(1, MEMBER_OP_FIT, call, "holds no OPTICS entry"), "OPTICS fit without route.third")
         # An entry that is never called: the size refusal comes first.
@@ -273,8 +274,9 @@ def test_mds_words_and_mask() raises:
     _new(2, words, call)
     try:
         var mask = member_call(_ref(2), MEMBER_OP_CAPABILITIES, call)
-        require(mask == (MEMBER_CAN_FIT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_IGNORES_Y),
-                "MDS kind mask is not FIT | EXPORT | IMPORT | IGNORES_Y")
+        # MEMBER_GIL_FREE: every x_decomp kind since lane lock-device (2026-12-09; lane nf-rest 2026-12-12 adds it here)
+        require(mask == (MEMBER_CAN_FIT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_IGNORES_Y | MEMBER_GIL_FREE),
+                "MDS kind mask is not FIT | EXPORT | IMPORT | IGNORES_Y | GIL_FREE")
         require((mask & MEMBER_CAN_TRANSFORM) == 0, "MDS kind mask has TRANSFORM")
         require(_raises(2, MEMBER_OP_TRANSFORM, call, "AttributeError: 'MDS' object has no attribute 'transform'"),
                 "MDS TRANSFORM was not refused in scikit-learn's words")
@@ -300,8 +302,10 @@ def test_se_refusals_before_entry() raises:
         var mask = member_call(_ref(3), MEMBER_OP_CAPABILITIES, call)
         # 999e1d2475 (lane vdf-scope-cluster6): the kind reads a fold's row index (MEMBER_CAN_ROW_INDEX); the host
         # route has no SPECTRAL_CAP_DEV_STORE (spectral/spectral_native_device.mojo only), so no MEMBER_CAN_SCOPE
-        require(mask == (MEMBER_CAN_FIT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_IGNORES_Y | MEMBER_CAN_ROW_INDEX),
-                "SpectralEmbedding kind mask is not FIT | EXPORT | IMPORT | IGNORES_Y | ROW_INDEX")
+        # MEMBER_GIL_FREE: the spectral store's kinds since lane lock-device (2026-12-09; lane nf-rest adds it here)
+        require(mask == (MEMBER_CAN_FIT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_IGNORES_Y | MEMBER_CAN_ROW_INDEX
+                         | MEMBER_GIL_FREE),
+                "SpectralEmbedding kind mask is not FIT | EXPORT | IMPORT | IGNORES_Y | ROW_INDEX | GIL_FREE")
         call.x = MemberMatrix(Int(x.unsafe_ptr()), 4, 3)
         require(_raises(3, MEMBER_OP_FIT, call, "must be a square affinity matrix or a SciPy sparse matrix, "
                         + "got shape (4, 3)"), "SpectralEmbedding non-square precomputed X was not refused")

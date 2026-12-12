@@ -156,7 +156,7 @@ def _kmeans_metric() raises:
     var values = List[SchemaValue]()
     values.append(named_int(2))
     values.append(SchemaValue(3, 0.0, String("euclidean")))
-    var named = KMeans(wrapped=Member(String("KMeans"), keys, values))
+    var named = KMeans(wrapped=Member(String("KMeans"), keys^, values^))
     named.fit(blobs_x(), 12, 2)
     require(same_f32(a.cluster_centers_(), named.cluster_centers_()), "metric='euclidean' moved the centres")
     require(same_i32(a.predict(blobs_x(), 12, 2), named.predict(blobs_x(), 12, 2)), "metric='euclidean' moved labels")

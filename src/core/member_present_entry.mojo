@@ -84,6 +84,15 @@ def _stages_of(record: MemberSchemaRecord, word: Int, cols: Int) -> Int:
     construction param (get_params' value: the one Python reshaped by). 0, the plain rank rule, when s does not divide
     `cols` or the param cannot be read (a state not made by name). Only a staged method's sizing call pays the one
     parameter read."""
+    var s = _stage_count(record, word)
+    if s <= 0 or cols % s != 0:
+        return 0
+    return s
+
+
+def _stage_count(record: MemberSchemaRecord, word: Int) -> Int:
+    """The stage count of a staged method's presented-form `word`: its fixed count, else the current value of its
+    construction param; 0 when neither is readable. One parameter read, a staged method's sizing call only."""
     var count = (word >> 16) & 0xFFFF
     var param = ((word >> 32) & 0xFFFF) - 1
     var s = count
@@ -94,9 +103,25 @@ def _stages_of(record: MemberSchemaRecord, word: Int, cols: Int) -> Int:
                 s = Int(member_host_param_value(record, e.params[param].name).number)
         except:
             s = 0
-    if s <= 0 or cols % s != 0:
-        return 0
     return s
+
+
+def _staged_sized(plan: MemberPlan, record: MemberSchemaRecord, state: Int, operation: Int, query: Int, word: Int,
+                  rows: Int, features: Int, targets: Int, steps: Int) raises -> List[Int]:
+    """THE SIZING OF A STAGED QUERY (lane nf-rest, 2026-12-12): a SCHEMA_SHAPE_FORM_STAGES method ("[n,t*o]",
+    staged_predict: its schema size rule is unknown, since t is a construction value the inputs do not give) is
+    [rows, s * o, dtype], s its stage count (`_stage_count`) and o and dtype the plain `operation`'s own sizing (the
+    member's OUTPUTS of predict). Was refused by `member_host_outputs_sized` ("not sized before the call") and
+    presented as a rank-0 RESULT, so no adapter got the (rows, s, o) answer Python gives (runtime_decisions_check
+    test_staged_answer_is_rank3, cpc1-0083). A stage count that cannot be read, or a plain sizing with no columns,
+    keeps the query's own sizing (and its refusal). Once per staged sizing call; nothing on a call."""
+    var s = _stage_count(record, word)
+    if s > 0:
+        var base = member_host_outputs_sized(plan, record, state, operation, -1, rows, features, targets, steps)
+        if base[1] > 0 and base[1] != MEMBER_COLS_ZERO_WIDTH:
+            base[1] = base[1] * s
+            return base^
+    return member_host_outputs_sized(plan, record, state, operation, query, rows, features, targets, steps)
 
 
 def member_present_output_into(plan: MemberPlan, record: MemberSchemaRecord, state: Int, operation: Int, query: Int,
@@ -138,7 +163,13 @@ def member_present_output_into(plan: MemberPlan, record: MemberSchemaRecord, sta
         # fix-csmoke audit: a rank-3 X's steps reach the member's sizing (Xdawn's csp_space transform), as they reach
         # its call and the RESULT path's sizing (core/member_host_door.mojo `member_host_call_result`)
         try:
-            sized = member_host_outputs_sized(plan, record, state, operation, query, rows, features, targets, steps)
+            # a staged query (lane nf-rest): one present-word scan for a query method, none for a plain one
+            var staged = record.present_word(operation, query) if query >= 0 else -1
+            if staged >= 0 and ((staged >> 8) & 255) == SCHEMA_SHAPE_FORM_STAGES:
+                sized = _staged_sized(plan, record, state, operation, query, staged, rows, features, targets, steps)
+            else:
+                sized = member_host_outputs_sized(plan, record, state, operation, query, rows, features, targets,
+                                                  steps)
         except error:
             # audit fix-py-conf (lane fix-py-conf's core finding (a)): an output only its CALL sizes (a query method
             # whose schema size rule the sizing cannot answer before the call: ExtraTrees / GradientBoosting

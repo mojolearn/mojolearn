@@ -262,7 +262,7 @@ from core.member_schema_types import (
 )
 from core.member_schema_types import SchemaParam  # lane core11: a method's keyword params (positions from a base)
 from core.member_state_ops import member_state_outputs, member_state_hold_callers
-from core.member_fit_arrays import member_fit_arrays, FitArraysHeld
+from core.member_fit_arrays import member_fit_arrays, FitArraysHeld, member_fit_value_arrays
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
 from capi.capi_error import capi_error_set
 from core.last_error import last_error_get  # lane final-core: the slot moved to core (core/column_forward.mojo reads it)
@@ -2946,6 +2946,11 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                     fit_views = _fit_arrays_views(n_arrays, array_keys, arrays, ranks, shapes, array_dtypes, fit_keys,
                                                   block.admitted)
                     _array_one_refusal(entry, fit_keys)  # lane core10 (mechanism 6): eval_set's one pair, counted here
+                if n_keywords > 0:
+                    # lane nf-pa: group_id / pairs / pairs_weight / subgroup_id given as keyword VALUES join the
+                    # keyword arrays (they were read as "ignored" params and dropped); one compare per keyword
+                    member_fit_value_arrays(entry[].record.name, named.keys, named.values, fit_keys, fit_views,
+                                            fit_held)
                 member_fit_arrays(entry[].record, fit_keys, fit_views, call, fit_held)
             if call.y.supplied():
                 # interface version 14 (lane core-labels-out W1, row 4): y as given, routed by the fit method's schema

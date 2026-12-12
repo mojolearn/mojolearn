@@ -135,7 +135,7 @@ def _names(r: NamedOutputs) raises -> List[String]:
     return r.names()
 
 
-def _names_are(r: NamedOutputs, want: List[String]) -> Bool:
+def _names_are(r: NamedOutputs, want: List[String]) raises -> Bool:
     var got = _names(r)
     if len(got) != len(want):
         return False

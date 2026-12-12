@@ -146,11 +146,18 @@ def _scaler_inf_nan() raises:
 
 
 def _imputer() raises:
-    var cb = SchemaValue(SCHEMA_VALUE_CALLABLE, 0.0, String("<function strategy>"))
-    expect_words(new_refusal(String("SimpleImputer"), one_key("strategy"), one_value(cb^)), "strategy",
-                 "SimpleImputer(strategy=<callable>)")
     var x: List[Float32] = [1.0, 2.0, 0.0, 3.0, 4.0, 1.0, 2.0, 5.0, 3.0, 2.0, 1.0, 0.0]
     x[2] = nan[DType.float32]()
+    # a callable strategy is accepted by name and refused at fit, its schema stage (prep.json SimpleImputer strategy,
+    # as scikit-learn validates at fit), never called; the old door refused at construction
+    var cb = SchemaValue(SCHEMA_VALUE_CALLABLE, 0.0, String("<function strategy>"))
+    var with_cb = Member(String("SimpleImputer"), one_key("strategy"), one_value(cb^))
+    var refused = String("")
+    try:
+        with_cb.fit(MemberMatrix(Int(x.unsafe_ptr()), 6, 2, MEMBER_F32), MemberMatrix(), MemberMatrix(), 0)
+    except error:
+        refused = String(error)
+    expect_words(refused, "strategy", "SimpleImputer(strategy=<callable>).fit")
     var strategies: List[String] = ["mean", "median", "most_frequent", "constant"]
     for s in range(4):  # small-loop(the four strategies)
         var imp = SimpleImputer(strategy=strategies[s], fill_value=Optional[Float64](0.0), add_indicator=True)

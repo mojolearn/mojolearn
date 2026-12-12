@@ -40,6 +40,7 @@ from checks.numerics import ftz
 from core.host_finite_scan import host_all_finite_f32
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count
+from core.host_predict_threads import host_predict_task_count_work  # xd_parallel's grain floor (lane nf-rest)
 from x_decomp.cells import (
     sym_from_triangle_cell,
     lu_perm_src,
@@ -163,15 +164,19 @@ comptime ROW_CHUNK = 1024
 comptime LU_ROWS = 32
 
 
-def xd_parallel[FuncType: def(Int) -> None](ref func: FuncType, n: Int):
+def xd_parallel[FuncType: def(Int) -> None](ref func: FuncType, n: Int, work: Int = 0):
     """THE ONE THREAD SPLIT of the decomp host column: tasks 0..n-1, each
-    writing only its own outputs, run in `host_predict_task_count(n)`
+    writing only its own outputs, run in `host_predict_task_count_work(n, work)`
     contiguous groups (MOJOLEARN_CPU_THREADS is the ceiling; 1 is serial).
     Which thread runs a task never changes what it computes. The groups
     run through core/host_parallel.mojo once it is on main (lane cpu:
     `sync_parallelize` in the caller's floating-point environment,
     DEVIATION 5900); until then they run on the calling thread."""
-    var groups = host_predict_task_count(n)
+    # lane nf-rest (2026-12-12): `work` (the whole call's scalar operations, 0 unknown) applies the grain floor
+    # (`host_predict_task_count_work`): a call too small to pay a pool dispatch runs on the calling thread. NMF's
+    # coordinate-descent sweep dispatched every row of a 40-row W to the pool twice per iteration (test_nmf_threads
+    # 1520 s on a loaded box, cpc1-0083). The split stays row-independent: the task count moves no bit.
+    var groups = host_predict_task_count_work(n, work)
     var chunk = host_predict_chunk(n, groups)
 
     def group(g: Int) {imm func, imm n, imm chunk}:
@@ -584,7 +589,7 @@ struct HostExec(Exec):
         def row(i: Int) {imm w, imm hht, imm xht, imm perm, imm viol, imm k}:
             viol.unsafe_store(i, cd_row(w, hht, xht, perm, i, k))
 
-        xd_parallel(row, n)
+        xd_parallel(row, n, n * k * (k + 1))  # per row: k coordinates, each a k-long gradient and its update
 
     @staticmethod
     def orth(a: F32Ptr, m: Int, l: Int) raises:

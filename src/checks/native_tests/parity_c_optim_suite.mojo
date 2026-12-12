@@ -29,8 +29,8 @@ test's written-out answer), a closed form, a refusal's `match=` words.
 
 PRODUCT GAPS (listed in checks-c-RESULT.md, never pinned): the per-group keys ParamGroup has no parameter for ('lrr',
 'colour', 'clip_grad_norm', 'schedule', 'max_grad_norm') are refused by the schema reader as an unexpected keyword
-(core/schema/nn_optim.json:593 ParamGroup), not in autograd/nn_pg.mojo:147-158's words; Adam(dropout=, distributed=)
-and cross_entropy(size_average=) likewise (training/optimizer_config.mojo:87-120 unreachable through C); a short
+(core/schema/nn_optim.json:593 ParamGroup), not in autograd/nn_pg.mojo:147-158's words; cross_entropy(size_average=)
+likewise (Adam(dropout=, distributed=) now answer the old door's words, checked as such); a short
 gradient list says "parameter tensors", not "parameters across the groups" (training/optim_member.mojo:1361); a
 schedule's from_config ignores cfg['device'] (training/schedule_schema.mojo:84-125). The checks below take the part the
 core shares (the refusal naming the key) and leave the words to the list.
@@ -1019,8 +1019,11 @@ def check_refusals() raises:
     refused_with(_made_refusal(String("Adam"), kw_bool("foreach", True), p), "foreach", "Adam(foreach=True)")
     refused_with(_made_refusal(String("Adam"), kw_float("learning_rate", 1.0), p), "unexpected keyword",
                  "Adam(learning_rate=)")
-    refused_with(_made_refusal(String("Adam"), kw_float("dropout", 0.1), p), "'dropout'", "Adam(dropout=)")
-    refused_with(_made_refusal(String("Adam"), kw_bool("distributed", True), p), "'distributed'",
+    # dropout= / distributed= are refused by name in the old door's words (core/schema/nn_optim.json Adam, the old
+    # test_training_surface.py:450-457 NotImplementedError texts), no longer an unexpected keyword
+    refused_with(_made_refusal(String("Adam"), kw_float("dropout", 0.1), p), "dropout is not an OPTIMIZER option",
+                 "Adam(dropout=)")
+    refused_with(_made_refusal(String("Adam"), kw_bool("distributed", True), p), "DISTRIBUTED TRAINING IS NOT COVERED",
                  "Adam(distributed=)")
     # a float16 parameter ("MIXED PRECISION IS NOT COVERED") and a float64 one ("float32 only") are refused, not cast
     var dtypes: List[Int] = [MEMBER_F16, MEMBER_F64]

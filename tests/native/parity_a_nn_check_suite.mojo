@@ -163,7 +163,7 @@ def _explainer_device() raises:
     values.append(model.estimator_value())
     values.append(named_array(bg, 2))
     values.append(named_text(_column_device()))
-    var ke = KernelExplainer(wrapped=Member(String("KernelExplainer"), keys, values))
+    var ke = KernelExplainer(wrapped=Member(String("KernelExplainer"), keys^, values^))
     var phi = ke.shap_values(f32_matrix(x, 3, 2, "X")).f64(String("shap_values"))
     require(len(phi) == 6, "KernelExplainer on its own column's device did not answer (3, 2) values")
     _ = len(x)

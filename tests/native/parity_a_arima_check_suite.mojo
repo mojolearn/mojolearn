@@ -3,8 +3,9 @@
 """ARIMA at the public boundary (lane checks-a run 4, 2026-12-09; suite module, no `main`:
 checks/native_tests/parity_a_public_check.mojo ran it; a linked check of its own since lane parity-link). Old tests: python_capi/tests/test_parity_arima.py on
 origin/archive/python-tests-disaster-20261209 (from test_arima_exog.py, test_arima_parameter_lifetime.py,
-test_arima_surface.py). The forms (core/schema/forecast.json ARIMA): fit takes the series as X (series x
-observations) and the regressors as a rank-3 y (series, observations, regressors: MemberMatrix.steps); forecast
+test_arima_surface.py). The forms (core/schema/forecast.json ARIMA): fit takes the series as y (series x
+observations) and the regressors by name as "exog" (series, observations, regressors), as the generated ARIMA.fit
+passes them (the core's C form; it was series as X and regressors as a rank-3 y, which the core reads as no y); forecast
 (query 0, keyword steps) and predict (keywords start / end) are call_named calls whose dst is series x horizon, the
 future regressors as X of (series * horizon) x regressors. The planted series are the old test's: a splitmix64
 innovation (integer arithmetic, so every column draws the same values) through a float64 AR / MA recursion, one cast
@@ -42,7 +43,7 @@ from native.parity_a_public import has, expect_words, one_key, one_value, pseudo
 from native.parity_a_files import saved_members
 from mojo_api.member import Member, named_int
 from mojo_api.estimators_generated import ARIMA
-from mojo_api.values import MemberMatrix, SchemaValue
+from mojo_api.values import MemberMatrix, SchemaValue, lent_view_f32
 from mojo_api.capi_extern import MEMBER_F32, MEMBER_F64, MEMBER_OP_PREDICT
 
 comptime PARITY_ARIMA_CASES = 6
@@ -62,14 +63,22 @@ def _arima_seasonal(p: Int, d: Int, q: Int, sp: Int, sd: Int, sq: Int, period: I
                  trend=trend, maxiter=maxiter)
 
 
-def _fit(mut m: ARIMA, y: List[Float32], s: Int, o: Int, exog: List[Float32], e: Int) raises:
-    """fit(y, exog): y series x observations as X, exog (series, observations, e) as a rank-3 y (e 0: none)."""
-    var ym = MemberMatrix()
+def _fit_series(mut m: ARIMA, series: MemberMatrix, exog: List[Float32], e: Int) raises:
+    """fit(y, exog) in the C form (forecast.json "y:F32[s,o]", "exog:F32[s,o,e]?"; the generated ARIMA.fit): the
+    series as y (series x observations), the regressors (series, observations, e) by name as "exog", e columns (the
+    core's member_call_exog lays them out (series * observations) x e). e 0: none."""
+    var keys = List[String]()
+    var values = List[SchemaValue]()
     if e > 0:
-        ym = MemberMatrix(Int(exog.unsafe_ptr()), s, o * e, MEMBER_F32)
-        ym.steps = o
-    m.member.fit(MemberMatrix(Int(y.unsafe_ptr()), s, o, MEMBER_F32), ym, MemberMatrix(), 0)
-    _ = len(y) + len(exog)
+        keys.append(String("exog"))
+        values.append(lent_view_f32(Int(exog.unsafe_ptr()), len(exog), e))
+    m.member.fit(MemberMatrix(), series, MemberMatrix(), 0, keys, values)
+    _ = len(exog)
+
+
+def _fit(mut m: ARIMA, y: List[Float32], s: Int, o: Int, exog: List[Float32], e: Int) raises:
+    _fit_series(m, MemberMatrix(Int(y.unsafe_ptr()), s, o, MEMBER_F32), exog, e)
+    _ = len(y)
 
 
 def _fit_refusal(mut m: ARIMA, y: List[Float32], s: Int, o: Int, exog: List[Float32], e: Int) -> String:
@@ -242,14 +251,10 @@ def _round_trip() raises:
                 else:
                     m = _arima_seasonal(1, 0, 0, 1, 0, 0, 4, Optional[String](String("c")), 1000)
                 var e = 2 if with_exog == 1 else 0
-                var ym = MemberMatrix()
-                if e > 0:
-                    ym = MemberMatrix(Int(exog.unsafe_ptr()), 4, 128 * 2, MEMBER_F32)
-                    ym.steps = 128
-                var xm = MemberMatrix(Int(base.unsafe_ptr()), 4, 128, MEMBER_F32)
+                var series = MemberMatrix(Int(base.unsafe_ptr()), 4, 128, MEMBER_F32)
                 if as_f64 == 1:
-                    xm = MemberMatrix(Int(wide.unsafe_ptr()), 4, 128, MEMBER_F64)
-                m.member.fit(xm, ym, MemberMatrix(), 0)
+                    series = MemberMatrix(Int(wide.unsafe_ptr()), 4, 128, MEMBER_F64)
+                _fit_series(m, series, exog, e)  # e 0: exog not read
                 var what = String("order ") + String(k)
                 if e > 0:
                     what += " with regressors"

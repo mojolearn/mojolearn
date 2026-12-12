@@ -236,6 +236,7 @@ from core.member_schema_types import (
     SCHEMA_INPUT_Y_OPTIONAL, SCHEMA_ESTIMATOR_FORECASTER, SCHEMA_ESTIMATOR_SPEC, SCHEMA_OP_NAMES, SCHEMA_ATTR_STATE,
     SCHEMA_DTYPE_TEXT, SchemaAttribute, SCHEMA_PACK_FIT_OPTION, SCHEMA_VALUE_DICT, SCHEMA_ESTIMATOR_SPLITTER,
     SCHEMA_INPUT_Y_RAW, SchemaMethod, SCHEMA_STAGE_UNFITTED_CALL, SCHEMA_SIZE_SQUARE, SCHEMA_SPARSE_OUTPUT_CSR,
+    SCHEMA_SHAPE_FORM_VECTOR, SCHEMA_SIZE_UNKNOWN,
     SCHEMA_INPUT_X,  # lane doors-meta P5: a plain method's optional X (`_x_optional`)
 )
 from core.class_weight_plan import class_weight_dict_refused, class_weight_absent_words
@@ -578,6 +579,36 @@ def _sequence_yval_codes(mut held: _SeqBlockHeld, labels: MemberLabels, est: Str
     var per = count // nv if nv > 0 and count % nv == 0 else 1
     var lengths = held.ptrs[_SEQ_FA_LENGTHS_VAL] if per > 1 and len(held.ptrs) > _SEQ_FA_LENGTHS_VAL else 0
     sequence_codes_valid(held.codes, nv if per > 1 else count, per, lengths, String("y"))
+    held.ptrs[_SEQ_FA_YVAL] = Int(held.codes.unsafe_ptr())
+    held.dtypes[_SEQ_FA_YVAL] = Int64(MEMBER_I32)
+
+
+def _sequence_yval_source_codes(mut held: _SeqBlockHeld, est: String) raises:
+    """A STREAMED recurrent classifier's validation y_val (fit(source=, validation_data=(X_val, y_val[, lengths_val]))):
+    the fit has no labels to code it by (the source's targets are class indices already, `batch_source_class_scan`),
+    so integer class indices are taken as given, converted ONCE to the int32 codes the member reads (the core's one
+    converter, row tasks across the host's cores); the member checks them against the source's classes. A float or
+    other dtype is refused in words (it was refused as 'reaches the member as int32 class codes', an int64 yv the old
+    door took). Once per such fit."""
+    var at = held.ptrs[_SEQ_FA_YVAL]
+    var word = Int(held.dtypes[_SEQ_FA_YVAL])
+    var kind = word & 255
+    if kind == MEMBER_I32 and (word & MEMBER_LAYOUT_COLUMN_MAJOR) == 0:
+        return
+    if kind != MEMBER_I64 and kind != MEMBER_I32 and kind != MEMBER_U8:
+        raise Error("TypeError: " + est + ".fit(source=): validation_data's y_val holds the source's class indices, "
+            + "integers, got dtype word " + String(word))
+    var rank = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=held.ranks)[_SEQ_FA_YVAL])
+    var r = 1
+    for k in range(rank - 1):  # small-loop(the leading extents of y_val)
+        r *= _seq_extent(held, _SEQ_FA_YVAL, k)
+    var c = _seq_extent(held, _SEQ_FA_YVAL, rank - 1) if rank > 0 else 1
+    held.codes = List[Int32](length=max(r * c, 1), fill=Int32(0))
+    var column_major = (word & MEMBER_LAYOUT_COLUMN_MAJOR) != 0 and r > 1 and c > 1
+    if column_major:
+        member_convert(at, kind, r, Int(held.codes.unsafe_ptr()), MEMBER_I32, c, r, True)
+    else:
+        member_convert(at, kind, c, Int(held.codes.unsafe_ptr()), MEMBER_I32, r, c, False)
     held.ptrs[_SEQ_FA_YVAL] = Int(held.codes.unsafe_ptr())
     held.dtypes[_SEQ_FA_YVAL] = Int64(MEMBER_I32)
 
@@ -1190,6 +1221,28 @@ def _nested_cw_codes(record: MemberSchemaRecord, fit_classes: List[MemberLabels]
     return List[Float64]()
 
 
+def _cw_key_count(e: SchemaEstimator, readv: SchemaGiven) -> Int:
+    """One past the largest NON-NEGATIVE INTEGER key of the fit-option DICT class_weight (a streamed fit's class
+    indices 0 .. K-1 the keys reach), 0 when no such param holds a dict of numeric keys (a text key names a label, which
+    a streamed fit's indices are not). Once per streamed fit; a handful of keys."""
+    for j in range(len(e.params)):  # small-loop(the estimator's parameters, once per fit)
+        ref p = e.params[j]
+        if p.pack != SCHEMA_PACK_FIT_OPTION or j >= len(readv.finals) or readv.finals[j].kind != SCHEMA_VALUE_DICT:
+            continue
+        ref value = readv.finals[j]
+        if len(value.keys) > 0:
+            return 0
+        var reach = 0
+        for key in range(len(value.numbers) // 2):  # small-loop(the dict's keys)
+            var x = value.numbers[key]
+            # a key past 2^24 (the fits' row bound) names no class a source can hold: left to `_cw_match`'s unknown-key
+            # rule, never sized into the table
+            if x >= 0.0 and x < 16777216.0 and x == Float64(Int(x)):
+                reach = max(reach, Int(x) + 1)
+        return reach
+    return 0
+
+
 def _cw_match(value: SchemaValue, fit_classes: List[MemberLabels], labelled: Bool, count: Int) raises -> List[Float64]:
     """A DICT class_weight's weights in THIS fit's class order (moved out of `_class_weight_table`, parity-main G19,
     unchanged): the dict's keys matched to the fit's `count` classes (the encoded labels `fit_classes` of a labelled
@@ -1670,6 +1723,12 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
                 # the member reads y as the caller gave it (TargetEncoder's 'auto' tests int64 / float64 y in its own
                 # dtype; audit-p3-m-prep SN7), no float32 cast; its layout bit resolved (lane AUDIT-W2-CORE)
                 call.y = member_host_as_given(call.y, yg_held)
+        if (seq and (mask & MEMBER_CAN_CLASSIFIER) != 0 and len(seq_block.ptrs) > _SEQ_FA_YVAL
+                and seq_block.ptrs[_SEQ_FA_YVAL] != 0):
+            # a recurrent classifier fitted on class indices, not labels (fit(source=): the source's targets; or codes
+            # given with their count): validation_data's y_val integer indices as given, int32 once. One family test
+            # (`seq`) for every other fit
+            _sequence_yval_source_codes(seq_block, est)
         member_host_admit(plan.family, kind, mask, MEMBER_OP_FIT, call.x, call.y, MemberMatrix(), call.classes, est,
                           deferred)
     # lack-b3 W-OUTLIER (lane wire-core3): RadiusNeighborsClassifier given an outlier_label (NEW word [5] 2, packed by
@@ -1732,6 +1791,16 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             _class_weight_tables_multi(e, named_read, classes, labels, class_counts, options)
         else:
             _class_weight_table(e, named_read, classes, labels, call.classes, options)
+    elif (named >= 0 and len(record.fit_words) > 0 and call.classes == 0 and not call.y.supplied()
+          and plan.family == MEMBER_FAMILY_SEQUENCE and (mask & MEMBER_CAN_CLASSIFIER) != 0):
+        # a STREAMED recurrent classifier (fit(source=): the source's targets are class indices the member counts,
+        # `batch_source_class_scan`; the core has no classes): a DICT class_weight matched to the indices 0 .. K-1 its
+        # integer keys reach (`_cw_key_count`); the member weighs every source class past K by 1 (scikit-learn's rule
+        # for a class no key names). Refused in the member's words before (the table was never packed). Nothing for a
+        # dict-less fit: the key scan only runs when the param holds a dict
+        var reach = _cw_key_count(e, named_read)
+        if reach > 0:
+            _class_weight_table(e, named_read, List[MemberLabels](), False, reach, options)
     # a DICT class_weight of a classifier whose reader packs no word for it (parity-main G19: XLinear; lane
     # core-owed-d: SGD, LogisticRegression, LinearSVC, SVC): its table by THIS fit's classes (`_cw_match`, the one
     # body), lent as the member's MEMBER_CW_GIVEN words in `call.y_given`: k float64 for the float64 readers, k float32
@@ -3829,10 +3898,18 @@ def member_host_outputs_sized(plan: MemberPlan, record: MemberSchemaRecord, stat
         var rule = -1
         var sized_as = operation
         var name = String("")
+        var vector_of_rows = False
+        var vector_dtype = MEMBER_F32
         for i in range(len(e.methods)):  # small-loop(the estimator's methods, once per sizing call)
             if e.methods[i].op == operation and e.methods[i].query == query:
                 # the schema's size rule (a query's; an X-less method's own when GEN writes one: "size_square")
                 rule = e.methods[i].size_rule
+                # lane nf-pa: a query taking X whose output is "[n]" (shape_form VECTOR: one value per X row,
+                # MinCovDet / EllipticEnvelope.mahalanobis) is sized by the call's rows, which the inputs do give
+                vector_of_rows = (e.methods[i].shape_form == SCHEMA_SHAPE_FORM_VECTOR
+                                  and (e.methods[i].inputs & SCHEMA_INPUT_X) != 0
+                                  and (e.methods[i].inputs & SCHEMA_INPUT_NO_X) == 0)
+                vector_dtype = e.methods[i].output_dtype
                 if e.methods[i].size_op >= 0:
                     # lane AUDIT-W1B: the schema's "size_as" (NB / LDA / QDA predict_log_proba, op PREDICT, sized as
                     # predict_proba: the class count, not predict's one column)
@@ -3849,6 +3926,9 @@ def member_host_outputs_sized(plan: MemberPlan, record: MemberSchemaRecord, stat
             var sq = member_host_outputs(plan, record, state, sized_as, features, targets, 0, steps)
             var square: List[Int] = [sq[0], sq[0], sq[1]]
             return square^
+        if rule == SCHEMA_SIZE_UNKNOWN and vector_of_rows and rows > 0:
+            var by_rows: List[Int] = [rows, 1, vector_dtype]
+            return by_rows^
         if rule != SCHEMA_SIZE_BASE:
             raise Error("NotImplementedError: mojolearn core C API: the output of " + e.name + "." + name + " "
                 + MEMBER_NOT_SIZED_BEFORE_CALL + " (its shape names a size the inputs do not give; c_pending: its member's OUTPUTS "
@@ -4174,7 +4254,13 @@ def member_host_set_params_refusal(record: MemberSchemaRecord) -> String:
     var name = record.name
     if (name == "KalmanFilter" or name == "ExtendedKalmanFilter" or name == "UnscentedKalmanFilter"
             or name == "LinearGauss" or name == "MVLinearGauss" or name == "StochVol" or name == "BearingsOnly"
-            or name == "UserStateSpace" or name == "ParticleFilter"):
+            or name == "UserStateSpace" or name == "ParticleFilter"
+            # lane nf-pa: the learning-rate schedules' parameters are plain attributes the old package let a caller
+            # edit (bindings/mojolearn/_training_impl.py class _Schedule :893, read again at each lr_at through
+            # `_lr_spec`); set_params is that edit on the C path (box run 0083, parity_a tail4 row 19). A schedule an
+            # optimizer copied is refused above (`lent_to`)
+            or name == "StepLR" or name == "ExponentialLR" or name == "OneCycleLR" or name == "ConstantLR"
+            or name == "WarmupLinearLR" or name == "WarmupCosineLR"):
         # lane AUDIT-W2-CORE (SN2 as Python has it, class by class): only these specification classes HAVE set_params in
         # the old package (bindings/mojolearn/statespace.py ParamsMixin; _seqmc_pf.py class _Model :25 and
         # ParticleFilter :302). Every other one has none and Python raises AttributeError: the GP kernels (_gp_impl.py

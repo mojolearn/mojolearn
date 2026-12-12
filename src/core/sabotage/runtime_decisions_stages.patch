@@ -1,12 +1,12 @@
 diff --git a/core/member_present_entry.mojo b/core/member_present_entry.mojo
 --- a/core/member_present_entry.mojo
 +++ b/core/member_present_entry.mojo
-@@ -67,7 +67,7 @@
-             s = 0
+@@ -87,7 +87,7 @@
+     var s = _stage_count(record, word)
      if s <= 0 or cols % s != 0:
          return 0
 -    return s
 +    return 0  # SABOTAGE faults-runtime-decisions-stages (lane runtime-decisions, 2026-12-09): no stage count, the staged answer keeps the matrix rank (both columns)
 
 
- def member_present_output_into(plan: MemberPlan, record: MemberSchemaRecord, state: Int, operation: Int, query: Int,
+ def _stage_count(record: MemberSchemaRecord, word: Int) -> Int:

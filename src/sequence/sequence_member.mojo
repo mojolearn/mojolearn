@@ -1230,11 +1230,17 @@ def _fit_c_source(slot: _SlotP, call: _CallP, partial: Bool) raises:
     if cw_mode == 1.0:
         stream_flags = RNN_STREAM_BALANCED
     elif cw_mode == Float64(MEMBER_CW_DICT):
+        # the core matched the dict to the indices 0 .. k-1 its keys reach (core/member_host_door.mojo `_cw_key_count`:
+        # it cannot count the source's classes); a source class past k weighs 1, scikit-learn's rule for a class no key
+        # names. A key past the source's classes is refused
         var k = Int(raw[_CW_WORD + 1]) if call[].param_count > _CW_WORD + 2 else -1
-        if k != outputs or call[].param_count != _CW_WORD + 3 + k:
+        if k < 0 or call[].param_count != _CW_WORD + 3 + k:
             raise Error("RuntimeError: mojolearn core: " + estimator + "'s class_weight table holds " + String(k)
                 + " classes for a fit of " + String(outputs))
-        var values = List[Float64](length=k, fill=1.0)
+        if k > outputs:
+            raise Error("ValueError: class_weight names class " + String(k - 1) + ", but the source holds "
+                + String(outputs) + " classes (0 .. " + String(outputs - 1) + ")")
+        var values = List[Float64](length=outputs, fill=1.0)
         for c in range(k):  # small-loop(the fit's classes, once per fit)
             values[c] = raw[_CW_WORD + 3 + c]
         var plan = class_weight_plan(values, raw[_CW_WORD + 2] != 0.0)

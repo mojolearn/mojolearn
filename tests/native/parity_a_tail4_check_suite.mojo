@@ -113,7 +113,7 @@ from mojo_api.capi_extern import (
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_U64, MEMBER_I16, MEMBER_BOOL, MEMBER_C128,
     MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_TRANSFORM, MEMBER_CLASSES_GIVEN,
 )
-from mojo_api.member import TreeValue
+from mojo_api.member import named_dict
 
 comptime PARITY_TAIL4_CASES = 30
 
@@ -508,7 +508,8 @@ def _theta_one(name: String) raises:
         y[t] = Float32(20.0) + Float32(t) * Float32(0.1)
         y[48 + t] = Float32(30.0) + Float32(t) * Float32(0.2)
     var batch = made(name, _keys(String("season_length"), String("alpha")), _vals(named_int(1), named_float(0.3)))
-    batch.fit(f32_matrix(y, 2, 48, "y"), MemberMatrix(), MemberMatrix(), 0)
+    # the series as y (the schema's forecaster fit "y:F32[s,o]", no X; it was passed as X, refused as a missing y)
+    batch.fit(MemberMatrix(), f32_matrix(y, 2, 48, "y"), MemberMatrix(), 0)
     var h_keys = one_key(String("h"))
     var r = batch.call_result(MEMBER_OP_PREDICT, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), h_keys,
                               one_value(named_int(7)))
@@ -521,7 +522,7 @@ def _theta_one(name: String) raises:
     var first = List[Float32](capacity=48)
     for t in range(48):  # small-loop(observations)
         first.append(y[t])
-    single.fit(f32_matrix(first, 1, 48, "y"), MemberMatrix(), MemberMatrix(), 0)
+    single.fit(MemberMatrix(), f32_matrix(first, 1, 48, "y"), MemberMatrix(), 0)
     var s = single.call_result(MEMBER_OP_PREDICT, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), h_keys,
                                one_value(named_int(7)))
     var j = s.index(String("mean"))
@@ -683,8 +684,9 @@ def _mlp_int64() raises:
     var before = m.member.digest()
     var label: List[Float64] = [9007199254740996.0]  # 2**53 + 4
     var problem = String("")
+    var one_row = List[Float32](length=2, fill=1.0)  # one row of X (f32_matrix refuses x's 4 values as (1, 2))
     try:
-        m.member.partial_fit(f32_matrix(x, 1, 2, "X"), MemberMatrix(Int(label.unsafe_ptr()), 1, 1, MEMBER_F64),
+        m.member.partial_fit(f32_matrix(one_row, 1, 2, "X"), MemberMatrix(Int(label.unsafe_ptr()), 1, 1, MEMBER_F64),
                              MemberMatrix(), MEMBER_CLASSES_GIVEN, List[String](), List[SchemaValue]())
     except error:
         problem = String(error)
@@ -1021,9 +1023,13 @@ def _gp_packed() raises:
     var y = List[Float64](length=32, fill=0.0)
     for i in range(32):  # small-loop(fixture rows)
         y[i] = Float64(i) / 8.0
-    var a = made(String("GaussianProcessRegressor"), one_key("kernel"), one_value(named_text("tanimoto")))
+    # the kernel is a TanimotoKernel specification (gp.json kernel: a spec state; the old test passed
+    # ml.TanimotoKernel()), held for the case: the estimators copy its words at construction. It was the text
+    # 'tanimoto', which the kernel param refuses in its kind words
+    var tanimoto = made(String("TanimotoKernel"), List[String](), List[SchemaValue]())
+    var a = made(String("GaussianProcessRegressor"), one_key("kernel"), one_value(tanimoto.estimator_value()))
     fit_y(a, x, 32, 64, y, 32, 1)
-    var b = made(String("GaussianProcessRegressor"), one_key("kernel"), one_value(named_text("tanimoto")))
+    var b = made(String("GaussianProcessRegressor"), one_key("kernel"), one_value(tanimoto.estimator_value()))
     b.fit(MemberMatrix(Int(packed.unsafe_ptr()), 32, 8, MEMBER_U8), MemberMatrix(Int(y.unsafe_ptr()), 32, 1, MEMBER_F64),
           MemberMatrix(), MEMBER_CLASSES_GIVEN)
     require(b.attribute_int(String("n_features_in_")) == 64, "a packed fit does not count 64 bits")
@@ -1037,18 +1043,19 @@ def _gp_packed() raises:
     var labels = List[Int32](length=32, fill=0)
     for i in range(32):  # small-loop(fixture rows)
         labels[i] = Int32(i % 2)
-    var c = made(String("GaussianProcessClassifier"), one_key("kernel"), one_value(named_text("tanimoto")))
+    var c = made(String("GaussianProcessClassifier"), one_key("kernel"), one_value(tanimoto.estimator_value()))
     c.fit(MemberMatrix(Int(packed.unsafe_ptr()), 32, 8, MEMBER_U8), MemberMatrix(Int(labels.unsafe_ptr()), 32, 1, MEMBER_I32),
           MemberMatrix(), 2)
     require(c.attribute_int(String("n_features_in_")) == 64, "a packed GPC fit does not count 64 bits")
     var signed = List[Int16](capacity=len(packed))
     for i in range(len(packed)):  # small-loop(fixture values)
         signed.append(Int16(packed[i]))
-    var s = made(String("GaussianProcessRegressor"), one_key("kernel"), one_value(named_text("tanimoto")))
+    var s = made(String("GaussianProcessRegressor"), one_key("kernel"), one_value(tanimoto.estimator_value()))
     s.fit(MemberMatrix(Int(signed.unsafe_ptr()), 32, 8, MEMBER_I16), MemberMatrix(Int(y.unsafe_ptr()), 32, 1, MEMBER_F64),
           MemberMatrix(), MEMBER_CLASSES_GIVEN)
     require(s.attribute_int(String("n_features_in_")) == 8, "int16 rows are not counted as their 8 columns")
     _ = len(packed) + len(y) + len(labels) + len(signed)
+    _ = tanimoto.family()  # the specification alive through the last construction
 
 
 # ---- 26 CatBoost CPU bias bits (fixtures)
@@ -1327,13 +1334,13 @@ def _profile_before_path() raises:
     require(not has(nonsense, "FileNotFoundError"), "numeric_profile='nonsense_v9' reached the path first")
     _refused(_load_refusal(pk, _vals(named_text(missing), named_text("int8_v1"))), "not offered",
              "numeric_profile='int8_v1'")
-    var t = TreeValue()
-    t.dict(2)
-    t.text_value(String("preset"))
-    t.text_value(String("fp32_v1"))
-    t.text_value(String("no_such_part"))
-    t.text_value(String("fixed15_v1"))
-    _refused(_load_refusal(pk, _vals(named_text(missing), t.value())), "no_such_part",
+    # the per-part profile in its C form, a DICT with TEXT values (transformer/numeric_profile_spec.mojo
+    # `np_spec_from_value`; mojo_api/capi_pack.mojo packs the texts after the keys); a TREE, as this case built it,
+    # is refused by the parameter's kind words before any part is read
+    var profile_keys: List[String] = ["preset", "no_such_part"]
+    var profile = named_dict(profile_keys, List[Float64](length=2, fill=0.0))
+    profile.texts = ["fp32_v1", "fixed15_v1"]
+    _refused(_load_refusal(pk, _vals(named_text(missing), profile^)), "no_such_part",
              "a profile naming no_such_part")
     _refused(_load_refusal(one_key("path"), one_value(named_text(missing))), "FileNotFoundError",
              "a missing path with no profile")

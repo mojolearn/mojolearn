@@ -31,7 +31,7 @@ The rule and its words: core/device_route.mojo (the device words) and core/membe
     5  device='cpu' with numeric_mode='fast' on the CPU column runs (an identical library answers fast with its
        identical kernels: core/member_route_rule.mojo `member_route_mode_refusal`); the old refusal "runs in
        identical mode only" is core/device_route.mojo `device_cpu_fast`, reached only beside a device set
-    6  an unknown numeric_mode is refused at construction ("numeric_mode must be fast, identical or None");
+    6  an unknown numeric_mode is refused at fit, its stage ("numeric_mode must be fast, identical or None");
        set_params(numeric_mode='identical') after a fit (on an identical library) answers 'identical' and the same
        vendor, and predict still runs
     7  a saved model does not depend on the device: RandomForestClassifier (random_state 0) saved from device=None
@@ -55,7 +55,9 @@ from native.parity_a_public import (
     blobs_x, blobs_codes, blobs_codes3, line_x, line_y, same_bytes, same_f32, same_i32, linked_cpu, linked_vendor,
     linked_identical, linked_mode_name, linked_device_word,
 )
-from mojo_api.member import Member, Value, named_text, named_int, named_bool, named_none, f32_matrix
+from mojo_api.member import (
+    Member, Value, TreeValue, named_text, named_int, named_bool, named_none, named_array, f32_matrix,
+)
 from mojo_api.functions import FunctionArray
 from mojo_api.estimators_generated import (
     LogisticRegression, LinearRegression, Ridge, RandomForestClassifier, GaussianProcessRegressor, Session,
@@ -64,6 +66,8 @@ from mojo_api.estimators_generated import (
 from mojo_api.values import SchemaValue, member_used_vendor_name
 
 comptime PARITY_DEVICE_CASES = 13
+#: SmallByteLanguageModelTrainer's default model's flat parameter count (parity_a_lm_check_suite.mojo N_DEFAULT)
+comptime _BYTE_LM_PARAMETERS = 34944
 
 #: The stable words of core/device_route.mojo DEVICE_GPU_ABSENT_TEXT (the CPU column's refusal of device='gpu'):
 #: its class word and the clauses that say what is wrong and what to use, checked in every class's refusal as the
@@ -85,6 +89,51 @@ def _classes() -> List[String]:
     return names^
 
 
+def _byte_lm_schedule() -> SchemaValue:
+    """A valid data_schedule descriptor (parity_a_lm_check_suite.mojo `_schedule`'s): {'corpus_sha256': '1' * 64,
+    'token_schedule_sha256': '2' * 64, 'batch_offsets': [0, 32], 'planned_steps': 4}."""
+    var ones = String("")
+    var twos = String("")
+    for _ in range(64):  # small-loop(a digest's characters)
+        ones += "1"
+        twos += "2"
+    var t = TreeValue()
+    t.dict(4)
+    t.text_value(String("corpus_sha256"))
+    t.text_value(ones)
+    t.text_value(String("token_schedule_sha256"))
+    t.text_value(twos)
+    t.text_value(String("batch_offsets"))
+    t.list(2)
+    t.integer(0)
+    t.integer(32)
+    t.text_value(String("planned_steps"))
+    t.integer(4)
+    return t.value()
+
+
+def _required(cls: String, mut keys: List[String], mut values: List[SchemaValue]):
+    """The keywords `cls` requires before any other: SmallByteLanguageModelTrainer's constructor requires `parameters`
+    and `data_schedule` (Python binds them before its body reads device, and the old test passed them); every other
+    class none. (Was nothing for every class: that trainer was refused for its missing `parameters` before its device
+    was read; box run 0083, parity_a device rows 0-2.)"""
+    if cls == "SmallByteLanguageModelTrainer":
+        keys.append(String("parameters"))
+        values.append(named_array(List[Float64](length=_BYTE_LM_PARAMETERS, fill=0.0), 0))
+        keys.append(String("data_schedule"))
+        values.append(_byte_lm_schedule())
+
+
+def _made_refusal(cls: String, key: String, var value: SchemaValue) -> String:
+    """The construction refusal of `cls` with its required keywords and `key` = `value` ("" when made)."""
+    var keys = List[String]()
+    var values = List[SchemaValue]()
+    _required(cls, keys, values)
+    keys.append(key.copy())
+    values.append(value^)
+    return new_refusal(cls, keys, values)
+
+
 def _bad_texts() -> List[String]:
     var words: List[String] = ["tpu", "GPU", " cpu", "", "None", "CPU", "cuda"]
     return words^
@@ -99,21 +148,24 @@ def _unknown_device_refused() raises:
     var words = _bad_texts()
     for c in range(len(classes)):  # small-loop(the classes the old tests named)
         for w in range(len(words)):  # small-loop(the bad words)
-            var problem = new_refusal(classes[c], one_key("device"), one_value(named_text(words[w])))
+            var problem = _made_refusal(classes[c], String("device"), named_text(words[w]))
             expect_words(problem, "device must be 'gpu', 'cpu' or None, got '" + words[w] + "'",
                          classes[c] + "(device='" + words[w] + "')")
-        expect_words(new_refusal(classes[c], one_key("device"), one_value(named_int(0))),
+        expect_words(_made_refusal(classes[c], String("device"), named_int(0)),
                      "device must be 'gpu', 'cpu' or None, got 0", classes[c] + "(device=0)")
-        expect_words(new_refusal(classes[c], one_key("device"), one_value(named_bool(True))),
+        expect_words(_made_refusal(classes[c], String("device"), named_bool(True)),
                      "device must be 'gpu', 'cpu' or None, got True", classes[c] + "(device=True)")
-        expect_words(new_refusal(classes[c], one_key("device"), one_value(named_bool(False))),
+        expect_words(_made_refusal(classes[c], String("device"), named_bool(False)),
                      "device must be 'gpu', 'cpu' or None, got False", classes[c] + "(device=False)")
 
 
 def _default_none() raises:
     var classes = _classes()
     for c in range(len(classes)):  # small-loop(the classes the old tests named)
-        var made = Member(classes[c], List[String](), List[SchemaValue]())
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        _required(classes[c], keys, values)
+        var made = Member(classes[c], keys^, values^)
         require(is_none(made.get_param("device")), classes[c] + ": device does not default to None")
     var model = LogisticRegression()
     model.fit(blobs_x(), blobs_codes(), 12, 2, 2)
@@ -126,7 +178,7 @@ def _explicit_gpu() raises:
         var classes = _classes()
         var words = _gpu_absent_words()
         for c in range(len(classes)):  # small-loop(the classes)
-            var problem = new_refusal(classes[c], one_key("device"), one_value(named_text(name)))
+            var problem = _made_refusal(classes[c], String("device"), named_text(name))
             var what = classes[c] + "(device='gpu') on the CPU column"
             require(problem.startswith(_GPU_ABSENT_CLASS), what + ": refused as \"" + problem + "\", not \""
                     + _GPU_ABSENT_CLASS + "...\"")
@@ -208,7 +260,14 @@ def _cpu_fast() raises:
 
 
 def _numeric_mode() raises:
-    var problem = new_refusal(String("LogisticRegression"), one_key("numeric_mode"), one_value(named_text("exact")))
+    # refused at fit, its schema stage (logistic.json numeric_mode "stage": "fit", as scikit-learn validates its
+    # parameters at fit; the old door refused at construction)
+    var problem = String("")
+    try:
+        var exact = LogisticRegression(numeric_mode=Optional[String](String("exact")))
+        exact.fit(blobs_x(), blobs_codes(), 12, 2, 2)
+    except error:
+        problem = String(error)
     expect_words(problem, "numeric_mode must be fast, identical or None", "LogisticRegression(numeric_mode='exact')")
     if linked_identical():
         var linear = LinearRegression()

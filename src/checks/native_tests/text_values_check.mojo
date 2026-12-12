@@ -38,7 +38,8 @@ def _value(bytes: List[UInt8], lo: Int, hi: Int) -> String:
 def test_extent_stops_at_the_count_th_nul() raises:
     var words: List[String] = ["ab", "", "cde"]
     var t = _text(words)
-    require(text_extent(Int(t.unsafe_ptr()), 3) == 7, "ab\\0 \\0 cde\\0 is 7 bytes")
+    # lane nf-rest (2026-12-12): 2 + 1, 0 + 1 and 3 + 1 bytes are 8 (was 7: miscounted; the starts case below ends at 8)
+    require(text_extent(Int(t.unsafe_ptr()), 3) == 8, "ab\\0 \\0 cde\\0 is 8 bytes")
     require(text_extent(Int(t.unsafe_ptr()), 2) == 4, "the first two values are 4 bytes")
     _ = len(t)
 

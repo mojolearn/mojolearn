@@ -745,7 +745,6 @@ def _block(profile: String) raises -> Member:
     if profile.byte_length() > 0:
         keys.append(String("numeric_profile"))
         values.append(named_text(profile))
-    var m = made(String("TransformerBlock"), keys, values)
     var names: List[String] = ["input_layernorm.weight", "post_attention_layernorm.weight", "q_proj.weight",
                                "k_proj.weight", "v_proj.weight", "o_proj.weight", "gate_proj.weight", "up_proj.weight",
                                "down_proj.weight"]
@@ -761,7 +760,8 @@ def _block(profile: String) raises -> Member:
     for i in range(len(names)):  # small-loop(views, after `data` is full)
         arrays.append(MemberMatrix(Int(data[i].unsafe_ptr()), shapes[i][0], shapes[i][1] if len(shapes[i]) > 1 else 0,
                                    MEMBER_F32))
-    m.construct_block(arrays^, names, False)
+    # the one-call construction: the block made by name, its weights handed to the method the schema names
+    var m = Member.with_block(String("TransformerBlock"), keys^, values^, arrays, names, False, MemberMatrix())
     _ = len(data)
     return m^
 
