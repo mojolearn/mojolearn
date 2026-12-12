@@ -3046,6 +3046,16 @@ def _result_exports(plan: MemberPlan, labels: List[MemberLabels], state: Int, me
             # negative word for "none" (a schedule's total_steps -1) answered as Python's None for every adapter
             result.append(ResultArray(name^, MEMBER_NONE, 0, 0, 0, List[UInt8]()))
             continue
+        if (k < len(method.out_dtypes) and method.out_dtypes[k] == SCHEMA_DTYPE_TEXT
+                and (export.dst.dtype & 255) == MEMBER_U8):
+            # w31-pa (box run 0098, parity_a lm row 11: parameter_registry's names "is not text"): an output the schema
+            # states TEXT that the member exports as its text block (NUL-ended values, MEMBER_U8: the reader's
+            # text_block form, training/byte_lm_member.mojo `LmBlocks.text`) is the TEXT field of those values, as a
+            # TEXT export block makes it (member_result.mojo `member_result_array`). One compare per field otherwise
+            var text_view = export.dst
+            text_view.dtype = SCHEMA_DTYPE_TEXT
+            result.append(member_result_array(name^, text_view, rank))
+            continue
         result.append(member_result_array(name^, export.dst, rank))
         if k == method.shape_output and method.shape_block >= 0:
             # lane runtime-decisions (an output's "shape_block"; was python_capi `_shaped`): the field just copied laid
