@@ -1856,6 +1856,10 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     # Lane w25-pipeline, THE PIPELINE KIND: the float32 training blocks between its steps (each step's fit block after
     # the first; a nested state may borrow its fit block: THE LIFETIME RULE), owned until the next fit or FREE
     var pipe_blocks: List[List[Float32]]
+    # Lane w28-compose, THE PIPELINE KIND: a classifier pipeline's label VALUES by class code (float32), written by its
+    # fit-time admission when a step reads y as numbers (ensemble/meta_admit_pipeline.mojo `meta_pipe_renew`); such a
+    # step is fitted on them (ensemble/meta_pipeline_run.mojo `_step_y`). Empty for every other state
+    var pipe_label_values: List[Float32]
     # Lane meta-cross (wave 6): the word of the library whose code minted this state (core/member_state_table.mojo
     # MEMBER_STATE_LIBRARY). The store is one process-wide slot shared by name, and a META of one library runs a nested
     # META of the other through THAT library's member (ensemble/meta_admit.mojo THE NESTED META OF THE OTHER LIBRARY):
@@ -1977,6 +1981,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.ii_member = False
         self.ii_gil = 0
         self.pipe_blocks = List[List[Float32]]()
+        self.pipe_label_values = List[Float32]()
 
 
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
@@ -2001,7 +2006,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
 # V10 (lane meta-cross, wave 6): EnsembleMemberSlot gained `library` (the minting library's word, checked by `_lookup`).
 # V12 (audit store-rollout merge, 2026-12-10): both V11s at once -- the store became MemberStoreTable[EnsembleMemberSlot]
 # (lane store-rollout) and EnsembleMemberSlot.ii_words was deleted (lane seams); name and version move together.
-comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV17", 17, "meta", _CHUNK, _INDEX_SPAN]  # V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
+comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV18", 18, "meta", _CHUNK, _INDEX_SPAN]  # V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
 comptime _SlotPtr = MutPointer[EnsembleMemberSlot, MutUntrackedOrigin]
 
 
@@ -6697,6 +6702,7 @@ def _fit_pipe(slot: _SlotPtr, call: _CallPtr) raises:
     for u in range(len(slot[].plans)):  # driver-loop: over the fitted steps (their class count, once per fit)
         slot[].plans[u].classes = classes if (slot[].masks[u] & MEMBER_CAN_CLASSIFIER) != 0 else 0
     var made = PipeFit(len(slot[].plans))
+    made.label_values = slot[].pipe_label_values.copy()  # lane w28-compose: empty unless a step reads y as numbers
     pipe_fit(slot[].plans, slot[].masks, slot[].words, call[], classifier, made)
     swap(slot[].states, made.states)
     swap(slot[].pipe_blocks, made.blocks)
@@ -8671,6 +8677,14 @@ def meta_state_words_set(state: Int, words: List[Float64]) raises:
     if len(words) != len(slot[].words):
         raise Error("member ABI: a meta member's renewed kind words must keep their length")
     slot[].words = words.copy()
+
+
+def meta_state_label_values(state: Int, var values: List[Float32]) raises:
+    """THE FIT-TIME ADMISSION (lane w28-compose: a classifier Pipeline with a step that reads y as numbers,
+    ensemble/meta_admit_pipeline.mojo `meta_pipe_renew`): the fit's label values by class code, written into the state
+    BEFORE its fit (`_fit_pipe` hands them to the steps that read numbers). Once per such fit."""
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
+    slot[].pipe_label_values = values^
 
 
 def meta_state_nested_plan(state: Int, u: Int, family: Int, kind: Int) raises -> MemberPlan:
