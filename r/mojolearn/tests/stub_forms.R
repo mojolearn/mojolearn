@@ -36,7 +36,10 @@ test_that("the library is the stub", {
 test_that("arrays sent: a matrix as R holds it, every R type, ranks 0 to 3, text labels", {
   m <- matrix(c(1, 4, 2, 5, 3, 6), nrow = 2)  # rows (1 2 3), (4 5 6), column-major
   l <- record_line(echo(list(a = m)), "array a")
-  expect_true(has(l, "dtype=F64", "layout=F", "rank=2 shape=2x3", "sum=21", "row0=1,2,3"), info = l)
+  # (R sends a matrix as ONE rank-2 strided descriptor of its own column-major doubles: byte strides 8, 16; the stub's
+  # row0 proves the core reads it in R's order. lane w20-forms: the first run's expectation of layout=F was the test's)
+  expect_true(has(l, "dtype=F64", "layout=strided", "rank=2 shape=2x3", "strides=8,16", "sum=21", "row0=1,2,3"),
+              info = l)
   expect_true(has(record_line(echo(list(a = c(1L, 0L, 1L))), "array a"), "dtype=I32 ", "sum=2"))
   expect_true(has(record_line(echo(list(a = c(TRUE, FALSE, TRUE))), "array a"), "dtype=BOOL ", "sum=2"))
   expect_true(has(record_line(echo(list(a = as.raw(c(1, 0, 1)))), "array a"), "dtype=U8 ", "sum=2"))
