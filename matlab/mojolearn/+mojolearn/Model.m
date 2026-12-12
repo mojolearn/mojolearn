@@ -721,7 +721,7 @@ classdef Model < handle
             % logical by its BOOL dtype word: the 'container_names' wrap and the 'bool_outputs' map are deleted)
             % (the core's sizes outputs are left out of the RESULT and of the template's output_names: call_function
             % never answers them)
-            mojolearn.Model.warn(nt, nc);
+            mojolearn.internal.ml_warn(nt, nc);
         end
     end
 
@@ -1348,22 +1348,8 @@ classdef Model < handle
             end
         end
 
-        function warn(texts, cats)
-            % The core's warnings, raised as MATLAB warnings with their Python warning class
-            % (mojolearn:UserWarning, mojolearn:RuntimeWarning, mojolearn:UndefinedMetricWarning,
-            % mojolearn:DataConversionWarning, mojolearn:DeprecationWarning, mojolearn:ComplexWarning,
-            % mojolearn:NumericProfileSpeedWarning, mojolearn:FitFailedWarning: capi/mojolearn_estimators.h
-            % MOJOLEARN_NOTICE_CATEGORY_* 1 .. 8).
-            words = {'UserWarning', 'RuntimeWarning', 'UndefinedMetricWarning', 'DataConversionWarning', ...
-                     'DeprecationWarning', 'ComplexWarning', 'NumericProfileSpeedWarning', 'FitFailedWarning'};
-            for k = 1:numel(texts)
-                word = 'Warning';
-                if cats(k) >= 1 && cats(k) <= numel(words)
-                    word = words{cats(k)};
-                end
-                warning(['mojolearn:' word], '%s', texts{k});
-            end
-        end
+        % (wave 27: the static `warn` moved to +internal/ml_warn.m, a package function the MEX's mexCallMATLAB
+        % reaches under GNU Octave; every caller here calls it by its full name)
 
         function [kk, kv, kt] = keywords(kw, mi)
             % A method's keywords as the gateway's three cells (names, values in the core's form, manifest types).
@@ -1690,7 +1676,7 @@ classdef Model < handle
         function warn_notices(obj)
             % The warnings a fit left (mojolearn_estimator_notice), as Python raises them at fit.
             [texts, cats] = mojolearn.internal.mojolearn_mex('notices', obj.Handle, obj.Family);
-            mojolearn.Model.warn(texts, cats);
+            mojolearn.internal.ml_warn(texts, cats);
         end
 
         function varargout = apply_plain(obj, method, core, mi, args)
@@ -1836,7 +1822,7 @@ classdef Model < handle
                 [~, ~, fn, fv, nt, nc, meta] = mojolearn.internal.mojolearn_mex('call_named', h, obj.Family, core(1), ...
                                                        core(2), X, y, w, kk, kv, kt, 0, [], [], 1);
                 fv = cellfun(@(v) mojolearn.Model.adopt_field(v), fv, 'UniformOutput', false);  % (states first)
-                mojolearn.Model.warn(nt, nc);
+                mojolearn.internal.ml_warn(nt, nc);
                 if takes_ro
                     ro = mojolearn.Model.fields_struct(fn, fv);
                     ro.model = obj;
@@ -1851,7 +1837,7 @@ classdef Model < handle
                 % core-audit3 C1 `_take_classes`; its call_named route is deleted)
                 [~, ~, ~, ~, nt, nc] = mojolearn.internal.mojolearn_mex('call_named', h, obj.Family, core(1), 0, X, ...
                                                                         y, w, kk, kv, kt, 0, [], [], 0);
-                mojolearn.Model.warn(nt, nc);
+                mojolearn.internal.ml_warn(nt, nc);
                 out = {[]};
             else
                 % (lane adapters-thin K2: a training-rows output the core presents in a RESULT: TEXT labels, the list)
@@ -1917,7 +1903,7 @@ classdef Model < handle
             end
             [~, ~, fn, fv, nt, nc] = mojolearn.internal.mojolearn_mex('call_rich', obj.live(), obj.Family, core(1), ...
                 flags, X, [], 0, [], kk, kv, kt, {}, {}, zeros(1, 0), {}, 1, {});
-            mojolearn.Model.warn(nt, nc);
+            mojolearn.internal.ml_warn(nt, nc);
             f = containers.Map('KeyType', 'char', 'ValueType', 'any');
             for k = 1:numel(fn)
                 f(fn{k}) = fv{k};
@@ -2164,7 +2150,7 @@ classdef Model < handle
             end
             dsts = cellfun(@(v) mojolearn.Model.adopt_field(v), dsts, 'UniformOutput', false);
             fv = cellfun(@(v) mojolearn.Model.adopt_field(v), fv, 'UniformOutput', false);
-            mojolearn.Model.warn(nt, nc);
+            mojolearn.internal.ml_warn(nt, nc);
             outs = {};
             for k = 1:nout
                 kind = r.out_kinds{k};
@@ -2254,7 +2240,7 @@ classdef Model < handle
             % new states adopted FIRST, then the warnings (a warning the caller made an error must not leave states
             % nothing owns; audit-matlab)
             fv = cellfun(@(v) mojolearn.Model.adopt_field(v), fv, 'UniformOutput', false);
-            mojolearn.Model.warn(nt, nc);
+            mojolearn.internal.ml_warn(nt, nc);
             n = max(nargout, 1);
             if grid
                 % lane adopt-r-matlab (core-forms B3, A PUBLIC CHANGE: matlab/README.md): ParameterGrid /
@@ -2323,10 +2309,10 @@ classdef Model < handle
             if isstruct(r) && isfield(r, 'ml_states')
                 v = obj.present_models(r);
                 % (the RESULT's warnings, as Python raises them, after every state is adopted)
-                mojolearn.Model.warn(nt, nc);
+                mojolearn.internal.ml_warn(nt, nc);
                 return;
             end
-            mojolearn.Model.warn(nt, nc);
+            mojolearn.internal.ml_warn(nt, nc);
             v = mojolearn.Model.read_result(r.names, r.values, r);
             f = mojolearn.Model.field_name(name);
             if param && isstruct(v) && isscalar(v) && isequal(fieldnames(v), {f})

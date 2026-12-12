@@ -269,7 +269,9 @@ for k = 1:numel(words)
     warning('error', id);  % (the warning raised as an error of its identifier, read below; off again after)
     got = '';
     try
-        mojolearn.Model.warn({sprintf('notice %d', k)}, k);
+        % (through feval of its full name, as the MEX's mexCallMATLAB reaches it: GNU Octave found no static
+        % mojolearn.Model.warn so, wave 27)
+        feval('mojolearn.internal.ml_warn', {sprintf('notice %d', k)}, k);
     catch err
         got = err.identifier;
     end

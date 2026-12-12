@@ -438,7 +438,7 @@ static mxArray *ml_version_value(void) {
 
 /* adapters3 (wire6 W6-2, THE PER-CALL NOTICE CHANNEL): a member call made with MOJOLEARN_CALL_NOTICES that answers
  * MOJOLEARN_NOTICED succeeded (its outputs written) and left warnings on the state: `g_noticed` records it, and the
- * command raises them at its end (`ml_warn_noticed`, through +mojolearn/Model.m `warn`: MATLAB's warning with the Python
+ * command raises them at its end (`ml_warn_noticed`, through +mojolearn/+internal/ml_warn.m: MATLAB's warning with the Python
  * class as its id). Nothing is read when the call left none. */
 static int g_noticed = 0;
 /* (Deleted, lane predict-cache: ML_CHECK_N, the raising check of a call made with MOJOLEARN_CALL_NOTICES; its one
@@ -3693,13 +3693,15 @@ static void cmd_notices(ML_ARGS) {
 }
 
 /* adapters3 (wire6 W6-2): at the END of a command whose call answered MOJOLEARN_NOTICED (every output already set, any
- * RESULT already read and released), the state's warnings raised through +mojolearn/Model.m `warn`; nothing otherwise. */
+ * RESULT already read and released), the state's warnings raised through +mojolearn/+internal/ml_warn.m; nothing otherwise. */
 static void ml_warn_noticed(int64_t family, int64_t state) {
     if (!g_noticed) return;
     g_noticed = 0;
     mxArray *args[2];
     ml_notices_of(family, state, &args[0], &args[1]);
-    mexCallMATLAB(0, NULL, 2, args, "mojolearn.Model.warn");
+    /* (wave 27: a package function with its own file; GNU Octave's feval finds no static method by a dotted name,
+     * "feval: function 'mojolearn.Model.warn' not found") */
+    mexCallMATLAB(0, NULL, 2, args, "mojolearn.internal.ml_warn");
 }
 
 /* ---- attributes ------------------------------------------------------------------------------------------------ */
@@ -5053,7 +5055,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
      * returning and without this file's error path, which frees them: an allocation that failed, an interrupt) is
      * freed now; the pairs' memory is malloc'd and kept (ml_hold_state). Correct because no command re-enters this MEX
      * (the MATLAB functions it calls, mexCallMATLAB / ml_call_matlab: isscalar, char, keys, values, mojolearn.Error,
-     * mojolearn.Model.warn, never call mojolearn_mex) and a command that returns clears the record (below). */
+     * mojolearn.internal.ml_warn, never call mojolearn_mex) and a command that returns clears the record (below). */
     if (g_held_n > 0 || g_held_result != 0 || g_held_error != 0) ml_release_held();
     g_ml_given = 0;
     g_ml_bytes = 0;

@@ -1282,6 +1282,8 @@ def identifiers(plans):
     # (lane adapters-thin Layer 2: the two data files; each estimator's schema is a local function of ml_schema_data)
     yield (internal, "file", "local:ml_schema_data", "ml_schema_data")
     yield (internal, "file", "local:ml_function_spec", "ml_function_spec")
+    # (wave 27: the hand-written warning raiser, a package function the MEX's mexCallMATLAB reaches under Octave)
+    yield (internal, "file", "local:ml_warn", "ml_warn")
     for e in estimators:
         yield (pkg, "estimator", e["name"], e["name"])
         yield ("file:" + INTERNAL + "ml_schema_data.m", "file", e["name"], schema_name(e["name"]))
