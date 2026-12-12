@@ -121,13 +121,9 @@ mc_text(s) = s isa AbstractString ? replace(String(s), "{case_dir}" => mc_case_d
 # a number of the record (an integer, a float, or the words "inf" / "-inf" / "nan") as Float64
 mc_num(x) = _case_num(x)  # (wave 2: the one number reader of testsets.jl, inf / -inf / nan words included)
 
-# a position value sent from 1 (Julia's base): +1 on each value >= 0, -1 (the core's none) as it is
-mc_base1(v::Integer) = v >= 0 ? v + 1 : v
-mc_base1(v::Bool) = v
-mc_base1(v::AbstractFloat) = v >= 0 ? v + 1 : v
-mc_base1(v::AbstractArray) = map(mc_base1, v)
-mc_base1(v::Tuple) = map(mc_base1, v)
-mc_base1(v) = v
+# a position value sent from 1 (Julia's base): +1 on each value >= 0, -1 (the core's none) as it is (wave 17: the one
+# rule of testsets.jl, `case_base1`; this file's copy of its five methods is deleted)
+mc_base1(v) = case_base1(v)
 
 # ---- reading an output: the adapter's answer as data [mc_field, mc_element, mc_word]
 
@@ -561,45 +557,10 @@ function mc_function(model, method::String)
     return nothing
 end
 
-# X, y and the named values in the positional slots of their own NAMES in the Julia method that places the most of them
-# (wave 17, box job
-# cpc1-0092: y given without X, IPWEstimator.fit(y; treatment, p) and StratifiedKFold.split(y), went as the keyword y,
-# which the core refuses ("unexpected keyword argument 'y'"), because only the first free slot was tried). A slot
-# before the last placed one and not given is its generated default (`nothing` for X / y, `_UNSET` otherwise: the
-# wrapper drops it). Answers (the positional values, the keys placed); an input no slot names goes by keyword.
-function mc_positions(f, args::Vector{Any}, inputs::Vector{Pair{Symbol,Any}})
-    best, placed = Any[], Symbol[]
-    isempty(inputs) && return best, placed
-    for d in methods(f, Tuple{map(typeof, args)...,Vararg{Any}})  # driver-loop: over the function's methods for the model
-        names = Base.method_argnames(d)[2:end]  # (without the function itself)
-        d.isva && (names = names[1:end-1])      # (a vararg slot takes no input by name)
-        length(names) > length(args) || continue
-        rest = names[length(args)+1:end]
-        found = Tuple{Int,Symbol,Any}[(i, k, v) for (k, v) in inputs for i in (findfirst(==(k), rest),) if i !== nothing]
-        length(found) > length(placed) || continue
-        vals = Any[n === :X || n === :y ? nothing : Mojolearn._UNSET for n in rest[1:maximum(first, found)]]
-        for (i, _, v) in found
-            vals[i] = v
-        end
-        applicable(f, args..., vals...) || continue
-        best, placed = vals, Symbol[k for (_, k, _) in found]
-    end
-    return best, placed
-end
-
-# THE BLOCK ARRAYS BY KEY (one rule for methods, named fits and functions): each key once, in the record's order; a key
-# repeated in the record (a list's items: MultiLabelBinarizer's label sets, one entry "y" per sample) or the name of a
-# VARIADIC declared array (`variadic`) is the Vector{Any} of its arrays in order, any other key its one array. (Wave 17:
-# a repeated key was pushed as repeated keywords and only the last reached the call, lack_b2_mlb / p3prep_multilabel;
-# one TEXT sample was split into its labels.)
-function mc_block_items(pairs::Vector{Pair{Symbol,Any}}, variadic = ())
-    lists = Pair{Symbol,Vector{Any}}[]
-    for (k, v) in pairs
-        i = findfirst(p -> p.first === k, lists)
-        i === nothing ? push!(lists, k => Any[v]) : push!(lists[i].second, v)
-    end
-    return Pair{Symbol,Any}[k => (length(vs) == 1 && !(String(k) in variadic) ? vs[1] : vs) for (k, vs) in lists]
-end
+# (the positional slots by name: testsets.jl `slot_positions`; wave 17: y given without X, IPWEstimator.fit(y; treatment,
+# p) and StratifiedKFold.split(y), went as the keyword y the core refuses, because only the first free slot was tried.
+# The block arrays of a call by key: testsets.jl `block_items`; a repeated key was pushed as repeated keywords and only
+# the last reached the call, lack_b2_mlb / p3prep_multilabel, and one TEXT sample was split into its labels.)
 # the names of a method's variadic declared arrays (its rich form's), none for another method
 mc_variadic(slot) = slot === nothing || slot.rich === nothing ? String[] : String[a[1] for a in slot.rich.arrays if a[4]]
 
@@ -636,7 +597,7 @@ function mc_method(c::McCase, on::McState, method::String, call)
             push!(block, Symbol(a["key"]) => v)
         end
     end
-    append!(kw, mc_block_items(block, mc_variadic(slot)))
+    append!(kw, block_items(block, mc_variadic(slot)))
     if plain === nothing
         # Explicit generated methods can take X or y positionally even when they also
         # accept keywords (kneighbors, for example). Follow the actual Julia method.
@@ -645,7 +606,7 @@ function mc_method(c::McCase, on::McState, method::String, call)
         # keywords, was called with the keyword key and Julia's MethodError was the answer)
         inputs = Pair{Symbol,Any}[k => v for (k, v) in ((:X, X), (:y, y)) if v !== nothing]
         append!(inputs, kw)
-        vals, placed = mc_positions(f, args, inputs)
+        vals, placed = slot_positions(f, args, inputs)
         append!(args, vals)
         kw = Pair{Symbol,Any}[p for p in inputs if !(p.first in placed)]
         w === nothing || push!(kw, :sample_weight => w)
@@ -674,7 +635,7 @@ function mc_public_function(c::McCase, path::String, call)
     f = function_slot(path)
     f === nothing && throw(McSkip("function $path is not offered in Julia (functions_generated.jl's NOT OFFERED list)"))
     values = mc_values(c, call["values"], String[p for p in f.position_params])
-    arrays = (; mc_block_items(Pair{Symbol,Any}[Symbol(a["key"]) => mc_array(c, a) for a in call["arrays"]])...)
+    arrays = (; block_items(Pair{Symbol,Any}[Symbol(a["key"]) => mc_array(c, a) for a in call["arrays"]])...)
     got = Mojolearn._function_call(f, arrays, (; values...), ())
     # (wave 17: a function of no output, parallel_classical.fit_arima writing the estimator it is given, answers what
     # `_function_call` answers, read by name; `f.out_names[1]` was a BoundsError, fn265 x4)
@@ -811,7 +772,7 @@ function mc_named_fit(c::McCase, on::McState, method::String, call)
         to = a["to"]
         to == "x" ? (X = v) : to == "y" ? (y = v) : to == "weights" ? (w = v) : push!(block, Symbol(a["key"]) => v)
     end
-    append!(kw, mc_block_items(block, mc_variadic(slot)))
+    append!(kw, block_items(block, mc_variadic(slot)))
     m = on.model
     h = Mojolearn._live(m)
     xa = X === nothing ? Mojolearn._NO_ARR : Mojolearn._x_arg(X, slot)
