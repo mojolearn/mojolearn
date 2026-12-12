@@ -2132,6 +2132,12 @@ for k = 1:numel(bkeys)
     args = [args, {bkeys{k}, items}]; %#ok<AGROW>
 end
 [names, n] = mc_out_names(on.cls, method);
+% (wave 33) an expectation named from an item segment ("0.0", "0") reads THE LIST FORM's root whole: the call asks ONE
+% output, since several asked spread the list item k to output k (Model.m result_value) and drop the items past n
+ofs = cellfun(@(e) g(e, 'of', ''), g(call, 'expect', {}), 'UniformOutput', false);
+if n > 1 && any(cellfun(@(p) ischar(p) && mc_is_index(strtok(p, '.')), ofs))
+    n = 1;
+end
 outs = cell(1, n);
 [outs{1:n}] = on.model.apply_method(method, args{:});
 out = struct('kind', 'answer', 'names', {names}, 'values', {outs});

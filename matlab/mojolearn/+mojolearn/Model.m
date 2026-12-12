@@ -1384,8 +1384,19 @@ classdef Model < handle
                 % manifest's flat outputs (train / train_ends / ..., labels / counts): out{1} by the one nested reader,
                 % the other outputs absent. Was field k placed as output k, so out{1} was the field "0.0" alone: box job
                 % cpc1-0097 py265, lack_b2_mlb, p3nn2b_generator "the call holds no output 0")
+                % (wave 33: asked with several outputs, [a, b] = ..., the list is spread item k to output k, as MATLAB
+                % users expect and as before wave 32 for a flat list (fields "0", "1": Generator.dropout's y, key); a
+                % nested list's items now come whole (a split's k-th (train, test) pair), not its k-th leaf field)
                 if ~isempty(names) && all(cellfun(@(p) ischar(p) && ~isempty(regexp(p, '^\d+(\.|$)', 'once')), names))
-                    out{1} = mojolearn.Model.read_result(names, values, meta);
+                    v = mojolearn.Model.read_result(names, values, meta);
+                    if n > 1 && isstruct(v) && isscalar(v)
+                        v = struct2cell(v).';  % a root read as a mapping ("0", "1" with no "@nesting"): its items in order
+                    end
+                    if n > 1 && iscell(v)
+                        out(1:min(n, numel(v))) = v(1:min(n, numel(v)));
+                    else
+                        out{1} = v;
+                    end
                     return;
                 end
                 % (lane thin8-g2, core8 g2b J6: the fields arrive in Python's tuple order, the core's
