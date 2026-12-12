@@ -285,11 +285,12 @@ def _fit_call_at(handle: Int, x_at: Int, x_dtype: Int, rows: Int, cols: Int, y: 
         _give_back(m)
 
 
-def pb_fit_labels_i64(handle: Int, x: List[Float32], rows: Int, cols: Int, y: List[Int64]) raises:
-    """A fit on INTEGER labels as given (int64; the core keeps them in their own dtype): classes_ and names read 0, 1,
-    2, never 0.0, 1.0, 2.0."""
+def pb_fit_y_i64(handle: Int, x: List[Float32], rows: Int, cols: Int, y: List[Int64]) raises:
+    """A fit on an int64 y AS GIVEN, not marked as labels (a y whose role the estimator's own parameter decides:
+    TargetEncoder's target_type='auto' reads it as targets and its integral test finds the classes), as an adapter
+    hands a NumPy int64 y to such a fit."""
     var ym = MemberMatrix(Int(y.unsafe_ptr()), rows, 1, MEMBER_I64)
-    _fit_call(handle, x, rows, cols, ym, MEMBER_CLASSES_LABELS, MemberMatrix(), MEMBER_OP_FIT, Kw())
+    _fit_call(handle, x, rows, cols, ym, 0, MemberMatrix(), MEMBER_OP_FIT, Kw())
     _ = len(y)
 
 
@@ -646,6 +647,15 @@ def pb_call_refusal(handle: Int, method: String, x: List[Float32], rows: Int, co
 def pb_score(handle: Int, x: List[Float32], rows: Int, cols: Int, y: List[Float32]) raises -> Float64:
     """score(X, y) on float32 targets: the core's one value."""
     var ym = MemberMatrix(Int(y.unsafe_ptr()), rows, 1, MEMBER_F32)
+    var out = _call(handle, String("score"), x, rows, cols, ym, Kw())
+    _ = len(y)
+    return f64s(out[0])[0]
+
+
+def pb_score_y2(handle: Int, x: List[Float32], rows: Int, cols: Int, y: List[Float32], targets: Int) raises -> Float64:
+    """score(X, y) on a float32 y matrix of rows x `targets` (row-major; a multi-output regressor's, as `pb_fit_y2`
+    fits it): the core's one value."""
+    var ym = MemberMatrix(Int(y.unsafe_ptr()), rows, targets, MEMBER_F32)
     var out = _call(handle, String("score"), x, rows, cols, ym, Kw())
     _ = len(y)
     return f64s(out[0])[0]

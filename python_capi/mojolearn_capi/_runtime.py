@@ -2744,7 +2744,11 @@ def _pack(named, key, x, vtype):
         # the nested estimator AND the buffers it lent its state NOW (ABI 11, decision (q)): the core's clone borrows
         # them for the clone's life, which a later set_params or close() of the nested estimator does not end
         named.keep.append((x, _lent_now(x)))
-        named.push(key, _VALUE["estimator"], integer=x._live())  # the core clones its settings at once
+        # w17-python: an object whose construction never ran (`cls.__new__(cls)`: no "_handle" at all) holds no state;
+        # it goes as handle 0, which the core refuses in the parameter's own words (Program.fit's "takes a
+        # mojolearn.ops.BatchSource"). Only a CLOSED object (close() set "_handle" to 0) is refused here in the closed
+        # words, by `_live`. One dict lookup, as `_live` makes
+        named.push(key, _VALUE["estimator"], integer=x._live() if "_handle" in x.__dict__ else 0)
     elif issubclass(t, (bool, int, float, str)):
         _push_object(named, key, t)  # a subclass of a scalar type: never read (its hooks); the core refuses it
     elif issubclass(t, dict):
@@ -4923,7 +4927,12 @@ def _shards_flat(parts, shards_text, tensors_text):
     Python's list of shards, each a list of arrays, as the C form's ARRAY LIST (every shard's arrays, shard after shard)
     and each shard's array count. The outer and each inner value must be exactly a list or tuple (no subclass, no
     iteration protocol), refused in the manifest's words as the old door did (bindings/parallel_mlp_native_door.mojo
-    `_ordered_sum_container`). Layout only: one pass over the shards, no arithmetic on the arrays."""
+    `_ordered_sum_container`). Layout only: one pass over the shards, no arithmetic on the arrays. None (the parameter's
+    default) is NO array list, as the C form's absent `parts`: the core refuses it in its words ("ordered reduction needs
+    at least one shard"), never this layout's container words (w17-python: was refused here as no list, so
+    `ordered_sum_gradients()` answered a TypeError the C library never says)."""
+    if parts is None:
+        return None, None
     if type(parts) is not list and type(parts) is not tuple:
         kind, _, words = shards_text.partition(": ")
         raise (ValueError if kind == "ValueError" else TypeError)(words or shards_text)
@@ -6874,6 +6883,13 @@ class _Estimator:
             return value
         if slot.absent and not any(name in fields for name in slot.outputs):
             return None  # nn3b (2): every output left out (session_info with no prefill session: Python's None)
+        if slot.absent and len(slot.absent) == len(slot.outputs) > 1:
+            # w17-python: a RESULT whose every output the core may leave out answers BY NAME (the names the model has:
+            # MCMC.get_samples' sites, get_extra_fields' fields, session_info's counters), so Python's form is the dict
+            # of the present ones in the manifest's order (numpyro's dict, the old session_info's dict). Was the named
+            # tuple of every output with None for the absent ones, so `list(get_samples())` was its values. Layout only:
+            # `fields` holds the present ones already (`_named`); two compares per call
+            return {name: fields[name] for name in slot.outputs if name in fields}
         if len(slot.outputs) == 1:
             out = fields.get(slot.outputs[0])
         else:

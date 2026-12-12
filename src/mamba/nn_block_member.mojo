@@ -1539,8 +1539,11 @@ def _forward(blk: _SlotPtr, call: _CallPtr, step: Bool) raises:
     var st = _state_of(o, NNB_O_STATE, blk)
     _refuse_held(blk, st)
     if st[].batch != x.b:
-        raise Error("CausalLM: " + _piece_names(blk[].kind)[0] + " is sized for batch " + String(st[].batch)
-                    + ", x has B = " + String(x.b))
+        # the old blocks' words (Mamba2Block.step: "state buffer conv_window has shape ..."; TransformerBlock.forward:
+        # a state allocated for another batch_size), one text for every block kind (lane w16-rest)
+        raise Error("CausalLM: state buffer " + _piece_names(blk[].kind)[0] + " has shape for batch_size "
+                    + String(st[].batch) + ", not x's B = " + String(x.b) + " (allocate the state with batch_size "
+                    + String(x.b) + ")")
     var addresses = List[Int]()
     var words = List[Int]()
     var floats = List[Float64]()

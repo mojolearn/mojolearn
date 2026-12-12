@@ -50,7 +50,7 @@ from native.parity_b_common import (
     pb_call_u8, pb_fit_predict,
     pb_fit_text_labels, pb_fit_sparse, pb_call, pb_call_kw, pb_call_sparse, pb_call_rows0_refusal, pb_attr,
     pb_attr_texts, pb_param, pb_save, pb_load, pb_used, pb_score, pb_field, f64s, det, det_x, fl, same_values,
-    same_texts, shown_texts, all_close, has_words, shown,
+    same_texts, shown_texts, texts_of, all_close, has_words, shown,
 )
 from native.parity_b_common import ResultArray
 
@@ -426,11 +426,12 @@ def check_radius_text_labels() raises:
         var classes = pb_attr_texts(h, String("classes_"))
         var want: List[String] = ["a", "b"]
         require(same_texts(classes, want), "classes_ " + shown_texts(classes))
-        var q: List[Float32] = [1.5]
-        var got = f64s(pb_call(h, String("predict"), q, 1, 1)[0])
-        require(got[0] == 0.0, "predict([1.5]) is not class 'a' (index 0): it answered " + shown(got))
-        var far: List[Float32] = [9.0]
-        _ = pb_call(h, String("predict"), far, 1, 1)
+        # predict answers the TEXT labels themselves (the core's label RESULT field, lane w14-core), as the old test's
+        # list(out) == ["a", "z"]: was read as numbers (the byte of 'a', 97)
+        var q: List[Float32] = [1.5, 9.0]
+        var got = texts_of(pb_call(h, String("predict"), q, 2, 1)[0])
+        var expected: List[String] = ["a", "z"]
+        require(same_texts(got, expected), "predict([[1.5], [9.0]]) is not ['a', 'z']: " + shown_texts(got))
     finally:
         pb_free(h)
 

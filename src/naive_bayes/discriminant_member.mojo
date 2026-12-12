@@ -47,7 +47,8 @@ min(max components, rank); with `call.block` = DA_TRANSFORM_CALLER - solver
 (negative), the caller's solver and its width `call.dst.cols` (at most the
 features). `call.row_index`, `call.scope` / `call.pin`: as
 the NaiveBayes members (THE PIN RULE: the run writes `call.pin_kept`). No
-score, no column index, no device-home view, no fit_output.
+score, no column index, no device-home view. One fit output: LDA's TRANSFORM
+(fit_transform: the fit, then TRANSFORM over the same rows into dst).
 
 Fitted-state blocks (MEMBER_OP_EXPORT / MEMBER_OP_IMPORT), by index; a block
 the fitted state does not have exports as an empty view (rows 0) and is not
@@ -884,10 +885,29 @@ def _discriminant_member(operation: Int, address: Int) raises -> Int:
     var widened = nb_wide_index(call, wide)
     try:
         if operation == MEMBER_OP_FIT:
-            if slot[].kind() == DA_KIND_LDA:
-                _fit_lda(slot, call)
-            else:
-                _fit_qda(slot, call)
+            # LDA.fit_transform (the schema's FIT with fit_output TRANSFORM; lane w16-rest: the fit's shape check
+            # refused it "a LinearDiscriminantAnalysis member has no transform", parity_b_prep test_lda_fit_transform):
+            # the fit, then THE transform body over the same training rows into dst, as scikit-learn's
+            # fit(X, y).transform(X). Any other fit output, and QDA's, is still refused by the shape check. A plain fit
+            # pays one compare
+            var fit_output = call[].fit_output
+            var then_transform = fit_output == MEMBER_OP_TRANSFORM and slot[].kind() == DA_KIND_LDA
+            if then_transform:
+                call[].fit_output = 0
+            try:
+                if slot[].kind() == DA_KIND_LDA:
+                    _fit_lda(slot, call)
+                else:
+                    _fit_qda(slot, call)
+            finally:
+                call[].fit_output = fit_output
+            if then_transform:
+                var block = call[].block
+                call[].block = 0  # the state's solver and width (`_transform`: a block >= 0)
+                try:
+                    _transform(slot, call)
+                finally:
+                    call[].block = block
         elif (operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA
                 or operation == MEMBER_OP_DECISION):
             _score(slot, call, operation)

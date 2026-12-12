@@ -1966,624 +1966,625 @@ comptime _T1465: StaticString = "ValueError: load_optimizer_state_dict takes the
 comptime _T1466: StaticString = "TypeError: custom_op: {@P} must be a Program"
 comptime _T1467: StaticString = "TypeError: {estimator}: {@P} takes float or list or None, not an array"
 comptime _T1468: StaticString = "TypeError: {estimator}: {@P} takes float or list or None, not a dict"
-comptime _T1469: StaticString = "TypeError: operand must be an integer"
-comptime _T1470: StaticString = "TypeError: tensor must be an integer"
-comptime _T1471: StaticString = "TypeError: weight must be an integer"
-comptime _T1472: StaticString = "TypeError: a conditional {@E} operation requires an {@P} {@E}"
-comptime _T1473: StaticString = "TypeError: {@P} handle must be an integer"
-comptime _T1474: StaticString = "TypeError: {@E}.fit({@P}=) takes a mojolearn.nn.GradScaler"
-comptime _T1475: StaticString = "TypeError: {@P} require a tuple or list of tensor handles"
-comptime _T1476: StaticString = "TypeError: {@E}.save_training takes a mojolearn.ops.BatchSource"
-comptime _T1477: StaticString = "TypeError: a conditional Program operation requires an {@P} Program"
-comptime _T1478: StaticString = "TypeError: Program.fit({@P}=) takes a mojolearn.ops.BatchSource"
-comptime _T1479: StaticString = "TypeError: Program.fit({@P}=) takes a mojolearn.nn.GradScaler"
-comptime _T1480: StaticString = "TypeError: Program.save_training takes a mojolearn.ops.BatchSource"
-comptime _T1481: StaticString = "TypeError: captured program {@P} requires an exact native string"
-comptime _T1482: StaticString = "TypeError: captured program fit settings require native numeric scalars"
-comptime _T1483: StaticString = "TypeError: {@P} must be a list of ints"
-comptime _T1484: StaticString = "TypeError: {@E} requires a mojolearn RandomForest or ExtraTrees {@P}"
-comptime _T1485: StaticString = "TypeError: ParallelForestPredictor requires a mojolearn RandomForest or ExtraTrees estimator"
-comptime _T1486: StaticString = "TypeError: {@P} requires a native tuple, list or range; Python iteration hooks are unsupported"
-comptime _T1487: StaticString = "TypeError: {estimator}: {@P} takes list or tuple, not an array"
-comptime _T1488: StaticString = "TypeError: {estimator}: {@P} takes list or tuple, not a dict"
-comptime _T1489: StaticString = "ValueError: devices must be distinct nonnegative integer indices"
-comptime _T1490: StaticString = "TypeError: parallel queries require an exact neighbors or KernelDensity {@P}"
-comptime _T1491: StaticString = "ValueError: {@P} must be a positive integer"
-comptime _T1492: StaticString = "ValueError: rows_per_shard must be a positive integer"
-comptime _T1493: StaticString = "TypeError: query {@P} must be an ordinary string"
-comptime _T1494: StaticString = "ValueError: unsupported parallel query method: {str}"
-comptime _T1495: StaticString = "TypeError: reference shards require a brute-force KNN {@P}"
-comptime _T1496: StaticString = "ValueError: reference_rows_per_shard must be a positive integer"
-comptime _T1497: StaticString = "ValueError: query_rows_per_shard must be a positive integer"
-comptime _T1498: StaticString = "ValueError: {@P} must be an integer in [1, reference rows]"
-comptime _T1499: StaticString = "ValueError: n_neighbors must be an integer in [1, reference rows]"
-comptime _T1500: StaticString = "TypeError: from_index requires a fitted mojolearn IVFIndex"
-comptime _T1501: StaticString = "{@E}: {@P} must be 'nipals' or 'svd'"
-comptime _T1502: StaticString = "PLSCanonical: algorithm must be 'nipals' or 'svd'"
-comptime _T1503: StaticString = "TypeError: _PLS.fit() missing 1 required positional argument: 'Y'"
-comptime _T1504: StaticString = "TypeError: {@E} {@P} requires native sequence metadata"
-comptime _T1505: StaticString = "RobustScaler quantile_range must contain two values"
-comptime _T1506: StaticString = "ValueError: could not convert string to float: {char_repr}"
-comptime _T1507: StaticString = "mojolearn: invalid quantile range {repr}"
-comptime _T1508: StaticString = "mojolearn: invalid quantile range"
-comptime _T1509: StaticString = "mojolearn: RobustScaler(unit_variance=True) needs 0 < q_min < q_max < 100 (norm.ppf of 0 or 1 is infinite)"
-comptime _T1510: StaticString = "mojolearn: invalid norm {repr}"
-comptime _T1511: StaticString = "mojolearn: {@E} {@P} must be 'C' or 'F'"
-comptime _T1512: StaticString = "mojolearn: PolynomialFeatures order must be 'C' or 'F'"
-comptime _T1513: StaticString = "mojolearn: invalid degree {repr}"
-comptime _T1514: StaticString = "mojolearn: invalid output_distribution {repr}"
-comptime _T1515: StaticString = "ValueError: The 'subsample' parameter of QuantileTransformer must be an int in the range [1, inf) or None. Got {repr} instead."
-comptime _T1516: StaticString = "mojolearn: invalid method {repr}"
-comptime _T1517: StaticString = "mojolearn: {@E} {@P} {repr} is not valid"
-comptime _T1518: StaticString = "TypeError: mojolearn: {@E} {@P} must be numeric"
-comptime _T1519: StaticString = "mojolearn: invalid encode {repr}"
-comptime _T1520: StaticString = "mojolearn: invalid quantile_method {repr}"
-comptime _T1521: StaticString = "mojolearn: invalid strategy {repr}"
-comptime _T1522: StaticString = "ValueError: The '{@P}' parameter of {@E} must be an int in the range [1, inf) or None. Got {repr} instead."
-comptime _T1523: StaticString = "ValueError: The 'subsample' parameter of KBinsDiscretizer must be an int in the range [1, inf) or None. Got {repr} instead."
-comptime _T1524: StaticString = "ValueError: The '{@P}' parameter of {@E} must be an int in the range [0, 4294967295], an instance of 'numpy.random.mtrand.RandomState' or None. Got {repr} instead."
-comptime _T1525: StaticString = "TypeError: {estimator}: {@P} takes int or array, not a dict"
-comptime _T1526: StaticString = "mojolearn: invalid extrapolation {repr}"
-comptime _T1527: StaticString = "mojolearn: invalid handle_missing {repr}"
-comptime _T1528: StaticString = "mojolearn: invalid order {repr}"
-comptime _T1529: StaticString = "NotImplementedError: mojolearn: SplineTransformer sparse_output is not implemented (there is no sparse Array)"
-comptime _T1530: StaticString = "mojolearn: SplineTransformer needs 0 <= degree <= 7"
-comptime _T1531: StaticString = "mojolearn: {@P} must be an int >= 1 or a float in (0, 1), got {repr}"
-comptime _T1532: StaticString = "mojolearn: min_frequency must be an int >= 1 or a float in (0, 1), got {repr}"
-comptime _T1533: StaticString = "mojolearn: {@P} must be an int >= 1, got {repr}"
-comptime _T1534: StaticString = "mojolearn: max_categories must be an int >= 1, got {repr}"
-comptime _T1535: StaticString = "mojolearn: invalid handle_unknown {repr}"
-comptime _T1536: StaticString = "TypeError: mojolearn: {@P} must be a number when handle_unknown='use_encoded_value'"
-comptime _T1537: StaticString = "TypeError: mojolearn: unknown_value must be a number when handle_unknown='use_encoded_value'"
-comptime _T1538: StaticString = "TypeError: mojolearn: {@P} must be a number (or NaN)"
-comptime _T1539: StaticString = "mojolearn: {@E} {@P}={repr} is not valid"
-comptime _T1540: StaticString = "mojolearn: OneHotEncoder handle_unknown={repr} is not valid"
-comptime _T1541: StaticString = "NotImplementedError: {@E} names only with {@P}='concat'"
-comptime _T1542: StaticString = "NotImplementedError: OneHotEncoder names only with feature_name_combiner='concat'"
-comptime _T1543: StaticString = "mojolearn: invalid target_type {repr}"
-comptime _T1544: StaticString = "mojolearn: invalid smooth {repr}"
-comptime _T1545: StaticString = "TypeError: mojolearn: {@E} {@P} must be an integer, a mojolearn splitter or a list of (train, test) index arrays; got float"
-comptime _T1546: StaticString = "TypeError: mojolearn: {@E} {@P} must be an integer, a mojolearn splitter or a list of (train, test) index arrays; got bool"
-comptime _T1547: StaticString = "TypeError: mojolearn: {@E} {@P} must be an integer, a mojolearn splitter or a list of (train, test) index arrays; got str"
-comptime _T1548: StaticString = "TypeError: {estimator}: {@P} takes int or estimator or None, not a tuple of numbers; got {repr}"
-comptime _T1549: StaticString = "mojolearn: TargetEncoder cv must be an integer >= 2, a splitter or an iterable"
-comptime _T1550: StaticString = "TypeError: {@P} must be a real number, got {repr}"
-comptime _T1551: StaticString = "ValueError: base must be above zero and not 1, or None, got {repr}"
-comptime _T1552: StaticString = "ValueError: cofactor must be a finite number above zero, got {repr}"
-comptime _T1553: StaticString = "ValueError: target_sum must be above zero or None, got {repr}"
-comptime _T1554: StaticString = "ValueError: max_fraction must be in (0, 1], got {repr}"
-comptime _T1555: StaticString = "ValueError: {@P} must be a 1-D boolean mask or a 1-D list of column indices"
-comptime _T1556: StaticString = "ValueError: max_value must be above zero or None, got {repr}"
-comptime _T1557: StaticString = "ValueError: {@P} must be a string, got {repr}"
-comptime _T1558: StaticString = "ValueError: flavor='seurat_v3_paper' is not supported; use 'seurat_v3' (the median rank sorted before the batch count)"
-comptime _T1559: StaticString = "ValueError: flavor must be 'seurat', 'cell_ranger' or 'seurat_v3', got '{str}'"
-comptime _T1560: StaticString = "TypeError: {@P} must be an integer, got {repr}"
-comptime _T1561: StaticString = "ValueError: n_top_genes must be a positive integer or None"
-comptime _T1562: StaticString = "ValueError: n_bins must be a positive integer"
-comptime _T1563: StaticString = "ValueError: span must be in (0, 1], got {repr}"
-comptime _T1564: StaticString = "NotImplementedError: mojolearn: LabelBinarizer(sparse_output=True) is not implemented"
-comptime _T1565: StaticString = "mojolearn: {@P} must be an integer below pos_label"
-comptime _T1566: StaticString = "mojolearn: neg_label must be an integer below pos_label"
-comptime _T1567: StaticString = "mojolearn: neg_label must be an integer below {@P}"
-comptime _T1568: StaticString = "NotImplementedError: mojolearn: MultiLabelBinarizer(sparse_output=True) is not implemented"
-comptime _T1569: StaticString = "ValueError: mojolearn Scrublet: sim_doublet_ratio must be > 0, got {repr}"
-comptime _T1570: StaticString = "ValueError: mojolearn Scrublet: expected_doublet_rate must be in (0, 1), got {repr}"
-comptime _T1571: StaticString = "ValueError: mojolearn Scrublet: stdev_doublet_rate must be a positive finite number, got {repr}"
-comptime _T1572: StaticString = "ValueError: mojolearn Scrublet: random_state must be a non-negative int, got {repr}"
-comptime _T1573: StaticString = "ValueError: mojolearn Scrublet: threshold must be None or a finite number, got {repr}"
-comptime _T1574: StaticString = "TypeError: mojolearn {@E}: {@P} must be None or a 1-D boolean mask"
-comptime _T1575: StaticString = "ValueError: RandomStream: seed must be in [0, 2**64)"
-comptime _T1576: StaticString = "ValueError: RandomStream: stream must be in [0, 2**64)"
-comptime _T1577: StaticString = "ValueError: RandomStream: stream must be in [0, 2**32)"
-comptime _T1578: StaticString = "TypeError: {estimator}: {@P} takes int or tuple or None, not a dict"
-comptime _T1579: StaticString = "ValueError: RandomStream.uniform: negative dimensions are not allowed"
-comptime _T1580: StaticString = "ValueError: RandomStream.normal: negative dimensions are not allowed"
-comptime _T1581: StaticString = "ValueError: RandomStream.exponential: negative dimensions are not allowed"
-comptime _T1582: StaticString = "ValueError: RandomStream.gamma: negative dimensions are not allowed"
-comptime _T1583: StaticString = "ValueError: RandomStream.integers: negative dimensions are not allowed"
-comptime _T1584: StaticString = "TypeError: {@E}.integers: {@P} must be int64; draw int64 and convert with astype"
-comptime _T1585: StaticString = "TypeError: RandomStream.integers: dtype must be int64; draw int64 and convert with astype"
-comptime _T1586: StaticString = "TypeError: {@E}.permutation: {@P} must be an integer n here; to shuffle an array a, index it: a[stream.permutation(len(a))]"
-comptime _T1587: StaticString = "TypeError: {@E}.load_state_dict: {@P} must be a dict with 'seed', 'stream' and 'counter' (as state_dict returns it)"
-comptime _T1588: StaticString = "ValueError: Sobol: seed must be in [0, 2**64)"
-comptime _T1589: StaticString = "ValueError: Sobol: bits must be 32 (or None); the points are 32-bit words, returned as float32"
-comptime _T1590: StaticString = "ValueError: Sobol: optimization must be None; 'random-cd' and 'lloyd' are not offered"
-comptime _T1591: StaticString = "ValueError: Halton: seed must be in [0, 2**64)"
-comptime _T1592: StaticString = "ValueError: Halton: optimization must be None; 'random-cd' and 'lloyd' are not offered"
-comptime _T1593: StaticString = "{@P}, with_mean and with_std must be bools"
-comptime _T1594: StaticString = "copy, {@P} and with_std must be bools"
-comptime _T1595: StaticString = "copy, with_mean and {@P} must be bools"
-comptime _T1596: StaticString = "{@P} must be a bool"
-comptime _T1597: StaticString = "{@P} must be a reusable tuple, list or 1D array"
-comptime _T1598: StaticString = "feature_range must contain two numeric endpoints"
-comptime _T1599: StaticString = "feature_range endpoints must be finite Float32 values"
-comptime _T1600: StaticString = "feature_range must have lower < upper after Float32 conversion"
-comptime _T1601: StaticString = "TypeError: Python metric callbacks are not accepted; use a connected native mojolearn metric"
-comptime _T1602: StaticString = "TypeError: {estimator}: {@P} takes str or tuple, not an array"
-comptime _T1603: StaticString = "TypeError: {estimator}: {@P} takes str or tuple, not a dict"
-comptime _T1604: StaticString = "TypeError: {estimator}: {@P} takes int or str or None, not a tuple of numbers; got {repr}"
-comptime _T1605: StaticString = "TypeError: {estimator}: {@P} takes int or str or None, not an array"
-comptime _T1606: StaticString = "TypeError: {estimator}: {@P} takes str or array, not a tuple of numbers; got {repr}"
-comptime _T1607: StaticString = "TypeError: mojolearn: {@E} {@P} must be f_classif, chi2, f_regression, r_regression, mutual_info_classif or mutual_info_regression; a user callable is not supported"
-comptime _T1608: StaticString = "TypeError: mojolearn: SelectKBest score_func must be f_classif, chi2, f_regression, r_regression, mutual_info_classif or mutual_info_regression; a user callable is not supported"
-comptime _T1609: StaticString = "ValueError: {@E}: {@P} must be a number"
-comptime _T1610: StaticString = "ValueError: CategoricalHMM: n_components must be at least 1"
-comptime _T1611: StaticString = "ValueError: CategoricalHMM: n_components must be an integer"
-comptime _T1612: StaticString = "ValueError: CategoricalHMM: n_iter must be non-negative"
-comptime _T1613: StaticString = "ValueError: CategoricalHMM: n_iter must be an integer"
-comptime _T1614: StaticString = "ValueError: CategoricalHMM: verbose must be False; read monitor_ after the fit"
-comptime _T1615: StaticString = "ValueError: {@E}: {@P} must be 'log' or 'scaling'"
-comptime _T1616: StaticString = "ValueError: CategoricalHMM: implementation must be 'log' or 'scaling'"
-comptime _T1617: StaticString = "ValueError: {@E}: {@P} must be a string of parameter letters"
-comptime _T1618: StaticString = "ValueError: CategoricalHMM: random_state must be non-negative"
-comptime _T1619: StaticString = "ValueError: CategoricalHMM: random_state must be an integer"
-comptime _T1620: StaticString = "ValueError: CategoricalHMM: n_features must be an integer"
-comptime _T1621: StaticString = "ValueError: {@E}: {@P} must be positive integers"
-comptime _T1622: StaticString = "ValueError: {@E}: {@P} must be 'viterbi' or 'map'"
-comptime _T1623: StaticString = "ValueError: CategoricalHMM: algorithm must be 'viterbi' or 'map'"
-comptime _T1624: StaticString = "AttributeError: mojolearn core C API: monitor_ is a ConvergenceMonitor object; read monitor_history_, monitor_iter_ and monitor_converged_ (its history, iter and converged; its tol, n_iter and verbose are the estimator's parameters)"
-comptime _T1625: StaticString = "ValueError: GaussianHMM: n_components must be at least 1"
-comptime _T1626: StaticString = "ValueError: GaussianHMM: n_components must be an integer"
-comptime _T1627: StaticString = "ValueError: GaussianHMM: n_iter must be non-negative"
-comptime _T1628: StaticString = "ValueError: GaussianHMM: n_iter must be an integer"
-comptime _T1629: StaticString = "ValueError: GaussianHMM: verbose must be False; read monitor_ after the fit"
-comptime _T1630: StaticString = "ValueError: GaussianHMM: implementation must be 'log' or 'scaling'"
-comptime _T1631: StaticString = "ValueError: GaussianHMM: random_state must be non-negative"
-comptime _T1632: StaticString = "ValueError: GaussianHMM: random_state must be an integer"
-comptime _T1633: StaticString = "ValueError: {@E}: {@P} must be 'spherical', 'diag', 'full' or 'tied'"
-comptime _T1634: StaticString = "ValueError: GaussianHMM: covariance_type='full' is not available; use 'diag' or 'spherical'"
-comptime _T1635: StaticString = "ValueError: GaussianHMM: covariance_type='tied' is not available; use 'diag' or 'spherical'"
-comptime _T1636: StaticString = "ValueError: GaussianHMM: covariance_type must be 'spherical', 'diag', 'full' or 'tied'"
-comptime _T1637: StaticString = "ValueError: GaussianHMM: algorithm must be 'viterbi' or 'map'"
-comptime _T1638: StaticString = "ValueError: ParticleFilter: N must be between 1 and 16777215"
-comptime _T1639: StaticString = "ValueError: ParticleFilter: N must be an integer"
-comptime _T1640: StaticString = "ValueError: {@E}: {@P} must be 'systematic' or 'stratified' (the schemes whose particle choice is pinned on every device)"
-comptime _T1641: StaticString = "ValueError: ParticleFilter: resampling must be 'systematic' or 'stratified' (the schemes whose particle choice is pinned on every device)"
-comptime _T1642: StaticString = "ValueError: ParticleFilter: ESSrmin must be non-negative"
-comptime _T1643: StaticString = "ValueError: ParticleFilter: store_history=True is not available; read X_ and lw_ (the final particles) and the per-step summaries"
-comptime _T1644: StaticString = "ValueError: ParticleFilter: verbose=True is not available; read the per-step summaries after the run"
-comptime _T1645: StaticString = "ValueError: ParticleFilter: qmc=True is not available; the draws are a counter-based pseudo-random stream"
-comptime _T1646: StaticString = "ValueError: ParticleFilter: collect must be None; the weighted means and variances are always kept (means_, vars_)"
-comptime _T1647: StaticString = "TypeError: {@E}: {@P} must be one of mojolearn.seqmc.LinearGauss, MVLinearGauss, StochVol, BearingsOnly or UserStateSpace; a Python {@P} class is never called"
-comptime _T1648: StaticString = "TypeError: mojolearn core C API: {@E}: {@P} takes an array"
-comptime _T1649: StaticString = "TypeError: mojolearn core C API: {@E}: {@P} takes an array or None"
-comptime _T1650: StaticString = "ValueError: {@E}: {@P} must have shape (4,)"
-comptime _T1651: StaticString = "ValueError: BearingsOnly: x0 must have shape (4,)"
-comptime _T1652: StaticString = "ValueError: {@E}: {@P} must be a number or four numbers"
-comptime _T1653: StaticString = "ValueError: {@E}: {@P} must be two numbers (x, y)"
-comptime _T1654: StaticString = "ValueError: BearingsOnly: sensor must be two numbers (x, y)"
-comptime _T1655: StaticString = "ValueError: {@P} must be 'final' or 'sequence', got {repr}"
-comptime _T1656: StaticString = "ValueError: output must be 'final' or 'sequence', got {repr}"
-comptime _T1657: StaticString = "ValueError: dropout must be in [0, 1), got {repr_float}"
-comptime _T1658: StaticString = "ValueError: clip_grad_norm must be a positive number or None"
-comptime _T1659: StaticString = "ValueError: validation_fraction must be in (0, 1)"
-comptime _T1660: StaticString = "ValueError: n_iter_no_change must be >= 1 and tol >= 0"
-comptime _T1661: StaticString = "member ABI: a recurrent member's cell, size, epoch or chunk word is out of range"
-comptime _T1662: StaticString = "ValueError: class_weight is for classifiers"
-comptime _T1663: StaticString = "{@P} must be one of ['adagrad', 'adam', 'adamax', 'adamw', 'lion', 'nadam', 'rmsprop', 'sgd'], got {repr}"
-comptime _T1664: StaticString = "optimizer must be one of ['adagrad', 'adam', 'adamax', 'adamw', 'lion', 'nadam', 'rmsprop', 'sgd'], got {repr}"
-comptime _T1665: StaticString = "rnn_predict: N, T and chunk must be >= 1 and N < 2^24"
-comptime _T1666: StaticString = "ValueError: {@P} must be a positive integer or None"
-comptime _T1667: StaticString = "ValueError: steps must be a positive integer or None"
-comptime _T1668: StaticString = "TypeError: mojolearn core C API: {@P} takes an array or None"
-comptime _T1669: StaticString = "ValueError: {@P} must be None, 'balanced' or a dict"
-comptime _T1670: StaticString = "ValueError: class_weight must be None, 'balanced' or a dict"
-comptime _T1671: StaticString = "{@P} must be 'tanh' or 'relu' (nn.RNN)"
-comptime _T1672: StaticString = "nonlinearity must be 'tanh' or 'relu' (nn.RNN)"
-comptime _T1673: StaticString = "mojolearn {estimator}: early_stopping is not implemented (x_linear/NOT_IMPLEMENTED.tsv)"
-comptime _T1674: StaticString = "TypeError: {estimator}: {@P} takes bool or int, not a tuple of numbers; got {repr}"
-comptime _T1675: StaticString = "TypeError: {estimator}: {@P} takes bool or int, not an array"
-comptime _T1676: StaticString = "TypeError: {estimator}: {@P} takes bool or int, not a dict"
-comptime _T1677: StaticString = "mojolearn {estimator}: average is not implemented (x_linear/NOT_IMPLEMENTED.tsv)"
-comptime _T1678: StaticString = "mojolearn {estimator}: warm_start is not implemented (x_linear/NOT_IMPLEMENTED.tsv)"
-comptime _T1679: StaticString = "mojolearn {@E}: {@P} must be one of ['hinge', 'log_loss', 'modified_huber', 'perceptron', 'squared_hinge']"
-comptime _T1680: StaticString = "mojolearn SGDClassifier: loss must be one of ['hinge', 'log_loss', 'modified_huber', 'perceptron', 'squared_hinge']"
-comptime _T1681: StaticString = "mojolearn {estimator}: {@P} must be 'l2', 'l1', 'elasticnet' or None"
-comptime _T1682: StaticString = "mojolearn {estimator}: penalty must be 'l2', 'l1', 'elasticnet' or None"
-comptime _T1683: StaticString = "mojolearn {estimator}: unknown {@P} {repr}"
-comptime _T1684: StaticString = "mojolearn {estimator}: unknown learning_rate {repr}"
-comptime _T1685: StaticString = "mojolearn {estimator}: eta0 must be > 0"
-comptime _T1686: StaticString = "mojolearn {estimator}: alpha must be > 0 for learning_rate='optimal'"
-comptime _T1687: StaticString = "mojolearn: {@P} must be None or a non-negative int"
-comptime _T1688: StaticString = "mojolearn: random_state must be None or a non-negative int"
-comptime _T1689: StaticString = "mojolearn: {@P} must be None, 'balanced' or a dict"
-comptime _T1690: StaticString = "mojolearn: class_weight must be None, 'balanced' or a dict"
-comptime _T1691: StaticString = "mojolearn {estimator}: {@P} must be 'auto', 0 or a positive int"
-comptime _T1692: StaticString = "mojolearn {estimator}: batch_size must be 'auto', 0 or a positive int"
-comptime _T1693: StaticString = "AttributeError: This 'SGDClassifier' has no attribute 'predict_proba'"
-comptime _T1694: StaticString = "mojolearn {@E}: {@P} must be one of ['epsilon_insensitive', 'huber', 'squared_epsilon_insensitive', 'squared_error']"
-comptime _T1695: StaticString = "mojolearn SGDRegressor: loss must be one of ['epsilon_insensitive', 'huber', 'squared_epsilon_insensitive', 'squared_error']"
-comptime _T1696: StaticString = "mojolearn {@E}: {@P} must be 'hinge' or 'squared_hinge'"
-comptime _T1697: StaticString = "mojolearn PassiveAggressiveClassifier: loss must be 'hinge' or 'squared_hinge'"
-comptime _T1698: StaticString = "mojolearn PassiveAggressiveClassifier: C must be > 0"
-comptime _T1699: StaticString = "mojolearn {@E}: {@P} must be 'epsilon_insensitive' or 'squared_epsilon_insensitive'"
-comptime _T1700: StaticString = "mojolearn PassiveAggressiveRegressor: loss must be 'epsilon_insensitive' or 'squared_epsilon_insensitive'"
-comptime _T1701: StaticString = "mojolearn PassiveAggressiveRegressor: C must be > 0"
-comptime _T1702: StaticString = "TypeError: '<' not supported between instances of 'int' and 'str'"
-comptime _T1703: StaticString = "TypeError: '<' not supported between instances of 'int' and 'NoneType'"
-comptime _T1704: StaticString = "mojolearn SGDOneClassSVM: nu must be in (0, 1]"
-comptime _T1705: StaticString = "mojolearn SGDOneClassSVM: learning_rate must be constant, optimal, invscaling or adaptive"
-comptime _T1706: StaticString = "TypeError: mojolearn.signal.{@E}: {@P} must be a string, got {repr}"
-comptime _T1707: StaticString = "TypeError: mojolearn.signal.Pelt: custom_cost and params are not available (a Python cost is never called during the computation); use model='l2'"
-comptime _T1708: StaticString = "TypeError: mojolearn.signal.{@E}: {@P} must be an integer, got {repr}"
-comptime _T1709: StaticString = "TypeError: mojolearn.signal.{@E}: {@P} must be an integer, not bool"
-comptime _T1710: StaticString = "ValueError: mojolearn.signal.Pelt: min_size and jump must be positive integers"
-comptime _T1711: StaticString = "TypeError: mojolearn.signal.{@E}: {@P} must be a real number, got {repr}"
-comptime _T1712: StaticString = "ValueError: mojolearn.signal.Pelt.predict: pen must be a non-negative number"
-comptime _T1713: StaticString = "TypeError: mojolearn.signal.{@E}: {@P} must be a {@P} name (str), got {repr}"
-comptime _T1714: StaticString = "ValueError: axis {repr} is out of bounds for array of dimension 2"
-comptime _T1715: StaticString = "ValueError: maxlevel must be a non-negative integer"
-comptime _T1716: StaticString = "TypeError: mojolearn.signal.{@E}.get_level: {@P} must be an integer, got {repr}"
-comptime _T1717: StaticString = "TypeError: mojolearn.signal.{@E}.get_level: {@P} must be an integer, not bool"
-comptime _T1718: StaticString = "ValueError: Invalid {@P}: {str}"
-comptime _T1719: StaticString = "ValueError: Invalid order: {str}"
-comptime _T1720: StaticString = "TypeError: {@E}.__setitem__: {@P} must be an array of the node's shape"
-comptime _T1721: StaticString = "mojolearn {@E}: {@P}={repr} is refused; it must be one of ['nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors']. A callable or another kernel name builds the {@P} outside every identity column."
-comptime _T1722: StaticString = "mojolearn SpectralClustering: affinity={repr} is refused; it must be one of ['nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors']. A callable or another kernel name builds the affinity outside every identity column."
-comptime _T1723: StaticString = "mojolearn {@E}: {@P}={repr} must be one of ['kmeans', 'discretize', 'cluster_qr']"
-comptime _T1724: StaticString = "mojolearn SpectralClustering: assign_labels={repr} must be one of ['kmeans', 'discretize', 'cluster_qr']"
-comptime _T1725: StaticString = "NotImplementedError: mojolearn SpectralClustering: prediction_data with assign_labels={param_repr:assign_labels} is refused; the Nystrom predict (DEVIATION 2860) assigns by the k-means centroids"
-comptime _T1726: StaticString = "NotImplementedError: mojolearn SpectralClustering: eigen_solver={repr} is refused; there is one solver here, RAFT's thick-restart Lanczos, and it is the one the identity profile pins"
-comptime _T1727: StaticString = "NotImplementedError: mojolearn SpectralClustering: gamma is refused; it parameterizes the RBF affinity, and affinity is not 'rbf'"
-comptime _T1728: StaticString = "NotImplementedError: mojolearn SpectralClustering: prediction_data with affinity={param_repr:affinity} is refused; the Nystrom predict (DEVIATION 2860) carries the 'nearest_neighbors' and 'precomputed' affinities only"
-comptime _T1729: StaticString = "NotImplementedError: mojolearn SpectralClustering: degree is refused; it parameterizes an RBF or polynomial affinity, and affinity is restricted to 'nearest_neighbors' and 'precomputed'"
-comptime _T1730: StaticString = "NotImplementedError: mojolearn SpectralClustering: coef0 is refused; it parameterizes an RBF or polynomial affinity, and affinity is restricted to 'nearest_neighbors' and 'precomputed'"
-comptime _T1731: StaticString = "NotImplementedError: mojolearn SpectralClustering: kernel_params is refused; it parameterizes an RBF or polynomial affinity, and affinity is restricted to 'nearest_neighbors' and 'precomputed'"
-comptime _T1732: StaticString = "NotImplementedError: mojolearn SpectralClustering: n_jobs is refused; the work is on the GPU and there is no host thread pool to size"
-comptime _T1733: StaticString = "NotImplementedError: mojolearn SpectralClustering: verbose is refused; nothing in this path prints. Set MOJOLEARN_IDENTITY_TRACE=<path> for the identity card instead"
-comptime _T1734: StaticString = "NotImplementedError: mojolearn {@E}: {@P}={repr} is refused (DEVIATION 890). cuML 26.08's Python maps 'auto' to 0.0, which is passed straight through as the eigensolver tolerance and disables the convergence test (the loop condition is res > tol), so the solve runs to max_iterations = 10 * n_samples and an exactly converged problem hits the restart-breakdown refusal. Pass a positive float; 1e-05 is cuVS's own struct default and is this class's default."
-comptime _T1735: StaticString = "mojolearn SpectralClustering: eigen_tol must be positive, got {repr_float} (DEVIATION 890; see the 'auto' note)"
-comptime _T1736: StaticString = "mojolearn SpectralClustering: random_state must satisfy 0 <= random_state < 2**32, got {repr} (cuML's check_random_seed refuses the same range)"
-comptime _T1737: StaticString = "mojolearn SpectralClustering: n_clusters must be at least 1"
-comptime _T1738: StaticString = "mojolearn SpectralClustering: n_init must be at least 1"
-comptime _T1739: StaticString = "mojolearn SpectralClustering: n_neighbors must be at least 1"
-comptime _T1740: StaticString = "mojolearn SpectralClustering: n_components must be at least 1, or None to follow n_clusters"
-comptime _T1741: StaticString = "AttributeError: This 'SpectralClustering' has no attribute 'predict'"
-comptime _T1742: StaticString = "mojolearn {@E}: {@P}={repr} is refused; it must be one of ['nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors']. A callable {@P} is Python code that no identity column can run."
-comptime _T1743: StaticString = "mojolearn SpectralEmbedding: affinity={repr} is refused; it must be one of ['nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors']. A callable affinity is Python code that no identity column can run."
-comptime _T1744: StaticString = "mojolearn SpectralEmbedding: gamma must be positive"
-comptime _T1745: StaticString = "NotImplementedError: mojolearn SpectralEmbedding: gamma is refused; it parameterizes an RBF affinity, and affinity is not 'rbf'"
-comptime _T1746: StaticString = "NotImplementedError: mojolearn SpectralEmbedding: eigen_solver={repr} is refused; there is one solver here, RAFT's thick-restart Lanczos. scikit-learn's 'arpack', 'lobpcg' and 'amg' are other algorithms, and running the Lanczos under their names would be a silent substitution (spectral/NOT_IMPLEMENTED.tsv)"
-comptime _T1747: StaticString = "mojolearn SpectralEmbedding: eigen_tol={repr} must be 'auto' or a positive float"
-comptime _T1748: StaticString = "mojolearn SpectralEmbedding: eigen_tol must be a positive finite float or 'auto', got {repr} (0 disables the Lanczos convergence test, DEVIATION 890)"
-comptime _T1749: StaticString = "mojolearn SpectralEmbedding: n_components must be at least 1"
-comptime _T1750: StaticString = "mojolearn SpectralEmbedding: n_neighbors must be at least 1, or None for max(n_samples // 10, 1)"
-comptime _T1751: StaticString = "mojolearn SpectralEmbedding: random_state must satisfy 0 <= random_state < 2**32, got {repr}"
-comptime _T1752: StaticString = "TypeError: {@E}: {@P} must be an int, got {repr}"
-comptime _T1753: StaticString = "ValueError: DiffusionMap: n_comps must be at least 1, got {repr}"
-comptime _T1754: StaticString = "ValueError: DiffusionMap: random_state must be in [0, 2**32), got {repr_int}"
-comptime _T1755: StaticString = "TypeError: diffusion_pseudotime: {@P} must be an integer, got {repr}"
-comptime _T1756: StaticString = "TypeError: diffusion_pseudotime: {@P} must be an integer, got a bool"
-comptime _T1757: StaticString = "ValueError: diffusion_pseudotime: n_branchings must be 0, got {repr}"
-comptime _T1758: StaticString = "NotImplementedError: diffusion_pseudotime: n_branchings={repr} (branch detection, Scanpy's tl.dpt n_branchings > 0) is not implemented; pass 0"
-comptime _T1759: StaticString = "The number of folds must be of Integral type."
-comptime _T1760: StaticString = "k-fold cross-validation requires at least one train/test split by setting n_splits=2 or more, got n_splits={repr}."
-comptime _T1761: StaticString = "TypeError: {@P} must be True or False"
-comptime _T1762: StaticString = "Setting a random_state has no effect since shuffle is False. You should leave random_state to its default (None), or set shuffle=True."
-comptime _T1763: StaticString = "TypeError: mojolearn core C API: {@P} is a list or array of group labels, got {repr}"
-comptime _T1764: StaticString = "TypeError: {estimator}: {@P} takes array or list or str or None, not a dict"
-comptime _T1765: StaticString = "TypeError: mojolearn core C API: {@E} {@P} is a list or array of ints, got {repr}"
-comptime _T1766: StaticString = "mojolearn: y must be a sequence of labels"
-comptime _T1767: StaticString = "TypeError: explicit folds require a list/tuple of index pairs, without Python iterator hooks"
-comptime _T1768: StaticString = "Number of repetitions must be greater than 0."
-comptime _T1769: StaticString = "TypeError: {@E} index must be an integer"
-comptime _T1770: StaticString = "TypeError: {@E} index requires native numeric scalar or single-element buffer storage"
-comptime _T1771: StaticString = "TypeError: mojolearn core C API: {@E}: {@P} takes an array or None (a 1 x 1 array for a scalar)"
-comptime _T1772: StaticString = "TypeError: {@E}.{method}: {@P} must be an int or None"
-comptime _T1773: StaticString = "ValueError: KalmanFilter.{method}: n_dim_state must be positive"
-comptime _T1774: StaticString = "ValueError: KalmanFilter.{method}: n_dim_obs must be positive"
-comptime _T1775: StaticString = "TypeError: mojolearn core C API: {@E}.filter_information: {@P} takes an array or None"
-comptime _T1776: StaticString = "TypeError: {@E}.{method}: {@P} must be a string"
-comptime _T1777: StaticString = "ValueError: ExtendedKalmanFilter.{method}: transition_model must be 'constant_velocity' or 'constant_turn', got {repr}"
-comptime _T1778: StaticString = "ValueError: ExtendedKalmanFilter.{method}: observation_model must be 'position' or 'range_bearing', got {repr}"
-comptime _T1779: StaticString = "TypeError: {@E}.{method}: {@P} must be a real number"
-comptime _T1780: StaticString = "ValueError: ExtendedKalmanFilter.{method}: dt must be positive"
-comptime _T1781: StaticString = "ValueError: ExtendedKalmanFilter.{method}: dt must be finite"
-comptime _T1782: StaticString = "ValueError: {@E}.{method}: {@P} must be (x, y)"
-comptime _T1783: StaticString = "ValueError: ExtendedKalmanFilter.{method}: sensor_position must be (x, y)"
-comptime _T1784: StaticString = "TypeError: {@E}.{method}: {@P} must be True or False"
-comptime _T1785: StaticString = "TypeError: UnscentedKalmanFilter.{method}: transition_functions and observation_functions (Python callables) are not supported: name a built-in model with transition_model= ('constant_velocity', 'constant_turn') and observation_model= ('position', 'range_bearing')"
-comptime _T1786: StaticString = "ValueError: UnscentedKalmanFilter.{method}: transition_model must be 'constant_velocity' or 'constant_turn', got {repr}"
-comptime _T1787: StaticString = "ValueError: UnscentedKalmanFilter.{method}: observation_model must be 'position' or 'range_bearing', got {repr}"
-comptime _T1788: StaticString = "ValueError: UnscentedKalmanFilter.{method}: dt must be positive"
-comptime _T1789: StaticString = "ValueError: UnscentedKalmanFilter.{method}: dt must be finite"
-comptime _T1790: StaticString = "ValueError: UnscentedKalmanFilter.{method}: sensor_position must be (x, y)"
-comptime _T1791: StaticString = "ValueError: UnscentedKalmanFilter.{method}: alpha must be positive"
-comptime _T1792: StaticString = "ValueError: UnscentedKalmanFilter.{method}: alpha must be finite"
-comptime _T1793: StaticString = "ValueError: UnscentedKalmanFilter.{method}: beta must be finite"
-comptime _T1794: StaticString = "ValueError: UnscentedKalmanFilter.{method}: kappa must be finite"
-comptime _T1795: StaticString = "ValueError: UnobservedComponents.fit: invalid level specification {repr}"
-comptime _T1796: StaticString = "TypeError: mojolearn core C API: {@E}.fit: {@P} takes an array or None"
-comptime _T1797: StaticString = "TypeError: {@E}.fit: {@P} must be a string"
-comptime _T1798: StaticString = "NotImplementedError: UnobservedComponents.fit: method={repr} is not available; the variances are fitted by Nelder-Mead, method='nm'"
-comptime _T1799: StaticString = "TypeError: {@E}.fit: {@P} must be an int or None"
-comptime _T1800: StaticString = "ValueError: {@E}.fit: {@P} must be a positive int"
-comptime _T1801: StaticString = "ValueError: UnobservedComponents.fit: maxiter must be positive"
-comptime _T1802: StaticString = "TypeError: {@E}.fit: {@P} must be True or False"
-comptime _T1803: StaticString = "TypeError: UnobservedComponents.fit: callback (a Python callable) is not supported; leave it None"
-comptime _T1804: StaticString = "AttributeError: mojolearn core C API: UnobservedComponentsResults.model is the fitted state itself (the C handle the caller holds); there is no second object to return"
-comptime _T1805: StaticString = "TypeError: mojolearn core C API: {@E} {@P} is a str or None, got {repr}"
-comptime _T1806: StaticString = "ValueError: {@E}: {@P} must be 'log-log', 'log' or 'plain'"
-comptime _T1807: StaticString = "ValueError: KaplanMeierFitter: ci_transform must be 'log-log', 'log' or 'plain'"
-comptime _T1808: StaticString = "TypeError: mojolearn core C API: {@E} {@P} is a list of 0 / 1 flags, got {repr}"
-comptime _T1809: StaticString = "TypeError: mojolearn core C API: {@E} {@P} is a list of times, got {repr}"
-comptime _T1810: StaticString = "TypeError: float() argument must be a string or a real number, not 'list'"
-comptime _T1811: StaticString = "TypeError: mojolearn core C API: {@E} {@P} is a tuple of str or None, got {repr}"
-comptime _T1812: StaticString = "TypeError: mojolearn core C API: {@E} {@P} is a list of positive numbers, got {repr}"
-comptime _T1813: StaticString = "TypeError: KaplanMeierFitter.fit() missing 1 required positional argument: 'durations'"
-comptime _T1814: StaticString = "TypeError: KaplanMeierFitter.fit_right_censoring() missing 1 required positional argument: 'durations'"
-comptime _T1815: StaticString = "ValueError: CoxPHFitter: alpha parameter must be between 0 and 1."
-comptime _T1816: StaticString = "ValueError: {@E}: {@P} must be 'efron' or 'breslow'"
-comptime _T1817: StaticString = "ValueError: CoxPHFitter: ties must be 'efron' or 'breslow'"
-comptime _T1818: StaticString = "ValueError: {@E}: {@P} must be 'breslow' (the spline and piecewise baselines are not available)"
-comptime _T1819: StaticString = "ValueError: CoxPHFitter: baseline_estimation_method must be 'breslow' (the spline and piecewise baselines are not available)"
-comptime _T1820: StaticString = "ValueError: CoxPHFitter: n_baseline_knots, knots and breakpoints belong to the spline and piecewise baselines, which are not available; leave them None"
-comptime _T1821: StaticString = "TypeError: mojolearn core C API: {@E} {@P} is a list of numeric labels or None, got {repr}"
-comptime _T1822: StaticString = "ValueError: CoxPHFitter: l1_ratio must be in [0, 1]"
-comptime _T1823: StaticString = "TypeError: mojolearn core C API: {@E} {@P} is a number or an array of numbers, got {repr}"
-comptime _T1824: StaticString = "TypeError: mojolearn core C API: {@E} {@P} is a list of numbers, got {repr}"
-comptime _T1825: StaticString = "TypeError: {@E}: {@P} must be a dict"
-comptime _T1826: StaticString = "ValueError: CoxPHFitter: show_progress=True is not available (the native fit prints nothing); read iterations_ and converged_ after the fit"
-comptime _T1827: StaticString = "TypeError: {@E}: {@P} must be None, True or False"
-comptime _T1828: StaticString = "TypeError: CoxPHFitter.fit() missing 1 required positional argument: 'durations'"
-comptime _T1829: StaticString = "TypeError: mojolearn core C API: {@E} {@P} is a time or a list of {@P}, got {repr}"
-comptime _T1830: StaticString = "TypeError: mojolearn core C API: {@E} {@P} is a list of whole numbers, got {repr}"
-comptime _T1831: StaticString = "TypeError: AalenJohansenFitter.fit() missing 1 required positional argument: 'durations'"
-comptime _T1832: StaticString = "ValueError: FineGrayFitter: ties must be 'efron' or 'breslow'"
-comptime _T1833: StaticString = "TypeError: FineGrayFitter.fit() missing 1 required positional argument: 'durations'"
-comptime _T1834: StaticString = "ValueError: CauseSpecificCoxFitter: ties must be 'efron' or 'breslow'"
-comptime _T1835: StaticString = "TypeError: CauseSpecificCoxFitter.fit() missing 1 required positional argument: 'durations'"
-comptime _T1836: StaticString = "ValueError: WeibullAFTFitter: alpha parameter must be between 0 and 1."
-comptime _T1837: StaticString = "ValueError: WeibullAFTFitter: penalizer must be non-negative"
-comptime _T1838: StaticString = "ValueError: WeibullAFTFitter: l1_ratio other than 0 is not available for the parametric models; use penalizer (an L2 penalty on the standardized coefficients)"
-comptime _T1839: StaticString = "ValueError: WeibullAFTFitter: fit_intercept=False is not available; the intercept is always fitted"
-comptime _T1840: StaticString = "ValueError: WeibullAFTFitter: model_ancillary=True is not available; the scale parameter has an intercept only"
-comptime _T1841: StaticString = "ValueError: {@E}: {@P} covariates are not available; leave {@P} False"
-comptime _T1842: StaticString = "ValueError: WeibullAFTFitter: ancillary covariates are not available; leave ancillary False"
-comptime _T1843: StaticString = "TypeError: _AFTFitter.fit() missing 1 required positional argument: 'durations'"
-comptime _T1844: StaticString = "ValueError: ExponentialAFTFitter: alpha parameter must be between 0 and 1."
-comptime _T1845: StaticString = "ValueError: ExponentialAFTFitter: penalizer must be non-negative"
-comptime _T1846: StaticString = "ValueError: ExponentialAFTFitter: l1_ratio other than 0 is not available for the parametric models; use penalizer (an L2 penalty on the standardized coefficients)"
-comptime _T1847: StaticString = "ValueError: ExponentialAFTFitter: fit_intercept=False is not available; the intercept is always fitted"
-comptime _T1848: StaticString = "ValueError: ExponentialAFTFitter: model_ancillary=True is not available; the scale parameter has an intercept only"
-comptime _T1849: StaticString = "ValueError: ExponentialAFTFitter: ancillary covariates are not available; leave ancillary False"
-comptime _T1850: StaticString = "ValueError: LogNormalAFTFitter: alpha parameter must be between 0 and 1."
-comptime _T1851: StaticString = "ValueError: LogNormalAFTFitter: penalizer must be non-negative"
-comptime _T1852: StaticString = "ValueError: LogNormalAFTFitter: l1_ratio other than 0 is not available for the parametric models; use penalizer (an L2 penalty on the standardized coefficients)"
-comptime _T1853: StaticString = "ValueError: LogNormalAFTFitter: fit_intercept=False is not available; the intercept is always fitted"
-comptime _T1854: StaticString = "ValueError: LogNormalAFTFitter: model_ancillary=True is not available; the scale parameter has an intercept only"
-comptime _T1855: StaticString = "ValueError: LogNormalAFTFitter: ancillary covariates are not available; leave ancillary False"
-comptime _T1856: StaticString = "ValueError: LogLogisticAFTFitter: alpha parameter must be between 0 and 1."
-comptime _T1857: StaticString = "ValueError: LogLogisticAFTFitter: penalizer must be non-negative"
-comptime _T1858: StaticString = "ValueError: LogLogisticAFTFitter: l1_ratio other than 0 is not available for the parametric models; use penalizer (an L2 penalty on the standardized coefficients)"
-comptime _T1859: StaticString = "ValueError: LogLogisticAFTFitter: fit_intercept=False is not available; the intercept is always fitted"
-comptime _T1860: StaticString = "ValueError: LogLogisticAFTFitter: model_ancillary=True is not available; the scale parameter has an intercept only"
-comptime _T1861: StaticString = "ValueError: LogLogisticAFTFitter: ancillary covariates are not available; leave ancillary False"
-comptime _T1862: StaticString = "TypeError: mojolearn.survx.{@E}: {@P} must be an int, got float"
-comptime _T1863: StaticString = "TypeError: mojolearn.survx.{@E}: {@P} must be an int, got bool"
-comptime _T1864: StaticString = "TypeError: mojolearn.survx.{@E}: {@P} must be an int, got str"
-comptime _T1865: StaticString = "TypeError: mojolearn.survx.{@E}: {@P} must be an int, got NoneType"
-comptime _T1866: StaticString = "TypeError: mojolearn.survx.{@E}: {@P} must be True or False, got str"
-comptime _T1867: StaticString = "TypeError: mojolearn.survx.{@E}: {@P} must be True or False, got NoneType"
-comptime _T1868: StaticString = "TypeError: mojolearn.survx.{@E}: {@P} must be a real number, got bool"
-comptime _T1869: StaticString = "TypeError: mojolearn.survx.{@E}: {@P} must be a real number, got str"
-comptime _T1870: StaticString = "TypeError: mojolearn.survx.{@E}: {@P} must be a real number, got NoneType"
-comptime _T1871: StaticString = "ValueError: mojolearn.survx.RandomSurvivalForest: max_features must be 'sqrt', 'log2', None, an int or a float in (0, 1], got {repr}"
-comptime _T1872: StaticString = "{@P} must be 'best' or 'random', got {repr}"
-comptime _T1873: StaticString = "splitter must be 'best' or 'random', got {repr}"
-comptime _T1874: StaticString = "NotImplementedError: max_leaf_nodes with splitter='best' is not implemented: best-first growth exists on the random splitter's builder (extratrees/, DEVIATIONS 466-469); pass splitter='random'. Refused by name rather than accepted and ignored."
-comptime _T1875: StaticString = "NotImplementedError: criterion='mse' is not implemented; 'squared_error', 'poisson', 'gamma' and 'inverse_gaussian' are."
-comptime _T1876: StaticString = "NotImplementedError: sparse_output=True is not implemented: the NumPy-free layer has no sparse container; the dense one-hot is returned. Refused by name rather than accepted and ignored."
-comptime _T1877: StaticString = "NotImplementedError: n_jobs/verbose/warm_start is not implemented: not carried in pass 1. Refused by name rather than accepted and ignored."
-comptime _T1878: StaticString = "not a forest {@P} this loader reads"
-comptime _T1879: StaticString = "NotImplementedError: mojolearn core C API: estimator is the construction's value (get_params): the adapter answers it"
-comptime _T1880: StaticString = "NotImplementedError: mojolearn core C API: inference_engine is the construction's value (get_params): the adapter answers it"
-comptime _T1881: StaticString = "mojolearn {@E}: {@P} must be 1 or 2, got {repr}"
-comptime _T1882: StaticString = "mojolearn TSNE: n_components must be 1 or 2, got {repr}"
-comptime _T1883: StaticString = "The 'perplexity' parameter of TSNE must be a float in the range (0.0, inf). Got {repr} instead."
-comptime _T1884: StaticString = "perplexity ({str}) must be less than n_samples ({n_samples})"
-comptime _T1885: StaticString = "mojolearn TSNE: post_exaggeration_learning_rate_factor must be positive and finite, got {repr}"
-comptime _T1886: StaticString = "mojolearn {@E}: {@P} must be 'pca', 'random' or an array, got {repr}"
-comptime _T1887: StaticString = "mojolearn TSNE: init must be 'pca', 'random' or an array, got {repr}"
-comptime _T1888: StaticString = "n_samples={n_samples} should be >= n_clusters={str}."
-comptime _T1889: StaticString = "init must be 'k-means++', 'random' or an array, got {repr}"
-comptime _T1890: StaticString = "n_init must be >= 1"
-comptime _T1891: StaticString = "NotImplementedError: mojolearn {@E}: {@P}={repr} is not implemented; 'random' or 'k-means++'"
-comptime _T1892: StaticString = "NotImplementedError: mojolearn BisectingKMeans: init={repr} is not implemented; 'random' or 'k-means++'"
-comptime _T1893: StaticString = "{@P} must be 'biggest_inertia' or 'largest_cluster', got {repr}"
-comptime _T1894: StaticString = "bisecting_strategy must be 'biggest_inertia' or 'largest_cluster', got {repr}"
-comptime _T1895: StaticString = "{@P} must be 'lloyd' or 'elkan', got {repr}"
-comptime _T1896: StaticString = "algorithm must be 'lloyd' or 'elkan', got {repr}"
-comptime _T1897: StaticString = "bandwidth needs to be greater than zero or None, got {fixed6}"
-comptime _T1898: StaticString = "p must be >= 1 for minkowski, got {str}"
-comptime _T1899: StaticString = "NotImplementedError: mojolearn {@E}: {@P}={repr} is not implemented; one of ['chebyshev', 'cityblock', 'cosine', 'euclidean', 'infinity', 'l1', 'l2', 'manhattan', 'precomputed', 'minkowski'] (x_cluster/NOT_IMPLEMENTED.tsv)"
-comptime _T1900: StaticString = "NotImplementedError: mojolearn OPTICS: metric={repr} is not implemented; one of ['chebyshev', 'cityblock', 'cosine', 'euclidean', 'infinity', 'l1', 'l2', 'manhattan', 'precomputed', 'minkowski'] (x_cluster/NOT_IMPLEMENTED.tsv)"
-comptime _T1901: StaticString = "{@P} must be 'xi' or 'dbscan', got {repr}"
-comptime _T1902: StaticString = "cluster_method must be 'xi' or 'dbscan', got {repr}"
-comptime _T1903: StaticString = "{@P} must be an int >= 2 or a float in (0, 1]"
-comptime _T1904: StaticString = "min_samples must be no greater than the number of samples ({n_samples}) and >= 2, got {str}"
-comptime _T1905: StaticString = "min_samples must be in (0, 1], got {str}"
-comptime _T1906: StaticString = "min_cluster_size must be no greater than the number of samples ({n_samples}) and >= 2, got {str}"
-comptime _T1907: StaticString = "min_cluster_size must be in (0, 1], got {str}"
-comptime _T1908: StaticString = "Specify an epsilon smaller than {param_str:max_eps}. Got {str}."
-comptime _T1909: StaticString = "xi must be in [0, 1]"
-comptime _T1910: StaticString = "{@P} must be 'euclidean' or 'precomputed', got {repr}"
-comptime _T1911: StaticString = "affinity must be 'euclidean' or 'precomputed', got {repr}"
-comptime _T1912: StaticString = "damping must be in [0.5, 1), got {str}"
-comptime _T1913: StaticString = "max_iter and convergence_iter must be >= 1"
-comptime _T1914: StaticString = "TypeError: {estimator}: {@P} takes float or array or None, not a tuple of numbers; got {repr}"
-comptime _T1915: StaticString = "TypeError: {estimator}: {@P} takes float or array or None, not a dict"
-comptime _T1916: StaticString = "{@P} must be 'dirichlet_process' or 'dirichlet_distribution'"
-comptime _T1917: StaticString = "weight_concentration_prior_type must be 'dirichlet_process' or 'dirichlet_distribution'"
-comptime _T1918: StaticString = "n_init and max_iter must be >= 1"
-comptime _T1919: StaticString = "TypeError: {estimator}: {@P} takes int or float or bool or str or list or array or None, not a dict"
-comptime _T1920: StaticString = "TypeError: Harmony.fit() missing 1 required positional argument: 'batch'"
-comptime _T1921: StaticString = "TypeError: Harmony.fit_transform() missing 1 required positional argument: 'batch'"
-comptime _T1922: StaticString = "TypeError: {estimator}: {@P} must be an integer"
-comptime _T1923: StaticString = "ValueError: {estimator}: xdim must be at least 1"
-comptime _T1924: StaticString = "ValueError: {estimator}: ydim must be at least 1"
-comptime _T1925: StaticString = "ValueError: {estimator}: rlen must be at least 1"
-comptime _T1926: StaticString = "ValueError: {estimator}: mst must be at least 1"
-comptime _T1927: StaticString = "ValueError: {estimator}: {@P} must be a (start, end) pair of numbers"
-comptime _T1928: StaticString = "ValueError: {estimator}: alpha must be a (start, end) pair of numbers"
-comptime _T1929: StaticString = "ValueError: {estimator}: alpha must hold two non-negative numbers"
-comptime _T1930: StaticString = "ValueError: {estimator}: radius must be a (start, end) pair of numbers"
-comptime _T1931: StaticString = "ValueError: {estimator}: radius must hold two non-negative numbers"
-comptime _T1932: StaticString = "ValueError: {estimator}: {@P} must be 1 (manhattan), 2 (euclidean), 3 (chebyshev), 4 (cosine) or one of those names"
-comptime _T1933: StaticString = "ValueError: {estimator}: distf must be 1 (manhattan), 2 (euclidean), 3 (chebyshev), 4 (cosine) or one of those names"
-comptime _T1934: StaticString = "ValueError: {estimator}: {@P} must be 'bubble' or 'gaussian'"
-comptime _T1935: StaticString = "ValueError: {estimator}: neighborhood must be 'bubble' or 'gaussian'"
-comptime _T1936: StaticString = "ValueError: {estimator}: {@P} must be 'batch' or 'online'"
-comptime _T1937: StaticString = "ValueError: {estimator}: training must be 'batch' or 'online'"
-comptime _T1938: StaticString = "TypeError: {estimator}: {@P} takes 'pca' (FlowSOM's Initialize_PCA) or None; a Python function is not called. R's default Initialize_KWSP is not built: pass init='pca', init=False (rows of X) or explicit codes"
-comptime _T1939: StaticString = "TypeError: {estimator}: initf takes 'pca' (FlowSOM's Initialize_PCA) or None; a Python function is not called. R's default Initialize_KWSP is not built: pass init='pca', init=False (rows of X) or explicit codes"
-comptime _T1940: StaticString = "ValueError: {estimator}: {@P} must be False or 'sample' (rows of X), True with initf or 'pca' (the PCA grid)"
-comptime _T1941: StaticString = "ValueError: {estimator}: init must be False or 'sample' (rows of X), True with initf or 'pca' (the PCA grid)"
-comptime _T1942: StaticString = "TypeError: {estimator}: {@P} takes 'pca' ({@E}'s Initialize_PCA) or None; a Python function is not called. R's default Initialize_KWSP is not built: pass init='pca', init=False (rows of X) or explicit codes"
-comptime _T1943: StaticString = "ValueError: FlowSOM: n_clusters must be at least 1"
-comptime _T1944: StaticString = "ValueError: FlowSOM: K must be at least 1"
-comptime _T1945: StaticString = "ValueError: FlowSOM: H must be at least 1"
-comptime _T1946: StaticString = "ValueError: FlowSOM: resample_proportion must be in (0, 1]"
-comptime _T1947: StaticString = "ValueError: {@E}: {@P} must be 'average', 'complete', 'single' or 'ward'"
-comptime _T1948: StaticString = "ValueError: FlowSOM: linkage must be 'average', 'complete', 'single' or 'ward'"
-comptime _T1949: StaticString = "{@P}: 'frobenius', 'kullback-leibler' and 'itakura-saito' are carried; a general float beta is not"
-comptime _T1950: StaticString = "beta_loss: 'frobenius', 'kullback-leibler' and 'itakura-saito' are carried; a general float beta is not"
-comptime _T1951: StaticString = "Invalid {@P} parameter: got {repr} instead of one of {'cd', 'mu'}"
-comptime _T1952: StaticString = "Invalid solver parameter: got {repr} instead of one of {'cd', 'mu'}"
-comptime _T1953: StaticString = "Invalid beta_loss parameter: solver 'cd' does not handle beta_loss other than 'frobenius'"
-comptime _T1954: StaticString = "{@P}={repr} is not supported here (random, nndsvd, nndsvda, nndsvdar)"
-comptime _T1955: StaticString = "init={repr} is not supported here (random, nndsvd, nndsvda, nndsvdar)"
-comptime _T1956: StaticString = "n_components must be greater than 0, got {int}"
-comptime _T1957: StaticString = "ValueError: The JL bound is defined for {@P} in ]0, 1["
-comptime _T1958: StaticString = "TypeError: johnson_lindenstrauss_min_dim requires native real scalars without Python hooks"
-comptime _T1959: StaticString = "ValueError: The JL bound is defined for eps in ]0, 1["
-comptime _T1960: StaticString = "{@P} must be 'parallel' or 'deflation'"
-comptime _T1961: StaticString = "algorithm must be 'parallel' or 'deflation'"
-comptime _T1962: StaticString = "{@P}=None is not supported"
-comptime _T1963: StaticString = "whiten={repr} is not supported"
-comptime _T1964: StaticString = "{@P} must be 'logcosh', 'exp' or 'cube' (a callable is not carried)"
-comptime _T1965: StaticString = "fun must be 'logcosh', 'exp' or 'cube' (a callable is not carried)"
-comptime _T1966: StaticString = "Expected 2D array, got 1D array instead (shape=({array_cols},)). Reshape your data either using array.reshape(-1, 1) if your data has a single feature or array.reshape(1, -1) if it contains a single sample."
-comptime _T1967: StaticString = "{@P} must be 'lapack' or 'randomized'"
-comptime _T1968: StaticString = "svd_method must be 'lapack' or 'randomized'"
-comptime _T1969: StaticString = "{@P} must be None, 'varimax' or 'quartimax'"
-comptime _T1970: StaticString = "rotation must be None, 'varimax' or 'quartimax'"
-comptime _T1971: StaticString = "TypeError: {estimator}: {@P} takes list or array or None, not an array"
-comptime _T1972: StaticString = "{@P} must be 'lars' or 'cd'"
-comptime _T1973: StaticString = "fit_algorithm must be 'lars' or 'cd'"
-comptime _T1974: StaticString = "{@P} must be one of ('lasso_lars', 'lasso_cd', 'lars', 'omp', 'threshold')"
-comptime _T1975: StaticString = "transform_algorithm must be one of ('lasso_lars', 'lasso_cd', 'lars', 'omp', 'threshold')"
-comptime _T1976: StaticString = "NotImplementedError: callback is not carried (a Python callback would be called back on every iteration); construct the estimator with callback=None: n_iter_ records the iterations run"
-comptime _T1977: StaticString = "mojolearn: code_init must be 2-D, got 1-D shape ({array_cols},). Reshape your data either using array.reshape(-1, 1) if your data has a single feature or array.reshape(1, -1) if it contains a single sample."
-comptime _T1978: StaticString = "mojolearn: dict_init must be 2-D, got 1-D shape ({array_cols},). Reshape your data either using array.reshape(-1, 1) if your data has a single feature or array.reshape(1, -1) if it contains a single sample."
-comptime _T1979: StaticString = "method must be 'lars' or 'cd'"
-comptime _T1980: StaticString = "mojolearn: V_init must be 2-D, got 1-D shape ({array_cols},). Reshape your data either using array.reshape(-1, 1) if your data has a single feature or array.reshape(1, -1) if it contains a single sample."
-comptime _T1981: StaticString = "mojolearn: U_init must be 2-D, got 1-D shape ({array_cols},). Reshape your data either using array.reshape(-1, 1) if your data has a single feature or array.reshape(1, -1) if it contains a single sample."
-comptime _T1982: StaticString = "ValueError: invalid literal for int() with base 10: {repr_repeated_n}"
-comptime _T1983: StaticString = "contamination must be in (0, 0.5]"
-comptime _T1984: StaticString = "{@P} must be 'batch' or 'online'"
-comptime _T1985: StaticString = "learning_method must be 'batch' or 'online'"
-comptime _T1986: StaticString = "ZeroDivisionError: float division by zero"
-comptime _T1987: StaticString = "Both n_neighbors and radius are provided. Use Isomap(radius={param_str:radius}, n_neighbors=None) if intended to use radius-based neighbors"
-comptime _T1988: StaticString = "Isomap: one of n_neighbors and radius must be set"
-comptime _T1989: StaticString = "Isomap: radius must be >= 0"
-comptime _T1990: StaticString = "{@P} must be 'auto', 'FW' or 'D'"
-comptime _T1991: StaticString = "path_method must be 'auto', 'FW' or 'D'"
-comptime _T1992: StaticString = "{@E}: {@P} must be 'auto', 'dense' or 'arpack', got {repr}"
-comptime _T1993: StaticString = "NotImplementedError: Isomap: eigen_solver='arpack' is not implemented; the exact solve runs for 'auto' and 'dense', and running it under ARPACK's name would be a silent substitution (x_decomp/NOT_IMPLEMENTED.tsv)"
-comptime _T1994: StaticString = "Isomap: eigen_solver must be 'auto', 'dense' or 'arpack', got {repr}"
-comptime _T1995: StaticString = "NotImplementedError: {@E}: {@P}={repr} is not carried (euclidean, minkowski p, manhattan, chebyshev, cosine)"
-comptime _T1996: StaticString = "NotImplementedError: Isomap: metric={repr} is not carried (euclidean, minkowski p, manhattan, chebyshev, cosine)"
-comptime _T1997: StaticString = "Isomap: minkowski p must be > 0"
-comptime _T1998: StaticString = "{@E}: unrecognized {@P} {repr}"
-comptime _T1999: StaticString = "LocallyLinearEmbedding: unrecognized method {repr}"
-comptime _T2000: StaticString = "NotImplementedError: LocallyLinearEmbedding: eigen_solver='arpack' is not implemented; the exact solve runs for 'auto' and 'dense', and running it under ARPACK's name would be a silent substitution (x_decomp/NOT_IMPLEMENTED.tsv)"
-comptime _T2001: StaticString = "LocallyLinearEmbedding: eigen_solver must be 'auto', 'dense' or 'arpack', got {repr}"
-comptime _T2002: StaticString = "NotImplementedError: MDS: metric={repr} is not carried (euclidean, minkowski p, manhattan, chebyshev, cosine)"
-comptime _T2003: StaticString = "{@P} must be 'random', 'classical_mds' or an array"
-comptime _T2004: StaticString = "init must be 'random', 'classical_mds' or an array"
-comptime _T2005: StaticString = "NotImplementedError: ClassicalMDS: metric={repr} is not carried (euclidean, minkowski p, manhattan, chebyshev, cosine)"
-comptime _T2006: StaticString = "AlternatingLeastSquares: cg_steps must be >= 1"
-comptime _T2007: StaticString = "mojolearn {estimator}: {@P} must be 'lbfgs' or 'newton-cholesky'"
-comptime _T2008: StaticString = "mojolearn {estimator}: solver must be 'lbfgs' or 'newton-cholesky'"
-comptime _T2009: StaticString = "mojolearn {estimator}: warm_start is not implemented"
-comptime _T2010: StaticString = "TypeError: '>=' not supported between instances of 'str' and 'int'"
-comptime _T2011: StaticString = "TypeError: '>=' not supported between instances of 'NoneType' and 'int'"
-comptime _T2012: StaticString = "mojolearn {estimator}: alpha must be >= 0"
-comptime _T2013: StaticString = "TypeError: _GLMBase.fit() missing 1 required positional argument: 'y'"
-comptime _T2014: StaticString = "mojolearn TweedieRegressor: power={str} is not implemented (power 0 or >= 1)"
-comptime _T2015: StaticString = "mojolearn TweedieRegressor: power={repr_float} is not implemented (power 0 or >= 1)"
-comptime _T2016: StaticString = "mojolearn {@E}: {@P} must be 'auto', 'identity' or 'log'"
-comptime _T2017: StaticString = "mojolearn TweedieRegressor: link must be 'auto', 'identity' or 'log'"
-comptime _T2018: StaticString = "mojolearn TweedieRegressor: the identity link is implemented for power=0 only"
-comptime _T2019: StaticString = "TypeError: '>=' not supported between instances of 'str' and 'float'"
-comptime _T2020: StaticString = "TypeError: '>=' not supported between instances of 'NoneType' and 'float'"
-comptime _T2021: StaticString = "mojolearn HuberRegressor: epsilon must be >= 1.0"
-comptime _T2022: StaticString = "mojolearn HuberRegressor: warm_start is not implemented"
-comptime _T2023: StaticString = "mojolearn {estimator}: compute_score is not implemented"
-comptime _T2024: StaticString = "NotImplementedError: mojolearn core C API: predict(X, return_std=True) is the method predict_std (the standard deviation, then the mean)"
-comptime _T2025: StaticString = "mojolearn {estimator}: jitter is not implemented"
-comptime _T2026: StaticString = "mojolearn LassoLars: alpha must be >= 0"
-comptime _T2027: StaticString = "mojolearn QuantileRegressor: quantile must be strictly between 0 and 1"
-comptime _T2028: StaticString = "mojolearn QuantileRegressor: alpha must be >= 0"
-comptime _T2029: StaticString = "mojolearn {estimator}: positive=True is not implemented"
-comptime _T2030: StaticString = "mojolearn {estimator}: {@P} must be 'auto' or 'cholesky'"
-comptime _T2031: StaticString = "mojolearn {estimator}: solver must be 'auto' or 'cholesky'"
-comptime _T2032: StaticString = "mojolearn RidgeClassifier: alpha must be >= 0"
-comptime _T2033: StaticString = "mojolearn RidgeCV: only scoring=None, alpha_per_target=False are implemented"
-comptime _T2034: StaticString = "TypeError: {estimator}: {@P} takes list or float or int, not an array"
-comptime _T2035: StaticString = "TypeError: {estimator}: {@P} takes list or float or int, not a dict"
-comptime _T2036: StaticString = "mojolearn RidgeCV: alphas must be positive"
-comptime _T2037: StaticString = "TypeError: native linear CV requires a native splitter or list of index pairs; Python callbacks cannot execute"
-comptime _T2038: StaticString = "mojolearn RidgeCV: cv must be in [2, n_samples]"
-comptime _T2039: StaticString = "cv!=None and store_cv_results=True are incompatible"
-comptime _T2040: StaticString = "mojolearn {estimator}: {@P}='random' is not implemented"
-comptime _T2041: StaticString = "mojolearn {estimator}: selection='random' is not implemented"
-comptime _T2042: StaticString = "mojolearn: cv must be None or an int in [2, n_samples]"
-comptime _T2043: StaticString = "Cannot have number of splits n_splits={str} greater than the number of samples: n_samples={n_samples}."
-comptime _T2044: StaticString = "TypeError: {estimator}: {@P} takes int or array or None, not a dict"
-comptime _T2045: StaticString = "mojolearn {estimator}: at least one alpha is required"
-comptime _T2046: StaticString = "mojolearn {estimator}: l1_ratio must be in (0, 1]"
-comptime _T2047: StaticString = "mojolearn {@E}: only {@P}='l2' (primal) is implemented"
-comptime _T2048: StaticString = "mojolearn LogisticRegressionCV: only penalty='l2' (primal) is implemented"
-comptime _T2049: StaticString = "mojolearn LogisticRegressionCV: scoring and refit=False are not implemented"
-comptime _T2050: StaticString = "mojolearn {@E}: {@P} must be lbfgs (newton-* run L-BFGS too)"
-comptime _T2051: StaticString = "mojolearn LogisticRegressionCV: solver must be lbfgs (newton-* run L-BFGS too)"
-comptime _T2052: StaticString = "mojolearn: cv must be None or an int in [2, the largest class size]"
-comptime _T2053: StaticString = "mojolearn {@E}: {@P} must be 'nan', 'clip' or 'raise'"
-comptime _T2054: StaticString = "mojolearn IsotonicRegression: out_of_bounds must be 'nan', 'clip' or 'raise'"
-comptime _T2055: StaticString = "{@E}: {@P} must be 'euclidean' or 'manhattan'"
-comptime _T2056: StaticString = "NearestCentroid: metric must be 'euclidean' or 'manhattan'"
-comptime _T2057: StaticString = "ValueError: mojolearn: priors must be 1-D, got {ndim}-D"
-comptime _T2058: StaticString = "NotImplementedError: {@E}: {@P}={repr} (p={param_repr:p}) is not implemented; euclidean (or minkowski with p=2) only"
-comptime _T2059: StaticString = "NotImplementedError: LocalOutlierFactor: metric={repr} (p={param_repr:p}) is not implemented; euclidean (or minkowski with p=2) only"
-comptime _T2060: StaticString = "NotImplementedError: LocalOutlierFactor: metric_params is not implemented"
-comptime _T2061: StaticString = "contamination must be 'auto' or in (0, 0.5]"
-comptime _T2062: StaticString = "n_neighbors must be >= 1"
-comptime _T2063: StaticString = "AttributeError: This 'LocalOutlierFactor' has no attribute 'fit_predict'"
-comptime _T2064: StaticString = "AttributeError: This 'LocalOutlierFactor' has no attribute 'predict'"
-comptime _T2065: StaticString = "AttributeError: This 'LocalOutlierFactor' has no attribute 'decision_function'"
-comptime _T2066: StaticString = "AttributeError: This 'LocalOutlierFactor' has no attribute 'score_samples'"
-comptime _T2067: StaticString = "NotImplementedError: {@E}: {@P}={repr} is not implemented"
-comptime _T2068: StaticString = "NotImplementedError: OneClassSVM: kernel={repr} is not implemented"
-comptime _T2069: StaticString = "nu must be in (0, 1]"
-comptime _T2070: StaticString = "NotImplementedError: KernelPCA: kernel={repr} is not implemented"
-comptime _T2071: StaticString = "NotImplementedError: KernelPCA: kernel_params is not implemented"
-comptime _T2072: StaticString = "ValueError: The 'alpha' parameter of KernelPCA must be a float in the range [0, inf). Got {repr} instead."
-comptime _T2073: StaticString = "TypeError: {@E} {@P} requires an exact int, native numpy.random.RandomState, or None; Python RNG callbacks are not supported"
-comptime _T2074: StaticString = "{repr} cannot be used to seed a numpy.random.RandomState instance"
-comptime _T2075: StaticString = "NotImplementedError: {estimator}: {@P}={repr} is not implemented ('rbf' or 'knn')"
-comptime _T2076: StaticString = "NotImplementedError: {estimator}: kernel={repr} is not implemented ('rbf' or 'knn')"
-comptime _T2077: StaticString = "TypeError: _LabelPropagationBase.fit() missing 1 required positional argument: 'y'"
-comptime _T2078: StaticString = "alpha must be in (0, 1)"
-comptime _T2079: StaticString = "NotImplementedError: {@E}: {@P} must be a number or NaN (float input)"
-comptime _T2080: StaticString = "NotImplementedError: {@E}: {@P} must be 'nan_euclidean'"
-comptime _T2081: StaticString = "NotImplementedError: KNNImputer: metric must be 'nan_euclidean'"
-comptime _T2082: StaticString = "NotImplementedError: {@E}: {@P} must be 'uniform' or 'distance'"
-comptime _T2083: StaticString = "NotImplementedError: KNNImputer: weights must be 'uniform' or 'distance'"
-comptime _T2084: StaticString = "mojolearn: inducing_points is empty, shape (0, {array_cols}): Found array with 0 sample(s) (shape=(0, {array_cols})) while a minimum of 1 is required."
-comptime _T2085: StaticString = "mojolearn: inducing_points must be 2-D, got 1-D shape ({array_cols},). Reshape your data either using array.reshape(-1, 1) if your data has a single feature or array.reshape(1, -1) if it contains a single sample."
-comptime _T2086: StaticString = "float-float"
+comptime _T1469: StaticString = "TypeError: logsumexp: {@P} must be one integer"
+comptime _T1470: StaticString = "TypeError: operand must be an integer"
+comptime _T1471: StaticString = "TypeError: tensor must be an integer"
+comptime _T1472: StaticString = "TypeError: weight must be an integer"
+comptime _T1473: StaticString = "TypeError: a conditional {@E} operation requires an {@P} {@E}"
+comptime _T1474: StaticString = "TypeError: {@P} handle must be an integer"
+comptime _T1475: StaticString = "TypeError: {@E}.fit({@P}=) takes a mojolearn.nn.GradScaler"
+comptime _T1476: StaticString = "TypeError: {@P} require a tuple or list of tensor handles"
+comptime _T1477: StaticString = "TypeError: {@E}.save_training takes a mojolearn.ops.BatchSource"
+comptime _T1478: StaticString = "TypeError: a conditional Program operation requires an {@P} Program"
+comptime _T1479: StaticString = "TypeError: Program.fit({@P}=) takes a mojolearn.ops.BatchSource"
+comptime _T1480: StaticString = "TypeError: Program.fit({@P}=) takes a mojolearn.nn.GradScaler"
+comptime _T1481: StaticString = "TypeError: Program.save_training takes a mojolearn.ops.BatchSource"
+comptime _T1482: StaticString = "TypeError: captured program {@P} requires an exact native string"
+comptime _T1483: StaticString = "TypeError: captured program fit settings require native numeric scalars"
+comptime _T1484: StaticString = "TypeError: {@P} must be a list of ints"
+comptime _T1485: StaticString = "TypeError: {@E} requires a mojolearn RandomForest or ExtraTrees {@P}"
+comptime _T1486: StaticString = "TypeError: ParallelForestPredictor requires a mojolearn RandomForest or ExtraTrees estimator"
+comptime _T1487: StaticString = "TypeError: {@P} requires a native tuple, list or range; Python iteration hooks are unsupported"
+comptime _T1488: StaticString = "TypeError: {estimator}: {@P} takes list or tuple, not an array"
+comptime _T1489: StaticString = "TypeError: {estimator}: {@P} takes list or tuple, not a dict"
+comptime _T1490: StaticString = "ValueError: devices must be distinct nonnegative integer indices"
+comptime _T1491: StaticString = "TypeError: parallel queries require an exact neighbors or KernelDensity {@P}"
+comptime _T1492: StaticString = "ValueError: {@P} must be a positive integer"
+comptime _T1493: StaticString = "ValueError: rows_per_shard must be a positive integer"
+comptime _T1494: StaticString = "TypeError: query {@P} must be an ordinary string"
+comptime _T1495: StaticString = "ValueError: unsupported parallel query method: {str}"
+comptime _T1496: StaticString = "TypeError: reference shards require a brute-force KNN {@P}"
+comptime _T1497: StaticString = "ValueError: reference_rows_per_shard must be a positive integer"
+comptime _T1498: StaticString = "ValueError: query_rows_per_shard must be a positive integer"
+comptime _T1499: StaticString = "ValueError: {@P} must be an integer in [1, reference rows]"
+comptime _T1500: StaticString = "ValueError: n_neighbors must be an integer in [1, reference rows]"
+comptime _T1501: StaticString = "TypeError: from_index requires a fitted mojolearn IVFIndex"
+comptime _T1502: StaticString = "{@E}: {@P} must be 'nipals' or 'svd'"
+comptime _T1503: StaticString = "PLSCanonical: algorithm must be 'nipals' or 'svd'"
+comptime _T1504: StaticString = "TypeError: _PLS.fit() missing 1 required positional argument: 'Y'"
+comptime _T1505: StaticString = "TypeError: {@E} {@P} requires native sequence metadata"
+comptime _T1506: StaticString = "RobustScaler quantile_range must contain two values"
+comptime _T1507: StaticString = "ValueError: could not convert string to float: {char_repr}"
+comptime _T1508: StaticString = "mojolearn: invalid quantile range {repr}"
+comptime _T1509: StaticString = "mojolearn: invalid quantile range"
+comptime _T1510: StaticString = "mojolearn: RobustScaler(unit_variance=True) needs 0 < q_min < q_max < 100 (norm.ppf of 0 or 1 is infinite)"
+comptime _T1511: StaticString = "mojolearn: invalid norm {repr}"
+comptime _T1512: StaticString = "mojolearn: {@E} {@P} must be 'C' or 'F'"
+comptime _T1513: StaticString = "mojolearn: PolynomialFeatures order must be 'C' or 'F'"
+comptime _T1514: StaticString = "mojolearn: invalid degree {repr}"
+comptime _T1515: StaticString = "mojolearn: invalid output_distribution {repr}"
+comptime _T1516: StaticString = "ValueError: The 'subsample' parameter of QuantileTransformer must be an int in the range [1, inf) or None. Got {repr} instead."
+comptime _T1517: StaticString = "mojolearn: invalid method {repr}"
+comptime _T1518: StaticString = "mojolearn: {@E} {@P} {repr} is not valid"
+comptime _T1519: StaticString = "TypeError: mojolearn: {@E} {@P} must be numeric"
+comptime _T1520: StaticString = "mojolearn: invalid encode {repr}"
+comptime _T1521: StaticString = "mojolearn: invalid quantile_method {repr}"
+comptime _T1522: StaticString = "mojolearn: invalid strategy {repr}"
+comptime _T1523: StaticString = "ValueError: The '{@P}' parameter of {@E} must be an int in the range [1, inf) or None. Got {repr} instead."
+comptime _T1524: StaticString = "ValueError: The 'subsample' parameter of KBinsDiscretizer must be an int in the range [1, inf) or None. Got {repr} instead."
+comptime _T1525: StaticString = "ValueError: The '{@P}' parameter of {@E} must be an int in the range [0, 4294967295], an instance of 'numpy.random.mtrand.RandomState' or None. Got {repr} instead."
+comptime _T1526: StaticString = "TypeError: {estimator}: {@P} takes int or array, not a dict"
+comptime _T1527: StaticString = "mojolearn: invalid extrapolation {repr}"
+comptime _T1528: StaticString = "mojolearn: invalid handle_missing {repr}"
+comptime _T1529: StaticString = "mojolearn: invalid order {repr}"
+comptime _T1530: StaticString = "NotImplementedError: mojolearn: SplineTransformer sparse_output is not implemented (there is no sparse Array)"
+comptime _T1531: StaticString = "mojolearn: SplineTransformer needs 0 <= degree <= 7"
+comptime _T1532: StaticString = "mojolearn: {@P} must be an int >= 1 or a float in (0, 1), got {repr}"
+comptime _T1533: StaticString = "mojolearn: min_frequency must be an int >= 1 or a float in (0, 1), got {repr}"
+comptime _T1534: StaticString = "mojolearn: {@P} must be an int >= 1, got {repr}"
+comptime _T1535: StaticString = "mojolearn: max_categories must be an int >= 1, got {repr}"
+comptime _T1536: StaticString = "mojolearn: invalid handle_unknown {repr}"
+comptime _T1537: StaticString = "TypeError: mojolearn: {@P} must be a number when handle_unknown='use_encoded_value'"
+comptime _T1538: StaticString = "TypeError: mojolearn: unknown_value must be a number when handle_unknown='use_encoded_value'"
+comptime _T1539: StaticString = "TypeError: mojolearn: {@P} must be a number (or NaN)"
+comptime _T1540: StaticString = "mojolearn: {@E} {@P}={repr} is not valid"
+comptime _T1541: StaticString = "mojolearn: OneHotEncoder handle_unknown={repr} is not valid"
+comptime _T1542: StaticString = "NotImplementedError: {@E} names only with {@P}='concat'"
+comptime _T1543: StaticString = "NotImplementedError: OneHotEncoder names only with feature_name_combiner='concat'"
+comptime _T1544: StaticString = "mojolearn: invalid target_type {repr}"
+comptime _T1545: StaticString = "mojolearn: invalid smooth {repr}"
+comptime _T1546: StaticString = "TypeError: mojolearn: {@E} {@P} must be an integer, a mojolearn splitter or a list of (train, test) index arrays; got float"
+comptime _T1547: StaticString = "TypeError: mojolearn: {@E} {@P} must be an integer, a mojolearn splitter or a list of (train, test) index arrays; got bool"
+comptime _T1548: StaticString = "TypeError: mojolearn: {@E} {@P} must be an integer, a mojolearn splitter or a list of (train, test) index arrays; got str"
+comptime _T1549: StaticString = "TypeError: {estimator}: {@P} takes int or estimator or None, not a tuple of numbers; got {repr}"
+comptime _T1550: StaticString = "mojolearn: TargetEncoder cv must be an integer >= 2, a splitter or an iterable"
+comptime _T1551: StaticString = "TypeError: {@P} must be a real number, got {repr}"
+comptime _T1552: StaticString = "ValueError: base must be above zero and not 1, or None, got {repr}"
+comptime _T1553: StaticString = "ValueError: cofactor must be a finite number above zero, got {repr}"
+comptime _T1554: StaticString = "ValueError: target_sum must be above zero or None, got {repr}"
+comptime _T1555: StaticString = "ValueError: max_fraction must be in (0, 1], got {repr}"
+comptime _T1556: StaticString = "ValueError: {@P} must be a 1-D boolean mask or a 1-D list of column indices"
+comptime _T1557: StaticString = "ValueError: max_value must be above zero or None, got {repr}"
+comptime _T1558: StaticString = "ValueError: {@P} must be a string, got {repr}"
+comptime _T1559: StaticString = "ValueError: flavor='seurat_v3_paper' is not supported; use 'seurat_v3' (the median rank sorted before the batch count)"
+comptime _T1560: StaticString = "ValueError: flavor must be 'seurat', 'cell_ranger' or 'seurat_v3', got '{str}'"
+comptime _T1561: StaticString = "TypeError: {@P} must be an integer, got {repr}"
+comptime _T1562: StaticString = "ValueError: n_top_genes must be a positive integer or None"
+comptime _T1563: StaticString = "ValueError: n_bins must be a positive integer"
+comptime _T1564: StaticString = "ValueError: span must be in (0, 1], got {repr}"
+comptime _T1565: StaticString = "NotImplementedError: mojolearn: LabelBinarizer(sparse_output=True) is not implemented"
+comptime _T1566: StaticString = "mojolearn: {@P} must be an integer below pos_label"
+comptime _T1567: StaticString = "mojolearn: neg_label must be an integer below pos_label"
+comptime _T1568: StaticString = "mojolearn: neg_label must be an integer below {@P}"
+comptime _T1569: StaticString = "NotImplementedError: mojolearn: MultiLabelBinarizer(sparse_output=True) is not implemented"
+comptime _T1570: StaticString = "ValueError: mojolearn Scrublet: sim_doublet_ratio must be > 0, got {repr}"
+comptime _T1571: StaticString = "ValueError: mojolearn Scrublet: expected_doublet_rate must be in (0, 1), got {repr}"
+comptime _T1572: StaticString = "ValueError: mojolearn Scrublet: stdev_doublet_rate must be a positive finite number, got {repr}"
+comptime _T1573: StaticString = "ValueError: mojolearn Scrublet: random_state must be a non-negative int, got {repr}"
+comptime _T1574: StaticString = "ValueError: mojolearn Scrublet: threshold must be None or a finite number, got {repr}"
+comptime _T1575: StaticString = "TypeError: mojolearn {@E}: {@P} must be None or a 1-D boolean mask"
+comptime _T1576: StaticString = "ValueError: RandomStream: seed must be in [0, 2**64)"
+comptime _T1577: StaticString = "ValueError: RandomStream: stream must be in [0, 2**64)"
+comptime _T1578: StaticString = "ValueError: RandomStream: stream must be in [0, 2**32)"
+comptime _T1579: StaticString = "TypeError: {estimator}: {@P} takes int or tuple or None, not a dict"
+comptime _T1580: StaticString = "ValueError: RandomStream.uniform: negative dimensions are not allowed"
+comptime _T1581: StaticString = "ValueError: RandomStream.normal: negative dimensions are not allowed"
+comptime _T1582: StaticString = "ValueError: RandomStream.exponential: negative dimensions are not allowed"
+comptime _T1583: StaticString = "ValueError: RandomStream.gamma: negative dimensions are not allowed"
+comptime _T1584: StaticString = "ValueError: RandomStream.integers: negative dimensions are not allowed"
+comptime _T1585: StaticString = "TypeError: {@E}.integers: {@P} must be int64; draw int64 and convert with astype"
+comptime _T1586: StaticString = "TypeError: RandomStream.integers: dtype must be int64; draw int64 and convert with astype"
+comptime _T1587: StaticString = "TypeError: {@E}.permutation: {@P} must be an integer n here; to shuffle an array a, index it: a[stream.permutation(len(a))]"
+comptime _T1588: StaticString = "TypeError: {@E}.load_state_dict: {@P} must be a dict with 'seed', 'stream' and 'counter' (as state_dict returns it)"
+comptime _T1589: StaticString = "ValueError: Sobol: seed must be in [0, 2**64)"
+comptime _T1590: StaticString = "ValueError: Sobol: bits must be 32 (or None); the points are 32-bit words, returned as float32"
+comptime _T1591: StaticString = "ValueError: Sobol: optimization must be None; 'random-cd' and 'lloyd' are not offered"
+comptime _T1592: StaticString = "ValueError: Halton: seed must be in [0, 2**64)"
+comptime _T1593: StaticString = "ValueError: Halton: optimization must be None; 'random-cd' and 'lloyd' are not offered"
+comptime _T1594: StaticString = "{@P}, with_mean and with_std must be bools"
+comptime _T1595: StaticString = "copy, {@P} and with_std must be bools"
+comptime _T1596: StaticString = "copy, with_mean and {@P} must be bools"
+comptime _T1597: StaticString = "{@P} must be a bool"
+comptime _T1598: StaticString = "{@P} must be a reusable tuple, list or 1D array"
+comptime _T1599: StaticString = "feature_range must contain two numeric endpoints"
+comptime _T1600: StaticString = "feature_range endpoints must be finite Float32 values"
+comptime _T1601: StaticString = "feature_range must have lower < upper after Float32 conversion"
+comptime _T1602: StaticString = "TypeError: Python metric callbacks are not accepted; use a connected native mojolearn metric"
+comptime _T1603: StaticString = "TypeError: {estimator}: {@P} takes str or tuple, not an array"
+comptime _T1604: StaticString = "TypeError: {estimator}: {@P} takes str or tuple, not a dict"
+comptime _T1605: StaticString = "TypeError: {estimator}: {@P} takes int or str or None, not a tuple of numbers; got {repr}"
+comptime _T1606: StaticString = "TypeError: {estimator}: {@P} takes int or str or None, not an array"
+comptime _T1607: StaticString = "TypeError: {estimator}: {@P} takes str or array, not a tuple of numbers; got {repr}"
+comptime _T1608: StaticString = "TypeError: mojolearn: {@E} {@P} must be f_classif, chi2, f_regression, r_regression, mutual_info_classif or mutual_info_regression; a user callable is not supported"
+comptime _T1609: StaticString = "TypeError: mojolearn: SelectKBest score_func must be f_classif, chi2, f_regression, r_regression, mutual_info_classif or mutual_info_regression; a user callable is not supported"
+comptime _T1610: StaticString = "ValueError: {@E}: {@P} must be a number"
+comptime _T1611: StaticString = "ValueError: CategoricalHMM: n_components must be at least 1"
+comptime _T1612: StaticString = "ValueError: CategoricalHMM: n_components must be an integer"
+comptime _T1613: StaticString = "ValueError: CategoricalHMM: n_iter must be non-negative"
+comptime _T1614: StaticString = "ValueError: CategoricalHMM: n_iter must be an integer"
+comptime _T1615: StaticString = "ValueError: CategoricalHMM: verbose must be False; read monitor_ after the fit"
+comptime _T1616: StaticString = "ValueError: {@E}: {@P} must be 'log' or 'scaling'"
+comptime _T1617: StaticString = "ValueError: CategoricalHMM: implementation must be 'log' or 'scaling'"
+comptime _T1618: StaticString = "ValueError: {@E}: {@P} must be a string of parameter letters"
+comptime _T1619: StaticString = "ValueError: CategoricalHMM: random_state must be non-negative"
+comptime _T1620: StaticString = "ValueError: CategoricalHMM: random_state must be an integer"
+comptime _T1621: StaticString = "ValueError: CategoricalHMM: n_features must be an integer"
+comptime _T1622: StaticString = "ValueError: {@E}: {@P} must be positive integers"
+comptime _T1623: StaticString = "ValueError: {@E}: {@P} must be 'viterbi' or 'map'"
+comptime _T1624: StaticString = "ValueError: CategoricalHMM: algorithm must be 'viterbi' or 'map'"
+comptime _T1625: StaticString = "AttributeError: mojolearn core C API: monitor_ is a ConvergenceMonitor object; read monitor_history_, monitor_iter_ and monitor_converged_ (its history, iter and converged; its tol, n_iter and verbose are the estimator's parameters)"
+comptime _T1626: StaticString = "ValueError: GaussianHMM: n_components must be at least 1"
+comptime _T1627: StaticString = "ValueError: GaussianHMM: n_components must be an integer"
+comptime _T1628: StaticString = "ValueError: GaussianHMM: n_iter must be non-negative"
+comptime _T1629: StaticString = "ValueError: GaussianHMM: n_iter must be an integer"
+comptime _T1630: StaticString = "ValueError: GaussianHMM: verbose must be False; read monitor_ after the fit"
+comptime _T1631: StaticString = "ValueError: GaussianHMM: implementation must be 'log' or 'scaling'"
+comptime _T1632: StaticString = "ValueError: GaussianHMM: random_state must be non-negative"
+comptime _T1633: StaticString = "ValueError: GaussianHMM: random_state must be an integer"
+comptime _T1634: StaticString = "ValueError: {@E}: {@P} must be 'spherical', 'diag', 'full' or 'tied'"
+comptime _T1635: StaticString = "ValueError: GaussianHMM: covariance_type='full' is not available; use 'diag' or 'spherical'"
+comptime _T1636: StaticString = "ValueError: GaussianHMM: covariance_type='tied' is not available; use 'diag' or 'spherical'"
+comptime _T1637: StaticString = "ValueError: GaussianHMM: covariance_type must be 'spherical', 'diag', 'full' or 'tied'"
+comptime _T1638: StaticString = "ValueError: GaussianHMM: algorithm must be 'viterbi' or 'map'"
+comptime _T1639: StaticString = "ValueError: ParticleFilter: N must be between 1 and 16777215"
+comptime _T1640: StaticString = "ValueError: ParticleFilter: N must be an integer"
+comptime _T1641: StaticString = "ValueError: {@E}: {@P} must be 'systematic' or 'stratified' (the schemes whose particle choice is pinned on every device)"
+comptime _T1642: StaticString = "ValueError: ParticleFilter: resampling must be 'systematic' or 'stratified' (the schemes whose particle choice is pinned on every device)"
+comptime _T1643: StaticString = "ValueError: ParticleFilter: ESSrmin must be non-negative"
+comptime _T1644: StaticString = "ValueError: ParticleFilter: store_history=True is not available; read X_ and lw_ (the final particles) and the per-step summaries"
+comptime _T1645: StaticString = "ValueError: ParticleFilter: verbose=True is not available; read the per-step summaries after the run"
+comptime _T1646: StaticString = "ValueError: ParticleFilter: qmc=True is not available; the draws are a counter-based pseudo-random stream"
+comptime _T1647: StaticString = "ValueError: ParticleFilter: collect must be None; the weighted means and variances are always kept (means_, vars_)"
+comptime _T1648: StaticString = "TypeError: {@E}: {@P} must be one of mojolearn.seqmc.LinearGauss, MVLinearGauss, StochVol, BearingsOnly or UserStateSpace; a Python {@P} class is never called"
+comptime _T1649: StaticString = "TypeError: mojolearn core C API: {@E}: {@P} takes an array"
+comptime _T1650: StaticString = "TypeError: mojolearn core C API: {@E}: {@P} takes an array or None"
+comptime _T1651: StaticString = "ValueError: {@E}: {@P} must have shape (4,)"
+comptime _T1652: StaticString = "ValueError: BearingsOnly: x0 must have shape (4,)"
+comptime _T1653: StaticString = "ValueError: {@E}: {@P} must be a number or four numbers"
+comptime _T1654: StaticString = "ValueError: {@E}: {@P} must be two numbers (x, y)"
+comptime _T1655: StaticString = "ValueError: BearingsOnly: sensor must be two numbers (x, y)"
+comptime _T1656: StaticString = "ValueError: {@P} must be 'final' or 'sequence', got {repr}"
+comptime _T1657: StaticString = "ValueError: output must be 'final' or 'sequence', got {repr}"
+comptime _T1658: StaticString = "ValueError: dropout must be in [0, 1), got {repr_float}"
+comptime _T1659: StaticString = "ValueError: clip_grad_norm must be a positive number or None"
+comptime _T1660: StaticString = "ValueError: validation_fraction must be in (0, 1)"
+comptime _T1661: StaticString = "ValueError: n_iter_no_change must be >= 1 and tol >= 0"
+comptime _T1662: StaticString = "member ABI: a recurrent member's cell, size, epoch or chunk word is out of range"
+comptime _T1663: StaticString = "ValueError: class_weight is for classifiers"
+comptime _T1664: StaticString = "{@P} must be one of ['adagrad', 'adam', 'adamax', 'adamw', 'lion', 'nadam', 'rmsprop', 'sgd'], got {repr}"
+comptime _T1665: StaticString = "optimizer must be one of ['adagrad', 'adam', 'adamax', 'adamw', 'lion', 'nadam', 'rmsprop', 'sgd'], got {repr}"
+comptime _T1666: StaticString = "rnn_predict: N, T and chunk must be >= 1 and N < 2^24"
+comptime _T1667: StaticString = "ValueError: {@P} must be a positive integer or None"
+comptime _T1668: StaticString = "ValueError: steps must be a positive integer or None"
+comptime _T1669: StaticString = "TypeError: mojolearn core C API: {@P} takes an array or None"
+comptime _T1670: StaticString = "ValueError: {@P} must be None, 'balanced' or a dict"
+comptime _T1671: StaticString = "ValueError: class_weight must be None, 'balanced' or a dict"
+comptime _T1672: StaticString = "{@P} must be 'tanh' or 'relu' (nn.RNN)"
+comptime _T1673: StaticString = "nonlinearity must be 'tanh' or 'relu' (nn.RNN)"
+comptime _T1674: StaticString = "mojolearn {estimator}: early_stopping is not implemented (x_linear/NOT_IMPLEMENTED.tsv)"
+comptime _T1675: StaticString = "TypeError: {estimator}: {@P} takes bool or int, not a tuple of numbers; got {repr}"
+comptime _T1676: StaticString = "TypeError: {estimator}: {@P} takes bool or int, not an array"
+comptime _T1677: StaticString = "TypeError: {estimator}: {@P} takes bool or int, not a dict"
+comptime _T1678: StaticString = "mojolearn {estimator}: average is not implemented (x_linear/NOT_IMPLEMENTED.tsv)"
+comptime _T1679: StaticString = "mojolearn {estimator}: warm_start is not implemented (x_linear/NOT_IMPLEMENTED.tsv)"
+comptime _T1680: StaticString = "mojolearn {@E}: {@P} must be one of ['hinge', 'log_loss', 'modified_huber', 'perceptron', 'squared_hinge']"
+comptime _T1681: StaticString = "mojolearn SGDClassifier: loss must be one of ['hinge', 'log_loss', 'modified_huber', 'perceptron', 'squared_hinge']"
+comptime _T1682: StaticString = "mojolearn {estimator}: {@P} must be 'l2', 'l1', 'elasticnet' or None"
+comptime _T1683: StaticString = "mojolearn {estimator}: penalty must be 'l2', 'l1', 'elasticnet' or None"
+comptime _T1684: StaticString = "mojolearn {estimator}: unknown {@P} {repr}"
+comptime _T1685: StaticString = "mojolearn {estimator}: unknown learning_rate {repr}"
+comptime _T1686: StaticString = "mojolearn {estimator}: eta0 must be > 0"
+comptime _T1687: StaticString = "mojolearn {estimator}: alpha must be > 0 for learning_rate='optimal'"
+comptime _T1688: StaticString = "mojolearn: {@P} must be None or a non-negative int"
+comptime _T1689: StaticString = "mojolearn: random_state must be None or a non-negative int"
+comptime _T1690: StaticString = "mojolearn: {@P} must be None, 'balanced' or a dict"
+comptime _T1691: StaticString = "mojolearn: class_weight must be None, 'balanced' or a dict"
+comptime _T1692: StaticString = "mojolearn {estimator}: {@P} must be 'auto', 0 or a positive int"
+comptime _T1693: StaticString = "mojolearn {estimator}: batch_size must be 'auto', 0 or a positive int"
+comptime _T1694: StaticString = "AttributeError: This 'SGDClassifier' has no attribute 'predict_proba'"
+comptime _T1695: StaticString = "mojolearn {@E}: {@P} must be one of ['epsilon_insensitive', 'huber', 'squared_epsilon_insensitive', 'squared_error']"
+comptime _T1696: StaticString = "mojolearn SGDRegressor: loss must be one of ['epsilon_insensitive', 'huber', 'squared_epsilon_insensitive', 'squared_error']"
+comptime _T1697: StaticString = "mojolearn {@E}: {@P} must be 'hinge' or 'squared_hinge'"
+comptime _T1698: StaticString = "mojolearn PassiveAggressiveClassifier: loss must be 'hinge' or 'squared_hinge'"
+comptime _T1699: StaticString = "mojolearn PassiveAggressiveClassifier: C must be > 0"
+comptime _T1700: StaticString = "mojolearn {@E}: {@P} must be 'epsilon_insensitive' or 'squared_epsilon_insensitive'"
+comptime _T1701: StaticString = "mojolearn PassiveAggressiveRegressor: loss must be 'epsilon_insensitive' or 'squared_epsilon_insensitive'"
+comptime _T1702: StaticString = "mojolearn PassiveAggressiveRegressor: C must be > 0"
+comptime _T1703: StaticString = "TypeError: '<' not supported between instances of 'int' and 'str'"
+comptime _T1704: StaticString = "TypeError: '<' not supported between instances of 'int' and 'NoneType'"
+comptime _T1705: StaticString = "mojolearn SGDOneClassSVM: nu must be in (0, 1]"
+comptime _T1706: StaticString = "mojolearn SGDOneClassSVM: learning_rate must be constant, optimal, invscaling or adaptive"
+comptime _T1707: StaticString = "TypeError: mojolearn.signal.{@E}: {@P} must be a string, got {repr}"
+comptime _T1708: StaticString = "TypeError: mojolearn.signal.Pelt: custom_cost and params are not available (a Python cost is never called during the computation); use model='l2'"
+comptime _T1709: StaticString = "TypeError: mojolearn.signal.{@E}: {@P} must be an integer, got {repr}"
+comptime _T1710: StaticString = "TypeError: mojolearn.signal.{@E}: {@P} must be an integer, not bool"
+comptime _T1711: StaticString = "ValueError: mojolearn.signal.Pelt: min_size and jump must be positive integers"
+comptime _T1712: StaticString = "TypeError: mojolearn.signal.{@E}: {@P} must be a real number, got {repr}"
+comptime _T1713: StaticString = "ValueError: mojolearn.signal.Pelt.predict: pen must be a non-negative number"
+comptime _T1714: StaticString = "TypeError: mojolearn.signal.{@E}: {@P} must be a {@P} name (str), got {repr}"
+comptime _T1715: StaticString = "ValueError: axis {repr} is out of bounds for array of dimension 2"
+comptime _T1716: StaticString = "ValueError: maxlevel must be a non-negative integer"
+comptime _T1717: StaticString = "TypeError: mojolearn.signal.{@E}.get_level: {@P} must be an integer, got {repr}"
+comptime _T1718: StaticString = "TypeError: mojolearn.signal.{@E}.get_level: {@P} must be an integer, not bool"
+comptime _T1719: StaticString = "ValueError: Invalid {@P}: {str}"
+comptime _T1720: StaticString = "ValueError: Invalid order: {str}"
+comptime _T1721: StaticString = "TypeError: {@E}.__setitem__: {@P} must be an array of the node's shape"
+comptime _T1722: StaticString = "mojolearn {@E}: {@P}={repr} is refused; it must be one of ['nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors']. A callable or another kernel name builds the {@P} outside every identity column."
+comptime _T1723: StaticString = "mojolearn SpectralClustering: affinity={repr} is refused; it must be one of ['nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors']. A callable or another kernel name builds the affinity outside every identity column."
+comptime _T1724: StaticString = "mojolearn {@E}: {@P}={repr} must be one of ['kmeans', 'discretize', 'cluster_qr']"
+comptime _T1725: StaticString = "mojolearn SpectralClustering: assign_labels={repr} must be one of ['kmeans', 'discretize', 'cluster_qr']"
+comptime _T1726: StaticString = "NotImplementedError: mojolearn SpectralClustering: prediction_data with assign_labels={param_repr:assign_labels} is refused; the Nystrom predict (DEVIATION 2860) assigns by the k-means centroids"
+comptime _T1727: StaticString = "NotImplementedError: mojolearn SpectralClustering: eigen_solver={repr} is refused; there is one solver here, RAFT's thick-restart Lanczos, and it is the one the identity profile pins"
+comptime _T1728: StaticString = "NotImplementedError: mojolearn SpectralClustering: gamma is refused; it parameterizes the RBF affinity, and affinity is not 'rbf'"
+comptime _T1729: StaticString = "NotImplementedError: mojolearn SpectralClustering: prediction_data with affinity={param_repr:affinity} is refused; the Nystrom predict (DEVIATION 2860) carries the 'nearest_neighbors' and 'precomputed' affinities only"
+comptime _T1730: StaticString = "NotImplementedError: mojolearn SpectralClustering: degree is refused; it parameterizes an RBF or polynomial affinity, and affinity is restricted to 'nearest_neighbors' and 'precomputed'"
+comptime _T1731: StaticString = "NotImplementedError: mojolearn SpectralClustering: coef0 is refused; it parameterizes an RBF or polynomial affinity, and affinity is restricted to 'nearest_neighbors' and 'precomputed'"
+comptime _T1732: StaticString = "NotImplementedError: mojolearn SpectralClustering: kernel_params is refused; it parameterizes an RBF or polynomial affinity, and affinity is restricted to 'nearest_neighbors' and 'precomputed'"
+comptime _T1733: StaticString = "NotImplementedError: mojolearn SpectralClustering: n_jobs is refused; the work is on the GPU and there is no host thread pool to size"
+comptime _T1734: StaticString = "NotImplementedError: mojolearn SpectralClustering: verbose is refused; nothing in this path prints. Set MOJOLEARN_IDENTITY_TRACE=<path> for the identity card instead"
+comptime _T1735: StaticString = "NotImplementedError: mojolearn {@E}: {@P}={repr} is refused (DEVIATION 890). cuML 26.08's Python maps 'auto' to 0.0, which is passed straight through as the eigensolver tolerance and disables the convergence test (the loop condition is res > tol), so the solve runs to max_iterations = 10 * n_samples and an exactly converged problem hits the restart-breakdown refusal. Pass a positive float; 1e-05 is cuVS's own struct default and is this class's default."
+comptime _T1736: StaticString = "mojolearn SpectralClustering: eigen_tol must be positive, got {repr_float} (DEVIATION 890; see the 'auto' note)"
+comptime _T1737: StaticString = "mojolearn SpectralClustering: random_state must satisfy 0 <= random_state < 2**32, got {repr} (cuML's check_random_seed refuses the same range)"
+comptime _T1738: StaticString = "mojolearn SpectralClustering: n_clusters must be at least 1"
+comptime _T1739: StaticString = "mojolearn SpectralClustering: n_init must be at least 1"
+comptime _T1740: StaticString = "mojolearn SpectralClustering: n_neighbors must be at least 1"
+comptime _T1741: StaticString = "mojolearn SpectralClustering: n_components must be at least 1, or None to follow n_clusters"
+comptime _T1742: StaticString = "AttributeError: This 'SpectralClustering' has no attribute 'predict'"
+comptime _T1743: StaticString = "mojolearn {@E}: {@P}={repr} is refused; it must be one of ['nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors']. A callable {@P} is Python code that no identity column can run."
+comptime _T1744: StaticString = "mojolearn SpectralEmbedding: affinity={repr} is refused; it must be one of ['nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors']. A callable affinity is Python code that no identity column can run."
+comptime _T1745: StaticString = "mojolearn SpectralEmbedding: gamma must be positive"
+comptime _T1746: StaticString = "NotImplementedError: mojolearn SpectralEmbedding: gamma is refused; it parameterizes an RBF affinity, and affinity is not 'rbf'"
+comptime _T1747: StaticString = "NotImplementedError: mojolearn SpectralEmbedding: eigen_solver={repr} is refused; there is one solver here, RAFT's thick-restart Lanczos. scikit-learn's 'arpack', 'lobpcg' and 'amg' are other algorithms, and running the Lanczos under their names would be a silent substitution (spectral/NOT_IMPLEMENTED.tsv)"
+comptime _T1748: StaticString = "mojolearn SpectralEmbedding: eigen_tol={repr} must be 'auto' or a positive float"
+comptime _T1749: StaticString = "mojolearn SpectralEmbedding: eigen_tol must be a positive finite float or 'auto', got {repr} (0 disables the Lanczos convergence test, DEVIATION 890)"
+comptime _T1750: StaticString = "mojolearn SpectralEmbedding: n_components must be at least 1"
+comptime _T1751: StaticString = "mojolearn SpectralEmbedding: n_neighbors must be at least 1, or None for max(n_samples // 10, 1)"
+comptime _T1752: StaticString = "mojolearn SpectralEmbedding: random_state must satisfy 0 <= random_state < 2**32, got {repr}"
+comptime _T1753: StaticString = "TypeError: {@E}: {@P} must be an int, got {repr}"
+comptime _T1754: StaticString = "ValueError: DiffusionMap: n_comps must be at least 1, got {repr}"
+comptime _T1755: StaticString = "ValueError: DiffusionMap: random_state must be in [0, 2**32), got {repr_int}"
+comptime _T1756: StaticString = "TypeError: diffusion_pseudotime: {@P} must be an integer, got {repr}"
+comptime _T1757: StaticString = "TypeError: diffusion_pseudotime: {@P} must be an integer, got a bool"
+comptime _T1758: StaticString = "ValueError: diffusion_pseudotime: n_branchings must be 0, got {repr}"
+comptime _T1759: StaticString = "NotImplementedError: diffusion_pseudotime: n_branchings={repr} (branch detection, Scanpy's tl.dpt n_branchings > 0) is not implemented; pass 0"
+comptime _T1760: StaticString = "The number of folds must be of Integral type."
+comptime _T1761: StaticString = "k-fold cross-validation requires at least one train/test split by setting n_splits=2 or more, got n_splits={repr}."
+comptime _T1762: StaticString = "TypeError: {@P} must be True or False"
+comptime _T1763: StaticString = "Setting a random_state has no effect since shuffle is False. You should leave random_state to its default (None), or set shuffle=True."
+comptime _T1764: StaticString = "TypeError: mojolearn core C API: {@P} is a list or array of group labels, got {repr}"
+comptime _T1765: StaticString = "TypeError: {estimator}: {@P} takes array or list or str or None, not a dict"
+comptime _T1766: StaticString = "TypeError: mojolearn core C API: {@E} {@P} is a list or array of ints, got {repr}"
+comptime _T1767: StaticString = "mojolearn: y must be a sequence of labels"
+comptime _T1768: StaticString = "TypeError: explicit folds require a list/tuple of index pairs, without Python iterator hooks"
+comptime _T1769: StaticString = "Number of repetitions must be greater than 0."
+comptime _T1770: StaticString = "TypeError: {@E} index must be an integer"
+comptime _T1771: StaticString = "TypeError: {@E} index requires native numeric scalar or single-element buffer storage"
+comptime _T1772: StaticString = "TypeError: mojolearn core C API: {@E}: {@P} takes an array or None (a 1 x 1 array for a scalar)"
+comptime _T1773: StaticString = "TypeError: {@E}.{method}: {@P} must be an int or None"
+comptime _T1774: StaticString = "ValueError: KalmanFilter.{method}: n_dim_state must be positive"
+comptime _T1775: StaticString = "ValueError: KalmanFilter.{method}: n_dim_obs must be positive"
+comptime _T1776: StaticString = "TypeError: mojolearn core C API: {@E}.filter_information: {@P} takes an array or None"
+comptime _T1777: StaticString = "TypeError: {@E}.{method}: {@P} must be a string"
+comptime _T1778: StaticString = "ValueError: ExtendedKalmanFilter.{method}: transition_model must be 'constant_velocity' or 'constant_turn', got {repr}"
+comptime _T1779: StaticString = "ValueError: ExtendedKalmanFilter.{method}: observation_model must be 'position' or 'range_bearing', got {repr}"
+comptime _T1780: StaticString = "TypeError: {@E}.{method}: {@P} must be a real number"
+comptime _T1781: StaticString = "ValueError: ExtendedKalmanFilter.{method}: dt must be positive"
+comptime _T1782: StaticString = "ValueError: ExtendedKalmanFilter.{method}: dt must be finite"
+comptime _T1783: StaticString = "ValueError: {@E}.{method}: {@P} must be (x, y)"
+comptime _T1784: StaticString = "ValueError: ExtendedKalmanFilter.{method}: sensor_position must be (x, y)"
+comptime _T1785: StaticString = "TypeError: {@E}.{method}: {@P} must be True or False"
+comptime _T1786: StaticString = "TypeError: UnscentedKalmanFilter.{method}: transition_functions and observation_functions (Python callables) are not supported: name a built-in model with transition_model= ('constant_velocity', 'constant_turn') and observation_model= ('position', 'range_bearing')"
+comptime _T1787: StaticString = "ValueError: UnscentedKalmanFilter.{method}: transition_model must be 'constant_velocity' or 'constant_turn', got {repr}"
+comptime _T1788: StaticString = "ValueError: UnscentedKalmanFilter.{method}: observation_model must be 'position' or 'range_bearing', got {repr}"
+comptime _T1789: StaticString = "ValueError: UnscentedKalmanFilter.{method}: dt must be positive"
+comptime _T1790: StaticString = "ValueError: UnscentedKalmanFilter.{method}: dt must be finite"
+comptime _T1791: StaticString = "ValueError: UnscentedKalmanFilter.{method}: sensor_position must be (x, y)"
+comptime _T1792: StaticString = "ValueError: UnscentedKalmanFilter.{method}: alpha must be positive"
+comptime _T1793: StaticString = "ValueError: UnscentedKalmanFilter.{method}: alpha must be finite"
+comptime _T1794: StaticString = "ValueError: UnscentedKalmanFilter.{method}: beta must be finite"
+comptime _T1795: StaticString = "ValueError: UnscentedKalmanFilter.{method}: kappa must be finite"
+comptime _T1796: StaticString = "ValueError: UnobservedComponents.fit: invalid level specification {repr}"
+comptime _T1797: StaticString = "TypeError: mojolearn core C API: {@E}.fit: {@P} takes an array or None"
+comptime _T1798: StaticString = "TypeError: {@E}.fit: {@P} must be a string"
+comptime _T1799: StaticString = "NotImplementedError: UnobservedComponents.fit: method={repr} is not available; the variances are fitted by Nelder-Mead, method='nm'"
+comptime _T1800: StaticString = "TypeError: {@E}.fit: {@P} must be an int or None"
+comptime _T1801: StaticString = "ValueError: {@E}.fit: {@P} must be a positive int"
+comptime _T1802: StaticString = "ValueError: UnobservedComponents.fit: maxiter must be positive"
+comptime _T1803: StaticString = "TypeError: {@E}.fit: {@P} must be True or False"
+comptime _T1804: StaticString = "TypeError: UnobservedComponents.fit: callback (a Python callable) is not supported; leave it None"
+comptime _T1805: StaticString = "AttributeError: mojolearn core C API: UnobservedComponentsResults.model is the fitted state itself (the C handle the caller holds); there is no second object to return"
+comptime _T1806: StaticString = "TypeError: mojolearn core C API: {@E} {@P} is a str or None, got {repr}"
+comptime _T1807: StaticString = "ValueError: {@E}: {@P} must be 'log-log', 'log' or 'plain'"
+comptime _T1808: StaticString = "ValueError: KaplanMeierFitter: ci_transform must be 'log-log', 'log' or 'plain'"
+comptime _T1809: StaticString = "TypeError: mojolearn core C API: {@E} {@P} is a list of 0 / 1 flags, got {repr}"
+comptime _T1810: StaticString = "TypeError: mojolearn core C API: {@E} {@P} is a list of times, got {repr}"
+comptime _T1811: StaticString = "TypeError: float() argument must be a string or a real number, not 'list'"
+comptime _T1812: StaticString = "TypeError: mojolearn core C API: {@E} {@P} is a tuple of str or None, got {repr}"
+comptime _T1813: StaticString = "TypeError: mojolearn core C API: {@E} {@P} is a list of positive numbers, got {repr}"
+comptime _T1814: StaticString = "TypeError: KaplanMeierFitter.fit() missing 1 required positional argument: 'durations'"
+comptime _T1815: StaticString = "TypeError: KaplanMeierFitter.fit_right_censoring() missing 1 required positional argument: 'durations'"
+comptime _T1816: StaticString = "ValueError: CoxPHFitter: alpha parameter must be between 0 and 1."
+comptime _T1817: StaticString = "ValueError: {@E}: {@P} must be 'efron' or 'breslow'"
+comptime _T1818: StaticString = "ValueError: CoxPHFitter: ties must be 'efron' or 'breslow'"
+comptime _T1819: StaticString = "ValueError: {@E}: {@P} must be 'breslow' (the spline and piecewise baselines are not available)"
+comptime _T1820: StaticString = "ValueError: CoxPHFitter: baseline_estimation_method must be 'breslow' (the spline and piecewise baselines are not available)"
+comptime _T1821: StaticString = "ValueError: CoxPHFitter: n_baseline_knots, knots and breakpoints belong to the spline and piecewise baselines, which are not available; leave them None"
+comptime _T1822: StaticString = "TypeError: mojolearn core C API: {@E} {@P} is a list of numeric labels or None, got {repr}"
+comptime _T1823: StaticString = "ValueError: CoxPHFitter: l1_ratio must be in [0, 1]"
+comptime _T1824: StaticString = "TypeError: mojolearn core C API: {@E} {@P} is a number or an array of numbers, got {repr}"
+comptime _T1825: StaticString = "TypeError: mojolearn core C API: {@E} {@P} is a list of numbers, got {repr}"
+comptime _T1826: StaticString = "TypeError: {@E}: {@P} must be a dict"
+comptime _T1827: StaticString = "ValueError: CoxPHFitter: show_progress=True is not available (the native fit prints nothing); read iterations_ and converged_ after the fit"
+comptime _T1828: StaticString = "TypeError: {@E}: {@P} must be None, True or False"
+comptime _T1829: StaticString = "TypeError: CoxPHFitter.fit() missing 1 required positional argument: 'durations'"
+comptime _T1830: StaticString = "TypeError: mojolearn core C API: {@E} {@P} is a time or a list of {@P}, got {repr}"
+comptime _T1831: StaticString = "TypeError: mojolearn core C API: {@E} {@P} is a list of whole numbers, got {repr}"
+comptime _T1832: StaticString = "TypeError: AalenJohansenFitter.fit() missing 1 required positional argument: 'durations'"
+comptime _T1833: StaticString = "ValueError: FineGrayFitter: ties must be 'efron' or 'breslow'"
+comptime _T1834: StaticString = "TypeError: FineGrayFitter.fit() missing 1 required positional argument: 'durations'"
+comptime _T1835: StaticString = "ValueError: CauseSpecificCoxFitter: ties must be 'efron' or 'breslow'"
+comptime _T1836: StaticString = "TypeError: CauseSpecificCoxFitter.fit() missing 1 required positional argument: 'durations'"
+comptime _T1837: StaticString = "ValueError: WeibullAFTFitter: alpha parameter must be between 0 and 1."
+comptime _T1838: StaticString = "ValueError: WeibullAFTFitter: penalizer must be non-negative"
+comptime _T1839: StaticString = "ValueError: WeibullAFTFitter: l1_ratio other than 0 is not available for the parametric models; use penalizer (an L2 penalty on the standardized coefficients)"
+comptime _T1840: StaticString = "ValueError: WeibullAFTFitter: fit_intercept=False is not available; the intercept is always fitted"
+comptime _T1841: StaticString = "ValueError: WeibullAFTFitter: model_ancillary=True is not available; the scale parameter has an intercept only"
+comptime _T1842: StaticString = "ValueError: {@E}: {@P} covariates are not available; leave {@P} False"
+comptime _T1843: StaticString = "ValueError: WeibullAFTFitter: ancillary covariates are not available; leave ancillary False"
+comptime _T1844: StaticString = "TypeError: _AFTFitter.fit() missing 1 required positional argument: 'durations'"
+comptime _T1845: StaticString = "ValueError: ExponentialAFTFitter: alpha parameter must be between 0 and 1."
+comptime _T1846: StaticString = "ValueError: ExponentialAFTFitter: penalizer must be non-negative"
+comptime _T1847: StaticString = "ValueError: ExponentialAFTFitter: l1_ratio other than 0 is not available for the parametric models; use penalizer (an L2 penalty on the standardized coefficients)"
+comptime _T1848: StaticString = "ValueError: ExponentialAFTFitter: fit_intercept=False is not available; the intercept is always fitted"
+comptime _T1849: StaticString = "ValueError: ExponentialAFTFitter: model_ancillary=True is not available; the scale parameter has an intercept only"
+comptime _T1850: StaticString = "ValueError: ExponentialAFTFitter: ancillary covariates are not available; leave ancillary False"
+comptime _T1851: StaticString = "ValueError: LogNormalAFTFitter: alpha parameter must be between 0 and 1."
+comptime _T1852: StaticString = "ValueError: LogNormalAFTFitter: penalizer must be non-negative"
+comptime _T1853: StaticString = "ValueError: LogNormalAFTFitter: l1_ratio other than 0 is not available for the parametric models; use penalizer (an L2 penalty on the standardized coefficients)"
+comptime _T1854: StaticString = "ValueError: LogNormalAFTFitter: fit_intercept=False is not available; the intercept is always fitted"
+comptime _T1855: StaticString = "ValueError: LogNormalAFTFitter: model_ancillary=True is not available; the scale parameter has an intercept only"
+comptime _T1856: StaticString = "ValueError: LogNormalAFTFitter: ancillary covariates are not available; leave ancillary False"
+comptime _T1857: StaticString = "ValueError: LogLogisticAFTFitter: alpha parameter must be between 0 and 1."
+comptime _T1858: StaticString = "ValueError: LogLogisticAFTFitter: penalizer must be non-negative"
+comptime _T1859: StaticString = "ValueError: LogLogisticAFTFitter: l1_ratio other than 0 is not available for the parametric models; use penalizer (an L2 penalty on the standardized coefficients)"
+comptime _T1860: StaticString = "ValueError: LogLogisticAFTFitter: fit_intercept=False is not available; the intercept is always fitted"
+comptime _T1861: StaticString = "ValueError: LogLogisticAFTFitter: model_ancillary=True is not available; the scale parameter has an intercept only"
+comptime _T1862: StaticString = "ValueError: LogLogisticAFTFitter: ancillary covariates are not available; leave ancillary False"
+comptime _T1863: StaticString = "TypeError: mojolearn.survx.{@E}: {@P} must be an int, got float"
+comptime _T1864: StaticString = "TypeError: mojolearn.survx.{@E}: {@P} must be an int, got bool"
+comptime _T1865: StaticString = "TypeError: mojolearn.survx.{@E}: {@P} must be an int, got str"
+comptime _T1866: StaticString = "TypeError: mojolearn.survx.{@E}: {@P} must be an int, got NoneType"
+comptime _T1867: StaticString = "TypeError: mojolearn.survx.{@E}: {@P} must be True or False, got str"
+comptime _T1868: StaticString = "TypeError: mojolearn.survx.{@E}: {@P} must be True or False, got NoneType"
+comptime _T1869: StaticString = "TypeError: mojolearn.survx.{@E}: {@P} must be a real number, got bool"
+comptime _T1870: StaticString = "TypeError: mojolearn.survx.{@E}: {@P} must be a real number, got str"
+comptime _T1871: StaticString = "TypeError: mojolearn.survx.{@E}: {@P} must be a real number, got NoneType"
+comptime _T1872: StaticString = "ValueError: mojolearn.survx.RandomSurvivalForest: max_features must be 'sqrt', 'log2', None, an int or a float in (0, 1], got {repr}"
+comptime _T1873: StaticString = "{@P} must be 'best' or 'random', got {repr}"
+comptime _T1874: StaticString = "splitter must be 'best' or 'random', got {repr}"
+comptime _T1875: StaticString = "NotImplementedError: max_leaf_nodes with splitter='best' is not implemented: best-first growth exists on the random splitter's builder (extratrees/, DEVIATIONS 466-469); pass splitter='random'. Refused by name rather than accepted and ignored."
+comptime _T1876: StaticString = "NotImplementedError: criterion='mse' is not implemented; 'squared_error', 'poisson', 'gamma' and 'inverse_gaussian' are."
+comptime _T1877: StaticString = "NotImplementedError: sparse_output=True is not implemented: the NumPy-free layer has no sparse container; the dense one-hot is returned. Refused by name rather than accepted and ignored."
+comptime _T1878: StaticString = "NotImplementedError: n_jobs/verbose/warm_start is not implemented: not carried in pass 1. Refused by name rather than accepted and ignored."
+comptime _T1879: StaticString = "not a forest {@P} this loader reads"
+comptime _T1880: StaticString = "NotImplementedError: mojolearn core C API: estimator is the construction's value (get_params): the adapter answers it"
+comptime _T1881: StaticString = "NotImplementedError: mojolearn core C API: inference_engine is the construction's value (get_params): the adapter answers it"
+comptime _T1882: StaticString = "mojolearn {@E}: {@P} must be 1 or 2, got {repr}"
+comptime _T1883: StaticString = "mojolearn TSNE: n_components must be 1 or 2, got {repr}"
+comptime _T1884: StaticString = "The 'perplexity' parameter of TSNE must be a float in the range (0.0, inf). Got {repr} instead."
+comptime _T1885: StaticString = "perplexity ({str}) must be less than n_samples ({n_samples})"
+comptime _T1886: StaticString = "mojolearn TSNE: post_exaggeration_learning_rate_factor must be positive and finite, got {repr}"
+comptime _T1887: StaticString = "mojolearn {@E}: {@P} must be 'pca', 'random' or an array, got {repr}"
+comptime _T1888: StaticString = "mojolearn TSNE: init must be 'pca', 'random' or an array, got {repr}"
+comptime _T1889: StaticString = "n_samples={n_samples} should be >= n_clusters={str}."
+comptime _T1890: StaticString = "init must be 'k-means++', 'random' or an array, got {repr}"
+comptime _T1891: StaticString = "n_init must be >= 1"
+comptime _T1892: StaticString = "NotImplementedError: mojolearn {@E}: {@P}={repr} is not implemented; 'random' or 'k-means++'"
+comptime _T1893: StaticString = "NotImplementedError: mojolearn BisectingKMeans: init={repr} is not implemented; 'random' or 'k-means++'"
+comptime _T1894: StaticString = "{@P} must be 'biggest_inertia' or 'largest_cluster', got {repr}"
+comptime _T1895: StaticString = "bisecting_strategy must be 'biggest_inertia' or 'largest_cluster', got {repr}"
+comptime _T1896: StaticString = "{@P} must be 'lloyd' or 'elkan', got {repr}"
+comptime _T1897: StaticString = "algorithm must be 'lloyd' or 'elkan', got {repr}"
+comptime _T1898: StaticString = "bandwidth needs to be greater than zero or None, got {fixed6}"
+comptime _T1899: StaticString = "p must be >= 1 for minkowski, got {str}"
+comptime _T1900: StaticString = "NotImplementedError: mojolearn {@E}: {@P}={repr} is not implemented; one of ['chebyshev', 'cityblock', 'cosine', 'euclidean', 'infinity', 'l1', 'l2', 'manhattan', 'precomputed', 'minkowski'] (x_cluster/NOT_IMPLEMENTED.tsv)"
+comptime _T1901: StaticString = "NotImplementedError: mojolearn OPTICS: metric={repr} is not implemented; one of ['chebyshev', 'cityblock', 'cosine', 'euclidean', 'infinity', 'l1', 'l2', 'manhattan', 'precomputed', 'minkowski'] (x_cluster/NOT_IMPLEMENTED.tsv)"
+comptime _T1902: StaticString = "{@P} must be 'xi' or 'dbscan', got {repr}"
+comptime _T1903: StaticString = "cluster_method must be 'xi' or 'dbscan', got {repr}"
+comptime _T1904: StaticString = "{@P} must be an int >= 2 or a float in (0, 1]"
+comptime _T1905: StaticString = "min_samples must be no greater than the number of samples ({n_samples}) and >= 2, got {str}"
+comptime _T1906: StaticString = "min_samples must be in (0, 1], got {str}"
+comptime _T1907: StaticString = "min_cluster_size must be no greater than the number of samples ({n_samples}) and >= 2, got {str}"
+comptime _T1908: StaticString = "min_cluster_size must be in (0, 1], got {str}"
+comptime _T1909: StaticString = "Specify an epsilon smaller than {param_str:max_eps}. Got {str}."
+comptime _T1910: StaticString = "xi must be in [0, 1]"
+comptime _T1911: StaticString = "{@P} must be 'euclidean' or 'precomputed', got {repr}"
+comptime _T1912: StaticString = "affinity must be 'euclidean' or 'precomputed', got {repr}"
+comptime _T1913: StaticString = "damping must be in [0.5, 1), got {str}"
+comptime _T1914: StaticString = "max_iter and convergence_iter must be >= 1"
+comptime _T1915: StaticString = "TypeError: {estimator}: {@P} takes float or array or None, not a tuple of numbers; got {repr}"
+comptime _T1916: StaticString = "TypeError: {estimator}: {@P} takes float or array or None, not a dict"
+comptime _T1917: StaticString = "{@P} must be 'dirichlet_process' or 'dirichlet_distribution'"
+comptime _T1918: StaticString = "weight_concentration_prior_type must be 'dirichlet_process' or 'dirichlet_distribution'"
+comptime _T1919: StaticString = "n_init and max_iter must be >= 1"
+comptime _T1920: StaticString = "TypeError: {estimator}: {@P} takes int or float or bool or str or list or array or None, not a dict"
+comptime _T1921: StaticString = "TypeError: Harmony.fit() missing 1 required positional argument: 'batch'"
+comptime _T1922: StaticString = "TypeError: Harmony.fit_transform() missing 1 required positional argument: 'batch'"
+comptime _T1923: StaticString = "TypeError: {estimator}: {@P} must be an integer"
+comptime _T1924: StaticString = "ValueError: {estimator}: xdim must be at least 1"
+comptime _T1925: StaticString = "ValueError: {estimator}: ydim must be at least 1"
+comptime _T1926: StaticString = "ValueError: {estimator}: rlen must be at least 1"
+comptime _T1927: StaticString = "ValueError: {estimator}: mst must be at least 1"
+comptime _T1928: StaticString = "ValueError: {estimator}: {@P} must be a (start, end) pair of numbers"
+comptime _T1929: StaticString = "ValueError: {estimator}: alpha must be a (start, end) pair of numbers"
+comptime _T1930: StaticString = "ValueError: {estimator}: alpha must hold two non-negative numbers"
+comptime _T1931: StaticString = "ValueError: {estimator}: radius must be a (start, end) pair of numbers"
+comptime _T1932: StaticString = "ValueError: {estimator}: radius must hold two non-negative numbers"
+comptime _T1933: StaticString = "ValueError: {estimator}: {@P} must be 1 (manhattan), 2 (euclidean), 3 (chebyshev), 4 (cosine) or one of those names"
+comptime _T1934: StaticString = "ValueError: {estimator}: distf must be 1 (manhattan), 2 (euclidean), 3 (chebyshev), 4 (cosine) or one of those names"
+comptime _T1935: StaticString = "ValueError: {estimator}: {@P} must be 'bubble' or 'gaussian'"
+comptime _T1936: StaticString = "ValueError: {estimator}: neighborhood must be 'bubble' or 'gaussian'"
+comptime _T1937: StaticString = "ValueError: {estimator}: {@P} must be 'batch' or 'online'"
+comptime _T1938: StaticString = "ValueError: {estimator}: training must be 'batch' or 'online'"
+comptime _T1939: StaticString = "TypeError: {estimator}: {@P} takes 'pca' (FlowSOM's Initialize_PCA) or None; a Python function is not called. R's default Initialize_KWSP is not built: pass init='pca', init=False (rows of X) or explicit codes"
+comptime _T1940: StaticString = "TypeError: {estimator}: initf takes 'pca' (FlowSOM's Initialize_PCA) or None; a Python function is not called. R's default Initialize_KWSP is not built: pass init='pca', init=False (rows of X) or explicit codes"
+comptime _T1941: StaticString = "ValueError: {estimator}: {@P} must be False or 'sample' (rows of X), True with initf or 'pca' (the PCA grid)"
+comptime _T1942: StaticString = "ValueError: {estimator}: init must be False or 'sample' (rows of X), True with initf or 'pca' (the PCA grid)"
+comptime _T1943: StaticString = "TypeError: {estimator}: {@P} takes 'pca' ({@E}'s Initialize_PCA) or None; a Python function is not called. R's default Initialize_KWSP is not built: pass init='pca', init=False (rows of X) or explicit codes"
+comptime _T1944: StaticString = "ValueError: FlowSOM: n_clusters must be at least 1"
+comptime _T1945: StaticString = "ValueError: FlowSOM: K must be at least 1"
+comptime _T1946: StaticString = "ValueError: FlowSOM: H must be at least 1"
+comptime _T1947: StaticString = "ValueError: FlowSOM: resample_proportion must be in (0, 1]"
+comptime _T1948: StaticString = "ValueError: {@E}: {@P} must be 'average', 'complete', 'single' or 'ward'"
+comptime _T1949: StaticString = "ValueError: FlowSOM: linkage must be 'average', 'complete', 'single' or 'ward'"
+comptime _T1950: StaticString = "{@P}: 'frobenius', 'kullback-leibler' and 'itakura-saito' are carried; a general float beta is not"
+comptime _T1951: StaticString = "beta_loss: 'frobenius', 'kullback-leibler' and 'itakura-saito' are carried; a general float beta is not"
+comptime _T1952: StaticString = "Invalid {@P} parameter: got {repr} instead of one of {'cd', 'mu'}"
+comptime _T1953: StaticString = "Invalid solver parameter: got {repr} instead of one of {'cd', 'mu'}"
+comptime _T1954: StaticString = "Invalid beta_loss parameter: solver 'cd' does not handle beta_loss other than 'frobenius'"
+comptime _T1955: StaticString = "{@P}={repr} is not supported here (random, nndsvd, nndsvda, nndsvdar)"
+comptime _T1956: StaticString = "init={repr} is not supported here (random, nndsvd, nndsvda, nndsvdar)"
+comptime _T1957: StaticString = "n_components must be greater than 0, got {int}"
+comptime _T1958: StaticString = "ValueError: The JL bound is defined for {@P} in ]0, 1["
+comptime _T1959: StaticString = "TypeError: johnson_lindenstrauss_min_dim requires native real scalars without Python hooks"
+comptime _T1960: StaticString = "ValueError: The JL bound is defined for eps in ]0, 1["
+comptime _T1961: StaticString = "{@P} must be 'parallel' or 'deflation'"
+comptime _T1962: StaticString = "algorithm must be 'parallel' or 'deflation'"
+comptime _T1963: StaticString = "{@P}=None is not supported"
+comptime _T1964: StaticString = "whiten={repr} is not supported"
+comptime _T1965: StaticString = "{@P} must be 'logcosh', 'exp' or 'cube' (a callable is not carried)"
+comptime _T1966: StaticString = "fun must be 'logcosh', 'exp' or 'cube' (a callable is not carried)"
+comptime _T1967: StaticString = "Expected 2D array, got 1D array instead (shape=({array_cols},)). Reshape your data either using array.reshape(-1, 1) if your data has a single feature or array.reshape(1, -1) if it contains a single sample."
+comptime _T1968: StaticString = "{@P} must be 'lapack' or 'randomized'"
+comptime _T1969: StaticString = "svd_method must be 'lapack' or 'randomized'"
+comptime _T1970: StaticString = "{@P} must be None, 'varimax' or 'quartimax'"
+comptime _T1971: StaticString = "rotation must be None, 'varimax' or 'quartimax'"
+comptime _T1972: StaticString = "TypeError: {estimator}: {@P} takes list or array or None, not an array"
+comptime _T1973: StaticString = "{@P} must be 'lars' or 'cd'"
+comptime _T1974: StaticString = "fit_algorithm must be 'lars' or 'cd'"
+comptime _T1975: StaticString = "{@P} must be one of ('lasso_lars', 'lasso_cd', 'lars', 'omp', 'threshold')"
+comptime _T1976: StaticString = "transform_algorithm must be one of ('lasso_lars', 'lasso_cd', 'lars', 'omp', 'threshold')"
+comptime _T1977: StaticString = "NotImplementedError: callback is not carried (a Python callback would be called back on every iteration); construct the estimator with callback=None: n_iter_ records the iterations run"
+comptime _T1978: StaticString = "mojolearn: code_init must be 2-D, got 1-D shape ({array_cols},). Reshape your data either using array.reshape(-1, 1) if your data has a single feature or array.reshape(1, -1) if it contains a single sample."
+comptime _T1979: StaticString = "mojolearn: dict_init must be 2-D, got 1-D shape ({array_cols},). Reshape your data either using array.reshape(-1, 1) if your data has a single feature or array.reshape(1, -1) if it contains a single sample."
+comptime _T1980: StaticString = "method must be 'lars' or 'cd'"
+comptime _T1981: StaticString = "mojolearn: V_init must be 2-D, got 1-D shape ({array_cols},). Reshape your data either using array.reshape(-1, 1) if your data has a single feature or array.reshape(1, -1) if it contains a single sample."
+comptime _T1982: StaticString = "mojolearn: U_init must be 2-D, got 1-D shape ({array_cols},). Reshape your data either using array.reshape(-1, 1) if your data has a single feature or array.reshape(1, -1) if it contains a single sample."
+comptime _T1983: StaticString = "ValueError: invalid literal for int() with base 10: {repr_repeated_n}"
+comptime _T1984: StaticString = "contamination must be in (0, 0.5]"
+comptime _T1985: StaticString = "{@P} must be 'batch' or 'online'"
+comptime _T1986: StaticString = "learning_method must be 'batch' or 'online'"
+comptime _T1987: StaticString = "ZeroDivisionError: float division by zero"
+comptime _T1988: StaticString = "Both n_neighbors and radius are provided. Use Isomap(radius={param_str:radius}, n_neighbors=None) if intended to use radius-based neighbors"
+comptime _T1989: StaticString = "Isomap: one of n_neighbors and radius must be set"
+comptime _T1990: StaticString = "Isomap: radius must be >= 0"
+comptime _T1991: StaticString = "{@P} must be 'auto', 'FW' or 'D'"
+comptime _T1992: StaticString = "path_method must be 'auto', 'FW' or 'D'"
+comptime _T1993: StaticString = "{@E}: {@P} must be 'auto', 'dense' or 'arpack', got {repr}"
+comptime _T1994: StaticString = "NotImplementedError: Isomap: eigen_solver='arpack' is not implemented; the exact solve runs for 'auto' and 'dense', and running it under ARPACK's name would be a silent substitution (x_decomp/NOT_IMPLEMENTED.tsv)"
+comptime _T1995: StaticString = "Isomap: eigen_solver must be 'auto', 'dense' or 'arpack', got {repr}"
+comptime _T1996: StaticString = "NotImplementedError: {@E}: {@P}={repr} is not carried (euclidean, minkowski p, manhattan, chebyshev, cosine)"
+comptime _T1997: StaticString = "NotImplementedError: Isomap: metric={repr} is not carried (euclidean, minkowski p, manhattan, chebyshev, cosine)"
+comptime _T1998: StaticString = "Isomap: minkowski p must be > 0"
+comptime _T1999: StaticString = "{@E}: unrecognized {@P} {repr}"
+comptime _T2000: StaticString = "LocallyLinearEmbedding: unrecognized method {repr}"
+comptime _T2001: StaticString = "NotImplementedError: LocallyLinearEmbedding: eigen_solver='arpack' is not implemented; the exact solve runs for 'auto' and 'dense', and running it under ARPACK's name would be a silent substitution (x_decomp/NOT_IMPLEMENTED.tsv)"
+comptime _T2002: StaticString = "LocallyLinearEmbedding: eigen_solver must be 'auto', 'dense' or 'arpack', got {repr}"
+comptime _T2003: StaticString = "NotImplementedError: MDS: metric={repr} is not carried (euclidean, minkowski p, manhattan, chebyshev, cosine)"
+comptime _T2004: StaticString = "{@P} must be 'random', 'classical_mds' or an array"
+comptime _T2005: StaticString = "init must be 'random', 'classical_mds' or an array"
+comptime _T2006: StaticString = "NotImplementedError: ClassicalMDS: metric={repr} is not carried (euclidean, minkowski p, manhattan, chebyshev, cosine)"
+comptime _T2007: StaticString = "AlternatingLeastSquares: cg_steps must be >= 1"
+comptime _T2008: StaticString = "mojolearn {estimator}: {@P} must be 'lbfgs' or 'newton-cholesky'"
+comptime _T2009: StaticString = "mojolearn {estimator}: solver must be 'lbfgs' or 'newton-cholesky'"
+comptime _T2010: StaticString = "mojolearn {estimator}: warm_start is not implemented"
+comptime _T2011: StaticString = "TypeError: '>=' not supported between instances of 'str' and 'int'"
+comptime _T2012: StaticString = "TypeError: '>=' not supported between instances of 'NoneType' and 'int'"
+comptime _T2013: StaticString = "mojolearn {estimator}: alpha must be >= 0"
+comptime _T2014: StaticString = "TypeError: _GLMBase.fit() missing 1 required positional argument: 'y'"
+comptime _T2015: StaticString = "mojolearn TweedieRegressor: power={str} is not implemented (power 0 or >= 1)"
+comptime _T2016: StaticString = "mojolearn TweedieRegressor: power={repr_float} is not implemented (power 0 or >= 1)"
+comptime _T2017: StaticString = "mojolearn {@E}: {@P} must be 'auto', 'identity' or 'log'"
+comptime _T2018: StaticString = "mojolearn TweedieRegressor: link must be 'auto', 'identity' or 'log'"
+comptime _T2019: StaticString = "mojolearn TweedieRegressor: the identity link is implemented for power=0 only"
+comptime _T2020: StaticString = "TypeError: '>=' not supported between instances of 'str' and 'float'"
+comptime _T2021: StaticString = "TypeError: '>=' not supported between instances of 'NoneType' and 'float'"
+comptime _T2022: StaticString = "mojolearn HuberRegressor: epsilon must be >= 1.0"
+comptime _T2023: StaticString = "mojolearn HuberRegressor: warm_start is not implemented"
+comptime _T2024: StaticString = "mojolearn {estimator}: compute_score is not implemented"
+comptime _T2025: StaticString = "NotImplementedError: mojolearn core C API: predict(X, return_std=True) is the method predict_std (the standard deviation, then the mean)"
+comptime _T2026: StaticString = "mojolearn {estimator}: jitter is not implemented"
+comptime _T2027: StaticString = "mojolearn LassoLars: alpha must be >= 0"
+comptime _T2028: StaticString = "mojolearn QuantileRegressor: quantile must be strictly between 0 and 1"
+comptime _T2029: StaticString = "mojolearn QuantileRegressor: alpha must be >= 0"
+comptime _T2030: StaticString = "mojolearn {estimator}: positive=True is not implemented"
+comptime _T2031: StaticString = "mojolearn {estimator}: {@P} must be 'auto' or 'cholesky'"
+comptime _T2032: StaticString = "mojolearn {estimator}: solver must be 'auto' or 'cholesky'"
+comptime _T2033: StaticString = "mojolearn RidgeClassifier: alpha must be >= 0"
+comptime _T2034: StaticString = "mojolearn RidgeCV: only scoring=None, alpha_per_target=False are implemented"
+comptime _T2035: StaticString = "TypeError: {estimator}: {@P} takes list or float or int, not an array"
+comptime _T2036: StaticString = "TypeError: {estimator}: {@P} takes list or float or int, not a dict"
+comptime _T2037: StaticString = "mojolearn RidgeCV: alphas must be positive"
+comptime _T2038: StaticString = "TypeError: native linear CV requires a native splitter or list of index pairs; Python callbacks cannot execute"
+comptime _T2039: StaticString = "mojolearn RidgeCV: cv must be in [2, n_samples]"
+comptime _T2040: StaticString = "cv!=None and store_cv_results=True are incompatible"
+comptime _T2041: StaticString = "mojolearn {estimator}: {@P}='random' is not implemented"
+comptime _T2042: StaticString = "mojolearn {estimator}: selection='random' is not implemented"
+comptime _T2043: StaticString = "mojolearn: cv must be None or an int in [2, n_samples]"
+comptime _T2044: StaticString = "Cannot have number of splits n_splits={str} greater than the number of samples: n_samples={n_samples}."
+comptime _T2045: StaticString = "TypeError: {estimator}: {@P} takes int or array or None, not a dict"
+comptime _T2046: StaticString = "mojolearn {estimator}: at least one alpha is required"
+comptime _T2047: StaticString = "mojolearn {estimator}: l1_ratio must be in (0, 1]"
+comptime _T2048: StaticString = "mojolearn {@E}: only {@P}='l2' (primal) is implemented"
+comptime _T2049: StaticString = "mojolearn LogisticRegressionCV: only penalty='l2' (primal) is implemented"
+comptime _T2050: StaticString = "mojolearn LogisticRegressionCV: scoring and refit=False are not implemented"
+comptime _T2051: StaticString = "mojolearn {@E}: {@P} must be lbfgs (newton-* run L-BFGS too)"
+comptime _T2052: StaticString = "mojolearn LogisticRegressionCV: solver must be lbfgs (newton-* run L-BFGS too)"
+comptime _T2053: StaticString = "mojolearn: cv must be None or an int in [2, the largest class size]"
+comptime _T2054: StaticString = "mojolearn {@E}: {@P} must be 'nan', 'clip' or 'raise'"
+comptime _T2055: StaticString = "mojolearn IsotonicRegression: out_of_bounds must be 'nan', 'clip' or 'raise'"
+comptime _T2056: StaticString = "{@E}: {@P} must be 'euclidean' or 'manhattan'"
+comptime _T2057: StaticString = "NearestCentroid: metric must be 'euclidean' or 'manhattan'"
+comptime _T2058: StaticString = "ValueError: mojolearn: priors must be 1-D, got {ndim}-D"
+comptime _T2059: StaticString = "NotImplementedError: {@E}: {@P}={repr} (p={param_repr:p}) is not implemented; euclidean (or minkowski with p=2) only"
+comptime _T2060: StaticString = "NotImplementedError: LocalOutlierFactor: metric={repr} (p={param_repr:p}) is not implemented; euclidean (or minkowski with p=2) only"
+comptime _T2061: StaticString = "NotImplementedError: LocalOutlierFactor: metric_params is not implemented"
+comptime _T2062: StaticString = "contamination must be 'auto' or in (0, 0.5]"
+comptime _T2063: StaticString = "n_neighbors must be >= 1"
+comptime _T2064: StaticString = "AttributeError: This 'LocalOutlierFactor' has no attribute 'fit_predict'"
+comptime _T2065: StaticString = "AttributeError: This 'LocalOutlierFactor' has no attribute 'predict'"
+comptime _T2066: StaticString = "AttributeError: This 'LocalOutlierFactor' has no attribute 'decision_function'"
+comptime _T2067: StaticString = "AttributeError: This 'LocalOutlierFactor' has no attribute 'score_samples'"
+comptime _T2068: StaticString = "NotImplementedError: {@E}: {@P}={repr} is not implemented"
+comptime _T2069: StaticString = "NotImplementedError: OneClassSVM: kernel={repr} is not implemented"
+comptime _T2070: StaticString = "nu must be in (0, 1]"
+comptime _T2071: StaticString = "NotImplementedError: KernelPCA: kernel={repr} is not implemented"
+comptime _T2072: StaticString = "NotImplementedError: KernelPCA: kernel_params is not implemented"
+comptime _T2073: StaticString = "ValueError: The 'alpha' parameter of KernelPCA must be a float in the range [0, inf). Got {repr} instead."
+comptime _T2074: StaticString = "TypeError: {@E} {@P} requires an exact int, native numpy.random.RandomState, or None; Python RNG callbacks are not supported"
+comptime _T2075: StaticString = "{repr} cannot be used to seed a numpy.random.RandomState instance"
+comptime _T2076: StaticString = "NotImplementedError: {estimator}: {@P}={repr} is not implemented ('rbf' or 'knn')"
+comptime _T2077: StaticString = "NotImplementedError: {estimator}: kernel={repr} is not implemented ('rbf' or 'knn')"
+comptime _T2078: StaticString = "TypeError: _LabelPropagationBase.fit() missing 1 required positional argument: 'y'"
+comptime _T2079: StaticString = "alpha must be in (0, 1)"
+comptime _T2080: StaticString = "NotImplementedError: {@E}: {@P} must be a number or NaN (float input)"
+comptime _T2081: StaticString = "NotImplementedError: {@E}: {@P} must be 'nan_euclidean'"
+comptime _T2082: StaticString = "NotImplementedError: KNNImputer: metric must be 'nan_euclidean'"
+comptime _T2083: StaticString = "NotImplementedError: {@E}: {@P} must be 'uniform' or 'distance'"
+comptime _T2084: StaticString = "NotImplementedError: KNNImputer: weights must be 'uniform' or 'distance'"
+comptime _T2085: StaticString = "mojolearn: inducing_points is empty, shape (0, {array_cols}): Found array with 0 sample(s) (shape=(0, {array_cols})) while a minimum of 1 is required."
+comptime _T2086: StaticString = "mojolearn: inducing_points must be 2-D, got 1-D shape ({array_cols},). Reshape your data either using array.reshape(-1, 1) if your data has a single feature or array.reshape(1, -1) if it contains a single sample."
+comptime _T2087: StaticString = "float-float"
 
 
 def schema_estimator_name(index: Int) -> String:
@@ -68891,7 +68892,7 @@ def _estimator_267() -> SchemaEstimator:
     # logsumexp.axis
     var m172_p1 = SchemaParam("axis", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m172_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m172_p1, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
+    schema_kind_texts(m172_p1, e.name, "", "", "", "", "", _T1469, _T1, _T2, "", "")
     m172_p1.untyped_rule = 1
     m172_p1.required = True
     m172.params.append(m172_p1^)
@@ -68962,7 +68963,7 @@ def _estimator_267() -> SchemaEstimator:
     # einsum.operands
     var m174_p1 = SchemaParam("operands", SCHEMA_TENSOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m174_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m174_p1, e.name, _T31, _T31, _T31, _T1469, _T31, "", "", _T1469, "", "")
+    schema_kind_texts(m174_p1, e.name, _T31, _T31, _T31, _T1470, _T31, "", "", _T1470, "", "")
     m174_p1.untyped_parts = 2
     m174_p1.required = True
     m174_p1.tensor_list = True
@@ -68988,7 +68989,7 @@ def _estimator_267() -> SchemaEstimator:
     # stack.tensors
     var m175_p0 = SchemaParam("tensors", SCHEMA_TENSOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m175_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m175_p0, e.name, _T31, _T31, _T31, _T1470, _T31, "", "", _T1470, "", "")
+    schema_kind_texts(m175_p0, e.name, _T31, _T31, _T31, _T1471, _T31, "", "", _T1471, "", "")
     m175_p0.untyped_parts = 2
     m175_p0.required = True
     m175_p0.tensor_list = True
@@ -70183,7 +70184,7 @@ def _estimator_267() -> SchemaEstimator:
     # lgamma.x
     var m207_p0 = SchemaParam("x", SCHEMA_TENSOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m207_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m207_p0, e.name, "", _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, "", "")
+    schema_kind_texts(m207_p0, e.name, "", _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, "", "")
     m207_p0.required = True
     m207.params.append(m207_p0^)
     m207.out_names.append("result")
@@ -70207,7 +70208,7 @@ def _estimator_267() -> SchemaEstimator:
     # digamma.x
     var m208_p0 = SchemaParam("x", SCHEMA_TENSOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m208_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m208_p0, e.name, "", _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, "", "")
+    schema_kind_texts(m208_p0, e.name, "", _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, "", "")
     m208_p0.required = True
     m208.params.append(m208_p0^)
     m208.out_names.append("result")
@@ -70231,7 +70232,7 @@ def _estimator_267() -> SchemaEstimator:
     # randn_like.x
     var m209_p0 = SchemaParam("x", SCHEMA_TENSOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m209_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m209_p0, e.name, "", _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, "", "")
+    schema_kind_texts(m209_p0, e.name, "", _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, "", "")
     m209_p0.required = True
     m209.params.append(m209_p0^)
     # randn_like.seed
@@ -70267,19 +70268,19 @@ def _estimator_267() -> SchemaEstimator:
     # nb_log_prob.x
     var m210_p0 = SchemaParam("x", SCHEMA_TENSOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m210_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m210_p0, e.name, "", _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, "", "")
+    schema_kind_texts(m210_p0, e.name, "", _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, "", "")
     m210_p0.required = True
     m210.params.append(m210_p0^)
     # nb_log_prob.mu
     var m210_p1 = SchemaParam("mu", SCHEMA_TENSOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m210_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m210_p1, e.name, "", _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, "", "")
+    schema_kind_texts(m210_p1, e.name, "", _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, "", "")
     m210_p1.required = True
     m210.params.append(m210_p1^)
     # nb_log_prob.theta
     var m210_p2 = SchemaParam("theta", SCHEMA_TENSOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m210_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m210_p2, e.name, "", _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, "", "")
+    schema_kind_texts(m210_p2, e.name, "", _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, "", "")
     m210_p2.required = True
     m210.params.append(m210_p2^)
     # nb_log_prob.eps
@@ -70309,25 +70310,25 @@ def _estimator_267() -> SchemaEstimator:
     # zinb_log_prob.x
     var m211_p0 = SchemaParam("x", SCHEMA_TENSOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m211_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m211_p0, e.name, "", _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, "", "")
+    schema_kind_texts(m211_p0, e.name, "", _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, "", "")
     m211_p0.required = True
     m211.params.append(m211_p0^)
     # zinb_log_prob.mu
     var m211_p1 = SchemaParam("mu", SCHEMA_TENSOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m211_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m211_p1, e.name, "", _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, "", "")
+    schema_kind_texts(m211_p1, e.name, "", _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, "", "")
     m211_p1.required = True
     m211.params.append(m211_p1^)
     # zinb_log_prob.theta
     var m211_p2 = SchemaParam("theta", SCHEMA_TENSOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m211_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m211_p2, e.name, "", _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, "", "")
+    schema_kind_texts(m211_p2, e.name, "", _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, "", "")
     m211_p2.required = True
     m211.params.append(m211_p2^)
     # zinb_log_prob.pi_logits
     var m211_p3 = SchemaParam("pi_logits", SCHEMA_TENSOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m211_p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m211_p3, e.name, "", _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, "", "")
+    schema_kind_texts(m211_p3, e.name, "", _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, "", "")
     m211_p3.required = True
     m211.params.append(m211_p3^)
     # zinb_log_prob.eps
@@ -70357,13 +70358,13 @@ def _estimator_267() -> SchemaEstimator:
     # poisson_log_prob.x
     var m212_p0 = SchemaParam("x", SCHEMA_TENSOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m212_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m212_p0, e.name, "", _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, "", "")
+    schema_kind_texts(m212_p0, e.name, "", _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, "", "")
     m212_p0.required = True
     m212.params.append(m212_p0^)
     # poisson_log_prob.rate
     var m212_p1 = SchemaParam("rate", SCHEMA_TENSOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m212_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m212_p1, e.name, "", _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, "", "")
+    schema_kind_texts(m212_p1, e.name, "", _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, "", "")
     m212_p1.required = True
     m212.params.append(m212_p1^)
     m212.out_names.append("result")
@@ -70387,13 +70388,13 @@ def _estimator_267() -> SchemaEstimator:
     # gamma_sample.concentration
     var m213_p0 = SchemaParam("concentration", SCHEMA_TENSOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m213_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m213_p0, e.name, "", _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, "", "")
+    schema_kind_texts(m213_p0, e.name, "", _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, "", "")
     m213_p0.required = True
     m213.params.append(m213_p0^)
     # gamma_sample.rate
     var m213_p1 = SchemaParam("rate", SCHEMA_TENSOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m213_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m213_p1, e.name, "", _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, "", "")
+    schema_kind_texts(m213_p1, e.name, "", _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, "", "")
     m213_p1.required = True
     m213.params.append(m213_p1^)
     # gamma_sample.seed
@@ -70429,7 +70430,7 @@ def _estimator_267() -> SchemaEstimator:
     # poisson_sample.rate
     var m214_p0 = SchemaParam("rate", SCHEMA_TENSOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m214_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m214_p0, e.name, "", _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, "", "")
+    schema_kind_texts(m214_p0, e.name, "", _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, "", "")
     m214_p0.required = True
     m214.params.append(m214_p0^)
     # poisson_sample.seed
@@ -70465,7 +70466,7 @@ def _estimator_267() -> SchemaEstimator:
     # fft.input
     var m215_p0 = SchemaParam("input", SCHEMA_TENSOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m215_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m215_p0, e.name, "", _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, "", "")
+    schema_kind_texts(m215_p0, e.name, "", _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, "", "")
     m215_p0.required = True
     m215.params.append(m215_p0^)
     # fft.n
@@ -70508,7 +70509,7 @@ def _estimator_267() -> SchemaEstimator:
     # ifft.input
     var m216_p0 = SchemaParam("input", SCHEMA_TENSOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m216_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m216_p0, e.name, "", _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, "", "")
+    schema_kind_texts(m216_p0, e.name, "", _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, "", "")
     m216_p0.required = True
     m216.params.append(m216_p0^)
     # ifft.n
@@ -70551,7 +70552,7 @@ def _estimator_267() -> SchemaEstimator:
     # rfft.input
     var m217_p0 = SchemaParam("input", SCHEMA_TENSOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m217_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m217_p0, e.name, "", _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, "", "")
+    schema_kind_texts(m217_p0, e.name, "", _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, "", "")
     m217_p0.required = True
     m217.params.append(m217_p0^)
     # rfft.n
@@ -70594,7 +70595,7 @@ def _estimator_267() -> SchemaEstimator:
     # irfft.input
     var m218_p0 = SchemaParam("input", SCHEMA_TENSOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m218_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m218_p0, e.name, "", _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, "", "")
+    schema_kind_texts(m218_p0, e.name, "", _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, "", "")
     m218_p0.required = True
     m218.params.append(m218_p0^)
     # irfft.n
@@ -70637,7 +70638,7 @@ def _estimator_267() -> SchemaEstimator:
     # fftn.input
     var m219_p0 = SchemaParam("input", SCHEMA_TENSOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m219_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m219_p0, e.name, "", _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, "", "")
+    schema_kind_texts(m219_p0, e.name, "", _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, "", "")
     m219_p0.required = True
     m219.params.append(m219_p0^)
     # fftn.s
@@ -70682,7 +70683,7 @@ def _estimator_267() -> SchemaEstimator:
     # ifftn.input
     var m220_p0 = SchemaParam("input", SCHEMA_TENSOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m220_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m220_p0, e.name, "", _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, "", "")
+    schema_kind_texts(m220_p0, e.name, "", _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, "", "")
     m220_p0.required = True
     m220.params.append(m220_p0^)
     # ifftn.s
@@ -70727,7 +70728,7 @@ def _estimator_267() -> SchemaEstimator:
     # rfftn.input
     var m221_p0 = SchemaParam("input", SCHEMA_TENSOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m221_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m221_p0, e.name, "", _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, "", "")
+    schema_kind_texts(m221_p0, e.name, "", _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, "", "")
     m221_p0.required = True
     m221.params.append(m221_p0^)
     # rfftn.s
@@ -70772,7 +70773,7 @@ def _estimator_267() -> SchemaEstimator:
     # irfftn.input
     var m222_p0 = SchemaParam("input", SCHEMA_TENSOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m222_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m222_p0, e.name, "", _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, "", "")
+    schema_kind_texts(m222_p0, e.name, "", _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, "", "")
     m222_p0.required = True
     m222.params.append(m222_p0^)
     # irfftn.s
@@ -70817,7 +70818,7 @@ def _estimator_267() -> SchemaEstimator:
     # fft2.input
     var m223_p0 = SchemaParam("input", SCHEMA_TENSOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m223_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m223_p0, e.name, "", _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, "", "")
+    schema_kind_texts(m223_p0, e.name, "", _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, "", "")
     m223_p0.required = True
     m223.params.append(m223_p0^)
     # fft2.s
@@ -70863,7 +70864,7 @@ def _estimator_267() -> SchemaEstimator:
     # ifft2.input
     var m224_p0 = SchemaParam("input", SCHEMA_TENSOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m224_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m224_p0, e.name, "", _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, "", "")
+    schema_kind_texts(m224_p0, e.name, "", _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, "", "")
     m224_p0.required = True
     m224.params.append(m224_p0^)
     # ifft2.s
@@ -70909,7 +70910,7 @@ def _estimator_267() -> SchemaEstimator:
     # rfft2.input
     var m225_p0 = SchemaParam("input", SCHEMA_TENSOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m225_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m225_p0, e.name, "", _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, "", "")
+    schema_kind_texts(m225_p0, e.name, "", _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, "", "")
     m225_p0.required = True
     m225.params.append(m225_p0^)
     # rfft2.s
@@ -70955,7 +70956,7 @@ def _estimator_267() -> SchemaEstimator:
     # irfft2.input
     var m226_p0 = SchemaParam("input", SCHEMA_TENSOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m226_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m226_p0, e.name, "", _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, "", "")
+    schema_kind_texts(m226_p0, e.name, "", _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, "", "")
     m226_p0.required = True
     m226.params.append(m226_p0^)
     # irfft2.s
@@ -71001,31 +71002,31 @@ def _estimator_267() -> SchemaEstimator:
     # afno2d.x
     var m227_p0 = SchemaParam("x", SCHEMA_TENSOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m227_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m227_p0, e.name, "", _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, "", "")
+    schema_kind_texts(m227_p0, e.name, "", _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, "", "")
     m227_p0.required = True
     m227.params.append(m227_p0^)
     # afno2d.w1
     var m227_p1 = SchemaParam("w1", SCHEMA_TENSOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m227_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m227_p1, e.name, "", _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, "", "")
+    schema_kind_texts(m227_p1, e.name, "", _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, "", "")
     m227_p1.required = True
     m227.params.append(m227_p1^)
     # afno2d.b1
     var m227_p2 = SchemaParam("b1", SCHEMA_TENSOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m227_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m227_p2, e.name, "", _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, "", "")
+    schema_kind_texts(m227_p2, e.name, "", _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, "", "")
     m227_p2.required = True
     m227.params.append(m227_p2^)
     # afno2d.w2
     var m227_p3 = SchemaParam("w2", SCHEMA_TENSOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m227_p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m227_p3, e.name, "", _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, "", "")
+    schema_kind_texts(m227_p3, e.name, "", _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, "", "")
     m227_p3.required = True
     m227.params.append(m227_p3^)
     # afno2d.b2
     var m227_p4 = SchemaParam("b2", SCHEMA_TENSOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m227_p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m227_p4, e.name, "", _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, _T1470, "", "")
+    schema_kind_texts(m227_p4, e.name, "", _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, _T1471, "", "")
     m227_p4.required = True
     m227.params.append(m227_p4^)
     # afno2d.num_blocks
@@ -72163,7 +72164,7 @@ def _estimator_267() -> SchemaEstimator:
     # mesh_block.weights
     var m245_p5 = SchemaParam("weights", SCHEMA_TENSOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m245_p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m245_p5, e.name, _T31, _T31, _T31, _T1471, _T31, "", "", _T1471, "", "")
+    schema_kind_texts(m245_p5, e.name, _T31, _T31, _T31, _T1472, _T31, "", "", _T1472, "", "")
     m245_p5.untyped_parts = 2
     m245_p5.required = True
     m245_p5.tensor_list = True
@@ -72337,7 +72338,7 @@ def _estimator_268() -> SchemaEstimator:
     # run_if.otherwise
     var m3_p1 = SchemaParam("otherwise", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m3_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m3_p1, e.name, _T1426, _T1426, _T1426, _T1426, _T1472, _T1426, _T1389, _T1390, "", "")
+    schema_kind_texts(m3_p1, e.name, _T1426, _T1426, _T1426, _T1426, _T1473, _T1426, _T1389, _T1390, "", "")
     m3_p1.required = True
     m3_p1.est_fitted = 2
     m3_p1.est_family = 62
@@ -72428,7 +72429,7 @@ def _estimator_268() -> SchemaEstimator:
     # vjp_if.otherwise
     var m5_p1 = SchemaParam("otherwise", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m5_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m5_p1, e.name, _T1426, _T1426, _T1426, _T1426, _T1472, _T1426, _T1389, _T1390, "", "")
+    schema_kind_texts(m5_p1, e.name, _T1426, _T1426, _T1426, _T1426, _T1473, _T1426, _T1389, _T1390, "", "")
     m5_p1.required = True
     m5_p1.est_fitted = 2
     m5_p1.est_family = 62
@@ -72700,7 +72701,7 @@ def _estimator_268() -> SchemaEstimator:
     # decode.state
     var m8_p1 = SchemaParam("state", SCHEMA_TENSOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m8_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m8_p1, e.name, _T31, _T31, _T31, _T1473, "", "", "", _T1473, "", "")
+    schema_kind_texts(m8_p1, e.name, _T31, _T31, _T31, _T1474, "", "", "", _T1474, "", "")
     m8_p1.untyped_parts = 2
     m8_p1.keyword_only = True
     m8_p1.tensor_list = True
@@ -72905,7 +72906,7 @@ def _estimator_268() -> SchemaEstimator:
     # fit.grad_scaler
     var m9_p19 = SchemaParam("grad_scaler", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m9_p19.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m9_p19, e.name, _T1474, _T1474, _T1474, _T1474, "", _T1474, _T433, _T434, "", "")
+    schema_kind_texts(m9_p19, e.name, _T1475, _T1475, _T1475, _T1475, "", _T1475, _T433, _T434, "", "")
     m9_p19.keyword_only = True
     m9_p19.est_fitted = 2
     m9_p19.est_family = 66
@@ -73139,7 +73140,7 @@ def _estimator_268() -> SchemaEstimator:
     var m11_p5 = SchemaParam("parameters", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     var m11_p5_default = List[Float64]()
     m11_p5.default_value = SchemaValue(m11_p5_default^)
-    schema_kind_texts(m11_p5, e.name, _T1475, _T1475, _T1475, _T1475, _T1475, "", _T1029, _T1030, "", "")
+    schema_kind_texts(m11_p5, e.name, _T1476, _T1476, _T1476, _T1476, _T1476, "", _T1029, _T1030, "", "")
     m11_p5.untyped_parts = 2
     m11_p5.keyword_only = True
     m11.params.append(m11_p5^)
@@ -73191,7 +73192,7 @@ def _estimator_268() -> SchemaEstimator:
     var m12_p3 = SchemaParam("parameters", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     var m12_p3_default = List[Float64]()
     m12_p3.default_value = SchemaValue(m12_p3_default^)
-    schema_kind_texts(m12_p3, e.name, _T1475, _T1475, _T1475, _T1475, _T1475, "", _T1029, _T1030, "", "")
+    schema_kind_texts(m12_p3, e.name, _T1476, _T1476, _T1476, _T1476, _T1476, "", _T1029, _T1030, "", "")
     m12_p3.untyped_parts = 2
     m12_p3.keyword_only = True
     m12.params.append(m12_p3^)
@@ -73306,7 +73307,7 @@ def _estimator_268() -> SchemaEstimator:
     # save_training.source
     var m14_p2 = SchemaParam("source", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m14_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m14_p2, e.name, _T1476, _T1476, _T1476, _T1476, "", _T1476, _T433, _T434, "", "")
+    schema_kind_texts(m14_p2, e.name, _T1477, _T1477, _T1477, _T1477, "", _T1477, _T433, _T434, "", "")
     m14_p2.keyword_only = True
     m14_p2.est_fitted = 2
     m14_p2.est_family = 62
@@ -73588,7 +73589,7 @@ def _estimator_269() -> SchemaEstimator:
     # run_if.otherwise
     var m7_p1 = SchemaParam("otherwise", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m7_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m7_p1, e.name, _T1460, _T1460, _T1460, _T1460, _T1477, _T1460, _T1389, _T1390, "", "")
+    schema_kind_texts(m7_p1, e.name, _T1460, _T1460, _T1460, _T1460, _T1478, _T1460, _T1389, _T1390, "", "")
     m7_p1.required = True
     m7_p1.est_fitted = 2
     m7_p1.est_family = 62
@@ -73679,7 +73680,7 @@ def _estimator_269() -> SchemaEstimator:
     # vjp_if.otherwise
     var m9_p1 = SchemaParam("otherwise", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m9_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m9_p1, e.name, _T1460, _T1460, _T1460, _T1460, _T1477, _T1460, _T1389, _T1390, "", "")
+    schema_kind_texts(m9_p1, e.name, _T1460, _T1460, _T1460, _T1460, _T1478, _T1460, _T1389, _T1390, "", "")
     m9_p1.required = True
     m9_p1.est_fitted = 2
     m9_p1.est_family = 62
@@ -73951,7 +73952,7 @@ def _estimator_269() -> SchemaEstimator:
     # decode.state
     var m12_p1 = SchemaParam("state", SCHEMA_TENSOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m12_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m12_p1, e.name, _T31, _T31, _T31, _T1473, "", "", "", _T1473, "", "")
+    schema_kind_texts(m12_p1, e.name, _T31, _T31, _T31, _T1474, "", "", "", _T1474, "", "")
     m12_p1.untyped_parts = 2
     m12_p1.keyword_only = True
     m12_p1.tensor_list = True
@@ -74088,7 +74089,7 @@ def _estimator_269() -> SchemaEstimator:
     # fit.source
     var m13_p10 = SchemaParam("source", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m13_p10.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m13_p10, e.name, _T1478, _T1478, _T1478, _T1478, "", _T1478, _T433, _T434, "", "")
+    schema_kind_texts(m13_p10, e.name, _T1479, _T1479, _T1479, _T1479, "", _T1479, _T433, _T434, "", "")
     m13_p10.keyword_only = True
     m13_p10.est_fitted = 2
     m13_p10.est_family = 62
@@ -74156,7 +74157,7 @@ def _estimator_269() -> SchemaEstimator:
     # fit.grad_scaler
     var m13_p19 = SchemaParam("grad_scaler", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m13_p19.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m13_p19, e.name, _T1479, _T1479, _T1479, _T1479, "", _T1479, _T433, _T434, "", "")
+    schema_kind_texts(m13_p19, e.name, _T1480, _T1480, _T1480, _T1480, "", _T1480, _T433, _T434, "", "")
     m13_p19.keyword_only = True
     m13_p19.est_fitted = 2
     m13_p19.est_family = 66
@@ -74390,7 +74391,7 @@ def _estimator_269() -> SchemaEstimator:
     var m15_p5 = SchemaParam("parameters", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     var m15_p5_default = List[Float64]()
     m15_p5.default_value = SchemaValue(m15_p5_default^)
-    schema_kind_texts(m15_p5, e.name, _T1475, _T1475, _T1475, _T1475, _T1475, "", _T1029, _T1030, "", "")
+    schema_kind_texts(m15_p5, e.name, _T1476, _T1476, _T1476, _T1476, _T1476, "", _T1029, _T1030, "", "")
     m15_p5.untyped_parts = 2
     m15_p5.keyword_only = True
     m15.params.append(m15_p5^)
@@ -74442,7 +74443,7 @@ def _estimator_269() -> SchemaEstimator:
     var m16_p3 = SchemaParam("parameters", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     var m16_p3_default = List[Float64]()
     m16_p3.default_value = SchemaValue(m16_p3_default^)
-    schema_kind_texts(m16_p3, e.name, _T1475, _T1475, _T1475, _T1475, _T1475, "", _T1029, _T1030, "", "")
+    schema_kind_texts(m16_p3, e.name, _T1476, _T1476, _T1476, _T1476, _T1476, "", _T1029, _T1030, "", "")
     m16_p3.untyped_parts = 2
     m16_p3.keyword_only = True
     m16.params.append(m16_p3^)
@@ -74557,7 +74558,7 @@ def _estimator_269() -> SchemaEstimator:
     # save_training.source
     var m18_p2 = SchemaParam("source", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m18_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m18_p2, e.name, _T1480, _T1480, _T1480, _T1480, "", _T1480, _T433, _T434, "", "")
+    schema_kind_texts(m18_p2, e.name, _T1481, _T1481, _T1481, _T1481, "", _T1481, _T433, _T434, "", "")
     m18_p2.keyword_only = True
     m18_p2.est_fitted = 2
     m18_p2.est_family = 62
@@ -74709,33 +74710,33 @@ def _estimator_271() -> SchemaEstimator:
     # fit.loss
     var m0_p0 = SchemaParam("loss", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("mse"))
-    schema_kind_texts(m0_p0, e.name, _T1481, _T1481, _T1481, "", _T1481, _T21, _T22, _T23, "", "")
+    schema_kind_texts(m0_p0, e.name, _T1482, _T1482, _T1482, "", _T1482, _T21, _T22, _T23, "", "")
     m0_p0.untyped_parts = 64
     m0_p0.keyword_only = True
     m0.params.append(m0_p0^)
     # fit.epochs
     var m0_p1 = SchemaParam("epochs", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p1.default_value = SchemaValue(SCHEMA_VALUE_INT, 10.0, String(""))
-    schema_kind_texts(m0_p1, e.name, "", _T1482, _T1482, _T1482, _T1482, _T1482, _T1, _T2, "", "")
+    schema_kind_texts(m0_p1, e.name, "", _T1483, _T1483, _T1483, _T1483, _T1483, _T1, _T2, "", "")
     m0_p1.keyword_only = True
     m0.params.append(m0_p1^)
     # fit.batch_size
     var m0_p2 = SchemaParam("batch_size", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p2.default_value = SchemaValue(SCHEMA_VALUE_INT, 32.0, String(""))
-    schema_kind_texts(m0_p2, e.name, "", _T1482, _T1482, _T1482, _T1482, _T1482, _T1, _T2, "", "")
+    schema_kind_texts(m0_p2, e.name, "", _T1483, _T1483, _T1483, _T1483, _T1483, _T1, _T2, "", "")
     m0_p2.keyword_only = True
     m0.params.append(m0_p2^)
     # fit.shuffle
     var m0_p3 = SchemaParam("shuffle", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p3.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
-    schema_kind_texts(m0_p3, e.name, "", "", "", _T1482, _T1482, _T1482, _T27, _T28, "", "")
+    schema_kind_texts(m0_p3, e.name, "", "", "", _T1483, _T1483, _T1483, _T27, _T28, "", "")
     m0_p3.untyped_rule = 0
     m0_p3.keyword_only = True
     m0.params.append(m0_p3^)
     # fit.huber_delta
     var m0_p4 = SchemaParam("huber_delta", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p4.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String(""))
-    schema_kind_texts(m0_p4, e.name, "", "", _T1482, _T1482, _T1482, _T1482, _T76, _T77, "", "")
+    schema_kind_texts(m0_p4, e.name, "", "", _T1483, _T1483, _T1483, _T1483, _T76, _T77, "", "")
     m0_p4.untyped_rule = 0
     m0_p4.keyword_only = True
     m0.params.append(m0_p4^)
@@ -74895,7 +74896,7 @@ def _estimator_271() -> SchemaEstimator:
     # join.shards
     var m3_p1 = SchemaParam("shards", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m3_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m3_p1, e.name, "", _T1483, _T1483, _T1483, _T1483, "", _T1357, _T1358, "", "")
+    schema_kind_texts(m3_p1, e.name, "", _T1484, _T1484, _T1484, _T1484, "", _T1357, _T1358, "", "")
     m3_p1.untyped_parts = 2
     m3_p1.required = True
     m3.params.append(m3_p1^)
@@ -75128,33 +75129,33 @@ def _estimator_272() -> SchemaEstimator:
     # fit.loss
     var m0_p0 = SchemaParam("loss", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("mse"))
-    schema_kind_texts(m0_p0, e.name, _T1481, _T1481, _T1481, "", _T1481, _T21, _T22, _T23, "", "")
+    schema_kind_texts(m0_p0, e.name, _T1482, _T1482, _T1482, "", _T1482, _T21, _T22, _T23, "", "")
     m0_p0.untyped_parts = 64
     m0_p0.keyword_only = True
     m0.params.append(m0_p0^)
     # fit.epochs
     var m0_p1 = SchemaParam("epochs", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p1.default_value = SchemaValue(SCHEMA_VALUE_INT, 10.0, String(""))
-    schema_kind_texts(m0_p1, e.name, "", _T1482, _T1482, _T1482, _T1482, _T1482, _T1, _T2, "", "")
+    schema_kind_texts(m0_p1, e.name, "", _T1483, _T1483, _T1483, _T1483, _T1483, _T1, _T2, "", "")
     m0_p1.keyword_only = True
     m0.params.append(m0_p1^)
     # fit.batch_size
     var m0_p2 = SchemaParam("batch_size", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p2.default_value = SchemaValue(SCHEMA_VALUE_INT, 32.0, String(""))
-    schema_kind_texts(m0_p2, e.name, "", _T1482, _T1482, _T1482, _T1482, _T1482, _T1, _T2, "", "")
+    schema_kind_texts(m0_p2, e.name, "", _T1483, _T1483, _T1483, _T1483, _T1483, _T1, _T2, "", "")
     m0_p2.keyword_only = True
     m0.params.append(m0_p2^)
     # fit.shuffle
     var m0_p3 = SchemaParam("shuffle", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p3.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
-    schema_kind_texts(m0_p3, e.name, "", "", "", _T1482, _T1482, _T1482, _T27, _T28, "", "")
+    schema_kind_texts(m0_p3, e.name, "", "", "", _T1483, _T1483, _T1483, _T27, _T28, "", "")
     m0_p3.untyped_rule = 0
     m0_p3.keyword_only = True
     m0.params.append(m0_p3^)
     # fit.huber_delta
     var m0_p4 = SchemaParam("huber_delta", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p4.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String(""))
-    schema_kind_texts(m0_p4, e.name, "", "", _T1482, _T1482, _T1482, _T1482, _T76, _T77, "", "")
+    schema_kind_texts(m0_p4, e.name, "", "", _T1483, _T1483, _T1483, _T1483, _T76, _T77, "", "")
     m0_p4.untyped_rule = 0
     m0_p4.keyword_only = True
     m0.params.append(m0_p4^)
@@ -75678,11 +75679,11 @@ def _estimator_275() -> SchemaEstimator:
     # estimator
     var p0 = SchemaParam("estimator", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p0, e.name, _T1484, _T1484, _T1484, _T1484, _T1484, _T1484, _T394, _T395, "", "")
+    schema_kind_texts(p0, e.name, _T1485, _T1485, _T1485, _T1485, _T1485, _T1485, _T394, _T395, "", "")
     p0.required = True
     p0.est_roles.append(SCHEMA_ESTIMATOR_CLASSIFIER)
     p0.est_roles.append(SCHEMA_ESTIMATOR_REGRESSOR)
-    p0.est_role_text = String(_T1485)
+    p0.est_role_text = String(_T1486)
     p0.est_prefit = True
     p0.est_fitted = 1
     e.params.append(p0^)
@@ -75690,12 +75691,12 @@ def _estimator_275() -> SchemaEstimator:
     var p1 = SchemaParam("devices", SCHEMA_INT_LIST, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     var p1_default: List[Float64] = [0.0, 1.0]
     p1.default_value = SchemaValue(p1_default^)
-    schema_kind_texts(p1, e.name, _T1486, _T1486, _T1486, _T1486, _T1486, "", _T1487, _T1488, "", "")
+    schema_kind_texts(p1, e.name, _T1487, _T1487, _T1487, _T1487, _T1487, "", _T1488, _T1489, "", "")
     p1.pack = SCHEMA_PACK_COUNT_TAIL
     p1.index = 3
     p1.untyped_parts = 6
     p1.length = -1
-    p1.element_text = String(_T1489)
+    p1.element_text = String(_T1490)
     e.params.append(p1^)
     var m0 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
     m0.shape_form = 1
@@ -75738,30 +75739,30 @@ def _estimator_276() -> SchemaEstimator:
     # estimator
     var p0 = SchemaParam("estimator", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p0, e.name, _T1490, _T1490, _T1490, _T1490, _T1490, _T1490, _T394, _T395, "", "")
+    schema_kind_texts(p0, e.name, _T1491, _T1491, _T1491, _T1491, _T1491, _T1491, _T394, _T395, "", "")
     p0.required = True
     e.params.append(p0^)
     # devices
     var p1 = SchemaParam("devices", SCHEMA_INT_LIST, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     var p1_default: List[Float64] = [0.0]
     p1.default_value = SchemaValue(p1_default^)
-    schema_kind_texts(p1, e.name, _T1486, _T1486, _T1486, _T1486, _T1486, "", _T1487, _T1488, "", "")
+    schema_kind_texts(p1, e.name, _T1487, _T1487, _T1487, _T1487, _T1487, "", _T1488, _T1489, "", "")
     p1.pack = SCHEMA_PACK_COUNT_TAIL
     p1.index = 3
     p1.untyped_parts = 6
     p1.length = -1
-    p1.element_text = String(_T1489)
+    p1.element_text = String(_T1490)
     e.params.append(p1^)
     # rows_per_shard
     var p2 = SchemaParam("rows_per_shard", SCHEMA_NUMBER, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_INT, 128.0, String(""))
-    schema_kind_texts(p2, e.name, "", _T1491, _T1491, _T1491, _T1491, _T1491, _T1, _T2, "", "")
+    schema_kind_texts(p2, e.name, "", _T1492, _T1492, _T1492, _T1492, _T1492, _T1, _T2, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 1
     p2.has_low = True
     p2.low = 1.0
     p2.low_inclusive = True
-    p2.low_text = String(_T1492)
+    p2.low_text = String(_T1493)
     e.params.append(p2^)
     var m0 = SchemaMethod("query", 4, 0, 257, 3, 0, 0)
     m0.query = 1
@@ -75769,7 +75770,7 @@ def _estimator_276() -> SchemaEstimator:
     # query.method
     var m0_p0 = SchemaParam("method", SCHEMA_ENUM, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p0, e.name, _T1493, _T1493, _T1493, "", "", _T5, _T6, _T7, "", "")
+    schema_kind_texts(m0_p0, e.name, _T1494, _T1494, _T1494, "", "", _T5, _T6, _T7, "", "")
     m0_p0.pack = SCHEMA_PACK_WORD
     m0_p0.index = 0
     m0_p0.untyped_parts = 64
@@ -75785,7 +75786,7 @@ def _estimator_276() -> SchemaEstimator:
     m0_p0.codes.append(4.0)
     m0_p0.spellings.append("score_samples")
     m0_p0.codes.append(5.0)
-    m0_p0.enum_text = String(_T1494)
+    m0_p0.enum_text = String(_T1495)
     m0.params.append(m0_p0^)
     # query.n_neighbors
     var m0_p1 = SchemaParam("n_neighbors", SCHEMA_NUMBER, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
@@ -75872,42 +75873,42 @@ def _estimator_277() -> SchemaEstimator:
     # estimator
     var p0 = SchemaParam("estimator", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p0, e.name, _T1495, _T1495, _T1495, _T1495, _T1495, _T1495, _T394, _T395, "", "")
+    schema_kind_texts(p0, e.name, _T1496, _T1496, _T1496, _T1496, _T1496, _T1496, _T394, _T395, "", "")
     p0.required = True
     e.params.append(p0^)
     # devices
     var p1 = SchemaParam("devices", SCHEMA_INT_LIST, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     var p1_default: List[Float64] = [0.0]
     p1.default_value = SchemaValue(p1_default^)
-    schema_kind_texts(p1, e.name, _T1486, _T1486, _T1486, _T1486, _T1486, "", _T1487, _T1488, "", "")
+    schema_kind_texts(p1, e.name, _T1487, _T1487, _T1487, _T1487, _T1487, "", _T1488, _T1489, "", "")
     p1.pack = SCHEMA_PACK_COUNT_TAIL
     p1.index = 3
     p1.untyped_parts = 6
     p1.length = -1
-    p1.element_text = String(_T1489)
+    p1.element_text = String(_T1490)
     e.params.append(p1^)
     # reference_rows_per_shard
     var p2 = SchemaParam("reference_rows_per_shard", SCHEMA_NUMBER, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p2, e.name, "", _T1491, _T1491, _T1491, "", _T1491, _T11, _T12, "", "")
+    schema_kind_texts(p2, e.name, "", _T1492, _T1492, _T1492, "", _T1492, _T11, _T12, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 2
     p2.none_number = 0.0
     p2.has_low = True
     p2.low = 1.0
     p2.low_inclusive = True
-    p2.low_text = String(_T1496)
+    p2.low_text = String(_T1497)
     e.params.append(p2^)
     # query_rows_per_shard
     var p3 = SchemaParam("query_rows_per_shard", SCHEMA_NUMBER, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_INT, 128.0, String(""))
-    schema_kind_texts(p3, e.name, "", _T1491, _T1491, _T1491, _T1491, _T1491, _T1, _T2, "", "")
+    schema_kind_texts(p3, e.name, "", _T1492, _T1492, _T1492, _T1492, _T1492, _T1, _T2, "", "")
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 1
     p3.has_low = True
     p3.low = 1.0
     p3.low_inclusive = True
-    p3.low_text = String(_T1497)
+    p3.low_text = String(_T1498)
     e.params.append(p3^)
     var m0 = SchemaMethod("kneighbors", 4, 0, 1, 1, 0, 0)
     m0.query = 1
@@ -75915,14 +75916,14 @@ def _estimator_277() -> SchemaEstimator:
     # kneighbors.n_neighbors
     var m0_p0 = SchemaParam("n_neighbors", SCHEMA_NUMBER, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p0, e.name, "", _T1498, _T1498, _T1498, "", _T1498, _T11, _T12, "", "")
+    schema_kind_texts(m0_p0, e.name, "", _T1499, _T1499, _T1499, "", _T1499, _T11, _T12, "", "")
     m0_p0.pack = SCHEMA_PACK_WORD
     m0_p0.index = 0
     m0_p0.none_number = -1.0
     m0_p0.has_low = True
     m0_p0.low = 1.0
     m0_p0.low_inclusive = True
-    m0_p0.low_text = String(_T1499)
+    m0_p0.low_text = String(_T1500)
     m0.params.append(m0_p0^)
     # kneighbors.return_distance
     var m0_p1 = SchemaParam("return_distance", SCHEMA_TRUTHY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
@@ -76025,7 +76026,7 @@ def _estimator_279() -> SchemaEstimator:
     # index
     var p0 = SchemaParam("index", SCHEMA_ESTIMATOR, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p0, e.name, _T1500, _T1500, _T1500, _T1500, _T1500, _T1500, _T1389, _T1390, "", "")
+    schema_kind_texts(p0, e.name, _T1501, _T1501, _T1501, _T1501, _T1501, _T1501, _T1389, _T1390, "", "")
     p0.required = True
     p0.est_prefit = True
     p0.est_fitted = 1
@@ -76034,12 +76035,12 @@ def _estimator_279() -> SchemaEstimator:
     var p1 = SchemaParam("devices", SCHEMA_INT_LIST, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     var p1_default: List[Float64] = [0.0, 1.0]
     p1.default_value = SchemaValue(p1_default^)
-    schema_kind_texts(p1, e.name, _T1486, _T1486, _T1486, _T1486, _T1486, "", _T1487, _T1488, "", "")
+    schema_kind_texts(p1, e.name, _T1487, _T1487, _T1487, _T1487, _T1487, "", _T1488, _T1489, "", "")
     p1.pack = SCHEMA_PACK_COUNT_TAIL
     p1.index = 3
     p1.untyped_parts = 6
     p1.length = -1
-    p1.element_text = String(_T1489)
+    p1.element_text = String(_T1490)
     e.params.append(p1^)
     return e^
 
@@ -76247,7 +76248,7 @@ def _estimator_281() -> SchemaEstimator:
     # algorithm
     var p0 = SchemaParam("algorithm", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_XY)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("nipals"))
-    schema_kind_texts(p0, e.name, _T1501, _T1501, _T1501, "", _T1501, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p0, e.name, _T1502, _T1502, _T1502, "", _T1502, _T21, _T22, _T23, "", "")
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 5
     p0.untyped_parts = 64
@@ -76255,7 +76256,7 @@ def _estimator_281() -> SchemaEstimator:
     p0.codes.append(0.0)
     p0.spellings.append("svd")
     p0.codes.append(1.0)
-    p0.enum_text = String(_T1502)
+    p0.enum_text = String(_T1503)
     e.params.append(p0^)
     # numeric_mode
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_XY)
@@ -76310,7 +76311,7 @@ def _estimator_281() -> SchemaEstimator:
     e.params.append(p7^)
     var m0 = SchemaMethod("fit", 3, 0, 3, 0, -1, 0)
     m0.sparse_rule = 0
-    m0.missing_y = String(_T1503)
+    m0.missing_y = String(_T1504)
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
     m1.options = 0
@@ -76491,7 +76492,7 @@ def _estimator_282() -> SchemaEstimator:
     e.params.append(p6^)
     var m0 = SchemaMethod("fit", 3, 0, 3, 0, -1, 0)
     m0.sparse_rule = 0
-    m0.missing_y = String(_T1503)
+    m0.missing_y = String(_T1504)
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
     m1.options = 0
@@ -76640,25 +76641,25 @@ def _estimator_283() -> SchemaEstimator:
     var p2 = SchemaParam("quantile_range", SCHEMA_NUMBERS, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     var p2_default: List[Float64] = [25.0, 75.0]
     p2.default_value = SchemaValue(p2_default^)
-    schema_kind_texts(p2, e.name, _T1504, _T1504, _T1504, "", _T1504, "", _T146, _T147, "", "")
+    schema_kind_texts(p2, e.name, _T1505, _T1505, _T1505, "", _T1505, "", _T146, _T147, "", "")
     p2.pack = SCHEMA_PACK_WORDS
     p2.index = 3
     p2.untyped_parts = 4
     p2.numbers_tuple = True
     p2.length = 2
-    p2.length_text = String(_T1505)
+    p2.length_text = String(_T1506)
     p2.seq_element = 2
     p2.seq_length = 2
-    p2.seq_length_text = String(_T1505)
-    p2.seq_element_text = String(_T1506)
+    p2.seq_length_text = String(_T1506)
+    p2.seq_element_text = String(_T1507)
     p2.seq_then = 0
     p2.has_elem_range = True
     p2.elem_low = 0.0
     p2.elem_high = 100.0
     p2.elem_nondecreasing = True
     p2.nan_refused = True
-    p2.elem_text = String(_T1507)
-    p2.elem_text_no_repr = String(_T1508)
+    p2.elem_text = String(_T1508)
+    p2.elem_text_no_repr = String(_T1509)
     e.params.append(p2^)
     # unit_variance
     var p3 = SchemaParam("unit_variance", SCHEMA_TRUTHY, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
@@ -76671,7 +76672,7 @@ def _estimator_283() -> SchemaEstimator:
     p3.req_low = 0.0
     p3.req_high = 100.0
     p3.req_increasing = True
-    p3.req_text = String(_T1509)
+    p3.req_text = String(_T1510)
     e.params.append(p3^)
     # with_centering
     var p4 = SchemaParam("with_centering", SCHEMA_TRUTHY, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
@@ -76900,7 +76901,7 @@ def _estimator_286() -> SchemaEstimator:
     p1.codes.append(1.0)
     p1.spellings.append("max")
     p1.codes.append(2.0)
-    p1.enum_text = String(_T1510)
+    p1.enum_text = String(_T1511)
     e.params.append(p1^)
     # copy
     var p2 = SchemaParam("copy", SCHEMA_IGNORED, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -76965,13 +76966,13 @@ def _estimator_287() -> SchemaEstimator:
     # order
     var p1 = SchemaParam("order", SCHEMA_ENUM, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p1.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("C"))
-    schema_kind_texts(p1, e.name, _T1511, _T1511, _T1511, "", _T1511, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p1, e.name, _T1512, _T1512, _T1512, "", _T1512, _T21, _T22, _T23, "", "")
     p1.untyped_parts = 64
     p1.spellings.append("C")
     p1.codes.append(0.0)
     p1.spellings.append("F")
     p1.codes.append(1.0)
-    p1.enum_text = String(_T1512)
+    p1.enum_text = String(_T1513)
     e.params.append(p1^)
     # degree
     var p2 = SchemaParam("degree", SCHEMA_UNION, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
@@ -76982,7 +76983,7 @@ def _estimator_287() -> SchemaEstimator:
     p2.untyped_parts = 4
     p2.seq_element = 1
     p2.seq_length = 2
-    p2.seq_length_text = String(_T1513)
+    p2.seq_length_text = String(_T1514)
     p2.seq_element_text = String(_T1174)
     p2.seq_then = 0
     var p2_f0 = SchemaForm(SCHEMA_ACCEPT_INT)
@@ -76990,7 +76991,7 @@ def _estimator_287() -> SchemaEstimator:
     p2_f0.check.has_low = True
     p2_f0.check.low = 0.0
     p2_f0.check.low_inclusive = True
-    p2_f0.check.low_text = String(_T1513)
+    p2_f0.check.low_text = String(_T1514)
     p2_f0.word_index.append(1)
     p2_f0.word_what.append(4)
     p2_f0.word_const.append(0.0)
@@ -77012,7 +77013,7 @@ def _estimator_287() -> SchemaEstimator:
     p2.elem_low = 0.0
     p2.elem_high = inf[DType.float64]()
     p2.elem_nondecreasing = True
-    p2.elem_text = String(_T1513)
+    p2.elem_text = String(_T1514)
     e.params.append(p2^)
     # interaction_only
     var p3 = SchemaParam("interaction_only", SCHEMA_TRUTHY, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
@@ -77100,7 +77101,7 @@ def _estimator_288() -> SchemaEstimator:
     p1.codes.append(0.0)
     p1.spellings.append("normal")
     p1.codes.append(1.0)
-    p1.enum_text = String(_T1514)
+    p1.enum_text = String(_T1515)
     e.params.append(p1^)
     # subsample
     var p2 = SchemaParam("subsample", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
@@ -77114,7 +77115,7 @@ def _estimator_288() -> SchemaEstimator:
     p2.has_low = True
     p2.low = 1.0
     p2.low_inclusive = True
-    p2.low_text = String(_T1515)
+    p2.low_text = String(_T1516)
     p2.text_read = 1
     e.params.append(p2^)
     # random_state
@@ -77238,7 +77239,7 @@ def _estimator_289() -> SchemaEstimator:
     p1.codes.append(0.0)
     p1.spellings.append("box-cox")
     p1.codes.append(1.0)
-    p1.enum_text = String(_T1516)
+    p1.enum_text = String(_T1517)
     e.params.append(p1^)
     # standardize
     var p2 = SchemaParam("standardize", SCHEMA_TRUTHY, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
@@ -77330,7 +77331,7 @@ def _estimator_290() -> SchemaEstimator:
     # strategy
     var p1 = SchemaParam("strategy", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("mean"))
-    schema_kind_texts(p1, e.name, _T1517, _T1517, _T1517, "", _T1517, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p1, e.name, _T1518, _T1518, _T1518, "", _T1518, _T21, _T22, _T23, "", "")
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 1
     p1.untyped_parts = 64
@@ -77347,7 +77348,7 @@ def _estimator_290() -> SchemaEstimator:
     # fill_value
     var p2 = SchemaParam("fill_value", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p2, e.name, "", "", "", _T1518, "", _T1518, _T142, _T143, "", "")
+    schema_kind_texts(p2, e.name, "", "", "", _T1519, "", _T1519, _T142, _T143, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 6
     p2.untyped_rule = 0
@@ -77479,7 +77480,7 @@ def _estimator_291() -> SchemaEstimator:
     p1.codes.append(1.0)
     p1.spellings.append("ordinal")
     p1.codes.append(2.0)
-    p1.enum_text = String(_T1519)
+    p1.enum_text = String(_T1520)
     e.params.append(p1^)
     # quantile_method
     var p2 = SchemaParam("quantile_method", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -77506,7 +77507,7 @@ def _estimator_291() -> SchemaEstimator:
     p2.codes.append(9.0)
     p2.spellings.append("normal_unbiased")
     p2.codes.append(10.0)
-    p2.enum_text = String(_T1520)
+    p2.enum_text = String(_T1521)
     p2.read_when = 0
     e.params.append(p2^)
     # strategy
@@ -77514,13 +77515,13 @@ def _estimator_291() -> SchemaEstimator:
     p3.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("quantile"))
     schema_kind_texts(p3, e.name, _T340, _T340, _T340, "", _T340, _T21, _T22, _T23, "", "")
     p3.untyped_parts = 64
-    p3.enum_text = String(_T1521)
+    p3.enum_text = String(_T1522)
     var p3_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p3_f0.spellings.append("uniform")
     p3_f0.codes.append(0.0)
     p3_f0.spellings.append("kmeans")
     p3_f0.codes.append(3.0)
-    p3_f0.enum_text = String(_T1521)
+    p3_f0.enum_text = String(_T1522)
     p3_f0.word_index.append(2)
     p3_f0.word_what.append(1)
     p3_f0.word_const.append(0.0)
@@ -77533,19 +77534,19 @@ def _estimator_291() -> SchemaEstimator:
     # subsample
     var p4 = SchemaParam("subsample", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p4.default_value = SchemaValue(SCHEMA_VALUE_INT, 200000.0, String(""))
-    schema_kind_texts(p4, e.name, "", _T1522, "", _T1522, "", _T1522, _T11, _T12, "", "")
+    schema_kind_texts(p4, e.name, "", _T1523, "", _T1523, "", _T1523, _T11, _T12, "", "")
     p4.pack = SCHEMA_PACK_WORD
     p4.index = 3
     p4.none_number = -1.0
     p4.has_low = True
     p4.low = 1.0
     p4.low_inclusive = True
-    p4.low_text = String(_T1523)
+    p4.low_text = String(_T1524)
     e.params.append(p4^)
     # random_state
     var p5 = SchemaParam("random_state", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p5, e.name, "", _T1524, "", _T1524, "", _T1524, _T11, _T12, "", "")
+    schema_kind_texts(p5, e.name, "", _T1525, "", _T1525, "", _T1525, _T11, _T12, "", "")
     p5.pack = SCHEMA_PACK_SPLIT32
     p5.index = 4
     p5.none_number = 0.0
@@ -77554,7 +77555,7 @@ def _estimator_291() -> SchemaEstimator:
     # n_bins
     var p6 = SchemaParam("n_bins", SCHEMA_UNION, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p6.default_value = SchemaValue(SCHEMA_VALUE_INT, 5.0, String(""))
-    schema_kind_texts(p6, e.name, "", _T415, "", "", _T1171, "", "", _T1525, "", "")
+    schema_kind_texts(p6, e.name, "", _T415, "", "", _T1171, "", "", _T1526, "", "")
     p6.pack = SCHEMA_PACK_COUNT_TAIL
     p6.index = 8
     p6.untyped_parts = 1
@@ -77661,7 +77662,7 @@ def _estimator_292() -> SchemaEstimator:
     p1.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("constant"))
     schema_kind_texts(p1, e.name, _T340, _T340, _T340, "", _T340, _T21, _T22, _T23, "", "")
     p1.untyped_parts = 64
-    p1.enum_text = String(_T1526)
+    p1.enum_text = String(_T1527)
     var p1_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p1_f0.spellings.append("constant")
     p1_f0.codes.append(0.0)
@@ -77671,7 +77672,7 @@ def _estimator_292() -> SchemaEstimator:
     p1_f0.codes.append(2.0)
     p1_f0.spellings.append("periodic")
     p1_f0.codes.append(3.0)
-    p1_f0.enum_text = String(_T1526)
+    p1_f0.enum_text = String(_T1527)
     p1_f0.word_index.append(4)
     p1_f0.word_what.append(1)
     p1_f0.word_const.append(0.0)
@@ -77701,7 +77702,7 @@ def _estimator_292() -> SchemaEstimator:
     p2.codes.append(1.0)
     p2.spellings.append("zeros")
     p2.codes.append(0.0)
-    p2.enum_text = String(_T1527)
+    p2.enum_text = String(_T1528)
     e.params.append(p2^)
     # order
     var p3 = SchemaParam("order", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -77714,7 +77715,7 @@ def _estimator_292() -> SchemaEstimator:
     p3.codes.append(0.0)
     p3.spellings.append("F")
     p3.codes.append(1.0)
-    p3.enum_text = String(_T1528)
+    p3.enum_text = String(_T1529)
     e.params.append(p3^)
     # sparse_output
     var p4 = SchemaParam("sparse_output", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -77722,7 +77723,7 @@ def _estimator_292() -> SchemaEstimator:
     schema_kind_texts(p4, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     p4.untyped_rule = 0
     p4.refuse_truthy = True
-    p4.refuse_text = String(_T1529)
+    p4.refuse_text = String(_T1530)
     e.params.append(p4^)
     # degree
     var p5 = SchemaParam("degree", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -77735,11 +77736,11 @@ def _estimator_292() -> SchemaEstimator:
     p5.has_low = True
     p5.low = 0.0
     p5.low_inclusive = True
-    p5.low_text = String(_T1530)
+    p5.low_text = String(_T1531)
     p5.has_high = True
     p5.high = 7.0
     p5.high_inclusive = True
-    p5.high_text = String(_T1530)
+    p5.high_text = String(_T1531)
     p5.text_read = 1
     e.params.append(p5^)
     # include_bias
@@ -77858,7 +77859,7 @@ def _estimator_293() -> SchemaEstimator:
     # min_frequency
     var p1 = SchemaParam("min_frequency", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p1, e.name, "", "", _T1531, _T1531, "", _T1531, _T114, _T115, "", "")
+    schema_kind_texts(p1, e.name, "", "", _T1532, _T1532, "", _T1532, _T114, _T115, "", "")
     var p1_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p1_f0.word_index.append(11)
     p1_f0.word_what.append(4)
@@ -77872,7 +77873,7 @@ def _estimator_293() -> SchemaEstimator:
     p1_f1.check.has_low = True
     p1_f1.check.low = 1.0
     p1_f1.check.low_inclusive = True
-    p1_f1.check.low_text = String(_T1532)
+    p1_f1.check.low_text = String(_T1533)
     p1_f1.word_index.append(11)
     p1_f1.word_what.append(4)
     p1_f1.word_const.append(1.0)
@@ -77885,11 +77886,11 @@ def _estimator_293() -> SchemaEstimator:
     p1_f2.check.has_low = True
     p1_f2.check.low = 0.0
     p1_f2.check.low_inclusive = False
-    p1_f2.check.low_text = String(_T1532)
+    p1_f2.check.low_text = String(_T1533)
     p1_f2.check.has_high = True
     p1_f2.check.high = 1.0
     p1_f2.check.high_inclusive = False
-    p1_f2.check.high_text = String(_T1532)
+    p1_f2.check.high_text = String(_T1533)
     p1_f2.check.nan_refused = True
     p1_f2.word_index.append(11)
     p1_f2.word_what.append(4)
@@ -77902,14 +77903,14 @@ def _estimator_293() -> SchemaEstimator:
     # max_categories
     var p2 = SchemaParam("max_categories", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p2, e.name, "", _T1533, _T1533, _T1533, "", _T1533, _T11, _T12, "", "")
+    schema_kind_texts(p2, e.name, "", _T1534, _T1534, _T1534, "", _T1534, _T11, _T12, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 10
     p2.none_number = -1.0
     p2.has_low = True
     p2.low = 1.0
     p2.low_inclusive = True
-    p2.low_text = String(_T1534)
+    p2.low_text = String(_T1535)
     e.params.append(p2^)
     # handle_unknown
     var p3 = SchemaParam("handle_unknown", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -77922,16 +77923,16 @@ def _estimator_293() -> SchemaEstimator:
     p3.codes.append(0.0)
     p3.spellings.append("use_encoded_value")
     p3.codes.append(1.0)
-    p3.enum_text = String(_T1535)
+    p3.enum_text = String(_T1536)
     e.params.append(p3^)
     # unknown_value
     var p4 = SchemaParam("unknown_value", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p4, e.name, "", "", "", _T1536, "", _T1536, _T142, _T143, "", "")
+    schema_kind_texts(p4, e.name, "", "", "", _T1537, "", _T1537, _T142, _T143, "", "")
     p4.untyped_rule = 0
     p4.read_when = 0
     var p4_g0 = SchemaGate(1)
-    p4_g0.check.kind_texts[4] = String(_T1537)
+    p4_g0.check.kind_texts[4] = String(_T1538)
     p4.gates.append(p4_g0^)
     var p4_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p4.forms.append(p4_f0^)
@@ -77963,7 +77964,7 @@ def _estimator_293() -> SchemaEstimator:
     # encoded_missing_value
     var p5 = SchemaParam("encoded_missing_value", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p5, e.name, "", "", "", _T1538, "", _T1538, _T76, _T77, "", "")
+    schema_kind_texts(p5, e.name, "", "", "", _T1539, "", _T1539, _T76, _T77, "", "")
     p5.untyped_rule = 0
     var p5_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p5_f0.word_index.append(7)
@@ -78104,7 +78105,7 @@ def _estimator_294() -> SchemaEstimator:
     # min_frequency
     var p1 = SchemaParam("min_frequency", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p1, e.name, "", "", _T1531, _T1531, "", _T1531, _T114, _T115, "", "")
+    schema_kind_texts(p1, e.name, "", "", _T1532, _T1532, "", _T1532, _T114, _T115, "", "")
     var p1_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p1_f0.word_index.append(8)
     p1_f0.word_what.append(4)
@@ -78118,7 +78119,7 @@ def _estimator_294() -> SchemaEstimator:
     p1_f1.check.has_low = True
     p1_f1.check.low = 1.0
     p1_f1.check.low_inclusive = True
-    p1_f1.check.low_text = String(_T1532)
+    p1_f1.check.low_text = String(_T1533)
     p1_f1.word_index.append(8)
     p1_f1.word_what.append(4)
     p1_f1.word_const.append(1.0)
@@ -78131,11 +78132,11 @@ def _estimator_294() -> SchemaEstimator:
     p1_f2.check.has_low = True
     p1_f2.check.low = 0.0
     p1_f2.check.low_inclusive = False
-    p1_f2.check.low_text = String(_T1532)
+    p1_f2.check.low_text = String(_T1533)
     p1_f2.check.has_high = True
     p1_f2.check.high = 1.0
     p1_f2.check.high_inclusive = False
-    p1_f2.check.high_text = String(_T1532)
+    p1_f2.check.high_text = String(_T1533)
     p1_f2.check.nan_refused = True
     p1_f2.word_index.append(8)
     p1_f2.word_what.append(4)
@@ -78148,19 +78149,19 @@ def _estimator_294() -> SchemaEstimator:
     # max_categories
     var p2 = SchemaParam("max_categories", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p2, e.name, "", _T1533, _T1533, _T1533, "", _T1533, _T11, _T12, "", "")
+    schema_kind_texts(p2, e.name, "", _T1534, _T1534, _T1534, "", _T1534, _T11, _T12, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 7
     p2.none_number = -1.0
     p2.has_low = True
     p2.low = 1.0
     p2.low_inclusive = True
-    p2.low_text = String(_T1534)
+    p2.low_text = String(_T1535)
     e.params.append(p2^)
     # handle_unknown
     var p3 = SchemaParam("handle_unknown", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("error"))
-    schema_kind_texts(p3, e.name, _T1539, _T1539, _T1539, "", _T1539, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p3, e.name, _T1540, _T1540, _T1540, "", _T1540, _T21, _T22, _T23, "", "")
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 4
     p3.untyped_parts = 64
@@ -78172,7 +78173,7 @@ def _estimator_294() -> SchemaEstimator:
     p3.codes.append(2.0)
     p3.spellings.append("warn")
     p3.codes.append(3.0)
-    p3.enum_text = String(_T1540)
+    p3.enum_text = String(_T1541)
     e.params.append(p3^)
     # categories
     var p4 = SchemaParam("categories", SCHEMA_HOOK, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
@@ -78210,11 +78211,11 @@ def _estimator_294() -> SchemaEstimator:
     # feature_name_combiner
     var p8 = SchemaParam("feature_name_combiner", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p8.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("concat"))
-    schema_kind_texts(p8, e.name, _T1541, _T1541, _T1541, "", _T1541, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p8, e.name, _T1542, _T1542, _T1542, "", _T1542, _T21, _T22, _T23, "", "")
     p8.untyped_parts = 64
     p8.spellings.append("concat")
     p8.codes.append(0.0)
-    p8.enum_text = String(_T1542)
+    p8.enum_text = String(_T1543)
     e.params.append(p8^)
     e.derived_index.append(6)
     e.derived_cond.append(2)
@@ -78331,7 +78332,7 @@ def _estimator_295() -> SchemaEstimator:
     p2.codes.append(2.0)
     p2.spellings.append("multiclass")
     p2.codes.append(3.0)
-    p2.enum_text = String(_T1543)
+    p2.enum_text = String(_T1544)
     e.params.append(p2^)
     # smooth
     var p3 = SchemaParam("smooth", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -78341,37 +78342,37 @@ def _estimator_295() -> SchemaEstimator:
     p3.index = 6
     p3.untyped_rule = 0
     p3.untyped_parts = 64
-    p3.enum_text = String(_T1544)
+    p3.enum_text = String(_T1545)
     var p3_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p3_f0.spellings.append("auto")
     p3_f0.codes.append(-1.0)
-    p3_f0.enum_text = String(_T1544)
+    p3_f0.enum_text = String(_T1545)
     p3.forms.append(p3_f0^)
     var p3_f1 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
     p3_f1.has_check = True
     p3_f1.check.has_low = True
     p3_f1.check.low = 0.0
     p3_f1.check.low_inclusive = True
-    p3_f1.check.low_text = String(_T1544)
+    p3_f1.check.low_text = String(_T1545)
     p3.forms.append(p3_f1^)
     var p3_f2 = SchemaForm(SCHEMA_ACCEPT_BOOL)
     p3_f2.has_check = True
     p3_f2.check.has_low = True
     p3_f2.check.low = 0.0
     p3_f2.check.low_inclusive = True
-    p3_f2.check.low_text = String(_T1544)
+    p3_f2.check.low_text = String(_T1545)
     p3.forms.append(p3_f2^)
     e.params.append(p3^)
     # cv
     var p4 = SchemaParam("cv", SCHEMA_CV, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_INT, 5.0, String(""))
-    schema_kind_texts(p4, e.name, "", _T1545, _T1546, _T1547, "", _T1548, _T425, _T426, "", "")
+    schema_kind_texts(p4, e.name, "", _T1546, _T1547, _T1548, "", _T1549, _T425, _T426, "", "")
     p4.pack = SCHEMA_PACK_WORD
     p4.index = 7
     p4.has_low = True
     p4.low = 2.0
     p4.low_inclusive = True
-    p4.low_text = String(_T1549)
+    p4.low_text = String(_T1550)
     e.params.append(p4^)
     # shuffle
     var p5 = SchemaParam("shuffle", SCHEMA_TRUTHY, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
@@ -78467,7 +78468,7 @@ def _estimator_296() -> SchemaEstimator:
     # base
     var p1 = SchemaParam("base", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p1, e.name, "", "", _T1550, _T1550, "", _T1550, _T142, _T143, "", "")
+    schema_kind_texts(p1, e.name, "", "", _T1551, _T1551, "", _T1551, _T142, _T143, "", "")
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 3
     p1.none_flag_word = 2
@@ -78476,9 +78477,9 @@ def _estimator_296() -> SchemaEstimator:
     p1.has_low = True
     p1.low = 0.0
     p1.low_inclusive = False
-    p1.low_text = String(_T1551)
+    p1.low_text = String(_T1552)
     p1.excluded.append(1.0)
-    p1.excluded_text = String(_T1551)
+    p1.excluded_text = String(_T1552)
     e.params.append(p1^)
     var m0 = SchemaMethod("fit", 3, 0, 4097, 0, -1, 0)
     m0.sparse_rule = 1
@@ -78543,7 +78544,7 @@ def _estimator_297() -> SchemaEstimator:
     # cofactor
     var p1 = SchemaParam("cofactor", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 5.0, String(""))
-    schema_kind_texts(p1, e.name, "", "", _T1550, _T1550, _T36, _T1550, _T76, _T77, "", "")
+    schema_kind_texts(p1, e.name, "", "", _T1551, _T1551, _T36, _T1551, _T76, _T77, "", "")
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 3
     p1.untyped_rule = 0
@@ -78551,11 +78552,11 @@ def _estimator_297() -> SchemaEstimator:
     p1.has_low = True
     p1.low = 1.1754943508222875e-38
     p1.low_inclusive = True
-    p1.low_text = String(_T1552)
+    p1.low_text = String(_T1553)
     p1.has_high = True
     p1.high = 3.4028234663852886e+38
     p1.high_inclusive = True
-    p1.high_text = String(_T1552)
+    p1.high_text = String(_T1553)
     e.params.append(p1^)
     var m0 = SchemaMethod("fit", 3, 0, 4097, 0, -1, 0)
     m0.sparse_rule = 1
@@ -78628,7 +78629,7 @@ def _estimator_298() -> SchemaEstimator:
     # target_sum
     var p1 = SchemaParam("target_sum", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p1, e.name, "", "", _T1550, _T1550, "", _T1550, _T142, _T143, "", "")
+    schema_kind_texts(p1, e.name, "", "", _T1551, _T1551, "", _T1551, _T142, _T143, "", "")
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 2
     p1.fresh_word = 1
@@ -78637,7 +78638,7 @@ def _estimator_298() -> SchemaEstimator:
     p1.has_low = True
     p1.low = 0.0
     p1.low_inclusive = False
-    p1.low_text = String(_T1553)
+    p1.low_text = String(_T1554)
     e.params.append(p1^)
     # exclude_highly_expressed
     var p2 = SchemaParam("exclude_highly_expressed", SCHEMA_TRUTHY, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -78650,7 +78651,7 @@ def _estimator_298() -> SchemaEstimator:
     # max_fraction
     var p3 = SchemaParam("max_fraction", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.05, String(""))
-    schema_kind_texts(p3, e.name, "", "", _T1550, _T1550, _T36, _T1550, _T76, _T77, "", "")
+    schema_kind_texts(p3, e.name, "", "", _T1551, _T1551, _T36, _T1551, _T76, _T77, "", "")
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 4
     p3.untyped_rule = 0
@@ -78658,17 +78659,17 @@ def _estimator_298() -> SchemaEstimator:
     p3.has_low = True
     p3.low = 0.0
     p3.low_inclusive = False
-    p3.low_text = String(_T1554)
+    p3.low_text = String(_T1555)
     p3.has_high = True
     p3.high = 1.0
     p3.high_inclusive = True
-    p3.high_text = String(_T1554)
+    p3.high_text = String(_T1555)
     p3.range_when = 0
     e.params.append(p3^)
     # columns
     var p4 = SchemaParam("columns", SCHEMA_HOOK, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p4, e.name, _T1555, _T1555, _T1555, _T1555, "", "", "", _T1555, "", "")
+    schema_kind_texts(p4, e.name, _T1556, _T1556, _T1556, _T1556, "", "", "", _T1556, "", "")
     p4.pack = SCHEMA_PACK_WORD
     p4.index = 5
     p4.untyped_parts = 25
@@ -78746,7 +78747,7 @@ def _estimator_299() -> SchemaEstimator:
     # max_value
     var p2 = SchemaParam("max_value", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p2, e.name, "", "", _T1550, _T1550, "", _T1550, _T142, _T143, "", "")
+    schema_kind_texts(p2, e.name, "", "", _T1551, _T1551, "", _T1551, _T142, _T143, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 3
     p2.none_flag_word = 2
@@ -78755,7 +78756,7 @@ def _estimator_299() -> SchemaEstimator:
     p2.has_low = True
     p2.low = 0.0
     p2.low_inclusive = False
-    p2.low_text = String(_T1556)
+    p2.low_text = String(_T1557)
     e.params.append(p2^)
     var m0 = SchemaMethod("fit", 3, 0, 4097, 0, -1, 0)
     m0.sparse_rule = 1
@@ -78901,7 +78902,7 @@ def _estimator_301() -> SchemaEstimator:
     # flavor
     var p1 = SchemaParam("flavor", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("seurat"))
-    schema_kind_texts(p1, e.name, _T1557, _T1557, _T1557, "", _T1557, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p1, e.name, _T1558, _T1558, _T1558, "", _T1558, _T21, _T22, _T23, "", "")
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 1
     p1.untyped_parts = 64
@@ -78912,20 +78913,20 @@ def _estimator_301() -> SchemaEstimator:
     p1.spellings.append("seurat_v3")
     p1.codes.append(2.0)
     p1.refused.append("seurat_v3_paper")
-    p1.refused_texts.append(String(_T1558))
-    p1.enum_text = String(_T1559)
+    p1.refused_texts.append(String(_T1559))
+    p1.enum_text = String(_T1560)
     e.params.append(p1^)
     # n_top_genes
     var p2 = SchemaParam("n_top_genes", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p2, e.name, "", _T1560, _T1560, _T1560, "", _T1560, _T11, _T12, "", "")
+    schema_kind_texts(p2, e.name, "", _T1561, _T1561, _T1561, "", _T1561, _T11, _T12, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 2
     p2.none_number = -1.0
     p2.has_low = True
     p2.low = 1.0
     p2.low_inclusive = True
-    p2.low_text = String(_T1561)
+    p2.low_text = String(_T1562)
     var p2_g0 = SchemaGate(2)
     p2_g0.words_index.append(2)
     p2_g0.words_value.append(2000.0)
@@ -78934,18 +78935,18 @@ def _estimator_301() -> SchemaEstimator:
     # n_bins
     var p3 = SchemaParam("n_bins", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_INT, 20.0, String(""))
-    schema_kind_texts(p3, e.name, "", _T1560, _T1560, _T1560, _T138, _T1560, _T1, _T2, "", "")
+    schema_kind_texts(p3, e.name, "", _T1561, _T1561, _T1561, _T138, _T1561, _T1, _T2, "", "")
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 3
     p3.has_low = True
     p3.low = 1.0
     p3.low_inclusive = True
-    p3.low_text = String(_T1562)
+    p3.low_text = String(_T1563)
     e.params.append(p3^)
     # span
     var p4 = SchemaParam("span", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.3, String(""))
-    schema_kind_texts(p4, e.name, "", "", _T1550, _T1550, _T36, _T1550, _T76, _T77, "", "")
+    schema_kind_texts(p4, e.name, "", "", _T1551, _T1551, _T36, _T1551, _T76, _T77, "", "")
     p4.pack = SCHEMA_PACK_WORD
     p4.index = 4
     p4.untyped_rule = 0
@@ -78953,16 +78954,16 @@ def _estimator_301() -> SchemaEstimator:
     p4.has_low = True
     p4.low = 0.0
     p4.low_inclusive = False
-    p4.low_text = String(_T1563)
+    p4.low_text = String(_T1564)
     p4.has_high = True
     p4.high = 1.0
     p4.high_inclusive = True
-    p4.high_text = String(_T1563)
+    p4.high_text = String(_T1564)
     e.params.append(p4^)
     # min_mean
     var p5 = SchemaParam("min_mean", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p5.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.0125, String(""))
-    schema_kind_texts(p5, e.name, "", "", _T1550, _T1550, _T36, _T1550, _T76, _T77, "", "")
+    schema_kind_texts(p5, e.name, "", "", _T1551, _T1551, _T36, _T1551, _T76, _T77, "", "")
     p5.pack = SCHEMA_PACK_WORD
     p5.index = 5
     p5.untyped_rule = 0
@@ -78970,7 +78971,7 @@ def _estimator_301() -> SchemaEstimator:
     # max_mean
     var p6 = SchemaParam("max_mean", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p6.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 3.0, String(""))
-    schema_kind_texts(p6, e.name, "", "", _T1550, _T1550, _T36, _T1550, _T76, _T77, "", "")
+    schema_kind_texts(p6, e.name, "", "", _T1551, _T1551, _T36, _T1551, _T76, _T77, "", "")
     p6.pack = SCHEMA_PACK_WORD
     p6.index = 6
     p6.untyped_rule = 0
@@ -78978,7 +78979,7 @@ def _estimator_301() -> SchemaEstimator:
     # min_disp
     var p7 = SchemaParam("min_disp", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p7.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String(""))
-    schema_kind_texts(p7, e.name, "", "", _T1550, _T1550, _T36, _T1550, _T76, _T77, "", "")
+    schema_kind_texts(p7, e.name, "", "", _T1551, _T1551, _T36, _T1551, _T76, _T77, "", "")
     p7.pack = SCHEMA_PACK_WORD
     p7.index = 7
     p7.untyped_rule = 0
@@ -78986,7 +78987,7 @@ def _estimator_301() -> SchemaEstimator:
     # max_disp
     var p8 = SchemaParam("max_disp", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p8.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1.7976931348623157e+308, String(""))
-    schema_kind_texts(p8, e.name, "", "", _T1550, _T1550, _T36, _T1550, _T76, _T77, "", "")
+    schema_kind_texts(p8, e.name, "", "", _T1551, _T1551, _T36, _T1551, _T76, _T77, "", "")
     p8.pack = SCHEMA_PACK_WORD
     p8.index = 8
     p8.untyped_rule = 0
@@ -79142,22 +79143,22 @@ def _estimator_303() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     p1.untyped_rule = 0
     p1.refuse_truthy = True
-    p1.refuse_text = String(_T1564)
+    p1.refuse_text = String(_T1565)
     e.params.append(p1^)
     # neg_label
     var p2 = SchemaParam("neg_label", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
-    schema_kind_texts(p2, e.name, "", _T1565, "", _T1565, _T1565, _T1565, _T1, _T2, "", "")
+    schema_kind_texts(p2, e.name, "", _T1566, "", _T1566, _T1566, _T1566, _T1, _T2, "", "")
     p2.pack = SCHEMA_PACK_FIT_OPTION
     p2.index = 0
     p2.refuse_conds.append(0)
-    p2.refuse_cond_texts.append(String(_T1566))
+    p2.refuse_cond_texts.append(String(_T1567))
     p2.refuse_first.append(False)
     e.params.append(p2^)
     # pos_label
     var p3 = SchemaParam("pos_label", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_INT, 1.0, String(""))
-    schema_kind_texts(p3, e.name, "", _T1567, "", _T1567, _T1567, _T1567, _T1, _T2, "", "")
+    schema_kind_texts(p3, e.name, "", _T1568, "", _T1568, _T1568, _T1568, _T1, _T2, "", "")
     p3.pack = SCHEMA_PACK_FIT_OPTION
     p3.index = 1
     e.params.append(p3^)
@@ -79230,7 +79231,7 @@ def _estimator_304() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     p1.untyped_rule = 0
     p1.refuse_truthy = True
-    p1.refuse_text = String(_T1568)
+    p1.refuse_text = String(_T1569)
     e.params.append(p1^)
     # classes
     var p2 = SchemaParam("classes", SCHEMA_ARRAY, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -79297,7 +79298,7 @@ def _estimator_305() -> SchemaEstimator:
     # sim_doublet_ratio
     var p1 = SchemaParam("sim_doublet_ratio", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 2.0, String(""))
-    schema_kind_texts(p1, e.name, "", "", _T1550, _T1550, _T36, _T1550, _T76, _T77, "", "")
+    schema_kind_texts(p1, e.name, "", "", _T1551, _T1551, _T36, _T1551, _T76, _T77, "", "")
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 1
     p1.untyped_rule = 0
@@ -79305,12 +79306,12 @@ def _estimator_305() -> SchemaEstimator:
     p1.has_low = True
     p1.low = 0.0
     p1.low_inclusive = False
-    p1.low_text = String(_T1569)
+    p1.low_text = String(_T1570)
     e.params.append(p1^)
     # expected_doublet_rate
     var p2 = SchemaParam("expected_doublet_rate", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.1, String(""))
-    schema_kind_texts(p2, e.name, "", "", _T1550, _T1550, _T36, _T1550, _T76, _T77, "", "")
+    schema_kind_texts(p2, e.name, "", "", _T1551, _T1551, _T36, _T1551, _T76, _T77, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 3
     p2.untyped_rule = 0
@@ -79318,16 +79319,16 @@ def _estimator_305() -> SchemaEstimator:
     p2.has_low = True
     p2.low = 0.0
     p2.low_inclusive = False
-    p2.low_text = String(_T1570)
+    p2.low_text = String(_T1571)
     p2.has_high = True
     p2.high = 1.0
     p2.high_inclusive = False
-    p2.high_text = String(_T1570)
+    p2.high_text = String(_T1571)
     e.params.append(p2^)
     # stdev_doublet_rate
     var p3 = SchemaParam("stdev_doublet_rate", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.02, String(""))
-    schema_kind_texts(p3, e.name, "", "", _T1550, _T1550, _T36, _T1550, _T76, _T77, "", "")
+    schema_kind_texts(p3, e.name, "", "", _T1551, _T1551, _T36, _T1551, _T76, _T77, "", "")
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 4
     p3.untyped_rule = 0
@@ -79335,16 +79336,16 @@ def _estimator_305() -> SchemaEstimator:
     p3.has_low = True
     p3.low = 0.0
     p3.low_inclusive = False
-    p3.low_text = String(_T1571)
+    p3.low_text = String(_T1572)
     p3.has_high = True
     p3.high = 1.7976931348623157e+308
     p3.high_inclusive = True
-    p3.high_text = String(_T1571)
+    p3.high_text = String(_T1572)
     e.params.append(p3^)
     # n_prin_comps
     var p4 = SchemaParam("n_prin_comps", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_INT, 30.0, String(""))
-    schema_kind_texts(p4, e.name, "", _T1560, _T1560, _T1560, _T138, _T1560, _T1, _T2, "", "")
+    schema_kind_texts(p4, e.name, "", _T1561, _T1561, _T1561, _T138, _T1561, _T1, _T2, "", "")
     p4.pack = SCHEMA_PACK_WORD
     p4.index = 5
     e.params.append(p4^)
@@ -79359,18 +79360,18 @@ def _estimator_305() -> SchemaEstimator:
     # random_state
     var p6 = SchemaParam("random_state", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p6.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
-    schema_kind_texts(p6, e.name, "", _T1560, _T1560, _T1560, _T138, _T1560, _T1, _T2, "", "")
+    schema_kind_texts(p6, e.name, "", _T1561, _T1561, _T1561, _T138, _T1561, _T1, _T2, "", "")
     p6.pack = SCHEMA_PACK_WORD_BITS
     p6.index = 9
     p6.has_low = True
     p6.low = 0.0
     p6.low_inclusive = True
-    p6.low_text = String(_T1572)
+    p6.low_text = String(_T1573)
     e.params.append(p6^)
     # threshold
     var p7 = SchemaParam("threshold", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p7, e.name, "", "", _T1550, _T1550, "", _T1550, _T142, _T143, "", "")
+    schema_kind_texts(p7, e.name, "", "", _T1551, _T1551, "", _T1551, _T142, _T143, "", "")
     p7.pack = SCHEMA_PACK_WORD
     p7.index = 8
     p7.none_flag_word = 7
@@ -79379,16 +79380,16 @@ def _estimator_305() -> SchemaEstimator:
     p7.has_low = True
     p7.low = -1.7976931348623157e+308
     p7.low_inclusive = True
-    p7.low_text = String(_T1573)
+    p7.low_text = String(_T1574)
     p7.has_high = True
     p7.high = 1.7976931348623157e+308
     p7.high_inclusive = True
-    p7.high_text = String(_T1573)
+    p7.high_text = String(_T1574)
     e.params.append(p7^)
     # gene_mask
     var p8 = SchemaParam("gene_mask", SCHEMA_ARRAY, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p8.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p8, e.name, _T1574, _T1574, _T1574, _T1574, "", _T1574, "", _T92, "", "")
+    schema_kind_texts(p8, e.name, _T1575, _T1575, _T1575, _T1575, "", _T1575, "", _T92, "", "")
     p8.pack = SCHEMA_PACK_AUX
     p8.index = 0
     p8.untyped_parts = 1
@@ -79396,7 +79397,7 @@ def _estimator_305() -> SchemaEstimator:
     # n_neighbors
     var p9 = SchemaParam("n_neighbors", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p9.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p9, e.name, "", _T1560, _T1560, _T1560, "", _T1560, _T11, _T12, "", "")
+    schema_kind_texts(p9, e.name, "", _T1561, _T1561, _T1561, "", _T1561, _T11, _T12, "", "")
     p9.pack = SCHEMA_PACK_WORD
     p9.index = 2
     p9.none_flag_word = 10
@@ -79464,11 +79465,11 @@ def _estimator_306() -> SchemaEstimator:
     p0.has_low = True
     p0.low = 0.0
     p0.low_inclusive = True
-    p0.low_text = String(_T1575)
+    p0.low_text = String(_T1576)
     p0.has_high = True
     p0.high = 1.8446744073709552e+19
     p0.high_inclusive = True
-    p0.high_text = String(_T1575)
+    p0.high_text = String(_T1576)
     p0.hook = 39
     e.params.append(p0^)
     # stream
@@ -79480,11 +79481,11 @@ def _estimator_306() -> SchemaEstimator:
     p1.has_low = True
     p1.low = 0.0
     p1.low_inclusive = True
-    p1.low_text = String(_T1576)
+    p1.low_text = String(_T1577)
     p1.has_high = True
     p1.high = 4294967295.0
     p1.high_inclusive = True
-    p1.high_text = String(_T1577)
+    p1.high_text = String(_T1578)
     e.params.append(p1^)
     # device
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -79499,7 +79500,7 @@ def _estimator_306() -> SchemaEstimator:
     # random.size
     var m0_p0 = SchemaParam("size", SCHEMA_INT_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p0, e.name, "", _T415, _T416, _T1316, "", "", "", _T1578, "", "")
+    schema_kind_texts(m0_p0, e.name, "", _T415, _T416, _T1316, "", "", "", _T1579, "", "")
     m0_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p0.index = 3
     m0_p0.none_flag_word = 2
@@ -79509,7 +79510,7 @@ def _estimator_306() -> SchemaEstimator:
     m0_p0.has_element_min = True
     m0_p0.element_min = 0.0
     m0_p0.element_min_inclusive = True
-    m0_p0.element_min_text = String(_T1579)
+    m0_p0.element_min_text = String(_T1580)
     m0_p0.scalar_as_list = 3
     m0.params.append(m0_p0^)
     m0.out_names.append("values")
@@ -79545,7 +79546,7 @@ def _estimator_306() -> SchemaEstimator:
     # uniform.size
     var m1_p2 = SchemaParam("size", SCHEMA_INT_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m1_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m1_p2, e.name, "", _T415, _T416, _T1316, "", "", "", _T1578, "", "")
+    schema_kind_texts(m1_p2, e.name, "", _T415, _T416, _T1316, "", "", "", _T1579, "", "")
     m1_p2.pack = SCHEMA_PACK_COUNT_TAIL
     m1_p2.index = 3
     m1_p2.none_flag_word = 2
@@ -79555,7 +79556,7 @@ def _estimator_306() -> SchemaEstimator:
     m1_p2.has_element_min = True
     m1_p2.element_min = 0.0
     m1_p2.element_min_inclusive = True
-    m1_p2.element_min_text = String(_T1579)
+    m1_p2.element_min_text = String(_T1580)
     m1_p2.scalar_as_list = 3
     m1.params.append(m1_p2^)
     m1.out_names.append("values")
@@ -79591,7 +79592,7 @@ def _estimator_306() -> SchemaEstimator:
     # normal.size
     var m2_p2 = SchemaParam("size", SCHEMA_INT_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m2_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m2_p2, e.name, "", _T415, _T416, _T1316, "", "", "", _T1578, "", "")
+    schema_kind_texts(m2_p2, e.name, "", _T415, _T416, _T1316, "", "", "", _T1579, "", "")
     m2_p2.pack = SCHEMA_PACK_COUNT_TAIL
     m2_p2.index = 3
     m2_p2.none_flag_word = 2
@@ -79601,7 +79602,7 @@ def _estimator_306() -> SchemaEstimator:
     m2_p2.has_element_min = True
     m2_p2.element_min = 0.0
     m2_p2.element_min_inclusive = True
-    m2_p2.element_min_text = String(_T1580)
+    m2_p2.element_min_text = String(_T1581)
     m2_p2.scalar_as_list = 3
     m2.params.append(m2_p2^)
     m2.out_names.append("values")
@@ -79619,7 +79620,7 @@ def _estimator_306() -> SchemaEstimator:
     # standard_normal.size
     var m3_p0 = SchemaParam("size", SCHEMA_INT_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m3_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m3_p0, e.name, "", _T415, _T416, _T1316, "", "", "", _T1578, "", "")
+    schema_kind_texts(m3_p0, e.name, "", _T415, _T416, _T1316, "", "", "", _T1579, "", "")
     m3_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m3_p0.index = 3
     m3_p0.none_flag_word = 2
@@ -79629,7 +79630,7 @@ def _estimator_306() -> SchemaEstimator:
     m3_p0.has_element_min = True
     m3_p0.element_min = 0.0
     m3_p0.element_min_inclusive = True
-    m3_p0.element_min_text = String(_T1580)
+    m3_p0.element_min_text = String(_T1581)
     m3_p0.scalar_as_list = 3
     m3.params.append(m3_p0^)
     m3.out_names.append("values")
@@ -79656,7 +79657,7 @@ def _estimator_306() -> SchemaEstimator:
     # exponential.size
     var m4_p1 = SchemaParam("size", SCHEMA_INT_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m4_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m4_p1, e.name, "", _T415, _T416, _T1316, "", "", "", _T1578, "", "")
+    schema_kind_texts(m4_p1, e.name, "", _T415, _T416, _T1316, "", "", "", _T1579, "", "")
     m4_p1.pack = SCHEMA_PACK_COUNT_TAIL
     m4_p1.index = 3
     m4_p1.none_flag_word = 2
@@ -79666,7 +79667,7 @@ def _estimator_306() -> SchemaEstimator:
     m4_p1.has_element_min = True
     m4_p1.element_min = 0.0
     m4_p1.element_min_inclusive = True
-    m4_p1.element_min_text = String(_T1581)
+    m4_p1.element_min_text = String(_T1582)
     m4_p1.scalar_as_list = 3
     m4.params.append(m4_p1^)
     m4.out_names.append("values")
@@ -79684,7 +79685,7 @@ def _estimator_306() -> SchemaEstimator:
     # standard_exponential.size
     var m5_p0 = SchemaParam("size", SCHEMA_INT_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m5_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m5_p0, e.name, "", _T415, _T416, _T1316, "", "", "", _T1578, "", "")
+    schema_kind_texts(m5_p0, e.name, "", _T415, _T416, _T1316, "", "", "", _T1579, "", "")
     m5_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m5_p0.index = 3
     m5_p0.none_flag_word = 2
@@ -79694,7 +79695,7 @@ def _estimator_306() -> SchemaEstimator:
     m5_p0.has_element_min = True
     m5_p0.element_min = 0.0
     m5_p0.element_min_inclusive = True
-    m5_p0.element_min_text = String(_T1581)
+    m5_p0.element_min_text = String(_T1582)
     m5_p0.scalar_as_list = 3
     m5.params.append(m5_p0^)
     m5.out_names.append("values")
@@ -79731,7 +79732,7 @@ def _estimator_306() -> SchemaEstimator:
     # gamma.size
     var m6_p2 = SchemaParam("size", SCHEMA_INT_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m6_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m6_p2, e.name, "", _T415, _T416, _T1316, "", "", "", _T1578, "", "")
+    schema_kind_texts(m6_p2, e.name, "", _T415, _T416, _T1316, "", "", "", _T1579, "", "")
     m6_p2.pack = SCHEMA_PACK_COUNT_TAIL
     m6_p2.index = 3
     m6_p2.none_flag_word = 2
@@ -79741,7 +79742,7 @@ def _estimator_306() -> SchemaEstimator:
     m6_p2.has_element_min = True
     m6_p2.element_min = 0.0
     m6_p2.element_min_inclusive = True
-    m6_p2.element_min_text = String(_T1582)
+    m6_p2.element_min_text = String(_T1583)
     m6_p2.scalar_as_list = 3
     m6.params.append(m6_p2^)
     m6.out_names.append("values")
@@ -79769,7 +79770,7 @@ def _estimator_306() -> SchemaEstimator:
     # standard_gamma.size
     var m7_p1 = SchemaParam("size", SCHEMA_INT_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m7_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m7_p1, e.name, "", _T415, _T416, _T1316, "", "", "", _T1578, "", "")
+    schema_kind_texts(m7_p1, e.name, "", _T415, _T416, _T1316, "", "", "", _T1579, "", "")
     m7_p1.pack = SCHEMA_PACK_COUNT_TAIL
     m7_p1.index = 3
     m7_p1.none_flag_word = 2
@@ -79779,7 +79780,7 @@ def _estimator_306() -> SchemaEstimator:
     m7_p1.has_element_min = True
     m7_p1.element_min = 0.0
     m7_p1.element_min_inclusive = True
-    m7_p1.element_min_text = String(_T1582)
+    m7_p1.element_min_text = String(_T1583)
     m7_p1.scalar_as_list = 3
     m7.params.append(m7_p1^)
     m7.out_names.append("values")
@@ -79820,7 +79821,7 @@ def _estimator_306() -> SchemaEstimator:
     # integers.size
     var m8_p2 = SchemaParam("size", SCHEMA_INT_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m8_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m8_p2, e.name, "", _T415, _T416, _T1316, "", "", "", _T1578, "", "")
+    schema_kind_texts(m8_p2, e.name, "", _T415, _T416, _T1316, "", "", "", _T1579, "", "")
     m8_p2.pack = SCHEMA_PACK_COUNT_TAIL
     m8_p2.index = 8
     m8_p2.none_flag_word = 7
@@ -79830,17 +79831,17 @@ def _estimator_306() -> SchemaEstimator:
     m8_p2.has_element_min = True
     m8_p2.element_min = 0.0
     m8_p2.element_min_inclusive = True
-    m8_p2.element_min_text = String(_T1583)
+    m8_p2.element_min_text = String(_T1584)
     m8_p2.scalar_as_list = 3
     m8.params.append(m8_p2^)
     # integers.dtype
     var m8_p3 = SchemaParam("dtype", SCHEMA_ENUM, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m8_p3.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("int64"))
-    schema_kind_texts(m8_p3, e.name, _T1584, _T1584, _T1584, "", "", _T5, _T6, _T7, "", "")
+    schema_kind_texts(m8_p3, e.name, _T1585, _T1585, _T1585, "", "", _T5, _T6, _T7, "", "")
     m8_p3.untyped_parts = 64
     m8_p3.spellings.append("int64")
     m8_p3.codes.append(0.0)
-    m8_p3.enum_text = String(_T1585)
+    m8_p3.enum_text = String(_T1586)
     m8.params.append(m8_p3^)
     # integers.endpoint
     var m8_p4 = SchemaParam("endpoint", SCHEMA_TRUTHY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
@@ -79865,7 +79866,7 @@ def _estimator_306() -> SchemaEstimator:
     # permutation.x
     var m9_p0 = SchemaParam("x", SCHEMA_NUMBER, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m9_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m9_p0, e.name, "", _T1586, _T1586, _T1586, _T1586, _T1586, _T1586, _T2, "", "")
+    schema_kind_texts(m9_p0, e.name, "", _T1587, _T1587, _T1587, _T1587, _T1587, _T1587, _T2, "", "")
     m9_p0.pack = SCHEMA_PACK_SPLIT32
     m9_p0.index = 0
     m9_p0.required = True
@@ -79904,7 +79905,7 @@ def _estimator_306() -> SchemaEstimator:
     # load_state_dict.state
     var m11_p0 = SchemaParam("state", SCHEMA_HOOK, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m11_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m11_p0, e.name, _T1587, _T1587, _T1587, _T1587, _T1587, "", _T1587, "", "", "")
+    schema_kind_texts(m11_p0, e.name, _T1588, _T1588, _T1588, _T1588, _T1588, "", _T1588, "", "", "")
     m11_p0.pack = SCHEMA_PACK_WORD
     m11_p0.index = 0
     m11_p0.untyped_parts = 1028
@@ -79963,11 +79964,11 @@ def _estimator_307() -> SchemaEstimator:
     p2.has_low = True
     p2.low = 0.0
     p2.low_inclusive = True
-    p2.low_text = String(_T1588)
+    p2.low_text = String(_T1589)
     p2.has_high = True
     p2.high = 1.8446744073709552e+19
     p2.high_inclusive = True
-    p2.high_text = String(_T1588)
+    p2.high_text = String(_T1589)
     p2.hook = 39
     e.params.append(p2^)
     # device
@@ -79986,11 +79987,11 @@ def _estimator_307() -> SchemaEstimator:
     p4.has_low = True
     p4.low = 32.0
     p4.low_inclusive = True
-    p4.low_text = String(_T1589)
+    p4.low_text = String(_T1590)
     p4.has_high = True
     p4.high = 32.0
     p4.high_inclusive = True
-    p4.high_text = String(_T1589)
+    p4.high_text = String(_T1590)
     p4.text_read = 1
     e.params.append(p4^)
     # optimization
@@ -79999,7 +80000,7 @@ def _estimator_307() -> SchemaEstimator:
     schema_kind_texts(p5, e.name, "", "", "", "", "", _T5, _T6, _T7, "", "")
     p5.untyped_rule = 0
     p5.untyped_parts = 64
-    p5.refuse_text = String(_T1590)
+    p5.refuse_text = String(_T1591)
     e.params.append(p5^)
     var m0 = SchemaMethod("random", 9, 0, 256, 3, 0, 0)
     m0.query = 0
@@ -80114,11 +80115,11 @@ def _estimator_308() -> SchemaEstimator:
     p2.has_low = True
     p2.low = 0.0
     p2.low_inclusive = True
-    p2.low_text = String(_T1591)
+    p2.low_text = String(_T1592)
     p2.has_high = True
     p2.high = 1.8446744073709552e+19
     p2.high_inclusive = True
-    p2.high_text = String(_T1591)
+    p2.high_text = String(_T1592)
     p2.hook = 39
     e.params.append(p2^)
     # device
@@ -80134,7 +80135,7 @@ def _estimator_308() -> SchemaEstimator:
     schema_kind_texts(p4, e.name, "", "", "", "", "", _T5, _T6, _T7, "", "")
     p4.untyped_rule = 0
     p4.untyped_parts = 64
-    p4.refuse_text = String(_T1592)
+    p4.refuse_text = String(_T1593)
     e.params.append(p4^)
     var m0 = SchemaMethod("random", 9, 0, 256, 3, 0, 0)
     m0.query = 0
@@ -80214,19 +80215,19 @@ def _estimator_309() -> SchemaEstimator:
     # copy
     var p0 = SchemaParam("copy", SCHEMA_IGNORED, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
-    schema_kind_texts(p0, e.name, _T1593, _T1593, "", _T1593, _T1593, _T1593, _T27, _T28, "", "")
+    schema_kind_texts(p0, e.name, _T1594, _T1594, "", _T1594, _T1594, _T1594, _T27, _T28, "", "")
     e.params.append(p0^)
     # with_mean
     var p1 = SchemaParam("with_mean", SCHEMA_TRUTHY, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
-    schema_kind_texts(p1, e.name, _T1594, _T1594, "", _T1594, _T1594, _T1594, _T27, _T28, "", "")
+    schema_kind_texts(p1, e.name, _T1595, _T1595, "", _T1595, _T1595, _T1595, _T27, _T28, "", "")
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 1
     e.params.append(p1^)
     # with_std
     var p2 = SchemaParam("with_std", SCHEMA_TRUTHY, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
-    schema_kind_texts(p2, e.name, _T1595, _T1595, "", _T1595, _T1595, _T1595, _T27, _T28, "", "")
+    schema_kind_texts(p2, e.name, _T1596, _T1596, "", _T1596, _T1596, _T1596, _T27, _T28, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 2
     e.params.append(p2^)
@@ -80253,7 +80254,7 @@ def _estimator_309() -> SchemaEstimator:
     # transform.copy
     var m1_p0 = SchemaParam("copy", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m1_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m1_p0, e.name, _T1593, _T1593, "", _T1593, "", _T1593, _T250, _T251, "", "")
+    schema_kind_texts(m1_p0, e.name, _T1594, _T1594, "", _T1594, "", _T1594, _T250, _T251, "", "")
     m1.params.append(m1_p0^)
     m1.shape_form = 2
     m1.sparse_rule = 0
@@ -80268,7 +80269,7 @@ def _estimator_309() -> SchemaEstimator:
     # inverse_transform.copy
     var m3_p0 = SchemaParam("copy", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m3_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m3_p0, e.name, _T1593, _T1593, "", _T1593, "", _T1593, _T250, _T251, "", "")
+    schema_kind_texts(m3_p0, e.name, _T1594, _T1594, "", _T1594, "", _T1594, _T250, _T251, "", "")
     m3.params.append(m3_p0^)
     m3.shape_form = 2
     m3.sparse_rule = 0
@@ -80339,12 +80340,12 @@ def _estimator_310() -> SchemaEstimator:
     # copy
     var p0 = SchemaParam("copy", SCHEMA_IGNORED, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
-    schema_kind_texts(p0, e.name, _T1596, _T1596, "", _T1596, _T1596, _T1596, _T27, _T28, "", "")
+    schema_kind_texts(p0, e.name, _T1597, _T1597, "", _T1597, _T1597, _T1597, _T27, _T28, "", "")
     e.params.append(p0^)
     # clip
     var p1 = SchemaParam("clip", SCHEMA_TRUTHY, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
-    schema_kind_texts(p1, e.name, _T1596, _T1596, "", _T1596, _T1596, _T1596, _T27, _T28, "", "")
+    schema_kind_texts(p1, e.name, _T1597, _T1597, "", _T1597, _T1597, _T1597, _T27, _T28, "", "")
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 1
     e.params.append(p1^)
@@ -80360,15 +80361,15 @@ def _estimator_310() -> SchemaEstimator:
     var p3 = SchemaParam("feature_range", SCHEMA_NUMBERS, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     var p3_default: List[Float64] = [0.0, 1.0]
     p3.default_value = SchemaValue(p3_default^)
-    schema_kind_texts(p3, e.name, _T1597, _T1597, _T1597, _T1597, _T1597, "", _T146, _T147, "", "")
+    schema_kind_texts(p3, e.name, _T1598, _T1598, _T1598, _T1598, _T1598, "", _T146, _T147, "", "")
     p3.pack = SCHEMA_PACK_WORDS
     p3.index = 3
     p3.untyped_parts = 4
     p3.numbers_tuple = True
     p3.length = 2
-    p3.length_text = String(_T1598)
-    p3.finite32_text = String(_T1599)
-    p3.increasing32_text = String(_T1600)
+    p3.length_text = String(_T1599)
+    p3.finite32_text = String(_T1600)
+    p3.increasing32_text = String(_T1601)
     p3.round32 = True
     e.params.append(p3^)
     # device
@@ -80461,19 +80462,19 @@ def _estimator_311() -> SchemaEstimator:
     # copy
     var p0 = SchemaParam("copy", SCHEMA_IGNORED, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
-    schema_kind_texts(p0, e.name, _T1593, _T1593, "", _T1593, _T1593, _T1593, _T27, _T28, "", "")
+    schema_kind_texts(p0, e.name, _T1594, _T1594, "", _T1594, _T1594, _T1594, _T27, _T28, "", "")
     e.params.append(p0^)
     # with_mean
     var p1 = SchemaParam("with_mean", SCHEMA_TRUTHY, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
-    schema_kind_texts(p1, e.name, _T1594, _T1594, "", _T1594, _T1594, _T1594, _T27, _T28, "", "")
+    schema_kind_texts(p1, e.name, _T1595, _T1595, "", _T1595, _T1595, _T1595, _T27, _T28, "", "")
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 1
     e.params.append(p1^)
     # with_std
     var p2 = SchemaParam("with_std", SCHEMA_TRUTHY, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
-    schema_kind_texts(p2, e.name, _T1595, _T1595, "", _T1595, _T1595, _T1595, _T27, _T28, "", "")
+    schema_kind_texts(p2, e.name, _T1596, _T1596, "", _T1596, _T1596, _T1596, _T27, _T28, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 2
     e.params.append(p2^)
@@ -80502,7 +80503,7 @@ def _estimator_311() -> SchemaEstimator:
     # transform.copy
     var m1_p0 = SchemaParam("copy", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m1_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m1_p0, e.name, _T1593, _T1593, "", _T1593, "", _T1593, _T250, _T251, "", "")
+    schema_kind_texts(m1_p0, e.name, _T1594, _T1594, "", _T1594, "", _T1594, _T250, _T251, "", "")
     m1.params.append(m1_p0^)
     m1.shape_form = 2
     m1.sparse_rule = 0
@@ -80517,7 +80518,7 @@ def _estimator_311() -> SchemaEstimator:
     # inverse_transform.copy
     var m3_p0 = SchemaParam("copy", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m3_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m3_p0, e.name, _T1593, _T1593, "", _T1593, "", _T1593, _T250, _T251, "", "")
+    schema_kind_texts(m3_p0, e.name, _T1594, _T1594, "", _T1594, "", _T1594, _T250, _T251, "", "")
     m3.params.append(m3_p0^)
     m3.shape_form = 2
     m3.sparse_rule = 0
@@ -80588,12 +80589,12 @@ def _estimator_312() -> SchemaEstimator:
     # copy
     var p0 = SchemaParam("copy", SCHEMA_IGNORED, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
-    schema_kind_texts(p0, e.name, _T1596, _T1596, "", _T1596, _T1596, _T1596, _T27, _T28, "", "")
+    schema_kind_texts(p0, e.name, _T1597, _T1597, "", _T1597, _T1597, _T1597, _T27, _T28, "", "")
     e.params.append(p0^)
     # clip
     var p1 = SchemaParam("clip", SCHEMA_TRUTHY, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
-    schema_kind_texts(p1, e.name, _T1596, _T1596, "", _T1596, _T1596, _T1596, _T27, _T28, "", "")
+    schema_kind_texts(p1, e.name, _T1597, _T1597, "", _T1597, _T1597, _T1597, _T27, _T28, "", "")
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 1
     e.params.append(p1^)
@@ -80610,15 +80611,15 @@ def _estimator_312() -> SchemaEstimator:
     var p3 = SchemaParam("feature_range", SCHEMA_NUMBERS, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     var p3_default: List[Float64] = [0.0, 1.0]
     p3.default_value = SchemaValue(p3_default^)
-    schema_kind_texts(p3, e.name, _T1597, _T1597, _T1597, _T1597, _T1597, "", _T146, _T147, "", "")
+    schema_kind_texts(p3, e.name, _T1598, _T1598, _T1598, _T1598, _T1598, "", _T146, _T147, "", "")
     p3.pack = SCHEMA_PACK_WORDS
     p3.index = 3
     p3.untyped_parts = 4
     p3.numbers_tuple = True
     p3.length = 2
-    p3.length_text = String(_T1598)
-    p3.finite32_text = String(_T1599)
-    p3.increasing32_text = String(_T1600)
+    p3.length_text = String(_T1599)
+    p3.finite32_text = String(_T1600)
+    p3.increasing32_text = String(_T1601)
     p3.round32 = True
     e.params.append(p3^)
     # device
@@ -80704,7 +80705,7 @@ def _estimator_313() -> SchemaEstimator:
     # score_func
     var p0 = SchemaParam("score_func", SCHEMA_ENUM, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p0, e.name, _T1601, _T1601, _T1601, "", _T1601, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p0, e.name, _T1602, _T1602, _T1602, "", _T1602, _T21, _T22, _T23, "", "")
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 1
     p0.untyped_parts = 320
@@ -80849,12 +80850,12 @@ def _estimator_313() -> SchemaEstimator:
     p0.codes.append(68.0)
     p0.spellings.append("zero_one_loss")
     p0.codes.append(69.0)
-    p0.enum_text = String(_T1601)
+    p0.enum_text = String(_T1602)
     e.params.append(p0^)
     # response_method
     var p1 = SchemaParam("response_method", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("predict"))
-    schema_kind_texts(p1, e.name, "", "", "", "", "", "", _T1602, _T1603, "", "")
+    schema_kind_texts(p1, e.name, "", "", "", "", "", "", _T1603, _T1604, "", "")
     p1.untyped_rule = 0
     p1.untyped_parts = 68
     e.params.append(p1^)
@@ -80905,7 +80906,7 @@ def _estimator_313() -> SchemaEstimator:
     # pos_label
     var p9 = SchemaParam("pos_label", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p9.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p9, e.name, "", "", "", "", "", _T1604, _T1605, _T186, "", "")
+    schema_kind_texts(p9, e.name, "", "", "", "", "", _T1605, _T1606, _T186, "", "")
     p9.untyped_rule = 1
     p9.untyped_parts = 64
     e.params.append(p9^)
@@ -80933,7 +80934,7 @@ def _estimator_313() -> SchemaEstimator:
     # multioutput
     var p13 = SchemaParam("multioutput", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p13.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p13, e.name, "", "", "", "", "", _T1606, "", _T906, "", "")
+    schema_kind_texts(p13, e.name, "", "", "", "", "", _T1607, "", _T906, "", "")
     p13.untyped_rule = 0
     p13.untyped_parts = 65
     e.params.append(p13^)
@@ -81101,7 +81102,7 @@ def _estimator_315() -> SchemaEstimator:
     # score_func
     var p1 = SchemaParam("score_func", SCHEMA_ENUM, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p1.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("f_classif"))
-    schema_kind_texts(p1, e.name, _T1607, _T1607, _T1607, "", _T1607, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p1, e.name, _T1608, _T1608, _T1608, "", _T1608, _T21, _T22, _T23, "", "")
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 1
     p1.untyped_parts = 320
@@ -81117,7 +81118,7 @@ def _estimator_315() -> SchemaEstimator:
     p1.codes.append(4.0)
     p1.spellings.append("mutual_info_regression")
     p1.codes.append(5.0)
-    p1.enum_text = String(_T1608)
+    p1.enum_text = String(_T1609)
     e.params.append(p1^)
     # k
     var p2 = SchemaParam("k", SCHEMA_UNION, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
@@ -81230,35 +81231,35 @@ def _estimator_316() -> SchemaEstimator:
     # n_components
     var p1 = SchemaParam("n_components", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_INT, 1.0, String(""))
-    schema_kind_texts(p1, e.name, "", "", "", _T1609, _T1609, _T1609, _T1609, _T1609, "", "")
+    schema_kind_texts(p1, e.name, "", "", "", _T1610, _T1610, _T1610, _T1610, _T1610, "", "")
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 1
     p1.untyped_rule = 1
     p1.has_low = True
     p1.low = 1.0
     p1.low_inclusive = True
-    p1.low_text = String(_T1610)
+    p1.low_text = String(_T1611)
     p1.text_read = 2
-    p1.whole_text = String(_T1611)
+    p1.whole_text = String(_T1612)
     e.params.append(p1^)
     # n_iter
     var p2 = SchemaParam("n_iter", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_INT, 10.0, String(""))
-    schema_kind_texts(p2, e.name, "", "", "", _T1609, _T1609, _T1609, _T1609, _T1609, "", "")
+    schema_kind_texts(p2, e.name, "", "", "", _T1610, _T1610, _T1610, _T1610, _T1610, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 9
     p2.untyped_rule = 1
     p2.has_low = True
     p2.low = 0.0
     p2.low_inclusive = True
-    p2.low_text = String(_T1612)
+    p2.low_text = String(_T1613)
     p2.text_read = 2
-    p2.whole_text = String(_T1613)
+    p2.whole_text = String(_T1614)
     e.params.append(p2^)
     # tol
     var p3 = SchemaParam("tol", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.01, String(""))
-    schema_kind_texts(p3, e.name, "", "", "", _T1609, _T1609, _T1609, _T1609, _T1609, "", "")
+    schema_kind_texts(p3, e.name, "", "", "", _T1610, _T1610, _T1610, _T1610, _T1610, "", "")
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 10
     p3.untyped_rule = 0
@@ -81269,23 +81270,23 @@ def _estimator_316() -> SchemaEstimator:
     p4.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     p4.untyped_rule = 0
     p4.refuse_truthy = True
-    p4.refuse_text = String(_T1614)
+    p4.refuse_text = String(_T1615)
     e.params.append(p4^)
     # implementation
     var p5 = SchemaParam("implementation", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p5.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("log"))
-    schema_kind_texts(p5, e.name, _T1615, _T1615, _T1615, "", _T1615, _T1615, _T1615, _T1615, "", "")
+    schema_kind_texts(p5, e.name, _T1616, _T1616, _T1616, "", _T1616, _T1616, _T1616, _T1616, "", "")
     p5.untyped_parts = 64
     p5.spellings.append("log")
     p5.codes.append(0.0)
     p5.spellings.append("scaling")
     p5.codes.append(1.0)
-    p5.enum_text = String(_T1616)
+    p5.enum_text = String(_T1617)
     e.params.append(p5^)
     # params
     var p6 = SchemaParam("params", SCHEMA_HOOK, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p6.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("ste"))
-    schema_kind_texts(p6, e.name, _T1617, _T1617, _T1617, "", _T1617, _T1617, _T1617, _T1617, "", "")
+    schema_kind_texts(p6, e.name, _T1618, _T1618, _T1618, "", _T1618, _T1618, _T1618, _T1618, "", "")
     p6.pack = SCHEMA_PACK_WORD
     p6.index = 11
     p6.untyped_parts = 64
@@ -81294,7 +81295,7 @@ def _estimator_316() -> SchemaEstimator:
     # init_params
     var p7 = SchemaParam("init_params", SCHEMA_HOOK, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p7.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("ste"))
-    schema_kind_texts(p7, e.name, _T1617, _T1617, _T1617, "", _T1617, _T1617, _T1617, _T1617, "", "")
+    schema_kind_texts(p7, e.name, _T1618, _T1618, _T1618, "", _T1618, _T1618, _T1618, _T1618, "", "")
     p7.pack = SCHEMA_PACK_WORD
     p7.index = 12
     p7.untyped_parts = 64
@@ -81303,7 +81304,7 @@ def _estimator_316() -> SchemaEstimator:
     # random_state
     var p8 = SchemaParam("random_state", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p8.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p8, e.name, "", "", "", _T1609, "", _T1609, _T1609, _T1609, "", "")
+    schema_kind_texts(p8, e.name, "", "", "", _T1610, "", _T1610, _T1610, _T1610, "", "")
     p8.pack = SCHEMA_PACK_WORD_BITS
     p8.index = 8
     p8.untyped_rule = 1
@@ -81311,14 +81312,14 @@ def _estimator_316() -> SchemaEstimator:
     p8.has_low = True
     p8.low = 0.0
     p8.low_inclusive = True
-    p8.low_text = String(_T1618)
+    p8.low_text = String(_T1619)
     p8.text_read = 2
-    p8.whole_text = String(_T1619)
+    p8.whole_text = String(_T1620)
     e.params.append(p8^)
     # startprob_prior
     var p9 = SchemaParam("startprob_prior", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p9.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String(""))
-    schema_kind_texts(p9, e.name, "", "", "", _T1609, _T1609, _T1609, _T1609, _T1609, "", "")
+    schema_kind_texts(p9, e.name, "", "", "", _T1610, _T1610, _T1610, _T1610, _T1610, "", "")
     p9.pack = SCHEMA_PACK_WORD
     p9.index = 2
     p9.untyped_rule = 0
@@ -81327,7 +81328,7 @@ def _estimator_316() -> SchemaEstimator:
     # transmat_prior
     var p10 = SchemaParam("transmat_prior", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p10.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String(""))
-    schema_kind_texts(p10, e.name, "", "", "", _T1609, _T1609, _T1609, _T1609, _T1609, "", "")
+    schema_kind_texts(p10, e.name, "", "", "", _T1610, _T1610, _T1610, _T1610, _T1610, "", "")
     p10.pack = SCHEMA_PACK_WORD
     p10.index = 3
     p10.untyped_rule = 0
@@ -81336,7 +81337,7 @@ def _estimator_316() -> SchemaEstimator:
     # emissionprob_prior
     var p11 = SchemaParam("emissionprob_prior", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p11.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String(""))
-    schema_kind_texts(p11, e.name, "", "", "", _T1609, _T1609, _T1609, _T1609, _T1609, "", "")
+    schema_kind_texts(p11, e.name, "", "", "", _T1610, _T1610, _T1610, _T1610, _T1610, "", "")
     p11.pack = SCHEMA_PACK_WORD
     p11.index = 4
     p11.untyped_rule = 0
@@ -81345,14 +81346,14 @@ def _estimator_316() -> SchemaEstimator:
     # n_features
     var p12 = SchemaParam("n_features", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_X, SCHEMA_STAGE_FIT_X)
     p12.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p12, e.name, "", "", "", _T1609, "", _T1609, _T1609, _T1609, "", "")
+    schema_kind_texts(p12, e.name, "", "", "", _T1610, "", _T1610, _T1610, _T1610, "", "")
     p12.pack = SCHEMA_PACK_WORD
     p12.index = 5
     p12.none_flag_word = 6
     p12.untyped_rule = 1
     p12.none_number = 0.0
     p12.text_read = 2
-    p12.whole_text = String(_T1620)
+    p12.whole_text = String(_T1621)
     e.params.append(p12^)
     # algorithm
     var p13 = SchemaParam("algorithm", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -81409,7 +81410,7 @@ def _estimator_316() -> SchemaEstimator:
     # fit.lengths
     var m0_p0 = SchemaParam("lengths", SCHEMA_NUMBER_LIST, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p0, e.name, _T1621, _T1621, _T1621, _T1621, "", "", "", _T1621, "", "")
+    schema_kind_texts(m0_p0, e.name, _T1622, _T1622, _T1622, _T1622, "", "", "", _T1622, "", "")
     m0_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p0.index = 1
     m0_p0.none_flag_word = 0
@@ -81423,7 +81424,7 @@ def _estimator_316() -> SchemaEstimator:
     # score.lengths
     var m1_p0 = SchemaParam("lengths", SCHEMA_NUMBER_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m1_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m1_p0, e.name, _T1621, _T1621, _T1621, _T1621, "", "", "", _T1621, "", "")
+    schema_kind_texts(m1_p0, e.name, _T1622, _T1622, _T1622, _T1622, "", "", "", _T1622, "", "")
     m1_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m1_p0.index = 1
     m1_p0.none_flag_word = 0
@@ -81437,7 +81438,7 @@ def _estimator_316() -> SchemaEstimator:
     # score_samples.lengths
     var m2_p0 = SchemaParam("lengths", SCHEMA_NUMBER_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m2_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m2_p0, e.name, _T1621, _T1621, _T1621, _T1621, "", "", "", _T1621, "", "")
+    schema_kind_texts(m2_p0, e.name, _T1622, _T1622, _T1622, _T1622, "", "", "", _T1622, "", "")
     m2_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m2_p0.index = 1
     m2_p0.none_flag_word = 0
@@ -81461,7 +81462,7 @@ def _estimator_316() -> SchemaEstimator:
     # predict_proba.lengths
     var m3_p0 = SchemaParam("lengths", SCHEMA_NUMBER_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m3_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m3_p0, e.name, _T1621, _T1621, _T1621, _T1621, "", "", "", _T1621, "", "")
+    schema_kind_texts(m3_p0, e.name, _T1622, _T1622, _T1622, _T1622, "", "", "", _T1622, "", "")
     m3_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m3_p0.index = 1
     m3_p0.none_flag_word = 0
@@ -81476,7 +81477,7 @@ def _estimator_316() -> SchemaEstimator:
     # predict.lengths
     var m4_p0 = SchemaParam("lengths", SCHEMA_NUMBER_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m4_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m4_p0, e.name, _T1621, _T1621, _T1621, _T1621, "", "", "", _T1621, "", "")
+    schema_kind_texts(m4_p0, e.name, _T1622, _T1622, _T1622, _T1622, "", "", "", _T1622, "", "")
     m4_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m4_p0.index = 1
     m4_p0.none_flag_word = 0
@@ -81492,7 +81493,7 @@ def _estimator_316() -> SchemaEstimator:
     # decode.lengths
     var m5_p0 = SchemaParam("lengths", SCHEMA_NUMBER_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m5_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m5_p0, e.name, _T1621, _T1621, _T1621, _T1621, "", "", "", _T1621, "", "")
+    schema_kind_texts(m5_p0, e.name, _T1622, _T1622, _T1622, _T1622, "", "", "", _T1622, "", "")
     m5_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m5_p0.index = 2
     m5_p0.none_flag_word = 1
@@ -81502,7 +81503,7 @@ def _estimator_316() -> SchemaEstimator:
     # decode.algorithm
     var m5_p1 = SchemaParam("algorithm", SCHEMA_UNION, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m5_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m5_p1, e.name, _T1622, _T1622, _T1622, "", "", _T1622, _T1622, _T1622, "", "")
+    schema_kind_texts(m5_p1, e.name, _T1623, _T1623, _T1623, "", "", _T1623, _T1623, _T1623, "", "")
     m5_p1.pack = SCHEMA_PACK_WORD
     m5_p1.index = 0
     m5_p1.untyped_parts = 64
@@ -81516,7 +81517,7 @@ def _estimator_316() -> SchemaEstimator:
     m5_p1_f1.codes.append(1.0)
     m5_p1_f1.spellings.append("map")
     m5_p1_f1.codes.append(2.0)
-    m5_p1_f1.enum_text = String(_T1623)
+    m5_p1_f1.enum_text = String(_T1624)
     m5_p1_f1.word_index.append(0)
     m5_p1_f1.word_what.append(1)
     m5_p1_f1.word_const.append(0.0)
@@ -81550,7 +81551,7 @@ def _estimator_316() -> SchemaEstimator:
     a5.as_dtype = -2
     e.attributes.append(a5^)
     var a6 = SchemaAttribute("monitor_", 13, 0, 0, 0, 1)
-    a6.text = String(_T1624)
+    a6.text = String(_T1625)
     a6.compose_names.append(String("history"))
     a6.compose_sources.append(String("monitor_history_"))
     a6.compose_params.append(False)
@@ -81600,35 +81601,35 @@ def _estimator_317() -> SchemaEstimator:
     # n_components
     var p1 = SchemaParam("n_components", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_INT, 1.0, String(""))
-    schema_kind_texts(p1, e.name, "", "", "", _T1609, _T1609, _T1609, _T1609, _T1609, "", "")
+    schema_kind_texts(p1, e.name, "", "", "", _T1610, _T1610, _T1610, _T1610, _T1610, "", "")
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 1
     p1.untyped_rule = 1
     p1.has_low = True
     p1.low = 1.0
     p1.low_inclusive = True
-    p1.low_text = String(_T1625)
+    p1.low_text = String(_T1626)
     p1.text_read = 2
-    p1.whole_text = String(_T1626)
+    p1.whole_text = String(_T1627)
     e.params.append(p1^)
     # n_iter
     var p2 = SchemaParam("n_iter", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_INT, 10.0, String(""))
-    schema_kind_texts(p2, e.name, "", "", "", _T1609, _T1609, _T1609, _T1609, _T1609, "", "")
+    schema_kind_texts(p2, e.name, "", "", "", _T1610, _T1610, _T1610, _T1610, _T1610, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 9
     p2.untyped_rule = 1
     p2.has_low = True
     p2.low = 0.0
     p2.low_inclusive = True
-    p2.low_text = String(_T1627)
+    p2.low_text = String(_T1628)
     p2.text_read = 2
-    p2.whole_text = String(_T1628)
+    p2.whole_text = String(_T1629)
     e.params.append(p2^)
     # tol
     var p3 = SchemaParam("tol", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.01, String(""))
-    schema_kind_texts(p3, e.name, "", "", "", _T1609, _T1609, _T1609, _T1609, _T1609, "", "")
+    schema_kind_texts(p3, e.name, "", "", "", _T1610, _T1610, _T1610, _T1610, _T1610, "", "")
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 10
     p3.untyped_rule = 0
@@ -81639,23 +81640,23 @@ def _estimator_317() -> SchemaEstimator:
     p4.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     p4.untyped_rule = 0
     p4.refuse_truthy = True
-    p4.refuse_text = String(_T1629)
+    p4.refuse_text = String(_T1630)
     e.params.append(p4^)
     # implementation
     var p5 = SchemaParam("implementation", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p5.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("log"))
-    schema_kind_texts(p5, e.name, _T1615, _T1615, _T1615, "", _T1615, _T1615, _T1615, _T1615, "", "")
+    schema_kind_texts(p5, e.name, _T1616, _T1616, _T1616, "", _T1616, _T1616, _T1616, _T1616, "", "")
     p5.untyped_parts = 64
     p5.spellings.append("log")
     p5.codes.append(0.0)
     p5.spellings.append("scaling")
     p5.codes.append(1.0)
-    p5.enum_text = String(_T1630)
+    p5.enum_text = String(_T1631)
     e.params.append(p5^)
     # params
     var p6 = SchemaParam("params", SCHEMA_HOOK, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p6.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("stmc"))
-    schema_kind_texts(p6, e.name, _T1617, _T1617, _T1617, "", _T1617, _T1617, _T1617, _T1617, "", "")
+    schema_kind_texts(p6, e.name, _T1618, _T1618, _T1618, "", _T1618, _T1618, _T1618, _T1618, "", "")
     p6.pack = SCHEMA_PACK_WORD
     p6.index = 11
     p6.untyped_parts = 64
@@ -81664,7 +81665,7 @@ def _estimator_317() -> SchemaEstimator:
     # init_params
     var p7 = SchemaParam("init_params", SCHEMA_HOOK, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p7.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("stmc"))
-    schema_kind_texts(p7, e.name, _T1617, _T1617, _T1617, "", _T1617, _T1617, _T1617, _T1617, "", "")
+    schema_kind_texts(p7, e.name, _T1618, _T1618, _T1618, "", _T1618, _T1618, _T1618, _T1618, "", "")
     p7.pack = SCHEMA_PACK_WORD
     p7.index = 12
     p7.untyped_parts = 64
@@ -81673,7 +81674,7 @@ def _estimator_317() -> SchemaEstimator:
     # random_state
     var p8 = SchemaParam("random_state", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p8.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p8, e.name, "", "", "", _T1609, "", _T1609, _T1609, _T1609, "", "")
+    schema_kind_texts(p8, e.name, "", "", "", _T1610, "", _T1610, _T1610, _T1610, "", "")
     p8.pack = SCHEMA_PACK_WORD_BITS
     p8.index = 8
     p8.untyped_rule = 1
@@ -81681,14 +81682,14 @@ def _estimator_317() -> SchemaEstimator:
     p8.has_low = True
     p8.low = 0.0
     p8.low_inclusive = True
-    p8.low_text = String(_T1631)
+    p8.low_text = String(_T1632)
     p8.text_read = 2
-    p8.whole_text = String(_T1632)
+    p8.whole_text = String(_T1633)
     e.params.append(p8^)
     # startprob_prior
     var p9 = SchemaParam("startprob_prior", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p9.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String(""))
-    schema_kind_texts(p9, e.name, "", "", "", _T1609, _T1609, _T1609, _T1609, _T1609, "", "")
+    schema_kind_texts(p9, e.name, "", "", "", _T1610, _T1610, _T1610, _T1610, _T1610, "", "")
     p9.pack = SCHEMA_PACK_WORD
     p9.index = 2
     p9.untyped_rule = 0
@@ -81697,7 +81698,7 @@ def _estimator_317() -> SchemaEstimator:
     # transmat_prior
     var p10 = SchemaParam("transmat_prior", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p10.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String(""))
-    schema_kind_texts(p10, e.name, "", "", "", _T1609, _T1609, _T1609, _T1609, _T1609, "", "")
+    schema_kind_texts(p10, e.name, "", "", "", _T1610, _T1610, _T1610, _T1610, _T1610, "", "")
     p10.pack = SCHEMA_PACK_WORD
     p10.index = 3
     p10.untyped_rule = 0
@@ -81706,7 +81707,7 @@ def _estimator_317() -> SchemaEstimator:
     # covariance_type
     var p11 = SchemaParam("covariance_type", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p11.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("diag"))
-    schema_kind_texts(p11, e.name, _T1633, _T1633, _T1633, "", _T1633, _T1633, _T1633, _T1633, "", "")
+    schema_kind_texts(p11, e.name, _T1634, _T1634, _T1634, "", _T1634, _T1634, _T1634, _T1634, "", "")
     p11.pack = SCHEMA_PACK_WORD
     p11.index = 13
     p11.untyped_parts = 64
@@ -81715,15 +81716,15 @@ def _estimator_317() -> SchemaEstimator:
     p11.spellings.append("spherical")
     p11.codes.append(1.0)
     p11.refused.append("full")
-    p11.refused_texts.append(String(_T1634))
-    p11.refused.append("tied")
     p11.refused_texts.append(String(_T1635))
-    p11.enum_text = String(_T1636)
+    p11.refused.append("tied")
+    p11.refused_texts.append(String(_T1636))
+    p11.enum_text = String(_T1637)
     e.params.append(p11^)
     # means_prior
     var p12 = SchemaParam("means_prior", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p12.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
-    schema_kind_texts(p12, e.name, "", "", "", _T1609, _T1609, _T1609, _T1609, _T1609, "", "")
+    schema_kind_texts(p12, e.name, "", "", "", _T1610, _T1610, _T1610, _T1610, _T1610, "", "")
     p12.pack = SCHEMA_PACK_WORD
     p12.index = 15
     p12.untyped_rule = 0
@@ -81732,7 +81733,7 @@ def _estimator_317() -> SchemaEstimator:
     # means_weight
     var p13 = SchemaParam("means_weight", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p13.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
-    schema_kind_texts(p13, e.name, "", "", "", _T1609, _T1609, _T1609, _T1609, _T1609, "", "")
+    schema_kind_texts(p13, e.name, "", "", "", _T1610, _T1610, _T1610, _T1610, _T1610, "", "")
     p13.pack = SCHEMA_PACK_WORD
     p13.index = 16
     p13.untyped_rule = 0
@@ -81741,7 +81742,7 @@ def _estimator_317() -> SchemaEstimator:
     # covars_prior
     var p14 = SchemaParam("covars_prior", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p14.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.01, String(""))
-    schema_kind_texts(p14, e.name, "", "", "", _T1609, _T1609, _T1609, _T1609, _T1609, "", "")
+    schema_kind_texts(p14, e.name, "", "", "", _T1610, _T1610, _T1610, _T1610, _T1610, "", "")
     p14.pack = SCHEMA_PACK_WORD
     p14.index = 17
     p14.untyped_rule = 0
@@ -81750,7 +81751,7 @@ def _estimator_317() -> SchemaEstimator:
     # covars_weight
     var p15 = SchemaParam("covars_weight", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p15.default_value = SchemaValue(SCHEMA_VALUE_INT, 1.0, String(""))
-    schema_kind_texts(p15, e.name, "", "", "", _T1609, _T1609, _T1609, _T1609, _T1609, "", "")
+    schema_kind_texts(p15, e.name, "", "", "", _T1610, _T1610, _T1610, _T1610, _T1610, "", "")
     p15.pack = SCHEMA_PACK_WORD
     p15.index = 18
     p15.untyped_rule = 0
@@ -81759,7 +81760,7 @@ def _estimator_317() -> SchemaEstimator:
     # min_covar
     var p16 = SchemaParam("min_covar", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p16.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.001, String(""))
-    schema_kind_texts(p16, e.name, "", "", "", _T1609, _T1609, _T1609, _T1609, _T1609, "", "")
+    schema_kind_texts(p16, e.name, "", "", "", _T1610, _T1610, _T1610, _T1610, _T1610, "", "")
     p16.pack = SCHEMA_PACK_WORD
     p16.index = 14
     p16.untyped_rule = 0
@@ -81820,7 +81821,7 @@ def _estimator_317() -> SchemaEstimator:
     # fit.lengths
     var m0_p0 = SchemaParam("lengths", SCHEMA_NUMBER_LIST, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p0, e.name, _T1621, _T1621, _T1621, _T1621, "", "", "", _T1621, "", "")
+    schema_kind_texts(m0_p0, e.name, _T1622, _T1622, _T1622, _T1622, "", "", "", _T1622, "", "")
     m0_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p0.index = 1
     m0_p0.none_flag_word = 0
@@ -81834,7 +81835,7 @@ def _estimator_317() -> SchemaEstimator:
     # score.lengths
     var m1_p0 = SchemaParam("lengths", SCHEMA_NUMBER_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m1_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m1_p0, e.name, _T1621, _T1621, _T1621, _T1621, "", "", "", _T1621, "", "")
+    schema_kind_texts(m1_p0, e.name, _T1622, _T1622, _T1622, _T1622, "", "", "", _T1622, "", "")
     m1_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m1_p0.index = 1
     m1_p0.none_flag_word = 0
@@ -81848,7 +81849,7 @@ def _estimator_317() -> SchemaEstimator:
     # score_samples.lengths
     var m2_p0 = SchemaParam("lengths", SCHEMA_NUMBER_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m2_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m2_p0, e.name, _T1621, _T1621, _T1621, _T1621, "", "", "", _T1621, "", "")
+    schema_kind_texts(m2_p0, e.name, _T1622, _T1622, _T1622, _T1622, "", "", "", _T1622, "", "")
     m2_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m2_p0.index = 1
     m2_p0.none_flag_word = 0
@@ -81872,7 +81873,7 @@ def _estimator_317() -> SchemaEstimator:
     # predict_proba.lengths
     var m3_p0 = SchemaParam("lengths", SCHEMA_NUMBER_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m3_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m3_p0, e.name, _T1621, _T1621, _T1621, _T1621, "", "", "", _T1621, "", "")
+    schema_kind_texts(m3_p0, e.name, _T1622, _T1622, _T1622, _T1622, "", "", "", _T1622, "", "")
     m3_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m3_p0.index = 1
     m3_p0.none_flag_word = 0
@@ -81887,7 +81888,7 @@ def _estimator_317() -> SchemaEstimator:
     # predict.lengths
     var m4_p0 = SchemaParam("lengths", SCHEMA_NUMBER_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m4_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m4_p0, e.name, _T1621, _T1621, _T1621, _T1621, "", "", "", _T1621, "", "")
+    schema_kind_texts(m4_p0, e.name, _T1622, _T1622, _T1622, _T1622, "", "", "", _T1622, "", "")
     m4_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m4_p0.index = 1
     m4_p0.none_flag_word = 0
@@ -81903,7 +81904,7 @@ def _estimator_317() -> SchemaEstimator:
     # decode.lengths
     var m5_p0 = SchemaParam("lengths", SCHEMA_NUMBER_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m5_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m5_p0, e.name, _T1621, _T1621, _T1621, _T1621, "", "", "", _T1621, "", "")
+    schema_kind_texts(m5_p0, e.name, _T1622, _T1622, _T1622, _T1622, "", "", "", _T1622, "", "")
     m5_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m5_p0.index = 2
     m5_p0.none_flag_word = 1
@@ -81913,7 +81914,7 @@ def _estimator_317() -> SchemaEstimator:
     # decode.algorithm
     var m5_p1 = SchemaParam("algorithm", SCHEMA_UNION, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m5_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m5_p1, e.name, _T1622, _T1622, _T1622, "", "", _T1622, _T1622, _T1622, "", "")
+    schema_kind_texts(m5_p1, e.name, _T1623, _T1623, _T1623, "", "", _T1623, _T1623, _T1623, "", "")
     m5_p1.pack = SCHEMA_PACK_WORD
     m5_p1.index = 0
     m5_p1.untyped_parts = 64
@@ -81927,7 +81928,7 @@ def _estimator_317() -> SchemaEstimator:
     m5_p1_f1.codes.append(1.0)
     m5_p1_f1.spellings.append("map")
     m5_p1_f1.codes.append(2.0)
-    m5_p1_f1.enum_text = String(_T1637)
+    m5_p1_f1.enum_text = String(_T1638)
     m5_p1_f1.word_index.append(0)
     m5_p1_f1.word_what.append(1)
     m5_p1_f1.word_const.append(0.0)
@@ -81966,7 +81967,7 @@ def _estimator_317() -> SchemaEstimator:
     a7.as_dtype = -2
     e.attributes.append(a7^)
     var a8 = SchemaAttribute("monitor_", 13, 0, 0, 0, 1)
-    a8.text = String(_T1624)
+    a8.text = String(_T1625)
     a8.compose_names.append(String("history"))
     a8.compose_sources.append(String("monitor_history_"))
     a8.compose_params.append(False)
@@ -82010,25 +82011,25 @@ def _estimator_318() -> SchemaEstimator:
     # N
     var p1 = SchemaParam("N", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_INT, 100.0, String(""))
-    schema_kind_texts(p1, e.name, "", "", "", _T1609, _T1609, _T1609, _T1609, _T1609, "", "")
+    schema_kind_texts(p1, e.name, "", "", "", _T1610, _T1610, _T1610, _T1610, _T1610, "", "")
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 1
     p1.untyped_rule = 1
     p1.has_low = True
     p1.low = 1.0
     p1.low_inclusive = True
-    p1.low_text = String(_T1638)
+    p1.low_text = String(_T1639)
     p1.has_high = True
     p1.high = 16777215.0
     p1.high_inclusive = True
-    p1.high_text = String(_T1638)
+    p1.high_text = String(_T1639)
     p1.text_read = 2
-    p1.whole_text = String(_T1639)
+    p1.whole_text = String(_T1640)
     e.params.append(p1^)
     # resampling
     var p2 = SchemaParam("resampling", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("systematic"))
-    schema_kind_texts(p2, e.name, _T1640, _T1640, _T1640, "", _T1640, _T1640, _T1640, _T1640, "", "")
+    schema_kind_texts(p2, e.name, _T1641, _T1641, _T1641, "", _T1641, _T1641, _T1641, _T1641, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 2
     p2.untyped_parts = 64
@@ -82036,12 +82037,12 @@ def _estimator_318() -> SchemaEstimator:
     p2.codes.append(0.0)
     p2.spellings.append("stratified")
     p2.codes.append(1.0)
-    p2.enum_text = String(_T1641)
+    p2.enum_text = String(_T1642)
     e.params.append(p2^)
     # ESSrmin
     var p3 = SchemaParam("ESSrmin", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String(""))
-    schema_kind_texts(p3, e.name, "", "", "", _T1609, _T1609, _T1609, _T1609, _T1609, "", "")
+    schema_kind_texts(p3, e.name, "", "", "", _T1610, _T1610, _T1610, _T1610, _T1610, "", "")
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 3
     p3.untyped_rule = 0
@@ -82049,9 +82050,9 @@ def _estimator_318() -> SchemaEstimator:
     p3.has_low = True
     p3.low = 0.0
     p3.low_inclusive = True
-    p3.low_text = String(_T1642)
+    p3.low_text = String(_T1643)
     p3.text_read = 2
-    p3.nan_text = String(_T1642)
+    p3.nan_text = String(_T1643)
     e.params.append(p3^)
     # auxiliary
     var p4 = SchemaParam("auxiliary", SCHEMA_TRUTHY, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -82065,32 +82066,32 @@ def _estimator_318() -> SchemaEstimator:
     p5.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     p5.untyped_rule = 0
     p5.refuse_truthy = True
-    p5.refuse_text = String(_T1643)
+    p5.refuse_text = String(_T1644)
     e.params.append(p5^)
     # verbose
     var p6 = SchemaParam("verbose", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p6.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     p6.untyped_rule = 0
     p6.refuse_truthy = True
-    p6.refuse_text = String(_T1644)
+    p6.refuse_text = String(_T1645)
     e.params.append(p6^)
     # qmc
     var p7 = SchemaParam("qmc", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p7.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     p7.untyped_rule = 0
     p7.refuse_truthy = True
-    p7.refuse_text = String(_T1645)
+    p7.refuse_text = String(_T1646)
     e.params.append(p7^)
     # collect
     var p8 = SchemaParam("collect", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p8.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p8.untyped_rule = 0
-    p8.refuse_text = String(_T1646)
+    p8.refuse_text = String(_T1647)
     e.params.append(p8^)
     # random_state
     var p9 = SchemaParam("random_state", SCHEMA_HOOK, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p9.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p9, e.name, "", "", "", "", "", _T1609, _T1609, _T1609, "", "")
+    schema_kind_texts(p9, e.name, "", "", "", "", "", _T1610, _T1610, _T1610, "", "")
     p9.pack = SCHEMA_PACK_WORD
     p9.index = 5
     p9.untyped_rule = 1
@@ -82099,7 +82100,7 @@ def _estimator_318() -> SchemaEstimator:
     # model
     var p10 = SchemaParam("model", SCHEMA_ESTIMATOR, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p10.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p10, e.name, _T1647, _T1647, _T1647, _T1647, "", _T1647, _T1647, _T1647, "", "")
+    schema_kind_texts(p10, e.name, _T1648, _T1648, _T1648, _T1648, "", _T1648, _T1648, _T1648, "", "")
     p10.est_roles.append(SCHEMA_ESTIMATOR_SPEC)
     e.params.append(p10^)
     var m0 = SchemaMethod("filter", 3, 0, 1, 0, -1, 0)
@@ -82142,7 +82143,7 @@ def _estimator_319() -> SchemaEstimator:
     # sigmaX
     var p0 = SchemaParam("sigmaX", SCHEMA_NUMBER, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String(""))
-    schema_kind_texts(p0, e.name, "", "", "", _T1609, _T1609, _T1609, _T1609, _T1609, "", "")
+    schema_kind_texts(p0, e.name, "", "", "", _T1610, _T1610, _T1610, _T1610, _T1610, "", "")
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 1
     p0.untyped_rule = 0
@@ -82151,7 +82152,7 @@ def _estimator_319() -> SchemaEstimator:
     # sigmaY
     var p1 = SchemaParam("sigmaY", SCHEMA_NUMBER, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.2, String(""))
-    schema_kind_texts(p1, e.name, "", "", "", _T1609, _T1609, _T1609, _T1609, _T1609, "", "")
+    schema_kind_texts(p1, e.name, "", "", "", _T1610, _T1610, _T1610, _T1610, _T1610, "", "")
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 2
     p1.untyped_rule = 0
@@ -82160,7 +82161,7 @@ def _estimator_319() -> SchemaEstimator:
     # rho
     var p2 = SchemaParam("rho", SCHEMA_NUMBER, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.9, String(""))
-    schema_kind_texts(p2, e.name, "", "", "", _T1609, _T1609, _T1609, _T1609, _T1609, "", "")
+    schema_kind_texts(p2, e.name, "", "", "", _T1610, _T1610, _T1610, _T1610, _T1610, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 3
     p2.untyped_rule = 0
@@ -82169,7 +82170,7 @@ def _estimator_319() -> SchemaEstimator:
     # sigma0
     var p3 = SchemaParam("sigma0", SCHEMA_NUMBER, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p3, e.name, "", "", "", _T1609, "", _T1609, _T1609, _T1609, "", "")
+    schema_kind_texts(p3, e.name, "", "", "", _T1610, "", _T1610, _T1610, _T1610, "", "")
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 4
     p3.none_flag_word = 5
@@ -82193,7 +82194,7 @@ def _estimator_320() -> SchemaEstimator:
     # F
     var p0 = SchemaParam("F", SCHEMA_ARRAY, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p0, e.name, _T1648, _T1648, _T1648, _T1648, "", "", "", _T1648, "", "")
+    schema_kind_texts(p0, e.name, _T1649, _T1649, _T1649, _T1649, "", "", "", _T1649, "", "")
     p0.pack = SCHEMA_PACK_MATRIX_WORDS
     p0.index = 1
     p0.untyped_parts = 1
@@ -82201,7 +82202,7 @@ def _estimator_320() -> SchemaEstimator:
     # G
     var p1 = SchemaParam("G", SCHEMA_ARRAY, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p1, e.name, _T1648, _T1648, _T1648, _T1648, "", "", "", _T1648, "", "")
+    schema_kind_texts(p1, e.name, _T1649, _T1649, _T1649, _T1649, "", "", "", _T1649, "", "")
     p1.pack = SCHEMA_PACK_MATRIX_WORDS
     p1.index = 4
     p1.untyped_parts = 1
@@ -82209,7 +82210,7 @@ def _estimator_320() -> SchemaEstimator:
     # covX
     var p2 = SchemaParam("covX", SCHEMA_ARRAY, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p2, e.name, _T1648, _T1648, _T1648, _T1648, "", "", "", _T1648, "", "")
+    schema_kind_texts(p2, e.name, _T1649, _T1649, _T1649, _T1649, "", "", "", _T1649, "", "")
     p2.pack = SCHEMA_PACK_MATRIX_WORDS
     p2.index = 7
     p2.untyped_parts = 1
@@ -82217,7 +82218,7 @@ def _estimator_320() -> SchemaEstimator:
     # covY
     var p3 = SchemaParam("covY", SCHEMA_ARRAY, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p3, e.name, _T1648, _T1648, _T1648, _T1648, "", "", "", _T1648, "", "")
+    schema_kind_texts(p3, e.name, _T1649, _T1649, _T1649, _T1649, "", "", "", _T1649, "", "")
     p3.pack = SCHEMA_PACK_MATRIX_WORDS
     p3.index = 10
     p3.untyped_parts = 1
@@ -82225,7 +82226,7 @@ def _estimator_320() -> SchemaEstimator:
     # mu0
     var p4 = SchemaParam("mu0", SCHEMA_ARRAY, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p4, e.name, _T1649, _T1649, _T1649, _T1649, "", "", "", _T1649, "", "")
+    schema_kind_texts(p4, e.name, _T1650, _T1650, _T1650, _T1650, "", "", "", _T1650, "", "")
     p4.pack = SCHEMA_PACK_MATRIX_WORDS
     p4.index = 13
     p4.untyped_parts = 1
@@ -82233,7 +82234,7 @@ def _estimator_320() -> SchemaEstimator:
     # cov0
     var p5 = SchemaParam("cov0", SCHEMA_ARRAY, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p5, e.name, _T1649, _T1649, _T1649, _T1649, "", "", "", _T1649, "", "")
+    schema_kind_texts(p5, e.name, _T1650, _T1650, _T1650, _T1650, "", "", "", _T1650, "", "")
     p5.pack = SCHEMA_PACK_MATRIX_WORDS
     p5.index = 16
     p5.untyped_parts = 1
@@ -82254,7 +82255,7 @@ def _estimator_321() -> SchemaEstimator:
     # mu
     var p0 = SchemaParam("mu", SCHEMA_NUMBER, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, -1.02, String(""))
-    schema_kind_texts(p0, e.name, "", "", "", _T1609, _T1609, _T1609, _T1609, _T1609, "", "")
+    schema_kind_texts(p0, e.name, "", "", "", _T1610, _T1610, _T1610, _T1610, _T1610, "", "")
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 1
     p0.untyped_rule = 0
@@ -82263,7 +82264,7 @@ def _estimator_321() -> SchemaEstimator:
     # rho
     var p1 = SchemaParam("rho", SCHEMA_NUMBER, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.9702, String(""))
-    schema_kind_texts(p1, e.name, "", "", "", _T1609, _T1609, _T1609, _T1609, _T1609, "", "")
+    schema_kind_texts(p1, e.name, "", "", "", _T1610, _T1610, _T1610, _T1610, _T1610, "", "")
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 2
     p1.untyped_rule = 0
@@ -82272,7 +82273,7 @@ def _estimator_321() -> SchemaEstimator:
     # sigma
     var p2 = SchemaParam("sigma", SCHEMA_NUMBER, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.178, String(""))
-    schema_kind_texts(p2, e.name, "", "", "", _T1609, _T1609, _T1609, _T1609, _T1609, "", "")
+    schema_kind_texts(p2, e.name, "", "", "", _T1610, _T1610, _T1610, _T1610, _T1610, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 3
     p2.untyped_rule = 0
@@ -82294,7 +82295,7 @@ def _estimator_322() -> SchemaEstimator:
     # sigmaX
     var p0 = SchemaParam("sigmaX", SCHEMA_NUMBER, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.001, String(""))
-    schema_kind_texts(p0, e.name, "", "", "", _T1609, _T1609, _T1609, _T1609, _T1609, "", "")
+    schema_kind_texts(p0, e.name, "", "", "", _T1610, _T1610, _T1610, _T1610, _T1610, "", "")
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 1
     p0.untyped_rule = 0
@@ -82303,7 +82304,7 @@ def _estimator_322() -> SchemaEstimator:
     # sigmaY
     var p1 = SchemaParam("sigmaY", SCHEMA_NUMBER, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.005, String(""))
-    schema_kind_texts(p1, e.name, "", "", "", _T1609, _T1609, _T1609, _T1609, _T1609, "", "")
+    schema_kind_texts(p1, e.name, "", "", "", _T1610, _T1610, _T1610, _T1610, _T1610, "", "")
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 2
     p1.untyped_rule = 0
@@ -82312,7 +82313,7 @@ def _estimator_322() -> SchemaEstimator:
     # dt
     var p2 = SchemaParam("dt", SCHEMA_NUMBER, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String(""))
-    schema_kind_texts(p2, e.name, "", "", "", _T1609, _T1609, _T1609, _T1609, _T1609, "", "")
+    schema_kind_texts(p2, e.name, "", "", "", _T1610, _T1610, _T1610, _T1610, _T1610, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 3
     p2.untyped_rule = 0
@@ -82322,19 +82323,19 @@ def _estimator_322() -> SchemaEstimator:
     var p3 = SchemaParam("x0", SCHEMA_NUMBERS, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     var p3_default: List[Float64] = [0.0, 0.4, 0.0, -0.05]
     p3.default_value = SchemaValue(p3_default^)
-    schema_kind_texts(p3, e.name, _T1650, _T1650, _T1650, _T1650, _T1650, "", "", _T1650, "", "")
+    schema_kind_texts(p3, e.name, _T1651, _T1651, _T1651, _T1651, _T1651, "", "", _T1651, "", "")
     p3.pack = SCHEMA_PACK_WORDS
     p3.index = 4
     p3.untyped_parts = 4
     p3.numbers_tuple = True
     p3.length = 4
-    p3.length_text = String(_T1651)
+    p3.length_text = String(_T1652)
     e.params.append(p3^)
     # sigma0
     var p4 = SchemaParam("sigma0", SCHEMA_NUMBER_LIST, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     var p4_default: List[Float64] = [0.5, 0.3, 0.005, 0.01]
     p4.default_value = SchemaValue(p4_default^)
-    schema_kind_texts(p4, e.name, "", "", "", _T1652, _T1652, "", "", _T1652, "", "")
+    schema_kind_texts(p4, e.name, "", "", "", _T1653, _T1653, "", "", _T1653, "", "")
     p4.pack = SCHEMA_PACK_COUNT_TAIL
     p4.index = 10
     p4.untyped_rule = 0
@@ -82346,13 +82347,13 @@ def _estimator_322() -> SchemaEstimator:
     var p5 = SchemaParam("sensor", SCHEMA_NUMBERS, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     var p5_default: List[Float64] = [0.0, 0.0]
     p5.default_value = SchemaValue(p5_default^)
-    schema_kind_texts(p5, e.name, _T1653, _T1653, _T1653, _T1653, _T1653, "", "", _T1653, "", "")
+    schema_kind_texts(p5, e.name, _T1654, _T1654, _T1654, _T1654, _T1654, "", "", _T1654, "", "")
     p5.pack = SCHEMA_PACK_WORDS
     p5.index = 8
     p5.untyped_parts = 4
     p5.numbers_tuple = True
     p5.length = 2
-    p5.length_text = String(_T1654)
+    p5.length_text = String(_T1655)
     e.params.append(p5^)
     return e^
 
@@ -82382,7 +82383,7 @@ def _estimator_323() -> SchemaEstimator:
     # mu0
     var p2 = SchemaParam("mu0", SCHEMA_ARRAY, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p2, e.name, _T1649, _T1649, _T1649, _T1649, "", "", "", _T1649, "", "")
+    schema_kind_texts(p2, e.name, _T1650, _T1650, _T1650, _T1650, "", "", "", _T1650, "", "")
     p2.pack = SCHEMA_PACK_MATRIX_WORDS
     p2.index = 1
     p2.untyped_parts = 1
@@ -82390,7 +82391,7 @@ def _estimator_323() -> SchemaEstimator:
     # cov0
     var p3 = SchemaParam("cov0", SCHEMA_ARRAY, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p3, e.name, _T1649, _T1649, _T1649, _T1649, "", "", "", _T1649, "", "")
+    schema_kind_texts(p3, e.name, _T1650, _T1650, _T1650, _T1650, "", "", "", _T1650, "", "")
     p3.pack = SCHEMA_PACK_MATRIX_WORDS
     p3.index = 4
     p3.untyped_parts = 1
@@ -82429,7 +82430,7 @@ def _estimator_324() -> SchemaEstimator:
     # output
     var p1 = SchemaParam("output", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("final"))
-    schema_kind_texts(p1, e.name, _T1655, _T1655, _T1655, "", _T1655, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p1, e.name, _T1656, _T1656, _T1656, "", _T1656, _T21, _T22, _T23, "", "")
     p1.pack = SCHEMA_PACK_FIT_OPTION
     p1.index = 1
     p1.untyped_parts = 64
@@ -82437,7 +82438,7 @@ def _estimator_324() -> SchemaEstimator:
     p1.codes.append(0.0)
     p1.spellings.append("sequence")
     p1.codes.append(1.0)
-    p1.enum_text = String(_T1656)
+    p1.enum_text = String(_T1657)
     e.params.append(p1^)
     # bidirectional
     var p2 = SchemaParam("bidirectional", SCHEMA_TRUTHY, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -82458,11 +82459,11 @@ def _estimator_324() -> SchemaEstimator:
     p3.has_low = True
     p3.low = 0.0
     p3.low_inclusive = True
-    p3.low_text = String(_T1657)
+    p3.low_text = String(_T1658)
     p3.has_high = True
     p3.high = 1.0
     p3.high_inclusive = False
-    p3.high_text = String(_T1657)
+    p3.high_text = String(_T1658)
     p3.text_read = 2
     e.params.append(p3^)
     # bias
@@ -82485,7 +82486,7 @@ def _estimator_324() -> SchemaEstimator:
     p5.has_low = True
     p5.low = 0.0
     p5.low_inclusive = False
-    p5.low_text = String(_T1658)
+    p5.low_text = String(_T1659)
     p5.text_read = 2
     e.params.append(p5^)
     # validation_fraction
@@ -82499,11 +82500,11 @@ def _estimator_324() -> SchemaEstimator:
     p6.has_low = True
     p6.low = 0.0
     p6.low_inclusive = False
-    p6.low_text = String(_T1659)
+    p6.low_text = String(_T1660)
     p6.has_high = True
     p6.high = 1.0
     p6.high_inclusive = False
-    p6.high_text = String(_T1659)
+    p6.high_text = String(_T1660)
     p6.range_after = 7
     p6.text_read = 2
     p6.range_when = 0
@@ -82527,7 +82528,7 @@ def _estimator_324() -> SchemaEstimator:
     p8.has_low = True
     p8.low = 1.0
     p8.low_inclusive = True
-    p8.low_text = String(_T1660)
+    p8.low_text = String(_T1661)
     p8.range_after = 9
     p8.text_read = 1
     e.params.append(p8^)
@@ -82542,7 +82543,7 @@ def _estimator_324() -> SchemaEstimator:
     p9.has_low = True
     p9.low = 0.0
     p9.low_inclusive = True
-    p9.low_text = String(_T1660)
+    p9.low_text = String(_T1661)
     p9.text_read = 2
     e.params.append(p9^)
     # warm_start
@@ -82579,7 +82580,7 @@ def _estimator_324() -> SchemaEstimator:
     p13.has_low = True
     p13.low = 1.0
     p13.low_inclusive = True
-    p13.low_text = String(_T1661)
+    p13.low_text = String(_T1662)
     p13.range_after = 23
     p13.text_read = 1
     e.params.append(p13^)
@@ -82594,7 +82595,7 @@ def _estimator_324() -> SchemaEstimator:
     p14.has_low = True
     p14.low = 1.0
     p14.low_inclusive = True
-    p14.low_text = String(_T1661)
+    p14.low_text = String(_T1662)
     p14.range_after = 23
     p14.text_read = 1
     e.params.append(p14^)
@@ -82604,7 +82605,7 @@ def _estimator_324() -> SchemaEstimator:
     schema_kind_texts(p15, e.name, "", "", "", "", "", _T939, _T940, "", "", "")
     p15.untyped_rule = 0
     p15.untyped_parts = 1088
-    p15.refuse_text = String(_T1662)
+    p15.refuse_text = String(_T1663)
     e.params.append(p15^)
     # random_state
     var p16 = SchemaParam("random_state", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
@@ -82640,7 +82641,7 @@ def _estimator_324() -> SchemaEstimator:
     p18.has_low = True
     p18.low = 0.0
     p18.low_inclusive = True
-    p18.low_text = String(_T1661)
+    p18.low_text = String(_T1662)
     p18.range_after = 23
     p18.text_read = 1
     e.params.append(p18^)
@@ -82655,13 +82656,13 @@ def _estimator_324() -> SchemaEstimator:
     # optimizer
     var p20 = SchemaParam("optimizer", SCHEMA_UNION, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p20.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("adam"))
-    schema_kind_texts(p20, e.name, _T1663, _T1663, _T1663, "", _T1663, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p20, e.name, _T1664, _T1664, _T1664, "", _T1664, _T21, _T22, _T23, "", "")
     p20.untyped_parts = 64
-    p20.enum_text = String(_T1664)
+    p20.enum_text = String(_T1665)
     var p20_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p20_f0.spellings.append("sgd")
     p20_f0.codes.append(0.0)
-    p20_f0.enum_text = String(_T1664)
+    p20_f0.enum_text = String(_T1665)
     p20_f0.word_index.append(9)
     p20_f0.word_what.append(1)
     p20_f0.word_const.append(0.0)
@@ -82919,7 +82920,7 @@ def _estimator_324() -> SchemaEstimator:
     p24.has_low = True
     p24.low = 1.0
     p24.low_inclusive = True
-    p24.low_text = String(_T1665)
+    p24.low_text = String(_T1666)
     p24.text_read = 1
     e.params.append(p24^)
     var m0 = SchemaMethod("fit", 3, 0, 2827, 0, -1, 0)
@@ -82965,7 +82966,7 @@ def _estimator_324() -> SchemaEstimator:
     # partial_fit.steps
     var m1_p1 = SchemaParam("steps", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m1_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m1_p1, e.name, "", _T1666, _T1666, _T1666, "", _T1666, _T11, _T12, "", "")
+    schema_kind_texts(m1_p1, e.name, "", _T1667, _T1667, _T1667, "", _T1667, _T11, _T12, "", "")
     m1_p1.pack = SCHEMA_PACK_WORD
     m1_p1.index = 17
     m1_p1.truncate = True
@@ -82974,7 +82975,7 @@ def _estimator_324() -> SchemaEstimator:
     m1_p1.has_low = True
     m1_p1.low = 1.0
     m1_p1.low_inclusive = True
-    m1_p1.low_text = String(_T1667)
+    m1_p1.low_text = String(_T1668)
     m1.params.append(m1_p1^)
     m1.arrays.append(SchemaArray("lengths", 0, 15, 1, 1, True, False))
     m1.arrays.append(SchemaArray("h_0", 0, 3, 3, 3, True, False))
@@ -82987,7 +82988,7 @@ def _estimator_324() -> SchemaEstimator:
     # predict.lengths
     var m2_p0 = SchemaParam("lengths", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m2_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m2_p0, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m2_p0, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m2_p0.pack = SCHEMA_PACK_MATRIX_WORDS
     m2_p0.index = 11
     m2_p0.untyped_parts = 1
@@ -82995,7 +82996,7 @@ def _estimator_324() -> SchemaEstimator:
     # predict.h_0
     var m2_p1 = SchemaParam("h_0", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m2_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m2_p1, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m2_p1, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m2_p1.pack = SCHEMA_PACK_MATRIX_WORDS
     m2_p1.index = 14
     m2_p1.untyped_parts = 1
@@ -83003,7 +83004,7 @@ def _estimator_324() -> SchemaEstimator:
     # predict.c_0
     var m2_p2 = SchemaParam("c_0", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m2_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m2_p2, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m2_p2, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m2_p2.pack = SCHEMA_PACK_MATRIX_WORDS
     m2_p2.index = 17
     m2_p2.untyped_parts = 1
@@ -83016,7 +83017,7 @@ def _estimator_324() -> SchemaEstimator:
     # score.lengths
     var m3_p0 = SchemaParam("lengths", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m3_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m3_p0, e.name, _T1668, _T1668, _T1668, _T1668, "", _T1668, "", _T92, "", "")
+    schema_kind_texts(m3_p0, e.name, _T1669, _T1669, _T1669, _T1669, "", _T1669, "", _T92, "", "")
     m3_p0.pack = SCHEMA_PACK_MATRIX_WORDS
     m3_p0.index = 11
     m3_p0.untyped_parts = 1
@@ -83029,7 +83030,7 @@ def _estimator_324() -> SchemaEstimator:
     # hidden_sequence.lengths
     var m4_p0 = SchemaParam("lengths", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m4_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m4_p0, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m4_p0, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m4_p0.pack = SCHEMA_PACK_MATRIX_WORDS
     m4_p0.index = 11
     m4_p0.untyped_parts = 1
@@ -83037,7 +83038,7 @@ def _estimator_324() -> SchemaEstimator:
     # hidden_sequence.h_0
     var m4_p1 = SchemaParam("h_0", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m4_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m4_p1, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m4_p1, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m4_p1.pack = SCHEMA_PACK_MATRIX_WORDS
     m4_p1.index = 14
     m4_p1.untyped_parts = 1
@@ -83045,7 +83046,7 @@ def _estimator_324() -> SchemaEstimator:
     # hidden_sequence.c_0
     var m4_p2 = SchemaParam("c_0", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m4_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m4_p2, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m4_p2, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m4_p2.pack = SCHEMA_PACK_MATRIX_WORDS
     m4_p2.index = 17
     m4_p2.untyped_parts = 1
@@ -83064,7 +83065,7 @@ def _estimator_324() -> SchemaEstimator:
     # step.h_0
     var m5_p0 = SchemaParam("h_0", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m5_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m5_p0, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m5_p0, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m5_p0.pack = SCHEMA_PACK_MATRIX_WORDS
     m5_p0.index = 14
     m5_p0.untyped_parts = 1
@@ -83072,7 +83073,7 @@ def _estimator_324() -> SchemaEstimator:
     # step.c_0
     var m5_p1 = SchemaParam("c_0", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m5_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m5_p1, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m5_p1, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m5_p1.pack = SCHEMA_PACK_MATRIX_WORDS
     m5_p1.index = 17
     m5_p1.untyped_parts = 1
@@ -83080,7 +83081,7 @@ def _estimator_324() -> SchemaEstimator:
     # step.lengths
     var m5_p2 = SchemaParam("lengths", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m5_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m5_p2, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m5_p2, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m5_p2.pack = SCHEMA_PACK_MATRIX_WORDS
     m5_p2.index = 11
     m5_p2.untyped_parts = 1
@@ -83176,7 +83177,7 @@ def _estimator_325() -> SchemaEstimator:
     # output
     var p1 = SchemaParam("output", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("final"))
-    schema_kind_texts(p1, e.name, _T1655, _T1655, _T1655, "", _T1655, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p1, e.name, _T1656, _T1656, _T1656, "", _T1656, _T21, _T22, _T23, "", "")
     p1.pack = SCHEMA_PACK_FIT_OPTION
     p1.index = 1
     p1.untyped_parts = 64
@@ -83184,7 +83185,7 @@ def _estimator_325() -> SchemaEstimator:
     p1.codes.append(0.0)
     p1.spellings.append("sequence")
     p1.codes.append(1.0)
-    p1.enum_text = String(_T1656)
+    p1.enum_text = String(_T1657)
     e.params.append(p1^)
     # bidirectional
     var p2 = SchemaParam("bidirectional", SCHEMA_TRUTHY, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -83205,11 +83206,11 @@ def _estimator_325() -> SchemaEstimator:
     p3.has_low = True
     p3.low = 0.0
     p3.low_inclusive = True
-    p3.low_text = String(_T1657)
+    p3.low_text = String(_T1658)
     p3.has_high = True
     p3.high = 1.0
     p3.high_inclusive = False
-    p3.high_text = String(_T1657)
+    p3.high_text = String(_T1658)
     p3.text_read = 2
     e.params.append(p3^)
     # bias
@@ -83232,7 +83233,7 @@ def _estimator_325() -> SchemaEstimator:
     p5.has_low = True
     p5.low = 0.0
     p5.low_inclusive = False
-    p5.low_text = String(_T1658)
+    p5.low_text = String(_T1659)
     p5.text_read = 2
     e.params.append(p5^)
     # validation_fraction
@@ -83246,11 +83247,11 @@ def _estimator_325() -> SchemaEstimator:
     p6.has_low = True
     p6.low = 0.0
     p6.low_inclusive = False
-    p6.low_text = String(_T1659)
+    p6.low_text = String(_T1660)
     p6.has_high = True
     p6.high = 1.0
     p6.high_inclusive = False
-    p6.high_text = String(_T1659)
+    p6.high_text = String(_T1660)
     p6.range_after = 7
     p6.text_read = 2
     p6.range_when = 0
@@ -83274,7 +83275,7 @@ def _estimator_325() -> SchemaEstimator:
     p8.has_low = True
     p8.low = 1.0
     p8.low_inclusive = True
-    p8.low_text = String(_T1660)
+    p8.low_text = String(_T1661)
     p8.range_after = 9
     p8.text_read = 1
     e.params.append(p8^)
@@ -83289,7 +83290,7 @@ def _estimator_325() -> SchemaEstimator:
     p9.has_low = True
     p9.low = 0.0
     p9.low_inclusive = True
-    p9.low_text = String(_T1660)
+    p9.low_text = String(_T1661)
     p9.text_read = 2
     e.params.append(p9^)
     # warm_start
@@ -83326,7 +83327,7 @@ def _estimator_325() -> SchemaEstimator:
     p13.has_low = True
     p13.low = 1.0
     p13.low_inclusive = True
-    p13.low_text = String(_T1661)
+    p13.low_text = String(_T1662)
     p13.range_after = 23
     p13.text_read = 1
     e.params.append(p13^)
@@ -83341,20 +83342,20 @@ def _estimator_325() -> SchemaEstimator:
     p14.has_low = True
     p14.low = 1.0
     p14.low_inclusive = True
-    p14.low_text = String(_T1661)
+    p14.low_text = String(_T1662)
     p14.range_after = 23
     p14.text_read = 1
     e.params.append(p14^)
     # class_weight
     var p15 = SchemaParam("class_weight", SCHEMA_ENUM, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p15.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p15, e.name, _T1669, _T1669, _T1669, "", "", _T1669, _T1669, "", "", "")
+    schema_kind_texts(p15, e.name, _T1670, _T1670, _T1670, "", "", _T1670, _T1670, "", "", "")
     p15.pack = SCHEMA_PACK_FIT_OPTION
     p15.index = 23
     p15.untyped_parts = 1088
     p15.spellings.append("balanced")
     p15.codes.append(1.0)
-    p15.enum_text = String(_T1670)
+    p15.enum_text = String(_T1671)
     e.params.append(p15^)
     # random_state
     var p16 = SchemaParam("random_state", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
@@ -83390,7 +83391,7 @@ def _estimator_325() -> SchemaEstimator:
     p18.has_low = True
     p18.low = 0.0
     p18.low_inclusive = True
-    p18.low_text = String(_T1661)
+    p18.low_text = String(_T1662)
     p18.range_after = 23
     p18.text_read = 1
     e.params.append(p18^)
@@ -83405,13 +83406,13 @@ def _estimator_325() -> SchemaEstimator:
     # optimizer
     var p20 = SchemaParam("optimizer", SCHEMA_UNION, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p20.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("adam"))
-    schema_kind_texts(p20, e.name, _T1663, _T1663, _T1663, "", _T1663, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p20, e.name, _T1664, _T1664, _T1664, "", _T1664, _T21, _T22, _T23, "", "")
     p20.untyped_parts = 64
-    p20.enum_text = String(_T1664)
+    p20.enum_text = String(_T1665)
     var p20_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p20_f0.spellings.append("sgd")
     p20_f0.codes.append(0.0)
-    p20_f0.enum_text = String(_T1664)
+    p20_f0.enum_text = String(_T1665)
     p20_f0.word_index.append(9)
     p20_f0.word_what.append(1)
     p20_f0.word_const.append(0.0)
@@ -83669,7 +83670,7 @@ def _estimator_325() -> SchemaEstimator:
     p24.has_low = True
     p24.low = 1.0
     p24.low_inclusive = True
-    p24.low_text = String(_T1665)
+    p24.low_text = String(_T1666)
     p24.text_read = 1
     e.params.append(p24^)
     var m0 = SchemaMethod("fit", 3, 0, 35615, 0, -1, 0)
@@ -83715,7 +83716,7 @@ def _estimator_325() -> SchemaEstimator:
     # partial_fit.steps
     var m1_p1 = SchemaParam("steps", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m1_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m1_p1, e.name, "", _T1666, _T1666, _T1666, "", _T1666, _T11, _T12, "", "")
+    schema_kind_texts(m1_p1, e.name, "", _T1667, _T1667, _T1667, "", _T1667, _T11, _T12, "", "")
     m1_p1.pack = SCHEMA_PACK_WORD
     m1_p1.index = 17
     m1_p1.truncate = True
@@ -83724,7 +83725,7 @@ def _estimator_325() -> SchemaEstimator:
     m1_p1.has_low = True
     m1_p1.low = 1.0
     m1_p1.low_inclusive = True
-    m1_p1.low_text = String(_T1667)
+    m1_p1.low_text = String(_T1668)
     m1.params.append(m1_p1^)
     m1.arrays.append(SchemaArray("lengths", 0, 15, 1, 1, True, False))
     m1.arrays.append(SchemaArray("h_0", 0, 3, 3, 3, True, False))
@@ -83737,7 +83738,7 @@ def _estimator_325() -> SchemaEstimator:
     # predict.lengths
     var m2_p0 = SchemaParam("lengths", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m2_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m2_p0, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m2_p0, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m2_p0.pack = SCHEMA_PACK_MATRIX_WORDS
     m2_p0.index = 11
     m2_p0.untyped_parts = 1
@@ -83745,7 +83746,7 @@ def _estimator_325() -> SchemaEstimator:
     # predict.h_0
     var m2_p1 = SchemaParam("h_0", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m2_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m2_p1, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m2_p1, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m2_p1.pack = SCHEMA_PACK_MATRIX_WORDS
     m2_p1.index = 14
     m2_p1.untyped_parts = 1
@@ -83753,7 +83754,7 @@ def _estimator_325() -> SchemaEstimator:
     # predict.c_0
     var m2_p2 = SchemaParam("c_0", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m2_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m2_p2, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m2_p2, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m2_p2.pack = SCHEMA_PACK_MATRIX_WORDS
     m2_p2.index = 17
     m2_p2.untyped_parts = 1
@@ -83766,7 +83767,7 @@ def _estimator_325() -> SchemaEstimator:
     # predict_proba.lengths
     var m3_p0 = SchemaParam("lengths", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m3_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m3_p0, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m3_p0, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m3_p0.pack = SCHEMA_PACK_MATRIX_WORDS
     m3_p0.index = 11
     m3_p0.untyped_parts = 1
@@ -83774,7 +83775,7 @@ def _estimator_325() -> SchemaEstimator:
     # predict_proba.h_0
     var m3_p1 = SchemaParam("h_0", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m3_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m3_p1, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m3_p1, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m3_p1.pack = SCHEMA_PACK_MATRIX_WORDS
     m3_p1.index = 14
     m3_p1.untyped_parts = 1
@@ -83782,7 +83783,7 @@ def _estimator_325() -> SchemaEstimator:
     # predict_proba.c_0
     var m3_p2 = SchemaParam("c_0", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m3_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m3_p2, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m3_p2, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m3_p2.pack = SCHEMA_PACK_MATRIX_WORDS
     m3_p2.index = 17
     m3_p2.untyped_parts = 1
@@ -83796,7 +83797,7 @@ def _estimator_325() -> SchemaEstimator:
     # score.lengths
     var m4_p0 = SchemaParam("lengths", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m4_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m4_p0, e.name, _T1668, _T1668, _T1668, _T1668, "", _T1668, "", _T92, "", "")
+    schema_kind_texts(m4_p0, e.name, _T1669, _T1669, _T1669, _T1669, "", _T1669, "", _T92, "", "")
     m4_p0.pack = SCHEMA_PACK_MATRIX_WORDS
     m4_p0.index = 11
     m4_p0.untyped_parts = 1
@@ -83809,7 +83810,7 @@ def _estimator_325() -> SchemaEstimator:
     # hidden_sequence.lengths
     var m5_p0 = SchemaParam("lengths", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m5_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m5_p0, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m5_p0, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m5_p0.pack = SCHEMA_PACK_MATRIX_WORDS
     m5_p0.index = 11
     m5_p0.untyped_parts = 1
@@ -83817,7 +83818,7 @@ def _estimator_325() -> SchemaEstimator:
     # hidden_sequence.h_0
     var m5_p1 = SchemaParam("h_0", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m5_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m5_p1, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m5_p1, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m5_p1.pack = SCHEMA_PACK_MATRIX_WORDS
     m5_p1.index = 14
     m5_p1.untyped_parts = 1
@@ -83825,7 +83826,7 @@ def _estimator_325() -> SchemaEstimator:
     # hidden_sequence.c_0
     var m5_p2 = SchemaParam("c_0", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m5_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m5_p2, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m5_p2, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m5_p2.pack = SCHEMA_PACK_MATRIX_WORDS
     m5_p2.index = 17
     m5_p2.untyped_parts = 1
@@ -83844,7 +83845,7 @@ def _estimator_325() -> SchemaEstimator:
     # step.h_0
     var m6_p0 = SchemaParam("h_0", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m6_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m6_p0, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m6_p0, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m6_p0.pack = SCHEMA_PACK_MATRIX_WORDS
     m6_p0.index = 14
     m6_p0.untyped_parts = 1
@@ -83852,7 +83853,7 @@ def _estimator_325() -> SchemaEstimator:
     # step.c_0
     var m6_p1 = SchemaParam("c_0", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m6_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m6_p1, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m6_p1, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m6_p1.pack = SCHEMA_PACK_MATRIX_WORDS
     m6_p1.index = 17
     m6_p1.untyped_parts = 1
@@ -83860,7 +83861,7 @@ def _estimator_325() -> SchemaEstimator:
     # step.lengths
     var m6_p2 = SchemaParam("lengths", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m6_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m6_p2, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m6_p2, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m6_p2.pack = SCHEMA_PACK_MATRIX_WORDS
     m6_p2.index = 11
     m6_p2.untyped_parts = 1
@@ -83958,7 +83959,7 @@ def _estimator_326() -> SchemaEstimator:
     # output
     var p1 = SchemaParam("output", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("final"))
-    schema_kind_texts(p1, e.name, _T1655, _T1655, _T1655, "", _T1655, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p1, e.name, _T1656, _T1656, _T1656, "", _T1656, _T21, _T22, _T23, "", "")
     p1.pack = SCHEMA_PACK_FIT_OPTION
     p1.index = 1
     p1.untyped_parts = 64
@@ -83966,7 +83967,7 @@ def _estimator_326() -> SchemaEstimator:
     p1.codes.append(0.0)
     p1.spellings.append("sequence")
     p1.codes.append(1.0)
-    p1.enum_text = String(_T1656)
+    p1.enum_text = String(_T1657)
     e.params.append(p1^)
     # bidirectional
     var p2 = SchemaParam("bidirectional", SCHEMA_TRUTHY, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -83987,11 +83988,11 @@ def _estimator_326() -> SchemaEstimator:
     p3.has_low = True
     p3.low = 0.0
     p3.low_inclusive = True
-    p3.low_text = String(_T1657)
+    p3.low_text = String(_T1658)
     p3.has_high = True
     p3.high = 1.0
     p3.high_inclusive = False
-    p3.high_text = String(_T1657)
+    p3.high_text = String(_T1658)
     p3.text_read = 2
     e.params.append(p3^)
     # bias
@@ -84014,7 +84015,7 @@ def _estimator_326() -> SchemaEstimator:
     p5.has_low = True
     p5.low = 0.0
     p5.low_inclusive = False
-    p5.low_text = String(_T1658)
+    p5.low_text = String(_T1659)
     p5.text_read = 2
     e.params.append(p5^)
     # validation_fraction
@@ -84028,11 +84029,11 @@ def _estimator_326() -> SchemaEstimator:
     p6.has_low = True
     p6.low = 0.0
     p6.low_inclusive = False
-    p6.low_text = String(_T1659)
+    p6.low_text = String(_T1660)
     p6.has_high = True
     p6.high = 1.0
     p6.high_inclusive = False
-    p6.high_text = String(_T1659)
+    p6.high_text = String(_T1660)
     p6.range_after = 7
     p6.text_read = 2
     p6.range_when = 0
@@ -84056,7 +84057,7 @@ def _estimator_326() -> SchemaEstimator:
     p8.has_low = True
     p8.low = 1.0
     p8.low_inclusive = True
-    p8.low_text = String(_T1660)
+    p8.low_text = String(_T1661)
     p8.range_after = 9
     p8.text_read = 1
     e.params.append(p8^)
@@ -84071,7 +84072,7 @@ def _estimator_326() -> SchemaEstimator:
     p9.has_low = True
     p9.low = 0.0
     p9.low_inclusive = True
-    p9.low_text = String(_T1660)
+    p9.low_text = String(_T1661)
     p9.text_read = 2
     e.params.append(p9^)
     # warm_start
@@ -84108,7 +84109,7 @@ def _estimator_326() -> SchemaEstimator:
     p13.has_low = True
     p13.low = 1.0
     p13.low_inclusive = True
-    p13.low_text = String(_T1661)
+    p13.low_text = String(_T1662)
     p13.range_after = 23
     p13.text_read = 1
     e.params.append(p13^)
@@ -84123,7 +84124,7 @@ def _estimator_326() -> SchemaEstimator:
     p14.has_low = True
     p14.low = 1.0
     p14.low_inclusive = True
-    p14.low_text = String(_T1661)
+    p14.low_text = String(_T1662)
     p14.range_after = 23
     p14.text_read = 1
     e.params.append(p14^)
@@ -84133,7 +84134,7 @@ def _estimator_326() -> SchemaEstimator:
     schema_kind_texts(p15, e.name, "", "", "", "", "", _T939, _T940, "", "", "")
     p15.untyped_rule = 0
     p15.untyped_parts = 1088
-    p15.refuse_text = String(_T1662)
+    p15.refuse_text = String(_T1663)
     e.params.append(p15^)
     # random_state
     var p16 = SchemaParam("random_state", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
@@ -84169,7 +84170,7 @@ def _estimator_326() -> SchemaEstimator:
     p18.has_low = True
     p18.low = 0.0
     p18.low_inclusive = True
-    p18.low_text = String(_T1661)
+    p18.low_text = String(_T1662)
     p18.range_after = 23
     p18.text_read = 1
     e.params.append(p18^)
@@ -84184,13 +84185,13 @@ def _estimator_326() -> SchemaEstimator:
     # optimizer
     var p20 = SchemaParam("optimizer", SCHEMA_UNION, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p20.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("adam"))
-    schema_kind_texts(p20, e.name, _T1663, _T1663, _T1663, "", _T1663, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p20, e.name, _T1664, _T1664, _T1664, "", _T1664, _T21, _T22, _T23, "", "")
     p20.untyped_parts = 64
-    p20.enum_text = String(_T1664)
+    p20.enum_text = String(_T1665)
     var p20_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p20_f0.spellings.append("sgd")
     p20_f0.codes.append(0.0)
-    p20_f0.enum_text = String(_T1664)
+    p20_f0.enum_text = String(_T1665)
     p20_f0.word_index.append(9)
     p20_f0.word_what.append(1)
     p20_f0.word_const.append(0.0)
@@ -84448,7 +84449,7 @@ def _estimator_326() -> SchemaEstimator:
     p24.has_low = True
     p24.low = 1.0
     p24.low_inclusive = True
-    p24.low_text = String(_T1665)
+    p24.low_text = String(_T1666)
     p24.text_read = 1
     e.params.append(p24^)
     var m0 = SchemaMethod("fit", 3, 0, 2827, 0, -1, 0)
@@ -84494,7 +84495,7 @@ def _estimator_326() -> SchemaEstimator:
     # partial_fit.steps
     var m1_p1 = SchemaParam("steps", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m1_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m1_p1, e.name, "", _T1666, _T1666, _T1666, "", _T1666, _T11, _T12, "", "")
+    schema_kind_texts(m1_p1, e.name, "", _T1667, _T1667, _T1667, "", _T1667, _T11, _T12, "", "")
     m1_p1.pack = SCHEMA_PACK_WORD
     m1_p1.index = 17
     m1_p1.truncate = True
@@ -84503,7 +84504,7 @@ def _estimator_326() -> SchemaEstimator:
     m1_p1.has_low = True
     m1_p1.low = 1.0
     m1_p1.low_inclusive = True
-    m1_p1.low_text = String(_T1667)
+    m1_p1.low_text = String(_T1668)
     m1.params.append(m1_p1^)
     m1.arrays.append(SchemaArray("lengths", 0, 15, 1, 1, True, False))
     m1.arrays.append(SchemaArray("h_0", 0, 3, 3, 3, True, False))
@@ -84516,7 +84517,7 @@ def _estimator_326() -> SchemaEstimator:
     # predict.lengths
     var m2_p0 = SchemaParam("lengths", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m2_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m2_p0, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m2_p0, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m2_p0.pack = SCHEMA_PACK_MATRIX_WORDS
     m2_p0.index = 11
     m2_p0.untyped_parts = 1
@@ -84524,7 +84525,7 @@ def _estimator_326() -> SchemaEstimator:
     # predict.h_0
     var m2_p1 = SchemaParam("h_0", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m2_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m2_p1, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m2_p1, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m2_p1.pack = SCHEMA_PACK_MATRIX_WORDS
     m2_p1.index = 14
     m2_p1.untyped_parts = 1
@@ -84532,7 +84533,7 @@ def _estimator_326() -> SchemaEstimator:
     # predict.c_0
     var m2_p2 = SchemaParam("c_0", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m2_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m2_p2, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m2_p2, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m2_p2.pack = SCHEMA_PACK_MATRIX_WORDS
     m2_p2.index = 17
     m2_p2.untyped_parts = 1
@@ -84545,7 +84546,7 @@ def _estimator_326() -> SchemaEstimator:
     # score.lengths
     var m3_p0 = SchemaParam("lengths", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m3_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m3_p0, e.name, _T1668, _T1668, _T1668, _T1668, "", _T1668, "", _T92, "", "")
+    schema_kind_texts(m3_p0, e.name, _T1669, _T1669, _T1669, _T1669, "", _T1669, "", _T92, "", "")
     m3_p0.pack = SCHEMA_PACK_MATRIX_WORDS
     m3_p0.index = 11
     m3_p0.untyped_parts = 1
@@ -84558,7 +84559,7 @@ def _estimator_326() -> SchemaEstimator:
     # hidden_sequence.lengths
     var m4_p0 = SchemaParam("lengths", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m4_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m4_p0, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m4_p0, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m4_p0.pack = SCHEMA_PACK_MATRIX_WORDS
     m4_p0.index = 11
     m4_p0.untyped_parts = 1
@@ -84566,7 +84567,7 @@ def _estimator_326() -> SchemaEstimator:
     # hidden_sequence.h_0
     var m4_p1 = SchemaParam("h_0", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m4_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m4_p1, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m4_p1, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m4_p1.pack = SCHEMA_PACK_MATRIX_WORDS
     m4_p1.index = 14
     m4_p1.untyped_parts = 1
@@ -84574,7 +84575,7 @@ def _estimator_326() -> SchemaEstimator:
     # hidden_sequence.c_0
     var m4_p2 = SchemaParam("c_0", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m4_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m4_p2, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m4_p2, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m4_p2.pack = SCHEMA_PACK_MATRIX_WORDS
     m4_p2.index = 17
     m4_p2.untyped_parts = 1
@@ -84593,7 +84594,7 @@ def _estimator_326() -> SchemaEstimator:
     # step.h_0
     var m5_p0 = SchemaParam("h_0", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m5_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m5_p0, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m5_p0, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m5_p0.pack = SCHEMA_PACK_MATRIX_WORDS
     m5_p0.index = 14
     m5_p0.untyped_parts = 1
@@ -84601,7 +84602,7 @@ def _estimator_326() -> SchemaEstimator:
     # step.c_0
     var m5_p1 = SchemaParam("c_0", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m5_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m5_p1, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m5_p1, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m5_p1.pack = SCHEMA_PACK_MATRIX_WORDS
     m5_p1.index = 17
     m5_p1.untyped_parts = 1
@@ -84609,7 +84610,7 @@ def _estimator_326() -> SchemaEstimator:
     # step.lengths
     var m5_p2 = SchemaParam("lengths", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m5_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m5_p2, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m5_p2, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m5_p2.pack = SCHEMA_PACK_MATRIX_WORDS
     m5_p2.index = 11
     m5_p2.untyped_parts = 1
@@ -84705,7 +84706,7 @@ def _estimator_327() -> SchemaEstimator:
     # output
     var p1 = SchemaParam("output", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("final"))
-    schema_kind_texts(p1, e.name, _T1655, _T1655, _T1655, "", _T1655, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p1, e.name, _T1656, _T1656, _T1656, "", _T1656, _T21, _T22, _T23, "", "")
     p1.pack = SCHEMA_PACK_FIT_OPTION
     p1.index = 1
     p1.untyped_parts = 64
@@ -84713,7 +84714,7 @@ def _estimator_327() -> SchemaEstimator:
     p1.codes.append(0.0)
     p1.spellings.append("sequence")
     p1.codes.append(1.0)
-    p1.enum_text = String(_T1656)
+    p1.enum_text = String(_T1657)
     e.params.append(p1^)
     # bidirectional
     var p2 = SchemaParam("bidirectional", SCHEMA_TRUTHY, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -84734,11 +84735,11 @@ def _estimator_327() -> SchemaEstimator:
     p3.has_low = True
     p3.low = 0.0
     p3.low_inclusive = True
-    p3.low_text = String(_T1657)
+    p3.low_text = String(_T1658)
     p3.has_high = True
     p3.high = 1.0
     p3.high_inclusive = False
-    p3.high_text = String(_T1657)
+    p3.high_text = String(_T1658)
     p3.text_read = 2
     e.params.append(p3^)
     # bias
@@ -84761,7 +84762,7 @@ def _estimator_327() -> SchemaEstimator:
     p5.has_low = True
     p5.low = 0.0
     p5.low_inclusive = False
-    p5.low_text = String(_T1658)
+    p5.low_text = String(_T1659)
     p5.text_read = 2
     e.params.append(p5^)
     # validation_fraction
@@ -84775,11 +84776,11 @@ def _estimator_327() -> SchemaEstimator:
     p6.has_low = True
     p6.low = 0.0
     p6.low_inclusive = False
-    p6.low_text = String(_T1659)
+    p6.low_text = String(_T1660)
     p6.has_high = True
     p6.high = 1.0
     p6.high_inclusive = False
-    p6.high_text = String(_T1659)
+    p6.high_text = String(_T1660)
     p6.range_after = 7
     p6.text_read = 2
     p6.range_when = 0
@@ -84803,7 +84804,7 @@ def _estimator_327() -> SchemaEstimator:
     p8.has_low = True
     p8.low = 1.0
     p8.low_inclusive = True
-    p8.low_text = String(_T1660)
+    p8.low_text = String(_T1661)
     p8.range_after = 9
     p8.text_read = 1
     e.params.append(p8^)
@@ -84818,7 +84819,7 @@ def _estimator_327() -> SchemaEstimator:
     p9.has_low = True
     p9.low = 0.0
     p9.low_inclusive = True
-    p9.low_text = String(_T1660)
+    p9.low_text = String(_T1661)
     p9.text_read = 2
     e.params.append(p9^)
     # warm_start
@@ -84855,7 +84856,7 @@ def _estimator_327() -> SchemaEstimator:
     p13.has_low = True
     p13.low = 1.0
     p13.low_inclusive = True
-    p13.low_text = String(_T1661)
+    p13.low_text = String(_T1662)
     p13.range_after = 23
     p13.text_read = 1
     e.params.append(p13^)
@@ -84870,20 +84871,20 @@ def _estimator_327() -> SchemaEstimator:
     p14.has_low = True
     p14.low = 1.0
     p14.low_inclusive = True
-    p14.low_text = String(_T1661)
+    p14.low_text = String(_T1662)
     p14.range_after = 23
     p14.text_read = 1
     e.params.append(p14^)
     # class_weight
     var p15 = SchemaParam("class_weight", SCHEMA_ENUM, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p15.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p15, e.name, _T1669, _T1669, _T1669, "", "", _T1669, _T1669, "", "", "")
+    schema_kind_texts(p15, e.name, _T1670, _T1670, _T1670, "", "", _T1670, _T1670, "", "", "")
     p15.pack = SCHEMA_PACK_FIT_OPTION
     p15.index = 23
     p15.untyped_parts = 1088
     p15.spellings.append("balanced")
     p15.codes.append(1.0)
-    p15.enum_text = String(_T1670)
+    p15.enum_text = String(_T1671)
     e.params.append(p15^)
     # random_state
     var p16 = SchemaParam("random_state", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
@@ -84919,7 +84920,7 @@ def _estimator_327() -> SchemaEstimator:
     p18.has_low = True
     p18.low = 0.0
     p18.low_inclusive = True
-    p18.low_text = String(_T1661)
+    p18.low_text = String(_T1662)
     p18.range_after = 23
     p18.text_read = 1
     e.params.append(p18^)
@@ -84934,13 +84935,13 @@ def _estimator_327() -> SchemaEstimator:
     # optimizer
     var p20 = SchemaParam("optimizer", SCHEMA_UNION, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p20.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("adam"))
-    schema_kind_texts(p20, e.name, _T1663, _T1663, _T1663, "", _T1663, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p20, e.name, _T1664, _T1664, _T1664, "", _T1664, _T21, _T22, _T23, "", "")
     p20.untyped_parts = 64
-    p20.enum_text = String(_T1664)
+    p20.enum_text = String(_T1665)
     var p20_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p20_f0.spellings.append("sgd")
     p20_f0.codes.append(0.0)
-    p20_f0.enum_text = String(_T1664)
+    p20_f0.enum_text = String(_T1665)
     p20_f0.word_index.append(9)
     p20_f0.word_what.append(1)
     p20_f0.word_const.append(0.0)
@@ -85198,7 +85199,7 @@ def _estimator_327() -> SchemaEstimator:
     p24.has_low = True
     p24.low = 1.0
     p24.low_inclusive = True
-    p24.low_text = String(_T1665)
+    p24.low_text = String(_T1666)
     p24.text_read = 1
     e.params.append(p24^)
     var m0 = SchemaMethod("fit", 3, 0, 35615, 0, -1, 0)
@@ -85244,7 +85245,7 @@ def _estimator_327() -> SchemaEstimator:
     # partial_fit.steps
     var m1_p1 = SchemaParam("steps", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m1_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m1_p1, e.name, "", _T1666, _T1666, _T1666, "", _T1666, _T11, _T12, "", "")
+    schema_kind_texts(m1_p1, e.name, "", _T1667, _T1667, _T1667, "", _T1667, _T11, _T12, "", "")
     m1_p1.pack = SCHEMA_PACK_WORD
     m1_p1.index = 17
     m1_p1.truncate = True
@@ -85253,7 +85254,7 @@ def _estimator_327() -> SchemaEstimator:
     m1_p1.has_low = True
     m1_p1.low = 1.0
     m1_p1.low_inclusive = True
-    m1_p1.low_text = String(_T1667)
+    m1_p1.low_text = String(_T1668)
     m1.params.append(m1_p1^)
     m1.arrays.append(SchemaArray("lengths", 0, 15, 1, 1, True, False))
     m1.arrays.append(SchemaArray("h_0", 0, 3, 3, 3, True, False))
@@ -85266,7 +85267,7 @@ def _estimator_327() -> SchemaEstimator:
     # predict.lengths
     var m2_p0 = SchemaParam("lengths", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m2_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m2_p0, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m2_p0, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m2_p0.pack = SCHEMA_PACK_MATRIX_WORDS
     m2_p0.index = 11
     m2_p0.untyped_parts = 1
@@ -85274,7 +85275,7 @@ def _estimator_327() -> SchemaEstimator:
     # predict.h_0
     var m2_p1 = SchemaParam("h_0", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m2_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m2_p1, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m2_p1, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m2_p1.pack = SCHEMA_PACK_MATRIX_WORDS
     m2_p1.index = 14
     m2_p1.untyped_parts = 1
@@ -85282,7 +85283,7 @@ def _estimator_327() -> SchemaEstimator:
     # predict.c_0
     var m2_p2 = SchemaParam("c_0", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m2_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m2_p2, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m2_p2, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m2_p2.pack = SCHEMA_PACK_MATRIX_WORDS
     m2_p2.index = 17
     m2_p2.untyped_parts = 1
@@ -85295,7 +85296,7 @@ def _estimator_327() -> SchemaEstimator:
     # predict_proba.lengths
     var m3_p0 = SchemaParam("lengths", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m3_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m3_p0, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m3_p0, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m3_p0.pack = SCHEMA_PACK_MATRIX_WORDS
     m3_p0.index = 11
     m3_p0.untyped_parts = 1
@@ -85303,7 +85304,7 @@ def _estimator_327() -> SchemaEstimator:
     # predict_proba.h_0
     var m3_p1 = SchemaParam("h_0", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m3_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m3_p1, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m3_p1, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m3_p1.pack = SCHEMA_PACK_MATRIX_WORDS
     m3_p1.index = 14
     m3_p1.untyped_parts = 1
@@ -85311,7 +85312,7 @@ def _estimator_327() -> SchemaEstimator:
     # predict_proba.c_0
     var m3_p2 = SchemaParam("c_0", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m3_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m3_p2, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m3_p2, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m3_p2.pack = SCHEMA_PACK_MATRIX_WORDS
     m3_p2.index = 17
     m3_p2.untyped_parts = 1
@@ -85325,7 +85326,7 @@ def _estimator_327() -> SchemaEstimator:
     # score.lengths
     var m4_p0 = SchemaParam("lengths", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m4_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m4_p0, e.name, _T1668, _T1668, _T1668, _T1668, "", _T1668, "", _T92, "", "")
+    schema_kind_texts(m4_p0, e.name, _T1669, _T1669, _T1669, _T1669, "", _T1669, "", _T92, "", "")
     m4_p0.pack = SCHEMA_PACK_MATRIX_WORDS
     m4_p0.index = 11
     m4_p0.untyped_parts = 1
@@ -85338,7 +85339,7 @@ def _estimator_327() -> SchemaEstimator:
     # hidden_sequence.lengths
     var m5_p0 = SchemaParam("lengths", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m5_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m5_p0, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m5_p0, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m5_p0.pack = SCHEMA_PACK_MATRIX_WORDS
     m5_p0.index = 11
     m5_p0.untyped_parts = 1
@@ -85346,7 +85347,7 @@ def _estimator_327() -> SchemaEstimator:
     # hidden_sequence.h_0
     var m5_p1 = SchemaParam("h_0", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m5_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m5_p1, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m5_p1, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m5_p1.pack = SCHEMA_PACK_MATRIX_WORDS
     m5_p1.index = 14
     m5_p1.untyped_parts = 1
@@ -85354,7 +85355,7 @@ def _estimator_327() -> SchemaEstimator:
     # hidden_sequence.c_0
     var m5_p2 = SchemaParam("c_0", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m5_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m5_p2, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m5_p2, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m5_p2.pack = SCHEMA_PACK_MATRIX_WORDS
     m5_p2.index = 17
     m5_p2.untyped_parts = 1
@@ -85373,7 +85374,7 @@ def _estimator_327() -> SchemaEstimator:
     # step.h_0
     var m6_p0 = SchemaParam("h_0", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m6_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m6_p0, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m6_p0, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m6_p0.pack = SCHEMA_PACK_MATRIX_WORDS
     m6_p0.index = 14
     m6_p0.untyped_parts = 1
@@ -85381,7 +85382,7 @@ def _estimator_327() -> SchemaEstimator:
     # step.c_0
     var m6_p1 = SchemaParam("c_0", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m6_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m6_p1, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m6_p1, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m6_p1.pack = SCHEMA_PACK_MATRIX_WORDS
     m6_p1.index = 17
     m6_p1.untyped_parts = 1
@@ -85389,7 +85390,7 @@ def _estimator_327() -> SchemaEstimator:
     # step.lengths
     var m6_p2 = SchemaParam("lengths", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m6_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m6_p2, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m6_p2, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m6_p2.pack = SCHEMA_PACK_MATRIX_WORDS
     m6_p2.index = 11
     m6_p2.untyped_parts = 1
@@ -85485,7 +85486,7 @@ def _estimator_328() -> SchemaEstimator:
     # output
     var p1 = SchemaParam("output", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("final"))
-    schema_kind_texts(p1, e.name, _T1655, _T1655, _T1655, "", _T1655, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p1, e.name, _T1656, _T1656, _T1656, "", _T1656, _T21, _T22, _T23, "", "")
     p1.pack = SCHEMA_PACK_FIT_OPTION
     p1.index = 1
     p1.untyped_parts = 64
@@ -85493,7 +85494,7 @@ def _estimator_328() -> SchemaEstimator:
     p1.codes.append(0.0)
     p1.spellings.append("sequence")
     p1.codes.append(1.0)
-    p1.enum_text = String(_T1656)
+    p1.enum_text = String(_T1657)
     e.params.append(p1^)
     # bidirectional
     var p2 = SchemaParam("bidirectional", SCHEMA_TRUTHY, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -85514,11 +85515,11 @@ def _estimator_328() -> SchemaEstimator:
     p3.has_low = True
     p3.low = 0.0
     p3.low_inclusive = True
-    p3.low_text = String(_T1657)
+    p3.low_text = String(_T1658)
     p3.has_high = True
     p3.high = 1.0
     p3.high_inclusive = False
-    p3.high_text = String(_T1657)
+    p3.high_text = String(_T1658)
     p3.text_read = 2
     e.params.append(p3^)
     # bias
@@ -85541,7 +85542,7 @@ def _estimator_328() -> SchemaEstimator:
     p5.has_low = True
     p5.low = 0.0
     p5.low_inclusive = False
-    p5.low_text = String(_T1658)
+    p5.low_text = String(_T1659)
     p5.text_read = 2
     e.params.append(p5^)
     # validation_fraction
@@ -85555,11 +85556,11 @@ def _estimator_328() -> SchemaEstimator:
     p6.has_low = True
     p6.low = 0.0
     p6.low_inclusive = False
-    p6.low_text = String(_T1659)
+    p6.low_text = String(_T1660)
     p6.has_high = True
     p6.high = 1.0
     p6.high_inclusive = False
-    p6.high_text = String(_T1659)
+    p6.high_text = String(_T1660)
     p6.range_after = 7
     p6.text_read = 2
     p6.range_when = 0
@@ -85583,7 +85584,7 @@ def _estimator_328() -> SchemaEstimator:
     p8.has_low = True
     p8.low = 1.0
     p8.low_inclusive = True
-    p8.low_text = String(_T1660)
+    p8.low_text = String(_T1661)
     p8.range_after = 9
     p8.text_read = 1
     e.params.append(p8^)
@@ -85598,7 +85599,7 @@ def _estimator_328() -> SchemaEstimator:
     p9.has_low = True
     p9.low = 0.0
     p9.low_inclusive = True
-    p9.low_text = String(_T1660)
+    p9.low_text = String(_T1661)
     p9.text_read = 2
     e.params.append(p9^)
     # warm_start
@@ -85620,7 +85621,7 @@ def _estimator_328() -> SchemaEstimator:
     # nonlinearity
     var p12 = SchemaParam("nonlinearity", SCHEMA_ENUM, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p12.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("tanh"))
-    schema_kind_texts(p12, e.name, _T1671, _T1671, _T1671, "", _T1671, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p12, e.name, _T1672, _T1672, _T1672, "", _T1672, _T21, _T22, _T23, "", "")
     p12.pack = SCHEMA_PACK_WORD
     p12.index = 1
     p12.untyped_parts = 64
@@ -85628,7 +85629,7 @@ def _estimator_328() -> SchemaEstimator:
     p12.codes.append(0.0)
     p12.spellings.append("relu")
     p12.codes.append(1.0)
-    p12.enum_text = String(_T1672)
+    p12.enum_text = String(_T1673)
     e.params.append(p12^)
     # hidden_size
     var p13 = SchemaParam("hidden_size", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
@@ -85641,7 +85642,7 @@ def _estimator_328() -> SchemaEstimator:
     p13.has_low = True
     p13.low = 1.0
     p13.low_inclusive = True
-    p13.low_text = String(_T1661)
+    p13.low_text = String(_T1662)
     p13.range_after = 23
     p13.text_read = 1
     e.params.append(p13^)
@@ -85656,7 +85657,7 @@ def _estimator_328() -> SchemaEstimator:
     p14.has_low = True
     p14.low = 1.0
     p14.low_inclusive = True
-    p14.low_text = String(_T1661)
+    p14.low_text = String(_T1662)
     p14.range_after = 23
     p14.text_read = 1
     e.params.append(p14^)
@@ -85666,7 +85667,7 @@ def _estimator_328() -> SchemaEstimator:
     schema_kind_texts(p15, e.name, "", "", "", "", "", _T939, _T940, "", "", "")
     p15.untyped_rule = 0
     p15.untyped_parts = 1088
-    p15.refuse_text = String(_T1662)
+    p15.refuse_text = String(_T1663)
     e.params.append(p15^)
     # random_state
     var p16 = SchemaParam("random_state", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
@@ -85702,7 +85703,7 @@ def _estimator_328() -> SchemaEstimator:
     p18.has_low = True
     p18.low = 0.0
     p18.low_inclusive = True
-    p18.low_text = String(_T1661)
+    p18.low_text = String(_T1662)
     p18.range_after = 23
     p18.text_read = 1
     e.params.append(p18^)
@@ -85717,13 +85718,13 @@ def _estimator_328() -> SchemaEstimator:
     # optimizer
     var p20 = SchemaParam("optimizer", SCHEMA_UNION, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p20.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("adam"))
-    schema_kind_texts(p20, e.name, _T1663, _T1663, _T1663, "", _T1663, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p20, e.name, _T1664, _T1664, _T1664, "", _T1664, _T21, _T22, _T23, "", "")
     p20.untyped_parts = 64
-    p20.enum_text = String(_T1664)
+    p20.enum_text = String(_T1665)
     var p20_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p20_f0.spellings.append("sgd")
     p20_f0.codes.append(0.0)
-    p20_f0.enum_text = String(_T1664)
+    p20_f0.enum_text = String(_T1665)
     p20_f0.word_index.append(9)
     p20_f0.word_what.append(1)
     p20_f0.word_const.append(0.0)
@@ -85981,7 +85982,7 @@ def _estimator_328() -> SchemaEstimator:
     p24.has_low = True
     p24.low = 1.0
     p24.low_inclusive = True
-    p24.low_text = String(_T1665)
+    p24.low_text = String(_T1666)
     p24.text_read = 1
     e.params.append(p24^)
     var m0 = SchemaMethod("fit", 3, 0, 2827, 0, -1, 0)
@@ -86027,7 +86028,7 @@ def _estimator_328() -> SchemaEstimator:
     # partial_fit.steps
     var m1_p1 = SchemaParam("steps", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m1_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m1_p1, e.name, "", _T1666, _T1666, _T1666, "", _T1666, _T11, _T12, "", "")
+    schema_kind_texts(m1_p1, e.name, "", _T1667, _T1667, _T1667, "", _T1667, _T11, _T12, "", "")
     m1_p1.pack = SCHEMA_PACK_WORD
     m1_p1.index = 17
     m1_p1.truncate = True
@@ -86036,7 +86037,7 @@ def _estimator_328() -> SchemaEstimator:
     m1_p1.has_low = True
     m1_p1.low = 1.0
     m1_p1.low_inclusive = True
-    m1_p1.low_text = String(_T1667)
+    m1_p1.low_text = String(_T1668)
     m1.params.append(m1_p1^)
     m1.arrays.append(SchemaArray("lengths", 0, 15, 1, 1, True, False))
     m1.arrays.append(SchemaArray("h_0", 0, 3, 3, 3, True, False))
@@ -86049,7 +86050,7 @@ def _estimator_328() -> SchemaEstimator:
     # predict.lengths
     var m2_p0 = SchemaParam("lengths", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m2_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m2_p0, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m2_p0, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m2_p0.pack = SCHEMA_PACK_MATRIX_WORDS
     m2_p0.index = 11
     m2_p0.untyped_parts = 1
@@ -86057,7 +86058,7 @@ def _estimator_328() -> SchemaEstimator:
     # predict.h_0
     var m2_p1 = SchemaParam("h_0", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m2_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m2_p1, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m2_p1, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m2_p1.pack = SCHEMA_PACK_MATRIX_WORDS
     m2_p1.index = 14
     m2_p1.untyped_parts = 1
@@ -86065,7 +86066,7 @@ def _estimator_328() -> SchemaEstimator:
     # predict.c_0
     var m2_p2 = SchemaParam("c_0", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m2_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m2_p2, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m2_p2, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m2_p2.pack = SCHEMA_PACK_MATRIX_WORDS
     m2_p2.index = 17
     m2_p2.untyped_parts = 1
@@ -86078,7 +86079,7 @@ def _estimator_328() -> SchemaEstimator:
     # score.lengths
     var m3_p0 = SchemaParam("lengths", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m3_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m3_p0, e.name, _T1668, _T1668, _T1668, _T1668, "", _T1668, "", _T92, "", "")
+    schema_kind_texts(m3_p0, e.name, _T1669, _T1669, _T1669, _T1669, "", _T1669, "", _T92, "", "")
     m3_p0.pack = SCHEMA_PACK_MATRIX_WORDS
     m3_p0.index = 11
     m3_p0.untyped_parts = 1
@@ -86091,7 +86092,7 @@ def _estimator_328() -> SchemaEstimator:
     # hidden_sequence.lengths
     var m4_p0 = SchemaParam("lengths", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m4_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m4_p0, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m4_p0, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m4_p0.pack = SCHEMA_PACK_MATRIX_WORDS
     m4_p0.index = 11
     m4_p0.untyped_parts = 1
@@ -86099,7 +86100,7 @@ def _estimator_328() -> SchemaEstimator:
     # hidden_sequence.h_0
     var m4_p1 = SchemaParam("h_0", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m4_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m4_p1, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m4_p1, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m4_p1.pack = SCHEMA_PACK_MATRIX_WORDS
     m4_p1.index = 14
     m4_p1.untyped_parts = 1
@@ -86107,7 +86108,7 @@ def _estimator_328() -> SchemaEstimator:
     # hidden_sequence.c_0
     var m4_p2 = SchemaParam("c_0", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m4_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m4_p2, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m4_p2, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m4_p2.pack = SCHEMA_PACK_MATRIX_WORDS
     m4_p2.index = 17
     m4_p2.untyped_parts = 1
@@ -86126,7 +86127,7 @@ def _estimator_328() -> SchemaEstimator:
     # step.h_0
     var m5_p0 = SchemaParam("h_0", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m5_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m5_p0, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m5_p0, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m5_p0.pack = SCHEMA_PACK_MATRIX_WORDS
     m5_p0.index = 14
     m5_p0.untyped_parts = 1
@@ -86134,7 +86135,7 @@ def _estimator_328() -> SchemaEstimator:
     # step.c_0
     var m5_p1 = SchemaParam("c_0", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m5_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m5_p1, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m5_p1, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m5_p1.pack = SCHEMA_PACK_MATRIX_WORDS
     m5_p1.index = 17
     m5_p1.untyped_parts = 1
@@ -86142,7 +86143,7 @@ def _estimator_328() -> SchemaEstimator:
     # step.lengths
     var m5_p2 = SchemaParam("lengths", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m5_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m5_p2, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m5_p2, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m5_p2.pack = SCHEMA_PACK_MATRIX_WORDS
     m5_p2.index = 11
     m5_p2.untyped_parts = 1
@@ -86236,7 +86237,7 @@ def _estimator_329() -> SchemaEstimator:
     # output
     var p1 = SchemaParam("output", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("final"))
-    schema_kind_texts(p1, e.name, _T1655, _T1655, _T1655, "", _T1655, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p1, e.name, _T1656, _T1656, _T1656, "", _T1656, _T21, _T22, _T23, "", "")
     p1.pack = SCHEMA_PACK_FIT_OPTION
     p1.index = 1
     p1.untyped_parts = 64
@@ -86244,7 +86245,7 @@ def _estimator_329() -> SchemaEstimator:
     p1.codes.append(0.0)
     p1.spellings.append("sequence")
     p1.codes.append(1.0)
-    p1.enum_text = String(_T1656)
+    p1.enum_text = String(_T1657)
     e.params.append(p1^)
     # bidirectional
     var p2 = SchemaParam("bidirectional", SCHEMA_TRUTHY, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -86265,11 +86266,11 @@ def _estimator_329() -> SchemaEstimator:
     p3.has_low = True
     p3.low = 0.0
     p3.low_inclusive = True
-    p3.low_text = String(_T1657)
+    p3.low_text = String(_T1658)
     p3.has_high = True
     p3.high = 1.0
     p3.high_inclusive = False
-    p3.high_text = String(_T1657)
+    p3.high_text = String(_T1658)
     p3.text_read = 2
     e.params.append(p3^)
     # bias
@@ -86292,7 +86293,7 @@ def _estimator_329() -> SchemaEstimator:
     p5.has_low = True
     p5.low = 0.0
     p5.low_inclusive = False
-    p5.low_text = String(_T1658)
+    p5.low_text = String(_T1659)
     p5.text_read = 2
     e.params.append(p5^)
     # validation_fraction
@@ -86306,11 +86307,11 @@ def _estimator_329() -> SchemaEstimator:
     p6.has_low = True
     p6.low = 0.0
     p6.low_inclusive = False
-    p6.low_text = String(_T1659)
+    p6.low_text = String(_T1660)
     p6.has_high = True
     p6.high = 1.0
     p6.high_inclusive = False
-    p6.high_text = String(_T1659)
+    p6.high_text = String(_T1660)
     p6.range_after = 7
     p6.text_read = 2
     p6.range_when = 0
@@ -86334,7 +86335,7 @@ def _estimator_329() -> SchemaEstimator:
     p8.has_low = True
     p8.low = 1.0
     p8.low_inclusive = True
-    p8.low_text = String(_T1660)
+    p8.low_text = String(_T1661)
     p8.range_after = 9
     p8.text_read = 1
     e.params.append(p8^)
@@ -86349,7 +86350,7 @@ def _estimator_329() -> SchemaEstimator:
     p9.has_low = True
     p9.low = 0.0
     p9.low_inclusive = True
-    p9.low_text = String(_T1660)
+    p9.low_text = String(_T1661)
     p9.text_read = 2
     e.params.append(p9^)
     # warm_start
@@ -86371,7 +86372,7 @@ def _estimator_329() -> SchemaEstimator:
     # nonlinearity
     var p12 = SchemaParam("nonlinearity", SCHEMA_ENUM, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p12.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("tanh"))
-    schema_kind_texts(p12, e.name, _T1671, _T1671, _T1671, "", _T1671, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p12, e.name, _T1672, _T1672, _T1672, "", _T1672, _T21, _T22, _T23, "", "")
     p12.pack = SCHEMA_PACK_WORD
     p12.index = 1
     p12.untyped_parts = 64
@@ -86379,7 +86380,7 @@ def _estimator_329() -> SchemaEstimator:
     p12.codes.append(0.0)
     p12.spellings.append("relu")
     p12.codes.append(1.0)
-    p12.enum_text = String(_T1672)
+    p12.enum_text = String(_T1673)
     e.params.append(p12^)
     # hidden_size
     var p13 = SchemaParam("hidden_size", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
@@ -86392,7 +86393,7 @@ def _estimator_329() -> SchemaEstimator:
     p13.has_low = True
     p13.low = 1.0
     p13.low_inclusive = True
-    p13.low_text = String(_T1661)
+    p13.low_text = String(_T1662)
     p13.range_after = 23
     p13.text_read = 1
     e.params.append(p13^)
@@ -86407,20 +86408,20 @@ def _estimator_329() -> SchemaEstimator:
     p14.has_low = True
     p14.low = 1.0
     p14.low_inclusive = True
-    p14.low_text = String(_T1661)
+    p14.low_text = String(_T1662)
     p14.range_after = 23
     p14.text_read = 1
     e.params.append(p14^)
     # class_weight
     var p15 = SchemaParam("class_weight", SCHEMA_ENUM, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p15.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p15, e.name, _T1669, _T1669, _T1669, "", "", _T1669, _T1669, "", "", "")
+    schema_kind_texts(p15, e.name, _T1670, _T1670, _T1670, "", "", _T1670, _T1670, "", "", "")
     p15.pack = SCHEMA_PACK_FIT_OPTION
     p15.index = 23
     p15.untyped_parts = 1088
     p15.spellings.append("balanced")
     p15.codes.append(1.0)
-    p15.enum_text = String(_T1670)
+    p15.enum_text = String(_T1671)
     e.params.append(p15^)
     # random_state
     var p16 = SchemaParam("random_state", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
@@ -86456,7 +86457,7 @@ def _estimator_329() -> SchemaEstimator:
     p18.has_low = True
     p18.low = 0.0
     p18.low_inclusive = True
-    p18.low_text = String(_T1661)
+    p18.low_text = String(_T1662)
     p18.range_after = 23
     p18.text_read = 1
     e.params.append(p18^)
@@ -86471,13 +86472,13 @@ def _estimator_329() -> SchemaEstimator:
     # optimizer
     var p20 = SchemaParam("optimizer", SCHEMA_UNION, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p20.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("adam"))
-    schema_kind_texts(p20, e.name, _T1663, _T1663, _T1663, "", _T1663, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p20, e.name, _T1664, _T1664, _T1664, "", _T1664, _T21, _T22, _T23, "", "")
     p20.untyped_parts = 64
-    p20.enum_text = String(_T1664)
+    p20.enum_text = String(_T1665)
     var p20_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p20_f0.spellings.append("sgd")
     p20_f0.codes.append(0.0)
-    p20_f0.enum_text = String(_T1664)
+    p20_f0.enum_text = String(_T1665)
     p20_f0.word_index.append(9)
     p20_f0.word_what.append(1)
     p20_f0.word_const.append(0.0)
@@ -86735,7 +86736,7 @@ def _estimator_329() -> SchemaEstimator:
     p24.has_low = True
     p24.low = 1.0
     p24.low_inclusive = True
-    p24.low_text = String(_T1665)
+    p24.low_text = String(_T1666)
     p24.text_read = 1
     e.params.append(p24^)
     var m0 = SchemaMethod("fit", 3, 0, 35615, 0, -1, 0)
@@ -86781,7 +86782,7 @@ def _estimator_329() -> SchemaEstimator:
     # partial_fit.steps
     var m1_p1 = SchemaParam("steps", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m1_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m1_p1, e.name, "", _T1666, _T1666, _T1666, "", _T1666, _T11, _T12, "", "")
+    schema_kind_texts(m1_p1, e.name, "", _T1667, _T1667, _T1667, "", _T1667, _T11, _T12, "", "")
     m1_p1.pack = SCHEMA_PACK_WORD
     m1_p1.index = 17
     m1_p1.truncate = True
@@ -86790,7 +86791,7 @@ def _estimator_329() -> SchemaEstimator:
     m1_p1.has_low = True
     m1_p1.low = 1.0
     m1_p1.low_inclusive = True
-    m1_p1.low_text = String(_T1667)
+    m1_p1.low_text = String(_T1668)
     m1.params.append(m1_p1^)
     m1.arrays.append(SchemaArray("lengths", 0, 15, 1, 1, True, False))
     m1.arrays.append(SchemaArray("h_0", 0, 3, 3, 3, True, False))
@@ -86803,7 +86804,7 @@ def _estimator_329() -> SchemaEstimator:
     # predict.lengths
     var m2_p0 = SchemaParam("lengths", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m2_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m2_p0, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m2_p0, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m2_p0.pack = SCHEMA_PACK_MATRIX_WORDS
     m2_p0.index = 11
     m2_p0.untyped_parts = 1
@@ -86811,7 +86812,7 @@ def _estimator_329() -> SchemaEstimator:
     # predict.h_0
     var m2_p1 = SchemaParam("h_0", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m2_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m2_p1, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m2_p1, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m2_p1.pack = SCHEMA_PACK_MATRIX_WORDS
     m2_p1.index = 14
     m2_p1.untyped_parts = 1
@@ -86819,7 +86820,7 @@ def _estimator_329() -> SchemaEstimator:
     # predict.c_0
     var m2_p2 = SchemaParam("c_0", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m2_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m2_p2, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m2_p2, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m2_p2.pack = SCHEMA_PACK_MATRIX_WORDS
     m2_p2.index = 17
     m2_p2.untyped_parts = 1
@@ -86832,7 +86833,7 @@ def _estimator_329() -> SchemaEstimator:
     # predict_proba.lengths
     var m3_p0 = SchemaParam("lengths", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m3_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m3_p0, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m3_p0, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m3_p0.pack = SCHEMA_PACK_MATRIX_WORDS
     m3_p0.index = 11
     m3_p0.untyped_parts = 1
@@ -86840,7 +86841,7 @@ def _estimator_329() -> SchemaEstimator:
     # predict_proba.h_0
     var m3_p1 = SchemaParam("h_0", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m3_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m3_p1, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m3_p1, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m3_p1.pack = SCHEMA_PACK_MATRIX_WORDS
     m3_p1.index = 14
     m3_p1.untyped_parts = 1
@@ -86848,7 +86849,7 @@ def _estimator_329() -> SchemaEstimator:
     # predict_proba.c_0
     var m3_p2 = SchemaParam("c_0", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m3_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m3_p2, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m3_p2, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m3_p2.pack = SCHEMA_PACK_MATRIX_WORDS
     m3_p2.index = 17
     m3_p2.untyped_parts = 1
@@ -86862,7 +86863,7 @@ def _estimator_329() -> SchemaEstimator:
     # score.lengths
     var m4_p0 = SchemaParam("lengths", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m4_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m4_p0, e.name, _T1668, _T1668, _T1668, _T1668, "", _T1668, "", _T92, "", "")
+    schema_kind_texts(m4_p0, e.name, _T1669, _T1669, _T1669, _T1669, "", _T1669, "", _T92, "", "")
     m4_p0.pack = SCHEMA_PACK_MATRIX_WORDS
     m4_p0.index = 11
     m4_p0.untyped_parts = 1
@@ -86875,7 +86876,7 @@ def _estimator_329() -> SchemaEstimator:
     # hidden_sequence.lengths
     var m5_p0 = SchemaParam("lengths", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m5_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m5_p0, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m5_p0, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m5_p0.pack = SCHEMA_PACK_MATRIX_WORDS
     m5_p0.index = 11
     m5_p0.untyped_parts = 1
@@ -86883,7 +86884,7 @@ def _estimator_329() -> SchemaEstimator:
     # hidden_sequence.h_0
     var m5_p1 = SchemaParam("h_0", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m5_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m5_p1, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m5_p1, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m5_p1.pack = SCHEMA_PACK_MATRIX_WORDS
     m5_p1.index = 14
     m5_p1.untyped_parts = 1
@@ -86891,7 +86892,7 @@ def _estimator_329() -> SchemaEstimator:
     # hidden_sequence.c_0
     var m5_p2 = SchemaParam("c_0", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m5_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m5_p2, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m5_p2, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m5_p2.pack = SCHEMA_PACK_MATRIX_WORDS
     m5_p2.index = 17
     m5_p2.untyped_parts = 1
@@ -86910,7 +86911,7 @@ def _estimator_329() -> SchemaEstimator:
     # step.h_0
     var m6_p0 = SchemaParam("h_0", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m6_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m6_p0, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m6_p0, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m6_p0.pack = SCHEMA_PACK_MATRIX_WORDS
     m6_p0.index = 14
     m6_p0.untyped_parts = 1
@@ -86918,7 +86919,7 @@ def _estimator_329() -> SchemaEstimator:
     # step.c_0
     var m6_p1 = SchemaParam("c_0", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m6_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m6_p1, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m6_p1, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m6_p1.pack = SCHEMA_PACK_MATRIX_WORDS
     m6_p1.index = 17
     m6_p1.untyped_parts = 1
@@ -86926,7 +86927,7 @@ def _estimator_329() -> SchemaEstimator:
     # step.lengths
     var m6_p2 = SchemaParam("lengths", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m6_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m6_p2, e.name, _T1668, _T1668, _T1668, _T1668, "", "", "", _T1668, "", "")
+    schema_kind_texts(m6_p2, e.name, _T1669, _T1669, _T1669, _T1669, "", "", "", _T1669, "", "")
     m6_p2.pack = SCHEMA_PACK_MATRIX_WORDS
     m6_p2.index = 11
     m6_p2.untyped_parts = 1
@@ -87031,15 +87032,15 @@ def _estimator_330() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     p1.untyped_rule = 0
     p1.refuse_truthy = True
-    p1.refuse_text = String(_T1673)
+    p1.refuse_text = String(_T1674)
     e.params.append(p1^)
     # average
     var p2 = SchemaParam("average", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
-    schema_kind_texts(p2, e.name, "", "", "", "", "", _T1674, _T1675, _T1676, "", "")
+    schema_kind_texts(p2, e.name, "", "", "", "", "", _T1675, _T1676, _T1677, "", "")
     p2.untyped_rule = 1
     p2.refuse_truthy = True
-    p2.refuse_text = String(_T1677)
+    p2.refuse_text = String(_T1678)
     e.params.append(p2^)
     # warm_start
     var p3 = SchemaParam("warm_start", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -87047,12 +87048,12 @@ def _estimator_330() -> SchemaEstimator:
     schema_kind_texts(p3, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     p3.untyped_rule = 0
     p3.refuse_truthy = True
-    p3.refuse_text = String(_T1678)
+    p3.refuse_text = String(_T1679)
     e.params.append(p3^)
     # loss
     var p4 = SchemaParam("loss", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("hinge"))
-    schema_kind_texts(p4, e.name, _T1679, _T1679, _T1679, "", _T1679, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p4, e.name, _T1680, _T1680, _T1680, "", _T1680, _T21, _T22, _T23, "", "")
     p4.pack = SCHEMA_PACK_WORD
     p4.index = 1
     p4.untyped_parts = 64
@@ -87066,12 +87067,12 @@ def _estimator_330() -> SchemaEstimator:
     p4.codes.append(3.0)
     p4.spellings.append("perceptron")
     p4.codes.append(4.0)
-    p4.enum_text = String(_T1680)
+    p4.enum_text = String(_T1681)
     e.params.append(p4^)
     # penalty
     var p5 = SchemaParam("penalty", SCHEMA_ENUM, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p5.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("l2"))
-    schema_kind_texts(p5, e.name, _T1681, _T1681, _T1681, "", "", _T5, _T6, _T7, "", "")
+    schema_kind_texts(p5, e.name, _T1682, _T1682, _T1682, "", "", _T5, _T6, _T7, "", "")
     p5.pack = SCHEMA_PACK_WORD
     p5.index = 2
     p5.untyped_parts = 64
@@ -87081,12 +87082,12 @@ def _estimator_330() -> SchemaEstimator:
     p5.codes.append(2.0)
     p5.spellings.append("elasticnet")
     p5.codes.append(3.0)
-    p5.enum_text = String(_T1682)
+    p5.enum_text = String(_T1683)
     e.params.append(p5^)
     # learning_rate
     var p6 = SchemaParam("learning_rate", SCHEMA_ENUM, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p6.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("optimal"))
-    schema_kind_texts(p6, e.name, _T1683, _T1683, _T1683, "", _T1683, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p6, e.name, _T1684, _T1684, _T1684, "", _T1684, _T21, _T22, _T23, "", "")
     p6.pack = SCHEMA_PACK_WORD
     p6.index = 3
     p6.untyped_parts = 64
@@ -87102,7 +87103,7 @@ def _estimator_330() -> SchemaEstimator:
     p6.codes.append(5.0)
     p6.spellings.append("pa2")
     p6.codes.append(6.0)
-    p6.enum_text = String(_T1684)
+    p6.enum_text = String(_T1685)
     e.params.append(p6^)
     # eta0
     var p7 = SchemaParam("eta0", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
@@ -87118,7 +87119,7 @@ def _estimator_330() -> SchemaEstimator:
     p7_g0.check.has_low = True
     p7_g0.check.low = 0.0
     p7_g0.check.low_inclusive = False
-    p7_g0.check.low_text = String(_T1685)
+    p7_g0.check.low_text = String(_T1686)
     p7_g0.check.nan_refused = True
     p7.gates.append(p7_g0^)
     e.params.append(p7^)
@@ -87136,20 +87137,20 @@ def _estimator_330() -> SchemaEstimator:
     p8_g0.check.has_low = True
     p8_g0.check.low = 0.0
     p8_g0.check.low_inclusive = False
-    p8_g0.check.low_text = String(_T1686)
+    p8_g0.check.low_text = String(_T1687)
     p8_g0.check.nan_refused = True
     p8.gates.append(p8_g0^)
     e.params.append(p8^)
     # random_state
     var p9 = SchemaParam("random_state", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p9.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p9, e.name, "", _T1687, _T1687, _T1687, "", _T1687, _T11, _T12, "", "")
+    schema_kind_texts(p9, e.name, "", _T1688, _T1688, _T1688, "", _T1688, _T11, _T12, "", "")
     p9.pack = SCHEMA_PACK_WORD_BITS
     p9.index = 20
     p9.has_low = True
     p9.low = 0.0
     p9.low_inclusive = True
-    p9.low_text = String(_T1688)
+    p9.low_text = String(_T1689)
     e.params.append(p9^)
     # fit_intercept
     var p10 = SchemaParam("fit_intercept", SCHEMA_TRUTHY, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
@@ -87227,7 +87228,7 @@ def _estimator_330() -> SchemaEstimator:
     # class_weight
     var p18 = SchemaParam("class_weight", SCHEMA_UNION, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p18.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p18, e.name, _T1689, _T1689, _T1689, "", "", _T939, _T940, "", "", "")
+    schema_kind_texts(p18, e.name, _T1690, _T1690, _T1690, "", "", _T939, _T940, "", "", "")
     p18.pack = SCHEMA_PACK_WORD
     p18.index = 18
     p18.untyped_parts = 1088
@@ -87239,7 +87240,7 @@ def _estimator_330() -> SchemaEstimator:
     var p18_f1 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p18_f1.spellings.append("balanced")
     p18_f1.codes.append(1.0)
-    p18_f1.enum_text = String(_T1690)
+    p18_f1.enum_text = String(_T1691)
     p18_f1.word_index.append(18)
     p18_f1.word_what.append(1)
     p18_f1.word_const.append(0.0)
@@ -87250,16 +87251,16 @@ def _estimator_330() -> SchemaEstimator:
     # batch_size
     var p19 = SchemaParam("batch_size", SCHEMA_ENUM, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p19.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("auto"))
-    schema_kind_texts(p19, e.name, "", _T1691, _T1691, "", "", _T1604, _T1605, _T186, "", "")
+    schema_kind_texts(p19, e.name, "", _T1692, _T1692, "", "", _T1605, _T1606, _T186, "", "")
     p19.pack = SCHEMA_PACK_WORD
     p19.index = 10
     p19.untyped_parts = 64
     p19.spellings.append("auto")
     p19.codes.append(-4096.0)
-    p19.enum_text = String(_T1692)
+    p19.enum_text = String(_T1693)
     p19.has_min_code = True
     p19.min_code = 0.0
-    p19.min_code_text = String(_T1692)
+    p19.min_code_text = String(_T1693)
     e.params.append(p19^)
     # verbose
     var p20 = SchemaParam("verbose", SCHEMA_IGNORED, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -87293,7 +87294,7 @@ def _estimator_330() -> SchemaEstimator:
     e.methods.append(m2^)
     var m3 = SchemaMethod("predict_proba", 5, 0, 1, 1, 0, 0)
     m3.available_when = 2
-    m3.available_text = String(_T1693)
+    m3.available_text = String(_T1694)
     m3.shape_form = 2
     m3.sparse_rule = 0
     e.methods.append(m3^)
@@ -87356,15 +87357,15 @@ def _estimator_331() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     p1.untyped_rule = 0
     p1.refuse_truthy = True
-    p1.refuse_text = String(_T1673)
+    p1.refuse_text = String(_T1674)
     e.params.append(p1^)
     # average
     var p2 = SchemaParam("average", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
-    schema_kind_texts(p2, e.name, "", "", "", "", "", _T1674, _T1675, _T1676, "", "")
+    schema_kind_texts(p2, e.name, "", "", "", "", "", _T1675, _T1676, _T1677, "", "")
     p2.untyped_rule = 1
     p2.refuse_truthy = True
-    p2.refuse_text = String(_T1677)
+    p2.refuse_text = String(_T1678)
     e.params.append(p2^)
     # warm_start
     var p3 = SchemaParam("warm_start", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -87372,12 +87373,12 @@ def _estimator_331() -> SchemaEstimator:
     schema_kind_texts(p3, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     p3.untyped_rule = 0
     p3.refuse_truthy = True
-    p3.refuse_text = String(_T1678)
+    p3.refuse_text = String(_T1679)
     e.params.append(p3^)
     # loss
     var p4 = SchemaParam("loss", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("squared_error"))
-    schema_kind_texts(p4, e.name, _T1694, _T1694, _T1694, "", _T1694, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p4, e.name, _T1695, _T1695, _T1695, "", _T1695, _T21, _T22, _T23, "", "")
     p4.pack = SCHEMA_PACK_WORD
     p4.index = 1
     p4.untyped_parts = 64
@@ -87389,12 +87390,12 @@ def _estimator_331() -> SchemaEstimator:
     p4.codes.append(12.0)
     p4.spellings.append("squared_epsilon_insensitive")
     p4.codes.append(13.0)
-    p4.enum_text = String(_T1695)
+    p4.enum_text = String(_T1696)
     e.params.append(p4^)
     # penalty
     var p5 = SchemaParam("penalty", SCHEMA_ENUM, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p5.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("l2"))
-    schema_kind_texts(p5, e.name, _T1681, _T1681, _T1681, "", "", _T5, _T6, _T7, "", "")
+    schema_kind_texts(p5, e.name, _T1682, _T1682, _T1682, "", "", _T5, _T6, _T7, "", "")
     p5.pack = SCHEMA_PACK_WORD
     p5.index = 2
     p5.untyped_parts = 64
@@ -87404,12 +87405,12 @@ def _estimator_331() -> SchemaEstimator:
     p5.codes.append(2.0)
     p5.spellings.append("elasticnet")
     p5.codes.append(3.0)
-    p5.enum_text = String(_T1682)
+    p5.enum_text = String(_T1683)
     e.params.append(p5^)
     # learning_rate
     var p6 = SchemaParam("learning_rate", SCHEMA_ENUM, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p6.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("invscaling"))
-    schema_kind_texts(p6, e.name, _T1683, _T1683, _T1683, "", _T1683, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p6, e.name, _T1684, _T1684, _T1684, "", _T1684, _T21, _T22, _T23, "", "")
     p6.pack = SCHEMA_PACK_WORD
     p6.index = 3
     p6.untyped_parts = 64
@@ -87425,7 +87426,7 @@ def _estimator_331() -> SchemaEstimator:
     p6.codes.append(5.0)
     p6.spellings.append("pa2")
     p6.codes.append(6.0)
-    p6.enum_text = String(_T1684)
+    p6.enum_text = String(_T1685)
     e.params.append(p6^)
     # eta0
     var p7 = SchemaParam("eta0", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
@@ -87441,7 +87442,7 @@ def _estimator_331() -> SchemaEstimator:
     p7_g0.check.has_low = True
     p7_g0.check.low = 0.0
     p7_g0.check.low_inclusive = False
-    p7_g0.check.low_text = String(_T1685)
+    p7_g0.check.low_text = String(_T1686)
     p7_g0.check.nan_refused = True
     p7.gates.append(p7_g0^)
     e.params.append(p7^)
@@ -87459,20 +87460,20 @@ def _estimator_331() -> SchemaEstimator:
     p8_g0.check.has_low = True
     p8_g0.check.low = 0.0
     p8_g0.check.low_inclusive = False
-    p8_g0.check.low_text = String(_T1686)
+    p8_g0.check.low_text = String(_T1687)
     p8_g0.check.nan_refused = True
     p8.gates.append(p8_g0^)
     e.params.append(p8^)
     # random_state
     var p9 = SchemaParam("random_state", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p9.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p9, e.name, "", _T1687, _T1687, _T1687, "", _T1687, _T11, _T12, "", "")
+    schema_kind_texts(p9, e.name, "", _T1688, _T1688, _T1688, "", _T1688, _T11, _T12, "", "")
     p9.pack = SCHEMA_PACK_WORD_BITS
     p9.index = 20
     p9.has_low = True
     p9.low = 0.0
     p9.low_inclusive = True
-    p9.low_text = String(_T1688)
+    p9.low_text = String(_T1689)
     e.params.append(p9^)
     # fit_intercept
     var p10 = SchemaParam("fit_intercept", SCHEMA_TRUTHY, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
@@ -87550,16 +87551,16 @@ def _estimator_331() -> SchemaEstimator:
     # batch_size
     var p18 = SchemaParam("batch_size", SCHEMA_ENUM, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p18.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("auto"))
-    schema_kind_texts(p18, e.name, "", _T1691, _T1691, "", "", _T1604, _T1605, _T186, "", "")
+    schema_kind_texts(p18, e.name, "", _T1692, _T1692, "", "", _T1605, _T1606, _T186, "", "")
     p18.pack = SCHEMA_PACK_WORD
     p18.index = 10
     p18.untyped_parts = 64
     p18.spellings.append("auto")
     p18.codes.append(-4096.0)
-    p18.enum_text = String(_T1692)
+    p18.enum_text = String(_T1693)
     p18.has_min_code = True
     p18.min_code = 0.0
-    p18.min_code_text = String(_T1692)
+    p18.min_code_text = String(_T1693)
     e.params.append(p18^)
     # verbose
     var p19 = SchemaParam("verbose", SCHEMA_IGNORED, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -87640,7 +87641,7 @@ def _estimator_332() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     p1.untyped_rule = 0
     p1.refuse_truthy = True
-    p1.refuse_text = String(_T1673)
+    p1.refuse_text = String(_T1674)
     e.params.append(p1^)
     # warm_start
     var p2 = SchemaParam("warm_start", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -87648,12 +87649,12 @@ def _estimator_332() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     p2.untyped_rule = 0
     p2.refuse_truthy = True
-    p2.refuse_text = String(_T1678)
+    p2.refuse_text = String(_T1679)
     e.params.append(p2^)
     # penalty
     var p3 = SchemaParam("penalty", SCHEMA_ENUM, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p3, e.name, _T1681, _T1681, _T1681, "", "", _T5, _T6, _T7, "", "")
+    schema_kind_texts(p3, e.name, _T1682, _T1682, _T1682, "", "", _T5, _T6, _T7, "", "")
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 2
     p3.untyped_parts = 64
@@ -87663,7 +87664,7 @@ def _estimator_332() -> SchemaEstimator:
     p3.codes.append(2.0)
     p3.spellings.append("elasticnet")
     p3.codes.append(3.0)
-    p3.enum_text = String(_T1682)
+    p3.enum_text = String(_T1683)
     e.params.append(p3^)
     # eta0
     var p4 = SchemaParam("eta0", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
@@ -87676,18 +87677,18 @@ def _estimator_332() -> SchemaEstimator:
     p4.has_low = True
     p4.low = 0.0
     p4.low_inclusive = False
-    p4.low_text = String(_T1685)
+    p4.low_text = String(_T1686)
     e.params.append(p4^)
     # random_state
     var p5 = SchemaParam("random_state", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p5.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
-    schema_kind_texts(p5, e.name, "", _T1687, _T1687, _T1687, "", _T1687, _T11, _T12, "", "")
+    schema_kind_texts(p5, e.name, "", _T1688, _T1688, _T1688, "", _T1688, _T11, _T12, "", "")
     p5.pack = SCHEMA_PACK_WORD_BITS
     p5.index = 20
     p5.has_low = True
     p5.low = 0.0
     p5.low_inclusive = True
-    p5.low_text = String(_T1688)
+    p5.low_text = String(_T1689)
     e.params.append(p5^)
     # fit_intercept
     var p6 = SchemaParam("fit_intercept", SCHEMA_TRUTHY, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
@@ -87756,7 +87757,7 @@ def _estimator_332() -> SchemaEstimator:
     # class_weight
     var p13 = SchemaParam("class_weight", SCHEMA_UNION, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p13.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p13, e.name, _T1689, _T1689, _T1689, "", "", _T939, _T940, "", "", "")
+    schema_kind_texts(p13, e.name, _T1690, _T1690, _T1690, "", "", _T939, _T940, "", "", "")
     p13.pack = SCHEMA_PACK_WORD
     p13.index = 18
     p13.untyped_parts = 1088
@@ -87768,7 +87769,7 @@ def _estimator_332() -> SchemaEstimator:
     var p13_f1 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p13_f1.spellings.append("balanced")
     p13_f1.codes.append(1.0)
-    p13_f1.enum_text = String(_T1690)
+    p13_f1.enum_text = String(_T1691)
     p13_f1.word_index.append(18)
     p13_f1.word_what.append(1)
     p13_f1.word_const.append(0.0)
@@ -87779,16 +87780,16 @@ def _estimator_332() -> SchemaEstimator:
     # batch_size
     var p14 = SchemaParam("batch_size", SCHEMA_ENUM, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p14.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("auto"))
-    schema_kind_texts(p14, e.name, "", _T1691, _T1691, "", "", _T1604, _T1605, _T186, "", "")
+    schema_kind_texts(p14, e.name, "", _T1692, _T1692, "", "", _T1605, _T1606, _T186, "", "")
     p14.pack = SCHEMA_PACK_WORD
     p14.index = 10
     p14.untyped_parts = 64
     p14.spellings.append("auto")
     p14.codes.append(-256.0)
-    p14.enum_text = String(_T1692)
+    p14.enum_text = String(_T1693)
     p14.has_min_code = True
     p14.min_code = 0.0
-    p14.min_code_text = String(_T1692)
+    p14.min_code_text = String(_T1693)
     e.params.append(p14^)
     # verbose
     var p15 = SchemaParam("verbose", SCHEMA_IGNORED, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -87891,15 +87892,15 @@ def _estimator_333() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     p1.untyped_rule = 0
     p1.refuse_truthy = True
-    p1.refuse_text = String(_T1673)
+    p1.refuse_text = String(_T1674)
     e.params.append(p1^)
     # average
     var p2 = SchemaParam("average", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
-    schema_kind_texts(p2, e.name, "", "", "", "", "", _T1674, _T1675, _T1676, "", "")
+    schema_kind_texts(p2, e.name, "", "", "", "", "", _T1675, _T1676, _T1677, "", "")
     p2.untyped_rule = 1
     p2.refuse_truthy = True
-    p2.refuse_text = String(_T1677)
+    p2.refuse_text = String(_T1678)
     e.params.append(p2^)
     # warm_start
     var p3 = SchemaParam("warm_start", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -87907,12 +87908,12 @@ def _estimator_333() -> SchemaEstimator:
     schema_kind_texts(p3, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     p3.untyped_rule = 0
     p3.refuse_truthy = True
-    p3.refuse_text = String(_T1678)
+    p3.refuse_text = String(_T1679)
     e.params.append(p3^)
     # loss
     var p4 = SchemaParam("loss", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("hinge"))
-    schema_kind_texts(p4, e.name, _T1696, _T1696, _T1696, "", _T1696, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p4, e.name, _T1697, _T1697, _T1697, "", _T1697, _T21, _T22, _T23, "", "")
     p4.pack = SCHEMA_PACK_WORD
     p4.index = 3
     p4.untyped_parts = 64
@@ -87920,7 +87921,7 @@ def _estimator_333() -> SchemaEstimator:
     p4.codes.append(5.0)
     p4.spellings.append("squared_hinge")
     p4.codes.append(6.0)
-    p4.enum_text = String(_T1697)
+    p4.enum_text = String(_T1698)
     e.params.append(p4^)
     # C
     var p5 = SchemaParam("C", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -87933,18 +87934,18 @@ def _estimator_333() -> SchemaEstimator:
     p5.has_low = True
     p5.low = 0.0
     p5.low_inclusive = False
-    p5.low_text = String(_T1698)
+    p5.low_text = String(_T1699)
     e.params.append(p5^)
     # random_state
     var p6 = SchemaParam("random_state", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p6, e.name, "", _T1687, _T1687, _T1687, "", _T1687, _T11, _T12, "", "")
+    schema_kind_texts(p6, e.name, "", _T1688, _T1688, _T1688, "", _T1688, _T11, _T12, "", "")
     p6.pack = SCHEMA_PACK_WORD_BITS
     p6.index = 20
     p6.has_low = True
     p6.low = 0.0
     p6.low_inclusive = True
-    p6.low_text = String(_T1688)
+    p6.low_text = String(_T1689)
     e.params.append(p6^)
     # fit_intercept
     var p7 = SchemaParam("fit_intercept", SCHEMA_TRUTHY, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
@@ -87995,7 +87996,7 @@ def _estimator_333() -> SchemaEstimator:
     # class_weight
     var p12 = SchemaParam("class_weight", SCHEMA_UNION, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p12.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p12, e.name, _T1689, _T1689, _T1689, "", "", _T939, _T940, "", "", "")
+    schema_kind_texts(p12, e.name, _T1690, _T1690, _T1690, "", "", _T939, _T940, "", "", "")
     p12.pack = SCHEMA_PACK_WORD
     p12.index = 18
     p12.untyped_parts = 1088
@@ -88007,7 +88008,7 @@ def _estimator_333() -> SchemaEstimator:
     var p12_f1 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p12_f1.spellings.append("balanced")
     p12_f1.codes.append(1.0)
-    p12_f1.enum_text = String(_T1690)
+    p12_f1.enum_text = String(_T1691)
     p12_f1.word_index.append(18)
     p12_f1.word_what.append(1)
     p12_f1.word_const.append(0.0)
@@ -88018,16 +88019,16 @@ def _estimator_333() -> SchemaEstimator:
     # batch_size
     var p13 = SchemaParam("batch_size", SCHEMA_ENUM, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p13.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("auto"))
-    schema_kind_texts(p13, e.name, "", _T1691, _T1691, "", "", _T1604, _T1605, _T186, "", "")
+    schema_kind_texts(p13, e.name, "", _T1692, _T1692, "", "", _T1605, _T1606, _T186, "", "")
     p13.pack = SCHEMA_PACK_WORD
     p13.index = 10
     p13.untyped_parts = 64
     p13.spellings.append("auto")
     p13.codes.append(-256.0)
-    p13.enum_text = String(_T1692)
+    p13.enum_text = String(_T1693)
     p13.has_min_code = True
     p13.min_code = 0.0
-    p13.min_code_text = String(_T1692)
+    p13.min_code_text = String(_T1693)
     e.params.append(p13^)
     # verbose
     var p14 = SchemaParam("verbose", SCHEMA_IGNORED, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -88128,15 +88129,15 @@ def _estimator_334() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     p1.untyped_rule = 0
     p1.refuse_truthy = True
-    p1.refuse_text = String(_T1673)
+    p1.refuse_text = String(_T1674)
     e.params.append(p1^)
     # average
     var p2 = SchemaParam("average", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
-    schema_kind_texts(p2, e.name, "", "", "", "", "", _T1674, _T1675, _T1676, "", "")
+    schema_kind_texts(p2, e.name, "", "", "", "", "", _T1675, _T1676, _T1677, "", "")
     p2.untyped_rule = 1
     p2.refuse_truthy = True
-    p2.refuse_text = String(_T1677)
+    p2.refuse_text = String(_T1678)
     e.params.append(p2^)
     # warm_start
     var p3 = SchemaParam("warm_start", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -88144,12 +88145,12 @@ def _estimator_334() -> SchemaEstimator:
     schema_kind_texts(p3, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     p3.untyped_rule = 0
     p3.refuse_truthy = True
-    p3.refuse_text = String(_T1678)
+    p3.refuse_text = String(_T1679)
     e.params.append(p3^)
     # loss
     var p4 = SchemaParam("loss", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("epsilon_insensitive"))
-    schema_kind_texts(p4, e.name, _T1699, _T1699, _T1699, "", _T1699, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p4, e.name, _T1700, _T1700, _T1700, "", _T1700, _T21, _T22, _T23, "", "")
     p4.pack = SCHEMA_PACK_WORD
     p4.index = 3
     p4.untyped_parts = 64
@@ -88157,7 +88158,7 @@ def _estimator_334() -> SchemaEstimator:
     p4.codes.append(5.0)
     p4.spellings.append("squared_epsilon_insensitive")
     p4.codes.append(6.0)
-    p4.enum_text = String(_T1700)
+    p4.enum_text = String(_T1701)
     e.params.append(p4^)
     # C
     var p5 = SchemaParam("C", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -88170,18 +88171,18 @@ def _estimator_334() -> SchemaEstimator:
     p5.has_low = True
     p5.low = 0.0
     p5.low_inclusive = False
-    p5.low_text = String(_T1701)
+    p5.low_text = String(_T1702)
     e.params.append(p5^)
     # random_state
     var p6 = SchemaParam("random_state", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p6, e.name, "", _T1687, _T1687, _T1687, "", _T1687, _T11, _T12, "", "")
+    schema_kind_texts(p6, e.name, "", _T1688, _T1688, _T1688, "", _T1688, _T11, _T12, "", "")
     p6.pack = SCHEMA_PACK_WORD_BITS
     p6.index = 20
     p6.has_low = True
     p6.low = 0.0
     p6.low_inclusive = True
-    p6.low_text = String(_T1688)
+    p6.low_text = String(_T1689)
     e.params.append(p6^)
     # fit_intercept
     var p7 = SchemaParam("fit_intercept", SCHEMA_TRUTHY, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
@@ -88241,16 +88242,16 @@ def _estimator_334() -> SchemaEstimator:
     # batch_size
     var p13 = SchemaParam("batch_size", SCHEMA_ENUM, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p13.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("auto"))
-    schema_kind_texts(p13, e.name, "", _T1691, _T1691, "", "", _T1604, _T1605, _T186, "", "")
+    schema_kind_texts(p13, e.name, "", _T1692, _T1692, "", "", _T1605, _T1606, _T186, "", "")
     p13.pack = SCHEMA_PACK_WORD
     p13.index = 10
     p13.untyped_parts = 64
     p13.spellings.append("auto")
     p13.codes.append(-256.0)
-    p13.enum_text = String(_T1692)
+    p13.enum_text = String(_T1693)
     p13.has_min_code = True
     p13.min_code = 0.0
-    p13.min_code_text = String(_T1692)
+    p13.min_code_text = String(_T1693)
     e.params.append(p13^)
     # verbose
     var p14 = SchemaParam("verbose", SCHEMA_IGNORED, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -88347,10 +88348,10 @@ def _estimator_335() -> SchemaEstimator:
     # average
     var p1 = SchemaParam("average", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
-    schema_kind_texts(p1, e.name, "", "", "", "", "", _T1674, _T1675, _T1676, "", "")
+    schema_kind_texts(p1, e.name, "", "", "", "", "", _T1675, _T1676, _T1677, "", "")
     p1.untyped_rule = 1
     p1.refuse_truthy = True
-    p1.refuse_text = String(_T1677)
+    p1.refuse_text = String(_T1678)
     e.params.append(p1^)
     # warm_start
     var p2 = SchemaParam("warm_start", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -88358,12 +88359,12 @@ def _estimator_335() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     p2.untyped_rule = 0
     p2.refuse_truthy = True
-    p2.refuse_text = String(_T1678)
+    p2.refuse_text = String(_T1679)
     e.params.append(p2^)
     # nu
     var p3 = SchemaParam("nu", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String(""))
-    schema_kind_texts(p3, e.name, "", "", "", _T1702, _T1703, _T122, _T76, _T77, "", "")
+    schema_kind_texts(p3, e.name, "", "", "", _T1703, _T1704, _T122, _T76, _T77, "", "")
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 12
     p3.untyped_rule = 0
@@ -88371,16 +88372,16 @@ def _estimator_335() -> SchemaEstimator:
     p3.has_low = True
     p3.low = 0.0
     p3.low_inclusive = False
-    p3.low_text = String(_T1704)
+    p3.low_text = String(_T1705)
     p3.has_high = True
     p3.high = 1.0
     p3.high_inclusive = True
-    p3.high_text = String(_T1704)
+    p3.high_text = String(_T1705)
     e.params.append(p3^)
     # learning_rate
     var p4 = SchemaParam("learning_rate", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_XY)
     p4.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("optimal"))
-    schema_kind_texts(p4, e.name, _T1683, _T1683, _T1683, "", _T1683, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p4, e.name, _T1684, _T1684, _T1684, "", _T1684, _T21, _T22, _T23, "", "")
     p4.pack = SCHEMA_PACK_WORD
     p4.index = 3
     p4.untyped_parts = 64
@@ -88392,12 +88393,12 @@ def _estimator_335() -> SchemaEstimator:
     p4.codes.append(2.0)
     p4.spellings.append("adaptive")
     p4.codes.append(3.0)
-    p4.enum_text = String(_T1684)
+    p4.enum_text = String(_T1685)
     p4.refuse_conds.append(0)
-    p4.refuse_cond_texts.append(String(_T1705))
+    p4.refuse_cond_texts.append(String(_T1706))
     p4.refuse_first.append(False)
     p4.refuse_conds.append(1)
-    p4.refuse_cond_texts.append(String(_T1705))
+    p4.refuse_cond_texts.append(String(_T1706))
     p4.refuse_first.append(False)
     e.params.append(p4^)
     # eta0
@@ -88414,20 +88415,20 @@ def _estimator_335() -> SchemaEstimator:
     p5_g0.check.has_low = True
     p5_g0.check.low = 0.0
     p5_g0.check.low_inclusive = False
-    p5_g0.check.low_text = String(_T1685)
+    p5_g0.check.low_text = String(_T1686)
     p5_g0.check.nan_refused = True
     p5.gates.append(p5_g0^)
     e.params.append(p5^)
     # random_state
     var p6 = SchemaParam("random_state", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p6, e.name, "", _T1687, _T1687, _T1687, "", _T1687, _T11, _T12, "", "")
+    schema_kind_texts(p6, e.name, "", _T1688, _T1688, _T1688, "", _T1688, _T11, _T12, "", "")
     p6.pack = SCHEMA_PACK_WORD_BITS
     p6.index = 20
     p6.has_low = True
     p6.low = 0.0
     p6.low_inclusive = True
-    p6.low_text = String(_T1688)
+    p6.low_text = String(_T1689)
     e.params.append(p6^)
     # fit_intercept
     var p7 = SchemaParam("fit_intercept", SCHEMA_TRUTHY, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
@@ -88477,16 +88478,16 @@ def _estimator_335() -> SchemaEstimator:
     # batch_size
     var p12 = SchemaParam("batch_size", SCHEMA_ENUM, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p12.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p12, e.name, "", _T1691, _T1691, "", "", _T1604, _T1605, _T186, "", "")
+    schema_kind_texts(p12, e.name, "", _T1692, _T1692, "", "", _T1605, _T1606, _T186, "", "")
     p12.pack = SCHEMA_PACK_WORD
     p12.index = 10
     p12.untyped_parts = 64
     p12.spellings.append("auto")
     p12.codes.append(-4096.0)
-    p12.enum_text = String(_T1692)
+    p12.enum_text = String(_T1693)
     p12.has_min_code = True
     p12.min_code = 0.0
-    p12.min_code_text = String(_T1692)
+    p12.min_code_text = String(_T1693)
     e.params.append(p12^)
     # verbose
     var p13 = SchemaParam("verbose", SCHEMA_IGNORED, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -88548,7 +88549,7 @@ def _estimator_336() -> SchemaEstimator:
     # model
     var p1 = SchemaParam("model", SCHEMA_HOOK, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("l2"))
-    schema_kind_texts(p1, e.name, _T1706, _T1706, _T1706, "", _T1706, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p1, e.name, _T1707, _T1707, _T1707, "", _T1707, _T21, _T22, _T23, "", "")
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 1
     p1.untyped_parts = 64
@@ -88559,36 +88560,36 @@ def _estimator_336() -> SchemaEstimator:
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, "", "", "", "", "", _T207, _T208, _T209, "", "")
     p2.untyped_rule = 0
-    p2.refuse_text = String(_T1707)
+    p2.refuse_text = String(_T1708)
     e.params.append(p2^)
     # params
     var p3 = SchemaParam("params", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, "", "", "", "", "", _T207, _T208, _T209, "", "")
     p3.untyped_rule = 0
-    p3.refuse_text = String(_T1707)
+    p3.refuse_text = String(_T1708)
     e.params.append(p3^)
     # min_size
     var p4 = SchemaParam("min_size", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_INT, 2.0, String(""))
-    schema_kind_texts(p4, e.name, "", _T1708, _T1709, _T1708, _T1708, _T1708, _T1, _T2, "", "")
+    schema_kind_texts(p4, e.name, "", _T1709, _T1710, _T1709, _T1709, _T1709, _T1, _T2, "", "")
     p4.pack = SCHEMA_PACK_WORD
     p4.index = 2
     p4.has_low = True
     p4.low = 1.0
     p4.low_inclusive = True
-    p4.low_text = String(_T1710)
+    p4.low_text = String(_T1711)
     e.params.append(p4^)
     # jump
     var p5 = SchemaParam("jump", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p5.default_value = SchemaValue(SCHEMA_VALUE_INT, 5.0, String(""))
-    schema_kind_texts(p5, e.name, "", _T1708, _T1709, _T1708, _T1708, _T1708, _T1, _T2, "", "")
+    schema_kind_texts(p5, e.name, "", _T1709, _T1710, _T1709, _T1709, _T1709, _T1, _T2, "", "")
     p5.pack = SCHEMA_PACK_WORD
     p5.index = 3
     p5.has_low = True
     p5.low = 1.0
     p5.low_inclusive = True
-    p5.low_text = String(_T1710)
+    p5.low_text = String(_T1711)
     e.params.append(p5^)
     var m0 = SchemaMethod("fit", 3, 0, 1, 0, -1, 0)
     m0.sparse_rule = 0
@@ -88598,7 +88599,7 @@ def _estimator_336() -> SchemaEstimator:
     # predict.pen
     var m1_p0 = SchemaParam("pen", SCHEMA_NUMBER, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m1_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m1_p0, e.name, "", "", "", _T1711, _T1711, _T1711, _T76, _T77, "", "")
+    schema_kind_texts(m1_p0, e.name, "", "", "", _T1712, _T1712, _T1712, _T76, _T77, "", "")
     m1_p0.pack = SCHEMA_PACK_WORD
     m1_p0.index = 0
     m1_p0.untyped_rule = 0
@@ -88607,9 +88608,9 @@ def _estimator_336() -> SchemaEstimator:
     m1_p0.has_low = True
     m1_p0.low = 0.0
     m1_p0.low_inclusive = True
-    m1_p0.low_text = String(_T1712)
+    m1_p0.low_text = String(_T1713)
     m1_p0.text_read = 2
-    m1_p0.nan_text = String(_T1712)
+    m1_p0.nan_text = String(_T1713)
     m1.params.append(m1_p0^)
     m1.out_names.append("breakpoints")
     m1.out_dtypes.append(3)
@@ -88622,7 +88623,7 @@ def _estimator_336() -> SchemaEstimator:
     # fit_predict.pen
     var m2_p0 = SchemaParam("pen", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m2_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m2_p0, e.name, "", "", "", _T1711, _T1711, _T1711, _T76, _T77, "", "")
+    schema_kind_texts(m2_p0, e.name, "", "", "", _T1712, _T1712, _T1712, _T76, _T77, "", "")
     m2_p0.pack = SCHEMA_PACK_WORD
     m2_p0.index = 0
     m2_p0.untyped_rule = 0
@@ -88631,9 +88632,9 @@ def _estimator_336() -> SchemaEstimator:
     m2_p0.has_low = True
     m2_p0.low = 0.0
     m2_p0.low_inclusive = True
-    m2_p0.low_text = String(_T1712)
+    m2_p0.low_text = String(_T1713)
     m2_p0.text_read = 2
-    m2_p0.nan_text = String(_T1712)
+    m2_p0.nan_text = String(_T1713)
     m2.params.append(m2_p0^)
     m2.out_names.append("breakpoints")
     m2.out_dtypes.append(3)
@@ -88668,7 +88669,7 @@ def _estimator_337() -> SchemaEstimator:
     # wavelet
     var p1 = SchemaParam("wavelet", SCHEMA_HOOK, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p1, e.name, _T1713, _T1713, _T1713, "", _T1713, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p1, e.name, _T1714, _T1714, _T1714, "", _T1714, _T21, _T22, _T23, "", "")
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 1
     p1.untyped_parts = 64
@@ -88678,7 +88679,7 @@ def _estimator_337() -> SchemaEstimator:
     # mode
     var p2 = SchemaParam("mode", SCHEMA_HOOK, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("symmetric"))
-    schema_kind_texts(p2, e.name, _T1706, _T1706, _T1706, "", _T1706, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p2, e.name, _T1707, _T1707, _T1707, "", _T1707, _T21, _T22, _T23, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 2
     p2.untyped_parts = 64
@@ -88687,29 +88688,29 @@ def _estimator_337() -> SchemaEstimator:
     # axis
     var p3 = SchemaParam("axis", SCHEMA_NUMBER, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_INT, -1.0, String(""))
-    schema_kind_texts(p3, e.name, "", _T1708, _T1709, _T1708, _T1708, _T1708, _T1, _T2, "", "")
+    schema_kind_texts(p3, e.name, "", _T1709, _T1710, _T1709, _T1709, _T1709, _T1, _T2, "", "")
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 4
     p3.has_low = True
     p3.low = -2.0
     p3.low_inclusive = True
-    p3.low_text = String(_T1714)
+    p3.low_text = String(_T1715)
     p3.has_high = True
     p3.high = 1.0
     p3.high_inclusive = True
-    p3.high_text = String(_T1714)
+    p3.high_text = String(_T1715)
     e.params.append(p3^)
     # maxlevel
     var p4 = SchemaParam("maxlevel", SCHEMA_NUMBER, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p4, e.name, "", _T1708, _T1709, _T1708, "", _T1708, _T11, _T12, "", "")
+    schema_kind_texts(p4, e.name, "", _T1709, _T1710, _T1709, "", _T1709, _T11, _T12, "", "")
     p4.pack = SCHEMA_PACK_WORD
     p4.index = 3
     p4.none_number = -1.0
     p4.has_low = True
     p4.low = 0.0
     p4.low_inclusive = True
-    p4.low_text = String(_T1715)
+    p4.low_text = String(_T1716)
     e.params.append(p4^)
     var m0 = SchemaMethod("fit", 3, 0, 1, 0, -1, 0)
     m0.x_vector = 1
@@ -88721,7 +88722,7 @@ def _estimator_337() -> SchemaEstimator:
     # get_level.level
     var m1_p0 = SchemaParam("level", SCHEMA_NUMBER, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m1_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m1_p0, e.name, "", _T1716, _T1717, _T1716, _T1716, _T1716, _T1, _T2, "", "")
+    schema_kind_texts(m1_p0, e.name, "", _T1717, _T1718, _T1717, _T1717, _T1717, _T1, _T2, "", "")
     m1_p0.pack = SCHEMA_PACK_WORD
     m1_p0.index = 0
     m1_p0.required = True
@@ -88729,7 +88730,7 @@ def _estimator_337() -> SchemaEstimator:
     # get_level.order
     var m1_p1 = SchemaParam("order", SCHEMA_ENUM, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m1_p1.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("natural"))
-    schema_kind_texts(m1_p1, e.name, _T1718, _T1718, _T1718, "", _T1718, _T21, _T22, _T23, "", "")
+    schema_kind_texts(m1_p1, e.name, _T1719, _T1719, _T1719, "", _T1719, _T21, _T22, _T23, "", "")
     m1_p1.pack = SCHEMA_PACK_WORD
     m1_p1.index = 1
     m1_p1.untyped_parts = 64
@@ -88737,7 +88738,7 @@ def _estimator_337() -> SchemaEstimator:
     m1_p1.codes.append(0.0)
     m1_p1.spellings.append("freq")
     m1_p1.codes.append(1.0)
-    m1_p1.enum_text = String(_T1719)
+    m1_p1.enum_text = String(_T1720)
     m1.params.append(m1_p1^)
     # get_level.decompose
     var m1_p2 = SchemaParam("decompose", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
@@ -88823,7 +88824,7 @@ def _estimator_337() -> SchemaEstimator:
     # __setitem__.data
     var m4_p1 = SchemaParam("data", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m4_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m4_p1, e.name, _T1720, _T1720, _T1720, _T1720, "", "", "", _T1720, "", "")
+    schema_kind_texts(m4_p1, e.name, _T1721, _T1721, _T1721, _T1721, "", "", "", _T1721, "", "")
     m4_p1.pack = SCHEMA_PACK_MATRIX_WORDS
     m4_p1.index = 0
     m4_p1.untyped_parts = 1
@@ -88883,7 +88884,7 @@ def _estimator_338() -> SchemaEstimator:
     # affinity
     var p0 = SchemaParam("affinity", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("nearest_neighbors"))
-    schema_kind_texts(p0, e.name, _T1721, _T1721, _T1721, "", _T1721, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p0, e.name, _T1722, _T1722, _T1722, "", _T1722, _T21, _T22, _T23, "", "")
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 8
     p0.untyped_parts = 64
@@ -88895,12 +88896,12 @@ def _estimator_338() -> SchemaEstimator:
     p0.codes.append(2.0)
     p0.spellings.append("precomputed_nearest_neighbors")
     p0.codes.append(3.0)
-    p0.enum_text = String(_T1722)
+    p0.enum_text = String(_T1723)
     e.params.append(p0^)
     # assign_labels
     var p1 = SchemaParam("assign_labels", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("kmeans"))
-    schema_kind_texts(p1, e.name, _T1723, _T1723, _T1723, "", _T1723, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p1, e.name, _T1724, _T1724, _T1724, "", _T1724, _T21, _T22, _T23, "", "")
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 7
     p1.untyped_parts = 64
@@ -88910,7 +88911,7 @@ def _estimator_338() -> SchemaEstimator:
     p1.codes.append(0.0)
     p1.spellings.append("cluster_qr")
     p1.codes.append(1.0)
-    p1.enum_text = String(_T1724)
+    p1.enum_text = String(_T1725)
     e.params.append(p1^)
     # prediction_data
     var p2 = SchemaParam("prediction_data", SCHEMA_TRUTHY, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -88920,7 +88921,7 @@ def _estimator_338() -> SchemaEstimator:
     p2.index = 9
     p2.untyped_rule = 0
     p2.refuse_conds.append(2)
-    p2.refuse_cond_texts.append(String(_T1725))
+    p2.refuse_cond_texts.append(String(_T1726))
     p2.refuse_first.append(False)
     e.params.append(p2^)
     # eigen_solver
@@ -88929,7 +88930,7 @@ def _estimator_338() -> SchemaEstimator:
     schema_kind_texts(p3, e.name, "", "", "", "", "", _T5, _T6, _T7, "", "")
     p3.untyped_rule = 0
     p3.untyped_parts = 64
-    p3.refuse_text = String(_T1726)
+    p3.refuse_text = String(_T1727)
     e.params.append(p3^)
     # gamma
     var p4 = SchemaParam("gamma", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -88940,10 +88941,10 @@ def _estimator_338() -> SchemaEstimator:
     p4.untyped_rule = 0
     p4.none_number = 1.0
     p4.text_read = 2
-    p4.unread_text = String(_T1727)
+    p4.unread_text = String(_T1728)
     p4.read_when = 3
     p4.refuse_conds.append(6)
-    p4.refuse_cond_texts.append(String(_T1728))
+    p4.refuse_cond_texts.append(String(_T1729))
     p4.refuse_first.append(False)
     e.params.append(p4^)
     # degree
@@ -88951,14 +88952,14 @@ def _estimator_338() -> SchemaEstimator:
     p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p5, e.name, "", "", "", "", "", _T189, _T142, _T143, "", "")
     p5.untyped_rule = 0
-    p5.refuse_text = String(_T1729)
+    p5.refuse_text = String(_T1730)
     e.params.append(p5^)
     # coef0
     var p6 = SchemaParam("coef0", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p6, e.name, "", "", "", "", "", _T189, _T142, _T143, "", "")
     p6.untyped_rule = 0
-    p6.refuse_text = String(_T1730)
+    p6.refuse_text = String(_T1731)
     e.params.append(p6^)
     # kernel_params
     var p7 = SchemaParam("kernel_params", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -88966,14 +88967,14 @@ def _estimator_338() -> SchemaEstimator:
     schema_kind_texts(p7, e.name, "", "", "", "", "", _T95, _T96, "", "", "")
     p7.untyped_rule = 0
     p7.untyped_parts = 1024
-    p7.refuse_text = String(_T1731)
+    p7.refuse_text = String(_T1732)
     e.params.append(p7^)
     # n_jobs
     var p8 = SchemaParam("n_jobs", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p8.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p8, e.name, "", "", "", "", "", _T82, _T11, _T12, "", "")
     p8.untyped_rule = 1
-    p8.refuse_text = String(_T1732)
+    p8.refuse_text = String(_T1733)
     e.params.append(p8^)
     # verbose
     var p9 = SchemaParam("verbose", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -88981,12 +88982,12 @@ def _estimator_338() -> SchemaEstimator:
     schema_kind_texts(p9, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     p9.untyped_rule = 0
     p9.refuse_truthy = True
-    p9.refuse_text = String(_T1733)
+    p9.refuse_text = String(_T1734)
     e.params.append(p9^)
     # eigen_tol
     var p10 = SchemaParam("eigen_tol", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p10.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1e-05, String(""))
-    schema_kind_texts(p10, e.name, "", "", "", _T1734, _T36, _T122, _T76, _T77, "", "")
+    schema_kind_texts(p10, e.name, "", "", "", _T1735, _T36, _T122, _T76, _T77, "", "")
     p10.pack = SCHEMA_PACK_WORD
     p10.index = 5
     p10.untyped_rule = 0
@@ -88994,7 +88995,7 @@ def _estimator_338() -> SchemaEstimator:
     p10.has_low = True
     p10.low = 0.0
     p10.low_inclusive = False
-    p10.low_text = String(_T1735)
+    p10.low_text = String(_T1736)
     e.params.append(p10^)
     # random_state
     var p11 = SchemaParam("random_state", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -89008,11 +89009,11 @@ def _estimator_338() -> SchemaEstimator:
     p11.has_low = True
     p11.low = 0.0
     p11.low_inclusive = True
-    p11.low_text = String(_T1736)
+    p11.low_text = String(_T1737)
     p11.has_high = True
     p11.high = 4294967296.0
     p11.high_inclusive = False
-    p11.high_text = String(_T1736)
+    p11.high_text = String(_T1737)
     p11.text_read = 1
     e.params.append(p11^)
     # n_clusters
@@ -89026,7 +89027,7 @@ def _estimator_338() -> SchemaEstimator:
     p12.has_low = True
     p12.low = 1.0
     p12.low_inclusive = True
-    p12.low_text = String(_T1737)
+    p12.low_text = String(_T1738)
     p12.text_read = 1
     e.params.append(p12^)
     # n_init
@@ -89040,7 +89041,7 @@ def _estimator_338() -> SchemaEstimator:
     p13.has_low = True
     p13.low = 1.0
     p13.low_inclusive = True
-    p13.low_text = String(_T1738)
+    p13.low_text = String(_T1739)
     p13.text_read = 1
     e.params.append(p13^)
     # n_neighbors
@@ -89054,7 +89055,7 @@ def _estimator_338() -> SchemaEstimator:
     p14.has_low = True
     p14.low = 1.0
     p14.low_inclusive = True
-    p14.low_text = String(_T1739)
+    p14.low_text = String(_T1740)
     p14.text_read = 1
     e.params.append(p14^)
     # n_components
@@ -89068,7 +89069,7 @@ def _estimator_338() -> SchemaEstimator:
     p15.has_low = True
     p15.low = 1.0
     p15.low_inclusive = True
-    p15.low_text = String(_T1740)
+    p15.low_text = String(_T1741)
     p15.text_read = 1
     p15.none_from = 12
     e.params.append(p15^)
@@ -89085,7 +89086,7 @@ def _estimator_338() -> SchemaEstimator:
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict", 4, 0, 1, 1, 2, 2)
     m2.available_when = 7
-    m2.available_text = String(_T1741)
+    m2.available_text = String(_T1742)
     m2.shape_form = 1
     m2.sparse_rule = 0
     e.methods.append(m2^)
@@ -89172,7 +89173,7 @@ def _estimator_339() -> SchemaEstimator:
     # affinity
     var p0 = SchemaParam("affinity", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("nearest_neighbors"))
-    schema_kind_texts(p0, e.name, _T1742, _T1742, _T1742, "", _T1742, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p0, e.name, _T1743, _T1743, _T1743, "", _T1743, _T21, _T22, _T23, "", "")
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 8
     p0.untyped_parts = 64
@@ -89184,7 +89185,7 @@ def _estimator_339() -> SchemaEstimator:
     p0.codes.append(2.0)
     p0.spellings.append("precomputed_nearest_neighbors")
     p0.codes.append(3.0)
-    p0.enum_text = String(_T1743)
+    p0.enum_text = String(_T1744)
     e.params.append(p0^)
     # gamma
     var p1 = SchemaParam("gamma", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -89198,9 +89199,9 @@ def _estimator_339() -> SchemaEstimator:
     p1.has_low = True
     p1.low = 0.0
     p1.low_inclusive = False
-    p1.low_text = String(_T1744)
+    p1.low_text = String(_T1745)
     p1.text_read = 2
-    p1.unread_text = String(_T1745)
+    p1.unread_text = String(_T1746)
     p1.read_when = 0
     e.params.append(p1^)
     # eigen_solver
@@ -89209,7 +89210,7 @@ def _estimator_339() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, "", "", "", "", "", _T5, _T6, _T7, "", "")
     p2.untyped_rule = 0
     p2.untyped_parts = 64
-    p2.refuse_text = String(_T1746)
+    p2.refuse_text = String(_T1747)
     e.params.append(p2^)
     # eigen_tol
     var p3 = SchemaParam("eigen_tol", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -89225,7 +89226,7 @@ def _estimator_339() -> SchemaEstimator:
     var p3_f1 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p3_f1.spellings.append("auto")
     p3_f1.codes.append(0.0)
-    p3_f1.enum_text = String(_T1747)
+    p3_f1.enum_text = String(_T1748)
     p3_f1.word_index.append(5)
     p3_f1.word_what.append(4)
     p3_f1.word_const.append(9.999999747378752e-06)
@@ -89235,11 +89236,11 @@ def _estimator_339() -> SchemaEstimator:
     p3_f2.check.has_low = True
     p3_f2.check.low = 0.0
     p3_f2.check.low_inclusive = False
-    p3_f2.check.low_text = String(_T1748)
+    p3_f2.check.low_text = String(_T1749)
     p3_f2.check.has_high = True
     p3_f2.check.high = 1.7976931348623157e+308
     p3_f2.check.high_inclusive = True
-    p3_f2.check.high_text = String(_T1748)
+    p3_f2.check.high_text = String(_T1749)
     p3_f2.check.nan_refused = True
     p3.forms.append(p3_f2^)
     e.params.append(p3^)
@@ -89254,7 +89255,7 @@ def _estimator_339() -> SchemaEstimator:
     p4.has_low = True
     p4.low = 1.0
     p4.low_inclusive = True
-    p4.low_text = String(_T1749)
+    p4.low_text = String(_T1750)
     p4.text_read = 1
     e.params.append(p4^)
     # n_neighbors
@@ -89269,7 +89270,7 @@ def _estimator_339() -> SchemaEstimator:
     p5.has_low = True
     p5.low = 1.0
     p5.low_inclusive = True
-    p5.low_text = String(_T1750)
+    p5.low_text = String(_T1751)
     p5.text_read = 1
     var p5_g0 = SchemaGate(3)
     p5_g0.words_index.append(14)
@@ -89296,11 +89297,11 @@ def _estimator_339() -> SchemaEstimator:
     p6.has_low = True
     p6.low = 0.0
     p6.low_inclusive = True
-    p6.low_text = String(_T1751)
+    p6.low_text = String(_T1752)
     p6.has_high = True
     p6.high = 4294967296.0
     p6.high_inclusive = False
-    p6.high_text = String(_T1751)
+    p6.high_text = String(_T1752)
     p6.text_read = 1
     e.params.append(p6^)
     # n_jobs
@@ -89355,13 +89356,13 @@ def _estimator_340() -> SchemaEstimator:
     # n_comps
     var p0 = SchemaParam("n_comps", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_INT, 15.0, String(""))
-    schema_kind_texts(p0, e.name, "", _T1752, _T1752, _T1752, _T1752, _T1752, _T1, _T2, "", "")
+    schema_kind_texts(p0, e.name, "", _T1753, _T1753, _T1753, _T1753, _T1753, _T1, _T2, "", "")
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 2
     p0.has_low = True
     p0.low = 1.0
     p0.low_inclusive = True
-    p0.low_text = String(_T1753)
+    p0.low_text = String(_T1754)
     e.params.append(p0^)
     # random_state
     var p1 = SchemaParam("random_state", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -89375,11 +89376,11 @@ def _estimator_340() -> SchemaEstimator:
     p1.has_low = True
     p1.low = 0.0
     p1.low_inclusive = True
-    p1.low_text = String(_T1754)
+    p1.low_text = String(_T1755)
     p1.has_high = True
     p1.high = 4294967296.0
     p1.high_inclusive = False
-    p1.high_text = String(_T1754)
+    p1.high_text = String(_T1755)
     p1.text_read = 1
     e.params.append(p1^)
     var m0 = SchemaMethod("fit", 3, 0, 4097, 0, -1, 0)
@@ -89397,7 +89398,7 @@ def _estimator_340() -> SchemaEstimator:
     # pseudotime.root
     var m2_p0 = SchemaParam("root", SCHEMA_NUMBER, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m2_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m2_p0, e.name, "", _T1755, _T1756, _T1755, _T1755, _T1755, _T1, _T2, "", "")
+    schema_kind_texts(m2_p0, e.name, "", _T1756, _T1757, _T1756, _T1756, _T1756, _T1, _T2, "", "")
     m2_p0.pack = SCHEMA_PACK_WORD
     m2_p0.index = 0
     m2_p0.required = True
@@ -89405,7 +89406,7 @@ def _estimator_340() -> SchemaEstimator:
     # pseudotime.n_dcs
     var m2_p1 = SchemaParam("n_dcs", SCHEMA_NUMBER, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m2_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m2_p1, e.name, "", _T1755, _T1756, _T1755, "", _T1755, _T11, _T12, "", "")
+    schema_kind_texts(m2_p1, e.name, "", _T1756, _T1757, _T1756, "", _T1756, _T11, _T12, "", "")
     m2_p1.pack = SCHEMA_PACK_WORD
     m2_p1.index = 1
     m2_p1.none_flag_word = 2
@@ -89414,15 +89415,15 @@ def _estimator_340() -> SchemaEstimator:
     # pseudotime.n_branchings
     var m2_p2 = SchemaParam("n_branchings", SCHEMA_NUMBER, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m2_p2.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
-    schema_kind_texts(m2_p2, e.name, "", _T1755, _T1756, _T1755, _T1755, _T1755, _T1, _T2, "", "")
+    schema_kind_texts(m2_p2, e.name, "", _T1756, _T1757, _T1756, _T1756, _T1756, _T1, _T2, "", "")
     m2_p2.has_low = True
     m2_p2.low = 0.0
     m2_p2.low_inclusive = True
-    m2_p2.low_text = String(_T1757)
+    m2_p2.low_text = String(_T1758)
     m2_p2.has_high = True
     m2_p2.high = 0.0
     m2_p2.high_inclusive = True
-    m2_p2.high_text = String(_T1758)
+    m2_p2.high_text = String(_T1759)
     m2.params.append(m2_p2^)
     m2.shape_form = 1
     m2.size_rule = -1
@@ -89464,18 +89465,18 @@ def _estimator_341() -> SchemaEstimator:
     # n_splits
     var p1 = SchemaParam("n_splits", SCHEMA_NUMBER, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_INT, 5.0, String(""))
-    schema_kind_texts(p1, e.name, "", _T1759, _T1759, _T1759, _T1759, _T1759, _T1, _T2, "", "")
+    schema_kind_texts(p1, e.name, "", _T1760, _T1760, _T1760, _T1760, _T1760, _T1, _T2, "", "")
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 1
     p1.has_low = True
     p1.low = 2.0
     p1.low_inclusive = True
-    p1.low_text = String(_T1760)
+    p1.low_text = String(_T1761)
     e.params.append(p1^)
     # shuffle
     var p2 = SchemaParam("shuffle", SCHEMA_TRUTHY, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
-    schema_kind_texts(p2, e.name, _T1761, _T1761, "", _T1761, _T1761, _T1761, _T27, _T28, "", "")
+    schema_kind_texts(p2, e.name, _T1762, _T1762, "", _T1762, _T1762, _T1762, _T27, _T28, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 3
     e.params.append(p2^)
@@ -89487,7 +89488,7 @@ def _estimator_341() -> SchemaEstimator:
     p3.index = 4
     p3.untyped_rule = 1
     p3.refuse_conds.append(2)
-    p3.refuse_cond_texts.append(String(_T1762))
+    p3.refuse_cond_texts.append(String(_T1763))
     p3.refuse_first.append(False)
     var p3_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p3_f0.word_index.append(6)
@@ -89517,7 +89518,7 @@ def _estimator_341() -> SchemaEstimator:
     # split.groups
     var m0_p0 = SchemaParam("groups", SCHEMA_NUMBER_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p0, e.name, _T1763, _T1763, _T1763, "", "", "", "", _T1764, "", "")
+    schema_kind_texts(m0_p0, e.name, _T1764, _T1764, _T1764, "", "", "", "", _T1765, "", "")
     m0_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p0.index = 1
     m0_p0.none_flag_word = 0
@@ -89553,7 +89554,7 @@ def _estimator_341() -> SchemaEstimator:
     # get_n_splits.groups
     var m1_p0 = SchemaParam("groups", SCHEMA_NUMBER_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m1_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m1_p0, e.name, _T1763, _T1763, _T1763, "", "", "", "", _T1764, "", "")
+    schema_kind_texts(m1_p0, e.name, _T1764, _T1764, _T1764, "", "", "", "", _T1765, "", "")
     m1_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m1_p0.index = 1
     m1_p0.none_flag_word = 0
@@ -89598,18 +89599,18 @@ def _estimator_342() -> SchemaEstimator:
     # n_splits
     var p1 = SchemaParam("n_splits", SCHEMA_NUMBER, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_INT, 5.0, String(""))
-    schema_kind_texts(p1, e.name, "", _T1759, _T1759, _T1759, _T1759, _T1759, _T1, _T2, "", "")
+    schema_kind_texts(p1, e.name, "", _T1760, _T1760, _T1760, _T1760, _T1760, _T1, _T2, "", "")
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 1
     p1.has_low = True
     p1.low = 2.0
     p1.low_inclusive = True
-    p1.low_text = String(_T1760)
+    p1.low_text = String(_T1761)
     e.params.append(p1^)
     # shuffle
     var p2 = SchemaParam("shuffle", SCHEMA_TRUTHY, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
-    schema_kind_texts(p2, e.name, _T1761, _T1761, "", _T1761, _T1761, _T1761, _T27, _T28, "", "")
+    schema_kind_texts(p2, e.name, _T1762, _T1762, "", _T1762, _T1762, _T1762, _T27, _T28, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 3
     e.params.append(p2^)
@@ -89621,7 +89622,7 @@ def _estimator_342() -> SchemaEstimator:
     p3.index = 4
     p3.untyped_rule = 1
     p3.refuse_conds.append(2)
-    p3.refuse_cond_texts.append(String(_T1762))
+    p3.refuse_cond_texts.append(String(_T1763))
     p3.refuse_first.append(False)
     var p3_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p3_f0.word_index.append(6)
@@ -89651,7 +89652,7 @@ def _estimator_342() -> SchemaEstimator:
     # split.groups
     var m0_p0 = SchemaParam("groups", SCHEMA_NUMBER_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p0, e.name, _T1763, _T1763, _T1763, "", "", "", "", _T1764, "", "")
+    schema_kind_texts(m0_p0, e.name, _T1764, _T1764, _T1764, "", "", "", "", _T1765, "", "")
     m0_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p0.index = 1
     m0_p0.none_flag_word = 0
@@ -89687,7 +89688,7 @@ def _estimator_342() -> SchemaEstimator:
     # get_n_splits.groups
     var m1_p0 = SchemaParam("groups", SCHEMA_NUMBER_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m1_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m1_p0, e.name, _T1763, _T1763, _T1763, "", "", "", "", _T1764, "", "")
+    schema_kind_texts(m1_p0, e.name, _T1764, _T1764, _T1764, "", "", "", "", _T1765, "", "")
     m1_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m1_p0.index = 1
     m1_p0.none_flag_word = 0
@@ -89732,18 +89733,18 @@ def _estimator_343() -> SchemaEstimator:
     # n_splits
     var p1 = SchemaParam("n_splits", SCHEMA_NUMBER, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_INT, 5.0, String(""))
-    schema_kind_texts(p1, e.name, "", _T1759, _T1759, _T1759, _T1759, _T1759, _T1, _T2, "", "")
+    schema_kind_texts(p1, e.name, "", _T1760, _T1760, _T1760, _T1760, _T1760, _T1, _T2, "", "")
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 1
     p1.has_low = True
     p1.low = 2.0
     p1.low_inclusive = True
-    p1.low_text = String(_T1760)
+    p1.low_text = String(_T1761)
     e.params.append(p1^)
     # shuffle
     var p2 = SchemaParam("shuffle", SCHEMA_TRUTHY, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
-    schema_kind_texts(p2, e.name, _T1761, _T1761, "", _T1761, _T1761, _T1761, _T27, _T28, "", "")
+    schema_kind_texts(p2, e.name, _T1762, _T1762, "", _T1762, _T1762, _T1762, _T27, _T28, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 3
     e.params.append(p2^)
@@ -89755,7 +89756,7 @@ def _estimator_343() -> SchemaEstimator:
     p3.index = 4
     p3.untyped_rule = 1
     p3.refuse_conds.append(2)
-    p3.refuse_cond_texts.append(String(_T1762))
+    p3.refuse_cond_texts.append(String(_T1763))
     p3.refuse_first.append(False)
     var p3_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p3_f0.word_index.append(6)
@@ -89785,7 +89786,7 @@ def _estimator_343() -> SchemaEstimator:
     # split.groups
     var m0_p0 = SchemaParam("groups", SCHEMA_NUMBER_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p0, e.name, _T1763, _T1763, _T1763, "", "", "", "", _T1764, "", "")
+    schema_kind_texts(m0_p0, e.name, _T1764, _T1764, _T1764, "", "", "", "", _T1765, "", "")
     m0_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p0.index = 1
     m0_p0.none_flag_word = 0
@@ -89821,7 +89822,7 @@ def _estimator_343() -> SchemaEstimator:
     # get_n_splits.groups
     var m1_p0 = SchemaParam("groups", SCHEMA_NUMBER_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m1_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m1_p0, e.name, _T1763, _T1763, _T1763, "", "", "", "", _T1764, "", "")
+    schema_kind_texts(m1_p0, e.name, _T1764, _T1764, _T1764, "", "", "", "", _T1765, "", "")
     m1_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m1_p0.index = 1
     m1_p0.none_flag_word = 0
@@ -89866,18 +89867,18 @@ def _estimator_344() -> SchemaEstimator:
     # n_splits
     var p1 = SchemaParam("n_splits", SCHEMA_NUMBER, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_INT, 5.0, String(""))
-    schema_kind_texts(p1, e.name, "", _T1759, _T1759, _T1759, _T1759, _T1759, _T1, _T2, "", "")
+    schema_kind_texts(p1, e.name, "", _T1760, _T1760, _T1760, _T1760, _T1760, _T1, _T2, "", "")
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 1
     p1.has_low = True
     p1.low = 2.0
     p1.low_inclusive = True
-    p1.low_text = String(_T1760)
+    p1.low_text = String(_T1761)
     e.params.append(p1^)
     # shuffle
     var p2 = SchemaParam("shuffle", SCHEMA_TRUTHY, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
-    schema_kind_texts(p2, e.name, _T1761, _T1761, "", _T1761, _T1761, _T1761, _T27, _T28, "", "")
+    schema_kind_texts(p2, e.name, _T1762, _T1762, "", _T1762, _T1762, _T1762, _T27, _T28, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 3
     e.params.append(p2^)
@@ -89889,7 +89890,7 @@ def _estimator_344() -> SchemaEstimator:
     p3.index = 4
     p3.untyped_rule = 1
     p3.refuse_conds.append(2)
-    p3.refuse_cond_texts.append(String(_T1762))
+    p3.refuse_cond_texts.append(String(_T1763))
     p3.refuse_first.append(False)
     var p3_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p3_f0.word_index.append(6)
@@ -89919,7 +89920,7 @@ def _estimator_344() -> SchemaEstimator:
     # split.groups
     var m0_p0 = SchemaParam("groups", SCHEMA_NUMBER_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p0, e.name, _T1763, _T1763, _T1763, "", "", "", "", _T1764, "", "")
+    schema_kind_texts(m0_p0, e.name, _T1764, _T1764, _T1764, "", "", "", "", _T1765, "", "")
     m0_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p0.index = 1
     m0_p0.none_flag_word = 0
@@ -89955,7 +89956,7 @@ def _estimator_344() -> SchemaEstimator:
     # get_n_splits.groups
     var m1_p0 = SchemaParam("groups", SCHEMA_NUMBER_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m1_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m1_p0, e.name, _T1763, _T1763, _T1763, "", "", "", "", _T1764, "", "")
+    schema_kind_texts(m1_p0, e.name, _T1764, _T1764, _T1764, "", "", "", "", _T1765, "", "")
     m1_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m1_p0.index = 1
     m1_p0.none_flag_word = 0
@@ -89992,13 +89993,13 @@ def _estimator_345() -> SchemaEstimator:
     # n_splits
     var p1 = SchemaParam("n_splits", SCHEMA_NUMBER, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_INT, 5.0, String(""))
-    schema_kind_texts(p1, e.name, "", _T1759, _T1759, _T1759, _T1759, _T1759, _T1, _T2, "", "")
+    schema_kind_texts(p1, e.name, "", _T1760, _T1760, _T1760, _T1760, _T1760, _T1, _T2, "", "")
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 1
     p1.has_low = True
     p1.low = 2.0
     p1.low_inclusive = True
-    p1.low_text = String(_T1760)
+    p1.low_text = String(_T1761)
     e.params.append(p1^)
     # max_train_size
     var p2 = SchemaParam("max_train_size", SCHEMA_NUMBER, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -90037,7 +90038,7 @@ def _estimator_345() -> SchemaEstimator:
     # split.groups
     var m0_p0 = SchemaParam("groups", SCHEMA_NUMBER_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p0, e.name, _T1763, _T1763, _T1763, "", "", "", "", _T1764, "", "")
+    schema_kind_texts(m0_p0, e.name, _T1764, _T1764, _T1764, "", "", "", "", _T1765, "", "")
     m0_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p0.index = 1
     m0_p0.none_flag_word = 0
@@ -90073,7 +90074,7 @@ def _estimator_345() -> SchemaEstimator:
     # get_n_splits.groups
     var m1_p0 = SchemaParam("groups", SCHEMA_NUMBER_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m1_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m1_p0, e.name, _T1763, _T1763, _T1763, "", "", "", "", _T1764, "", "")
+    schema_kind_texts(m1_p0, e.name, _T1764, _T1764, _T1764, "", "", "", "", _T1765, "", "")
     m1_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m1_p0.index = 1
     m1_p0.none_flag_word = 0
@@ -90112,7 +90113,7 @@ def _estimator_346() -> SchemaEstimator:
     # split.groups
     var m0_p0 = SchemaParam("groups", SCHEMA_NUMBER_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p0, e.name, _T1763, _T1763, _T1763, "", "", "", "", _T1764, "", "")
+    schema_kind_texts(m0_p0, e.name, _T1764, _T1764, _T1764, "", "", "", "", _T1765, "", "")
     m0_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p0.index = 1
     m0_p0.none_flag_word = 0
@@ -90148,7 +90149,7 @@ def _estimator_346() -> SchemaEstimator:
     # get_n_splits.groups
     var m1_p0 = SchemaParam("groups", SCHEMA_NUMBER_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m1_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m1_p0, e.name, _T1763, _T1763, _T1763, "", "", "", "", _T1764, "", "")
+    schema_kind_texts(m1_p0, e.name, _T1764, _T1764, _T1764, "", "", "", "", _T1765, "", "")
     m1_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m1_p0.index = 1
     m1_p0.none_flag_word = 0
@@ -90222,7 +90223,7 @@ def _estimator_347() -> SchemaEstimator:
     # split.groups
     var m0_p0 = SchemaParam("groups", SCHEMA_NUMBER_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p0, e.name, _T1763, _T1763, _T1763, "", "", "", "", _T1764, "", "")
+    schema_kind_texts(m0_p0, e.name, _T1764, _T1764, _T1764, "", "", "", "", _T1765, "", "")
     m0_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p0.index = 1
     m0_p0.none_flag_word = 0
@@ -90302,7 +90303,7 @@ def _estimator_347() -> SchemaEstimator:
     # get_n_splits.groups
     var m2_p0 = SchemaParam("groups", SCHEMA_NUMBER_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m2_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m2_p0, e.name, _T1763, _T1763, _T1763, "", "", "", "", _T1764, "", "")
+    schema_kind_texts(m2_p0, e.name, _T1764, _T1764, _T1764, "", "", "", "", _T1765, "", "")
     m2_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m2_p0.index = 1
     m2_p0.none_flag_word = 0
@@ -90341,7 +90342,7 @@ def _estimator_348() -> SchemaEstimator:
     # split.groups
     var m0_p0 = SchemaParam("groups", SCHEMA_NUMBER_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p0, e.name, _T1763, _T1763, _T1763, "", "", "", "", _T1764, "", "")
+    schema_kind_texts(m0_p0, e.name, _T1764, _T1764, _T1764, "", "", "", "", _T1765, "", "")
     m0_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p0.index = 1
     m0_p0.none_flag_word = 0
@@ -90377,7 +90378,7 @@ def _estimator_348() -> SchemaEstimator:
     # get_n_splits.groups
     var m1_p0 = SchemaParam("groups", SCHEMA_NUMBER_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m1_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m1_p0, e.name, _T1763, _T1763, _T1763, "", "", "", "", _T1764, "", "")
+    schema_kind_texts(m1_p0, e.name, _T1764, _T1764, _T1764, "", "", "", "", _T1765, "", "")
     m1_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m1_p0.index = 1
     m1_p0.none_flag_word = 0
@@ -90451,7 +90452,7 @@ def _estimator_349() -> SchemaEstimator:
     # split.groups
     var m0_p0 = SchemaParam("groups", SCHEMA_NUMBER_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p0, e.name, _T1763, _T1763, _T1763, "", "", "", "", _T1764, "", "")
+    schema_kind_texts(m0_p0, e.name, _T1764, _T1764, _T1764, "", "", "", "", _T1765, "", "")
     m0_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p0.index = 1
     m0_p0.none_flag_word = 0
@@ -90487,7 +90488,7 @@ def _estimator_349() -> SchemaEstimator:
     # get_n_splits.groups
     var m1_p0 = SchemaParam("groups", SCHEMA_NUMBER_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m1_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m1_p0, e.name, _T1763, _T1763, _T1763, "", "", "", "", _T1764, "", "")
+    schema_kind_texts(m1_p0, e.name, _T1764, _T1764, _T1764, "", "", "", "", _T1765, "", "")
     m1_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m1_p0.index = 1
     m1_p0.none_flag_word = 0
@@ -90524,7 +90525,7 @@ def _estimator_350() -> SchemaEstimator:
     # test_fold
     var p1 = SchemaParam("test_fold", SCHEMA_INT_LIST, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p1, e.name, _T1765, _T1765, _T1765, _T1766, _T1765, "", "", _T705, "", "")
+    schema_kind_texts(p1, e.name, _T1766, _T1766, _T1766, _T1767, _T1766, "", "", _T705, "", "")
     p1.pack = SCHEMA_PACK_COUNT_TAIL
     p1.index = 17
     p1.untyped_parts = 3
@@ -90537,7 +90538,7 @@ def _estimator_350() -> SchemaEstimator:
     # split.groups
     var m0_p0 = SchemaParam("groups", SCHEMA_NUMBER_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p0, e.name, _T1763, _T1763, _T1763, "", "", "", "", _T1764, "", "")
+    schema_kind_texts(m0_p0, e.name, _T1764, _T1764, _T1764, "", "", "", "", _T1765, "", "")
     m0_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p0.index = 1
     m0_p0.none_flag_word = 0
@@ -90573,7 +90574,7 @@ def _estimator_350() -> SchemaEstimator:
     # get_n_splits.groups
     var m1_p0 = SchemaParam("groups", SCHEMA_NUMBER_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m1_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m1_p0, e.name, _T1763, _T1763, _T1763, "", "", "", "", _T1764, "", "")
+    schema_kind_texts(m1_p0, e.name, _T1764, _T1764, _T1764, "", "", "", "", _T1765, "", "")
     m1_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m1_p0.index = 1
     m1_p0.none_flag_word = 0
@@ -90610,7 +90611,7 @@ def _estimator_351() -> SchemaEstimator:
     # cv
     var p1 = SchemaParam("cv", SCHEMA_INT_LIST, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p1, e.name, _T1767, _T1767, _T1767, _T1767, _T1767, "", "", _T705, "", "")
+    schema_kind_texts(p1, e.name, _T1768, _T1768, _T1768, _T1768, _T1768, "", "", _T705, "", "")
     p1.pack = SCHEMA_PACK_COUNT_TAIL
     p1.index = 17
     p1.untyped_parts = 3
@@ -90623,7 +90624,7 @@ def _estimator_351() -> SchemaEstimator:
     # split.groups
     var m0_p0 = SchemaParam("groups", SCHEMA_NUMBER_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p0, e.name, _T1763, _T1763, _T1763, "", "", "", "", _T1764, "", "")
+    schema_kind_texts(m0_p0, e.name, _T1764, _T1764, _T1764, "", "", "", "", _T1765, "", "")
     m0_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p0.index = 1
     m0_p0.none_flag_word = 0
@@ -90659,7 +90660,7 @@ def _estimator_351() -> SchemaEstimator:
     # get_n_splits.groups
     var m1_p0 = SchemaParam("groups", SCHEMA_NUMBER_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m1_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m1_p0, e.name, _T1763, _T1763, _T1763, "", "", "", "", _T1764, "", "")
+    schema_kind_texts(m1_p0, e.name, _T1764, _T1764, _T1764, "", "", "", "", _T1765, "", "")
     m1_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m1_p0.index = 1
     m1_p0.none_flag_word = 0
@@ -90809,7 +90810,7 @@ def _estimator_352() -> SchemaEstimator:
     # split.groups
     var m0_p0 = SchemaParam("groups", SCHEMA_NUMBER_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p0, e.name, _T1763, _T1763, _T1763, "", "", "", "", _T1764, "", "")
+    schema_kind_texts(m0_p0, e.name, _T1764, _T1764, _T1764, "", "", "", "", _T1765, "", "")
     m0_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p0.index = 1
     m0_p0.none_flag_word = 0
@@ -90845,7 +90846,7 @@ def _estimator_352() -> SchemaEstimator:
     # get_n_splits.groups
     var m1_p0 = SchemaParam("groups", SCHEMA_NUMBER_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m1_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m1_p0, e.name, _T1763, _T1763, _T1763, "", "", "", "", _T1764, "", "")
+    schema_kind_texts(m1_p0, e.name, _T1764, _T1764, _T1764, "", "", "", "", _T1765, "", "")
     m1_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m1_p0.index = 1
     m1_p0.none_flag_word = 0
@@ -90995,7 +90996,7 @@ def _estimator_353() -> SchemaEstimator:
     # split.groups
     var m0_p0 = SchemaParam("groups", SCHEMA_NUMBER_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p0, e.name, _T1763, _T1763, _T1763, "", "", "", "", _T1764, "", "")
+    schema_kind_texts(m0_p0, e.name, _T1764, _T1764, _T1764, "", "", "", "", _T1765, "", "")
     m0_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p0.index = 1
     m0_p0.none_flag_word = 0
@@ -91031,7 +91032,7 @@ def _estimator_353() -> SchemaEstimator:
     # get_n_splits.groups
     var m1_p0 = SchemaParam("groups", SCHEMA_NUMBER_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m1_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m1_p0, e.name, _T1763, _T1763, _T1763, "", "", "", "", _T1764, "", "")
+    schema_kind_texts(m1_p0, e.name, _T1764, _T1764, _T1764, "", "", "", "", _T1765, "", "")
     m1_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m1_p0.index = 1
     m1_p0.none_flag_word = 0
@@ -91181,7 +91182,7 @@ def _estimator_354() -> SchemaEstimator:
     # split.groups
     var m0_p0 = SchemaParam("groups", SCHEMA_NUMBER_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p0, e.name, _T1763, _T1763, _T1763, "", "", "", "", _T1764, "", "")
+    schema_kind_texts(m0_p0, e.name, _T1764, _T1764, _T1764, "", "", "", "", _T1765, "", "")
     m0_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p0.index = 1
     m0_p0.none_flag_word = 0
@@ -91217,7 +91218,7 @@ def _estimator_354() -> SchemaEstimator:
     # get_n_splits.groups
     var m1_p0 = SchemaParam("groups", SCHEMA_NUMBER_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m1_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m1_p0, e.name, _T1763, _T1763, _T1763, "", "", "", "", _T1764, "", "")
+    schema_kind_texts(m1_p0, e.name, _T1764, _T1764, _T1764, "", "", "", "", _T1765, "", "")
     m1_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m1_p0.index = 1
     m1_p0.none_flag_word = 0
@@ -91254,13 +91255,13 @@ def _estimator_355() -> SchemaEstimator:
     # n_repeats
     var p1 = SchemaParam("n_repeats", SCHEMA_NUMBER, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_INT, 10.0, String(""))
-    schema_kind_texts(p1, e.name, "", _T1768, _T1768, _T1768, _T1768, _T1768, _T1, _T2, "", "")
+    schema_kind_texts(p1, e.name, "", _T1769, _T1769, _T1769, _T1769, _T1769, _T1, _T2, "", "")
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 8
     p1.has_low = True
     p1.low = 1.0
     p1.low_inclusive = True
-    p1.low_text = String(_T1768)
+    p1.low_text = String(_T1769)
     e.params.append(p1^)
     # n_splits
     var p2 = SchemaParam("n_splits", SCHEMA_UNION, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -91328,7 +91329,7 @@ def _estimator_355() -> SchemaEstimator:
     # split.groups
     var m0_p0 = SchemaParam("groups", SCHEMA_NUMBER_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p0, e.name, _T1763, _T1763, _T1763, "", "", "", "", _T1764, "", "")
+    schema_kind_texts(m0_p0, e.name, _T1764, _T1764, _T1764, "", "", "", "", _T1765, "", "")
     m0_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p0.index = 1
     m0_p0.none_flag_word = 0
@@ -91364,7 +91365,7 @@ def _estimator_355() -> SchemaEstimator:
     # get_n_splits.groups
     var m1_p0 = SchemaParam("groups", SCHEMA_NUMBER_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m1_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m1_p0, e.name, _T1763, _T1763, _T1763, "", "", "", "", _T1764, "", "")
+    schema_kind_texts(m1_p0, e.name, _T1764, _T1764, _T1764, "", "", "", "", _T1765, "", "")
     m1_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m1_p0.index = 1
     m1_p0.none_flag_word = 0
@@ -91401,13 +91402,13 @@ def _estimator_356() -> SchemaEstimator:
     # n_repeats
     var p1 = SchemaParam("n_repeats", SCHEMA_NUMBER, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_INT, 10.0, String(""))
-    schema_kind_texts(p1, e.name, "", _T1768, _T1768, _T1768, _T1768, _T1768, _T1, _T2, "", "")
+    schema_kind_texts(p1, e.name, "", _T1769, _T1769, _T1769, _T1769, _T1769, _T1, _T2, "", "")
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 8
     p1.has_low = True
     p1.low = 1.0
     p1.low_inclusive = True
-    p1.low_text = String(_T1768)
+    p1.low_text = String(_T1769)
     e.params.append(p1^)
     # n_splits
     var p2 = SchemaParam("n_splits", SCHEMA_UNION, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -91475,7 +91476,7 @@ def _estimator_356() -> SchemaEstimator:
     # split.groups
     var m0_p0 = SchemaParam("groups", SCHEMA_NUMBER_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p0, e.name, _T1763, _T1763, _T1763, "", "", "", "", _T1764, "", "")
+    schema_kind_texts(m0_p0, e.name, _T1764, _T1764, _T1764, "", "", "", "", _T1765, "", "")
     m0_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p0.index = 1
     m0_p0.none_flag_word = 0
@@ -91511,7 +91512,7 @@ def _estimator_356() -> SchemaEstimator:
     # get_n_splits.groups
     var m1_p0 = SchemaParam("groups", SCHEMA_NUMBER_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m1_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m1_p0, e.name, _T1763, _T1763, _T1763, "", "", "", "", _T1764, "", "")
+    schema_kind_texts(m1_p0, e.name, _T1764, _T1764, _T1764, "", "", "", "", _T1765, "", "")
     m1_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m1_p0.index = 1
     m1_p0.none_flag_word = 0
@@ -91576,7 +91577,7 @@ def _estimator_357() -> SchemaEstimator:
     # __getitem__.ind
     var m2_p0 = SchemaParam("ind", SCHEMA_NUMBER, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m2_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m2_p0, e.name, "", _T1769, "", _T1770, _T1770, _T1770, _T1, _T2, "", "")
+    schema_kind_texts(m2_p0, e.name, "", _T1770, "", _T1771, _T1771, _T1771, _T1, _T2, "", "")
     m2_p0.pack = SCHEMA_PACK_WORD
     m2_p0.index = 0
     m2_p0.positions = True
@@ -91798,7 +91799,7 @@ def _estimator_361() -> SchemaEstimator:
     # transition_matrices
     var p0 = SchemaParam("transition_matrices", SCHEMA_ARRAY, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p0, e.name, _T1771, _T1771, _T1771, _T1771, "", "", "", _T1771, "", "")
+    schema_kind_texts(p0, e.name, _T1772, _T1772, _T1772, _T1772, "", "", "", _T1772, "", "")
     p0.pack = SCHEMA_PACK_MATRIX_WORDS
     p0.index = 5
     p0.untyped_parts = 1
@@ -91806,7 +91807,7 @@ def _estimator_361() -> SchemaEstimator:
     # observation_matrices
     var p1 = SchemaParam("observation_matrices", SCHEMA_ARRAY, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p1, e.name, _T1771, _T1771, _T1771, _T1771, "", "", "", _T1771, "", "")
+    schema_kind_texts(p1, e.name, _T1772, _T1772, _T1772, _T1772, "", "", "", _T1772, "", "")
     p1.pack = SCHEMA_PACK_MATRIX_WORDS
     p1.index = 8
     p1.untyped_parts = 1
@@ -91814,7 +91815,7 @@ def _estimator_361() -> SchemaEstimator:
     # transition_covariance
     var p2 = SchemaParam("transition_covariance", SCHEMA_ARRAY, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p2, e.name, _T1771, _T1771, _T1771, _T1771, "", "", "", _T1771, "", "")
+    schema_kind_texts(p2, e.name, _T1772, _T1772, _T1772, _T1772, "", "", "", _T1772, "", "")
     p2.pack = SCHEMA_PACK_MATRIX_WORDS
     p2.index = 11
     p2.untyped_parts = 1
@@ -91822,7 +91823,7 @@ def _estimator_361() -> SchemaEstimator:
     # observation_covariance
     var p3 = SchemaParam("observation_covariance", SCHEMA_ARRAY, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p3, e.name, _T1771, _T1771, _T1771, _T1771, "", "", "", _T1771, "", "")
+    schema_kind_texts(p3, e.name, _T1772, _T1772, _T1772, _T1772, "", "", "", _T1772, "", "")
     p3.pack = SCHEMA_PACK_MATRIX_WORDS
     p3.index = 14
     p3.untyped_parts = 1
@@ -91830,7 +91831,7 @@ def _estimator_361() -> SchemaEstimator:
     # transition_offsets
     var p4 = SchemaParam("transition_offsets", SCHEMA_ARRAY, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p4, e.name, _T1771, _T1771, _T1771, _T1771, "", "", "", _T1771, "", "")
+    schema_kind_texts(p4, e.name, _T1772, _T1772, _T1772, _T1772, "", "", "", _T1772, "", "")
     p4.pack = SCHEMA_PACK_MATRIX_WORDS
     p4.index = 17
     p4.untyped_parts = 1
@@ -91838,7 +91839,7 @@ def _estimator_361() -> SchemaEstimator:
     # observation_offsets
     var p5 = SchemaParam("observation_offsets", SCHEMA_ARRAY, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p5, e.name, _T1771, _T1771, _T1771, _T1771, "", "", "", _T1771, "", "")
+    schema_kind_texts(p5, e.name, _T1772, _T1772, _T1772, _T1772, "", "", "", _T1772, "", "")
     p5.pack = SCHEMA_PACK_MATRIX_WORDS
     p5.index = 20
     p5.untyped_parts = 1
@@ -91846,7 +91847,7 @@ def _estimator_361() -> SchemaEstimator:
     # initial_state_mean
     var p6 = SchemaParam("initial_state_mean", SCHEMA_ARRAY, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p6, e.name, _T1771, _T1771, _T1771, _T1771, "", "", "", _T1771, "", "")
+    schema_kind_texts(p6, e.name, _T1772, _T1772, _T1772, _T1772, "", "", "", _T1772, "", "")
     p6.pack = SCHEMA_PACK_MATRIX_WORDS
     p6.index = 23
     p6.untyped_parts = 1
@@ -91854,7 +91855,7 @@ def _estimator_361() -> SchemaEstimator:
     # initial_state_covariance
     var p7 = SchemaParam("initial_state_covariance", SCHEMA_ARRAY, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p7, e.name, _T1771, _T1771, _T1771, _T1771, "", "", "", _T1771, "", "")
+    schema_kind_texts(p7, e.name, _T1772, _T1772, _T1772, _T1772, "", "", "", _T1772, "", "")
     p7.pack = SCHEMA_PACK_MATRIX_WORDS
     p7.index = 26
     p7.untyped_parts = 1
@@ -91873,26 +91874,26 @@ def _estimator_361() -> SchemaEstimator:
     # n_dim_state
     var p10 = SchemaParam("n_dim_state", SCHEMA_NUMBER, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     p10.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p10, e.name, "", _T1772, _T1772, _T1772, "", _T1772, _T1772, _T1772, "", "")
+    schema_kind_texts(p10, e.name, "", _T1773, _T1773, _T1773, "", _T1773, _T1773, _T1773, "", "")
     p10.pack = SCHEMA_PACK_WORD
     p10.index = 1
     p10.none_number = 0.0
     p10.has_low = True
     p10.low = 1.0
     p10.low_inclusive = True
-    p10.low_text = String(_T1773)
+    p10.low_text = String(_T1774)
     e.params.append(p10^)
     # n_dim_obs
     var p11 = SchemaParam("n_dim_obs", SCHEMA_NUMBER, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     p11.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p11, e.name, "", _T1772, _T1772, _T1772, "", _T1772, _T1772, _T1772, "", "")
+    schema_kind_texts(p11, e.name, "", _T1773, _T1773, _T1773, "", _T1773, _T1773, _T1773, "", "")
     p11.pack = SCHEMA_PACK_WORD
     p11.index = 2
     p11.none_number = 0.0
     p11.has_low = True
     p11.low = 1.0
     p11.low_inclusive = True
-    p11.low_text = String(_T1774)
+    p11.low_text = String(_T1775)
     e.params.append(p11^)
     # device
     var p12 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -91947,7 +91948,7 @@ def _estimator_361() -> SchemaEstimator:
     # filter_information.initial_information_vector
     var m3_p0 = SchemaParam("initial_information_vector", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m3_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m3_p0, e.name, _T1775, _T1775, _T1775, _T1775, "", "", "", _T1775, "", "")
+    schema_kind_texts(m3_p0, e.name, _T1776, _T1776, _T1776, _T1776, "", "", "", _T1776, "", "")
     m3_p0.pack = SCHEMA_PACK_MATRIX_WORDS
     m3_p0.index = 3
     m3_p0.untyped_parts = 1
@@ -91955,7 +91956,7 @@ def _estimator_361() -> SchemaEstimator:
     # filter_information.initial_information_matrix
     var m3_p1 = SchemaParam("initial_information_matrix", SCHEMA_ARRAY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m3_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m3_p1, e.name, _T1775, _T1775, _T1775, _T1775, "", "", "", _T1775, "", "")
+    schema_kind_texts(m3_p1, e.name, _T1776, _T1776, _T1776, _T1776, "", "", "", _T1776, "", "")
     m3_p1.pack = SCHEMA_PACK_MATRIX_WORDS
     m3_p1.index = 0
     m3_p1.untyped_parts = 1
@@ -91989,7 +91990,7 @@ def _estimator_362() -> SchemaEstimator:
     # transition_model
     var p0 = SchemaParam("transition_model", SCHEMA_ENUM, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("constant_velocity"))
-    schema_kind_texts(p0, e.name, _T1776, _T1776, _T1776, "", _T1776, _T1776, _T1776, _T1776, "", "")
+    schema_kind_texts(p0, e.name, _T1777, _T1777, _T1777, "", _T1777, _T1777, _T1777, _T1777, "", "")
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 1
     p0.untyped_parts = 64
@@ -91997,12 +91998,12 @@ def _estimator_362() -> SchemaEstimator:
     p0.codes.append(1.0)
     p0.spellings.append("constant_turn")
     p0.codes.append(2.0)
-    p0.enum_text = String(_T1777)
+    p0.enum_text = String(_T1778)
     e.params.append(p0^)
     # observation_model
     var p1 = SchemaParam("observation_model", SCHEMA_ENUM, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     p1.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("position"))
-    schema_kind_texts(p1, e.name, _T1776, _T1776, _T1776, "", _T1776, _T1776, _T1776, _T1776, "", "")
+    schema_kind_texts(p1, e.name, _T1777, _T1777, _T1777, "", _T1777, _T1777, _T1777, _T1777, "", "")
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 2
     p1.untyped_parts = 64
@@ -92010,38 +92011,38 @@ def _estimator_362() -> SchemaEstimator:
     p1.codes.append(1.0)
     p1.spellings.append("range_bearing")
     p1.codes.append(2.0)
-    p1.enum_text = String(_T1778)
+    p1.enum_text = String(_T1779)
     e.params.append(p1^)
     # dt
     var p2 = SchemaParam("dt", SCHEMA_NUMBER, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     p2.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String(""))
-    schema_kind_texts(p2, e.name, "", "", _T1779, _T117, _T1779, _T1779, _T1779, _T1779, "", "")
+    schema_kind_texts(p2, e.name, "", "", _T1780, _T117, _T1780, _T1780, _T1780, _T1780, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 3
     p2.untyped_rule = 0
     p2.has_low = True
     p2.low = 0.0
     p2.low_inclusive = False
-    p2.low_text = String(_T1780)
+    p2.low_text = String(_T1781)
     p2.text_read = 2
-    p2.finite_text = String(_T1781)
+    p2.finite_text = String(_T1782)
     e.params.append(p2^)
     # sensor_position
     var p3 = SchemaParam("sensor_position", SCHEMA_NUMBERS, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     var p3_default: List[Float64] = [0.0, 0.0]
     p3.default_value = SchemaValue(p3_default^)
-    schema_kind_texts(p3, e.name, _T1782, _T1782, _T1782, _T1782, "", "", "", _T1782, "", "")
+    schema_kind_texts(p3, e.name, _T1783, _T1783, _T1783, _T1783, "", "", "", _T1783, "", "")
     p3.pack = SCHEMA_PACK_WORDS
     p3.index = 4
     p3.untyped_parts = 4
     p3.numbers_tuple = True
     p3.length = 2
-    p3.length_text = String(_T1783)
+    p3.length_text = String(_T1784)
     e.params.append(p3^)
     # transition_covariance
     var p4 = SchemaParam("transition_covariance", SCHEMA_ARRAY, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p4, e.name, _T1771, _T1771, _T1771, _T1771, "", "", "", _T1771, "", "")
+    schema_kind_texts(p4, e.name, _T1772, _T1772, _T1772, _T1772, "", "", "", _T1772, "", "")
     p4.pack = SCHEMA_PACK_MATRIX_WORDS
     p4.index = 7
     p4.untyped_parts = 1
@@ -92049,7 +92050,7 @@ def _estimator_362() -> SchemaEstimator:
     # observation_covariance
     var p5 = SchemaParam("observation_covariance", SCHEMA_ARRAY, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p5, e.name, _T1771, _T1771, _T1771, _T1771, "", "", "", _T1771, "", "")
+    schema_kind_texts(p5, e.name, _T1772, _T1772, _T1772, _T1772, "", "", "", _T1772, "", "")
     p5.pack = SCHEMA_PACK_MATRIX_WORDS
     p5.index = 10
     p5.untyped_parts = 1
@@ -92057,7 +92058,7 @@ def _estimator_362() -> SchemaEstimator:
     # initial_state_mean
     var p6 = SchemaParam("initial_state_mean", SCHEMA_ARRAY, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p6, e.name, _T1771, _T1771, _T1771, _T1771, "", "", "", _T1771, "", "")
+    schema_kind_texts(p6, e.name, _T1772, _T1772, _T1772, _T1772, "", "", "", _T1772, "", "")
     p6.pack = SCHEMA_PACK_MATRIX_WORDS
     p6.index = 13
     p6.untyped_parts = 1
@@ -92065,7 +92066,7 @@ def _estimator_362() -> SchemaEstimator:
     # initial_state_covariance
     var p7 = SchemaParam("initial_state_covariance", SCHEMA_ARRAY, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p7, e.name, _T1771, _T1771, _T1771, _T1771, "", "", "", _T1771, "", "")
+    schema_kind_texts(p7, e.name, _T1772, _T1772, _T1772, _T1772, "", "", "", _T1772, "", "")
     p7.pack = SCHEMA_PACK_MATRIX_WORDS
     p7.index = 16
     p7.untyped_parts = 1
@@ -92073,7 +92074,7 @@ def _estimator_362() -> SchemaEstimator:
     # square_root
     var p8 = SchemaParam("square_root", SCHEMA_UNION, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     p8.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
-    schema_kind_texts(p8, e.name, _T1784, _T1784, "", _T1784, _T1784, _T1784, _T1784, _T1784, "", "")
+    schema_kind_texts(p8, e.name, _T1785, _T1785, "", _T1785, _T1785, _T1785, _T1785, _T1785, "", "")
     var p8_f0 = SchemaForm(SCHEMA_ACCEPT_BOOL)
     p8_f0.word_index.append(6)
     p8_f0.word_what.append(0)
@@ -92129,18 +92130,18 @@ def _estimator_363() -> SchemaEstimator:
     var p0 = SchemaParam("transition_functions", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p0.untyped_rule = 0
-    p0.refuse_text = String(_T1785)
+    p0.refuse_text = String(_T1786)
     e.params.append(p0^)
     # observation_functions
     var p1 = SchemaParam("observation_functions", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p1.untyped_rule = 0
-    p1.refuse_text = String(_T1785)
+    p1.refuse_text = String(_T1786)
     e.params.append(p1^)
     # transition_model
     var p2 = SchemaParam("transition_model", SCHEMA_ENUM, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     p2.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("constant_velocity"))
-    schema_kind_texts(p2, e.name, _T1776, _T1776, _T1776, "", _T1776, _T1776, _T1776, _T1776, "", "")
+    schema_kind_texts(p2, e.name, _T1777, _T1777, _T1777, "", _T1777, _T1777, _T1777, _T1777, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 1
     p2.untyped_parts = 64
@@ -92148,12 +92149,12 @@ def _estimator_363() -> SchemaEstimator:
     p2.codes.append(1.0)
     p2.spellings.append("constant_turn")
     p2.codes.append(2.0)
-    p2.enum_text = String(_T1786)
+    p2.enum_text = String(_T1787)
     e.params.append(p2^)
     # observation_model
     var p3 = SchemaParam("observation_model", SCHEMA_ENUM, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     p3.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("position"))
-    schema_kind_texts(p3, e.name, _T1776, _T1776, _T1776, "", _T1776, _T1776, _T1776, _T1776, "", "")
+    schema_kind_texts(p3, e.name, _T1777, _T1777, _T1777, "", _T1777, _T1777, _T1777, _T1777, "", "")
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 2
     p3.untyped_parts = 64
@@ -92161,38 +92162,38 @@ def _estimator_363() -> SchemaEstimator:
     p3.codes.append(1.0)
     p3.spellings.append("range_bearing")
     p3.codes.append(2.0)
-    p3.enum_text = String(_T1787)
+    p3.enum_text = String(_T1788)
     e.params.append(p3^)
     # dt
     var p4 = SchemaParam("dt", SCHEMA_NUMBER, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     p4.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String(""))
-    schema_kind_texts(p4, e.name, "", "", _T1779, _T117, _T1779, _T1779, _T1779, _T1779, "", "")
+    schema_kind_texts(p4, e.name, "", "", _T1780, _T117, _T1780, _T1780, _T1780, _T1780, "", "")
     p4.pack = SCHEMA_PACK_WORD
     p4.index = 3
     p4.untyped_rule = 0
     p4.has_low = True
     p4.low = 0.0
     p4.low_inclusive = False
-    p4.low_text = String(_T1788)
+    p4.low_text = String(_T1789)
     p4.text_read = 2
-    p4.finite_text = String(_T1789)
+    p4.finite_text = String(_T1790)
     e.params.append(p4^)
     # sensor_position
     var p5 = SchemaParam("sensor_position", SCHEMA_NUMBERS, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     var p5_default: List[Float64] = [0.0, 0.0]
     p5.default_value = SchemaValue(p5_default^)
-    schema_kind_texts(p5, e.name, _T1782, _T1782, _T1782, _T1782, "", "", "", _T1782, "", "")
+    schema_kind_texts(p5, e.name, _T1783, _T1783, _T1783, _T1783, "", "", "", _T1783, "", "")
     p5.pack = SCHEMA_PACK_WORDS
     p5.index = 4
     p5.untyped_parts = 4
     p5.numbers_tuple = True
     p5.length = 2
-    p5.length_text = String(_T1790)
+    p5.length_text = String(_T1791)
     e.params.append(p5^)
     # transition_covariance
     var p6 = SchemaParam("transition_covariance", SCHEMA_ARRAY, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p6, e.name, _T1771, _T1771, _T1771, _T1771, "", "", "", _T1771, "", "")
+    schema_kind_texts(p6, e.name, _T1772, _T1772, _T1772, _T1772, "", "", "", _T1772, "", "")
     p6.pack = SCHEMA_PACK_MATRIX_WORDS
     p6.index = 7
     p6.untyped_parts = 1
@@ -92200,7 +92201,7 @@ def _estimator_363() -> SchemaEstimator:
     # observation_covariance
     var p7 = SchemaParam("observation_covariance", SCHEMA_ARRAY, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p7, e.name, _T1771, _T1771, _T1771, _T1771, "", "", "", _T1771, "", "")
+    schema_kind_texts(p7, e.name, _T1772, _T1772, _T1772, _T1772, "", "", "", _T1772, "", "")
     p7.pack = SCHEMA_PACK_MATRIX_WORDS
     p7.index = 10
     p7.untyped_parts = 1
@@ -92208,7 +92209,7 @@ def _estimator_363() -> SchemaEstimator:
     # initial_state_mean
     var p8 = SchemaParam("initial_state_mean", SCHEMA_ARRAY, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p8.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p8, e.name, _T1771, _T1771, _T1771, _T1771, "", "", "", _T1771, "", "")
+    schema_kind_texts(p8, e.name, _T1772, _T1772, _T1772, _T1772, "", "", "", _T1772, "", "")
     p8.pack = SCHEMA_PACK_MATRIX_WORDS
     p8.index = 13
     p8.untyped_parts = 1
@@ -92216,7 +92217,7 @@ def _estimator_363() -> SchemaEstimator:
     # initial_state_covariance
     var p9 = SchemaParam("initial_state_covariance", SCHEMA_ARRAY, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p9.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p9, e.name, _T1771, _T1771, _T1771, _T1771, "", "", "", _T1771, "", "")
+    schema_kind_texts(p9, e.name, _T1772, _T1772, _T1772, _T1772, "", "", "", _T1772, "", "")
     p9.pack = SCHEMA_PACK_MATRIX_WORDS
     p9.index = 16
     p9.untyped_parts = 1
@@ -92224,7 +92225,7 @@ def _estimator_363() -> SchemaEstimator:
     # square_root
     var p10 = SchemaParam("square_root", SCHEMA_UNION, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     p10.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
-    schema_kind_texts(p10, e.name, _T1784, _T1784, "", _T1784, _T1784, _T1784, _T1784, _T1784, "", "")
+    schema_kind_texts(p10, e.name, _T1785, _T1785, "", _T1785, _T1785, _T1785, _T1785, _T1785, "", "")
     var p10_f0 = SchemaForm(SCHEMA_ACCEPT_BOOL)
     p10_f0.word_index.append(6)
     p10_f0.word_what.append(0)
@@ -92234,36 +92235,36 @@ def _estimator_363() -> SchemaEstimator:
     # alpha
     var p11 = SchemaParam("alpha", SCHEMA_NUMBER, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     p11.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String(""))
-    schema_kind_texts(p11, e.name, "", "", _T1779, _T117, _T1779, _T1779, _T1779, _T1779, "", "")
+    schema_kind_texts(p11, e.name, "", "", _T1780, _T117, _T1780, _T1780, _T1780, _T1780, "", "")
     p11.pack = SCHEMA_PACK_WORD
     p11.index = 19
     p11.untyped_rule = 0
     p11.has_low = True
     p11.low = 0.0
     p11.low_inclusive = False
-    p11.low_text = String(_T1791)
+    p11.low_text = String(_T1792)
     p11.text_read = 2
-    p11.finite_text = String(_T1792)
+    p11.finite_text = String(_T1793)
     e.params.append(p11^)
     # beta
     var p12 = SchemaParam("beta", SCHEMA_NUMBER, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     p12.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 2.0, String(""))
-    schema_kind_texts(p12, e.name, "", "", _T1779, _T117, _T1779, _T1779, _T1779, _T1779, "", "")
+    schema_kind_texts(p12, e.name, "", "", _T1780, _T117, _T1780, _T1780, _T1780, _T1780, "", "")
     p12.pack = SCHEMA_PACK_WORD
     p12.index = 20
     p12.untyped_rule = 0
     p12.text_read = 2
-    p12.finite_text = String(_T1793)
+    p12.finite_text = String(_T1794)
     e.params.append(p12^)
     # kappa
     var p13 = SchemaParam("kappa", SCHEMA_NUMBER, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     p13.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String(""))
-    schema_kind_texts(p13, e.name, "", "", _T1779, _T117, _T1779, _T1779, _T1779, _T1779, "", "")
+    schema_kind_texts(p13, e.name, "", "", _T1780, _T117, _T1780, _T1780, _T1780, _T1780, "", "")
     p13.pack = SCHEMA_PACK_WORD
     p13.index = 21
     p13.untyped_rule = 0
     p13.text_read = 2
-    p13.finite_text = String(_T1794)
+    p13.finite_text = String(_T1795)
     e.params.append(p13^)
     # device
     var p14 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -92315,7 +92316,7 @@ def _estimator_364() -> SchemaEstimator:
     # endog
     var p0 = SchemaParam("endog", SCHEMA_ARRAY, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p0, e.name, _T1648, _T1648, _T1648, _T1648, _T1648, "", "", _T1648, "", "")
+    schema_kind_texts(p0, e.name, _T1649, _T1649, _T1649, _T1649, _T1649, "", "", _T1649, "", "")
     p0.pack = SCHEMA_PACK_AUX
     p0.index = 0
     p0.untyped_parts = 1
@@ -92371,7 +92372,7 @@ def _estimator_364() -> SchemaEstimator:
     p1_f0.codes.append(18.0)
     p1_f0.spellings.append("irregular")
     p1_f0.codes.append(19.0)
-    p1_f0.enum_text = String(_T1795)
+    p1_f0.enum_text = String(_T1796)
     p1_f0.word_index.append(1)
     p1_f0.word_what.append(1)
     p1_f0.word_const.append(0.0)
@@ -93073,7 +93074,7 @@ def _estimator_364() -> SchemaEstimator:
     # fit.start_params
     var m0_p0 = SchemaParam("start_params", SCHEMA_ARRAY, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p0, e.name, _T1796, _T1796, _T1796, _T1796, "", "", "", _T1796, "", "")
+    schema_kind_texts(m0_p0, e.name, _T1797, _T1797, _T1797, _T1797, "", "", "", _T1797, "", "")
     m0_p0.pack = SCHEMA_PACK_MATRIX_WORDS
     m0_p0.index = 1
     m0_p0.untyped_parts = 1
@@ -93081,28 +93082,28 @@ def _estimator_364() -> SchemaEstimator:
     # fit.method
     var m0_p1 = SchemaParam("method", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p1.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("nm"))
-    schema_kind_texts(m0_p1, e.name, _T1797, _T1797, _T1797, "", _T1797, _T1797, _T1797, _T1797, "", "")
+    schema_kind_texts(m0_p1, e.name, _T1798, _T1798, _T1798, "", _T1798, _T1798, _T1798, _T1798, "", "")
     m0_p1.untyped_parts = 64
     m0_p1.spellings.append("nm")
     m0_p1.codes.append(0.0)
-    m0_p1.enum_text = String(_T1798)
+    m0_p1.enum_text = String(_T1799)
     m0.params.append(m0_p1^)
     # fit.maxiter
     var m0_p2 = SchemaParam("maxiter", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p2.default_value = SchemaValue(SCHEMA_VALUE_INT, 500.0, String(""))
-    schema_kind_texts(m0_p2, e.name, "", _T1799, _T1799, _T137, _T1800, _T1799, _T1799, _T1799, "", "")
+    schema_kind_texts(m0_p2, e.name, "", _T1800, _T1800, _T137, _T1801, _T1800, _T1800, _T1800, "", "")
     m0_p2.pack = SCHEMA_PACK_WORD
     m0_p2.index = 0
     m0_p2.has_low = True
     m0_p2.low = 1.0
     m0_p2.low_inclusive = True
-    m0_p2.low_text = String(_T1801)
+    m0_p2.low_text = String(_T1802)
     m0_p2.text_read = 1
     m0.params.append(m0_p2^)
     # fit.disp
     var m0_p3 = SchemaParam("disp", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p3.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
-    schema_kind_texts(m0_p3, e.name, _T1802, _T1802, "", _T1802, _T1802, _T1802, _T1802, _T1802, "", "")
+    schema_kind_texts(m0_p3, e.name, _T1803, _T1803, "", _T1803, _T1803, _T1803, _T1803, _T1803, "", "")
     var m0_p3_f0 = SchemaForm(SCHEMA_ACCEPT_BOOL)
     m0_p3.forms.append(m0_p3_f0^)
     m0.params.append(m0_p3^)
@@ -93110,7 +93111,7 @@ def _estimator_364() -> SchemaEstimator:
     var m0_p4 = SchemaParam("callback", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     m0_p4.untyped_rule = 0
-    m0_p4.refuse_text = String(_T1803)
+    m0_p4.refuse_text = String(_T1804)
     m0.params.append(m0_p4^)
     e.methods.append(m0^)
     var a0 = SchemaAttribute("params", 0, 64, 0, 2, 0)
@@ -93142,7 +93143,7 @@ def _estimator_364() -> SchemaEstimator:
     var a9 = SchemaAttribute("smoothed_state_cov", 0, 69, 0, 2, 0)
     e.attributes.append(a9^)
     var a10 = SchemaAttribute("model", 13, 0, 0, 0, 1)
-    a10.text = String(_T1804)
+    a10.text = String(_T1805)
     e.attributes.append(a10^)
     return e^
 
@@ -93177,7 +93178,7 @@ def _estimator_365() -> SchemaEstimator:
     # label
     var p2 = SchemaParam("label", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p2, e.name, _T1805, _T1805, _T1805, "", "", _T1805, _T1805, _T1805, "", "")
+    schema_kind_texts(p2, e.name, _T1806, _T1806, _T1806, "", "", _T1806, _T1806, _T1806, "", "")
     p2.pack = SCHEMA_PACK_COUNT_TAIL
     p2.index = 4
     p2.untyped_parts = 64
@@ -93195,7 +93196,7 @@ def _estimator_365() -> SchemaEstimator:
     # ci_transform
     var p3 = SchemaParam("ci_transform", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("log-log"))
-    schema_kind_texts(p3, e.name, _T1806, _T1806, _T1806, "", _T1806, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p3, e.name, _T1807, _T1807, _T1807, "", _T1807, _T21, _T22, _T23, "", "")
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 2
     p3.untyped_parts = 64
@@ -93205,14 +93206,14 @@ def _estimator_365() -> SchemaEstimator:
     p3.codes.append(1.0)
     p3.spellings.append("plain")
     p3.codes.append(2.0)
-    p3.enum_text = String(_T1807)
+    p3.enum_text = String(_T1808)
     e.params.append(p3^)
     var m0 = SchemaMethod("fit", 3, 0, 258, 0, -1, 0)
     m0.options = 14
     # fit.event_observed
     var m0_p0 = SchemaParam("event_observed", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p0, e.name, _T116, _T116, _T116, _T1808, "", "", "", _T1808, "", "")
+    schema_kind_texts(m0_p0, e.name, _T116, _T116, _T116, _T1809, "", "", "", _T1809, "", "")
     m0_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p0.index = 0
     m0_p0.untyped_parts = 1
@@ -93230,7 +93231,7 @@ def _estimator_365() -> SchemaEstimator:
     # fit.timeline
     var m0_p1 = SchemaParam("timeline", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p1, e.name, _T116, _T116, _T116, _T1809, "", "", "", _T1809, "", "")
+    schema_kind_texts(m0_p1, e.name, _T116, _T116, _T116, _T1810, "", "", "", _T1810, "", "")
     m0_p1.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p1.index = 2
     m0_p1.untyped_parts = 1
@@ -93248,7 +93249,7 @@ def _estimator_365() -> SchemaEstimator:
     # fit.entry
     var m0_p2 = SchemaParam("entry", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p2, e.name, _T116, _T116, _T116, _T1809, "", "", "", _T1809, "", "")
+    schema_kind_texts(m0_p2, e.name, _T116, _T116, _T116, _T1810, "", "", "", _T1810, "", "")
     m0_p2.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p2.index = 4
     m0_p2.untyped_parts = 1
@@ -93266,7 +93267,7 @@ def _estimator_365() -> SchemaEstimator:
     # fit.label
     var m0_p3 = SchemaParam("label", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p3, e.name, _T1805, _T1805, _T1805, "", "", _T1805, _T1805, _T1805, "", "")
+    schema_kind_texts(m0_p3, e.name, _T1806, _T1806, _T1806, "", "", _T1806, _T1806, _T1806, "", "")
     m0_p3.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p3.index = 10
     m0_p3.untyped_parts = 64
@@ -93284,7 +93285,7 @@ def _estimator_365() -> SchemaEstimator:
     # fit.alpha
     var m0_p4 = SchemaParam("alpha", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p4, e.name, "", "", "", _T117, "", _T37, _T1810, _T39, "", "")
+    schema_kind_texts(m0_p4, e.name, "", "", "", _T117, "", _T37, _T1811, _T39, "", "")
     m0_p4.untyped_rule = 0
     m0_p4.text_read = 2
     var m0_p4_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -93312,7 +93313,7 @@ def _estimator_365() -> SchemaEstimator:
     # fit.ci_labels
     var m0_p5 = SchemaParam("ci_labels", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p5, e.name, _T1811, _T1811, _T1811, "", "", _T1811, _T1811, _T1811, "", "")
+    schema_kind_texts(m0_p5, e.name, _T1812, _T1812, _T1812, "", "", _T1812, _T1812, _T1812, "", "")
     m0_p5.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p5.index = 12
     m0_p5.untyped_parts = 4
@@ -93331,7 +93332,7 @@ def _estimator_365() -> SchemaEstimator:
     # fit.weights
     var m0_p6 = SchemaParam("weights", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p6, e.name, _T116, _T116, _T116, _T1812, "", "", "", _T1812, "", "")
+    schema_kind_texts(m0_p6, e.name, _T116, _T116, _T116, _T1813, "", "", "", _T1813, "", "")
     m0_p6.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p6.index = 6
     m0_p6.untyped_parts = 1
@@ -93346,14 +93347,14 @@ def _estimator_365() -> SchemaEstimator:
     m0_p6_f1.word_const.append(1.0)
     m0_p6.forms.append(m0_p6_f1^)
     m0.params.append(m0_p6^)
-    m0.missing_y = String(_T1813)
+    m0.missing_y = String(_T1814)
     e.methods.append(m0^)
     var m1 = SchemaMethod("fit_right_censoring", 3, 0, 258, 0, -1, 0)
     m1.options = 14
     # fit_right_censoring.event_observed
     var m1_p0 = SchemaParam("event_observed", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m1_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m1_p0, e.name, _T116, _T116, _T116, _T1808, "", "", "", _T1808, "", "")
+    schema_kind_texts(m1_p0, e.name, _T116, _T116, _T116, _T1809, "", "", "", _T1809, "", "")
     m1_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m1_p0.index = 0
     m1_p0.untyped_parts = 1
@@ -93371,7 +93372,7 @@ def _estimator_365() -> SchemaEstimator:
     # fit_right_censoring.timeline
     var m1_p1 = SchemaParam("timeline", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m1_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m1_p1, e.name, _T116, _T116, _T116, _T1809, "", "", "", _T1809, "", "")
+    schema_kind_texts(m1_p1, e.name, _T116, _T116, _T116, _T1810, "", "", "", _T1810, "", "")
     m1_p1.pack = SCHEMA_PACK_COUNT_TAIL
     m1_p1.index = 2
     m1_p1.untyped_parts = 1
@@ -93389,7 +93390,7 @@ def _estimator_365() -> SchemaEstimator:
     # fit_right_censoring.entry
     var m1_p2 = SchemaParam("entry", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m1_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m1_p2, e.name, _T116, _T116, _T116, _T1809, "", "", "", _T1809, "", "")
+    schema_kind_texts(m1_p2, e.name, _T116, _T116, _T116, _T1810, "", "", "", _T1810, "", "")
     m1_p2.pack = SCHEMA_PACK_COUNT_TAIL
     m1_p2.index = 4
     m1_p2.untyped_parts = 1
@@ -93407,7 +93408,7 @@ def _estimator_365() -> SchemaEstimator:
     # fit_right_censoring.label
     var m1_p3 = SchemaParam("label", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m1_p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m1_p3, e.name, _T1805, _T1805, _T1805, "", "", _T1805, _T1805, _T1805, "", "")
+    schema_kind_texts(m1_p3, e.name, _T1806, _T1806, _T1806, "", "", _T1806, _T1806, _T1806, "", "")
     m1_p3.pack = SCHEMA_PACK_COUNT_TAIL
     m1_p3.index = 10
     m1_p3.untyped_parts = 64
@@ -93425,7 +93426,7 @@ def _estimator_365() -> SchemaEstimator:
     # fit_right_censoring.alpha
     var m1_p4 = SchemaParam("alpha", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m1_p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m1_p4, e.name, "", "", "", _T117, "", _T37, _T1810, _T39, "", "")
+    schema_kind_texts(m1_p4, e.name, "", "", "", _T117, "", _T37, _T1811, _T39, "", "")
     m1_p4.untyped_rule = 0
     m1_p4.text_read = 2
     var m1_p4_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -93453,7 +93454,7 @@ def _estimator_365() -> SchemaEstimator:
     # fit_right_censoring.ci_labels
     var m1_p5 = SchemaParam("ci_labels", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m1_p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m1_p5, e.name, _T1811, _T1811, _T1811, "", "", _T1811, _T1811, _T1811, "", "")
+    schema_kind_texts(m1_p5, e.name, _T1812, _T1812, _T1812, "", "", _T1812, _T1812, _T1812, "", "")
     m1_p5.pack = SCHEMA_PACK_COUNT_TAIL
     m1_p5.index = 12
     m1_p5.untyped_parts = 4
@@ -93472,7 +93473,7 @@ def _estimator_365() -> SchemaEstimator:
     # fit_right_censoring.weights
     var m1_p6 = SchemaParam("weights", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m1_p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m1_p6, e.name, _T116, _T116, _T116, _T1812, "", "", "", _T1812, "", "")
+    schema_kind_texts(m1_p6, e.name, _T116, _T116, _T116, _T1813, "", "", "", _T1813, "", "")
     m1_p6.pack = SCHEMA_PACK_COUNT_TAIL
     m1_p6.index = 6
     m1_p6.untyped_parts = 1
@@ -93487,7 +93488,7 @@ def _estimator_365() -> SchemaEstimator:
     m1_p6_f1.word_const.append(1.0)
     m1_p6.forms.append(m1_p6_f1^)
     m1.params.append(m1_p6^)
-    m1.missing_y = String(_T1814)
+    m1.missing_y = String(_T1815)
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict", 4, 0, 1, 3, 1, 0)
     m2.options = 1
@@ -93649,17 +93650,17 @@ def _estimator_366() -> SchemaEstimator:
     p1.has_low = True
     p1.low = 0.0
     p1.low_inclusive = False
-    p1.low_text = String(_T1815)
+    p1.low_text = String(_T1816)
     p1.has_high = True
     p1.high = 1.0
     p1.high_inclusive = True
-    p1.high_text = String(_T1815)
+    p1.high_text = String(_T1816)
     p1.text_read = 2
     e.params.append(p1^)
     # ties
     var p2 = SchemaParam("ties", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("efron"))
-    schema_kind_texts(p2, e.name, _T1816, _T1816, _T1816, "", _T1816, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p2, e.name, _T1817, _T1817, _T1817, "", _T1817, _T21, _T22, _T23, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 2
     p2.untyped_parts = 64
@@ -93667,42 +93668,42 @@ def _estimator_366() -> SchemaEstimator:
     p2.codes.append(0.0)
     p2.spellings.append("breslow")
     p2.codes.append(1.0)
-    p2.enum_text = String(_T1817)
+    p2.enum_text = String(_T1818)
     e.params.append(p2^)
     # baseline_estimation_method
     var p3 = SchemaParam("baseline_estimation_method", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("breslow"))
-    schema_kind_texts(p3, e.name, _T1818, _T1818, _T1818, "", _T1818, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p3, e.name, _T1819, _T1819, _T1819, "", _T1819, _T21, _T22, _T23, "", "")
     p3.untyped_parts = 64
     p3.spellings.append("breslow")
     p3.codes.append(0.0)
-    p3.enum_text = String(_T1819)
+    p3.enum_text = String(_T1820)
     e.params.append(p3^)
     # n_baseline_knots
     var p4 = SchemaParam("n_baseline_knots", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, "", "", "", "", "", _T82, _T11, _T12, "", "")
     p4.untyped_rule = 1
-    p4.refuse_text = String(_T1820)
+    p4.refuse_text = String(_T1821)
     e.params.append(p4^)
     # knots
     var p5 = SchemaParam("knots", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p5.untyped_rule = 0
     p5.untyped_parts = 1
-    p5.refuse_text = String(_T1820)
+    p5.refuse_text = String(_T1821)
     e.params.append(p5^)
     # breakpoints
     var p6 = SchemaParam("breakpoints", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p6.untyped_rule = 0
     p6.untyped_parts = 1
-    p6.refuse_text = String(_T1820)
+    p6.refuse_text = String(_T1821)
     e.params.append(p6^)
     # strata
     var p7 = SchemaParam("strata", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p7, e.name, _T1821, _T1821, _T1821, "", "", "", "", _T1821, "", "")
+    schema_kind_texts(p7, e.name, _T1822, _T1822, _T1822, "", "", "", "", _T1822, "", "")
     p7.pack = SCHEMA_PACK_COUNT_TAIL
     p7.index = 8
     p7.untyped_parts = 1
@@ -93733,17 +93734,17 @@ def _estimator_366() -> SchemaEstimator:
     p8.has_low = True
     p8.low = 0.0
     p8.low_inclusive = True
-    p8.low_text = String(_T1822)
+    p8.low_text = String(_T1823)
     p8.has_high = True
     p8.high = 1.0
     p8.high_inclusive = True
-    p8.high_text = String(_T1822)
+    p8.high_text = String(_T1823)
     p8.text_read = 2
     e.params.append(p8^)
     # penalizer
     var p9 = SchemaParam("penalizer", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p9.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String(""))
-    schema_kind_texts(p9, e.name, "", "", _T1823, _T1823, _T1823, "", "", _T1823, "", "")
+    schema_kind_texts(p9, e.name, "", "", _T1824, _T1824, _T1824, "", "", _T1824, "", "")
     p9.pack = SCHEMA_PACK_COUNT_TAIL
     p9.index = 6
     p9.untyped_rule = 0
@@ -93767,7 +93768,7 @@ def _estimator_366() -> SchemaEstimator:
     # fit.event_observed
     var m0_p0 = SchemaParam("event_observed", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p0, e.name, _T116, _T116, _T116, _T1808, "", "", "", _T1808, "", "")
+    schema_kind_texts(m0_p0, e.name, _T116, _T116, _T116, _T1809, "", "", "", _T1809, "", "")
     m0_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p0.index = 0
     m0_p0.untyped_parts = 1
@@ -93785,7 +93786,7 @@ def _estimator_366() -> SchemaEstimator:
     # fit.strata
     var m0_p1 = SchemaParam("strata", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p1, e.name, _T1821, _T1821, _T1821, "", "", "", "", _T1821, "", "")
+    schema_kind_texts(m0_p1, e.name, _T1822, _T1822, _T1822, "", "", "", "", _T1822, "", "")
     m0_p1.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p1.index = 2
     m0_p1.untyped_parts = 1
@@ -93808,7 +93809,7 @@ def _estimator_366() -> SchemaEstimator:
     # fit.weights
     var m0_p2 = SchemaParam("weights", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p2, e.name, _T116, _T116, _T116, _T1812, "", "", "", _T1812, "", "")
+    schema_kind_texts(m0_p2, e.name, _T116, _T116, _T116, _T1813, "", "", "", _T1813, "", "")
     m0_p2.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p2.index = 4
     m0_p2.untyped_parts = 1
@@ -93826,7 +93827,7 @@ def _estimator_366() -> SchemaEstimator:
     # fit.cluster
     var m0_p3 = SchemaParam("cluster", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p3, e.name, _T1821, _T1821, _T1821, "", "", "", "", _T1821, "", "")
+    schema_kind_texts(m0_p3, e.name, _T1822, _T1822, _T1822, "", "", "", "", _T1822, "", "")
     m0_p3.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p3.index = 6
     m0_p3.untyped_parts = 1
@@ -93857,7 +93858,7 @@ def _estimator_366() -> SchemaEstimator:
     # fit.initial_point
     var m0_p5 = SchemaParam("initial_point", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p5, e.name, _T116, _T116, _T116, _T1824, "", "", "", _T1824, "", "")
+    schema_kind_texts(m0_p5, e.name, _T116, _T116, _T116, _T1825, "", "", "", _T1825, "", "")
     m0_p5.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p5.index = 8
     m0_p5.untyped_parts = 1
@@ -93875,7 +93876,7 @@ def _estimator_366() -> SchemaEstimator:
     # fit.timeline
     var m0_p6 = SchemaParam("timeline", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p6, e.name, _T116, _T116, _T116, _T1809, "", "", "", _T1809, "", "")
+    schema_kind_texts(m0_p6, e.name, _T116, _T116, _T116, _T1810, "", "", "", _T1810, "", "")
     m0_p6.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p6.index = 10
     m0_p6.untyped_parts = 1
@@ -93893,7 +93894,7 @@ def _estimator_366() -> SchemaEstimator:
     # fit.entry
     var m0_p7 = SchemaParam("entry", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p7, e.name, _T116, _T116, _T116, _T1809, "", "", "", _T1809, "", "")
+    schema_kind_texts(m0_p7, e.name, _T116, _T116, _T116, _T1810, "", "", "", _T1810, "", "")
     m0_p7.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p7.index = 12
     m0_p7.untyped_parts = 1
@@ -93911,7 +93912,7 @@ def _estimator_366() -> SchemaEstimator:
     # fit.fit_options
     var m0_p8 = SchemaParam("fit_options", SCHEMA_HOOK, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p8.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p8, e.name, _T1825, _T1825, _T1825, _T1825, "", _T1825, _T1825, "", "", "")
+    schema_kind_texts(m0_p8, e.name, _T1826, _T1826, _T1826, _T1826, "", _T1826, _T1826, "", "", "")
     m0_p8.pack = SCHEMA_PACK_WORD
     m0_p8.index = 13
     m0_p8.untyped_parts = 1024
@@ -93923,22 +93924,22 @@ def _estimator_366() -> SchemaEstimator:
     schema_kind_texts(m0_p9, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m0_p9.untyped_rule = 0
     m0_p9.refuse_truthy = True
-    m0_p9.refuse_text = String(_T1826)
+    m0_p9.refuse_text = String(_T1827)
     m0.params.append(m0_p9^)
     # fit.batch_mode
     var m0_p10 = SchemaParam("batch_mode", SCHEMA_IGNORED, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p10.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p10, e.name, _T1827, _T1827, "", _T1827, "", _T1827, _T1827, _T1827, "", "")
+    schema_kind_texts(m0_p10, e.name, _T1828, _T1828, "", _T1828, "", _T1828, _T1828, _T1828, "", "")
     m0.params.append(m0_p10^)
     m0.sparse_rule = 0
-    m0.missing_y = String(_T1828)
+    m0.missing_y = String(_T1829)
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict_partial_hazard", 4, 0, 1, 3, 1, 0)
     m1.options = 2
     # predict_partial_hazard.strata
     var m1_p0 = SchemaParam("strata", SCHEMA_UNION, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m1_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m1_p0, e.name, _T1821, _T1821, _T1821, "", "", "", "", _T1821, "", "")
+    schema_kind_texts(m1_p0, e.name, _T1822, _T1822, _T1822, "", "", "", "", _T1822, "", "")
     m1_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m1_p0.index = 0
     m1_p0.untyped_parts = 1
@@ -93971,7 +93972,7 @@ def _estimator_366() -> SchemaEstimator:
     # predict_log_partial_hazard.strata
     var m2_p0 = SchemaParam("strata", SCHEMA_UNION, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m2_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m2_p0, e.name, _T1821, _T1821, _T1821, "", "", "", "", _T1821, "", "")
+    schema_kind_texts(m2_p0, e.name, _T1822, _T1822, _T1822, "", "", "", "", _T1822, "", "")
     m2_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m2_p0.index = 0
     m2_p0.untyped_parts = 1
@@ -94005,7 +94006,7 @@ def _estimator_366() -> SchemaEstimator:
     # predict_cumulative_hazard.times
     var m3_p0 = SchemaParam("times", SCHEMA_UNION, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m3_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m3_p0, e.name, "", "", _T1829, _T1829, "", "", "", _T1829, "", "")
+    schema_kind_texts(m3_p0, e.name, "", "", _T1830, _T1830, "", "", "", _T1830, "", "")
     m3_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m3_p0.index = 0
     m3_p0.untyped_rule = 0
@@ -94032,7 +94033,7 @@ def _estimator_366() -> SchemaEstimator:
     # predict_cumulative_hazard.strata
     var m3_p1 = SchemaParam("strata", SCHEMA_UNION, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m3_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m3_p1, e.name, _T1821, _T1821, _T1821, "", "", "", "", _T1821, "", "")
+    schema_kind_texts(m3_p1, e.name, _T1822, _T1822, _T1822, "", "", "", "", _T1822, "", "")
     m3_p1.pack = SCHEMA_PACK_COUNT_TAIL
     m3_p1.index = 3
     m3_p1.untyped_parts = 1
@@ -94066,7 +94067,7 @@ def _estimator_366() -> SchemaEstimator:
     # predict_survival_function.times
     var m4_p0 = SchemaParam("times", SCHEMA_UNION, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m4_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m4_p0, e.name, "", "", _T1829, _T1829, "", "", "", _T1829, "", "")
+    schema_kind_texts(m4_p0, e.name, "", "", _T1830, _T1830, "", "", "", _T1830, "", "")
     m4_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m4_p0.index = 0
     m4_p0.untyped_rule = 0
@@ -94093,7 +94094,7 @@ def _estimator_366() -> SchemaEstimator:
     # predict_survival_function.strata
     var m4_p1 = SchemaParam("strata", SCHEMA_UNION, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m4_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m4_p1, e.name, _T1821, _T1821, _T1821, "", "", "", "", _T1821, "", "")
+    schema_kind_texts(m4_p1, e.name, _T1822, _T1822, _T1822, "", "", "", "", _T1822, "", "")
     m4_p1.pack = SCHEMA_PACK_COUNT_TAIL
     m4_p1.index = 3
     m4_p1.untyped_parts = 1
@@ -94127,7 +94128,7 @@ def _estimator_366() -> SchemaEstimator:
     # predict_median.strata
     var m5_p0 = SchemaParam("strata", SCHEMA_UNION, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m5_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m5_p0, e.name, _T1821, _T1821, _T1821, "", "", "", "", _T1821, "", "")
+    schema_kind_texts(m5_p0, e.name, _T1822, _T1822, _T1822, "", "", "", "", _T1822, "", "")
     m5_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m5_p0.index = 0
     m5_p0.untyped_parts = 1
@@ -94170,7 +94171,7 @@ def _estimator_366() -> SchemaEstimator:
     # predict_percentile.strata
     var m6_p1 = SchemaParam("strata", SCHEMA_UNION, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m6_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m6_p1, e.name, _T1821, _T1821, _T1821, "", "", "", "", _T1821, "", "")
+    schema_kind_texts(m6_p1, e.name, _T1822, _T1822, _T1822, "", "", "", "", _T1822, "", "")
     m6_p1.pack = SCHEMA_PACK_COUNT_TAIL
     m6_p1.index = 0
     m6_p1.untyped_parts = 1
@@ -94204,7 +94205,7 @@ def _estimator_366() -> SchemaEstimator:
     # predict_expectation.strata
     var m7_p0 = SchemaParam("strata", SCHEMA_UNION, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m7_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m7_p0, e.name, _T1821, _T1821, _T1821, "", "", "", "", _T1821, "", "")
+    schema_kind_texts(m7_p0, e.name, _T1822, _T1822, _T1822, "", "", "", "", _T1822, "", "")
     m7_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m7_p0.index = 0
     m7_p0.untyped_parts = 1
@@ -94371,7 +94372,7 @@ def _estimator_367() -> SchemaEstimator:
     # fit.event_observed
     var m0_p0 = SchemaParam("event_observed", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p0, e.name, _T116, _T116, _T116, _T1830, "", "", "", _T1830, "", "")
+    schema_kind_texts(m0_p0, e.name, _T116, _T116, _T116, _T1831, "", "", "", _T1831, "", "")
     m0_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p0.index = 0
     m0_p0.untyped_parts = 1
@@ -94390,7 +94391,7 @@ def _estimator_367() -> SchemaEstimator:
     # fit.event_of_interest
     var m0_p1 = SchemaParam("event_of_interest", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p1, e.name, "", "", "", _T117, "", _T37, _T1810, _T39, "", "")
+    schema_kind_texts(m0_p1, e.name, "", "", "", _T117, "", _T37, _T1811, _T39, "", "")
     m0_p1.untyped_rule = 1
     m0_p1.required = True
     m0_p1.text_read = 2
@@ -94419,7 +94420,7 @@ def _estimator_367() -> SchemaEstimator:
     # fit.timeline
     var m0_p2 = SchemaParam("timeline", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p2, e.name, _T116, _T116, _T116, _T1809, "", "", "", _T1809, "", "")
+    schema_kind_texts(m0_p2, e.name, _T116, _T116, _T116, _T1810, "", "", "", _T1810, "", "")
     m0_p2.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p2.index = 2
     m0_p2.untyped_parts = 1
@@ -94437,7 +94438,7 @@ def _estimator_367() -> SchemaEstimator:
     # fit.entry
     var m0_p3 = SchemaParam("entry", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p3, e.name, _T116, _T116, _T116, _T1809, "", "", "", _T1809, "", "")
+    schema_kind_texts(m0_p3, e.name, _T116, _T116, _T116, _T1810, "", "", "", _T1810, "", "")
     m0_p3.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p3.index = 4
     m0_p3.untyped_parts = 1
@@ -94455,7 +94456,7 @@ def _estimator_367() -> SchemaEstimator:
     # fit.label
     var m0_p4 = SchemaParam("label", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p4, e.name, _T1805, _T1805, _T1805, "", "", _T1805, _T1805, _T1805, "", "")
+    schema_kind_texts(m0_p4, e.name, _T1806, _T1806, _T1806, "", "", _T1806, _T1806, _T1806, "", "")
     m0_p4.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p4.index = 12
     m0_p4.untyped_parts = 64
@@ -94473,7 +94474,7 @@ def _estimator_367() -> SchemaEstimator:
     # fit.alpha
     var m0_p5 = SchemaParam("alpha", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p5, e.name, "", "", "", _T117, "", _T37, _T1810, _T39, "", "")
+    schema_kind_texts(m0_p5, e.name, "", "", "", _T117, "", _T37, _T1811, _T39, "", "")
     m0_p5.untyped_rule = 0
     m0_p5.text_read = 2
     var m0_p5_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -94501,7 +94502,7 @@ def _estimator_367() -> SchemaEstimator:
     # fit.ci_labels
     var m0_p6 = SchemaParam("ci_labels", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p6, e.name, _T1811, _T1811, _T1811, "", "", _T1811, _T1811, _T1811, "", "")
+    schema_kind_texts(m0_p6, e.name, _T1812, _T1812, _T1812, "", "", _T1812, _T1812, _T1812, "", "")
     m0_p6.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p6.index = 14
     m0_p6.untyped_parts = 4
@@ -94520,7 +94521,7 @@ def _estimator_367() -> SchemaEstimator:
     # fit.weights
     var m0_p7 = SchemaParam("weights", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p7, e.name, _T116, _T116, _T116, _T1812, "", "", "", _T1812, "", "")
+    schema_kind_texts(m0_p7, e.name, _T116, _T116, _T116, _T1813, "", "", "", _T1813, "", "")
     m0_p7.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p7.index = 6
     m0_p7.untyped_parts = 1
@@ -94535,7 +94536,7 @@ def _estimator_367() -> SchemaEstimator:
     m0_p7_f1.word_const.append(1.0)
     m0_p7.forms.append(m0_p7_f1^)
     m0.params.append(m0_p7^)
-    m0.missing_y = String(_T1831)
+    m0.missing_y = String(_T1832)
     e.methods.append(m0^)
     var m1 = SchemaMethod("cumulative_density_at_times", 4, 0, 1, 3, 1, 0)
     m1.query = 1
@@ -94614,7 +94615,7 @@ def _estimator_368() -> SchemaEstimator:
     # ties
     var p2 = SchemaParam("ties", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("breslow"))
-    schema_kind_texts(p2, e.name, _T1816, _T1816, _T1816, "", _T1816, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p2, e.name, _T1817, _T1817, _T1817, "", _T1817, _T21, _T22, _T23, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 2
     p2.untyped_parts = 64
@@ -94624,7 +94625,7 @@ def _estimator_368() -> SchemaEstimator:
     p2.codes.append(0.0)
     p2.spellings.append("breslow")
     p2.codes.append(1.0)
-    p2.enum_text = String(_T1832)
+    p2.enum_text = String(_T1833)
     e.params.append(p2^)
     # l1_ratio
     var p3 = SchemaParam("l1_ratio", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -94638,7 +94639,7 @@ def _estimator_368() -> SchemaEstimator:
     # penalizer
     var p4 = SchemaParam("penalizer", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String(""))
-    schema_kind_texts(p4, e.name, "", "", _T1823, _T1823, _T1823, "", "", _T1823, "", "")
+    schema_kind_texts(p4, e.name, "", "", _T1824, _T1824, _T1824, "", "", _T1824, "", "")
     p4.pack = SCHEMA_PACK_COUNT_TAIL
     p4.index = 6
     p4.untyped_rule = 0
@@ -94662,7 +94663,7 @@ def _estimator_368() -> SchemaEstimator:
     # fit.event_observed
     var m0_p0 = SchemaParam("event_observed", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p0, e.name, _T116, _T116, _T116, _T1830, "", "", "", _T1830, "", "")
+    schema_kind_texts(m0_p0, e.name, _T116, _T116, _T116, _T1831, "", "", "", _T1831, "", "")
     m0_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p0.index = 0
     m0_p0.untyped_parts = 1
@@ -94681,7 +94682,7 @@ def _estimator_368() -> SchemaEstimator:
     # fit.event_of_interest
     var m0_p1 = SchemaParam("event_of_interest", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p1, e.name, "", "", "", _T117, "", _T37, _T1810, _T39, "", "")
+    schema_kind_texts(m0_p1, e.name, "", "", "", _T117, "", _T37, _T1811, _T39, "", "")
     m0_p1.untyped_rule = 1
     m0_p1.required = True
     m0_p1.text_read = 2
@@ -94710,7 +94711,7 @@ def _estimator_368() -> SchemaEstimator:
     # fit.weights
     var m0_p2 = SchemaParam("weights", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p2, e.name, _T116, _T116, _T116, _T1812, "", "", "", _T1812, "", "")
+    schema_kind_texts(m0_p2, e.name, _T116, _T116, _T116, _T1813, "", "", "", _T1813, "", "")
     m0_p2.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p2.index = 2
     m0_p2.untyped_parts = 1
@@ -94736,14 +94737,14 @@ def _estimator_368() -> SchemaEstimator:
     # fit.fit_options
     var m0_p4 = SchemaParam("fit_options", SCHEMA_HOOK, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p4, e.name, _T1825, _T1825, _T1825, _T1825, "", _T1825, _T1825, "", "", "")
+    schema_kind_texts(m0_p4, e.name, _T1826, _T1826, _T1826, _T1826, "", _T1826, _T1826, "", "", "")
     m0_p4.pack = SCHEMA_PACK_WORD
     m0_p4.index = 5
     m0_p4.untyped_parts = 1024
     m0_p4.hook = 51
     m0.params.append(m0_p4^)
     m0.sparse_rule = 0
-    m0.missing_y = String(_T1833)
+    m0.missing_y = String(_T1834)
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict_cumulative_incidence", 4, 0, 1, 3, 1, 0)
     m1.query = 1
@@ -94751,7 +94752,7 @@ def _estimator_368() -> SchemaEstimator:
     # predict_cumulative_incidence.times
     var m1_p0 = SchemaParam("times", SCHEMA_UNION, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m1_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m1_p0, e.name, "", "", _T1829, _T1829, "", "", "", _T1829, "", "")
+    schema_kind_texts(m1_p0, e.name, "", "", _T1830, _T1830, "", "", "", _T1830, "", "")
     m1_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m1_p0.index = 0
     m1_p0.untyped_rule = 0
@@ -94883,7 +94884,7 @@ def _estimator_369() -> SchemaEstimator:
     # ties
     var p2 = SchemaParam("ties", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("efron"))
-    schema_kind_texts(p2, e.name, _T1816, _T1816, _T1816, "", _T1816, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p2, e.name, _T1817, _T1817, _T1817, "", _T1817, _T21, _T22, _T23, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 2
     p2.untyped_parts = 64
@@ -94893,7 +94894,7 @@ def _estimator_369() -> SchemaEstimator:
     p2.codes.append(0.0)
     p2.spellings.append("breslow")
     p2.codes.append(1.0)
-    p2.enum_text = String(_T1834)
+    p2.enum_text = String(_T1835)
     e.params.append(p2^)
     # l1_ratio
     var p3 = SchemaParam("l1_ratio", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -94907,7 +94908,7 @@ def _estimator_369() -> SchemaEstimator:
     # penalizer
     var p4 = SchemaParam("penalizer", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String(""))
-    schema_kind_texts(p4, e.name, "", "", _T1823, _T1823, _T1823, "", "", _T1823, "", "")
+    schema_kind_texts(p4, e.name, "", "", _T1824, _T1824, _T1824, "", "", _T1824, "", "")
     p4.pack = SCHEMA_PACK_COUNT_TAIL
     p4.index = 6
     p4.untyped_rule = 0
@@ -94931,7 +94932,7 @@ def _estimator_369() -> SchemaEstimator:
     # fit.event_observed
     var m0_p0 = SchemaParam("event_observed", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p0, e.name, _T116, _T116, _T116, _T1830, "", "", "", _T1830, "", "")
+    schema_kind_texts(m0_p0, e.name, _T116, _T116, _T116, _T1831, "", "", "", _T1831, "", "")
     m0_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p0.index = 0
     m0_p0.untyped_parts = 1
@@ -94950,7 +94951,7 @@ def _estimator_369() -> SchemaEstimator:
     # fit.weights
     var m0_p1 = SchemaParam("weights", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p1, e.name, _T116, _T116, _T116, _T1812, "", "", "", _T1812, "", "")
+    schema_kind_texts(m0_p1, e.name, _T116, _T116, _T116, _T1813, "", "", "", _T1813, "", "")
     m0_p1.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p1.index = 2
     m0_p1.untyped_parts = 1
@@ -94968,7 +94969,7 @@ def _estimator_369() -> SchemaEstimator:
     # fit.entry
     var m0_p2 = SchemaParam("entry", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p2, e.name, _T116, _T116, _T116, _T1809, "", "", "", _T1809, "", "")
+    schema_kind_texts(m0_p2, e.name, _T116, _T116, _T116, _T1810, "", "", "", _T1810, "", "")
     m0_p2.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p2.index = 4
     m0_p2.untyped_parts = 1
@@ -94994,14 +94995,14 @@ def _estimator_369() -> SchemaEstimator:
     # fit.fit_options
     var m0_p4 = SchemaParam("fit_options", SCHEMA_HOOK, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p4, e.name, _T1825, _T1825, _T1825, _T1825, "", _T1825, _T1825, "", "", "")
+    schema_kind_texts(m0_p4, e.name, _T1826, _T1826, _T1826, _T1826, "", _T1826, _T1826, "", "", "")
     m0_p4.pack = SCHEMA_PACK_WORD
     m0_p4.index = 5
     m0_p4.untyped_parts = 1024
     m0_p4.hook = 51
     m0.params.append(m0_p4^)
     m0.sparse_rule = 0
-    m0.missing_y = String(_T1835)
+    m0.missing_y = String(_T1836)
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict_cumulative_incidence", 4, 0, 1, 3, 1, 0)
     m1.query = 1
@@ -95009,7 +95010,7 @@ def _estimator_369() -> SchemaEstimator:
     # predict_cumulative_incidence.times
     var m1_p0 = SchemaParam("times", SCHEMA_UNION, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m1_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m1_p0, e.name, "", "", _T1829, _T1829, "", "", "", _T1829, "", "")
+    schema_kind_texts(m1_p0, e.name, "", "", _T1830, _T1830, "", "", "", _T1830, "", "")
     m1_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m1_p0.index = 0
     m1_p0.untyped_rule = 0
@@ -95036,7 +95037,7 @@ def _estimator_369() -> SchemaEstimator:
     # predict_cumulative_incidence.event_of_interest
     var m1_p1 = SchemaParam("event_of_interest", SCHEMA_UNION, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m1_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m1_p1, e.name, "", "", "", _T117, "", _T37, _T1810, _T39, "", "")
+    schema_kind_texts(m1_p1, e.name, "", "", "", _T117, "", _T37, _T1811, _T39, "", "")
     m1_p1.untyped_rule = 1
     m1_p1.text_read = 2
     var m1_p1_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -95121,17 +95122,17 @@ def _estimator_370() -> SchemaEstimator:
     p1.has_low = True
     p1.low = 0.0
     p1.low_inclusive = False
-    p1.low_text = String(_T1836)
+    p1.low_text = String(_T1837)
     p1.has_high = True
     p1.high = 1.0
     p1.high_inclusive = True
-    p1.high_text = String(_T1836)
+    p1.high_text = String(_T1837)
     p1.text_read = 2
     e.params.append(p1^)
     # penalizer
     var p2 = SchemaParam("penalizer", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String(""))
-    schema_kind_texts(p2, e.name, "", "", "", _T117, _T36, _T37, _T1810, _T39, "", "")
+    schema_kind_texts(p2, e.name, "", "", "", _T117, _T36, _T37, _T1811, _T39, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 2
     p2.untyped_rule = 0
@@ -95139,7 +95140,7 @@ def _estimator_370() -> SchemaEstimator:
     p2.has_low = True
     p2.low = 0.0
     p2.low_inclusive = True
-    p2.low_text = String(_T1837)
+    p2.low_text = String(_T1838)
     p2.text_read = 2
     e.params.append(p2^)
     # l1_ratio
@@ -95153,11 +95154,11 @@ def _estimator_370() -> SchemaEstimator:
     p3.has_low = True
     p3.low = 0.0
     p3.low_inclusive = True
-    p3.low_text = String(_T1838)
+    p3.low_text = String(_T1839)
     p3.has_high = True
     p3.high = 0.0
     p3.high_inclusive = True
-    p3.high_text = String(_T1838)
+    p3.high_text = String(_T1839)
     p3.text_read = 2
     e.params.append(p3^)
     # fit_intercept
@@ -95165,21 +95166,21 @@ def _estimator_370() -> SchemaEstimator:
     p4.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
     p4.untyped_rule = 0
     p4.refuse_falsy = True
-    p4.refuse_text = String(_T1839)
+    p4.refuse_text = String(_T1840)
     e.params.append(p4^)
     # model_ancillary
     var p5 = SchemaParam("model_ancillary", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p5.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     p5.untyped_rule = 0
     p5.refuse_truthy = True
-    p5.refuse_text = String(_T1840)
+    p5.refuse_text = String(_T1841)
     e.params.append(p5^)
     var m0 = SchemaMethod("fit", 3, 0, 259, 0, -1, 0)
     m0.options = 10
     # fit.event_observed
     var m0_p0 = SchemaParam("event_observed", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p0, e.name, _T116, _T116, _T116, _T1808, "", "", "", _T1808, "", "")
+    schema_kind_texts(m0_p0, e.name, _T116, _T116, _T116, _T1809, "", "", "", _T1809, "", "")
     m0_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p0.index = 0
     m0_p0.untyped_parts = 1
@@ -95197,7 +95198,7 @@ def _estimator_370() -> SchemaEstimator:
     # fit.weights
     var m0_p1 = SchemaParam("weights", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p1, e.name, _T116, _T116, _T116, _T1812, "", "", "", _T1812, "", "")
+    schema_kind_texts(m0_p1, e.name, _T116, _T116, _T116, _T1813, "", "", "", _T1813, "", "")
     m0_p1.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p1.index = 2
     m0_p1.untyped_parts = 1
@@ -95215,14 +95216,14 @@ def _estimator_370() -> SchemaEstimator:
     # fit.ancillary
     var m0_p2 = SchemaParam("ancillary", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p2.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
-    schema_kind_texts(m0_p2, e.name, _T1841, _T1841, "", _T1841, "", _T1841, _T1841, _T1841, "", "")
+    schema_kind_texts(m0_p2, e.name, _T1842, _T1842, "", _T1842, "", _T1842, _T1842, _T1842, "", "")
     m0_p2.refuse_truthy = True
-    m0_p2.refuse_text = String(_T1842)
+    m0_p2.refuse_text = String(_T1843)
     m0.params.append(m0_p2^)
     # fit.fit_options
     var m0_p3 = SchemaParam("fit_options", SCHEMA_HOOK, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p3, e.name, _T1825, _T1825, _T1825, _T1825, "", _T1825, _T1825, "", "", "")
+    schema_kind_texts(m0_p3, e.name, _T1826, _T1826, _T1826, _T1826, "", _T1826, _T1826, "", "", "")
     m0_p3.pack = SCHEMA_PACK_WORD
     m0_p3.index = 3
     m0_p3.untyped_parts = 1024
@@ -95231,7 +95232,7 @@ def _estimator_370() -> SchemaEstimator:
     # fit.initial_point
     var m0_p4 = SchemaParam("initial_point", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p4, e.name, _T116, _T116, _T116, _T1824, "", "", "", _T1824, "", "")
+    schema_kind_texts(m0_p4, e.name, _T116, _T116, _T116, _T1825, "", "", "", _T1825, "", "")
     m0_p4.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p4.index = 8
     m0_p4.untyped_parts = 1
@@ -95247,7 +95248,7 @@ def _estimator_370() -> SchemaEstimator:
     m0_p4.forms.append(m0_p4_f1^)
     m0.params.append(m0_p4^)
     m0.sparse_rule = 0
-    m0.missing_y = String(_T1843)
+    m0.missing_y = String(_T1844)
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict_survival_function", 4, 0, 1, 3, 1, 0)
     m1.query = 1
@@ -95255,7 +95256,7 @@ def _estimator_370() -> SchemaEstimator:
     # predict_survival_function.times
     var m1_p0 = SchemaParam("times", SCHEMA_UNION, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m1_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m1_p0, e.name, "", "", _T1829, _T1829, "", "", "", _T1829, "", "")
+    schema_kind_texts(m1_p0, e.name, "", "", _T1830, _T1830, "", "", "", _T1830, "", "")
     m1_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m1_p0.index = 0
     m1_p0.untyped_rule = 0
@@ -95293,7 +95294,7 @@ def _estimator_370() -> SchemaEstimator:
     # predict_cumulative_hazard.times
     var m2_p0 = SchemaParam("times", SCHEMA_UNION, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m2_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m2_p0, e.name, "", "", _T1829, _T1829, "", "", "", _T1829, "", "")
+    schema_kind_texts(m2_p0, e.name, "", "", _T1830, _T1830, "", "", "", _T1830, "", "")
     m2_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m2_p0.index = 0
     m2_p0.untyped_rule = 0
@@ -95437,17 +95438,17 @@ def _estimator_371() -> SchemaEstimator:
     p1.has_low = True
     p1.low = 0.0
     p1.low_inclusive = False
-    p1.low_text = String(_T1844)
+    p1.low_text = String(_T1845)
     p1.has_high = True
     p1.high = 1.0
     p1.high_inclusive = True
-    p1.high_text = String(_T1844)
+    p1.high_text = String(_T1845)
     p1.text_read = 2
     e.params.append(p1^)
     # penalizer
     var p2 = SchemaParam("penalizer", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String(""))
-    schema_kind_texts(p2, e.name, "", "", "", _T117, _T36, _T37, _T1810, _T39, "", "")
+    schema_kind_texts(p2, e.name, "", "", "", _T117, _T36, _T37, _T1811, _T39, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 2
     p2.untyped_rule = 0
@@ -95455,7 +95456,7 @@ def _estimator_371() -> SchemaEstimator:
     p2.has_low = True
     p2.low = 0.0
     p2.low_inclusive = True
-    p2.low_text = String(_T1845)
+    p2.low_text = String(_T1846)
     p2.text_read = 2
     e.params.append(p2^)
     # l1_ratio
@@ -95469,11 +95470,11 @@ def _estimator_371() -> SchemaEstimator:
     p3.has_low = True
     p3.low = 0.0
     p3.low_inclusive = True
-    p3.low_text = String(_T1846)
+    p3.low_text = String(_T1847)
     p3.has_high = True
     p3.high = 0.0
     p3.high_inclusive = True
-    p3.high_text = String(_T1846)
+    p3.high_text = String(_T1847)
     p3.text_read = 2
     e.params.append(p3^)
     # fit_intercept
@@ -95481,21 +95482,21 @@ def _estimator_371() -> SchemaEstimator:
     p4.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
     p4.untyped_rule = 0
     p4.refuse_falsy = True
-    p4.refuse_text = String(_T1847)
+    p4.refuse_text = String(_T1848)
     e.params.append(p4^)
     # model_ancillary
     var p5 = SchemaParam("model_ancillary", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p5.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     p5.untyped_rule = 0
     p5.refuse_truthy = True
-    p5.refuse_text = String(_T1848)
+    p5.refuse_text = String(_T1849)
     e.params.append(p5^)
     var m0 = SchemaMethod("fit", 3, 0, 259, 0, -1, 0)
     m0.options = 10
     # fit.event_observed
     var m0_p0 = SchemaParam("event_observed", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p0, e.name, _T116, _T116, _T116, _T1808, "", "", "", _T1808, "", "")
+    schema_kind_texts(m0_p0, e.name, _T116, _T116, _T116, _T1809, "", "", "", _T1809, "", "")
     m0_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p0.index = 0
     m0_p0.untyped_parts = 1
@@ -95513,7 +95514,7 @@ def _estimator_371() -> SchemaEstimator:
     # fit.weights
     var m0_p1 = SchemaParam("weights", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p1, e.name, _T116, _T116, _T116, _T1812, "", "", "", _T1812, "", "")
+    schema_kind_texts(m0_p1, e.name, _T116, _T116, _T116, _T1813, "", "", "", _T1813, "", "")
     m0_p1.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p1.index = 2
     m0_p1.untyped_parts = 1
@@ -95531,14 +95532,14 @@ def _estimator_371() -> SchemaEstimator:
     # fit.ancillary
     var m0_p2 = SchemaParam("ancillary", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p2.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
-    schema_kind_texts(m0_p2, e.name, _T1841, _T1841, "", _T1841, "", _T1841, _T1841, _T1841, "", "")
+    schema_kind_texts(m0_p2, e.name, _T1842, _T1842, "", _T1842, "", _T1842, _T1842, _T1842, "", "")
     m0_p2.refuse_truthy = True
-    m0_p2.refuse_text = String(_T1849)
+    m0_p2.refuse_text = String(_T1850)
     m0.params.append(m0_p2^)
     # fit.fit_options
     var m0_p3 = SchemaParam("fit_options", SCHEMA_HOOK, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p3, e.name, _T1825, _T1825, _T1825, _T1825, "", _T1825, _T1825, "", "", "")
+    schema_kind_texts(m0_p3, e.name, _T1826, _T1826, _T1826, _T1826, "", _T1826, _T1826, "", "", "")
     m0_p3.pack = SCHEMA_PACK_WORD
     m0_p3.index = 3
     m0_p3.untyped_parts = 1024
@@ -95547,7 +95548,7 @@ def _estimator_371() -> SchemaEstimator:
     # fit.initial_point
     var m0_p4 = SchemaParam("initial_point", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p4, e.name, _T116, _T116, _T116, _T1824, "", "", "", _T1824, "", "")
+    schema_kind_texts(m0_p4, e.name, _T116, _T116, _T116, _T1825, "", "", "", _T1825, "", "")
     m0_p4.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p4.index = 8
     m0_p4.untyped_parts = 1
@@ -95563,7 +95564,7 @@ def _estimator_371() -> SchemaEstimator:
     m0_p4.forms.append(m0_p4_f1^)
     m0.params.append(m0_p4^)
     m0.sparse_rule = 0
-    m0.missing_y = String(_T1843)
+    m0.missing_y = String(_T1844)
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict_survival_function", 4, 0, 1, 3, 1, 0)
     m1.query = 1
@@ -95571,7 +95572,7 @@ def _estimator_371() -> SchemaEstimator:
     # predict_survival_function.times
     var m1_p0 = SchemaParam("times", SCHEMA_UNION, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m1_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m1_p0, e.name, "", "", _T1829, _T1829, "", "", "", _T1829, "", "")
+    schema_kind_texts(m1_p0, e.name, "", "", _T1830, _T1830, "", "", "", _T1830, "", "")
     m1_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m1_p0.index = 0
     m1_p0.untyped_rule = 0
@@ -95609,7 +95610,7 @@ def _estimator_371() -> SchemaEstimator:
     # predict_cumulative_hazard.times
     var m2_p0 = SchemaParam("times", SCHEMA_UNION, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m2_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m2_p0, e.name, "", "", _T1829, _T1829, "", "", "", _T1829, "", "")
+    schema_kind_texts(m2_p0, e.name, "", "", _T1830, _T1830, "", "", "", _T1830, "", "")
     m2_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m2_p0.index = 0
     m2_p0.untyped_rule = 0
@@ -95753,17 +95754,17 @@ def _estimator_372() -> SchemaEstimator:
     p1.has_low = True
     p1.low = 0.0
     p1.low_inclusive = False
-    p1.low_text = String(_T1850)
+    p1.low_text = String(_T1851)
     p1.has_high = True
     p1.high = 1.0
     p1.high_inclusive = True
-    p1.high_text = String(_T1850)
+    p1.high_text = String(_T1851)
     p1.text_read = 2
     e.params.append(p1^)
     # penalizer
     var p2 = SchemaParam("penalizer", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String(""))
-    schema_kind_texts(p2, e.name, "", "", "", _T117, _T36, _T37, _T1810, _T39, "", "")
+    schema_kind_texts(p2, e.name, "", "", "", _T117, _T36, _T37, _T1811, _T39, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 2
     p2.untyped_rule = 0
@@ -95771,7 +95772,7 @@ def _estimator_372() -> SchemaEstimator:
     p2.has_low = True
     p2.low = 0.0
     p2.low_inclusive = True
-    p2.low_text = String(_T1851)
+    p2.low_text = String(_T1852)
     p2.text_read = 2
     e.params.append(p2^)
     # l1_ratio
@@ -95785,11 +95786,11 @@ def _estimator_372() -> SchemaEstimator:
     p3.has_low = True
     p3.low = 0.0
     p3.low_inclusive = True
-    p3.low_text = String(_T1852)
+    p3.low_text = String(_T1853)
     p3.has_high = True
     p3.high = 0.0
     p3.high_inclusive = True
-    p3.high_text = String(_T1852)
+    p3.high_text = String(_T1853)
     p3.text_read = 2
     e.params.append(p3^)
     # fit_intercept
@@ -95797,21 +95798,21 @@ def _estimator_372() -> SchemaEstimator:
     p4.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
     p4.untyped_rule = 0
     p4.refuse_falsy = True
-    p4.refuse_text = String(_T1853)
+    p4.refuse_text = String(_T1854)
     e.params.append(p4^)
     # model_ancillary
     var p5 = SchemaParam("model_ancillary", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p5.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     p5.untyped_rule = 0
     p5.refuse_truthy = True
-    p5.refuse_text = String(_T1854)
+    p5.refuse_text = String(_T1855)
     e.params.append(p5^)
     var m0 = SchemaMethod("fit", 3, 0, 259, 0, -1, 0)
     m0.options = 10
     # fit.event_observed
     var m0_p0 = SchemaParam("event_observed", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p0, e.name, _T116, _T116, _T116, _T1808, "", "", "", _T1808, "", "")
+    schema_kind_texts(m0_p0, e.name, _T116, _T116, _T116, _T1809, "", "", "", _T1809, "", "")
     m0_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p0.index = 0
     m0_p0.untyped_parts = 1
@@ -95829,7 +95830,7 @@ def _estimator_372() -> SchemaEstimator:
     # fit.weights
     var m0_p1 = SchemaParam("weights", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p1, e.name, _T116, _T116, _T116, _T1812, "", "", "", _T1812, "", "")
+    schema_kind_texts(m0_p1, e.name, _T116, _T116, _T116, _T1813, "", "", "", _T1813, "", "")
     m0_p1.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p1.index = 2
     m0_p1.untyped_parts = 1
@@ -95847,14 +95848,14 @@ def _estimator_372() -> SchemaEstimator:
     # fit.ancillary
     var m0_p2 = SchemaParam("ancillary", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p2.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
-    schema_kind_texts(m0_p2, e.name, _T1841, _T1841, "", _T1841, "", _T1841, _T1841, _T1841, "", "")
+    schema_kind_texts(m0_p2, e.name, _T1842, _T1842, "", _T1842, "", _T1842, _T1842, _T1842, "", "")
     m0_p2.refuse_truthy = True
-    m0_p2.refuse_text = String(_T1855)
+    m0_p2.refuse_text = String(_T1856)
     m0.params.append(m0_p2^)
     # fit.fit_options
     var m0_p3 = SchemaParam("fit_options", SCHEMA_HOOK, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p3, e.name, _T1825, _T1825, _T1825, _T1825, "", _T1825, _T1825, "", "", "")
+    schema_kind_texts(m0_p3, e.name, _T1826, _T1826, _T1826, _T1826, "", _T1826, _T1826, "", "", "")
     m0_p3.pack = SCHEMA_PACK_WORD
     m0_p3.index = 3
     m0_p3.untyped_parts = 1024
@@ -95863,7 +95864,7 @@ def _estimator_372() -> SchemaEstimator:
     # fit.initial_point
     var m0_p4 = SchemaParam("initial_point", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p4, e.name, _T116, _T116, _T116, _T1824, "", "", "", _T1824, "", "")
+    schema_kind_texts(m0_p4, e.name, _T116, _T116, _T116, _T1825, "", "", "", _T1825, "", "")
     m0_p4.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p4.index = 8
     m0_p4.untyped_parts = 1
@@ -95879,7 +95880,7 @@ def _estimator_372() -> SchemaEstimator:
     m0_p4.forms.append(m0_p4_f1^)
     m0.params.append(m0_p4^)
     m0.sparse_rule = 0
-    m0.missing_y = String(_T1843)
+    m0.missing_y = String(_T1844)
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict_survival_function", 4, 0, 1, 3, 1, 0)
     m1.query = 1
@@ -95887,7 +95888,7 @@ def _estimator_372() -> SchemaEstimator:
     # predict_survival_function.times
     var m1_p0 = SchemaParam("times", SCHEMA_UNION, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m1_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m1_p0, e.name, "", "", _T1829, _T1829, "", "", "", _T1829, "", "")
+    schema_kind_texts(m1_p0, e.name, "", "", _T1830, _T1830, "", "", "", _T1830, "", "")
     m1_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m1_p0.index = 0
     m1_p0.untyped_rule = 0
@@ -95925,7 +95926,7 @@ def _estimator_372() -> SchemaEstimator:
     # predict_cumulative_hazard.times
     var m2_p0 = SchemaParam("times", SCHEMA_UNION, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m2_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m2_p0, e.name, "", "", _T1829, _T1829, "", "", "", _T1829, "", "")
+    schema_kind_texts(m2_p0, e.name, "", "", _T1830, _T1830, "", "", "", _T1830, "", "")
     m2_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m2_p0.index = 0
     m2_p0.untyped_rule = 0
@@ -96069,17 +96070,17 @@ def _estimator_373() -> SchemaEstimator:
     p1.has_low = True
     p1.low = 0.0
     p1.low_inclusive = False
-    p1.low_text = String(_T1856)
+    p1.low_text = String(_T1857)
     p1.has_high = True
     p1.high = 1.0
     p1.high_inclusive = True
-    p1.high_text = String(_T1856)
+    p1.high_text = String(_T1857)
     p1.text_read = 2
     e.params.append(p1^)
     # penalizer
     var p2 = SchemaParam("penalizer", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String(""))
-    schema_kind_texts(p2, e.name, "", "", "", _T117, _T36, _T37, _T1810, _T39, "", "")
+    schema_kind_texts(p2, e.name, "", "", "", _T117, _T36, _T37, _T1811, _T39, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 2
     p2.untyped_rule = 0
@@ -96087,7 +96088,7 @@ def _estimator_373() -> SchemaEstimator:
     p2.has_low = True
     p2.low = 0.0
     p2.low_inclusive = True
-    p2.low_text = String(_T1857)
+    p2.low_text = String(_T1858)
     p2.text_read = 2
     e.params.append(p2^)
     # l1_ratio
@@ -96101,11 +96102,11 @@ def _estimator_373() -> SchemaEstimator:
     p3.has_low = True
     p3.low = 0.0
     p3.low_inclusive = True
-    p3.low_text = String(_T1858)
+    p3.low_text = String(_T1859)
     p3.has_high = True
     p3.high = 0.0
     p3.high_inclusive = True
-    p3.high_text = String(_T1858)
+    p3.high_text = String(_T1859)
     p3.text_read = 2
     e.params.append(p3^)
     # fit_intercept
@@ -96113,21 +96114,21 @@ def _estimator_373() -> SchemaEstimator:
     p4.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
     p4.untyped_rule = 0
     p4.refuse_falsy = True
-    p4.refuse_text = String(_T1859)
+    p4.refuse_text = String(_T1860)
     e.params.append(p4^)
     # model_ancillary
     var p5 = SchemaParam("model_ancillary", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p5.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     p5.untyped_rule = 0
     p5.refuse_truthy = True
-    p5.refuse_text = String(_T1860)
+    p5.refuse_text = String(_T1861)
     e.params.append(p5^)
     var m0 = SchemaMethod("fit", 3, 0, 259, 0, -1, 0)
     m0.options = 10
     # fit.event_observed
     var m0_p0 = SchemaParam("event_observed", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p0, e.name, _T116, _T116, _T116, _T1808, "", "", "", _T1808, "", "")
+    schema_kind_texts(m0_p0, e.name, _T116, _T116, _T116, _T1809, "", "", "", _T1809, "", "")
     m0_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p0.index = 0
     m0_p0.untyped_parts = 1
@@ -96145,7 +96146,7 @@ def _estimator_373() -> SchemaEstimator:
     # fit.weights
     var m0_p1 = SchemaParam("weights", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p1, e.name, _T116, _T116, _T116, _T1812, "", "", "", _T1812, "", "")
+    schema_kind_texts(m0_p1, e.name, _T116, _T116, _T116, _T1813, "", "", "", _T1813, "", "")
     m0_p1.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p1.index = 2
     m0_p1.untyped_parts = 1
@@ -96163,14 +96164,14 @@ def _estimator_373() -> SchemaEstimator:
     # fit.ancillary
     var m0_p2 = SchemaParam("ancillary", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p2.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
-    schema_kind_texts(m0_p2, e.name, _T1841, _T1841, "", _T1841, "", _T1841, _T1841, _T1841, "", "")
+    schema_kind_texts(m0_p2, e.name, _T1842, _T1842, "", _T1842, "", _T1842, _T1842, _T1842, "", "")
     m0_p2.refuse_truthy = True
-    m0_p2.refuse_text = String(_T1861)
+    m0_p2.refuse_text = String(_T1862)
     m0.params.append(m0_p2^)
     # fit.fit_options
     var m0_p3 = SchemaParam("fit_options", SCHEMA_HOOK, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p3, e.name, _T1825, _T1825, _T1825, _T1825, "", _T1825, _T1825, "", "", "")
+    schema_kind_texts(m0_p3, e.name, _T1826, _T1826, _T1826, _T1826, "", _T1826, _T1826, "", "", "")
     m0_p3.pack = SCHEMA_PACK_WORD
     m0_p3.index = 3
     m0_p3.untyped_parts = 1024
@@ -96179,7 +96180,7 @@ def _estimator_373() -> SchemaEstimator:
     # fit.initial_point
     var m0_p4 = SchemaParam("initial_point", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     m0_p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m0_p4, e.name, _T116, _T116, _T116, _T1824, "", "", "", _T1824, "", "")
+    schema_kind_texts(m0_p4, e.name, _T116, _T116, _T116, _T1825, "", "", "", _T1825, "", "")
     m0_p4.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p4.index = 8
     m0_p4.untyped_parts = 1
@@ -96195,7 +96196,7 @@ def _estimator_373() -> SchemaEstimator:
     m0_p4.forms.append(m0_p4_f1^)
     m0.params.append(m0_p4^)
     m0.sparse_rule = 0
-    m0.missing_y = String(_T1843)
+    m0.missing_y = String(_T1844)
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict_survival_function", 4, 0, 1, 3, 1, 0)
     m1.query = 1
@@ -96203,7 +96204,7 @@ def _estimator_373() -> SchemaEstimator:
     # predict_survival_function.times
     var m1_p0 = SchemaParam("times", SCHEMA_UNION, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m1_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m1_p0, e.name, "", "", _T1829, _T1829, "", "", "", _T1829, "", "")
+    schema_kind_texts(m1_p0, e.name, "", "", _T1830, _T1830, "", "", "", _T1830, "", "")
     m1_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m1_p0.index = 0
     m1_p0.untyped_rule = 0
@@ -96241,7 +96242,7 @@ def _estimator_373() -> SchemaEstimator:
     # predict_cumulative_hazard.times
     var m2_p0 = SchemaParam("times", SCHEMA_UNION, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m2_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m2_p0, e.name, "", "", _T1829, _T1829, "", "", "", _T1829, "", "")
+    schema_kind_texts(m2_p0, e.name, "", "", _T1830, _T1830, "", "", "", _T1830, "", "")
     m2_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m2_p0.index = 0
     m2_p0.untyped_rule = 0
@@ -96377,14 +96378,14 @@ def _estimator_374() -> SchemaEstimator:
     # n_estimators
     var p1 = SchemaParam("n_estimators", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_INT, 100.0, String(""))
-    schema_kind_texts(p1, e.name, "", _T1862, _T1863, _T1864, _T1865, _T155, _T1, _T2, "", "")
+    schema_kind_texts(p1, e.name, "", _T1863, _T1864, _T1865, _T1866, _T155, _T1, _T2, "", "")
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 1
     e.params.append(p1^)
     # max_depth
     var p2 = SchemaParam("max_depth", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p2, e.name, "", _T1862, _T1863, _T1864, "", _T82, _T11, _T12, "", "")
+    schema_kind_texts(p2, e.name, "", _T1863, _T1864, _T1865, "", _T82, _T11, _T12, "", "")
     var p2_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p2_f0.word_index.append(2)
     p2_f0.word_what.append(4)
@@ -96402,21 +96403,21 @@ def _estimator_374() -> SchemaEstimator:
     # min_samples_split
     var p3 = SchemaParam("min_samples_split", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_INT, 6.0, String(""))
-    schema_kind_texts(p3, e.name, "", _T1862, _T1863, _T1864, _T1865, _T155, _T1, _T2, "", "")
+    schema_kind_texts(p3, e.name, "", _T1863, _T1864, _T1865, _T1866, _T155, _T1, _T2, "", "")
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 4
     e.params.append(p3^)
     # min_samples_leaf
     var p4 = SchemaParam("min_samples_leaf", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_INT, 3.0, String(""))
-    schema_kind_texts(p4, e.name, "", _T1862, _T1863, _T1864, _T1865, _T155, _T1, _T2, "", "")
+    schema_kind_texts(p4, e.name, "", _T1863, _T1864, _T1865, _T1866, _T155, _T1, _T2, "", "")
     p4.pack = SCHEMA_PACK_WORD
     p4.index = 5
     e.params.append(p4^)
     # bootstrap
     var p5 = SchemaParam("bootstrap", SCHEMA_TRUTHY, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p5.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
-    schema_kind_texts(p5, e.name, "", "", "", _T1866, _T1867, _T26, _T27, _T28, "", "")
+    schema_kind_texts(p5, e.name, "", "", "", _T1867, _T1868, _T26, _T27, _T28, "", "")
     p5.pack = SCHEMA_PACK_WORD
     p5.index = 8
     p5.untyped_rule = 0
@@ -96424,7 +96425,7 @@ def _estimator_374() -> SchemaEstimator:
     # random_state
     var p6 = SchemaParam("random_state", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p6, e.name, "", _T1862, _T1863, _T1864, "", _T82, _T11, _T12, "", "")
+    schema_kind_texts(p6, e.name, "", _T1863, _T1864, _T1865, "", _T82, _T11, _T12, "", "")
     var p6_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p6_f0.word_index.append(11)
     p6_f0.word_what.append(4)
@@ -96442,14 +96443,14 @@ def _estimator_374() -> SchemaEstimator:
     # n_bins
     var p7 = SchemaParam("n_bins", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p7.default_value = SchemaValue(SCHEMA_VALUE_INT, 128.0, String(""))
-    schema_kind_texts(p7, e.name, "", _T1862, _T1863, _T1864, _T1865, _T155, _T1, _T2, "", "")
+    schema_kind_texts(p7, e.name, "", _T1863, _T1864, _T1865, _T1866, _T155, _T1, _T2, "", "")
     p7.pack = SCHEMA_PACK_WORD
     p7.index = 13
     e.params.append(p7^)
     # max_leaf_nodes
     var p8 = SchemaParam("max_leaf_nodes", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p8.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p8, e.name, "", _T1862, _T1863, _T1864, "", _T82, _T11, _T12, "", "")
+    schema_kind_texts(p8, e.name, "", _T1863, _T1864, _T1865, "", _T82, _T11, _T12, "", "")
     var p8_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p8_f0.word_index.append(14)
     p8_f0.word_what.append(4)
@@ -96467,7 +96468,7 @@ def _estimator_374() -> SchemaEstimator:
     # min_impurity_decrease
     var p9 = SchemaParam("min_impurity_decrease", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p9.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String(""))
-    schema_kind_texts(p9, e.name, "", "", _T1868, _T1869, _T1870, _T122, _T76, _T77, "", "")
+    schema_kind_texts(p9, e.name, "", "", _T1869, _T1870, _T1871, _T122, _T76, _T77, "", "")
     p9.pack = SCHEMA_PACK_WORD
     p9.index = 16
     p9.untyped_rule = 0
@@ -96475,7 +96476,7 @@ def _estimator_374() -> SchemaEstimator:
     # max_samples
     var p10 = SchemaParam("max_samples", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p10.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p10, e.name, "", "", _T1868, _T1869, "", _T361, _T114, _T115, "", "")
+    schema_kind_texts(p10, e.name, "", "", _T1869, _T1870, "", _T361, _T114, _T115, "", "")
     var p10_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p10_f0.word_index.append(9)
     p10_f0.word_what.append(4)
@@ -96501,9 +96502,9 @@ def _estimator_374() -> SchemaEstimator:
     # max_features
     var p11 = SchemaParam("max_features", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p11.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("sqrt"))
-    schema_kind_texts(p11, e.name, "", "", _T1868, "", "", _T481, _T482, _T483, "", "")
+    schema_kind_texts(p11, e.name, "", "", _T1869, "", "", _T481, _T482, _T483, "", "")
     p11.untyped_parts = 64
-    p11.enum_text = String(_T1871)
+    p11.enum_text = String(_T1872)
     var p11_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p11_f0.word_index.append(6)
     p11_f0.word_what.append(4)
@@ -96514,7 +96515,7 @@ def _estimator_374() -> SchemaEstimator:
     p11_f1.codes.append(1.0)
     p11_f1.spellings.append("log2")
     p11_f1.codes.append(2.0)
-    p11_f1.enum_text = String(_T1871)
+    p11_f1.enum_text = String(_T1872)
     p11_f1.word_index.append(6)
     p11_f1.word_what.append(1)
     p11_f1.word_const.append(0.0)
@@ -96743,7 +96744,7 @@ def _estimator_375() -> SchemaEstimator:
     # splitter
     var p3 = SchemaParam("splitter", SCHEMA_ENUM, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p3.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("best"))
-    schema_kind_texts(p3, e.name, _T1872, _T1872, _T1872, "", _T1872, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p3, e.name, _T1873, _T1873, _T1873, "", _T1873, _T21, _T22, _T23, "", "")
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 1
     p3.untyped_parts = 64
@@ -96751,7 +96752,7 @@ def _estimator_375() -> SchemaEstimator:
     p3.codes.append(0.0)
     p3.spellings.append("random")
     p3.codes.append(2.0)
-    p3.enum_text = String(_T1873)
+    p3.enum_text = String(_T1874)
     e.params.append(p3^)
     # max_leaf_nodes
     var p4 = SchemaParam("max_leaf_nodes", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
@@ -96763,7 +96764,7 @@ def _estimator_375() -> SchemaEstimator:
     p4.truncate = True
     p4.none_number = -1.0
     p4.text_read = 1
-    p4.unread_text = String(_T1874)
+    p4.unread_text = String(_T1875)
     p4.read_when = 0
     e.params.append(p4^)
     # criterion
@@ -97124,7 +97125,7 @@ def _estimator_376() -> SchemaEstimator:
     # splitter
     var p3 = SchemaParam("splitter", SCHEMA_ENUM, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p3.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("best"))
-    schema_kind_texts(p3, e.name, _T1872, _T1872, _T1872, "", _T1872, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p3, e.name, _T1873, _T1873, _T1873, "", _T1873, _T21, _T22, _T23, "", "")
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 1
     p3.untyped_parts = 64
@@ -97132,7 +97133,7 @@ def _estimator_376() -> SchemaEstimator:
     p3.codes.append(0.0)
     p3.spellings.append("random")
     p3.codes.append(2.0)
-    p3.enum_text = String(_T1873)
+    p3.enum_text = String(_T1874)
     e.params.append(p3^)
     # max_leaf_nodes
     var p4 = SchemaParam("max_leaf_nodes", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
@@ -97144,7 +97145,7 @@ def _estimator_376() -> SchemaEstimator:
     p4.truncate = True
     p4.none_number = -1.0
     p4.text_read = 1
-    p4.unread_text = String(_T1874)
+    p4.unread_text = String(_T1875)
     p4.read_when = 0
     e.params.append(p4^)
     # criterion
@@ -97172,7 +97173,7 @@ def _estimator_376() -> SchemaEstimator:
     p5.refused_texts.append(String(_T591))
     p5.enum_text = String(_T610)
     p5.refuse_conds.append(3)
-    p5.refuse_cond_texts.append(String(_T1875))
+    p5.refuse_cond_texts.append(String(_T1876))
     p5.refuse_first.append(False)
     e.params.append(p5^)
     # min_weight_fraction_leaf
@@ -97459,14 +97460,14 @@ def _estimator_377() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     p1.untyped_rule = 0
     p1.refuse_truthy = True
-    p1.refuse_text = String(_T1876)
+    p1.refuse_text = String(_T1877)
     e.params.append(p1^)
     # n_jobs
     var p2 = SchemaParam("n_jobs", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, "", "", "", "", "", _T207, _T208, _T209, "", "")
     p2.untyped_rule = 0
-    p2.refuse_text = String(_T1877)
+    p2.refuse_text = String(_T1878)
     e.params.append(p2^)
     # verbose
     var p3 = SchemaParam("verbose", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -97474,7 +97475,7 @@ def _estimator_377() -> SchemaEstimator:
     schema_kind_texts(p3, e.name, "", "", "", "", "", _T155, _T1, _T2, "", "")
     p3.untyped_rule = 1
     p3.refuse_truthy = True
-    p3.refuse_text = String(_T1877)
+    p3.refuse_text = String(_T1878)
     e.params.append(p3^)
     # warm_start
     var p4 = SchemaParam("warm_start", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -97482,7 +97483,7 @@ def _estimator_377() -> SchemaEstimator:
     schema_kind_texts(p4, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     p4.untyped_rule = 0
     p4.refuse_truthy = True
-    p4.refuse_text = String(_T1877)
+    p4.refuse_text = String(_T1878)
     e.params.append(p4^)
     # random_state
     var p5 = SchemaParam("random_state", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -97647,7 +97648,7 @@ def _estimator_378() -> SchemaEstimator:
     # estimator
     var p0 = SchemaParam("estimator", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p0, e.name, _T1878, _T1878, _T1878, "", _T1878, _T1878, _T1878, _T1878, "", "")
+    schema_kind_texts(p0, e.name, _T1879, _T1879, _T1879, "", _T1879, _T1879, _T1879, _T1879, "", "")
     p0.untyped_parts = 64
     p0.required = True
     e.params.append(p0^)
@@ -97747,7 +97748,7 @@ def _estimator_378() -> SchemaEstimator:
     var a4 = SchemaAttribute("n_classes_", 3, 0, 2, 0, 3)
     e.attributes.append(a4^)
     var a5 = SchemaAttribute("estimator", 13, 0, 0, 0, -1)
-    a5.text = String(_T1879)
+    a5.text = String(_T1880)
     a5.answer_param = True
     e.attributes.append(a5^)
     var a6 = SchemaAttribute("device", 13, 0, 0, 0, -1)
@@ -97755,7 +97756,7 @@ def _estimator_378() -> SchemaEstimator:
     a6.answer_param = True
     e.attributes.append(a6^)
     var a7 = SchemaAttribute("inference_engine", 13, 0, 0, 0, -1)
-    a7.text = String(_T1880)
+    a7.text = String(_T1881)
     a7.answer_param = True
     e.attributes.append(a7^)
     return e^
@@ -97805,7 +97806,7 @@ def _estimator_380() -> SchemaEstimator:
     # n_components
     var p1 = SchemaParam("n_components", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p1.default_value = SchemaValue(SCHEMA_VALUE_INT, 2.0, String(""))
-    schema_kind_texts(p1, e.name, "", "", _T1881, _T1881, _T1881, _T1881, _T1, _T2, "", "")
+    schema_kind_texts(p1, e.name, "", "", _T1882, _T1882, _T1882, _T1882, _T1, _T2, "", "")
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 1
     p1.untyped_rule = 1
@@ -97813,12 +97814,12 @@ def _estimator_380() -> SchemaEstimator:
     p1.has_low = True
     p1.low = 1.0
     p1.low_inclusive = True
-    p1.low_text = String(_T1882)
+    p1.low_text = String(_T1883)
     p1.has_high = True
     p1.high = 2.0
     p1.high_inclusive = True
-    p1.high_text = String(_T1882)
-    p1.whole_text = String(_T1882)
+    p1.high_text = String(_T1883)
+    p1.whole_text = String(_T1883)
     e.params.append(p1^)
     # max_iter
     var p2 = SchemaParam("max_iter", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
@@ -97845,9 +97846,9 @@ def _estimator_380() -> SchemaEstimator:
     p4.has_low = True
     p4.low = 0.0
     p4.low_inclusive = False
-    p4.low_text = String(_T1883)
+    p4.low_text = String(_T1884)
     p4.text_read = 2
-    p4.rows_text = String(_T1884)
+    p4.rows_text = String(_T1885)
     e.params.append(p4^)
     # early_exaggeration
     var p5 = SchemaParam("early_exaggeration", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
@@ -97892,27 +97893,27 @@ def _estimator_380() -> SchemaEstimator:
     p7.has_low = True
     p7.low = 0.0
     p7.low_inclusive = False
-    p7.low_text = String(_T1885)
+    p7.low_text = String(_T1886)
     p7.has_high = True
     p7.high = 1.7976931348623157e+308
     p7.high_inclusive = True
-    p7.high_text = String(_T1885)
+    p7.high_text = String(_T1886)
     p7.text_read = 2
     e.params.append(p7^)
     # init
     var p8 = SchemaParam("init", SCHEMA_UNION, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p8.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("pca"))
-    schema_kind_texts(p8, e.name, _T1886, _T1886, _T1886, "", _T1886, _T1886, "", _T906, "", "")
+    schema_kind_texts(p8, e.name, _T1887, _T1887, _T1887, "", _T1887, _T1887, "", _T906, "", "")
     p8.pack = SCHEMA_PACK_AUX
     p8.index = 0
     p8.untyped_parts = 65
-    p8.enum_text = String(_T1887)
+    p8.enum_text = String(_T1888)
     var p8_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p8_f0.spellings.append("random")
     p8_f0.codes.append(1.0)
     p8_f0.spellings.append("pca")
     p8_f0.codes.append(2.0)
-    p8_f0.enum_text = String(_T1887)
+    p8_f0.enum_text = String(_T1888)
     p8_f0.word_index.append(8)
     p8_f0.word_what.append(1)
     p8_f0.word_const.append(0.0)
@@ -98002,19 +98003,19 @@ def _estimator_381() -> SchemaEstimator:
     p0.has_low = True
     p0.low = 1.0
     p0.low_inclusive = True
-    p0.low_text = String(_T1888)
+    p0.low_text = String(_T1889)
     p0.text_read = 1
-    p0.rows_text = String(_T1888)
+    p0.rows_text = String(_T1889)
     e.params.append(p0^)
     # init
     var p1 = SchemaParam("init", SCHEMA_HOOK, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p1.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("k-means++"))
-    schema_kind_texts(p1, e.name, "", "", "", "", "", _T1606, "", _T906, "", "")
+    schema_kind_texts(p1, e.name, "", "", "", "", "", _T1607, "", _T906, "", "")
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 2
     p1.untyped_rule = 0
     p1.untyped_parts = 65
-    p1.enum_text = String(_T1889)
+    p1.enum_text = String(_T1890)
     p1.hook = 77
     e.params.append(p1^)
     # n_init
@@ -98044,7 +98045,7 @@ def _estimator_381() -> SchemaEstimator:
     p2_f1.check.has_low = True
     p2_f1.check.low = 1.0
     p2_f1.check.low_inclusive = True
-    p2_f1.check.low_text = String(_T1890)
+    p2_f1.check.low_text = String(_T1891)
     p2.forms.append(p2_f1^)
     e.params.append(p2^)
     # max_no_improvement
@@ -98220,7 +98221,7 @@ def _estimator_382() -> SchemaEstimator:
     # init
     var p0 = SchemaParam("init", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("random"))
-    schema_kind_texts(p0, e.name, _T1891, _T1891, _T1891, "", _T1891, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p0, e.name, _T1892, _T1892, _T1892, "", _T1892, _T21, _T22, _T23, "", "")
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 2
     p0.untyped_parts = 64
@@ -98228,12 +98229,12 @@ def _estimator_382() -> SchemaEstimator:
     p0.codes.append(0.0)
     p0.spellings.append("k-means++")
     p0.codes.append(1.0)
-    p0.enum_text = String(_T1892)
+    p0.enum_text = String(_T1893)
     e.params.append(p0^)
     # bisecting_strategy
     var p1 = SchemaParam("bisecting_strategy", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("biggest_inertia"))
-    schema_kind_texts(p1, e.name, _T1893, _T1893, _T1893, "", _T1893, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p1, e.name, _T1894, _T1894, _T1894, "", _T1894, _T21, _T22, _T23, "", "")
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 7
     p1.untyped_parts = 64
@@ -98241,18 +98242,18 @@ def _estimator_382() -> SchemaEstimator:
     p1.codes.append(0.0)
     p1.spellings.append("largest_cluster")
     p1.codes.append(1.0)
-    p1.enum_text = String(_T1894)
+    p1.enum_text = String(_T1895)
     e.params.append(p1^)
     # algorithm
     var p2 = SchemaParam("algorithm", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("lloyd"))
-    schema_kind_texts(p2, e.name, _T1895, _T1895, _T1895, "", _T1895, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p2, e.name, _T1896, _T1896, _T1896, "", _T1896, _T21, _T22, _T23, "", "")
     p2.untyped_parts = 64
     p2.spellings.append("lloyd")
     p2.codes.append(0.0)
     p2.spellings.append("elkan")
     p2.codes.append(0.0)
-    p2.enum_text = String(_T1896)
+    p2.enum_text = String(_T1897)
     e.params.append(p2^)
     # n_clusters
     var p3 = SchemaParam("n_clusters", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
@@ -98265,9 +98266,9 @@ def _estimator_382() -> SchemaEstimator:
     p3.has_low = True
     p3.low = 1.0
     p3.low_inclusive = True
-    p3.low_text = String(_T1888)
+    p3.low_text = String(_T1889)
     p3.text_read = 1
-    p3.rows_text = String(_T1888)
+    p3.rows_text = String(_T1889)
     e.params.append(p3^)
     # n_init
     var p4 = SchemaParam("n_init", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
@@ -98280,7 +98281,7 @@ def _estimator_382() -> SchemaEstimator:
     p4.has_low = True
     p4.low = 1.0
     p4.low_inclusive = True
-    p4.low_text = String(_T1890)
+    p4.low_text = String(_T1891)
     p4.text_read = 1
     e.params.append(p4^)
     # max_iter
@@ -98420,7 +98421,7 @@ def _estimator_383() -> SchemaEstimator:
     p1.has_low = True
     p1.low = 0.0
     p1.low_inclusive = False
-    p1.low_text = String(_T1897)
+    p1.low_text = String(_T1898)
     p1.text_read = 2
     e.params.append(p1^)
     # cluster_all
@@ -98540,14 +98541,14 @@ def _estimator_384() -> SchemaEstimator:
     p0.has_low = True
     p0.low = 1.0
     p0.low_inclusive = True
-    p0.low_text = String(_T1898)
+    p0.low_text = String(_T1899)
     p0.text_read = 2
     p0.read_when = 0
     e.params.append(p0^)
     # metric
     var p1 = SchemaParam("metric", SCHEMA_HOOK, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("minkowski"))
-    schema_kind_texts(p1, e.name, _T1899, _T1899, _T1899, "", _T1899, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p1, e.name, _T1900, _T1900, _T1900, "", _T1900, _T21, _T22, _T23, "", "")
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 9
     p1.untyped_parts = 64
@@ -98571,7 +98572,7 @@ def _estimator_384() -> SchemaEstimator:
     p1.codes.append(4.0)
     p1.spellings.append("precomputed")
     p1.codes.append(5.0)
-    p1.enum_text = String(_T1900)
+    p1.enum_text = String(_T1901)
     p1.hook = 78
     e.params.append(p1^)
     # metric_params
@@ -98584,7 +98585,7 @@ def _estimator_384() -> SchemaEstimator:
     # cluster_method
     var p3 = SchemaParam("cluster_method", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("xi"))
-    schema_kind_texts(p3, e.name, _T1901, _T1901, _T1901, "", _T1901, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p3, e.name, _T1902, _T1902, _T1902, "", _T1902, _T21, _T22, _T23, "", "")
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 7
     p3.untyped_parts = 64
@@ -98592,19 +98593,19 @@ def _estimator_384() -> SchemaEstimator:
     p3.codes.append(0.0)
     p3.spellings.append("dbscan")
     p3.codes.append(1.0)
-    p3.enum_text = String(_T1902)
+    p3.enum_text = String(_T1903)
     e.params.append(p3^)
     # min_samples
     var p4 = SchemaParam("min_samples", SCHEMA_UNION, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p4.default_value = SchemaValue(SCHEMA_VALUE_INT, 5.0, String(""))
-    schema_kind_texts(p4, e.name, "", "", _T1903, _T1903, _T1903, _T1903, _T363, _T364, "", "")
-    p4.rows_text = String(_T1904)
+    schema_kind_texts(p4, e.name, "", "", _T1904, _T1904, _T1904, _T1904, _T363, _T364, "", "")
+    p4.rows_text = String(_T1905)
     var p4_f0 = SchemaForm(SCHEMA_ACCEPT_INT)
     p4_f0.has_check = True
     p4_f0.check.has_low = True
     p4_f0.check.low = 2.0
     p4_f0.check.low_inclusive = True
-    p4_f0.check.low_text = String(_T1904)
+    p4_f0.check.low_text = String(_T1905)
     p4_f0.word_index.append(1)
     p4_f0.word_what.append(4)
     p4_f0.word_const.append(0.0)
@@ -98620,7 +98621,7 @@ def _estimator_384() -> SchemaEstimator:
     p4_f1.check.has_low = True
     p4_f1.check.low = 0.0
     p4_f1.check.low_inclusive = False
-    p4_f1.check.low_text = String(_T1905)
+    p4_f1.check.low_text = String(_T1906)
     p4_f1.check.nan_refused = True
     p4_f1.word_index.append(1)
     p4_f1.word_what.append(4)
@@ -98636,8 +98637,8 @@ def _estimator_384() -> SchemaEstimator:
     # min_cluster_size
     var p5 = SchemaParam("min_cluster_size", SCHEMA_UNION, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p5, e.name, "", "", _T1903, _T1903, "", _T1903, _T114, _T115, "", "")
-    p5.rows_text = String(_T1906)
+    schema_kind_texts(p5, e.name, "", "", _T1904, _T1904, "", _T1904, _T114, _T115, "", "")
+    p5.rows_text = String(_T1907)
     var p5_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p5_f0.word_index.append(4)
     p5_f0.word_what.append(4)
@@ -98654,7 +98655,7 @@ def _estimator_384() -> SchemaEstimator:
     p5_f1.check.has_low = True
     p5_f1.check.low = 2.0
     p5_f1.check.low_inclusive = True
-    p5_f1.check.low_text = String(_T1906)
+    p5_f1.check.low_text = String(_T1907)
     p5_f1.word_index.append(4)
     p5_f1.word_what.append(4)
     p5_f1.word_const.append(0.0)
@@ -98670,7 +98671,7 @@ def _estimator_384() -> SchemaEstimator:
     p5_f2.check.has_low = True
     p5_f2.check.low = 0.0
     p5_f2.check.low_inclusive = False
-    p5_f2.check.low_text = String(_T1907)
+    p5_f2.check.low_text = String(_T1908)
     p5_f2.check.nan_refused = True
     p5_f2.word_index.append(4)
     p5_f2.word_what.append(4)
@@ -98702,7 +98703,7 @@ def _estimator_384() -> SchemaEstimator:
     p7.text_read = 2
     p7.none_from = 6
     p7.refuse_conds.append(3)
-    p7.refuse_cond_texts.append(String(_T1908))
+    p7.refuse_cond_texts.append(String(_T1909))
     p7.refuse_first.append(False)
     e.params.append(p7^)
     # xi
@@ -98716,11 +98717,11 @@ def _estimator_384() -> SchemaEstimator:
     p8.has_low = True
     p8.low = 0.0
     p8.low_inclusive = True
-    p8.low_text = String(_T1909)
+    p8.low_text = String(_T1910)
     p8.has_high = True
     p8.high = 1.0
     p8.high_inclusive = True
-    p8.high_text = String(_T1909)
+    p8.high_text = String(_T1910)
     p8.text_read = 2
     e.params.append(p8^)
     # predecessor_correction
@@ -98813,7 +98814,7 @@ def _estimator_385() -> SchemaEstimator:
     # affinity
     var p0 = SchemaParam("affinity", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("euclidean"))
-    schema_kind_texts(p0, e.name, _T1910, _T1910, _T1910, "", _T1910, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p0, e.name, _T1911, _T1911, _T1911, "", _T1911, _T21, _T22, _T23, "", "")
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 7
     p0.untyped_parts = 64
@@ -98821,7 +98822,7 @@ def _estimator_385() -> SchemaEstimator:
     p0.codes.append(0.0)
     p0.spellings.append("precomputed")
     p0.codes.append(1.0)
-    p0.enum_text = String(_T1911)
+    p0.enum_text = String(_T1912)
     e.params.append(p0^)
     # damping
     var p1 = SchemaParam("damping", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -98834,11 +98835,11 @@ def _estimator_385() -> SchemaEstimator:
     p1.has_low = True
     p1.low = 0.5
     p1.low_inclusive = True
-    p1.low_text = String(_T1912)
+    p1.low_text = String(_T1913)
     p1.has_high = True
     p1.high = 1.0
     p1.high_inclusive = False
-    p1.high_text = String(_T1912)
+    p1.high_text = String(_T1913)
     p1.text_read = 2
     e.params.append(p1^)
     # max_iter
@@ -98852,7 +98853,7 @@ def _estimator_385() -> SchemaEstimator:
     p2.has_low = True
     p2.low = 1.0
     p2.low_inclusive = True
-    p2.low_text = String(_T1913)
+    p2.low_text = String(_T1914)
     p2.text_read = 1
     e.params.append(p2^)
     # convergence_iter
@@ -98866,13 +98867,13 @@ def _estimator_385() -> SchemaEstimator:
     p3.has_low = True
     p3.low = 1.0
     p3.low_inclusive = True
-    p3.low_text = String(_T1913)
+    p3.low_text = String(_T1914)
     p3.text_read = 1
     e.params.append(p3^)
     # preference
     var p4 = SchemaParam("preference", SCHEMA_HOOK, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p4, e.name, "", "", "", "", "", _T1914, "", _T1915, "", "")
+    schema_kind_texts(p4, e.name, "", "", "", "", "", _T1915, "", _T1916, "", "")
     p4.untyped_rule = 0
     p4.untyped_parts = 1
     p4.hook = 71
@@ -98994,7 +98995,7 @@ def _estimator_386() -> SchemaEstimator:
     # weight_concentration_prior_type
     var p2 = SchemaParam("weight_concentration_prior_type", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("dirichlet_process"))
-    schema_kind_texts(p2, e.name, _T1916, _T1916, _T1916, "", _T1916, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p2, e.name, _T1917, _T1917, _T1917, "", _T1917, _T21, _T22, _T23, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 4
     p2.untyped_parts = 64
@@ -99002,7 +99003,7 @@ def _estimator_386() -> SchemaEstimator:
     p2.codes.append(1.0)
     p2.spellings.append("dirichlet_distribution")
     p2.codes.append(0.0)
-    p2.enum_text = String(_T1917)
+    p2.enum_text = String(_T1918)
     e.params.append(p2^)
     # n_components
     var p3 = SchemaParam("n_components", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
@@ -99030,7 +99031,7 @@ def _estimator_386() -> SchemaEstimator:
     p4.has_low = True
     p4.low = 1.0
     p4.low_inclusive = True
-    p4.low_text = String(_T1918)
+    p4.low_text = String(_T1919)
     p4.text_read = 1
     e.params.append(p4^)
     # max_iter
@@ -99044,7 +99045,7 @@ def _estimator_386() -> SchemaEstimator:
     p5.has_low = True
     p5.low = 1.0
     p5.low_inclusive = True
-    p5.low_text = String(_T1918)
+    p5.low_text = String(_T1919)
     p5.text_read = 1
     e.params.append(p5^)
     # mean_prior
@@ -99058,7 +99059,7 @@ def _estimator_386() -> SchemaEstimator:
     # covariance_prior
     var p7 = SchemaParam("covariance_prior", SCHEMA_HOOK, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p7, e.name, "", "", "", "", "", _T1914, "", _T1915, "", "")
+    schema_kind_texts(p7, e.name, "", "", "", "", "", _T1915, "", _T1916, "", "")
     p7.untyped_rule = 0
     p7.untyped_parts = 1
     p7.hook = 72
@@ -99258,7 +99259,7 @@ def _estimator_387() -> SchemaEstimator:
     # reference_values
     var p0 = SchemaParam("reference_values", SCHEMA_HOOK, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p0, e.name, "", "", "", "", "", "", "", _T1919, "", "")
+    schema_kind_texts(p0, e.name, "", "", "", "", "", "", "", _T1920, "", "")
     p0.untyped_parts = 67
     p0.hook = 75
     e.params.append(p0^)
@@ -99464,12 +99465,12 @@ def _estimator_387() -> SchemaEstimator:
     e.params.append(p14^)
     var m0 = SchemaMethod("fit", 3, 0, 8195, 0, -1, 0)
     m0.sparse_rule = 0
-    m0.missing_y = String(_T1920)
+    m0.missing_y = String(_T1921)
     e.methods.append(m0^)
     var m1 = SchemaMethod("fit_transform", 3, 9, 8195, 1, 0, 0)
     m1.shape_form = 2
     m1.sparse_rule = 0
-    m1.missing_y = String(_T1921)
+    m1.missing_y = String(_T1922)
     e.methods.append(m1^)
     var a0 = SchemaAttribute("embedding_", 0, 114, 0, 2, 0)
     e.attributes.append(a0^)
@@ -99510,83 +99511,83 @@ def _estimator_388() -> SchemaEstimator:
     # xdim
     var p0 = SchemaParam("xdim", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p0.default_value = SchemaValue(SCHEMA_VALUE_INT, 10.0, String(""))
-    schema_kind_texts(p0, e.name, "", _T1922, _T1922, _T1922, _T138, _T1922, _T1, _T2, "", "")
+    schema_kind_texts(p0, e.name, "", _T1923, _T1923, _T1923, _T138, _T1923, _T1, _T2, "", "")
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 1
     p0.has_low = True
     p0.low = 1.0
     p0.low_inclusive = True
-    p0.low_text = String(_T1923)
+    p0.low_text = String(_T1924)
     e.params.append(p0^)
     # ydim
     var p1 = SchemaParam("ydim", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p1.default_value = SchemaValue(SCHEMA_VALUE_INT, 10.0, String(""))
-    schema_kind_texts(p1, e.name, "", _T1922, _T1922, _T1922, _T138, _T1922, _T1, _T2, "", "")
+    schema_kind_texts(p1, e.name, "", _T1923, _T1923, _T1923, _T138, _T1923, _T1, _T2, "", "")
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 2
     p1.has_low = True
     p1.low = 1.0
     p1.low_inclusive = True
-    p1.low_text = String(_T1924)
+    p1.low_text = String(_T1925)
     e.params.append(p1^)
     # rlen
     var p2 = SchemaParam("rlen", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p2.default_value = SchemaValue(SCHEMA_VALUE_INT, 10.0, String(""))
-    schema_kind_texts(p2, e.name, "", _T1922, _T1922, _T1922, _T138, _T1922, _T1, _T2, "", "")
+    schema_kind_texts(p2, e.name, "", _T1923, _T1923, _T1923, _T138, _T1923, _T1, _T2, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 3
     p2.has_low = True
     p2.low = 1.0
     p2.low_inclusive = True
-    p2.low_text = String(_T1925)
+    p2.low_text = String(_T1926)
     e.params.append(p2^)
     # mst
     var p3 = SchemaParam("mst", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p3.default_value = SchemaValue(SCHEMA_VALUE_INT, 1.0, String(""))
-    schema_kind_texts(p3, e.name, "", _T1922, _T1922, _T1922, _T138, _T1922, _T1, _T2, "", "")
+    schema_kind_texts(p3, e.name, "", _T1923, _T1923, _T1923, _T138, _T1923, _T1, _T2, "", "")
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 4
     p3.has_low = True
     p3.low = 1.0
     p3.low_inclusive = True
-    p3.low_text = String(_T1926)
+    p3.low_text = String(_T1927)
     e.params.append(p3^)
     # alpha
     var p4 = SchemaParam("alpha", SCHEMA_NUMBERS, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     var p4_default: List[Float64] = [0.05, 0.01]
     p4.default_value = SchemaValue(p4_default^)
-    schema_kind_texts(p4, e.name, _T1927, _T1927, _T1927, _T1927, _T1927, "", _T1927, _T1447, "", "")
+    schema_kind_texts(p4, e.name, _T1928, _T1928, _T1928, _T1928, _T1928, "", _T1928, _T1447, "", "")
     p4.pack = SCHEMA_PACK_WORDS
     p4.index = 5
     p4.untyped_parts = 6
     p4.numbers_tuple = True
     p4.length = 2
-    p4.length_text = String(_T1928)
+    p4.length_text = String(_T1929)
     p4.has_element_min = True
     p4.element_min = 0.0
     p4.element_min_inclusive = True
-    p4.element_min_text = String(_T1929)
+    p4.element_min_text = String(_T1930)
     e.params.append(p4^)
     # radius
     var p5 = SchemaParam("radius", SCHEMA_NUMBERS, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p5, e.name, _T1927, _T1927, _T1927, _T1927, "", "", _T1927, _T665, "", "")
+    schema_kind_texts(p5, e.name, _T1928, _T1928, _T1928, _T1928, "", "", _T1928, _T665, "", "")
     p5.pack = SCHEMA_PACK_WORDS
     p5.index = 7
     p5.untyped_parts = 6
     p5.numbers_tuple = True
     p5.length = 2
-    p5.length_text = String(_T1930)
+    p5.length_text = String(_T1931)
     p5.none_number = -1.0
     p5.has_element_min = True
     p5.element_min = 0.0
     p5.element_min_inclusive = True
-    p5.element_min_text = String(_T1931)
+    p5.element_min_text = String(_T1932)
     e.params.append(p5^)
     # distf
     var p6 = SchemaParam("distf", SCHEMA_UNION, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p6.default_value = SchemaValue(SCHEMA_VALUE_INT, 2.0, String(""))
-    schema_kind_texts(p6, e.name, "", _T1932, _T1932, "", _T1932, _T312, _T313, _T314, "", "")
+    schema_kind_texts(p6, e.name, "", _T1933, _T1933, "", _T1933, _T312, _T313, _T314, "", "")
     p6.untyped_parts = 64
     var p6_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p6_f0.spellings.append("manhattan")
@@ -99597,7 +99598,7 @@ def _estimator_388() -> SchemaEstimator:
     p6_f0.codes.append(3.0)
     p6_f0.spellings.append("cosine")
     p6_f0.codes.append(4.0)
-    p6_f0.enum_text = String(_T1933)
+    p6_f0.enum_text = String(_T1934)
     p6_f0.word_index.append(9)
     p6_f0.word_what.append(1)
     p6_f0.word_const.append(0.0)
@@ -99607,11 +99608,11 @@ def _estimator_388() -> SchemaEstimator:
     p6_f1.check.has_low = True
     p6_f1.check.low = 1.0
     p6_f1.check.low_inclusive = True
-    p6_f1.check.low_text = String(_T1933)
+    p6_f1.check.low_text = String(_T1934)
     p6_f1.check.has_high = True
     p6_f1.check.high = 4.0
     p6_f1.check.high_inclusive = True
-    p6_f1.check.high_text = String(_T1933)
+    p6_f1.check.high_text = String(_T1934)
     p6_f1.word_index.append(9)
     p6_f1.word_what.append(0)
     p6_f1.word_const.append(0.0)
@@ -99620,7 +99621,7 @@ def _estimator_388() -> SchemaEstimator:
     # neighborhood
     var p7 = SchemaParam("neighborhood", SCHEMA_ENUM, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p7.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("bubble"))
-    schema_kind_texts(p7, e.name, _T1934, _T1934, _T1934, "", _T1934, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p7, e.name, _T1935, _T1935, _T1935, "", _T1935, _T21, _T22, _T23, "", "")
     p7.pack = SCHEMA_PACK_WORD
     p7.index = 10
     p7.untyped_parts = 64
@@ -99628,12 +99629,12 @@ def _estimator_388() -> SchemaEstimator:
     p7.codes.append(0.0)
     p7.spellings.append("gaussian")
     p7.codes.append(1.0)
-    p7.enum_text = String(_T1935)
+    p7.enum_text = String(_T1936)
     e.params.append(p7^)
     # training
     var p8 = SchemaParam("training", SCHEMA_ENUM, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p8.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("batch"))
-    schema_kind_texts(p8, e.name, _T1936, _T1936, _T1936, "", _T1936, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p8, e.name, _T1937, _T1937, _T1937, "", _T1937, _T21, _T22, _T23, "", "")
     p8.pack = SCHEMA_PACK_WORD
     p8.index = 11
     p8.untyped_parts = 64
@@ -99641,12 +99642,12 @@ def _estimator_388() -> SchemaEstimator:
     p8.codes.append(0.0)
     p8.spellings.append("online")
     p8.codes.append(1.0)
-    p8.enum_text = String(_T1937)
+    p8.enum_text = String(_T1938)
     e.params.append(p8^)
     # initf
     var p9 = SchemaParam("initf", SCHEMA_UNION, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p9.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p9, e.name, _T1938, _T1938, _T1938, "", "", _T5, _T6, _T7, "", "")
+    schema_kind_texts(p9, e.name, _T1939, _T1939, _T1939, "", "", _T5, _T6, _T7, "", "")
     p9.untyped_parts = 64
     var p9_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p9_f0.word_index.append(13)
@@ -99656,7 +99657,7 @@ def _estimator_388() -> SchemaEstimator:
     var p9_f1 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p9_f1.spellings.append("pca")
     p9_f1.codes.append(1.0)
-    p9_f1.enum_text = String(_T1939)
+    p9_f1.enum_text = String(_T1940)
     p9_f1.word_index.append(13)
     p9_f1.word_what.append(1)
     p9_f1.word_const.append(0.0)
@@ -99665,7 +99666,7 @@ def _estimator_388() -> SchemaEstimator:
     # init
     var p10 = SchemaParam("init", SCHEMA_UNION, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p10.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
-    schema_kind_texts(p10, e.name, _T1940, _T1940, "", "", _T1940, _T372, _T373, _T374, "", "")
+    schema_kind_texts(p10, e.name, _T1941, _T1941, "", "", _T1941, _T372, _T373, _T374, "", "")
     p10.untyped_parts = 64
     var p10_f0 = SchemaForm(SCHEMA_ACCEPT_BOOL)
     p10_f0.word_index.append(12)
@@ -99677,7 +99678,7 @@ def _estimator_388() -> SchemaEstimator:
     p10_f1.codes.append(2.0)
     p10_f1.spellings.append("sample")
     p10_f1.codes.append(3.0)
-    p10_f1.enum_text = String(_T1941)
+    p10_f1.enum_text = String(_T1942)
     p10_f1.word_index.append(12)
     p10_f1.word_what.append(1)
     p10_f1.word_const.append(0.0)
@@ -99803,83 +99804,83 @@ def _estimator_389() -> SchemaEstimator:
     # xdim
     var p0 = SchemaParam("xdim", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p0.default_value = SchemaValue(SCHEMA_VALUE_INT, 10.0, String(""))
-    schema_kind_texts(p0, e.name, "", _T1922, _T1922, _T1922, _T138, _T1922, _T1, _T2, "", "")
+    schema_kind_texts(p0, e.name, "", _T1923, _T1923, _T1923, _T138, _T1923, _T1, _T2, "", "")
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 1
     p0.has_low = True
     p0.low = 1.0
     p0.low_inclusive = True
-    p0.low_text = String(_T1923)
+    p0.low_text = String(_T1924)
     e.params.append(p0^)
     # ydim
     var p1 = SchemaParam("ydim", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p1.default_value = SchemaValue(SCHEMA_VALUE_INT, 10.0, String(""))
-    schema_kind_texts(p1, e.name, "", _T1922, _T1922, _T1922, _T138, _T1922, _T1, _T2, "", "")
+    schema_kind_texts(p1, e.name, "", _T1923, _T1923, _T1923, _T138, _T1923, _T1, _T2, "", "")
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 2
     p1.has_low = True
     p1.low = 1.0
     p1.low_inclusive = True
-    p1.low_text = String(_T1924)
+    p1.low_text = String(_T1925)
     e.params.append(p1^)
     # rlen
     var p2 = SchemaParam("rlen", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p2.default_value = SchemaValue(SCHEMA_VALUE_INT, 10.0, String(""))
-    schema_kind_texts(p2, e.name, "", _T1922, _T1922, _T1922, _T138, _T1922, _T1, _T2, "", "")
+    schema_kind_texts(p2, e.name, "", _T1923, _T1923, _T1923, _T138, _T1923, _T1, _T2, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 3
     p2.has_low = True
     p2.low = 1.0
     p2.low_inclusive = True
-    p2.low_text = String(_T1925)
+    p2.low_text = String(_T1926)
     e.params.append(p2^)
     # mst
     var p3 = SchemaParam("mst", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p3.default_value = SchemaValue(SCHEMA_VALUE_INT, 1.0, String(""))
-    schema_kind_texts(p3, e.name, "", _T1922, _T1922, _T1922, _T138, _T1922, _T1, _T2, "", "")
+    schema_kind_texts(p3, e.name, "", _T1923, _T1923, _T1923, _T138, _T1923, _T1, _T2, "", "")
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 4
     p3.has_low = True
     p3.low = 1.0
     p3.low_inclusive = True
-    p3.low_text = String(_T1926)
+    p3.low_text = String(_T1927)
     e.params.append(p3^)
     # alpha
     var p4 = SchemaParam("alpha", SCHEMA_NUMBERS, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     var p4_default: List[Float64] = [0.05, 0.01]
     p4.default_value = SchemaValue(p4_default^)
-    schema_kind_texts(p4, e.name, _T1927, _T1927, _T1927, _T1927, _T1927, "", _T1927, _T1447, "", "")
+    schema_kind_texts(p4, e.name, _T1928, _T1928, _T1928, _T1928, _T1928, "", _T1928, _T1447, "", "")
     p4.pack = SCHEMA_PACK_WORDS
     p4.index = 5
     p4.untyped_parts = 6
     p4.numbers_tuple = True
     p4.length = 2
-    p4.length_text = String(_T1928)
+    p4.length_text = String(_T1929)
     p4.has_element_min = True
     p4.element_min = 0.0
     p4.element_min_inclusive = True
-    p4.element_min_text = String(_T1929)
+    p4.element_min_text = String(_T1930)
     e.params.append(p4^)
     # radius
     var p5 = SchemaParam("radius", SCHEMA_NUMBERS, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p5, e.name, _T1927, _T1927, _T1927, _T1927, "", "", _T1927, _T665, "", "")
+    schema_kind_texts(p5, e.name, _T1928, _T1928, _T1928, _T1928, "", "", _T1928, _T665, "", "")
     p5.pack = SCHEMA_PACK_WORDS
     p5.index = 7
     p5.untyped_parts = 6
     p5.numbers_tuple = True
     p5.length = 2
-    p5.length_text = String(_T1930)
+    p5.length_text = String(_T1931)
     p5.none_number = -1.0
     p5.has_element_min = True
     p5.element_min = 0.0
     p5.element_min_inclusive = True
-    p5.element_min_text = String(_T1931)
+    p5.element_min_text = String(_T1932)
     e.params.append(p5^)
     # distf
     var p6 = SchemaParam("distf", SCHEMA_UNION, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p6.default_value = SchemaValue(SCHEMA_VALUE_INT, 2.0, String(""))
-    schema_kind_texts(p6, e.name, "", _T1932, _T1932, "", _T1932, _T312, _T313, _T314, "", "")
+    schema_kind_texts(p6, e.name, "", _T1933, _T1933, "", _T1933, _T312, _T313, _T314, "", "")
     p6.untyped_parts = 64
     var p6_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p6_f0.spellings.append("manhattan")
@@ -99890,7 +99891,7 @@ def _estimator_389() -> SchemaEstimator:
     p6_f0.codes.append(3.0)
     p6_f0.spellings.append("cosine")
     p6_f0.codes.append(4.0)
-    p6_f0.enum_text = String(_T1933)
+    p6_f0.enum_text = String(_T1934)
     p6_f0.word_index.append(9)
     p6_f0.word_what.append(1)
     p6_f0.word_const.append(0.0)
@@ -99900,11 +99901,11 @@ def _estimator_389() -> SchemaEstimator:
     p6_f1.check.has_low = True
     p6_f1.check.low = 1.0
     p6_f1.check.low_inclusive = True
-    p6_f1.check.low_text = String(_T1933)
+    p6_f1.check.low_text = String(_T1934)
     p6_f1.check.has_high = True
     p6_f1.check.high = 4.0
     p6_f1.check.high_inclusive = True
-    p6_f1.check.high_text = String(_T1933)
+    p6_f1.check.high_text = String(_T1934)
     p6_f1.word_index.append(9)
     p6_f1.word_what.append(0)
     p6_f1.word_const.append(0.0)
@@ -99913,7 +99914,7 @@ def _estimator_389() -> SchemaEstimator:
     # neighborhood
     var p7 = SchemaParam("neighborhood", SCHEMA_ENUM, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p7.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("bubble"))
-    schema_kind_texts(p7, e.name, _T1934, _T1934, _T1934, "", _T1934, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p7, e.name, _T1935, _T1935, _T1935, "", _T1935, _T21, _T22, _T23, "", "")
     p7.pack = SCHEMA_PACK_WORD
     p7.index = 10
     p7.untyped_parts = 64
@@ -99921,12 +99922,12 @@ def _estimator_389() -> SchemaEstimator:
     p7.codes.append(0.0)
     p7.spellings.append("gaussian")
     p7.codes.append(1.0)
-    p7.enum_text = String(_T1935)
+    p7.enum_text = String(_T1936)
     e.params.append(p7^)
     # training
     var p8 = SchemaParam("training", SCHEMA_ENUM, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p8.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("batch"))
-    schema_kind_texts(p8, e.name, _T1936, _T1936, _T1936, "", _T1936, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p8, e.name, _T1937, _T1937, _T1937, "", _T1937, _T21, _T22, _T23, "", "")
     p8.pack = SCHEMA_PACK_WORD
     p8.index = 11
     p8.untyped_parts = 64
@@ -99934,12 +99935,12 @@ def _estimator_389() -> SchemaEstimator:
     p8.codes.append(0.0)
     p8.spellings.append("online")
     p8.codes.append(1.0)
-    p8.enum_text = String(_T1937)
+    p8.enum_text = String(_T1938)
     e.params.append(p8^)
     # initf
     var p9 = SchemaParam("initf", SCHEMA_UNION, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p9.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p9, e.name, _T1942, _T1942, _T1942, "", "", _T5, _T6, _T7, "", "")
+    schema_kind_texts(p9, e.name, _T1943, _T1943, _T1943, "", "", _T5, _T6, _T7, "", "")
     p9.untyped_parts = 64
     var p9_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p9_f0.word_index.append(13)
@@ -99949,7 +99950,7 @@ def _estimator_389() -> SchemaEstimator:
     var p9_f1 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p9_f1.spellings.append("pca")
     p9_f1.codes.append(1.0)
-    p9_f1.enum_text = String(_T1939)
+    p9_f1.enum_text = String(_T1940)
     p9_f1.word_index.append(13)
     p9_f1.word_what.append(1)
     p9_f1.word_const.append(0.0)
@@ -99958,7 +99959,7 @@ def _estimator_389() -> SchemaEstimator:
     # init
     var p10 = SchemaParam("init", SCHEMA_UNION, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p10.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
-    schema_kind_texts(p10, e.name, _T1940, _T1940, "", "", _T1940, _T372, _T373, _T374, "", "")
+    schema_kind_texts(p10, e.name, _T1941, _T1941, "", "", _T1941, _T372, _T373, _T374, "", "")
     p10.untyped_parts = 64
     var p10_f0 = SchemaForm(SCHEMA_ACCEPT_BOOL)
     p10_f0.word_index.append(12)
@@ -99970,7 +99971,7 @@ def _estimator_389() -> SchemaEstimator:
     p10_f1.codes.append(2.0)
     p10_f1.spellings.append("sample")
     p10_f1.codes.append(3.0)
-    p10_f1.enum_text = String(_T1941)
+    p10_f1.enum_text = String(_T1942)
     p10_f1.word_index.append(12)
     p10_f1.word_what.append(1)
     p10_f1.word_const.append(0.0)
@@ -100029,7 +100030,7 @@ def _estimator_389() -> SchemaEstimator:
     p15.has_low = True
     p15.low = 1.0
     p15.low_inclusive = True
-    p15.low_text = String(_T1943)
+    p15.low_text = String(_T1944)
     e.params.append(p15^)
     # K
     var p16 = SchemaParam("K", SCHEMA_UNION, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
@@ -100045,7 +100046,7 @@ def _estimator_389() -> SchemaEstimator:
     p16_f1.check.has_low = True
     p16_f1.check.low = 1.0
     p16_f1.check.low_inclusive = True
-    p16_f1.check.low_text = String(_T1944)
+    p16_f1.check.low_text = String(_T1945)
     p16_f1.word_index.append(20)
     p16_f1.word_what.append(0)
     p16_f1.word_const.append(0.0)
@@ -100060,7 +100061,7 @@ def _estimator_389() -> SchemaEstimator:
     p17.has_low = True
     p17.low = 1.0
     p17.low_inclusive = True
-    p17.low_text = String(_T1945)
+    p17.low_text = String(_T1946)
     e.params.append(p17^)
     # resample_proportion
     var p18 = SchemaParam("resample_proportion", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
@@ -100073,17 +100074,17 @@ def _estimator_389() -> SchemaEstimator:
     p18.has_low = True
     p18.low = 0.0
     p18.low_inclusive = False
-    p18.low_text = String(_T1946)
+    p18.low_text = String(_T1947)
     p18.has_high = True
     p18.high = 1.0
     p18.high_inclusive = True
-    p18.high_text = String(_T1946)
+    p18.high_text = String(_T1947)
     p18.text_read = 2
     e.params.append(p18^)
     # linkage
     var p19 = SchemaParam("linkage", SCHEMA_ENUM, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p19.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("average"))
-    schema_kind_texts(p19, e.name, _T1947, _T1947, _T1947, "", _T1947, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p19, e.name, _T1948, _T1948, _T1948, "", _T1948, _T21, _T22, _T23, "", "")
     p19.pack = SCHEMA_PACK_WORD
     p19.index = 23
     p19.untyped_parts = 64
@@ -100095,7 +100096,7 @@ def _estimator_389() -> SchemaEstimator:
     p19.codes.append(3.0)
     p19.spellings.append("ward")
     p19.codes.append(0.0)
-    p19.enum_text = String(_T1948)
+    p19.enum_text = String(_T1949)
     e.params.append(p19^)
     # numeric_mode
     var p20 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -100320,17 +100321,17 @@ def _estimator_391() -> SchemaEstimator:
     # beta_loss
     var p0 = SchemaParam("beta_loss", SCHEMA_UNION, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("frobenius"))
-    schema_kind_texts(p0, e.name, "", "", "", "", _T1949, _T381, _T382, _T383, "", "")
+    schema_kind_texts(p0, e.name, "", "", "", "", _T1950, _T381, _T382, _T383, "", "")
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 4
     p0.untyped_rule = 0
     p0.untyped_parts = 64
-    p0.enum_text = String(_T1950)
+    p0.enum_text = String(_T1951)
     p0.refuse_conds.append(2)
-    p0.refuse_cond_texts.append(String(_T1950))
+    p0.refuse_cond_texts.append(String(_T1951))
     p0.refuse_first.append(False)
     p0.refuse_conds.append(5)
-    p0.refuse_cond_texts.append(String(_T1950))
+    p0.refuse_cond_texts.append(String(_T1951))
     p0.refuse_first.append(False)
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p0_f0.spellings.append("frobenius")
@@ -100339,25 +100340,25 @@ def _estimator_391() -> SchemaEstimator:
     p0_f0.codes.append(1.0)
     p0_f0.spellings.append("itakura-saito")
     p0_f0.codes.append(0.0)
-    p0_f0.enum_text = String(_T1950)
+    p0_f0.enum_text = String(_T1951)
     p0.forms.append(p0_f0^)
     var p0_f1 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
     p0_f1.has_check = True
     p0_f1.check.has_low = True
     p0_f1.check.low = 0.0
     p0_f1.check.low_inclusive = True
-    p0_f1.check.low_text = String(_T1950)
+    p0_f1.check.low_text = String(_T1951)
     p0_f1.check.has_high = True
     p0_f1.check.high = 2.0
     p0_f1.check.high_inclusive = True
-    p0_f1.check.high_text = String(_T1950)
+    p0_f1.check.high_text = String(_T1951)
     p0_f1.check.nan_refused = True
     p0.forms.append(p0_f1^)
     e.params.append(p0^)
     # solver
     var p1 = SchemaParam("solver", SCHEMA_ENUM, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p1.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("cd"))
-    schema_kind_texts(p1, e.name, _T1951, _T1951, _T1951, "", _T1951, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p1, e.name, _T1952, _T1952, _T1952, "", _T1952, _T21, _T22, _T23, "", "")
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 3
     p1.untyped_parts = 64
@@ -100365,15 +100366,15 @@ def _estimator_391() -> SchemaEstimator:
     p1.codes.append(0.0)
     p1.spellings.append("mu")
     p1.codes.append(1.0)
-    p1.enum_text = String(_T1952)
+    p1.enum_text = String(_T1953)
     p1.refuse_conds.append(8)
-    p1.refuse_cond_texts.append(String(_T1953))
+    p1.refuse_cond_texts.append(String(_T1954))
     p1.refuse_first.append(True)
     e.params.append(p1^)
     # n_components
     var p2 = SchemaParam("n_components", SCHEMA_UNION, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p2.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("auto"))
-    schema_kind_texts(p2, e.name, "", "", "", _T137, "", _T137, _T1605, _T186, "", "")
+    schema_kind_texts(p2, e.name, "", "", "", _T137, "", _T137, _T1606, _T186, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 1
     p2.untyped_rule = 1
@@ -100396,7 +100397,7 @@ def _estimator_391() -> SchemaEstimator:
     # init
     var p3 = SchemaParam("init", SCHEMA_ENUM, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p3, e.name, _T1954, _T1954, _T1954, "", "", _T5, _T6, _T7, "", "")
+    schema_kind_texts(p3, e.name, _T1955, _T1955, _T1955, "", "", _T5, _T6, _T7, "", "")
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 2
     p3.untyped_parts = 64
@@ -100410,7 +100411,7 @@ def _estimator_391() -> SchemaEstimator:
     p3.codes.append(3.0)
     p3.spellings.append("custom")
     p3.codes.append(4.0)
-    p3.enum_text = String(_T1955)
+    p3.enum_text = String(_T1956)
     p3.falsy_as = 1
     e.params.append(p3^)
     # random_state
@@ -100630,24 +100631,24 @@ def _estimator_392() -> SchemaEstimator:
     p1_f1.check.has_low = True
     p1_f1.check.low = 1.0
     p1_f1.check.low_inclusive = True
-    p1_f1.check.low_text = String(_T1956)
+    p1_f1.check.low_text = String(_T1957)
     p1.forms.append(p1_f1^)
     e.params.append(p1^)
     # eps
     var p2 = SchemaParam("eps", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p2.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.1, String(""))
-    schema_kind_texts(p2, e.name, _T1957, "", _T1957, _T1958, _T1958, _T122, _T76, _T77, "", "")
+    schema_kind_texts(p2, e.name, _T1958, "", _T1958, _T1959, _T1959, _T122, _T76, _T77, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 2
     p2.nan_refused = True
     p2.has_low = True
     p2.low = 0.0
     p2.low_inclusive = False
-    p2.low_text = String(_T1959)
+    p2.low_text = String(_T1960)
     p2.has_high = True
     p2.high = 1.0
     p2.high_inclusive = False
-    p2.high_text = String(_T1959)
+    p2.high_text = String(_T1960)
     p2.read_when = 0
     e.params.append(p2^)
     # compute_inverse_components
@@ -100753,24 +100754,24 @@ def _estimator_393() -> SchemaEstimator:
     p1_f1.check.has_low = True
     p1_f1.check.low = 1.0
     p1_f1.check.low_inclusive = True
-    p1_f1.check.low_text = String(_T1956)
+    p1_f1.check.low_text = String(_T1957)
     p1.forms.append(p1_f1^)
     e.params.append(p1^)
     # eps
     var p2 = SchemaParam("eps", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p2.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.1, String(""))
-    schema_kind_texts(p2, e.name, _T1957, "", _T1957, _T1958, _T1958, _T122, _T76, _T77, "", "")
+    schema_kind_texts(p2, e.name, _T1958, "", _T1958, _T1959, _T1959, _T122, _T76, _T77, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 2
     p2.nan_refused = True
     p2.has_low = True
     p2.low = 0.0
     p2.low_inclusive = False
-    p2.low_text = String(_T1959)
+    p2.low_text = String(_T1960)
     p2.has_high = True
     p2.high = 1.0
     p2.high_inclusive = False
-    p2.high_text = String(_T1959)
+    p2.high_text = String(_T1960)
     p2.read_when = 0
     e.params.append(p2^)
     # density
@@ -100889,7 +100890,7 @@ def _estimator_394() -> SchemaEstimator:
     # algorithm
     var p1 = SchemaParam("algorithm", SCHEMA_ENUM, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p1.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("parallel"))
-    schema_kind_texts(p1, e.name, _T1960, _T1960, _T1960, "", _T1960, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p1, e.name, _T1961, _T1961, _T1961, "", _T1961, _T21, _T22, _T23, "", "")
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 3
     p1.untyped_parts = 64
@@ -100897,41 +100898,41 @@ def _estimator_394() -> SchemaEstimator:
     p1.codes.append(0.0)
     p1.spellings.append("deflation")
     p1.codes.append(1.0)
-    p1.enum_text = String(_T1961)
+    p1.enum_text = String(_T1962)
     e.params.append(p1^)
     # whiten
     var p2 = SchemaParam("whiten", SCHEMA_UNION, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p2.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("unit-variance"))
-    schema_kind_texts(p2, e.name, "", "", "", "", _T1962, _T816, _T817, _T818, "", "")
+    schema_kind_texts(p2, e.name, "", "", "", "", _T1963, _T816, _T817, _T818, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 2
     p2.untyped_rule = 0
     p2.untyped_parts = 64
-    p2.enum_text = String(_T1963)
+    p2.enum_text = String(_T1964)
     var p2_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p2_f0.spellings.append("unit-variance")
     p2_f0.codes.append(1.0)
     p2_f0.spellings.append("arbitrary-variance")
     p2_f0.codes.append(2.0)
-    p2_f0.enum_text = String(_T1963)
+    p2_f0.enum_text = String(_T1964)
     p2.forms.append(p2_f0^)
     var p2_f1 = SchemaForm(SCHEMA_ACCEPT_BOOL)
     p2_f1.has_check = True
     p2_f1.check.has_high = True
     p2_f1.check.high = 0.0
     p2_f1.check.high_inclusive = True
-    p2_f1.check.high_text = String(_T1963)
+    p2_f1.check.high_text = String(_T1964)
     p2.forms.append(p2_f1^)
     var p2_f2 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
     p2_f2.has_check = True
     p2_f2.check.has_low = True
     p2_f2.check.low = 0.0
     p2_f2.check.low_inclusive = True
-    p2_f2.check.low_text = String(_T1963)
+    p2_f2.check.low_text = String(_T1964)
     p2_f2.check.has_high = True
     p2_f2.check.high = 0.0
     p2_f2.check.high_inclusive = True
-    p2_f2.check.high_text = String(_T1963)
+    p2_f2.check.high_text = String(_T1964)
     p2.forms.append(p2_f2^)
     e.params.append(p2^)
     # n_components
@@ -100949,7 +100950,7 @@ def _estimator_394() -> SchemaEstimator:
     # fun
     var p4 = SchemaParam("fun", SCHEMA_ENUM, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p4.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("logcosh"))
-    schema_kind_texts(p4, e.name, _T1964, _T1964, _T1964, "", _T1964, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p4, e.name, _T1965, _T1965, _T1965, "", _T1965, _T21, _T22, _T23, "", "")
     p4.pack = SCHEMA_PACK_WORD
     p4.index = 4
     p4.untyped_parts = 64
@@ -100959,7 +100960,7 @@ def _estimator_394() -> SchemaEstimator:
     p4.codes.append(1.0)
     p4.spellings.append("cube")
     p4.codes.append(2.0)
-    p4.enum_text = String(_T1965)
+    p4.enum_text = String(_T1966)
     e.params.append(p4^)
     # fun_args
     var p5 = SchemaParam("fun_args", SCHEMA_HOOK, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
@@ -100978,7 +100979,7 @@ def _estimator_394() -> SchemaEstimator:
     p6.pack = SCHEMA_PACK_MATRIX_WORDS
     p6.index = 9
     p6.untyped_parts = 1
-    p6.ndim_text = String(_T1966)
+    p6.ndim_text = String(_T1967)
     e.params.append(p6^)
     # random_state
     var p7 = SchemaParam("random_state", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
@@ -101098,18 +101099,18 @@ def _estimator_395() -> SchemaEstimator:
     # svd_method
     var p0 = SchemaParam("svd_method", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("randomized"))
-    schema_kind_texts(p0, e.name, _T1967, _T1967, _T1967, "", _T1967, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p0, e.name, _T1968, _T1968, _T1968, "", _T1968, _T21, _T22, _T23, "", "")
     p0.untyped_parts = 64
     p0.spellings.append("lapack")
     p0.codes.append(0.0)
     p0.spellings.append("randomized")
     p0.codes.append(1.0)
-    p0.enum_text = String(_T1968)
+    p0.enum_text = String(_T1969)
     e.params.append(p0^)
     # rotation
     var p1 = SchemaParam("rotation", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p1, e.name, _T1969, _T1969, _T1969, "", "", _T5, _T6, _T7, "", "")
+    schema_kind_texts(p1, e.name, _T1970, _T1970, _T1970, "", "", _T5, _T6, _T7, "", "")
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 3
     p1.untyped_parts = 64
@@ -101117,7 +101118,7 @@ def _estimator_395() -> SchemaEstimator:
     p1.codes.append(1.0)
     p1.spellings.append("quartimax")
     p1.codes.append(2.0)
-    p1.enum_text = String(_T1970)
+    p1.enum_text = String(_T1971)
     e.params.append(p1^)
     # numeric_mode
     var p2 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -101152,7 +101153,7 @@ def _estimator_395() -> SchemaEstimator:
     # noise_variance_init
     var p5 = SchemaParam("noise_variance_init", SCHEMA_NUMBER_LIST, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p5, e.name, _T34, _T34, _T34, _T117, "", "", _T1971, _T770, "", "")
+    schema_kind_texts(p5, e.name, _T34, _T34, _T34, _T117, "", "", _T1972, _T770, "", "")
     p5.pack = SCHEMA_PACK_COUNT_TAIL
     p5.index = 5
     p5.untyped_parts = 3
@@ -101288,7 +101289,7 @@ def _estimator_396() -> SchemaEstimator:
     # fit_algorithm
     var p0 = SchemaParam("fit_algorithm", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("lars"))
-    schema_kind_texts(p0, e.name, _T1972, _T1972, _T1972, "", _T1972, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p0, e.name, _T1973, _T1973, _T1973, "", _T1973, _T21, _T22, _T23, "", "")
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 12
     p0.untyped_parts = 64
@@ -101296,12 +101297,12 @@ def _estimator_396() -> SchemaEstimator:
     p0.codes.append(0.0)
     p0.spellings.append("cd")
     p0.codes.append(1.0)
-    p0.enum_text = String(_T1973)
+    p0.enum_text = String(_T1974)
     e.params.append(p0^)
     # transform_algorithm
     var p1 = SchemaParam("transform_algorithm", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("omp"))
-    schema_kind_texts(p1, e.name, _T1974, _T1974, _T1974, "", _T1974, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p1, e.name, _T1975, _T1975, _T1975, "", _T1975, _T21, _T22, _T23, "", "")
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 1
     p1.untyped_parts = 64
@@ -101315,14 +101316,14 @@ def _estimator_396() -> SchemaEstimator:
     p1.codes.append(3.0)
     p1.spellings.append("threshold")
     p1.codes.append(4.0)
-    p1.enum_text = String(_T1975)
+    p1.enum_text = String(_T1976)
     e.params.append(p1^)
     # callback
     var p2 = SchemaParam("callback", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, "", "", "", "", "", _T207, _T208, _T209, "", "")
     p2.untyped_rule = 0
-    p2.refuse_text = String(_T1976)
+    p2.refuse_text = String(_T1977)
     e.params.append(p2^)
     # numeric_mode
     var p3 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -101350,7 +101351,7 @@ def _estimator_396() -> SchemaEstimator:
     p5.pack = SCHEMA_PACK_MATRIX_WORDS
     p5.index = 17
     p5.untyped_parts = 1
-    p5.ndim_text = String(_T1977)
+    p5.ndim_text = String(_T1978)
     e.params.append(p5^)
     # dict_init
     var p6 = SchemaParam("dict_init", SCHEMA_ARRAY, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
@@ -101359,7 +101360,7 @@ def _estimator_396() -> SchemaEstimator:
     p6.pack = SCHEMA_PACK_MATRIX_WORDS
     p6.index = 20
     p6.untyped_parts = 1
-    p6.ndim_text = String(_T1978)
+    p6.ndim_text = String(_T1979)
     e.params.append(p6^)
     # alpha
     var p7 = SchemaParam("alpha", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
@@ -101555,7 +101556,7 @@ def _estimator_397() -> SchemaEstimator:
     # fit_algorithm
     var p0 = SchemaParam("fit_algorithm", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("lars"))
-    schema_kind_texts(p0, e.name, _T1972, _T1972, _T1972, "", _T1972, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p0, e.name, _T1973, _T1973, _T1973, "", _T1973, _T21, _T22, _T23, "", "")
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 14
     p0.untyped_parts = 64
@@ -101563,12 +101564,12 @@ def _estimator_397() -> SchemaEstimator:
     p0.codes.append(0.0)
     p0.spellings.append("cd")
     p0.codes.append(1.0)
-    p0.enum_text = String(_T1973)
+    p0.enum_text = String(_T1974)
     e.params.append(p0^)
     # transform_algorithm
     var p1 = SchemaParam("transform_algorithm", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("omp"))
-    schema_kind_texts(p1, e.name, _T1974, _T1974, _T1974, "", _T1974, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p1, e.name, _T1975, _T1975, _T1975, "", _T1975, _T21, _T22, _T23, "", "")
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 1
     p1.untyped_parts = 64
@@ -101582,14 +101583,14 @@ def _estimator_397() -> SchemaEstimator:
     p1.codes.append(3.0)
     p1.spellings.append("threshold")
     p1.codes.append(4.0)
-    p1.enum_text = String(_T1975)
+    p1.enum_text = String(_T1976)
     e.params.append(p1^)
     # callback
     var p2 = SchemaParam("callback", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, "", "", "", "", "", _T207, _T208, _T209, "", "")
     p2.untyped_rule = 0
-    p2.refuse_text = String(_T1976)
+    p2.refuse_text = String(_T1977)
     e.params.append(p2^)
     # numeric_mode
     var p3 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -101636,7 +101637,7 @@ def _estimator_397() -> SchemaEstimator:
     p7.pack = SCHEMA_PACK_MATRIX_WORDS
     p7.index = 20
     p7.untyped_parts = 1
-    p7.ndim_text = String(_T1978)
+    p7.ndim_text = String(_T1979)
     e.params.append(p7^)
     # shuffle
     var p8 = SchemaParam("shuffle", SCHEMA_TRUTHY, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
@@ -101842,7 +101843,7 @@ def _estimator_398() -> SchemaEstimator:
     # transform_algorithm
     var p0 = SchemaParam("transform_algorithm", SCHEMA_ENUM, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("omp"))
-    schema_kind_texts(p0, e.name, _T1974, _T1974, _T1974, "", _T1974, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p0, e.name, _T1975, _T1975, _T1975, "", _T1975, _T21, _T22, _T23, "", "")
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 1
     p0.untyped_parts = 64
@@ -101856,7 +101857,7 @@ def _estimator_398() -> SchemaEstimator:
     p0.codes.append(3.0)
     p0.spellings.append("threshold")
     p0.codes.append(4.0)
-    p0.enum_text = String(_T1975)
+    p0.enum_text = String(_T1976)
     e.params.append(p0^)
     # dictionary
     var p1 = SchemaParam("dictionary", SCHEMA_ARRAY, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
@@ -101994,7 +101995,7 @@ def _estimator_399() -> SchemaEstimator:
     # method
     var p0 = SchemaParam("method", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("lars"))
-    schema_kind_texts(p0, e.name, _T1972, _T1972, _T1972, "", _T1972, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p0, e.name, _T1973, _T1973, _T1973, "", _T1973, _T21, _T22, _T23, "", "")
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 5
     p0.untyped_parts = 64
@@ -102002,7 +102003,7 @@ def _estimator_399() -> SchemaEstimator:
     p0.codes.append(0.0)
     p0.spellings.append("cd")
     p0.codes.append(1.0)
-    p0.enum_text = String(_T1979)
+    p0.enum_text = String(_T1980)
     e.params.append(p0^)
     # numeric_mode
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -102030,7 +102031,7 @@ def _estimator_399() -> SchemaEstimator:
     p3.pack = SCHEMA_PACK_MATRIX_WORDS
     p3.index = 8
     p3.untyped_parts = 1
-    p3.ndim_text = String(_T1980)
+    p3.ndim_text = String(_T1981)
     e.params.append(p3^)
     # U_init
     var p4 = SchemaParam("U_init", SCHEMA_ARRAY, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
@@ -102039,7 +102040,7 @@ def _estimator_399() -> SchemaEstimator:
     p4.pack = SCHEMA_PACK_MATRIX_WORDS
     p4.index = 11
     p4.untyped_parts = 1
-    p4.ndim_text = String(_T1981)
+    p4.ndim_text = String(_T1982)
     e.params.append(p4^)
     # alpha
     var p5 = SchemaParam("alpha", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
@@ -102182,7 +102183,7 @@ def _estimator_400() -> SchemaEstimator:
     # method
     var p2 = SchemaParam("method", SCHEMA_ENUM, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p2.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("lars"))
-    schema_kind_texts(p2, e.name, _T1973, _T1973, _T1973, "", _T1973, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p2, e.name, _T1974, _T1974, _T1974, "", _T1974, _T21, _T22, _T23, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 8
     p2.untyped_parts = 64
@@ -102190,7 +102191,7 @@ def _estimator_400() -> SchemaEstimator:
     p2.codes.append(0.0)
     p2.spellings.append("cd")
     p2.codes.append(1.0)
-    p2.enum_text = String(_T1973)
+    p2.enum_text = String(_T1974)
     e.params.append(p2^)
     # batch_size
     var p3 = SchemaParam("batch_size", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
@@ -102364,7 +102365,7 @@ def _estimator_401() -> SchemaEstimator:
     # support_fraction
     var p2 = SchemaParam("support_fraction", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p2, e.name, "", "", "", _T1982, "", _T1982, _T142, _T143, "", "")
+    schema_kind_texts(p2, e.name, "", "", "", _T1983, "", _T1983, _T142, _T143, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 1
     p2.untyped_rule = 0
@@ -102444,7 +102445,7 @@ def _estimator_402() -> SchemaEstimator:
     # contamination
     var p0 = SchemaParam("contamination", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.1, String(""))
-    schema_kind_texts(p0, e.name, "", "", "", _T1702, _T1703, _T122, _T76, _T77, "", "")
+    schema_kind_texts(p0, e.name, "", "", "", _T1703, _T1704, _T122, _T76, _T77, "", "")
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 4
     p0.untyped_rule = 0
@@ -102452,11 +102453,11 @@ def _estimator_402() -> SchemaEstimator:
     p0.has_low = True
     p0.low = 0.0
     p0.low_inclusive = False
-    p0.low_text = String(_T1983)
+    p0.low_text = String(_T1984)
     p0.has_high = True
     p0.high = 0.5
     p0.high_inclusive = True
-    p0.high_text = String(_T1983)
+    p0.high_text = String(_T1984)
     e.params.append(p0^)
     # numeric_mode
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -102478,7 +102479,7 @@ def _estimator_402() -> SchemaEstimator:
     # support_fraction
     var p3 = SchemaParam("support_fraction", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p3, e.name, "", "", "", _T1982, "", _T1982, _T142, _T143, "", "")
+    schema_kind_texts(p3, e.name, "", "", "", _T1983, "", _T1983, _T142, _T143, "", "")
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 1
     p3.untyped_rule = 0
@@ -102578,7 +102579,7 @@ def _estimator_403() -> SchemaEstimator:
     # learning_method
     var p0 = SchemaParam("learning_method", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("batch"))
-    schema_kind_texts(p0, e.name, _T1984, _T1984, _T1984, "", _T1984, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p0, e.name, _T1985, _T1985, _T1985, "", _T1985, _T21, _T22, _T23, "", "")
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 4
     p0.untyped_parts = 64
@@ -102587,7 +102588,7 @@ def _estimator_403() -> SchemaEstimator:
     p0.codes.append(0.0)
     p0.spellings.append("online")
     p0.codes.append(1.0)
-    p0.enum_text = String(_T1985)
+    p0.enum_text = String(_T1986)
     e.params.append(p0^)
     # n_components
     var p1 = SchemaParam("n_components", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
@@ -102599,7 +102600,7 @@ def _estimator_403() -> SchemaEstimator:
     p1.truncate = True
     p1.text_read = 2
     p1.excluded.append(0.0)
-    p1.excluded_text = String(_T1986)
+    p1.excluded_text = String(_T1987)
     e.params.append(p1^)
     # random_state
     var p2 = SchemaParam("random_state", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
@@ -102880,10 +102881,10 @@ def _estimator_404() -> SchemaEstimator:
     p2.none_number = -1.0
     p2.text_read = 1
     p2.refuse_conds.append(2)
-    p2.refuse_cond_texts.append(String(_T1987))
+    p2.refuse_cond_texts.append(String(_T1988))
     p2.refuse_first.append(False)
     p2.refuse_conds.append(5)
-    p2.refuse_cond_texts.append(String(_T1988))
+    p2.refuse_cond_texts.append(String(_T1989))
     p2.refuse_first.append(False)
     e.params.append(p2^)
     # radius
@@ -102897,14 +102898,14 @@ def _estimator_404() -> SchemaEstimator:
     p3.has_low = True
     p3.low = 0.0
     p3.low_inclusive = True
-    p3.low_text = String(_T1989)
+    p3.low_text = String(_T1990)
     p3.text_read = 2
     p3.hook = 84
     e.params.append(p3^)
     # path_method
     var p4 = SchemaParam("path_method", SCHEMA_ENUM, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p4.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("auto"))
-    schema_kind_texts(p4, e.name, _T1990, _T1990, _T1990, "", _T1990, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p4, e.name, _T1991, _T1991, _T1991, "", _T1991, _T21, _T22, _T23, "", "")
     p4.untyped_parts = 64
     p4.spellings.append("auto")
     p4.codes.append(0.0)
@@ -102912,12 +102913,12 @@ def _estimator_404() -> SchemaEstimator:
     p4.codes.append(1.0)
     p4.spellings.append("D")
     p4.codes.append(2.0)
-    p4.enum_text = String(_T1991)
+    p4.enum_text = String(_T1992)
     e.params.append(p4^)
     # eigen_solver
     var p5 = SchemaParam("eigen_solver", SCHEMA_ENUM, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p5.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("auto"))
-    schema_kind_texts(p5, e.name, _T1992, _T1992, _T1992, "", _T1992, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p5, e.name, _T1993, _T1993, _T1993, "", _T1993, _T21, _T22, _T23, "", "")
     p5.pack = SCHEMA_PACK_WORD
     p5.index = 7
     p5.untyped_parts = 64
@@ -102926,13 +102927,13 @@ def _estimator_404() -> SchemaEstimator:
     p5.spellings.append("dense")
     p5.codes.append(0.0)
     p5.refused.append("arpack")
-    p5.refused_texts.append(String(_T1993))
-    p5.enum_text = String(_T1994)
+    p5.refused_texts.append(String(_T1994))
+    p5.enum_text = String(_T1995)
     e.params.append(p5^)
     # metric
     var p6 = SchemaParam("metric", SCHEMA_HOOK, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p6.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("minkowski"))
-    schema_kind_texts(p6, e.name, _T1995, _T1995, _T1995, "", _T1995, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p6, e.name, _T1996, _T1996, _T1996, "", _T1996, _T21, _T22, _T23, "", "")
     p6.pack = SCHEMA_PACK_WORD
     p6.index = 5
     p6.untyped_parts = 64
@@ -102952,7 +102953,7 @@ def _estimator_404() -> SchemaEstimator:
     p6.codes.append(2.0)
     p6.spellings.append("cosine")
     p6.codes.append(4.0)
-    p6.enum_text = String(_T1996)
+    p6.enum_text = String(_T1997)
     p6.hook = 87
     e.params.append(p6^)
     # p
@@ -102964,7 +102965,7 @@ def _estimator_404() -> SchemaEstimator:
     p7.has_low = True
     p7.low = 0.0
     p7.low_inclusive = False
-    p7.low_text = String(_T1997)
+    p7.low_text = String(_T1998)
     p7.text_read = 2
     p7.read_when = 6
     e.params.append(p7^)
@@ -103126,7 +103127,7 @@ def _estimator_405() -> SchemaEstimator:
     # method
     var p2 = SchemaParam("method", SCHEMA_ENUM, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p2.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("standard"))
-    schema_kind_texts(p2, e.name, _T1998, _T1998, _T1998, "", _T1998, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p2, e.name, _T1999, _T1999, _T1999, "", _T1999, _T21, _T22, _T23, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 4
     p2.untyped_parts = 64
@@ -103138,12 +103139,12 @@ def _estimator_405() -> SchemaEstimator:
     p2.codes.append(2.0)
     p2.spellings.append("modified")
     p2.codes.append(3.0)
-    p2.enum_text = String(_T1999)
+    p2.enum_text = String(_T2000)
     e.params.append(p2^)
     # eigen_solver
     var p3 = SchemaParam("eigen_solver", SCHEMA_ENUM, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p3.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("auto"))
-    schema_kind_texts(p3, e.name, _T1992, _T1992, _T1992, "", _T1992, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p3, e.name, _T1993, _T1993, _T1993, "", _T1993, _T21, _T22, _T23, "", "")
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 9
     p3.untyped_parts = 64
@@ -103152,8 +103153,8 @@ def _estimator_405() -> SchemaEstimator:
     p3.spellings.append("dense")
     p3.codes.append(0.0)
     p3.refused.append("arpack")
-    p3.refused_texts.append(String(_T2000))
-    p3.enum_text = String(_T2001)
+    p3.refused_texts.append(String(_T2001))
+    p3.enum_text = String(_T2002)
     e.params.append(p3^)
     # n_neighbors
     var p4 = SchemaParam("n_neighbors", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
@@ -103322,7 +103323,7 @@ def _estimator_406() -> SchemaEstimator:
     # metric
     var p2 = SchemaParam("metric", SCHEMA_HOOK, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p2.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("euclidean"))
-    schema_kind_texts(p2, e.name, _T1995, _T1995, _T1995, "", _T1995, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p2, e.name, _T1996, _T1996, _T1996, "", _T1996, _T21, _T22, _T23, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 4
     p2.untyped_parts = 64
@@ -103344,7 +103345,7 @@ def _estimator_406() -> SchemaEstimator:
     p2.codes.append(2.0)
     p2.spellings.append("cosine")
     p2.codes.append(4.0)
-    p2.enum_text = String(_T2002)
+    p2.enum_text = String(_T2003)
     p2.hook = 87
     e.params.append(p2^)
     # metric_params
@@ -103406,7 +103407,7 @@ def _estimator_406() -> SchemaEstimator:
     # init
     var p8 = SchemaParam("init", SCHEMA_ENUM, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p8.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("random"))
-    schema_kind_texts(p8, e.name, _T2003, _T2003, _T2003, "", _T2003, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p8, e.name, _T2004, _T2004, _T2004, "", _T2004, _T21, _T22, _T23, "", "")
     p8.pack = SCHEMA_PACK_WORD
     p8.index = 9
     p8.untyped_parts = 64
@@ -103414,7 +103415,7 @@ def _estimator_406() -> SchemaEstimator:
     p8.codes.append(1.0)
     p8.spellings.append("random")
     p8.codes.append(2.0)
-    p8.enum_text = String(_T2004)
+    p8.enum_text = String(_T2005)
     e.params.append(p8^)
     # n_init
     var p9 = SchemaParam("n_init", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
@@ -103528,7 +103529,7 @@ def _estimator_407() -> SchemaEstimator:
     # metric
     var p2 = SchemaParam("metric", SCHEMA_HOOK, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p2.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("euclidean"))
-    schema_kind_texts(p2, e.name, _T1995, _T1995, _T1995, "", _T1995, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p2, e.name, _T1996, _T1996, _T1996, "", _T1996, _T21, _T22, _T23, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 4
     p2.untyped_parts = 64
@@ -103550,7 +103551,7 @@ def _estimator_407() -> SchemaEstimator:
     p2.codes.append(2.0)
     p2.spellings.append("cosine")
     p2.codes.append(4.0)
-    p2.enum_text = String(_T2005)
+    p2.enum_text = String(_T2006)
     p2.hook = 87
     e.params.append(p2^)
     # metric_params
@@ -103665,7 +103666,7 @@ def _estimator_408() -> SchemaEstimator:
     p5.has_low = True
     p5.low = 1.0
     p5.low_inclusive = True
-    p5.low_text = String(_T2006)
+    p5.low_text = String(_T2007)
     p5.text_read = 1
     p5.range_when = 1
     e.params.append(p5^)
@@ -103849,13 +103850,13 @@ def _estimator_409() -> SchemaEstimator:
     # solver
     var p1 = SchemaParam("solver", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("lbfgs"))
-    schema_kind_texts(p1, e.name, _T2007, _T2007, _T2007, "", _T2007, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p1, e.name, _T2008, _T2008, _T2008, "", _T2008, _T21, _T22, _T23, "", "")
     p1.untyped_parts = 64
     p1.spellings.append("lbfgs")
     p1.codes.append(0.0)
     p1.spellings.append("newton-cholesky")
     p1.codes.append(0.0)
-    p1.enum_text = String(_T2008)
+    p1.enum_text = String(_T2009)
     e.params.append(p1^)
     # warm_start
     var p2 = SchemaParam("warm_start", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -103863,12 +103864,12 @@ def _estimator_409() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     p2.untyped_rule = 0
     p2.refuse_truthy = True
-    p2.refuse_text = String(_T2009)
+    p2.refuse_text = String(_T2010)
     e.params.append(p2^)
     # alpha
     var p3 = SchemaParam("alpha", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String(""))
-    schema_kind_texts(p3, e.name, "", "", "", _T2010, _T2011, _T122, _T76, _T77, "", "")
+    schema_kind_texts(p3, e.name, "", "", "", _T2011, _T2012, _T122, _T76, _T77, "", "")
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 5
     p3.untyped_rule = 0
@@ -103876,7 +103877,7 @@ def _estimator_409() -> SchemaEstimator:
     p3.has_low = True
     p3.low = 0.0
     p3.low_inclusive = True
-    p3.low_text = String(_T2012)
+    p3.low_text = String(_T2013)
     e.params.append(p3^)
     # fit_intercept
     var p4 = SchemaParam("fit_intercept", SCHEMA_TRUTHY, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
@@ -103920,7 +103921,7 @@ def _estimator_409() -> SchemaEstimator:
     e.params.append(p8^)
     var m0 = SchemaMethod("fit", 3, 0, 32779, 0, -1, 0)
     m0.sparse_rule = 0
-    m0.missing_y = String(_T2013)
+    m0.missing_y = String(_T2014)
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
     m1.shape_form = 1
@@ -103967,13 +103968,13 @@ def _estimator_410() -> SchemaEstimator:
     # solver
     var p1 = SchemaParam("solver", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("lbfgs"))
-    schema_kind_texts(p1, e.name, _T2007, _T2007, _T2007, "", _T2007, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p1, e.name, _T2008, _T2008, _T2008, "", _T2008, _T21, _T22, _T23, "", "")
     p1.untyped_parts = 64
     p1.spellings.append("lbfgs")
     p1.codes.append(0.0)
     p1.spellings.append("newton-cholesky")
     p1.codes.append(0.0)
-    p1.enum_text = String(_T2008)
+    p1.enum_text = String(_T2009)
     e.params.append(p1^)
     # warm_start
     var p2 = SchemaParam("warm_start", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -103981,12 +103982,12 @@ def _estimator_410() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     p2.untyped_rule = 0
     p2.refuse_truthy = True
-    p2.refuse_text = String(_T2009)
+    p2.refuse_text = String(_T2010)
     e.params.append(p2^)
     # alpha
     var p3 = SchemaParam("alpha", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String(""))
-    schema_kind_texts(p3, e.name, "", "", "", _T2010, _T2011, _T122, _T76, _T77, "", "")
+    schema_kind_texts(p3, e.name, "", "", "", _T2011, _T2012, _T122, _T76, _T77, "", "")
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 5
     p3.untyped_rule = 0
@@ -103994,7 +103995,7 @@ def _estimator_410() -> SchemaEstimator:
     p3.has_low = True
     p3.low = 0.0
     p3.low_inclusive = True
-    p3.low_text = String(_T2012)
+    p3.low_text = String(_T2013)
     e.params.append(p3^)
     # fit_intercept
     var p4 = SchemaParam("fit_intercept", SCHEMA_TRUTHY, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
@@ -104038,7 +104039,7 @@ def _estimator_410() -> SchemaEstimator:
     e.params.append(p8^)
     var m0 = SchemaMethod("fit", 3, 0, 32779, 0, -1, 0)
     m0.sparse_rule = 0
-    m0.missing_y = String(_T2013)
+    m0.missing_y = String(_T2014)
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
     m1.shape_form = 1
@@ -104101,13 +104102,13 @@ def _estimator_411() -> SchemaEstimator:
     # solver
     var p1 = SchemaParam("solver", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("lbfgs"))
-    schema_kind_texts(p1, e.name, _T2007, _T2007, _T2007, "", _T2007, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p1, e.name, _T2008, _T2008, _T2008, "", _T2008, _T21, _T22, _T23, "", "")
     p1.untyped_parts = 64
     p1.spellings.append("lbfgs")
     p1.codes.append(0.0)
     p1.spellings.append("newton-cholesky")
     p1.codes.append(0.0)
-    p1.enum_text = String(_T2008)
+    p1.enum_text = String(_T2009)
     e.params.append(p1^)
     # warm_start
     var p2 = SchemaParam("warm_start", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -104115,12 +104116,12 @@ def _estimator_411() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     p2.untyped_rule = 0
     p2.refuse_truthy = True
-    p2.refuse_text = String(_T2009)
+    p2.refuse_text = String(_T2010)
     e.params.append(p2^)
     # alpha
     var p3 = SchemaParam("alpha", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String(""))
-    schema_kind_texts(p3, e.name, "", "", "", _T2010, _T2011, _T122, _T76, _T77, "", "")
+    schema_kind_texts(p3, e.name, "", "", "", _T2011, _T2012, _T122, _T76, _T77, "", "")
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 5
     p3.untyped_rule = 0
@@ -104128,7 +104129,7 @@ def _estimator_411() -> SchemaEstimator:
     p3.has_low = True
     p3.low = 0.0
     p3.low_inclusive = True
-    p3.low_text = String(_T2012)
+    p3.low_text = String(_T2013)
     e.params.append(p3^)
     # power
     var p4 = SchemaParam("power", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
@@ -104140,16 +104141,16 @@ def _estimator_411() -> SchemaEstimator:
     p4.has_low = True
     p4.low = 0.0
     p4.low_inclusive = True
-    p4.low_text = String(_T2014)
+    p4.low_text = String(_T2015)
     p4.text_read = 2
     p4.refuse_conds.append(2)
-    p4.refuse_cond_texts.append(String(_T2015))
+    p4.refuse_cond_texts.append(String(_T2016))
     p4.refuse_first.append(False)
     e.params.append(p4^)
     # link
     var p5 = SchemaParam("link", SCHEMA_ENUM, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p5.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("auto"))
-    schema_kind_texts(p5, e.name, _T2016, _T2016, _T2016, "", _T2016, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p5, e.name, _T2017, _T2017, _T2017, "", _T2017, _T21, _T22, _T23, "", "")
     p5.pack = SCHEMA_PACK_WORD
     p5.index = 3
     p5.untyped_parts = 64
@@ -104159,9 +104160,9 @@ def _estimator_411() -> SchemaEstimator:
     p5.codes.append(0.0)
     p5.spellings.append("log")
     p5.codes.append(1.0)
-    p5.enum_text = String(_T2017)
+    p5.enum_text = String(_T2018)
     p5.refuse_conds.append(5)
-    p5.refuse_cond_texts.append(String(_T2018))
+    p5.refuse_cond_texts.append(String(_T2019))
     p5.refuse_first.append(False)
     e.params.append(p5^)
     # fit_intercept
@@ -104206,7 +104207,7 @@ def _estimator_411() -> SchemaEstimator:
     e.params.append(p10^)
     var m0 = SchemaMethod("fit", 3, 0, 32779, 0, -1, 0)
     m0.sparse_rule = 0
-    m0.missing_y = String(_T2013)
+    m0.missing_y = String(_T2014)
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
     m1.shape_form = 1
@@ -104248,7 +104249,7 @@ def _estimator_412() -> SchemaEstimator:
     # epsilon
     var p1 = SchemaParam("epsilon", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1.35, String(""))
-    schema_kind_texts(p1, e.name, "", "", "", _T2019, _T2020, _T122, _T76, _T77, "", "")
+    schema_kind_texts(p1, e.name, "", "", "", _T2020, _T2021, _T122, _T76, _T77, "", "")
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 3
     p1.untyped_rule = 0
@@ -104256,7 +104257,7 @@ def _estimator_412() -> SchemaEstimator:
     p1.has_low = True
     p1.low = 1.0
     p1.low_inclusive = True
-    p1.low_text = String(_T2021)
+    p1.low_text = String(_T2022)
     e.params.append(p1^)
     # warm_start
     var p2 = SchemaParam("warm_start", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -104264,7 +104265,7 @@ def _estimator_412() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     p2.untyped_rule = 0
     p2.refuse_truthy = True
-    p2.refuse_text = String(_T2022)
+    p2.refuse_text = String(_T2023)
     e.params.append(p2^)
     # fit_intercept
     var p3 = SchemaParam("fit_intercept", SCHEMA_TRUTHY, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
@@ -104360,7 +104361,7 @@ def _estimator_413() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     p1.untyped_rule = 0
     p1.refuse_truthy = True
-    p1.refuse_text = String(_T2023)
+    p1.refuse_text = String(_T2024)
     e.params.append(p1^)
     # fit_intercept
     var p2 = SchemaParam("fit_intercept", SCHEMA_TRUTHY, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
@@ -104474,7 +104475,7 @@ def _estimator_413() -> SchemaEstimator:
     m1_p0.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(m1_p0, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     m1_p0.untyped_rule = 0
-    m1_p0.c_refuse_default_text = String(_T2024)
+    m1_p0.c_refuse_default_text = String(_T2025)
     m1.params.append(m1_p0^)
     m1.shape_form = 1
     m1.flag_names.append("return_std")
@@ -104545,7 +104546,7 @@ def _estimator_414() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     p1.untyped_rule = 0
     p1.refuse_truthy = True
-    p1.refuse_text = String(_T2023)
+    p1.refuse_text = String(_T2024)
     e.params.append(p1^)
     # fit_intercept
     var p2 = SchemaParam("fit_intercept", SCHEMA_TRUTHY, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
@@ -104695,7 +104696,7 @@ def _estimator_415() -> SchemaEstimator:
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, "", "", "", "", "", _T189, _T142, _T143, "", "")
     p1.untyped_rule = 0
-    p1.refuse_text = String(_T2025)
+    p1.refuse_text = String(_T2026)
     e.params.append(p1^)
     # fit_intercept
     var p2 = SchemaParam("fit_intercept", SCHEMA_TRUTHY, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
@@ -104808,7 +104809,7 @@ def _estimator_416() -> SchemaEstimator:
     # alpha
     var p1 = SchemaParam("alpha", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String(""))
-    schema_kind_texts(p1, e.name, "", "", "", _T2010, _T2011, _T122, _T76, _T77, "", "")
+    schema_kind_texts(p1, e.name, "", "", "", _T2011, _T2012, _T122, _T76, _T77, "", "")
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 4
     p1.untyped_rule = 0
@@ -104816,14 +104817,14 @@ def _estimator_416() -> SchemaEstimator:
     p1.has_low = True
     p1.low = 0.0
     p1.low_inclusive = True
-    p1.low_text = String(_T2026)
+    p1.low_text = String(_T2027)
     e.params.append(p1^)
     # jitter
     var p2 = SchemaParam("jitter", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, "", "", "", "", "", _T189, _T142, _T143, "", "")
     p2.untyped_rule = 0
-    p2.refuse_text = String(_T2025)
+    p2.refuse_text = String(_T2026)
     e.params.append(p2^)
     # fit_intercept
     var p3 = SchemaParam("fit_intercept", SCHEMA_TRUTHY, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
@@ -104944,7 +104945,7 @@ def _estimator_417() -> SchemaEstimator:
     # quantile
     var p1 = SchemaParam("quantile", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String(""))
-    schema_kind_texts(p1, e.name, "", "", "", _T1702, _T1703, _T122, _T76, _T77, "", "")
+    schema_kind_texts(p1, e.name, "", "", "", _T1703, _T1704, _T122, _T76, _T77, "", "")
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 3
     p1.untyped_rule = 0
@@ -104952,16 +104953,16 @@ def _estimator_417() -> SchemaEstimator:
     p1.has_low = True
     p1.low = 0.0
     p1.low_inclusive = False
-    p1.low_text = String(_T2027)
+    p1.low_text = String(_T2028)
     p1.has_high = True
     p1.high = 1.0
     p1.high_inclusive = False
-    p1.high_text = String(_T2027)
+    p1.high_text = String(_T2028)
     e.params.append(p1^)
     # alpha
     var p2 = SchemaParam("alpha", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String(""))
-    schema_kind_texts(p2, e.name, "", "", "", _T2010, _T2011, _T122, _T76, _T77, "", "")
+    schema_kind_texts(p2, e.name, "", "", "", _T2011, _T2012, _T122, _T76, _T77, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 4
     p2.untyped_rule = 0
@@ -104969,7 +104970,7 @@ def _estimator_417() -> SchemaEstimator:
     p2.has_low = True
     p2.low = 0.0
     p2.low_inclusive = True
-    p2.low_text = String(_T2028)
+    p2.low_text = String(_T2029)
     e.params.append(p2^)
     # fit_intercept
     var p3 = SchemaParam("fit_intercept", SCHEMA_TRUTHY, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
@@ -105066,23 +105067,23 @@ def _estimator_418() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     p1.untyped_rule = 0
     p1.refuse_truthy = True
-    p1.refuse_text = String(_T2029)
+    p1.refuse_text = String(_T2030)
     e.params.append(p1^)
     # solver
     var p2 = SchemaParam("solver", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("auto"))
-    schema_kind_texts(p2, e.name, _T2030, _T2030, _T2030, "", _T2030, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p2, e.name, _T2031, _T2031, _T2031, "", _T2031, _T21, _T22, _T23, "", "")
     p2.untyped_parts = 64
     p2.spellings.append("auto")
     p2.codes.append(0.0)
     p2.spellings.append("cholesky")
     p2.codes.append(0.0)
-    p2.enum_text = String(_T2031)
+    p2.enum_text = String(_T2032)
     e.params.append(p2^)
     # alpha
     var p3 = SchemaParam("alpha", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String(""))
-    schema_kind_texts(p3, e.name, "", "", "", _T2010, _T2011, _T122, _T76, _T77, "", "")
+    schema_kind_texts(p3, e.name, "", "", "", _T2011, _T2012, _T122, _T76, _T77, "", "")
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 2
     p3.untyped_rule = 0
@@ -105090,7 +105091,7 @@ def _estimator_418() -> SchemaEstimator:
     p3.has_low = True
     p3.low = 0.0
     p3.low_inclusive = True
-    p3.low_text = String(_T2032)
+    p3.low_text = String(_T2033)
     e.params.append(p3^)
     # fit_intercept
     var p4 = SchemaParam("fit_intercept", SCHEMA_TRUTHY, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -105103,7 +105104,7 @@ def _estimator_418() -> SchemaEstimator:
     # class_weight
     var p5 = SchemaParam("class_weight", SCHEMA_UNION, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p5, e.name, _T1689, _T1689, _T1689, "", "", _T939, _T940, "", "", "")
+    schema_kind_texts(p5, e.name, _T1690, _T1690, _T1690, "", "", _T939, _T940, "", "", "")
     p5.pack = SCHEMA_PACK_WORD
     p5.index = 3
     p5.untyped_parts = 1088
@@ -105115,7 +105116,7 @@ def _estimator_418() -> SchemaEstimator:
     var p5_f1 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p5_f1.spellings.append("balanced")
     p5_f1.codes.append(1.0)
-    p5_f1.enum_text = String(_T1690)
+    p5_f1.enum_text = String(_T1691)
     p5_f1.word_index.append(3)
     p5_f1.word_what.append(1)
     p5_f1.word_const.append(0.0)
@@ -105211,7 +105212,7 @@ def _estimator_419() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, "", "", "", "", "", _T5, _T6, _T7, "", "")
     p1.untyped_rule = 0
     p1.untyped_parts = 64
-    p1.refuse_text = String(_T2033)
+    p1.refuse_text = String(_T2034)
     e.params.append(p1^)
     # alpha_per_target
     var p2 = SchemaParam("alpha_per_target", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -105219,40 +105220,40 @@ def _estimator_419() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     p2.untyped_rule = 0
     p2.refuse_truthy = True
-    p2.refuse_text = String(_T2033)
+    p2.refuse_text = String(_T2034)
     e.params.append(p2^)
     # alphas
     var p3 = SchemaParam("alphas", SCHEMA_NUMBER_LIST, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     var p3_default: List[Float64] = [0.1, 1.0, 10.0]
     p3.default_value = SchemaValue(p3_default^)
-    schema_kind_texts(p3, e.name, "", "", "", "", _T36, "", _T2034, _T2035, "", "")
+    schema_kind_texts(p3, e.name, "", "", "", "", _T36, "", _T2035, _T2036, "", "")
     p3.pack = SCHEMA_PACK_COUNT_TAIL
     p3.index = 4
     p3.untyped_parts = 2
     p3.length = -1
-    p3.empty_text = String(_T2036)
+    p3.empty_text = String(_T2037)
     p3.seq_element = 2
     p3.seq_length = -1
-    p3.seq_element_text = String(_T1506)
+    p3.seq_element_text = String(_T1507)
     p3.seq_then = 0
     p3.has_element_min = True
     p3.element_min = 0.0
     p3.element_min_inclusive = False
-    p3.element_min_text = String(_T2036)
+    p3.element_min_text = String(_T2037)
     p3.scalar_as_list = 1
     e.params.append(p3^)
     # cv
     var p4 = SchemaParam("cv", SCHEMA_CV, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p4, e.name, "", _T2037, _T2037, _T2037, "", _T2037, _T425, _T426, "", "")
+    schema_kind_texts(p4, e.name, "", _T2038, _T2038, _T2038, "", _T2038, _T425, _T426, "", "")
     p4.pack = SCHEMA_PACK_WORD
     p4.index = 3
     p4.has_low = True
     p4.low = 2.0
     p4.low_inclusive = True
-    p4.low_text = String(_T2038)
+    p4.low_text = String(_T2039)
     p4.range_after = 5
-    p4.rows_text = String(_T2038)
+    p4.rows_text = String(_T2039)
     e.params.append(p4^)
     # store_cv_results
     var p5 = SchemaParam("store_cv_results", SCHEMA_TRUTHY, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
@@ -105262,7 +105263,7 @@ def _estimator_419() -> SchemaEstimator:
     p5.index = 2
     p5.untyped_rule = 0
     p5.refuse_conds.append(2)
-    p5.refuse_cond_texts.append(String(_T2039))
+    p5.refuse_cond_texts.append(String(_T2040))
     p5.refuse_first.append(False)
     e.params.append(p5^)
     # fit_intercept
@@ -105344,29 +105345,29 @@ def _estimator_420() -> SchemaEstimator:
     # selection
     var p1 = SchemaParam("selection", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("cyclic"))
-    schema_kind_texts(p1, e.name, _T2040, _T2040, _T2040, "", _T2040, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p1, e.name, _T2041, _T2041, _T2041, "", _T2041, _T21, _T22, _T23, "", "")
     p1.untyped_parts = 64
     p1.spellings.append("cyclic")
     p1.codes.append(0.0)
-    p1.enum_text = String(_T2041)
+    p1.enum_text = String(_T2042)
     e.params.append(p1^)
     # cv
     var p2 = SchemaParam("cv", SCHEMA_CV, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p2, e.name, "", _T2037, _T2037, _T2037, "", _T2037, _T425, _T426, "", "")
+    schema_kind_texts(p2, e.name, "", _T2038, _T2038, _T2038, "", _T2038, _T425, _T426, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 6
     p2.none_number = 5.0
     p2.has_low = True
     p2.low = 2.0
     p2.low_inclusive = True
-    p2.low_text = String(_T2042)
-    p2.rows_text = String(_T2043)
+    p2.low_text = String(_T2043)
+    p2.rows_text = String(_T2044)
     e.params.append(p2^)
     # alphas
     var p3 = SchemaParam("alphas", SCHEMA_UNION, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p3.default_value = SchemaValue(SCHEMA_VALUE_INT, 100.0, String(""))
-    schema_kind_texts(p3, e.name, "", _T415, _T416, "", "", "", "", _T2044, "", "")
+    schema_kind_texts(p3, e.name, "", _T415, _T416, "", "", "", "", _T2045, "", "")
     p3.pack = SCHEMA_PACK_COUNT_TAIL
     p3.index = 7
     p3.untyped_parts = 1
@@ -105390,7 +105391,7 @@ def _estimator_420() -> SchemaEstimator:
     p3_f2.check.has_low = True
     p3_f2.check.low = 1.0
     p3_f2.check.low_inclusive = True
-    p3_f2.check.low_text = String(_T2045)
+    p3_f2.check.low_text = String(_T2046)
     p3_f2.word_index.append(7)
     p3_f2.word_what.append(0)
     p3_f2.word_const.append(0.0)
@@ -105493,7 +105494,7 @@ def _estimator_420() -> SchemaEstimator:
     # verbose
     var p12 = SchemaParam("verbose", SCHEMA_IGNORED, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p12.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
-    schema_kind_texts(p12, e.name, "", "", "", "", "", _T1674, _T1675, _T1676, "", "")
+    schema_kind_texts(p12, e.name, "", "", "", "", "", _T1675, _T1676, _T1677, "", "")
     p12.untyped_rule = 1
     e.params.append(p12^)
     # n_jobs
@@ -105573,11 +105574,11 @@ def _estimator_421() -> SchemaEstimator:
     # selection
     var p1 = SchemaParam("selection", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("cyclic"))
-    schema_kind_texts(p1, e.name, _T2040, _T2040, _T2040, "", _T2040, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p1, e.name, _T2041, _T2041, _T2041, "", _T2041, _T21, _T22, _T23, "", "")
     p1.untyped_parts = 64
     p1.spellings.append("cyclic")
     p1.codes.append(0.0)
-    p1.enum_text = String(_T2041)
+    p1.enum_text = String(_T2042)
     e.params.append(p1^)
     # l1_ratio
     var p2 = SchemaParam("l1_ratio", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -105593,11 +105594,11 @@ def _estimator_421() -> SchemaEstimator:
     p2_f0.check.has_low = True
     p2_f0.check.low = 0.0
     p2_f0.check.low_inclusive = False
-    p2_f0.check.low_text = String(_T2046)
+    p2_f0.check.low_text = String(_T2047)
     p2_f0.check.has_high = True
     p2_f0.check.high = 1.0
     p2_f0.check.high_inclusive = True
-    p2_f0.check.high_text = String(_T2046)
+    p2_f0.check.high_text = String(_T2047)
     p2_f0.check.nan_refused = True
     p2_f0.word_index.append(10)
     p2_f0.word_what.append(0)
@@ -105617,20 +105618,20 @@ def _estimator_421() -> SchemaEstimator:
     # cv
     var p3 = SchemaParam("cv", SCHEMA_CV, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p3, e.name, "", _T2037, _T2037, _T2037, "", _T2037, _T425, _T426, "", "")
+    schema_kind_texts(p3, e.name, "", _T2038, _T2038, _T2038, "", _T2038, _T425, _T426, "", "")
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 6
     p3.none_number = 5.0
     p3.has_low = True
     p3.low = 2.0
     p3.low_inclusive = True
-    p3.low_text = String(_T2042)
-    p3.rows_text = String(_T2043)
+    p3.low_text = String(_T2043)
+    p3.rows_text = String(_T2044)
     e.params.append(p3^)
     # alphas
     var p4 = SchemaParam("alphas", SCHEMA_UNION, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p4.default_value = SchemaValue(SCHEMA_VALUE_INT, 100.0, String(""))
-    schema_kind_texts(p4, e.name, "", _T415, _T416, "", "", "", "", _T2044, "", "")
+    schema_kind_texts(p4, e.name, "", _T415, _T416, "", "", "", "", _T2045, "", "")
     p4.pack = SCHEMA_PACK_COUNT_TAIL
     p4.index = 7
     p4.untyped_parts = 1
@@ -105654,7 +105655,7 @@ def _estimator_421() -> SchemaEstimator:
     p4_f2.check.has_low = True
     p4_f2.check.low = 1.0
     p4_f2.check.low_inclusive = True
-    p4_f2.check.low_text = String(_T2045)
+    p4_f2.check.low_text = String(_T2046)
     p4_f2.word_index.append(7)
     p4_f2.word_what.append(0)
     p4_f2.word_const.append(0.0)
@@ -105757,7 +105758,7 @@ def _estimator_421() -> SchemaEstimator:
     # verbose
     var p13 = SchemaParam("verbose", SCHEMA_IGNORED, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p13.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
-    schema_kind_texts(p13, e.name, "", "", "", "", "", _T1674, _T1675, _T1676, "", "")
+    schema_kind_texts(p13, e.name, "", "", "", "", "", _T1675, _T1676, _T1677, "", "")
     p13.untyped_rule = 1
     e.params.append(p13^)
     # n_jobs
@@ -105839,11 +105840,11 @@ def _estimator_422() -> SchemaEstimator:
     # penalty
     var p1 = SchemaParam("penalty", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("l2"))
-    schema_kind_texts(p1, e.name, _T2047, _T2047, _T2047, "", _T2047, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p1, e.name, _T2048, _T2048, _T2048, "", _T2048, _T21, _T22, _T23, "", "")
     p1.untyped_parts = 64
     p1.spellings.append("l2")
     p1.codes.append(0.0)
-    p1.enum_text = String(_T2048)
+    p1.enum_text = String(_T2049)
     e.params.append(p1^)
     # dual
     var p2 = SchemaParam("dual", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -105851,7 +105852,7 @@ def _estimator_422() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     p2.untyped_rule = 0
     p2.refuse_truthy = True
-    p2.refuse_text = String(_T2048)
+    p2.refuse_text = String(_T2049)
     e.params.append(p2^)
     # l1_ratios
     var p3 = SchemaParam("l1_ratios", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -105859,7 +105860,7 @@ def _estimator_422() -> SchemaEstimator:
     schema_kind_texts(p3, e.name, "", "", "", "", "", _T91, "", _T92, "", "")
     p3.untyped_rule = 0
     p3.untyped_parts = 1
-    p3.refuse_text = String(_T2048)
+    p3.refuse_text = String(_T2049)
     e.params.append(p3^)
     # scoring
     var p4 = SchemaParam("scoring", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -105867,7 +105868,7 @@ def _estimator_422() -> SchemaEstimator:
     schema_kind_texts(p4, e.name, "", "", "", "", "", _T5, _T6, _T7, "", "")
     p4.untyped_rule = 0
     p4.untyped_parts = 64
-    p4.refuse_text = String(_T2049)
+    p4.refuse_text = String(_T2050)
     e.params.append(p4^)
     # refit
     var p5 = SchemaParam("refit", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -105875,12 +105876,12 @@ def _estimator_422() -> SchemaEstimator:
     schema_kind_texts(p5, e.name, "", "", "", "", "", _T26, _T27, _T28, "", "")
     p5.untyped_rule = 0
     p5.refuse_falsy = True
-    p5.refuse_text = String(_T2049)
+    p5.refuse_text = String(_T2050)
     e.params.append(p5^)
     # solver
     var p6 = SchemaParam("solver", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p6.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("lbfgs"))
-    schema_kind_texts(p6, e.name, _T2050, _T2050, _T2050, "", _T2050, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p6, e.name, _T2051, _T2051, _T2051, "", _T2051, _T21, _T22, _T23, "", "")
     p6.untyped_parts = 64
     p6.spellings.append("lbfgs")
     p6.codes.append(0.0)
@@ -105888,18 +105889,18 @@ def _estimator_422() -> SchemaEstimator:
     p6.codes.append(0.0)
     p6.spellings.append("newton-cholesky")
     p6.codes.append(0.0)
-    p6.enum_text = String(_T2051)
+    p6.enum_text = String(_T2052)
     e.params.append(p6^)
     # Cs
     var p7 = SchemaParam("Cs", SCHEMA_UNION, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p7.default_value = SchemaValue(SCHEMA_VALUE_INT, 10.0, String(""))
-    schema_kind_texts(p7, e.name, "", _T415, _T416, "", _T1171, "", "", _T1525, "", "")
+    schema_kind_texts(p7, e.name, "", _T415, _T416, "", _T1171, "", "", _T1526, "", "")
     p7.pack = SCHEMA_PACK_COUNT_TAIL
     p7.index = 6
     p7.untyped_parts = 1
     p7.seq_element = 2
     p7.seq_length = -1
-    p7.seq_element_text = String(_T1506)
+    p7.seq_element_text = String(_T1507)
     p7.seq_then = 0
     var p7_f0 = SchemaForm(SCHEMA_ACCEPT_INT)
     p7_f0.word_index.append(6)
@@ -105915,20 +105916,20 @@ def _estimator_422() -> SchemaEstimator:
     # cv
     var p8 = SchemaParam("cv", SCHEMA_CV, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_DATA)
     p8.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p8, e.name, "", _T2037, _T2037, _T2037, "", _T2037, _T425, _T426, "", "")
+    schema_kind_texts(p8, e.name, "", _T2038, _T2038, _T2038, "", _T2038, _T425, _T426, "", "")
     p8.pack = SCHEMA_PACK_WORD
     p8.index = 4
     p8.none_number = 5.0
     p8.has_low = True
     p8.low = 2.0
     p8.low_inclusive = True
-    p8.low_text = String(_T2052)
+    p8.low_text = String(_T2053)
     p8.range_after = 9
     e.params.append(p8^)
     # class_weight
     var p9 = SchemaParam("class_weight", SCHEMA_UNION, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p9.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p9, e.name, _T1689, _T1689, _T1689, "", "", _T939, _T940, "", "", "")
+    schema_kind_texts(p9, e.name, _T1690, _T1690, _T1690, "", "", _T939, _T940, "", "", "")
     p9.pack = SCHEMA_PACK_WORD
     p9.index = 5
     p9.untyped_parts = 1088
@@ -105940,7 +105941,7 @@ def _estimator_422() -> SchemaEstimator:
     var p9_f1 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p9_f1.spellings.append("balanced")
     p9_f1.codes.append(1.0)
-    p9_f1.enum_text = String(_T1690)
+    p9_f1.enum_text = String(_T1691)
     p9_f1.word_index.append(5)
     p9_f1.word_what.append(1)
     p9_f1.word_const.append(0.0)
@@ -106074,7 +106075,7 @@ def _estimator_423() -> SchemaEstimator:
     # out_of_bounds
     var p1 = SchemaParam("out_of_bounds", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("nan"))
-    schema_kind_texts(p1, e.name, _T2053, _T2053, _T2053, "", _T2053, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p1, e.name, _T2054, _T2054, _T2054, "", _T2054, _T21, _T22, _T23, "", "")
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 6
     p1.untyped_parts = 64
@@ -106084,7 +106085,7 @@ def _estimator_423() -> SchemaEstimator:
     p1.codes.append(1.0)
     p1.spellings.append("raise")
     p1.codes.append(2.0)
-    p1.enum_text = String(_T2054)
+    p1.enum_text = String(_T2055)
     e.params.append(p1^)
     # increasing
     var p2 = SchemaParam("increasing", SCHEMA_ENUM, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
@@ -106178,7 +106179,7 @@ def _estimator_424() -> SchemaEstimator:
     # metric
     var p0 = SchemaParam("metric", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("euclidean"))
-    schema_kind_texts(p0, e.name, _T2055, _T2055, _T2055, "", _T2055, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p0, e.name, _T2056, _T2056, _T2056, "", _T2056, _T21, _T22, _T23, "", "")
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 1
     p0.untyped_parts = 64
@@ -106186,7 +106187,7 @@ def _estimator_424() -> SchemaEstimator:
     p0.codes.append(0.0)
     p0.spellings.append("manhattan")
     p0.codes.append(1.0)
-    p0.enum_text = String(_T2056)
+    p0.enum_text = String(_T2057)
     e.params.append(p0^)
     # priors
     var p1 = SchemaParam("priors", SCHEMA_UNION, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
@@ -106209,7 +106210,7 @@ def _estimator_424() -> SchemaEstimator:
     p1_f1.word_index.append(2)
     p1_f1.word_what.append(4)
     p1_f1.word_const.append(2.0)
-    p1_f1.vector_text = String(_T2057)
+    p1_f1.vector_text = String(_T2058)
     p1.forms.append(p1_f1^)
     e.params.append(p1^)
     # shrink_threshold
@@ -106302,15 +106303,15 @@ def _estimator_425() -> SchemaEstimator:
     # metric
     var p0 = SchemaParam("metric", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("minkowski"))
-    schema_kind_texts(p0, e.name, _T2058, _T2058, _T2058, "", _T2058, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p0, e.name, _T2059, _T2059, _T2059, "", _T2059, _T21, _T22, _T23, "", "")
     p0.untyped_parts = 64
     p0.spellings.append("euclidean")
     p0.codes.append(0.0)
     p0.spellings.append("minkowski")
     p0.codes.append(0.0)
-    p0.enum_text = String(_T2059)
+    p0.enum_text = String(_T2060)
     p0.refuse_conds.append(2)
-    p0.refuse_cond_texts.append(String(_T2059))
+    p0.refuse_cond_texts.append(String(_T2060))
     p0.refuse_first.append(False)
     e.params.append(p0^)
     # p
@@ -106326,7 +106327,7 @@ def _estimator_425() -> SchemaEstimator:
     p2.untyped_rule = 0
     p2.untyped_parts = 1024
     p2.refuse_truthy = True
-    p2.refuse_text = String(_T2060)
+    p2.refuse_text = String(_T2061)
     e.params.append(p2^)
     # contamination
     var p3 = SchemaParam("contamination", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -106347,11 +106348,11 @@ def _estimator_425() -> SchemaEstimator:
     p3_f1.check.has_low = True
     p3_f1.check.low = 0.0
     p3_f1.check.low_inclusive = False
-    p3_f1.check.low_text = String(_T2061)
+    p3_f1.check.low_text = String(_T2062)
     p3_f1.check.has_high = True
     p3_f1.check.high = 0.5
     p3_f1.check.high_inclusive = True
-    p3_f1.check.high_text = String(_T2061)
+    p3_f1.check.high_text = String(_T2062)
     p3_f1.check.nan_refused = True
     p3_f1.word_index.append(3)
     p3_f1.word_what.append(4)
@@ -106372,7 +106373,7 @@ def _estimator_425() -> SchemaEstimator:
     p4.has_low = True
     p4.low = 1.0
     p4.low_inclusive = True
-    p4.low_text = String(_T2062)
+    p4.low_text = String(_T2063)
     p4.text_read = 1
     e.params.append(p4^)
     # novelty
@@ -106414,25 +106415,25 @@ def _estimator_425() -> SchemaEstimator:
     e.methods.append(m0^)
     var m1 = SchemaMethod("fit_predict", 3, 4, 4097, 1, 3, 0)
     m1.available_when = 3
-    m1.available_text = String(_T2063)
+    m1.available_text = String(_T2064)
     m1.shape_form = 1
     m1.sparse_rule = 3
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict", 4, 0, 4097, 1, 3, 0)
     m2.available_when = 4
-    m2.available_text = String(_T2064)
+    m2.available_text = String(_T2065)
     m2.shape_form = 1
     m2.sparse_rule = 3
     e.methods.append(m2^)
     var m3 = SchemaMethod("decision_function", 6, 0, 4097, 1, 0, 0)
     m3.available_when = 5
-    m3.available_text = String(_T2065)
+    m3.available_text = String(_T2066)
     m3.shape_form = 1
     m3.sparse_rule = 3
     e.methods.append(m3^)
     var m4 = SchemaMethod("score_samples", 13, 0, 4097, 1, 0, 0)
     m4.available_when = 6
-    m4.available_text = String(_T2066)
+    m4.available_text = String(_T2067)
     m4.shape_form = 1
     m4.sparse_rule = 3
     e.methods.append(m4^)
@@ -106472,9 +106473,9 @@ def _estimator_426() -> SchemaEstimator:
     # kernel
     var p0 = SchemaParam("kernel", SCHEMA_UNION, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("rbf"))
-    schema_kind_texts(p0, e.name, _T2067, _T2067, _T2067, "", _T2067, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p0, e.name, _T2068, _T2068, _T2068, "", _T2068, _T21, _T22, _T23, "", "")
     p0.untyped_parts = 64
-    p0.enum_text = String(_T2068)
+    p0.enum_text = String(_T2069)
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p0_f0.spellings.append("linear")
     p0_f0.codes.append(0.0)
@@ -106484,7 +106485,7 @@ def _estimator_426() -> SchemaEstimator:
     p0_f0.codes.append(2.0)
     p0_f0.spellings.append("sigmoid")
     p0_f0.codes.append(3.0)
-    p0_f0.enum_text = String(_T2068)
+    p0_f0.enum_text = String(_T2069)
     p0_f0.word_index.append(1)
     p0_f0.word_what.append(1)
     p0_f0.word_const.append(0.0)
@@ -106514,11 +106515,11 @@ def _estimator_426() -> SchemaEstimator:
     p1.has_low = True
     p1.low = 0.0
     p1.low_inclusive = False
-    p1.low_text = String(_T2069)
+    p1.low_text = String(_T2070)
     p1.has_high = True
     p1.high = 1.0
     p1.high_inclusive = True
-    p1.high_text = String(_T2069)
+    p1.high_text = String(_T2070)
     p1.text_read = 2
     e.params.append(p1^)
     # degree
@@ -106689,7 +106690,7 @@ def _estimator_427() -> SchemaEstimator:
     # kernel
     var p0 = SchemaParam("kernel", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("linear"))
-    schema_kind_texts(p0, e.name, _T2067, _T2067, _T2067, "", _T2067, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p0, e.name, _T2068, _T2068, _T2068, "", _T2068, _T21, _T22, _T23, "", "")
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 1
     p0.untyped_parts = 64
@@ -106713,7 +106714,7 @@ def _estimator_427() -> SchemaEstimator:
     p0.codes.append(7.0)
     p0.spellings.append("precomputed")
     p0.codes.append(-1.0)
-    p0.enum_text = String(_T2070)
+    p0.enum_text = String(_T2071)
     e.params.append(p0^)
     # fit_inverse_transform
     var p1 = SchemaParam("fit_inverse_transform", SCHEMA_TRUTHY, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -106728,7 +106729,7 @@ def _estimator_427() -> SchemaEstimator:
     p2.untyped_rule = 0
     p2.untyped_parts = 1024
     p2.refuse_truthy = True
-    p2.refuse_text = String(_T2071)
+    p2.refuse_text = String(_T2072)
     e.params.append(p2^)
     # gamma
     var p3 = SchemaParam("gamma", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
@@ -106806,7 +106807,7 @@ def _estimator_427() -> SchemaEstimator:
     p9.has_low = True
     p9.low = 0.0
     p9.low_inclusive = True
-    p9.low_text = String(_T2072)
+    p9.low_text = String(_T2073)
     p9.text_read = 2
     e.params.append(p9^)
     # tol
@@ -106967,7 +106968,7 @@ def _estimator_428() -> SchemaEstimator:
     # random_state
     var p4 = SchemaParam("random_state", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p4, e.name, "", _T2073, _T2073, _T2073, "", _T2073, _T11, _T12, "", "")
+    schema_kind_texts(p4, e.name, "", _T2074, _T2074, _T2074, "", _T2074, _T11, _T12, "", "")
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 5
     p4.low_bits = 32
@@ -107158,7 +107159,7 @@ def _estimator_430() -> SchemaEstimator:
     # random_state
     var p1 = SchemaParam("random_state", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(p1, e.name, "", _T2074, _T2074, _T2074, "", _T2074, _T11, _T12, "", "")
+    schema_kind_texts(p1, e.name, "", _T2075, _T2075, _T2075, "", _T2075, _T11, _T12, "", "")
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 3
     p1.low_bits = 32
@@ -107248,7 +107249,7 @@ def _estimator_431() -> SchemaEstimator:
     # kernel
     var p0 = SchemaParam("kernel", SCHEMA_ENUM, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("rbf"))
-    schema_kind_texts(p0, e.name, _T2075, _T2075, _T2075, "", _T2075, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p0, e.name, _T2076, _T2076, _T2076, "", _T2076, _T21, _T22, _T23, "", "")
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 1
     p0.untyped_parts = 64
@@ -107256,7 +107257,7 @@ def _estimator_431() -> SchemaEstimator:
     p0.codes.append(0.0)
     p0.spellings.append("knn")
     p0.codes.append(1.0)
-    p0.enum_text = String(_T2076)
+    p0.enum_text = String(_T2077)
     var p0_g0 = SchemaGate(0)
     p0_g0.words_index.append(3)
     p0_g0.words_value.append(2.0)
@@ -107325,7 +107326,7 @@ def _estimator_431() -> SchemaEstimator:
     e.params.append(p7^)
     var m0 = SchemaMethod("fit", 3, 0, 36887, 0, -1, 0)
     m0.sparse_rule = 3
-    m0.missing_y = String(_T2077)
+    m0.missing_y = String(_T2078)
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 4097, 1, 2, 1)
     m1.shape_form = 1
@@ -107395,17 +107396,17 @@ def _estimator_432() -> SchemaEstimator:
     p0.has_low = True
     p0.low = 0.0
     p0.low_inclusive = False
-    p0.low_text = String(_T2078)
+    p0.low_text = String(_T2079)
     p0.has_high = True
     p0.high = 1.0
     p0.high_inclusive = False
-    p0.high_text = String(_T2078)
+    p0.high_text = String(_T2079)
     p0.text_read = 2
     e.params.append(p0^)
     # kernel
     var p1 = SchemaParam("kernel", SCHEMA_ENUM, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p1.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("rbf"))
-    schema_kind_texts(p1, e.name, _T2075, _T2075, _T2075, "", _T2075, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p1, e.name, _T2076, _T2076, _T2076, "", _T2076, _T21, _T22, _T23, "", "")
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 1
     p1.untyped_parts = 64
@@ -107413,7 +107414,7 @@ def _estimator_432() -> SchemaEstimator:
     p1.codes.append(0.0)
     p1.spellings.append("knn")
     p1.codes.append(1.0)
-    p1.enum_text = String(_T2076)
+    p1.enum_text = String(_T2077)
     var p1_g0 = SchemaGate(0)
     p1_g0.words_index.append(3)
     p1_g0.words_value.append(2.0)
@@ -107529,7 +107530,7 @@ def _estimator_433() -> SchemaEstimator:
     # missing_values
     var p0 = SchemaParam("missing_values", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, nan[DType.float64](), String(""))
-    schema_kind_texts(p0, e.name, "", "", _T2079, _T2079, _T2079, _T2079, _T76, _T77, "", "")
+    schema_kind_texts(p0, e.name, "", "", _T2080, _T2080, _T2080, _T2080, _T76, _T77, "", "")
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 4
     p0.none_flag_word = 3
@@ -107539,16 +107540,16 @@ def _estimator_433() -> SchemaEstimator:
     # metric
     var p1 = SchemaParam("metric", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("nan_euclidean"))
-    schema_kind_texts(p1, e.name, _T2080, _T2080, _T2080, "", _T2080, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p1, e.name, _T2081, _T2081, _T2081, "", _T2081, _T21, _T22, _T23, "", "")
     p1.untyped_parts = 64
     p1.spellings.append("nan_euclidean")
     p1.codes.append(0.0)
-    p1.enum_text = String(_T2081)
+    p1.enum_text = String(_T2082)
     e.params.append(p1^)
     # weights
     var p2 = SchemaParam("weights", SCHEMA_ENUM, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("uniform"))
-    schema_kind_texts(p2, e.name, _T2082, _T2082, _T2082, "", _T2082, _T21, _T22, _T23, "", "")
+    schema_kind_texts(p2, e.name, _T2083, _T2083, _T2083, "", _T2083, _T21, _T22, _T23, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 2
     p2.untyped_parts = 64
@@ -107556,7 +107557,7 @@ def _estimator_433() -> SchemaEstimator:
     p2.codes.append(0.0)
     p2.spellings.append("distance")
     p2.codes.append(1.0)
-    p2.enum_text = String(_T2083)
+    p2.enum_text = String(_T2084)
     e.params.append(p2^)
     # n_neighbors
     var p3 = SchemaParam("n_neighbors", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
@@ -107654,8 +107655,8 @@ def _estimator_434() -> SchemaEstimator:
     p0.index = 0
     p0.untyped_rule = 0
     p0.untyped_parts = 1
-    p0.empty_text = String(_T2084)
-    p0.ndim_text = String(_T2085)
+    p0.empty_text = String(_T2085)
+    p0.ndim_text = String(_T2086)
     e.params.append(p0^)
     # n_inducing
     var p1 = SchemaParam("n_inducing", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
@@ -107773,7 +107774,7 @@ def _estimator_434() -> SchemaEstimator:
     var a5 = SchemaAttribute("elbo_", 2, 69, 0, 0, 1)
     e.attributes.append(a5^)
     var a6 = SchemaAttribute("precision_", 10, 0, 0, 0, -1)
-    a6.text = String(_T2086)
+    a6.text = String(_T2087)
     e.attributes.append(a6^)
     var a7 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
     e.attributes.append(a7^)

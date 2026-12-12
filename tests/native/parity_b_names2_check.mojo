@@ -28,7 +28,7 @@ Light: 24 x 3 fixtures; serial.
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import require
 from native.parity_b_common import (
-    Kw, Failures, pb_new, pb_new0, pb_free, pb_fit, pb_fit_labels_i64, pb_call, pb_call_kw, texts_of, same_texts,
+    Kw, Failures, pb_new, pb_new0, pb_free, pb_fit, pb_fit_y_i64, pb_call, pb_call_kw, texts_of, same_texts,
     shown_texts, det,
     count_of,
 )
@@ -214,7 +214,9 @@ def check_target_encoder_names() raises:
     for i in range(24):  # small-loop(24 rows)
         three_ints.append(Int64(Int(three[i])))
     try:
-        pb_fit_labels_i64(m, x, 24, 1, three_ints)
+        # the int64 y AS GIVEN (target_type 'auto' takes y as targets: core/schema/prep.json y_by_param; a y marked as
+        # labels is refused "TargetEncoder is not a classifier"), as the old test's TargetEncoder().fit(x, three)
+        pb_fit_y_i64(m, x, 24, 1, three_ints)
         var want: List[String] = ["x0_0", "x0_1", "x0_2"]
         var got = _names(m, Kw())
         require(same_texts(got, want), "three-class TargetEncoder names " + shown_texts(got))

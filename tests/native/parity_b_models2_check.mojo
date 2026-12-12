@@ -24,7 +24,8 @@ PCA:
 ANN / IVF / KernelRidge (old test_peer1_provider_boundary.py; X 12 x 5 spread values):
   check_ann_search_stable                  [298] IVFPQIndex (pq_dim 2, pq_bits 1), IVFSQIndex, IVFRaBitQIndex,
                                            CagraIndex: a repeated search of rows 0, 3, 6, 9 answers the same bytes,
-                                           four rows of two neighbours; n_candidates_ 6 each (not Cagra); IVFPQ's
+                                           four rows of two neighbours; n_candidates_ 12 each (2 lists, 2 probes:
+                                           every row; the old 6 was after the filtered search; not Cagra); IVFPQ's
                                            codes_ 12 x 2 and a search after reading them the same
   check_ivf_extend_appends                 [300] IVFIndex (n_lists 2, n_probes 2, n_neighbors 2) on the old six points:
                                            extend with (9, 1) and (11, 4): n_rows_ 8, the rows found as ids 6 and 7
@@ -263,7 +264,9 @@ def check_ann_search_stable() raises:
                 for f in range(len(first)):  # small-loop(two fields)
                     require(count_of(first[f]) == 8, "a search field is not 4 x 2")
                 if k != 3:
-                    require(same_values(pb_attr(h, String("n_candidates_")), fl(6.0, 6.0, 6.0, 6.0)),
+                    # Every query probes both of the 2 lists, so it scans all 12 rows. The old test's 6 was read
+                    # after its filtered search (6 of the 12 rows admitted), which is not written here.
+                    require(same_values(pb_attr(h, String("n_candidates_")), fl(12.0, 12.0, 12.0, 12.0)),
                             "n_candidates_ " + shown(pb_attr(h, String("n_candidates_"))))
                 if k == 0:
                     require(len(pb_attr(h, String("codes_"))) == 24, "codes_ is not 12 x 2")

@@ -397,7 +397,10 @@ def check_predict_nearest() raises:
         pb_free(m)
         if loaded != 0:
             pb_free(loaded)
-    var u = pb_new0(String("SpectralClustering"))
+    # predict before fit on a model that HAS predict (prediction_data=True): not fitted. A default SpectralClustering
+    # has no predict at all (the AttributeError above, fitted or not), so the old SpectralClustering().predict row is
+    # asked of the prediction_data model here
+    var u = pb_new(String("SpectralClustering"), _sc_kw(True, False))
     try:
         require(has_words(_refusal_words(u, x, 120, 2), "not fitted"), "predict before fit")
     finally:

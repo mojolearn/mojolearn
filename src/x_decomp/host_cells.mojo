@@ -31,24 +31,25 @@ from std.sys import llvm_intrinsic
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_chunk, host_predict_task_count
+from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 
-#: Scalar operations one task should carry at least, so a small call (a
-#: k-sized update, a tiny fixture) stays on the calling thread.
-comptime HOST_CELLS_GRAIN = 1 << 15
+# Lane w16-rest (2026-12-12): this file's own grain HOST_CELLS_GRAIN (2^15 operations per
+# task) is gone; the split takes THE ONE GRAIN RULE (core/host_predict_threads.mojo HOST_MIN_TASK_WORK, 2^19, from the
+# measured dispatch of 0.3 to 1.5 ms per split). At 2^15 every k-sized Harmony update (a 600-cell fit's E / O folds,
+# its 20 block updates per clustering iteration) still split onto the pool, about 4,000 splits per fit, and a
+# Harmony fit of 600 x 8 took 230 to 600 s on the CPU box (native check parity_b_xcluster, box job cpc1-0090). The
+# task count moves no bit (every index is independent: module note).
 
 
 def host_cells[F: def(Int) -> None](ref body: F, n: Int, cost: Int):
     """`body(t)` for every t in [0, n): contiguous tasks over the pool, or
-    the plain loop on the calling thread when the work is small or one task
-    is asked for. `cost` is the rough operation count of one index."""
+    the plain loop on the calling thread when the work is below the one
+    grain (`host_predict_task_count_work`) or one task is asked for. `cost`
+    is the rough operation count of one index. One grain test per call."""
     if n <= 0:
         return
     var c = cost if cost > 1 else 1
-    var want = (n * c) // HOST_CELLS_GRAIN
-    if want > n:
-        want = n
-    var tasks = host_predict_task_count(want) if want > 1 else 1
+    var tasks = host_predict_task_count_work(n, n * c)
     if tasks <= 1:
         for t in range(n):
             body(t)
@@ -66,7 +67,7 @@ def host_cells[F: def(Int) -> None](ref body: F, n: Int, cost: Int):
     # so the tasks go over the pool as the module docstring planned. The
     # split is the one the in-order loop ran, every index is independent and
     # every task runs in the caller's floating-point environment, so no bit
-    # moves; HOST_CELLS_GRAIN above already kept small calls on this thread.
+    # moves; the one grain above already kept small calls on this thread.
     host_parallelize(task, tasks)
 
 

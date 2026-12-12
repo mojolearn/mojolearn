@@ -8322,6 +8322,10 @@ def _ensemble_member(operation: Int, address: Int) raises -> Int:
             # TransformerMixin.fit_transform: fit, then transform(X) (audit-p3-e1a SHARED NEED 3e, applied by lane
             # p3-e0b); one compare more for every other FIT
             _transform_meta(slot, call)
+        elif call[].fit_output == MEMBER_OP_TRANSFORM and _rfe_kind(slot[].kind):
+            # RFE.fit_transform (lane w16-rest, parity_b_prep2 test_rfe_fit_transform: the fit wrote nothing into dst):
+            # fit, then RFE's own transform of the same X (the kept columns, `_call_rfe`). A plain fit pays nothing
+            _call_rfe(slot, call, MEMBER_OP_TRANSFORM)
     elif operation == MEMBER_OP_EXPORT:
         _export(slot, call)
     elif operation == MEMBER_OP_IMPORT:
