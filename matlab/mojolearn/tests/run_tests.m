@@ -1942,6 +1942,12 @@ end
 a = keep_complex(mc_shaped_array(x, shape, direct, weights), any(strcmp(dtype, {'C64', 'C128'})));
 end
 
+function cls = mc_complex_class(dtype)
+% the MATLAB class of a complex dtype's parts: C64 single, C128 double
+cls = 'double';
+if strcmp(dtype, 'C64'), cls = 'single'; end
+end
+
 function a = keep_complex(a, cplx)
 % (wave 2, box job cpc1-0080) a complex array made complex again as the LAST step: GNU Octave narrows a complex value
 % whose imaginary parts are all zero to real when it is indexed, reshaped or transposed (complex() alone is kept), so
@@ -2353,6 +2359,13 @@ end
 f = mc_read(c, s, of);
 if isempty(f)
     return;
+end
+if isKey(x, 'dtype') && any(strcmp(x('dtype'), {'C64', 'C128'})) && exist('OCTAVE_VERSION', 'builtin') > 0 && ...
+        isnumeric(f.raw) && isreal(f.raw) && strcmp(class(f.raw), mc_complex_class(x('dtype')))
+    % (wave 27, matlab.log fn681 stft of a zero signal: GNU Octave narrows a complex answer whose imaginary parts are
+    % all zero to real as the MEX returns it, `keep_complex`'s note; it is made complex again before the comparison,
+    % its imaginary parts the zeros the core wrote. MATLAB keeps it complex and never meets this.)
+    f = mc_field(keep_complex(f.raw, true));
 end
 % (wave 17, matlab.log sets / bioequivalent / converged: a U8 field of 0 / 1, Python's bool array, is a MATLAB logical
 % array, the gateway's one form of a U8 and a BOOL field (mojolearn_mex.c ml_result_field): its class 'logical' is the

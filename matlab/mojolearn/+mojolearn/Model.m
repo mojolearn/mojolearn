@@ -689,6 +689,14 @@ classdef Model < handle
                 % output, the others in their dsts, would be unwrapped to that list by list_or_value and lost here)
                 tree = mojolearn.Model.read_result(formed.names, formed.values, formed);
                 for k = find(ismember(onames, nested))
+                    % (wave 27, as R's ml_result_list_of fix: a nested output the core answers as ONE field of its own
+                    % name, named by an "@nesting" path with no dotted children (trim_propensity's band holding both
+                    % values), is not in the 5th output, which holds the dotted fields only (mojolearn_mex.c
+                    % ml_formed_dir): the tree made that path's items empty and the field read above was replaced by
+                    % them. The tree is read only for an output with dotted fields; else the field read above stays)
+                    if ~isempty(outs{k}) && ~any(strncmp(formed.names, [onames{k} '.'], numel(onames{k}) + 1))
+                        continue;
+                    end
                     if isstruct(tree) && isfield(tree, onames{k})
                         outs{k} = tree.(onames{k});
                         if iscell(outs{k})
