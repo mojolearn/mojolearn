@@ -195,13 +195,9 @@ def member_handoff_new(route: DeviceRoute, rows: Int, cols: Int) raises -> Membe
 
 def member_handoff_put(route: DeviceRoute, address: Int, rows: Int, cols: Int) raises -> MemberHandoff:
     """THE FALLBACK into the device: a fresh slot holding the rows x cols host float32 words at `address` (one upload,
-    counted as a crossing, RUC_HANDOFF). For a host step's output read by a device step."""
-    var h = MemberHandoff()
-    h.store = xp_store_ref(route.mode, route.vendor)
-    h.rows = rows
-    h.cols = cols
-    var source: List[Int] = [address]
-    h.slot = xp_transport_call(h.store, XP_DEV_PUT, source, [max(rows * cols, 1)])
+    counted as a crossing, RUC_HANDOFF). For a host step's output read by a device step. `member_handoff_input`'s
+    upload (the one body), counted."""
+    var h = member_handoff_input(route, address, rows, cols)
     resident_upload_note(RUC_HANDOFF, rows * cols)
     return h^
 
