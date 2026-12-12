@@ -1,11 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# LINKED (lane w40-heavy-import, 2026-12-12): was checks/native_tests/w22_nested_search.mojo over the in-place
+# checks/native_tests/parity_b_common.mojo, which compiled the whole member route in (trees_5 of job 0101: 4,645 s,
+# 21.7 GB); the steps are native.parity_b_common's over the built C library (the grid by mojolearn_estimator_grid),
+# same cases, same assertions and tolerance; the cases run on the runtime's pool (testsuite_base.mojo
+# `check_cases_threads`).
 """THE NESTED SEARCH RENEW (lane w22-meta, 2026-12-12): a GridSearchCV nested in a meta-estimator other than an RFE
 (was refused at construction: "a search is taken as the nested estimator of an RFE; this meta-estimator admits
-nothing at its fit"), made by name and fitted through the core's C steps (core/member_state_ops.mojo
-`member_state_fit`, which runs the carrier's fit-time admission: ensemble/meta_admit_named.mojo `meta_carrier_renew`
--> model_selection/meta_admit_search.mojo `meta_search_fresh_plan`). The cases run in parallel (one per host task),
-each on its own states.
+nothing at its fit"), made by name and fitted through the C entries (mojolearn_member_call_named's fit runs the core's
+fit body, core/member_state_ops.mojo `member_state_fit`, which runs the carrier's fit-time admission:
+ensemble/meta_admit_named.mojo `meta_carrier_renew` -> model_selection/meta_admit_search.mojo
+`meta_search_fresh_plan`). The cases run in parallel (one per task), each on its own states.
 
     test_search_nested_in_carriers
       case 0  VotingClassifier(estimators=[("gs", GridSearchCV(RidgeClassifier(), {"alpha": [0.5, 1.0]}, cv=2)),
@@ -28,12 +33,12 @@ Expected values are derived by hand from the fixture (two perfectly separated gr
 the product.
 """
 from std.testing import TestSuite
-from checks.native_tests.testsuite_cases import require
-from checks.native_tests.parity_b_common import (
+from checks.native_tests.testsuite_base import require, check_cases_threads
+from native.parity_b_common import (
     Kw, pb_new, pb_new0, pb_free, pb_grid, pb_fit_labels, pb_fit_y2, pb_call, f64s,
 )
-from core.host_parallel import host_parallelize
-from core.member_schema_types import SchemaValue, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL
+from mojo_api.values import SchemaValue
+from mojo_api.capi_extern import SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL
 
 comptime _ROWS = 12
 comptime _COLS = 3
@@ -213,7 +218,7 @@ def test_search_nested_in_carriers() raises:
     var failed = List[UInt8](length=cases, fill=UInt8(0))
     var failed_at = Int(failed.unsafe_ptr())
 
-    def one_case(c: Int) {imm failed_at}:
+    def one_case(c: Int) raises {imm failed_at}:  # (never raises: every outcome is the case's verdict)
         var verdict = UInt8(0)
         try:
             var ok = False
@@ -231,7 +236,7 @@ def test_search_nested_in_carriers() raises:
             verdict = UInt8(2)
         MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=failed_at)[c] = verdict
 
-    host_parallelize(one_case, cases)
+    check_cases_threads("nested search cases", cases, one_case)
     require(failed[0] == UInt8(0), "VotingClassifier over a GridSearchCV fits and predicts the groups (verdict "
             + String(Int(failed[0])) + ")")
     require(failed[1] == UInt8(0), "BaggingClassifier over a GridSearchCV fits and predicts the groups (verdict "
