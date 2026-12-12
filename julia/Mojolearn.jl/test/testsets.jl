@@ -217,7 +217,11 @@ end
 
 # a function case's array (row-major data, rank by "shape") as the Julia array the runtime passes
 const CASE_ARRAY_TYPES = Dict("F32" => Float32, "F64" => Float64, "I32" => Int32, "I64" => Int64, "U8" => UInt8,
-                              "U32" => UInt32, "I8" => Int8)
+                              "U32" => UInt32, "I8" => Int8,
+                              # w12-audit (conformance_cases.py DTYPES "F16", the Go / Rust / Lean / C++ / Mojo rule): a
+                              # float16 array is written as its VALUES; Float16(::Float64) rounds each once, to nearest
+                              # even (no Float32 step), and the runtime passes the eltype as MOJOLEARN_DTYPE_F16
+                              "F16" => Float16)
 function case_array(a)
     dtype, d = a["dtype"], get(a, "data", Any[])
     if dtype == "TEXT"
@@ -1333,7 +1337,8 @@ const EXPECT_TYPES = Dict("F32" => Float32, "F64" => Float64, "I32" => Int32, "I
                           "DATETIME_NS" => Int64,  # (lane arrow-y: a datetime output is its Int64 nanoseconds)
                           # lane r8-cpp-rust: a BOOL output is a Bool array, a BF16 output its raw UInt16 bits
                           # (runtime.jl _io_type)
-                          "BOOL" => Bool, "BF16" => UInt16)
+                          "BOOL" => Bool, "BF16" => UInt16,
+                          "F16" => Float16)  # (runtime.jl: a float16 answer is a Float16 array)
 same_bits(a::Float64, b::Float64) = reinterpret(UInt64, a) == reinterpret(UInt64, b)
 
 # lane adapt2: one light case per second-wave form

@@ -251,6 +251,9 @@ mlc_build_cases <- function(file) {
 # (lane r8-cpp-rust: BOOL as R's logical, described by the glue as MOJOLEARN_DTYPE_BOOL; BF16 is the one word of the
 # case format's dtype table left out: R has no bfloat16 type, the generated wrapper LEFTs it, so the case is a LEFT
 # with that reason, never a failure)
+# (w12-audit: F16 is LEFT the same way: R has no 16-bit float or integer type, and the glue's forms carry none (an
+# F16 array's bits would have to go as MOJOLEARN_DTYPE_F16 / U16, which the function takes; R's doubles are refused,
+# no cast). The other runners encode the case's values to their IEEE half bits once.)
 mlc_case_dtypes <- c("F32", "F64", "I32", "I64", "TEXT", "C64", "C128", "U8", "I8", "U32", "DATETIME_NS", "BOOL")
 mlc_elem <- function(x) if (is.character(x)) switch(x, inf = Inf, "-inf" = -Inf, nan = NaN, NA_real_) else as.double(x)
 

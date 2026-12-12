@@ -3421,9 +3421,13 @@ end
 % a function case's array (row-major data, its stated shape) as the MATLAB value the gateway takes, or a reason
 function [a, why] = case_array(m)
 types = struct('F32', 'single', 'F64', 'double', 'I32', 'int32', 'I64', 'int64', 'U8', 'uint8', 'I8', 'int8', ...
-               'U32', 'uint32', 'C64', 'single', 'C128', 'double', 'DATETIME_NS', 'int64', 'BOOL', 'logical');
+               'U32', 'uint32', 'C64', 'single', 'C128', 'double', 'DATETIME_NS', 'int64', 'BOOL', 'logical', ...
+               'F16', 'uint16');
 % (lane r8-cpp-rust: BOOL as a logical array, the gateway's MOJOLEARN_DTYPE_BOOL form, as the member runner takes it;
 % BF16 is the one word of the case format's table with no MATLAB class: the case is LEFT with that reason)
+% (w12-audit, conformance_cases.py DTYPES "F16", the Go / Rust / Lean / C++ / Mojo runners' rule: the case's values
+% encoded once to their IEEE half bits, `f16_bits`; base MATLAB has no half class, so the bits go as uint16, the
+% gateway's MOJOLEARN_DTYPE_U16, the half bit storage widen_f16 takes beside F16)
 a = [];
 why = '';
 dtype = g(m, 'dtype', '');
@@ -3454,6 +3458,8 @@ if any(strcmp(dtype, {'C64', 'C128'}))
     x = complex(cast(x(1:2:end), cls), cast(x(2:2:end), cls));
 elseif strcmp(dtype, 'BOOL')
     x = x ~= 0;
+elseif strcmp(dtype, 'F16')
+    x = f16_bits(x);
 else
     x = cast(x, cls);
 end
@@ -3475,6 +3481,50 @@ if strcmp(dtype, 'DATETIME_NS')
     x = struct('ml_datetime_ns', x);
 end
 a = mojolearn.Model.shaped(x, shape);
+end
+
+function h = f16_bits(x)
+% the IEEE binary16 bits of each double, rounded to nearest even from the double itself (no single step, so no double
+% rounding); inf / nan / overflow and subnormals as IEEE says (Go's f16Bits, Rust's f16_bits). Test data only.
+h = zeros(size(x), 'uint16');
+for k = 1:numel(x)  % the case array's few elements
+    b = typecast(double(x(k)), 'uint64');
+    sgn = uint16(bitand(bitshift(b, -48), uint64(32768)));
+    ex = double(bitand(bitshift(b, -52), uint64(2047)));
+    man = bitand(b, uint64(4503599627370495));  % the 52 fraction bits
+    if ex == 2047
+        if man ~= 0
+            h(k) = bitor(sgn, uint16(32256));  % nan
+        else
+            h(k) = bitor(sgn, uint16(31744));  % inf
+        end
+        continue;
+    end
+    e = ex - 1023 + 15;
+    if e >= 31
+        h(k) = bitor(sgn, uint16(31744));
+    elseif e <= 0
+        if e < -10
+            h(k) = sgn;
+        else
+            % a subnormal half: the 53-bit significand in units of 2^-24 (a carry to 0x400 is the smallest normal)
+            h(k) = bitor(sgn, uint16(f16_round(bitor(man, bitshift(uint64(1), 52)), 43 - e)));
+        end
+    else
+        % a normal half: exponent and the top 10 fraction bits (a carry into the exponent is right, up to inf)
+        h(k) = bitor(sgn, uint16(f16_round(bitor(bitshift(uint64(e), 52), man), 42)));
+    end
+end
+end
+
+function q = f16_round(m, shift)
+% m >> shift rounded to nearest, ties to even (shift 1 .. 53)
+q = bitshift(m, -shift);
+low = bitand(m, bitshift(uint64(1), shift) - 1);
+half = bitshift(uint64(1), shift - 1);
+if low > half || (low == half && bitand(q, uint64(1)) == 1)
+    q = q + 1;
+end
 end
 
 function [v, why] = case_value(m)
