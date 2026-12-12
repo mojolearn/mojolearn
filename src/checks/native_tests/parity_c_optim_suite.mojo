@@ -29,8 +29,8 @@ test's written-out answer), a closed form, a refusal's `match=` words.
 
 PRODUCT GAPS (listed in checks-c-RESULT.md, never pinned): the per-group keys ParamGroup has no parameter for ('lrr',
 'colour', 'clip_grad_norm', 'schedule', 'max_grad_norm') are refused by the schema reader as an unexpected keyword
-(core/schema/nn_optim.json:593 ParamGroup), not in autograd/nn_pg.mojo:147-158's words; cross_entropy(size_average=)
-likewise (Adam(dropout=, distributed=) now answer the old door's words, checked as such); a short
+(core/schema/nn_optim.json:593 ParamGroup), not in autograd/nn_pg.mojo:147-158's words (cross_entropy(size_average=),
+Adam(dropout=, distributed=) now answer the old door's words, checked as such); a short
 gradient list says "parameter tensors", not "parameters across the groups" (training/optim_member.mojo:1361); a
 schedule's from_config ignores cfg['device'] (training/schedule_schema.mojo:84-125). The checks below take the part the
 core shares (the refusal naming the key) and leave the words to the list.
@@ -1086,8 +1086,10 @@ def check_refusals() raises:
     var b2 = Block()
     b2.f32(logits, ints2(3, 4))
     b2.i64(targets, ints1(3))
-    refused_with(fn_call_refusal(String("cross_entropy"), kw_bool("size_average", True), lk, b2), "'size_average'",
-                 "cross_entropy(size_average=)")
+    # lane nn-gaps2 made the gap a refusal by name in the old door's words (core/schema/functions/nn_training_top.json
+    # size_average refuse_text), not the schema reader's unexpected-keyword text this row was written for
+    refused_with(fn_call_refusal(String("cross_entropy"), kw_bool("size_average", True), lk, b2),
+                 "size_average= is REFUSED BY NAME", "cross_entropy(size_average=)")
     var b3 = Block()
     b3.f32(logits, ints2(3, 4))
     b3.i64(targets, ints1(3))
