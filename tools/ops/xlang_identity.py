@@ -114,18 +114,21 @@ class Run:
         # written to box.json beside the library's SHA-256
         self.loads = {}
 
-    def lib_flags(self):
-        return ["-L%s" % self.libdir, "-l%s" % self.libname]
+    def linker_args(self):
+        """The one list of linker arguments every linked runner gets, each a list of words for one linker option:
+        the column's library, then the rpaths of its directory and the Mojo runtime's. On Linux --disable-new-dtags
+        makes them DT_RPATH, which the loader also applies to the library's own dependencies (the Mojo runtime
+        libraries); a DT_RUNPATH (ld's default) serves only the program's direct ones. macOS has no dtags."""
+        return [["-L%s" % self.libdir], ["-l%s" % self.libname]] + ([["--disable-new-dtags"]] if LINUX else []) + \
+            [["-rpath", str(self.libdir)], ["-rpath", str(self.rtdir)]]
 
     def link_flags(self):
-        return self.lib_flags() + (["-Wl,--disable-new-dtags"] if LINUX else []) + \
-            ["-Wl,-rpath,%s" % self.libdir, "-Wl,-rpath,%s" % self.rtdir]
+        """linker_args() for a C-family driver (and CGO_LDFLAGS: one -Wl per option, the forms cgo admits)."""
+        return [a[0] if a[0][:2] in ("-L", "-l") else "-Wl," + ",".join(a) for a in self.linker_args()]
 
     def mojo_link_flags(self):
-        """src/mojo_api/LINKING.md's linker words, each through -Xlinker: the column's library, then the rpaths of
-        its directory and the Mojo runtime's."""
-        words = self.lib_flags() + ["-rpath", str(self.libdir), "-rpath", str(self.rtdir)]
-        return [a for w in words for a in ("-Xlinker", w)]
+        """src/mojo_api/LINKING.md's linker words (plus Linux's --disable-new-dtags), each through -Xlinker."""
+        return [x for a in self.linker_args() for w in a for x in ("-Xlinker", w)]
 
 
 def need(tool):
