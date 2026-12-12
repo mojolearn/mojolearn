@@ -373,13 +373,7 @@ def meta_state_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, a
     else:
         inner = meta_settings_save(plan, record, state)
     var w = _Writer()
-    var tag = String(STATE_BLOB_FORMAT)
-    var span = tag.as_bytes()
-    for k in range(len(span)):  # small-loop(the 16 bytes of the tag)
-        w.bytes.append(span[k])
-    w.word(STATE_BLOB_VERSION)
-    var total_at = len(w.bytes)
-    w.word(0)
+    var total_at = _open_file(w, String(STATE_BLOB_FORMAT), STATE_BLOB_VERSION)
     w.word(abi)
     w.word(SCHEMA_HASH)
     w.text(member_host_class(record))
@@ -396,11 +390,29 @@ def meta_state_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, a
     w.word(record.feature_names_mode)  # lane wire6 (audit-move-a W1): the names' convention, one word after them
     w.raw(Int(inner.unsafe_ptr()), len(inner))
     _ = inner  # read by the copy above: alive past it (AGENTS.md part 6)
+    return _close_file(w, total_at)
+
+
+def _open_file(mut w: _Writer, tag: String, version: Int) -> Int:
+    """core-owed-b (one body for the three writers: the state blob, `meta_archive_save`, `meta_settings_save`): the
+    file's 16-byte tag, its version word and a length word `_close_file` fills in; returns where that word sits."""
+    var span = tag.as_bytes()
+    for k in range(len(span)):  # small-loop(the 16 bytes of the tag)
+        w.bytes.append(span[k])
+    w.word(version)
+    var total_at = len(w.bytes)
+    w.word(0)
+    return total_at
+
+
+def _close_file(mut w: _Writer, total_at: Int) -> List[UInt8]:
+    """The file's length written into its length word (at `total_at`) and the bytes moved out of the writer, not copied
+    (the writer stays destructible)."""
     var total = UInt64(len(w.bytes))
     for k in range(8):  # small-loop(the 8 bytes of the length word)
         w.bytes[total_at + k] = ((total >> UInt64(8 * k)) & UInt64(255)).cast[DType.uint8]()
     var bytes = List[UInt8]()
-    swap(bytes, w.bytes)  # moved out, not copied; the writer stays destructible
+    swap(bytes, w.bytes)
     return bytes^
 
 
@@ -920,20 +932,9 @@ def meta_archive_save(plan: MemberPlan, record: MemberSchemaRecord, state: Int) 
             raise Error("NotFittedError: This " + record.name + " instance is not fitted yet. Call 'fit' with "
                 + "appropriate arguments before using this estimator.")
     var w = _Writer()
-    var tag = String(META_ARCHIVE_FORMAT)
-    var span = tag.as_bytes()
-    for k in range(len(span)):  # small-loop(the 16 bytes of the tag)
-        w.bytes.append(span[k])
-    w.word(META_ARCHIVE_VERSION)
-    var total_at = len(w.bytes)
-    w.word(0)
+    var total_at = _open_file(w, String(META_ARCHIVE_FORMAT), META_ARCHIVE_VERSION)
     _save_named(w, record, plan, state, fitted, 0)
-    var total = UInt64(len(w.bytes))
-    for k in range(8):  # small-loop(the 8 bytes of the length word)
-        w.bytes[total_at + k] = ((total >> UInt64(8 * k)) & UInt64(255)).cast[DType.uint8]()
-    var bytes = List[UInt8]()
-    swap(bytes, w.bytes)  # moved out, not copied; the writer stays destructible
-    return bytes^
+    return _close_file(w, total_at)
 
 
 def meta_settings_save(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[UInt8]:
@@ -947,20 +948,9 @@ def meta_settings_save(plan: MemberPlan, record: MemberSchemaRecord, state: Int)
         raise Error("TypeError: check: fit_both rebuilds the estimator by name in the other library: make it by name "
             + "(mojolearn_estimator_new_named)")
     var w = _Writer()
-    var tag = String(META_ARCHIVE_FORMAT)
-    var span = tag.as_bytes()
-    for k in range(len(span)):  # small-loop(the 16 bytes of the tag)
-        w.bytes.append(span[k])
-    w.word(META_ARCHIVE_VERSION)
-    var total_at = len(w.bytes)
-    w.word(0)
+    var total_at = _open_file(w, String(META_ARCHIVE_FORMAT), META_ARCHIVE_VERSION)
     _save_named(w, record, plan, state, False, 0, True)
-    var total = UInt64(len(w.bytes))
-    for k in range(8):  # small-loop(the 8 bytes of the length word)
-        w.bytes[total_at + k] = ((total >> UInt64(8 * k)) & UInt64(255)).cast[DType.uint8]()
-    var bytes = List[UInt8]()
-    swap(bytes, w.bytes)  # moved out, not copied; the writer stays destructible
-    return bytes^
+    return _close_file(w, total_at)
 
 
 def _save_named(mut w: _Writer, record: MemberSchemaRecord, plan: MemberPlan, state: Int, fitted: Bool,
