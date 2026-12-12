@@ -1001,6 +1001,10 @@ struct _Labels(Movable):
     var words: List[String]
     var values: List[Float32]
     var value_kinds: List[Int]
+    # lane w35-core (wave34-core-causes, parity_a search row 7): a MULTI-OUTPUT classifier's per-output label words as
+    # NumPy's `str` writes them (the raw text, an int, a float's `str`), output-major by class code: the words a
+    # StratifiedShuffleSplit joins each target row from (ensemble/ensemble_member.mojo `_joined_rows`); empty otherwise
+    var joined: List[String]
 
     def __init__(out self):
         self.count = 0
@@ -1010,6 +1014,7 @@ struct _Labels(Movable):
         self.words = List[String]()
         self.values = List[Float32]()
         self.value_kinds = List[Int]()
+        self.joined = List[String]()
 
 
 def _marks_of(value: Int, i: Int) -> Int:
@@ -1082,6 +1087,8 @@ def _label_set(mut out: _Labels, labels: MemberLabels, one_output: Bool) raises:
                 text = String(from_utf8=bytes)
             _ = len(item)  # read through its address above: keep it alive past the copy
             out.words.append(schema_repr_text(text))
+            if not one_output:
+                out.joined.append(text)  # lane w35-core: NumPy's str of a str label is the text itself
             # `_label_values` (:5885-5897): a str label's float(label) when that converts (kind TEXT), else UNREAD
             # (the side raises NumPy's words over its repr). Audit p3-e1c: a regression scorer over TEXT labels was
             # refused in C (c_pending) where Python serves it
@@ -1095,6 +1102,8 @@ def _label_set(mut out: _Labels, labels: MemberLabels, one_output: Bool) raises:
         for i in range(count):  # small-loop(the classes, once per fit)
             var value = Int(bitcast[DType.int64](labels.words[i]))
             out.words.append(String(value))
+            if not one_output:
+                out.joined.append(String(value))  # lane w35-core: NumPy's str of an int label
             out.values.append(Float32(Float64(value)))  # float(label), then float32: Python's two roundings
             out.value_kinds.append(SCORER_LABEL_NUMBER)
             if one_output:
@@ -1109,6 +1118,8 @@ def _label_set(mut out: _Labels, labels: MemberLabels, one_output: Bool) raises:
     for i in range(count):  # small-loop(the classes, once per fit)
         var value = bitcast[DType.float64](labels.words[i])
         out.words.append("np.float64(" + schema_float_repr(value) + ")")
+        if not one_output:
+            out.joined.append(schema_float_repr(value))  # lane w35-core: np.float64's str ('1.0')
         out.values.append(Float32(value))
         out.value_kinds.append(SCORER_LABEL_NUMBER)
         if one_output and value == 1.0:
@@ -2536,6 +2547,13 @@ def _mint_plan(mut slots: List[MetaNested], scoring: _Scoring, settings: _Settin
     try:
         var handle = meta_admit_handle(plan)
         var entries = meta_route_entries()
+        # lane w35-core (wave34-core-causes; parity_a search row 7: "a multi-output classifier's StratifiedShuffleSplit
+        # has no per-output label words"): its rows are joined from each output's NumPy `str` label words, which follow
+        # the label words and the scorers' extra words (`split.row_words` names the first; nothing ever set it since
+        # the Python door went). Once per fit
+        var joined = classifier and spec.kind == MSEL_SPEC_STRATIFIED_SHUFFLE and len(labels.joined) > 0
+        if joined:
+            spec.row_words = len(labels.words) + len(scoring.extra)
         if spec.kind != MSEL_SPEC_NONE:
             meta_plan_split(handle, spec)
         elif settings.halving.on and settings.halving.by_samples:
@@ -2547,6 +2565,9 @@ def _mint_plan(mut slots: List[MetaNested], scoring: _Scoring, settings: _Settin
         var label_words = labels.words.copy() if classifier else List[String]()
         for j in range(len(scoring.extra)):  # small-loop(the extra label words, after the fit's labels)
             label_words.append(scoring.extra[j])
+        if joined:
+            for j in range(len(labels.joined)):  # small-loop(the outputs' str label words, at split.row_words)
+                label_words.append(labels.joined[j])
         if scoring.cluster_entry or len(label_words) > 0:
             meta_plan_search_labels(handle, entries.cluster if scoring.cluster_entry else entry_ref_unresolved(),
                                     label_words^)
