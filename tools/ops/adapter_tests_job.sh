@@ -16,12 +16,6 @@
 #                           AGENTS.md "Keep caches"): Go, Rust (rustup), Julia, Lean (elan), each adapter's own
 #                           package caches; R, Octave, CMake and the C++ compiler come from apt once
 #       AT_TIMEOUT          seconds per adapter (default 3600); the adapter's whole process group is stopped after it
-#       AT_MOJO_SMOKE_BIN   a mojo_api_smoke binary the CALLER compiles or compiled inside its own locked build phase
-#                           (its <bin>.done holds "rc=<n> secs=<s>" when that compile is over); the mojo unit then
-#                           compiles nothing and takes no lock (see `mojo` below)
-#       AT_MOJO_SMOKE_LOG   that compile's log, whose tail the mojo unit prints when the compile failed
-#       AT_MOJO_SMOKE_PID   that compile's process: the mojo unit stops waiting (and reports red) when it is gone with no
-#                           .done; the wait is outside the unit's AT_MOJO_TIMEOUT, which bounds the run only
 #       AT_BLOCKING         0 (default): THE GATE REPORTS. Each adapter's verdict is in SUMMARY.md and the job exits 0
 #                           whatever the adapters did (red adapters are known on 2026-12-10). 1: any red adapter makes
 #                           the job exit 1. HOW IT BECOMES BLOCKING: once a run shows every adapter green, the
@@ -45,26 +39,18 @@
 #   r       R CMD INSTALL r/mojolearn into a library of this job; testthat::test_dir(r/mojolearn/tests/testthat)
 #   lean    cd lean; lake test (the toolchain of lean/lean-toolchain, through elan)
 #   matlab  octave: run_tests() of matlab/mojolearn/tests (MATLAB itself is not on a box)
-#   mojo    mojo_api_smoke.mojo, which runs the typed API checks and the shared conformance cases, compiled with the host flags,
-#           then run: the Mojo adapter over the one case file. Its compile is one whole-core `mojo build` (about 90
-#           minutes, one compiler thread, about 56 GB; tools/ops/mojo_smoke_lib.sh). AT_MOJO_SMOKE_BIN given (a build
-#           job compiled it inside its own locked build phase, beside its other compiles: capi_release_build_job.sh,
-#           compile_round_job.sh): the unit waits for <bin>.done and runs the binary; it compiles nothing and takes no
-#           lock. Not given (this script run on its own): the unit compiles it, holding the box's build lock
-#           (${CPU_CHECKS_HOME:-/root/cpu-checks}/build.lock, one build job at a time on the box) and a ledger entry of
-#           its measured peak (tools/ops/box_mem_sched.sh) for the compile only, beside the other adapters' test runs
+#   mojo    src/mojo_api/LINKING.md's build: mojo_api_smoke.mojo linked against lib$AT_LIB_NAME in AT_LIB_DIR (one compiler
+#           thread; the adapter only, about a minute: the core is the library), then run: the typed API checks and the
+#           shared conformance cases, one PASS/FAIL line per case and a count line (in SUMMARY.md), exit 1 on any FAIL
 #
 # PARALLEL PLAN (AGENTS.md hard rules). The units are the adapters: independent processes, all started at once, each in
 # its own process group (GNU timeout leads one), so one adapter's crash, hang or deadlock never hides another's. Inside
 # a unit the adapter's own runner uses the cores (pytest -n, ctest -j, cargo's test threads, go test's packages, Lake's
-# jobs); Julia, R, Octave and the Mojo runner are serial inside by their runners (one process over the case file). The
+# jobs); Julia, R, Octave and the Mojo runner are serial inside by their runners (one process over the case file; the
+# Mojo unit's link build is one compiler thread by the -j 1 rule, a minute of one core beside the others). The
 # toolchain installs before them are serial by nature where they share apt's lock (one apt-get for every package) and
 # run side by side otherwise (Go, Rust, Julia, Lean downloads). Busy cores of total are sampled into busy_cores.txt.
-# THE MOJO SMOKE'S COMPILE (serial by nature: one whole-core root, one compiler thread) never holds the box's build lock
-# after a build job: a build job compiles it inside its own locked phase, beside its own compiles, and passes
-# AT_MOJO_SMOKE_BIN; the adapters here start at once beside that compile's tail, and the mojo unit runs the binary when
-# its .done appears. So no other build job on the box waits behind it. Run on its own (no AT_MOJO_SMOKE_BIN), this
-# script compiles it as its mojo unit beside the other adapters, under the build lock and a memory-ledger entry.
+# No unit takes the box's build lock or a memory-ledger entry: none compiles the core.
 set -u
 TREE=$(pwd)
 RES=${MOJOLEARN_RESULTS_DIR:?adapter_tests_job.sh needs MOJOLEARN_RESULTS_DIR (tools/box_persist_run.sh sets it)}
@@ -83,9 +69,6 @@ JULIA_VERSION=${AT_JULIA_VERSION:-1.11.2}
 # toolchain; Rust installed whatever `stable` was on the day of the first install. Each now lives in a directory named
 # by its version, and Rust is pinned (rust/Cargo.toml rust-version is 1.77, the floor; this is the version tested).
 RUST_VERSION=${AT_RUST_VERSION:-1.83.0}
-# the Mojo adapter's runner compiles the core (the C root's closure: the single library's 5,503 s on cpc1), so its unit
-# gets its own deadline (the others: AT_TIMEOUT); was AT_TIMEOUT's 3,600 s, which it could not meet
-MOJO_TIMEOUT=${AT_MOJO_TIMEOUT:-10800}
 say() { echo "[$(date -u +%H:%M:%S) adapter-tests] $*"; }
 [ -f "$TREE/src/capi/mojolearn_core.h" ] || { say "run from the checkout under test (no src/capi/mojolearn_core.h in $TREE)"; exit 2; }
 [ -f "$LIB_DIR/lib$LIB_NAME.so" ] || [ -f "$LIB_DIR/lib$LIB_NAME.dylib" ] \
@@ -154,26 +137,6 @@ say "toolchains ready in $(( $(date +%s) - START ))s (toolchains.log)"
 # ---- the units ----
 W="$RES.work"   # build trees outside the results (only logs and verdicts are persisted)
 mkdir -p "$W"
-LOCK=${CPU_CHECKS_HOME:-/root/cpu-checks}/build.lock
-LEDGER=${CPU_CHECKS_HOME:-/root/cpu-checks}/ledger   # tools/ops/box_mem_sched.sh's ledger, shared by the box's jobs
-TAG=at-$(basename "$RES")
-MOJO_BIN=${AT_MOJO_SMOKE_BIN:-}
-MOJO_LOG=${AT_MOJO_SMOKE_LOG:-}
-MOJO_PID=${AT_MOJO_SMOKE_PID:-}   # that compile's process (the build job's smoke session), when the caller gives it
-mojo_wait_compile() {  # the caller's compile (AT_MOJO_SMOKE_BIN): wait for its .done OUTSIDE the unit's deadline
-    # (audit lane cxb-checks, 2026-12-11). Inside it, a compile that ran near its own 3-hour deadline left the binary no
-    # time to run, and a compile stopped or killed before writing .done (its job cancelled, the CPU library failed) was
-    # waited on for the whole MOJO_TIMEOUT and reported as a hang. The wait ends when .done appears, when the compile's
-    # process is gone (the unit then reports it red: no result), or as a backstop after the compile's own deadline.
-    local w=0 max=$(( ${MOJO_SMOKE_TIMEOUT:-10800} + 300 ))
-    while [ ! -f "$MOJO_BIN.done" ] && [ "$w" -lt "$max" ]; do
-        if [[ "$MOJO_PID" =~ ^[0-9]+$ ]] && ! kill -0 "$MOJO_PID" 2> /dev/null; then
-            sleep 2; break   # (its last write, if any, has landed)
-        fi
-        sleep 10; w=$(( w + 10 ))
-    done
-    echo "waited ${w}s for the caller's Mojo smoke compile"
-}
 unit_cmd() {  # <adapter>: the unit's shell command, run with cwd = the tree
     case "$1" in
         c)
@@ -190,29 +153,13 @@ unit_cmd() {  # <adapter>: the unit's shell command, run with cwd = the tree
         r) echo "mkdir -p '$W/rlib' && R_LIBS='$W/rlib' R CMD INSTALL --library='$W/rlib' r/mojolearn && R_LIBS='$W/rlib' Rscript -e 'testthat::test_dir(\"r/mojolearn/tests/testthat\", package = \"mojolearn\", load_package = \"installed\", stop_on_failure = TRUE)'" ;;
         lean) echo "cd lean && lake test" ;;
         matlab) echo "octave --no-gui --quiet --eval \"addpath('matlab/mojolearn/tests'); exit(run_tests())\"" ;;
-        mojo)
-            if [ -n "$MOJO_BIN" ]; then
-                # compiled by the caller inside its locked build phase (header): mojo_wait_compile waited for it before
-                # the unit's deadline started; no .done means the compile ended without a result
-                echo "[ -f '$MOJO_BIN.done' ] || { echo 'error: the Mojo smoke compile ended without a result (stopped, killed or past its deadline; ${MOJO_LOG:-the caller has its log})';" \
-                     "${MOJO_LOG:+tail -n 40 '$MOJO_LOG';} exit 1; };" \
-                     "echo \"the caller's compile: \$(cat '$MOJO_BIN.done')\";" \
-                     "grep -q '^rc=0 ' '$MOJO_BIN.done' || { echo 'error: the Mojo smoke did not compile (${MOJO_LOG:-the caller has its log})';" \
-                     "${MOJO_LOG:+tail -n 40 '$MOJO_LOG';} exit 1; }; '$MOJO_BIN'"
-            else
-                # run on its own: the compile holds the box's build lock and a ledger entry of its peak (the
-                # box_mem_sched.sh ledger: "<pid> <kB>", dropped by the readers once the pid is gone) for the compile
-                # only, then the binary runs with neither
-                echo ". tools/ops/mojo_smoke_lib.sh || exit 2; exec 7>> '$LOCK';" \
-                     "flock -w ${BUILD_LOCK_WAIT:-21600} -E 75 7 || { echo 'error: no build lock on $LOCK'; exit 75; };" \
-                     "mkdir -p '$LEDGER' 2> /dev/null && echo \"\$\$ \$(mojo_smoke_peak_kb)\" > '$LEDGER/$TAG-mojo-smoke';" \
-                     "mojo_smoke_build '$W/mojo_api_smoke'; rc=\$?; rm -f '$LEDGER/$TAG-mojo-smoke'; flock -u 7; exec 7>&-;" \
-                     "mojo_smoke_record_peak '$W/mojo_api_smoke'; [ \$rc = 0 ] || exit \$rc; '$W/mojo_api_smoke'"
-            fi ;;
+        # src/mojo_api/LINKING.md: the adapter linked against the library under test, no core define, no core compile
+        mojo) echo "mkdir -p '$W/mojo' && pixi run mojo build -j 1 -I src -o '$W/mojo/mojo_api_smoke'" \
+                   "-Xlinker -L'$LIB_DIR' -Xlinker -l'$LIB_NAME' -Xlinker -rpath -Xlinker '$LIB_DIR' -Xlinker -rpath -Xlinker '$RT_DIR'" \
+                   "src/mojo_api/tests/mojo_api_smoke.mojo && '$W/mojo/mojo_api_smoke'" ;;
         *) echo "echo 'unknown adapter $1'; exit 2" ;;
     esac
 }
-mkdir -p "$(dirname "$LOCK")" 2> /dev/null
 SAMPLER=""
 declare -F busy_sampler > /dev/null && SAMPLER=$(busy_sampler "$RES/busy_cores.txt" 30)
 pids=()
@@ -222,9 +169,7 @@ for a in "${AS[@]}"; do
     (
         s=$(date +%s)
         # GNU timeout makes itself the leader of a new process group and stops the whole group at the deadline
-        t=$TIMEOUT; [ "$a" = mojo ] && t=$MOJO_TIMEOUT
-        [ "$a" = mojo ] && [ -n "$MOJO_BIN" ] && mojo_wait_compile
-        timeout -k 30 "$t" bash -c "$cmd" < /dev/null
+        timeout -k 30 "$TIMEOUT" bash -c "$cmd" < /dev/null
         echo $? > "$RES/rc/$a"
         echo $(( $(date +%s) - s )) > "$RES/seconds/$a"
     ) > "$RES/logs/$a.log" 2>&1 &
@@ -237,11 +182,13 @@ for p in "${pids[@]}"; do wait "$p"; done
 GREEN=0; RED=0; SKIPPED=0; LINES=()
 for a in "${AS[@]}"; do
     rc=$(cat "$RES/rc/$a" 2> /dev/null || echo none); secs=$(cat "$RES/seconds/$a" 2> /dev/null || echo ?)
+    # the Mojo smoke's count line ("<n> of <m> cases passed, <f> failed"), green or red; none: it did not link or run
+    count=""; [ "$a" = mojo ] && count="; $(grep -a -m 1 -o '[0-9][0-9]* of [0-9][0-9]* cases passed, [0-9][0-9]* failed' "$RES/logs/$a.log" || echo 'no count line')"
     case "$rc" in
-        0) GREEN=$(( GREEN + 1 )); LINES+=("- $a: green (${secs}s)") ;;
+        0) GREEN=$(( GREEN + 1 )); LINES+=("- $a: green (${secs}s$count)") ;;
         77) SKIPPED=$(( SKIPPED + 1 )); LINES+=("- $a: skipped: $(grep -m 1 SKIPPED "$RES/logs/$a.log" | cut -c1-200)") ;;
-        124|137) RED=$(( RED + 1 )); LINES+=("- $a: red: stopped at the $([ "$a" = mojo ] && echo "$MOJO_TIMEOUT" || echo "$TIMEOUT")s deadline (a hang or a deadlock; logs/$a.log)") ;;
-        *) RED=$(( RED + 1 )); LINES+=("- $a: red (rc $rc, ${secs}s): $(grep -m 1 -a -i -E 'error|fail|panic' "$RES/logs/$a.log" | cut -c1-200)") ;;
+        124|137) RED=$(( RED + 1 )); LINES+=("- $a: red: stopped at the ${TIMEOUT}s deadline (a hang or a deadlock$count; logs/$a.log)") ;;
+        *) RED=$(( RED + 1 )); LINES+=("- $a: red (rc $rc, ${secs}s$count): $(grep -m 1 -a -i -E 'error|fail|panic' "$RES/logs/$a.log" | cut -c1-200)") ;;
     esac
 done
 RESULT=green; [ "$RED" -gt 0 ] && RESULT="red: $RED adapter(s)"
