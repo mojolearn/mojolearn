@@ -139,6 +139,12 @@ comptime MEMBER_NOTICE_NUMERIC_SPEED = 24
 #: one per such output. The label's repr is read from the state's record by the renderer (core/member_notice_text.mojo
 #: `member_notices_render_named`, core/outlier_label_decode.mojo `outlier_label_reprs`); b unused.
 comptime MEMBER_NOTICE_RADIUS_OUTLIER = 25
+#: TransformedTargetRegressor (lane w28-compose; ensemble/meta_ttr_run.mojo `ttr_fit`): with check_inverse, the
+#: transformer's inverse_transform of its transform of every max(1, n // 10)-th target row is not np.allclose to those
+#: rows; scikit-learn's UserWarning "The provided functions or transformer are not strictly inverse of each other. If
+#: you are sure you want to proceed regardless, set 'check_inverse=False'" (sklearn/compose/_target.py
+#: `_fit_transformer`). a, b unused.
+comptime MEMBER_NOTICE_TTR_INVERSE = 26
 
 #: The words scikit-learn's cross_val_predict adds to its imbalanced-fold
 #: warning and refusals (model_selection/_validation.py

@@ -37,6 +37,7 @@ from core.member_notices import (
     MEMBER_NOTICE_UMAP_NEIGHBORS, MEMBER_NOTICE_SAMPLER_SPACE, MEMBER_NOTICE_RADIUS_NAN, member_lacking_warning,
     member_bag_bootstrap_warning, member_notices_take, MEMBER_NOTICE_NUMERIC_SPEED, MEMBER_NOTICE_RADIUS_OUTLIER,
 )
+from core.member_notices import MEMBER_NOTICE_TTR_INVERSE  # lane w28-compose
 from core.member_schema_state import MemberSchemaRecord
 from core.outlier_label_decode import outlier_label_reprs  # lane doors-meta D4 (a leaf)
 from core.member_schema_text import schema_float_g
@@ -273,6 +274,10 @@ def _notice_texts(words: List[Float64], outlier_reprs: List[String]) raises -> M
             var shown = outlier_reprs[j].copy() if j < len(outlier_reprs) else ("of output " + String(j))
             found.add(MEMBER_NOTICE_CATEGORY_USER, "Outlier label " + shown + " is not in training classes. All "
                 + "class probabilities of outliers will be assigned with 0.")
+        elif code == MEMBER_NOTICE_TTR_INVERSE:
+            # lane w28-compose: TransformedTargetRegressor's check_inverse (sklearn/compose/_target.py)
+            found.add(MEMBER_NOTICE_CATEGORY_USER, String("The provided functions or transformer are not strictly "
+                + "inverse of each other. If you are sure you want to proceed regardless, set 'check_inverse=False'"))
         elif code == MEMBER_NOTICE_NUMERIC_SPEED:
             # lane old-python-core r2 F9: a CausalLM construction's NumericProfileSpeedWarning (core/numeric_profile_
             # table.mojo `np_speed_text`, the door's words)
