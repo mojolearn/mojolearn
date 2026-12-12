@@ -31,6 +31,9 @@ round fixed centres (2.5 x a spread value per feature) plus unit spread noise, 5
   check_random_state_rule     [777] random_state 1 accepted without probability; probability with random_state -1
                               refused ("random_state")
   check_probability_save_load [778] probability=True: save / load keeps predict_proba's bytes
+  check_ovo_save_load         four classes, ovo: save / load keeps every class pair's decision column, predict and
+                              the pairs' dual_coef_ / support_ / support_vectors_ bytes (svm/archive_member_svm.mojo
+                              `_slice`'s per-pair offsets)
 
 Not written: the scikit-learn agreement halves of [763] [764] [771] (their references were fitted scikit-learn models
 at test time; no stored fixture exists, and the core never imports scikit-learn); [762]'s private `_gamma` (no such
@@ -398,9 +401,37 @@ def check_probability_save_load() raises:
             pb_free(back)
 
 
+def check_ovo_save_load() raises:
+    """Four classes, ovo (lane w21-audit, after svm/archive_member_svm.mojo:277): the loaded model's decision in every
+    one of the six class-pair columns, its predict and every pair's dual coefficients, support indices and support
+    vectors the fitted model's bytes. The joined pair members are sliced per pair at load: a pair read at another
+    offset changes its column here (the ovr form of check_repeat_and_save_load mixes the pairs into four columns)."""
+    var x = _data(240, 4)
+    var m = _svc(_rbf(String("ovo")), x, 240, 5, _labels(240, 4))
+    var back = 0
+    try:
+        back = pb_load(pb_save(m))
+        var names: List[String] = ["dual_coef_", "support_", "support_vectors_", "intercept_", "n_support_"]
+        for k in range(5):  # small-loop(five fields)
+            require(same_values(pb_attr(back, names[k]), pb_attr(m, names[k])), names[k] + " changed by save / load")
+        var d = f64s(pb_call(m, String("decision_function"), x, 240, 5)[0])
+        var e = f64s(pb_call(back, String("decision_function"), x, 240, 5)[0])
+        require(len(d) == 240 * 6 and len(e) == len(d), "the ovo decision is not 240 x 6")
+        for col in range(6):  # small-loop(the six class pairs)
+            for r in range(240):  # small-loop(240 rows)
+                require(e[r * 6 + col] == d[r * 6 + col], "pair column " + String(col) + " row " + String(r)
+                        + " differs after save / load")
+        require(same_values(f64s(pb_call(back, String("predict"), x, 240, 5)[0]),
+                            f64s(pb_call(m, String("predict"), x, 240, 5)[0])), "the loaded ovo predict differs")
+    finally:
+        pb_free(m)
+        if back != 0:
+            pb_free(back)
+
+
 def run_checks() raises:
     var failures = Failures()
-    failures.ran = 11
+    failures.ran = 12
     try:
         check_ovo_pairs()
     except error:
@@ -445,6 +476,10 @@ def run_checks() raises:
         check_probability_save_load()
     except error:
         failures.note(String("probability_save_load"), error)
+    try:
+        check_ovo_save_load()
+    except error:
+        failures.note(String("ovo_save_load"), error)
     failures.raise_if_any(String("parity_b svc"))
 
 
@@ -490,6 +525,10 @@ def test_random_state_rule() raises:
 
 def test_probability_save_load() raises:
     check_probability_save_load()
+
+
+def test_ovo_save_load() raises:
+    check_ovo_save_load()
 
 
 def main() raises:
