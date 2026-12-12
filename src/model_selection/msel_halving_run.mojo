@@ -29,7 +29,7 @@ Per iteration (`msel_halving_run`):
   (`_select_best_index`: the first of the best mean; all NaN: the first).
 - the survivors: the last `n_candidates` of the next iteration in ascending order of mean test score, NaN first
   (`_top_k`: np.argsort, then np.roll by the NaN count); the order is the next iteration's candidate order. Ties keep
-  the candidates' order (a stable sort; NumPy's default introsort leaves the order of equal scores unspecified).
+  the candidates' order (a stable sort, as scikit-learn's stable argsort over the rank keeps them).
 
 The answer is one MselSearchResult over every (iteration, candidate) ROW in evaluation order, its ranks over all rows
 (BaseSearchCV `_format_results`: rankdata 'min' over every row), and per row its candidate and iteration

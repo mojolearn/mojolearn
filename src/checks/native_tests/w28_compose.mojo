@@ -7,7 +7,8 @@ each on its own states.
 EXPECTED VALUES ARE DERIVED INDEPENDENTLY, never read from the class under test:
 - a halving search over a PARAMETER resource is, iteration by iteration, a GridSearchCV over the same candidates with the
   resource set to that iteration's value and the same int cv folds; the candidates of the next iteration are chosen by
-  hand from those means (ascending, the NaN means first, the last ceil(n / factor)), and the schedule is scikit-learn's
+  hand from those means (ascending, the NaN means first, the last ceil(n / factor); equal means keep candidate order:
+  a stable sort, as scikit-learn's stable argsort over the rank keeps them), and the schedule is scikit-learn's
   formula worked by hand in the case's comment. The refitted best is the best candidate made alone with the last
   resource, fitted on every row.
 - a composition's answer is its members made alone by name and run by hand through the same C steps (a float64 RESULT
@@ -56,6 +57,7 @@ from checks.native_tests.parity_b_common import (
 )
 from ensemble.ensemble_member import meta_state_notices_read
 from core.member_notices import MEMBER_NOTICE_TTR_INVERSE
+from model_selection.meta_halving import _floor_log
 from core.host_parallel import host_parallelize
 from core.member_schema_types import (
     SchemaValue, SchemaNested, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_HANDLE_PASSTHROUGH,
@@ -252,6 +254,8 @@ def _case_halving_samples() raises -> Bool:
                                    String("n_remaining_candidates_")), [1])
         var best = pb_field(pb_result(hs, String("best_index_")), String("best_index_"))
         ok = ok and len(best) == 1 and best[0] >= 4.0 and best[0] <= 5.0
+        # the iteration count at exact powers, by integer arithmetic (243 candidates, factor 3: floor(log) 5; 1000, 10: 3)
+        ok = ok and _floor_log(243.0, 3.0) == 5 and _floor_log(1000.0, 10.0) == 3 and _floor_log(242.0, 3.0) == 4
     finally:
         if hs != 0:
             pb_free(hs)

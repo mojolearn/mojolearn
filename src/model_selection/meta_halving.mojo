@@ -11,14 +11,13 @@ the halving tail of the settings words (model_selection/msel_halving_run.mojo mo
 THE ARITHMETIC is Python's: an int factor and int resources stay exact integers (`factor ** power * min_resources_`,
 `max_resources_ // factor ** k`); a float factor takes float64 operations (the power through the product's portable
 pow, `identical_pow64`; floor division as Python's float `//` for the non-negative values here). `floor(log(x, factor))`
-is `log(x) / log(factor)` as CPython computes math.log with a base, each log the product's portable double log
-(`identical_log64`, Cephes, within an ulp of the host's): at an exact power where CPython's quotient lands just below an
-integer (math.log(243, 3) = 4.999999999999999) the floor follows the same quotient only where both logs round alike.
+is counted by repeated multiplication (`_floor_log`; coordinator's decision 2026-12-12): exact at every power (243
+candidates, factor 3: 5), the same on every vendor, no float log.
 
 Called by model_selection/meta_admit_search.mojo `_search_admit` (its fit-time admission), once per fit. No state, no
 Python. Serial by nature: a handful of scalar steps per fit.
 """
-from checks.numerics import identical_log64, identical_pow64
+from checks.numerics import identical_pow64
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
 )
@@ -217,13 +216,40 @@ def _floor(q: Float64) -> Int:
 
 
 def _floor_log(x: Float64, factor: Float64) raises -> Int:
-    """`floor(log(x, factor))` as CPython computes it: log(x) / log(factor)."""
+    """`floor(log(x, factor))` by repeated multiplication (coordinator, 2026-12-12: no float log): the largest p with
+    factor ** p <= x for factor > 1 (exact for an int factor and the whole counts here: 243 candidates, factor 3 -> 5);
+    for 0 < factor < 1 the largest p with factor ** p >= x. factor 1 is CPython's ZeroDivisionError; x <= 0 its math
+    domain error. The same answer on every vendor (no libm)."""
     if not (x > 0.0) or not (factor > 0.0):
         raise Error("ValueError: math domain error")
-    var den = identical_log64(factor)
-    if den == 0.0:
+    if factor == 1.0:
         raise Error("ZeroDivisionError: float division by zero")
-    return _floor(identical_log64(x) / den)
+    var p = 0
+    if factor > 1.0:
+        if x < 1.0:
+            # floor of a negative log: the largest p <= -1 with factor ** p <= x
+            var v = 1.0
+            while v > x:  # small-loop(the powers below 1: a handful)
+                v /= factor
+                p -= 1
+            return p
+        var v = factor
+        while v <= x:  # small-loop(the powers: at most log2 of the candidate count)
+            p += 1
+            v *= factor
+        return p
+    # 0 < factor < 1: log(x) / log(factor) with log(factor) < 0: floor of -log(x) / |log(factor)|
+    if x <= 1.0:
+        var v = factor
+        while v >= x:  # small-loop(the powers)
+            p += 1
+            v *= factor
+        return p
+    var v = 1.0
+    while v < x:  # small-loop(the powers above 1)
+        v /= factor
+        p -= 1
+    return p
 
 
 def _power(h: HalvingSettings, k: Int) -> Float64:
