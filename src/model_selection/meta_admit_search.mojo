@@ -51,8 +51,9 @@ NEW and one FREE of a META state per fit (a handful of metadata calls), never pe
 
 C_PENDING (refused in words, never silently different; each with its owed work and owner, RESULT "c_pending"): (a
 dict of make_scorer specifications, a named ESTIMATOR_LIST `scoring`, is served since parity-main G17: each entry
-resolved as one specification, its key the result suffix and refit name); a named scorer over a multi-output
-CLASSIFIER (per-output label words); scorer_ (a scorer object; the names are get_param('scoring')). Served by lane
+resolved as one specification, its key the result suffix and refit name; a named scorer over a multi-output
+CLASSIFIER is served since lane w27-core: every output's label words, `_fit_labels`); scorer_ (a scorer object; the
+names are get_param('scoring')). Served by lane
 parity-large-c (were c_pending): a nested `a__b` key in a grid over a meta-estimator base (`_meta_values`,
 `_nested_apply`: the nested estimator made again by name with the key set, held through the candidate's admission;
 its OWN parameters were served by audit-p3-e0b, `_meta_candidate`), best_estimator_ of a META base
@@ -219,9 +220,6 @@ comptime _META_GRID_PENDING = (_PENDING + "a parameter grid over this meta-estim
 #: search's fit as the Python search clones the base it holds then: a handle freed since its construction cannot be read
 comptime _META_GRID_FREED = (_PENDING + "a parameter grid over a meta-estimator base re-admits it per candidate from "
     + "its nested estimators' handles at the search's fit, and nested handle ")
-comptime _MULTI_OUTPUT_PENDING = (_PENDING + "a named scorer over a multi-output classifier's labels is not served yet "
-    + "(owed: the per-output label words of the Python admission, `_multi_label_values`, over a per-output label "
-    + "encoding the C fit does not make yet); score it with scoring=None")
 
 
 # ------------------------------------------------------------ who this file serves
@@ -1003,16 +1001,32 @@ def _fit_labels(y: MemberMatrix, classes: Int, name: String, mut fit: MetaAdmitF
         # MULTI-OUTPUT labels (lane w22-meta; scikit-learn's search hands a multi-output estimator its 2-D y as
         # given): each output's column encoded on its own, ONCE (core/meta_admit.mojo `meta_admit_encode_outputs`,
         # the encode a MultiOutputClassifier's own fit runs), the rows x outputs codes and each output's class count
-        # handed to the member fit, which scores every output (core/msel_search_run.mojo `y_cols`). The one-output
-        # label words stay empty: a named label scorer over several outputs is refused in `_scorers`
+        # handed to the member fit, which scores every output (core/msel_search_run.mojo `y_cols`). Lane w27-core
+        # (wave24-w24-audit item 3: a named scorer over a multi-output classifier was refused): each output's label
+        # words and values follow, in output order (the RUN's per-output offsets by the class counts,
+        # metrics/msel_scorer_run.mojo `_multi_floats`); `count` stays 0 (the one-output set's count, kind, label 1
+        # and brier marks are words no multi-output row reads; `_candidate_checks` / `_candidate_cw` read the count)
         meta_admit_encode_outputs(y, name, fit)
+        for j in range(len(fit.labels)):  # small-loop(the outputs, once per fit)
+            _label_set(out, fit.labels[j], False)
         return out^
     meta_admit_encode(y, name, fit)  # the one encode of the fit-time admission (core/meta_admit.mojo)
-    ref labels = fit.labels[0]
-    out.count = labels.count()
+    _label_set(out, fit.labels[0], True)
+    return out^
+
+
+def _label_set(mut out: _Labels, labels: MemberLabels, one_output: Bool):
+    """One output's labels appended to `out` (lane w27-core: ONE BODY of the one-output fit's labels and of each output
+    of a multi-output fit; was the one-output body only): each label's word, its float32 value and the value's kind;
+    for the one-output set (`one_output`) also its count, the labels' kind, the code of label 1 and the brier marks.
+    Once per fit, a pass over the output's classes."""
+    var count = labels.count()
+    if one_output:
+        out.count = count
     if labels.is_text():
-        out.kind = 2
-        for i in range(out.count):  # small-loop(the classes, once per fit)
+        if one_output:
+            out.kind = 2
+        for i in range(count):  # small-loop(the classes, once per fit)
             var item = labels.text_item(i)  # the class's bytes and its NUL
             var text = String("")
             if len(item) > 1:
@@ -1027,29 +1041,51 @@ def _fit_labels(y: MemberMatrix, classes: Int, name: String, mut fit: MetaAdmitF
             var parsed = schema_parse_float(text)
             out.values.append(Float32(parsed.number) if parsed.ok else Float32(0.0))
             out.value_kinds.append(SCORER_LABEL_TEXT if parsed.ok else SCORER_LABEL_UNREAD)
-        return out^
+        return
     if labels.dtype == MEMBER_I64:
-        out.kind = 1
-        for i in range(out.count):  # small-loop(the classes, once per fit)
+        if one_output:
+            out.kind = 1
+        for i in range(count):  # small-loop(the classes, once per fit)
             var value = Int(bitcast[DType.int64](labels.words[i]))
             out.words.append(String(value))
             out.values.append(Float32(Float64(value)))  # float(label), then float32: Python's two roundings
             out.value_kinds.append(SCORER_LABEL_NUMBER)
-            out.marks |= _marks_of(value, i)
-            if value == 1:
-                out.one = i
-        return out^
+            if one_output:
+                out.marks |= _marks_of(value, i)
+                if value == 1:
+                    out.one = i
+        return
     # float labels (integral values): NumPy floats, which the metric doors read as no integer label (kind 0), and
     # whose repr is NumPy's (`_label_words` keeps a real as it is: 'np.float64(1.0)')
-    out.kind = 0
-    for i in range(out.count):  # small-loop(the classes, once per fit)
+    if one_output:
+        out.kind = 0
+    for i in range(count):  # small-loop(the classes, once per fit)
         var value = bitcast[DType.float64](labels.words[i])
         out.words.append("np.float64(" + schema_float_repr(value) + ")")
         out.values.append(Float32(value))
         out.value_kinds.append(SCORER_LABEL_NUMBER)
-        if value == 1.0:
+        if one_output and value == 1.0:
             out.one = i
-    return out^
+
+
+def _label_values_of(labels: _Labels, mut sels: List[Int32], mut shared_from: Int, mut opts: MselScorerOptions):
+    """A scorer row's label value words (`opts.lv_from` / `lv_n`): two int32 words per label, its float32 value's bits
+    and its kind; an UNREAD label's value word names its label word (the label's index: metrics/msel_scorer_run.mojo
+    `_multi_floats` reads it so; `_label_floats` reads the label word by the class code and no value word). Written
+    into `sels` by the first row that needs them (`shared_from` -1 until then) and shared by every later row (each
+    row's word group copies them, core/msel_scorer_words.mojo `msel_scorer_group_words`). ONE BODY of the regression
+    rows', hinge's and the multi-output rows' label values (lane w27-core: was two copies in `_scorers`, one per row).
+    Once per scorer row per fit; the pass over the labels once per fit."""
+    if shared_from < 0:
+        shared_from = len(sels)
+        for i in range(len(labels.values)):  # small-loop(the fit labels' values, once per fit)
+            if labels.value_kinds[i] == SCORER_LABEL_UNREAD:
+                sels.append(Int32(i))
+            else:
+                sels.append(bitcast[DType.int32](labels.values[i]))
+            sels.append(Int32(labels.value_kinds[i]))
+    opts.lv_from = shared_from
+    opts.lv_n = len(labels.values)
 
 
 def _multi_target_type(fit: MetaAdmitFit) -> String:
@@ -1127,7 +1163,8 @@ def _scorers(e: SchemaEstimator, ne: SchemaEstimator, settings: _Settings, class
     out.needs = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT
     if classifier:
         out.needs |= MEMBER_CAN_CLASSIFIER
-    var n_labels = labels.count if classifier else 0
+    # the label words the extra words follow (a multi-output fit's: every output's, `_fit_labels`)
+    var n_labels = len(labels.words) if classifier else 0
     if len(settings.names) == 0:
         # SCORING None (:4363-4382): the class's own score
         out.own_score = _own_score(ne, classifier)
@@ -1135,10 +1172,12 @@ def _scorers(e: SchemaEstimator, ne: SchemaEstimator, settings: _Settings, class
         if not classifier:
             out.needs &= ~MEMBER_CAN_PREDICT
         return out^
-    if multi_y:
-        # a multi-output CLASSIFIER only (`multi_lab` :4388): a regressor's 2-D target is scored as the door scores
-        # it (audit p3-e1c: every 2-D y was refused here, a regressor's too, which Python serves)
-        raise Error(_MULTI_OUTPUT_PENDING)
+    # A MULTI-OUTPUT CLASSIFIER (`multi_lab` :4388; lane w27-core, wave24-w24-audit item 3: was refused here as
+    # `_MULTI_OUTPUT_PENDING`): every row reads each output's label values (`_label_value_sels`, written once below
+    # and shared by the rows), as the RUN scores such a side: a regression row over the labels' values
+    # (`_multi_label_regression`), a probability row by the fold's held classes (`_multi_classes`), a label row in
+    # scikit-learn's words over the two sides' target types (`_multi_output_refusal`)
+    var shared_from = -1  # where the labels' value words sit in `out.sels`: written once per fit, every row reads them
     var has_decision = _has_op(ne, MEMBER_OP_DECISION)
     out.all_missing = True
     for j in range(len(settings.names)):  # driver-loop: over the scorers (once per fit)
@@ -1212,13 +1251,10 @@ def _scorers(e: SchemaEstimator, ne: SchemaEstimator, settings: _Settings, class
                     opts.log = method == "predict_log_proba"
                     row.op = op
                     label_values = hinge_metric and method == "predict"
-        if label_values:
-            # lane w3f3-b (door :4494-4501): hinge_loss over predicted labels scores their values
-            opts.lv_from = len(out.sels)
-            opts.lv_n = labels.count
-            for i in range(labels.count):  # small-loop(the fit labels' values, once per fit)
-                out.sels.append(bitcast[DType.int32](labels.values[i]))
-                out.sels.append(Int32(labels.value_kinds[i]))
+        if label_values or multi_y:
+            # lane w3f3-b (door :4494-4501): hinge_loss over predicted labels scores their values; every row of a
+            # multi-output classifier reads its outputs' label values (above)
+            _label_values_of(labels, out.sels, shared_from, opts)
         if spec_at:
             # lane doors-meta D9: a keyword refused per score (door :4572-4574), then average=None / raw_values'
             # scorer words (door :4538-4543, :4557-4564): the multi-metric key, else str(scorer)
@@ -1238,11 +1274,7 @@ def _scorers(e: SchemaEstimator, ne: SchemaEstimator, settings: _Settings, class
         elif classifier and msel_scorer_regression(row):
             # A REGRESSION SCORER ON A CLASSIFIER (:4641-4648, `_label_values` :5873-5897): each fit label's value
             # and its kind, two words each (a TEXT label: its float() value, or UNREAD)
-            opts.lv_from = len(out.sels)
-            opts.lv_n = labels.count
-            for i in range(labels.count):  # small-loop(the fit labels' values, once per fit)
-                out.sels.append(bitcast[DType.int32](labels.values[i]))
-                out.sels.append(Int32(labels.value_kinds[i]))
+            _label_values_of(labels, out.sels, shared_from, opts)
         elif not classifier and msel_scorer_float_labels(row):
             pass  # a label scorer on a non-classifier (:4649-4655): each side checks its targets
         elif msel_scorer_regression(row) == classifier:
@@ -1913,7 +1945,7 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
             spec = split_spec_of_handle(settings.splitter)  # its route is this column's (N-SPLIT sets it)
         meta_admit_groups(fit_keys, fit_values, spec, rows, fit)
     # THE CANDIDATES (:4902-4973), in candidate order; a refused one under a numeric error_score is a refusal row
-    var n_labels = labels.count if classifier else 0
+    var n_labels = len(labels.words) if classifier else 0  # the label words the extra words follow (`_scorers`)
     var nested = List[MetaNested]()
     var slot_of = List[Int]()
     var refused_word = List[Int]()

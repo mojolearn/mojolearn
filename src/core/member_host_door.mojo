@@ -427,6 +427,21 @@ def member_host_as_given(view: MemberMatrix, mut held: List[UInt8]) raises -> Me
     return _reorder_once(view, dtype, Int(held.unsafe_ptr()))
 
 
+def member_host_x_admit(mut call: MemberCall, mask: Int, mut x_held: List[Float32], mut xg_held: List[UInt8]) raises:
+    """THE CALL'S X as the member reads it (lane w27-core: ONE BODY of the fit's, the method's and the predict's
+    `member_host_cast` / `member_host_as_given` choice, which were three): cast or reordered once into `x_held` /
+    `xg_held` (the caller keeps them alive past the member call), or the caller's view as it is. A copy marks
+    `call.x_copied` (THE LIFETIME RULE: it dies with the call, so a member that reads X after the call owns a copy).
+    One compare more per call."""
+    var before = call.x.data
+    if (mask & MEMBER_X_AS_GIVEN) == 0:
+        call.x = member_host_cast(call.x, True, x_held)
+    else:
+        call.x = member_host_as_given(call.x, xg_held)
+    if call.x.data != before:
+        call.x_copied = True
+
+
 def _reorder_bytes(dtype: Int) raises -> Int:
     """The element width of a column-major matrix `_reorder_once` reorders: 1, 2, 4, 8 or 16 bytes (complex128); any
     other is refused in words. Once per reordered input."""
@@ -1672,10 +1687,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     var sp_held = MemberSparseHeld()
     if named >= 0 and sparse_given(call.x):
         member_host_sparse_x(e, plan.family, settings, operation, -1, call, sp_held)
-    if (record.mask & MEMBER_X_AS_GIVEN) == 0:
-        call.x = member_host_cast(call.x, True, x_held)
-    else:
-        call.x = member_host_as_given(call.x, xg_held)
+    member_host_x_admit(call, record.mask, x_held, xg_held)
     # the parameter that chooses y's form (spec C41: SelectKBest's score_func) is read BEFORE y, as the Python door
     # reads it (bindings/select_public_door.mojo:365-388: the words, score_func's refusal, then y by the score function:
     # `admit_f32(y, ...)` at :385, which casts an int y and refuses an overflowing float64 one): such an estimator's
@@ -2419,10 +2431,7 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
         member_host_sparse_x(schema_estimator_ref(record.index)[], plan.family, record.words, operation, query, call,
                              sp_held)
     var caller_x = call.x  # P9 (lane doors-data): the caller's own X, written back by copy=False (`in_place` only)
-    if (mask & MEMBER_X_AS_GIVEN) == 0:
-        call.x = member_host_cast(call.x, True, x_held)
-    else:
-        call.x = member_host_as_given(call.x, xg_held)
+    member_host_x_admit(call, mask, x_held, xg_held)
     if labels and operation == MEMBER_OP_SCORE and call.y.given() and len(record.labels) > 1:
         # a MultiOutputClassifier's labelled SCORE (audit-p3-e0b F3): each output's y column coded by its own labels
         member_labels_codes_columns(record.labels, call.y, est, codes)
@@ -3741,10 +3750,8 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
     if record.index >= 0 and sparse_given(call.x):
         member_host_sparse_x(schema_estimator_ref(record.index)[], plan.family, record.words, MEMBER_OP_PREDICT, -1,
                              call, sp_held)
-    if (mask & MEMBER_X_AS_GIVEN) == 0:  # X AS GIVEN (audit-p3-n-prophet X1): one AND for every other state
-        call.x = member_host_cast(call.x, True, x_held)
-    else:
-        call.x = member_host_as_given(call.x, xg_held)  # its layout bit resolved (lane AUDIT-W2-CORE)
+    # X AS GIVEN (audit-p3-n-prophet X1): one AND for every other state; its layout bit resolved (lane AUDIT-W2-CORE)
+    member_host_x_admit(call, mask, x_held, xg_held)
     # the predict's X test where the Python GPU door makes it (KernelSvm's query rule; CPU column: the host scan)
     # a fingerprint SVC / SVR: shape-checked as the door does, never scanned as float32 features (audit-p3-m-svm SN2')
     var fingerprint = kernel_svm_fingerprint(plan.family, record.words)

@@ -7570,7 +7570,7 @@ struct cross_val_predict_params {
 };
 
 /// Return each row's prediction from the fold that held it out.
-/// Python: cross_val_predict(estimator, X, y=None, *, groups=None, cv=None, n_jobs=None, method='predict', device=None). Returns the array predictions (entry [...]).
+/// Python: cross_val_predict(estimator, X, y=None, *, groups=None, cv=None, n_jobs=None, method='predict', device=None). Returns the outputs by name: predictions (data, nested: Outputs::nested).
 inline AnyArray cross_val_predict(const Input &X, const Input &y = Input(), const Input &groups = Input(), const cross_val_predict_params &params = cross_val_predict_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("model_selection.cross_val_predict");  // found once per process
     static const char *const names[] = {"X", "y", "groups"};

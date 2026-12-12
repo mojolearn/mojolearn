@@ -2815,6 +2815,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             # words, so copy=False writes nothing back (numpy keeps a converted array a copy; the old dense path marked
             # only a float32 X taken by pointer); an X admitted by pointer keeps the write-back. One length test
             x_inout = False
+            call.x_copied = True  # lane w27-core (THE LIFETIME RULE): the copy dies with this call
         var ids_held = List[Int64]()
         if ids:
             # lane core10 (item 4): int64 ids given as float64 / float32 / int32, cast once by the core
@@ -3145,7 +3146,11 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                 if check_dst and kept_word == 0:
                     # lane behind-c-a (E1): the caller's MOJOLEARN_CALL_CHECK_DST, as mojolearn_member_call takes it (was
                     # each adapter's own extent check of its `*_into` dst). One Bool test for every other call
-                    _ = _dst_extents_refuse(entry, op, query - 1 if query > 0 else -1, steps, call, n_keywords > 0)
+                    # lane w27-core (wave27-core-causes-w27-python 1): the ADMITTED X's steps (a strided rank-3 X's
+                    # second extent, `_strided_in`), as the kept-form check above reads them; the flags' word is 0 for a
+                    # described X (Xdawn.transform's csp_space width was refused)
+                    _ = _dst_extents_refuse(entry, op, query - 1 if query > 0 else -1, call.x.steps, call,
+                                            n_keywords > 0)
                 member_host_call(plan, entry[].record, op, call, named.keys, named.values, second, kept, x_inout)
         _ = len(block.ptrs)  # the block's own words (a cast, a reordered list) are read through call's words
         _ = len(block.held)

@@ -1703,6 +1703,7 @@ struct _Tensor(Copyable, Movable):
     var second_shape: List[Int]
     var second_dtype: Int
     var paired: Bool
+    var owned: List[UInt8]  # lane w27-core: int8 codes the core narrowed from int32 / int64 (`data` points here)
 
     def __init__(out self, var key: String):
         self.data = 0
@@ -1714,6 +1715,7 @@ struct _Tensor(Copyable, Movable):
         self.second_shape = List[Int]()
         self.second_dtype = -1
         self.paired = False
+        self.owned = List[UInt8]()
 
 
 def _block_shape(at: Int) raises -> List[Int]:
@@ -1762,11 +1764,23 @@ def linalg_fn_tensors(a: _IntP) raises -> List[_Tensor]:
     for i in range(count):  # driver-loop: over the dict's names, once per call
         index[found[i].key.copy()] = i
     for i in range(count):  # driver-loop: over the dict's int8 weights (their exponents found by name)
-        if found[i].dtype != LINALG_FN_DT_I8:
+        if not _low_integer_words(found[i].dtype, LINALG_FN_DT_I8) or found[i].key.endswith(".exponents"):
             continue
         var partner = found[i].key + ".exponents"
         if partner not in index:
             continue
+        if found[i].dtype != LINALG_FN_DT_I8:
+            # lane w27-core (wave27-core-causes-w27-jr 2: R has no int8; its glue sends an int8 array as int32): an
+            # item beside its `.exponents` IS an Int8Weight's codes, so int32 / int64 codes are narrowed ONCE to int8
+            # here, a value outside [-128, 127] refused (never wrapped), as the Int8Weight constructor takes them
+            # (`_low_words`); an int32 item with no exponents stays an ordinary tensor. Once per such item per call
+            if len(found[i].shape) != 2:
+                raise Error("TypeError: mojolearn.lowbit: weights['" + found[i].key + "'] (an Int8Weight's codes, "
+                    + "beside its exponents) must be a 2-D int8 array")
+            found[i].owned = _low_words(found[i].data, found[i].dtype, found[i].shape, LINALG_FN_DT_I8,
+                                        String("Int8Weight: codes"))
+            found[i].data = Int(found[i].owned.unsafe_ptr())
+            found[i].dtype = LINALG_FN_DT_I8
         var j = index[partner]
         var data = found[j].data
         var shape = found[j].shape.copy()
