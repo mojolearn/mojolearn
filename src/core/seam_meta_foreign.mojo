@@ -10,10 +10,10 @@ META member.
 
 Its own module (not core/seam_meta.mojo): that module's two forms belong to another lane, and the archive is its one
 caller. Called once per META node of a clone, save or pickle (`_save_named`, `_save_member`); a plan of any other family
-answers at once with no lock (`meta_foreign_handle`'s family compare): nothing on a fit, call or row path.
+answers at once with no lock (`meta_admit_handle`'s family compare): nothing on a fit, call or row path.
 """
 from core.member_abi import MemberPlan
-from core.meta_words import meta_foreign_handle
+from core.meta_words import meta_admit_handle
 from ensemble.ensemble_member import meta_plan_foreign
 
 
@@ -22,7 +22,7 @@ def seam_meta_plan_foreign(plan: MemberPlan) raises -> List[Int]:
     """The pairs (nested index u, the other library's C state H) of the META plan store entry `plan` names (lane
     meta-cross: H is that library's unfitted copy of nested meta-estimator u, owned by the entry); empty for a plan of
     another family, an IterativeImputer plan, or an entry holding none. Once per META node of a save."""
-    var handle = meta_foreign_handle(plan)  # 0 for an IterativeImputer plan (its word 1 is its nested's copy)
+    var handle = meta_admit_handle(plan)
     if handle == 0:
         return List[Int]()
     return meta_plan_foreign(handle)
