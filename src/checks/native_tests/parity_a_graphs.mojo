@@ -424,6 +424,26 @@ def a_ints(name: String, values: List[Int]) -> List[UInt8]:
     return out^
 
 
+def a_floats(name: String, values: List[Float32]) -> List[UInt8]:
+    """FLOATS (type 6): one `floats` (7) entry per value, as core/onnx_proto_writer.mojo writes them."""
+    var out = List[UInt8]()
+    pb_str(out, 1, name)
+    pb_int(out, 20, 6)
+    for i in range(len(values)):  # small-loop(an attribute's values)
+        pb_float(out, 7, values[i])
+    return out^
+
+
+def a_strs(name: String, values: List[String]) -> List[UInt8]:
+    """STRINGS (type 8): one `strings` (9) entry per value."""
+    var out = List[UInt8]()
+    pb_str(out, 1, name)
+    pb_int(out, 20, 8)
+    for i in range(len(values)):  # small-loop(an attribute's values)
+        pb_str(out, 9, values[i])
+    return out^
+
+
 def a_tensor(name: String, t: OnnxTensor) -> List[UInt8]:
     var out = List[UInt8]()
     pb_str(out, 1, name)
@@ -446,6 +466,47 @@ def node(op: String, inputs: List[String], outputs: List[String], name: String,
     for i in range(len(attrs)):  # small-loop(a node's attributes)
         pb_bytes(out, 5, attrs[i])
     return out^
+
+
+def ml_node(op: String, inputs: List[String], outputs: List[String], name: String,
+            attrs: List[List[UInt8]]) -> List[UInt8]:
+    """`node` of the ONNX-ML operator set: its domain (7) "ai.onnx.ml"."""
+    var out = node(op, inputs, outputs, name, attrs)
+    pb_str(out, 7, String("ai.onnx.ml"))
+    return out^
+
+
+def model_proto(nodes: List[List[UInt8]], inits: List[OnnxTensor], inputs: List[List[UInt8]],
+                outputs: List[List[UInt8]], domains: List[String], versions: List[Int]) -> List[UInt8]:
+    """The ModelProto bytes (ir_version 8): graph (7) = node (1), name (2), initializer (5), input (11), output (12);
+    one opset_import (8) {domain (1), version (2)} per domain ("" the default)."""
+    var g = List[UInt8]()
+    for i in range(len(nodes)):  # small-loop(a model's nodes)
+        pb_bytes(g, 1, nodes[i])
+    pb_str(g, 2, String("fixture"))
+    for i in range(len(inits)):  # small-loop(a model's initializers)
+        pb_bytes(g, 5, tensor_proto(inits[i]))
+    for i in range(len(inputs)):  # small-loop(the graph's inputs)
+        pb_bytes(g, 11, inputs[i])
+    for i in range(len(outputs)):  # small-loop(the graph's outputs)
+        pb_bytes(g, 12, outputs[i])
+    var m = List[UInt8]()
+    pb_int(m, 1, 8)
+    pb_str(m, 2, String("mojolearn-test"))
+    for k in range(len(domains)):  # small-loop(the opsets: one or two)
+        var opsets = List[UInt8]()
+        pb_str(opsets, 1, domains[k])
+        pb_int(opsets, 2, versions[k])
+        pb_bytes(m, 8, opsets)
+    pb_bytes(m, 7, g)
+    return m^
+
+
+def ml_model(nodes: List[List[UInt8]], inputs: List[List[UInt8]], outputs: List[List[UInt8]]) -> List[UInt8]:
+    """An ONNX-ML model's bytes: no initializers, opsets 13 (default domain) and 3 (ai.onnx.ml)."""
+    var domains: List[String] = ["", "ai.onnx.ml"]
+    var versions: List[Int] = [13, 3]
+    return model_proto(nodes, List[OnnxTensor](), inputs, outputs, domains, versions)
 
 
 def no_attrs() -> List[List[UInt8]]:
@@ -510,24 +571,8 @@ def write_model(directory: String, file: String, nodes: List[List[UInt8]], var i
                 ext_bufs[at].append(inits[i].data[b])
     for j in range(len(ext_names)):  # small-loop(the external files)
         write_bytes(directory + "/" + ext_names[j], ext_bufs[j])
-    var g = List[UInt8]()
-    for i in range(len(nodes)):  # small-loop(a model's nodes)
-        pb_bytes(g, 1, nodes[i])
-    pb_str(g, 2, String("fixture"))
-    for i in range(len(inits)):  # small-loop(a model's initializers)
-        pb_bytes(g, 5, tensor_proto(inits[i]))
-    for i in range(len(inputs)):  # small-loop(the graph's inputs)
-        pb_bytes(g, 11, inputs[i])
-    for i in range(len(outputs)):  # small-loop(the graph's outputs)
-        pb_bytes(g, 12, outputs[i])
-    var m = List[UInt8]()
-    pb_int(m, 1, 8)
-    pb_str(m, 2, String("mojolearn-test"))
-    var opsets = List[UInt8]()
-    pb_str(opsets, 1, String(""))
-    pb_int(opsets, 2, opset)
-    pb_bytes(m, 8, opsets)
-    pb_bytes(m, 7, g)
+    var domains: List[String] = [""]
+    var versions: List[Int] = [opset]
     var path = directory + "/" + file
-    write_bytes(path, m)
+    write_bytes(path, model_proto(nodes, inits, inputs, outputs, domains, versions))
     return path^
