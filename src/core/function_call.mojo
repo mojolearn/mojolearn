@@ -1852,7 +1852,9 @@ def _admit_view(plan: FunctionPlan, i: Int, v: FunctionView, mut held: _Held) ra
     # after the call (`_Held.back`); every other in-place array keeps the refusals below
     var cast_back = (spec.inplace and castable and not takes and not complex_cast and not column_major
                      and not spec.column_major)
-    if spec.inplace and not takes and not cast_back and spec.dtype_text.byte_length() > 0:
+    # (lane w3-audit: a castable in-place array given column-major is refused below in the in-place ORDER words, not in
+    # dtype_text's, which said its dtype was refused)
+    if spec.inplace and not takes and not castable and spec.dtype_text.byte_length() > 0:
         # lane fix-hand: an in-place array (fft's out=) of a dtype the function does not take is refused in the
         # function's own words (its schema dtype_text, Python's: "mojolearn.fft.fft: out has dtype code 12; ..."), as
         # every other array of a wrong dtype is above; the C layer's words below are kept for a dtype it takes given
@@ -1861,7 +1863,7 @@ def _admit_view(plan: FunctionPlan, i: Int, v: FunctionView, mut held: _Held) ra
             .replace("{dtype_name}", _dtype_name(base)))
     if spec.inplace and not cast_back and not (takes and not wrong_order):
         raise Error("TypeError: mojolearn core C API: " + lay.name + "(): " + spec.name + " is written in place;"
-            + " give it row-major in a dtype the function takes as given (dtype code " + String(base) + " with"
+            + " give it row-major in a dtype the function takes or casts (dtype code " + String(base) + " with"
             + " the layout word " + String(v.dtype - base) + " is not)")
     if (base == MEMBER_C64 or base == MEMBER_C128) and column_major:
         raise Error("TypeError: mojolearn core C API: " + lay.name + "(): " + spec.name + " is a complex matrix; it is "
