@@ -1177,9 +1177,21 @@ def host_resample_indices(n: Int, count: Int, replace: Bool, seed: UInt64) raise
         seed, RESAMPLE_KIND_UTILS_REPLACE if replace else RESAMPLE_KIND_UTILS_PERMUTE
     )
     if replace:
-        var out = List[Int32](capacity=count)
-        for i in range(count):
-            out.append(draw_row_index(key, 0, i, Int32(n)))
+        # each draw a pure function of (key, i): its own slot, so the draws run as host tasks (lane core-owed-e; was
+        # one serial loop over `count`) and the task count moves no bit
+        var out = List[Int32](length=count, fill=Int32(0))
+        var dp = out.unsafe_ptr()
+        var rt = host_predict_task_count(count)
+        var rc = host_predict_chunk(count, rt)
+
+        def _rows(c: Int) {imm dp, imm key, imm rc, imm count, imm n}:
+            for i in range(c * rc, min((c + 1) * rc, count)):
+                dp.unsafe_store(i, draw_row_index(key, 0, i, Int32(n)))
+
+        if rt == 1:
+            _rows(0)
+        else:
+            host_parallelize(_rows, rt)
         return out^
     var kl = List[UInt64](length=n, fill=UInt64(0))
     var kp = MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=Int(kl.unsafe_ptr()))
