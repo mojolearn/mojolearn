@@ -25,7 +25,7 @@ from checks.native_tests.testsuite_cases import require
 from core.member_schema_types import SCHEMA_VALUE_NONE
 from checks.native_tests.parity_b_common import (
     Kw, Failures, pb_new, pb_new0, pb_free, pb_fit, pb_fit_y2, pb_fit_labels, pb_fit_transform, pb_fit_steps,
-    pb_fit_codes_steps, pb_call, pb_call_steps, pb_score, pb_attr, pb_param, pb_save, pb_load, pb_clone, pb_used,
+    pb_fit_codes_steps, pb_call, pb_call_steps, pb_score, pb_attr, pb_param, pb_state_save, pb_state_load, pb_clone, pb_used,
     pb_made_fit_refusal, pb_call_y, f64s, det, det_x, fl, same_values, has_words, shown,
 )
 from std.math import nan
@@ -287,7 +287,7 @@ def check_seq_save_and_clone() raises:
             var back = 0
             var twin = 0
             try:
-                back = pb_load(pb_save(h))
+                back = pb_state_load(pb_state_save(h))  # the old test's pickle: the state blob
                 var d = pb_param(back, String("device"))
                 if gpu_column:
                     require(d.text == "cpu", "the loaded fit lost device 'cpu'")

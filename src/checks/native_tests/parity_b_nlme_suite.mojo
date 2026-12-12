@@ -64,7 +64,7 @@ from checks.native_tests.testsuite_cases import require
 from core.member_schema_types import SCHEMA_VALUE_NONE
 from checks.native_tests.parity_b_common import (
     Kw, Failures, pb_new, pb_free, pb_fit_kw, pb_fit_kw_refusal, pb_call_kw, pb_attr, pb_attr_texts, pb_attr_refusal,
-    pb_param, pb_save, pb_load, f64s, fl, same_values, has_words, shown,
+    pb_param, pb_state_save, pb_state_load, f64s, fl, same_values, has_words, shown,
 )
 
 
@@ -298,7 +298,7 @@ def check_save_load_predicts() raises:
     var h = _fitted(5, Kw(), 5, 1)
     var loaded = 0
     try:
-        loaded = pb_load(pb_save(h))
+        loaded = pb_state_load(pb_state_save(h))  # the old test's pickle: the state blob
         require(same_values(_predict(loaded, 5, String("")), _predict(h, 5, String(""))),
                 "the loaded fit predicts other bytes")
     finally:

@@ -44,6 +44,8 @@ from core.seam_meta import seam_meta_admit_result
 from core.member_container_result import member_container_result
 from core.member_host_params import member_host_estimator_value
 from core.member_meta_archive import meta_model_file_bytes, meta_model_load, meta_model_load_as
+from core.member_meta_archive import meta_state_bytes, meta_state_load
+from core.archive_member_common import ARCHIVE_DEVICE_DEFAULT
 from core.device_route import DEVICE_INSTALL, DEVICE_CPU
 from core.member_used import member_used
 from core.member_host_params import member_host_set_params, member_host_param_value
@@ -747,6 +749,27 @@ def pb_load(bytes: List[UInt8]) raises -> Int:
     `meta_model_load` with the install's device, then minted: the C API's mojolearn_model_load, META states
     included). Freed by `pb_free`."""
     var made = meta_model_load(Int(bytes.unsafe_ptr()) if len(bytes) > 0 else 0, len(bytes), DEVICE_INSTALL)
+    _ = len(bytes)  # read by the load above (AGENTS.md part 6)
+    return member_state_mint_made(made^)
+
+
+#: the C API version word a state blob carries (capi/capi_abi.mojo CAPI_ABI_VERSION; the blob only carries it back)
+comptime _STATE_ABI = 15
+
+
+def pb_state_save(handle: Int) raises -> List[UInt8]:
+    """THE STATE BLOB of a state made by name, fitted or not (core/member_meta_archive.mojo `meta_state_bytes`, the C
+    API's mojolearn_state_save): what a Python pickle, copy or deepcopy carries (the old tests' pickle round trips),
+    never the model file `pb_save` writes."""
+    var entry = member_state_find(handle)
+    return meta_state_bytes(entry[].plan, entry[].record, entry[].state, _STATE_ABI)
+
+
+def pb_state_load(bytes: List[UInt8]) raises -> Int:
+    """A state from a state blob made on the saved state's own device (`meta_state_load` with the default device, the
+    C API's mojolearn_state_load as Python's unpickle calls it), then minted. Freed by `pb_free`."""
+    var made = meta_state_load(Int(bytes.unsafe_ptr()) if len(bytes) > 0 else 0, len(bytes), ARCHIVE_DEVICE_DEFAULT,
+                               String(""), _STATE_ABI)
     _ = len(bytes)  # read by the load above (AGENTS.md part 6)
     return member_state_mint_made(made^)
 

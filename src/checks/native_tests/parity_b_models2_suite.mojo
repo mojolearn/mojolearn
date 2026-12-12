@@ -60,7 +60,7 @@ from checks.native_tests.testsuite_cases import require
 from checks.native_tests.parity_b_common import (
     Kw, Failures, Sparse, pb_new, pb_new0, pb_free, pb_fit, pb_fit_kw, pb_fit_y2, pb_fit_codes, pb_fit_predict,
     pb_fit_sparse, pb_fit_transform, pb_fit_refusal, pb_made_fit_refusal, pb_call, pb_call_kw, pb_call_refusal,
-    pb_attr, pb_attr_refusal, pb_container, pb_field, pb_save, pb_load, pb_used, pb_partial_fit_codes, f64s, det,
+    pb_attr, pb_attr_refusal, pb_container, pb_field, pb_state_save, pb_state_load, pb_used, pb_partial_fit_codes, f64s, det,
     det_x, fl, same_values, all_close, has_words, shown, count_of,
 )
 from core.result_store import ResultArray
@@ -642,7 +642,7 @@ def _rp_check(name: String, sparse: Bool) raises:
         require(same_values(first, want), "the computed inverse is not the stored inverse's bits")
         require(same_values(second, want), "a second inverse_transform differs")
         require(_unpublished(plain, String("inverse_components_")), "inverse_transform published inverse_components_")
-        loaded = pb_load(pb_save(plain))
+        loaded = pb_state_load(pb_state_save(plain))  # the old test's pickle: the state blob
         require(same_values(f64s(pb_call(loaded, String("inverse_transform"), y, 6, 5)[0]), want),
                 "the loaded model's inverse differs")
         pb_fit(plain, x, 40, 12, List[Float32]())
