@@ -251,18 +251,23 @@ mlc_build_cases <- function(file) {
 # (lane r8-cpp-rust: BOOL as R's logical, described by the glue as MOJOLEARN_DTYPE_BOOL; BF16 is the one word of the
 # case format's dtype table left out: R has no bfloat16 type, the generated wrapper LEFTs it, so the case is a LEFT
 # with that reason, never a failure)
-# (w12-audit: F16 is LEFT the same way: R has no 16-bit float or integer type, and the glue's forms carry none (an
-# F16 array's bits would have to go as MOJOLEARN_DTYPE_F16 / U16, which the function takes; R's doubles are refused,
-# no cast). The other runners encode the case's values to their IEEE half bits once.)
+# (lane w22-r: a FUNCTION case's F32 and F16 arrays go as R's float32 / float16 value, `as_float32` / `as_float16`
+# (R/model.R; the core rounds the case's values once), sent with no cast, as the other runners send float32 and their
+# half bits: a float32-only function (cross_vendor.ordered_fold, fold_pair, parallel_training.ordered_sum_gradients,
+# lowbit.pack's float32 weights) refused R's doubles, and F16 (models.safetensors.widen_f16) was LEFT (w12-audit: "R
+# has no 16-bit float"). `floats` FALSE (the member cases' arrays, given to estimator methods that cast): F32 as R's
+# doubles and F16 LEFT, as before.)
 mlc_case_dtypes <- c("F32", "F64", "I32", "I64", "TEXT", "C64", "C128", "U8", "I8", "U32", "DATETIME_NS", "BOOL")
 mlc_elem <- function(x) if (is.character(x)) switch(x, inf = Inf, "-inf" = -Inf, nan = NaN, NA_real_) else as.double(x)
 
 # a case array (row-major data) as the R value `.ml_function_array` takes (r_template.case_array_r), or a reason
-mlc_array <- function(a) {
+mlc_array <- function(a, floats = FALSE) {
   dtype <- a$dtype
   data <- if (is.null(a$data)) list() else a$data
   if (dtype == "TEXT") return(list(value = if (length(data) == 0L) character(0) else vapply(data, as.character, "")))
-  if (!(dtype %in% mlc_case_dtypes)) return(list(why = sprintf("R cannot pass the array %s of dtype %s", a$key, dtype)))
+  if (!(dtype %in% mlc_case_dtypes) && !(floats && dtype == "F16")) {
+    return(list(why = sprintf("R cannot pass the array %s of dtype %s", a$key, dtype)))
+  }
   # (wave 17, r.log fft.fft 'out has shape': a complex64 out= the core writes IN PLACE, a dtype R holds no array of
   # (R's complex is C128: the glue's "c64" tag is cast by the core for an input, never for a dst): LEFT with that
   # reason, as BF16 is)
@@ -299,6 +304,8 @@ mlc_array <- function(a) {
     v <- matrix(v, nrow = rc[[1L]], ncol = rc[[2L]], byrow = TRUE)
   }
   if (dtype %in% c("C64", "I8", "U32")) v <- structure(v, mojolearn_dtype = dtype)
+  if (floats && dtype == "F32") v <- mojolearn::as_float32(v)
+  if (floats && dtype == "F16") v <- mojolearn::as_float16(v)
   list(value = v)
 }
 
@@ -351,7 +358,7 @@ mlc_function_case <- function(c, positions, position_params = character(0)) {
     values[v$key] <- list(s$value)
   }
   if (is.null(why)) for (a in c$arrays) {
-    s <- mlc_array(a)
+    s <- mlc_array(a, floats = TRUE)
     if (!is.null(s$why)) { why <- s$why; break }
     arrays[[length(arrays) + 1L]] <- s$value
     names(arrays)[[length(arrays)]] <- a$key

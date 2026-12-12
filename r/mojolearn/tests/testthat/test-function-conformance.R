@@ -18,6 +18,9 @@ fc_row_major <- function(v) {
   if (is.list(v) && length(v) > 0L && all(vapply(v, function(e) is.numeric(e) || is.logical(e), logical(1)))) {
     return(unlist(lapply(v, fc_row_major), use.names = FALSE))
   }
+  # (lane w22-r) a float32 / float16 output (a call given R's float value answers one) as its doubles, exactly, with
+  # its extents
+  if (inherits(v, "mojolearn_float")) v <- mojolearn:::.ml_float_array(v)
   d <- dim(v)
   flat <- if (is.null(d)) as.vector(v) else as.vector(aperm(v, rev(seq_along(d))))
   # a complex output (C64 / C128: R complex) as its (re, im) parts, interleaved, the expectations' form (lane
@@ -31,6 +34,8 @@ fc_row_major <- function(v) {
 # TEXT); NULL: any numeric
 fc_type_ok <- function(got, dtype) {
   if (is.null(dtype)) return(TRUE)
+  # (lane w22-r: a float32 / float16 output of a call given R's float value is that value, of its own width)
+  if (inherits(got, "mojolearn_float")) return(dtype %in% c("F32", "F16") && inherits(got, c(F32 = "mojolearn_float32", F16 = "mojolearn_float16")[[dtype]]))
   switch(dtype, C64 = , C128 = is.complex(got), U8 = is.raw(got) || is.logical(got) || is.numeric(got),
          TEXT = is.character(got), is.numeric(got) || is.logical(got))
 }
