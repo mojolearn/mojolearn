@@ -6,7 +6,7 @@ Suite module (no `main`; AGENTS.md part 6): each `lock_device_*_check.mojo` name
 
 What one case does: two seeds' inputs (light: 40 rows, 3 features); each seed is made, fitted, asked (PREDICT or
 TRANSFORM into a dst the case sizes) and freed ONCE on the calling thread first (the single-thread reference: the dst
-words and the fitted model's model_sha256); then 8 units run across the host cores at once (`check_cases`), unit u on
+words and the fitted state's hand-over digest); then 8 units run across the host cores at once (`check_cases`), unit u on
 seed u % 2, each on its OWN state (one state, one thread stays the caller's rule), and every unit's dst words and
 digest must equal its seed's reference bit for bit. The member calls go through the same core bodies the C entries run
 (core/member_state_ops.mojo `member_state_new_named` / `member_state_fit`, core/member_abi.mojo `member_call`), minus the
@@ -26,7 +26,8 @@ from core.member_schema import schema_find
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_TEXT
 from core.member_state_ops import member_state_new_named, member_state_free, member_state_fit
 from core.member_state_table import member_state_find
-from core.model_sha256 import model_sha256_hex
+from core.member_meta_archive import meta_handover_bytes
+from core.sha256 import sha256_hex
 from core.device_work_lock import device_work_plan_bind, device_work_plan_unbind
 
 comptime LOCK_DEVICE_ROWS = 40
@@ -127,7 +128,9 @@ struct _Answer(Movable):
 
 def _run_once(scenario: LockDeviceCase, seed: Int) raises -> _Answer:
     """Make, fit, ask and free one state of `case` on seed `seed`'s inputs; its dst words (int32 answers as floats) and
-    the fitted model's model_sha256."""
+    the SHA-256 of the fitted state's hand-over bytes (core/member_meta_archive.mojo `meta_handover_bytes`: the class's
+    model file, else the "mojolearn-meta-1" walk of the state; lane nf-rest 2026-12-12, was model_sha256, which a class
+    whose Python `save` refuses (NMF, MLPRegressor, the forecasters, ...) refuses too, so its case could not run)."""
     var features = scenario.features
     var x = _rows(seed, features)
     var y = _y(x, scenario.y_kind, features)
@@ -173,7 +176,7 @@ def _run_once(scenario: LockDeviceCase, seed: Int) raises -> _Answer:
             _ = member_call(entry[].plan.member, scenario.operation, ask)
         if scenario.fit:
             # an imported model's bytes are its text (the same for every unit): only the answer is compared
-            digest = model_sha256_hex(entry[].plan, entry[].record, entry[].state)
+            digest = sha256_hex(meta_handover_bytes(entry[].plan, entry[].record, entry[].state))
     except error:
         member_state_free(family, handle)
         raise error^
