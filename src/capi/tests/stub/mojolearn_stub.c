@@ -34,7 +34,11 @@
  *                 "stub warning two" (RuntimeWarning, category 2)
  *   stub.refuse   refused; its TEXT value `kind` is the class word ("ValueError", "TypeError", "KeyError", ...; "" a
  *                 text with no class word: kind "Error"); a BOOL / INT value `field` true adds the field line
- *                 "@stub_field: forty-two" (read back by mojolearn_core_last_error_result)
+ *                 "@stub_field: forty-two" (read back by mojolearn_core_last_error_result); `problems` true adds two
+ *                 "@problem" lines ("alpha\t>\tmust be > 0", "beta\t\tis not a number": the RESULT's "problems" LIST of
+ *                 (name, op, why) TUPLEs, the empty op MOJOLEARN_DTYPE_NONE). The class word, the field lines and the
+ *                 problems follow the core's mojolearn_core_last_error_result rules (a capitalised identifier before
+ *                 the message's first ": ", else "Error")
  *   stub.bytes    output items: a LIST of two byte strings (U8 rank-1 fields marked MOJOLEARN_FIELD_BYTES in word 14):
  *                 "a\0b" (an embedded NUL) and "" (zero length)
  *   stub.labels   outputs fixed (TEXT rank 1 "cat", "dog", word 14 MOJOLEARN_TEXT_FIXED: a fixed-width text array) and
@@ -1065,33 +1069,93 @@ int64_t mojolearn_core_last_error_result(int64_t *result) {
     if (t_err == NULL) return 0;
     const char *text = t_err;
     size_t n = t_err_len;
-    /* the class word: an identifier followed by ": " at the start, else "Error" */
-    size_t w = 0;
-    while (w < n && (text[w] == '_' || (text[w] >= 'A' && text[w] <= 'Z') || (text[w] >= 'a' && text[w] <= 'z') ||
-                     (w > 0 && text[w] >= '0' && text[w] <= '9'))) {
-        ++w;
-    }
-    int has_word = w > 0 && w + 1 < n && text[w] == ':' && text[w + 1] == ' ';
     const char *at = strstr(text, "\n@");
     size_t message = at != NULL ? (size_t)(at - text) : n;
+    /* THE CORE'S RULES (src/capi/mojolearn_core_capi.mojo mojolearn_core_last_error_result; lane w22-tools: the stub
+     * took any identifier, a lower-case one too, as the class word and dropped the "@problem" lines, so a forms test
+     * passed on answers the core never gives): the class word is the message's text before its first ": " when that is
+     * a capitalised identifier (A-Z, then letters, digits, '_'), else "Error" */
+    const char *colon = NULL;
+    for (size_t i = 0; i + 1 < message; ++i) {  /* the first ": " of the message */
+        if (text[i] == ':' && text[i + 1] == ' ') {
+            colon = text + i;
+            break;
+        }
+    }
+    size_t w = colon != NULL ? (size_t)(colon - text) : 0;
+    int has_word = w > 0 && text[0] >= 'A' && text[0] <= 'Z';
+    for (size_t i = 0; has_word && i < w; ++i) {
+        char c = text[i];
+        has_word = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_';
+    }
     fieldlist L = {0};
     if (has_word) fl_text1(&L, "kind", text, w);
     else fl_text1(&L, "kind", "Error", 5);
     fl_text1(&L, "message", text, message);
     fl_text1(&L, "text", text, n);
+    /* one TEXT field per "@<name>: <value>" line (split at its first ": ") but "problem"; each "@problem: <name>\t<op>\t
+     * <why>" line the TUPLE "problems.<j>" of three TEXT fields (an empty op MOJOLEARN_DTYPE_NONE), "problems" their LIST,
+     * in "@nesting" as the core lists them: each tuple, then the list */
+    int64_t problems = 0;
     while (at != NULL) {
         const char *line = at + 2;
         const char *end = strstr(line, "\n@");
         size_t len = end != NULL ? (size_t)(end - line) : strlen(line);
-        const char *colon = memchr(line, ':', len);
-        if (colon != NULL && colon + 1 < line + len && colon[1] == ' ') {
+        const char *sep = NULL;
+        for (size_t i = 0; i + 1 < len; ++i) {
+            if (line[i] == ':' && line[i + 1] == ' ') {
+                sep = line + i;
+                break;
+            }
+        }
+        if (sep != NULL && sep > line) {
             char name[128];
-            size_t nl = (size_t)(colon - line) < sizeof name - 1 ? (size_t)(colon - line) : sizeof name - 1;
+            size_t nl = (size_t)(sep - line) < sizeof name - 1 ? (size_t)(sep - line) : sizeof name - 1;
             memcpy(name, line, nl);
             name[nl] = 0;
-            if (strcmp(name, "problem") != 0) fl_text1(&L, name, colon + 2, (size_t)(line + len - (colon + 2)));
+            const char *value = sep + 2;
+            size_t vlen = (size_t)(line + len - value);
+            if (strcmp(name, "problem") != 0) {
+                fl_text1(&L, name, value, vlen);
+            } else {
+                const char *part = value;
+                for (int p = 0; p < 3; ++p) {  /* the problem's name, op and why */
+                    const char *stop = part != NULL ? memchr(part, '\t', (size_t)(value + vlen - part)) : NULL;
+                    size_t plen = part == NULL ? 0 : (stop != NULL ? (size_t)(stop - part) : (size_t)(value + vlen - part));
+                    char field[64];
+                    snprintf(field, sizeof field, "problems.%lld.%d", (long long)problems, p);
+                    if (p == 1 && plen == 0) fl_add(&L, field, MOJOLEARN_DTYPE_NONE, 0, NULL, NULL, 0);
+                    else fl_text1(&L, field, part != NULL ? part : "", plen);
+                    part = stop != NULL ? stop + 1 : NULL;
+                }
+                problems++;
+            }
         }
         at = end;
+    }
+    if (problems > 0) {
+        int64_t np = problems + 1;
+        char **paths = (char **)calloc((size_t)np, sizeof(char *));
+        int64_t *forms = (int64_t *)calloc((size_t)np, sizeof(int64_t));
+        int64_t *counts = (int64_t *)calloc((size_t)np, sizeof(int64_t));
+        if (paths == NULL || forms == NULL || counts == NULL) abort();
+        for (int64_t j = 0; j < problems; ++j) {
+            paths[j] = (char *)malloc(32);
+            if (paths[j] == NULL) abort();
+            snprintf(paths[j], 32, "problems.%lld", (long long)j);
+            forms[j] = MOJOLEARN_NESTING_TUPLE;
+            counts[j] = 3;
+        }
+        paths[problems] = strdup("problems");
+        forms[problems] = MOJOLEARN_NESTING_LIST;
+        counts[problems] = problems;
+        fl_texts(&L, "@nesting", (const char *const *)paths, np, 0);
+        fl_vector(&L, "@nesting_forms", MOJOLEARN_DTYPE_I64, np, forms);
+        fl_vector(&L, "@nesting_counts", MOJOLEARN_DTYPE_I64, np, counts);
+        for (int64_t j = 0; j < np; ++j) free(paths[j]);
+        free(paths);
+        free(forms);
+        free(counts);
     }
     *result = mint(&L);
     return 0;
@@ -1806,9 +1870,14 @@ static int64_t answer(int64_t id, fieldlist *L, int64_t n, const char *const *ke
         int64_t fi = find_key(n, keys, "field");
         int field = fi >= 0 && ((numbers != NULL && numbers[fi] != 0.0) || (integers != NULL && integers[fi] != 0));
         const char *tail = field ? "\n@stub_field: forty-two" : "";
+        /* (lane w22-tools) a BOOL / INT value `problems` true adds the core's two "@problem" line forms: a parameter's
+         * (name, op, why) and a value's (an empty op: MOJOLEARN_DTYPE_NONE in the RESULT's "problems" tuple) */
+        int64_t pi = find_key(n, keys, "problems");
+        int probs = pi >= 0 && ((numbers != NULL && numbers[pi] != 0.0) || (integers != NULL && integers[pi] != 0));
+        const char *ptail = probs ? "\n@problem: alpha\t>\tmust be > 0\n@problem: beta\t\tis not a number" : "";
         (void)kinds;
-        if (word[0] == 0) return stub_fail(1, "stub refusal with no class word%s", tail);
-        return stub_fail(1, "%s: stub refusal of kind %s%s", word, word, tail);
+        if (word[0] == 0) return stub_fail(1, "stub refusal with no class word%s%s", tail, ptail);
+        return stub_fail(1, "%s: stub refusal of kind %s%s%s", word, word, tail, ptail);
     }
     case FN_BYTES: {
         const char *path[] = {"items"};
