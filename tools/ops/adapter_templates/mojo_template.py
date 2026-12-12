@@ -102,6 +102,13 @@ COMPACT_TRAITS = [
     '        """Python\'s vendor_used(): "cpu", "metal", "cuda" or "hip"."""',
     "        return member_used_vendor_name(self.core_words().used()[1])",
     "",
+    # (wave 32: the estimator-valued parameter form, mojo_api/member.mojo MemberWords.estimator_value; Pipeline,
+    # ColumnTransformer and every meta-estimator were unusable from Mojo)
+    "    def estimator_value(self) -> SchemaValue:",
+    '        """This model as an estimator-valued parameter of another model or a function (a meta-estimator\'s base; '
+    'a list of them through EstimatorList, a nested value\'s leaf through TreeValue.estimator)."""',
+    "        return self.core_words().estimator_value()",
+    "",
     "",
     "trait MojolearnModelFile(MojolearnModel):",
     '    """A generated estimator whose class the model file serves: `load` and `save`, written once."""',
@@ -194,9 +201,15 @@ def param_type(p):
         return DICT, "named_dict"
     if parts == {LIST}:
         return LIST, "named_numbers"
-    # pass 3 (C_LIBRARY_PASS3_SPEC.md 3.3): a nested estimator or a list of them has no Mojo form in the runtime yet
-    # (Member holds no handle value: lane A-MOJO, wave 3); its scalar forms (a scorer's name) are offered
-    scalars = parts - {ARRAY, DICT, LIST, "estimator", "estimator_list"}
+    if parts & {"estimator", "estimator_list"}:
+        # (wave 32) a nested estimator or a list of them, alone or in a union with other forms: a `Value`
+        # (mojo_api/member.mojo): Value.estimator(model.core_words()), Value.estimators(EstimatorList: Pipeline's
+        # steps), Value.tree(TreeValue with estimator leaves: ColumnTransformer's (name, transformer, columns)
+        # tuples), or the union's scalar forms (Value.text("passthrough"), Value.integer(5), Value.none()). Was not
+        # offered ("no Mojo form in the runtime yet", pass 3), or offered as its one scalar type: Pipeline,
+        # ColumnTransformer and every meta-estimator could not be made from Mojo
+        return MULTI, None
+    scalars = parts - {ARRAY, DICT, LIST}
     if not scalars:
         return None, None   # a union of array / dict / list / estimator forms only: not offered (the default holds)
     if len(scalars) == 1:
@@ -1786,7 +1799,8 @@ class NameClash(Exception):
 #: `with_arrays(...)` take arguments of their own: a core constructor of that name (Sequential.load) is an overload of
 #: other argument types, not a second definition (`load`: STRUCT_OVERLOADS, the struct writes the trait's load over).
 STRUCT_HELPERS = frozenset({"member", "core_words", "class_name", "clone", "classes_text", "digest", "training_digest",
-                            "runtime_numeric_mode", "runtime_vendor", "save", "kernel_devices", "kernel_modes"})
+                            "runtime_numeric_mode", "runtime_vendor", "save", "kernel_devices", "kernel_modes",
+                            "estimator_value"})
 
 
 def own_members(e, ctors):

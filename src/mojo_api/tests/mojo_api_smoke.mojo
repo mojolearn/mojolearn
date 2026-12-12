@@ -31,6 +31,8 @@ from mojo_api.functions import DigestOf, FunctionOutputs, digest
 from mojo_api.member import FoldPairs, Value, lend_f32
 # lane forms-c: THE TABLE X and the notice categories
 from mojo_api.member import Table, notice_category_name
+# wave 32: the estimator-valued parameter form (a Pipeline of steps)
+from mojo_api.member import EstimatorList
 from std.memory import ArcPointer
 # lane mojo-link-c: the header's words (mojo_api/capi_extern.mojo), the adapter's values and the linked library's column
 # and schema (were core/member_families.mojo, core/admission_table.mojo, core/member_abi.mojo,
@@ -49,6 +51,7 @@ from mojo_api.estimators_generated import (
     LinearDiscriminantAnalysis, SGD, ConstantLR,
     ARIMA, STL, DecomposeResult,  # lane mojo-fit-result: a fit that returns Python's result object
     LabelEncoder,  # audit mojo-fit-result: a fit whose one array is y
+    Pipeline,  # wave 32: steps given as an EstimatorList
 )
 # lane adapters-thin Layer 3: THE ONE CASE FILE (src/capi/tests/conformance.cases), its function and split cases
 # replayed by mojo_api/tests/conformance_runner.mojo (the generated function_conformance_generated.mojo and
@@ -195,6 +198,38 @@ def linear_case() raises:
     var rgot = ridge.predict(rq, 2, 2)
     _require(abs(Float64(rgot[0]) - 0.875) <= 1e-5 and abs(Float64(rgot[1]) - 1.375) <= 1e-5,
              "Ridge predict " + String(rgot[0]) + ", " + String(rgot[1]) + " (expected 0.875, 1.375)")
+
+
+def pipeline_case() raises:
+    """(wave 32) THE ESTIMATOR-VALUED PARAMETER: Pipeline([("scale", StandardScaler()), ("lr", LinearRegression())])
+    made from Mojo (EstimatorList, Value.estimators), fitted on y = 2 x + 1 at x = 0 .. 3 and asked x = 4: the scaled
+    fit is exact, so the answer is 9 by hand. An unnamed list item beside named ones is refused by the core."""
+    var scale = StandardScaler()
+    var lr = LinearRegression()
+    var steps = EstimatorList()
+    steps.add_named(String("scale"), scale.core_words())
+    steps.add_named(String("lr"), lr.core_words())
+    var pipe = Pipeline(Value.estimators(steps))
+    var x: List[Float32] = [0.0, 1.0, 2.0, 3.0]
+    var y: List[Float64] = [1.0, 3.0, 5.0, 7.0]
+    pipe.fit(x, y, 4, 1)
+    var query: List[Float32] = [4.0]
+    var got = pipe.predict(query, 1, 1)
+    _require(len(got) == 1 and abs(Float64(got[0]) - 9.0) <= 1e-4,
+             "Pipeline(StandardScaler, LinearRegression) predict at 4: " + String(got[0]) + " (expected 9)")
+    var mixed = EstimatorList()
+    mixed.add_named(String("scale"), scale.core_words())
+    mixed.add(lr.core_words())
+    var refused = False
+    try:
+        var bad = Pipeline(Value.estimators(mixed))
+        bad.fit(x, y, 4, 1)
+    except:
+        refused = True
+    # (the lists hold handles only: the models stay alive past every construction that reads them, AGENTS.md part 6)
+    _ = scale.core_words()
+    _ = lr.core_words()
+    _require(refused, "a Pipeline naming some steps but not all was not refused")
 
 
 # ---- RandomForestClassifier (capi_smoke `forest_case`)
@@ -967,6 +1002,8 @@ def _run_case(which: Int) raises:
         unrouted_case()
     elif which == 19:
         verify_case()
+    elif which == 20:
+        pipeline_case()
     else:
         # the core's size rule for a query of another op's shape (core/schema "size_as": predict_log_proba as
         # predict_proba): this case is expected to pass
@@ -985,6 +1022,7 @@ def main() raises:
         "forms_c_case", "forms_b_case", "second_wave_case", "named_case", "abi10_case", "digest_case", "minmax_case",
         "scaler_case", "kmeans_case", "linear_case", "forest_case", "core_admit_case", "text_labels_case", "stl_case",
         "y_only_fit_case", "arima_forecast_case", "function_case", "unrouted_case", "sizing_case", "verify_case",
+        "pipeline_case",
     ]
     var failed = 0
     for k in range(len(names)):  # driver-loop: over the smoke's cases

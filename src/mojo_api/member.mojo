@@ -1041,6 +1041,22 @@ struct Value(Copyable, Movable):
         """Numbers row-major, `cols` 0 a vector (ARRAY)."""
         return Value(named_array(values, cols))
 
+    @staticmethod
+    def estimator(model: MemberWords) -> Value:
+        """A nested estimator (a meta-estimator's base, RFE's estimator): `model` a generated struct's `core_words()`
+        (or a Member's `words()`). The model must outlive the call; the core clones what it keeps. (Wave 32.)"""
+        return Value(model.estimator_value())
+
+    @staticmethod
+    def estimators(models: EstimatorList) -> Value:
+        """A list of estimators, named or not (Pipeline's steps, a voting ensemble's estimators). (Wave 32.)"""
+        return Value(models.value())
+
+    @staticmethod
+    def tree(value: TreeValue) -> Value:
+        """Any nested value as one TREE, estimator leaves included (ColumnTransformer's transformers). (Wave 32.)"""
+        return Value(value.value())
+
     def named(self) -> SchemaValue:
         return self.held.copy()
 
@@ -1229,6 +1245,16 @@ struct MemberWords(Copyable, Movable):
         self.handle = handle
         self.class_at = class_at
         self.class_len = class_len
+
+    def estimator_value(self) -> SchemaValue:
+        """This state as an ESTIMATOR value (MOJOLEARN_VALUE_ESTIMATOR, the form the C++, Go, Rust and Python adapters
+        send): its table handle, which the entry resolves as it resolves every caller's handle (a meta-estimator clones
+        it at construction; GradScaler.step's `optimizer` is read in place). The value for another model's parameter
+        (a Pipeline step through `EstimatorList`, a meta-estimator's base, a function's estimator argument) and for a
+        TREE's estimator leaf (`TreeValue.estimator`: ColumnTransformer's (name, transformer, columns) triples). No C
+        call here: the handle travels in the call that takes the value."""
+        var handles: List[Int64] = [Int64(self.handle)]
+        return SchemaValue(SCHEMA_VALUE_ESTIMATOR, handles^, List[String]())
 
     def digest(self) raises -> String:
         """The fitted digest: 64 lowercase hex digits over the fitted attributes that decide the answers and the
@@ -1481,10 +1507,9 @@ struct Member(Movable):
 
     def estimator_value(self) -> SchemaValue:
         """This state as an ESTIMATOR value (GradScaler.step's `optimizer`, a meta-estimator's base): its own table
-        handle, which the entry resolves as it resolves every caller's handle, so a holder sees its later set_params
-        and fits."""
-        var handles: List[Int64] = [Int64(self.handle)]
-        return SchemaValue(SCHEMA_VALUE_ESTIMATOR, handles^, List[String]())
+        handle, which the entry resolves as it resolves every caller's handle (MemberWords.estimator_value, written
+        once; the generated structs answer it through their trait's default)."""
+        return self.words().estimator_value()
 
     def family(self) -> Int:
         return self.state_family
@@ -2785,6 +2810,14 @@ struct TreeValue(Movable):
         """An array inside the value: item `index` of the call's "items" array list."""
         self._node(TREE_ARRAY, 0, Int64(index), 0.0, String(""))
 
+    def estimator(mut self, model: MemberWords):
+        """A nested estimator inside the value (capi/mojolearn_core.h: an ESTIMATOR node's word is its state handle, as
+        the C++ adapter's tree packer writes it): ColumnTransformer's transformers, a list of (name, transformer,
+        columns) tuples, is `list(n)`, then per entry `tuple(3)`, `text_value(name)`, `estimator(t.core_words())` (or
+        `text_value("drop")` / `text_value("passthrough")`) and its columns. The core resolves the handle and clones the
+        model where the holder keeps it. Wave 32: the Mojo adapter had no estimator leaf."""
+        self._node(SCHEMA_VALUE_ESTIMATOR, 0, Int64(model.handle), 0.0, String(""))
+
     def value(self) -> SchemaValue:
         """The TREE as a named value (one copy of the node words)."""
         var v = SchemaValue(SCHEMA_VALUE_TREE, 0.0, String(""))
@@ -2792,6 +2825,52 @@ struct TreeValue(Movable):
         v.numbers = self.numbers.copy()
         v.texts = self.texts.copy()
         return v^
+
+
+struct EstimatorList(Movable):
+    """A LIST OF ESTIMATORS as one value (capi MOJOLEARN_VALUE_ESTIMATOR_LIST, the C++ adapter's `Value::estimators`):
+    Pipeline's steps, a voting or stacking ensemble's estimators, FeatureUnion's transformer_list. Each item is a model
+    (its state handle, `add` / `add_named`) or the words "drop" / "passthrough" (MOJOLEARN_HANDLE_DROP -1 /
+    _PASSTHROUGH -2). Named items send their names (an unnamed item's name is "", and the core refuses a list naming some
+    items but not all, in its words); a list of no names is a plain list. The models must outlive the call the value is
+    given to: the core clones what it keeps. Wave 32: the Mojo adapter could not pass this form (Pipeline unusable)."""
+
+    var handles: List[Int64]
+    var names: List[String]
+    var named: Bool
+
+    def __init__(out self):
+        self.handles = List[Int64]()
+        self.names = List[String]()
+        self.named = False
+
+    def add(mut self, model: MemberWords):
+        """An unnamed item: `model` (a generated struct's `core_words()`, a Member's `words()`)."""
+        self.handles.append(Int64(model.handle))
+        self.names.append(String(""))
+
+    def add_named(mut self, name: String, model: MemberWords):
+        """A named item: (`name`, `model`), Python's (name, estimator) pair."""
+        self.handles.append(Int64(model.handle))
+        self.names.append(name.copy())
+        self.named = True
+
+    def drop(mut self, name: String):
+        """A named "drop" item (a step or transformer left out)."""
+        self.handles.append(Int64(-1))
+        self.names.append(name.copy())
+        self.named = True
+
+    def passthrough(mut self, name: String):
+        """A named "passthrough" item (the data passed on unchanged)."""
+        self.handles.append(Int64(-2))
+        self.names.append(name.copy())
+        self.named = True
+
+    def value(self) -> SchemaValue:
+        """The list as a named value (one copy of the handles and names)."""
+        return SchemaValue(SCHEMA_VALUE_ESTIMATOR_LIST, self.handles.copy(),
+                           self.names.copy() if self.named else List[String]())
 
 
 def count_value(answer: NamedOutputs, name: String) raises -> Int:
