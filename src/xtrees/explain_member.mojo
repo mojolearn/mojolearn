@@ -66,6 +66,7 @@ from core.result_store import ResultArray
 from core.seed_u64 import seed_of_word
 from core.host_finite_scan import host_all_finite_f32
 from core.admitted_cast_elements import admitted_cast_elements
+from core.member_convert import member_convert  # lane w22-core: a column-major X reordered once
 from core.hotpath_impl import HP_F32, HP_F64, HP_I32, HP_I64, HP_U8, HP_I8, HP_U32
 from core.member_hp_dtype import member_hp_dtype as _hp  # lane dedup-core: the one body
 from xtrees.tree_import import (
@@ -634,8 +635,9 @@ def _rows(s: _StatePtr, call: _CallPtr, mut n: Int) raises -> List[Float32]:
     var word = Int(_I64P(unsafe_from_address=call[].array_dtypes)[0]) if call[].array_dtypes != 0 else MEMBER_F32
     if rank != 2 or call[].array_shapes == 0:
         raise Error("mojolearn: X must be 2-D, got " + String(rank) + "-D")
-    if (word & 256) != 0:
-        raise Error("ValueError: " + name + ": X must be row-major (C order)")
+    # lane w22-core (JM2 of wave23-core-causes-w23-jm): a column-major X (MOJOLEARN_LAYOUT_COLUMN_MAJOR, 256: Julia's
+    # and MATLAB's arrays) is converted once here, as the core converts every layout (AGENTS.md part 2), never refused
+    var column_major = (word & 256) != 0
     var extents = _I64P(unsafe_from_address=_IntP(unsafe_from_address=call[].array_shapes)[0])
     n = Int(extents[0])
     var d = Int(extents[1])
@@ -648,7 +650,15 @@ def _rows(s: _StatePtr, call: _CallPtr, mut n: Int) raises -> List[Float32]:
         raise Error("TypeError: " + name + ": X must hold numbers")
     # every word is written by the cast (audit-misc: no zero fill first; an empty X keeps one zero word)
     var out = List[Float32](unsafe_uninit_length=n * d) if n * d > 0 else List[Float32](length=1, fill=Float32(0))
-    if n * d > 0:
+    if n * d > 0 and column_major:
+        # cast in the caller's order, then the one reorder (core/member_convert.mojo, row tasks over the host cores):
+        # a column-major n x d block is a row-major d x n one, written column-major it is X row-major
+        var cast = List[Float32](unsafe_uninit_length=n * d)
+        _ = admitted_cast_elements(_IntP(unsafe_from_address=call[].arrays)[0], code, Int(cast.unsafe_ptr()), HP_F32,
+                                   n * d)
+        member_convert(Int(cast.unsafe_ptr()), MEMBER_I32, n, Int(out.unsafe_ptr()), MEMBER_I32, d, n, True)
+        _ = len(cast)  # read through its address above
+    elif n * d > 0:
         _ = admitted_cast_elements(_IntP(unsafe_from_address=call[].arrays)[0], code, Int(out.unsafe_ptr()), HP_F32,
                                    n * d)
     return out^
