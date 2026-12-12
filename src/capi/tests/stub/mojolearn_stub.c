@@ -1342,6 +1342,19 @@ int64_t mojolearn_estimator_class(int64_t state, char *buf, int64_t cap, int64_t
     return text_out("mojolearn_estimator_class", cls, strlen(cls), buf, cap, length);
 }
 
+/* A live state's index base, 0 or 1 (the stub writes no positions, so it keeps nothing): a 1-based adapter (MATLAB,
+ * Julia, R) sets it on every state it makes (lane w20-forms: the first run's matlab set_params test stopped here). */
+int64_t mojolearn_estimator_index_base(int64_t state, int64_t base) {
+    pthread_mutex_lock(&g_lock);
+    int live = state_at(state) != NULL;
+    pthread_mutex_unlock(&g_lock);
+    if (!live) return dead_state(state);
+    if (base != 0 && base != 1) {
+        return stub_fail(1, "ValueError: mojolearn_estimator_index_base: base must be 0 or 1, got %lld", (long long)base);
+    }
+    return 0;
+}
+
 int64_t mojolearn_estimator_closed_text(const char *estimator, char *buf, int64_t cap, int64_t *length) {
     char text[160];
     snprintf(text, sizeof text, "RuntimeError: this %s has been closed", estimator != NULL ? estimator : "estimator");
