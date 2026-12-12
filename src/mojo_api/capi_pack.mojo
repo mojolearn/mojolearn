@@ -101,8 +101,8 @@ def core_column() raises -> List[Int]:
     var words = Array[Int64, 3](fill=Int64(-1))
     var at = Int(words.unsafe_ptr())
     capi_check(mojolearn_core_column(at, at + 8, at + 16))
-    var out: List[Int] = [Int(words[0]), Int(words[1]), Int(words[2])]
-    return out^
+    var column: List[Int] = [Int(words[0]), Int(words[1]), Int(words[2])]
+    return column^
 
 
 # ---- the refusal

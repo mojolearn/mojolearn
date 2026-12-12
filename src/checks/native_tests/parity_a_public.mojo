@@ -39,10 +39,6 @@ from mojo_api.capi_extern import (
 )
 from mojo_api.capi_pack import core_column
 
-#: MOJOLEARN_LAYOUT_Y_MATRIX (capi/mojolearn_core.h): a fit's y of one column marked as an (n, 1) matrix. Not yet one
-#: of mojo_api/capi_extern.mojo's generated words (its template's EXTERN_WORDS); named here once for the suites.
-comptime LAYOUT_Y_MATRIX = 4096
-
 
 # ---- the linked library's column (mojolearn_core_column), read at run time
 

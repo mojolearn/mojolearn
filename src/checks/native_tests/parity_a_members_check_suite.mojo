@@ -76,7 +76,7 @@ from checks.native_tests.testsuite_base import check_cases_serial, require
 from checks.native_tests.parity_a_public import (
     expect_words, one_key, one_value, call_refusal, pseudo, take_cols, take_rows, take_f64, fit_y, fit_w, fit_refused,
     made, plain, predict64, est_list, grid_reals, grid_ints, every_fold, folds_of, complement, meta_state, meta_count,
-    bools_of, same_f64, near_f64, linked_mode_name, LAYOUT_Y_MATRIX,
+    bools_of, same_f64, near_f64, linked_mode_name,
 )
 from mojo_api.member import (
     Member, FoldPairs, TreeValue, named_text, named_int, named_float, named_bool, named_none, named_array, f32_matrix,
@@ -88,6 +88,7 @@ from mojo_api.values import MemberMatrix, SchemaValue
 from mojo_api.capi_extern import (
     MEMBER_F32, MEMBER_F64, MEMBER_I64, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION,
     MEMBER_OP_TRANSFORM, MEMBER_OP_SCORE, MEMBER_CLASSES_GIVEN, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_BOOL,
+    MEMBER_Y_MATRIX,
 )
 
 comptime PARITY_MEMBERS_CASES = 22
@@ -1184,10 +1185,10 @@ def _forest_search_score() raises:
                 + " is not the definition's " + String(want))
         var two_d = String("")
         try:
-            # y[:, None]: a one-column MATRIX (MOJOLEARN_LAYOUT_Y_MATRIX, parity_a_public.mojo LAYOUT_Y_MATRIX), not a
-            # vector
+            # y[:, None]: a one-column MATRIX (MOJOLEARN_LAYOUT_Y_MATRIX, mojo_api/capi_extern.mojo MEMBER_Y_MATRIX), not
+            # a vector
             _ = best.score(MEMBER_OP_SCORE, f32_matrix(xs, 24, 1, "X"),
-                           MemberMatrix(Int(y.unsafe_ptr()), 24, 1, MEMBER_F64 | LAYOUT_Y_MATRIX), MemberMatrix())
+                           MemberMatrix(Int(y.unsafe_ptr()), 24, 1, MEMBER_F64 | MEMBER_Y_MATRIX), MemberMatrix())
         except e:
             two_d = String(e)
         expect_words(two_d, "one-dimensional", names[k] + ".score with a 2-D y")
