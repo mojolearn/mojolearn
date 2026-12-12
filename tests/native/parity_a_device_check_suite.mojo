@@ -53,7 +53,7 @@ from checks.native_tests.testsuite_base import check_cases_serial, require
 from native.parity_a_public import (
     has, expect_words, expect_none, new_refusal, one_key, one_value, call_refusal, is_none, is_text,
     blobs_x, blobs_codes, blobs_codes3, line_x, line_y, same_bytes, same_f32, same_i32, linked_cpu, linked_vendor,
-    linked_identical, linked_mode_name, linked_device_word, byte_lm_schedule_json,
+    linked_identical, linked_mode_name, linked_device_word, byte_lm_schedule_json, grid_reals,
 )
 from mojo_api.member import (
     Member, Value, TreeValue, named_text, named_int, named_bool, named_none, named_array, f32_matrix,
@@ -94,26 +94,40 @@ def _byte_lm_schedule() -> SchemaValue:
     return named_text(byte_lm_schedule_json())
 
 
-def _required(cls: String, mut keys: List[String], mut values: List[SchemaValue]):
+def _required(cls: String, mut keys: List[String], mut values: List[SchemaValue], held: Member):
     """The keywords `cls` requires before any other: SmallByteLanguageModelTrainer's constructor requires `parameters`
-    and `data_schedule` (Python binds them before its body reads device, and the old test passed them); every other
-    class none. (Was nothing for every class: that trainer was refused for its missing `parameters` before its device
-    was read; box run 0083, parity_a device rows 0-2.)"""
+    and `data_schedule` (Python binds them before its body reads device, and the old test passed them);
+    GridSearchCV requires `estimator` and `param_grid` (scikit-learn's two positional arguments: the schema's
+    required, ensemble_search.json; `held` is the estimator, kept alive by the caller past the construction); every
+    other class none. (Was nothing for every class: that trainer was refused for its missing `parameters` before its
+    device was read, box run 0083; GridSearchCV for its missing `estimator`, box run 0098, parity_a device rows 0-2.)"""
     if cls == "SmallByteLanguageModelTrainer":
         keys.append(String("parameters"))
         values.append(named_array(List[Float64](length=_BYTE_LM_PARAMETERS, fill=0.0), 0))
         keys.append(String("data_schedule"))
         values.append(_byte_lm_schedule())
+    elif cls == "GridSearchCV":
+        keys.append(String("estimator"))
+        values.append(held.estimator_value())
+        keys.append(String("param_grid"))
+        var cs: List[Float64] = [0.5, 1.0]
+        values.append(grid_reals(String("C"), cs))
 
 
 def _made_refusal(cls: String, key: String, var value: SchemaValue) -> String:
     """The construction refusal of `cls` with its required keywords and `key` = `value` ("" when made)."""
     var keys = List[String]()
     var values = List[SchemaValue]()
-    _required(cls, keys, values)
-    keys.append(key.copy())
-    values.append(value^)
-    return new_refusal(cls, keys, values)
+    try:
+        var held = Member(String("LogisticRegression"), List[String](), List[SchemaValue]())
+        _required(cls, keys, values, held)
+        keys.append(key.copy())
+        values.append(value^)
+        var refusal = new_refusal(cls, keys, values)
+        _ = held.handle  # named by the construction above (AGENTS.md part 6)
+        return refusal^
+    except problem:
+        return String("the held LogisticRegression was not made: ") + String(problem)
 
 
 def _bad_texts() -> List[String]:
@@ -146,8 +160,10 @@ def _default_none() raises:
     for c in range(len(classes)):  # small-loop(the classes the old tests named)
         var keys = List[String]()
         var values = List[SchemaValue]()
-        _required(classes[c], keys, values)
+        var held = Member(String("LogisticRegression"), List[String](), List[SchemaValue]())
+        _required(classes[c], keys, values, held)
         var made = Member(classes[c], keys^, values^)
+        _ = held.handle  # named by the construction above (AGENTS.md part 6)
         require(is_none(made.get_param("device")), classes[c] + ": device does not default to None")
     var model = LogisticRegression()
     model.fit(blobs_x(), blobs_codes(), 12, 2, 2)
