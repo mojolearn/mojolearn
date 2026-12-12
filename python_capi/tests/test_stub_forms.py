@@ -223,6 +223,34 @@ def test_an_unknown_function_is_refused_at_its_call():
 
 # ---- a state: construction sent, a refused set_params leaves it as it was
 
+def test_a_construction_with_an_array_block_and_x_is_one_call_whose_block_is_sent():
+    # lane w22-tools: the named constructor's ARRAY BLOCK (mojolearn_estimator_new_with_block, _runtime._new_state),
+    # each array as a function's arrays are recorded, x under "x", then the values; owned by the caller, freed once
+    named = rt._Named()
+    named.push(b"alpha", rt._VALUE["int"], number=4.0, integer=4)
+    w = np.array([[1.0, 2.0], [3.0, 4.0]], dtype=np.float32)
+    before = live_states()
+    family, state = rt._new_state(b"StubBlock", named, [("weights", w), ("bias", np.array([5, 6, 7]))],
+                                  np.array([[1.0, 2.0, 3.0]]))
+    rec = last_call()
+    assert rec.startswith("construct StubBlock") and state > 0 and live_states() == before + 1
+    assert all(p in line(rec, "array weights") for p in ("dtype=F32", "rank=2", "shape=2x2", "sum=10"))
+    assert "rank=1" in line(rec, "array bias") and "sum=18" in line(rec, "array bias")
+    assert "shape=1x3" in line(rec, "array x") and "sum=6" in line(rec, "array x")
+    assert "integer=4" in line(rec, "value alpha")
+    # an unnamed block (None keys: the delivering method's declared order) is one call too
+    _f, other = rt._new_state(b"StubBlock", rt._Named(), [(None, w)], None)
+    assert "dtype=F32" in line(last_call(), "array ")  # (no key: the line is "array  dtype=...")
+    assert rt._member_free(family, state) == 0 and rt._member_free(_f, other) == 0
+    assert live_states() == before
+    # a refused construction with a block makes no state
+    bad = rt._Named()
+    bad.push(b"alpha", rt._VALUE["str"], text=b"refuse")
+    with pytest.raises(ValueError):
+        rt._new_state(b"StubBlock", bad, [("weights", w)], None)
+    assert live_states() == before
+
+
 def test_a_refused_set_params_leaves_the_state_unchanged():
     est = ml.KMeans(n_clusters=3)
     assert "construct KMeans" in last_call() and "integer=3" in line(last_call(), "value n_clusters")

@@ -1323,12 +1323,30 @@ static void store_values(sstate *st, int64_t n, const char *const *keys, const i
 
 static int64_t construct(const char *what, const char *name, int64_t n, const char *const *keys, const int64_t *kinds,
                          const double *numbers, const int64_t *integers, const char *const *texts,
-                         const double *const *tuples, const int64_t *const *handles, int64_t *family, int64_t *state) {
+                         const double *const *tuples, const int64_t *const *handles, int64_t n_arrays,
+                         const char *const *array_keys, const void *const *arrays, const int64_t *ranks,
+                         const int64_t *const *shapes, const int64_t *array_dtypes, const void *x, int64_t rows,
+                         int64_t cols, int64_t x_dtype, int64_t *family, int64_t *state) {
     if (name == NULL) return stub_fail(1, "TypeError: %s: the estimator name must not be NULL", what);
     if (family == NULL || state == NULL) return stub_fail(2, "%s: family and state must not be NULL", what);
     if (n > 0 && (keys == NULL || kinds == NULL)) return stub_fail(2, "%s: keys and kinds must not be NULL", what);
+    if (n_arrays > 0 && (arrays == NULL || ranks == NULL || array_dtypes == NULL)) {
+        return stub_fail(2, "%s: arrays, ranks and array_dtypes must not be NULL with n_arrays %lld", what,
+                         (long long)n_arrays);
+    }
     sbuf rec = {0};
     sb_add(&rec, "construct %s\n", name);
+    /* (lane w22-tools) the construction's ARRAY BLOCK and x (mojolearn_estimator_new_with_block), one "array" line each
+     * as a function call's arrays, x under the key "x"; then the values */
+    for (int64_t i = 0; i < n_arrays; ++i) {
+        static const int64_t no_shape[8] = {0};
+        describe_array(&rec, array_keys != NULL && array_keys[i] != NULL ? array_keys[i] : "", arrays[i], ranks[i],
+                       (shapes != NULL && shapes[i] != NULL) ? shapes[i] : no_shape, array_dtypes[i]);
+    }
+    if (x != NULL) {
+        const int64_t xshape[2] = {rows, cols};
+        describe_array(&rec, "x", x, cols > 0 ? 2 : 1, xshape, x_dtype);
+    }
     for (int64_t i = 0; i < n; ++i) describe_value(&rec, i, keys, kinds, numbers, integers, texts, tuples, handles);
     keep_last(&rec);
     free(rec.p);
@@ -1350,8 +1368,8 @@ static int64_t construct(const char *what, const char *name, int64_t n, const ch
 int64_t mojolearn_estimator_new_named(const char *name, int64_t n, const char *const *keys, const int64_t *kinds,
                                       const double *numbers, const int64_t *integers, const char *const *texts,
                                       const double *const *tuples, int64_t *family, int64_t *state) {
-    return construct("mojolearn_estimator_new_named", name, n, keys, kinds, numbers, integers, texts, tuples, NULL,
-                     family, state);
+    return construct("mojolearn_estimator_new_named", name, n, keys, kinds, numbers, integers, texts, tuples, NULL, 0,
+                     NULL, NULL, NULL, NULL, NULL, NULL, 0, 0, 0, family, state);
 }
 
 int64_t mojolearn_estimator_new_with_handles(const char *name, int64_t n, const char *const *keys,
@@ -1359,7 +1377,20 @@ int64_t mojolearn_estimator_new_with_handles(const char *name, int64_t n, const 
                                              const char *const *texts, const double *const *tuples,
                                              const int64_t *const *handles, int64_t *family, int64_t *state) {
     return construct("mojolearn_estimator_new_with_handles", name, n, keys, kinds, numbers, integers, texts, tuples,
-                     handles, family, state);
+                     handles, 0, NULL, NULL, NULL, NULL, NULL, NULL, 0, 0, 0, family, state);
+}
+
+/* THE ONE-CALL CONSTRUCTION (lane w22-tools; header mojolearn_estimator_new_with_block): as _new_with_handles, its
+ * array block and x recorded too ("construct <name>", then one "array" line per block entry and "array x" for x, then
+ * the values: stub_last_call). Nothing is delivered or fitted (the stub computes nothing); a refusal makes no state. */
+int64_t mojolearn_estimator_new_with_block(const char *name, int64_t n, const char *const *keys, const int64_t *kinds,
+    const double *numbers, const int64_t *integers, const char *const *texts, const double *const *tuples,
+    const int64_t *const *handles, int64_t n_arrays, const char *const *array_keys, const void *const *arrays,
+    const int64_t *ranks, const int64_t *const *shapes, const int64_t *array_dtypes, const void *x, int64_t rows,
+    int64_t cols, int64_t x_dtype, int64_t *family, int64_t *state) {
+    return construct("mojolearn_estimator_new_with_block", name, n, keys, kinds, numbers, integers, texts, tuples,
+                     handles, n_arrays, array_keys, arrays, ranks, shapes, array_dtypes, x, rows, cols, x_dtype, family,
+                     state);
 }
 
 int64_t mojolearn_member_free(int64_t family, int64_t state) {

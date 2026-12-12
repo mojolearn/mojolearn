@@ -258,6 +258,35 @@ func TestStubFormsStateWarningsErrors(t *testing.T) {
 	}
 }
 
+// TestStubFormsConstructionWithABlock: THE ONE-CALL CONSTRUCTION (newModelBlock, mojolearn_estimator_new_with_block;
+// lane w22-tools: the stub answered no such call): named and unnamed block arrays and x in one call, a state the caller
+// owns and releases once, and a refused construction makes none. (The record is the stub's stub_last_call, which a Go
+// test cannot reach without cgo; the Python and C forms tests read it.)
+func TestStubFormsConstructionWithABlock(t *testing.T) {
+	w := NewMatrix[float32](2, 2)
+	copy(w.Data, []float32{1, 2, 3, 4})
+	x := NewMatrix[float64](1, 3)
+	m, err := newModelBlock("StubBlock", []Option{With("alpha", Int(4))}, []string{"weights"}, []Array{w}, x)
+	if err != nil {
+		t.Fatalf("new_with_block: %v", err)
+	}
+	if v, err := m.Param("alpha"); err != nil || v != int64(4) {
+		t.Errorf("alpha %v, %v", v, err)
+	}
+	if err := m.Release(); err != nil || m.state.Load() != 0 {
+		t.Errorf("the state was not freed once: %v", err)
+	}
+	u, err := newModelBlock("StubBlock", nil, []string{""}, []Array{w}, nil)
+	if err != nil {
+		t.Fatalf("new_with_block, an unnamed block: %v", err)
+	}
+	_ = u.Release()
+	if _, err := newModelBlock("StubBlock", []Option{With("alpha", Str("refuse"))}, []string{"weights"}, []Array{w},
+		nil); err == nil {
+		t.Error("a construction 'refuse' with a block was not refused")
+	}
+}
+
 func TestStubFormsARefusedSetParamsLeavesTheState(t *testing.T) {
 	m, err := newModel("KMeans", []Option{With("n_clusters", Int(3))})
 	if err != nil {
