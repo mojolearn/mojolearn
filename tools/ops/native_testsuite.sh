@@ -127,8 +127,9 @@ link_env() {
     for f in "$LNK_DIR/lib$LNK_NAME.so" "$LNK_DIR/lib$LNK_NAME.dylib"; do [ -f "$f" ] && LNK_LIB=$f && break; done
 }
 
-# link_prepare <column> <bindir>: the include root (only checks/, mojo_api/ and tests/native/ as `native`, symlinked) and TS_LINK_FLAGS (one
-# compiler thread, the target, the LINKING.md linker words), exported for link_unit; builds the library first when
+# link_prepare <column> <bindir>: the include root (only checks/, mojo_api/ and tests/native/ as `native`, symlinked)
+# and TS_LINK_FLAGS (the target, the LINKING.md linker words; link_compile names the one compiler thread on its
+# line), exported for link_unit; builds the library first when
 # NC_LINK_BUILD_LIB=1 and it is missing. Returns 1 when there is no library to link.
 link_prepare() {
     link_env "$1"
@@ -153,7 +154,7 @@ link_prepare() {
     ln -sfn "$PWD/tests/native" "$TS_LINK_INC/native"   # the linked checks' package (their helpers: native.parity_a_*)
     local dtags=""
     [ "$(uname -s)" = Linux ] && dtags="-Xlinker --disable-new-dtags"
-    TS_LINK_FLAGS="-j ${MOJOLEARN_COMPILE_JOBS:-1} $TS_TARGET -Xlinker -L$LNK_DIR -Xlinker -l$LNK_NAME $dtags -Xlinker -rpath -Xlinker $LNK_DIR -Xlinker -rpath -Xlinker $LNK_RT"
+    TS_LINK_FLAGS="$TS_TARGET -Xlinker -L$LNK_DIR -Xlinker -l$LNK_NAME $dtags -Xlinker -rpath -Xlinker $LNK_DIR -Xlinker -rpath -Xlinker $LNK_RT"
     export TS_LINK_INC TS_LINK_FLAGS
 }
 
@@ -172,7 +173,8 @@ link_compile() {
         src/*) staged="$TS_LINK_INC/${src#src/}" ;;
         *) staged="$PWD/$src" ;;
     esac
-    pixi run mojo build $TS_LINK_FLAGS -I "$TS_LINK_INC" -o "$dst" "$staged" > "$log" 2>&1
+    # one compiler thread, named on the line (AGENTS.md "Compiles"; tools/test_compile_jobs.py reads it here)
+    pixi run mojo build -j "${MOJOLEARN_COMPILE_JOBS:-1}" $TS_LINK_FLAGS -I "$TS_LINK_INC" -o "$dst" "$staged" > "$log" 2>&1
 }
 
 # link_unit <name> <src>: compile one linked check into TS_BIN/ts/<name>; a failure writes its result row now. Run by
