@@ -1335,7 +1335,18 @@ fn do_call(c: &mut Case<'_>, call: &Node, op: &str, name: &str, on: &str) -> Opt
                         // lane del-g1 (core12): a fit stating its classes COUNT (class codes, the C form) passes y as
                         // Target::codes (member_fit's `classes`, a named fit's "__classes__"; was SKIPPED)
                         (Owned::I32(codes), "y") if classes > 0 => {
-                            y = Some(Target::codes(codes, classes as usize));
+                            // a rows x outputs codes y (several outputs, owed_core.classes_per_output_*_codes) keeps its
+                            // columns (Target::codes_outputs; was one vector of every code: "y has 12 rows, X has 6")
+                            y = Some(match i.shape.as_slice() {
+                                [_, outputs] if *outputs > 1 => match Target::codes_outputs(codes, *outputs, classes as usize) {
+                                    Ok(t) => t,
+                                    Err(e) => {
+                                        c.fail(format!("array {}: {}", i.key, e.text()));
+                                        return None;
+                                    }
+                                },
+                                _ => Target::codes(codes, classes as usize),
+                            });
                             continue;
                         }
                         (Owned::Text(p), "y") => {

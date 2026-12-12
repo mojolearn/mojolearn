@@ -1377,17 +1377,27 @@ pub enum Target<'a> {
     Text(&'a PackedText),
     /// Class codes 0 .. classes-1 and the class count.
     Codes {
-        /// One code per row.
+        /// One code per row and output, row-major.
         codes: &'a [i32],
         /// The class count.
         classes: usize,
+        /// The outputs (columns): 1 a vector of codes (rank 1), more a rows x outputs matrix (several outputs).
+        outputs: usize,
     },
 }
 
 impl<'a> Target<'a> {
     /// Class codes 0 .. classes-1, passed as they are.
     pub fn codes(codes: &'a [i32], classes: usize) -> Self {
-        Target::Codes { codes, classes }
+        Target::Codes { codes, classes, outputs: 1 }
+    }
+
+    /// Class codes of several outputs: a row-major rows x `outputs` matrix of codes 0 .. classes-1 (scikit-learn's 2-D
+    /// integer y; the core encodes each output's classes), passed as it is. A length that is no whole number of rows is
+    /// refused.
+    pub fn codes_outputs(codes: &'a [i32], outputs: usize, classes: usize) -> Result<Self> {
+        shape_check(codes.len(), if outputs == 0 { 0 } else { codes.len() / outputs }, outputs, "Target::codes_outputs")?;
+        Ok(Target::Codes { codes, classes, outputs })
     }
 
     // (Deleted, lane behind-c-a E2: `targets` and `word`, y's columns and dtype word for the sizing ask: the ask is
@@ -3379,14 +3389,17 @@ impl YArg {
         })
     }
 
-    fn codes(codes: &[i32], classes: usize) -> Result<Self> {
+    fn codes(codes: &[i32], classes: usize, outputs: usize) -> Result<Self> {
+        // several outputs (Target::codes_outputs): rows x outputs, rank 2 (was always one column of codes.len() rows:
+        // a 6 x 2 codes y reached the core as 12 rows, "y has 12 rows, X has 6")
+        let outputs = outputs.max(1);
         Ok(YArg {
             data: codes.as_ptr().cast::<c_void>(),
-            rows: word(codes.len(), "y's rows")?,
-            cols: 1,
+            rows: word(codes.len() / outputs, "y's rows")?,
+            cols: word(outputs, "y's outputs")?,
             dtype: sys::MOJOLEARN_DTYPE_I32,
             classes: word(classes, "the class count")?,
-            matrix: false,
+            matrix: outputs > 1,
         })
     }
 }
@@ -4100,7 +4113,7 @@ impl Estimator {
         match y {
             Target::Numeric(v) => Ok(YArg::view(v, sys::MOJOLEARN_CLASSES_GIVEN)),
             Target::Text(t) => YArg::text(t, sys::MOJOLEARN_CLASSES_GIVEN),
-            Target::Codes { codes, classes } => YArg::codes(codes, classes),
+            Target::Codes { codes, classes, outputs } => YArg::codes(codes, classes, outputs),
         }
     }
 
@@ -4623,7 +4636,7 @@ impl Estimator {
             None => Ok(YArg::none()),
             Some(Target::Numeric(v)) => Ok(YArg::view(v, 0)),
             Some(Target::Text(t)) => YArg::text(t, 0),
-            Some(Target::Codes { codes, classes }) => YArg::codes(codes, classes),
+            Some(Target::Codes { codes, classes, outputs }) => YArg::codes(codes, classes, outputs),
         }
     }
 
