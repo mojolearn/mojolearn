@@ -19,7 +19,23 @@ through all ten adapters and ran every one of the ~3,600 verify lanes twice (C s
             it skips is printed with the sha it last really ran at (`last`), so staleness is visible.
   release   once, on the frozen source (Andrew says when): every native check, every adapter replaying every case,
             the strict verify of every lane (MOJOLEARN_VERIFY_STRICT=1, MOJOLEARN_VERIFY_UNITS=all). Its record on the
-            box is the next `affected` run's <since>.
+            box is the next `affected` run's <since>; its verdict table, committed under docs/tests/latest/release/, is
+            what the release tool's gate reads (`gate`).
+
+THE CASE SCOPE (affected only; `cases`). Every record of the case file names the estimators and functions it calls;
+THE ONE MAPPING of those names to library units is tools/ops/capi_split.py's (`_class_units`: the manifest's family ->
+tools/ops/capi_units.json; `_function_units`: the function table's route table -> the unit routing it), used by both
+scopes below. A record naming nothing known, or a name of no unit (a front-routed function, an unresolved family), is
+kept in every scope where any unit changed (a miss would skip a case the change reaches; an extra only replays it).
+  the C runner  the records of the units the library rebuilt (`lib`'s changed-units: all = the whole file), plus every
+                record whose text changed since <since>; its own code changed (src/capi/tests/*.c|h, capi_smoke.sh): all.
+                F and V (the fixtures, the verify lanes) are always kept; a kind left with no record is allowed by the
+                C loaders only under the scoped file's `# filter` line (src/capi/tests/conformance_reader.h)
+  an adapter    the records of the forms its changed files read: an estimators file (its name says estimator) the
+                estimator forms (S, M), a functions file the function form (X), a file named after one estimator or
+                function (MATLAB's classdefs and function files) the records naming it; any other own file, its
+                template or a shared input: all. F, V and E (the construct and refusal entries the adapters' runtime
+                tests read: cpp/tests/runtime.cpp's KMeans refusal, python_capi/tests/test_runtime.py) are always kept
 
     select --sha S [--since S] [--tier affected|release] --out DIR [--column cpu]
         DIR/native.txt (check names), DIR/adapters.txt (one comma line), DIR/tools.txt (tool test files),
@@ -30,13 +46,26 @@ through all ten adapters and ran every one of the ~3,600 verify lanes twice (C s
     ran --ledger FILE --results DIR --sha S       append each check really run here (not reused, not NOT RUN)
     last --ledger FILE --names FILE --sha S       per check named: the sha it last really ran at (or never)
     since --store DIR [--set SHA --tier T]        the last recorded release run on this box (one small file)
-    latest --run DIR --tier T [--repo R] [--tag TAG]
-        THE ONE FIXED PLACE (beside docs/verification/latest and docs/measurements/latest): docs/tests/latest/<tier>/
-        holds the FULL logs of the latest run of that tier (every check's result and log, every adapter's log, the
-        build logs, the summary) plus verdicts.tsv and SOURCE.txt, and docs/tests/latest/README.md; the tier's
-        directory is deleted and written fresh each time: idempotent, never a dated or sha-named path; credential
-        lines dropped, box paths made repository-relative, a file over 20 MB refused (the orchestrator runs it and
-        commits; the run history stays outside the repo: R2 and ~/mojolearn-evidence/)
+    cases --sha S [--since S] [--tier T] --adapters a,b --units U --out-dir DIR
+        THE CASE SCOPE of each selected adapter (the affected tier; module note below): DIR/<adapter>.cases, a copy of
+        src/capi/tests/conformance.cases holding only the records that adapter replays (its MOJOLEARN_CASES, which
+        every runner reads), and DIR/scope.tsv (adapter, `all` or `N of M records: why`); release: every adapter all
+    latest --run DIR [--repo R] [--tag TAG] [--column-report COLUMN=FILE ...]
+        THE ONE FIXED PLACE (AGENTS.md "Test results in the repository: the latest release run only"):
+        docs/tests/latest/release/ holds the FULL logs of the latest RELEASE run (every check's result and log, every
+        adapter's log, the build logs, the summary) plus THE VERDICT TABLE verdicts.tsv (VERDICT_FORMAT) and SOURCE.txt,
+        and docs/tests/latest/README.md (the commit and date of the logs, how to reproduce them); docs/tests/latest/ is
+        deleted and written fresh each time: idempotent, never a dated or sha-named path, no pile-up; credential lines
+        dropped, box paths made repository-relative, a file over 20 MB refused. A run of any other tier is refused: an
+        `affected` run is never written into the repository (its logs stay in R2 and the fetch directory). The
+        release's device columns (--column-report: a column's core verify evidence document) join the table as
+        `verify` rows (tools/release_capi.py admit). The orchestrator runs it and commits; the run history stays
+        outside the repo (R2 and ~/mojolearn-evidence/)
+    gate --sha S [--columns cpu,metal,cuda,ptx,hip] [--repo R]
+        THE RELEASE GATE (tools/release_capi.py freeze-commit and publish): exit 0 only when the release run's verdict
+        table is of exactly S and shows every native check of the CPU column passed in that run (the linked suites of
+        tests/native included), all ten adapters green with every conformance case replayed, and the strict verify of
+        every column named passed; otherwise exit 1 and one line per thing missing or failed. No waiver.
 
 Parallel: the selection is one pass over a parsed import graph (check_sources.SourceGraph parses its frontier across
 worker processes and hashes across threads, workers from the allocation's cores); `lib` hands the units to
@@ -255,6 +284,182 @@ def cmd_select(a) -> int:
     return 0
 
 
+# ---- THE CASE SCOPE: which conformance records a selected adapter replays (module note) ----------------------------
+
+CASES_FILE = "src/capi/tests/conformance.cases"
+#: kept in every scoped file: the fixtures and the verify lanes (the C runner's), and for the adapters also E
+ALWAYS_C = ("F", "V")
+ALWAYS_ADAPTER = ("F", "V", "E")
+ESTIMATOR_FORMS = ("S", "M")
+FUNCTION_FORMS = ("X",)
+
+
+def unit_maps() -> tuple[dict, dict]:
+    """({estimator: unit or None}, {function path: unit or None}): THE ONE MAPPING of a case's names to library units,
+    tools/ops/capi_split.py's (module note)."""
+    import capi_split
+    m = capi_split.load_map()
+    return capi_split._class_units(m), capi_split._function_units(m)
+
+
+def _strings(value, out: set) -> set:
+    if isinstance(value, str):
+        out.add(value)
+    elif isinstance(value, list):
+        for v in value:
+            _strings(v, out)
+    elif isinstance(value, dict):
+        for v in value.values():
+            _strings(v, out)
+    return out
+
+
+def case_index(text: str, classes: dict, functions: dict) -> list[tuple[str, str, frozenset, frozenset | None]]:
+    """[(line, kind, names, units)] for every record of the case file text: names, the known estimators and function
+    paths the record names anywhere in its value; units, their library units, None when it names nothing known or a
+    name of no unit (kept wherever any unit changed). F and V records carry no names (they are kept whole)."""
+    import conformance_cases as cc
+    out = []
+    for line in text.split("\n"):
+        if not line or line.startswith("#"):
+            continue
+        toks = line.split("\t")
+        kind = toks[0]
+        if kind in ("F", "V"):
+            out.append((line, kind, frozenset(), None))
+            continue
+        value, _ = cc._value(toks, 1)
+        names = frozenset(s for s in _strings(value, set()) if s in classes or s in functions)
+        units: set | None = set()
+        for n in names:
+            u = classes[n] if n in classes else functions[n]
+            if u is None:
+                units = None
+                break
+            units.add(u)
+        out.append((line, kind, names, frozenset(units) if units else None))
+    return out
+
+
+def scoped_text(text: str, index, keep, why: str) -> tuple[str, int, int]:
+    """(the case file holding only the records `keep(kind, names, units, line)` takes, kept, of): the header's comment
+    lines, `# filter <why>` (the C loaders accept a kind with no record only under it), the count of each kind
+    restated, then the kept records in file order."""
+    import conformance_cases as cc
+    head = [ln for ln in text.split("\n") if ln.startswith("#") and not ln.startswith("# count ")]
+    kept = [(line, kind) for line, kind, names, units in index if keep(kind, names, units, line)]
+    counts = [f"# count {k} {sum(1 for _, kind in kept if kind == k)}" for k in cc.KINDS]
+    body = head + [f"# filter {why}"] + counts + [line for line, _ in kept]
+    return "\n".join(body) + "\n", len(kept), len(index)
+
+
+def c_keep(units: str, changed_lines: set):
+    """The C runner's records (module note): those of the rebuilt UNITS (a comma list; `none` none), every record
+    naming no unit when any unit was rebuilt, and every record whose text changed. None: the whole file (`all`)."""
+    if units == "all":
+        return None
+    rebuilt = {u for u in units.split(",") if u and u != "none"}
+
+    def keep(kind, names, u, line):
+        return kind in ALWAYS_C or line in changed_lines or (bool(rebuilt) and (u is None or bool(u & rebuilt)))
+    return keep
+
+
+def adapter_forms(adapter: str, changed: list[str], classes: dict, functions: dict):
+    """(kinds, names, why) of the records ADAPTER's changed files read (module note), or None when it replays all."""
+    leaf: dict[str, set] = {}
+    for path in functions:
+        leaf.setdefault(path.rsplit(".", 1)[-1], set()).add(path)
+    kinds: set = set()
+    names: set = set()
+    why = []
+    for p in changed:
+        name = Path(p).name
+        if _under(p, ALL_ADAPTERS) and not (p.startswith("tools/ops/adapter_templates/") and name in TEMPLATE_ADAPTER):
+            return None
+        if p.startswith("tools/ops/adapter_templates/"):
+            if TEMPLATE_ADAPTER.get(name) == adapter:
+                return None
+            continue
+        if not _under(p, ADAPTER_PATHS[adapter]):
+            continue
+        if p.endswith(".md"):
+            continue  # a document reads no case
+        stem, low = Path(p).stem, name.lower()
+        if stem in classes or stem in functions or stem in leaf:
+            names |= {stem} if (stem in classes or stem in functions) else leaf[stem]
+            why.append(p)
+        elif "estimator" in low:
+            kinds |= set(ESTIMATOR_FORMS)
+            why.append(p)
+        elif "function" in low:
+            kinds |= set(FUNCTION_FORMS)
+            why.append(p)
+        else:
+            return None
+    return kinds, names, why
+
+
+def adapter_keep(kinds: set, names: set):
+    def keep(kind, rec_names, u, line):
+        return kind in ALWAYS_ADAPTER or kind in kinds or bool(rec_names & names)
+    return keep
+
+
+def cmd_cases(a) -> int:
+    """`cases` (module note): DIR/<adapter>.cases for each adapter replaying a scope, DIR/scope.tsv for every adapter."""
+    repo = Path(a.repo).resolve()
+    out = Path(a.out_dir)
+    shutil.rmtree(out, ignore_errors=True)
+    out.mkdir(parents=True)
+    adapters = [x for x in a.adapters.split(",") if x]
+    rows = []
+    if a.tier == "release" or not a.since:
+        rows = [f"{x}\tall" for x in adapters]
+        (out / "scope.tsv").write_text("".join(r + "\n" for r in rows))
+        print(f"check_tiers cases: {a.tier}{'' if a.since else ' (no <since>)'}: every adapter replays every case")
+        return 0
+    changed = changed_files(repo, a.since, a.sha)
+    text = (repo / CASES_FILE).read_text(encoding="utf-8")
+    classes, functions = unit_maps()
+    index = case_index(text, classes, functions)
+    for x in adapters:
+        if x == "c":
+            # its runner's own code, or what every runner reads (the case file and the case sources beside it are
+            # values, scoped below)
+            if any(p == "tools/ops/capi_smoke.sh" or (p.startswith("src/capi/tests/") and p.endswith((".c", ".h")))
+                   or (_under(p, ALL_ADAPTERS) and Path(p).name not in TEMPLATE_ADAPTER) for p in changed):
+                keep, why = None, "its own files or a shared adapter input changed"
+            else:
+                moved: set = set()
+                if CASES_FILE in changed:
+                    try:
+                        old = git(repo, "show", f"{a.since}:{CASES_FILE}")
+                    except subprocess.CalledProcessError:
+                        old = ""   # the file is new since <since>: every record changed
+                    moved = set(text.split("\n")) - set(old.split("\n")) - {""}
+                keep = c_keep(a.units or "none", moved)
+                why = f"the cases of units {a.units or 'none'}" + (f" and {len(moved)} changed records" if moved else "")
+        else:
+            forms = adapter_forms(x, changed, classes, functions)
+            if forms is None:
+                keep, why = None, "a file every form reads changed"
+            else:
+                kinds, names, files = forms
+                keep = adapter_keep(kinds, names)
+                why = (f"forms {','.join(sorted(kinds)) or '-'} and {len(names)} named of {', '.join(files[:3]) or 'no case-reading file'}"
+                       " (E, F and V always)")
+        if keep is None:
+            rows.append(f"{x}\tall")
+            continue
+        scoped, kept, of = scoped_text(text, index, keep, f"{x}: {why}")
+        (out / f"{x}.cases").write_text(scoped, encoding="utf-8")
+        rows.append(f"{x}\t{kept} of {of} records: {why}")
+    (out / "scope.tsv").write_text("".join(r + "\n" for r in rows))
+    print("\n".join(f"check_tiers cases: {r.replace(chr(9), ': ', 1)}" for r in rows))
+    return 0
+
+
 # ---- the library: only the changed units rebuilt -----------------------------------------------------------------
 
 def unit_keys(repo: Path, target: str, mode: str) -> dict[str, str]:
@@ -404,29 +609,109 @@ def _is_text(path: Path) -> bool:
         return b"\0" not in fh.read(8192)
 
 
-def cmd_latest(a) -> int:
-    """docs/tests/latest/<tier>/ from a fetched run directory: THE FULL LOGS of that run (every native check's result
-    and log, every adapter's log, the build logs, the summary) plus verdicts.tsv (each check, its rc, the sha it really
-    ran at), and docs/tests/latest/README.md. The tier's directory is DELETED and written fresh, so no file of an older
-    run survives; the same run written twice gives the same bytes (idempotent); nothing dated or sha-named is ever
-    added. A credential line is dropped, box worktree paths become repository-relative, a binary is skipped and a single
-    file over 20 MB is refused in words (the run is not written). The complete history stays outside the repo: R2 and
-    ~/mojolearn-evidence/."""
+#: THE VERDICT TABLE (docs/tests/latest/release/verdicts.tsv; the one record format the release gate reads): line 1
+#: `# <VERDICT_FORMAT> tier <tier> sha <40 hex> run <tag>`, line 2 the column names, then one row per check:
+#: kind (native | adapter | verify), name (the check, the adapter, the device column), verdict (passed | failed |
+#: not-run | reused), ran_at (`this run` or the sha a reused verdict really ran at), detail (an adapter's `cases ...`
+#: scope and time, a verify column's counts, a failure's first line)
+VERDICT_FORMAT = "mojolearn.test-tier-verdicts.v1"
+VERDICT_COLUMNS = ("kind", "name", "verdict", "ran_at", "detail")
+#: the release's device columns (tools/release_capi.py COLUMNS): the strict verify of each must pass before publication
+DEVICE_COLUMNS = ("cpu", "metal", "cuda", "ptx", "hip")
+_SOURCE_LINE = re.compile(r"^- source ([0-9a-f]{40})\b", re.M)
+_TIER_LINE = re.compile(r"^# CPU box checks \S+ suite \S+ tier (\S+)", re.M)
+_ADAPTER_LINE = re.compile(r"^- ([a-z]+): (green|red|skipped)\b(.*)$", re.M)
+_C_VERIFY = re.compile(r"capi_smoke: verify (\d+) lanes: (\d+) matched, (\d+) differ, (\d+) owed, (\d+) refused")
+
+
+def _cell(text) -> str:
+    return " ".join(str(text).split())[:240]
+
+
+def verdict_rows(run: Path, column_reports: dict | None = None) -> list[tuple[str, str, str, str, str]]:
+    """The verdict table's rows of a fetched run directory (VERDICT_FORMAT): every native result, every adapter of the
+    adapters' SUMMARY.md with its case scope, the CPU column's strict verify from the C runner's log, and the strict
+    verify of each COLUMN_REPORTS column (its core verify evidence document) the run itself does not give."""
     import native_checks_report as ncr
-    run, repo = Path(a.run).resolve(), Path(a.repo).resolve()
+    rows = []
+    for r in (ncr.read_results(run / "native") if (run / "native").is_dir() else []):
+        if ncr.not_run(r):
+            verdict = "not-run"
+        elif r.get("reused"):
+            verdict = "reused"
+        else:
+            verdict = "passed" if r["rc"] == 0 else "failed"
+        rows.append(("native", r["task"], verdict, (r.get("reused") or "").split(" ")[0] or "this run",
+                     _cell(r.get("not_run") or r.get("first_error") or "")))
+    summary = run / "adapters" / "SUMMARY.md"
+    words = {"green": "passed", "red": "failed", "skipped": "not-run"}
+    for name, word, rest in _ADAPTER_LINE.findall(summary.read_text(errors="replace") if summary.is_file() else ""):
+        rows.append(("adapter", name, words[word], "this run", _cell(rest.strip(" :"))))
+    c_log = run / "adapters" / "logs" / "c.log"
+    m = _C_VERIFY.search(c_log.read_text(errors="replace")) if c_log.is_file() else None
+    if m:
+        lanes, matched, differ, owed, refused = (int(x) for x in m.groups())
+        c_green = any(r[:3] == ("adapter", "c", "passed") for r in rows)
+        ok = c_green and lanes > 0 and matched > 0 and differ == owed == refused == 0
+        rows.append(("verify", "cpu", "passed" if ok else "failed", "this run",
+                     f"{lanes} lanes: {matched} matched, {differ} differ, {owed} owed, {refused} refused"
+                     + ("" if c_green else "; the C runner is not green")))
+    given = {r[1] for r in rows if r[0] == "verify"}
+    for column, path in sorted((column_reports or {}).items()):
+        if column in given:
+            continue
+        try:
+            doc = json.loads(Path(path).read_text())
+        except (OSError, ValueError) as e:
+            rows.append(("verify", column, "not-run", "-", _cell(f"no evidence document ({e})")))
+            continue
+        cells = doc.get("cells") or []
+        bad = sorted({c.get("outcome") for c in cells} - {"MATCHED", "NOT_ON_COLUMN"})
+        ok = doc.get("exit") == 0 and bool(cells) and not bad
+        rows.append(("verify", column, "passed" if ok else "failed", "this release",
+                     _cell(f"{len(cells)} lanes, exit {doc.get('exit')}" + (f"; outcomes {', '.join(map(str, bad))}"
+                                                                           if bad else ""))))
+    return rows
+
+
+def run_identity(run: Path) -> tuple[str, str]:
+    """(tier, the full source sha) of a fetched run, from its SUMMARY.md ("" when unknown)."""
+    text = (run / "SUMMARY.md").read_text(errors="replace") if (run / "SUMMARY.md").is_file() else ""
+    tier, sha = _TIER_LINE.search(text), _SOURCE_LINE.search(text)
+    return (tier.group(1) if tier else ""), (sha.group(1) if sha else "")
+
+
+def write_latest(repo: Path, run: Path, tag: str = "", column_reports: dict | None = None) -> tuple[int, str]:
+    """docs/tests/latest/ from a fetched RELEASE run directory (module note `latest`): (0, what was written) or
+    (1, why nothing was written). docs/tests/latest/ is DELETED and written fresh, so no file of an older run (and no
+    tier other than release) survives; the same run written twice gives the same bytes; nothing dated or sha-named."""
+    repo, run = Path(repo).resolve(), Path(run).resolve()
+    latest = (repo / LATEST).resolve()
+    if run == latest / "release":
+        # the repository copy itself as the run (the release tool adding the admitted columns when it holds no fetched
+        # run): read from a copy, since the directory is rewritten whole (copy2 keeps SUMMARY.md's time)
+        import tempfile
+        with tempfile.TemporaryDirectory(prefix="check-tiers-latest-") as tmp:
+            shutil.copytree(run, Path(tmp) / "run")
+            return write_latest(repo, Path(tmp) / "run", tag or read_verdicts(repo)[0].get("run", ""), column_reports)
+    tier, sha = run_identity(run)
+    if tier != "release":
+        return 1, (f"REFUSED: {run} is a run of tier '{tier or '?'}': only the release run is written into the "
+                   "repository (an affected run's logs stay in R2 and the fetch directory)")
+    if not sha:
+        return 1, f"REFUSED: {run}/SUMMARY.md names no full source sha (its `- source <sha>` line)"
     files = []
     for path in sorted(run.rglob("*")):
         rel = path.relative_to(run)
         if not path.is_file() or path.is_symlink() or any(p in LATEST_SKIP_DIRS for p in rel.parts[:-1]):
             continue
         if path.stat().st_size > LATEST_MAX_BYTES:
-            print(f"check_tiers latest: REFUSED: {rel} is {path.stat().st_size} bytes, over {LATEST_MAX_BYTES} "
-                  "(20 MB): nothing written")
-            return 1
+            return 1, f"REFUSED: {rel} is {path.stat().st_size} bytes, over {LATEST_MAX_BYTES} (20 MB): nothing written"
         if _is_text(path):
             files.append((rel, path))
-    dest = repo / LATEST / a.tier
-    shutil.rmtree(dest, ignore_errors=True)
+    rows = verdict_rows(run, column_reports)
+    shutil.rmtree(repo / LATEST, ignore_errors=True)
+    dest = repo / LATEST / "release"
     dest.mkdir(parents=True)
     dropped = 0
     for rel, path in files:
@@ -434,46 +719,99 @@ def cmd_latest(a) -> int:
         dropped += n
         (dest / rel).parent.mkdir(parents=True, exist_ok=True)
         (dest / rel).write_text(text)
-    results = ncr.read_results(run / "native") if (run / "native").is_dir() else []
-    rows = ["check\trc\tran_at\treused"]
-    for r in results:
-        rows.append(f"{r['task']}\t{r['rc']}\t{(r.get('reused') or '').split(' ')[0] or 'this run'}\t"
-                    f"{'yes' if r.get('reused') else 'no'}")
-    (dest / "verdicts.tsv").write_text("\n".join(rows) + "\n")
-    tag = a.tag or run.name
+    tag = tag or run.name
+    table = [f"# {VERDICT_FORMAT} tier release sha {sha} run {tag}", "\t".join(VERDICT_COLUMNS)]
+    table += ["\t".join(r) for r in rows]
+    (dest / "verdicts.tsv").write_text("\n".join(table) + "\n")
     stamp = run / "SUMMARY.md"
-    when = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(stamp.stat().st_mtime)) if stamp.is_file() else "date unknown"
-    (dest / "SOURCE.txt").write_text(f"run {tag} ({when})\nfetch: tools/box_persist.py fetch --tag {tag}\n"
+    when = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(stamp.stat().st_mtime))
+    (dest / "SOURCE.txt").write_text(f"run {tag} ({when}) of commit {sha}\nfetch: tools/box_persist.py fetch --tag {tag}\n"
                                      f"files: {len(files)}; credential lines dropped: {dropped}\n")
-    write_latest_readme(repo)
-    print(f"check_tiers latest: {(dest).relative_to(repo)} rewritten from {run} ({len(files)} files, {len(results)} "
-          f"checks, {sum(1 for r in results if ncr.failed(r))} failing, {dropped} credential lines dropped)")
-    return 0
+    result = next((ln for ln in stamp.read_text(errors="replace").splitlines() if ln.startswith("result:")), "")
+    failing = [f"{k} {n}" for k, n, v, _, _ in rows if v != "passed"]
+    (repo / LATEST / "README.md").write_text("\n".join([
+        "# Latest release test run", "",
+        f"The complete logs of the test run of the latest release: commit `{sha}`, run on {when} (run `{tag}`).",
+        "A new release run replaces this directory whole; older runs are not kept here.", "",
+        "The run is the release tier: every native check (the linked suites of `tests/native` included), every",
+        "language adapter replaying every conformance case, and the strict verify of every lane; the device columns",
+        "of the release's verification join it when the release admits them.", "",
+        f"- {result or 'result: see release/SUMMARY.md'}",
+        f"- verdicts: `release/verdicts.tsv`, {len(rows)} rows, {len(failing)} not passed"
+        + (f" ({', '.join(failing[:10])}{' and more' if len(failing) > 10 else ''})" if failing else ""),
+        "- the summary: `release/SUMMARY.md`; every check's log under `release/native/`, every adapter's under "
+        "`release/adapters/logs/`",
+        f"- reproduce: check out `{sha}` and run `MOJOLEARN_ORCHESTRATOR=1 tools/cpu_central.sh check {sha} release` "
+        "(the project's CPU box; it writes these same files)", ""]) + "\n")
+    return 0, (f"{dest.relative_to(repo)} rewritten from {run} ({len(files)} files, {len(rows)} verdict rows, "
+               f"{len(failing)} not passed, {dropped} credential lines dropped)")
 
 
-def write_latest_readme(repo: Path) -> None:
-    """docs/tests/latest/README.md (user voice): what each tier is, the run each directory shows, how to reproduce."""
-    lines = ["# Latest test runs", "",
-             "Each directory here holds the complete logs of the most recent run of one test tier. A new run of a tier",
-             "replaces its directory whole. Older runs are not kept here.", "",
-             "- `affected`: the tests a change can reach. The native checks whose sources or data changed, the library",
-             "  units whose sources changed, the language adapters whose own files changed (a core change is replayed",
-             "  through the C runner once), and the verify lanes of the changed units with the tamper check. A check",
-             "  whose inputs did not change keeps its earlier verdict, shown with the commit it really ran at.",
-             "- `release`: every native check, every language adapter replaying every case, and the strict verify of",
-             "  every lane. It runs once, on the frozen source of a release.", ""]
-    for tier in ("affected", "release"):
-        summary = repo / LATEST / tier / "SUMMARY.md"
-        if not summary.is_file():
-            continue
-        text = summary.read_text(errors="replace").splitlines()
-        head = next((ln for ln in text if ln.startswith("# CPU box checks")), "")
-        result = next((ln for ln in text if ln.startswith("result:")), "")
-        sha = head.split()[4] if len(head.split()) > 4 else "?"
-        source = (repo / LATEST / tier / "SOURCE.txt").read_text().splitlines()[0] if (repo / LATEST / tier / "SOURCE.txt").is_file() else ""
-        lines += [f"## {tier}", "", f"- commit {sha}; {source}; {result}",
-                  f"- reproduce: `tools/cpu_central.sh check {sha} {tier}`", ""]
-    (repo / LATEST / "README.md").write_text("\n".join(lines) + "\n")
+def cmd_latest(a) -> int:
+    reports = dict(x.split("=", 1) for x in a.column_report)
+    rc, line = write_latest(Path(a.repo), Path(a.run), a.tag, reports)
+    print(f"check_tiers latest: {line}")
+    return rc
+
+
+# ---- THE RELEASE GATE: the release tool reads the verdict table, nothing else ----------------------------------------
+
+def read_verdicts(repo: Path) -> tuple[dict, list[tuple[str, ...]]]:
+    """({format, tier, sha, run} of line 1, the rows) of docs/tests/latest/release/verdicts.tsv; ({}, []) when absent."""
+    path = Path(repo) / LATEST / "release" / "verdicts.tsv"
+    if not path.is_file():
+        return {}, []
+    lines = path.read_text(errors="replace").splitlines()
+    words = lines[0].lstrip("# ").split() if lines else []
+    head = {"format": words[0] if words else ""}
+    head.update(dict(zip(words[1::2], words[2::2])))
+    rows = [tuple(ln.split("\t")) for ln in lines[2:] if ln.strip()]
+    return head, [r for r in rows if len(r) == len(VERDICT_COLUMNS)]
+
+
+def release_gate(repo: Path, sha: str, columns=("cpu",)) -> tuple[bool, list[str]]:
+    """(ok, what is missing or failed) of the release run's verdict table for EXACTLY `sha` (module note `gate`). The
+    native checks expected are every check of the CPU column at the checkout (native_checks_report.testsuite_paths:
+    src/checks/native_tests, src/checks and the linked suites of tests/native); a reused or not-run verdict is not a
+    pass; an adapter passes only with `cases all`. No waiver: a missing or older record is a refusal naming it."""
+    import native_checks_report as ncr
+    head, rows = read_verdicts(repo)
+    rerun = f"MOJOLEARN_ORCHESTRATOR=1 tools/cpu_central.sh check {sha} release, then tools/ops/check_tiers.py latest"
+    if not head:
+        return False, [f"no release run record ({LATEST}/release/verdicts.tsv): {rerun}"]
+    if head.get("format") != VERDICT_FORMAT or head.get("tier") != "release":
+        return False, [f"{LATEST}/release/verdicts.tsv is not a release verdict table ({head}): {rerun}"]
+    if head.get("sha") != sha:
+        return False, [f"the release run record is of {head.get('sha', '?')[:12]}, not {sha[:12]}: {rerun}"]
+    got = {(r[0], r[1]): r for r in rows}
+    problems = []
+
+    def need(kind, name, extra=None):
+        r = got.get((kind, name))
+        if r is None:
+            problems.append(f"{kind} {name}: no verdict in the release run")
+        elif r[2] != "passed" or r[3] not in ("this run", "this release"):
+            problems.append(f"{kind} {name}: {r[2]} ({r[4] or r[3]})")
+        elif extra and not extra(r):
+            problems.append(f"{kind} {name}: passed without every conformance case replayed ({r[4]})")
+    expected = sorted(n for n, (_, cols) in ncr.testsuite_paths(Path(repo)).items() if cols[ncr.COLUMNS.index("cpu")])
+    for n in expected:
+        need("native", n)
+    for x in ADAPTERS:
+        need("adapter", x, lambda r: re.search(r"\bcases all\b", r[4]) is not None)
+    for c in columns:
+        need("verify", c)
+    return not problems, problems
+
+
+def cmd_gate(a) -> int:
+    columns = tuple(c for c in a.columns.split(",") if c)
+    ok, problems = release_gate(Path(a.repo).resolve(), a.sha, columns)
+    for line in problems:
+        print(f"GATE {line}")
+    print(f"check_tiers gate: {a.sha[:12]} {'PASSED' if ok else 'REFUSED (%d)' % len(problems)}: native checks, the "
+          f"ten adapters, verify {','.join(columns)}")
+    return 0 if ok else 1
 
 
 def main(argv=None) -> int:
@@ -503,13 +841,24 @@ def main(argv=None) -> int:
     s.add_argument("--store", required=True)
     s.add_argument("--set", default="")
     s.add_argument("--tier", default="release")
+    s = sub.add_parser("cases")
+    s.add_argument("--sha", required=True)
+    s.add_argument("--since", default="")
+    s.add_argument("--tier", default="affected", choices=("affected", "release"))
+    s.add_argument("--adapters", required=True)
+    s.add_argument("--units", default="none", help="the units the library rebuilt (lib's changed-units.txt)")
+    s.add_argument("--out-dir", required=True)
     s = sub.add_parser("latest")
     s.add_argument("--run", required=True)
-    s.add_argument("--tier", required=True, choices=("affected", "release"))
     s.add_argument("--tag", default="")
+    s.add_argument("--column-report", action="append", default=[], metavar="COLUMN=FILE",
+                   help="a device column's core verify evidence document (the release's admit)")
+    s = sub.add_parser("gate")
+    s.add_argument("--sha", required=True)
+    s.add_argument("--columns", default="cpu", help="the device columns whose strict verify must have passed")
     a = p.parse_args(argv)
     return {"select": cmd_select, "lib": cmd_lib, "ran": cmd_ran, "last": cmd_last, "since": cmd_since,
-            "latest": cmd_latest}[a.cmd](a)
+            "cases": cmd_cases, "latest": cmd_latest, "gate": cmd_gate}[a.cmd](a)
 
 
 if __name__ == "__main__":

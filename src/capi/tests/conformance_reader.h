@@ -64,6 +64,10 @@ typedef struct {
     /* lane thin3-core: the line number of the last line read, and 1 once a record was malformed */
     long long line_no;
     int bad;
+    /* lane w11-release-gate: 1 when the header holds a `# filter <why>` line: a SCOPED copy of the case file (the
+       affected tier's, tools/ops/check_tiers.py cases), whose kinds may hold no record; the loaders accept a zero count
+       of a kind only then (the repository's file has no such line, so an empty kind there still fails) */
+    int filtered;
 } cr_file;
 
 /* the longest line the reader takes (1 GiB): longer is a malformed file, never an int overflow in fgets' size */
@@ -221,6 +225,7 @@ static int cr_next(cr_file *f, cr_record *r) {
             char kind = 0;
             long long n = 0;
             if (sscanf(f->buf, "# count %c %lld", &kind, &n) == 2) f->counts[(unsigned char)kind] = n;
+            if (strncmp(f->buf, "# filter ", 9) == 0) f->filtered = 1;
             (void)sscanf(f->buf, "# schema_hash %lld function_schema_hash %lld", &f->schema_hash,
                          &f->function_schema_hash);
             continue;

@@ -993,7 +993,9 @@ int main(int argc, char **argv) {
             return 1;
         }
         /* lane AUDIT-W2-CAPI: a case file with no case replays nothing: a FAIL, never a pass */
-        CHECK(MOJOLEARN_FUNCTION_CASE_COUNT > 0, "capi/tests/conformance.cases holds no function case (the generator "
+        /* (a scoped copy of the affected tier, `# filter` in its header, may hold none: tools/ops/check_tiers.py cases) */
+        CHECK(MOJOLEARN_FUNCTION_CASE_COUNT > 0 || MOJOLEARN_FUNCTION_CASES_FILTERED,
+              "capi/tests/conformance.cases holds no function case (the generator "
               "read no capi/tests/function_conformance_*.json)");
         /* `generated <from> <to>` replays cases [from, to) only, and FUNCTION_SMOKE_TRACE=1 prints each case's index
            and function before it runs: cases are independent (but for a process-state function's, below), so a runner

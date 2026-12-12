@@ -258,10 +258,18 @@ run_unit() {
         adapters)
             # the selected adapters over this job's library (tools/ops/adapter_tests_job.sh: every one at once): the
             # verify lanes of VERIFY_UNITS only, plus the tamper check (src/capi/tests/smoke_verify.h,
-            # lean/Tests/Main.lean); release: every lane, strictly
-            cmd=(env MOJOLEARN_RESULTS_DIR="$RES/adapters" AT_ADAPTERS="$ADAPTERS_SEL" AT_LIB_DIR="$LINK_LIB_DIR"
-                 MOJOLEARN_VERIFY_UNITS="$VERIFY_UNITS" MOJOLEARN_VERIFY_STRICT="$([ "$TIER" = release ] && echo 1)"
-                 bash tools/ops/adapter_tests_job.sh) ;;
+            # lean/Tests/Main.lean); release: every lane, strictly. THE CASE SCOPE first (lane w11-release-gate,
+            # tools/ops/check_tiers.py cases): the C runner replays the rebuilt units' cases (and the changed records),
+            # another adapter the cases of the forms its changed files read; release and a box with no record: every
+            # case. A scope that cannot be computed is no scope: every case, said in the log
+            cmd=(bash -c 'cases=""
+                 if python3 tools/ops/check_tiers.py cases --sha "$0" ${1:+--since "$1"} --tier "$2" --adapters "$3" \
+                        --units "${4:-none}" --out-dir "$5"; then cases=$5
+                 else echo "the case scope failed: every adapter replays every case"; fi
+                 exec env MOJOLEARN_RESULTS_DIR="$6" AT_ADAPTERS="$3" AT_LIB_DIR="$7" AT_CASES_DIR="$cases" \
+                     MOJOLEARN_VERIFY_UNITS="$4" MOJOLEARN_VERIFY_STRICT="$8" bash tools/ops/adapter_tests_job.sh' \
+                 "$SHA" "$SINCE" "$TIER" "$ADAPTERS_SEL" "$VERIFY_UNITS" "$RES/tiers/cases" "$RES/adapters" "$LINK_LIB_DIR" \
+                 "$([ "$TIER" = release ] && echo 1)") ;;
         libcore-cpu)
             # the CPU column's library first (native_testsuite.sh link_prepare; a `lock` unit, so this job holds the build
             # lock for it), then the linked checks within this unit's reservation

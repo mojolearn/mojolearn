@@ -6,8 +6,8 @@
     pixi run release 0.9.2 --plan                 the steps, what each runs and what is done; runs nothing
     pixi run release 0.9.2                        every step up to publication (resumable: a rerun does what is left)
     pixi run release 0.9.2 --publish testpypi|pypi   ... and the publication, the published check, the record
-    pixi run release candidate --commit <sha>     a measurement build: native-checks and build-linux only (wheels of a
-                                                  commit; never a release candidate: no tag, no main, no PyPI)
+    pixi run release candidate --commit <sha>     a measurement build: build-linux only (wheels of a commit; never a
+                                                  release candidate: no tag, no main, no PyPI)
 
 What ships: `pip install mojolearn` / `import mojolearn` is the generated Python adapter (python_capi/, installed as
 `mojolearn`) over the core's C library (tools/ops/capi_build.sh: the CPU column, sm_80 / sm_89 / gfx942 on Linux,
@@ -26,11 +26,17 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     tools/ops/check_versions.py --write sets the Rust / Julia / R / C++ package manifests; every place
                     that states the version is checked against capi/VERSION.txt (check_versions.py)
   freeze-changelog  CHANGELOG.md has `## <version>` (the prose is the releaser's: a missing entry stops here)
-  freeze-commit     the files above committed if they changed, pushed; HEAD frozen as the source commit (clean tree)
-  native-checks     .github/workflows/native-checks.yml (suite=checks, the CPU column) on the free GitHub runners for the
-                    frozen commit (tools/release_native_checks.py): dispatched once, each rerun looks once; nothing is
-                    published with a failing or missing check (AGENTS.md "Correctness nets"); a measurement build runs
-                    it too and reports it
+  freeze-commit     the files above committed if they changed, pushed; then THE RELEASE GATE (AGENTS.md "Test tiers":
+                    nothing publishes unless the release run is green for the exact sha): HEAD is frozen as the source
+                    commit only when the release tier's verdict table (docs/tests/latest/release/verdicts.tsv,
+                    tools/ops/check_tiers.py release_gate) is of exactly HEAD and shows every native check of the CPU
+                    column passed (the linked suites of tests/native included), all ten adapters green with every
+                    conformance case replayed and the CPU column's strict verify passed. Without it the step submits
+                    the release run once (MOJOLEARN_ORCHESTRATOR=1 tools/cpu_central.sh check HEAD release), and a rerun
+                    reads it, fetches it, writes docs/tests/latest/ (check_tiers.py latest) and gates; a red or older
+                    record is a refusal naming what is missing. No waiver flag. (Replaces the step native-checks, which
+                    gated only the GitHub runners' native checks, without the linked suites, the adapters or the
+                    verify: tools/release_native_checks.py, deleted.)
   build-linux       tools/cpu_central.sh build <commit> --version <version> on the CPU box (the orchestrator brings it up:
                     tools/cpu_central.sh up): every Linux column x mode built, the Linux wheels packed, audited and
                     smoked there (tools/ops/capi_release_build_job.sh); a rerun reads the job (summary) and, green,
@@ -64,8 +70,12 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     tools/ops/core_verify_admit.py (format mojolearn.core-verify-admit.v1), then THE LEDGER over those
                     records (tools/release_core_columns.py: a row per column and one for the admission, ledger.json);
                     a column whose library bytes were recorded before is taken by its content key (the library's
-                    sha256: AGENTS.md "every check runs once per content"). publish and record read the same ledger
-  publish           --publish testpypi|pypi: .github/workflows/release-provenance.yml dispatched with the candidate tag
+                    sha256: AGENTS.md "every check runs once per content"). publish and record read the same ledger.
+                    The admitted columns join the release verdict table as its `verify` rows (check_tiers.py latest
+                    --column-report)
+  publish           --publish testpypi|pypi: THE RELEASE GATE again, now over every device column (cpu, metal, cuda,
+                    ptx, hip), before any external action; then .github/workflows/release-provenance.yml dispatched with
+                    the candidate tag
                     and the SHA256SUMS digest (core first, then the vendors, then mojolearn; the Trusted Publisher
                     environments pypi[-core|-nvidia|-amd] and testpypi[...]), then watched
   published         --publish pypi: .github/workflows/published-check.yml (one CPU job on a free GitHub runner:
@@ -74,8 +84,9 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
   record            --publish pypi: THE RELEASE EVIDENCE SET (tools/release_evidence_set.py) at
                     bench/results/release_evidence/: every column's core verify evidence document, the admission, the
                     ledger (which must still pass over those very files), the references' summary, the audit, the
-                    sums, the steps and the manifest (every wheel and item by sha256); committed, pushed, tagged
-                    v<version>
+                    sums, the steps and the manifest (every wheel and item by sha256); committed with
+                    docs/tests/latest/ (the release run's logs and verdict table: written after the freeze, so never
+                    in the frozen commit), pushed, tagged v<version>
 
 CHANGED ONLY (lane changed-only, 2026-12-10; AGENTS.md part 4 "A release rebuilds and re-records only the families
 that changed": the default; a full record is `--record-all`). Every column (cpu on the CPU box, metal on this Mac, cuda
@@ -125,6 +136,8 @@ ADMIT_TOOL = ROOT / "tools" / "ops" / "core_verify_admit.py"
 sys.path.insert(0, str(ROOT / "tools"))
 import release_core_columns as CC  # noqa: E402  (the columns, the ledger over the new records, the box job)
 import release_changed as CHANGED  # noqa: E402  (THE ONE DECISION of which verify units changed; the column records)
+sys.path.insert(0, str(ROOT / "tools" / "ops"))
+import check_tiers as CT  # noqa: E402  (THE RELEASE GATE: the release tier's verdict table; docs/tests/latest/)
 COLUMN_JOB = "tools/release_core_columns.py"
 # the columns of the release's verification: column word -> (where its report comes from, its core library)
 COLUMNS = {
@@ -139,10 +152,13 @@ GATE_COLUMNS = {
                "mojolearn_core_sm_89_fast", "mojolearn_core_sm_80_fast"),
     "amd": ("mojolearn_core_gfx942_identical", "mojolearn_core_gfx942_fast"),
 }
-STEPS = ("freeze-version", "freeze-changelog", "freeze-commit", "native-checks", "build-linux", "build-macos", "audit",
+STEPS = ("freeze-version", "freeze-changelog", "freeze-commit", "build-linux", "build-macos", "audit",
          "smoke-macos", "candidate", "gate-nvidia", "gate-amd", "admit", "publish", "published", "record")
-#: what a step's record keeps across reruns (go: the box job, its R2 tag, the native checks' GitHub run)
-KEPT = ("job", "tag", "native_checks")
+#: what a step's record keeps across reruns (go: the box job, its R2 tag). The release run's job lives in
+#: state["release_tier"] (its commit, job, tag, fetched run), outside every step's record
+KEPT = ("job", "tag")
+#: the release run's repository copy (tools/ops/check_tiers.py LATEST): written after the freeze, committed by record
+LATEST_DIR = str(CT.LATEST)
 
 
 class Owed(Exception):
@@ -283,49 +299,89 @@ class Release:
     def step_freeze_commit(self):
         if self.commit and not self.args.refreeze:
             return "frozen at %s" % self.commit
-        dirty = git("status", "--porcelain", "--untracked-files=no")
+        # (lane w11-release-gate) the release run's repository copy is written after the freeze and committed by the
+        # record step: it is neither a change that stops the freeze nor part of the frozen commit
+        dirty = [line for line in git("status", "--porcelain", "--untracked-files=no").splitlines()
+                 if not line[3:].startswith(LATEST_DIR + "/")]
         if dirty:
-            changed = [line[3:] for line in dirty.splitlines()]
+            changed = [line[3:] for line in dirty]
             allowed = {str(version_file().relative_to(ROOT)), "src/capi/mojolearn_api.json"}
             if any(not (c in allowed or c.startswith(("python_capi/", "r/", "julia/", "rust/", "go/", "cpp/",
                                                        "matlab/", "lean/", "src/mojo_api/", "src/core/", "src/capi/")))
                    for c in changed):
                 raise Failed("the tree has changes the freeze did not make: %s" % ", ".join(changed[:8]))
-            git("add", "-u")
+            git("add", "-u", "--", ".", ":(exclude)%s" % LATEST_DIR)
             git("commit", "-q", "-m", "Release %s: version" % self.version)
         git("push", "-q", "origin", "HEAD")
         head = git("rev-parse", "HEAD")
         if not git("branch", "-r", "--contains", head):
             raise Failed("HEAD %s is not on any pushed branch" % head[:12])
+        # THE RELEASE GATE: nothing is frozen without the release run's green record for exactly this commit
+        line = self.release_tier(head, ("cpu",))
         self.state["commit"] = head
         self.save()
-        return "frozen at %s" % head
+        return "frozen at %s; %s" % (head, line)
 
-    # ---- the native checks (AGENTS.md "Correctness nets": with every integration build and the release's freeze
-    # build; a release does not publish with a failing native check)
-    def step_native_checks(self):
-        """.github/workflows/native-checks.yml (suite=checks, the CPU column) on GitHub's free runners for the frozen
-        commit (tools/release_native_checks.py poll): dispatched once, its run recorded, each rerun looks once; owed
-        while it runs; green when every check passed, FAILED with the failing names otherwise. (Restored by the audit
-        of lane leftovers-tools, 2026-12-09: the old graph's step went with it and nothing enforced the rule.)"""
-        import release_native_checks as NC
-        st = self.state["steps"].get("native-checks") or {}
-        redo = "native-checks" in (self.args.redo or "").split(",")
-        try:
-            rec = NC.poll(self.commit, self.rel / "native-checks", recorded=st.get("native_checks"),
-                          reuse=not redo, say=lambda line: None)
-        except (RuntimeError, ValueError) as e:
-            raise Failed("native checks of %s: %s" % (self.commit[:12], e))
-        st["native_checks"] = {k: rec.get(k) for k in ("commit", "run_id", "url")}
-        self.state["steps"]["native-checks"] = st
-        self.save()
-        if rec.get("status") != "completed":
-            raise Owed("native-checks.yml run %s is %s (%s); rerun the release to read it" % (
-                rec["run_id"], rec.get("status"), rec.get("url")))
-        line = NC.verdict_line(rec)
-        if not NC.ok(rec):
-            raise Failed("%s (run %s, %s)" % (line, rec["run_id"], rec.get("summary")))
-        return "%s (run %s)" % (line, rec["run_id"])
+    # ---- THE RELEASE GATE (lane w11-release-gate; AGENTS.md "Test tiers": "Nothing publishes unless all of it is green
+    # for the exact sha"). One gate, one record: the release tier's verdict table, tools/ops/check_tiers.py release_gate.
+    # It replaces the step native-checks (tools/release_native_checks.py, deleted), which gated only the GitHub runners'
+    # native checks: the 27 linked suites of tests/native could pass it without having run anywhere (GitHub builds no
+    # library), and no adapter and no verify was gated.
+    def release_tier(self, head, columns):
+        """The release run of HEAD, green: its verdict table read by check_tiers.release_gate for exactly HEAD and
+        COLUMNS. No record of HEAD: the release run is submitted once (owed); a rerun reads its summary (owed while it
+        runs), fetches the run, writes docs/tests/latest/ from it (check_tiers.write_latest) and gates. A red run or a
+        record of another sha FAILS naming every missing or failed item. Returns the gate's line."""
+        ok, problems = CT.release_gate(ROOT, head, columns)
+        if ok:
+            return "release run of %s green (%s/release/verdicts.tsv: every native check, the ten adapters with " \
+                   "every case, verify %s)" % (head[:12], LATEST_DIR, ",".join(columns))
+        logs = self.dir / "logs"
+        st = self.state.get("release_tier") or {}
+        if st.get("commit") != head or not st.get("job"):
+            run(["bash", "tools/cpu_central.sh", "check", head, "release"], logs / "release-tier-submit.log",
+                env=self.orch)
+            out = (logs / "release-tier-submit.log").read_text(errors="replace")
+            job = re.search(r"\b(cpc\d+-\d+)\b", out)
+            if not job:
+                raise Failed("tools/cpu_central.sh check printed no job id (%s)" % (logs / "release-tier-submit.log"))
+            tag = re.search(r"fetch --tag (\S+?)\)?[;\s]", out)
+            self.state["release_tier"] = dict(commit=head, job=job.group(1),
+                                              tag=tag.group(1) if tag else tag_of_job(job.group(1), "cpuchk"))
+            self.save()
+            raise Owed("no release run record of %s (%s); the release run is submitted as %s on the CPU box: rerun "
+                       "the release to read it" % (head[:12], problems[0], job.group(1)))
+        rc = run(["bash", "tools/cpu_central.sh", "summary", st["job"]], logs / "release-tier-summary.log",
+                 env=self.orch, check=False)
+        if rc == 2:
+            text = (logs / "release-tier-summary.log").read_text(errors="replace")
+            raise Owed("the release run %s of %s is still running (%s)" % (
+                st["job"], head[:12], (text.strip().splitlines() or ["?"])[-1]))
+        if not st.get("run"):
+            st["tag"] = st.get("tag") or tag_of_job(st["job"], "cpuchk")
+            if not st["tag"]:
+                raise Failed("the release run %s has ended but its R2 tag is unknown (%s)" % (
+                    st["job"], logs / "release-tier-submit.log"))
+            dest = self.dir / "release-run" / head[:12]
+            run([PY, "tools/box_persist.py", "fetch", "--tag", st["tag"], "--dest", dest, "--extract"],
+                logs / "release-tier-fetch.log")
+            found = sorted((p for p in dest.rglob("SUMMARY.md") if CT.run_identity(p.parent)[1] == head),
+                           key=lambda p: len(p.parts))
+            if not found:
+                raise Failed("the fetched release run %s holds no SUMMARY.md of %s (%s)" % (st["job"], head[:12], dest))
+            st["run"] = str(found[0].parent)
+            self.state["release_tier"] = st
+            self.save()
+        rc, line = CT.write_latest(ROOT, Path(st["run"]), st.get("tag") or "")
+        if rc != 0:
+            raise Failed("the release run %s: %s" % (st["job"], line))
+        ok, problems = CT.release_gate(ROOT, head, columns)
+        if not ok:
+            raise Failed("the release run %s of %s does not pass the gate (%s/release/verdicts.tsv; %d items): %s" % (
+                st["job"], head[:12], LATEST_DIR, len(problems), "; ".join(problems[:15])
+                + ("; and %d more" % (len(problems) - 15) if len(problems) > 15 else "")))
+        return "release run %s of %s green (%s/release/verdicts.tsv: every native check, the ten adapters with every " \
+               "case, verify %s)" % (st["job"], head[:12], LATEST_DIR, ",".join(columns))
 
     # ---- builds
     def step_build_linux(self):
@@ -677,8 +733,16 @@ class Release:
         ok, reasons = self.ledger()
         if not ok:
             raise Failed("the release ledger over the core verify records: " + "; ".join(reasons)[:600])
-        return "every identical lane agrees across %s; ledger %s passed" % (", ".join(sorted(reports)),
-                                                                           self.rel / "ledger.json")
+        # the admitted columns join THE RELEASE VERDICT TABLE (its `verify` rows; the run's own CPU row is kept), which
+        # the publish step's gate reads over every column
+        # (the fetched run when this release fetched it, else the repository copy freeze-commit's gate passed on)
+        st = self.state.get("release_tier") or {}
+        source = Path(st["run"]) if st.get("commit") == self.commit and st.get("run") else ROOT / CT.LATEST / "release"
+        rc, line = CT.write_latest(ROOT, source, st.get("tag") or "", column_reports=reports)
+        if rc != 0:
+            raise Failed("the release verdict table with the admitted columns: %s" % line)
+        return "every identical lane agrees across %s; ledger %s passed; the columns joined %s/release/verdicts.tsv" % (
+            ", ".join(sorted(reports)), self.rel / "ledger.json", LATEST_DIR)
 
     def ledger(self):
         """THE LEDGER over the new records (tools/release_core_columns.py): a row per column (its evidence document
@@ -712,14 +776,21 @@ class Release:
         target = self.args.publish
         if not target:
             return "skipped (no --publish)"
-        for s in ("native-checks", "audit", "smoke-macos", "candidate", "gate-nvidia", "gate-amd", "admit"):
+        for s in ("audit", "smoke-macos", "candidate", "gate-nvidia", "gate-amd", "admit"):
             if not self.done(s):
-                raise Owed("%s has not passed: nothing is published before the native checks, every gate and the "
-                           "verification" % s)
+                raise Owed("%s has not passed: nothing is published before every gate and the verification" % s)
         # the ledger read again from the records themselves (a step's "done" is not the evidence)
         ok, reasons = self.ledger()
         if not ok:
             raise Failed("the release ledger blocks publication: " + "; ".join(reasons)[:600])
+        # THE RELEASE GATE over every device column (tools/ops/check_tiers.py release_gate): the release run's verdict
+        # table of exactly the frozen commit, with every native check, the ten adapters replaying every case and the
+        # strict verify of cpu, metal, cuda, ptx and hip passed. No waiver.
+        ok, problems = CT.release_gate(ROOT, self.commit, tuple(COLUMNS))
+        if not ok:
+            raise Failed("the release gate blocks publication (%s/release/verdicts.tsv; %d items): %s" % (
+                LATEST_DIR, len(problems), "; ".join(problems[:15])
+                + ("; and %d more" % (len(problems) - 15) if len(problems) > 15 else "")))
         # TESTPYPI BEFORE PYPI (audit cicd-eval, 2026-12-10; restores v0.9.0's testpypi-rehearsal, which ran inside
         # `--publish pypi` before the first real upload: "everything that can be checked before the real publish is
         # checked before it", Andrew 2026-11-06). The same bytes (manifest) go to TestPyPI first, once: a TestPyPI
@@ -759,6 +830,9 @@ class Release:
         except ES.EvidenceError as e:
             raise Failed(str(e))
         git("add", "-A", str(out))
+        # the release run's logs and verdict table (docs/tests/latest/, written after the freeze: AGENTS.md "Test
+        # results in the repository: the latest release run only"), committed with the evidence
+        git("add", "-A", LATEST_DIR)
         git("commit", "-q", "-m", "Release evidence for %s" % self.version)
         git("push", "-q", "origin", "HEAD")
         git("tag", "v" + self.version, self.commit)
@@ -840,7 +914,9 @@ class Release:
 
 class Candidate(Release):
     """`release candidate --commit <sha>`: a measurement build (wheels of a commit), never a release candidate: it
-    runs native-checks and build-linux only, in its own state directory, and touches no tag, no main and no index."""
+    runs build-linux only, in its own state directory, and touches no tag, no main and no index. (Its native-checks
+    step went with tools/release_native_checks.py: a commit's checks are the `affected` tier,
+    tools/cpu_central.sh check <sha>, and the release's are the release tier the freeze gates.)"""
 
     def __init__(self, args):
         super().__init__(args)
@@ -881,7 +957,7 @@ def main(argv=None):
         args = ap.parse_args(argv[1:])
         args.commit = git("rev-parse", "--verify", args.commit + "^{commit}")
         args.version, args.only, args.plan, args.publish, args.macos_libs, args.refreeze, args.record_all = (
-            "", "native-checks,build-linux", False, None, "", False, False)
+            "", "build-linux", False, None, "", False, False)
         return Candidate(args).go()
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0],
                                  formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
