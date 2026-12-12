@@ -98,7 +98,7 @@ RUNTIME_NAMES = {
     "dtypeOf", "arrayView", "viewOf", "splitText", "packText", "newMatrixOf", "newTensorOf",
     "elemSize", "newError", "lastError", "ccall", "bytesPtr", "textOut", "libOnce", "libErr",
     "checkLibrary", "wrapState", "gridEntry", "packed", "pack", "estimatorInfo",
-    "methodInfo", "nilModel", "modelOf", "newModel", "splitCall", "attributeAs", "attributeScalar",
+    "methodInfo", "nilModel", "modelOf", "blockWord", "memberExtents", "newModel", "splitCall", "attributeAs", "attributeScalar",
     "attributeVector", "attributeTensor", "attributeAsLocked", "pinViews", "restoreModel", "loadModel", "loadModelFile", "coreMethod", "function",
     "fnArray", "resultField", "resultOutputs", "rank1or2", "digestCap", "digestRead", "abiVersion",
     "schemaHash", "estimatorInfos", "conformanceSchemaHash", "conformanceFixtures", "conformanceCases",
