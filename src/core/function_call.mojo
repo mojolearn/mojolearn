@@ -2115,9 +2115,11 @@ def _check_dsts(plan: FunctionPlan, dims: List[Int], dsts: List[FunctionView], w
             raise Error("TypeError: mojolearn core C API: " + lay.name + "() output '" + o.name + "' is "
                 + _dtype_name(o.dtype) + "; its dst is of that dtype only, not " + _dtype_name(wanted))
         if o.shape_of >= 0:
-            # audit-p3-f3a S-SHAPE-OF: the dst has the array's rank and every extent, row-major
+            # audit-p3-f3a S-SHAPE-OF: the dst has the array's rank and every extent, row-major; lane w19-core (w17-jrm
+            # cause 3, Julia / MATLAB widen_f16 'values'): a rank-2 dst may be column-major, as every plain output's
+            # (written in that order below); rank > 2 stays row-major
             var full = function_output_shape_of(plan, plan.visible[k], view_of, arrays)
-            var same = dsts[k].rank == full[0] and ((dsts[k].dtype & FUNCTION_LAYOUT_COLUMN_MAJOR) == 0 or full[0] <= 1)
+            var same = dsts[k].rank == full[0] and ((dsts[k].dtype & FUNCTION_LAYOUT_COLUMN_MAJOR) == 0 or full[0] <= 2)
             for axis in range(full[0] if same else 0):  # small-loop(the array's axes: at most 8)
                 same = same and dsts[k].extent(axis) == full[1 + axis]
             if not same or dsts[k].data == 0:
@@ -2131,7 +2133,7 @@ def _check_dsts(plan: FunctionPlan, dims: List[Int], dsts: List[FunctionView], w
             # lane thin5-core (D3): a tail_of output's dst has the fold_tail array's axes past the second (rank 0: one
             # element), row-major; the same c elements as the plain form
             var same_t = dsts[k].rank == tail[0] and ((dsts[k].dtype & FUNCTION_LAYOUT_COLUMN_MAJOR) == 0
-                                                      or tail[0] <= 1)
+                                                      or tail[0] <= 2)  # (w19-core: rank 2 column-major, as shape_of)
             for axis in range(tail[0] if same_t else 0):  # small-loop(the tail's axes: at most 6)
                 same_t = same_t and dsts[k].extent(axis) == tail[1 + axis]
             if not same_t or dsts[k].data == 0:
@@ -3095,7 +3097,10 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
                     raise Error("TypeError: " + lay.path + ": out must be float64 for float64 inputs")
             var direct = (k >= 0 and o.kind == FUNCTION_OUTPUT_ARRAY
                 and (dsts[k].dtype & (FUNCTION_LAYOUT_COLUMN_MAJOR - 1)) == odt
-                and ((dsts[k].dtype & FUNCTION_LAYOUT_COLUMN_MAJOR) == 0 or shape[0] <= 1 or shape[1] <= 1))
+                and ((dsts[k].dtype & FUNCTION_LAYOUT_COLUMN_MAJOR) == 0
+                     # (w19-core: a shape_of / tail_of output's flat shape says nothing of its axes: the dst's own rows x
+                     # cols decide too, so a rank-2 column-major dst is written through the buffer in its order)
+                     or ((shape[0] <= 1 or shape[1] <= 1) and (dsts[k].rows <= 1 or dsts[k].cols <= 1))))
             if direct:
                 address = dsts[k].data  # the entry writes the caller's dst itself: no buffer, no copy
             else:
@@ -3386,6 +3391,13 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
             # the caller's dst in its dtype and layout, written once from the core's buffer
             var cols = shape[1] if shape[1] > 0 else 1
             var dst_dtype = dsts[k].dtype & (FUNCTION_LAYOUT_COLUMN_MAJOR - 1)
+            if ((o.shape_of >= 0 or o.tail_of >= 0) and dsts[k].rank == 2
+                    and (dsts[k].dtype & FUNCTION_LAYOUT_COLUMN_MAJOR) != 0):
+                # lane w19-core (w17-jrm cause 3): a shape_of / tail_of output into a rank-2 column-major dst is its
+                # rows x cols (`_check_dsts` matched them to the array's extents), so the words go in that order; the
+                # buffer is row-major in the array's logical order (column-major inputs are read row-major at admission)
+                rows = dsts[k].rows
+                cols = dsts[k].cols
             var column_major = (dsts[k].dtype & FUNCTION_LAYOUT_COLUMN_MAJOR) != 0 and rows > 1 and cols > 1
             member_convert(Int(buffers[buffer_of[i]].unsafe_ptr()), _out_dtype(out_dtype, i, o.dtype), cols,
                            dsts[k].data, dst_dtype, rows, cols, column_major)
