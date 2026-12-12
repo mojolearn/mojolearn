@@ -843,6 +843,11 @@ LONG TIME"; "maybe the full ad hoc is also done at the release only"; "per chang
 
 ### Compiles
 
+- **Fix all issues before compiling (Andrew, 2026-12-12).** His words: "why aren't we FIXING THESE. fix fix fix
+  issues before compiling." and "FIX ALL ISSUES BEFORE COMPILING". Before a compile or a box run is queued, every
+  known open issue (failing rows, lane leftovers, audit findings, FOLLOWUPS) has a fix merged or a lane fixing it.
+  An issue is fixed by reading the code; "needs run output" or a diagnostic print is not a reason to leave it
+  open and compile. A report that lists an item as "still open" names the lane that is fixing it.
 - **Only the orchestrator starts a compile on the local machine (Andrew, 2026-12-06).** No lane, audit lane or
   other subagent compiles, builds, links or runs a compiler check on the laptop, for any reason and at any size;
   a brief never asks for it. The orchestrator compiles the integration branch only, after the lanes are merged,
