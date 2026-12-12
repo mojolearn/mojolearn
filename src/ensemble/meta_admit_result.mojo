@@ -271,10 +271,13 @@ def _held(view: MetaStateView, u: Int) -> List[Int32]:
     return view.held[u].copy() if u < len(view.held) else List[Int32]()
 
 
-def _seeded(keys: List[String], values: List[SchemaValue], seed: Int, mut out_keys: List[String],
-            mut out_values: List[SchemaValue]):
+def _seeded(index: Int, keys: List[String], values: List[SchemaValue], seed: Int, mut out_keys: List[String],
+            mut out_values: List[SchemaValue]) raises:
     """The nested values with random_state = `seed` (a Bagging's / an AdaBoost's member: the Python PACK's
-    `_pack_member(..., _sub_seed(seed, u))`)."""
+    `_pack_member(..., _sub_seed(seed, u))`). Lane w22-meta (THE GENERAL BAGGING ROUTE): a base whose schema
+    `index` has no random_state (a LinearRegression under a Bagging) keeps its values as given (scikit-learn's
+    `_set_random_states` sets only the random_state parameters an estimator has; appending one made the member's
+    construction refuse an unknown keyword)."""
     out_keys = keys.copy()
     out_values = values.copy()
     var value = SchemaValue(SCHEMA_VALUE_INT, Float64(seed), Int64(seed), String(""))
@@ -282,8 +285,14 @@ def _seeded(keys: List[String], values: List[SchemaValue], seed: Int, mut out_ke
         if out_keys[i] == "random_state":
             out_values[i] = value.copy()
             return
-    out_keys.append(String("random_state"))
-    out_values.append(value^)
+    if index < 0:
+        return
+    ref e = schema_estimator_ref(index)[]
+    for p in range(len(e.params)):  # small-loop(the nested estimator's parameters, once per member read)
+        if e.params[p].name == "random_state":
+            out_keys.append(String("random_state"))
+            out_values.append(value^)
+            return
 
 
 def _member_keys(record: MemberSchemaRecord, view: MetaStateView, n: Int, u: Int, mut keys: List[String],
@@ -295,7 +304,8 @@ def _member_keys(record: MemberSchemaRecord, view: MetaStateView, n: Int, u: Int
     refused at construction (ensemble/meta_admit_boost.mojo `_device_check`, core/meta_nested_device.mojo); a nested
     estimator with no `device` parameter is left as made. Once per member handed out."""
     if view.seed >= 0:
-        _seeded(record.nested_keys[n], record.nested_values[n], _sub_seed(view.seed, u), keys, values)
+        _seeded(record.nested_index[n], record.nested_keys[n], record.nested_values[n], _sub_seed(view.seed, u), keys,
+                values)
     else:
         keys = record.nested_keys[n].copy()
         values = record.nested_values[n].copy()

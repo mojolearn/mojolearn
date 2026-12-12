@@ -41,6 +41,16 @@ forest_member_common_boundary_door.mojo `_rf_schema_words`); it is the entry's S
 default tree's carry `index` -1: no user value to check at the META's fit (WIRING: the C owner keeps the nested
 fit-stage checks only for `index >= 0`).
 
+THE GENERAL BAGGING ROUTE (lane w22-meta, 2026-12-12; was refused by `meta_require_tree` unless the base was a tree,
+forest or extra-trees estimator): a Bagging over ANY estimator that fits and predicts as the bag's type. Its members
+are the member's units (core/ensemble_member.mojo `_fit_bag`: one member-set fit of the base per member on its rows
+and features, run across the host's workers by the set, each on its own column), seeded as scikit-learn seeds each
+clone (`_unit_params`: random_state = `_sub_seed(seed, u)`, the value estimators_ hands out), averaged as
+probabilities or values, and a classifier without predict_proba votes with its predictions (`_bag_votes`). Such a
+base keeps its own class_weight and every option word (the trees' class-weight tail and target codes are a tree
+base's only); the draws are the same `bag_draw_units` on every column (host draws from the bag's seed: the same rows
+on every column).
+
 C_PENDING (refused in words at construction, never silently different; in Python each falls back to the class's own
 door, "the caller takes its own path", which C does not have: spec 3.2 item 4):
   * a base whose kind-exact capabilities do not answer what the kind needs of it, or whose class type is not the
@@ -104,6 +114,9 @@ from ensemble.ensemble_member import (
     META_BAG_BOOTSTRAP_FEATURES, META_BAG_OOB, meta_plan_refuse, meta_plan_bag_targets,
 )
 from core.native_unit_os_threads_run import native_unit_cores
+from core.member_state_table import member_state_find  # lane w22-meta: a nested handle's family before its clone
+from core.member_schema_types import SCHEMA_PACK_NONE  # lane w22-meta: a random_state that packs no word
+from ensemble.ensemble_member import meta_plan_bag_params  # lane w22-meta: THE GENERAL BAGGING ROUTE's member seeds
 from xtrees.trees_boost_run import (
     boost_bagging_validate, boost_check_n_estimators, boost_check_learning_rate, boost_count_fraction_ok,
     boost_ada_session_choice, _sub_seed,
@@ -354,9 +367,16 @@ def _nested_repr(n: MetaNested) raises -> String:
 def _clone_base(given: SchemaValue, default_name: String, default_depth: Int, mut nested: List[MetaNested]) raises:
     """The base into `nested` (its first entry): a handle's clone, or for None the class's default member made from
     its schema (`default_depth` > 0: its max_depth). A value of another kind adds nothing (the settings checks then
-    refuse it in `meta_require_tree`'s words)."""
+    refuse it in `meta_require_tree`'s words). Lane w22-meta: the trees' class_weight option word is served by the
+    kind (`_SERVED_FIT_WORDS`) only for a tree, forest or extra-trees base; any other base (THE GENERAL BAGGING
+    ROUTE) keeps every option word of its own (its fit option word 1 is not a class_weight: it was zeroed). One state
+    table read per construction (the handle's family); a 0 or stale handle is refused by `meta_nested_of_handle`."""
     if given.kind == SCHEMA_VALUE_ESTIMATOR:
-        nested.append(meta_nested_of_handle(Int(given.integer), _SERVED_FIT_WORDS))
+        var handle = Int(given.integer)
+        var served = 0
+        if handle != 0 and _tree_family(member_state_find(handle)[].family):
+            served = _SERVED_FIT_WORDS
+        nested.append(meta_nested_of_handle(handle, served))
     elif _is_none(given):
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -610,6 +630,71 @@ def _batched_forest(n: MetaNested, classifier: Bool, count: Int, seed: Int, boot
     return made^
 
 
+def _same_words(a: List[Float64], b: List[Float64]) -> Bool:
+    """Two word lists bit for bit (a NaN word equals itself)."""
+    if len(a) != len(b):
+        return False
+    for i in range(len(a)):  # small-loop(one member's NEW words, once per member per construction)
+        if bitcast[DType.uint64](a[i]) != bitcast[DType.uint64](b[i]):
+            return False
+    return True
+
+
+def _unit_params(n: MetaNested, count: Int, seed: Int) raises -> List[List[Float64]]:
+    """THE GENERAL BAGGING ROUTE's member seeds (lane w22-meta; scikit-learn 1.9.1 sklearn/ensemble/_bagging.py
+    `_parallel_build_estimators` -> `_make_estimator(random_state=seeds[i])` -> `_set_random_states`): member u's NEW
+    words with random_state = `_sub_seed(seed, u)`, the sub-seed a tree member takes in its seed slot and the value
+    estimators_ hands out (ensemble/meta_admit_result.mojo `_member_keys`). The base's named values are packed by its
+    schema (the staged pack its construction ran) once as given and once per member with that seed, and only the
+    words the seed changed are written over a copy of the base's own words, so its route words and lent addresses
+    stay as its construction made them. Empty when the base's schema has no random_state, packs none (accepted and
+    ignored) or the seed changes no word (a random_state read only under a setting the base does not have): the
+    members then take the base's words, as scikit-learn's clones of an estimator that draws nothing. Once per
+    construction: count + 1 schema packs, a handful of words each."""
+    var out = List[List[Float64]]()
+    if n.index < 0 or n.settings_only or count < 1 or n.plan.family == MEMBER_FAMILY_ENSEMBLE:
+        # a nested meta-estimator's words are its six META words, not its schema's: its members keep their own
+        # seeds (scikit-learn's `_set_random_states` would reach into them: open doubt, lane w22-meta)
+        return out^
+    ref e = schema_estimator_ref(n.index)[]
+    var packs = False
+    for j in range(len(e.params)):  # small-loop(the base's parameters, once per construction)
+        if e.params[j].name == "random_state":
+            packs = e.params[j].pack != SCHEMA_PACK_NONE
+            break
+    if not packs:
+        return out^
+    var keys = n.keys.copy()
+    var vals = n.values.copy()
+    var at = -1
+    for i in range(len(keys)):  # small-loop(the base's named values)
+        if keys[i] == "random_state":
+            at = i
+    if at < 0:
+        keys.append(String("random_state"))
+        vals.append(_none())
+        at = len(keys) - 1
+    var base = schema_words_staged_on(e, n.keys, n.values)
+    var changed = False
+    out = List[List[Float64]](capacity=count)
+    for u in range(count):  # driver-loop: over the members (one schema pack each, once per construction)
+        var s = _sub_seed(seed, u)
+        vals[at] = SchemaValue(SCHEMA_VALUE_INT, Float64(s), Int64(s), String(""))
+        var packed = schema_words_staged_on(e, keys, vals)
+        var words = n.plan.params.copy()
+        if len(packed.words) != len(base.words) or len(base.words) > len(words):
+            raise Error("member ABI: " + n.name + "'s seeded words do not line up with its construction words")
+        for i in range(len(base.words)):  # small-loop(one member's NEW words)
+            if bitcast[DType.uint64](packed.words[i]) != bitcast[DType.uint64](base.words[i]):
+                words[i] = packed.words[i]
+        if not _same_words(words, n.plan.params):
+            changed = True
+        out.append(words^)
+    if not changed:
+        return List[List[Float64]]()
+    return out^
+
+
 def _admit_bagging(e: SchemaEstimator, keys: List[String], values: List[SchemaValue],
                    mut nested: List[MetaNested]) raises -> MemberPlan:
     """`_admit_unit`'s Bagging branch (module note), in its order."""
@@ -636,7 +721,17 @@ def _admit_bagging(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
         seed = boost_seed(_final(e, keys, values, "random_state"))
         samples = boost_count_reading(_final(e, keys, values, "max_samples"), "max_samples")
         features = boost_count_reading(_final(e, keys, values, "max_features"), "max_features")
-        _require_tree(given, nested, owner)
+        # THE GENERAL BAGGING ROUTE (lane w22-meta; was `_require_tree`, "the native ensemble fits only those
+        # members"): scikit-learn bags any estimator, and so does the member (its units are member-set fits of the
+        # base, whatever its family); a value that is no estimator is refused in scikit-learn's parameter words
+        if len(nested) == 0:
+            raise Error("InvalidParameterError: The 'estimator' parameter of " + owner + " must be an object "
+                        + "implementing 'fit' and 'predict' or None. Got " + schema_repr(given) + " instead.")
+        if not nested[0].has(MEMBER_CAN_FIT | MEMBER_CAN_PREDICT):
+            # a transformer or a clusterer without predict (scikit-learn 1.9's `HasMethods(["fit", "predict"])`
+            # constraint, raised by its fit's parameter validation): at the FIT, as there
+            raise Error("InvalidParameterError: The 'estimator' parameter of " + owner + " must be an object "
+                        + "implementing 'fit' and 'predict' or None. Got " + _nested_repr(nested[0]) + " instead.")
         _device_check(_final(e, keys, values, "device"), nested, owner)
     except error:
         refusal = String(error)
@@ -652,18 +747,24 @@ def _admit_bagging(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
         words.append(1.0 if bootstrap else 0.0)  # META_BAG_BOOTSTRAP
         words.append(1.0 if _truthy(_final(e, keys, values, "bootstrap_features")) else 0.0)
         words.append(1.0 if _truthy(_final(e, keys, values, "oob_score")) else 0.0)  # META_BAG_OOB
+        # THE GENERAL BAGGING ROUTE (lane w22-meta): a classifier base needs fit and predict as a classifier; one
+        # without predict_proba votes with its predictions (core/ensemble_member.mojo `_bag_votes`, scikit-learn's
+        # `_parallel_predict_proba`), so predict_proba is not asked of it
         var needs = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT
         if classifier:
-            needs |= MEMBER_CAN_CLASSIFIER | MEMBER_CAN_PREDICT_PROBA
+            needs |= MEMBER_CAN_CLASSIFIER
+        var tree_base = _tree_family(nested[0].plan.family)
         # a splitter='random' tree (lane p3-e0b, after lane M-TREES: a random tree by name runs its inner
         # one-tree ExtraTrees words on route.second, as the Python door's member does; `_may_be_batched` is False for
         # it): served. A deviance criterion (lane p3-e0b): its target codes go to the plan entry below and the FIT
-        # checks each member's targets (core/ensemble_member.mojo `_bag_target_check`)
+        # checks each member's targets (core/ensemble_member.mojo `_bag_target_check`). A base of another family
+        # keeps its own class_weight and target checks (its own fit applies them to the rows it is handed: lane
+        # w22-meta), so the tail is none and no target codes are read
         var cw = _none()
-        if classifier:
+        if classifier and tree_base:
             cw = _nested_value(nested[0], "class_weight")  # the door's `weighted` when not None (caller rows)
         var targets = List[Int]()
-        if not classifier and _deviance(nested[0]):
+        if not classifier and tree_base and _deviance(nested[0]):
             var criterion = _nested_value(nested[0], "criterion")
             var target = _criterion_code(nested[0], criterion)
             var poisson = _spelling_code(nested[0].index, "criterion", "poisson", -2)
@@ -674,7 +775,7 @@ def _admit_bagging(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
                 inverse_gaussian = _spelling_code(nested[0].index, "criterion", "inverse_gaussian", -2)
             targets = [target, poisson, gamma, inverse_gaussian]
         if not meta_nested_serves(nested[0], needs, classifier):
-            var asked = String("fit, predict and predict_proba as a classifier")
+            var asked = String("fit and predict as a classifier")
             if not classifier:
                 asked = String("fit and predict as a regressor")
             _unserved(nested, e, "its member does not answer " + asked)
@@ -694,11 +795,18 @@ def _admit_bagging(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
             _cw_tail(nested[0], cw, words)  # None when the base has none or for a regressor
         except error:
             return _refused_first(e.kind, cap, String(error), nested)
+        # THE GENERAL BAGGING ROUTE's member seeds (lane w22-meta): packed before the plan takes the clones
+        var unit_params = List[List[Float64]]()
+        if not tree_base:
+            unit_params = _unit_params(nested[0], count, seed)
         var plan = meta_admit_plan(e.kind, 0.0, 0, cap, False, nested, List[Float64](), List[Int](), words^,
                                    List[List[Int32]](), List[List[Int32]]())
-        if len(targets) == 4:
+        if len(targets) == 4 or len(unit_params) > 0:
             try:
-                meta_plan_bag_targets(meta_admit_handle(plan), targets^)
+                if len(targets) == 4:
+                    meta_plan_bag_targets(meta_admit_handle(plan), targets^)
+                if len(unit_params) > 0:
+                    meta_plan_bag_params(meta_admit_handle(plan), unit_params^)
             except error:
                 meta_admit_release(plan)
                 raise error^
