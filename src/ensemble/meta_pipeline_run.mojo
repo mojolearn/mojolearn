@@ -500,9 +500,13 @@ def meta_score_composed(plan: MemberPlan, state: Int, x: MemberMatrix, classifie
     the device: THE DEVICE HAND-OFF, the Pipeline's last block)."""
     var n = x.rows
     var y = call.y
-    if not y.dense_host(MEMBER_I32 if classifier else MEMBER_F32) or y.rows != n:
-        raise Error("TypeError: " + name + " member scores y as one dense host column of " + (
-            String("int32 class codes") if classifier else String("float32 targets")) + " of the call's rows")
+    # a regressor's y may hold several targets (a MEMBER_CAN_MULTI_OUTPUT final: its predict writes n x t, scored as
+    # scikit-learn's uniform-average R^2); a classifier's is one column of codes (its fit admitted no other)
+    var t = max(y.cols, 1)
+    if not y.dense_host(MEMBER_I32 if classifier else MEMBER_F32) or y.rows != n or (classifier and t != 1):
+        raise Error("TypeError: " + name + " member scores y as " + (
+            String("one dense host column of int32 class codes") if classifier
+            else String("dense host float32 targets")) + " of the call's rows")
     var weighted = call.weights.rows > 0
     if weighted and not call.weights.dense_host(MEMBER_F32):
         raise Error("TypeError: " + name + " member reads sample_weight as one dense host float32 column")
@@ -519,12 +523,14 @@ def meta_score_composed(plan: MemberPlan, state: Int, x: MemberMatrix, classifie
             value = seam_score_accuracy(y.data, Int(codes.unsafe_ptr()), n)
         _ = len(codes)  # read by the metric above
         return value
-    var pred = List[Float32](length=max(n, 1), fill=Float32(0.0))
-    predict.dst = MemberMatrix(Int(pred.unsafe_ptr()), n, 1, MEMBER_F32)
+    # n x t predictions (was n x 1 whatever y's width: a multi-output final wrote past the block)
+    var pred = List[Float32](length=max(n * t, 1), fill=Float32(0.0))
+    predict.dst = MemberMatrix(Int(pred.unsafe_ptr()), n, t, MEMBER_F32)
     _ = member_call(plan.member, MEMBER_OP_PREDICT, predict)
     var r2: Float64
-    if weighted:
-        r2 = seam_score_r2_weighted(y.data, Int(pred.unsafe_ptr()), n, 1, call.weights.data)
+    if weighted or t > 1:
+        # one body for weights and several targets (ensemble/meta_ttr_run.mojo `ttr_score` reads the same; 0: none)
+        r2 = seam_score_r2_weighted(y.data, Int(pred.unsafe_ptr()), n, t, call.weights.data if weighted else 0)
     else:
         r2 = seam_score_r2(y.data, Int(pred.unsafe_ptr()), n)
     _ = len(pred)  # read by the metric above
