@@ -26,6 +26,9 @@ running its steps by hand").
               "ValueError: Estimator names conflict with constructor arguments: ['memory']".
       case 5  FeatureUnion([("std", StandardScaler()), ("mm", MinMaxScaler())]).transform equals each scaler fitted
               alone, its transform side by side (ensemble/meta_union_run.mojo).
+      case 6  TransformedTargetRegressor(LinearRegression(), transformer=StandardScaler()).predict equals the scaler
+              fitted on y, LinearRegression fitted on its float32-rounded transform, the predict rounded to float32 and
+              inverse-transformed by the scaler (ensemble/meta_ttr_run.mojo).
     Fail-proof: drop the float32 rounding of a float64 step output in ensemble/meta_pipeline_run.mojo `_through` (hand
     the next step the float64 block as float32 words): cases 0, 1 and 3 differ.
 """
@@ -315,8 +318,45 @@ def _case_union() raises -> Bool:
     return ok
 
 
+def _case_ttr() raises -> Bool:
+    """TransformedTargetRegressor(LinearRegression(), transformer=StandardScaler()): by hand, the scaler fitted on y
+    (one column), its transform of y rounded to float32, LinearRegression fitted on X and that y, its predict rounded
+    to float32, the scaler's inverse_transform of it."""
+    var x = _x()
+    var y = _plane(x)
+    var ys = pb_new0(String("StandardScaler"))
+    var lr = pb_new0(String("LinearRegression"))
+    var expected = List[Float64]()
+    try:
+        pb_fit(ys, y, _ROWS, 1, List[Float32]())
+        var yt = _rounded(f64s(pb_call(ys, String("transform"), y, _ROWS, 1)[0]))
+        pb_fit(lr, x, _ROWS, _COLS, yt)
+        var p = _rounded(f64s(pb_call(lr, String("predict"), x, _ROWS, _COLS)[0]))
+        expected = f64s(pb_call(ys, String("inverse_transform"), p, _ROWS, 1)[0])
+    finally:
+        pb_free(lr)
+        pb_free(ys)
+    var reg = pb_new0(String("LinearRegression"))
+    var tr = pb_new0(String("StandardScaler"))
+    var ttr = 0
+    var ok = False
+    try:
+        var kw = Kw()
+        kw.put_estimator(String("regressor"), reg)
+        kw.put_estimator(String("transformer"), tr)
+        ttr = pb_new(String("TransformedTargetRegressor"), kw)
+        pb_fit(ttr, x, _ROWS, _COLS, y)
+        ok = _same(f64s(pb_call(ttr, String("predict"), x, _ROWS, _COLS)[0]), expected)
+    finally:
+        if ttr != 0:
+            pb_free(ttr)
+        pb_free(tr)
+        pb_free(reg)
+    return ok
+
+
 def test_pipeline_cases() raises:
-    comptime cases = 6
+    comptime cases = 7
     var failed = List[UInt8](length=cases, fill=UInt8(0))
     var failed_at = Int(failed.unsafe_ptr())
 
@@ -334,8 +374,10 @@ def test_pipeline_cases() raises:
                 ok = _case_search()
             elif c == 4:
                 ok = _case_name_refusal()
-            else:
+            elif c == 5:
                 ok = _case_union()
+            else:
+                ok = _case_ttr()
             if not ok:
                 verdict = UInt8(1)
         except:
@@ -355,6 +397,8 @@ def test_pipeline_cases() raises:
             + "(verdict " + String(Int(failed[4])) + ")")
     require(failed[5] == UInt8(0), "FeatureUnion(StandardScaler, MinMaxScaler).transform equals each one's own "
             + "transform side by side (verdict " + String(Int(failed[5])) + ")")
+    require(failed[6] == UInt8(0), "TransformedTargetRegressor(LinearRegression, StandardScaler).predict equals the "
+            + "steps by hand (verdict " + String(Int(failed[6])) + ")")
     _ = len(failed)
 
 
