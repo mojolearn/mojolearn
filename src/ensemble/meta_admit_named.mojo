@@ -53,6 +53,7 @@ from core.meta_words import meta_rfe_renews, meta_admit_handle
 from core.member_abi import member_kind_capabilities
 from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR
 from core.member_state_table import member_state_find, member_state_find_held
+from core.process_lock import ProcessLockScope  # w7-audit: the search's entry read under its own lock
 from ensemble.meta_admit import meta_admit_release
 from model_selection.meta_admit_search import meta_search_nested_plan, meta_renew_state
 from model_selection.meta_admit_select import meta_admit_rfe_over
@@ -144,12 +145,26 @@ def meta_rfe_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: I
         raise Error("ValueError: mojolearn core C API: the search given to this RFE was freed; RFE admits its search "
                     + "again at each fit (scikit-learn fits a clone of it), so keep the search's handle alive while "
                     + "the RFE fits")
-    if search[].plan.family != MEMBER_FAMILY_ENSEMBLE or (search[].plan.kind != META_SEARCH_CLASSIFIER
-                                                          and search[].plan.kind != META_SEARCH_REGRESSOR):
-        raise Error("RuntimeError: mojolearn core C API: the RFE's estimator " + search[].record.name
-                    + " is no longer a search")
     var fit = MetaAdmitFit()
-    var minted = meta_search_nested_plan(search, y, classes, rows, cols, fit_keys, fit_values, fit)
+    var minted = MemberPlan()
+    var index = 0
+    var name = String("")
+    var keys = List[String]()
+    var values = List[SchemaValue]()
+    # w7-audit: the search's entry is READ under its own lock, taken as the search's own fit takes it
+    # (capi/mojolearn_core_capi.mojo: ProcessLockScope(process_lock, record.mask, state_lock)), held for the read only
+    # (its admission and its record's values), never across the RFE's admission or fit; a concurrent fit of the search
+    # swaps its plan and record under the same lock
+    with ProcessLockScope(search[].process_lock, search[].record.mask, search[].state_lock):
+        if search[].plan.family != MEMBER_FAMILY_ENSEMBLE or (search[].plan.kind != META_SEARCH_CLASSIFIER
+                                                              and search[].plan.kind != META_SEARCH_REGRESSOR):
+            raise Error("RuntimeError: mojolearn core C API: the RFE's estimator " + search[].record.name
+                        + " is no longer a search")
+        minted = meta_search_nested_plan(search, y, classes, rows, cols, fit_keys, fit_values, fit)
+        index = search[].record.index
+        name = search[].record.name.copy()
+        keys = search[].record.keys.copy()
+        values = search[].record.values.copy()
     var mask = 0
     try:
         mask = member_kind_capabilities(minted)
@@ -157,10 +172,10 @@ def meta_rfe_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: I
         meta_admit_release(minted)
         raise error^
     var clone = MetaNested(minted.copy(), mask)
-    clone.index = search[].record.index
-    clone.name = search[].record.name.copy()
-    clone.keys = search[].record.keys.copy()
-    clone.values = search[].record.values.copy()
+    clone.index = index
+    clone.name = name^
+    clone.keys = keys^
+    clone.values = values^
     clone.owned.append(meta_admit_handle(minted))  # the RFE's plan store entry adopts it (`meta_admit_plan`)
     var nested = List[MetaNested]()
     var plan = MemberPlan()
