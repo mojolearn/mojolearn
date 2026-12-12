@@ -4297,7 +4297,7 @@ func LinalgFromBf16DeviceNone() Option { return With("device", None()) }
 var fnLinalgQuantizeInt8 = &function{path: "linalg.quantize_int8"}
 
 // LinalgQuantizeInt8 is linalg.quantize_int8: A 2-D float32 matrix to int8 codes with one power-of-two exponent per row (profile mojolearn.identical.gemm.int8i32.v1).
-// Its arrays: x (F32/F64/I32/I64/BF16/I8).
+// Its arrays: x (F32/I32/I64/BF16/I8).
 // Its options: LinalgQuantizeInt8Device.
 // It returns the function's outputs by name: codes (array), exponents (array).
 func LinalgQuantizeInt8(x Array, opts ...Option) (Outputs, error) {
@@ -4329,7 +4329,7 @@ func LinalgDequantizeInt8DeviceNone() Option { return With("device", None()) }
 var fnLinalgMatmulBf16 = &function{path: "linalg.matmul_bf16"}
 
 // LinalgMatmulBf16 is linalg.matmul_bf16: Matrix product with bfloat16 operands (b bf16 bits; a float32 or bf16 bits), float32 output, profile mojolearn.identical.gemm.bf16f32.v1.
-// Its arrays: a (F32/F64/I32/I64/BF16/I8); b (F32/F64/I32/I64/BF16/I8).
+// Its arrays: a (F32/I32/I64/BF16/I8); b (F32/F64/I32/I64/BF16/I8).
 // Its options: LinalgMatmulBf16TransposeA, LinalgMatmulBf16TransposeB, LinalgMatmulBf16Out, LinalgMatmulBf16Device.
 // It returns the function's outputs by name: product (array).
 func LinalgMatmulBf16(a Array, b Array, opts ...Option) (Outputs, error) {
@@ -4354,7 +4354,7 @@ func LinalgMatmulBf16DeviceNone() Option { return With("device", None()) }
 var fnLinalgMatmulInt8 = &function{path: "linalg.matmul_int8"}
 
 // LinalgMatmulInt8 is linalg.matmul_int8: Matrix product a @ b.T with int8 operands (a float32 matrix quantized by the profile, or codes with exponents), float32 output, profile mojolearn.identical.gemm.int8i32.v1.
-// Its arrays: a (an Array of F32/F64/I32/I64/BF16/I8, or a Record of its parts a_exponents: read_smiles' outputs, RecordOf); b (an Array of F32/F64/I32/I64/BF16/I8, or a Record of its parts b_exponents: read_smiles' outputs, RecordOf).
+// Its arrays: a (an Array of F32/I32/I64/BF16/I8, or a Record of its parts a_exponents: read_smiles' outputs, RecordOf); b (an Array of F32/I32/I64/BF16/I8, or a Record of its parts b_exponents: read_smiles' outputs, RecordOf).
 // Its options: LinalgMatmulInt8Out, LinalgMatmulInt8Device.
 // It returns the function's outputs by name: product (array).
 func LinalgMatmulInt8(a any, b any, opts ...Option) (Outputs, error) {
@@ -4386,7 +4386,7 @@ func LinalgMatmulInt8DeviceNone() Option { return With("device", None()) }
 var fnLinalgQuantizeInt15 = &function{path: "linalg.quantize_int15"}
 
 // LinalgQuantizeInt15 is linalg.quantize_int15: A 2-D float32 matrix to fifteen-bit codes stored as two int8 planes (hi, lo) and one exponent per row (profile mojolearn.identical.gemm.int15i64.v1).
-// Its arrays: x (F32/F64/I32/I64/BF16/I8).
+// Its arrays: x (F32/I32/I64/BF16/I8).
 // Its options: LinalgQuantizeInt15Device.
 // It returns the function's outputs by name: hi (array), lo (array), exponents (array).
 func LinalgQuantizeInt15(x Array, opts ...Option) (Outputs, error) {
@@ -4418,7 +4418,7 @@ func LinalgDequantizeInt15DeviceNone() Option { return With("device", None()) }
 var fnLinalgMatmulInt15 = &function{path: "linalg.matmul_int15"}
 
 // LinalgMatmulInt15 is linalg.matmul_int15: Matrix product a @ b.T with fifteen-bit operands (a float32 matrix quantized by the profile, or hi / lo planes with exponents), float32 output; k at most 65536.
-// Its arrays: a (an Array of F32/F64/I32/I64/BF16/I8, or a Record of its parts a_lo, a_exponents: read_smiles' outputs, RecordOf); b (an Array of F32/F64/I32/I64/BF16/I8, or a Record of its parts b_lo, b_exponents: read_smiles' outputs, RecordOf).
+// Its arrays: a (an Array of F32/I32/I64/BF16/I8, or a Record of its parts a_lo, a_exponents: read_smiles' outputs, RecordOf); b (an Array of F32/I32/I64/BF16/I8, or a Record of its parts b_lo, b_exponents: read_smiles' outputs, RecordOf).
 // Its options: LinalgMatmulInt15Out, LinalgMatmulInt15Device.
 // It returns the function's outputs by name: product (array).
 func LinalgMatmulInt15(a any, b any, opts ...Option) (Outputs, error) {
@@ -4452,7 +4452,7 @@ func LinalgMatmulInt15DeviceNone() Option { return With("device", None()) }
 var fnLinalgQr = &function{path: "linalg.qr"}
 
 // LinalgQr is linalg.qr: QR decomposition as numpy.linalg.qr; the default mode 'r' returns R only ('reduced' and 'complete' give Q and R, 'raw' h and tau).
-// Its arrays: a (F32/F64/I32/I64/BF16/I8).
+// Its arrays: a (F32/I32/I64/BF16/I8).
 // Its options: LinalgQrMode, LinalgQrDevice.
 // It returns the function's outputs by name: Q (data), R (data), h (data), tau (data).
 func LinalgQr(a Array, opts ...Option) (Outputs, error) {
@@ -4471,7 +4471,7 @@ func LinalgQrDeviceNone() Option { return With("device", None()) }
 var fnLinalgEigh = &function{path: "linalg.eigh"}
 
 // LinalgEigh is linalg.eigh: Eigenvalues (ascending) and unit eigenvectors of a symmetric matrix read from one triangle, as numpy.linalg.eigh (round-robin Jacobi; each vector's sign fixed by a deterministic rule).
-// Its arrays: a (F32/F64/I32/I64/BF16/I8).
+// Its arrays: a (F32/I32/I64/BF16/I8).
 // Its options: LinalgEighUPLO, LinalgEighDevice.
 // It returns the function's outputs by name: w (array), v (array).
 func LinalgEigh(a Array, opts ...Option) (Outputs, error) {
@@ -4490,7 +4490,7 @@ func LinalgEighDeviceNone() Option { return With("device", None()) }
 var fnLinalgSvdvals = &function{path: "linalg.svdvals"}
 
 // LinalgSvdvals is linalg.svdvals: Singular values in descending order, as numpy.linalg.svdvals (a wide matrix through its transpose).
-// Its arrays: a (F32/F64/I32/I64/BF16/I8).
+// Its arrays: a (F32/I32/I64/BF16/I8).
 // Its options: LinalgSvdvalsDevice.
 // It returns the function's outputs by name: values (data).
 func LinalgSvdvals(a Array, opts ...Option) (Outputs, error) {
@@ -4506,7 +4506,7 @@ func LinalgSvdvalsDeviceNone() Option { return With("device", None()) }
 var fnLinalgSvd = &function{path: "linalg.svd"}
 
 // LinalgSvd is linalg.svd: Singular value decomposition as numpy.linalg.svd: U, S (descending), Vh with deterministic signs; compute_uv=False gives S only; hermitian=True goes through eigh.
-// Its arrays: a (F32/F64/I32/I64/BF16/I8).
+// Its arrays: a (F32/I32/I64/BF16/I8).
 // Its options: LinalgSvdFullMatrices, LinalgSvdComputeUv, LinalgSvdHermitian, LinalgSvdDevice.
 // It returns the function's outputs by name: U (data), S (data), Vh (data).
 func LinalgSvd(a Array, opts ...Option) (Outputs, error) {
@@ -4608,7 +4608,7 @@ func LinalgExpmMultiplyDeviceNone() Option { return With("device", None()) }
 var fnLinalgFastMatmulFused = &function{path: "linalg_fast.matmul_fused"}
 
 // LinalgFastMatmulFused is linalg_fast.matmul_fused: C = epi(op(a) @ op(b)) on the Apple fast simdgroup kernel: bias, bias + residual, bias + SiLU or bias + GELU (refused on a build without the fused-epilogue arm).
-// Its arrays: a (F32/F64/I32/I64/BF16/I8); b (F32/F64/I32/I64/BF16/I8); bias (F32/F64/I32/I64/BF16/I8, nil: not given); residual (F32/F64/I32/I64/BF16/I8, nil: not given).
+// Its arrays: a (F32/I32/I64/BF16/I8); b (F32/I32/I64/BF16/I8); bias (F32/I32/I64/BF16/I8, nil: not given); residual (F32/I32/I64/BF16/I8, nil: not given).
 // Its options: LinalgFastMatmulFusedActivation, LinalgFastMatmulFusedTransposeA, LinalgFastMatmulFusedTransposeB, LinalgFastMatmulFusedOut, LinalgFastMatmulFusedDevice.
 // It returns the function's outputs by name: product (array).
 func LinalgFastMatmulFused(a Array, b Array, bias Array, residual Array, opts ...Option) (Outputs, error) {
@@ -9814,7 +9814,7 @@ func TrainingAccumulationIsAlignedNumericModeNone() Option { return With("numeri
 var fnTrainingAccumulateGrads = &function{path: "training.accumulate_grads", forms: []outputForm{{name: "combined", nested: true}}}
 
 // TrainingAccumulateGrads is training.accumulate_grads: Combine microbatch gradients into one by a balanced tree in ascending microbatch order.
-// Its arrays: microbatchGrads (a named list: each item {Name, Array}, Name "" an unnamed item, F32/F64/I32/I64).
+// Its arrays: microbatchGrads (a named list: each item {Name, Array}, Name "" an unnamed item, F32/I32/I64).
 // Its options: TrainingAccumulateGradsTokens, TrainingAccumulateGradsNumericMode, TrainingAccumulateGradsDevice.
 // It returns the function's outputs by name: combined (data). A list output's items are Items(name).
 func TrainingAccumulateGrads(microbatchGrads []NamedArray, opts ...Option) (Outputs, error) {
@@ -9869,7 +9869,7 @@ func TrainingChunkedLmHeadLossDeviceNone() Option { return With("device", None()
 var fnTrainingMlpInferenceSessions = &function{path: "training.mlp_inference_sessions"}
 
 // TrainingMlpInferenceSessions is training.mlp_inference_sessions: Run several independent batches of rows through one Linear-ReLU-Linear model; the logits of all sessions concatenated in order.
-// Its arrays: inputs (a list of arrays, F32/F64/I32/I64); weight1 (F32); bias1 (F32); weight2 (F32); bias2 (F32).
+// Its arrays: inputs (a list of arrays, F32/I32/I64); weight1 (F32); bias1 (F32); weight2 (F32); bias2 (F32).
 // Its options: TrainingMlpInferenceSessionsNumericMode, TrainingMlpInferenceSessionsDevice.
 // It returns the function's outputs by name: logits (data).
 func TrainingMlpInferenceSessions(inputs []Array, weight1 Array, bias1 Array, weight2 Array, bias2 Array, opts ...Option) (Outputs, error) {
@@ -9985,7 +9985,7 @@ func TrainingVendorUsedNumericModeNone() Option { return With("numeric_mode", No
 var fnClipGradNorm = &function{path: "clip_grad_norm_"}
 
 // ClipGradNorm is clip_grad_norm_: Clip gradients by their global L2 norm, as torch.nn.utils.clip_grad_norm_: the gradients are scaled in place; the pre-clip total norm is returned.
-// Its arrays: grads (a list of arrays, F32/F64/I32/I64).
+// Its arrays: grads (a list of arrays, F32/I32/I64).
 // Its options: ClipGradNormMaxNorm, ClipGradNormNormType, ClipGradNormErrorIfNonfinite, ClipGradNormNumericMode, ClipGradNormDevice, ClipGradNormForeach.
 // It returns the function's outputs by name: total_norm (data).
 func ClipGradNorm(grads []Array, opts ...Option) (Outputs, error) {

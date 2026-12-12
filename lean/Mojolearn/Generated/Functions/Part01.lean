@@ -334,7 +334,7 @@ def toBf16 (x : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO 
 def fromBf16 (bits : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 151 "linalg.from_bf16" (#[("bits", (Option.some bits))]) (Runtime.given #[("device", device)] kwargs)
 
-/-- A 2-D float32 matrix to int8 codes with one power-of-two exponent per row (profile mojolearn.identical.gemm.int8i32.v1). Arrays: `x` (F32/F64/I32/I64/BF16/I8). Python's `linalg.quantize_int8`; returns its output (several: `Value.fields` by name: codes, exponents). -/
+/-- A 2-D float32 matrix to int8 codes with one power-of-two exponent per row (profile mojolearn.identical.gemm.int8i32.v1). Arrays: `x` (F32/I32/I64/BF16/I8). Python's `linalg.quantize_int8`; returns its output (several: `Value.fields` by name: codes, exponents). -/
 def quantizeInt8 (x : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 152 "linalg.quantize_int8" (#[("x", (Option.some x))]) (Runtime.given #[("device", device)] kwargs)
 
@@ -342,15 +342,15 @@ def quantizeInt8 (x : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[])
 def dequantizeInt8 (codes : NDArray) (exponents : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 153 "linalg.dequantize_int8" (#[("codes", (Option.some codes)), ("exponents", (Option.some exponents))]) (Runtime.given #[("device", device)] kwargs)
 
-/-- Matrix product with bfloat16 operands (b bf16 bits; a float32 or bf16 bits), float32 output, profile mojolearn.identical.gemm.bf16f32.v1. Arrays: `a` (F32/F64/I32/I64/BF16/I8), `b` (F32/F64/I32/I64/BF16/I8). Python's `linalg.matmul_bf16`; returns its output. -/
+/-- Matrix product with bfloat16 operands (b bf16 bits; a float32 or bf16 bits), float32 output, profile mojolearn.identical.gemm.bf16f32.v1. Arrays: `a` (F32/I32/I64/BF16/I8), `b` (F32/F64/I32/I64/BF16/I8). Python's `linalg.matmul_bf16`; returns its output. -/
 def matmulBf16 (a : NDArray) (b : NDArray) (transposeA : Arg := .unset) (transposeB : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 154 "linalg.matmul_bf16" (#[("a", (Option.some a)), ("b", (Option.some b))]) (Runtime.given #[("transpose_a", transposeA), ("transpose_b", transposeB), ("device", device)] kwargs)
 
-/-- Matrix product a @ b.T with int8 operands (a float32 matrix quantized by the profile, or codes with exponents), float32 output, profile mojolearn.identical.gemm.int8i32.v1. Arrays: `a` (F32/F64/I32/I64/BF16/I8), `b` (F32/F64/I32/I64/BF16/I8), `aParts` (the record of a's parts by name: a_exponents), `bParts` (the record of b's parts by name: b_exponents). Python's `linalg.matmul_int8`; returns its output. -/
+/-- Matrix product a @ b.T with int8 operands (a float32 matrix quantized by the profile, or codes with exponents), float32 output, profile mojolearn.identical.gemm.int8i32.v1. Arrays: `a` (F32/I32/I64/BF16/I8), `b` (F32/I32/I64/BF16/I8), `aParts` (the record of a's parts by name: a_exponents), `bParts` (the record of b's parts by name: b_exponents). Python's `linalg.matmul_int8`; returns its output. -/
 def matmulInt8 (a : NDArray) (b : NDArray) (device : Arg := .unset) (aParts : Array (String × NDArray) := #[]) (bParts : Array (String × NDArray) := #[]) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 155 "linalg.matmul_int8" (#[("a", (Option.some a)), ("b", (Option.some b))] ++ Runtime.parts aParts ++ Runtime.parts bParts) (Runtime.given #[("device", device)] kwargs)
 
-/-- A 2-D float32 matrix to fifteen-bit codes stored as two int8 planes (hi, lo) and one exponent per row (profile mojolearn.identical.gemm.int15i64.v1). Arrays: `x` (F32/F64/I32/I64/BF16/I8). Python's `linalg.quantize_int15`; returns its output (several: `Value.fields` by name: hi, lo, exponents). -/
+/-- A 2-D float32 matrix to fifteen-bit codes stored as two int8 planes (hi, lo) and one exponent per row (profile mojolearn.identical.gemm.int15i64.v1). Arrays: `x` (F32/I32/I64/BF16/I8). Python's `linalg.quantize_int15`; returns its output (several: `Value.fields` by name: hi, lo, exponents). -/
 def quantizeInt15 (x : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 156 "linalg.quantize_int15" (#[("x", (Option.some x))]) (Runtime.given #[("device", device)] kwargs)
 
@@ -358,11 +358,11 @@ def quantizeInt15 (x : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]
 def dequantizeInt15 (hi : NDArray) (lo : NDArray) (exponents : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 157 "linalg.dequantize_int15" (#[("hi", (Option.some hi)), ("lo", (Option.some lo)), ("exponents", (Option.some exponents))]) (Runtime.given #[("device", device)] kwargs)
 
-/-- Matrix product a @ b.T with fifteen-bit operands (a float32 matrix quantized by the profile, or hi / lo planes with exponents), float32 output; k at most 65536. Arrays: `a` (F32/F64/I32/I64/BF16/I8), `b` (F32/F64/I32/I64/BF16/I8), `aParts` (the record of a's parts by name: a_lo, a_exponents), `bParts` (the record of b's parts by name: b_lo, b_exponents). Python's `linalg.matmul_int15`; returns its output. -/
+/-- Matrix product a @ b.T with fifteen-bit operands (a float32 matrix quantized by the profile, or hi / lo planes with exponents), float32 output; k at most 65536. Arrays: `a` (F32/I32/I64/BF16/I8), `b` (F32/I32/I64/BF16/I8), `aParts` (the record of a's parts by name: a_lo, a_exponents), `bParts` (the record of b's parts by name: b_lo, b_exponents). Python's `linalg.matmul_int15`; returns its output. -/
 def matmulInt15 (a : NDArray) (b : NDArray) (device : Arg := .unset) (aParts : Array (String × NDArray) := #[]) (bParts : Array (String × NDArray) := #[]) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 158 "linalg.matmul_int15" (#[("a", (Option.some a)), ("b", (Option.some b))] ++ Runtime.parts aParts ++ Runtime.parts bParts) (Runtime.given #[("device", device)] kwargs)
 
-/-- QR decomposition as numpy.linalg.qr; the default mode 'r' returns R only ('reduced' and 'complete' give Q and R, 'raw' h and tau). Arrays: `a` (F32/F64/I32/I64/BF16/I8). Python's `linalg.qr`; returns its output (several: `Value.fields` by name: Q, R, h, tau). -/
+/-- QR decomposition as numpy.linalg.qr; the default mode 'r' returns R only ('reduced' and 'complete' give Q and R, 'raw' h and tau). Arrays: `a` (F32/I32/I64/BF16/I8). Python's `linalg.qr`; returns its output (several: `Value.fields` by name: Q, R, h, tau). -/
 def qr (a : NDArray) (mode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 159 "linalg.qr" (#[("a", (Option.some a))]) (Runtime.given #[("mode", mode), ("device", device)] kwargs)
 

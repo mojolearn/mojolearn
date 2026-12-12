@@ -10856,7 +10856,8 @@ class MCMC(_Estimator):
         self._construct((sampler, num_warmup, num_samples, num_chains, thinning, postprocess_fn, chain_method, progress_bar, jit_model_args, device), None, arrays=None, x=None, trees=None)
 
     def run(self, rng_key=_D_M_MCMC_fit[0], *, extra_fields=_D_M_MCMC_fit[1], init_params=_D_M_MCMC_fit[2]):
-        return self._fit(_M_MCMC_fit, None, None, None, _given(_D_M_MCMC_fit, (rng_key, extra_fields, init_params), _K_M_MCMC_fit))
+        self._fit(_M_MCMC_fit, None, None, None, _given(_D_M_MCMC_fit, (rng_key, extra_fields, init_params), _K_M_MCMC_fit))
+        return None
 
     def get_samples(self, group_by_chain=_D_M_MCMC_get_samples[0]):
         return self._named(_M_MCMC_get_samples, None, None, None, _given(_D_M_MCMC_get_samples, (group_by_chain,), _K_M_MCMC_get_samples))

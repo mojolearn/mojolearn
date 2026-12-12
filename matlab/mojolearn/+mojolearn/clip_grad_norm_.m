@@ -2,7 +2,7 @@ function varargout = clip_grad_norm_(varargin)
 %CLIP_GRAD_NORM_  Clip gradients by their global L2 norm, as torch.nn.utils.clip_grad_norm_: the gradients are scaled in place; the pre-clip total norm is returned.
 %   [total_norm] = mojolearn.clip_grad_norm_(grads, max_norm, norm_type, error_if_nonfinite, numeric_mode, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     grads: an array (F32/F64/I32/I64), or a cell of them.
+%     grads: an array (F32/I32/I64), or a cell of them.
 %     max_norm: Maximum total norm; must be > 0 (float, required).
 %     norm_type: Only 2.0 is supported; any other value is refused by name (float, default 2.0).
 %     error_if_nonfinite: Only True is supported: a non-finite total norm always raises (bool, default true).

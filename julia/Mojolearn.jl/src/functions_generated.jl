@@ -1457,7 +1457,7 @@ export import_model
 
 Clip gradients by their global L2 norm, as torch.nn.utils.clip_grad_norm_: the gradients are scaled in place; the pre-clip total norm is returned.
 
-- `grads`: a list of arrays (F32/F64/I32/I64).
+- `grads`: a list of arrays (F32/I32/I64).
 - `max_norm` (required): Maximum total norm; must be > 0.
 - `norm_type` (default `2.0`): Only 2.0 is supported; any other value is refused by name.
 - `error_if_nonfinite` (default `true`): Only True is supported: a non-finite total norm always raises.
@@ -4740,7 +4740,7 @@ from_bf16(bits; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call
 
 A 2-D float32 matrix to int8 codes with one power-of-two exponent per row (profile mojolearn.identical.gemm.int8i32.v1).
 
-- `x`: an array (F32/F64/I32/I64/BF16/I8).
+- `x`: an array (F32/I32/I64/BF16/I8).
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
 Returns its output, or a NamedTuple of its outputs by name (codes, exponents).
@@ -4765,7 +4765,7 @@ dequantize_int8(codes, exponents; device = Mojolearn._UNSET, kwargs...) = Mojole
 
 Matrix product with bfloat16 operands (b bf16 bits; a float32 or bf16 bits), float32 output, profile mojolearn.identical.gemm.bf16f32.v1.
 
-- `a`: an array (F32/F64/I32/I64/BF16/I8).
+- `a`: an array (F32/I32/I64/BF16/I8).
 - `b`: an array (F32/F64/I32/I64/BF16/I8).
 - `transpose_a` (default `false`): The stored a is the transpose of the left operand.
 - `transpose_b` (default `false`): The stored b is the transpose of the right operand; both flags together are refused.
@@ -4781,8 +4781,8 @@ matmul_bf16(a, b; transpose_a = Mojolearn._UNSET, transpose_b = Mojolearn._UNSET
 
 Matrix product a @ b.T with int8 operands (a float32 matrix quantized by the profile, or codes with exponents), float32 output, profile mojolearn.identical.gemm.int8i32.v1.
 
-- `a`: an array (F32/F64/I32/I64/BF16/I8).
-- `b`: an array (F32/F64/I32/I64/BF16/I8).
+- `a`: an array (F32/I32/I64/BF16/I8).
+- `b`: an array (F32/I32/I64/BF16/I8).
 - `out` (default `nothing`): The destination buffer the product is written into.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
@@ -4795,7 +4795,7 @@ matmul_int8(a, b; out = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolea
 
 A 2-D float32 matrix to fifteen-bit codes stored as two int8 planes (hi, lo) and one exponent per row (profile mojolearn.identical.gemm.int15i64.v1).
 
-- `x`: an array (F32/F64/I32/I64/BF16/I8).
+- `x`: an array (F32/I32/I64/BF16/I8).
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
 Returns its output, or a NamedTuple of its outputs by name (hi, lo, exponents).
@@ -4821,8 +4821,8 @@ dequantize_int15(hi, lo, exponents; device = Mojolearn._UNSET, kwargs...) = Mojo
 
 Matrix product a @ b.T with fifteen-bit operands (a float32 matrix quantized by the profile, or hi / lo planes with exponents), float32 output; k at most 65536.
 
-- `a`: an array (F32/F64/I32/I64/BF16/I8).
-- `b`: an array (F32/F64/I32/I64/BF16/I8).
+- `a`: an array (F32/I32/I64/BF16/I8).
+- `b`: an array (F32/I32/I64/BF16/I8).
 - `out` (default `nothing`): The destination buffer the product is written into.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
@@ -4835,7 +4835,7 @@ matmul_int15(a, b; out = nothing, device = Mojolearn._UNSET, kwargs...) = Mojole
 
 QR decomposition as numpy.linalg.qr; the default mode 'r' returns R only ('reduced' and 'complete' give Q and R, 'raw' h and tau).
 
-- `a`: an array (F32/F64/I32/I64/BF16/I8).
+- `a`: an array (F32/I32/I64/BF16/I8).
 - `mode` (default `"r"`): 'r' (R only), 'reduced' (Q, R), 'complete' (Q, R) or 'raw' (h, tau).
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
@@ -4848,7 +4848,7 @@ qr(a; mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn
 
 Eigenvalues (ascending) and unit eigenvectors of a symmetric matrix read from one triangle, as numpy.linalg.eigh (round-robin Jacobi; each vector's sign fixed by a deterministic rule).
 
-- `a`: an array (F32/F64/I32/I64/BF16/I8).
+- `a`: an array (F32/I32/I64/BF16/I8).
 - `UPLO` (default `"L"`): Which triangle to read: 'L' or 'U'.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
@@ -4861,7 +4861,7 @@ eigh(a; UPLO = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolea
 
 Singular values in descending order, as numpy.linalg.svdvals (a wide matrix through its transpose).
 
-- `a`: an array (F32/F64/I32/I64/BF16/I8).
+- `a`: an array (F32/I32/I64/BF16/I8).
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
 Returns its output, or a NamedTuple of its outputs by name (values).
@@ -4873,7 +4873,7 @@ svdvals(a; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojo
 
 Singular value decomposition as numpy.linalg.svd: U, S (descending), Vh with deterministic signs; compute_uv=False gives S only; hermitian=True goes through eigh.
 
-- `a`: an array (F32/F64/I32/I64/BF16/I8).
+- `a`: an array (F32/I32/I64/BF16/I8).
 - `full_matrices` (default `true`): U (M, M) and Vh (N, N) instead of the reduced shapes.
 - `compute_uv` (default `true`): Return U and Vh as well as S.
 - `hermitian` (default `false`): Treat a as symmetric (square only).
@@ -4926,10 +4926,10 @@ end # @eval Linalg
 
 C = epi(op(a) @ op(b)) on the Apple fast simdgroup kernel: bias, bias + residual, bias + SiLU or bias + GELU (refused on a build without the fused-epilogue arm).
 
-- `a`: an array (F32/F64/I32/I64/BF16/I8).
-- `b`: an array (F32/F64/I32/I64/BF16/I8).
-- `bias`: an array (F32/F64/I32/I64/BF16/I8), optional.
-- `residual`: an array (F32/F64/I32/I64/BF16/I8), optional.
+- `a`: an array (F32/I32/I64/BF16/I8).
+- `b`: an array (F32/I32/I64/BF16/I8).
+- `bias`: an array (F32/I32/I64/BF16/I8), optional.
+- `residual`: an array (F32/I32/I64/BF16/I8), optional.
 - `activation` (default `nothing`): None, 'silu' or 'gelu' (the exact erf GELU), applied after the bias.
 - `transpose_a` (default `false`): The stored a is the transpose of the left operand.
 - `transpose_b` (default `false`): The stored b is the transpose of the right operand; both flags together are refused.
@@ -7971,7 +7971,7 @@ accumulation_is_aligned(; tokens, accumulation_steps, numeric_mode = Mojolearn._
 
 Combine microbatch gradients into one by a balanced tree in ascending microbatch order.
 
-- `microbatch_grads`: a list of arrays (F32/F64/I32/I64).
+- `microbatch_grads`: a list of arrays (F32/I32/I64).
 - `tokens` (required): Token count of the whole step, or None (no alignment check).
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
@@ -8001,7 +8001,7 @@ chunked_lm_head_loss(hidden, weight, targets; return_grad = Mojolearn._UNSET, nu
 
 Run several independent batches of rows through one Linear-ReLU-Linear model; the logits of all sessions concatenated in order.
 
-- `inputs`: a list of arrays (F32/F64/I32/I64).
+- `inputs`: a list of arrays (F32/I32/I64).
 - `weight1`: an array (F32).
 - `bias1`: an array (F32).
 - `weight2`: an array (F32).

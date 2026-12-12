@@ -2,8 +2,8 @@ function varargout = matmul_int15(varargin)
 %MATMUL_INT15  Matrix product a @ b.T with fifteen-bit operands (a float32 matrix quantized by the profile, or hi / lo planes with exponents), float32 output; k at most 65536.
 %   [product] = mojolearn.linalg.matmul_int15(a, b, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     a: an array (F32/F64/I32/I64/BF16/I8), or a struct of its parts (a_lo, a_exponents).
-%     b: an array (F32/F64/I32/I64/BF16/I8), or a struct of its parts (b_lo, b_exponents).
+%     a: an array (F32/I32/I64/BF16/I8), or a struct of its parts (a_lo, a_exponents).
+%     b: an array (F32/I32/I64/BF16/I8), or a struct of its parts (b_lo, b_exponents).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: product
 %

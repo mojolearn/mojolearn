@@ -6,15 +6,15 @@ import Mojolearn.Runtime
 
 namespace Mojolearn.Linalg
 
-/-- Eigenvalues (ascending) and unit eigenvectors of a symmetric matrix read from one triangle, as numpy.linalg.eigh (round-robin Jacobi; each vector's sign fixed by a deterministic rule). Arrays: `a` (F32/F64/I32/I64/BF16/I8). Python's `linalg.eigh`; returns its output (several: `Value.fields` by name: w, v). -/
+/-- Eigenvalues (ascending) and unit eigenvectors of a symmetric matrix read from one triangle, as numpy.linalg.eigh (round-robin Jacobi; each vector's sign fixed by a deterministic rule). Arrays: `a` (F32/I32/I64/BF16/I8). Python's `linalg.eigh`; returns its output (several: `Value.fields` by name: w, v). -/
 def eigh (a : NDArray) (UPLO : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 160 "linalg.eigh" (#[("a", (Option.some a))]) (Runtime.given #[("UPLO", UPLO), ("device", device)] kwargs)
 
-/-- Singular values in descending order, as numpy.linalg.svdvals (a wide matrix through its transpose). Arrays: `a` (F32/F64/I32/I64/BF16/I8). Python's `linalg.svdvals`; returns its output. -/
+/-- Singular values in descending order, as numpy.linalg.svdvals (a wide matrix through its transpose). Arrays: `a` (F32/I32/I64/BF16/I8). Python's `linalg.svdvals`; returns its output. -/
 def svdvals (a : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 161 "linalg.svdvals" (#[("a", (Option.some a))]) (Runtime.given #[("device", device)] kwargs)
 
-/-- Singular value decomposition as numpy.linalg.svd: U, S (descending), Vh with deterministic signs; compute_uv=False gives S only; hermitian=True goes through eigh. Arrays: `a` (F32/F64/I32/I64/BF16/I8). Python's `linalg.svd`; returns its output (several: `Value.fields` by name: U, S, Vh). -/
+/-- Singular value decomposition as numpy.linalg.svd: U, S (descending), Vh with deterministic signs; compute_uv=False gives S only; hermitian=True goes through eigh. Arrays: `a` (F32/I32/I64/BF16/I8). Python's `linalg.svd`; returns its output (several: `Value.fields` by name: U, S, Vh). -/
 def svd (a : NDArray) (fullMatrices : Arg := .unset) (computeUv : Arg := .unset) (hermitian : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 162 "linalg.svd" (#[("a", (Option.some a))]) (Runtime.given #[("full_matrices", fullMatrices), ("compute_uv", computeUv), ("hermitian", hermitian), ("device", device)] kwargs)
 
@@ -30,7 +30,7 @@ end Mojolearn.Linalg
 
 namespace Mojolearn.LinalgFast
 
-/-- C = epi(op(a) @ op(b)) on the Apple fast simdgroup kernel: bias, bias + residual, bias + SiLU or bias + GELU (refused on a build without the fused-epilogue arm). Arrays: `a` (F32/F64/I32/I64/BF16/I8), `b` (F32/F64/I32/I64/BF16/I8), `bias` (F32/F64/I32/I64/BF16/I8, optional), `residual` (F32/F64/I32/I64/BF16/I8, optional). Python's `linalg_fast.matmul_fused`; returns its output. -/
+/-- C = epi(op(a) @ op(b)) on the Apple fast simdgroup kernel: bias, bias + residual, bias + SiLU or bias + GELU (refused on a build without the fused-epilogue arm). Arrays: `a` (F32/I32/I64/BF16/I8), `b` (F32/I32/I64/BF16/I8), `bias` (F32/I32/I64/BF16/I8, optional), `residual` (F32/I32/I64/BF16/I8, optional). Python's `linalg_fast.matmul_fused`; returns its output. -/
 def matmulFused (a : NDArray) (b : NDArray) (bias : Option NDArray := Option.none) (residual : Option NDArray := Option.none) (activation : Arg := .unset) (transposeA : Arg := .unset) (transposeB : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 165 "linalg_fast.matmul_fused" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("a", (Option.some a)), ("b", (Option.some b))]) "bias" bias) "residual" residual) (Runtime.given #[("activation", activation), ("transpose_a", transposeA), ("transpose_b", transposeB), ("device", device)] kwargs)
 

@@ -2,10 +2,10 @@ function varargout = matmul_fused(varargin)
 %MATMUL_FUSED  C = epi(op(a) @ op(b)) on the Apple fast simdgroup kernel: bias, bias + residual, bias + SiLU or bias + GELU (refused on a build without the fused-epilogue arm).
 %   [product] = mojolearn.linalg_fast.matmul_fused(a, b, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     a: an array (F32/F64/I32/I64/BF16/I8).
-%     b: an array (F32/F64/I32/I64/BF16/I8).
-%     bias: an array (F32/F64/I32/I64/BF16/I8), optional.
-%     residual: an array (F32/F64/I32/I64/BF16/I8), optional.
+%     a: an array (F32/I32/I64/BF16/I8).
+%     b: an array (F32/I32/I64/BF16/I8).
+%     bias: an array (F32/I32/I64/BF16/I8), optional.
+%     residual: an array (F32/I32/I64/BF16/I8), optional.
 %     activation: None, 'silu' or 'gelu' (the exact erf GELU), applied after the bias (str|None, default null).
 %     transpose_a: The stored a is the transpose of the left operand (bool, default false).
 %     transpose_b: The stored b is the transpose of the right operand; both flags together are refused (bool, default false).

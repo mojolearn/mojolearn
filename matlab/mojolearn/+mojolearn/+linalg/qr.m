@@ -2,7 +2,7 @@ function varargout = qr(varargin)
 %QR  QR decomposition as numpy.linalg.qr; the default mode 'r' returns R only ('reduced' and 'complete' give Q and R, 'raw' h and tau).
 %   [Q, R, h, tau] = mojolearn.linalg.qr(a, mode, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     a: an array (F32/F64/I32/I64/BF16/I8).
+%     a: an array (F32/I32/I64/BF16/I8).
 %     mode: 'r' (R only), 'reduced' (Q, R), 'complete' (Q, R) or 'raw' (h, tau) (str, default "r").
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: Q, R, h, tau

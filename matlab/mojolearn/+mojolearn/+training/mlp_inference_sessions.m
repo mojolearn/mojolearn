@@ -2,7 +2,7 @@ function varargout = mlp_inference_sessions(varargin)
 %MLP_INFERENCE_SESSIONS  Run several independent batches of rows through one Linear-ReLU-Linear model; the logits of all sessions concatenated in order.
 %   [logits] = mojolearn.training.mlp_inference_sessions(inputs, weight1, bias1, weight2, bias2, numeric_mode, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     inputs: an array (F32/F64/I32/I64), or a cell of them.
+%     inputs: an array (F32/I32/I64), or a cell of them.
 %     weight1: an array (F32).
 %     bias1: an array (F32).
 %     weight2: an array (F32).

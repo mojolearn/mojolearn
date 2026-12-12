@@ -182,7 +182,7 @@ def embeddingBackward (dy : NDArray) (ids : NDArray) (vocab : Arg) (numericMode 
 def accumulationIsAligned (tokens : Arg) (accumulationSteps : Arg) (numericMode : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 355 "training.accumulation_is_aligned" (#[]) (Runtime.given #[("tokens", tokens), ("accumulation_steps", accumulationSteps), ("numeric_mode", numericMode)] kwargs)
 
-/-- Combine microbatch gradients into one by a balanced tree in ascending microbatch order. Arrays: `microbatchGrads` (named arrays, F32/F64/I32/I64). Python's `training.accumulate_grads`; returns its output. -/
+/-- Combine microbatch gradients into one by a balanced tree in ascending microbatch order. Arrays: `microbatchGrads` (named arrays, F32/I32/I64). Python's `training.accumulate_grads`; returns its output. -/
 def accumulateGrads (microbatchGrads : Array (String × NDArray)) (tokens : Arg) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 356 "training.accumulate_grads" (#[] ++ Runtime.listNamed "microbatch_grads" microbatchGrads) (Runtime.given #[("tokens", tokens), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
@@ -190,7 +190,7 @@ def accumulateGrads (microbatchGrads : Array (String × NDArray)) (tokens : Arg)
 def chunkedLmHeadLoss (hidden : NDArray) (weight : NDArray) (targets : NDArray) (returnGrad : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 357 "training.chunked_lm_head_loss" (#[("hidden", (Option.some hidden)), ("weight", (Option.some weight)), ("targets", (Option.some targets))]) (Runtime.given #[("return_grad", returnGrad), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
-/-- Run several independent batches of rows through one Linear-ReLU-Linear model; the logits of all sessions concatenated in order. Arrays: `inputs` (a list of arrays, F32/F64/I32/I64), `weight1` (F32), `bias1` (F32), `weight2` (F32), `bias2` (F32). Python's `training.mlp_inference_sessions`; returns its output. -/
+/-- Run several independent batches of rows through one Linear-ReLU-Linear model; the logits of all sessions concatenated in order. Arrays: `inputs` (a list of arrays, F32/I32/I64), `weight1` (F32), `bias1` (F32), `weight2` (F32), `bias2` (F32). Python's `training.mlp_inference_sessions`; returns its output. -/
 def mlpInferenceSessions (inputs : Array NDArray) (weight1 : NDArray) (bias1 : NDArray) (weight2 : NDArray) (bias2 : NDArray) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 358 "training.mlp_inference_sessions" (#[("weight1", (Option.some weight1)), ("bias1", (Option.some bias1)), ("weight2", (Option.some weight2)), ("bias2", (Option.some bias2))] ++ inputs.map (fun a => ("inputs", Option.some a))) (Runtime.given #[("numeric_mode", numericMode), ("device", device)] kwargs)
 
@@ -214,7 +214,7 @@ end Mojolearn.Training
 
 namespace Mojolearn
 
-/-- Clip gradients by their global L2 norm, as torch.nn.utils.clip_grad_norm_: the gradients are scaled in place; the pre-clip total norm is returned. Arrays: `grads` (a list of arrays, F32/F64/I32/I64). Python's `clip_grad_norm_`; returns its output. -/
+/-- Clip gradients by their global L2 norm, as torch.nn.utils.clip_grad_norm_: the gradients are scaled in place; the pre-clip total norm is returned. Arrays: `grads` (a list of arrays, F32/I32/I64). Python's `clip_grad_norm_`; returns its output. -/
 def clipGradNorm_ (grads : Array NDArray) (maxNorm : Arg) (normType : Arg := .unset) (errorIfNonfinite : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (foreach : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 363 "clip_grad_norm_" (#[] ++ grads.map (fun a => ("grads", Option.some a))) (Runtime.given #[("max_norm", maxNorm), ("norm_type", normType), ("error_if_nonfinite", errorIfNonfinite), ("numeric_mode", numericMode), ("device", device), ("foreach", foreach)] kwargs)
 

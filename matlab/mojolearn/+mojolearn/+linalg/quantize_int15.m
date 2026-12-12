@@ -2,7 +2,7 @@ function varargout = quantize_int15(varargin)
 %QUANTIZE_INT15  A 2-D float32 matrix to fifteen-bit codes stored as two int8 planes (hi, lo) and one exponent per row (profile mojolearn.identical.gemm.int15i64.v1).
 %   [hi, lo, exponents] = mojolearn.linalg.quantize_int15(x, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     x: an array (F32/F64/I32/I64/BF16/I8).
+%     x: an array (F32/I32/I64/BF16/I8).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: hi, lo, exponents
 %

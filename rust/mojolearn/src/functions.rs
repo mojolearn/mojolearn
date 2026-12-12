@@ -15366,14 +15366,14 @@ pub mod linalg_fast {
     }
 
     impl<'a> MatmulFused<'a> {
-        /// the array `bias` (F32/F64/I32/I64/BF16/I8).
+        /// the array `bias` (F32/I32/I64/BF16/I8).
         pub fn bias(mut self, bias: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
             call.array(c"bias", bias.into());
             self
         }
 
-        /// the array `residual` (F32/F64/I32/I64/BF16/I8).
+        /// the array `residual` (F32/I32/I64/BF16/I8).
         pub fn residual(mut self, residual: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
             call.array(c"residual", residual.into());

@@ -2,7 +2,7 @@ function varargout = svd(varargin)
 %SVD  Singular value decomposition as numpy.linalg.svd: U, S (descending), Vh with deterministic signs; compute_uv=False gives S only; hermitian=True goes through eigh.
 %   [U, S, Vh] = mojolearn.linalg.svd(a, full_matrices, compute_uv, hermitian, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     a: an array (F32/F64/I32/I64/BF16/I8).
+%     a: an array (F32/I32/I64/BF16/I8).
 %     full_matrices: U (M, M) and Vh (N, N) instead of the reduced shapes (bool, default true).
 %     compute_uv: Return U and Vh as well as S (bool, default true).
 %     hermitian: Treat a as symmetric (square only) (bool, default false).

@@ -2,7 +2,7 @@ function varargout = svdvals(varargin)
 %SVDVALS  Singular values in descending order, as numpy.linalg.svdvals (a wide matrix through its transpose).
 %   [values] = mojolearn.linalg.svdvals(a, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     a: an array (F32/F64/I32/I64/BF16/I8).
+%     a: an array (F32/I32/I64/BF16/I8).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: values
 %

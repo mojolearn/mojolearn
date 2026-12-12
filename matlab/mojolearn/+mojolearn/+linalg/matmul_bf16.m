@@ -2,7 +2,7 @@ function varargout = matmul_bf16(varargin)
 %MATMUL_BF16  Matrix product with bfloat16 operands (b bf16 bits; a float32 or bf16 bits), float32 output, profile mojolearn.identical.gemm.bf16f32.v1.
 %   [product] = mojolearn.linalg.matmul_bf16(a, b, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     a: an array (F32/F64/I32/I64/BF16/I8).
+%     a: an array (F32/I32/I64/BF16/I8).
 %     b: an array (F32/F64/I32/I64/BF16/I8).
 %     transpose_a: The stored a is the transpose of the left operand (bool, default false).
 %     transpose_b: The stored b is the transpose of the right operand; both flags together are refused (bool, default false).

@@ -2,8 +2,8 @@ function varargout = matmul_int8(varargin)
 %MATMUL_INT8  Matrix product a @ b.T with int8 operands (a float32 matrix quantized by the profile, or codes with exponents), float32 output, profile mojolearn.identical.gemm.int8i32.v1.
 %   [product] = mojolearn.linalg.matmul_int8(a, b, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     a: an array (F32/F64/I32/I64/BF16/I8), or a struct of its parts (a_exponents).
-%     b: an array (F32/F64/I32/I64/BF16/I8), or a struct of its parts (b_exponents).
+%     a: an array (F32/I32/I64/BF16/I8), or a struct of its parts (a_exponents).
+%     b: an array (F32/I32/I64/BF16/I8), or a struct of its parts (b_exponents).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: product
 %

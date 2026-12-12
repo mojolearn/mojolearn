@@ -7,7 +7,7 @@
 clip_grad_norm_(grads, max_norm, norm_type = 2.0, error_if_nonfinite = TRUE, numeric_mode = NULL, ..., device = NULL, foreach = NULL)
 }
 \arguments{
-\item{grads}{an array (F32/F64/I32/I64), or a list of them.}
+\item{grads}{an array (F32/I32/I64), or a list of them.}
 \item{max_norm}{Maximum total norm; must be > 0 (required).}
 \item{norm_type}{Only 2.0 is supported; any other value is refused by name (default 2.0).}
 \item{error_if_nonfinite}{Only True is supported: a non-finite total norm always raises (default TRUE).}

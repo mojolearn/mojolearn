@@ -4241,7 +4241,7 @@ def quantize_int8(x, *, device=_FD_F_linalg_quantize_int8[0]):
 
     Parameters
     ----------
-    x : array (F32/F64/I32/I64/BF16/I8)
+    x : array (F32/I32/I64/BF16/I8)
     device : str or None, default=None
         Where the computation runs: None uses this library's column.
 
@@ -4281,7 +4281,7 @@ def linalg__matmul_bf16(a, b, *, transpose_a=_FD_F_linalg_matmul_bf16[0], transp
 
     Parameters
     ----------
-    a : array (F32/F64/I32/I64/BF16/I8)
+    a : array (F32/I32/I64/BF16/I8)
     b : array (F32/F64/I32/I64/BF16/I8)
     transpose_a : bool, default=False
         The stored a is the transpose of the left operand.
@@ -4311,8 +4311,8 @@ def matmul_int8(a, b, *, out=_FD_F_linalg_matmul_int8[0], device=_FD_F_linalg_ma
 
     Parameters
     ----------
-    a : array (F32/F64/I32/I64/BF16/I8)
-    b : array (F32/F64/I32/I64/BF16/I8)
+    a : array (F32/I32/I64/BF16/I8)
+    b : array (F32/I32/I64/BF16/I8)
     out : array or None, default=None
         The destination buffer the product is written into.
     device : str or None, default=None
@@ -4334,7 +4334,7 @@ def quantize_int15(x, *, device=_FD_F_linalg_quantize_int15[0]):
 
     Parameters
     ----------
-    x : array (F32/F64/I32/I64/BF16/I8)
+    x : array (F32/I32/I64/BF16/I8)
     device : str or None, default=None
         Where the computation runs: None uses this library's column.
 
@@ -4375,8 +4375,8 @@ def matmul_int15(a, b, *, out=_FD_F_linalg_matmul_int15[0], device=_FD_F_linalg_
 
     Parameters
     ----------
-    a : array (F32/F64/I32/I64/BF16/I8)
-    b : array (F32/F64/I32/I64/BF16/I8)
+    a : array (F32/I32/I64/BF16/I8)
+    b : array (F32/I32/I64/BF16/I8)
     out : array or None, default=None
         The destination buffer the product is written into.
     device : str or None, default=None
@@ -4398,7 +4398,7 @@ def qr(a, mode=_FD_F_linalg_qr[0], *, device=_FD_F_linalg_qr[1]):
 
     Parameters
     ----------
-    a : array (F32/F64/I32/I64/BF16/I8)
+    a : array (F32/I32/I64/BF16/I8)
     mode : str, default='r'
         'r' (R only), 'reduced' (Q, R), 'complete' (Q, R) or 'raw' (h, tau).
     device : str or None, default=None
@@ -4420,7 +4420,7 @@ def eigh(a, UPLO=_FD_F_linalg_eigh[0], *, device=_FD_F_linalg_eigh[1]):
 
     Parameters
     ----------
-    a : array (F32/F64/I32/I64/BF16/I8)
+    a : array (F32/I32/I64/BF16/I8)
     UPLO : str, default='L'
         Which triangle to read: 'L' or 'U'.
     device : str or None, default=None
@@ -4441,7 +4441,7 @@ def svdvals(a, *, device=_FD_F_linalg_svdvals[0]):
 
     Parameters
     ----------
-    a : array (F32/F64/I32/I64/BF16/I8)
+    a : array (F32/I32/I64/BF16/I8)
     device : str or None, default=None
         Where the computation runs: None uses this library's column.
 
@@ -4461,7 +4461,7 @@ def svd(a, full_matrices=_FD_F_linalg_svd[0], compute_uv=_FD_F_linalg_svd[1], he
 
     Parameters
     ----------
-    a : array (F32/F64/I32/I64/BF16/I8)
+    a : array (F32/I32/I64/BF16/I8)
     full_matrices : bool, default=True
         U (M, M) and Vh (N, N) instead of the reduced shapes.
     compute_uv : bool, default=True
@@ -4551,10 +4551,10 @@ def matmul_fused(a, b, *, bias=None, residual=None, activation=_FD_F_linalg_fast
 
     Parameters
     ----------
-    a : array (F32/F64/I32/I64/BF16/I8)
-    b : array (F32/F64/I32/I64/BF16/I8)
-    bias : array (F32/F64/I32/I64/BF16/I8), optional
-    residual : array (F32/F64/I32/I64/BF16/I8), optional
+    a : array (F32/I32/I64/BF16/I8)
+    b : array (F32/I32/I64/BF16/I8)
+    bias : array (F32/I32/I64/BF16/I8), optional
+    residual : array (F32/I32/I64/BF16/I8), optional
     activation : str or None, default=None
         None, 'silu' or 'gelu' (the exact erf GELU), applied after the bias.
     transpose_a : bool, default=False
@@ -6943,7 +6943,7 @@ def mean_gamma_deviance(y_true, y_pred, *, sample_weight=None, numeric_mode=_FD_
     """
     return _function_call(_F_metrics_mean_gamma_deviance, (('y_true', y_true), ('y_pred', y_pred), ('sample_weight', sample_weight)), (('numeric_mode', numeric_mode, _FD_F_metrics_mean_gamma_deviance[0]), ('device', device, _FD_F_metrics_mean_gamma_deviance[1])))
 
-_F_metrics_d2_absolute_error_score = _Function('metrics.d2_absolute_error_score', {'multioutput': 'str|array|None'})
+_F_metrics_d2_absolute_error_score = _Function('metrics.d2_absolute_error_score', {'multioutput': 'str|array|None'}, forms={'warning': {'python_hidden': True}})
 _FD_F_metrics_d2_absolute_error_score = ('uniform_average', None, None)
 
 
@@ -7023,7 +7023,7 @@ def mean_tweedie_deviance(y_true, y_pred, *, sample_weight=None, power=_FD_F_met
     """
     return _function_call(_F_metrics_mean_tweedie_deviance, (('y_true', y_true), ('y_pred', y_pred), ('sample_weight', sample_weight)), (('power', power, _FD_F_metrics_mean_tweedie_deviance[0]), ('numeric_mode', numeric_mode, _FD_F_metrics_mean_tweedie_deviance[1]), ('device', device, _FD_F_metrics_mean_tweedie_deviance[2])))
 
-_F_metrics_d2_tweedie_score = _Function('metrics.d2_tweedie_score', {})
+_F_metrics_d2_tweedie_score = _Function('metrics.d2_tweedie_score', {}, forms={'warning': {'python_hidden': True}})
 _FD_F_metrics_d2_tweedie_score = (0, None, None)
 
 
@@ -7048,7 +7048,7 @@ def d2_tweedie_score(y_true, y_pred, *, sample_weight=None, power=_FD_F_metrics_
     """
     return _function_call(_F_metrics_d2_tweedie_score, (('y_true', y_true), ('y_pred', y_pred), ('sample_weight', sample_weight)), (('power', power, _FD_F_metrics_d2_tweedie_score[0]), ('numeric_mode', numeric_mode, _FD_F_metrics_d2_tweedie_score[1]), ('device', device, _FD_F_metrics_d2_tweedie_score[2])))
 
-_F_metrics_d2_pinball_score = _Function('metrics.d2_pinball_score', {'multioutput': 'str|array|None'})
+_F_metrics_d2_pinball_score = _Function('metrics.d2_pinball_score', {'multioutput': 'str|array|None'}, forms={'warning': {'python_hidden': True}})
 _FD_F_metrics_d2_pinball_score = (0.5, 'uniform_average', None, None)
 
 
@@ -9601,7 +9601,7 @@ def accumulate_grads(microbatch_grads, tokens, numeric_mode=_FD_F_training_accum
 
     Parameters
     ----------
-    microbatch_grads : dict of arrays (F32/F64/I32/I64)
+    microbatch_grads : dict of arrays (F32/I32/I64)
     tokens : int or None
         Token count of the whole step, or None (no alignment check).
     numeric_mode : str or None, default=None
@@ -9650,7 +9650,7 @@ def mlp_inference_sessions(inputs, weight1, bias1, weight2, bias2, numeric_mode=
 
     Parameters
     ----------
-    inputs : list of arrays (F32/F64/I32/I64)
+    inputs : list of arrays (F32/I32/I64)
     weight1 : array (F32)
     bias1 : array (F32)
     weight2 : array (F32)
@@ -9768,7 +9768,7 @@ def clip_grad_norm_(grads, max_norm, norm_type=_FD_F_clip_grad_norm_[0], error_i
 
     Parameters
     ----------
-    grads : list of arrays (F32/F64/I32/I64)
+    grads : list of arrays (F32/I32/I64)
     max_norm : float
         Maximum total norm; must be > 0.
     norm_type : float, default=2.0
