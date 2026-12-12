@@ -44,7 +44,8 @@ core shares (the refusal naming the key) and leave the words to the list.
 Python-only halves left out: signatures through inspect, `type(x) is int / float / dict`, array('f').
 Light: arrays of at most 32 x 5; serial.
 """
-from std.math import log, inf, nan
+from std.math import inf, nan
+from checks.libm_ref import log
 from std.memory import bitcast
 from checks.native_tests.testsuite_base import require
 from native.parity_b_common import (
