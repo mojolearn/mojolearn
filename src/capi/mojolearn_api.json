@@ -1,7 +1,7 @@
 {
 "generated":"tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
 "abi_version":15,
-"schema_hash":821781521610504778,
+"schema_hash":170820039308954932,
 "package_version":"0.9.1",
 "value_kinds":{
 "int":0,

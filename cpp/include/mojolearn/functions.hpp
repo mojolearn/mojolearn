@@ -31,7 +31,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(821781521610504778LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(170820039308954932LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -7570,9 +7570,9 @@ struct cross_val_predict_params {
 };
 
 /// Return each row's prediction from the fold that held it out.
-/// Python: cross_val_predict(estimator, X, y=None, *, groups=None, cv=None, n_jobs=None, method='predict', device=None). Returns the outputs by name: predictions (data, nested: Outputs::nested).
+/// Python: cross_val_predict(estimator, X, y=None, *, groups=None, cv=None, n_jobs=None, method='predict', device=None). Returns the array predictions (entry [...]).
 inline AnyArray cross_val_predict(const Input &X, const Input &y = Input(), const Input &groups = Input(), const cross_val_predict_params &params = cross_val_predict_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("model_selection.cross_val_predict");  // found once per process
+    static const detail::FunctionTable table("model_selection.cross_val_predict", {}, {{"predictions", false, false, 0, "", true, false}});  // found once per process
     static const char *const names[] = {"X", "y", "groups"};
     const Input arrays[] = {X, y, groups};
     detail::Pack values = params.pack();
