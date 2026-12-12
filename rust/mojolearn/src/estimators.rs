@@ -32,7 +32,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 1052651071091957318;
+pub const SCHEMA_HASH: i64 = 1020493838520124601;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -9113,7 +9113,8 @@ impl LogisticRegression {
         #[doc = " [`Self::predict_proba`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_proba_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_LOGISTICREGRESSION__PREDICT_PROBA.get()?, x.into(), dst, None);
         #[doc = " `predict_log_proba` of the Python class: `X` -> `F64[n,c]`."] ro predict_log_proba['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_LOGISTICREGRESSION__PREDICT_LOG_PROBA.get()?, x.into(), None);
         #[doc = " [`Self::predict_log_proba`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_log_proba_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_LOGISTICREGRESSION__PREDICT_LOG_PROBA.get()?, x.into(), dst, None);
-        #[doc = " `score` of the Python class: `X`, `y` -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_LOGISTICREGRESSION__SCORE.get()?, x.into(), Some(y.into()), None);
+        #[doc = " `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_LOGISTICREGRESSION__SCORE.get()?, x.into(), Some(y.into()), None);
+        #[doc = " [`Self::score`] with [`Options`]: the sample weights."] ro score_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> f64 = call_scalar(M_LOGISTICREGRESSION__SCORE.get()?, x.into(), Some(y.into()), Some(options));
         #[doc = " Coefficients: one row for two classes, one row per class (in `classes_` order) for more (`[t,d]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");
         #[doc = " Intercepts; zeros when `fit_intercept` is False (`[t]`, F32)."] ro intercept_() -> Matrix<f32> = attribute_matrix(c"intercept_");
         #[doc = " The number of solver iterations run (`[1]`, I64)."] ro n_iter_() -> Matrix<i64> = attribute_matrix(c"n_iter_");
