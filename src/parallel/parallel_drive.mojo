@@ -187,7 +187,13 @@ def par_twin_unfitted(src: MemberStatePtr) raises -> MemberNamed:
     state holding a grid or folds, through the settings hand-over with its own plan store entry; every other state
     `member_host_clone` as before, one compare chain more). Was `member_host_clone`, which refuses a META in words, so a
     ParallelPredictor over a fitted VotingClassifier, Pipeline or search was refused (the old worker unpickled any
-    estimator)."""
+    estimator).
+    THE DEVICE (lane w41-audit, w39's doubt): both forms make the twin BY NAME, on this thread, from the state's
+    settings: a leaf through `member_host_new_named(record.keys, record.values)`, a META through
+    `meta_archive_load(ARCHIVE_DEVICE_DEFAULT)`, which leaves the saved settings' `device` as it was and makes the class
+    and each nested estimator by name (`_construct`). So the column is the state's own `device` setting in both (the
+    library's own when it names none), and the GPU the twin's calls run on is this worker's bound plan root in both:
+    the META twin is not placed differently from a leaf's."""
     return meta_clone(src[].plan, src[].record, src[].state)
 
 

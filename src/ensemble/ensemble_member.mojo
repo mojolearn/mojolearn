@@ -943,6 +943,11 @@ def _plan_clone_one(handle: Int) raises -> Int:
         var source = _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle, store[].count))
         minted_by = source[].library  # read first: another library's entry is not copied (one word)
         if minted_by == MEMBER_STATE_LIBRARY:
+            # (lane w41-audit, w39's doubt) the by-value fields `metric` (MetricRoute), `split` (MselSplitSpec),
+            # `cluster` (EntryRef), `other` (MselOtherTier) and `rfe_run` (ClsRunPlan) own nothing: function addresses
+            # (NativeDescriptorCall), flags, words and texts, no destructor and no pin (a pin lives in ClsBorrowed, built
+            # per run). Copying them releases nothing twice; what the entry OWNS (owned, specs, foreign, lent) is
+            # re-pointed below
             entry = source[].copy()
     finally:
         shared_slot_unlock(lock)
