@@ -3,10 +3,12 @@ name: Native checks
 # The native Mojo checks (TestSuite files: src/checks/native_tests/<name>.mojo, src/checks/<name>.mojo and
 # tests/native/<name>.mojo whose second line is `# native-check: <columns>`, docs/plans/TESTSUITE_CONVERSION.md; the
 # src/ layout of 2026-12-09, read by the checked-out ref's tools/ops/native_checks_report.py TESTSUITE_DIRS) compiled
-# and run on the free GitHub Linux runners for every measurement build's commit and the release's frozen commit,
-# dispatched and read by the step native-checks of tools/release_capi.py (tools/release_native_checks.py poll: once,
-# then one look per rerun); a release does not publish with a failing native check (AGENTS.md "Correctness nets").
-# GPU checks run on the rented L40S pod with tools/ops/native_checks_gpu_job.sh, by hand.
+# and run on the free GitHub Linux runners, dispatched by hand. No release step reads it any more (lane
+# w11-release-gate, 2026-12-12): the release is gated on the CPU box's release tier (tools/release_capi.py freeze-commit
+# and publish, tools/ops/check_tiers.py gate), which also runs the linked suites of tests/native against the built
+# library (a runner here has no library), the ten adapters and the strict verify; the step native-checks and
+# tools/release_native_checks.py were deleted. GPU checks run on the rented L40S pod with
+# tools/ops/native_checks_gpu_job.sh, by hand.
 #
 # plan: list the checks of the column matching `filter` from the source (each file's marker;
 # tools/ops/native_checks_report.py plan) and deal them into ceil(checks/25) shards (cap 20) by a stable

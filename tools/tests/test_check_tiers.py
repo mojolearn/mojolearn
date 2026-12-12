@@ -246,32 +246,224 @@ def test_the_ledger_names_the_sha_each_skipped_check_last_really_ran_at(tmp_path
     assert "LAST ta: last really ran at ffffffffff" in out and "LAST tb: never really ran on this box" in out
 
 
-def test_latest_rewrites_the_tier_whole_drops_credentials_and_box_paths_and_refuses_a_huge_file(tmp_path, monkeypatch):
+SHA = "abcdef0123" + "4" * 30
+
+
+def _run(path: Path, tier: str = "release", sha: str = SHA, ta_rc: int = 1, adapters=None, verify=True) -> Path:
+    """A fetched box run: SUMMARY.md, ta's result and log (a credential, a box path), a library, the adapters'
+    SUMMARY.md (every adapter green with every case unless ADAPTERS says otherwise) and the C runner's strict verify."""
+    _result(path / "native/results", "ta", ta_rc)
+    _result(path / "native/results", "tb", 0)
+    _result(path / "native/results", "tl", 0)
+    (path / "native/logs").mkdir(parents=True)
+    (path / "native/logs/ta.log").write_text(f"/root/cpu-checks/wt/{path.name}/src/core/a.mojo:3: error: x\n"
+                                             "R2_SECRET_ACCESS_KEY=abc\nthe tokenizer table is fine\n")
+    (path / "SUMMARY.md").write_text(f"# CPU box checks {sha[:10]} suite all tier {tier}\n\nchecks: 1\nresult: red\n\n"
+                                     f"- source {sha}; tools tree x; box y\n")
+    (path / "libs").mkdir()
+    (path / "libs/libmojolearn_core.so").write_bytes(b"\0ELF")
+    lines = (adapters or {}).copy()
+    rows = [f"- {a}: {lines.get(a, 'green (3s; cases all)')}" for a in tiers.ADAPTERS]
+    (path / "adapters/logs").mkdir(parents=True)
+    (path / "adapters/SUMMARY.md").write_text("# adapter tests\n\nadapters: 10 green: 10 red: 0 skipped: 0\n\n"
+                                              + "\n".join(rows) + "\n")
+    if verify:
+        (path / "adapters/logs/c.log").write_text("capi_smoke: verify 9 lanes: 9 matched, 0 differ, 0 owed, 0 refused, "
+                                                  "0 not on this column\n")
+    return path
+
+
+def test_latest_writes_the_release_run_whole_drops_credentials_and_box_paths_and_refuses_a_huge_file(tmp_path,
+                                                                                                    monkeypatch):
     repo = tmp_path / "repo"
-    run = tmp_path / "nvc-cpuchk-1"
-    _result(run / "native/results", "ta", 1)
-    (run / "native/logs").mkdir(parents=True)
-    (run / "native/logs/ta.log").write_text("/root/cpu-checks/wt/nvc-cpuchk-1/src/core/a.mojo:3: error: x\n"
-                                            "R2_SECRET_ACCESS_KEY=abc\nthe tokenizer table is fine\n")
-    (run / "SUMMARY.md").write_text("# CPU box checks abcdef0123 suite all tier affected\n\nchecks: 1\nresult: red\n")
-    (run / "libs").mkdir()
-    (run / "libs/libmojolearn_core.so").write_bytes(b"\0ELF")
-    stale = repo / "docs/tests/latest/affected/old-file.txt"
+    run = _run(tmp_path / "nvc-cpuchk-1")
+    stale = repo / "docs/tests/latest/affected/old-file.txt"   # an older layout's affected copy: gone with the rewrite
     stale.parent.mkdir(parents=True)
     stale.write_text("from an older run\n")
-    args = ["--repo", str(repo), "latest", "--run", str(run), "--tier", "affected"]
+    args = ["--repo", str(repo), "latest", "--run", str(run)]
     assert tiers.main(args) == 0
-    dest = repo / "docs/tests/latest/affected"
+    dest = repo / "docs/tests/latest/release"
     log = (dest / "native/logs/ta.log").read_text()
     assert "src/core/a.mojo:3: error: x" in log and "/root/cpu-checks" not in log
     assert "R2_SECRET" not in log and "tokenizer table" in log
     assert not stale.exists() and not (dest / "libs").exists()
-    assert "ta\t1\tthis run\tno" in (dest / "verdicts.tsv").read_text()
+    table = (dest / "verdicts.tsv").read_text().splitlines()
+    assert table[0] == f"# {tiers.VERDICT_FORMAT} tier release sha {SHA} run nvc-cpuchk-1"
+    assert table[1] == "kind\tname\tverdict\tran_at\tdetail"
+    assert "native\tta\tfailed\tthis run\tFAIL [ 0.1 ] test_x" in table
+    assert "adapter\tgo\tpassed\tthis run\t(3s; cases all)" in table
+    assert "verify\tcpu\tpassed\tthis run\t9 lanes: 9 matched, 0 differ, 0 owed, 0 refused" in table
     readme = (repo / "docs/tests/latest/README.md").read_text()
-    assert "abcdef0123" in readme and "tools/cpu_central.sh check abcdef0123 affected" in readme
+    assert SHA in readme and f"tools/cpu_central.sh check {SHA} release" in readme and "ta" in readme
     snapshot = {p: p.read_bytes() for p in dest.rglob("*") if p.is_file()}
     assert tiers.main(args) == 0  # idempotent: the same run gives the same bytes
     assert {p: p.read_bytes() for p in dest.rglob("*") if p.is_file()} == snapshot
     monkeypatch.setattr(tiers, "LATEST_MAX_BYTES", 10)
     assert tiers.main(args) == 1  # a file over the limit: refused in words, nothing written
     assert {p: p.read_bytes() for p in dest.rglob("*") if p.is_file()} == snapshot
+
+
+def test_an_affected_run_is_never_written_into_the_repository(tmp_path, capsys):
+    repo = tmp_path / "repo"
+    run = _run(tmp_path / "nvc-cpuchk-2", tier="affected")
+    assert tiers.main(["--repo", str(repo), "latest", "--run", str(run)]) == 1
+    assert "only the release run is written" in capsys.readouterr().out
+    assert not (repo / "docs/tests").exists()
+
+
+# ---- THE RELEASE GATE --------------------------------------------------------------------------------------------
+
+def _gate_repo(tmp_path: Path, **run_kw) -> Path:
+    """A checkout with ta (core-compiled) and tl (a linked suite of tests/native), and the release run written."""
+    repo = _tree(tmp_path / "repo")
+    assert tiers.write_latest(repo, _run(tmp_path / "nvc-cpuchk-3", **run_kw))[0] == 0
+    return repo
+
+
+def test_the_gate_passes_only_the_exact_sha_with_every_check_adapter_case_and_column(tmp_path):
+    repo = _gate_repo(tmp_path, ta_rc=0)
+    assert tiers.release_gate(repo, SHA, ("cpu",)) == (True, [])
+    ok, problems = tiers.release_gate(repo, "f" * 40, ("cpu",))
+    assert not ok and problems[0].startswith("the release run record is of abcdef012344, not ffffffffffff")
+    ok, problems = tiers.release_gate(repo, SHA, ("cpu", "cuda"))
+    assert problems == ["verify cuda: no verdict in the release run"]
+    assert tiers.main(["--repo", str(repo), "gate", "--sha", SHA]) == 0
+    assert tiers.main(["--repo", str(repo), "gate", "--sha", SHA, "--columns", "cpu,hip"]) == 1
+
+
+def test_the_gate_names_a_failed_check_a_scoped_or_red_adapter_and_a_missing_linked_suite(tmp_path):
+    repo = _gate_repo(tmp_path, adapters={"go": "green (3s; cases 12 of 90 records: forms X)",
+                                          "rust": "red (rc 1, 4s; cases all): FAILED: x"})
+    (repo / "tests/native/tm.mojo").write_text(HEAD + "from mojo_api import api\n")   # a suite the run never ran
+    ok, problems = tiers.release_gate(repo, SHA, ("cpu",))
+    assert not ok
+    assert any(p.startswith("native ta: failed (FAIL") for p in problems)
+    assert "native tm: no verdict in the release run" in problems
+    assert any(p.startswith("adapter go: passed without every conformance case replayed") for p in problems)
+    assert any(p.startswith("adapter rust: failed") for p in problems)
+
+
+def test_the_gate_refuses_without_a_record_or_without_the_strict_verify(tmp_path):
+    repo = _tree(tmp_path / "bare")
+    ok, problems = tiers.release_gate(repo, SHA)
+    assert not ok and problems[0].startswith("no release run record") and "check " + SHA + " release" in problems[0]
+    repo = _gate_repo(tmp_path, ta_rc=0, verify=False)
+    assert tiers.release_gate(repo, SHA, ("cpu",))[1] == ["verify cpu: no verdict in the release run"]
+
+
+def test_a_reused_or_not_run_native_verdict_is_not_a_pass(tmp_path):
+    repo = _tree(tmp_path / "repo")
+    run = _run(tmp_path / "nvc-cpuchk-4", ta_rc=0)
+    (run / "native/results/ta.txt").write_text("check: ta\nreused: " + "e" * 40 + " t\nrc: 0\n--- first error ---\n")
+    (run / "native/results/tl.txt").write_text("check: tl\nnot_run: no library\nrc: 0\n--- first error ---\n")
+    assert tiers.write_latest(repo, run)[0] == 0
+    problems = tiers.release_gate(repo, SHA, ("cpu",))[1]
+    assert problems == ["native ta: reused (" + "e" * 40 + ")", "native tl: not-run (no library)"]
+
+
+def test_device_column_reports_join_the_table_and_a_bad_column_fails(tmp_path):
+    repo = _gate_repo(tmp_path, ta_rc=0)
+    good = {"format": "x", "exit": 0, "cells": [{"outcome": "MATCHED"}, {"outcome": "NOT_ON_COLUMN"}]}
+    bad = {"format": "x", "exit": 1, "cells": [{"outcome": "MATCHED"}, {"outcome": "DIFFERS"}]}
+    reports = {}
+    for column, doc in (("metal", good), ("cuda", good), ("ptx", good), ("hip", bad), ("cpu", bad)):
+        reports[column] = tmp_path / f"{column}.json"
+        reports[column].write_text(json.dumps(doc))
+    # the repository copy itself is the run (the release tool's admit when it holds no fetched run)
+    assert tiers.write_latest(repo, repo / "docs/tests/latest/release", column_reports=reports)[0] == 0
+    ok, problems = tiers.release_gate(repo, SHA, tiers.DEVICE_COLUMNS)
+    # the run's own CPU row is kept (a report never replaces it); hip's DIFFERS fails it
+    assert problems == ["verify hip: failed (2 lanes, exit 1; outcomes DIFFERS)"]
+    assert (repo / "docs/tests/latest/release/native/logs/ta.log").is_file()   # the logs survived the rewrite
+
+
+# ---- THE CASE SCOPE ----------------------------------------------------------------------------------------------
+
+def _cases_text() -> str:
+    import conformance_cases as cc
+    recs = [("F", {"shared": {}}),
+            ("E", {"name": "KMeans", "construct": []}),
+            ("E", {"name": "Ridge"}),
+            ("S", {"estimator": "Ridge", "method": "predict"}),
+            ("V", {"name": "lane.a", "verify": {"estimator": "KMeans"}}),
+            ("X", {"function": "astro.quaternion_multiply", "cases": []}),
+            ("X", {"function": "unrouted_fn", "cases": []}),
+            ("M", {"lane": "a", "name": "vote", "estimator": None,
+                   "construct": [{"param": "estimators", "value": ["Ridge", "KMeans"]}]})]
+    lines = ["# capi/tests/conformance.cases: GENERATED", "# schema_hash 1 function_schema_hash 2"]
+    lines += [f"# count {k} {sum(1 for kk, _ in recs if kk == k)}" for k in cc.KINDS]
+    lines += ["\t".join(cc.tokens(v, [k])) for k, v in recs]
+    return "\n".join(lines) + "\n"
+
+
+CLASSES = {"KMeans": "cluster", "Ridge": "classical", "Mystery": None}
+FUNCTIONS = {"astro.quaternion_multiply": "kernel"}
+
+
+def _kept(text: str, keep) -> list[tuple[str, str]]:
+    import conformance_cases as cc
+    index = tiers.case_index(text, CLASSES, FUNCTIONS)
+    scoped, kept, of = tiers.scoped_text(text, index, keep, "why")
+    parsed = cc.read_cases(scoped)   # the scoped copy reads back, its header counts true
+    assert "# filter why" in scoped and of == 8 and kept == sum(len(parsed[k]) for k in "ESVXM") + 1
+    out = [("E", e["name"]) for e in parsed["E"]] + [("S", s["estimator"]) for s in parsed["S"]]
+    out += [("X", x["function"]) for x in parsed["X"]] + [("M", m["name"]) for m in parsed["M"]]
+    return out
+
+
+def test_one_mapping_gives_each_record_its_units():
+    index = {line.split("\t")[0] + str(i): (names, units)
+             for i, (line, _, names, units) in enumerate(tiers.case_index(_cases_text(), CLASSES, FUNCTIONS))}
+    assert index["E1"] == (frozenset({"KMeans"}), frozenset({"cluster"}))
+    assert index["X5"] == (frozenset({"astro.quaternion_multiply"}), frozenset({"kernel"}))
+    assert index["X6"] == (frozenset(), None)            # a function of no unit: kept wherever a unit changed
+    assert index["M7"] == (frozenset({"Ridge", "KMeans"}), frozenset({"classical", "cluster"}))  # nested names too
+
+
+def test_the_c_runner_replays_the_rebuilt_units_cases_and_the_changed_records():
+    text = _cases_text()
+    assert tiers.c_keep("all", set()) is None
+    assert _kept(text, tiers.c_keep("cluster", set())) == [("E", "KMeans"), ("X", "unrouted_fn"), ("M", "vote")]
+    assert _kept(text, tiers.c_keep("kernel", set())) == [("X", "astro.quaternion_multiply"), ("X", "unrouted_fn")]
+    ridge = next(ln for ln in text.splitlines() if ln.startswith("E\t") and "Ridge" in ln)
+    assert _kept(text, tiers.c_keep("none", {ridge})) == [("E", "Ridge")]   # only a changed record
+
+
+def test_an_adapter_replays_the_forms_its_changed_files_read():
+    text = _cases_text()
+    forms = tiers.adapter_forms("go", ["go/mojolearn/functions_generated.go"], CLASSES, FUNCTIONS)
+    assert forms[:2] == ({"X"}, set())
+    assert _kept(text, tiers.adapter_keep(*forms[:2])) == [
+        ("E", "KMeans"), ("E", "Ridge"), ("X", "astro.quaternion_multiply"), ("X", "unrouted_fn")]
+    forms = tiers.adapter_forms("matlab", ["matlab/mojolearn/+mojolearn/+astro/quaternion_multiply.m",
+                                           "matlab/mojolearn/+mojolearn/Ridge.m", "matlab/README.md"],
+                                CLASSES, FUNCTIONS)
+    assert forms[:2] == (set(), {"astro.quaternion_multiply", "Ridge"})
+    assert _kept(text, tiers.adapter_keep(*forms[:2])) == [
+        ("E", "KMeans"), ("E", "Ridge"), ("S", "Ridge"), ("X", "astro.quaternion_multiply"), ("M", "vote")]
+    estimators = tiers.adapter_forms("rust", ["rust/mojolearn/src/estimators_generated.rs"], CLASSES, FUNCTIONS)
+    assert estimators[:2] == ({"S", "M"}, set())
+    # a runner, its template or a shared input: every case
+    assert tiers.adapter_forms("go", ["go/mojolearn/conformance_test.go"], CLASSES, FUNCTIONS) is None
+    assert tiers.adapter_forms("go", ["tools/ops/adapter_templates/go_template.py"], CLASSES, FUNCTIONS) is None
+    assert tiers.adapter_forms("go", ["src/capi/mojolearn_api.json"], CLASSES, FUNCTIONS) is None
+    # another adapter's template is not this adapter's
+    assert tiers.adapter_forms("go", ["tools/ops/adapter_templates/julia_template.py"], CLASSES, FUNCTIONS)[:2] == (
+        set(), set())
+
+
+def test_cases_writes_a_scoped_copy_per_adapter_and_release_scopes_nothing(tmp_path, monkeypatch):
+    root = _tree(tmp_path / "r")
+    _change(root, {tiers.CASES_FILE: _cases_text()})
+    since, sha = _change(root, {"go/mojolearn/functions_generated.go": "package mojolearn\n"})
+    monkeypatch.setattr(tiers, "unit_maps", lambda: (CLASSES, FUNCTIONS))
+    out = tmp_path / "cases"
+    base = ["--repo", str(root), "cases", "--sha", sha, "--adapters", "c,go,julia", "--out-dir", str(out)]
+    assert tiers.main(base + ["--since", since, "--units", "cluster"]) == 0
+    scope = dict(ln.split("\t", 1) for ln in (out / "scope.tsv").read_text().splitlines())
+    assert scope["go"].startswith("6 of 8 records: forms X") and scope["c"].startswith("5 of 8 records: the cases of "
+                                                                                       "units cluster")
+    assert scope["julia"].startswith("4 of 8 records")   # selected with nothing it reads changed: F, V and E only
+    assert (out / "go.cases").is_file() and (out / "c.cases").is_file()
+    assert tiers.main(base + ["--tier", "release", "--since", since]) == 0
+    assert (out / "scope.tsv").read_text() == "c\tall\ngo\tall\njulia\tall\n" and not (out / "go.cases").exists()

@@ -185,12 +185,12 @@ def test_build_linux_without_the_cpu_column_fails(tmp_path, monkeypatch):
 # release that runs, tools/release_capi.py, instead of the old Release class's step graph)
 def test_no_publication_step_comes_before_both_gates_and_the_admission():
     publish = RC.STEPS.index("publish")
-    for step in ("native-checks", "candidate", "gate-nvidia", "gate-amd", "admit"):
+    for step in ("freeze-commit", "candidate", "gate-nvidia", "gate-amd", "admit"):
         assert RC.STEPS.index(step) < publish, step
     assert len(set(RC.STEPS)) == len(RC.STEPS)
 
 
-@pytest.mark.parametrize("missing", ["native-checks", "gate-nvidia", "gate-amd", "admit"])
+@pytest.mark.parametrize("missing", ["gate-nvidia", "gate-amd", "admit"])
 def test_publish_refuses_before_any_external_action_without_both_gates(tmp_path, monkeypatch, missing):
     monkeypatch.setattr(RC, "EVIDENCE", tmp_path / "evidence")
     calls = []
@@ -198,7 +198,7 @@ def test_publish_refuses_before_any_external_action_without_both_gates(tmp_path,
     r = RC.Release(argparse.Namespace(version=VERSION, modes="", macos_libs="", publish="pypi", only="", redo="",
                                       plan=False, refreeze=False))
     r.state["commit"] = COMMIT
-    for step in ("native-checks", "audit", "smoke-macos", "candidate", "gate-nvidia", "gate-amd", "admit"):
+    for step in ("audit", "smoke-macos", "candidate", "gate-nvidia", "gate-amd", "admit"):
         if step != missing:
             r.state["steps"][step] = dict(status="done", line="fixture")
     r.ledger = lambda: calls.append("ledger") or (True, [])
@@ -214,9 +214,10 @@ def _publish_ready(tmp_path, monkeypatch, publish):
                                       plan=False, refreeze=False))
     r.state["commit"] = COMMIT
     r.state["manifest_sha256"] = "m" * 64
-    for step in ("native-checks", "audit", "smoke-macos", "candidate", "gate-nvidia", "gate-amd", "admit"):
+    for step in ("audit", "smoke-macos", "candidate", "gate-nvidia", "gate-amd", "admit"):
         r.state["steps"][step] = dict(status="done", line="fixture")
     r.ledger = lambda: (True, [])
+    monkeypatch.setattr(RC.CT, "release_gate", lambda repo, sha, columns: (True, []))
     return r
 
 
@@ -248,85 +249,122 @@ def test_a_testpypi_run_does_not_mark_the_pypi_steps_done(tmp_path, monkeypatch)
     assert len(ran) == 6
 
 
-# ---------------------------------------------------------------- the native checks (AGENTS.md "Correctness nets")
-# (audit of lane leftovers-tools, 2026-12-09: the old graph's native-checks step went with it; restored over
-# tools/release_native_checks.py poll, non-blocking)
-def _release(tmp_path, monkeypatch, redo=""):
+# ---------------------------------------------------------------- THE RELEASE GATE (lane w11-release-gate, 2026-12-12)
+# (replaces the native-checks step's tests: tools/release_native_checks.py, the GitHub runners' native checks only, is
+# deleted; the release is gated on the release tier's verdict table, tools/ops/check_tiers.py release_gate)
+def test_publish_refuses_on_a_failing_release_gate_over_every_column(tmp_path, monkeypatch):
+    r = _publish_ready(tmp_path, monkeypatch, "pypi")
+    seen, calls = [], []
+    monkeypatch.setattr(RC.CT, "release_gate",
+                        lambda repo, sha, columns: seen.append((sha, columns)) or (False, ["adapter go: failed (x)"]))
+    r.gh_run = lambda *a, **kw: calls.append(a)
+    with pytest.raises(RC.Failed, match="release gate blocks publication .*adapter go: failed"):
+        r.step_publish()
+    assert seen == [(COMMIT, tuple(RC.COLUMNS))] and calls == []   # every device column; nothing dispatched
+
+
+def _tier_repo(root):
+    """A checkout with one core-compiled check and one linked suite of the CPU column (the gate's expected list)."""
+    for rel in ("src/checks/native_tests/ta.mojo", "tests/native/tl.mojo"):
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_text("# SPDX-License-Identifier: Apache-2.0\n# native-check: cpu\n")
+    return root
+
+
+def _tier_run(dest, commit=COMMIT, go="green", tl_rc=0):
+    """A fetched release run: SUMMARY.md, the native results, the adapters' SUMMARY.md and the C runner's verify."""
+    res = dest / "res"
+    put(res / "SUMMARY.md", "# CPU box checks %s suite all tier release\n\nchecks: 13\nresult: green\n\n- source %s; "
+                            "tools tree x; box y\n" % (commit[:10], commit))
+    for name, rc in (("ta", 0), ("tl", tl_rc)):
+        put(res / "native" / "results" / ("%s.txt" % name), "check: %s\nrc: %d\n--- first error ---\n%s\n" % (
+            name, rc, "FAIL [ 0.1 ] test_x" if rc else ""))
+    lines = ["# adapter tests %s column mojolearn_core" % commit, "", "adapters: 10 green: 10 red: 0 skipped: 0",
+             "result: green", ""]
+    lines += ["- %s: %s (3s; cases all)" % (a, go if a == "go" else "green") for a in RC.CT.ADAPTERS]
+    put(res / "adapters" / "SUMMARY.md", "\n".join(lines) + "\n")
+    put(res / "adapters" / "logs" / "c.log", "capi_smoke: verify 12 lanes: 11 matched, 0 differ, 0 owed, 0 refused, "
+                                             "1 not on this column\n")
+    return res
+
+
+def _freezing(tmp_path, monkeypatch, summary_rcs, **run_kw):
+    """A Release at the freeze over a tmp checkout (ROOT) whose box answers SUMMARY_RCS in turn."""
     monkeypatch.setattr(RC, "EVIDENCE", tmp_path / "evidence")
-    r = RC.Release(argparse.Namespace(version=VERSION, modes="", macos_libs="", publish=None, only="", redo=redo,
-                                      plan=False, refreeze=False))
-    r.state["commit"] = COMMIT
-    return r
-
-
-SUMMARY_OK = "checks: 2  passed: 2  failed: 0  missing: 0\n\n| check | rc |\n|---|---|\n| a_check | 0 |\n| b_check | 0 |\n"
-SUMMARY_RED = "checks: 2  passed: 1  failed: 1  missing: 0\n\n| check | rc |\n|---|---|\n| a_check | 0 |\n| b_check | 1 |\n"
-
-
-class FakeGh:
-    """gh for tools/release_native_checks.py: one run of COMMIT, its status, its SUMMARY.md artifact."""
-
-    def __init__(self, status="completed", conclusion="success", summary=SUMMARY_OK, listed=True):
-        self.status, self.conclusion, self.summary, self.listed = status, conclusion, summary, listed
-        self.calls = []
-
-    def __call__(self, args):
-        import release_native_checks as NC
-        self.calls.append(list(args))
-        if args[:2] == ["run", "list"]:
-            rows = [dict(databaseId=7, displayTitle=NC.title(COMMIT), status=self.status, conclusion=self.conclusion,
-                         createdAt="2999-01-01T00:00:00Z", url="u")] if self.listed else []
-            self.listed = True          # a dispatch makes it appear
-            return 0, json.dumps(rows), ""
-        if args[:2] == ["workflow", "run"]:
-            return 0, "", ""
-        if args[:2] == ["run", "view"]:
-            return 0, json.dumps(dict(status=self.status, conclusion=self.conclusion, url="u")), ""
-        if args[:2] == ["run", "download"]:
-            out = Path(args[args.index("-D") + 1])
-            out.mkdir(parents=True, exist_ok=True)
-            (out / "SUMMARY.md").write_text(self.summary)
-            return 0, "", ""
-        return 1, "", "unexpected gh call %s" % args
-
-
-def test_native_checks_owed_while_running_then_green(tmp_path, monkeypatch):
-    import release_native_checks as NC
-    gh = FakeGh(status="in_progress", conclusion=None, listed=False)
-    monkeypatch.setattr(NC, "default_gh", gh)
-    monkeypatch.setattr(NC.time, "sleep", lambda s: None)
-    r = _release(tmp_path, monkeypatch)
-    real_poll = NC.poll
-    monkeypatch.setattr(NC, "poll", lambda *a, **kw: real_poll(*a, gh=gh, sleep=lambda s: None, **kw))
-    with pytest.raises(RC.Owed, match="run 7 is in_progress"):
-        r.step_native_checks()
-    assert any(c[:2] == ["workflow", "run"] for c in gh.calls)            # no run of this commit: dispatched once
-    assert r.state["steps"]["native-checks"]["native_checks"]["run_id"] == "7"
-    gh.status, gh.conclusion, gh.calls = "completed", "success", []
-    assert r.step_native_checks().startswith("native checks 2/2")
-    assert not any(c[:2] in (["workflow", "run"], ["run", "list"]) for c in gh.calls)   # the recorded run is read
-    gh.summary, gh.conclusion = SUMMARY_RED, "failure"
-    with pytest.raises(RC.Failed, match="b_check"):
-        r.step_native_checks()
-
-
-def test_native_checks_keep_their_run_across_reruns_of_the_driver(tmp_path, monkeypatch):
-    assert "native_checks" in RC.KEPT
-    r = _release(tmp_path, monkeypatch)
+    monkeypatch.setattr(RC, "ROOT", _tier_repo(tmp_path / "repo"))
+    monkeypatch.setattr(RC, "git", lambda *a, check=True: {"status": "", "rev-parse": COMMIT,
+                                                            "branch": "origin/lane"}.get(a[0], ""))
     calls = []
 
-    def step():
-        calls.append(1)
-        r.state["steps"]["native-checks"] = dict(native_checks=dict(commit=COMMIT, run_id="7", url="u"))
-        raise RC.Owed("running")
-    r.step_native_checks = step
-    r.args.only = "native-checks"
-    r.go()
-    assert r.state["steps"]["native-checks"]["status"] == "owed"
-    assert r.state["steps"]["native-checks"]["native_checks"]["run_id"] == "7"
+    def run(cmd, log, env=None, check=True, cwd=None):
+        cmd = [str(c) for c in cmd]
+        calls.append(cmd)
+        log.parent.mkdir(parents=True, exist_ok=True)
+        if "check" in cmd:
+            assert cmd[-2:] == [COMMIT, "release"] and env.get("MOJOLEARN_ORCHESTRATOR") == "1"
+            log.write_text("queued cpc1-0042 on cpc1: %s all tier release; results tag cpuchk-t1 (tools/box_persist.py "
+                           "fetch --tag cpuchk-t1); decide on: tools/cpu_central.sh summary cpc1-0042\n" % COMMIT[:10])
+            return 0
+        if "summary" in cmd:
+            log.write_text("RESULT cpc1-0042\n")
+            return summary_rcs.pop(0)
+        if "fetch" in cmd:
+            _tier_run(Path(cmd[cmd.index("--dest") + 1]), **run_kw)
+            return 0
+        raise AssertionError(cmd)
+    monkeypatch.setattr(RC, "run", run)
+    r = RC.Release(argparse.Namespace(version=VERSION, modes="", macos_libs="", publish=None, only="", redo="",
+                                      plan=False, refreeze=False))
+    return r, calls
 
 
-def test_a_measurement_build_runs_the_native_checks_too():
-    assert RC.STEPS.index("native-checks") < RC.STEPS.index("build-linux")
+def test_the_freeze_submits_the_release_run_once_then_reads_writes_and_gates_it(tmp_path, monkeypatch):
+    r, calls = _freezing(tmp_path, monkeypatch, [2, 0])
+    with pytest.raises(RC.Owed, match="no release run record of cccccccccccc .*submitted as cpc1-0042"):
+        r.step_freeze_commit()
+    assert r.commit is None and r.state["release_tier"]["job"] == "cpc1-0042"   # not frozen
+    with pytest.raises(RC.Owed, match="still running"):
+        r.step_freeze_commit()
+    assert sum("check" in c for c in calls) == 1                               # submitted once
+    assert "frozen at %s" % COMMIT in r.step_freeze_commit() and r.commit == COMMIT
+    table = (RC.ROOT / "docs/tests/latest/release/verdicts.tsv").read_text()
+    assert table.startswith("# %s tier release sha %s run cpuchk-t1" % (RC.CT.VERDICT_FORMAT, COMMIT))
+    assert "native\ttl\tpassed\tthis run" in table and "verify\tcpu\tpassed" in table
+    # a later freeze of the same commit reads the record: nothing submitted, fetched or summarized again
+    n = len(calls)
+    r.state.pop("commit")
+    r.step_freeze_commit()
+    assert len(calls) == n
+
+
+@pytest.mark.parametrize("kw,named", [(dict(go="red"), "adapter go: failed"),
+                                      (dict(tl_rc=1), "native tl: failed"),
+                                      (dict(commit="d" * 40), "no SUMMARY.md of cccccccccccc")])
+def test_the_freeze_refuses_a_red_or_foreign_release_run_by_name(tmp_path, monkeypatch, kw, named):
+    r, _ = _freezing(tmp_path, monkeypatch, [1, 1], **kw)
+    with pytest.raises(RC.Owed):
+        r.step_freeze_commit()
+    with pytest.raises(RC.Failed, match=named):
+        r.step_freeze_commit()
+    assert r.commit is None
+
+
+def test_the_admitted_columns_join_the_verdict_table_and_the_publish_gate_reads_them(tmp_path, monkeypatch):
+    r, _ = _freezing(tmp_path, monkeypatch, [0])
+    with pytest.raises(RC.Owed):
+        r.step_freeze_commit()
+    r.step_freeze_commit()
+    reports = {c: put(r.rel / "reports" / ("%s.json" % c), evidence(c)) for c in RC.COLUMNS}
+    ok, problems = RC.CT.release_gate(RC.ROOT, COMMIT, tuple(RC.COLUMNS))
+    assert not ok and sorted(p.split(":")[0] for p in problems) == ["verify cuda", "verify hip", "verify metal",
+                                                                     "verify ptx"]
+    rc, _ = RC.CT.write_latest(RC.ROOT, RC.ROOT / "docs/tests/latest/release", column_reports=reports)
+    assert rc == 0 and RC.CT.release_gate(RC.ROOT, COMMIT, tuple(RC.COLUMNS)) == (True, [])
+    assert RC.CT.release_gate(RC.ROOT, "e" * 40, ("cpu",))[1][0].startswith("the release run record is of cccc")
+
+
+def test_a_measurement_build_runs_build_linux_only():
+    assert "native-checks" not in RC.STEPS and "native_checks" not in RC.KEPT
     src = (TOOLS / "release_capi.py").read_text()
-    assert '"native-checks,build-linux"' in src
+    assert '"", "build-linux", False' in src
+    assert not (TOOLS / "release_native_checks.py").exists()

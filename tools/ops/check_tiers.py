@@ -683,6 +683,14 @@ def write_latest(repo: Path, run: Path, tag: str = "", column_reports: dict | No
     (1, why nothing was written). docs/tests/latest/ is DELETED and written fresh, so no file of an older run (and no
     tier other than release) survives; the same run written twice gives the same bytes; nothing dated or sha-named."""
     repo, run = Path(repo).resolve(), Path(run).resolve()
+    latest = (repo / LATEST).resolve()
+    if run == latest / "release":
+        # the repository copy itself as the run (the release tool adding the admitted columns when it holds no fetched
+        # run): read from a copy, since the directory is rewritten whole (copy2 keeps SUMMARY.md's time)
+        import tempfile
+        with tempfile.TemporaryDirectory(prefix="check-tiers-latest-") as tmp:
+            shutil.copytree(run, Path(tmp) / "run")
+            return write_latest(repo, Path(tmp) / "run", tag or read_verdicts(repo)[0].get("run", ""), column_reports)
     tier, sha = run_identity(run)
     if tier != "release":
         return 1, (f"REFUSED: {run} is a run of tier '{tier or '?'}': only the release run is written into the "

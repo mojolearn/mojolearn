@@ -17,7 +17,7 @@ leftovers-tools, 2026-12-09); this page's old text is recoverable at 6911e48025 
 pixi run release <version> --plan                  # the steps, what each runs and what is done; runs nothing
 pixi run release <version>                         # every step up to publication (resumable: a rerun does what is left)
 pixi run release <version> --publish testpypi|pypi # ... and the publication, the published check, the record
-pixi run release candidate --commit <sha>          # a measurement build: native-checks and build-linux only (never a release candidate)
+pixi run release candidate --commit <sha>          # a measurement build: build-linux only (never a release candidate)
 ```
 
 State: `~/mojolearn-evidence/release/<version>/capi-state.json`; a step is done when its output checks out. Write the
@@ -27,18 +27,17 @@ CHANGELOG entry (`## <version>`) first: the prose is the releaser's, and a missi
 |---|---|
 | freeze-version | every version source (`src/capi/VERSION.txt`, `src/capi/mojolearn_api.json` `package_version`, the adapter's `__version__`) says `<version>` and `tools/ops/check_versions.py` finds every other place agreeing; else edited, the generators run (`tools/ops/gen_member_schema.py`, then `tools/ops/gen_adapters.py` for every language) and the Rust / Julia / R / C++ manifests set (`check_versions.py --write`) |
 | freeze-changelog | `CHANGELOG.md` has `## <version>` |
-| freeze-commit | the files above committed if they changed, pushed; HEAD frozen as the source commit (clean tree) |
-| native-checks | `.github/workflows/native-checks.yml` (suite=checks, the CPU column) on the free GitHub runners for the frozen commit (`tools/release_native_checks.py`): dispatched once, each rerun looks once; nothing is published with a failing or missing check (AGENTS.md "Correctness nets") |
+| freeze-commit | the files above committed if they changed, pushed; HEAD is frozen only when THE RELEASE GATE passes for exactly HEAD (`tools/ops/check_tiers.py gate`): the release tier's verdict table (`docs/tests/latest/release/verdicts.tsv`) shows every native check of the CPU column passed (the linked suites of `tests/native` included), all ten adapters green with every conformance case replayed and the CPU column's strict verify passed. Without that record the step submits the release run once (`MOJOLEARN_ORCHESTRATOR=1 tools/cpu_central.sh check HEAD release`); a rerun reads it, writes `docs/tests/latest/` (`check_tiers.py latest`) and gates. No waiver |
 | build-linux | `tools/cpu_central.sh build <commit> --version <version>` on the CPU box (`tools/ops/capi_release_build_job.sh`): every Linux column x mode built, the Linux wheels packed, audited and smoked; its full CPU verify is THE CPU COLUMN |
 | build-macos | the Apple wheel from the Apple libraries of the frozen commit (`--macos-libs DIR`); without them the step stops owed. No Apple machine is rented without Andrew's word (AGENTS.md hard rule) |
 | audit | `tools/ops/capi_wheel.py audit` over every wheel of both platforms |
 | smoke-macos | THE APPLE COLUMN on this Mac (`tools/ops/core_verify_column.sh --target metal`, Metal lock), then the macOS wheel in a fresh venv |
 | candidate | one GitHub prerelease `release-candidate-<version>-<commit12>` holding every wheel and `SHA256SUMS`: the exact bytes the gates install and the publication uploads |
 | gate-nvidia, gate-amd | each vendor's core verify columns on its held box, then the installed wheels smoked (below) |
-| admit | THE RELEASE'S ONE VERIFICATION: every column admitted by `tools/ops/core_verify_admit.py`, then the ledger over those records (`tools/release_core_columns.py`) |
-| publish | `--publish testpypi\|pypi`: `.github/workflows/release-provenance.yml` with the candidate tag and the `SHA256SUMS` digest (core first, then the vendors, then `mojolearn`) |
+| admit | THE RELEASE'S ONE VERIFICATION: every column admitted by `tools/ops/core_verify_admit.py`, then the ledger over those records (`tools/release_core_columns.py`); the admitted columns join the release verdict table as its `verify` rows |
+| publish | `--publish testpypi\|pypi`: THE RELEASE GATE again over every device column (cpu, metal, cuda, ptx, hip), then `.github/workflows/release-provenance.yml` with the candidate tag and the `SHA256SUMS` digest (core first, then the vendors, then `mojolearn`) |
 | published | `--publish pypi`: `.github/workflows/published-check.yml` (one CPU job on a free runner: sha256 of every file, `pip install mojolearn==<version>`, import, `python -m mojolearn verify --quick`) |
-| record | `--publish pypi`: the release evidence set (`tools/release_evidence_set.py`) at `bench/results/release_evidence/`, committed, pushed, tagged `v<version>` |
+| record | `--publish pypi`: the release evidence set (`tools/release_evidence_set.py`) at `bench/results/release_evidence/`, committed with `docs/tests/latest/` (the release run's logs and verdict table, written after the freeze), pushed, tagged `v<version>` |
 
 PARALLEL PLAN: build-linux (the CPU box), build-macos + audit + smoke-macos (this Mac) and the two gates (their boxes)
 are independent once their inputs exist: a run launches every box job that is owed at once and never waits on one (a
