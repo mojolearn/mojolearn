@@ -22,6 +22,11 @@ parallel (one per host task), each on its own states.
               estimators_samples_ item holds 12 row numbers in [0, 12) (a bootstrap of every row, repeats kept), and
               the members' draws are not all the same list (each member draws its own streams 2u, 2u + 1). Fail-proof:
               give every member stream 0.
+      case 3  (lane w24-audit) BaggingRegressor(DecisionTreeRegressor(), n_estimators=3, random_state=5), bootstrap:
+              THE BATCHED ROUTE (one forest); each estimators_samples_ item holds 12 rows in [0, 12) (max_samples
+              1.0 of 12 rows), a second read answers the same list, and the trees' draws are not all alike (tree ids
+              0, 1, 2 seed different draws). Fail-proof: refuse the batched read again, or replay tree 0 for every u.
+      case 4  the same bag with bootstrap=False: every item is 0 .. 11 (the forest takes every row in order).
 
 Expected values are derived by hand from the fixture (a plane fitted exactly by least squares; a perfectly separated
 pair of groups; the definition of a bootstrap of n rows), not read from the product.
@@ -208,8 +213,39 @@ def _case_bootstrap_samples() raises -> Bool:
     return ok
 
 
+def _case_batched_samples(bootstrap: Bool) raises -> Bool:
+    """Lane w24-audit: a bag of best-splitter decision trees over every feature takes THE BATCHED ROUTE (one forest);
+    its `estimators_samples_` are that forest's own row draws (were refused)."""
+    var x = _x()
+    var y = _plane(x)
+    var tree = _made(String("DecisionTreeRegressor"), List[String](), List[SchemaValue]())
+    var bag = 0
+    var ok = True
+    try:
+        bag = _bag(String("BaggingRegressor"), tree, 3, 5, bootstrap)
+        _fit(bag, x, y, List[Int32](), 0)
+        var first = _samples(bag, 0)
+        var differs = False
+        for u in range(3):  # small-loop(the members)
+            var rows = _samples(bag, u)
+            var again = _samples(bag, u)
+            ok = ok and len(rows) == _ROWS and len(again) == _ROWS
+            for i in range(len(rows)):  # small-loop(one member's rows)
+                ok = ok and rows[i] >= 0 and rows[i] < _ROWS and i < len(again) and again[i] == rows[i]
+                if not bootstrap:
+                    ok = ok and rows[i] == i
+                if len(first) == len(rows) and rows[i] != first[i]:
+                    differs = True
+        ok = ok and (differs == bootstrap)
+    finally:
+        if bag != 0:
+            member_state_free(_family(String("BaggingRegressor")), bag)
+        member_state_free(_family(String("DecisionTreeRegressor")), tree)
+    return ok
+
+
 def test_general_bagging() raises:
-    comptime cases = 3
+    comptime cases = 5
     var failed = List[UInt8](length=cases, fill=UInt8(0))
     var failed_at = Int(failed.unsafe_ptr())
 
@@ -221,8 +257,10 @@ def test_general_bagging() raises:
                 ok = _case_regressor_every_row()
             elif c == 1:
                 ok = _case_classifier_votes()
-            else:
+            elif c == 2:
                 ok = _case_bootstrap_samples()
+            else:
+                ok = _case_batched_samples(c == 3)
             if not ok:
                 verdict = UInt8(1)
         except:
@@ -236,6 +274,11 @@ def test_general_bagging() raises:
             + String(Int(failed[1])) + ")")
     require(failed[2] == UInt8(0), "a bootstrap bag's estimators_samples_ are in range and differ by member (verdict "
             + String(Int(failed[2])) + ")")
+    require(failed[3] == UInt8(0), "a batched (one forest) bootstrap bag's estimators_samples_ are its trees' draws: "
+            + "12 rows in range, the same on a second read, not all members alike (verdict " + String(Int(failed[3]))
+            + ")")
+    require(failed[4] == UInt8(0), "a batched bag without bootstrap answers every row 0 .. 11 for each member (verdict "
+            + String(Int(failed[4])) + ")")
     _ = len(failed)
 
 
