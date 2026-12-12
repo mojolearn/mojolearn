@@ -7,7 +7,7 @@ test_mamba23_backward_surface.py). The fixtures are the old test's ramps (no gen
 Mamba-2/3 head; norms 1, every other weight ((k + 7 i + salt) % 11 - 5) / 32 with i the tensor's place in the sorted
 names, Mamba-3's dt_bias -4; tokens ((k + salt) % 13 - 6) / 64; the cotangent ((k * 19 + 5) % 43 - 21) / 32.
 A block is made by name and its weights delivered by the construction's block (mojo_api/member.mojo
-`construct_block`: the schema's construct_with load_state_dict, core/schema/nn_blocks.json); forward / step / backward
+`Member.with_block`: the schema's construct_with load_state_dict, core/schema/nn_blocks.json); forward / step / backward
 are the block's TRANSFORM methods with a rank-3 x (MemberMatrix.steps); a state is the NEW state allocate_state makes
 (`call_admit_state`), passed back as an ESTIMATOR value. No expected value is computed: shapes, bytes of two calls,
 zeros and the refusals' words, as the old test held them.
@@ -160,8 +160,8 @@ struct Block(Movable):
 
 
 def _block_of(kind: Int, var w: Weights) raises -> Block:
-    var m = made(_class(kind), List[String](), List[SchemaValue]())
-    m.construct_block(w.matrices(), w.names, False)
+    var m = Member.with_block(_class(kind), List[String](), List[SchemaValue](), w.matrices(), w.names, False,
+                              MemberMatrix())
     return Block(m^, w^)
 
 
