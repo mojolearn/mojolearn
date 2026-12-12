@@ -384,6 +384,7 @@ from core.member_present_entry import PRESENT_CALL_KEYWORDS  # audit of lane fix
 from core.member_present_entry import PRESENT_CALL_DST, PRESENT_CALL_NONE, PRESENT_CALL_SCALAR  # lane behind-c-a (E4)
 from core.member_present_entry import member_present_width_after_fit  # lane fix-csmoke: `_fit_output_result`
 from core.member_host_door import member_host_pending_fit_refuse  # lane fix-csmoke: `_fit_output_result`
+from core.member_host_door import member_host_pending_refuse  # w2-core-b: the sizing entry's pending refusal
 from core.member_abi import member_dtype_bytes  # lane fix-csmoke: `_fit_output_result`'s held dst
 from core.member_abi import MEMBER_FIT_OUTPUT_HELD  # fix-csmoke audit: `_fit_output_after_fit`, one fit
 from core.result_store import result_zero_width  # lane fix-csmoke: a zero-width fit output's field
@@ -3300,6 +3301,10 @@ def _member_output_form_locked(family: Int, state: Int, op: Int, flags: Int, row
                 x_features = 1  # (lane thin4-core: an x_lead_rows method takes no vector)
             else:
                 return _arguments("mojolearn_member_output_form: this method takes no rank-1 X (give rows x features)")
+        if not fit_ask:
+            # w2-core-b: a method the state's settings leave out (available_when) or the C path does not serve, refused
+            # in the call's own words before the sizing reads the member (one length test for every other state)
+            member_host_pending_refuse(entry[].record, op, (fields & CAPI_QUERY_MASK) - 1)
         # lane wire6 (audit-move-a W4; CARE: the Python runtime asks this on every predict): the eight int64 words
         # written straight into the caller's form (core/member_present_entry.mojo `member_present_output_into`): no
         # answer list, no copy
