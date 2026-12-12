@@ -66,6 +66,7 @@ from core.member_abi import (
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM, MEMBER_OP_PREDICT, MEMBER_OP_EXPORT,
     MEMBER_OP_OUTPUTS, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX,
     MEMBER_FAMILY_QUERY, member_call_from_spans, member_unsupported, member_dtype_bytes,
+    MEMBER_OP_IMPORT, MEMBER_IMPORT_SET,
 )
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
@@ -2295,6 +2296,34 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
 # ---------------------------------------------------------------- the entry
 
 
+def _set_max_positions(slot: _SlotPtr, call: _CallPtr) raises:
+    """THE SETTABLE ATTRIBUTE of a CausalLM (lane w4-core-owed; Python's `model.max_positions = 3`: core/
+    member_host_params.mojo `_set_live` hands attribute block FAMILY + 10's words, one int64, or none for None): the
+    model's position limit, checked as the construction checks it (transformer/causal_lm_core.mojo: positive; a
+    transformer's within its ceiling 8192, and it keeps a limit). Every read takes the model's words at the read
+    (`_read_program` / the host decode plan read `m.limited` / `m.max_positions`), so an OPEN stream sees the new limit
+    at its next read and refuses a read past it in the read's words. Once per set_params."""
+    if call[].block != MEMBER_BLOCK_FAMILY + 10:
+        raise Error("member ABI: a CausalLM sets max_positions only (attribute block FAMILY + 10)")
+    var m = _model_of(slot)
+    if not call[].x.given():
+        if m[].kind_name == "transformer":
+            raise Error("ValueError: CausalLM: a transformer model keeps a position limit (max_positions within "
+                        + "max_position_embeddings and 8192)")
+        m[].limited = False
+        m[].max_positions = 0
+        return
+    if not call[].x.dense_host(MEMBER_I64) or call[].x.rows * call[].x.cols != 1:
+        raise Error("member ABI: CausalLM.max_positions is one int64 word")
+    var mp = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)[0])
+    if mp < 1:
+        raise Error("ValueError: CausalLM: max_positions must be positive")
+    if m[].kind_name == "transformer" and mp > 8192:
+        raise Error("UnsupportedModel: max_positions exceeds max_position_embeddings or transformer ceiling 8192")
+    m[].limited = True
+    m[].max_positions = mp
+
+
 def _lm_causal_member(operation: Int, address: Int) raises -> Int:
     var call = _CallPtr(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
@@ -2312,6 +2341,10 @@ def _lm_causal_member(operation: Int, address: Int) raises -> Int:
     var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
     if operation == MEMBER_OP_EXPORT:
         _export(slot, call)
+        return 0
+    if (operation == MEMBER_OP_IMPORT and (call[].flags & MEMBER_IMPORT_SET) != 0
+            and slot[].kind == LM_CAUSAL_KIND_CAUSAL_LM):
+        _set_max_positions(slot, call)
         return 0
     if (operation != MEMBER_OP_TRANSFORM and operation != MEMBER_OP_PREDICT) or (call[].flags & MEMBER_FAMILY_QUERY) == 0:
         member_unsupported(lm_causal_kind_name(slot[].kind), operation)

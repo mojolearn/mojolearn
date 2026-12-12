@@ -634,6 +634,9 @@ PARAM_KEYS = {
     # (manifest only; nn1 W7); a BYTES value (lm1: byte strings with NUL, SchemaParam.takes_bytes); a function's text
     # param an adapter json-encodes from a dict / list / bool (misc-b W4; manifest only)
     "path", "keyword_only", "bytes", "json_text",
+    # lane w4-core-owed (THE SETTABLE ATTRIBUTE): set_params of only such params sets the attribute of the same name on
+    # the live state (SchemaParam.settable; core/member_host_params.mojo `_set_live`)
+    "settable",
     # lane adapters-thin (row 6): an "ignored" text param that takes ONE TREE of any value and is lent the value's
     # structure text the core writes from it (digest's `structure`: SchemaParam.tree_structure)
     "tree_structure",
@@ -5094,6 +5097,11 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
         lines.append("    %s.path = %d" % (v, PATH_CODES[p["path"]]))
     if p.get("bytes"):
         lines.append("    %s.takes_bytes = True" % v)
+    if p.get("settable"):
+        # lane w4-core-owed: THE SETTABLE ATTRIBUTE (the param's attribute of the same name, set on the live state)
+        if not any(a.get("name") == p["name"] for a in e.get("attributes", [])) and not e.get("constructs"):
+            problem("%s.%s" % (e["name"], p["name"]), "settable needs an attribute of the same name")
+        lines.append("    %s.settable = True" % v)
     if t in ("named_arrays", "held_arrays"):
         lines.append("    %s.delivered_by = %d" % (v, [m["name"] for m in e["methods"]].index(p["delivered_by"])))
     elif "delivered_by" in p:

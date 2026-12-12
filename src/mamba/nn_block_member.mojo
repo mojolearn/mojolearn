@@ -133,7 +133,7 @@ from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I64,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT,
     MEMBER_OP_IMPORT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_STEPS,
-    MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
+    MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_IMPORT_SET,
     MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS, member_call_from_spans, member_unsupported,
 )
 from core.entry_table import EntryRef, entry_ref_call
@@ -2674,9 +2674,50 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     call[].block = block
 
 
+def _set_state_fields(slot: _SlotPtr, call: _CallPtr) raises:
+    """THE SETTABLE ATTRIBUTE of a TransformerState (lane w4-core-owed; Python's `state.batch_size = 2`,
+    `state.window = 1`, `state.cached_tokens = -1`: core/member_host_params.mojo `_set_live` hands the SCALARS words of
+    the export, [batch, buffered, pending, profile_id, position, cached_tokens, max_tokens, n_kv_heads, head_dim,
+    window, capacity], with the new values written): each field checked against the caches the state holds, in the
+    order batch_size, cached_tokens, window, all before any field changes, and refused naming the field (the old
+    package's state refused such a value at its next use, naming it); the caches are never touched. A window the block
+    does not have is refused by the block's next call (`_check_state`, naming window). A state an open decode session
+    holds is refused. Once per set_params."""
+    if (slot[].kind != NNB_STATE + NNB_TRANSFORMER or call[].block != MEMBER_BLOCK_SCALARS
+            or not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols < 10):
+        raise Error("member ABI: only a TransformerState sets its fields (batch_size, cached_tokens, window) from its "
+                    + "scalars block")
+    if slot[].held_by != 0:
+        raise Error("RuntimeError: mojolearn core: TransformerState is held by an open decode session; close the "
+                    + "session first")
+    var w = _F64P(unsafe_from_address=call[].x.data)
+    var batch = Int(w[0])
+    var cached = Int(w[5])
+    var window = Int(w[9])
+    var held = min(slot[].piece_len(0), slot[].piece_len(1))
+    var per_row = slot[].n_kv_heads * slot[].head_dim
+    var capacity = window if window > 0 else slot[].max_tokens
+    if batch < 1 or batch * per_row * (slot[].window if slot[].window > 0 else slot[].max_tokens) > held:
+        raise Error("ValueError: TransformerState.batch_size " + String(batch) + " does not fit its caches (allocated "
+                    + "for batch_size " + String(slot[].batch) + "); allocate a new state for another batch size")
+    if cached < 0 or cached > slot[].max_tokens:
+        raise Error("ValueError: TransformerState.cached_tokens must be in 0 .. max_tokens (" + String(slot[].max_tokens)
+                    + "), got " + String(cached))
+    if window < 0 or batch * per_row * capacity > held:
+        raise Error("ValueError: TransformerState.window " + String(window) + " needs caches of " + String(capacity)
+                    + " positions, more than the state holds")
+    slot[].batch = batch
+    slot[].cached = cached
+    slot[].window = window
+
+
 def _import(slot: _SlotPtr, call: _CallPtr) raises:
     """IMPORT of a block's weight blocks (a model file, a set_params carry): one copy each; MEMBER_IMPORT_DONE
-    validates the whole set as load_state_dict does."""
+    validates the whole set as load_state_dict does. MEMBER_IMPORT_SET: a TransformerState's settable fields
+    (`_set_state_fields`)."""
+    if (call[].flags & MEMBER_IMPORT_SET) != 0:
+        _set_state_fields(slot, call)
+        return
     if slot[].kind >= NNB_SESSION:
         raise Error("member ABI: only an NN_BLOCK block imports its weights")
     var k = call[].block - MEMBER_BLOCK_FAMILY

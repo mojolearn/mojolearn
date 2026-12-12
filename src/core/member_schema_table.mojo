@@ -32236,6 +32236,7 @@ def _estimator_150() -> SchemaEstimator:
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, "", "", _T973, _T973, "", _T973, _T973, _T973, "", "")
     p3.untyped_rule = 1
+    p3.settable = True
     e.params.append(p3^)
     # device
     var p4 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -44909,6 +44910,7 @@ def _estimator_214() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 1
     p0.required = True
+    p0.settable = True
     e.params.append(p0^)
     # n_kv_heads
     var p1 = SchemaParam("n_kv_heads", SCHEMA_NUMBER, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -44958,6 +44960,7 @@ def _estimator_214() -> SchemaEstimator:
     schema_kind_texts(p6, e.name, "", _T1310, _T1310, _T1310, _T1310, _T1310, _T1310, _T1310, "", "")
     p6.pack = SCHEMA_PACK_WORD
     p6.index = 5
+    p6.settable = True
     e.params.append(p6^)
     # window
     var p7 = SchemaParam("window", SCHEMA_NUMBER, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -44965,6 +44968,7 @@ def _estimator_214() -> SchemaEstimator:
     schema_kind_texts(p7, e.name, "", _T1310, _T1310, _T1310, _T1310, _T1310, _T1310, _T1310, "", "")
     p7.pack = SCHEMA_PACK_WORD
     p7.index = 6
+    p7.settable = True
     e.params.append(p7^)
     var m0 = SchemaMethod("keys", 9, 0, 256, 3, 0, 0)
     m0.query = 1

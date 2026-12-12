@@ -54,6 +54,8 @@ from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_FREE,
     MEMBER_BLOCK_BY_INDEX, MEMBER_HOME_HOST, MEMBER_IMPORT_DONE,
 )
+from core.member_abi import MEMBER_IMPORT_SET, MEMBER_BLOCK_SCALARS, MEMBER_F64, MEMBER_I64  # THE SETTABLE ATTRIBUTE
+from std.memory import bitcast
 from core.member_abi import MEMBER_OP_FIT  # lane wiring-rows (G20 edge): a FIT method's pending query is its fit_output
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_VALUE_ESTIMATOR, SCHEMA_ESTIMATOR_SPEC, SCHEMA_STAGE_CONSTRUCT,
@@ -429,6 +431,11 @@ def member_host_set_params(mut plan: MemberPlan, mut state: Int, mut record: Mem
     if not record.named():
         raise Error("ValueError: mojolearn core C API: set_params reads the schema: the state was made by "
             + "mojolearn_member_new, not by name")
+    if _settable_only(record, keys):
+        # THE SETTABLE ATTRIBUTE (lane w4-core-owed): Python's attribute assignment on the live state, never a state
+        # made again (a loaded model keeps its weights, an open stream reads the new value at its next read)
+        _set_live(plan, state, record, keys, values)
+        return
     var spec_refusal = member_host_set_params_refusal(record)
     if spec_refusal.byte_length() > 0:
         raise Error(spec_refusal)
@@ -487,6 +494,106 @@ def member_host_set_params(mut plan: MemberPlan, mut state: Int, mut record: Mem
             plain_keys.append(param.copy())
             plain_values.append(_value_of(schema, base_keys, base_values, param))
     _set_plain(plan, state, record, plain_keys, plain_values)
+
+
+def _settable_only(record: MemberSchemaRecord, keys: List[String]) raises -> Bool:
+    """Every given key names a param its schema marks settable (SchemaParam.settable) with an attribute of the same
+    name: set_params is then THE SETTABLE ATTRIBUTE's live set (`_set_live`). One scan of the class's params per
+    set_params; a class with no settable param answers False at its first key."""
+    if len(keys) == 0:
+        return False
+    ref e = schema_estimator_ref(_live_class(record))[]
+    for k in range(len(keys)):  # small-loop(the given keys, once per set_params)
+        var found = False
+        for j in range(len(e.params)):  # small-loop(the class's params)
+            if e.params[j].name == keys[k]:
+                found = e.params[j].settable and _attribute_at(e, keys[k]) >= 0
+                break
+        if not found:
+            return False
+    return True
+
+
+def _live_class(record: MemberSchemaRecord) raises -> Int:
+    """The class whose params and attributes the live set reads: the class a named constructor makes (CausalLM.load
+    makes a CausalLM), else the record's own."""
+    var made = schema_estimator_ref(record.index)[].constructs
+    return made if made >= 0 else record.index
+
+
+def _attribute_at(e: SchemaEstimator, name: String) -> Int:
+    for i in range(len(e.attributes)):  # small-loop(the class's attributes)
+        if e.attributes[i].name == name:
+            return i
+    return -1
+
+
+def _set_live(plan: MemberPlan, state: Int, mut record: MemberSchemaRecord, keys: List[String],
+              values: List[SchemaValue]) raises:
+    """THE SETTABLE ATTRIBUTE (lane w4-core-owed; parity_c transformer state rows, parity_c lm test_failed_read): each
+    given value written into the LIVE state through the block its attribute reads: the block exported (a view of the
+    state's own words), copied, the value written at the attribute's place (an integer: int64 bits in an int64 block,
+    else a float64 word), imported back with MEMBER_IMPORT_SET, one import per block (so the member checks the keys of
+    one block together, in its own words, and changes nothing on a refusal); a None value sends an attribute with a block
+    of its own no words (CausalLM.max_positions = None). Then the record's named values say the new ones (get_params).
+    Values other than an integer (or None) are refused in the param's kind words. Once per set_params; a handful of
+    words."""
+    ref e = schema_estimator_ref(_live_class(record))[]
+    var done = List[Bool](length=len(keys), fill=False)
+    for k in range(len(keys)):  # small-loop(the given keys: the values' kinds first, before any state changes)
+        var v = values[k].kind
+        if v != SCHEMA_VALUE_INT and v != SCHEMA_VALUE_NONE and not (
+                v == SCHEMA_VALUE_FLOAT and values[k].number == Float64(Int(values[k].number))):
+            raise Error("TypeError: " + e.name + "." + keys[k] + " must be an integer")
+    for k in range(len(keys)):  # driver-loop: over the given keys (one import per attribute block)
+        if done[k]:
+            continue
+        ref first = e.attributes[_attribute_at(e, keys[k])]
+        var block = first.block
+        var out = MemberCall(plan.route, state)
+        out.block = block
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, out)
+        var dtype = out.dst.dtype & 255
+        var count = out.dst.rows * out.dst.cols if out.dst.data != 0 else 0
+        var words = List[UInt64](length=count, fill=0)
+        var src = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=out.dst.data)
+        for i in range(count):  # small-loop(the block's words: a scalars block or one value)
+            words[i] = src[i]
+        var none = False
+        for j in range(k, len(keys)):  # small-loop(the given keys of this block)
+            ref attr = e.attributes[_attribute_at(e, keys[j])]
+            if attr.block != block:
+                continue
+            done[j] = True
+            if values[j].kind == SCHEMA_VALUE_NONE:
+                none = True
+                continue
+            var whole = values[j].integer if values[j].kind == SCHEMA_VALUE_INT else Int64(Int(values[j].number))
+            while len(words) <= attr.index:  # small-loop(a block of its own given no words: one value)
+                words.append(0)
+            if dtype == MEMBER_I64 or (count == 0 and attr.dtype == MEMBER_I64):
+                words[attr.index] = bitcast[DType.uint64](whole)
+                dtype = MEMBER_I64
+            else:
+                words[attr.index] = bitcast[DType.uint64](Float64(whole))
+                dtype = MEMBER_F64
+        var into = MemberCall(plan.route, state)
+        into.block = block
+        into.flags = MEMBER_IMPORT_SET
+        if not (none and block != MEMBER_BLOCK_SCALARS):
+            into.x = MemberMatrix(Int(words.unsafe_ptr()), 1, len(words), dtype)
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, into)
+        _ = len(words)  # read by the IMPORT through `into.x`
+    for k in range(len(keys)):  # small-loop(the given keys: the record's named values)
+        var at = -1
+        for i in range(len(record.keys)):  # small-loop(the state's named values)
+            if record.keys[i] == keys[k]:
+                at = i
+        if at >= 0:
+            record.values[at] = values[k].copy()
+        else:
+            record.keys.append(keys[k].copy())
+            record.values.append(values[k].copy())
 
 
 def _last_cut(key: String) -> Int:
