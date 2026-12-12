@@ -2152,6 +2152,14 @@ def functions_text(plans):
             renamed = (" " + names.renamed_doc(c["full"])) if constant_renamed(c) else ""
             out.append("#: %s%s" % (c["doc"].replace("\n", " "), renamed))
             out.append("comptime %s: %s = %s" % (constant_name(c), held[0], held[1]))
+    # lane mojo-runner-fix: every output that is a state handle, as data a runner reads at run time (the conformance
+    # runner's same-call-twice check: a NEW object each call, two equal calls answer two handles; the C runner compares
+    # only expected outputs, the Rust one States by count)
+    handles = ["%s %s" % (f["path"], o["name"]) for f in plans["functions"] if not f.get("c_pending")
+               for o in f.get("outputs") or [] if "handle_family" in o]
+    out.append("#: Every function output that is a state handle (the manifest's \"handle_family\"), one \"<path> "
+               "<output>\" per line: a new object each call, so two equal calls answer two different handles.")
+    out.append("comptime FN_STATE_HANDLE_OUTPUTS: StaticString = %s" % json.dumps("\n".join(handles)))
     return "\n".join(out) + "\n"
 
 
