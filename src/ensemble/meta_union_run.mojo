@@ -22,7 +22,11 @@ its weight in that dtype (scikit-learn's `_transform_one`: `res * weight`), then
 dst in its dtype (scikit-learn's hstack: float32 when every block is float32, else float64; `union_out_dtype`). The
 entries run on host tasks, one per entry, when every estimator entry's kind is GIL-free (else one after the other on
 the calling thread, as the member set runs such kinds); a failed entry is run again on the calling thread to raise
-its own words.
+its own words. THE DEVICE HAND-OFF (lane w29-device-io, `_union_device`): with a hand-off X or dst (handed only when
+every estimator entry transforms on the device: `union_mask`'s MEMBER_DEVICE_X_TRANSFORM | _DST_TRANSFORM) the column
+gathers, the entries' transforms and the side-by-side placement with the weights run on the device (core/
+member_device_io.mojo `member_handoff_columns`): FeatureUnion's concatenation and ColumnTransformer's column gather
+never visit the host.
 """
 from std.memory import unsafe_memcpy
 from core.member_abi import (
@@ -34,6 +38,12 @@ from core.member_abi import (
 )
 from core.member_convert import member_convert
 from core.host_parallel import host_parallelize
+from core.member_abi import MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM
+from core.device_route import DeviceRoute
+from core.member_device_io import (
+    MemberHandoff, member_is_handoff, member_handoff_route, member_handoff_new, member_handoff_input,
+    member_handoff_columns, member_identity_columns, member_handoff_read_view, member_handoffs_free,
+)
 
 comptime UNION_ENTRIES = 0
 comptime UNION_HEAD = 1
@@ -209,8 +219,14 @@ def union_mask(masks: List[Int], words: List[Float64]) -> Int:
     var ignores = True
     var free = True
     var either = True
+    # THE DEVICE HAND-OFF (lane w29-device-io): the union's transform reads and writes hand-off views when EVERY
+    # estimator entry transforms a hand-off X into a hand-off dst (`_union_device`)
+    var device = len(masks) > 0
     for u in range(len(masks)):  # driver-loop: over the estimator entries (one mask each)
         var m = masks[u]
+        if (m & (MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM)) != (
+                MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM):
+            device = False
         if (m & MEMBER_IGNORES_Y) == 0:
             ignores = False
         if (m & MEMBER_GIL_FREE) == 0:
@@ -225,6 +241,8 @@ def union_mask(masks: List[Int], words: List[Float64]) -> Int:
         mask |= MEMBER_GIL_FREE
     elif either:
         mask |= MEMBER_GIL_DOOR
+    if device:
+        mask |= MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
     return mask
 
 
@@ -339,10 +357,113 @@ def _entry_run(plan: MemberPlan, state: Int, x: Int, n: Int, k_in: Int, dst: Int
     _ = member_call(plan.member, MEMBER_OP_TRANSFORM, t)
 
 
+def _union_device(plans: List[MemberPlan], masks: List[Int], states: List[Int], words: List[Float64],
+                  mut call: MemberCall) raises:
+    """THE DEVICE HAND-OFF of a union's transform (lane w29-device-io; core/member_abi.mojo, core/member_device_io.mojo):
+    X or dst a hand-off slot, every estimator entry reading a hand-off X and writing a hand-off dst (`union_mask`'s
+    bits, which a carrier asked before handing one). On the device: a host X is put ONCE into a slot (the upload each
+    entry would make, made once for all); each entry's selected columns gathered into a slot (XP_DEV_COLUMNS; X itself
+    for every column), its transform written into a slot of its width, then placed with its weight in float32 into the
+    output's column range (the host route's `_weighted` then `_place_rows`, the same bits); a passthrough entry's
+    columns gathered straight into place. Every block is float32 here (a union whose hstack dtype is float64 answers
+    that dtype at OUTPUTS, and a carrier hands a float32 slot only for float32). A host dst gets the output slot's words
+    home once (counted: the next step reads host words, and the carrier names it). The entries run one after the other
+    on the one device (each one's work is parallel on it); every slot is freed when this returns or raises."""
+    var u = union_parse(words)
+    var count = u.count()
+    var n = call.x.rows
+    var d = call.x.cols
+    var route = DeviceRoute(0)
+    var found = False
+    for e in range(count):  # small-loop(the entries: the first estimator's route)
+        if u.codes[e] >= 0:
+            route = plans[u.codes[e]].route
+            found = True
+            break
+    if not found or not member_handoff_route(route):
+        raise Error("TypeError: a FeatureUnion / ColumnTransformer member reads and writes hand-off views only with "
+                    + "an estimator entry on a GPU route")
+    for c in range(len(masks)):  # small-loop(the estimator entries: the bits `union_mask` gave the carrier)
+        if (masks[c] & (MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM)) != (
+                MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM):
+            raise Error("TypeError: a FeatureUnion / ColumnTransformer member's entry " + String(c)
+                        + " has no device transform; a hand-off view is handed to a union whose entries all have one")
+    var widths = List[Int](length=count, fill=0)
+    var total = 0
+    for e in range(count):  # small-loop(the entries' widths, once per call)
+        var code = u.codes[e]
+        if code == UNION_DROP:
+            continue
+        if code == UNION_PASSTHROUGH:
+            widths[e] = len(union_columns(u, e, d))
+        else:
+            var asked = member_call_of(plans[code], states[code])  # OUTPUTS reads NEW-word params
+            widths[e] = member_outputs_of(plans[code], asked, MEMBER_OP_TRANSFORM)
+            var dtype = asked.out_dtype if asked.out_dtype != MEMBER_DTYPE_UNSAID else MEMBER_F32
+            if dtype != MEMBER_F32:
+                raise Error("TypeError: a FeatureUnion / ColumnTransformer member writes a float32 hand-off view; "
+                            + "entry " + String(e) + " is not float32")
+        total += widths[e]
+    if call.dst.rows != n or call.dst.cols != total or (not member_is_handoff(call.dst)
+                                                        and not call.dst.dense_host(MEMBER_F32)):
+        raise Error("TypeError: a FeatureUnion / ColumnTransformer member writes transform as rows of its "
+                    + String(total) + " float32 columns")
+    var slots = List[MemberHandoff]()
+    var failure = String("")
+    try:
+        var xs = call.x
+        if not member_is_handoff(xs):
+            if not xs.dense_host(MEMBER_F32):
+                raise Error("TypeError: a FeatureUnion / ColumnTransformer member reads X as dense float32 rows")
+            slots.append(member_handoff_input(route, xs.data, n, d))
+            xs = slots[len(slots) - 1].view()
+        var out = call.dst
+        if not member_is_handoff(out):
+            slots.append(member_handoff_new(route, n, total))
+            out = slots[len(slots) - 1].view()
+        var offset = 0
+        for e in range(count):  # driver-loop: over the entries (one gather, transform and placement each)
+            var code = u.codes[e]
+            if code == UNION_DROP:
+                continue
+            var k = widths[e]
+            var cols = union_columns(u, e, d)
+            if code == UNION_PASSTHROUGH:
+                member_handoff_columns(route, xs, cols, out, offset, u.weights[e])
+                offset += k
+                continue
+            var src = xs
+            if u.sels[e] != UNION_SEL_ALL:
+                slots.append(member_handoff_new(route, n, len(cols)))
+                src = slots[len(slots) - 1].view()
+                member_handoff_columns(route, xs, cols, src, 0, 1.0)
+            slots.append(member_handoff_new(route, n, k))
+            var part = slots[len(slots) - 1].view()
+            var t = member_call_staged(plans[code], states[code])
+            t.x = src
+            t.dst = part
+            _ = member_call(plans[code].member, MEMBER_OP_TRANSFORM, t)
+            member_handoff_columns(route, part, member_identity_columns(k), out, offset, u.weights[e])
+            offset += k
+        if not member_is_handoff(call.dst):
+            member_handoff_read_view(route, out, call.dst.data)  # THE FALLBACK to a host dst, counted
+        call.out_cols = total
+    except error:
+        failure = String(error)
+    var freed = member_handoffs_free(slots)  # every call that read a slot has returned
+    if failure.byte_length() > 0:
+        raise Error(failure)
+    if freed.byte_length() > 0:
+        raise Error("RuntimeError: a FeatureUnion / ColumnTransformer member's hand-off slot was not freed: " + freed)
+
+
 def union_transform(plans: List[MemberPlan], masks: List[Int], states: List[Int], words: List[Float64],
                     mut call: MemberCall) raises:
     """FeatureUnion.transform / ColumnTransformer.transform of a fitted union (module note) into the caller's dst (its
     dtype the one OUTPUTS answered: `union_out_dtype`)."""
+    if member_is_handoff(call.x) or member_is_handoff(call.dst):
+        _union_device(plans, masks, states, words, call)  # THE DEVICE HAND-OFF (lane w29-device-io)
+        return
     if not call.x.dense_host(MEMBER_F32):
         raise Error("TypeError: a FeatureUnion / ColumnTransformer member reads X as a dense host float32 view")
     var u = union_parse(words)

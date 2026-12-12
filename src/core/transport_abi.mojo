@@ -43,7 +43,11 @@ comptime XP_DEV_WRITE = 11         # a: [src]                          i: [id, n
 # (core/input_device.mojo `device_buffer_all_finite`, one status word home): a deferred finite test of a hand-off X
 # (core/member_device_io.mojo `member_handoff_enter`). Same shippers as XP_DEV_CREATE.
 comptime XP_DEV_FINITE = 12        # (none)                           i: [id, n_words]        -> 1 finite / 0 not
-comptime XP_OP_COUNT = 13
+# Lane w29-device-io, an addition: columns of one slot into a column range of another (the store's `columns`: a
+# union's column gather and side-by-side placement on the device, times a float32 weight when `scale`; the weight's
+# float32 bits travel as an integer word, the ABI carries no floats). Same shippers as XP_DEV_CREATE.
+comptime XP_DEV_COLUMNS = 13       # a: [cols int32]                  i: [src_id, n, d, k, dst_id, total, offset, scale, weight_bits] -> 0
+comptime XP_OP_COUNT = 14
 
 
 def xp_schema(op: Int) raises -> Tuple[Int, Int]:
@@ -74,6 +78,8 @@ def xp_schema(op: Int) raises -> Tuple[Int, Int]:
         return (1, 2)
     if op == XP_DEV_FINITE:
         return (0, 2)
+    if op == XP_DEV_COLUMNS:
+        return (1, 9)
     raise Error("x_prep transport ABI: unknown operation " + String(op))
 
 

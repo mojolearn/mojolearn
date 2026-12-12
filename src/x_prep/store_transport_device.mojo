@@ -27,9 +27,10 @@ from core.shared_slot import SharedSlot
 from core.store_entry_table import STORE_TRANSPORT_ABI, store_table_publish
 from x_prep.store_slot import x_prep_ctx, X_PREP_STORE
 from core.input_device import device_buffer_all_finite
+from std.memory import bitcast
 from core.transport_abi import (
     XP_OP_COUNT, XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE, XP_DEV_READ, XP_DEV_CREATE, XP_DEV_WRITE,
-    XP_DEV_FINITE, xp_validate_call,
+    XP_DEV_FINITE, XP_DEV_COLUMNS, xp_validate_call,
     xp_vendor_word,
 )
 
@@ -72,6 +73,12 @@ def store_transport_op(op: Int, a: List[Int], p: List[Int]) raises -> Int:
         var finite = device_buffer_all_finite(x_prep_ctx(), held, p[1])
         _ = held^  # the slot's buffer stays referenced past the scan (it synchronized)
         return 1 if finite else 0
+    if op == XP_DEV_COLUMNS:
+        # a union's column gather / placement on the device (lane w29-device-io)
+        var weight = bitcast[DType.float32](UInt32(p[8]))
+        X_PREP_STORE.get_or_create_ptr()[].columns(x_prep_ctx(), p[0], p[1], p[2], a[0], p[3], p[4], p[5], p[6],
+                                                   weight, p[7] != 0)
+        return 0
     raise Error("x_prep transport ABI: unknown operation " + String(op))
 
 

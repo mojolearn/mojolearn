@@ -43,7 +43,10 @@ from core.device_route import DeviceRoute, DEVICE_CPU
 from core.entry_table import EntryRef, entry_ref_unresolved
 from core.store_entry_table import xp_store_ref
 from core.prep_entry_table import xp_transport_call
-from core.transport_abi import XP_DEV_CREATE, XP_DEV_PUT, XP_DEV_READ, XP_DEV_FREE, XP_DEV_WRITE, XP_DEV_FINITE
+from std.memory import bitcast
+from core.transport_abi import (
+    XP_DEV_CREATE, XP_DEV_PUT, XP_DEV_READ, XP_DEV_FREE, XP_DEV_WRITE, XP_DEV_FINITE, XP_DEV_COLUMNS,
+)
 from core.fold_x_word import fold_x_word
 from core.resident_upload_count import resident_upload_note, RUC_HANDOFF, RUC_HANDOFF_SLOTS
 
@@ -210,6 +213,44 @@ def member_handoff_read(h: MemberHandoff, address: Int) raises:
     var dst: List[Int] = [address]
     _ = xp_transport_call(h.store, XP_DEV_READ, dst, [h.slot, h.rows * h.cols])
     resident_upload_note(RUC_HANDOFF, h.rows * h.cols)
+
+
+def member_handoff_input(route: DeviceRoute, address: Int, rows: Int, cols: Int) raises -> MemberHandoff:
+    """A carrier's own INPUT put on the device once (the caller's host X of a union whose parts all read it there: the
+    upload each part would make anyway, made once); not a crossing between two steps, so not counted."""
+    var h = MemberHandoff()
+    h.store = xp_store_ref(route.mode, route.vendor)
+    h.rows = rows
+    h.cols = cols
+    var source: List[Int] = [address]
+    h.slot = xp_transport_call(h.store, XP_DEV_PUT, source, [max(rows * cols, 1)])
+    return h^
+
+
+def member_handoff_columns(route: DeviceRoute, src: MemberMatrix, cols: List[Int32], dst: MemberMatrix, offset: Int,
+                           weight: Float64) raises:
+    """Columns `cols` of the hand-off view `src` into columns [offset, offset + len(cols)) of the hand-off view `dst`
+    (same rows), times `weight` in float32 when it is not 1.0 (scikit-learn's `res * weight` in the block's float32,
+    the bits of ensemble/meta_union_run.mojo `_weighted`): ON THE DEVICE (XP_DEV_COLUMNS), only the column words
+    cross the bus. A union's column gather (offset 0) and its side-by-side placement (identity columns)."""
+    if len(cols) == 0 or src.rows <= 0:
+        return
+    var store = xp_store_ref(route.mode, route.vendor)
+    var scale = weight != 1.0
+    var bits = Int(bitcast[DType.uint32](Float32(weight))) if scale else 0
+    var source: List[Int] = [Int(cols.unsafe_ptr())]
+    _ = xp_transport_call(store, XP_DEV_COLUMNS, source,
+                          [src.data, src.rows, src.cols, len(cols), dst.data, dst.cols, offset, 1 if scale else 0,
+                           bits])
+    _ = len(cols)  # read through its address above
+
+
+def member_identity_columns(k: Int) -> List[Int32]:
+    """0 .. k-1 as int32 words (a placement's column list). Once per placed part."""
+    var out = List[Int32](capacity=max(k, 1))
+    for j in range(k):  # small-loop(one part's columns, once per call)
+        out.append(Int32(j))
+    return out^
 
 
 def member_handoff_write_view(route: DeviceRoute, view: MemberMatrix, address: Int) raises:
