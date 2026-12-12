@@ -1,0 +1,10 @@
+{"source": "lane w25-pipeline (2026-12-12): THE PIPELINE KIND (ensemble/meta_pipeline_run.mojo), a core verify lane that can fail; references OWED until the CPU column's record (release only). A passthrough-step lane waits for a refs form that names 'passthrough' in makes (none exists in the lane reader yet).",
+ "lanes": [
+  {"lane": "identity.pipeline.scaler-logistic", "old_case": "none: Pipeline never existed in Mojolearn (scikit-learn's sklearn/pipeline.py Pipeline)", "profile": "identity",
+   "note": "Pipeline([('scaler', StandardScaler()), ('clf', LogisticRegression())]) on the shared fixture: the scaler's transform rounded once to float32 (the next estimator's admission) feeds the classifier; predict_proba digested. Its answer equals the two steps run by hand (src/checks/native_tests/w25_pipeline.mojo case 0).",
+   "estimator": "Pipeline",
+   "make": [{"estimator": "StandardScaler"}, {"estimator": "LogisticRegression"}],
+   "refs": {"steps": {"names": ["scaler", "clf"], "makes": [0, 1]}},
+   "fixture": "shared", "call": {"method": "predict_proba"}}
+ ]
+}
