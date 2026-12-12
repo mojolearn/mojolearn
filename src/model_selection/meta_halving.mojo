@@ -12,7 +12,10 @@ THE ARITHMETIC is Python's: an int factor and int resources stay exact integers 
 `max_resources_ // factor ** k`); a float factor takes float64 operations (the power through the product's portable
 pow, `identical_pow64`; floor division as Python's float `//` for the non-negative values here). `floor(log(x, factor))`
 is counted by repeated multiplication (`_floor_log`; coordinator's decision 2026-12-12): exact at every power (243
-candidates, factor 3: 5), the same on every vendor, no float log.
+candidates, factor 3: 5), the same on every vendor, no float log. So n_required_iterations_ (and n_possible_iterations_)
+at an exact power can be one more than scikit-learn's, whose CPython log(243, 3) is 4.999999999999999: 243 candidates
+at factor 3 need 6 iterations here and 5 there (log(1000, 10) likewise). The user docs say so (core/schema/
+ensemble_search.json, both halving searches' attribute docs).
 
 Called by model_selection/meta_admit_search.mojo `_search_admit` (its fit-time admission), once per fit. No state, no
 Python. Serial by nature: a handful of scalar steps per fit.
