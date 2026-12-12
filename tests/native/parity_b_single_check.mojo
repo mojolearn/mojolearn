@@ -43,7 +43,7 @@ adapter casts) and the hand-edited fitted eigenvalue (no attribute write).
 Moderate: 240 x 30 and 150-point fixtures; serial.
 """
 from std.math import isfinite, nan, inf
-from native.libm_ref import sqrt
+from checks.libm_ref import sqrt
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import require
 from native.parity_b_common import (

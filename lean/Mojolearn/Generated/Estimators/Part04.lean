@@ -65,8 +65,8 @@ def predictLogProba (m : LogisticRegression) (X : NDArray) (kwargs : Kwargs := #
   Runtime.call m.model 598 "predict_log_proba" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
-def score (m : LogisticRegression) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 599 "score" (Option.some X) (Option.some y) Option.none kwargs
+def score (m : LogisticRegression) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 599 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- Coefficients: one row for two classes, one row per class (in `classes_` order) for more. (Python's `coef_`, shape [t,d].) -/
 def coef_ (m : LogisticRegression) : IO Value := Runtime.attrDense m.model "coef_" 0

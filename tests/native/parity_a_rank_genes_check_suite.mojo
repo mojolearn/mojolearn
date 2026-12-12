@@ -40,7 +40,7 @@ from mojo_api.member import named_text, named_int, named_float, named_bool, name
 from mojo_api.functions import FunctionArray, FunctionOutputs
 from mojo_api.estimators_generated import LogisticRegression
 from mojo_api.values import SchemaValue
-from native.libm_ref import log1p
+from checks.libm_ref import log1p
 
 comptime PARITY_RANK_CASES = 11
 comptime _PATH = "rank_genes_groups"
@@ -307,6 +307,10 @@ def _logreg_coef() raises:
     values.append(named_text("logreg"))
     values.append(lr.member.estimator_value())
     var res = _run(x, 24, 7, g, keys, values)
+    # the estimator's state lives through the call that names its handle: Mojo frees a local at its last named use
+    # (AGENTS.md part 6), which was estimator_value() (box run 0090, rank_genes row 5: "estimator must be a
+    # LogisticRegression (got a )", the freed handle resolving to no class)
+    _ = lr.member.handle
     var coef = _coef_rows(x, 24, 7, g, 0.5)
     var names = res.get("names")
     var scores = res.get("scores")

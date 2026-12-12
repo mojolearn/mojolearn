@@ -45,7 +45,7 @@ from native.parity_a_public import (
     expect_words, one_key, one_value, new_refusal, call, call_refusal, has, blobs_x, blobs_codes, line_x, line_y,
     same_bytes, same_f32, same_i32,
 )
-from mojo_api.member import Member, Value, named_text, named_int, named_float, named_none, f32_matrix
+from mojo_api.member import Member, Value, named_text, named_int, named_float, named_none, named_bool, f32_matrix
 from mojo_api.functions import FunctionArray
 from mojo_api.estimators_generated import (
     DBSCAN, KernelDensity, KMeans, MiniBatchKMeans, GaussianMixture, AgglomerativeClustering, PCA, TruncatedSVD,
@@ -139,6 +139,17 @@ def _agglo() raises:
     for i in range(12):  # small-loop(fixture rows)
         require(Float64(joined[i]) == labels[i], "fit_predict differs from labels_ at row " + String(i))
     require(len(ward.children_()) == 22, "children_ is not (11, 2)")
+    var bare = String("")
+    try:
+        _ = ward.predict(blobs_x(), 12, 2)
+    except e:
+        bare = String(e)
+    # predict exists only with prediction_data truthy (core/schema/hierarchy.json predict "available_when", origin/main's
+    # _hierarchy_impl.py): a plain ward fit has no predict at all, in scikit-learn's attribute words; the rule text is
+    # reached by a ward fit whose prediction_data is set after the fit (box run 0090, tail row 2: the old expectation
+    # was asked of the plain fit)
+    expect_words(bare, "has no attribute 'predict'", "predict of a ward fit without prediction_data")
+    ward.member.set_params(one_key("prediction_data"), one_value(named_bool(True)))
     var problem = String("")
     try:
         _ = ward.predict(blobs_x(), 12, 2)
@@ -171,8 +182,17 @@ def _decomp_inf() raises:
 def _forest_mode() raises:
     var words: List[String] = ["", "other"]
     for k in range(2):  # small-loop(the two words)
-        expect_words(new_refusal(String("RandomForestClassifier"), one_key("numeric_mode"), one_value(named_text(words[k]))),
-                     "numeric_mode", "RandomForestClassifier(numeric_mode='" + words[k] + "')")
+        # numeric_mode's stage is fit (core/schema/forest.json, as scikit-learn validates parameters at fit): made,
+        # then refused at fit naming numeric_mode (box run 0090, tail row 4: the old expectation was the construction)
+        var problem = new_refusal(String("RandomForestClassifier"), one_key("numeric_mode"), one_value(named_text(words[k])))
+        if problem.byte_length() == 0:
+            try:
+                var odd = RandomForestClassifier(wrapped=Member(String("RandomForestClassifier"), one_key("numeric_mode"),
+                                                                one_value(named_text(words[k]))))
+                odd.fit(blobs_x(), blobs_codes(), 12, 2, 2)
+            except e:
+                problem = String(e)
+        expect_words(problem, "numeric_mode", "RandomForestClassifier(numeric_mode='" + words[k] + "').fit")
     var forest = RandomForestClassifier(10, random_state=0)
     var x = blobs_x()
     forest.fit(x, blobs_codes(), 12, 2, 2)

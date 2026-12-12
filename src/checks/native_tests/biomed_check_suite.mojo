@@ -31,7 +31,7 @@ test): two matches, one false detection, one missed beat; mean |error| 3.5, mean
 from std.math import exp, log, sqrt, nan
 from checks.native_tests.testsuite_cases import require
 from survival.common import F64P, I32P
-from checks.libm_ref import libm_exp
+from checks.libm_ref import exp as libm_exp
 from survival.cox import HostCoxSteps, cox_prepare, column_moments, COX_BRESLOW, COX_EFRON
 from survival.cox_tv import (
     CoxTvTable, CoxTvFit, CoxTvRoles, CoxTvOptions, CoxTvPlan, COX_TV_NO_COLUMN, cox_tv_table, cox_tv_finish,

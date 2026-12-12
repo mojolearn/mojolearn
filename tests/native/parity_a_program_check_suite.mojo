@@ -202,6 +202,9 @@ def _while_loop() raises:
         var words = List[Int64]()
         var flags: List[Bool] = [False, True, True]
         var r = p_call(body.member, 2007, keys, values, arrays, flags, words)
+        # the condition Program lives through the call that names its handle (AGENTS.md part 6: its last named use was
+        # estimator_value(); box run 0090, program row 2: "condition must be a Program (got a )")
+        _ = cond.member.handle
         require(Int(words[1]) == 3, "while_loop ran " + String(words[1]) + " iterations, not 3")
         var o = first_field(r, String("outputs"))
         require(o >= 0 and r.dtype_of(r.name_at(o)) == MEMBER_I32, "while_loop's carried state is not int32")
@@ -403,6 +406,9 @@ def _import_graph() raises:
                           List[String](), List[FunctionArray]())  # (not `read`: a reserved word, AGENTS.md part 6)
         var graph = adopt_output(answer, String("graph"))
         var by_graph = _import(graph.estimator_value(), String(""))
+        # the read graph lives through the import that names its handle (AGENTS.md part 6; box run 0090, program row 8:
+        # "source must be a GraphIR (got a )")
+        _ = graph.handle
         require(same_byte_lists(fields_bytes(by_path._io()), fields_bytes(by_graph._io())),
                 "the path and the read graph describe other inputs / outputs")
         require(same_byte_lists(_run_imported(by_path), _run_imported(by_graph)),

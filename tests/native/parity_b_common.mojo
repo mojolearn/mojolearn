@@ -688,8 +688,15 @@ def pb_call_rows0_refusal(handle: Int, method: String, cols: Int) raises -> Stri
     var cell = List[Float32](length=max(cols, 1), fill=Float32(0.0))  # a non-NULL address; no row is read
     var said = String("")
     var m = _adopt(handle)
+    var words = List[Int]()
     try:
-        var words = _method_words(m, method)
+        # (w15-audit: an unknown method raises, as the in-place helper's `require` did; only the CALL's refusal is the
+        # answer. Was inside the try below, so a misspelt method passed as "refused")
+        words = _method_words(m, method)
+    except error:
+        _give_back(m)
+        raise error^
+    try:
         _ = m.call_result(words[0], words[2], MemberMatrix(Int(cell.unsafe_ptr()), 0, cols, MEMBER_F32),
                           MemberMatrix(), MemberMatrix(), List[String](), List[SchemaValue]())
     except error:

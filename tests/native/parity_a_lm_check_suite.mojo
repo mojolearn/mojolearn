@@ -52,7 +52,7 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_base import check_cases_serial, require
 from native.parity_a_public import (
     has, expect_words, one_key, one_value, made, pseudo, same_bytes, same_f32, NdArg, nd_f32, admit_flags,
-    admit_named, fields_bytes, same_byte_lists, field_shape, shape_is, ints2, ints3,
+    admit_named, fields_bytes, same_byte_lists, field_shape, shape_is, ints2, ints3, byte_lm_schedule_json,
 )
 from native.parity_a_files import (
     scratch_dir, drop_dir, write_bytes, write_text, read_bytes, sha256_hex, codec_self_check,
@@ -77,33 +77,12 @@ comptime N_DEFAULT = 34944
 
 
 def _schedule() -> SchemaValue:
-    """{'corpus_sha256': '1' * 64, 'token_schedule_sha256': '2' * 64, 'batch_offsets': [0, 32], 'planned_steps': 4}."""
-    var ones = String("")
-    var twos = String("")
-    for _ in range(64):  # small-loop(a digest's characters)
-        ones += "1"
-        twos += "2"
-    var t = TreeValue()
-    t.dict(4)
-    t.text_value(String("corpus_sha256"))
-    t.text_value(ones)
-    t.text_value(String("token_schedule_sha256"))
-    t.text_value(twos)
-    t.text_value(String("batch_offsets"))
-    t.list(2)
-    t.integer(0)
-    t.integer(32)
-    t.text_value(String("planned_steps"))
-    t.integer(4)
-    return t.value()
+    return named_text(byte_lm_schedule_json())
 
 
 def _text_schedule(key: String, value: String) -> SchemaValue:
-    var t = TreeValue()
-    t.dict(1)
-    t.text_value(key)
-    t.text_value(value)
-    return t.value()
+    """{key: value} as data_schedule's JSON object text."""
+    return named_text("{\"" + key + "\": \"" + value + "\"}")
 
 
 def _f64(values: List[Float32]) -> List[Float64]:
@@ -329,7 +308,12 @@ def _inference(params: List[Float32], threaded: Bool, threads: Int, batch: Int) 
     v.append(cfg.member.estimator_value())
     v.append(named_bool(threaded))
     v.append(named_int(threads))
-    return made(String("LanguageModelInference"), k, v)
+    var m = made(String("LanguageModelInference"), k, v)
+    # keep the config's state alive through the construction that reads its handle: Mojo frees a local at its last
+    # named use (AGENTS.md part 6), which was the estimator_value() above (box run 0090, lm rows 6-8: "shape must be a
+    # ByteLanguageModelConfig")
+    _ = cfg.member.handle
+    return m^
 
 
 def _owned_inference() raises:
@@ -379,6 +363,7 @@ def _host_training() raises:
     var m = LanguageModelTrainer(wrapped=_trainer(String("LanguageModelTrainer"), source,
                                                   _text_schedule(String("test"), String("host-context")),
                                                   Optional[SchemaValue](cfg.member.estimator_value()), keys, values))
+    _ = cfg.member.handle  # the config's state lives through the construction (AGENTS.md part 6)
     for i in range(n):  # small-loop(the caller's source)
         source[i] = 7.0
     var p = m.parameters_()
@@ -462,6 +447,7 @@ def _sessions(d: String) raises:
             _text_schedule(String("corpus"), String("host-provider-test")),
             Optional[SchemaValue](cfg.member.estimator_value()), one_key(String("resident")),
             one_value(named_bool(resident == 1))))
+        _ = cfg.member.handle  # the config's state lives through both constructions (AGENTS.md part 6)
         var loss = _train_step(t.member, tokens, 1, 5).f64(String("loss"))
         require(Float32(loss[0]) == Float32(base_loss[0]), "the session's loss is not the call-scoped one")
         var state = t.state_dict()
@@ -535,7 +521,9 @@ def _lm(keys: List[String], values: List[SchemaValue]) raises -> Member:
     for i in range(len(keys)):  # small-loop(settings)
         k.append(keys[i])
         v.append(values[i].copy())
-    return made(String("LanguageModel"), k, v)
+    var m = made(String("LanguageModel"), k, v)
+    _ = cfg.member.handle  # the config's state lives through the construction (AGENTS.md part 6; lm rows 10-14)
+    return m^
 
 
 def _load_vector(mut m: Member, w: List[Float32]) raises:

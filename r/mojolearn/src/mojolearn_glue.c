@@ -2515,9 +2515,12 @@ static SEXP ml_result_field_w(int64_t result, const char *name, const int64_t *w
     if (dtype == MOJOLEARN_DTYPE_I64 && ints && rank <= 2) {
         return ml_result_int64(result, name, rank, shape, rows * (cols > 0 ? cols : 1), stored);
     }
-    if (dtype == MOJOLEARN_DTYPE_U8 && (how & ML_LIST_BYTES) && rank <= 1) {
+    if (dtype == MOJOLEARN_DTYPE_U8 && ((how & ML_LIST_BYTES) || w[14] == MOJOLEARN_FIELD_BYTES) && rank <= 1) {
         /* (lane adopt-r-matlab, B1: an attribute's bytes, a byte string of a "ragged" list or a "uint8" text, as R's raw
-         * vector, as ml_attribute_raw read them: copied as stored; audit adopt-r-matlab: from the directory's address) */
+         * vector, as ml_attribute_raw read them: copied as stored; audit adopt-r-matlab: from the directory's address.
+         * Lane w15-audit (w14-core item 3): a field the core marks ONE BYTE STRING (directory word 14
+         * MOJOLEARN_FIELD_BYTES: a BYTES value's items, get_params of TrainedBpeVocabulary's tokens, and a ragged list's
+         * items) is R's raw by that word, whatever read asked; was R's integer vector outside a present read) */
         if (stored == NULL || w[11] < 0 || w[11] > (int64_t)R_XLEN_T_MAX) return ml_result_raw(result, name);
         SEXP rv = PROTECT(Rf_allocVector(RAWSXP, (R_xlen_t)w[11]));
         if (w[11] > 0) memcpy(RAW(rv), stored, (size_t)w[11]);

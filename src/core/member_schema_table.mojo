@@ -48,7 +48,7 @@ from core.member_schema_hooks import schema_hooks_dispatch
 
 comptime SCHEMA_ESTIMATOR_COUNT = 435
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 1052651071091957318
+comptime SCHEMA_HASH = 1020493838520124601
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
 # files the JSON names.
 comptime SCHEMA_FIT_FLAG_FM_FIT_FLAGS_C = 1048576
@@ -36183,7 +36183,8 @@ def _estimator_174() -> SchemaEstimator:
     m4.size_rule = 0
     m4.size_op = 5
     e.methods.append(m4^)
-    var m5 = SchemaMethod("score", 7, 0, 32791, 2, 1, 0)
+    var m5 = SchemaMethod("score", 7, 0, 32799, 2, 1, 0)
+    m5.score = SCHEMA_SCORE_MEMBER_OR_ACCURACY
     m5.sparse_rule = 0
     e.methods.append(m5^)
     var a0 = SchemaAttribute("coef_", 0, 1, 0, 2, 0)
@@ -101816,6 +101817,7 @@ def _estimator_398() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(11.0)
+    e.requires_fit = False
     e.drops_values = False
     e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_IN, 0)
@@ -107020,6 +107022,7 @@ def _estimator_429() -> SchemaEstimator:
     e.fixture = 1
     e.fixed_index.append(0)
     e.fixed_value.append(5.0)
+    e.requires_fit = False
     e.drops_values = False
     e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_NONE, 0)

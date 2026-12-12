@@ -53,7 +53,7 @@ from core.function_call import (
 
 comptime FUNCTION_SCHEMA_COUNT = 563
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`: the manifest covers the functions).
-comptime FUNCTION_SCHEMA_HASH = 1052651071091957318
+comptime FUNCTION_SCHEMA_HASH = 1020493838520124601
 # The table index of each function (by its public path).
 comptime FUNCTION_INDEX_REFINE = 0
 comptime FUNCTION_INDEX_KNN_GRAPH = 1
@@ -46555,7 +46555,7 @@ def _params_440() -> SchemaEstimator:
     p2_f0.enum_text = String(_T1138)
     p2.forms.append(p2_f0^)
     var p2_f1 = SchemaForm(SCHEMA_ACCEPT_BOOL)
-    p2_f1.word_index.append(19)
+    p2_f1.word_index.append(20)
     p2_f1.word_what.append(0)
     p2_f1.word_const.append(0.0)
     p2.forms.append(p2_f1^)
@@ -46663,7 +46663,7 @@ def _params_441() -> SchemaEstimator:
     p2_f0.enum_text = String(_T1138)
     p2.forms.append(p2_f0^)
     var p2_f1 = SchemaForm(SCHEMA_ACCEPT_BOOL)
-    p2_f1.word_index.append(19)
+    p2_f1.word_index.append(20)
     p2_f1.word_what.append(0)
     p2_f1.word_const.append(0.0)
     p2.forms.append(p2_f1^)

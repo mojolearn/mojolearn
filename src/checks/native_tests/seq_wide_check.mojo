@@ -35,7 +35,7 @@ from sequence.seq_wide import (
     seq_wide_session_unpin, seq_wide_session_settle, wide_item,
 )
 from autograd.nn_optim import NN_SCHED_COSINE, NN_SCHED_LINEAR_WARMUP, NN_SCHED_ONE_CYCLE
-from checks.libm_ref import libm_exp, libm_tanh
+from checks.libm_ref import exp as libm_exp, tanh as libm_tanh
 
 
 # ---------------------------------------------------------------- lane seq-dtypes2: the next layers by hand

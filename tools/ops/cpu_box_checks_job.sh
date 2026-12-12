@@ -373,7 +373,7 @@ SAMPLER=$(busy_sampler "$BUSY_FILE" 60)
 # the plan: every unit with its estimate (measured on this box, else the default) against the shared budget
 sum=0
 for line in ${QUEUE[@]+"${QUEUE[@]}"}; do
-    IFS=$'\t' read -r name class est <<< "$line"; sum=$(( sum + est ))
+    IFS=$'\t' read -r name class est _lock <<< "$line"; sum=$(( sum + est ))
     say "plan unit $name: estimate $(sched_gib "$est") GiB ($(peak_src "$class"))"
 done
 say "PARALLEL PLAN: ${#QUEUE[@]} units now$([ "$DO_NATIVE" = 1 ] && echo " + up to $CORES check slices after the build"), estimates sum $(sched_gib "$sum") GiB;" \

@@ -84,7 +84,7 @@ from mojo_api.capi_extern import (
     mojolearn_estimator_attribute_item, mojolearn_estimator_attribute_shape_n, mojolearn_estimator_attribute_form,
     mojolearn_estimator_result, mojolearn_estimator_clone, mojolearn_estimator_class, mojolearn_estimator_model_format,
     mojolearn_estimator_set_params, mojolearn_estimator_get_param, mojolearn_estimator_get_param_items,
-    mojolearn_estimator_get_param_times, mojolearn_estimator_notice, mojolearn_result_get, mojolearn_member_held,
+    mojolearn_estimator_method_for, mojolearn_estimator_get_param_times, mojolearn_estimator_notice, mojolearn_result_get, mojolearn_member_held,
     mojolearn_estimator_get_param_tree, mojolearn_estimator_set_attribute, mojolearn_estimator_new_framework,
     # lane adopt-rust-mojo (core-forms B1, B4, R13, R15): the class a state blob holds
     mojolearn_state_class,
@@ -139,7 +139,11 @@ def f32_matrix(x: List[Float32], rows: Int, cols: Int, name: String) raises -> M
     if len(x) != rows * cols:
         raise mojo_api_error(name + " holds " + String(len(x)) + " values; shape (" + String(rows) + ", "
             + String(cols) + ") needs " + String(rows * cols))
-    return MemberMatrix(Int(x.unsafe_ptr()) if len(x) > 0 else 0, rows, cols, MEMBER_F32)
+    # A GIVEN empty list is a non-NULL address of no elements (the list value's own, never read): the core reads a
+    # NULL y as a MISSING argument and a pointer of 0 rows as GIVEN-but-EMPTY (core/member_host_door.mojo decision
+    # (o): Python's y=[] reaches "Found array with 0 sample(s)"). Was NULL, so fit(X of (0, 2), y=[]) was refused
+    # "missing 1 required positional argument: 'y'" (box run 0090, parity_a inputs row 1).
+    return MemberMatrix(Int(x.unsafe_ptr()) if len(x) > 0 else Int(UnsafePointer(to=x)), rows, cols, MEMBER_F32)
 
 
 def i32_matrix(y: List[Int32], rows: Int, name: String) raises -> MemberMatrix:
@@ -147,7 +151,7 @@ def i32_matrix(y: List[Int32], rows: Int, name: String) raises -> MemberMatrix:
     if len(y) != rows:
         raise mojo_api_error(name + " holds " + String(len(y)) + " values; " + String(rows) + " rows need "
             + String(rows))
-    return MemberMatrix(Int(y.unsafe_ptr()) if len(y) > 0 else 0, rows, 1, MEMBER_I32)
+    return MemberMatrix(Int(y.unsafe_ptr()) if len(y) > 0 else Int(UnsafePointer(to=y)), rows, 1, MEMBER_I32)  # f32_matrix's given-empty rule
 
 
 def labels_matrix(y: List[Float64], rows: Int, name: String) raises -> MemberMatrix:
@@ -156,7 +160,7 @@ def labels_matrix(y: List[Float64], rows: Int, name: String) raises -> MemberMat
     if len(y) != rows:
         raise mojo_api_error(name + " holds " + String(len(y)) + " values; " + String(rows) + " rows need "
             + String(rows))
-    return MemberMatrix(Int(y.unsafe_ptr()) if len(y) > 0 else 0, rows, 1, MEMBER_F64)
+    return MemberMatrix(Int(y.unsafe_ptr()) if len(y) > 0 else Int(UnsafePointer(to=y)), rows, 1, MEMBER_F64)  # f32_matrix's given-empty rule
 
 
 def text_labels(y: List[String]) raises -> List[UInt8]:
@@ -2354,6 +2358,20 @@ struct Member(Movable):
                                                   c.integers_at(), c.texts_at(), c.tuples_at(), c.handles_at()))
         _ = len(values)  # read through `c`'s addresses during the call (AGENTS.md part 6)
         _ = c.n
+
+    def method_for(self, method: Int, keys: List[String], values: List[SchemaValue]) raises -> Int:
+        """The method a call of `method` (its index in the estimator's methods) with these keywords runs
+        (mojolearn_estimator_method_for): a flag keyword set (GaussianProcessRegressor.predict's return_std) selects
+        another method, none set answers `method`; two flags, or a flag whose method this library does not serve,
+        refused in the core's words. The flags' rule is the core's; the adapter only asks."""
+        var c = c_named(keys, values)
+        var chosen = Array[Int64, 1](fill=Int64(method))
+        capi_check(mojolearn_estimator_method_for(self.handle, method, c.n, c.keys_at(), c.kinds_at(), c.numbers_at(),
+                                                  c.integers_at(), c.texts_at(), c.tuples_at(), c.handles_at(),
+                                                  Int(chosen.unsafe_ptr())))
+        _ = len(values)  # read through `c`'s addresses during the call (AGENTS.md part 6)
+        _ = c.n
+        return Int(chosen[0])
 
     @staticmethod
     def model_format(estimator: String) raises -> String:

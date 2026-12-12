@@ -19,7 +19,7 @@ comptime SEAM_META_ADMIT_RELEASE = 24
 #: `seam_meta_admit_causal_release`: addresses [plan MemberPlan].
 comptime SEAM_META_CAUSAL_RELEASE = 25
 #: `seam_meta_fitted_clone`: addresses [keys, values, src MemberPlan, labels List[MemberLabels], answer Int]; ints
-#: [index, src_state].
+#: [index, src_state, y_dtype] (y_dtype: the labels' fit y word, lane w15-audit).
 comptime SEAM_META_FITTED_CLONE = 26
 #: `seam_meta_state_view`: addresses [answer MetaStateView]; ints [state].
 comptime SEAM_META_STATE_VIEW = 27

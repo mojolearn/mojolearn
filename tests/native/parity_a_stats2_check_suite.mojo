@@ -52,7 +52,7 @@ functions through mojo_api/functions.mojo (the C entry's body), estimators by na
        (0, 1); refused: exog_vc, fit(method='bfgs'), family missing for MixedGLM
 """
 from std.math import isinf, isnan
-from native.libm_ref import sqrt
+from checks.libm_ref import sqrt
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import check_cases_serial, require
 from native.parity_a_public import (
@@ -363,7 +363,11 @@ def _classifier() raises:
     var data = _cv_data(60)
     var yc = List[Float32](length=60, fill=0.0)
     for i in range(60):  # small-loop(fixture rows)
-        yc[i] = Float32(1.0) if data[0][i * 2] + Float32(0.3) * data[0][i * 2 + 1] > Float32(0.0) else Float32(0.0)
+        # Read both features into locals: two references into the same tuple element in one expression are an
+        # invalidated interior reference for the compiler.
+        var x0 = data[0][i * 2]
+        var x1 = data[0][i * 2 + 1]
+        yc[i] = Float32(1.0) if x0 + Float32(0.3) * x1 > Float32(0.0) else Float32(0.0)
     var even_x = List[Float32]()
     var even_y = List[Float32]()
     var odd_x = List[Float32]()

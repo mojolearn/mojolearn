@@ -63,9 +63,9 @@ def seam_meta_admit_causal_release(plan: MemberPlan):
 
 @always_inline
 def seam_meta_fitted_clone(index: Int, keys: List[String], values: List[SchemaValue], src: MemberPlan, src_state: Int,
-                           labels: List[MemberLabels]) raises -> Int:
+                           labels: List[MemberLabels], y_dtype: Int) raises -> Int:
     """core/meta_admit_result.mojo `meta_fitted_clone` (once per handle read of a fitted nested estimator)."""
-    return meta_fitted_clone(index, keys, values, src, src_state, labels)
+    return meta_fitted_clone(index, keys, values, src, src_state, labels, y_dtype)
 
 
 @always_inline

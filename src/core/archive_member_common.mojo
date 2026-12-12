@@ -909,8 +909,11 @@ def archive_load_state(var load: ArchiveLoad, device: Int) raises -> MemberNamed
             raise Error("ValueError: mojolearn core C API: " + load.estimator + " takes no device; load it with "
                 + "MOJOLEARN_DEVICE_DEFAULT")
         load.put("device", archive_value_text(String("gpu") if device == ARCHIVE_DEVICE_GPU else String("cpu")))
-    if load.mode == 0 and _schema_has_param(index, "numeric_mode"):
-        load.put("numeric_mode", archive_value_text(String("fast")))
+    if load.mode >= 0 and _schema_has_param(index, "numeric_mode"):
+        # the saved mode is the loaded state's numeric_mode, both modes (was 'fast' only: an identical file loaded
+        # with numeric_mode None, so GradientBoosting(numeric_mode='identical') came back as None; box run 0090,
+        # parity_a tail2 row 2)
+        load.put("numeric_mode", archive_value_text(String("fast") if load.mode == 0 else String("identical")))
     var spec_handle = 0
     if load.spec_index >= 0:
         # (lane lack-a2) the saved nested specification (a GP's kernel) as a minted state, its ESTIMATOR value

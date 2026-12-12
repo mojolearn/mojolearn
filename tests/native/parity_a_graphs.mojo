@@ -376,9 +376,13 @@ def value_info(name: String, dtype: Int, shape: List[Int]) -> List[UInt8]:
 
 
 def value_info_open(name: String, dtype: Int) -> List[UInt8]:
-    """An output of no stated shape (the old writer's `()`): the type without a shape."""
+    """An output of no stated sizes (the old writer's `()`): onnx.helper.make_tensor_value_info(name, dtype, ())
+    EMITS an empty TensorShapeProto (helper.py extends the dims by [] so that the empty shape is serialized), so the
+    rank is stated and the sizes are the graph's. (Was the type without any shape field, which the importer refuses
+    "output has no shape (its rank must be known)": box run 0090, parity_a import rows 1-2.)"""
     var tt = List[UInt8]()
     pb_int(tt, 1, dtype)
+    pb_bytes(tt, 2, List[UInt8]())
     var ty = List[UInt8]()
     pb_bytes(ty, 1, tt)
     var out = List[UInt8]()

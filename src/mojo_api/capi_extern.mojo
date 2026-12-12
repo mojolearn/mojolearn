@@ -10,7 +10,7 @@ Regenerate with python3 tools/ops/gen_adapters.py --lang mojo.
 from std.ffi import external_call
 
 comptime CAPI_ABI_VERSION = 15  # MOJOLEARN_CORE_ABI_VERSION
-comptime CAPI_SCHEMA_HASH = 1052651071091957318  # MOJOLEARN_SCHEMA_HASH
+comptime CAPI_SCHEMA_HASH = 1020493838520124601  # MOJOLEARN_SCHEMA_HASH
 comptime MEMBER_F32 = 0  # MOJOLEARN_DTYPE_F32
 comptime MEMBER_F64 = 1  # MOJOLEARN_DTYPE_F64
 comptime MEMBER_I32 = 2  # MOJOLEARN_DTYPE_I32
@@ -264,6 +264,11 @@ def mojolearn_estimator_method(estimator: Int, method: Int, index: Int, name_buf
 @always_inline
 def mojolearn_estimator_method_output(estimator: Int, method: Int, index: Int, name_buf: Int, cap: Int, n_outputs: Int, dtype: Int, rank: Int) -> Int:
     return external_call["mojolearn_estimator_method_output", Int](estimator, method, index, name_buf, cap, n_outputs, dtype, rank)
+
+
+@always_inline
+def mojolearn_estimator_method_for(state: Int, method: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int, tuples: Int, handles: Int, chosen: Int) -> Int:
+    return external_call["mojolearn_estimator_method_for", Int](state, method, n, keys, kinds, numbers, integers, texts, tuples, handles, chosen)
 
 
 @always_inline

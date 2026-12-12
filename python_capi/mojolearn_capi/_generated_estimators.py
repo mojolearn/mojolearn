@@ -19003,8 +19003,8 @@ class LogisticRegression(_Estimator):
     def predict_log_proba(self, X):
         return self._apply(_M_LogisticRegression_predict_log_proba, X, None, None, None)
 
-    def score(self, X, y):
-        return self._apply(_M_LogisticRegression_score, X, y, None, None)
+    def score(self, X, y, sample_weight=None):
+        return self._apply(_M_LogisticRegression_score, X, y, sample_weight, None)
 
     coef_ = _Attribute('coef_', 2, -1, 'Coefficients: one row for two classes, one row per class (in `classes_` order) for more.')
     intercept_ = _Attribute('intercept_', 1, -1, 'Intercepts; zeros when `fit_intercept` is False.')
@@ -19014,7 +19014,7 @@ class LogisticRegression(_Estimator):
     classes_ = _Attribute('classes_', 1, -1, 'The sorted class labels.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
     input_copied_ = _Attribute('input_copied_', 0, -1, 'Whether `fit` had to copy `X` to float32 C order.')
-_set_docs(LogisticRegression, (('fit', (51, 52, 1, 53, 54, 55, 56, 470, 471, 567, 568, 1, 59, 60, 61, 62), 8), ('decision_function', (1272, 1, 53, 54, 55, 56, 1, 59, 60, 1273), 8), ('predict', (472, 473, 1, 53, 54, 55, 56, 1, 59, 60, 670), 8), ('predict_proba', (753, 1, 53, 54, 55, 56, 1, 59, 60, 754), 8), ('predict_log_proba', (1426, 1, 53, 54, 55, 56, 1, 59, 60, 754), 8), ('score', (671, 672, 1, 53, 54, 55, 56, 470, 471, 1, 59, 60, 673), 8),), _doc)
+_set_docs(LogisticRegression, (('fit', (51, 52, 1, 53, 54, 55, 56, 470, 471, 567, 568, 1, 59, 60, 61, 62), 8), ('decision_function', (1272, 1, 53, 54, 55, 56, 1, 59, 60, 1273), 8), ('predict', (472, 473, 1, 53, 54, 55, 56, 1, 59, 60, 670), 8), ('predict_proba', (753, 1, 53, 54, 55, 56, 1, 59, 60, 754), 8), ('predict_log_proba', (1426, 1, 53, 54, 55, 56, 1, 59, 60, 754), 8), ('score', (671, 672, 1, 53, 54, 55, 56, 470, 471, 567, 568, 1, 59, 60, 673), 8),), _doc)
 
 
 # ---- QNRegressor
