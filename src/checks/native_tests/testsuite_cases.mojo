@@ -27,24 +27,29 @@ as one process, one check per file. This module adds:
   checked) and `read_f32_file`, `read_i32_file` (the same, its length taken from the file).
 
 No `main()` here: shared helpers live in a module that is not a test file, so no file's discovery picks them up.
+
+The helpers that need no core module (`require`, `check_cases_serial`, the failure text, the fixture paths and bytes,
+the fixture vectors) have their one body in checks/native_tests/testsuite_base.mojo (lane parity-link, 2026-12-11), which
+the checks that link the C library through the Mojo API import instead of this module; the names here call it.
 """
 from std.memory import bitcast
 from std.sys import size_of
 from std.sys.compile import is_defined
 
 from core.host_parallel import host_parallelize
-
-# How many failing rows one error message lists (the count is always exact).
-comptime _LISTED_FAILURES = 20
+from checks.native_tests.testsuite_base import (
+    require as _base_require, check_cases_serial as _base_serial, raise_failures as _raise_failures,
+    fixture_path as _base_fixture_path, read_fixture_bytes as _base_fixture_bytes, fixture_values,
+    FIXTURE_ROOT as _BASE_FIXTURE_ROOT,
+)
 
 # True in the host column build (`-D MOJOLEARN_COLUMN_CPU=1`).
 comptime CPU_COLUMN_BUILD = is_defined["MOJOLEARN_COLUMN_CPU"]()
 
 
 def require(ok: Bool, message: String) raises:
-    """Raise `message` when `ok` is false."""
-    if not ok:
-        raise Error(message)
+    """Raise `message` when `ok` is false (testsuite_base.mojo's body)."""
+    _base_require(ok, message)
 
 
 def column_name() -> String:
@@ -52,21 +57,6 @@ def column_name() -> String:
     comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():
         return "cpu"
     return "gpu"
-
-
-def _raise_failures(label: String, n: Int, failed: List[Int], messages: List[String], names: List[String]) raises:
-    var count = 0
-    var text = String("")
-    for i in range(n):  # driver-loop: over the case slots, after the parallel run
-        if failed[i] != 0:
-            count += 1
-            if count <= _LISTED_FAILURES:
-                text += "\n      " + label + " row " + String(i)
-                if len(names) > i and names[i].byte_length() > 0:
-                    text += " (" + names[i] + ")"
-                text += ": " + messages[i]
-    if count > 0:
-        raise Error(label + ": " + String(count) + " of " + String(n) + " cases failed" + text)
 
 
 def check_cases[F: def(Int) raises -> None](label: String, n: Int, ref body: F) raises:
@@ -87,16 +77,8 @@ def check_cases[F: def(Int) raises -> None](label: String, n: Int, ref body: F) 
 
 def check_cases_serial[F: def(Int) raises -> None](label: String, n: Int, ref body: F) raises:
     """Run `body(0) ... body(n - 1)` in order on the calling thread (the cases share the one device context and its
-    pool, so they may not run concurrently); raise one error naming every failing row."""
-    var failed = List[Int](length=n, fill=0)
-    var messages = List[String](length=n, fill=String(""))
-    for unit in range(n):  # driver-loop: over the cases, in order on the one device
-        try:
-            body(unit)
-        except problem:
-            messages[unit] = String(problem)
-            failed[unit] = 1
-    _raise_failures(label, n, failed, messages, List[String]())
+    pool, so they may not run concurrently); raise one error naming every failing row (testsuite_base.mojo's body)."""
+    _base_serial(label, n, body)
 
 
 def check_rows[T: Copyable & Writable, F: def(T) raises -> None](label: String, rows: List[T], ref body: F) raises:
@@ -178,81 +160,46 @@ def _report_cells[dt: DType](what: String, kind: String, n: Int, differ: List[In
                     + " (got " + String(got[first]) + ", want " + String(want[first]) + ")")
 
 
+# THE FIXTURE VECTORS (lane parity-link, 2026-12-11): one body, testsuite_base.mojo `fixture_values` (one copy of the
+# file's bytes into the list; was a byte-assembling decode per word, then a bitcast per cell, each split across the
+# host cores: three passes for what one copy does). The words are the same (little-endian hosts).
+
+
 def fixture_words(path: String, count: Int) raises -> List[UInt32]:
     """The little-endian 32-bit words of a stored fixture (paths relative to the repository root). `count` is the
-    extent the file must hold; a negative `count` takes it from the file (its length must be a multiple of 4). One
-    independent cell per word across the host cores."""
-    var f = open(path, "r")
-    var bytes = f.read_bytes()
-    f.close()
-    var n = count
-    if n < 0:
-        if len(bytes) % 4 != 0:
-            raise Error("fixture extent: " + path + " holds " + String(len(bytes)) + " bytes, not 32-bit words")
-        n = len(bytes) // 4
-    if len(bytes) != 4 * n:
-        raise Error("fixture extent: " + path + " holds " + String(len(bytes)) + " bytes, expected " + String(4 * n))
-    var values = List[UInt32](length=n, fill=UInt32(0))
-    var bp = bytes.unsafe_ptr()
-    var vp = values.unsafe_ptr()
-    def word(index: Int) {imm bp, imm vp}:
-        vp.unsafe_store(index, UInt32(bp[4 * index]) | (UInt32(bp[4 * index + 1]) << 8)
-                        | (UInt32(bp[4 * index + 2]) << 16) | (UInt32(bp[4 * index + 3]) << 24))
-    host_parallelize(word, n)
-    _ = bytes^
-    return values^
+    extent the file must hold; a negative `count` takes it from the file (its length must be a multiple of 4)."""
+    return fixture_values[DType.uint32](path, count)
 
 
 def fixture_f32(path: String, count: Int) raises -> List[Float32]:
     """A stored little-endian float32 vector of `count` values (negative: the file's length)."""
-    var words = fixture_words(path, count)
-    var n = len(words)
-    var values = List[Float32](length=n, fill=Float32(0))
-    var wp = words.unsafe_ptr()
-    var vp = values.unsafe_ptr()
-    def cell(index: Int) {imm wp, imm vp}:
-        vp.unsafe_store(index, bitcast[DType.float32](wp[index]))
-    host_parallelize(cell, n)
-    _ = words^
-    return values^
+    return fixture_values[DType.float32](path, count)
 
 
 def fixture_i32(path: String, count: Int) raises -> List[Int32]:
     """A stored little-endian int32 vector of `count` values (negative: the file's length)."""
-    var words = fixture_words(path, count)
-    var n = len(words)
-    var values = List[Int32](length=n, fill=Int32(0))
-    var wp = words.unsafe_ptr()
-    var vp = values.unsafe_ptr()
-    def cell(index: Int) {imm wp, imm vp}:
-        vp.unsafe_store(index, bitcast[DType.int32](wp[index]))
-    host_parallelize(cell, n)
-    _ = words^
-    return values^
+    return fixture_values[DType.int32](path, count)
 
 
 def read_f32_file(path: String) raises -> List[Float32]:
     """A stored little-endian float32 vector, its length taken from the file."""
-    return fixture_f32(path, -1)
+    return fixture_values[DType.float32](path, -1)
 
 
 def read_i32_file(path: String) raises -> List[Int32]:
     """A stored little-endian int32 vector, its length taken from the file."""
-    return fixture_i32(path, -1)
+    return fixture_values[DType.int32](path, -1)
 
 
-# The stored fixtures, relative to the repository root (where the checks run).
-comptime FIXTURE_ROOT = "src/checks/native_tests/fixtures"
+# The stored fixtures, relative to the repository root (where the checks run): testsuite_base.mojo's.
+comptime FIXTURE_ROOT = _BASE_FIXTURE_ROOT
 
 
 def fixture_path(family: String, name: String) -> String:
     """`checks/native_tests/fixtures/<family>/<name>`."""
-    return String(FIXTURE_ROOT) + "/" + family + "/" + name
+    return _base_fixture_path(family, name)
 
 
 def read_fixture_bytes(path: String) raises -> List[UInt8]:
     """The bytes of a stored fixture."""
-    var f = open(path, "r")
-    var bytes = f.read_bytes()
-    f.close()
-    return bytes^
+    return _base_fixture_bytes(path)
