@@ -1,10 +1,17 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# LINKED (lane w40-heavy-import, 2026-12-12): was checks/native_tests/w22_bagging_general.mojo, which made, fitted and
+# asked its states through the core's member code in place (core/member_state_ops.mojo), so the program compiled the
+# whole member route (trees_3 of job 0101: 5,027 s, 21.6 GB); the steps are native.parity_b_common's over the built C
+# library: made by name, fit, predict / predict_proba / decision_function by method name, and `estimators_samples_`
+# item u read as the attribute item (mojolearn_estimator_attribute_item: the same export block,
+# ensemble/ensemble_member.mojo META_BLOCK_BAG_SAMPLES + u, core/schema/ensemble_boost.json). Same cases, assertions
+# and tolerance; the cases run on the runtime's pool (testsuite_base.mojo `check_cases_threads`).
 """THE GENERAL BAGGING ROUTE (lane w22-meta, 2026-12-12): a BaggingClassifier / BaggingRegressor over an estimator
 that is not a tree, forest or extra-trees member (scikit-learn bags any estimator; the C admission refused every
-other base: ensemble/meta_admit_boost.mojo `_require_tree`), made by name, fitted and asked through the member, with
-`estimators_samples_` (the new export, ensemble/ensemble_member.mojo META_BLOCK_BAG_SAMPLES). The cases run in
-parallel (one per host task), each on its own states.
+other base: ensemble/meta_admit_boost.mojo `_require_tree`), made by name, fitted and asked through the C entries,
+with `estimators_samples_` (the new export, ensemble/ensemble_member.mojo META_BLOCK_BAG_SAMPLES). The cases run in
+parallel (one per task), each on its own states.
 
     test_general_bagging
       case 0  BaggingRegressor(LinearRegression(), n_estimators=3, bootstrap=False, random_state=0) on y = 1 + 2 x0 -
@@ -36,18 +43,8 @@ Expected values are derived by hand from the fixture (a plane fitted exactly by 
 pair of groups; the definition of a bootstrap of n rows), not read from the product.
 """
 from std.testing import TestSuite
-from checks.native_tests.testsuite_cases import require
-from core.host_parallel import host_parallelize
-from core.member_abi import (
-    MemberCall, MemberMatrix, member_call, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_OP_PREDICT,
-    MEMBER_OP_PREDICT_PROBA, MEMBER_OP_EXPORT, MEMBER_OP_DECISION,
-)
-from core.member_schema import schema_find
-from core.member_schema_cache import schema_estimator_ref
-from core.member_schema_types import SchemaValue, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_INT, SCHEMA_VALUE_BOOL
-from core.member_state_ops import member_state_new_named, member_state_free, member_state_nested_of, member_state_fit
-from core.member_state_table import member_state_find
-from ensemble.ensemble_member import META_BLOCK_BAG_SAMPLES
+from checks.native_tests.testsuite_base import require, check_cases_threads
+from native.parity_b_common import Kw, pb_new, pb_new0, pb_free, pb_fit, pb_fit_codes, pb_call, pb_attr_item, f64s
 
 comptime _ROWS = 12
 comptime _COLS = 3
@@ -71,90 +68,53 @@ def _plane(x: List[Float32]) -> List[Float32]:
     return y^
 
 
-def _made(name: String, keys: List[String], values: List[SchemaValue]) raises -> Int:
-    var index = schema_find(name)
-    if index < 0:
-        raise Error("no estimator named " + name + " in the core schema")
-    return member_state_new_named(index, keys, values)
-
-
-def _family(name: String) raises -> Int:
-    return schema_estimator_ref(schema_find(name))[].family
-
-
-def _int(v: Int) -> SchemaValue:
-    return SchemaValue(SCHEMA_VALUE_INT, Float64(v), Int64(v), String(""))
-
-
-def _estimator(handle: Int) raises -> SchemaValue:
-    var handles: List[Int64] = [Int64(handle)]
-    var given = SchemaValue(SCHEMA_VALUE_ESTIMATOR, handles^, List[String]())
-    given.nested.append(member_state_nested_of(Int64(handle)))
-    return given^
+def _made(name: String) raises -> Int:
+    return pb_new0(name)
 
 
 def _bag(name: String, base: Int, count: Int, seed: Int, bootstrap: Bool) raises -> Int:
-    var keys: List[String] = [String("estimator"), String("n_estimators"), String("random_state"), String("bootstrap")]
-    var values = List[SchemaValue]()
-    values.append(_estimator(base))
-    values.append(_int(count))
-    values.append(_int(seed))
-    values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0 if bootstrap else 0.0, String("")))
-    return _made(name, keys, values)
+    var kw = Kw()
+    kw.put_estimator(String("estimator"), base)
+    kw.put_int(String("n_estimators"), count)
+    kw.put_int(String("random_state"), seed)
+    kw.put_bool(String("bootstrap"), bootstrap)
+    return pb_new(name, kw)
 
 
 def _fit(state: Int, x: List[Float32], y_f32: List[Float32], codes: List[Int32], classes: Int) raises:
-    var entry = member_state_find(state)
-    var call = MemberCall(entry[].plan.route, entry[].state)
-    call.x = MemberMatrix(Int(x.unsafe_ptr()), _ROWS, _COLS, MEMBER_F32)
     if classes > 0:
-        call.y = MemberMatrix(Int(codes.unsafe_ptr()), _ROWS, 1, MEMBER_I32)
+        pb_fit_codes(state, x, _ROWS, _COLS, codes, classes)
     else:
-        call.y = MemberMatrix(Int(y_f32.unsafe_ptr()), _ROWS, 1, MEMBER_F32)
-    call.weights = MemberMatrix()
-    call.classes = classes
-    call.flags = 0
-    call.fit_output = 0
-    member_state_fit(entry, call, 0, _ROWS, _COLS, List[String](), List[SchemaValue]())
-    _ = len(x)  # read through the fit's views
-    _ = len(y_f32)
-    _ = len(codes)
+        pb_fit(state, x, _ROWS, _COLS, y_f32)
 
 
-def _ask(state: Int, x: List[Float32], operation: Int, width: Int) raises -> List[Float64]:
-    var entry = member_state_find(state)
-    var out = List[Float64](length=_ROWS * width, fill=0.0)
-    var call = MemberCall(entry[].plan.route, entry[].state)
-    call.x = MemberMatrix(Int(x.unsafe_ptr()), _ROWS, _COLS, MEMBER_F32)
-    call.dst = MemberMatrix(Int(out.unsafe_ptr()), _ROWS, width, MEMBER_F64)
-    _ = member_call(entry[].plan.member, operation, call)
-    _ = len(x)
+def _ask(state: Int, x: List[Float32], method: String, width: Int) raises -> List[Float64]:
+    """The method's answer (rows x `width`, row-major) as float64."""
+    var out = f64s(pb_call(state, method, x, _ROWS, _COLS)[0])
+    if len(out) != _ROWS * width:
+        raise Error(method + " answered " + String(len(out)) + " values, not " + String(_ROWS * width))
     return out^
 
 
 def _samples(state: Int, u: Int) raises -> List[Int]:
-    """`estimators_samples_` item u (its int32 view copied)."""
-    var entry = member_state_find(state)
-    var call = MemberCall(entry[].plan.route, entry[].state)
-    call.block = META_BLOCK_BAG_SAMPLES + u
-    _ = member_call(entry[].plan.member, MEMBER_OP_EXPORT, call)
-    var p = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=call.dst.data)
-    var out = List[Int]()
-    for i in range(call.dst.rows * call.dst.cols):  # small-loop(one member's in-bag rows)
-        out.append(Int(p[i]))
+    """`estimators_samples_` item u (its int32 row numbers, read as the attribute item)."""
+    var widened = pb_attr_item(state, String("estimators_samples_"), u)
+    var out = List[Int](capacity=len(widened))
+    for i in range(len(widened)):  # small-loop(one member's in-bag rows)
+        out.append(Int(widened[i]))
     return out^
 
 
 def _case_regressor_every_row() raises -> Bool:
     var x = _x()
     var y = _plane(x)
-    var lr = _made(String("LinearRegression"), List[String](), List[SchemaValue]())
+    var lr = _made(String("LinearRegression"))
     var bag = 0
     var ok = True
     try:
         bag = _bag(String("BaggingRegressor"), lr, 3, 0, False)
         _fit(bag, x, y, List[Int32](), 0)
-        var pred = _ask(bag, x, MEMBER_OP_PREDICT, 1)
+        var pred = _ask(bag, x, String("predict"), 1)
         for r in range(_ROWS):  # small-loop(the fixture's rows)
             ok = ok and abs(pred[r] - Float64(y[r])) < 1.0e-2
         for u in range(3):  # small-loop(the members)
@@ -164,8 +124,8 @@ def _case_regressor_every_row() raises -> Bool:
                 ok = ok and rows[i] == i
     finally:
         if bag != 0:
-            member_state_free(_family(String("BaggingRegressor")), bag)
-        member_state_free(_family(String("LinearRegression")), lr)
+            pb_free(bag)
+        pb_free(lr)
     return ok
 
 
@@ -174,27 +134,27 @@ def _case_classifier_votes() raises -> Bool:
     var codes = List[Int32](capacity=_ROWS)
     for r in range(_ROWS):  # small-loop(the rows' group codes)
         codes.append(Int32(r // 6))
-    var ridge = _made(String("RidgeClassifier"), List[String](), List[SchemaValue]())
+    var ridge = _made(String("RidgeClassifier"))
     var bag = 0
     var ok = True
     try:
         bag = _bag(String("BaggingClassifier"), ridge, 3, 0, False)
         _fit(bag, x, List[Float32](), codes, 2)
-        var proba = _ask(bag, x, MEMBER_OP_PREDICT_PROBA, 2)
+        var proba = _ask(bag, x, String("predict_proba"), 2)
         for r in range(_ROWS):  # small-loop(the fixture's rows)
             var group = r // 6
             ok = ok and proba[2 * r + group] == 1.0 and proba[2 * r + 1 - group] == 0.0
     finally:
         if bag != 0:
-            member_state_free(_family(String("BaggingClassifier")), bag)
-        member_state_free(_family(String("RidgeClassifier")), ridge)
+            pb_free(bag)
+        pb_free(ridge)
     return ok
 
 
 def _case_bootstrap_samples() raises -> Bool:
     var x = _x()
     var y = _plane(x)
-    var lr = _made(String("LinearRegression"), List[String](), List[SchemaValue]())
+    var lr = _made(String("LinearRegression"))
     var bag = 0
     var ok = True
     try:
@@ -212,8 +172,8 @@ def _case_bootstrap_samples() raises -> Bool:
         ok = ok and differs
     finally:
         if bag != 0:
-            member_state_free(_family(String("BaggingRegressor")), bag)
-        member_state_free(_family(String("LinearRegression")), lr)
+            pb_free(bag)
+        pb_free(lr)
     return ok
 
 
@@ -222,7 +182,7 @@ def _case_batched_samples(bootstrap: Bool) raises -> Bool:
     its `estimators_samples_` are that forest's own row draws (were refused)."""
     var x = _x()
     var y = _plane(x)
-    var tree = _made(String("DecisionTreeRegressor"), List[String](), List[SchemaValue]())
+    var tree = _made(String("DecisionTreeRegressor"))
     var bag = 0
     var ok = True
     try:
@@ -243,8 +203,8 @@ def _case_batched_samples(bootstrap: Bool) raises -> Bool:
         ok = ok and (differs == bootstrap)
     finally:
         if bag != 0:
-            member_state_free(_family(String("BaggingRegressor")), bag)
-        member_state_free(_family(String("DecisionTreeRegressor")), tree)
+            pb_free(bag)
+        pb_free(tree)
     return ok
 
 
@@ -255,20 +215,20 @@ def _case_decision() raises -> Bool:
     var codes = List[Int32](capacity=_ROWS)
     for r in range(_ROWS):  # small-loop(the rows' group codes)
         codes.append(Int32(r // 6))
-    var ridge = _made(String("RidgeClassifier"), List[String](), List[SchemaValue]())
+    var ridge = _made(String("RidgeClassifier"))
     var bag = 0
     var ok = True
     try:
         bag = _bag(String("BaggingClassifier"), ridge, 3, 0, False)
         _fit(bag, x, List[Float32](), codes, 2)
-        var mean = _ask(bag, x, MEMBER_OP_DECISION, 1)
+        var mean = _ask(bag, x, String("decision_function"), 1)
         for r in range(_ROWS):  # small-loop(the fixture's rows)
             # a ridge fit of the codes 0 / 1 on groups 10 apart: its decision is near -1 on group 0, +1 on group 1
             ok = ok and ((mean[r] > 0.0) == (r >= 6)) and abs(mean[r]) > 0.5 and abs(mean[r]) < 1.5
     finally:
         if bag != 0:
-            member_state_free(_family(String("BaggingClassifier")), bag)
-        member_state_free(_family(String("RidgeClassifier")), ridge)
+            pb_free(bag)
+        pb_free(ridge)
     return ok
 
 
@@ -277,7 +237,7 @@ def test_general_bagging() raises:
     var failed = List[UInt8](length=cases, fill=UInt8(0))
     var failed_at = Int(failed.unsafe_ptr())
 
-    def one_case(c: Int) {imm failed_at}:
+    def one_case(c: Int) raises {imm failed_at}:  # (never raises: every outcome is the case's verdict)
         var verdict = UInt8(0)
         try:
             var ok = False
@@ -297,7 +257,7 @@ def test_general_bagging() raises:
             verdict = UInt8(2)
         MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=failed_at)[c] = verdict
 
-    host_parallelize(one_case, cases)
+    check_cases_threads("general bagging cases", cases, one_case)
     require(failed[0] == UInt8(0), "BaggingRegressor(LinearRegression) predicts the plane and keeps every row (verdict "
             + String(Int(failed[0])) + ")")
     require(failed[1] == UInt8(0), "BaggingClassifier(RidgeClassifier) votes one-hot on separated groups (verdict "
