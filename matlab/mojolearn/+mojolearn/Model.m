@@ -2182,6 +2182,11 @@ classdef Model < handle
                         v = [];
                         if ~isempty(j)
                             v = mojolearn.Model.text_value(fv{j}, r.out_texts{k});
+                        elseif strcmp(kind, 'array')
+                            % (wave 27: the method's one form output, matlab_template.py `rich_info`, that the RESULT
+                            % does not hold is no output, as R's `.ml_call_rich` drops it: the model of a fit, else [],
+                            % below)
+                            continue;
                         end
                 end
                 outs{end + 1} = v; %#ok<AGROW>
