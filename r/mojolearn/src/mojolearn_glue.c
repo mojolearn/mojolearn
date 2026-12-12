@@ -2312,7 +2312,7 @@ static SEXP ml_split_text(const char *buf, int64_t bytes) {
 }
 
 /* Bytes 0 / 1 (a Python bool array, stored row-major) as an R logical vector, or matrix when `rank` is 2: a change
- * of type, not a computation (the header's rule for a BYTE attribute). */
+ * of type, not a computation (the header's rule for a FLAG attribute, MOJOLEARN_DTYPE_BOOL). */
 static SEXP ml_bytes_logical(const unsigned char *buf, int64_t rank, int64_t rows, int64_t cols) {
     int64_t n = rows * cols;
     SEXP out = PROTECT(rank == 2 ? Rf_allocMatrix(LGLSXP, (int)rows, (int)cols) : Rf_allocVector(LGLSXP, (R_xlen_t)n));
@@ -3148,7 +3148,7 @@ static SEXP ml_text_attribute(ml_handle *h, const char *attribute, int64_t item,
     return ml_split_text(buf, bytes);
 }
 
-/* A BYTE attribute (a Python bool or bool array: one byte 0 / 1 an element, copied as stored only): R's logical, a
+/* A FLAG attribute (MOJOLEARN_DTYPE_BOOL: a Python bool or bool array, one byte 0 / 1 an element, copied as stored only): R's logical, a
  * nonzero byte TRUE (a change of type; the header's rule). A rank-2 one is a logical matrix: the stored bytes are
  * row-major, so element (i, j) is read from i * cols + j into R's column-major slot. Once per attribute read. */
 static SEXP ml_byte_attribute(ml_handle *h, const char *attribute, int64_t item, int64_t rank, int64_t rows,
@@ -3159,6 +3159,30 @@ static SEXP ml_byte_attribute(ml_handle *h, const char *attribute, int64_t item,
     int64_t got = 0;
     ML_CHECK("attribute", ml_attr_read(h, attribute, item, buf, n, -1, &rows, &cols, &got));
     return ml_bytes_logical(buf, rank, rows, cols);
+}
+
+/* A U8 attribute (numbers: a byte string's bytes, never flags; lane w22-tools): R's raw vector, or a raw matrix of
+ * rank 2 (the stored bytes row-major, element (i, j) from i * cols + j into R's column-major slot). Copied as stored
+ * once (dst_dtype -1). Once per attribute read. */
+static SEXP ml_raw_attribute(ml_handle *h, const char *attribute, int64_t item, int64_t rank, int64_t rows,
+                             int64_t cols) {
+    int64_t n = rows * cols;
+    SEXP out = PROTECT(rank == 2 ? Rf_allocMatrix(RAWSXP, (int)rows, (int)cols) : Rf_allocVector(RAWSXP, (R_xlen_t)n));
+    if (n > 0) {
+        unsigned char *buf = (unsigned char *)ml_alloc(n, 1);
+        int64_t got = 0;
+        ML_CHECK("attribute", ml_attr_read(h, attribute, item, buf, n, -1, &rows, &cols, &got));
+        Rbyte *dst = RAW(out);
+        if (rank == 2) {
+            for (int64_t i = 0; i < rows; i++) {  /* small-loop(the attribute's bytes, once per read) */
+                for (int64_t j = 0; j < cols; j++) dst[i + j * rows] = buf[i * cols + j];
+            }
+        } else {
+            memcpy(dst, buf, (size_t)n);
+        }
+    }
+    UNPROTECT(1);
+    return out;
 }
 
 /* One attribute value (the whole attribute, item < 0, or one item of a list attribute) of `rank` (the schema's; 3: a
@@ -3172,7 +3196,11 @@ static SEXP ml_attribute_value(ml_handle *h, const char *attribute, int64_t item
     /* ABI 11 (audit-p3-n-rand N-1; GEN's R glue need (b)): an attribute whose value is Python's None is R's NULL */
     if (dtype == MOJOLEARN_DTYPE_NONE) return R_NilValue;
     if (dtype == MOJOLEARN_DTYPE_TEXT) return ml_text_attribute(h, attribute, item, rows * cols);
-    if (dtype == MOJOLEARN_DTYPE_U8) return ml_byte_attribute(h, attribute, item, rank, rows, cols);
+    /* lane w22-tools: a FLAG attribute is MOJOLEARN_DTYPE_BOOL (the core answers every one so: header
+     * mojolearn_estimator_attribute) and is R's logical; a U8 one is NUMBERS (a byte string's bytes), R's raw. It was
+     * the reverse: U8 read as logical, and a BOOL attribute fell to the float64 conversion below */
+    if (dtype == MOJOLEARN_DTYPE_BOOL) return ml_byte_attribute(h, attribute, item, rank, rows, cols);
+    if (dtype == MOJOLEARN_DTYPE_U8) return ml_raw_attribute(h, attribute, item, rank, rows, cols);
     if (item >= 0 && rows > 1 && cols > 1) rank = 2;  /* a list item of rows x cols (an MLP layer's weights) */
     int whole = dtype == MOJOLEARN_DTYPE_I64 || dtype == MOJOLEARN_DTYPE_I32;
     SEXP out;
