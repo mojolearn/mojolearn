@@ -1125,6 +1125,18 @@ int64_t mojolearn_member_route_check(int64_t family, int64_t device, int64_t mod
 
 int64_t mojolearn_estimator_count(void) { return 0; }
 
+#define STUB_FAMILY 0
+
+/* Any class name: the stub's one family, kind 0, no described parameters (an adapter owning a NEW state a function
+ * answered reads its family here: the C++ adapter's Outputs; lane w20-forms, the first run's cpp failure). */
+int64_t mojolearn_estimator_describe(const char *name, int64_t *family, int64_t *kind, int64_t *n_params) {
+    if (name == NULL) return stub_fail(1, "TypeError: mojolearn_estimator_describe: the estimator name must not be NULL");
+    if (family != NULL) *family = STUB_FAMILY;
+    if (kind != NULL) *kind = 0;
+    if (n_params != NULL) *n_params = 0;
+    return 0;
+}
+
 /* ---- stub states ------------------------------------------------------------------------------------------------- */
 
 typedef struct {
@@ -1144,7 +1156,6 @@ typedef struct {
 } sstate;
 
 #define STUB_STATES 1024
-#define STUB_FAMILY 0
 static sstate g_states[STUB_STATES];
 
 static sstate *state_at(int64_t h) {
