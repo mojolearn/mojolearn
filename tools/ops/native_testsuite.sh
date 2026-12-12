@@ -62,7 +62,10 @@
 # both at run time. Such a file is never put in a group program (a group holds core-compiled checks). When the library
 # is missing, NC_LINK_BUILD_LIB=1 builds it first (tools/ops/capi_build.sh --split, the column's target; serial by
 # nature, one library), under the lock file NC_LINK_LOCK when one is named; otherwise every linked check gets a red
-# result naming the missing library, so a planned check that was not built still reads red.
+# result naming the missing library, so a planned check that was not built still reads red. A runner that builds no
+# library by design (the GitHub runners: native-checks.yml) sets NC_LINK_NO_LIBRARY=not-run, and the rows are NOT RUN
+# with that reason instead (tools/ops/native_checks_report.py: shown, never passed, never failed); the box jobs, which
+# have or build the column's library, leave it unset.
 #
 # Parallel plan (AGENTS.md hard rules): stable groups are compiled concurrently up to the allocation's core and memory limits.
 # Each group is a one-thread `mojo build` (`-j 1`, Andrew 2026-12-06); the linked checks are one-thread compiles of
@@ -192,19 +195,36 @@ link_unit() {
 }
 export -f link_compile link_unit
 
+# no_library_row <name> <outdir>: the result row of a linked check with no library to link (LNK_* set by link_env): red,
+# or with NC_LINK_NO_LIBRARY=not-run (the GitHub runners, which build no C library: .github/workflows/native-checks.yml)
+# a NOT RUN row (tools/ops/native_checks_report.py `not_run`: shown with its reason, never passed, never failed). A box
+# job leaves it unset: there a missing library is a defect and the row is red.
+no_library_row() {
+    local name=$1 out=$2 why
+    why="no lib$LNK_NAME in $LNK_DIR to link $name against (src/mojo_api/LINKING.md)"
+    echo "testsuite link: $why" > "$out/logs/build-ts-$name.log"
+    if [ "${NC_LINK_NO_LIBRARY:-red}" = not-run ]; then
+        $PY tools/ops/native_checks_report.py result "$name" --log "$out/logs/build-ts-$name.log" --rc 2 --seconds 0 \
+            --not-run "a linked check: $why on this runner" --out-dir "$out/results"
+    else
+        $PY tools/ops/native_checks_report.py result "$name" --log "$out/logs/build-ts-$name.log" --rc 2 --seconds 0 \
+            --out-dir "$out/results"
+    fi
+}
+
 # do_link <column> <bindir> <outdir> <list>: every linked check of <list> (`<name> <path>` lines) built at once up to
-# the cores and memory; without a library each gets its red result row.
+# the cores and memory; without a library each gets its result row (no_library_row).
 do_link() {
     local column=$1 bindir=$2 out=$3 list=$4 n jobs start
     n=$(grep -c . "$list")
     [ "$n" -gt 0 ] || { echo "testsuite link: no linked check on the $column column"; return 0; }
     export TS_BIN="$bindir" TS_OUT="$out" TS_PY="$PY"
     if ! link_prepare "$column" "$bindir"; then
-        echo "testsuite link: no lib$LNK_NAME in $LNK_DIR (MOJOLEARN_LIB_DIR / MOJOLEARN_LIB_NAME; build it with tools/ops/capi_build.sh, or NC_LINK_BUILD_LIB=1): the $n linked checks are red"
+        local how=red
+        [ "${NC_LINK_NO_LIBRARY:-red}" = not-run ] && how="NOT RUN (NC_LINK_NO_LIBRARY=not-run: a runner with no library)"
+        echo "testsuite link: no lib$LNK_NAME in $LNK_DIR (MOJOLEARN_LIB_DIR / MOJOLEARN_LIB_NAME; build it with tools/ops/capi_build.sh, or NC_LINK_BUILD_LIB=1): the $n linked checks are $how"
         while read -r name _; do
-            echo "testsuite link: no lib$LNK_NAME in $LNK_DIR to link $name against (src/mojo_api/LINKING.md)" > "$out/logs/build-ts-$name.log"
-            $PY tools/ops/native_checks_report.py result "$name" --log "$out/logs/build-ts-$name.log" --rc 2 --seconds 0 \
-                --out-dir "$out/results"
+            no_library_row "$name" "$out"
         done < "$list"
         return 0
     fi
@@ -438,6 +458,17 @@ run)
     if [ ! -x "$bin" ]; then
         # the build wrote this check's result (its compile errors); without one the check reads MISSING
         [ -f "$out/results/$name.txt" ] && echo "$name: no binary (compile failed, result kept)" && exit 0
+        # a linked check on a runner with no library (its build job wrote the same NOT RUN row in another artifact)
+        if [ "${NC_LINK_NO_LIBRARY:-red}" = not-run ]; then
+            src=""
+            for f in "src/checks/native_tests/$name.mojo" "src/checks/$name.mojo" "tests/native/$name.mojo"; do [ -f "$f" ] && src=$f && break; done
+            link_env "$column"
+            if [ -n "$src" ] && is_linked "$src" && [ -z "$LNK_LIB" ]; then
+                no_library_row "$name" "$out"
+                echo "$name: NOT RUN (a linked check, no library on this runner)"
+                exit 0
+            fi
+        fi
         echo "$name: no binary and no build result" > "$log"
         $PY tools/ops/native_checks_report.py result "$name" --log "$log" --rc 2 --seconds 0 --out-dir "$out/results"
         exit 0
