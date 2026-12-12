@@ -253,6 +253,13 @@ def _none_equals_own(estimator: String, keys: List[String], values: List[SchemaV
     var base = made(estimator, keys, values)
     var s = _search(base, grid, cv, named_none(), False, True)
     fit_y(s, x, n, 3, y, n, 1)
+    # w31-pa (box run 0098, search rows 3-4: split 0 candidate 0 differed by a whole row, not an ulp; the one-candidate
+    # 'accuracy' search over the same folds matches): the failure prints every split score beside every own score, its
+    # train-side score too, which settles a candidate / fold transposition or a score on the wrong side
+    var got = String("")
+    var want = String("")
+    var train_side = String("")
+    var same = True
     for c in range(len(candidates)):  # small-loop(the candidates)
         var k2 = keys.copy()
         var v2 = values.copy()
@@ -261,8 +268,14 @@ def _none_equals_own(estimator: String, keys: List[String], values: List[SchemaV
         for f in range(len(tests)):  # small-loop(the folds)
             var train = complement(n, tests[f])
             var own = _own_score(estimator, k2, v2, x, 3, y, train, tests[f])
-            require(_split(s, f, c) == own, estimator + ": scoring=None split " + String(f) + " candidate " + String(c)
-                    + " is " + String(_split(s, f, c)) + ", its own score " + String(own))
+            var split = _split(s, f, c)
+            same = same and split == own
+            got += " c" + String(c) + "f" + String(f) + "=" + String(split)
+            want += " c" + String(c) + "f" + String(f) + "=" + String(own)
+            train_side += " c" + String(c) + "f" + String(f) + "=" + String(
+                _own_score(estimator, k2, v2, x, 3, y, train, train))
+    require(same, estimator + ": scoring=None splits differ from the own scores: splits" + got + "; own" + want
+            + "; own on the train side" + train_side)
     _ = base.handle
 
 

@@ -721,6 +721,14 @@ def function_call_by_key(id: Int, keys: List[String], values: List[SchemaValue],
                 out.values.append(one^)
                 out.rows.append(1)
                 out.cols.append(0)
+                if handle != 0 and dir_has(d, handle, name):
+                    # a scalar the manifest also keeps in the RESULT ("result": true: check_cv's splitter, a state
+                    # handle of 2**53 and above that a float64 cannot hold): its int64 word exact, from the RESULT's one
+                    # read (w31-pa, box run 0098, parity_a search row 12: take_handle found no exact word for 'cv');
+                    # one directory lookup per scalar of a call that kept a RESULT
+                    var size = dir_size(d, handle, name)
+                    if size[2] == MEMBER_I64 or size[2] == MEMBER_ESTIMATOR:
+                        out.exact[len(out.exact) - 1] = dir_i64(d, handle, name)
                 continue
             if has_key and name == by_key:
                 # its fields follow the visible outputs (below)
