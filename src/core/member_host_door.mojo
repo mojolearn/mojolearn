@@ -240,7 +240,7 @@ from core.member_schema_types import (
 )
 from core.class_weight_plan import class_weight_dict_refused, class_weight_absent_words
 from core.outlier_label_decode import outlier_label_given, outlier_decode_labels, outlier_score_codes  # doors-meta D4
-from core.member_schema_text import schema_float_repr
+from core.member_schema_text import schema_float_repr, schema_param_index
 from core.member_schema_table import schema_estimator, SCHEMA_ESTIMATOR_COUNT
 # lane wire-core3 (lack-b3 W-SEQ-*): a recurrent classifier's steps in the label and score paths (a leaf over
 # sequence/xseq_neural_run.mojo, which the schema table above already imports)
@@ -4306,6 +4306,16 @@ def _new_made(index: Int, e: SchemaEstimator, keys: List[String], values: List[S
             # lane nn-gaps2 (checks-c gap 8), placed by lane core9: from_config(cfg) keeps cfg['device'] as the made
             # schedule's device (one compare for every other named constructor)
             seam_schedule_config_device_put(keys, values, record.keys, record.values)
+        else:
+            # the constructor's own device word (LanguageModel(config, device='cpu') makes a Sequential on that
+            # device): kept as the made state's device, so its get_params answers it (it answered None) and its state
+            # blob carries it. One scan of the constructor's few named values, once per such construction
+            for k in range(len(keys)):  # small-loop(the named constructor's named values)
+                if (keys[k] == "device" and values[k].kind == SCHEMA_VALUE_TEXT
+                        and schema_param_index(made_e, String("device")) >= 0):
+                    record.keys.append(String("device"))
+                    record.values.append(values[k].copy())
+                    break
     else:
         record = _made_record(index, e, keys, values, plan, call.state, words, packed)
     if e.family == MEMBER_FAMILY_EXPLAIN and e.name == "ImportedTreeModel":
