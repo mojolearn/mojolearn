@@ -313,7 +313,18 @@ struct FunctionOutputs(Movable):
         var k = self.index(name)
         if k < 0 or not self.present[k]:
             raise mojo_api_error("no output named '" + name + "' in this call's outputs")
+        if len(self.values[k]) == 0 and k < len(self.exact) and len(self.exact[k]) > 0:
+            raise mojo_api_error("output '" + name + "' holds datetime64[ns] values: read them with words('" + name
+                + "')")
         return self.values[k].copy()
+
+    def words(self, name: String) raises -> List[Int64]:
+        """Output `name`'s int64 words, exact: a datetime64[ns] output's nanoseconds since 1970-01-01, an int64 or
+        state-handle output's words; refused in words when the call has no such output or it holds no int64 words."""
+        var k = self.index(name)
+        if k < 0 or not self.present[k] or k >= len(self.exact) or len(self.exact[k]) == 0:
+            raise mojo_api_error("no int64 or datetime64[ns] output named '" + name + "' in this call's outputs")
+        return self.exact[k].copy()
 
     def ints(self, name: String) raises -> List[Int]:
         """Output `name`'s elements as Python's ints (a change of type: the core's float64 holds each exactly)."""
@@ -592,22 +603,39 @@ def _push_field(mut out: FunctionOutputs, d: ResultDir, result: Int, name: Strin
     """One RESULT field appended to `out` under its own name (a TEXT field as its values, every other dtype as its
     float64 elements row-major, a complex one as its (re, im) parts). Lane fields-form: from the RESULT's one read `d`
     (no call where it lists the field and its bytes are read as stored)."""
-    var size = dir_size(d, result, name)
     out.names.append(name.copy())
-    out.exact.append(List[Int64]())  # (aligned with the names)
-    out.lists.append(List[List[Float64]]())  # (aligned with the names)
+    out.texts.append(List[String]())  # (aligned with the names; each filled by `_fill_field`)
+    out.exact.append(List[Int64]())
+    out.lists.append(List[List[Float64]]())
+    _fill_field(out, d, result, name, False)
+
+
+def _fill_field(mut out: FunctionOutputs, d: ResultDir, result: Int, name: String, words: Bool) raises:
+    """THE ONE READ OF A PRESENT RESULT FIELD into `out`'s last output (its name, text, exact and list slots already
+    appended): a TEXT field its NUL-ended values; a datetime64[ns] field its int64 nanoseconds exact, no float64 values
+    (no float64 form; `FunctionOutputs.words`); else its float64 elements (a complex field as its (re, im) parts) and,
+    with `words`, an int64 / state-handle field's words exact too. (wave2 w2-mojo fold: was two copies, `_push_field`'s
+    and the visible outputs' in `function_call_by_key`; the DATETIME_NS float64 read the core refused, "not dtype 15",
+    was resample's datetime column.)"""
+    var size = dir_size(d, result, name)
+    var last = len(out.names) - 1
+    out.present.append(True)
+    out.rows.append(size[0])
     if size[2] == CAPI_DTYPE_TEXT:
-        out.texts.append(text_values(dir_text_bytes(d, result, name)))
-        out.present.append(True)
+        out.texts[last] = text_values(dir_text_bytes(d, result, name))
         out.values.append(List[Float64]())
-        out.rows.append(size[0])
         out.cols.append(0)
         return
-    out.texts.append(List[String]())
-    out.present.append(True)
-    out.values.append(dir_f64(d, result, name))
-    out.rows.append(size[0])
     out.cols.append(size[1] if size[1] > 0 else 0)
+    if size[2] == MEMBER_DATETIME_NS:
+        out.exact[last] = dir_i64(d, result, name)
+        out.values.append(List[Float64]())
+        return
+    var elements = dir_f64(d, result, name)
+    if words and (size[2] == MEMBER_I64 or size[2] == MEMBER_ESTIMATOR) and len(elements) > 0:
+        # the int64 words exact, once ("state_family" / "handle_family" outputs)
+        out.exact[last] = dir_i64(d, result, name)
+    out.values.append(elements^)
 
 
 def function_call_by_key(id: Int, keys: List[String], values: List[SchemaValue], array_keys: List[String],
@@ -729,25 +757,7 @@ def function_call_by_key(id: Int, keys: List[String], values: List[SchemaValue],
                 if nested:
                     mapped.append(prefix^)
                 continue
-            var size = dir_size(d, handle, name)
-            if size[2] == CAPI_DTYPE_TEXT:
-                # a TEXT output: its NUL-ended values, split once
-                out.texts[len(out.texts) - 1] = text_values(dir_text_bytes(d, handle, name))
-                out.present.append(True)
-                out.values.append(List[Float64]())
-                out.rows.append(size[0])
-                out.cols.append(0)
-                continue
-            var elements = dir_f64(d, handle, name)  # (a complex field as its (re, im) parts)
-            # (lane arrow-y: a DATETIME_NS output's nanoseconds exact too)
-            var words = size[2] == MEMBER_I64 or size[2] == MEMBER_ESTIMATOR or size[2] == MEMBER_DATETIME_NS
-            if words and len(elements) > 0:
-                # the int64 words exact, once ("state_family" / "handle_family" outputs)
-                out.exact[len(out.exact) - 1] = dir_i64(d, handle, name)
-            out.present.append(True)
-            out.values.append(elements^)
-            out.rows.append(size[0])
-            out.cols.append(size[1] if size[1] > 0 else 0)
+            _fill_field(out, d, handle, name, True)
         if has_key and handle != 0:
             # every public RESULT field no visible output names, by its key, in the RESULT's order
             var visible = len(out.names)

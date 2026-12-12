@@ -25,7 +25,7 @@ Serial by nature: one test process over a small file (the cases are independent;
 from std.os import getenv, mkdir
 from std.os.path import isdir
 from std.ffi import c_int, external_call
-from std.math import inf, nan, exp, log, sqrt
+from std.math import inf, nan, log, sqrt
 # lane mojo-link-c: the header's words and the library's entries (mojo_api/capi_extern.mojo, generated from the
 # headers), the adapter's values and its one dtype table (mojo_api/values.mojo); were the core's modules
 # (core/member_abi.mojo, core/member_schema_types.mojo, core/member_labels.mojo, core/result_store.mojo,
@@ -683,6 +683,19 @@ def _expect(r: CaseRecord, outs: FunctionOutputs, x: Int, what: String) raises:
                 + String(outs.cols[k]) + ", expected " + String(rows) + " x " + String(cols))
     var values = r.get(x, "values")
     var tolerance = r.number(r.get(x, "tolerance"))
+    if dtype == "DATETIME_NS":
+        # (wave2 w2-mojo) a datetime64[ns] output's int64 nanoseconds, exact (FunctionOutputs.words; float64 rounds
+        # nanoseconds past 2**53), as function_smoke.c reads the DATETIME_NS field's int64 words
+        var words = outs.words(name)
+        if len(words) != r.size(values):
+            raise Error("function conformance: " + what + " " + name + ": " + String(len(words)) + " datetimes, "
+                + "expected " + String(r.size(values)))
+        for i in range(len(words)):  # small-loop(one expectation's elements)
+            var want_ns = r.integer(r.at(values, i))
+            if abs(Int(words[i]) - want_ns) > Int(tolerance):
+                raise Error("function conformance: " + what + " " + name + "[" + String(i) + "] = " + String(words[i])
+                    + " ns, expected " + String(want_ns) + " (tolerance " + String(tolerance) + ")")
+        return
     var got = outs.get(name)
     if len(got) != r.size(values):
         raise Error("function conformance: " + what + " " + name + ": " + String(len(got)) + " elements, expected "
@@ -712,6 +725,9 @@ def _twice(a: FunctionOutputs, b: FunctionOutputs, path: String, what: String) r
             raise Error("function conformance: " + what + ": two calls differ in " + a.names[k])
         if _state_output(path, a.names[k]):
             continue
+        if len(a.values[k]) == 0 and len(a.exact[k]) > 0 and a.exact[k] != b.exact[k]:
+            # (wave2 w2-mojo) a datetime64[ns] output: its int64 words, no float64 values
+            raise Error("function conformance: " + what + ": two calls differ in " + a.names[k])
         for i in range(len(a.values[k])):  # small-loop(one output's elements)
             if not _same(a.values[k][i], b.values[k][i]):
                 raise Error("function conformance: " + what + ": two calls differ in " + a.names[k] + "["
@@ -786,9 +802,17 @@ def replay_function(r: CaseRecord, root: String) raises -> Int:
                 break
     if base < 0:
         var v = r.get(0, "verify")
-        if (v >= 0 and not r.flag(r.get(v, "makes"), False) and r.size(r.get(v, "arrays")) == 0
+        # (wave2 w2-mojo) "makes" is the verify lane's LIST of states it constructs (gen_verify_table.py), never a flag:
+        # read as a flag it was always false, so a verify lane making a state was taken and its `ref` values ("make:0",
+        # no "kind") raised out of the record (records slm_corpus.tokenizer_for, manifold.diffusion_pseudotime). A
+        # verify lane whose values this runner cannot pass is not taken either (no values: the keys checked first).
+        if (v >= 0 and r.size(r.get(v, "makes")) == 0 and r.get(v, "make") < 0 and r.size(r.get(v, "arrays")) == 0
                 and r.size(r.get(v, "values")) > 0):
-            base = v
+            try:
+                _ = _call_of(r, v, String(""), root)
+                base = v
+            except:
+                pass
     var kw = _call_of(r, base, String(""), root) if base >= 0 else CaseCall()
     kw.keys.append(String("bogus"))
     kw.values.append(named_bool(True))
@@ -2615,6 +2639,41 @@ struct MView(Movable):
         self.cols = 1
 
 
+def _exp64(x: Float64) -> Float64:
+    """`exp` of a float64 to about 1 ulp: src/checks/numerics.mojo `portable_exp64` (Cephes), the one arithmetic the
+    checks use, copied here because this program links the built library and compiles nothing of the core
+    (src/mojo_api/LINKING.md; checks/numerics.mojo imports core modules). (wave2 w2-mojo: the std `exp` was off by more
+    than rtol 1e-12, so cases2_biomed_cox_tv_relations' hazard_ratios_ = exp(params_) failed here and passed in the C
+    runner, whose libm exp is within an ulp.)"""
+    from std.math import floor, fma
+    from std.memory import bitcast
+
+    if x != x:
+        return x
+    if x > 709.782712893384:
+        return bitcast[DType.float64](UInt64(0x7FF0000000000000))  # +inf
+    if x < -708.3964185322641:
+        return Float64(0.0)
+    var k = floor(fma(x, 1.4426950408889634, 0.5))
+    var r = fma(k, -6.93145751953125e-1, x)
+    r = fma(k, -1.42860682030941723212e-6, r)
+    var xx = r * r
+    var px = fma(1.26177193074810590878e-4, xx, 3.02994407707441961300e-2)
+    px = fma(px, xx, 9.99999999999999999910e-1)
+    px = px * r
+    var qx = fma(3.00198505138664455042e-6, xx, 2.52448340349684104192e-3)
+    qx = fma(qx, xx, 2.27265548208155028766e-1)
+    qx = fma(qx, xx, 2.00000000000000000009e0)
+    var y = px / (qx - px)
+    y = fma(2.0, y, 1.0)
+    var ki = Int(k)
+    var k1 = ki >> 1
+    var k2 = ki - k1
+    y = y * bitcast[DType.float64](UInt64(k1 + 1023) << 52)
+    y = y * bitcast[DType.float64](UInt64(k2 + 1023) << 52)
+    return y
+
+
 def _mc_apply(mut w: MView, apply: String):
     """Version 2 `apply` (mc_view_of's transformations): exp log sqrt neg abs (each element), sort_rows (each row
     ascending), transpose, the reductions sum mean count count_nonzero (one element) and sum_rows argmax_rows (one a
@@ -2626,7 +2685,7 @@ def _mc_apply(mut w: MView, apply: String):
         for i in range(n):  # small-loop(the view's elements)
             var a = w.v[i]
             if apply == "exp":
-                w.v[i] = exp(a)
+                w.v[i] = _exp64(a)
             elif apply == "log":
                 w.v[i] = log(a)
             elif apply == "sqrt":
