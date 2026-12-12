@@ -239,6 +239,8 @@ def meta_class_format(name: String) -> String:
             or name == "MultiOutputClassifier" or name == "MultiOutputRegressor" or name == "BaggingClassifier"
             or name == "BaggingRegressor" or name == "AdaBoostClassifier" or name == "AdaBoostRegressor"
             or name == "GridSearchCV" or name == "RandomizedSearchCV" or name == "RFE"
+            # lane w28-compose: the halving searches are the search kind (their tail rides in its words)
+            or name == "HalvingGridSearchCV" or name == "HalvingRandomSearchCV"
             # lane iterimp-save: the IterativeImputer's walk (module note THE ITERATIVEIMPUTER)
             or name == "IterativeImputer"
             # leftovers2: the conformal classes and the explainers (their held estimator copies as NAMED nodes)
