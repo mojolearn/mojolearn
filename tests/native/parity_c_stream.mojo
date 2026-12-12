@@ -675,12 +675,37 @@ def check_recurrent_weights() raises:
         _fit_fresh_weights(by_record, root, w, n, 1)
         var by_step = _tagger_with(Kw())
         held.append(by_step)
-        # the C call carries sample_weight's ROW count only (a vector: mojolearn_member_call_named takes no weight
-        # columns), so one weight a step is the flat n * max_length vector the member reads as per-step
-        # (sequence/sequence_member.mojo `count == n * longest`); given as n rows of 4 it read the first n words
-        _fit_fresh_weights(by_step, root, ws, n * SHARD_LONGEST, 1)
+        # one weight a step as the (n_records, max_length) matrix (lane w35-core: the Mojo adapter describes a matrix
+        # sample_weight with its shape and the core takes it whole for a sequence estimator; the flat-vector
+        # workaround of fae6460ca9 is gone)
+        _fit_fresh_weights(by_step, root, ws, n, SHARD_LONGEST)
         require(_same_attr(by_record, by_step, String("params_")), "a weight a record differs from it at every step")
         require(not _same_attr(by_record, plain, String("params_")), "sample_weight did not move the fit")
+        # lane w35-core: an estimator that takes one weight a ROW refuses a matrix sample_weight in words naming its
+        # shape (was read as its first rows' values): LinearRegression on 6 rows given a 6 x 2 weight
+        var lr = pb_new(String("LinearRegression"), Kw())
+        held.append(lr)
+        var lx: List[Float32] = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0]
+        var ly: List[Float32] = [1.0, 3.0, 5.0, 7.0, 9.0, 11.0]
+        var lw = List[Float32](length=12, fill=Float32(1.0))
+        var matrix_words = String("")
+        var lm = _adopt(lr)
+        try:
+            var lb = Block()
+            var numbers = List[Int64]()
+            var made = List[Int]()
+            var kw = Kw()
+            _ = lm._admit(MEMBER_OP_FIT, -1, MemberMatrix(Int(lx.unsafe_ptr()), 6, 1, MEMBER_F32),
+                          MemberMatrix(Int(ly.unsafe_ptr()), 6, 1, MEMBER_F32),
+                          MemberMatrix(Int(lw.unsafe_ptr()), 6, 2, MEMBER_F32), kw.keys, kw.values, lb.carrays(),
+                          List[Bool](), List[String](), False, numbers, made)
+        except error:
+            matrix_words = String(error)
+        finally:
+            _give_back(lm)
+        _ = len(lx) + len(ly) + len(lw)  # read through their views by the refused call
+        refused_with(matrix_words, "Sample weights must be 1D array or scalar: sample_weight has shape (6, 2)",
+                     "LinearRegression.fit(sample_weight=<6 x 2>)")
         var h0 = List[Float32](capacity=n * 4)
         for i in range(n * 4):  # small-loop(28 values)
             h0.append(Float32(i % 5 - 2) / Float32(4.0))
