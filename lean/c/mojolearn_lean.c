@@ -122,7 +122,7 @@ _Static_assert(sizeof(mojolearn_strided) == MOJOLEARN_STRIDED_WORDS * 8, "mojole
     X(estimator_attribute_items) X(estimator_attribute) X(estimator_attribute_shape_n)                              \
     X(estimator_new_with_block) X(estimator_set_params) X(estimator_get_param)                                       \
     X(estimator_get_param_items) X(estimator_get_param_sizes) X(estimator_param_names) X(estimator_clone)           \
-    X(estimator_class) X(estimator_notice)                                                                           \
+    X(estimator_class) X(estimator_describe) X(estimator_notice)                                                     \
     X(state_save) X(state_load) X(model_save) X(model_load_as) X(model_format) X(function_find) X(function_describe) \
     X(function_output) X(function_array) X(function_call_form) X(function_call) X(result_get) X(result_shape)       \
     X(result_notice) X(result_free) X(verify_run) X(verify_coverage)                                                 \
@@ -4170,6 +4170,16 @@ LEAN_EXPORT lean_obj_res ml_lean_adopt(int64_t family, int64_t handle, lean_obj_
     (void)world;
     ML_ENSURE();
     if (handle == 0) return lean_io_result_mk_ok(ml_v_none());
+    if (family < 0) {
+        /* a handle answered without its family (a function's scalar handle_of output read through the dynamic call:
+           lm_corpus.prepare's corpus): the family of the class the core keeps for it (mojolearn_estimator_class, then
+           mojolearn_estimator_describe), as the C runner's mc_take_states; once per adopted handle, off every loop */
+        char cls[ML_NAME_CAP];
+        int64_t len = 0, kind = 0, n_params = 0;
+        if (ml_estimator_class(handle, cls, (int64_t)sizeof cls, &len) != 0 || len <= 0 ||
+            ml_estimator_describe(cls, &family, &kind, &n_params) != 0 || family < 0)
+            return ml_io_error_text(ml_fail("handle %lld is not a live state (no class)", (long long)handle));
+    }
     lean_object *est = ml_est_wrap(family, handle, NULL, 0);
     if (est == NULL) return ml_io_error_text(t_err);
     return lean_io_result_mk_ok(ml_v_obj(V_ESTIMATOR, est));

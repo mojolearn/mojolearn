@@ -1979,9 +1979,12 @@ def mcTakeStates (c : MCase) (s : MSlot) (list : J) : IO Unit := do
       mcPut c asName (.state m)
       continue
     let hw := mcWords v
+    -- a function's scalar state handle (lm_corpus.prepare's corpus, check_cv's cv: the schema's handle_of, answered by
+    -- the dynamic call as one word without its family): family -1, Runtime.adopt takes the family of its class, as the
+    -- C runner's mc_take_states
     let pair : Int64 × Int64 := match mcNamedOnly s "family" with
       | some fv => ((mcWords fv)[i]?.getD (-1), hw[i]?.getD 0)
-      | Option.none => (hw[2 * i]?.getD (-1), hw[2 * i + 1]?.getD 0)
+      | Option.none => if i == 0 && hw.size == 1 then (-1, hw[0]?.getD 0) else (hw[2 * i]?.getD (-1), hw[2 * i + 1]?.getD 0)
     let fam := pair.1
     let h := pair.2
     if h == 0 then
