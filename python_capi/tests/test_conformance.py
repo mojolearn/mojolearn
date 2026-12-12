@@ -1120,6 +1120,8 @@ def by_name(path, out, wanted=()):
     # shape ())
     if isinstance(out, rt._ResultObject):
         return _result_object_fields(out)
+    if isinstance(out, rt._Record):
+        return _record_fields(slot, out)
     if isinstance(out, types.SimpleNamespace):
         return dict(vars(out))
     # w2-python: the outputs Python ANSWERS (the runtime's `_function_call_body` drop): the sizes outputs the core cut
@@ -1184,6 +1186,19 @@ def by_name(path, out, wanted=()):
     # (a function of no visible output, parallel_classical.fit_arima answering its estimator: the one answer unnamed;
     # names[0] raised IndexError)
     return {names[0]: out} if names else {"": out}
+
+
+def _record_fields(slot, rec):
+    """A result class's answer (`rt._Record`) as {output name: value}: its own fields, and each part's (osqp's
+    results.info) fields under the outputs they hold, by the class spec's mapping (w5-python: solve_qp's status_val is
+    info.status_val; was the record's top fields only, "no output status_val (answers digest_, info, ...)")."""
+    fields = dict(rec)
+    spec = slot.result_class or ("", None, ())
+    for attribute, _part, mapping in spec[2]:
+        part = rec.get(attribute)
+        if part is not None:
+            fields.update((output, part.get(py)) for py, output in mapping)
+    return fields
 
 
 def _answered_names(slot):
@@ -2712,7 +2727,7 @@ def _function_fields(path, returned, wanted=()):
     its fields, a named tuple / tuple by position, one output by its name (else "")."""
     names = slot_of(path).out_names
     if isinstance(returned, rt._Record):
-        fields = _Fields(returned)
+        fields = _Fields(_record_fields(slot_of(path), returned))
     elif isinstance(returned, rt._ResultObject):
         fields = _Fields(_result_object_fields(returned))
     else:
