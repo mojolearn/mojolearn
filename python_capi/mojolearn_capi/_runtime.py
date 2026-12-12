@@ -2661,7 +2661,10 @@ def _pack(named, key, x, vtype):
         # 11; test_boundary_value_forms): a 0-d NumPy array is the container of ONE value: that value, read by NumPy's
         # own item() (a number, a str, a bool; an object array's item is the object itself, admitted below by its
         # type like any value). The old package's admission read np.array(0.5) as 0.5. One ndim read per array value
-        x = x.item()
+        # (w10-python, test_kpca_zero_dimensional_text_scalars_convert[S]: a 0-d bytes array is its NumPy bytes_ scalar,
+        # read as the text it holds by the bytes_ rule below, as a 0-d str array is its str; item() gave a Python bytes
+        # value, which travels as BYTES and was refused "gamma takes no <bytes object>")
+        x = x[()] if x.dtype.kind == "S" else x.item()
         t = type(x)
     elif id(t) in _LISTED_IDS:
         # Materialize only an admitted array. Listing mutates a one-shot iterator, and even len(range) can
