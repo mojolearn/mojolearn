@@ -7,7 +7,8 @@ import bench_board_neural as neural
 
 
 class NeuralVendorReadback(unittest.TestCase):
-    def library(self,vendor):return types.SimpleNamespace(__version__='source-test',vendor=lambda:vendor)
+    # the vendor is read back from the loaded core library's column (mojolearn_capi.column()), not the old vendor()
+    def library(self,vendor):return types.SimpleNamespace(__version__='source-test',column=lambda:{'vendor':vendor})
     def test_metal_library_is_apple_fast_column(self):
         with patch.dict(os.environ,MOJOLEARN_NUMERIC_MODE='fast'):
             for vendor in ('metal','apple'):
