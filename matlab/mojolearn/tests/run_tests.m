@@ -2083,7 +2083,7 @@ for k = 1:numel(construct)
                 item = mc_copy(item);
                 item('value') = mc_text(item('value'));
             end
-            [value, why] = stated(g(item, 'kind', ''), g(item, 'value', []));
+            [value, why] = stated(g(item, 'kind', ''), g(item, 'value', []), g(item, 'cols', 0));
             if ~isempty(why)
                 mc_skip('MATLAB cannot pass a construct value: the value %s: %s', param, why);
             end
@@ -3237,12 +3237,18 @@ end
 % write (no mojolearn.<Estimator>); a value MATLAB cannot pass as its kind (stated_m: "MATLAB cannot pass ..."); a case
 % array of a dtype MATLAB has no type for (CASE_DTYPES: BF16)
 
-function [v, why] = stated(kind, value)
+function [v, why] = stated(kind, value, cols)
 % matlab_template.stated_m, at run time (plan.stated_value then MATLAB's form): an int an int64, a whole float
 % mojolearn.Model.as_float (else the gateway reads it by the parameter's type), a tuple / integers / array of one element
-% and a matrix of one row or column with their rank stated (mojolearn.Model.shaped)
+% and a matrix of one row or column with their rank stated (mojolearn.Model.shaped). `cols` (optional): an array value's
+% stated width, the record's "cols" (wave 23, box job cpc1-0095: SVGP's inducing_points of 0 x 3, "value": [] with
+% "cols": 3, went as an empty vector and the core answered "must be 2-D, got 1-D shape (0,)", not its emptiness refusal)
 v = [];
 why = '';
+if nargin >= 3 && strcmp(kind, 'array') && cols > 0 && isempty(value)
+    v = mojolearn.Model.shaped(zeros(0, cols), [0, cols]);
+    return;
+end
 if ischar(value) && any(strcmp(kind, {'int', 'float', 'bool'}))
     w = lower(strtrim(value));
     if strcmp(kind, 'bool')
@@ -3330,7 +3336,7 @@ pairs = cell(0, 2);
 why = '';
 for k = 1:numel(list)
     c = list{k};
-    [v, w] = stated(g(c, 'kind', ''), g(c, 'value', []));
+    [v, w] = stated(g(c, 'kind', ''), g(c, 'value', []), g(c, 'cols', 0));
     if ~isempty(w)
         why = sprintf('the value %s: %s', g(c, 'param', ''), w);
         return;
