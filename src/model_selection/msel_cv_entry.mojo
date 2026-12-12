@@ -681,7 +681,7 @@ def _kept_estimators(handle: Int) raises -> List[Int64]:
             out.append(Int64(0))
             continue
         out.append(Int64(meta_fitted_clone(record.nested_index[0], record.nested_keys[0], record.nested_values[0],
-                                           plan, states[u], labels)))
+                                           plan, states[u], labels, record.y_dtype)))
     return out^
 
 

@@ -83,11 +83,11 @@ def seam_meta_admit_causal_release(plan: MemberPlan):
 
 
 def seam_meta_fitted_clone(index: Int, keys: List[String], values: List[SchemaValue], src: MemberPlan, src_state: Int,
-                           labels: List[MemberLabels]) raises -> Int:
+                           labels: List[MemberLabels], y_dtype: Int) raises -> Int:
     var answer = 0
     var addresses: List[Int] = [Int(UnsafePointer(to=keys)), Int(UnsafePointer(to=values)),
         Int(UnsafePointer(to=src)), Int(UnsafePointer(to=labels)), Int(UnsafePointer(to=answer))]
-    var ints: List[Int] = [index, src_state]
+    var ints: List[Int] = [index, src_state, y_dtype]  # (lane w15-audit: the labels' form word, int 3)
     _ = split_unit_seam(SPLIT_UNIT_META, SEAM_META_FITTED_CLONE, addresses, ints^)
     _ = keys
     _ = values

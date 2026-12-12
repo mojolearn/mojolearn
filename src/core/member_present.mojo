@@ -115,8 +115,9 @@ def member_present_take_text_objects(mut y: MemberMatrix) -> Int:
 def member_present_text_form(record: MemberSchemaRecord) -> Int:
     """The TEXT form word of the labels a fit on TEXT labels answers (predict's labels, classes_): MEMBER_TEXT_FIXED for
     a fixed-width text y (the default), -1 for objects (MEMBER_TEXT_OBJECTS kept in `record.y_dtype`). One AND, once
-    per TEXT answer."""
-    return -1 if (record.y_dtype & MEMBER_TEXT_OBJECTS) != 0 else MEMBER_TEXT_FIXED
+    per TEXT answer. Lane w15-audit (item 2): a record whose fit's y word is unknown (-1: a model file loaded, a nested
+    copy made without one) is the default, fixed-width text; -1 has every bit set, so the AND alone answered objects."""
+    return -1 if (record.y_dtype >= 0 and (record.y_dtype & MEMBER_TEXT_OBJECTS) != 0) else MEMBER_TEXT_FIXED
 
 
 def _fit_method(e: SchemaEstimator, operation: Int, fit_output: Int) -> Int:
