@@ -136,9 +136,15 @@ def test_prepare_runs_independent_outputs_concurrently(tmp_path, monkeypatch):
         (root / rel).write_bytes(tables[rel])
         log.write_text('fixture output\n')
         return 0
-    rows = gs.prepare_sources(tmp_path, tmp_path / 'evidence', runner=generate)
-    assert set(rows) == set(gs.GENERATED)
+    # the two independent commands (the NFC table is the tokenizer table's command's second output, lock_name)
+    rows = gs.prepare_sources(tmp_path, tmp_path / 'evidence', outputs=list(tables), runner=generate)
+    assert set(rows) == set(tables)
     assert all(row['verified'] and row['state'] == 'generated' for row in rows.values())
+
+
+def test_outputs_of_one_command_share_one_lock():
+    assert gs.COMMANDS[gs.UNICODE_NFC_TABLE] == gs.COMMANDS[gs.UNICODE_TABLE]
+    assert gs.lock_name(gs.UNICODE_NFC_TABLE) == gs.lock_name(gs.UNICODE_TABLE) != gs.lock_name(gs.ARCHIVE_TABLE)
 
 
 def test_renderer_preserves_an_existing_non_directory_cache_entry(tmp_path, monkeypatch):

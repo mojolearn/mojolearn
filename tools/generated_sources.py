@@ -322,9 +322,14 @@ def generation_workers(count):
         cores, _memory = box_resources()
     else:
         cores = os.cpu_count() or 1
-    # At most two bounded metadata outputs exist. Both run independently; each
-    # generator manages its own independent version-input units.
+    # A few bounded metadata outputs exist; distinct generator commands run independently (outputs of one command
+    # share its lock, lock_name); each generator manages its own independent version-input units.
     return max(1, min(count, cores))
+
+
+def lock_name(rel):
+    """The preparation lock of `rel`: one per generator command, so a command writing several outputs runs once."""
+    return sha256(" ".join(COMMANDS.get(rel, [rel])).encode())
 
 
 def _atomic_json(path, value):
@@ -420,12 +425,13 @@ def prepare_sources(repo, evidence=None, outputs=None, env=None, runner=None):
             row["error"] = str(problem)
         return rel, row
     def prepare(rel):
-        # Separate compile groups may request the same ignored output at once.
-        # One lock per output permits the two independent generators to run
-        # concurrently while preventing partial reads or competing writers.
+        # Separate compile groups may request the same ignored output at once. One lock per generator COMMAND lets
+        # independent generators run concurrently while preventing partial reads or competing writers; outputs of
+        # one command (gen_unicode_table.sh writes the tokenizer table and the NFC table) share its lock, so the
+        # command never runs twice at once over the same files and the second output finds its file and verifies it.
         locks = root / "build/generated-sources/.locks"
         locks.mkdir(parents=True, exist_ok=True)
-        with open(locks / (sha256(rel.encode()) + ".lock"), "a+b") as lock:
+        with open(locks / (lock_name(rel) + ".lock"), "a+b") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
             return prepare_locked(rel)
     with ThreadPoolExecutor(max_workers=generation_workers(len(selected))) as pool:
