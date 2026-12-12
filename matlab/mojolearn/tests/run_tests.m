@@ -2365,9 +2365,9 @@ if isempty(f)
 end
 if isKey(x, 'dtype') && any(strcmp(x('dtype'), {'C64', 'C128'})) && exist('OCTAVE_VERSION', 'builtin') > 0 && ...
         isnumeric(f.raw) && isreal(f.raw) && strcmp(class(f.raw), mc_complex_class(x('dtype')))
-    % (wave 27, matlab.log fn681 stft of a zero signal: GNU Octave narrows a complex answer whose imaginary parts are
-    % all zero to real as the MEX returns it, `keep_complex`'s note; it is made complex again before the comparison,
-    % its imaginary parts the zeros the core wrote. MATLAB keeps it complex and never meets this.)
+    % (wave 27: an output stated C64 / C128 that GNU Octave narrowed to real, `keep_complex`'s note, made complex again
+    % before the comparison. A directly named output was already made complex in the answer by `mc_stated_complex`,
+    % wave 32, so this meets only an output read through a nested path)
     f = mc_field(keep_complex(f.raw, true));
 end
 % (wave 17, matlab.log sets / bioequivalent / converged: a U8 field of 0 / 1, Python's bool array, is a MATLAB logical
@@ -2879,6 +2879,7 @@ elseif ~isempty(err)
     mc_fail(c, '%s refused: %s', what, err.message);
 else
     expect = g(call, 'expect', {});
+    answer = mc_stated_complex(answer, expect);
     for k = 1:numel(expect)
         mc_expect(c, answer, expect{k});
     end
@@ -2889,6 +2890,34 @@ end
 % any other answer is kept under `as` (an input or a reference of later calls)
 if isstruct(answer) && ~strcmp(answer.kind, 'state') && ~isempty(as) && isempty(err) && isempty(refusal)
     slots(as) = answer;
+end
+end
+
+function s = mc_stated_complex(s, expect)
+% (wave 27, matlab.log fn681 stft of a zero signal: GNU Octave narrows a complex answer whose imaginary parts are all
+% zero to real as the MEX returns it, `keep_complex`'s note.) An output an expectation states C64 / C128 is made complex
+% again here, once, before it is compared AND (wave 32) before the answer is kept under `as`, so a later call given it
+% (istft of $s.Zxx, which refused the narrowed real) gets the complex array the core wrote. MATLAB keeps it complex.
+if exist('OCTAVE_VERSION', 'builtin') == 0 || ~isstruct(s) || ~isfield(s, 'values') || ~isfield(s, 'names')
+    return;
+end
+for k = 1:numel(expect)  % small-loop(a call's few expectations)
+    x = expect{k};
+    if ~isKey(x, 'dtype') || ~any(strcmp(x('dtype'), {'C64', 'C128'}))
+        continue;
+    end
+    of = g(x, 'of', '');
+    j = find(strcmp(s.names, of), 1);
+    if isempty(j) && isempty(of) && numel(s.values) == 1
+        j = 1;
+    end
+    if isempty(j) || j > numel(s.values)
+        continue;
+    end
+    v = s.values{j};
+    if isnumeric(v) && isreal(v) && strcmp(class(v), mc_complex_class(x('dtype')))
+        s.values{j} = keep_complex(v, true);
+    end
 end
 end
 
