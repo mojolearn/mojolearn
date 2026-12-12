@@ -1211,7 +1211,7 @@ comptime _T586: StaticString = "TypeError: mojolearn d2_pinball_score: y_pred mu
 comptime _T587: StaticString = "ValueError: mojolearn d2_pinball_score: y_pred must be a nonempty (n,) or (n, n_outputs) array"
 comptime _T588: StaticString = "ValueError: mojolearn d2_pinball_score: sample_weight must be 1-D, got shape {got_shape}"
 comptime _T589: StaticString = "ValueError: mojolearn d2_pinball_score: sample_weight has {got} entries for {expected} samples"
-comptime _T590: StaticString = "ValueError: D^2 score is not well-defined with less than two samples."
+comptime _T590: StaticString = "D^2 score is not well-defined with less than two samples."
 comptime _T591: StaticString = "ValueError: mojolearn d2_pinball_score: y_true and y_pred have different shapes {expected_shape} and {got_shape}"
 comptime _T592: StaticString = "ValueError: {@P} must be a real number in [0, 1]"
 comptime _T593: StaticString = "ValueError: alpha must be a real number in [0, 1]"
@@ -28915,7 +28915,7 @@ def _layout_255() -> FunctionLayout:
     lay.outputs.append(o1^)
     var o2 = FunctionOutputSpec(String("warning"), 0, 3, 0, -1)
     o2.from_result = True
-    o2.notice_bits.append(1)
+    o2.notice_bits.append(0)
     o2.notice_categories.append(3)
     o2.notice_texts.append(String(String(_T590)))
     lay.outputs.append(o2^)
@@ -29267,7 +29267,7 @@ def _layout_258() -> FunctionLayout:
     lay.outputs.append(o0^)
     var o1 = FunctionOutputSpec(String("warning"), 0, 3, 0, -1)
     o1.from_result = True
-    o1.notice_bits.append(1)
+    o1.notice_bits.append(0)
     o1.notice_categories.append(3)
     o1.notice_texts.append(String(String(_T590)))
     lay.outputs.append(o1^)
@@ -29419,7 +29419,7 @@ def _layout_259() -> FunctionLayout:
     lay.outputs.append(o1^)
     var o2 = FunctionOutputSpec(String("warning"), 0, 3, 0, -1)
     o2.from_result = True
-    o2.notice_bits.append(1)
+    o2.notice_bits.append(0)
     o2.notice_categories.append(3)
     o2.notice_texts.append(String(String(_T590)))
     lay.outputs.append(o2^)

@@ -355,7 +355,7 @@
       "outputs": [
         {"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"address": 4}, "capacity": {"int": 5}, "elements": 1, "when": {"int": 2, "not": 1}, "doc": "The score (absent with multioutput='raw_values': NaN in its place)."},
         {"name": "scores", "kind": "array", "dtype": "F64", "shape": "[d]", "pack": {"address": 4}, "capacity": {"int": 5}, "when": {"int": 2, "equals": 1}, "doc": "One float64 score per output (multioutput='raw_values')."},
-        {"name": "warning", "kind": "scalar", "dtype": "I64", "result": true, "python_hidden": true, "notices": [{"bit": 1, "category": "undefined_metric", "text": "ValueError: D^2 score is not well-defined with less than two samples."}], "doc": "1: fewer than two samples; the score is NaN (Python warns 'D^2 score is not well-defined with less than two samples.'; THE ONE LIST 'notices on a RESULT': the call turns the bit into that notice)."}
+        {"name": "warning", "kind": "scalar", "dtype": "I64", "result": true, "python_hidden": true, "notices": [{"bit": 0, "category": "undefined_metric", "text": "D^2 score is not well-defined with less than two samples."}], "doc": "1: fewer than two samples; the score is NaN (Python warns 'D^2 score is not well-defined with less than two samples.'; THE ONE LIST 'notices on a RESULT': the call turns the bit into that notice)."}
       ],
       "conformance": {"refusal": {"param": "multioutput", "kind": "str", "value": "bogus", "text": "ValueError: Allowed 'multioutput' string values are ('raw_values', 'uniform_average'). You provided multioutput='bogus'"}}
     },
@@ -431,7 +431,7 @@
       ],
       "outputs": [
         {"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"address": 4}, "capacity": {"int": 5}, "elements": 1, "doc": "The score."},
-        {"name": "warning", "kind": "scalar", "dtype": "I64", "result": true, "python_hidden": true, "notices": [{"bit": 1, "category": "undefined_metric", "text": "ValueError: D^2 score is not well-defined with less than two samples."}], "doc": "1: fewer than two samples; the score is NaN (Python warns 'D^2 score is not well-defined with less than two samples.'; THE ONE LIST 'notices on a RESULT': the call turns the bit into that notice)."}
+        {"name": "warning", "kind": "scalar", "dtype": "I64", "result": true, "python_hidden": true, "notices": [{"bit": 0, "category": "undefined_metric", "text": "D^2 score is not well-defined with less than two samples."}], "doc": "1: fewer than two samples; the score is NaN (Python warns 'D^2 score is not well-defined with less than two samples.'; THE ONE LIST 'notices on a RESULT': the call turns the bit into that notice)."}
       ],
       "conformance": {"refusal": {"param": "power", "kind": "str", "value": "one", "text": "ValueError: power must be a real number"}}
     },
@@ -459,7 +459,7 @@
       "outputs": [
         {"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"address": 4}, "capacity": {"int": 5}, "elements": 1, "when": {"int": 2, "not": 1}, "doc": "The score (absent with multioutput='raw_values': NaN in its place)."},
         {"name": "scores", "kind": "array", "dtype": "F64", "shape": "[d]", "pack": {"address": 4}, "capacity": {"int": 5}, "when": {"int": 2, "equals": 1}, "doc": "One float64 score per output (multioutput='raw_values')."},
-        {"name": "warning", "kind": "scalar", "dtype": "I64", "result": true, "python_hidden": true, "notices": [{"bit": 1, "category": "undefined_metric", "text": "ValueError: D^2 score is not well-defined with less than two samples."}], "doc": "1: fewer than two samples; the score is NaN (Python warns 'D^2 score is not well-defined with less than two samples.'; THE ONE LIST 'notices on a RESULT': the call turns the bit into that notice)."}
+        {"name": "warning", "kind": "scalar", "dtype": "I64", "result": true, "python_hidden": true, "notices": [{"bit": 0, "category": "undefined_metric", "text": "D^2 score is not well-defined with less than two samples."}], "doc": "1: fewer than two samples; the score is NaN (Python warns 'D^2 score is not well-defined with less than two samples.'; THE ONE LIST 'notices on a RESULT': the call turns the bit into that notice)."}
       ],
       "conformance": {"refusal": {"param": "alpha", "kind": "float", "value": -0.5, "text": "ValueError: alpha must be a real number in [0, 1]"}}
     },
