@@ -1462,7 +1462,29 @@ def _device_of(plan: FunctionPlan, given_at: List[Int], values: List[SchemaValue
 # ---- the shapes (step 3)
 
 
-def function_bind_dims(plan: FunctionPlan, view_of: List[Int], arrays: List[FunctionView]) raises -> List[Int]:
+def _text_only_dtypes(plan: FunctionPlan, view_of: List[Int], arrays: List[FunctionView]) raises:
+    """lane w17-core (w17-python C7, conv_c.py28 call 2: read_smiles(42) answered "smiles must be 2-dimensional, got 0
+    dimensions"; the old package raised TypeError): a given array that takes TEXT only, given a number or a numeric
+    array, is refused for its dtype BEFORE its rank, in its own dtype_text or `_TEXT_ONLY_TEXT`. The CALL's step only
+    (lane w19-core: it sat in `function_bind_dims`, which the sizing runs too on views with no dtype word, and refused
+    every TEXT array sized first). A sparse descriptor and a list are another rule's. One compare per array."""
+    ref lay = plan.layout
+    for i in range(len(lay.arrays)):  # small-loop(the function's arrays, once per call)
+        ref spec = lay.arrays[i]
+        if view_of[i] < 0 or spec.list or spec.dtypes != FUNCTION_DTYPE_TEXT:
+            continue
+        var v = arrays[view_of[i]]
+        if (v.dtype & _FUNCTION_LAYOUT_SPARSE) != 0:
+            continue
+        var dt = v.dtype & (FUNCTION_LAYOUT_COLUMN_MAJOR - 1)
+        if dt != _FUNCTION_DTYPE_TEXT:
+            var why = spec.dtype_text.copy() if spec.dtype_text.byte_length() > 0 else String(_TEXT_ONLY_TEXT)
+            raise Error(_fill(why, lay.name, spec.name).replace("{dtype}", String(dt))
+                .replace("{dtype_name}", _dtype_name(dt)))
+
+
+def function_bind_dims(plan: FunctionPlan, view_of: List[Int], arrays: List[FunctionView], typed: Bool) raises \
+        -> List[Int]:
     """The value of every shape symbol from the given arrays (-1: no given array names it), after each array's
     rank: the first array that names a symbol binds it, every later one must agree. The refusals in the schema's
     words (`shape_text` of the array, else the layout's `mismatch_text`), else ours. Once per call (and once per
@@ -1491,15 +1513,9 @@ def function_bind_dims(plan: FunctionPlan, view_of: List[Int], arrays: List[Func
         # audit-p3-f3b SN1) and an any_rank array (audit-p3-f3a N9: the door's own rank / emptiness words, in its
         # order) are refused by the entry, never here; an any_rank array binds its symbols only at its declared rank
         var free_rank = spec.rank == FUNCTION_RANK_ANY or spec.any_rank
-        if spec.dtypes == FUNCTION_DTYPE_TEXT and (v.dtype & (FUNCTION_LAYOUT_COLUMN_MAJOR - 1)) != _FUNCTION_DTYPE_TEXT:
-            # lane w17-core (w17-python C7, conv_c.py28 call 2: read_smiles(42) answered "smiles must be 2-dimensional,
-            # got 0 dimensions"; the old package raised TypeError): an array that takes TEXT only, given a number or a
-            # numeric array, is refused for its dtype BEFORE its rank, in its own dtype_text or `_TEXT_ONLY_TEXT`. One
-            # compare for every array that takes another dtype
-            var dt = v.dtype & (FUNCTION_LAYOUT_COLUMN_MAJOR - 1)
-            var why = spec.dtype_text.copy() if spec.dtype_text.byte_length() > 0 else String(_TEXT_ONLY_TEXT)
-            raise Error(_fill(why, lay.name, spec.name).replace("{dtype}", String(dt))
-                .replace("{dtype_name}", _dtype_name(dt)))
+        # (lane w19-core: the TEXT-only dtype refusal of lane w17-core moved to `_text_only_dtypes`, which the CALL runs
+        # before this; here it also fired in the SIZING, mojolearn_function_outputs, whose views carry no dtype word
+        # (dtype 0, read as float32): every C++ / Go / Lean / MATLAB chem case was refused "got float32")
         var wrong: Bool
         if free_rank:
             wrong = False
@@ -1513,6 +1529,11 @@ def function_bind_dims(plan: FunctionPlan, view_of: List[Int], arrays: List[Func
         else:
             wrong = rank != spec.rank
         if wrong or (not free_rank and v.rows < spec.min_rows):
+            if not typed and spec.dtypes == FUNCTION_DTYPE_TEXT:
+                # lane w19-core: the SIZING (no dtype word) of a TEXT-only array of another rank binds nothing and
+                # refuses nothing: the call refuses it, its dtype first (`_text_only_dtypes`: read_smiles(42)'s
+                # TypeError, which a runner that sizes first met as the rank words)
+                continue
             var text = spec.shape_text.copy() if spec.shape_text.byte_length() > 0 else String(_RANK_TEXT)
             # {got_shape} (lane P3-F1 S3): Python prints the shape ("sample_weight must be 1-D, got shape (4, 1)")
             raise Error(_fill(text, lay.name, spec.name).replace("{expected}", String(spec.rank))
@@ -2872,8 +2893,9 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
     var read = SchemaGiven()
     var read_done = False
     function_check_head(plan, keys, values, given_at, read, read_done, at)
-    # 3. the shapes, then the params read on them (`function_check_shaped`)
-    var dims = function_bind_dims(plan, view_of, arrays)
+    # 3. the shapes, then the params read on them (`function_check_shaped`); a TEXT-only array's dtype before its rank
+    _text_only_dtypes(plan, view_of, arrays)
+    var dims = function_bind_dims(plan, view_of, arrays, True)
     function_bind_lists(plan, items, arrays, dims)
     function_check_shaped(plan, keys, values, view_of, arrays, read, read_done, at)
     # 4. the contents
