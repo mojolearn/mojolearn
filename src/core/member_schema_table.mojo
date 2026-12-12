@@ -15066,7 +15066,7 @@ def _estimator_60() -> SchemaEstimator:
     p10.untyped_parts = 64
     p10.enum_text = String(_T10)
     e.params.append(p10^)
-    var m0 = SchemaMethod("fit", 3, 0, 34839, 0, -1, 0)
+    var m0 = SchemaMethod("fit", 3, 0, 2071, 0, -1, 0)
     m0.options = 0
     # fit.groups
     var m0_p0 = SchemaParam("groups", SCHEMA_IGNORED, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -15225,7 +15225,7 @@ def _estimator_61() -> SchemaEstimator:
     p12.untyped_parts = 64
     p12.enum_text = String(_T10)
     e.params.append(p12^)
-    var m0 = SchemaMethod("fit", 3, 0, 34839, 0, -1, 0)
+    var m0 = SchemaMethod("fit", 3, 0, 2071, 0, -1, 0)
     m0.options = 0
     # fit.groups
     var m0_p0 = SchemaParam("groups", SCHEMA_IGNORED, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)

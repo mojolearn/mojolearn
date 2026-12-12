@@ -35213,11 +35213,13 @@ def _params_320() -> SchemaEstimator:
 
 def _layout_320() -> FunctionLayout:
     """model_selection.cross_validate: its call layout (core/schema/functions/model_selection_cv.json)."""
-    var lay = FunctionLayout(String("cross_validate"), String("model_selection.cross_validate"), String("mojolearn.msel.cv.v1"), 1, 0, 8, 25, 2)
+    var lay = FunctionLayout(String("cross_validate"), String("model_selection.cross_validate"), String("mojolearn.msel.cv.v1"), 1, 0, 8, 26, 2)
     lay.dims.append(String("n"))
     lay.dim_slots.append(0)
     lay.dims.append(String("d"))
     lay.dim_slots.append(1)
+    lay.dims.append(String("t"))
+    lay.dim_slots.append(25)
     var a0 = FunctionArraySpec(String("X"), FUNCTION_DTYPE_F32, 0, 2, 0)
     a0.role = String("x")
     a0.dim0 = 0
@@ -35225,10 +35227,11 @@ def _layout_320() -> FunctionLayout:
     a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
     a0.min_rows = 1
     lay.arrays.append(a0^)
-    var a1 = FunctionArraySpec(String("y"), FUNCTION_DTYPE_LABELS, -1, 1, 1)
+    var a1 = FunctionArraySpec(String("y"), FUNCTION_DTYPE_LABELS, -1, FUNCTION_RANK_1_OR_2, 1)
     a1.role = String("y")
     a1.optional = True
     a1.dim0 = 0
+    a1.dim1 = 2
     a1.dtype_slot = 3
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("groups"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64, -1, 1, 2)
@@ -35357,11 +35360,13 @@ def _params_321() -> SchemaEstimator:
 
 def _layout_321() -> FunctionLayout:
     """model_selection.cross_val_predict: its call layout (core/schema/functions/model_selection_cv.json)."""
-    var lay = FunctionLayout(String("cross_val_predict"), String("model_selection.cross_val_predict"), String("mojolearn.msel.cv.v1"), 2, 0, 8, 25, 2)
+    var lay = FunctionLayout(String("cross_val_predict"), String("model_selection.cross_val_predict"), String("mojolearn.msel.cv.v1"), 2, 0, 8, 26, 2)
     lay.dims.append(String("n"))
     lay.dim_slots.append(0)
     lay.dims.append(String("d"))
     lay.dim_slots.append(1)
+    lay.dims.append(String("t"))
+    lay.dim_slots.append(25)
     var a0 = FunctionArraySpec(String("X"), FUNCTION_DTYPE_F32, 0, 2, 0)
     a0.role = String("x")
     a0.dim0 = 0
@@ -35369,10 +35374,11 @@ def _layout_321() -> FunctionLayout:
     a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
     a0.min_rows = 1
     lay.arrays.append(a0^)
-    var a1 = FunctionArraySpec(String("y"), FUNCTION_DTYPE_LABELS, -1, 1, 1)
+    var a1 = FunctionArraySpec(String("y"), FUNCTION_DTYPE_LABELS, -1, FUNCTION_RANK_1_OR_2, 1)
     a1.role = String("y")
     a1.optional = True
     a1.dim0 = 0
+    a1.dim1 = 2
     a1.dtype_slot = 3
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("groups"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64, -1, 1, 2)
@@ -35502,7 +35508,7 @@ def _params_322() -> SchemaEstimator:
 
 def _layout_322() -> FunctionLayout:
     """model_selection.validation_curve: its call layout (core/schema/functions/model_selection_cv.json)."""
-    var lay = FunctionLayout(String("validation_curve"), String("model_selection.validation_curve"), String("mojolearn.msel.cv.v1"), 3, 0, 8, 25, 2)
+    var lay = FunctionLayout(String("validation_curve"), String("model_selection.validation_curve"), String("mojolearn.msel.cv.v1"), 3, 0, 8, 26, 2)
     lay.dims.append(String("n"))
     lay.dim_slots.append(0)
     lay.dims.append(String("d"))
@@ -35683,7 +35689,7 @@ def _params_323() -> SchemaEstimator:
 
 def _layout_323() -> FunctionLayout:
     """model_selection.learning_curve: its call layout (core/schema/functions/model_selection_cv.json)."""
-    var lay = FunctionLayout(String("learning_curve"), String("model_selection.learning_curve"), String("mojolearn.msel.cv.v1"), 4, 0, 8, 25, 2)
+    var lay = FunctionLayout(String("learning_curve"), String("model_selection.learning_curve"), String("mojolearn.msel.cv.v1"), 4, 0, 8, 26, 2)
     lay.dims.append(String("n"))
     lay.dim_slots.append(0)
     lay.dims.append(String("d"))
@@ -35843,7 +35849,7 @@ def _params_324() -> SchemaEstimator:
 
 def _layout_324() -> FunctionLayout:
     """model_selection.permutation_test_score: its call layout (core/schema/functions/model_selection_cv.json)."""
-    var lay = FunctionLayout(String("permutation_test_score"), String("model_selection.permutation_test_score"), String("mojolearn.msel.cv.v1"), 5, 0, 8, 25, 2)
+    var lay = FunctionLayout(String("permutation_test_score"), String("model_selection.permutation_test_score"), String("mojolearn.msel.cv.v1"), 5, 0, 8, 26, 2)
     lay.dims.append(String("n"))
     lay.dim_slots.append(0)
     lay.dims.append(String("d"))
@@ -35973,11 +35979,13 @@ def _params_325() -> SchemaEstimator:
 
 def _layout_325() -> FunctionLayout:
     """cross_val_score: its call layout (core/schema/functions/model_selection_cv_top.json)."""
-    var lay = FunctionLayout(String("cross_val_score"), String("cross_val_score"), String("mojolearn.msel.cv.v1"), 0, 0, 8, 25, 2)
+    var lay = FunctionLayout(String("cross_val_score"), String("cross_val_score"), String("mojolearn.msel.cv.v1"), 0, 0, 8, 26, 2)
     lay.dims.append(String("n"))
     lay.dim_slots.append(0)
     lay.dims.append(String("d"))
     lay.dim_slots.append(1)
+    lay.dims.append(String("t"))
+    lay.dim_slots.append(25)
     var a0 = FunctionArraySpec(String("X"), FUNCTION_DTYPE_F32, 0, 2, 0)
     a0.role = String("x")
     a0.dim0 = 0
@@ -35985,9 +35993,10 @@ def _layout_325() -> FunctionLayout:
     a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
     a0.min_rows = 1
     lay.arrays.append(a0^)
-    var a1 = FunctionArraySpec(String("y"), FUNCTION_DTYPE_LABELS, -1, 1, 1)
+    var a1 = FunctionArraySpec(String("y"), FUNCTION_DTYPE_LABELS, -1, FUNCTION_RANK_1_OR_2, 1)
     a1.role = String("y")
     a1.dim0 = 0
+    a1.dim1 = 2
     a1.dtype_slot = 3
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("groups"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64, -1, 1, 2)

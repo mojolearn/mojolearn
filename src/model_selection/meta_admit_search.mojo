@@ -126,7 +126,9 @@ from ensemble.meta_admit import (
     meta_nested_options_refused, meta_nested_carry, meta_nested_lend,
     # the fit-time admission's shared parts (lane p3-e0b: one body with the other kinds')
     MetaAdmitFit, meta_admit_encode, meta_admit_folds, meta_admit_groups,
+    meta_admit_encode_outputs,  # lane w22-meta: a multi-output classifier's labels
 )
+from core.msel_split_words import msel_spec_stratified, MSEL_SPEC_STRATIFIED_SHUFFLE  # lane w22-meta
 from core.meta_words import meta_admit_search_serves, meta_search_renews  # lane split-seams-a (moved unchanged)
 from ensemble.ensemble_member import (
     META_SEARCH_CLASSIFIER, META_SEARCH_REGRESSOR, META_PARAM_COUNT, META_PARAM_SERVING, META_BLOCK_SEARCH,
@@ -997,6 +999,14 @@ def _fit_labels(y: MemberMatrix, classes: Int, name: String, mut fit: MetaAdmitF
         return out^
     if classes != MEMBER_CLASSES_LABELS or not y.given():
         return out^
+    if y.cols > 1:
+        # MULTI-OUTPUT labels (lane w22-meta; scikit-learn's search hands a multi-output estimator its 2-D y as
+        # given): each output's column encoded on its own, ONCE (core/meta_admit.mojo `meta_admit_encode_outputs`,
+        # the encode a MultiOutputClassifier's own fit runs), the rows x outputs codes and each output's class count
+        # handed to the member fit, which scores every output (core/msel_search_run.mojo `y_cols`). The one-output
+        # label words stay empty: a named label scorer over several outputs is refused in `_scorers`
+        meta_admit_encode_outputs(y, name, fit)
+        return out^
     meta_admit_encode(y, name, fit)  # the one encode of the fit-time admission (core/meta_admit.mojo)
     ref labels = fit.labels[0]
     out.count = labels.count()
@@ -1040,6 +1050,22 @@ def _fit_labels(y: MemberMatrix, classes: Int, name: String, mut fit: MetaAdmitF
         if value == 1.0:
             out.one = i
     return out^
+
+
+def _multi_target_type(fit: MetaAdmitFit) -> String:
+    """scikit-learn 1.9's `type_of_target` of a multi-output classifier's labels (lane w22-meta): 'multilabel-indicator'
+    when every output's labels are numbers within {0, 1}, else 'multiclass-multioutput' (TEXT labels included). Once
+    per refusal: a pass over each output's classes."""
+    for j in range(len(fit.labels)):  # small-loop(the outputs)
+        ref labels = fit.labels[j]
+        if labels.is_text():
+            return String("multiclass-multioutput")
+        for c in range(labels.count()):  # small-loop(one output's classes)
+            var value = Float64(Int(bitcast[DType.int64](labels.words[c]))) if labels.dtype == MEMBER_I64 else (
+                bitcast[DType.float64](labels.words[c]))
+            if value != 0.0 and value != 1.0:
+                return String("multiclass-multioutput")
+    return String("multilabel-indicator")
 
 
 # ------------------------------------------------------------ THE SCORERS
@@ -1849,6 +1875,20 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
     if _host_folds(grid, candidates):
         settings.host_folds = True
     var multi_y = classifier and y.given() and y.cols > 1
+    if multi_y and settings.splitter != 0 and not settings.explicit:
+        # lane w22-meta: a stratified splitter (StratifiedKFold, its repeated form, StratifiedGroupKFold) over a
+        # MULTI-OUTPUT classifier's labels refuses in scikit-learn 1.9's words (model_selection/_split.py: its
+        # `type_of_target` check) before any fit or score; StratifiedShuffleSplit stratifies on the joined rows (the
+        # member's `_joined_rows`). A regressor's 2-D target is refused by the member (core/ensemble_member.mojo
+        # `_fit_search_body`)
+        var peek = MselSplitSpec()
+        try:
+            peek = split_spec_of_handle(settings.splitter)
+        except:
+            peek = meta_state_split_spec(entry[].state)
+        if peek.kind != MSEL_SPEC_NONE and msel_spec_stratified(peek.kind) and peek.kind != MSEL_SPEC_STRATIFIED_SHUFFLE:
+            raise Error("ValueError: Supported target types are: ('binary', 'multiclass'). Got '"
+                        + _multi_target_type(fit) + "' instead.")
     var scoring = _scorers(e, ne, settings, classifier, labels, multi_y)
     var folds = settings.folds
     var fold_train = List[List[Int32]]()
