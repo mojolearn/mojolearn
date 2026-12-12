@@ -2,12 +2,12 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """tools/bench_board_algos.py OUR separate upload clock (`_ours_upload_probe`).
 
-The probe uploads OUR arm's declared host inputs once more after every clock of a
-round has closed, records `upload_separate`, and the conductor puts
-`upload_ms_separate` + the derived `fit_minus_upload_ms` in OUR span only. These
-tests use a fake resident-array binding (no GPU, no Mojo build). They run under
-pytest, or as `python3 tools/test_bench_board_algos_upload.py` (needs NumPy) where
-pytest is not installed.
+The probe ran after every clock of a round had closed and records `upload_separate`; the conductor puts
+`upload_ms_separate` + the derived `fit_minus_upload_ms` in OUR span only. The upload itself went through the old
+package's resident-array door (`x_cnn_res_upload`), which the C library does not serve (lane old-python-tools,
+2026-12-08): until the core offers a resident upload the probe records why it could not run, and the span derives
+nothing from it. No GPU, no Mojo build. They run under pytest, or as `python3 tools/test_bench_board_algos_upload.py`
+(needs NumPy) where pytest is not installed.
 """
 import importlib.util
 import json
@@ -15,7 +15,6 @@ import os
 import subprocess
 import sys
 import textwrap
-import types
 
 import numpy as np
 
@@ -32,40 +31,6 @@ def _load():
 A = _load()
 
 
-class _FakeBinding:
-    def __init__(self):
-        self.calls = []
-
-    def x_cnn_res_alloc(self, words):
-        self.calls.append(("alloc", int(words)))
-        return 4096
-
-    def x_cnn_res_upload(self, h, addr, words):
-        self.calls.append(("upload", int(h), int(words)))
-
-    def x_cnn_res_free(self, h):
-        self.calls.append(("free", int(h)))
-
-
-def _fake_ml(binding):
-    ml = types.ModuleType("mojolearn")
-    ml._backend = types.SimpleNamespace(binding=lambda name, mode: binding if name == "_mojolearn_x_cnn" else None,
-                                        default_mode=lambda: "identical")
-    return ml
-
-
-def _with_fake_ml(binding, fn):
-    old = sys.modules.get("mojolearn")
-    sys.modules["mojolearn"] = _fake_ml(binding)
-    try:
-        return fn()
-    finally:
-        if old is None:
-            sys.modules.pop("mojolearn", None)
-        else:
-            sys.modules["mojolearn"] = old
-
-
 def _runner(info=None, inputs=None):
     r = A.Runner(info if info is not None else {"library": "mojolearn", "input_home": "host"},
                  lambda: None, lambda: {})
@@ -74,27 +39,18 @@ def _runner(info=None, inputs=None):
     return r
 
 
-def test_probe_uploads_the_declared_inputs_as_float32_words():
-    b = _FakeBinding()
-    X = np.ones((10, 3), dtype=np.float64)              # float64 goes up as float32 words
-    y = np.arange(10, dtype=np.int64)                   # integers go up as their own bytes
-    rec = _with_fake_ml(b, lambda: A._ours_upload_probe(_runner(inputs=[("X", X), ("y", y), ("none", None)])))
-    assert rec["scope"] == "host_to_device_upload_separate" and rec["outside_scored_clock"] is True
-    assert rec["inputs"] == ["X", "y"]
-    assert rec["bytes"] == 10 * 3 * 4 + 10 * 8
-    assert rec["ms"] >= 0.0
-    # one buffer (the largest input), one upload per array, freed after
-    assert b.calls == [("alloc", 30), ("upload", 4096, 30), ("upload", 4096, 20), ("free", 4096)]
+def test_probe_says_why_it_cannot_upload_and_times_nothing():
+    # the C library serves no resident-array upload: the record names the gap, never a guessed time
+    X = np.ones((10, 3), dtype=np.float64)
+    for runner in (_runner(inputs=[("X", X), ("none", None)]), _runner()):
+        rec = A._ours_upload_probe(runner)
+        assert "serves no resident-array upload" in rec["unavailable"] and "ms" not in rec
 
 
-def test_probe_stands_down_without_inputs_or_with_device_inputs():
-    b = _FakeBinding()
-    dev = _with_fake_ml(b, lambda: A._ours_upload_probe(
-        _runner(info={"library": "mojolearn", "input_home": "device"}, inputs=[("X", np.ones(4))])))
+def test_probe_stands_down_with_device_inputs():
+    dev = A._ours_upload_probe(_runner(info={"library": "mojolearn", "input_home": "device"},
+                                       inputs=[("X", np.ones(4))]))
     assert "input_home=device" in dev["unavailable"] and "ms" not in dev
-    none = _with_fake_ml(b, lambda: A._ours_upload_probe(_runner()))
-    assert "declared no host inputs" in none["unavailable"]
-    assert b.calls == []
 
 
 def test_ours_span_carries_the_separate_clock_and_opponents_do_not():
@@ -143,14 +99,6 @@ _WORKER_DRIVER = textwrap.dedent(r'''
     spec = importlib.util.spec_from_file_location("bba", os.path.join(here, "bench_board_algos.py"))
     A = importlib.util.module_from_spec(spec); spec.loader.exec_module(A)
 
-    class B:
-        def x_cnn_res_alloc(self, w): return 1
-        def x_cnn_res_upload(self, h, a, w): time.sleep(0.2)
-        def x_cnn_res_free(self, h): pass
-    ml = types.ModuleType("mojolearn")
-    ml._backend = types.SimpleNamespace(binding=lambda n, m: B(), default_mode=lambda: "identical")
-    sys.modules["mojolearn"] = ml
-
     class Mem:
         def __init__(self, *a, **k): pass
         def start(self): pass
@@ -192,9 +140,9 @@ def test_worker_probe_runs_after_the_clocks_for_ours_only(tmp_path=None):
     rounds = _worker_rounds("ours", d)
     assert len(rounds) == 2
     for m in rounds:
+        # OUR arm takes the probe after the round's clocks; with no resident upload in the C library it records why
         up = m["upload_separate"]
-        assert up["ms"] >= 150.0 and up["bytes"] == 64 * 4 * 4 and up["inputs"] == ["X"]
-        # the probe's 200 ms upload is in none of the round's clocks
+        assert "serves no resident-array upload" in up["unavailable"] and "ms" not in up
         assert m["ms"] < 100.0 and m["operation"]["ms"] < 100.0
     for m in _worker_rounds("torch-eager-fp32", d):
         assert m["upload_separate"] is None
