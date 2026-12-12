@@ -788,6 +788,36 @@ comptime ARCHIVE_CLASS_CODES = "class_codes"
 comptime ARCHIVE_TEXT_OBJECTS = "classes_objects"
 
 
+#: lane w31-bc (native check parity_b_cholesky test_round_trip, box job cpc1-0098): the member a model file of a state
+#: made with numeric_mode None (not given) holds (`<i8` [1]). Every file's `numeric_mode` member is the mode the state
+#: RAN in, and the load gives it back as the loaded state's numeric_mode (`archive_load_state`, so that
+#: numeric_mode='identical' is kept), which turned a None into 'identical' (get_params changed by save / load). The mark
+#: says the parameter was None: the load puts None, the library's mode, as the construction had it.
+comptime ARCHIVE_MODE_NONE = "numeric_mode_none"
+
+
+def archive_mark_mode_none(record: MemberSchemaRecord, mut members: List[NativeArchiveMember]) raises:
+    """`ARCHIVE_MODE_NONE` for a state of a class with a numeric_mode parameter whose record holds no text for it (None
+    or not given), put at its name's place. The one step every save takes after its format's members
+    (`archive_model_save`). Once per save: one scan of the record's named values (a few tens) and of the schema's
+    parameters for a state without a mode text."""
+    for k in range(len(record.keys)):  # small-loop(the state's named values, once per save)
+        if record.keys[k] == "numeric_mode":
+            if record.values[k].kind == SCHEMA_VALUE_TEXT:
+                return
+            break
+    if not _schema_has_param(record.index, String("numeric_mode")):
+        return
+    archive_add_named(members, archive_i64_vector(String(ARCHIVE_MODE_NONE), List[Int](length=1, fill=1)))
+
+
+def archive_load_mode_none(mut load: ArchiveLoad, members: List[NativeArchiveDecoded]):
+    """A file marked `ARCHIVE_MODE_NONE`: numeric_mode None given to the loaded state (unless the loader named it), so
+    `archive_load_state` does not put the saved run mode in its place. Once per load: one scan of the member names."""
+    if native_archive_field_index(members, String(ARCHIVE_MODE_NONE)) >= 0 and not load.holds("numeric_mode"):
+        load.put(String("numeric_mode"), archive_value_none())
+
+
 def archive_mark_class_codes(record: MemberSchemaRecord, mut members: List[NativeArchiveMember]) raises:
     """The class table's marks, the one step every save takes after its format's members (`archive_model_save`): a
     classifier fitted on class codes (its record holds no labels) whose file holds a class table (`classes`) gets
