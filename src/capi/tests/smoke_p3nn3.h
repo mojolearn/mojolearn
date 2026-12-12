@@ -21,8 +21,8 @@
  *
  * The forms (core/schema/nn_blocks.json; mamba/nn_block_member.mojo module note): a block is made by name, then its
  * weights go in through load_state_dict (query 4) with a NAMED ARRAY BLOCK (the construction's second call, the
- * schema's "construct_with"); every method is mojolearn_member_call_named op TRANSFORM with flags = query + 1; x is
- * B rows of L * d_model float32 with MOJOLEARN_X_STEPS(L); y comes back in a rank-3 float32 dst; a state argument is
+ * schema's "construct_with"); every method is mojolearn_member_call_named op TRANSFORM with flags = query + 1 (or-ed
+ * with MOJOLEARN_X_STEPS(L) when x is given); x is B rows of L * d_model float32; y comes back in a rank-3 float32 dst; a state argument is
  * an ESTIMATOR value (integers[i] its handle); a new state (allocate_state, decode_session) comes back as [family,
  * handle] in a two-word int64 dst; data outputs (backward's gradients, state_dict) are a RESULT.
  */
@@ -222,7 +222,11 @@ static int64_t nn3_call(int64_t family, int64_t state, int64_t query, const floa
                         const int64_t *integers, int64_t n_arrays, const char *const *array_keys,
                         const void *const *arrays, const int64_t *ranks, const int64_t *const *shapes, void *dst,
                         int64_t dst_rank, const int64_t *dst_shape, int64_t dst_dtype, int64_t *result) {
-    int64_t x_dtype = MOJOLEARN_DTYPE_F32 | MOJOLEARN_X_STEPS(l);
+    /* lane w17-core (cpc1-0092 c.log, 50 FAILs "x must be (B, L, d_model) ..., got a 2-D x"): X's steps are the call's
+       FLAGS word (mojolearn_member_call "plus MOJOLEARN_X_STEPS(t) when X is rank 3", as member_cases_run.h passes
+       them); in x_dtype they never reached the member, which took a 2-D x as L = cols / d until 21238286e2 refused it */
+    int64_t x_dtype = MOJOLEARN_DTYPE_F32;
+    int64_t steps = x ? MOJOLEARN_X_STEPS(l) : 0;
     void *dsts[1] = {dst};
     int64_t dst_ranks[1] = {dst_rank};
     const int64_t *dst_shapes[1] = {dst_shape};
@@ -240,7 +244,7 @@ static int64_t nn3_call(int64_t family, int64_t state, int64_t query, const floa
         x_dtype, NULL, 0, MOJOLEARN_DTYPE_F32, nk, nk ? keys : NULL, nk ? kinds : NULL, nk ? numbers : NULL,
         nk ? integers : NULL, NULL, NULL, NULL, n_arrays, n_arrays ? array_keys : NULL, n_arrays ? arrays : NULL,
         n_arrays ? ranks : NULL, n_arrays ? shapes : NULL, array_dtypes, dst ? 1 : 0, dst ? dsts : NULL,
-        dst ? dst_ranks : NULL, dst ? dst_shapes : NULL, dst ? dst_dtypes : NULL, query + 1, &value, &kept);
+        dst ? dst_ranks : NULL, dst ? dst_shapes : NULL, dst ? dst_dtypes : NULL, (query + 1) | steps, &value, &kept);
     if (result) *result = rc == 0 ? kept : 0;
     else if (kept > 0) mojolearn_result_free(kept);
     return rc;
