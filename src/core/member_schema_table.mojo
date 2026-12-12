@@ -36182,7 +36182,8 @@ def _estimator_174() -> SchemaEstimator:
     m4.size_rule = 0
     m4.size_op = 5
     e.methods.append(m4^)
-    var m5 = SchemaMethod("score", 7, 0, 32791, 2, 1, 0)
+    var m5 = SchemaMethod("score", 7, 0, 32799, 2, 1, 0)
+    m5.score = SCHEMA_SCORE_MEMBER_OR_ACCURACY
     m5.sparse_rule = 0
     e.methods.append(m5^)
     var a0 = SchemaAttribute("coef_", 0, 1, 0, 2, 0)
