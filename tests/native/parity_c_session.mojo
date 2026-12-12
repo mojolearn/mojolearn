@@ -619,7 +619,11 @@ def check_rest() raises:
         mh.put_int("value", qq)
         mh.put_int("num_heads", 2)
         mh.put_int("in_proj_weight", w_in)
+        # in_proj_bias / out_proj_bias are required positionals that take None (torch's multi_head_attention_forward
+        # signature, core/schema/nn_session.json multi_head_attention): the old call left them out
+        mh.put_none("in_proj_bias")
         mh.put_int("out_proj_weight", w_out)
+        mh.put_none("out_proj_bias")
         refused_with(s_refusal(s, "multi_head_attention", mh), "key and value must be the same tensor",
                      "key and value differ")
         mh = kw_int("query", qq)
@@ -627,7 +631,9 @@ def check_rest() raises:
         mh.put_int("value", qq)
         mh.put_int("num_heads", 3)
         mh.put_int("in_proj_weight", w_in)
+        mh.put_none("in_proj_bias")
         mh.put_int("out_proj_weight", w_out)
+        mh.put_none("out_proj_bias")
         refused_with(s_refusal(s, "multi_head_attention", mh), "num_heads", "num_heads 3 of 4")
         refused_with(s_refusal(s, "positional_encoding", kw_int("x", s_fill(s, ints3(1, 2, 3), Float32(1)))),
                      "d_model must be even", "positional_encoding of 3")
