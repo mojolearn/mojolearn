@@ -471,6 +471,21 @@ def _summary_verdict(tmp_path, text):
                           capture_output=True, text=True, timeout=60)
 
 
+def test_the_tiers_reach_the_job_and_release_is_the_orchestrators(tmp_path):
+    # lane w9-test-tiers: `check <sha>` is the affected tier by default; release only with MOJOLEARN_ORCHESTRATOR=1
+    text = (ROOT / "tools/cpu_central.sh").read_text()
+    assert 'tier=affected' in text and '--env "CPU_CHECK_TIER=$tier"' in text and "CPU_CHECK_SINCE=" in text
+    got = run(tmp_path, "check", "HEAD", "release")
+    assert got.returncode != 0 and "MOJOLEARN_ORCHESTRATOR=1" in got.stderr
+    job = JOB.read_text()
+    assert 'echo "verdict adapters: $(part_verdict' in job and "check_tiers.py select" in job
+    assert "native_testsuite_cache.py verdicts reuse" in job and "native_testsuite_cache.py verdicts store" in job
+    assert "check_tiers.py lib" in job and "MOJOLEARN_VERIFY_UNITS=" in job and "check_tiers.py last" in job
+    for args in (["0" * 40, "native", "nonsense"],):
+        got = run(tmp_path, *args, script=JOB)
+        assert got.returncode == 2 and "usage" in got.stderr
+
+
 def test_summary_prints_compile_and_tools_verdicts_apart(tmp_path):
     job = (ROOT / "tools/ops/cpu_box_checks_job.sh").read_text()
     for part in ("compile", "native", "tools"):

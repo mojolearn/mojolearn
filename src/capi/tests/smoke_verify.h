@@ -452,6 +452,80 @@ static void verify_coverage(void) {
     OK(mojolearn_result_free(result));
 }
 
+/* lane w9-test-tiers: THE VERIFY'S SCOPE. MOJOLEARN_VERIFY_UNITS unset, empty or "all": every lane (the release, with
+   MOJOLEARN_VERIFY_STRICT=1); "none": no lane; else a comma list of the library's units (tools/ops/capi_units.json):
+   their lanes only (the affected tier names the units it rebuilt, tools/ops/cpu_box_checks_job.sh; AGENTS.md
+   "RELEASE-ONLY WORK": every lane against its reference is the release's). The tamper check runs in every scope, so
+   the verify can still fail. Returns NULL for every lane. Read once per smoke. */
+static const char *verify_units(void) {
+    const char *u = getenv("MOJOLEARN_VERIFY_UNITS");
+    if (u == NULL || u[0] == '\0' || !strcmp(u, "all")) return NULL;
+    return u;
+}
+
+/* the integer after `"<key>": ` in the verify's answer, -1 when absent (the answer is the core's JSON:
+   core/verify_documents.mojo _answer {"lines", "exit", "report"} with the report's "counts") */
+static int64_t verify_answer_int(const char *text, const char *key) {
+    char pattern[64];
+    snprintf(pattern, sizeof pattern, "\"%s\": ", key);
+    const char *at = strstr(text, pattern);
+    if (at == NULL) return -1;
+    return (int64_t)strtoll(at + strlen(pattern), NULL, 10);
+}
+
+/* THE LANES OF SOME UNITS through the core's own selection (the function verify_lanes with `units`: core/core_verify.mojo
+   verify_select from the index alone, the lanes run over the host's cores inside the core, as the whole run's are;
+   never a loop of one-lane runs here). Judged as verify_every_lane judges a row: a REFUSED or UNSTABLE lane fails; a
+   lane that DIFFERS fails under MOJOLEARN_VERIFY_STRICT=1, else it is RECORD OWED; OWED is said, never a pass. */
+static void verify_units_lanes(const char *units) {
+    int64_t function = -1;
+    /* (mojolearn_functions.h's MOJOLEARN_FN_VERIFY_LANES; capi_smoke.c includes only mojolearn_core.h) */
+    OK(mojolearn_function_find("verify_lanes", &function));
+    if (function < 0) return;
+    const char *keys[1] = {"units"};
+    int64_t kinds[1] = {MOJOLEARN_VALUE_TEXT};
+    double numbers[1] = {0.0};
+    int64_t integers[1] = {0};
+    const char *texts[1] = {units};
+    double values[8];
+    int64_t result = 0;
+    OK(mojolearn_function_call(function, 1, keys, kinds, numbers, integers, texts, NULL, NULL, 0, NULL, NULL, NULL,
+                               NULL, NULL, 0, NULL, NULL, NULL, NULL, values, 8, &result));
+    if (result == 0) {
+        CHECK(0, "verify_lanes(units=%s) kept no answer", units);
+        return;
+    }
+    int64_t rows = 0, cols = 0, dtype = -1;
+    OK(mojolearn_result_get(result, "value", NULL, 0, -1, &rows, &cols, &dtype));
+    /* a TEXT field answers its bytes in cols (function_smoke.c reads it so); a U8 array its element count */
+    int64_t n = dtype == MOJOLEARN_DTYPE_TEXT ? cols : rows * (cols > 0 ? cols : 1);
+    char *text = calloc((size_t)(n > 0 ? n + 1 : 1), 1);
+    if (n > 0) OK(mojolearn_result_get(result, "value", text, n, -1, &rows, &cols, &dtype));
+    int64_t code = verify_answer_int(text, "exit"), differs = verify_answer_int(text, "differs");
+    int64_t refused = verify_answer_int(text, "refused"), unstable = verify_answer_int(text, "unstable");
+    int64_t matched = verify_answer_int(text, "matched"), owed = verify_answer_int(text, "owed");
+    printf("capi_smoke: verify units %s: exit %lld, %lld matched, %lld differ, %lld owed, %lld refused, %lld unstable\n",
+           units, (long long)code, (long long)matched, (long long)differs, (long long)owed, (long long)refused,
+           (long long)unstable);
+    /* the verdict's exit codes (core/verify_documents.mojo verdict_of): 0 verified, 1 mismatch, 4 cannot run, 5 no
+       reference; anything else is a refusal of the run itself (an unknown unit: its words are in the lines) */
+    CHECK(code == 0 || code == 1 || code == 4 || code == 5, "verify_lanes(units=%s) was refused: %.400s", units, text);
+    CHECK(matched >= 0 && refused >= 0 && unstable >= 0 && differs >= 0, "verify_lanes(units=%s) answered no counts: "
+          "%.400s", units, text);
+    CHECK(refused == 0, "verify units %s: %lld lanes were refused", units, (long long)refused);
+    CHECK(unstable == 0, "verify units %s: %lld lanes gave two digests", units, (long long)unstable);
+    if (verify_strict())
+        CHECK(differs == 0, "verify units %s: %lld lanes DIFFER from their references", units, (long long)differs);
+    else if (differs > 0)
+        printf("capi_smoke: verify RECORD OWED: %lld lanes of units %s DIFFER from a stale reference (not a pass)\n",
+               (long long)differs, units);
+    if (owed > 0)
+        printf("capi_smoke: verify NOT VERIFIED: %lld lanes of units %s OWED (no reference recorded)\n",
+               (long long)owed, units);
+    free(text);
+    OK(mojolearn_result_free(result));
+}
+
 static void smoke_verify(void) {
     verify_refusals();
     verify_coverage();
@@ -463,7 +537,18 @@ static void smoke_verify(void) {
               last_error());
         return;
     }
-    verify_every_lane();
+    const char *units = verify_units();
+    if (units == NULL) {
+        verify_every_lane();
+    } else {
+        /* the strict word is the release's, and the release verifies every lane: a scope with it is refused here */
+        CHECK(!verify_strict(), "MOJOLEARN_VERIFY_STRICT=1 with MOJOLEARN_VERIFY_UNITS=%s: the strict verify runs "
+              "every lane", units);
+        if (strcmp(units, "none") != 0)
+            verify_units_lanes(units);
+        else
+            printf("capi_smoke: verify scope none: no lane run (the tamper check below still runs)\n");
+    }
     verify_tamper();
 }
 

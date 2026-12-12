@@ -63,6 +63,11 @@ fi
 if [ -n "${MOJOLEARN_VERIFY_STRICT:-}" ]; then
     keep="$keep MOJOLEARN_VERIFY_STRICT=$MOJOLEARN_VERIFY_STRICT"
 fi
+# lane w9-test-tiers: THE VERIFY'S SCOPE (src/capi/tests/smoke_verify.h `verify_units`): the affected tier
+# (tools/ops/cpu_box_checks_job.sh) names the rebuilt units (a comma list) or none; unset or all is every lane
+if [ -n "${MOJOLEARN_VERIFY_UNITS:-}" ]; then
+    keep="$keep MOJOLEARN_VERIFY_UNITS=$MOJOLEARN_VERIFY_UNITS"
+fi
 env -i PATH=/usr/bin:/bin $keep "build/capi/capi_smoke_$name" || estimator_rc=$?
 # ABI 9 (lane P3-W1): the function surface's C runner against the same library (capi/tests/function_smoke.c: the
 # r2_score / roc_curve fixture, RESULT handles, the X records' cases of the case file); prints

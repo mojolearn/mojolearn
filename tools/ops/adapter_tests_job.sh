@@ -22,6 +22,11 @@
 #                           orchestrator sets AT_BLOCKING=1 where the job is called (tools/ops/capi_release_build_job.sh
 #                           passes CAPI_ADAPTER_BLOCKING through, and .github/workflows/adapter-tests.yml its input
 #                           `blocking`), and later flips this default to 1 in the same commit that says so.
+#       MOJOLEARN_VERIFY_UNITS  THE VERIFY'S SCOPE in the adapters that run it (the C smoke, src/capi/tests/smoke_verify.h;
+#                           Lean, lean/Tests/Main.lean testVerify): unset or `all` every lane (the release, with
+#                           MOJOLEARN_VERIFY_STRICT=1); a comma list of library units (tools/ops/capi_units.json) only
+#                           their lanes; `none` no lane; the tamper check runs in every scope (lane w9-test-tiers: the
+#                           affected tier passes the units it rebuilt, tools/ops/cpu_box_checks_job.sh)
 #       MOJOLEARN_RESULTS_DIR  results: SUMMARY.md (line 3 `adapters: N green: N red: N skipped: N`, line 4 `result:`),
 #                           logs/<adapter>.log, rc/<adapter>, seconds/<adapter>, toolchains.log, busy_cores.txt
 #
@@ -153,7 +158,15 @@ unit_cmd() {  # <adapter>: the unit's shell command, run with cwd = the tree
         # clippy -D warnings and its ndarray tests)
         rust) echo "cd rust && export LD_LIBRARY_PATH='$LIB_DIR:$RT_DIR'\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH} CARGO_TARGET_DIR='$W/rust' && cargo build && cargo test --features conformance" \
                    "&& cargo clippy --all-targets --features conformance -- -D warnings && cargo test --features ndarray" ;;
-        julia) echo "julia --project=julia/Mojolearn.jl -e 'using Pkg; Pkg.instantiate(); Pkg.test()'" ;;
+        # (lane w9-test-tiers: WHERE JULIA'S 1414 s WENT, cpc1-0084 julia.log's Test Summary: one process (the shards of
+        # de12d02ca9 came after it); 22m45s of testsets, of which the estimator constructs 3m35, the unknown-keyword
+        # set 2m53, the function cases 7m35 and the member cases 7m28, while the C runner replays the same cases with
+        # every verify lane in 101 s: the time is Julia's own, compiling each generated wrapper (22,000 generated
+        # lines: a method per estimator, function and keyword form) the first and only time it is called. -O0 compiles
+        # that run-once code without LLVM's optimisation passes (the library does every computation; Julia's -O0
+        # changes no float semantics); Base.julia_cmd() carries it to every shard of test/runtests.jl, which run on
+        # every core. A box run must show the julia unit's seconds against 1414.)
+        julia) echo "julia --project=julia/Mojolearn.jl -e 'using Pkg; Pkg.instantiate(); Pkg.test(julia_args = [\"-O0\"])'" ;;
         r) echo "mkdir -p '$W/rlib' && R_LIBS='$W/rlib' R CMD INSTALL --library='$W/rlib' r/mojolearn && R_LIBS='$W/rlib' Rscript -e 'testthat::test_dir(\"r/mojolearn/tests/testthat\", package = \"mojolearn\", load_package = \"installed\", stop_on_failure = TRUE)'" ;;
         lean) echo "cd lean && lake test" ;;
         matlab) echo "octave --no-gui --quiet --eval \"addpath('matlab/mojolearn/tests'); exit(run_tests())\"" ;;

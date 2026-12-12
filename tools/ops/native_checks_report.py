@@ -150,7 +150,7 @@ def parse_result(path: Path) -> dict:
     """One results/<check>.txt as a dict: task (the check name), rc (int or None), seconds, maxrss_kb, cases,
     failed_cases, skipped, error (block text), first_error."""
     head, _, block = path.read_text(errors="replace").partition(_ERROR_HEADER)
-    out: dict = {"task": path.stem, "not_run": ""}
+    out: dict = {"task": path.stem, "not_run": "", "reused": ""}
     out.update({k: None for k in _INT_KEYS})
     for line in head.splitlines():
         key, sep, value = line.partition(":")
@@ -166,6 +166,10 @@ def parse_result(path: Path) -> dict:
                 pass
         elif key == "not_run":
             out["not_run"] = value
+        elif key == "reused":
+            # a stored verdict taken for an unchanged verdict key (tools/ops/native_testsuite_cache.py VERDICT REUSE):
+            # `<sha> <time>` it really ran at; its rc and counts are that run's
+            out["reused"] = value
     out["error"] = block.strip("\n")
     out["first_error"] = first_error(out["error"], out["rc"])
     return out
@@ -220,11 +224,12 @@ def summarize(results: list[dict], planned: list[str] | None = None, notes: list
     skipped = [r for r in results if not_run(r)]
     results = [r for r in results if not not_run(r)]
     bad = [r for r in results if failed(r)]
+    reused = [r for r in results if r.get("reused")]
     lines = [
         "# Native checks",
         "",
         f"checks: {len(results) + len(missing)}  passed: {len(results) - len(bad)}  failed: {len(bad)}"
-        f"  missing: {len(missing)}  not run: {len(skipped)}",
+        f"  missing: {len(missing)}  not run: {len(skipped)}  reused: {len(reused)}",
         "",
     ]
     lines += [f"- {n}" for n in notes or []]
@@ -238,6 +243,9 @@ def summarize(results: list[dict], planned: list[str] | None = None, notes: list
 
     for r in order:
         msg = r["first_error"].replace("|", "\\|")[:200]
+        if r.get("reused"):
+            # never read as a fresh run: the verdict and the sha it really ran at
+            msg = f"reused from {r['reused'][:40]}" + (f": {msg}" if msg else "")
         rc = "none" if r["rc"] is None else r["rc"]
         lines.append(f"| {r['task']} | {rc} | {cell(r['seconds'])} | {cell(r['cases'])} | {cell(r['failed_cases'])}"
                      f" | {msg} |")
@@ -270,8 +278,17 @@ def report(results: list[dict]) -> str:
     return "\n".join(out) + tail
 
 
+def only_named(tasks: list[str], filter_file: str | None) -> list[str]:
+    """`tasks` limited to the names of `filter_file` (one a line: the per-change tier's selection,
+    tools/ops/check_tiers.py; a file, since 881 names do not fit an --env value); unchanged without one."""
+    if not filter_file:
+        return tasks
+    allowed = {ln.strip() for ln in Path(filter_file).read_text().splitlines() if ln.strip()}
+    return [t for t in tasks if t in allowed]
+
+
 def _names(a) -> list[str]:
-    return select(column_names(load_checks(Path(a.root)), a.column), a.filter)
+    return only_named(select(column_names(load_checks(Path(a.root)), a.column), a.filter), a.filter_file)
 
 
 def _cmd_list(a) -> int:
@@ -284,7 +301,7 @@ def _cmd_testsuite(a) -> int:
     tools/ops/native_testsuite.sh builds and runs."""
     paths = testsuite_paths(Path(a.root))
     suites = {name: cols for name, (_, cols) in paths.items()}
-    for name in select(column_names(suites, a.column), a.filter):
+    for name in only_named(select(column_names(suites, a.column), a.filter), a.filter_file):
         print(name, paths[name][0])
     return 0
 
@@ -355,6 +372,8 @@ def main(argv: list[str] | None = None) -> int:
         s.add_argument("--root", default=".", help="repository root (holds src/checks/native_tests/)")
         s.add_argument("--column", default="cpu", choices=COLUMNS)
         s.add_argument("--filter", default="*", help="comma separated globs over check names")
+        s.add_argument("--filter-file", dest="filter_file", default="",
+                       help="file of check names, one a line: only those (with --filter)")
         if name == "plan":
             s.add_argument("--per-shard", type=int, default=TASKS_PER_SHARD)
             s.add_argument("--cap", type=int, default=MAX_SHARDS)
