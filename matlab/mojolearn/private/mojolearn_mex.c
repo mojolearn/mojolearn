@@ -4708,6 +4708,7 @@ static void cmd_function_call(ML_ARGS) {
         }
     }
     int64_t scalar = 0;
+    int any_keyed = 0;
     for (int64_t k = 0; k < n_out; k++) {
         if (sforms[k] == MOJOLEARN_CALL_FORM_NONE || (present != NULL && present[k] == 0)) {
             if (okind[k] == MOJOLEARN_OUTPUT_KIND_SCALAR) scalar++;
@@ -4747,6 +4748,7 @@ static void cmd_function_call(ML_ARGS) {
         for (size_t j = 0; by_key != NULL && j < mxGetNumberOfElements(by_key); j++) {
             keyed |= !strcmp(ml_text(mxGetCell(by_key, (mwIndex)j), "a fields-by-key output"), oname[k]);
         }
+        any_keyed |= keyed;
         if (keyed && result != 0) {
             /* adapters4 (genfix4 G4-1): one field per key, named by the key, each in its own dtype and rank: every
              * RESULT field no output of the function names, as two cell rows {names; values} (Model.m makes the
@@ -4779,6 +4781,39 @@ static void cmd_function_call(ML_ARGS) {
         int64_t at = ml_dir_at(&d, oname[k]);
         if (at < 0) continue;
         mxSetCell(outs, (mwIndex)k, ml_result_field_at(result, &d, at));
+    }
+    if (result != 0 && !any_keyed) {
+        /* (wave 2, the reader rule of the Go, Rust, Lean and Mojo adapters' every_field) every public RESULT field no
+         * output names, and no dotted part of a nested one, is one more output of its own name (lowbit.pack /
+         * unpack's w and b beside 'weights', deeponet_backward's branch_weights_0: 'no output named w'). From the
+         * directory read once per call; a fields-by-key output already answers those fields, so none is added then. */
+        int64_t n_extra = 0;
+        int64_t *extra = (int64_t *)mxMalloc(sizeof(int64_t) * (d.count > 0 ? (size_t)d.count : 1));
+        for (int64_t i = 0; i < d.count; i++) {  /* (the RESULT's public fields: a handful) */
+            const char *name = ml_dir_name(&d, i);
+            if (strchr(name, '.') != NULL) continue;
+            int named = 0;
+            for (int64_t q = 0; q < n_out && !named; q++) named = !strcmp(name, oname[q]);
+            if (!named) extra[n_extra++] = i;
+        }
+        if (n_extra > 0) {
+            mxArray *names2 = mxCreateCellMatrix(1, (mwSize)(n_out + n_extra));
+            mxArray *outs2 = mxCreateCellMatrix(1, (mwSize)(n_out + n_extra));
+            for (int64_t k = 0; k < n_out; k++) {  /* moved, not copied: the old cells are emptied before they go */
+                mxSetCell(names2, (mwIndex)k, mxGetCell(names, (mwIndex)k));
+                mxSetCell(outs2, (mwIndex)k, mxGetCell(outs, (mwIndex)k));
+                mxSetCell(names, (mwIndex)k, NULL);
+                mxSetCell(outs, (mwIndex)k, NULL);
+            }
+            mxDestroyArray(names);
+            mxDestroyArray(outs);
+            for (int64_t e = 0; e < n_extra; e++) {
+                mxSetCell(names2, (mwIndex)(n_out + e), ml_cstr(ml_dir_name(&d, extra[e])));
+                mxSetCell(outs2, (mwIndex)(n_out + e), ml_result_field_at(result, &d, extra[e]));
+            }
+            names = names2;
+            outs = outs2;
+        }
     }
     plhs[0] = names;
     plhs[1] = outs;

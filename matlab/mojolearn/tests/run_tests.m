@@ -875,6 +875,7 @@ feval(f.matlab_name, args{:});
 end
 
 function function_case(f, k)
+check(isempty(k.fail), '%s', k.fail);
 if ~isempty(k.refusal)
     expect_error(@() fcall(f, k.arrays, k.values, {}), k.refusal);
     return;
@@ -882,9 +883,8 @@ end
 [names, outs] = fcall(f, k.arrays, k.values, {});
 for e = 1:numel(k.expect)
     x = k.expect{e};
-    j = find(strcmp(names, x.name), 1);
-    check(~isempty(j), 'no output named %s (outputs: %s)', x.name, strjoin(names, ', '));
-    o = outs{j};
+    [o, found] = output_named(names, outs, x.name);
+    check(found, 'no output named %s (outputs: %s)', x.name, strjoin(names, ', '));
     if x.has_text
         check(iscell(o) || ischar(o), '%s is no text', x.name);
         if iscell(o)
@@ -959,6 +959,53 @@ else
 end
 end
 
+function [o, found] = output_named(names, outs, name)
+% (wave 2, the reader rules of the C, Go, Rust, C++ and Lean runners) the output an expectation names: by its own name;
+% else a DOTTED name ("train.0", "distances.indptr", "coeffs.0") walked from the output its first segment names, an
+% index into a list (a cell, from 0), a field of a struct or a key of a map, and a sparse matrix's CSR part (indptr,
+% indices, data, shape: the core's four fields, 0-based) read off the sparse matrix MATLAB holds
+o = [];
+j = find(strcmp(names, name), 1);
+found = ~isempty(j);
+if found
+    o = outs{j};
+    return;
+end
+parts = strsplit(name, '.');
+j = find(strcmp(names, parts{1}), 1);
+if numel(parts) < 2 || isempty(j)
+    return;
+end
+o = outs{j};
+for p = parts(2:end)  % the name's segments (a handful)
+    s = p{1};
+    i = str2double(s);
+    if iscell(o) && ~isnan(i) && i >= 0 && i < numel(o)
+        o = o{i + 1};
+    elseif isstruct(o) && isscalar(o) && isfield(o, s)
+        o = o.(s);
+    elseif isa(o, 'containers.Map') && isKey(o, s)
+        o = o(s);
+    elseif issparse(o) && ismatrix(o) && any(strcmp(s, {'indptr', 'indices', 'data', 'shape'}))
+        [cj, ci, cv] = find(o.');  % (row-major: the transpose's column-major order, each row's columns ascending)
+        switch s
+            case 'indptr'
+                o = [0; cumsum(accumarray(ci(:), ones(numel(ci), 1), [size(o, 1), 1]))];
+            case 'indices'
+                o = cj(:) - 1;
+            case 'data'
+                o = full(cv(:));
+            otherwise
+                o = size(o);
+        end
+    else
+        o = [];
+        return;
+    end
+end
+found = true;
+end
+
 function v = row_major(o, dtype, n_want)
 % an output's values in the expectations' order: row-major, complex as its (re, im) parts interleaved. (wave 2, box job
 % cpc1-0080: a complex output whose imaginary parts are all zero, the fft of a unit impulse, is narrowed to real by GNU
@@ -975,7 +1022,13 @@ end
 pairs = any(strcmp(dtype, {'C64', 'C128'})) || ...
         (exist('OCTAVE_VERSION', 'builtin') > 0 && isnumeric(o) && isreal(o) && ~isempty(o) && n_want == 2 * numel(o));
 if iscell(o)
-    v = zeros(1, 0);
+    % (wave 2, the C runner's flat field and the C++ runner's rule) a tuple / list output of numbers (trim_propensity's
+    % band, a cell of one-element arrays) is its items' values in order; any other cell holds no numbers
+    if ~isempty(o) && all(cellfun(@(e) (isnumeric(e) || islogical(e)) && ~issparse(e), o(:)))
+        v = cell2mat(cellfun(@(e) row_major(e, dtype), reshape(o, 1, []), 'UniformOutput', false));
+    else
+        v = zeros(1, 0);
+    end
     return;
 end
 if ndims(o) > 2 || size(o, 1) > 1 && size(o, 2) > 1
@@ -3373,6 +3426,7 @@ end
 [R, ~, hash] = read_cases();
 F = struct('schema_hash', hash, 'offered', {mojolearn.internal.ml_function_spec()}, 'functions', {{}});
 dropped = 0;
+column = mojolearn.Model.column();  % (the loaded library's column, once: the cases' column words)
 for i = 1:numel(R.X)  % driver-loop: over the function records (once per session)
     x = R.X{i};
     path = g(x, 'function', '');
@@ -3412,8 +3466,22 @@ for i = 1:numel(R.X)  % driver-loop: over the function records (once per session
     for j = 1:numel(cases)
         c = cases{j};
         k = struct('source', g(c, 'source', ''), 'skip', '', 'values', {cell(0, 2)}, 'arrays', {cell(0, 2)}, ...
-                   'expect', {{}}, 'refusal', '');
+                   'expect', {{}}, 'refusal', '', 'fail', '');
         if isempty(k.source), k.source = ''; end
+        % (wave 2, as the C, Go, Rust, C++ and Lean runners' case_skip) a case of another column is not replayed: a fast
+        % library's set_numeric_mode / set_numeric_profile case on an identical one answered 'identical' /
+        % 'fp32_v1'; a column word this runner does not know FAILS the case, never skips it
+        word = g(c, 'column', 'any');
+        if isempty(word), word = 'any'; end
+        here = mc_column(column, word);
+        if isempty(here)
+            k.fail = sprintf('a column word this runner does not know: %s', word);
+        elseif ~here
+            k.skip = sprintf('a case of column %s, not this library''s', word);
+            dropped = dropped + 1;
+            f.cases{end + 1} = k;
+            continue;
+        end
         vals = g(c, 'values', {});
         for q = 1:numel(vals)
             [v, why] = case_value(vals{q});
