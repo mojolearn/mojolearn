@@ -314,6 +314,7 @@ from core.member_schema_types import METHOD_X_VECTOR_ROW  # lane thin2-core (row
 from core.member_schema_types import METHOD_X_VECTOR_COLUMN, METHOD_X_LEAD_ROWS, METHOD_X_ANY_RANK, METHOD_X_IMAGES
 # lane fix-convc-audit (THE FIELD FORM): a spherical transform's X by its trailing axes
 from core.member_schema_types import METHOD_X_FIELD2, method_x_field_axes
+from core.member_schema_types import PRESENT_WORD_FIELD_SHIFT  # lane w14-core item 6: a field method's rank-2 X
 from core.member_abi import MEMBER_C64, MEMBER_C128
 from core.array_contiguous import array_contiguous_bytes
 from core.member_schema_types import SCHEMA_ARRAY_FROM_F32, SCHEMA_ARRAY_FROM_F16  # lane leftovers-b
@@ -789,8 +790,19 @@ def _x_vector(entry: MemberStatePtr, op: Int, method_query: Int, x: Int, x_dtype
     # lane thin4-core (D1 a): an X of rank 0, 1 or above 2 reads the method's form (x_vector_row / _column: rank 1, a
     # column also rank 0; x_lead_rows: rank 2 .. 8; x_any_rank: every rank); a rank-2 X pays the one compare it paid
     var rank = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=x)[2])
-    if rank == 2 or not entry[].record.named():
+    if not entry[].record.named():
         return 0
+    if rank == 2:
+        # lane w14-core item 6 (fn42 in Python, Julia, Lean, MATLAB: InverseRealSHT of ONE (10, 10) coefficient set
+        # answered (1, 200), not the field (10, 20)): a FIELD-FORM method (the spherical transforms: bit 60 of its
+        # presented-form word, resolved at construction) keeps its form for a rank-2 X too, so the X is one field set
+        # and the answer is laid out as one field. Every other rank-2 X: one length test, or one scan of the record's
+        # handful of presented-form words, and 0 as before
+        if len(entry[].record.present_ops) == 0:
+            return 0
+        var word = entry[].record.present_word(op, method_query)
+        if word < 0 or ((word >> PRESENT_WORD_FIELD_SHIFT) & 1) == 0:
+            return 0
     try:
         var m = _method_index(entry[].record, op, method_query)
         var form_of = schema_estimator_ref(entry[].record.index)[].methods[m].x_vector if m >= 0 else 0
