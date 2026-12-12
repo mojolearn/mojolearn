@@ -94,6 +94,22 @@ def walk_take_i64(x: MemberMatrix, owner: String, what: String, count: Int = -1)
     return _take[DType.int64](x, MEMBER_I64, count, owner, what, "int64")
 
 
+def walk_take_text(x: MemberMatrix, owner: String, what: String) raises -> String:
+    """One imported TEXT block (its UTF-8 bytes, a NUL after them: the export form of a name) as the text before the
+    NUL. Refused in words when it is not dense host bytes or not UTF-8. One copy."""
+    var n = (x.rows if x.rows > 0 else 0) * (x.cols if x.cols > 0 else 0)
+    if n > 0 and (member_dtype_bytes(x.dtype) != 1 or not x.dense_host(x.dtype)):
+        raise Error("member ABI: the " + owner + " state's " + what + " block is dense host text bytes")
+    var bytes = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=x.data)
+    var length = 0
+    while length < n and bytes[length] != 0:  # small-loop(the bytes of one name, once per imported text)
+        length += 1
+    if length == 0:
+        return String("")
+    return String(from_utf8=Span(unsafe_ptr=Pointer[UInt8, ImmUntrackedOrigin](unsafe_from_address=x.data),
+                                 length=length))
+
+
 def walk_take_words(x: MemberMatrix, owner: String, what: String) raises -> List[Float64]:
     """One imported block of ANY element dtype copied, byte for byte, into float64 words (the last one zero-padded): the
     storage of a member that keeps every block as words with the block's dtype beside it (mixedmodels: groups_ in its
