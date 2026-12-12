@@ -9363,7 +9363,7 @@ def read(path, binding=_FD_F_importers_onnx_read[0]):
     """
     return _function_call(_F_importers_onnx_read, (), (('path', path, _REQUIRED), ('binding', binding, _FD_F_importers_onnx_read[0])))
 
-_F_ops_gradcheck = _Function('ops.gradcheck', {}, json_outputs=('report',), lists={'inputs': 'list'})
+_F_ops_gradcheck = _Function('ops.gradcheck', {}, json_outputs=('report',), lists={'inputs': 'list'}, forms={'report': {'python_hidden': True}})
 _FD_F_ops_gradcheck = ((), None, None, 0.005, 1e-05, 0.01, 0, True, None, None)
 
 
