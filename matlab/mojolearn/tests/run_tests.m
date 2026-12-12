@@ -1947,7 +1947,10 @@ elseif numel(shape) == 1
     end
 elseif numel(shape) == 2
     a = reshape(x, shape(2), shape(1)).';
-    if ~direct
+    % (wave 23, box job cpc1-0095: a direct X / y of rank 2 with an extent of 1, KaplanMeierFitter's (1, 6) durations,
+    % is a MATLAB vector the gateway reads as rank 1: the case's refusal "durations must be one-dimensional" was never
+    % met; its rank is stated, as for every other array)
+    if ~direct || any(shape == 1)
         a = mojolearn.Model.shaped(a, shape);
     end
 else
