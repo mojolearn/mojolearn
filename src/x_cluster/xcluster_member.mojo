@@ -2359,11 +2359,18 @@ def _new_kind_import(slot: _Slot, call: _Call) raises:
     var m = len(slot[].centers) // d if d > 0 else 0
     var whole = len(slot[].scalars) == scalar_count and d > 0 and m > 0 and len(slot[].centers) == m * d
     if harmony:
+        # lane w21-audit: the fit always leaves the embedding (n x d) and the soft assignment (n x k) of the same n
+        # rows (`_harmony_fit`); an empty or a row-count-disagreeing one was taken before
         var k = Int(slot[].scalars[2]) if whole else 0
-        whole = whole and len(slot[].embedding) % d == 0 and (k < 1 or len(slot[].soft) % k == 0)
+        var rows = len(slot[].embedding) // d if d > 0 else 0
+        whole = (whole and k >= 1 and rows >= 1 and len(slot[].embedding) == rows * d
+                 and len(slot[].soft) == rows * k)
     else:
+        # lane w21-audit: labels_ is one per row as the code labels and distances are (FlowSOM: the metacluster of
+        # each row, SelfOrganizingMap: cluster_labels_ itself; all three empty for a map=False fit)
         whole = (whole and (len(slot[].importance) == 0 or len(slot[].importance) == d)
-                 and len(slot[].code_labels) == len(slot[].distances))
+                 and len(slot[].code_labels) == len(slot[].distances)
+                 and len(slot[].labels) == len(slot[].code_labels))
     if flowsom:
         whole = (whole and len(slot[].metaclusters) == m and len(slot[].edges) == 2 * (m - 1)
                  and len(slot[].lengths) == m - 1 and (len(slot[].consensus) == 0 or len(slot[].consensus) == m * m))

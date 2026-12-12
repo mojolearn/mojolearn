@@ -775,7 +775,9 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         return
     var x = call[].x
     var count = x.rows * x.cols
-    if not (x.dense_host(MEMBER_F64) or x.dense_host(MEMBER_F32)):
+    # lane w21-audit: an EMPTY block (the monitor's history of a fit that kept none: `keep` 0, exported 1 x 0 with no
+    # address) is taken as empty; `dense_host` asks for an address, so the state walk refused its own export
+    if count > 0 and not (x.dense_host(MEMBER_F64) or x.dense_host(MEMBER_F32)):
         raise Error("member ABI: a " + _class_name(slot[].kind) + " block is dense host float64 or float32 words")
     var values = List[Float64](length=max(count, 0), fill=0.0)
     if x.dtype == MEMBER_F64:
