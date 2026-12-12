@@ -21,6 +21,7 @@ COST: once per sizing call, where every adapter made the same decisions after it
 from core.member_abi import MemberPlan, MEMBER_OP_FIT, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_I32, MEMBER_COLS_ZERO_WIDTH
 from core.member_abi import MEMBER_FIT_OUTPUT_HELD  # fix-csmoke audit: a fit that holds its own output
 from core.member_host_door import member_host_outputs_sized, member_host_fit_outputs_sized
+from core.member_host_door import member_host_query_sized  # lane w14-core item 6: a staged query its member sizes
 from core.member_host_door import MEMBER_NOT_SIZED_BEFORE_CALL  # audit fix-py-conf: an output its call sizes
 from core.member_host_door import member_host_list_sizes  # lane adapters-thin (row 1, THE LIST FORM)
 from core.member_present import (
@@ -115,6 +116,12 @@ def _staged_sized(plan: MemberPlan, record: MemberSchemaRecord, state: Int, oper
     presented as a rank-0 RESULT, so no adapter got the (rows, s, o) answer Python gives (runtime_decisions_check
     test_staged_answer_is_rank3, cpc1-0083). A stage count that cannot be read, or a plain sizing with no columns,
     keeps the query's own sizing (and its refusal). Once per staged sizing call; nothing on a call."""
+    # lane w14-core item 6 (p3trees_auxiliary_case in every adapter but C): a member that sizes the staged query itself
+    # (a forest: rows x (trees * outputs), a classifier's outputs its classes) is taken at its word first; predict's
+    # columns x s is the rule for a member that does not (GradientBoosting). One OUTPUTS ask more per staged sizing
+    var own = member_host_query_sized(plan, state, operation, query, rows, features, targets, steps)
+    if len(own) == 3:
+        return own^
     var s = _stage_count(record, word)
     if s > 0:
         var base = member_host_outputs_sized(plan, record, state, operation, -1, rows, features, targets, steps)

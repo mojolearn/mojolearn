@@ -4007,6 +4007,32 @@ def _x_optional(record: MemberSchemaRecord, operation: Int) raises -> Bool:
 comptime MEMBER_NOT_SIZED_BEFORE_CALL = "is not sized before the call"
 
 
+def member_host_query_sized(plan: MemberPlan, state: Int, operation: Int, query: Int, rows: Int, features: Int,
+                            targets: Int, steps: Int) -> List[Int]:
+    """[rows, columns, dtype] of family query `query` asked AS ITSELF (the member's OUTPUTS with MEMBER_FAMILY_QUERY and
+    the query's block, as `member_host_call_result` asks a query with no size rule), when the member answers its rows
+    and columns; empty when it refuses or answers none (the caller keeps its own rule). Lane w14-core item 6: a staged
+    query whose member sizes it (a forest's staged_predict: rows x (trees * outputs), the outputs a classifier's
+    classes) was sized as predict's columns x the stage count, one column per stage for a classifier, so every
+    adapter's dst was refused "the staged buffer holds rows x (trees * outputs)". Once per staged sizing call."""
+    var ask = MemberCall(plan.route, state)
+    ask.flags = operation | MEMBER_FAMILY_QUERY
+    ask.block = query
+    ask.x.rows = rows
+    ask.x.cols = features
+    ask.x.steps = steps
+    ask.y.cols = targets
+    try:
+        _ = member_call(plan.member, MEMBER_OP_OUTPUTS, ask)
+    except:
+        return List[Int]()
+    if ask.dst.rows <= 0 or ask.out_cols <= 0 or ask.out_cols == MEMBER_COLS_ZERO_WIDTH:
+        return List[Int]()
+    var answer: List[Int] = [rows if rows > 0 else ask.dst.rows, ask.out_cols,
+                             ask.out_dtype if ask.out_dtype >= 0 else MEMBER_F32]
+    return answer^
+
+
 def member_host_outputs_sized(plan: MemberPlan, record: MemberSchemaRecord, state: Int, operation: Int, query: Int,
                               rows: Int, features: Int, targets: Int, steps: Int = 0) raises -> List[Int]:
     """[rows, columns, dtype] of the output of (`operation`, `query`: -1 none) for a coming call of `rows` X rows,
