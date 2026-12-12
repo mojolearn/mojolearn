@@ -20,7 +20,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 584131979254518164
+const schemaHash int64 = 29728605370874949
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -16487,7 +16487,7 @@ var radiusNeighborsRegressorInfo = &estimatorInfo{name: "RadiusNeighborsRegresso
 
 // IVFIndex is Approximate nearest-neighbor index with inverted lists (IVF-Flat).
 //
-// Make it with NewIVFIndex; its parameters are the fields of IVFIndexParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreIVFIndex makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadIVFIndex makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadIVFIndexFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-ivf-flat-1.
+// Make it with NewIVFIndex; its parameters are the fields of IVFIndexParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreIVFIndex makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadIVFIndex makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadIVFIndexFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-ivf-flat-1.
 //
 // The X of Fit, Search, Extend may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type IVFIndex struct {

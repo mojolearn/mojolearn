@@ -13,7 +13,7 @@ ivf_index(n_lists, n_probes, n_neighbors = 8, kmeans_n_iters = 20, metric = "sqe
 \item{kmeans_n_iters}{Iterations of the coarse quantizer's k-means (default 20).}
 \item{metric}{'sqeuclidean' (code 0) or 'euclidean' (code 1) (default "sqeuclidean").}
 \item{random_state}{Seed of the coarse quantizer (default 0).}
-\item{device}{Where the index is built and searched: None uses this installation's device. Kernels exist for: gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{device}{Where the index is built and searched: None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

@@ -232,7 +232,7 @@ def _lane_20() raises -> VerifyLane:
 
 
 def _lane_21() raises -> VerifyLane:
-    var lane = VerifyLane(String("IVFIndex"), VERIFY_KIND_ESTIMATOR, String(""), True, 0, 0)
+    var lane = VerifyLane(String("IVFIndex"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     _ki(lane.keys, lane.values, String("n_lists"), 2)
     _ki(lane.keys, lane.values, String("n_probes"), 1)
     lane.roundtrip = True
@@ -888,7 +888,7 @@ def _lane_83() raises -> VerifyLane:
 
 
 def _lane_84() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.ivf-extend"), VERIFY_KIND_ESTIMATOR, String(""), True, 0, 0)
+    var lane = VerifyLane(String("identity.ivf-extend"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("IVFIndex")
     _ki(lane.keys, lane.values, String("n_lists"), 2)
     _ki(lane.keys, lane.values, String("n_probes"), 1)
@@ -2777,7 +2777,7 @@ def _lane_238() raises -> VerifyLane:
 
 
 def _lane_239() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.ivf-filter"), VERIFY_KIND_ESTIMATOR, String(""), True, 0, 0)
+    var lane = VerifyLane(String("identity.ivf-filter"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("IVFIndex")
     _ki(lane.keys, lane.values, String("n_lists"), 4)
     _ki(lane.keys, lane.values, String("n_probes"), 2)

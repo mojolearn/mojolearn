@@ -750,7 +750,7 @@
 # LEFT: KNNImputer.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "584131979254518164"
+.ml_schema_hash <- "29728605370874949"
 .ml_abi_version <- 15L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L)
@@ -1453,7 +1453,7 @@
   RadiusNeighborsRegressor = list(r_class = "mojolearn_radius_neighbors_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NEIGHBORS",
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n,t]"), score = list(output = "scalar", shape = NULL), radius_neighbors = list(output = "result", shape = NULL, query = 8L, call = "result"), radius_neighbors_graph = list(output = "result", shape = NULL, query = 9L, call = "result")),
     attributes = c("n_samples_fit_", "_fit_X", "_y", "n_features_in_", "effective_metric_", "effective_metric_params_", "outputs_2d_")),
-  IVFIndex = list(r_class = "mojolearn_ivf_index", role = "transformer", devices = c("gpu"), modes = c("identical", "fast"), family = "NEIGHBORS",
+  IVFIndex = list(r_class = "mojolearn_ivf_index", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NEIGHBORS",
     methods = list(fit = list(output = "self", shape = NULL), search = list(output = "rows", shape = "[n,k]", query = 5L, call = "result", rich = list(order = c("X", "filter"), arrays = list(list(name = "filter", dtypes = c("U8"), optional = TRUE, variadic = FALSE)), aliases = c(queries = "X"), outputs = list(list(name = "distances", kind = "array"), list(name = "indices", kind = "array")))), extend = list(output = "self", shape = NULL)),
     attributes = c("n_features_in_", "centers_", "center_norms_", "list_offsets_", "list_indices_", "list_data_", "n_rows_", "n_lists_", "metric_code_", "n_candidates_", "extend_labels_")),
   NonlinearMixedEffects = list(r_class = "mojolearn_nonlinear_mixed_effects", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NLME",

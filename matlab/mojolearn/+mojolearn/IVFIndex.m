@@ -12,7 +12,7 @@ classdef IVFIndex < mojolearn.Model
 %     kmeans_n_iters: Iterations of the coarse quantizer's k-means (int, default 20).
 %     metric: 'sqeuclidean' (code 0) or 'euclidean' (code 1) (str|int, default "sqeuclidean").
 %     random_state: Seed of the coarse quantizer (int, default 0).
-%     device: Where the index is built and searched: None uses this installation's device (str|None, default null). Kernels exist for: gpu; the loaded library runs one column (mojolearn.Model.column()).
+%     device: Where the index is built and searched: None uses this installation's device (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: search, extend
 %   Fitted attributes (properties): n_features_in_, centers_, center_norms_, list_offsets_, list_indices_, list_data_, n_rows_, n_lists_, metric_code_, n_candidates_, extend_labels_
 %

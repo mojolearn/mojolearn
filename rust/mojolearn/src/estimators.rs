@@ -32,7 +32,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 584131979254518164;
+pub const SCHEMA_HASH: i64 = 29728605370874949;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -10451,7 +10451,7 @@ impl IVFIndex {
         #[doc = " Set by `extend`: the list each new row joined (`[n]`, I32)."] ro extend_labels_() -> Matrix<i32> = attribute_matrix(c"extend_labels_");
     }
 
-    crate::runtime::estimator_members!("IVFIndex", ["gpu"], ["identical", "fast"]);
+    crate::runtime::estimator_members!("IVFIndex", ["cpu", "gpu"], ["identical", "fast"]);
     #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
     #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-ivf-flat-1");
     crate::runtime::model_file_members!("IVFIndex", c"IVFIndex");

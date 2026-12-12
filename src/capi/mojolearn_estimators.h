@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 435
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 584131979254518164LL
+#define MOJOLEARN_SCHEMA_HASH 29728605370874949LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -5898,7 +5898,7 @@
 #define MOJOLEARN_EST_IVFINDEX_FAMILY MOJOLEARN_FAMILY_NEIGHBORS
 #define MOJOLEARN_EST_IVFINDEX_KIND 6
 #define MOJOLEARN_EST_IVFINDEX_PARAMS 7
-#define MOJOLEARN_EST_IVFINDEX_DEVICES 1
+#define MOJOLEARN_EST_IVFINDEX_DEVICES 3
 #define MOJOLEARN_EST_IVFINDEX_MODES 3
 /* IVFIndex parameters:
  *   n_lists                    number                 fit_xy    default null

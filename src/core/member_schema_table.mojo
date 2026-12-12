@@ -48,7 +48,7 @@ from core.member_schema_hooks import schema_hooks_dispatch
 
 comptime SCHEMA_ESTIMATOR_COUNT = 435
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 584131979254518164
+comptime SCHEMA_HASH = 29728605370874949
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
 # files the JSON names.
 comptime SCHEMA_FIT_FLAG_FM_FIT_FLAGS_C = 1048576
@@ -41577,7 +41577,7 @@ def _estimator_200() -> SchemaEstimator:
     """IVFIndex (core/schema/neighbors.json; MEMBER_FAMILY_NEIGHBORS, kind 6)."""
     var e = SchemaEstimator("IVFIndex", 11, 6, 8)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
-    e.devices = 1
+    e.devices = 3
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(6.0)

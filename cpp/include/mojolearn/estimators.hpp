@@ -214,7 +214,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 584131979254518164LL;
+inline constexpr std::int64_t schema_hash = 29728605370874949LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -7418,7 +7418,7 @@ public:
 
 /// Approximate nearest-neighbor index with inverted lists (IVF-Flat).
 ///
-/// Role: transformer. Kernels exist for: gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+/// Role: transformer. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 ///
 /// The X of fit, search, extend may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
 class IVFIndex : public Model {
@@ -7430,7 +7430,7 @@ public:
         std::optional<Value> kmeans_n_iters;  ///< int, default 20: Iterations of the coarse quantizer's k-means.
         std::optional<Value> metric;  ///< str or int, default 'sqeuclidean': 'sqeuclidean' (code 0) or 'euclidean' (code 1).
         std::optional<Value> random_state;  ///< int, default 0: Seed of the coarse quantizer.
-        std::optional<Value> device;  ///< str or None, default None: Where the index is built and searched: None uses this installation's device. Kernels exist for: gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;  ///< str or None, default None: Where the index is built and searched: None uses this installation's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"n_lists", &Params::n_lists}, {"n_probes", &Params::n_probes}, {"n_neighbors", &Params::n_neighbors}, {"kmeans_n_iters", &Params::kmeans_n_iters}, {"metric", &Params::metric}, {"random_state", &Params::random_state}, {"device", &Params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
     };
     explicit IVFIndex(const Params &params) : Model("IVFIndex", params.pack()) {}  ///< A new unfitted model (its required parameters must be set).
