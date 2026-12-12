@@ -85,7 +85,7 @@ from mojo_api.values import MemberMatrix, SchemaValue
 from mojo_api.capi_extern import (
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA,
     MEMBER_OP_TRANSFORM, MEMBER_OP_SCORE, MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_DECISION, MEMBER_CLASSES_GIVEN,
-    MEMBER_CLASSES_LABELS,
+    MEMBER_CLASSES_LABELS, MEMBER_BOOL,
 )
 
 comptime PARITY_TAIL3_CASES = 28
@@ -402,14 +402,16 @@ def _mode_file() raises:
     var back = Member.load(gb.save())
     var mode = back.get_param(String("numeric_mode")).text
     require(mode == "identical", "a saved ' IDENTICAL ' reads back as '" + mode + "'")
+    # numeric_mode is checked at FIT (core/schema/gbdt.json "stage": "fit", as scikit-learn validates parameters at
+    # fit, not in set_params): set_params(numeric_mode='bogus') is admitted and the next fit refuses it in the
+    # parameter's words, the file of the fit made before unchanged (box run 0098, tail3 row 8: the old door refused it
+    # in set_params). On a loaded copy, so the original's bytes are the reference
     var before = gb.save()
-    var refused = String("")
-    try:
-        gb.set_params(one_key("numeric_mode"), one_value(named_text("bogus")))
-    except e:
-        refused = String(e)
-    require(refused.byte_length() > 0, "set_params(numeric_mode='bogus') was admitted")
-    require(same_bytes(gb.save(), before), "a refused set_params changed the saved file")
+    var other = Member.load(before)
+    other.set_params(one_key("numeric_mode"), one_value(named_text("bogus")))
+    var refused = fit_refused(other, line_x(), 8, 2, _line64(), 8, 1)
+    expect_words(refused, "numeric_mode must be fast, identical or None", "a fit after set_params(numeric_mode='bogus')")
+    require(same_bytes(gb.save(), before), "a copy's set_params changed the original's saved file")
 
 
 def _line64() -> List[Float64]:
@@ -500,8 +502,18 @@ def _fingerprints() raises:
     kv.append(named_text("jaccard"))
     kv.append(named_int(1))
     var knn = made(String("KNeighborsClassifier"), kk, kv)
-    fit_y(knn, x, 8, 6, y, 8, 1)
-    require(same_f64(predict64(knn, x, 8, 6), y), "KNeighborsClassifier(jaccard, 1) does not predict each row's label")
+    # a fingerprint-metric k-NN reads integer packed words or BOOLEAN rows with one column per bit (scikit-learn's
+    # jaccard reads boolean rows); float 0/1 rows are refused naming that form (box run 0098, tail3 row 10)
+    var xb = List[UInt8](length=48, fill=0)
+    for i in range(48):  # small-loop(fixture values)
+        xb[i] = UInt8(1) if x[i] != 0.0 else UInt8(0)
+    knn.fit(MemberMatrix(Int(xb.unsafe_ptr()), 8, 6, MEMBER_BOOL), MemberMatrix(Int(y.unsafe_ptr()), 8, 1, MEMBER_F64),
+            MemberMatrix(), MEMBER_CLASSES_GIVEN)
+    var kp = List[Float64](length=8, fill=-1.0)
+    _ = knn.apply(MEMBER_OP_PREDICT, MemberMatrix(Int(xb.unsafe_ptr()), 8, 6, MEMBER_BOOL),
+                  MemberMatrix(Int(kp.unsafe_ptr()), 8, 1, MEMBER_F64))
+    _ = len(xb) + len(y)
+    require(same_f64(kp, y), "KNeighborsClassifier(jaccard, 1) does not predict each row's label")
     var svr = made(String("SVR"), one_key("kernel"), one_value(named_text("minmax")))
     fit_y(svr, x, 8, 6, t, 8, 1)
     var mm = _gram(x, 8, 6, False)
@@ -865,13 +877,16 @@ def _gp_cases() raises:
     expect_words(refused, "at most one", "GaussianProcessRegressor.predict(return_std=True, return_cov=True)")
     var cov = List[Float32](length=400, fill=0.0)
     var again = List[Float32](length=400, fill=0.0)
-    _ = gpr.call_named(MEMBER_OP_PREDICT, -1, f32_matrix(x, 20, 2, "X"), MemberMatrix(), MemberMatrix(),
-                       one_key("return_cov"), one_value(named_bool(True)),
-                       MemberMatrix(Int(mean.unsafe_ptr()), 20, 1, MEMBER_F32), MemberMatrix(Int(cov.unsafe_ptr()), 20, 20, MEMBER_F32))
+    # predict(X, return_cov=True) is the method the flag selects, predict_cov (core/schema/gp.json: PREDICT query 1,
+    # output 0 the covariance, output 1 the mean), called as itself: the flag is no keyword of a call (box run 0098,
+    # tail3 row 23: "predict() got an unexpected keyword argument 'return_cov'")
+    _ = gpr.call_named(MEMBER_OP_PREDICT, 1, f32_matrix(x, 20, 2, "X"), MemberMatrix(), MemberMatrix(),
+                       List[String](), List[SchemaValue](),
+                       MemberMatrix(Int(cov.unsafe_ptr()), 20, 20, MEMBER_F32), MemberMatrix(Int(mean.unsafe_ptr()), 20, 1, MEMBER_F32))
     var mean2 = List[Float32](length=20, fill=0.0)
-    _ = gpr.call_named(MEMBER_OP_PREDICT, -1, f32_matrix(x, 20, 2, "X"), MemberMatrix(), MemberMatrix(),
-                       one_key("return_cov"), one_value(named_bool(True)),
-                       MemberMatrix(Int(mean2.unsafe_ptr()), 20, 1, MEMBER_F32), MemberMatrix(Int(again.unsafe_ptr()), 20, 20, MEMBER_F32))
+    _ = gpr.call_named(MEMBER_OP_PREDICT, 1, f32_matrix(x, 20, 2, "X"), MemberMatrix(), MemberMatrix(),
+                       List[String](), List[SchemaValue](),
+                       MemberMatrix(Int(again.unsafe_ptr()), 20, 20, MEMBER_F32), MemberMatrix(Int(mean2.unsafe_ptr()), 20, 1, MEMBER_F32))
     _ = mean2^
     var plain_mean = apply_float32(gpr, MEMBER_OP_PREDICT, x, 20, 2)
     require(same_f32(mean, plain_mean), "predict(return_cov=True)'s mean differs from predict's")
