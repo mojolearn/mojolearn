@@ -367,16 +367,17 @@ def check_combat_refusals() raises:
     _ = len(table)  # audit native-fix3 D: read through their addresses by the calls above (AGENTS.md part 6)
     _ = len(held)
     require(refused, "a site never seen at fit is refused in neuroCombatFromTraining's words")
-    # a categorical covariate equal to the site: confounded
+    # a categorical covariate equal to the site: confounded. Two feature columns, so the default empirical Bayes fit
+    # reaches the design (one feature is refused first, in its own words: check_combat_zero_variance_and_labels)
     var conf: List[Float32] = [
-        1, 0, 1.0, 1, 0, 1.4, 1, 0, 0.8, 2, 1, 3.0, 2, 1, 3.9, 2, 1, 2.4,
+        1, 0, 1.0, 0.2, 1, 0, 1.4, 0.5, 1, 0, 0.8, 0.1, 2, 1, 3.0, 1.2, 2, 1, 3.9, 1.6, 2, 1, 2.4, 0.9,
     ]
     var cspec = CombatSpec()
     cspec.batch_col = 0
     cspec.categorical.append(1)
     var text = String("")
     try:
-        _ = combat_fit(Int(conf.unsafe_ptr()), 6, 3, cspec, True)
+        _ = combat_fit(Int(conf.unsafe_ptr()), 6, 4, cspec, True)
     except e:
         text = String(e)
     _ = len(conf)  # audit native-fix3 D: read through its address by the fit above
