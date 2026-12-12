@@ -311,8 +311,8 @@ def nextTokens (m : Sequential) (X : NDArray) (lengths : Option NDArray := Optio
   Runtime.callRich m.model 1078 "next_tokens" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X ++ Runtime.blockOpt "lengths" lengths) #[("tokens", 0)]
 
 /-- Python's `Sequential.predict_labels`: the core runs it and returns its output. -/
-def predictLabels (m : Sequential) (X : NDArray) (dtype : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1079 "predict_labels" Option.none Option.none Option.none 0 #[] (Runtime.given #[("dtype", dtype)] kwargs) (Runtime.blockOne "X" X) #[("labels", 0)]
+def predictLabels (m : Sequential) (X : NDArray) (dtype : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 1079 "predict_labels" Option.none Option.none Option.none 0 #[] (Runtime.given #[("dtype", dtype), ("device", device)] kwargs) (Runtime.blockOne "X" X) #[("labels", 0)]
 
 /-- Python's `Sequential.state_dict`: the core runs it and returns its output. -/
 def stateDict (m : Sequential) (kwargs : Kwargs := #[]) : IO Value := do

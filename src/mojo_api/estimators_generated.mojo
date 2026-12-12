@@ -898,7 +898,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 39506211297061496
+comptime MOJO_API_SCHEMA_HASH = 258365321920653316
 
 
 trait MojolearnModel:
@@ -29578,7 +29578,7 @@ struct Sequential(MojolearnModelFile, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_TRANSFORM, 113, keys, values, arrays_, flags_, words_)
 
-    def predict_labels(mut self, X: MemberMatrix, *, dtype: Optional[String] = None) raises -> NamedOutputs:
+    def predict_labels(mut self, X: MemberMatrix, *, dtype: Optional[String] = None, device: Optional[String] = None) raises -> NamedOutputs:
         """`predict_labels` (the Python method predict_labels): a typed core admission. Outputs: labels (data)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -29587,6 +29587,9 @@ struct Sequential(MojolearnModelFile, Movable):
         if dtype:
             keys.append(String("dtype"))
             values.append(named_text(dtype.value()))
+        if device:
+            keys.append(String("device"))
+            values.append(named_text(device.value()))
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()

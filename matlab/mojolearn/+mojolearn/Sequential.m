@@ -713,7 +713,7 @@ classdef Sequential < mojolearn.Model
         end
 
         function varargout = predict_labels(obj, varargin)
-            %PREDICT_LABELS  The Python method predict_labels (keywords: dtype).
+            %PREDICT_LABELS  The Python method predict_labels (keywords: dtype, device).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_labels', varargin{:});
         end
 
