@@ -789,7 +789,21 @@ def _imputer_rounds() raises:
         var imp = _imputer(base, one_iter, one_vals)
         var got = _fit_transform(imp, x, n, d)
         var want = _by_hand(imp, props[p], pk, pv, x, n, d)
-        require(_same_f32(got, want), props[p] + ": fit_transform differs from its rounds by hand")
+        # w31-pa (box run 0098, members row 13, not settled by reading): the failure names the first differing cell,
+        # both values and how many cells differ, which settles a wrong step (one column) from a wrong fill (every cell)
+        var first_bad = -1
+        var bad = 0
+        for i in range(min(len(got), len(want))):  # small-loop(the imputed cells)
+            if got[i] != want[i] and not (isnan(got[i]) and isnan(want[i])):
+                bad += 1
+                if first_bad < 0:
+                    first_bad = i
+        var where = String("") if first_bad < 0 else (
+            ": first at row " + String(first_bad // d) + " column " + String(first_bad % d) + " (fit_transform "
+            + String(got[first_bad]) + ", by hand " + String(want[first_bad]) + "), " + String(bad) + " cells of "
+            + String(len(got)) + " differ")
+        require(_same_f32(got, want), props[p] + ": fit_transform differs from its rounds by hand" + where
+                + " (lengths " + String(len(got)) + ", " + String(len(want)) + ")")
         var steps = meta_count(imp, String("imputation_sequence_"))
         for s in range(steps):  # small-loop(the steps)
             var est = meta_state(imp, String("imputation_sequence_"), s)
@@ -1188,15 +1202,16 @@ def _forest_search_score() raises:
                              MemberMatrix(Int(w.unsafe_ptr()), 24, 1, MEMBER_F32))
         require(abs(got - want) <= 1e-6 + 1e-6 * abs(want), names[k] + ": the weighted score " + String(got)
                 + " is not the definition's " + String(want))
-        var two_d = String("")
-        try:
-            # y[:, None]: a one-column MATRIX (MOJOLEARN_LAYOUT_Y_MATRIX, mojo_api/capi_extern.mojo MEMBER_Y_MATRIX), not
-            # a vector
-            _ = best.score(MEMBER_OP_SCORE, f32_matrix(xs, 24, 1, "X"),
-                           MemberMatrix(Int(y.unsafe_ptr()), 24, 1, MEMBER_F64 | MEMBER_Y_MATRIX), MemberMatrix())
-        except e:
-            two_d = String(e)
-        expect_words(two_d, "one-dimensional", names[k] + ".score with a 2-D y")
+        # y[:, None]: a one-column MATRIX (MOJOLEARN_LAYOUT_Y_MATRIX, mojo_api/capi_extern.mojo MEMBER_Y_MATRIX), not a
+        # vector. scikit-learn scores it as the vector (accuracy_score's `_check_targets` takes column_or_1d of it;
+        # r2_score's `_check_reg_targets` reshapes both to one output), so the score is the vector y's (box run 0098,
+        # members row 21: the old Python door refused it "one-dimensional", which scikit-learn does not)
+        var plain_score = best.score(MEMBER_OP_SCORE, f32_matrix(xs, 24, 1, "X"),
+                                     MemberMatrix(Int(y.unsafe_ptr()), 24, 1, MEMBER_F64), MemberMatrix())
+        var column_score = best.score(MEMBER_OP_SCORE, f32_matrix(xs, 24, 1, "X"),
+                                      MemberMatrix(Int(y.unsafe_ptr()), 24, 1, MEMBER_F64 | MEMBER_Y_MATRIX),
+                                      MemberMatrix())
+        require(column_score == plain_score, names[k] + ".score of a one-column y is not the vector y's score")
         var short = String("")
         try:
             _ = best.score(MEMBER_OP_SCORE, f32_matrix(xs, 24, 1, "X"), MemberMatrix(Int(y.unsafe_ptr()), 23, 1, MEMBER_F64),
