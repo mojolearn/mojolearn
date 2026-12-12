@@ -267,6 +267,10 @@ from x_cluster.cluster_centroid_fit_api import (
 from x_cluster.optics_fit_api import OpticsFitDriver, OpticsFitResultSlot, OpticsMetric
 from core.member_abi import MEMBER_IGNORES_Y, MEMBER_SEEDS_LENT, MEMBER_PREF_LENT
 from core.member_abi import MEMBER_GIL_FREE
+from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_TRANSFORM
+from core.member_device_io import (
+    MemberHandoffSaved, member_is_handoff, member_handoff_enter, member_handoff_read_view,
+)
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_HOME_DEVICE,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
@@ -2648,6 +2652,62 @@ def _fold_operation(kind: Int, operation: Int) -> Bool:
     return operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_TRANSFORM or operation == MEMBER_OP_SCORE
 
 
+def _fold_run(slot: _Slot, call: _Call, operation: Int) raises:
+    """The operation of a fold kind over `call.x` as `_fold_op` (a fold slot's word) or `_handoff_op` (a hand-off
+    slot's word, or its counted host words) prepared it: ONE body for both (moved out of `_fold_op` unchanged)."""
+    var kind = slot[].kind
+    if operation == MEMBER_OP_FIT:
+        if kind == _KIND_MINIBATCH:
+            _minibatch_fit(slot, call)
+        elif kind == _KIND_MEANSHIFT:
+            _meanshift_fit(slot, call)
+        elif kind == _KIND_AFFINITY:
+            _affinity_fit(slot, call)
+        elif kind == _KIND_OPTICS:
+            _optics_fit(slot, call)
+        elif kind == _KIND_BGMM:
+            _bgmm_fit(slot, call)
+        else:
+            _bisect_fit(slot, call)
+    elif kind == _KIND_BGMM:
+        _bgmm_query(slot, call, operation)
+    elif operation == MEMBER_OP_PREDICT and kind == _KIND_AFFINITY:
+        _affinity_predict(slot, call)
+    elif operation == MEMBER_OP_PREDICT and kind == _KIND_BISECT:
+        _bisect_predict(slot, call)
+    elif operation == MEMBER_OP_PREDICT:
+        _centers_query(slot, call, _RES_PREDICT)
+    elif operation == MEMBER_OP_TRANSFORM:
+        _centers_query(slot, call, _RES_TRANSFORM)
+    else:
+        _centers_query(slot, call, _RES_SCORE)
+
+
+def _handoff_op(slot: _Slot, call: _Call, operation: Int) raises:
+    """THE DEVICE HAND-OFF (lane w29-device-io; core/member_abi.mojo): a fold kind's operation (`_fold_operation`) of a
+    hand-off X, the slot's fold word read by the same entries as `_fold_op`'s (core/member_device_io.mojo
+    `member_handoff_enter`: its deferred test on the device). A WEIGHTED MiniBatchKMeans fit runs the entry's
+    host-list route (as `_fold_op` takes its rows on the host), so it reads the slot's words home once (counted,
+    RUC_HANDOFF): this family's one host step on a device chain. Views and flags restored on every path."""
+    var kind = slot[].kind
+    var x = call[].x
+    var home = List[Float32]()
+    var saved = MemberHandoffSaved(x, call[].flags)
+    if operation == MEMBER_OP_FIT and kind == _KIND_MINIBATCH and call[].weights.rows > 0:
+        if call[].row_index.rows > 0 or call[].column_index.rows > 0:
+            raise Error("TypeError: a " + _name(kind) + " member reads a hand-off X whole (no row or column index)")
+        home = List[Float32](length=max(x.rows * x.cols, 1), fill=Float32(0.0))
+        member_handoff_read_view(call[].route, x, Int(home.unsafe_ptr()))
+        call[].x = MemberMatrix(Int(home.unsafe_ptr()), x.rows, x.cols)
+    else:
+        saved = member_handoff_enter(call, _name(kind))
+    try:
+        _fold_run(slot, call, operation)
+    finally:
+        saved.restore(call)
+    _ = len(home)  # read through the operation above
+
+
 def _fold_op(slot: _Slot, call: _Call, operation: Int) raises:
     """A MiniBatchKMeans / BisectingKMeans FIT, PREDICT, TRANSFORM or SCORE
     over the rows `call.row_index` of the WHOLE host X
@@ -2696,31 +2756,7 @@ def _fold_op(slot: _Slot, call: _Call, operation: Int) raises:
             member_fold_take_f32(weights.data, fold.index, fold.rows, 1, Int(host_w.unsafe_ptr()))
             call[].weights = MemberMatrix(Int(host_w.unsafe_ptr()), fold.rows, 1)
         call[].row_index = MemberMatrix()
-        if operation == MEMBER_OP_FIT:
-            if kind == _KIND_MINIBATCH:
-                _minibatch_fit(slot, call)
-            elif kind == _KIND_MEANSHIFT:
-                _meanshift_fit(slot, call)
-            elif kind == _KIND_AFFINITY:
-                _affinity_fit(slot, call)
-            elif kind == _KIND_OPTICS:
-                _optics_fit(slot, call)
-            elif kind == _KIND_BGMM:
-                _bgmm_fit(slot, call)
-            else:
-                _bisect_fit(slot, call)
-        elif kind == _KIND_BGMM:
-            _bgmm_query(slot, call, operation)
-        elif operation == MEMBER_OP_PREDICT and kind == _KIND_AFFINITY:
-            _affinity_predict(slot, call)
-        elif operation == MEMBER_OP_PREDICT and kind == _KIND_BISECT:
-            _bisect_predict(slot, call)
-        elif operation == MEMBER_OP_PREDICT:
-            _centers_query(slot, call, _RES_PREDICT)
-        elif operation == MEMBER_OP_TRANSFORM:
-            _centers_query(slot, call, _RES_TRANSFORM)
-        else:
-            _centers_query(slot, call, _RES_SCORE)
+        _fold_run(slot, call, operation)
     except error:
         failure = String(error)
     call[].x = x
@@ -2746,6 +2782,14 @@ def _xcluster_member(operation: Int, address: Int) raises -> Int:
         # MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE (lane vdf-scope-cluster3): the fold kinds on a route that reads
         # THE FOLD X WORD (`_fold_ready`); every other kind and the CPU column keep the caller's gather.
         var fold = (MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE) if (_fold_kind(which) and _fold_ready(call)) else 0
+        # THE DEVICE HAND-OFF (lane w29-device-io): a live fold kind reads a hand-off X at the operations its fold
+        # route serves (`_fold_operation`, `_handoff_op`), kind-exact
+        if fold != 0 and which >= 0:
+            fold |= MEMBER_DEVICE_X_FIT
+            if _fold_operation(which, MEMBER_OP_PREDICT) or _fold_operation(which, MEMBER_OP_SCORE):
+                fold |= MEMBER_DEVICE_X_PREDICT
+            if _fold_operation(which, MEMBER_OP_TRANSFORM):
+                fold |= MEMBER_DEVICE_X_TRANSFORM
         # MEMBER_GIL_FREE, every kind (THE GIL RULE; lane lock-device, 2026-12-09, trace in
         # ~/mojolearn-evidence/briefs-20261209/lock-device-RESULT.md "clustering"): the process-wide state the kinds
         # reach is this store (its lock word), the resident centers registry (x_cluster/resident.mojo, lock word),
@@ -2817,7 +2861,23 @@ def _xcluster_member(operation: Int, address: Int) raises -> Int:
         return 0
     var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
     var kind = slot[].kind
-    if (call[].row_index.rows > 0 and _fold_kind(kind) and _fold_operation(kind, operation)
+    if member_is_handoff(call[].x) and not (_fold_kind(kind) and _fold_operation(kind, operation)
+                                            and _fold_ready(call)):
+        # THE DEVICE HAND-OFF's fallback for an operation no device form serves (the capability bits are per group:
+        # MeanShift's score, say): the slot's words home once (counted, RUC_HANDOFF), then the host call
+        var x = call[].x
+        var home = List[Float32](length=max(x.rows * x.cols, 1), fill=Float32(0.0))
+        member_handoff_read_view(call[].route, x, Int(home.unsafe_ptr()))
+        call[].x = MemberMatrix(Int(home.unsafe_ptr()), x.rows, x.cols)
+        try:
+            _ = _xcluster_member(operation, address)
+        finally:
+            call[].x = x
+        _ = len(home)  # read through the call above
+        return 0
+    if member_is_handoff(call[].x):
+        _handoff_op(slot, call, operation)  # THE DEVICE HAND-OFF (lane w29-device-io)
+    elif (call[].row_index.rows > 0 and _fold_kind(kind) and _fold_operation(kind, operation)
             and _fold_ready(call)):
         _fold_op(slot, call, operation)
     elif operation == MEMBER_OP_FIT and kind == _KIND_MINIBATCH:
