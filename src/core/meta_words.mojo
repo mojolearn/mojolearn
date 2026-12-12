@@ -264,6 +264,18 @@ def meta_admit_handle(plan: MemberPlan) -> Int:
     return Int(plan.params[1])
 
 
+@always_inline
+def meta_foreign_handle(plan: MemberPlan) -> Int:
+    """The plan store handle whose foreign pairs belong to `plan` itself (both forms of core/seam_meta_foreign.mojo
+    `seam_meta_plan_foreign`): `meta_admit_handle`, except 0 for an IterativeImputer plan. That plan's word 1 names
+    the deep copy of its NESTED meta-estimator's entry (lane w33-iterimp), whose pairs index that estimator's own
+    nested members: matched as the imputer's, a save would bind a foreign pair at index 0 to the imputer's
+    `estimator` value. Two compares, once per META node of a save."""
+    if plan.family != MEMBER_FAMILY_ENSEMBLE or len(plan.params) < 2 or Int(plan.params[0]) == META_ITERIMP:
+        return 0
+    return Int(plan.params[1])
+
+
 def meta_names_serves(plan: MemberPlan) -> Bool:
     """A Pipeline, FeatureUnion or ColumnTransformer state (its plan's kind word): its get_feature_names_out is the
     composition's (ensemble/meta_names_run.mojo; lane w28-compose). Model-free, both forms of core/seam_meta.mojo ask it.
