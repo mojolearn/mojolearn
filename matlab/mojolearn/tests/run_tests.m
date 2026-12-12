@@ -1102,6 +1102,10 @@ for p = parts(2:end)  % the name's segments (a handful)
         o = o{i + 1};
     elseif isstruct(o) && isscalar(o) && isfield(o, s)
         o = o.(s);
+    elseif isstruct(o) && isscalar(o) && isfield(o, mojolearn.Model.field_name(s))
+        % (wave 23, box job cpc1-0095: a key that is no MATLAB field name, classification_report's 'class 0', is the
+        % struct's field under the name the adapter makes valid, Model.field_name; "no output named report.class 0...")
+        o = o.(mojolearn.Model.field_name(s));
     elseif isa(o, 'containers.Map') && isKey(o, s)
         o = o(s);
     elseif issparse(o) && ismatrix(o) && any(strcmp(s, {'indptr', 'indices', 'data', 'shape'}))
