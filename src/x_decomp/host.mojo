@@ -39,7 +39,8 @@ from x_decomp.linalg_public import host_eigh, host_qr_r
 from checks.numerics import ftz
 from core.host_finite_scan import host_all_finite_f32
 from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
+from core.host_predict_threads import host_predict_chunk, host_predict_task_count
+from core.host_predict_threads import host_predict_task_count_work  # xd_parallel's grain floor (lane nf-rest)
 from x_decomp.cells import (
     sym_from_triangle_cell,
     lu_perm_src,
