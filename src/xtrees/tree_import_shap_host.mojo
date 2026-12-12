@@ -250,15 +250,10 @@ def _prepare_on(mut f: ImportedForest, model: Int, bg: Int, nb: Int, d: Int, ev_
             # the background's prepared matrix (its categories as the float32 codes TreeExplainer's data carries)
             prepared = cb_project_host(f.catboost_features, bg, nb, d, 0, 0, 0)
             x = prepared.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        if rule == SHAP_IMP_RULE_CB_SPLIT:
-            _cover_pass[SHAP_IMP_RULE_CB_SPLIT](nb, nt, per, off, feat, thr, left, right, flags, cat_off, cat_len,
-                                                cats, x, xd, cp, meta)
-        elif rule == SHAP_IMP_RULE_CATBOOST:
-            _cover_pass[SHAP_IMP_RULE_CATBOOST](nb, nt, per, off, feat, thr, left, right, flags, cat_off, cat_len,
-                                                cats, x, xd, cp, meta)
-        else:
-            _cover_pass[SHAP_IMP_RULE_SOURCE](nb, nt, per, off, feat, thr, left, right, flags, cat_off, cat_len,
-                                              cats, x, xd, cp, meta)
+        comptime for CB in range(3):  # SHAP_IMP_RULE_SOURCE, _CATBOOST, _CB_SPLIT: one instantiation each
+            if rule == CB:
+                _cover_pass[CB](nb, nt, per, off, feat, thr, left, right, flags, cat_off, cat_len, cats, x, xd, cp,
+                                meta)
         _ = prepared^  # read by the walks above
         var cw = e.cover.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         def _cover32(g: Int) {imm cp, imm cw}:
@@ -383,26 +378,19 @@ def _run_on(mut f: ImportedForest, mut e: _ImpShap, x: Int, dst: Int, n: Int, sl
         comptime for wi in range(6):
             comptime W = 8 << wi
             if width == W:
-                if inter and rule == SHAP_IMP_RULE_CATBOOST:
-                    _inter_pass[W, SHAP_IMP_RULE_CATBOOST](rc, d, sl, nt, per, off, feat, thr, left, right, flags,
-                                                           cat_off, cat_len, cats, value, parent, cover, tscale,
-                                                           slot, xp, vp, ip, meta)
-                elif inter:
-                    _inter_pass[W, SHAP_IMP_RULE_SOURCE](rc, d, sl, nt, per, off, feat, thr, left, right, flags,
-                                                         cat_off, cat_len, cats, value, parent, cover, tscale, slot,
-                                                         xp, vp, ip, meta)
-                elif split:
-                    _tree_pass[W, SHAP_IMP_RULE_CB_SPLIT](rc, sd, xd, sl, nt, per, off, feat, sfeat, thr, left,
-                                                          right, flags, cat_off, cat_len, cats, value, parent,
-                                                          cover, tscale, slot, xp, vp, meta)
-                elif rule == SHAP_IMP_RULE_CATBOOST:
-                    _tree_pass[W, SHAP_IMP_RULE_CATBOOST](rc, d, xd, sl, nt, per, off, feat, sfeat, thr, left,
-                                                          right, flags, cat_off, cat_len, cats, value, parent,
-                                                          cover, tscale, slot, xp, vp, meta)
+                if inter:
+                    # SHAP_IMP_RULE_SOURCE or _CATBOOST (interactions under _CB_SPLIT are refused above)
+                    comptime for CB in range(2):
+                        if rule == CB:
+                            _inter_pass[W, CB](rc, d, sl, nt, per, off, feat, thr, left, right, flags, cat_off,
+                                               cat_len, cats, value, parent, cover, tscale, slot, xp, vp, ip, meta)
                 else:
-                    _tree_pass[W, SHAP_IMP_RULE_SOURCE](rc, d, xd, sl, nt, per, off, feat, sfeat, thr, left, right,
-                                                        flags, cat_off, cat_len, cats, value, parent, cover, tscale,
-                                                        slot, xp, vp, meta)
+                    # sd and xd are d except under SHAP_IMP_RULE_CB_SPLIT (the class slots, the prepared width)
+                    comptime for CB in range(3):  # one instantiation per rule
+                        if rule == CB:
+                            _tree_pass[W, CB](rc, sd, xd, sl, nt, per, off, feat, sfeat, thr, left, right, flags,
+                                              cat_off, cat_len, cats, value, parent, cover, tscale, slot, xp, vp,
+                                              meta)
         if split:
             # the class values of this chunk: `shap_group_fold_unit` over the class slots (width sd) into phic
             def _sfold(u: Int) {imm r0, imm rc, imm nt, imm sd, imm k, imm sl, imm slot, imm tgroup, imm vp, imm cp}:

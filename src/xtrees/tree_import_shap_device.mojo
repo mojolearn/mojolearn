@@ -381,23 +381,13 @@ def _prepare_nodes(ctx: DeviceContext, mut fo: _DeviceForest, model: Int, bg: In
             ref cb = fo.catboost.value()
             batches = cb.features.project(ctx, bg, nb, d, 0, 0, 0)
             walk = batches.value().x.unsafe_ptr()
-            ctx.enqueue_function[imp_cover_kernel[SHAP_IMP_RULE_CB_SPLIT]](
-                Int32(cu), Int32(nb), fo.off.unsafe_ptr(), fo.feat.unsafe_ptr(), fo.thr.unsafe_ptr(),
-                fo.left.unsafe_ptr(), fo.right.unsafe_ptr(), fo.flags.unsafe_ptr(), fo.cat_off.unsafe_ptr(),
-                fo.cat_len.unsafe_ptr(), fo.cats.unsafe_ptr(), walk, Int32(xd), counts.unsafe_ptr(),
-                e.meta.unsafe_ptr(), grid_dim=_grid(cu), block_dim=TPB)
-        elif rule == SHAP_IMP_RULE_CATBOOST:
-            ctx.enqueue_function[imp_cover_kernel[SHAP_IMP_RULE_CATBOOST]](
-                Int32(cu), Int32(nb), fo.off.unsafe_ptr(), fo.feat.unsafe_ptr(), fo.thr.unsafe_ptr(),
-                fo.left.unsafe_ptr(), fo.right.unsafe_ptr(), fo.flags.unsafe_ptr(), fo.cat_off.unsafe_ptr(),
-                fo.cat_len.unsafe_ptr(), fo.cats.unsafe_ptr(), walk, Int32(d), counts.unsafe_ptr(),
-                e.meta.unsafe_ptr(), grid_dim=_grid(cu), block_dim=TPB)
-        else:
-            ctx.enqueue_function[imp_cover_kernel[SHAP_IMP_RULE_SOURCE]](
-                Int32(cu), Int32(nb), fo.off.unsafe_ptr(), fo.feat.unsafe_ptr(), fo.thr.unsafe_ptr(),
-                fo.left.unsafe_ptr(), fo.right.unsafe_ptr(), fo.flags.unsafe_ptr(), fo.cat_off.unsafe_ptr(),
-                fo.cat_len.unsafe_ptr(), fo.cats.unsafe_ptr(), walk, Int32(d), counts.unsafe_ptr(),
-                e.meta.unsafe_ptr(), grid_dim=_grid(cu), block_dim=TPB)
+        comptime for CB in range(3):  # SHAP_IMP_RULE_SOURCE, _CATBOOST, _CB_SPLIT; xd is d but under _CB_SPLIT
+            if rule == CB:
+                ctx.enqueue_function[imp_cover_kernel[CB]](
+                    Int32(cu), Int32(nb), fo.off.unsafe_ptr(), fo.feat.unsafe_ptr(), fo.thr.unsafe_ptr(),
+                    fo.left.unsafe_ptr(), fo.right.unsafe_ptr(), fo.flags.unsafe_ptr(), fo.cat_off.unsafe_ptr(),
+                    fo.cat_len.unsafe_ptr(), fo.cats.unsafe_ptr(), walk, Int32(xd), counts.unsafe_ptr(),
+                    e.meta.unsafe_ptr(), grid_dim=_grid(cu), block_dim=TPB)
         ctx.enqueue_function[imp_cover_f32_kernel](
             Int32(nn), counts.unsafe_ptr(), e.cover.unsafe_ptr(), grid_dim=_grid(nn), block_dim=TPB)
         # the copy and the kernels read dbg, counts and the prepared background: finish before they are freed
@@ -496,46 +486,30 @@ def _run_on(ctx: DeviceContext, mut fo: _DeviceForest, mut e: _ImpShapDevice, x:
         comptime for wi in range(6):
             comptime W = 8 << wi
             if width == W:
-                if inter and rule == SHAP_IMP_RULE_CATBOOST:
-                    ctx.enqueue_function[imp_inter_tree_kernel[W, SHAP_IMP_RULE_CATBOOST]](
-                        Int32(tu), Int32(rc), Int32(d), Int32(sl), fo.off.unsafe_ptr(), fo.feat.unsafe_ptr(),
-                        fo.thr.unsafe_ptr(), fo.left.unsafe_ptr(), fo.right.unsafe_ptr(), fo.flags.unsafe_ptr(),
-                        fo.cat_off.unsafe_ptr(), fo.cat_len.unsafe_ptr(), fo.cats.unsafe_ptr(), fo.value.unsafe_ptr(),
-                        e.parent.unsafe_ptr(), e.cover.unsafe_ptr(), e.tscale.unsafe_ptr(), e.slot.unsafe_ptr(),
-                        walk, Int32(r0), vbuf.unsafe_ptr(), ibuf.unsafe_ptr(), e.meta.unsafe_ptr(),
-                        grid_dim=_grid(tu), block_dim=TPB)
-                elif inter:
-                    ctx.enqueue_function[imp_inter_tree_kernel[W, SHAP_IMP_RULE_SOURCE]](
-                        Int32(tu), Int32(rc), Int32(d), Int32(sl), fo.off.unsafe_ptr(), fo.feat.unsafe_ptr(),
-                        fo.thr.unsafe_ptr(), fo.left.unsafe_ptr(), fo.right.unsafe_ptr(), fo.flags.unsafe_ptr(),
-                        fo.cat_off.unsafe_ptr(), fo.cat_len.unsafe_ptr(), fo.cats.unsafe_ptr(), fo.value.unsafe_ptr(),
-                        e.parent.unsafe_ptr(), e.cover.unsafe_ptr(), e.tscale.unsafe_ptr(), e.slot.unsafe_ptr(),
-                        walk, Int32(r0), vbuf.unsafe_ptr(), ibuf.unsafe_ptr(), e.meta.unsafe_ptr(),
-                        grid_dim=_grid(tu), block_dim=TPB)
-                elif split:
-                    ctx.enqueue_function[imp_tree_kernel[W, SHAP_IMP_RULE_CB_SPLIT]](
-                        Int32(tu), Int32(rc), Int32(sd), Int32(xd), Int32(sl), fo.off.unsafe_ptr(),
-                        fo.feat.unsafe_ptr(), sfeat, fo.thr.unsafe_ptr(), fo.left.unsafe_ptr(), fo.right.unsafe_ptr(),
-                        fo.flags.unsafe_ptr(), fo.cat_off.unsafe_ptr(), fo.cat_len.unsafe_ptr(), fo.cats.unsafe_ptr(),
-                        fo.value.unsafe_ptr(), e.parent.unsafe_ptr(), e.cover.unsafe_ptr(), e.tscale.unsafe_ptr(),
-                        e.slot.unsafe_ptr(), walk, Int32(r0), vbuf.unsafe_ptr(), e.meta.unsafe_ptr(),
-                        grid_dim=_grid(tu), block_dim=TPB)
-                elif rule == SHAP_IMP_RULE_CATBOOST:
-                    ctx.enqueue_function[imp_tree_kernel[W, SHAP_IMP_RULE_CATBOOST]](
-                        Int32(tu), Int32(rc), Int32(d), Int32(d), Int32(sl), fo.off.unsafe_ptr(),
-                        fo.feat.unsafe_ptr(), sfeat, fo.thr.unsafe_ptr(), fo.left.unsafe_ptr(), fo.right.unsafe_ptr(),
-                        fo.flags.unsafe_ptr(), fo.cat_off.unsafe_ptr(), fo.cat_len.unsafe_ptr(), fo.cats.unsafe_ptr(),
-                        fo.value.unsafe_ptr(), e.parent.unsafe_ptr(), e.cover.unsafe_ptr(), e.tscale.unsafe_ptr(),
-                        e.slot.unsafe_ptr(), walk, Int32(r0), vbuf.unsafe_ptr(), e.meta.unsafe_ptr(),
-                        grid_dim=_grid(tu), block_dim=TPB)
+                if inter:
+                    # SHAP_IMP_RULE_SOURCE or _CATBOOST (interactions under _CB_SPLIT are refused above)
+                    comptime for CB in range(2):
+                        if rule == CB:
+                            ctx.enqueue_function[imp_inter_tree_kernel[W, CB]](
+                                Int32(tu), Int32(rc), Int32(d), Int32(sl), fo.off.unsafe_ptr(), fo.feat.unsafe_ptr(),
+                                fo.thr.unsafe_ptr(), fo.left.unsafe_ptr(), fo.right.unsafe_ptr(),
+                                fo.flags.unsafe_ptr(), fo.cat_off.unsafe_ptr(), fo.cat_len.unsafe_ptr(),
+                                fo.cats.unsafe_ptr(), fo.value.unsafe_ptr(), e.parent.unsafe_ptr(),
+                                e.cover.unsafe_ptr(), e.tscale.unsafe_ptr(), e.slot.unsafe_ptr(), walk, Int32(r0),
+                                vbuf.unsafe_ptr(), ibuf.unsafe_ptr(), e.meta.unsafe_ptr(), grid_dim=_grid(tu),
+                                block_dim=TPB)
                 else:
-                    ctx.enqueue_function[imp_tree_kernel[W, SHAP_IMP_RULE_SOURCE]](
-                        Int32(tu), Int32(rc), Int32(d), Int32(d), Int32(sl), fo.off.unsafe_ptr(),
-                        fo.feat.unsafe_ptr(), sfeat, fo.thr.unsafe_ptr(), fo.left.unsafe_ptr(), fo.right.unsafe_ptr(),
-                        fo.flags.unsafe_ptr(), fo.cat_off.unsafe_ptr(), fo.cat_len.unsafe_ptr(), fo.cats.unsafe_ptr(),
-                        fo.value.unsafe_ptr(), e.parent.unsafe_ptr(), e.cover.unsafe_ptr(), e.tscale.unsafe_ptr(),
-                        e.slot.unsafe_ptr(), walk, Int32(r0), vbuf.unsafe_ptr(), e.meta.unsafe_ptr(),
-                        grid_dim=_grid(tu), block_dim=TPB)
+                    # sd and xd are d except under SHAP_IMP_RULE_CB_SPLIT (the class slots, the prepared width)
+                    comptime for CB in range(3):
+                        if rule == CB:
+                            ctx.enqueue_function[imp_tree_kernel[W, CB]](
+                                Int32(tu), Int32(rc), Int32(sd), Int32(xd), Int32(sl), fo.off.unsafe_ptr(),
+                                fo.feat.unsafe_ptr(), sfeat, fo.thr.unsafe_ptr(), fo.left.unsafe_ptr(),
+                                fo.right.unsafe_ptr(), fo.flags.unsafe_ptr(), fo.cat_off.unsafe_ptr(),
+                                fo.cat_len.unsafe_ptr(), fo.cats.unsafe_ptr(), fo.value.unsafe_ptr(),
+                                e.parent.unsafe_ptr(), e.cover.unsafe_ptr(), e.tscale.unsafe_ptr(),
+                                e.slot.unsafe_ptr(), walk, Int32(r0), vbuf.unsafe_ptr(), e.meta.unsafe_ptr(),
+                                grid_dim=_grid(tu), block_dim=TPB)
         var fu = d * k * rc
         if split:
             # the class values of this chunk into dphic (the group fold over the class slots, width sd)

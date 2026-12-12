@@ -563,6 +563,17 @@ def shap_group_fold_unit(u: Int, r0: Int, rows: Int, n_trees: Int, d: Int, k: In
     var fj = u // rows
     var j = fj % k
     var f = fj // k
+    phi[unsafe_offset=((r0 + r) * d + f) * k + j] = shap_group_cell(r, j, f, rows, n_trees, d, slots, slot, tgroup,
+                                                                    buf)
+
+
+@always_inline
+def shap_group_cell(r: Int, j: Int, f: Int, rows: Int, n_trees: Int, d: Int, slots: Int, slot: I32P, tgroup: I32P,
+                    buf: F32P) -> Float32:
+    """The fold of `shap_group_fold_unit` for chunk row r, output j, slot-table column f: +0 plus the width-1 cells
+    of every tree of output j that splits on f, ascending tree index. The one body of that fold (lane cxd-catboost):
+    the explainer's layout (`shap_group_fold_unit`) and the model's own layout (xtrees/shap_imported.mojo
+    `shap_imp_contrib_fold_unit`) call it and differ only in the cell they write."""
     var acc = Float32(0.0)
     for t in range(n_trees):
         if Int(tgroup[unsafe_offset=t]) != j:
@@ -570,7 +581,7 @@ def shap_group_fold_unit(u: Int, r0: Int, rows: Int, n_trees: Int, d: Int, k: In
         var s = Int(slot[unsafe_offset=t * d + f])
         if s >= 0:
             acc = _a(acc, buf[unsafe_offset=(t * slots + s) * rows + r])
-    phi[unsafe_offset=((r0 + r) * d + f) * k + j] = acc
+    return acc
 
 
 @always_inline
@@ -589,6 +600,16 @@ def shap_inter_fold_unit(u: Int, r0: Int, rows: Int, n_trees: Int, d: Int, k: In
     q = q // k
     var i = q % d
     var c = q // d
+    dst[unsafe_offset=(((r0 + r) * d + c) * d + i) * k + j] = shap_inter_cell(r, j, c, i, rows, n_trees, d, k, slots,
+                                                                              slot, grouped, tgroup, ibuf)
+
+
+@always_inline
+def shap_inter_cell(r: Int, j: Int, c: Int, i: Int, rows: Int, n_trees: Int, d: Int, k: Int, slots: Int,
+                    slot: I32P, grouped: Bool, tgroup: I32P, ibuf: F32P) -> Float32:
+    """The fold of `shap_inter_fold_unit` for chunk row r, output j, features c != i (+0 on the diagonal). The one
+    body of that fold (lane cxd-catboost): the explainer's layout and the model's own layout (xtrees/shap_imported.mojo
+    `shap_imp_inter_contrib_fold_unit`, grouped) call it and differ only in the cell they write."""
     var acc = Float32(0.0)
     if c != i:
         var kc = 1 if grouped else k
@@ -600,7 +621,7 @@ def shap_inter_fold_unit(u: Int, r0: Int, rows: Int, n_trees: Int, d: Int, k: In
             var si = Int(slot[unsafe_offset=t * d + i])
             if sc >= 0 and si >= 0:
                 acc = _a(acc, ibuf[unsafe_offset=(((t * slots + sc) * slots + si) * kc + jc) * rows + r])
-    dst[unsafe_offset=(((r0 + r) * d + c) * d + i) * k + j] = acc
+    return acc
 
 
 @always_inline

@@ -43,6 +43,7 @@ from std.atomic import Atomic
 from checks.numerics import ftz
 from xtrees.shap import (
     F32P, I32P, SHAP_META_BAD, _tree_of, _q, _a, _m, _s, shap_merge_element, shap_values_leaf, shap_inter_leaf,
+    shap_group_cell, shap_inter_cell,
 )
 from xtrees.tree_import_units import U32P, imp_child
 from xtrees.catboost_predict import catboost_node_right
@@ -211,10 +212,43 @@ def shap_imp_tree_unit[W: Int, CB: Int](
     first), leaves ascending. d: the width of the slot table (the input
     columns, or the combination classes under SHAP_IMP_RULE_CB_SPLIT); xd:
     the row stride of x (d, or the prepared width)."""
+    _shap_imp_walk[W, CB, False](u, rows, d, xd, slots, off, feat, sfeat, thr, left, right, flags, cat_off, cat_len,
+                                 cats, value, parent, cover, tscale, slot, x, buf, buf, meta)
+
+
+@always_inline
+def shap_imp_inter_tree_unit[W: Int, CB: Int](
+    u: Int, rows: Int, d: Int, slots: Int, off: I32P, feat: I32P, thr: F32P, left: I32P, right: I32P,
+    flags: I32P, cat_off: I32P, cat_len: I32P, cats: U32P, value: F32P, parent: I32P, cover: F32P, tscale: F32P,
+    slot: I32P, x: F32P, vbuf: F32P, ibuf: F32P, meta: I32P,
+):
+    """Unit u = t * rows + r of the interaction values: the values cells
+    into vbuf (width 1, `shap_imp_tree_unit`'s statements) and the
+    off-diagonal (r, t, slot c, slot i) cells into ibuf, each leaf's path
+    merged once for both (zeroed first), leaves ascending. CB is
+    SHAP_IMP_RULE_SOURCE or SHAP_IMP_RULE_CATBOOST (a split identity is its
+    column; the runners refuse interactions under SHAP_IMP_RULE_CB_SPLIT)."""
+    comptime assert CB != SHAP_IMP_RULE_CB_SPLIT, "interaction values take the split's column as its identity"
+    _shap_imp_walk[W, CB, True](u, rows, d, d, slots, off, feat, feat, thr, left, right, flags, cat_off, cat_len,
+                                cats, value, parent, cover, tscale, slot, x, vbuf, ibuf, meta)
+
+
+@always_inline
+def _shap_imp_walk[W: Int, CB: Int, INTER: Bool](
+    u: Int, rows: Int, d: Int, xd: Int, slots: Int, off: I32P, feat: I32P, sfeat: I32P, thr: F32P, left: I32P,
+    right: I32P, flags: I32P, cat_off: I32P, cat_len: I32P, cats: U32P, value: F32P, parent: I32P, cover: F32P,
+    tscale: F32P, slot: I32P, x: F32P, vbuf: F32P, ibuf: F32P, meta: I32P,
+):
+    """The one body of `shap_imp_tree_unit` and `shap_imp_inter_tree_unit` (lane cxd-catboost: they were two copies
+    of the same walk): zero the unit's cells, then each leaf's merged path (ascending) into the values cells and,
+    when INTER (compile time), the interaction cells (ibuf is not read otherwise)."""
     var t = u // rows
     var r = u - t * rows
     for s in range(slots):
-        buf[unsafe_offset=(t * slots + s) * rows + r] = 0.0
+        vbuf[unsafe_offset=(t * slots + s) * rows + r] = 0.0
+        comptime if INTER:
+            for s2 in range(slots):
+                ibuf[unsafe_offset=((t * slots + s) * slots + s2) * rows + r] = 0.0
     var lo = Int(off[unsafe_offset=t])
     var hi = Int(off[unsafe_offset=t + 1])
     var sc = ftz(tscale[unsafe_offset=t])
@@ -233,55 +267,14 @@ def shap_imp_tree_unit[W: Int, CB: Int](
                                       cover, x, xr, mf, mz, mo, meta)
         if n < 0:
             return
-        if not shap_values_leaf[W](n, mf, mz, mo, pf, pz, po, pw, sc, t, r, rows, d, 1, slots, slot,
-                                   value.unsafe_offset(g), buf, meta):
-            return
-
-
-@always_inline
-def shap_imp_inter_tree_unit[W: Int, CB: Int](
-    u: Int, rows: Int, d: Int, slots: Int, off: I32P, feat: I32P, thr: F32P, left: I32P, right: I32P,
-    flags: I32P, cat_off: I32P, cat_len: I32P, cats: U32P, value: F32P, parent: I32P, cover: F32P, tscale: F32P,
-    slot: I32P, x: F32P, vbuf: F32P, ibuf: F32P, meta: I32P,
-):
-    """Unit u = t * rows + r of the interaction values: the values cells
-    into vbuf (width 1, `shap_imp_tree_unit`'s statements) and the
-    off-diagonal (r, t, slot c, slot i) cells into ibuf, each leaf's path
-    merged once for both (zeroed first), leaves ascending. CB is
-    SHAP_IMP_RULE_SOURCE or SHAP_IMP_RULE_CATBOOST (a split identity is its
-    column; the runners refuse interactions under SHAP_IMP_RULE_CB_SPLIT)."""
-    comptime assert CB != SHAP_IMP_RULE_CB_SPLIT, "interaction values take the split's column as its identity"
-    var t = u // rows
-    var r = u - t * rows
-    for s in range(slots):
-        vbuf[unsafe_offset=(t * slots + s) * rows + r] = 0.0
-        for s2 in range(slots):
-            ibuf[unsafe_offset=((t * slots + s) * slots + s2) * rows + r] = 0.0
-    var lo = Int(off[unsafe_offset=t])
-    var hi = Int(off[unsafe_offset=t + 1])
-    var sc = ftz(tscale[unsafe_offset=t])
-    var xr = r * d
-    var pf = Array[Int32, W](fill=Int32(-1))
-    var pz = Array[Float32, W](fill=Float32(0.0))
-    var po = Array[Float32, W](fill=Float32(0.0))
-    var pw = Array[Float32, W](fill=Float32(0.0))
-    var mf = Array[Int32, W](fill=Int32(-1))
-    var mz = Array[Float32, W](fill=Float32(0.0))
-    var mo = Array[Float32, W](fill=Float32(0.0))
-    for g in range(lo, hi):
-        if feat[unsafe_offset=g] >= 0:
-            continue
-        var n = shap_imp_merge[W, CB](g, lo, feat, feat, thr, left, right, flags, cat_off, cat_len, cats, parent,
-                                      cover, x, xr, mf, mz, mo, meta)
-        if n < 0:
-            return
         var lv = value.unsafe_offset(g)
         if not shap_values_leaf[W](n, mf, mz, mo, pf, pz, po, pw, sc, t, r, rows, d, 1, slots, slot, lv, vbuf,
                                    meta):
             return
-        if not shap_inter_leaf[W](n, mf, mz, mo, pf, pz, po, pw, sc, t, r, rows, d, 1, slots, slot, lv, ibuf,
-                                  meta):
-            return
+        comptime if INTER:
+            if not shap_inter_leaf[W](n, mf, mz, mo, pf, pz, po, pw, sc, t, r, rows, d, 1, slots, slot, lv, ibuf,
+                                      meta):
+                return
 
 
 # Lane shap-gbdt-1 (2026-11-29): a GradientBoosting model (xtrees/tree_import.mojo
@@ -351,14 +344,7 @@ def shap_imp_contrib_fold_unit(u: Int, r0: Int, rows: Int, n_trees: Int, d: Int,
     var fj = u // rows
     var j = fj % k
     var f = fj // k
-    var acc = Float32(0.0)
-    for t in range(n_trees):
-        if Int(tgroup[unsafe_offset=t]) != j:
-            continue
-        var s = Int(slot[unsafe_offset=t * d + f])
-        if s >= 0:
-            acc = _a(acc, buf[unsafe_offset=(t * slots + s) * rows + r])
-    dst[unsafe_offset=_cidx(r0 + r, j, f, d, k)] = acc
+    dst[unsafe_offset=_cidx(r0 + r, j, f, d, k)] = shap_group_cell(r, j, f, rows, n_trees, d, slots, slot, tgroup, buf)
 
 
 @always_inline
@@ -373,16 +359,8 @@ def shap_imp_inter_contrib_fold_unit(u: Int, r0: Int, rows: Int, n_trees: Int, d
     q = q // k
     var i = q % d
     var c = q // d
-    var acc = Float32(0.0)
-    if c != i:
-        for t in range(n_trees):
-            if Int(tgroup[unsafe_offset=t]) != j:
-                continue
-            var sc = Int(slot[unsafe_offset=t * d + c])
-            var si = Int(slot[unsafe_offset=t * d + i])
-            if sc >= 0 and si >= 0:
-                acc = _a(acc, ibuf[unsafe_offset=((t * slots + sc) * slots + si) * rows + r])
-    dst[unsafe_offset=_iidx(r0 + r, j, c, i, d, k)] = acc
+    dst[unsafe_offset=_iidx(r0 + r, j, c, i, d, k)] = shap_inter_cell(r, j, c, i, rows, n_trees, d, k, slots, slot,
+                                                                      True, tgroup, ibuf)
 
 
 @always_inline
