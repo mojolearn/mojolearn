@@ -154,8 +154,13 @@ from core.member_abi import (
     MEMBER_VALUES_GIVEN,
 )
 from std.memory import bitcast
+from std.math import nan
 from std.memory import unsafe_memcpy  # lane doors-data P9: copy=False's write-back
 from core.admitted_input import admitted_cast_f32, admitted_f64_overflow_refuse
+from core.admitted_refusals import meta_nonfinite_member  # lane w4-core-owed: a META fit's nested finite proof
+from core.member_admit_words import member_value_error_finite
+from core.member_abi import MEMBER_X_UNTESTED, MEMBER_Y_UNTESTED
+from core.meta_words import META_ITERIMP
 from core.cast_in import CAST_KIND_SIGNED, CAST_KIND_FLOAT
 from core.cast_in import CAST_KIND_BOOL  # lane thin4-core: a regressor's BOOL targets
 from core.member_abi import MEMBER_BOOL32  # lane thin4-core (D2): R's 4-byte logical
@@ -916,6 +921,20 @@ def _nested_stage(record: MemberSchemaRecord, stage: Int, at: SchemaAt) raises:
         schema_check_at(nested_e[], record.nested_keys[n], record.nested_values[n], stage, True, at)
 
 
+def _meta_nonfinite_refuse(error: Error, record: MemberSchemaRecord) raises:
+    """A META fit's NESTED FINITE PROOF refusal (core/admitted_refusals.mojo `META_NONFINITE`: the nested member's
+    index and "X" / "y") in scikit-learn's words in THAT nested estimator's name, as the standalone estimator's fit
+    refuses it (`member_value_error_finite`, the one text); the META's own name for a nested estimator not made by name.
+    Returns for any other error (the caller re-raises it). Failure path only."""
+    var found = meta_nonfinite_member(String(error))
+    if found[0] < 0:
+        return
+    var est = record.name.copy()
+    if found[0] < len(record.nested_index) and record.nested_index[found[0]] >= 0:
+        est = schema_estimator_ref(record.nested_index[found[0]])[].name.copy()
+    raise Error(member_value_error_finite(est, found[1]))
+
+
 def _stage_checks(record: MemberSchemaRecord, e: SchemaEstimator, named_read: SchemaGiven, fit_e: SchemaEstimator,
                   fit_read: SchemaGiven, keywords: Bool, stage: Int, at: SchemaAt) raises:
     """ONE FIT STAGE'S PARAMETER CHECKS (lane audit-wire: the one body of `_fit_steps` and `member_host_fit_checks`):
@@ -1221,26 +1240,58 @@ def _nested_cw_codes(record: MemberSchemaRecord, fit_classes: List[MemberLabels]
     return List[Float64]()
 
 
-def _cw_key_count(e: SchemaEstimator, readv: SchemaGiven) -> Int:
-    """One past the largest NON-NEGATIVE INTEGER key of the fit-option DICT class_weight (a streamed fit's class
-    indices 0 .. K-1 the keys reach), 0 when no such param holds a dict of numeric keys (a text key names a label, which
-    a streamed fit's indices are not). Once per streamed fit; a handful of keys."""
+@always_inline
+def _cw_class_index(x: Float64) -> Int:
+    """A numeric class_weight key as a streamed fit's class index (0 .. 2^24-1, the fits' row bound), else -1: a
+    negative, fractional or larger key names no class a source can hold."""
+    if x >= 0.0 and x < 16777216.0 and x == Float64(Int(x)):
+        return Int(x)
+    return -1
+
+
+def _cw_weights_admitted(value: SchemaValue, first: Int, n: Int) raises:
+    """Each of a class_weight dict's `n` weights (from `first` in `numbers`) finite and nonnegative, the door's words
+    (core/class_weight_plan.mojo `class_weight_value`, the one text). One compare a key, once per fit given a dict."""
+    for key in range(n):  # small-loop(the dict's keys, once per fit)
+        var w = value.numbers[first + key] if first + key < len(value.numbers) else 0.0
+        if not (w >= 0.0 and w - w == 0.0):  # NaN fails the first, +inf the second
+            raise Error("ValueError: class weights must be finite nonnegative real numbers")
+
+
+def _cw_stream_table(e: SchemaEstimator, readv: SchemaGiven, mut options: List[Float64]) raises:
+    """A STREAMED classifier's DICT class_weight (fit(source=): the member counts the source's classes, the core cannot)
+    over the class indices 0 .. K-1 its integer keys reach, in the standalone table layout
+    (`member_plan_cw_option_table`) with two departures the member reads (sequence/sequence_member.mojo
+    `_fit_c_source`): an index no key names holds NaN (a weight is never NaN: admitted here), and the all-one word holds
+    the count of keys that index no class (negative, fractional, past 2^24). The member then applies scikit-learn's
+    absent-key rule over the source's own classes (`class_weight_dict_refused`: refused only when a class is left
+    unweighted AND a key names no class; extra keys are ignored when every class is weighted). Nothing for a text-keyed
+    dict (a text key names a label, which a source's indices are not). Once per streamed fit; a handful of keys."""
     for j in range(len(e.params)):  # small-loop(the estimator's parameters, once per fit)
         ref p = e.params[j]
         if p.pack != SCHEMA_PACK_FIT_OPTION or j >= len(readv.finals) or readv.finals[j].kind != SCHEMA_VALUE_DICT:
             continue
         ref value = readv.finals[j]
         if len(value.keys) > 0:
-            return 0
+            return
+        var n = len(value.numbers) // 2
         var reach = 0
-        for key in range(len(value.numbers) // 2):  # small-loop(the dict's keys)
-            var x = value.numbers[key]
-            # a key past 2^24 (the fits' row bound) names no class a source can hold: left to `_cw_match`'s unknown-key
-            # rule, never sized into the table
-            if x >= 0.0 and x < 16777216.0 and x == Float64(Int(x)):
-                reach = max(reach, Int(x) + 1)
-        return reach
-    return 0
+        for key in range(n):  # small-loop(the dict's keys)
+            reach = max(reach, _cw_class_index(value.numbers[key]) + 1)
+        if reach == 0:
+            return
+        _cw_weights_admitted(value, n, n)
+        var weights = List[Float64](length=reach, fill=nan[DType.float64]())
+        var stray = 0
+        for key in range(n):  # small-loop(the dict's keys)
+            var c = _cw_class_index(value.numbers[key])
+            if c < 0:
+                stray += 1
+            else:
+                weights[c] = value.numbers[n + key]
+        member_plan_cw_option_table(options, p.index, weights, False)
+        options[p.index + 2] = Float64(stray)
+        return
 
 
 def _cw_match(value: SchemaValue, fit_classes: List[MemberLabels], labelled: Bool, count: Int) raises -> List[Float64]:
@@ -1285,11 +1336,7 @@ def _cw_match(value: SchemaValue, fit_classes: List[MemberLabels], labelled: Boo
     # nonnegative; the reader admitted them at the make, before the unknown-key words above: class_weight={2: -1} on
     # classes [1] said the value's words, where the old package said scikit-learn's key words first). Once per fit given
     # a dict, one compare a key
-    for key in range(n):  # small-loop(the dict's keys, once per fit)
-        var w = value.numbers[first + key] if first + key < len(value.numbers) else 0.0
-        if not (w >= 0.0 and w - w == 0.0):  # NaN fails the first, +inf the second
-            # the door's words (core/class_weight_plan.mojo `class_weight_value`, the one text)
-            raise Error("ValueError: class weights must be finite nonnegative real numbers")
+    _cw_weights_admitted(value, first, n)
     _ = table.dtype  # read through its address by `_cw_key_is` above
     return weights^
 
@@ -1575,6 +1622,16 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     var fingerprint = kernel_svm_fingerprint(plan.family, settings)
     var deferred = member_host_x_deferred(plan, MEMBER_OP_FIT) or fingerprint
     call.flags |= member_host_x_flags(plan.family, deferred)
+    # THE NESTED FINITE PROOF of a META fit (ensemble/ensemble_member.mojo `_prove_nested_finite`, the old public meta
+    # door's rule; lane w4-core-owed, parity_a meta2 row 6 / refusals row 1): X (and a float y) handed untested, so the
+    # META proves them once for the first nested estimator that does not test its own rows, before any nested fit, and
+    # a nested entry's own non-finite refusal names its member; the refusal is raised in scikit-learn's words in that
+    # nested estimator's name (`_meta_nonfinite_refuse`). Was: no flag on the C path, so a VotingRegressor of trees fitted
+    # an X holding inf and a Bagging forest refused NaN in its builder's words. Not for IterativeImputer (takes NaN).
+    # Two compares for every other fit; the scan is the META's one parallel host pass, as the old door's
+    var meta_proof = plan.family == MEMBER_FAMILY_ENSEMBLE and operation == MEMBER_OP_FIT and kind != META_ITERIMP
+    if meta_proof:
+        call.flags |= MEMBER_X_UNTESTED | MEMBER_Y_UNTESTED
     # X's shape (the family's own empty-X words), then the FIT_X stage, which knows X's rows and columns (C11)
     if fingerprint:
         call.flags |= seam_ksvm_fp_admit_fit(plan, settings, call.x, est)
@@ -1794,13 +1851,10 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     elif (named >= 0 and len(record.fit_words) > 0 and call.classes == 0 and not call.y.supplied()
           and plan.family == MEMBER_FAMILY_SEQUENCE and (mask & MEMBER_CAN_CLASSIFIER) != 0):
         # a STREAMED recurrent classifier (fit(source=): the source's targets are class indices the member counts,
-        # `batch_source_class_scan`; the core has no classes): a DICT class_weight matched to the indices 0 .. K-1 its
-        # integer keys reach (`_cw_key_count`); the member weighs every source class past K by 1 (scikit-learn's rule
-        # for a class no key names). Refused in the member's words before (the table was never packed). Nothing for a
-        # dict-less fit: the key scan only runs when the param holds a dict
-        var reach = _cw_key_count(e, named_read)
-        if reach > 0:
-            _class_weight_table(e, named_read, List[MemberLabels](), False, reach, options)
+        # `batch_source_class_scan`; the core has no classes): a DICT class_weight over the indices 0 .. K-1 its
+        # integer keys reach (`_cw_stream_table`); the member applies scikit-learn's absent-key rule over the source's
+        # classes. Nothing for a dict-less fit: the key scan only runs when the param holds a dict
+        _cw_stream_table(e, named_read, options)
     # a DICT class_weight of a classifier whose reader packs no word for it (parity-main G19: XLinear; lane
     # core-owed-d: SGD, LogisticRegression, LinearSVC, SVC): its table by THIS fit's classes (`_cw_match`, the one
     # body), lent as the member's MEMBER_CW_GIVEN words in `call.y_given`: k float64 for the float64 readers, k float32
@@ -1936,6 +1990,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             resident_withdraw(call)
         if deferred:
             member_host_entry_refuse(error, est, plan.family)  # the deferred test's refusal in the door's words
+        if meta_proof:
+            _meta_nonfinite_refuse(error, record)
         raise error^
     if offered:
         resident_withdraw(call)  # the call names no scope past this fit (a reused call is offered afresh)

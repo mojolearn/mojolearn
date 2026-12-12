@@ -239,7 +239,7 @@ from x_prep.seam_select_run import seam_rfe_fit_run
 from model_selection.msel_search_run import MselSearchPlan, MselSearchResult, msel_search_run, MselOtherTier, msel_search_run_targets
 from model_selection.msel_search_run import SEARCH_SCORE_MEMBER  # lane parity-large-c (G17): `_search_scored`
 from core.msel_scorer_words import MselScorerOptions, msel_scorer_group_read, msel_multi_output_type  # lane seams
-from core.admitted_refusals import admitted_entry_nonfinite
+from core.admitted_refusals import admitted_entry_nonfinite, META_NONFINITE, meta_nonfinite_member
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_free, member_own, member_new,
     member_pins_offered,
@@ -6090,8 +6090,10 @@ def _fit_rfe(slot: _SlotPtr, call: _CallPtr) raises:
         if len(spec) > 0:
             member.cw_keys = spec^
         member_plan_cw_table(member, member.classes)
+    # a target-free estimator's rounds and final fit get no y (`_fit_check`: its y may be 2-D or labels, read by nothing)
+    var ignores_y = len(slot[].base_masks) > 0 and (slot[].base_masks[0] & MEMBER_IGNORES_Y) != 0
     var plan = RfeFitPlan(member^, slot[].rfe_run, words[META_RFE_WORK_ON] != 0.0, call[].x.data, n, d,
-                          call[].y.data, MEMBER_I32 if classifier else MEMBER_F32)
+                          0 if ignores_y else call[].y.data, MEMBER_I32 if classifier else MEMBER_F32)
     plan.nsel = nsel
     plan.step = step
     plan.block = Int(words[META_RFE_BLOCK])
@@ -6411,12 +6413,8 @@ def _cal_reads_index(slot: _SlotPtr, call: _CallPtr) -> Bool:
             and _index_ok(call[].row_index))
 
 
-#: THE NESTED FINITE PROOF (lane typed-core-L7, wave 4h): the error text of a
-#: META fit under MEMBER_X_UNTESTED whose X (or float y) holds a NaN or an
-#: infinity: this prefix, the nested member's index, one space, "X" or "y".
-#: The boundary maps it (`meta_nonfinite_member`) to scikit-learn's words in
-#: THAT nested estimator's name, as the public door refused it.
-comptime META_NONFINITE = "mojolearn META nonfinite member "
+#: THE NESTED FINITE PROOF's error text `META_NONFINITE` and its reader `meta_nonfinite_member` live in
+#: core/admitted_refusals.mojo (lane w4-core-owed: the C door maps it there, core/member_host_door.mojo).
 
 
 def _nested_tester_masks(slot: _SlotPtr) -> List[Int]:
@@ -6444,7 +6442,19 @@ def _prove_nested_finite(slot: _SlotPtr, call: _CallPtr) raises:
     kind does not test its own rows (no MEMBER_CAN_TEST_ROWS) has X (under MEMBER_X_UNTESTED), then a
     float y (under MEMBER_Y_UNTESTED), proved by ONE host scan each (SIMD tasks across the cores); a member that tests its rows
     refuses them in its own fit, so when every member tests nothing is scanned. A non-finite block raises
-    `META_NONFINITE` with that member's index. Runs before any state is released or fitted."""
+    `META_NONFINITE` with that member's index. Runs before any state is released or fitted.
+    THE SEARCH KIND (and the CV tools' carrier search; lane w4-core-owed, parity_a refusals row 4): not every unit reads
+    a non-finite row, so a search is not refused whole: X found non-finite (one host scan) gives the RUN check_array's
+    words (`x_refusal`, the old door's `meta_plan_search_x_refusal` words of the C path, which hands X untested), and
+    the RUN fails only the units whose train rows hold one (core/msel_search_run.mojo `MselSearchPlan.x_refusal`);
+    error_score='raise' raises them. Before, the C path handed no words and the fold fits ran on the NaN rows."""
+    if _search_kind(slot[].kind):
+        var sx = call[].x
+        if ((call[].flags & MEMBER_X_UNTESTED) != 0 and slot[].x_refusal.byte_length() == 0 and sx.dense_host(MEMBER_F32)
+                and not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=sx.data),
+                                            sx.rows * sx.cols)):
+            slot[].x_refusal = String("ValueError: Input X contains NaN or infinity")
+        return
     var masks = _nested_tester_masks(slot)
     var first = -1
     for u in range(len(masks)):  # driver-loop: over the nested members (one mask test each)
@@ -6473,23 +6483,6 @@ def _prove_nested_finite(slot: _SlotPtr, call: _CallPtr) raises:
     if (call[].flags & MEMBER_Y_UNTESTED) != 0 and y.dense_host(MEMBER_F32) and not host_all_finite_f32(
             MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=y.data), y.rows * y.cols):
         raise Error(String(META_NONFINITE) + String(first) + " y")
-
-
-def meta_nonfinite_member(text: String) -> Tuple[Int, String]:
-    """The nested member index and the refused name ("X" / "y") of a `META_NONFINITE` error text;
-    (-1, "") for any other text (the caller re-raises it)."""
-    var at = text.find(META_NONFINITE)
-    if at < 0:
-        return (-1, String(""))
-    var rest = String(text[byte=at + String(META_NONFINITE).byte_length():])
-    var space = rest.find(" ")
-    if space <= 0:
-        return (-1, String(""))
-    try:
-        var index = Int(String(rest[byte=:space]))
-        return (index, String(rest[byte=space + 1:]))
-    except:
-        return (-1, String(""))
 
 
 def _fit(slot: _SlotPtr, call: _CallPtr) raises:
@@ -6592,12 +6585,21 @@ def _fit_check(slot: _SlotPtr, call: _CallPtr) raises:
     # with y=None hands no y (the search RUN's target-free words).
     var y_free = (_search_kind(slot[].kind) and not _classifier_kind(slot[].kind) and call[].y.rows == 0
                   and call[].y.data == 0)
+    if _rfe_kind(slot[].kind) and not call[].y.given():
+        # scikit-learn's RFE.fit validates (X, y) with check_X_y, whatever its estimator reads (lane w4-core-owed,
+        # parity_a meta2 row 3; the schema's y is optional so these words come, not the missing-argument TypeError)
+        raise Error("ValueError: RFE requires y to be passed, but the target y is None")
+    # AN RFE OVER A TARGET-FREE ESTIMATOR (MEMBER_IGNORES_Y: NearestNeighbors, the scalers, PCA, ...): y is required
+    # (above) and its rows checked (below), but nothing reads it, so any form check_X_y takes is taken: a 2-D y, labels
+    # (their codes) (parity_a meta2 row 2; `_fit_rfe` hands the rounds no y). One compare per RFE fit
+    var y_any = (_rfe_kind(slot[].kind) and len(slot[].base_masks) > 0
+                 and (slot[].base_masks[0] & MEMBER_IGNORES_Y) != 0)
     if not y_free and call[].y.given() and call[].y.rows != call[].x.rows:
         # lane nf-pa: scikit-learn's check_consistent_length words before the ABI's (a RFE / search given a short y:
         # box run 0083, parity_a meta row 6); one compare per fit
         raise Error("ValueError: Found input variables with inconsistent numbers of samples: [" + String(call[].x.rows)
                     + ", " + String(call[].y.rows) + "]")
-    if not y_free and (not call[].y.dense_host(y_dtype) or call[].y.rows != call[].x.rows
+    if not y_free and not y_any and (not call[].y.dense_host(y_dtype) or call[].y.rows != call[].x.rows
             or (call[].y.cols != 1 and not two_d) or call[].y.cols < 1):
         raise Error("TypeError: a " + name + " member reads y as one dense host column of "
                     + (String("int32 class codes") if y_dtype == MEMBER_I32 else String("float32 targets")))

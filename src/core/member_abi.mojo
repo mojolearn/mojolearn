@@ -351,6 +351,12 @@ comptime MEMBER_EXPORT_OWN = 4
 #: `call.flags` of MEMBER_OP_IMPORT: this was the last block; check the
 #: state is complete and mark it fitted (`call.classes` = its class count).
 comptime MEMBER_IMPORT_DONE = 2
+#: `call.flags` of MEMBER_OP_IMPORT (lane w4-core-owed, THE SETTABLE ATTRIBUTE): `call.block` is a block a schema
+#: attribute marked settable reads (its param "settable"), `call.x` its words with the new values written at the
+#: attributes' places (a None value: no words); the LIVE state takes them, checked in its own words, or refuses with
+#: nothing changed. Sent only by core/member_host_params.mojo `_set_live`, only to a kind whose schema marks the param
+#: (a member that takes it: transformer/causal_member.mojo, mamba/nn_block_member.mojo); no other member sees it.
+comptime MEMBER_IMPORT_SET = 8
 #: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_PREDICT / MEMBER_OP_SCORE /
 #: MEMBER_OP_TRANSFORM: the caller has NOT tested X for non-finite values
 #: (its admission deferred the test, as the estimator's public door does).

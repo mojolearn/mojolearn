@@ -924,9 +924,11 @@ def _tree_dict(value: SchemaValue, name: String, mut dst: SchemaValue) -> String
     """Lane core12 (last-g2 FOR core 7; was Julia `_pack_dict!`'s two refusals, R `.ml_values`' "named list of single
     numbers", MATLAB's "struct of single numbers"): a TREE whose root is ONE dict node of flat entries (a key node, then
     a value node) as the DICT value the readers take: text keys with number (or text) values, or numeric keys with
-    number values (`keys` empty, `numbers` the keys then the values). "" when read into `dst`; else the refusal: keys
-    of more than one kind, or a value that is no number (and no text under text keys). Once per such value, over its
-    entries."""
+    number values (`keys` empty, `numbers` the keys then the values). A text key's value may also be a tuple or list
+    of numbers (`shapes={"x": (3, 4)}`): the core takes it as the numbered entries "x.0", "x.1" (the dotted form the
+    readers of such a dict take, which the Python adapter's `_flatten_dict` builds; one reader for every adapter's
+    TREE). "" when read into `dst`; else the refusal: keys of more than one kind, or a value that is no number (and
+    no text, or tuple of numbers, under text keys). Once per such value, over its entries."""
     var n_nodes = len(value.exact) // 2
     var count = Int(value.exact[0]) >> 8 if n_nodes > 0 else 0
     var text_keys = 0
@@ -936,21 +938,47 @@ def _tree_dict(value: SchemaValue, name: String, mut dst: SchemaValue) -> String
     var values = List[Float64]()
     var texts = List[String]()
     var any_text_value = False
-    for k in range(count):  # small-loop(the dict's entries, once per such value)
-        var kj = 1 + 2 * k
+    var kj = 1  # the entry's key node (a tuple value's items follow its value node)
+    for _ in range(count):  # small-loop(the dict's entries, once per such value)
         var vj = kj + 1
         if vj >= n_nodes:
             return "ValueError: " + name + ": a dict parameter's nodes end inside an entry"
-        var key_kind = Int(value.exact[2 * kj]) & 255
+        var key_at = kj
+        kj = vj + 1
+        var vk = Int(value.exact[2 * vj]) & 255
+        if (vk == 20 or vk == 21) and (Int(value.exact[2 * key_at]) & 255) == SCHEMA_VALUE_TEXT:
+            # (TREE_LIST / TREE_TUPLE, core/member_param_tree.mojo: restated, that module imports this one) a text
+            # key's tuple of numbers: one numbered entry an item
+            var items = Int(value.exact[2 * vj]) >> 8
+            if vj + items >= n_nodes:
+                return "ValueError: " + name + ": a dict parameter's nodes end inside an entry"
+            if number_keys > 0:
+                return "ValueError: " + name + ": a dict parameter's keys are all strings or all numbers"
+            var stem = value.texts[key_at].copy() if key_at < len(value.texts) else String("")
+            for i in range(items):  # small-loop(one tuple value's items)
+                var ij = vj + 1 + i
+                var ik = Int(value.exact[2 * ij]) & 255
+                if ik == SCHEMA_VALUE_INT:
+                    values.append(Float64(value.exact[2 * ij + 1]))
+                elif ik == SCHEMA_VALUE_FLOAT or ik == SCHEMA_VALUE_BOOL:
+                    values.append(value.numbers[ij] if ij < len(value.numbers) else 0.0)
+                else:
+                    return "ValueError: " + name + ": a dict parameter maps keys to numbers"
+                keys.append(stem + "." + String(i))
+                texts.append(String(""))
+                text_keys += 1
+            kj = vj + 1 + items
+            continue
+        var key_kind = Int(value.exact[2 * key_at]) & 255
         if key_kind == SCHEMA_VALUE_TEXT:
             text_keys += 1
-            keys.append(value.texts[kj].copy() if kj < len(value.texts) else String(""))
+            keys.append(value.texts[key_at].copy() if key_at < len(value.texts) else String(""))
         elif key_kind == SCHEMA_VALUE_INT:
             number_keys += 1
-            key_numbers.append(Float64(value.exact[2 * kj + 1]))
+            key_numbers.append(Float64(value.exact[2 * key_at + 1]))
         elif key_kind == SCHEMA_VALUE_FLOAT:
             number_keys += 1
-            key_numbers.append(value.numbers[kj] if kj < len(value.numbers) else 0.0)
+            key_numbers.append(value.numbers[key_at] if key_at < len(value.numbers) else 0.0)
         else:
             return "ValueError: " + name + ": a dict parameter's keys are all strings or all numbers"
         if text_keys > 0 and number_keys > 0:
@@ -972,11 +1000,11 @@ def _tree_dict(value: SchemaValue, name: String, mut dst: SchemaValue) -> String
             any_text_value = True
         else:
             return "ValueError: " + name + ": a dict parameter maps keys to numbers"
-    var numbers = List[Float64](capacity=2 * count)
-    if text_keys == 0 and count > 0:
-        for k in range(count):  # small-loop(the numeric keys)
+    var numbers = List[Float64](capacity=len(key_numbers) + len(values))
+    if text_keys == 0:
+        for k in range(len(key_numbers)):  # small-loop(the numeric keys)
             numbers.append(key_numbers[k])
-    for k in range(count):  # small-loop(the values)
+    for k in range(len(values)):  # small-loop(the values)
         numbers.append(values[k])
     dst = SchemaValue(SCHEMA_VALUE_DICT, numbers^, 0, keys^)
     if any_text_value:
