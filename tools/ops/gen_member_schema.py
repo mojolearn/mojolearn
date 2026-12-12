@@ -640,6 +640,8 @@ PARAM_KEYS = {
     # lane adapters-thin (row 6): an "ignored" text param that takes ONE TREE of any value and is lent the value's
     # structure text the core writes from it (digest's `structure`: SchemaParam.tree_structure)
     "tree_structure",
+    # lane w8-core: a str param that refuses a list / tuple of str (a TEXTS value; SchemaParam.one_text)
+    "one_text",
     # parity-classic W8 (lane parity; a function's param, manifest only): the item of a Python tuple argument
     # (optimize.minimize's args: {"param": "args", "item": 2}), as an array's python_tuple
     "python_tuple",
@@ -2119,6 +2121,11 @@ def check_wave1_param(e, p, t, where, ctx):
             t == "ignored" or (t == "hook" and "str" in str(p.get("value", "")).split("|")))):
         problem(where, "json_text takes true, on an ignored param or a hook param taking str (the adapter json-encodes "
                        "the value once)")
+    # lane w8-core: ONE str, never a list / tuple of str (SchemaParam.one_text: a TEXTS value refused in the param's
+    # tuple kind words, as Python's isinstance(value, str) refuses ('fp32_v1',))
+    if "one_text" in p and (p["one_text"] is not True or "str" not in str(p.get("value", "")).split("|")
+                            or set(str(p.get("value", "")).split("|")) & {"list", "tuple"}):
+        problem(where, "one_text takes true, on a param whose value takes str and no list or tuple")
     # lane adapters-thin (row 6): a TREE of any value made its structure text by the core (digest's `structure`)
     if "tree_structure" in p and (p["tree_structure"] is not True or t != "ignored"):
         problem(where, "tree_structure takes true, on an ignored param (a TREE value made its structure text by the core)")
@@ -5097,6 +5104,8 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
         lines.append("    %s.path = %d" % (v, PATH_CODES[p["path"]]))
     if p.get("bytes"):
         lines.append("    %s.takes_bytes = True" % v)
+    if p.get("one_text"):
+        lines.append("    %s.one_text = True" % v)  # lane w8-core: a TEXTS value refused (one str only)
     if p.get("settable"):
         # lane w4-core-owed: THE SETTABLE ATTRIBUTE (the param's attribute of the same name, set on the live state)
         if not any(a.get("name") == p["name"] for a in e.get("attributes", [])) and not e.get("constructs"):

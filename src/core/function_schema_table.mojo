@@ -47951,6 +47951,7 @@ def _params_455() -> SchemaEstimator:
     p0.spellings.append("training")
     p0.codes.append(1.0)
     p0.enum_text = String(_T1168)
+    p0.one_text = True
     e.params.append(p0^)
     return e^
 
@@ -47993,6 +47994,7 @@ def _params_456() -> SchemaEstimator:
     p0.spellings.append("training")
     p0.codes.append(1.0)
     p0.enum_text = String(_T1168)
+    p0.one_text = True
     e.params.append(p0^)
     # name
     var p1 = SchemaParam("name", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -48001,6 +48003,7 @@ def _params_456() -> SchemaEstimator:
     p1.untyped_parts = 64
     p1.required = True
     p1.positional = True
+    p1.one_text = True
     e.params.append(p1^)
     return e^
 
@@ -48067,6 +48070,7 @@ def _params_458() -> SchemaEstimator:
     p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
+    p0.one_text = True
     e.params.append(p0^)
     # vendor
     var p1 = SchemaParam("vendor", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)

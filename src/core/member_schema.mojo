@@ -1233,6 +1233,15 @@ def _kind_phase(e: SchemaEstimator, j: Int, value_in: SchemaValue, finals: List[
             b_text = "TypeError: {estimator}: " + p.name + " takes no bytes values"
         _ = _refuse(validate, schema_format_at(b_text, value, e, finals, at))
         return _Read(False, False, value^)
+    if p.one_text and value.kind == SCHEMA_VALUE_TEXT and len(value.texts) > 0:
+        # lane w8-core (schema "one_text"): a list / tuple of str (a TEXTS value) where ONE str is taken: refused in the
+        # param's tuple kind words (Python's isinstance(name, str) refuses ('fp32_v1',)), else in words; one Bool test
+        # for every other param
+        var one_text = p.kind_texts[SCHEMA_VALUE_NUMBERS].copy() if len(p.kind_texts) > SCHEMA_VALUE_NUMBERS else String("")
+        if one_text.byte_length() == 0:
+            one_text = "TypeError: {estimator}: " + p.name + "={repr} is a list of str; " + p.name + " takes one str"
+        _ = _refuse(validate, schema_format_at(one_text, value, e, finals, at))
+        return _Read(False, False, value^)
     if p.path != SCHEMA_PATH_NONE and value.kind == SCHEMA_VALUE_TEXT and value.text.byte_length() == 0:
         # C58 (lane wire-core): a path the core opens; Python's os.fspath('') then open('') refuses it
         _ = _refuse(validate, "ValueError: " + p.name + " must be a non-empty path")
