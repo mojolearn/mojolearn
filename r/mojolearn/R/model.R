@@ -2064,8 +2064,108 @@ print.mojolearn_model <- function(x, ...) {
   if (length(a) == 1L && identical(attr(a, "mojolearn_rank"), 0L)) integer(0) else as.integer(length(a))
 }
 
+# ---- float32 and float16 values (lane w22-r) ------------------------------------------------------------------
+# R has no float32 or float16 vector, so a function that takes float32 (or float16) only and refuses float64 by design
+# (the exact-bits cross_vendor.ordered_fold / fold_pair, parallel_training.ordered_sum_gradients, the lowbit pack
+# family's float32 weights, models_safetensors$widen_f16's half bits) could not be called from R. A value of class
+# c("mojolearn_float32" | "mojolearn_float16", "mojolearn_float") is the elements' IEEE bytes, little-endian, in R's
+# column-major order, as a raw vector; its extents (rank 2 and above) in attr "ml_dim"; a rank-0 array keeps
+# mojolearn_rank = 0L. The glue sends it as that dtype with no cast (`.ml_function_array`, form "f32" / "f16"), and a
+# float32 / float16 output of a call given one comes back in it (src/mojolearn_glue.c `ml_float_value`). Every change
+# of width is the core's (array_astype: round to nearest even; NaN and infinities travel; float16 refuses a finite value
+# past its range): nothing is rounded here.
+
+#' Float32 and float16 values
+#'
+#' R holds numbers as doubles. as_float32() and as_float16() make a value whose elements are float32 (or float16)
+#' numbers, for the functions that take only that type; their float32 results come back as such a value too.
+#' as.numeric() gives the doubles back exactly.
+as_float32 <- function(x) .ml_float_of(x, "float32")
+
+#' The same for float16 (IEEE half) elements.
+as_float16 <- function(x) .ml_float_of(x, "float16")
+
+# the bytes per element of a float value
+.ml_float_size <- function(x) if (inherits(x, "mojolearn_float16")) 2L else 4L
+
+# a float value of class `cls` from its plain bytes, its extents `d` (kept from rank 2) and rank-0 mark
+.ml_float <- function(bytes, cls, d = NULL, rank0 = NULL) {
+  structure(bytes, class = c(cls, "mojolearn_float"), ml_dim = if (length(d) >= 2L) as.integer(d) else NULL,
+            mojolearn_rank = rank0)
+}
+
+# the value's elements as one rank-1 value of its class (no extents)
+.ml_float_flat <- function(x) .ml_float(as.vector(unclass(x)), class(x)[[1L]])
+
+# the elements of `a` (doubles, or a float value) converted by the core to `to` ("float32", "float16", "float64"): their
+# bytes, in storage order (core array_astype; one call)
+.ml_astype_bytes <- function(a, to) {
+  if (length(a) == 0L) return(raw(0))
+  v <- .ml_function_outputs("array_astype", list(a = a), list(dtype = to), list())$value
+  if (is.raw(v)) as.vector(v) else as.raw(v)
+}
+
+.ml_float_of <- function(x, to) {
+  cls <- paste0("mojolearn_", to)
+  if (inherits(x, cls)) return(x)
+  if (!is.numeric(x) && !is.logical(x) && !inherits(x, "mojolearn_float")) {
+    stop(sprintf("as_%s() takes numbers, got %s", to, class(x)[[1L]]), call. = FALSE)
+  }
+  d <- dim(x)
+  rank0 <- attr(x, "mojolearn_rank", exact = TRUE)
+  # (a float value of the other width goes to the core as it is; anything else as R's doubles, NA a NaN)
+  a <- if (inherits(x, "mojolearn_float")) .ml_float_flat(x) else as.double(x)
+  .ml_float(.ml_astype_bytes(a, to), cls, d, rank0)
+}
+
+# the value's elements as R's doubles, exactly (the core widens them), in storage order, no extents
+.ml_float_doubles <- function(x) {
+  n <- length(x)
+  readBin(.ml_astype_bytes(.ml_float_flat(x), "float64"), "double", n = n, size = 8L, endian = "little")
+}
+
+# the value as R's doubles with its extents (a vector, or an array of its dim)
+.ml_float_array <- function(x) {
+  v <- .ml_float_doubles(x)
+  d <- dim(x)
+  if (!is.null(d)) dim(v) <- d
+  v
+}
+
+as.double.mojolearn_float <- function(x, ...) .ml_float_doubles(x)
+
+length.mojolearn_float <- function(x) length(unclass(x)) %/% .ml_float_size(x)
+
+dim.mojolearn_float <- function(x) attr(x, "ml_dim", exact = TRUE)
+
+# elements picked as R picks them from a vector or an array of the same extents: their bytes taken, nothing converted
+`[.mojolearn_float` <- function(x, ..., drop = TRUE) {
+  d <- dim(x)
+  at <- if (is.null(d)) seq_len(length(x))[...] else array(seq_len(length(x)), d)[..., drop = drop]
+  size <- .ml_float_size(x)
+  bytes <- as.vector(unclass(x))[as.vector(outer(seq_len(size), (as.vector(at) - 1L) * size, "+"))]
+  .ml_float(bytes, class(x)[[1L]], dim(at))
+}
+
+print.mojolearn_float <- function(x, ...) {
+  d <- dim(x)
+  cat(sprintf("<%s [%s]>\n", sub("mojolearn_", "", class(x)[[1L]], fixed = TRUE),
+              if (is.null(d)) length(x) else paste(d, collapse = " x ")))
+  print(.ml_float_array(x), ...)
+  invisible(x)
+}
+
 .ml_function_array <- function(a) {
   if (inherits(a, "mojolearn_none_item")) return(list(NULL, integer(0), FALSE, "none"))
+  # (lane w22-r) a float32 / float16 value (`as_float32`, `as_float16`): its IEEE bytes AS R HOLDS THEM (the raw vector
+  # itself, no copy), the glue's form "f32" / "f16": MOJOLEARN_DTYPE_F32 / _F16 by pointer, column-major, no cast, so
+  # a function that takes float32 or float16 only (cross_vendor.ordered_fold, models.safetensors.widen_f16, ...) is
+  # reached from R
+  if (inherits(a, "mojolearn_float")) {
+    d <- attr(a, "ml_dim", exact = TRUE)
+    return(list(a, if (is.null(d)) .ml_vector_shape(a) else d, !is.null(d),
+                if (inherits(a, "mojolearn_float16")) "f16" else "f32"))
+  }
   # lane forms-c (ABI 15): a data frame given as an array (a fit's eval_set X) is THE TABLE X (`.ml_table`; the glue's
   # form "table": rank 2, rows x cols, MOJOLEARN_X_TABLE); the core refuses a table given as any other array in words
   if (is.data.frame(a)) return(list(.ml_table(a, "an array argument"), as.integer(dim(a)), FALSE, "table"))

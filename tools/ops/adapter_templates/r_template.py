@@ -82,7 +82,9 @@ RUNTIME_EXPORTS = ["fit", "fit_predict", "fit_transform", "predict_proba", "inve
                    # deleted, a list of tuples is one TREE)
                    "held_params",
                    # lane adapters2 (genfix3 G3-3): check() of a result object
-                   "check_result_object"]
+                   "check_result_object",
+                   # lane w22-r: R's float32 / float16 value, for the functions that take only that type (R/model.R)
+                   "as_float32", "as_float16"]
 S3 = [("fit", "mojolearn_model"), ("fit_predict", "mojolearn_model"), ("fit_transform", "mojolearn_model"),
       ("predict", "mojolearn_model"), ("transform", "mojolearn_model"), ("inverse_transform", "mojolearn_model"),
       ("predict_proba", "mojolearn_model"), ("score", "mojolearn_model"), ("partial_fit", "mojolearn_model"),
@@ -90,7 +92,10 @@ S3 = [("fit", "mojolearn_model"), ("fit_predict", "mojolearn_model"), ("fit_tran
       # lane wire-gen (C52): a session tensor's print
       ("print", "mojolearn_tensor"),
       # audit extras-into-core (section H): sce_pp$pca(x) and its siblings (R/single_cell.R)
-      ("\"$\"", "mojolearn_sce_namespace")]
+      ("\"$\"", "mojolearn_sce_namespace"),
+      # lane w22-r: the float32 / float16 value's methods (R/model.R)
+      ("print", "mojolearn_float"), ("as.double", "mojolearn_float"), ("\"[\"", "mojolearn_float"),
+      ("length", "mojolearn_float"), ("dim", "mojolearn_float")]
 # The methods the runtime (R/model.R) already defines a generic or an S3 method for; every other offered method
 # name gets a generated generic (lane SCHEMA-GEN, spec 3.2 step 5).
 RUNTIME_METHODS = {"fit", "fit_predict", "fit_transform", "predict", "transform", "inverse_transform",
@@ -1660,6 +1665,21 @@ RUNTIME_DOCS = [
      [("check_result_object", None, "result, ...")],
      [("result", "a result object, or its class name."), ("...", "check()'s other arguments, by name.")],
      "check()'s report."),
+    # lane w22-r: R's float32 / float16 value (R/model.R)
+    ("as_float32", "Float32 and float16 values",
+     "R holds numbers as doubles. as_float32() and as_float16() make a value whose elements are float32 (or float16) "
+     "numbers, rounded to nearest even, for the functions that take only that type (cross_vendor$ordered_fold, "
+     "cross_vendor$fold_pair, models_safetensors$widen_f16, ...); a float32 or float16 result of a call given such "
+     "a value comes back as one too. as.numeric() gives the doubles back exactly; [, length() and dim() work as for "
+     "a numeric vector or array.",
+     [("as_float32", None, "x"), ("as_float16", None, "x"), ("print", "mojolearn_float", "x, ..."),
+      ("as.double", "mojolearn_float", "x, ..."), ("[", "mojolearn_float", "x, ..., drop = TRUE"),
+      ("length", "mojolearn_float", "x"), ("dim", "mojolearn_float", "x")],
+     [("x", "numbers: a numeric or logical vector, matrix or array (NA becomes NaN), or a float32 or float16 value."),
+      ("...", "print: passed to print(); as.double: not used; [: the indices, as for an array."),
+      ("drop", "as for an array.")],
+     "as_float32 and as_float16: a value of class mojolearn_float32 or mojolearn_float16 with the extents of x; "
+     "as.double: a double vector; [: a value of the same class; print: x, invisibly."),
 ]
 
 

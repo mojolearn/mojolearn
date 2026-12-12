@@ -791,6 +791,26 @@ static SEXP ml_result(int64_t rows, int64_t cols, int64_t dtype, int64_t *dst_dt
     return out;
 }
 
+/* lane w22-r: R's float32 / float16 value (R/model.R `.ml_float`) for `n` elements of `dtype` (F32 or F16): a raw
+ * vector of their bytes (the core writes them, column-major at every rank) of class c("mojolearn_float32" |
+ * "mojolearn_float16", "mojolearn_float"), its extents in attr "ml_dim" from rank 2. PROTECTed: the caller UNPROTECTs. */
+static SEXP ml_float_value(int64_t dtype, int64_t rank, const int64_t *shape, int64_t n) {
+    if (n < 0 || n > (int64_t)R_XLEN_T_MAX / 4) Rf_error("mojolearn: an output of %lld elements does not fit R", (long long)n);
+    SEXP obj = PROTECT(Rf_allocVector(RAWSXP, (R_xlen_t)(n * (int64_t)ml_elem(dtype))));
+    SEXP cls = PROTECT(Rf_allocVector(STRSXP, 2));
+    SET_STRING_ELT(cls, 0, Rf_mkChar(dtype == MOJOLEARN_DTYPE_F16 ? "mojolearn_float16" : "mojolearn_float32"));
+    SET_STRING_ELT(cls, 1, Rf_mkChar("mojolearn_float"));
+    Rf_setAttrib(obj, R_ClassSymbol, cls);
+    if (rank >= 2) {
+        SEXP dims = PROTECT(Rf_allocVector(INTSXP, (R_xlen_t)rank));
+        for (int64_t a = 0; a < rank; a++) INTEGER(dims)[a] = (int)shape[a];  /* (the extents: at most 8) */
+        Rf_setAttrib(obj, Rf_install("ml_dim"), dims);
+        UNPROTECT(1); /* dims: held by obj */
+    }
+    UNPROTECT(1); /* cls: held by obj */
+    return obj;
+}
+
 /* THE FIRST OUTPUT'S DST, one body for ml_fit, ml_call and ml_call_named (adapters-a-owed; Python's `_dst_shape`,
  * MATLAB's `ml_form_output`): the R result of the presented form, PROTECTed as `ml_result`'s, and its description to
  * the core: *drank 1 for a rank-1 answer of at most one native column (a rank-1 descriptor reads as one column), else
@@ -1151,6 +1171,7 @@ static SEXP ml_result_list(int64_t result, int how); /* below, with the RESULT f
 #define ML_LIST_DOTTED 2 /* ml_result_list: only the dotted fields (a function's nested outputs' items) */
 #define ML_LIST_GIVEN 4  /* ml_result_list: an ESTIMATOR field is a handle the caller gave (ml_result_field_as) */
 #define ML_LIST_BYTES 8  /* ml_result_list: a uint8 field of rank 0 / 1 is a byte string, R's raw (ml_result_field_as) */
+#define ML_LIST_FLOAT 16 /* lane w22-r: a float32 / float16 field is R's float value (ml_float_value), as stored */
 
 /* THE DIRECTORY OF A RESULT (audit adopt-r-matlab, item 1; lane fields-form: mojolearn_result_read, its form words
  * with it): every public field's name, dtype, rank, extents, stored bytes and their address in ONE call, so a k-field
@@ -1429,6 +1450,9 @@ typedef struct {
     int64_t n_back;
     SEXP *back_data;
     float **back_vals;
+    /* lane w22-r: 1 when an array went as R's float32 / float16 value (form "f32" / "f16"): a float32 / float16 output
+     * of the call comes back in that value too (ml_float_value) */
+    int floats;
 } ml_arrays;
 
 static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab);
@@ -1494,6 +1518,7 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
     const int64_t **ashapes = (const int64_t **)ml_alloc(na, sizeof(int64_t *));
     int64_t *adtypes = (int64_t *)ml_alloc(na, sizeof(int64_t));
     ab->n_back = 0;
+    ab->floats = 0;
     ab->back_data = (SEXP *)ml_alloc(na > 0 ? na : 1, sizeof(SEXP));
     ab->back_vals = (float **)ml_alloc(na > 0 ? na : 1, sizeof(float *));
     for (int64_t i = 0; i < na; i++) {
@@ -1571,6 +1596,18 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
                     ab->back_vals[ab->n_back] = vals;
                     ab->n_back++;
                 }
+            } else if ((!strcmp(form, "f32") || !strcmp(form, "f16")) && TYPEOF(data) == RAWSXP) {
+                /* lane w22-r: R's float32 / float16 value (R/model.R `as_float32`, `as_float16`): its IEEE bytes in R's
+                 * column-major order, by pointer, no cast (a float32-only function refuses float64 by design) */
+                int64_t code = form[1] == '3' ? MOJOLEARN_DTYPE_F32 : MOJOLEARN_DTYPE_F16, count = 1;
+                for (int64_t k = 0; k < aranks[i]; k++) count *= extents[k];  /* (the array's axes) */
+                if ((int64_t)m != count * (int64_t)ml_elem(code)) {
+                    Rf_error("mojolearn: %s: a %s value holds %lld bytes, its extents %lld elements", akeys[i],
+                             form[1] == '3' ? "float32" : "float16", (long long)m, (long long)count);
+                }
+                adata[i] = (const void *)RAW(data);
+                adtypes[i] = code | layout;
+                ab->floats = 1;
             } else if (!strcmp(form, "u8") && TYPEOF(data) == RAWSXP) {
                 adata[i] = (const void *)RAW(data);    /* R's raw bytes are uint8: no copy */
                 adtypes[i] = MOJOLEARN_DTYPE_U8 | layout;
@@ -1618,12 +1655,10 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
                  * column-major: its element pointer above, described once (`ml_strided`); R/model.R's row-major aperm
                  * copy is deleted. Lane last-g2 (core11 py-thin R3: a block entry is admitted from its descriptor):
                  * every rank, the dense pointer of rank 1 and 2 beside it deleted. ("f32io" stays a dense float32
-                 * buffer: the core writes it in place.) */
+                 * buffer: the core writes it in place.) Lane w22-r: the element's bytes from the header's one width table
+                 * (ml_elem; a float16 value is 2), not a table of its own. */
                 int64_t code = adtypes[i] & 255;
-                int64_t item = code == MOJOLEARN_DTYPE_C128 ? 16
-                               : (code == MOJOLEARN_DTYPE_F64 || code == MOJOLEARN_DTYPE_C64) ? 8
-                               : (code == MOJOLEARN_DTYPE_U8 || code == MOJOLEARN_DTYPE_BOOL) ? 1 : 4;
-                adata[i] = (const void *)ml_strided(adata[i], code, 0, aranks[i], extents, item, 1);
+                adata[i] = (const void *)ml_strided(adata[i], code, 0, aranks[i], extents, (int64_t)ml_elem(code), 1);
                 adtypes[i] = MOJOLEARN_LAYOUT_STRIDED;
             }
         } else if (TYPEOF(data) == REALSXP || TYPEOF(data) == INTSXP) {
@@ -1718,9 +1753,18 @@ static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP 
         int64_t rows = sranks[k] >= 1 ? s[0] : 1, cols = sranks[k] == 2 ? s[1] : 1;
         void *dst = NULL;
         int64_t dst_dtype = 0;
-        SEXP obj = ml_result(rows, cols, sdtypes[k] == MOJOLEARN_DTYPE_I32 ? MOJOLEARN_DTYPE_I32 : MOJOLEARN_DTYPE_F64,
-                             &dst_dtype, &dst);
-        if (sranks[k] < 2) Rf_setAttrib(obj, R_DimSymbol, R_NilValue); /* a vector (or one number) */
+        SEXP obj;
+        if (ab->floats && (sdtypes[k] == MOJOLEARN_DTYPE_F32 || sdtypes[k] == MOJOLEARN_DTYPE_F16)) {
+            /* lane w22-r: a call given a float32 / float16 value answers its float32 / float16 output in one, written
+             * by the core in its own dtype, column-major (ml_float_value) */
+            obj = ml_float_value(sdtypes[k], sranks[k], s, rows * cols);
+            dst_dtype = sdtypes[k] | MOJOLEARN_LAYOUT_COLUMN_MAJOR;
+            dst = (void *)RAW(obj);
+        } else {
+            obj = ml_result(rows, cols, sdtypes[k] == MOJOLEARN_DTYPE_I32 ? MOJOLEARN_DTYPE_I32 : MOJOLEARN_DTYPE_F64,
+                            &dst_dtype, &dst);
+            if (sranks[k] < 2) Rf_setAttrib(obj, R_DimSymbol, R_NilValue); /* a vector (or one number) */
+        }
         SET_VECTOR_ELT(out, (R_xlen_t)k, obj);
         UNPROTECT(1); /* obj: held by `out` */
         dsts[k] = dst;
@@ -1779,6 +1823,8 @@ static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP 
     }
     int64_t scalar = 0;
     int any_keyed = 0, n_protect = 3;
+    /* lane w22-r: given a float value, every float32 / float16 field read below is one too (ml_result_field_w) */
+    int fl = ab->floats ? ML_LIST_FLOAT : 0;
     for (int64_t k = 0; k < n_out; k++) {
         if (sforms[k] == MOJOLEARN_CALL_FORM_NONE || (present != NULL && present[k] == 0)) {
             if (okind[k] == MOJOLEARN_OUTPUT_KIND_SCALAR) scalar++;
@@ -1813,7 +1859,7 @@ static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP 
             SEXP fields_names = PROTECT(Rf_allocVector(STRSXP, (R_xlen_t)n_keyed));
             for (int64_t i = 0; i < n_keyed; i++) {
                 SET_STRING_ELT(fields_names, (R_xlen_t)i, Rf_mkCharCE(ml_dir_name(&d, fat[i]), CE_UTF8));
-                SET_VECTOR_ELT(fields, (R_xlen_t)i, ml_result_field_at(result, &d, fat[i], 0));
+                SET_VECTOR_ELT(fields, (R_xlen_t)i, ml_result_field_at(result, &d, fat[i], fl));
             }
             Rf_setAttrib(fields, R_NamesSymbol, fields_names);
             SET_VECTOR_ELT(out, (R_xlen_t)k, fields);
@@ -1836,7 +1882,7 @@ static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP 
          * names, as a character vector, ABI 10 decision (a); rank above 2 the R array, column-major) */
         int raw = 0;
         for (R_xlen_t j = 0; j < XLENGTH(raw_fields); j++) raw |= !strcmp(CHAR(STRING_ELT(raw_fields, j)), oname[k]);
-        SET_VECTOR_ELT(out, (R_xlen_t)k, raw ? ml_result_raw_at(result, &d, at) : ml_result_field_at(result, &d, at, 0));
+        SET_VECTOR_ELT(out, (R_xlen_t)k, raw ? ml_result_raw_at(result, &d, at) : ml_result_field_at(result, &d, at, fl));
     }
     if (result != 0 && !any_keyed) {
         /* (wave 2, the reader rule of the Go, Rust, Lean and Mojo adapters' every_field) every public RESULT field no
@@ -1862,7 +1908,7 @@ static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP 
             }
             for (int64_t e = 0; e < n_extra; e++) {
                 SET_STRING_ELT(names2, (R_xlen_t)(n_out + e), Rf_mkCharCE(ml_dir_name(&d, extra[e]), CE_UTF8));
-                SET_VECTOR_ELT(out2, (R_xlen_t)(n_out + e), ml_result_field_at(result, &d, extra[e], 0));
+                SET_VECTOR_ELT(out2, (R_xlen_t)(n_out + e), ml_result_field_at(result, &d, extra[e], fl));
             }
             out = out2;
             out_names = names2;
@@ -1879,7 +1925,7 @@ static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP 
         int dotted = form[2] != 0;
         for (int64_t i = 0; i < d.count && !dotted; i++) dotted = strchr(ml_dir_name(&d, i), '.') != NULL;
         if (dotted) {
-            SEXP tree = PROTECT(ml_result_list_of(result, ML_LIST_DOTTED, form, &d));
+            SEXP tree = PROTECT(ml_result_list_of(result, ML_LIST_DOTTED | fl, form, &d));
             Rf_setAttrib(out, Rf_install("ml_tree"), tree);
             UNPROTECT(1);
         }
@@ -2592,6 +2638,22 @@ static SEXP ml_result_field_w(int64_t result, const char *name, const int64_t *w
         }
         UNPROTECT(1);
         return lg;
+    }
+    if ((how & ML_LIST_FLOAT) && (dtype == MOJOLEARN_DTYPE_F32 || dtype == MOJOLEARN_DTYPE_F16)) {
+        /* lane w22-r: a float32 / float16 field of a call given a float value, as R's float value of the same dtype: its
+         * bytes as stored (rank 0 / 1, the directory's address) or copied by the core column-major in its own dtype */
+        int64_t n = rows * width, got = 0;
+        SEXP fv = ml_float_value(dtype, rank, shape, n);
+        size_t bytes = (size_t)n * ml_elem(dtype);
+        if (n > 0 && stored != NULL && rank <= 1) {
+            memcpy(RAW(fv), stored, bytes);
+        } else if (n > 0) {
+            rc = mojolearn_result_get(result, name, RAW(fv), (int64_t)bytes, dtype | MOJOLEARN_LAYOUT_COLUMN_MAJOR, &rows,
+                                      &cols, &got);
+        }
+        UNPROTECT(1);
+        if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
+        return fv;
     }
     SEXP obj;
     if (dtype == MOJOLEARN_DTYPE_C64 || dtype == MOJOLEARN_DTYPE_C128) {
