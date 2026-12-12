@@ -1906,6 +1906,21 @@ int64_t mojolearn_function_call(int64_t function, int64_t n, const char *const *
         fl_free(&L);
         return rc;
     }
+    /* a DST output given no dst is KEPT IN THE RESULT (the header: "dsts[k] NULL: kept in the RESULT"; n_dst 0 keeps
+     * every one), the same values 1, 2, ... row-major a dst gets (lane w20-forms: the first run's mojo unit, which gives
+     * no dsts, found no "r2": the stub's gap) */
+    for (int k = 0; k < f->n_outputs; ++k) {
+        const sout *o = &f->outs[k];
+        if (o->form != F_DST || (k < n_dst && dsts != NULL && dsts[k] != NULL)) continue;
+        int64_t want = 1;
+        for (int a = 0; a < o->rank; ++a) want *= o->ext[a];
+        int64_t item = elem_bytes(o->dtype);
+        unsigned char *buf = (unsigned char *)calloc((size_t)(want > 0 ? want : 1), (size_t)(item > 0 ? item : 1));
+        if (buf == NULL) abort();
+        for (int64_t i = 0; i < want; ++i) put_elem(buf + i * item, o->dtype, (double)(i + 1), i + 1, 1);
+        fl_add(&L, o->name, o->dtype, o->rank, o->ext, buf, want * item);
+        free(buf);
+    }
     if (L.nf > 0 && result != NULL) {
         *result = mint(&L);
         if (*result == 0) return stub_fail(1, "MemoryError: the stub's result table is full");
