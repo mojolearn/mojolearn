@@ -396,6 +396,7 @@ def _rfe_finite() raises:
                 _ = m.apply(MEMBER_OP_TRANSFORM, f32_matrix(x, 12, 2, "X"),
                             MemberMatrix(Int(dst.unsafe_ptr()), 12, 2, MEMBER_F32))
                 _ = len(dst)
+                _ = len(x)  # viewed by the call above; freed at its last named use otherwise (AGENTS.md part 6)
                 _ = ridge.handle
             else:
                 var m = Member(names[k], keys^, values^)
@@ -404,6 +405,7 @@ def _rfe_finite() raises:
                 _ = m.apply(MEMBER_OP_TRANSFORM, f32_matrix(x, 12, 2, "X"),
                             MemberMatrix(Int(dst.unsafe_ptr()), 12, 2, MEMBER_F32))
                 _ = len(dst)
+                _ = len(x)  # viewed by the call above (part 6)
         except e:
             problem = String(e)
         expect_words(problem, "not fitted", names[k] + ".transform before fit")
@@ -436,6 +438,7 @@ def _subsample() raises:
             var m = Member(String("KBinsDiscretizer"), one_key("subsample"), one_value(named_float(2.5)))
             var x = blobs_x()
             m.fit(f32_matrix(x, 12, 2, "X"), MemberMatrix(), MemberMatrix(), 0)
+            _ = len(x)  # viewed by the fit above (part 6)
         except e:
             bins = String(e)
     expect_words(bins, "subsample", "KBinsDiscretizer(subsample=2.5)")
@@ -450,6 +453,7 @@ def _estimator_words() raises:
         m.fit(f32_matrix(x, 12, 2, "X"), MemberMatrix(Int(y.unsafe_ptr()), 12, 1, MEMBER_F64), MemberMatrix(),
               MEMBER_CLASSES_GIVEN)
         _ = len(y)
+        _ = len(x)  # viewed by the fit above (part 6)
     except e:
         search = String(e)
     expect_words(search, "The 'estimator' parameter of GridSearchCV must be an object implement",
@@ -460,6 +464,7 @@ def _estimator_words() raises:
         var m = Member(String("IterativeImputer"), one_key("estimator"), one_value(nn.estimator_value()))
         var x = blobs_x()
         m.fit(f32_matrix(x, 12, 2, "X"), MemberMatrix(), MemberMatrix(), 0)
+        _ = len(x)  # viewed by the fit above (part 6)
         _ = nn.handle
     except e:
         imputer = String(e)
@@ -489,6 +494,7 @@ def _svc_score() raises:
         two[2 + j] = x[22 + j]
     var truth: List[String] = ["a", "c"]
     var s = svc.member.score_text(MEMBER_OP_SCORE, f32_matrix(two, 2, 2, "X"), truth, MemberMatrix())
+    _ = len(two)  # viewed by the score above (part 6)
     require(s == 0.5, "an unseen truth label is not a miss: score " + String(s))
 
 
