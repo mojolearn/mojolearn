@@ -12,7 +12,7 @@ x_cluster/xcluster_member.mojo each kept one) is here, once; the member keeps on
 Cost: nothing on a fit, predict or transform; once per block per save or load (one view, or one copy of the block).
 """
 from std.memory import unsafe_memcpy
-from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, member_dtype_bytes
 
 
 def walk_name(names: List[Int], index: Int, owner: String) raises -> Int:
@@ -92,3 +92,19 @@ def walk_take_i32(x: MemberMatrix, owner: String, what: String, count: Int = -1)
 
 def walk_take_i64(x: MemberMatrix, owner: String, what: String, count: Int = -1) raises -> List[Int64]:
     return _take[DType.int64](x, MEMBER_I64, count, owner, what, "int64")
+
+
+def walk_take_words(x: MemberMatrix, owner: String, what: String) raises -> List[Float64]:
+    """One imported block of ANY element dtype copied, byte for byte, into float64 words (the last one zero-padded): the
+    storage of a member that keeps every block as words with the block's dtype beside it (mixedmodels: groups_ in its
+    labels' own dtype, int64 or TEXT bytes). Dense on the host or refused in words. One copy."""
+    var n = (x.rows if x.rows > 0 else 0) * (x.cols if x.cols > 0 else 0)
+    var eb = member_dtype_bytes(x.dtype)
+    if n > 0 and (eb == 0 or not x.dense_host(x.dtype)):
+        raise Error("member ABI: the " + owner + " state's " + what + " block is a dense host array")
+    var nbytes = n * eb
+    var out = List[Float64](length=(nbytes + 7) // 8, fill=0.0)
+    if nbytes > 0:
+        unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(out.unsafe_ptr())),
+                      src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=x.data), count=nbytes)
+    return out^

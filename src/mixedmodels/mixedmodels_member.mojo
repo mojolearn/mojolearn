@@ -73,6 +73,9 @@ from core.member_abi import (
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS,
     member_publish, member_call_from_spans, member_unsupported,
 )
+# lane w19-core: THE STATE WALK read back (`_import`) through the walk's common part
+from core.member_abi import MEMBER_OP_IMPORT, MEMBER_CAN_IMPORT, MEMBER_IMPORT_DONE, MEMBER_DTYPE_MASK
+from core.member_walk import walk_take_f64, walk_take_words
 from core.member_families import MEMBER_FAMILY_MIXEDMODELS
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -188,7 +191,9 @@ comptime _INDEX_SPAN = 16777216
 # MEMBER_GIL_FREE (lane lock-device, 2026-12-09; was the DOOR bit): the store has its lock; the entries
 # (mixedmodels/native.mojo, host/native.mojo) are API tables published once; no other state is reached. So its C
 # calls take no process lock.
-comptime _CAPABILITIES = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_GIL_FREE
+# MEMBER_CAN_IMPORT (lane w19-core): the BY_INDEX walk read back (`_import`), so a fitted model is pickled, cloned
+# fitted, nested and moved between columns through the core's state blob (the C smoke's restore check skipped all three)
+comptime _CAPABILITIES = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_GIL_FREE
     | MEMBER_IGNORES_Y)
 
 
@@ -1047,6 +1052,48 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     call[].out_cols = len(walk) + 1
 
 
+def _import(slot: _SlotPtr, call: _CallPtr) raises:
+    """THE STATE WALK read back (lane w19-core; core/member_walk.mojo): SCALARS first (a new fit: every block of the
+    earlier one goes), then each FAMILY block of the kind's walk (`_walk`) by the name `_export` answered, in its own
+    dtype (groups_: its labels' float64 / int64 words or TEXT bytes); MEMBER_IMPORT_DONE checks the coefficients'
+    sizes against the scalars' k_fe and marks the state fitted. The model's data are its NEW words, which the load's
+    construction gave it. A read only: no fit body runs. One copy per block."""
+    var kind = slot[].kind
+    var name = _kind_name(kind)
+    var block = call[].block
+    if block == MEMBER_BLOCK_SCALARS:
+        var words = walk_take_f64(call[].x, name, "scalars", MM_SCALAR_COUNT)
+        if len(words) != MM_SCALAR_COUNT:
+            raise Error("member ABI: the " + name + " state's scalars block is " + String(MM_SCALAR_COUNT)
+                + " dense host float64 values")
+        slot[].fitted = False
+        _empty_blocks(slot[])
+        slot[].scalars = words^
+    else:
+        if len(slot[].scalars) != MM_SCALAR_COUNT:
+            raise Error("member ABI: the " + name + " state imports its scalars block first")
+        var k = block - MEMBER_BLOCK_FAMILY
+        var walk = _walk(kind)
+        var known = False
+        for i in range(len(walk)):  # small-loop(the kind's blocks)
+            known = known or walk[i] == k
+        if not known:
+            raise Error("member ABI: a " + name + " member imports no fitted block " + String(block))
+        slot[].blocks[k] = walk_take_words(call[].x, name, "fitted")
+        slot[].rows[k] = call[].x.rows if call[].x.rows > 0 else 0
+        slot[].cols[k] = call[].x.cols if call[].x.cols > 0 else 0
+        slot[].dtypes[k] = call[].x.dtype & MEMBER_DTYPE_MASK
+    if (call[].flags & MEMBER_IMPORT_DONE) == 0:
+        return
+    var p = Int(slot[].scalars[MM_S_K_FE])
+    if (p < 1 or slot[].rows[MM_B_PARAMS] * slot[].cols[MM_B_PARAMS] != p
+            or slot[].rows[MM_B_COV] * slot[].cols[MM_B_COV] != p * p
+            or slot[].rows[MM_B_BSE] * slot[].cols[MM_B_BSE] != p):
+        raise Error("member ABI: a loaded " + name + " state needs its scalars and every fitted block of the walk "
+            + "(params, bse and cov_params of k_fe = " + String(p) + ")")
+    slot[].fitted = True
+
+
 # ---------------------------------------------------------------- the entry
 
 
@@ -1105,6 +1152,8 @@ def _mixedmodels_member(operation: Int, address: Int) raises -> Int:
         _query(slot, call)
     elif operation == MEMBER_OP_EXPORT:
         _export(slot, call)
+    elif operation == MEMBER_OP_IMPORT:
+        _import(slot, call)
     else:
         member_unsupported(_kind_name(kind), operation)
     return 0
