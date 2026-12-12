@@ -640,6 +640,33 @@ def meta_fitted_meta_clone(index: Int, keys: List[String], values: List[SchemaVa
     return handle
 
 
+def meta_holds_states(family: Int) -> Bool:
+    """A member family whose fitted state OWNS other states (a META's META_BLOCK_NESTED, a held family's
+    MEMBER_BLOCK_HELD): a block-by-block import of its walk would hand the SAME handles to a second state, so both
+    would free them. Its fitted copy is `meta_walk_copy`. Three compares."""
+    return family == MEMBER_FAMILY_ENSEMBLE or _held_family(family)
+
+
+def meta_walk_copy(src: MemberPlan, src_state: Int, dst: MemberPlan, dst_state: Int) raises:
+    """THE FITTED COPY OF A STATE THAT OWNS STATES (lane w39-owners, 2026-12-12; core/meta_fitted_copy.mojo calls it for
+    `meta_holds_states`): THE MODEL FILE'S ONE WALK in memory, no new mechanism: `_save_member` writes `src_state`'s
+    MEMBER node (its blocks, each nested state as a CHILD MEMBER recursively, a held state as a CHILD NAMED, a foreign
+    child by its library), and `_load_member` imports it into `dst_state` (made with NEW on `dst`, unfitted): every
+    nested state is made NEW on the plan `dst_state` holds for it and loaded from its own node, so `dst_state` owns
+    states of its own and freeing either state never reaches the other's (was: meta_fitted_copy imported the source's
+    META_BLOCK_NESTED handle words as they were, two owners of one state; a double free or a read of freed words when
+    either was freed). A refusal frees the nested states not handed over (the caller frees `dst_state`). Once per copy:
+    one save of the walk into one buffer and one load from it (one copy of each block more than a leaf's import)."""
+    var w = _Writer()
+    _save_member(w, src, src_state, 0)
+    var r = _Reader(Int(w.bytes.unsafe_ptr()), 0, len(w.bytes))
+    var head = _read_head(r, 0)
+    if not head.present:
+        raise Error("RuntimeError: mojolearn core C API: the fitted nested estimator holds no state to copy")
+    _load_member(r, head, dst, dst_state, 0)
+    _ = len(w.bytes)  # read in place by the load above (AGENTS.md part 6)
+
+
 def meta_handover_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[UInt8]:
     """The state's hand-over bytes (`meta_handover_save_into`, the state blob's inner bytes, the thread checks'
     digest): a state not made by name is refused in the model file's words; a META or a held family:

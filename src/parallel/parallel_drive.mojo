@@ -49,11 +49,13 @@ from core.member_abi import (
     MEMBER_F32, MEMBER_F64,
     MEMBER_I32, MEMBER_I64, member_dtype_bytes,
 )
-from core.member_host_door import MemberNamed, member_host_clone, member_host_call
+from core.member_host_door import MemberNamed, member_host_call
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SchemaValue
 from core.result_store import ResultArray
 from core.meta_fitted_copy import meta_fitted_copy  # lane untangle2-meta: the same body, moved out of ensemble/
+from core.member_meta_archive import meta_clone  # lane w39-owners: the one clone of every state made by name
+from core.seam_meta import seam_meta_admit_release  # lane w39-owners: a META twin's own plan store entry
 from core.host_parallel import host_parallelize
 
 comptime ParIntP = MutPointer[Int, MutUntrackedOrigin]
@@ -180,8 +182,13 @@ def par_coop_exit() raises:
 
 def par_twin_unfitted(src: MemberStatePtr) raises -> MemberNamed:
     """An unfitted copy of the state's estimator, made from its named values (scikit-learn's clone: the old worker's
-    `type(estimator)(**params)`), on the CALLING thread's device (its plan root). The caller frees it (`par_twin_free`)."""
-    return member_host_clone(src[].record)
+    `type(estimator)(**params)`), on the CALLING thread's device (its plan root). The caller frees it (`par_twin_free`).
+    Lane w39-owners: THE ONE CLONE of every state made by name (core/member_meta_archive.mojo `meta_clone`: a META, or a
+    state holding a grid or folds, through the settings hand-over with its own plan store entry; every other state
+    `member_host_clone` as before, one compare chain more). Was `member_host_clone`, which refuses a META in words, so a
+    ParallelPredictor over a fitted VotingClassifier, Pipeline or search was refused (the old worker unpickled any
+    estimator)."""
+    return meta_clone(src[].plan, src[].record, src[].state)
 
 
 def par_twin_fitted(src: MemberStatePtr) raises -> MemberNamed:
@@ -193,8 +200,11 @@ def par_twin_fitted(src: MemberStatePtr) raises -> MemberNamed:
 
 
 def par_twin_copy(plan: MemberPlan, state: Int, record: MemberSchemaRecord) raises -> MemberNamed:
-    """`par_twin_fitted` of a fitted member state held outside the state table (a PARALLEL holder's snapshot)."""
-    var twin = member_host_clone(record)
+    """`par_twin_fitted` of a fitted member state held outside the state table (a PARALLEL holder's snapshot). The
+    unfitted copy is `meta_clone`'s (lane w39-owners, as `par_twin_unfitted`); `meta_fitted_copy` gives a state that
+    owns states (a META, a held family) nested states of its own (the model file's walk), so the twin and `src` never
+    free each other's."""
+    var twin = meta_clone(plan, record, state)
     try:
         meta_fitted_copy(plan, state, twin.plan, twin.state)
     except error:
@@ -209,12 +219,15 @@ def par_twin_copy(plan: MemberPlan, state: Int, record: MemberSchemaRecord) rais
 
 
 def par_twin_free(twin: MemberNamed):
-    """Release a twin's member state (best effort: the first refusal of the call is the one reported)."""
+    """Release a twin's member state (best effort: the first refusal of the call is the one reported), then a META
+    twin's plan store entry (lane w39-owners: `meta_clone` made it its own; core/member_meta_archive.mojo
+    `meta_fitted_meta_clone` frees a made state the same way; a plan of another family pays one compare)."""
     var call = MemberCall(twin.plan.route, twin.state)
     try:
         _ = member_call(twin.plan.member, MEMBER_OP_FREE, call)
     except:
         pass
+    seam_meta_admit_release(twin.plan)
 
 
 def par_epoch(entry: MemberStatePtr) -> Int:

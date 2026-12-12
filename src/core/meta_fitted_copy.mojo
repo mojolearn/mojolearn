@@ -15,6 +15,8 @@ from core.member_abi import (
     MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_FEATURE_IMPORTANCES,
 )
+# lane w39-owners (2026-12-12): a state that OWNS states (a META, a held family) is copied by the model file's walk
+from core.member_meta_archive import meta_holds_states, meta_walk_copy
 
 
 # ------------------------------------------------------------ the walk and the clone (ONE body: every handle attribute)
@@ -30,7 +32,17 @@ def meta_fitted_copy(src: MemberPlan, src_state: Int, dst: MemberPlan, dst_state
     `_import`, in core; lane E1c's `_copy_fitted`, moved here as the one body): every block of `src_state` exported by
     index and imported by its name into `dst_state` (COPIED in: flags 0, no MEMBER_REFS_LENT), the last with
     MEMBER_IMPORT_DONE and the fit's class count (`src.classes`); a derived publication block an IMPORT refuses is
-    passed over (module note). Once per clone; one copy of the fitted blocks."""
+    passed over (module note). Once per clone; one copy of the fitted blocks.
+
+    A state that OWNS states (core/member_meta_archive.mojo `meta_holds_states`: a META's META_BLOCK_NESTED, a held
+    family's MEMBER_BLOCK_HELD) is copied by `meta_walk_copy` (lane w39-owners): its nested states are made again in
+    `dst_state` from their own walks, so each has ONE owner. Was: this walk imported the source's nested handle words
+    into `dst_state` as they were, so both states owned the same nested states (a Bagging's estimators_ set with a
+    fitted Pipeline, then the caller's handle freed; a ParallelPredictor's twin of a conformal class freed after a
+    call): a double free, or a read of freed words. One family compare per copy."""
+    if meta_holds_states(src.family):
+        meta_walk_copy(src, src_state, dst, dst_state)
+        return
     var probe = MemberCall(src.route, src_state)
     probe.block = 0
     probe.flags = MEMBER_BLOCK_BY_INDEX
