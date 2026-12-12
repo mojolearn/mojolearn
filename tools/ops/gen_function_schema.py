@@ -124,9 +124,7 @@ FUNCTION_KEYS = {"name", "doc", "signature",
                  # sent, and the caller's own object is returned when the core answers the undefined NaN
                  # (cohen_kappa_score's replace_undefined_by)
                  "undefined_returns",
-                 # lane wiring-core (parity-main G02 W11; manifest only): Python's def takes **kwargs it ignores
-                 # (sparse_encode); the template adds `**_ignored`, sent nowhere
-                 "python_kwargs_ignored",
+                 # (w5-python: "python_kwargs_ignored", G02 W11's `**_ignored`, deleted: an unknown keyword is refused)
                  # lane wiring-core (parity-main G05 W2): {"array": <the data array>, "names": <the names param>}: a
                  # dict of arrays is one call per key. Lane thin5-core (D3): read by the CORE (FunctionLayout.per_key /
                  # per_key_names; was python_capi `_per_key`); the squeeze of a (chain, draw[, *shape]) array is the
@@ -2151,7 +2149,7 @@ def manifest_function(gen, f):
     if "python_pair" in f:
         out["python_pair"] = {k: list(v) for k, v in f["python_pair"].items()}  # lack-b2 W7 (lane wire-gen2)
     for key in ("python_kwargs_to", "returns_param", "python_result", "python_zip", "undefined_returns",
-                "python_kwargs_ignored", "python_dict_data", "python_bunch", "python_class", "python_record_class",
+                "python_dict_data", "python_bunch", "python_class", "python_record_class",
                 "python_kept", "python_unpack"):  # (lane owed-py: the last two)
         if key in f:
             out[key] = dict(f[key]) if isinstance(f[key], dict) else f[key]  # lane parity-wiring (manifest only)

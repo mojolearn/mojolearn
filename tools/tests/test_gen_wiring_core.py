@@ -107,9 +107,10 @@ def test_g05_w2_dict_data_and_g08_w3_bunch_and_g02_w11():
     assert "_per_key(" not in text and "_chains(" not in text and "_unchain(" not in text
     assert "'data': 'per_key'" in text
     g = function(name="ks", outputs=[{"name": "statistic", "kind": "data"}, {"name": "pvalue", "kind": "data"}],
-                 python_bunch={"name": "KstestResult", "tuple": ["statistic", "pvalue"]}, python_kwargs_ignored=True)
+                 python_bunch={"name": "KstestResult", "tuple": ["statistic", "pvalue"]})
     text = functions_text(g)
-    assert "'python_bunch': {'name': 'KstestResult'" in text and "**_ignored" in text
+    # (w5-python: G02 W11's `**_ignored` is deleted: an unknown keyword is refused, never swallowed)
+    assert "'python_bunch': {'name': 'KstestResult'" in text and "**_ignored" not in text
 
 
 def test_g08_w1_from_result():

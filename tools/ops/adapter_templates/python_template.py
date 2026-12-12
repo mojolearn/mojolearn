@@ -3032,8 +3032,8 @@ def function_lines(f, def_name=None):
             kw_pre.append("    %s, _shard_counts = _shards_flat(%s, %r, %r)" % (
                 a["name"], a["name"], ps["shards_text"], ps["tensors_text"]))
             values = [(n, "_shard_counts", "None") if n == hidden_p else (n, expr, dflt) for n, expr, dflt in values]
-    if f.get("python_kwargs_ignored") and not any(s.startswith("**") for s in args):
-        args = list(args) + ["**_ignored"]  # lane wiring-core (G02 W11): Python's ignored **kwargs, sent nowhere
+    # (w5-python: deleted "python_kwargs_ignored", `**_ignored`: an unknown keyword was silently swallowed; it is refused
+    # as Python refuses it, the function cases' "unknown_keyword")
     unknown = bool(f.get("core_unknown")) and not any(s.startswith("**") for s in args)
     if unknown:
         # lane owed-py (the manifest's "core_unknown": clip_grad_norm_, cross_entropy): the core refuses an unknown
