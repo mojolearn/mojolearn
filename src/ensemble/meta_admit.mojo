@@ -111,6 +111,7 @@ from std.memory import bitcast  # audit doors-meta G: a carried option word's bi
 from model_selection.msel_split_spec_run import MselSplitSpec, MSEL_SPEC_NONE, msel_spec_grouped
 # lane w32-meta (THE NESTED CV SPLITTER): a nested x_linear CV leaf's cv splitter, its spec minted for its plan
 from model_selection.msel_split_spec_run import msel_spec_mint, msel_spec_release
+from core.meta_iterimp_words import II_OWNER_STORE, II_OWNER_HEAD  # an IterativeImputer plan's nested META copy
 from core.seam_split import seam_split_spec_of_handle
 from core.member_families import MEMBER_FAMILY_XLINEAR
 from core.member_schema_types import SCHEMA_PACK_WORD, SCHEMA_VALUE_ESTIMATOR
@@ -179,14 +180,24 @@ def _family_union(mut plan: MemberPlan) raises:
 def _own_meta_clone(mut nested: MetaNested) raises:
     """THE OWNED CLONES: a nested META's plan store entry (and every entry it names) deep-copied for this META
     (core/ensemble_member.mojo `meta_plan_clone`); the nested plan names the copy, which `nested.owned` holds until
-    the META's entry adopts it. An IterativeImputer plan names no entry. Once per nested META per construction."""
+    the META's entry adopts it. An IterativeImputer plan (24+ words) is tested BEFORE the six-word check (was after it:
+    every IterativeImputer plan, e.g. each candidate of a GridSearchCV over an IterativeImputer base, was refused "a meta
+    member takes six parameters"); over a leaf it names no entry, over a meta-estimator (lane w33-iterimp) its word 1
+    and the nested estimator's word 1 (II_OWNER_HEAD + 2: the nested words start at II_OWNER_HEAD + 1 with their count)
+    name the copy the imputer plan owns, deep-copied here for this holder. Once per nested META per construction."""
     if nested.plan.family != MEMBER_FAMILY_ENSEMBLE:
+        return
+    if len(nested.plan.params) >= 1 and Int(nested.plan.params[0]) == META_ITERIMP:
+        var store = Int(nested.plan.params[II_OWNER_STORE]) if len(nested.plan.params) > II_OWNER_HEAD + 2 else 0
+        if store != 0:
+            var made = meta_plan_clone(store)
+            nested.plan.params[II_OWNER_STORE] = Float64(made)
+            nested.plan.params[II_OWNER_HEAD + 2] = Float64(made)
+            nested.owned.append(made)
         return
     if len(nested.plan.params) != META_PARAM_COUNT:
         raise Error("member ABI: a meta member takes six parameters (kind, plan, soft or passthrough, folds, "
             + "worker bound, reserved)")
-    if Int(nested.plan.params[0]) == META_ITERIMP:
-        return
     var copy = meta_plan_clone(Int(nested.plan.params[1]))
     nested.plan.params[1] = Float64(copy)
     nested.owned.append(copy)

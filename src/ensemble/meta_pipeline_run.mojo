@@ -280,13 +280,35 @@ def _step_y(mask: Int, classifier: Bool, call: MemberCall, mut step: MemberCall,
         if len(out.label_values) == 0 or not call.y.dense_host(MEMBER_I32):
             raise Error(String(PIPE_STEP_Y_CODES) + String(s))
         if out.label_block < 0:
-            var codes = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=call.y.data)
-            var targets = List[Float32](capacity=max(call.y.rows, 1))
-            for i in range(call.y.rows):  # driver-loop: over the fit's rows (their label values, once per fit)
-                var c = Int(codes[i])
-                if c < 0 or c >= len(out.label_values):
+            # each row's label value by its class code, row tasks across the host cores (was one serial pass over the
+            # rows); a code outside the values flags its task and is refused after the tasks
+            var n = call.y.rows
+            var k = len(out.label_values)
+            var targets = List[Float32](length=max(n, 1), fill=Float32(0.0))
+            var tasks = max(1, min(n, native_unit_cores()))
+            var per = (n + tasks - 1) // tasks
+            var flags = List[UInt8](length=tasks, fill=UInt8(0))
+            var codes_at = call.y.data
+            var t_at = Int(targets.unsafe_ptr())
+            var v_at = Int(out.label_values.unsafe_ptr())
+            var f_at = Int(flags.unsafe_ptr())
+
+            def _part(t: Int) {imm codes_at, imm t_at, imm v_at, imm f_at, imm k, imm n, imm per}:
+                var codes = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes_at)
+                var dst = _F32P(unsafe_from_address=t_at)
+                var values = _F32P(unsafe_from_address=v_at)
+                for i in range(t * per, min(n, t * per + per)):
+                    var c = Int(codes[i])
+                    if c < 0 or c >= k:
+                        MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=f_at)[t] = UInt8(1)
+                    else:
+                        dst[i] = values[c]
+
+            host_parallelize(_part, tasks)
+            for t in range(tasks):  # small-loop(the row tasks' flags)
+                if flags[t] != UInt8(0):
                     raise Error("member ABI: a Pipeline's class code is outside its label values")
-                targets.append(out.label_values[c])
+            _ = len(out.label_values)  # read by the tasks above
             out.blocks.append(targets^)
             out.label_block = len(out.blocks) - 1
         step.y = MemberMatrix(Int(out.blocks[out.label_block].unsafe_ptr()), call.y.rows, 1, MEMBER_F32)
@@ -309,6 +331,24 @@ def _take_notices(plan: MemberPlan, state: Int, u: Int, mut out: PipeFit):
             out.notices.append(words^)
     except:
         pass
+
+
+def meta_through_block(plan: MemberPlan, mut t: MemberCall, operation: Int, n: Int, k: Int, dtype: Int,
+                       mut block: List[Float32]) raises:
+    """The staged call `t` (its x set) of a fitted member's `operation` (TRANSFORM / INVERSE_TRANSFORM) written as a
+    new float32 block of n x k: a float32 output into the block itself; another dtype in its own type, rounded once
+    (`member_convert`), as the next estimator's C admission rounds it. ONE BODY: the Pipeline's host blocks
+    (`_through`) and TransformedTargetRegressor's targets (ensemble/meta_ttr_run.mojo `_through`)."""
+    block = List[Float32](length=max(n * k, 1), fill=Float32(0.0))
+    if dtype == MEMBER_F32:
+        t.dst = MemberMatrix(Int(block.unsafe_ptr()), n, k, MEMBER_F32)
+        _ = member_call(plan.member, operation, t)
+        return
+    var wide = List[Int64](length=max(n * k, 1), fill=Int64(0))  # 8 bytes per element: any member dtype fits
+    t.dst = MemberMatrix(Int(wide.unsafe_ptr()), n, k, dtype)
+    _ = member_call(plan.member, operation, t)
+    member_convert(Int(wide.unsafe_ptr()), dtype, k, Int(block.unsafe_ptr()), MEMBER_F32, n, k, False)
+    _ = len(wide)  # written by the member and read by the rounding above
 
 
 def _through(plan: MemberPlan, state: Int, mask: Int, operation: Int, x: MemberMatrix, device_out: Bool,
@@ -337,16 +377,8 @@ def _through(plan: MemberPlan, state: Int, mask: Int, operation: Int, x: MemberM
         _ = member_call(plan.member, operation, t)
         _ = len(back)  # read by the call above
         return slots[len(slots) - 1].view()
-    var block = List[Float32](length=max(n * k, 1), fill=Float32(0.0))
-    if dtype == MEMBER_F32:
-        t.dst = MemberMatrix(Int(block.unsafe_ptr()), n, k, MEMBER_F32)
-        _ = member_call(plan.member, operation, t)
-    else:
-        var wide = List[Int64](length=max(n * k, 1), fill=Int64(0))  # 8 bytes per element: any member dtype fits
-        t.dst = MemberMatrix(Int(wide.unsafe_ptr()), n, k, dtype)
-        _ = member_call(plan.member, operation, t)
-        member_convert(Int(wide.unsafe_ptr()), dtype, k, Int(block.unsafe_ptr()), MEMBER_F32, n, k, False)
-        _ = len(wide)  # written by the step and read by the rounding above
+    var block = List[Float32]()
+    meta_through_block(plan, t, operation, n, k, dtype, block)
     _ = len(back)  # read by the call above
     var view = MemberMatrix(Int(block.unsafe_ptr()), n, k)
     blocks.append(block^)  # the List's words do not move with it
@@ -500,9 +532,13 @@ def meta_score_composed(plan: MemberPlan, state: Int, x: MemberMatrix, classifie
     the device: THE DEVICE HAND-OFF, the Pipeline's last block)."""
     var n = x.rows
     var y = call.y
-    if not y.dense_host(MEMBER_I32 if classifier else MEMBER_F32) or y.rows != n:
-        raise Error("TypeError: " + name + " member scores y as one dense host column of " + (
-            String("int32 class codes") if classifier else String("float32 targets")) + " of the call's rows")
+    # a regressor's y may hold several targets (a MEMBER_CAN_MULTI_OUTPUT final: its predict writes n x t, scored as
+    # scikit-learn's uniform-average R^2); a classifier's is one column of codes (its fit admitted no other)
+    var t = max(y.cols, 1)
+    if not y.dense_host(MEMBER_I32 if classifier else MEMBER_F32) or y.rows != n or (classifier and t != 1):
+        raise Error("TypeError: " + name + " member scores y as " + (
+            String("one dense host column of int32 class codes") if classifier
+            else String("dense host float32 targets")) + " of the call's rows")
     var weighted = call.weights.rows > 0
     if weighted and not call.weights.dense_host(MEMBER_F32):
         raise Error("TypeError: " + name + " member reads sample_weight as one dense host float32 column")
@@ -519,12 +555,14 @@ def meta_score_composed(plan: MemberPlan, state: Int, x: MemberMatrix, classifie
             value = seam_score_accuracy(y.data, Int(codes.unsafe_ptr()), n)
         _ = len(codes)  # read by the metric above
         return value
-    var pred = List[Float32](length=max(n, 1), fill=Float32(0.0))
-    predict.dst = MemberMatrix(Int(pred.unsafe_ptr()), n, 1, MEMBER_F32)
+    # n x t predictions (was n x 1 whatever y's width: a multi-output final wrote past the block)
+    var pred = List[Float32](length=max(n * t, 1), fill=Float32(0.0))
+    predict.dst = MemberMatrix(Int(pred.unsafe_ptr()), n, t, MEMBER_F32)
     _ = member_call(plan.member, MEMBER_OP_PREDICT, predict)
     var r2: Float64
-    if weighted:
-        r2 = seam_score_r2_weighted(y.data, Int(pred.unsafe_ptr()), n, 1, call.weights.data)
+    if weighted or t > 1:
+        # one body for weights and several targets (ensemble/meta_ttr_run.mojo `ttr_score` reads the same; 0: none)
+        r2 = seam_score_r2_weighted(y.data, Int(pred.unsafe_ptr()), n, t, call.weights.data if weighted else 0)
     else:
         r2 = seam_score_r2(y.data, Int(pred.unsafe_ptr()), n)
     _ = len(pred)  # read by the metric above

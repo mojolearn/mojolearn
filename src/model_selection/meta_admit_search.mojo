@@ -210,6 +210,7 @@ from core.member_state_table import MEMBER_STATE_LIBRARY
 from core.member_state_table import member_state_find_held  # lane w22-meta: THE NESTED SEARCH RENEW
 from core.process_lock import ProcessLockScope  # lane w22-meta: a nested search's entry read under its own lock
 from core.column_forward import column_forward_free
+from core.category_map import CategoryKeyPtr, category_distinct_sorted  # the halving splits' group count
 from core.device_route import DEVICE_CPU
 # the public r2 kernel of this column (the Python admission's default-option kernels, `_admit_search` :5314-5355:
 # `metrics_r2_entry(MetricsEntryKey(...))` of the host image for a host candidate, the device image otherwise)
@@ -1823,18 +1824,11 @@ def _comb(n: Int, k: Int) -> Int:
 
 
 def _distinct(values: List[Int64]) -> Int:
-    """The number of distinct group ids (np.unique(groups).size)."""
-    var seen = List[Int64]()
-    for i in range(len(values)):  # driver-loop: over the rows' group ids (once per halving fit)
-        var v = values[i]
-        var known = False
-        for j in range(len(seen)):  # small-loop(the distinct groups so far)
-            if seen[j] == v:
-                known = True
-                break
-        if not known:
-            seen.append(v)
-    return len(seen)
+    """The number of distinct group ids (np.unique(groups).size): the core's parallel sorted distinct of 64-bit keys
+    (core/category_map.mojo `category_distinct_sorted`; an int64 id read as its uint64 bits, a bijection, so the count
+    is the ids'). Was a serial rows x groups scan (quadratic in the rows for one group per row)."""
+    var keys = CategoryKeyPtr(unsafe_from_address=Int(values.unsafe_ptr()))
+    return len(category_distinct_sorted(keys, len(values)))
 
 
 def _halving_splits(settings: _Settings, entry: MemberStatePtr, fit_keys: List[String], fit_values: List[SchemaValue],
@@ -2016,7 +2010,21 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
         var known = settings.halving.by_samples or _is_param(hne, settings.halving.resource)
         if not known and settings.halving.resource.find("__") > 0:
             known = _nested_target(record.nested_keys[0], record.nested_values[0], settings.halving.resource)[0] >= 0
-        var n_classes = labels.count if labels.count > 0 else classes
+        # np.unique(y).shape[0]: the distinct labels over every output (a multi-output fit keeps each output's label
+        # words one after the other and `count` 0, so `classes`, MEMBER_CLASSES_LABELS -1, made min_resources_
+        # negative; one output: its count)
+        var n_classes = labels.count
+        if n_classes == 0 and len(labels.words) > 0:
+            for i in range(len(labels.words)):  # small-loop(every output's label words, once per halving fit)
+                var first = True
+                for j in range(i):  # small-loop(the label words before it)
+                    if labels.words[j] == labels.words[i]:
+                        first = False
+                        break
+                if first:
+                    n_classes += 1
+        elif n_classes == 0:
+            n_classes = max(classes, 1)
         halving_resources(settings.halving, rows, _halving_splits(settings, entry, fit_keys, fit_values, rows),
                           n_classes, classifier, known, hne.name, _halving_constant(settings))
         if settings.randomized:

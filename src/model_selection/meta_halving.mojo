@@ -290,6 +290,12 @@ def halving_schedule(mut h: HalvingSettings, n_candidates: Int) raises:
     var ratio = _floordiv(Float64(h.max_res), h.min_res)
     h.n_possible = 1 + _floor_log(ratio, h.factor)
     h.n_iterations = h.n_required if h.aggressive else min(h.n_possible, h.n_required)
+    if h.n_iterations < 1:
+        # a factor below 1 (allowed by the parameter's (0, inf) interval) counts the iterations negative: scikit-learn
+        # then runs none and fails reading the empty results; refused here with its cause (was the RUN's "malformed")
+        raise Error("ValueError: the halving schedule makes no iteration (n_iterations_=" + String(h.n_iterations)
+                    + " for " + String(n_candidates) + " candidates, factor=" + String(h.factor)
+                    + "): give a factor greater than 1")
     h.n_resources = List[Int](capacity=max(h.n_iterations, 1))
     h.n_cands = List[Int](capacity=max(h.n_iterations, 1))
     var count = n_candidates

@@ -6883,6 +6883,17 @@ def _fit_union(slot: _SlotPtr, call: _CallPtr) raises:
             _add_drawn(slot, run, code, 0, y, 0, _draw(call), _draw_count(call), 0, 0)
         else:
             columns.append(union_columns(u, e, d))
+            if len(columns[len(columns) - 1]) == 0:
+                # an EMPTY selection (an empty list or mask, a slice over no column, a remainder estimator with no
+                # column left): the set reads column count 0 as EVERY column, so the entry was fitted on all of X and
+                # its transform then read 0 or 1 column. scikit-learn leaves such an entry unfitted and gives it no
+                # output column; a fitted state here holds every estimator entry fitted (exact gap: an unfitted entry
+                # in META_BLOCK_NESTED, the save of core/member_meta_archive.mojo and named_transformers_). Refused in
+                # words before any fit, never fitted on other columns.
+                raise Error("NotImplementedError: mojolearn core: " + _name(slot[].kind) + " entry " + String(e)
+                    + " selects no column of X's " + String(d) + " (scikit-learn leaves it unfitted with no output "
+                    + "column; this state holds every estimator entry fitted): select at least one column or give "
+                    + "'drop'")
             drawn[code] = True
             ref cols = columns[len(columns) - 1]
             _add_drawn(slot, run, code, 0, y, 0, _draw(call), _draw_count(call), Int(cols.unsafe_ptr()), len(cols))
@@ -9356,7 +9367,7 @@ def _operate(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
 # `ensemble_member_v2`, and a nested META cloned in such a unit runs that unit's copy. That is safe because every piece
 # of process state this member and its callees touch is a NAMED SharedSlot (core/shared_slot.mojo: one value per name
 # per process, whichever image asks; a layout mismatch aborts, never reinterprets): the state store `_STORE`
-# (MojolearnEnsembleMemberStoreV17) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV9) here, the member state
+# (MojolearnEnsembleMemberStoreV18) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV9) here, the member state
 # table (MojolearnMemberStateTableV20), the split spec store (MojolearnMselSplitSpecStoreV2), the arena stores, the entry
 # tables, the label-weights API, the trees glue's per-section address (MojolearnSplitTreesGlueV1). The tree holds no
 # `_Global` outside core/shared_slot.mojo and no other global mechanism; nothing compares a state's entry with this

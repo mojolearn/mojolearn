@@ -248,6 +248,9 @@ def _resolve_names(mut words: List[Float64], texts: List[String], feature_names:
         if sel == UNION_SEL_NAMES and k >= 2:
             var first = Int(words[at + UNION_ENTRY_WORDS])
             var n = Int(words[at + UNION_ENTRY_WORDS + 1])
+            if n != k - 2 or at + UNION_ENTRY_WORDS + k > len(words):
+                # the run's own count must fill its payload (was unchecked: a larger count wrote into the next entry)
+                raise Error("member ABI: a ColumnTransformer member's entry words are malformed")
             for j in range(n):  # small-loop(the entry's named columns)
                 var found = -1
                 if first + j < len(texts):
