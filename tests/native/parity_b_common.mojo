@@ -285,14 +285,6 @@ def _fit_call_at(handle: Int, x_at: Int, x_dtype: Int, rows: Int, cols: Int, y: 
         _give_back(m)
 
 
-def pb_fit_labels_i64(handle: Int, x: List[Float32], rows: Int, cols: Int, y: List[Int64]) raises:
-    """A fit on INTEGER labels as given (int64; the core keeps them in their own dtype): classes_ and names read 0, 1,
-    2, never 0.0, 1.0, 2.0."""
-    var ym = MemberMatrix(Int(y.unsafe_ptr()), rows, 1, MEMBER_I64)
-    _fit_call(handle, x, rows, cols, ym, MEMBER_CLASSES_LABELS, MemberMatrix(), MEMBER_OP_FIT, Kw())
-    _ = len(y)
-
-
 def pb_fit_y_i64(handle: Int, x: List[Float32], rows: Int, cols: Int, y: List[Int64]) raises:
     """A fit on an int64 y AS GIVEN, not marked as labels (a y whose role the estimator's own parameter decides:
     TargetEncoder's target_type='auto' reads it as targets and its integral test finds the classes), as an adapter
