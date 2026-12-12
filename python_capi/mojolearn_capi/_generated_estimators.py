@@ -18932,7 +18932,7 @@ class TokenBatches(_Estimator):
         return self._named(_M_TokenBatches_describe, None, None, None, None)
 
     def data_schedule(self, **extra):
-        return self._named(_M_TokenBatches_data_schedule, None, None, None, _given(_D_M_TokenBatches_data_schedule, (extra,), _K_M_TokenBatches_data_schedule))
+        return self._named(_M_TokenBatches_data_schedule, None, None, None, _given(_D_M_TokenBatches_data_schedule, ((extra or None),), _K_M_TokenBatches_data_schedule))
 
     vocabulary = _TextAttribute('vocabulary', 'json', 'The vocabulary identity record (schema, sha256, n_vocab).')
     batch = _LiveAttribute('batch', _Attribute('batch', 0, 3, 'Rows per batch.'))
@@ -35617,7 +35617,7 @@ class KernelPCA(_Estimator):
         return self._fit(_M_KernelPCA_fit, X, None, None, None)
 
     def fit_transform(self, X, y=None, **params):
-        return self._fit(_M_KernelPCA_fit_transform, X, None, None, _given(_D_M_KernelPCA_fit_transform, (params,), _K_M_KernelPCA_fit_transform))
+        return self._fit(_M_KernelPCA_fit_transform, X, None, None, _given(_D_M_KernelPCA_fit_transform, ((params or None),), _K_M_KernelPCA_fit_transform))
 
     def transform(self, X):
         return self._apply(_M_KernelPCA_transform, X, None, None, None)

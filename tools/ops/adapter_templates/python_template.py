@@ -1539,8 +1539,12 @@ def method_lines(e, m):
     is_fit = m["op"] in ("FIT", "PARTIAL_FIT")
     takes_y = "y" in names and m["op"] in Y_OPS
     takes_w = "sample_weight" in names and (is_fit or m["op"] == "SCORE")
-    given = ("_given(_D%s, (%s%s), _K%s)" % (slot, ", ".join(p["name"] for p in kw), "," if len(kw) == 1 else "",
-                                             slot)) if kw else "None"
+    # (w5-python: a **name param is a NEW dict at every call, never its default object None: given empty it is not
+    # given (`name or None`), else every KernelPCA.fit_transform(X) sent params={} and was refused "unexpected keyword
+    # argument 'params'"; one truth test per call of such a method)
+    given = ("_given(_D%s, (%s%s), _K%s)" % (slot, ", ".join(("(%s or None)" % p["name"]) if p["name"] == var_kw
+                                                             else p["name"] for p in kw),
+                                             "," if len(kw) == 1 else "", slot)) if kw else "None"
     if fit_keyword_arrays(m):
         given = "_with_arrays(%s, (%s,))" % (given, ", ".join("(%r, %s)" % (a, a) for a in fit_keyword_arrays(m)))
     if dict_kw:
