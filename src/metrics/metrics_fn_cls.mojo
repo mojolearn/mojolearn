@@ -486,8 +486,8 @@ def _mlcm(a: FnWords, q: FnWords) raises -> Int:
 
 def _kappa(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     """weights (FI_CHOICE: 0 None, 1 'linear', 2 'quadratic'; the schema refused other values in the door's words
-    before any label is read), replace_undefined_by (FF_PARAM, a number: Python returns the object given, so a C
-    caller's number comes back as a float)."""
+    before any label is read), replace_undefined_by (FF_PARAM, a real in [-1, 1] or nan: the answer when kappa is
+    undefined)."""
     var wm = q[FI_CHOICE]
     var pair = _pair(a, q, "cohen_kappa_score")
     var chosen = _chosen(a, q, pair)
@@ -511,23 +511,17 @@ def _kappa(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     _run(a, q, CLS_KAPPA, t, p, pair.w, k, k, 0, 0, 0, 0.0, wm, head, 0, 0, 0, 0)
     var flags = head.i32(0)
     var res = FnOut()
-    # audit runtime-decisions (was python_capi `_undefined_as`, a NaN test on the answer): an undefined kappa with no
-    # number to replace it (replace_undefined_by NaN: its default, or an object the adapter could not send) is the
-    # EXPLICIT ABSENT answer (FnOut.absent, capi MOJOLEARN_DTYPE_NONE), for which the generated wrapper returns the
-    # caller's own replace_undefined_by (the schema's "undefined_returns"); a number replaces it here as before
+    # w2-core-b: an undefined kappa answers replace_undefined_by itself, a float (NaN its default), as scikit-learn
+    # returns it; the core admits only a real in [-1, 1] or nan for it (core/member_schema.mojo `undefined_any`), so
+    # no adapter stands its caller's object in (was the EXPLICIT ABSENT answer here for a NaN, which Go read as 0 and
+    # Rust / Julia as no score: core10.cohen_kappa_replace_undefined_by_text)
     var replace = f[FF_PARAM]
     if flags & 1:
         res.notice(FN_NOTICE_UNDEFINED_METRIC, "`y2` contains no labels that are present in both `y1` and `labels`.")
-        if replace != replace:
-            res.absent("score")
-        else:
-            res.f64("score", replace)
+        res.f64("score", replace)
     elif flags & 2:
         res.notice(FN_NOTICE_UNDEFINED_METRIC, "`y1`, `y2` and `labels` have only one label in common.")
-        if replace != replace:
-            res.absent("score")
-        else:
-            res.f64("score", replace)
+        res.f64("score", replace)
     else:
         res.f64("score", head.f64(2))
     return res.mint()
