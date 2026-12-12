@@ -825,8 +825,9 @@ LONG TIME"; "maybe the full ad hoc is also done at the release only"; "per chang
 - Lanes do not run the pre-build audits or any other full check suite (Andrew, 2026-12-04): the audits, the native
   checks and the compile run once, on the integration branch's build, and everything is fixed from there.
 
-- The full native Mojo checks (CPU column, `.github/workflows/native-checks.yml` suite=checks) run with every
-  integration build and with the release's freeze build; a release does not publish with a failing native check.
+- Native Mojo checks follow "Test tiers" (Andrew, 2026-12-12, which replaces "the full native checks run with every
+  integration build" of 2026-12-04): an integration build runs the `affected` tier on the CPU box; the full native
+  checks run once, in the release run; a release does not publish with a failing native check.
 - Correctness against reference libraries is tested in Mojo: an offline tool calls the reference library once and pins
   its outputs (with the library and version) as fixtures; Mojo native checks compare the public endpoints to them. The
   reference library never runs inside a test or the product.
