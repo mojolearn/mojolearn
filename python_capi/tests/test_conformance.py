@@ -1130,11 +1130,16 @@ def by_name(path, out, wanted=()):
         # (a "python_zip" answer, default_folds' [(train, test), ...], supported_ops' [(op, subset), ...]: each zipped
         # output its items in order, as the C reads "<output>.<j>")
         cols = list(zip(*out)) if out else [()] * len(zipped)
-        return _with_words(slot, {n: list(c) for n, c in zip(zipped, cols)}, wanted)
+        fields = {n: list(c) for n, c in zip(zipped, cols)}
+        # (w5-python: the answer holds the zipped outputs only, so another output the case reads is the one thing the
+        # list states besides them, its length: supported_ops' count, "the number of pairs (Python's list length)")
+        fields.update((n, len(out)) for n in wanted if n in names and n not in fields)
+        return _with_words(slot, fields, wanted)
     record = isinstance(out, tuple) and hasattr(out, "_fields")
-    # (w5-python: a ONE-output function's named-tuple answer whose fields are no output names, shared_neighbors_graph's
-    # SparseOutput, is that output too; was read by its fields, so graph.indptr found "graph" = its data)
-    if len(answered) == 1 and (len(names) > 1 or record) and not (record and set(out._fields) & set(names)):
+    # (w5-python: a ONE-output function's answer is that output whatever its form, by its name: shared_neighbors_graph's
+    # SparseOutput (was read by its fields, so graph.indptr found "graph" = its data), numeric_profile_measured's {}
+    # (was the dict of outputs itself, so "returns no output value"), a tuple (was zipped: its item 0 the output)
+    if len(answered) == 1 and not (record and set(out._fields) & set(names)):
         return _with_words(slot, {answered[0]: out}, wanted)
     if isinstance(out, tuple) and hasattr(out, "_fields"):
         # a named tuple (a tuple-bunch's other outputs are its attributes too: scipy's KstestResult)
