@@ -112,7 +112,7 @@ from core.member_abi import MEMBER_U32  # lane wiring-core (G09 W2): a data outp
 from core.member_abi import MEMBER_NONE  # lane runtime-decisions: an output's "none_negative" field
 from core.member_families import MEMBER_FAMILY_XLINEAR
 from core.member_class_weight import member_cw_given_family, member_cw_given_wide  # lane core-owed-d: dicts lent
-from core.member_plan_cw import member_plan_cw_option_table  # core-owed-d: the one dict table write
+from core.member_plan_cw import member_plan_cw_option_table, member_plan_cw_f32  # the one dict table write / narrowing
 from core.member_schema_types import SCHEMA_UNION, SCHEMA_PACK_WORD
 from core.member_result import member_result_array, member_result_labels, member_result_text_labels
 from core.member_result import member_result_shaped_by  # lane runtime-decisions (an output's "shape_block")
@@ -1739,9 +1739,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             if member_cw_given_wide(plan.family):
                 call.y_given = MemberMatrix(Int(cw_given.unsafe_ptr()), call.classes, 1, MEMBER_F64)
             else:
-                cw_given32 = List[Float32](capacity=call.classes)
-                for c in range(call.classes):  # small-loop(the fit's classes)
-                    cw_given32.append(Float32(cw_given[c]))
+                cw_given32 = member_plan_cw_f32(cw_given)
                 call.y_given = MemberMatrix(Int(cw_given32.unsafe_ptr()), call.classes, 1, MEMBER_F32)
             call.flags |= MEMBER_CW_GIVEN
     if named >= 0 and e.classes_option >= 0 and call.classes > 0:
