@@ -6090,8 +6090,10 @@ def _fit_rfe(slot: _SlotPtr, call: _CallPtr) raises:
         if len(spec) > 0:
             member.cw_keys = spec^
         member_plan_cw_table(member, member.classes)
+    # a target-free estimator's rounds and final fit get no y (`_fit_check`: its y may be 2-D or labels, read by nothing)
+    var ignores_y = len(slot[].base_masks) > 0 and (slot[].base_masks[0] & MEMBER_IGNORES_Y) != 0
     var plan = RfeFitPlan(member^, slot[].rfe_run, words[META_RFE_WORK_ON] != 0.0, call[].x.data, n, d,
-                          call[].y.data, MEMBER_I32 if classifier else MEMBER_F32)
+                          0 if ignores_y else call[].y.data, MEMBER_I32 if classifier else MEMBER_F32)
     plan.nsel = nsel
     plan.step = step
     plan.block = Int(words[META_RFE_BLOCK])
@@ -6583,12 +6585,21 @@ def _fit_check(slot: _SlotPtr, call: _CallPtr) raises:
     # with y=None hands no y (the search RUN's target-free words).
     var y_free = (_search_kind(slot[].kind) and not _classifier_kind(slot[].kind) and call[].y.rows == 0
                   and call[].y.data == 0)
+    if _rfe_kind(slot[].kind) and not call[].y.given():
+        # scikit-learn's RFE.fit validates (X, y) with check_X_y, whatever its estimator reads (lane w4-core-owed,
+        # parity_a meta2 row 3; the schema's y is optional so these words come, not the missing-argument TypeError)
+        raise Error("ValueError: RFE requires y to be passed, but the target y is None")
+    # AN RFE OVER A TARGET-FREE ESTIMATOR (MEMBER_IGNORES_Y: NearestNeighbors, the scalers, PCA, ...): y is required
+    # (above) and its rows checked (below), but nothing reads it, so any form check_X_y takes is taken: a 2-D y, labels
+    # (their codes) (parity_a meta2 row 2; `_fit_rfe` hands the rounds no y). One compare per RFE fit
+    var y_any = (_rfe_kind(slot[].kind) and len(slot[].base_masks) > 0
+                 and (slot[].base_masks[0] & MEMBER_IGNORES_Y) != 0)
     if not y_free and call[].y.given() and call[].y.rows != call[].x.rows:
         # lane nf-pa: scikit-learn's check_consistent_length words before the ABI's (a RFE / search given a short y:
         # box run 0083, parity_a meta row 6); one compare per fit
         raise Error("ValueError: Found input variables with inconsistent numbers of samples: [" + String(call[].x.rows)
                     + ", " + String(call[].y.rows) + "]")
-    if not y_free and (not call[].y.dense_host(y_dtype) or call[].y.rows != call[].x.rows
+    if not y_free and not y_any and (not call[].y.dense_host(y_dtype) or call[].y.rows != call[].x.rows
             or (call[].y.cols != 1 and not two_d) or call[].y.cols < 1):
         raise Error("TypeError: a " + name + " member reads y as one dense host column of "
                     + (String("int32 class codes") if y_dtype == MEMBER_I32 else String("float32 targets")))

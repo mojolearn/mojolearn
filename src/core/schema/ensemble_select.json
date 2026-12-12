@@ -60,7 +60,8 @@
         }
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "self",
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]?", "sample_weight:F32[n]?"], "output": "self",
+         "note": "y optional in the C form (lane w4-core-owed): RFE.fit(X, None) is refused by the member in check_X_y's words ('RFE requires y to be passed, but the target y is None', ensemble/ensemble_member.mojo `_fit_check`), not the missing-argument TypeError",
          "fit_keywords_of": "estimator",
          "params": [
            {"name": "feature_importances", "type": "truthy", "default": false,
