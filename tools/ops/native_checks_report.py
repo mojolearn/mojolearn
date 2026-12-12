@@ -62,7 +62,9 @@ _SUITE_LINE = re.compile(r"^Summary \[ *[\d.]+ *\] (\d+) tests run: (\d+) passed
 # the native checks that import a Python adapter module (an image root's publication): checks/ is the core's own test
 # tree and imports nothing from bindings/ (lane SPLIT, 2026-12-05).
 # repository-relative: the core's checks are under the import root src/ (2026-12-09, the move under src/)
-TESTSUITE_DIRS = ("src/checks/native_tests", "src/checks", "tests/native")
+# src/capi/tests (lane w13-ci, 2026-12-12): the C layer's own Mojo checks, core-compiled, which may import capi/
+# (nothing outside src/capi may: tools/ops/check_python_only_in_adapter.py --adapter-imports)
+TESTSUITE_DIRS = ("src/checks/native_tests", "src/checks", "tests/native", "src/capi/tests")
 _SUITE_MARK = re.compile(r"\A[^\n]*\n(?:# Copyright[^\n]*\n)?# native-check:((?: (?:cpu|gpu))+)[ \t]*\n")
 
 

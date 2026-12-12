@@ -257,6 +257,7 @@ compile_unit() {
         log="$TS_OUT/logs/build-ts-$id.log"; dst="$TS_BIN/ts/$id"
         src="src/checks/native_tests/$id.mojo"; [ -f "$src" ] || src="src/checks/$id.mojo"
         [ -f "$src" ] || src="tests/native/$id.mojo"   # adapter-side native checks (lane SPLIT, 2026-12-05)
+        [ -f "$src" ] || src="src/capi/tests/$id.mojo"   # the C layer's own checks (only src/capi imports capi)
     fi
     tm="$log.time"
     # a program whose inputs did not change is copied from NC_TS_CACHE (tools/ops/native_testsuite_cache.py: the key
@@ -298,8 +299,9 @@ flags)
     exit 0 ;;
 is)
     # checks/native_tests/<name>.mojo, or a standalone check at the top of checks/ (lane ts-b9, 2026-11-22), or an
-    # adapter-side native check in tests/native/ (lane SPLIT, 2026-12-05)
-    for f in "src/checks/native_tests/${2:?is <name>}.mojo" "src/checks/$2.mojo" "tests/native/$2.mojo"; do
+    # adapter-side native check in tests/native/ (lane SPLIT, 2026-12-05), or the C layer's own in src/capi/tests/
+    for f in "src/checks/native_tests/${2:?is <name>}.mojo" "src/checks/$2.mojo" "tests/native/$2.mojo" \
+             "src/capi/tests/$2.mojo"; do
         head -n 3 "$f" 2> /dev/null | sed -n 2,3p | grep -qE '^# native-check:( (cpu|gpu))+[[:space:]]*$' && exit 0
     done
     exit 1 ;;
@@ -433,7 +435,8 @@ one)
     worst=0
     for name in "${names[@]}"; do
         src=""
-        for f in "src/checks/native_tests/$name.mojo" "src/checks/$name.mojo" "tests/native/$name.mojo"; do [ -f "$f" ] && src=$f && break; done
+        for f in "src/checks/native_tests/$name.mojo" "src/checks/$name.mojo" "tests/native/$name.mojo" \
+                 "src/capi/tests/$name.mojo"; do [ -f "$f" ] && src=$f && break; done
         [ -n "$src" ] || { echo "no TestSuite file named $name"; worst=2; continue; }
         if is_linked "$src"; then
             # a linked check (header): no core define, the job's library linked

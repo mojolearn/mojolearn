@@ -57,6 +57,18 @@ def test_repo_checks_are_testsuite_files():
     assert with_register == []
 
 
+def test_the_c_layers_own_checks_are_cpu_checks_in_the_release_set():
+    # lane w13-ci: core9_check lost the pure string cases of capi_error_classed when it was linked (only src/capi may
+    # import capi); they are a check of src/capi/tests, listed like every check, so the release tier runs it
+    paths = ncr.testsuite_paths(ROOT)
+    assert paths["capi_error_check"] == ("src/capi/tests/capi_error_check.mojo", (True, False))
+    assert "capi_error_check" in ncr.column_names(ncr.load_checks(ROOT), "cpu")
+    text = (ROOT / "src/capi/tests/capi_error_check.mojo").read_text()
+    for case in ('String("")', '"ValueError:no space"', '"CausalLM: state arithmetic profile differs"'):
+        assert case in text, case
+    assert "from capi.capi_error import" in text and "mojo_api" not in text   # core-compiled, never linked
+
+
 def test_pixi_has_two_column_tasks_and_no_per_check_tasks():
     import tomllib
 
