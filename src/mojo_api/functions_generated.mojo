@@ -783,6 +783,7 @@ comptime FN_IMPORTERS_SUPPORTED_OPS = "importers.supported_ops"
 comptime FN_IMPORTERS_ONNX_READ = "importers.onnx.read"
 #: Check a backward rule for Session.custom_op against its forward: the rule's vector-Jacobian product along random directions compared with the central finite difference of the forward (or elementwise with an expected rule). Returns whether every input agrees; with raise_exception, a disagreement raises GradcheckError naming each input that disagrees.
 comptime FN_OPS_GRADCHECK = "ops.gradcheck"
+#: ops.gradcheck's passed is Python's bool: FunctionOutputs.flag("passed").
 #: Write the content digests of a shard directory's index once, so a training position can be bound to these shards (Program.save_training(source=), Session.load_training(source=), BatchSource.load_state_dict).
 comptime FN_OPS_BATCHSOURCE_SEAL = "ops.BatchSource.seal"
 #: Linear layer without bias: a @ weight.T, as torch.nn.Linear with bias=False.

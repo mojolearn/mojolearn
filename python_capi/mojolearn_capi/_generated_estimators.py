@@ -28678,6 +28678,7 @@ class Binarizer(_Estimator):
 
     _NAME = 'Binarizer'
     _PARAMS = ('threshold', 'copy', 'device')
+    _SKLEARN_TAGS = {'requires_fit': False}
     _ATTRIBUTE_NAMES = ('numeric_mode_', 'n_features_in_')
     _FIT = _M_Binarizer_fit
     _MODEL_FILE = False
@@ -28724,6 +28725,7 @@ class Normalizer(_Estimator):
 
     _NAME = 'Normalizer'
     _PARAMS = ('norm', 'copy', 'device')
+    _SKLEARN_TAGS = {'requires_fit': False}
     _ATTRIBUTE_NAMES = ('numeric_mode_', 'n_features_in_')
     _FIT = _M_Normalizer_fit
     _MODEL_FILE = False
