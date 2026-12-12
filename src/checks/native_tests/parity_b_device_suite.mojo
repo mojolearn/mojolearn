@@ -34,7 +34,8 @@ from checks.native_tests.parity_b_common import (
 )
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_table import SCHEMA_ESTIMATOR_COUNT
-from core.member_schema_types import SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT, SCHEMA_STAGE_CONSTRUCT
+from core.member_schema_types import SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT, SCHEMA_STAGE_CONSTRUCT, SCHEMA_ESTIMATOR_SPEC
+from core.member_schema import schema_find
 from core.member_host_door import member_host_named_refusal
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
@@ -121,7 +122,13 @@ def _one_estimator(name: String) raises:
         # a class with no set_params in Python (the copulas, the optimizers, Session, RandomStream, the Mamba blocks:
         # core/member_host_door.mojo `member_host_set_params_refusal`) answers Python's AttributeError for any
         # set_params; the set_params rule is the old test's for the classes that have one
-        if not has_words(said, "object has no attribute 'set_params'"):
+        # (wave-5 audit: the escape is held to the classes the rule names, SPECIFICATION states; an estimator, layer or
+        # transformer answering the AttributeError is a lost set_params and fails here)
+        var no_set_params = has_words(said, "object has no attribute 'set_params'")
+        if no_set_params:
+            require(schema_estimator_ref(schema_find(name))[].role == SCHEMA_ESTIMATOR_SPEC,
+                    name + " is not a specification class but answered set_params with '" + said + "'")
+        if not no_set_params:
             require(has_words(said, _UNKNOWN_WORDS), "set_params(device='tpu') answered '" + said + "'")
             var after = pb_param(handle, String("device"))
             require(after.kind == SCHEMA_VALUE_NONE, "a refused set_params(device='tpu') changed device")
