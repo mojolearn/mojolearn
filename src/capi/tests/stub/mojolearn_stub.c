@@ -399,7 +399,14 @@ static void describe_array(sbuf *rec, const char *key, const void *data, int64_t
         sb_add(rec, " strides=");
         for (int64_t a = 0; a < r; ++a) sb_add(rec, "%s%lld", a ? "," : "", (long long)st[a]);
         sb_add(rec, " unit=%lld count=%lld flags=%lld", (long long)s->unit, (long long)s->count, (long long)s->flags);
-        if (!(s->flags & (MOJOLEARN_STRIDED_SWAP | MOJOLEARN_STRIDED_IMAG_PLANE))) {
+        if (s->flags & MOJOLEARN_STRIDED_IMAG_PLANE) {
+            /* split complex (MATLAB / Octave): `data` the real plane at the strides of ONE part, `count` the imaginary
+             * plane's address (0: every imaginary part 0); the summary is the real plane's (lane w20-forms: the first
+             * run read it as interleaved and printed no sum) */
+            sb_add(rec, " imag=%s", s->count != 0 ? "plane" : "zero");
+            summarize(rec, (const unsigned char *)s->data,
+                      s->dtype == MOJOLEARN_DTYPE_C64 ? MOJOLEARN_DTYPE_F32 : MOJOLEARN_DTYPE_F64, r, ext, st, 0);
+        } else if (!(s->flags & MOJOLEARN_STRIDED_SWAP)) {
             summarize(rec, (const unsigned char *)s->data, s->dtype, r, ext, st, 0);
         }
         sb_add(rec, "\n");
