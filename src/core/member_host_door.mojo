@@ -4326,16 +4326,23 @@ def _imported_labels(plan: MemberPlan, state: Int, mut record: MemberSchemaRecor
     ask.flags = 0  # by name
     try:
         _ = member_call(plan.member, MEMBER_OP_EXPORT, ask)
-    except:
-        return  # a regressor objective (no classes_), as the door popped it
+    except error:
+        # a regressor objective (no classes_: the member's AttributeError), as the door popped it; core-owed-d: any
+        # other refusal is raised, never read as "no labels"
+        var said = String(error)
+        if said.startswith("AttributeError"):
+            return
+        raise error^
     var n = ask.dst.rows * ask.dst.cols
+    if n <= 0:
+        return  # no classes answered: no labels kept (classes_ stays the member's)
     if ask.dst.dtype == MEMBER_I64:
         var src = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=ask.dst.data)
         var words = List[UInt64](capacity=n)
         for c in range(n):  # small-loop(the model's classes, once per construction)
             words.append(src[c])
         record.keep_labels(MemberLabels(MEMBER_I64, words^))
-    elif ask.dst.dtype == MEMBER_U8 and n > 0:
+    elif ask.dst.dtype == MEMBER_U8:
         # text labels: NUL-ended values back to back, in the model's class order
         var src8 = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=ask.dst.data)
         var offsets = List[UInt64]()
@@ -4346,6 +4353,8 @@ def _imported_labels(plan: MemberPlan, state: Int, mut record: MemberSchemaRecor
                 offsets.append(UInt64(len(text)))
             text.append(src8[b])
             start = src8[b] == 0
+        if not start:
+            text.append(UInt8(0))  # core-owed-d: the last value ends with its NUL even when the row's bytes did not
         record.keep_labels(MemberLabels(offsets^, text^))
 
 
