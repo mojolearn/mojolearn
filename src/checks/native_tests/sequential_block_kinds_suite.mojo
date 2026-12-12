@@ -49,7 +49,8 @@ from transformer.block_options import BlockOptions
 from core.cast_in import CastIn
 from sequence.exec_trait import Exec
 from checks.native_tests.ops_higher_common import tensor, total, values, gradient
-from checks.native_tests.core_ops_common import dims2, all_finite
+from checks.native_tests.core_ops_common import dims2
+from checks.native_tests.kit import all_finite
 from checks.native_tests.training_sequential_common import SeqModel, L_LINEAR, L_FLATTEN
 from checks.native_tests.testsuite_cases import require
 
@@ -171,7 +172,7 @@ def _block_is_session_op[E: Exec & Movable & Deinitable, KIND: Int](mut ex: E, r
     var y_session = values(s[], sy, x3)
     var gw_session = gradient(s[], block[0], dims2(1, nw))
     var gx_session = gradient(s[], sx, x3)
-    all_finite(y_session, tag + ": the session's output")
+    all_finite[DType.float32](y_session, tag + ": the session's output")
     # ---- the layer, through the model's forward and ModelRules
     var params = List[Float32](length=spec.n_params, fill=Float32(0))
     for k in range(nw):  # small-loop(fixture words)
@@ -263,7 +264,7 @@ def _tied_head_fd[E: Exec](mut ex: E) raises:
     var gw = List[Float32]()
     var lv = _tied_run(ex, spec, params, True, gw)
     require(lv == lv, "tied lm_head: the loss is not a number")
-    all_finite(gw, "tied lm_head: the table's gradient")
+    all_finite[DType.float32](gw, "tied lm_head: the table's gradient")
     var none = List[Float32]()
     for k in range(spec.n_params):  # small-loop(28 table words): every word probed
         var up = params.copy()
@@ -369,7 +370,7 @@ def _moe_is_moe_block[E: Exec](mut ex: E) raises:
     _ = len(wgu)
     _ = len(wdn)
     _ = len(dy)
-    all_finite(y_layer, "moe: the layer's output")
+    all_finite[DType.float32](y_layer, "moe: the layer's output")
     _same(y_layer, _down(ex, Y, T * _MD), "moe: the layer's output vs MoEBlock's")
     _same(gx_layer, _down(ex, DX, T * _MD), "moe: x's gradient vs MoEBlock's")
     _same(_slice(grads, 0, nr), _down(ex, DWg, nr), "moe: the router's gradient vs MoEBlock's")

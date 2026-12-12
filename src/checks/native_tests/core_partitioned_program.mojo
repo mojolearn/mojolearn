@@ -42,7 +42,8 @@ from core.cast_in import CastIn
 from sequence.exec_trait import Exec
 from sequence.ops import FP
 from checks.native_tests.ops_higher_common import tensor, op1, op2, values, same_words
-from checks.native_tests.core_ops_common import wide, allclose, exact, dims2, opi
+from checks.native_tests.core_ops_common import wide, exact, dims2, opi
+from checks.native_tests.kit import allclose
 from sequence.exec import HostExec
 from std.os import getenv
 from sequence.exec_device import DeviceExec
@@ -160,8 +161,8 @@ def run_core_partitioned_program_fixture[E: Exec & Movable & Deinitable, KIND: I
             require(len(st.arrays[0]) == 2, "two column shards")
             for k in range(2):
                 var want = List[Float64](length=len(st.arrays[0][k].data), fill=0.125)
-                allclose(st.arrays[0][k].data, want, 0.0, 2e-8, "column shard " + String(k))
-            allclose(_run[E, KIND](id, x, 1), List[Float64](length=20, fill=0.125), 0.0, 2e-8, "run after the step")
+                allclose[DType.float32](st.arrays[0][k].data, want, 0.0, 2e-8, "column shard " + String(k))
+            allclose[DType.float32](_run[E, KIND](id, x, 1), List[Float64](length=20, fill=0.125), 0.0, 2e-8, "run after the step")
             var r = partition_residency_native[E, KIND](id)
             require(r.partitioned_products == 1, "one partitioned product")
             var total = 0
@@ -214,7 +215,7 @@ def run_core_partitioned_program_fixture[E: Exec & Movable & Deinitable, KIND: I
                     for j in range(4):
                         p += h[4 * i + j] * Float64(vv[2 * j + o])
                     pred[2 * i + o] = p
-            allclose(_run[E, KIND](id, xv, 2), pred, 2e-6, 2e-7, "pipeline forward")
+            allclose[DType.float32](_run[E, KIND](id, xv, 2), pred, 2e-6, 2e-7, "pipeline forward")
             _ = _fit[E, KIND](id, xv, 2, yv, 2, 1, 3)
             var go = List[Float64](length=6, fill=0)
             for i in range(6):
@@ -246,9 +247,9 @@ def run_core_partitioned_program_fixture[E: Exec & Movable & Deinitable, KIND: I
                 nv[i] = Float64(vv[i]) - 0.0625 * gv[i]
             var st = partition_state_native[E, KIND](id)
             require(len(st.arrays[0]) == 3, "three parameters")
-            allclose(st.arrays[0][0].data, nw, 2e-6, 2e-7, "w after one step")
-            allclose(st.arrays[0][1].data, nb, 2e-6, 2e-7, "b after one step")
-            allclose(st.arrays[0][2].data, nv, 2e-6, 2e-7, "v after one step")
+            allclose[DType.float32](st.arrays[0][0].data, nw, 2e-6, 2e-7, "w after one step")
+            allclose[DType.float32](st.arrays[0][1].data, nb, 2e-6, 2e-7, "b after one step")
+            allclose[DType.float32](st.arrays[0][2].data, nv, 2e-6, 2e-7, "v after one step")
         except error:
             partition_close_native[E, KIND](id)
             raise error

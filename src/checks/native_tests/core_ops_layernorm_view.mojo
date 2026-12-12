@@ -17,7 +17,8 @@ from std.math import sqrt
 from autograd.ops_api import OpsSession
 from sequence.exec_trait import Exec
 from checks.native_tests.ops_higher_common import tensor, op1, op2, total, values, gradient
-from checks.native_tests.core_ops_common import allclose, dims2, same_shape, opi
+from checks.native_tests.core_ops_common import dims2, same_shape, opi
+from checks.native_tests.kit import allclose
 from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
 from std.testing import TestSuite
@@ -107,15 +108,15 @@ def run_core_ops_layernorm_view_fixture[E: Exec & Movable & Deinitable](
             dx[3 * r + c] = inv[r] * (sw - sw_mean - normalized[3 * r + c] * swn_mean)
             dw[c] += Float64(seed[3 * r + c]) * normalized[3 * r + c]
             db[c] += Float64(seed[3 * r + c])
-    allclose(values(s, output, dims2(4, 3)), expected_out, 4e-6, 2e-7, "layer_norm forward")
+    allclose[DType.float32](values(s, output, dims2(4, 3)), expected_out, 4e-6, 2e-7, "layer_norm forward")
     var x_dims = dims2(3, 4) if input_view else dims2(4, 3)
     var a_dims = dims2(3, 1) if affine_view else dims2(1, 3)
     same_shape(s, hx[0], x_dims, "the input's gradient")
     same_shape(s, hw[0], a_dims, "the weight's gradient")
     same_shape(s, hb[0], a_dims, "the bias's gradient")
-    allclose(gradient(s, hx[0], x_dims), _transposed64(dx, 4, 3) if input_view else dx.copy(), 5e-6, 3e-7, "d input")
-    allclose(gradient(s, hw[0], a_dims), _transposed64(dw, 1, 3) if affine_view else dw.copy(), 5e-6, 3e-7, "d weight")
-    allclose(gradient(s, hb[0], a_dims), _transposed64(db, 1, 3) if affine_view else db.copy(), 5e-6, 3e-7, "d bias")
+    allclose[DType.float32](gradient(s, hx[0], x_dims), _transposed64(dx, 4, 3) if input_view else dx.copy(), 5e-6, 3e-7, "d input")
+    allclose[DType.float32](gradient(s, hw[0], a_dims), _transposed64(dw, 1, 3) if affine_view else dw.copy(), 5e-6, 3e-7, "d weight")
+    allclose[DType.float32](gradient(s, hb[0], a_dims), _transposed64(db, 1, 3) if affine_view else db.copy(), 5e-6, 3e-7, "d bias")
 
 
 # LayerNorm on pending transpose views. The host column: each fixture on its own two host sessions, the fixtures across host cores. The device

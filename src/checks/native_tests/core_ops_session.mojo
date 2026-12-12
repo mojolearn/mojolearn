@@ -32,13 +32,12 @@ from checks.native_tests.core_ops_common import (
     normal,
     uniform,
     wide,
-    allclose,
     exact,
-    all_finite,
     dims2,
     same_shape,
     opi,
 )
+from checks.native_tests.kit import allclose, all_finite
 from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
 from std.testing import TestSuite
@@ -112,7 +111,7 @@ def mixture_of_two_experts[E: Exec & Movable & Deinitable](mut s: OpsSession[E],
     var r = _moe(s)
     var got = r[0].copy()
     for k in range(3):
-        all_finite(got[k], "moe output " + String(k))
+        all_finite[DType.float32](got[k], "moe output " + String(k))
     for row in range(16):
         var t = Float64(got[0][2 * row]) + Float64(got[0][2 * row + 1])
         require(abs(t - 1.0) <= 1e-5, "moe gate row " + String(row) + " sums to " + String(t))
@@ -165,7 +164,7 @@ def _frozen[E: Exec & Movable & Deinitable](mut s: OpsSession[E]) raises -> List
 
 def losses_and_metrics_on_frozen_predictions[E: Exec & Movable & Deinitable](mut s: OpsSession[E], mut again: OpsSession[E]) raises:
     var r = _frozen(s)
-    all_finite(r, "frozen losses and metrics")
+    all_finite[DType.float32](r, "frozen losses and metrics")
     require(r[0] > 0 and r[1] > r[0], "cross entropy is positive and its sum exceeds its mean")
     require(r[4] >= 0 and r[4] <= 1, "accuracy in [0, 1]")
     require(r[5] > 0, "log loss is positive")
@@ -231,7 +230,7 @@ def recording_session_gradient[E: Exec & Movable & Deinitable](mut s: OpsSession
     var wv = normal(10, 21)
     var yv = normal(48, 22)
     var r = _grad_run(s, xv, wv, yv)
-    all_finite(r, "gradient and loss")
+    all_finite[DType.float32](r, "gradient and loss")
     var x = wide(xv)
     var w = wide(wv)
     var y = wide(yv)
@@ -255,10 +254,10 @@ def recording_session_gradient[E: Exec & Movable & Deinitable](mut s: OpsSession
     var grad = List[Float32](length=10, fill=0)
     for i in range(10):
         grad[i] = r[i]
-    allclose(grad, expected, 1e-4, 1e-5, "d mse / dw against (2 / n) X^T (X W - Y)")
+    allclose[DType.float32](grad, expected, 1e-4, 1e-5, "d mse / dw against (2 / n) X^T (X W - Y)")
     var loss: List[Float32] = [r[10]]
     var want: List[Float64] = [mse]
-    allclose(loss, want, 1e-5, 1e-8, "the mse loss")
+    allclose[DType.float32](loss, want, 1e-5, 1e-8, "the mse loss")
     same_words(r, _grad_run(again, xv, wv, yv), "gradient and loss")
 
 

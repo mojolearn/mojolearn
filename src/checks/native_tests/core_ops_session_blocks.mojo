@@ -85,7 +85,8 @@ from sequence.exec_trait import Exec
 from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
 from checks.native_tests.ops_higher_common import tensor, total, values, gradient, same_words
-from checks.native_tests.core_ops_common import dims2, normal, all_finite
+from checks.native_tests.core_ops_common import dims2, normal
+from checks.native_tests.kit import all_finite
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD, check_cases_serial, require
 
@@ -296,7 +297,7 @@ def _same_route_ints[E: Exec & Movable & Deinitable, KIND: Int](sid: Int, code: 
     # a three-token prefill, then a one-token step that continues it
     var ym = _model_out(s[], code, ints, model_block, x3, _L)
     var yp = _public_out[E, KIND](sid, code, ints, public_block, x3, _L)
-    all_finite(ym, tag + ": the model's prefill")
+    all_finite[DType.float32](ym, tag + ": the model's prefill")
     same_words(yp, ym, tag + ": the public prefill differs from the model's own call")
     var zm = _model_out(s[], code, ints, model_block, x1, 1)
     var zp = _public_out[E, KIND](sid, code, ints, public_block, x1, 1)
@@ -343,7 +344,7 @@ def _two_layers[E: Exec & Movable & Deinitable, KIND: Int](sid: Int) raises:
         var hp = _public_step[E, KIND](sid, code, ints, p0, xp)
         var op_ = _public_step[E, KIND](sid, code, ints, p1, hp)
         var yp = values(s[], op_, d)
-        all_finite(ym, "two attention layers: the model's own forward")
+        all_finite[DType.float32](ym, "two attention layers: the model's own forward")
         same_words(yp, ym, "two attention layers, run " + String(r)
                    + ": the composed model differs from the model's own forward")
     var tm = _block_tail(s[], code, ints, m1)
@@ -389,9 +390,9 @@ def _train_step_op[E: Exec & Movable & Deinitable, KIND: Int](sid: Int, rid: Int
         var yv = values(s[], y, xdims)
         var gw = gradient(s[], block[0], wdims)
         var gx = gradient(s[], x, xdims)
-        all_finite(yv, tag + ": the recorded output")
-        all_finite(gw, tag + ": the packed weights' gradient")
-        all_finite(gx, tag + ": x's gradient")
+        all_finite[DType.float32](yv, tag + ": the recorded output")
+        all_finite[DType.float32](gw, tag + ": the packed weights' gradient")
+        all_finite[DType.float32](gx, tag + ": x's gradient")
         require(_any_nonzero(gw), tag + ": the packed weights' gradient is all zero")
         require(_any_nonzero(gx), tag + ": x's gradient is all zero")
         runs.append(yv^)
@@ -414,12 +415,12 @@ def _train_step_op[E: Exec & Movable & Deinitable, KIND: Int](sid: Int, rid: Int
     s[].step(opt, params)
     s[].reset()
     var after = values(s[], block[0], wdims)
-    all_finite(after, tag + ": the packed weights after one Adam step")
+    all_finite[DType.float32](after, tag + ": the packed weights after one Adam step")
     require(_differs(after, before), tag + ": one Adam step left the packed weights unchanged")
     # the updated block still runs
     var y2h = _public_step[E, KIND](rid, code, ints, block, x)
     var y2 = values(s[], y2h, xdims)
-    all_finite(y2, tag + ": the output after the update")
+    all_finite[DType.float32](y2, tag + ": the output after the update")
     s[].reset()
 
 
@@ -495,7 +496,7 @@ def _small_mlp_and_head[E: Exec & Movable & Deinitable, KIND: Int](sid: Int, rid
             var db2 = gradient(s[], hb2, dims2(1, n_out))
             for o in range(n_out):
                 require(db2[o] == Float32(rows), "small_mlp: db2 of a summed loss is the row count")
-            all_finite(gradient(s[], h1, dims2(hid, n_in)), "small_mlp: dw1")
+            all_finite[DType.float32](gradient(s[], h1, dims2(hid, n_in)), "small_mlp: dw1")
             require(_any_nonzero(gradient(s[], h2, dims2(n_out, hid))), "small_mlp: dw2 is all zero")
         s[].reset()
         # the LM head loss: its own recording and backward
@@ -507,8 +508,8 @@ def _small_mlp_and_head[E: Exec & Movable & Deinitable, KIND: Int](sid: Int, rid
             s[].backward(loss, False)
             var dh = gradient(s[], hh, dims2(n_rows, width))
             var dw = gradient(s[], hw, dims2(vocab, width))
-            all_finite(dh, "lm_head_loss: d hidden")
-            all_finite(dw, "lm_head_loss: d weight")
+            all_finite[DType.float32](dh, "lm_head_loss: d hidden")
+            all_finite[DType.float32](dw, "lm_head_loss: d weight")
             require(_any_nonzero(dh) and _any_nonzero(dw), "lm_head_loss: a gradient is all zero")
         s[].reset()
     same_words(logits_runs[1], logits_runs[0], "small_mlp: the recorded forward differs from the unrecorded one")
@@ -534,7 +535,7 @@ def _new_optimizers[E: Exec & Movable & Deinitable, KIND: Int](rid: Int) raises:
         s[].step(opt, params)
         s[].reset()
         var got = values(s[], p, dims2(4, 1))
-        all_finite(got, names[k] + ": the parameters after one update")
+        all_finite[DType.float32](got, names[k] + ": the parameters after one update")
         for i in range(4):
             if kinds[k] == 7:
                 # Lion: p - lr sign((1 - beta1) g) with g = 1
@@ -716,7 +717,7 @@ def _recurrent[E: Exec & Movable & Deinitable, KIND: Int](sid: Int, rid: Int) ra
             var h4 = tensor(s[], bhh, dims2(1, gh), recording)
             var y = session_rnn[E, KIND](sids[m], cells[c], hx, h1, h2, h3, h4)
             var got = values(s[], y, odims)
-            all_finite(got, name + ": the outputs")
+            all_finite[DType.float32](got, name + ": the outputs")
             for i in range(batch * hid):
                 _close(got[i], want[i], name + " step 1 at " + String(i))
             if recording:
@@ -724,9 +725,9 @@ def _recurrent[E: Exec & Movable & Deinitable, KIND: Int](sid: Int, rid: Int) ra
                 s[].backward(summed, False)
                 var gw = gradient(s[], h1, dims2(gh, d_in))
                 var gx = gradient(s[], hx, xdims)
-                all_finite(gw, name + ": d weight_ih")
-                all_finite(gx, name + ": d x")
-                all_finite(gradient(s[], h2, dims2(gh, hid)), name + ": d weight_hh")
+                all_finite[DType.float32](gw, name + ": d weight_ih")
+                all_finite[DType.float32](gx, name + ": d x")
+                all_finite[DType.float32](gradient(s[], h2, dims2(gh, hid)), name + ": d weight_hh")
                 require(_any_nonzero(gw) and _any_nonzero(gx), name + ": a gradient is all zero")
             runs.append(got^)
             s[].reset()
@@ -779,8 +780,8 @@ def _conv_ops[E: Exec & Movable & Deinitable, KIND: Int](sid: Int, rid: Int) rai
             s[].backward(summed, False)
             var dlb = gradient(s[], hlb, dims2(1, 2))
             require(dlb[0] == Float32(1.0) and dlb[1] == Float32(1.0), "conv_linear: d bias of a summed output is 1")
-            all_finite(gradient(s[], hk, kdims), "conv_block: d weight")
-            all_finite(gradient(s[], hb, dims2(1, 1)), "conv_block: d bias")
+            all_finite[DType.float32](gradient(s[], hk, kdims), "conv_block: d weight")
+            all_finite[DType.float32](gradient(s[], hb, dims2(1, 1)), "conv_block: d bias")
         s[].reset()
 
 

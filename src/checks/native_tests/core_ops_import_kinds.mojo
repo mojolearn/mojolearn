@@ -42,7 +42,8 @@ from std.memory import bitcast
 from autograd.ops_api import OpsSession
 from sequence.exec_trait import Exec
 from checks.native_tests.ops_higher_common import tensor, total, values, gradient, same_words
-from checks.native_tests.core_ops_common import uniform, wide, allclose, exact, dims2, dims3, same_shape, opi
+from checks.native_tests.core_ops_common import uniform, wide, exact, dims2, dims3, same_shape, opi
+from checks.native_tests.kit import allclose
 from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
 from std.testing import TestSuite
@@ -486,7 +487,7 @@ def _check(fixture_id: Int, r: List[List[Float32]]) raises:
         var want = List[Float64](length=105, fill=0)
         for i in range(105):
             want[i] = _reference(fixture_id, Float64(x[i]))
-        allclose(r[0], want, 2e-6, 2e-6, tag + " unary value")
+        allclose[DType.float32](r[0], want, 2e-6, 2e-6, tag + " unary value")
     elif fixture_id == 12:
         var x = _exact_input()
         var n = 105
@@ -525,9 +526,9 @@ def _check(fixture_id: Int, r: List[List[Float32]]) raises:
             pn[i] = Float64(nb[i]) ** Float64(ie[i])
             mn[i] = min(a[i], bv)
             mx[i] = max(a[i], bv)
-        allclose(r[0], p, 3e-6, 0.0, tag + " pow broadcast")
-        allclose(r[1], ps, 3e-6, 0.0, tag + " pow_scalar")
-        allclose(r[2], pn, 3e-6, 0.0, tag + " pow of a negative base")
+        allclose[DType.float32](r[0], p, 3e-6, 0.0, tag + " pow broadcast")
+        allclose[DType.float32](r[1], ps, 3e-6, 0.0, tag + " pow_scalar")
+        allclose[DType.float32](r[2], pn, 3e-6, 0.0, tag + " pow of a negative base")
         exact(r[3], mn, tag + " minimum")
         exact(r[4], mx, tag + " maximum")
     elif fixture_id == 14:
@@ -598,7 +599,7 @@ def _check(fixture_id: Int, r: List[List[Float32]]) raises:
         for i in range(30):
             var v = Float64(x[i])
             want[i] = (_reference(k, v + 1e-3) - _reference(k, v - 1e-3)) / 2e-3
-        allclose(r[0], want, 1e-4, 1e-5, tag + " unary gradient")
+        allclose[DType.float32](r[0], want, 1e-4, 1e-5, tag + " unary gradient")
     elif fixture_id == 24:
         var d = dims3(3, 4, 5)
         var bd = dims3(3, 1, 5)
@@ -614,9 +615,9 @@ def _check(fixture_id: Int, r: List[List[Float32]]) raises:
             want_a[i] = b[j] * (a[i] ** (b[j] - 1.0)) + (1.0 if take else 0.0)
             want_b[j] += (a[i] ** b[j]) * log(a[i]) + (0.0 if take else 1.0)
             want_x[j] += a[i]
-        allclose(r[0], want_a, 1e-5, 1e-5, tag + " d a")
-        allclose(r[1], want_b, 1e-5, 1e-5, tag + " d b")
-        allclose(r[2], want_x, 1e-5, 1e-5, tag + " d x")
+        allclose[DType.float32](r[0], want_a, 1e-5, 1e-5, tag + " d a")
+        allclose[DType.float32](r[1], want_b, 1e-5, 1e-5, tag + " d b")
+        allclose[DType.float32](r[2], want_x, 1e-5, 1e-5, tag + " d x")
     elif fixture_id == 25:
         var x = _mask_data()
         var nz = List[Bool](length=120, fill=False)
@@ -657,8 +658,8 @@ def _check(fixture_id: Int, r: List[List[Float32]]) raises:
         var n = _count(c.dims)
         var x = wide(uniform(n, 22, -2.0, 2.0))
         var w = wide(uniform(n, 23, -2.0, 2.0))
-        allclose(r[0], _scan(x, c.dims, c.axis, c.exclusive, c.reverse), 1e-5, 1e-3, tag + " cumsum value")
-        allclose(r[1], _scan(w, c.dims, c.axis, c.exclusive, not c.reverse), 1e-5, 1e-3, tag + " cumsum gradient")
+        allclose[DType.float32](r[0], _scan(x, c.dims, c.axis, c.exclusive, c.reverse), 1e-5, 1e-3, tag + " cumsum value")
+        allclose[DType.float32](r[1], _scan(w, c.dims, c.axis, c.exclusive, not c.reverse), 1e-5, 1e-3, tag + " cumsum gradient")
     else:
         var k = fixture_id - 42
         var x = uniform(120, 24, -2.0, 2.0)
@@ -695,7 +696,7 @@ def _check(fixture_id: Int, r: List[List[Float32]]) raises:
             want[o] = x[f]
             gw[f] += wv[o]
         exact(r[0], want, tag + " index value")
-        allclose(r[1], gw, 1e-6, 1e-6, tag + " index gradient (scatter-add)")
+        allclose[DType.float32](r[1], gw, 1e-6, 1e-6, tag + " index gradient (scatter-add)")
 
 
 def _i_at(b: Int) -> Int:

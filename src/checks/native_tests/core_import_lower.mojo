@@ -56,7 +56,8 @@ from core.cast_in import CastIn, CAST_KIND_SIGNED
 from sequence.exec_trait import Exec
 from sequence.ops import FP
 from checks.native_tests.ops_higher_common import tensor, op1, op2, reshape, values
-from checks.native_tests.core_ops_common import normal, unit_value, allclose, exact, dims2, dims3, dims4, opi
+from checks.native_tests.core_ops_common import normal, unit_value, exact, dims2, dims3, dims4, opi
+from checks.native_tests.kit import allclose
 from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
 from std.testing import TestSuite
@@ -410,7 +411,7 @@ def _grouped_conv[E: Exec & Movable & Deinitable, KIND: Int](sid: Int, h: Int, m
     _same(y[0], want, "grouped conv: the program against the eager composition")
     var first = _conv64(_wide(x), _BATCH, 4, 8, 9, gw, 6, 2, 3, 3, gb, 2, 0, 1, 1, 1, 2)
     var want64 = _conv64(first, _BATCH, 6, 4, 5, dw, 6, 1, 3, 3, List[Float32](), 1, 1, 1, 1, 1, 6)
-    allclose(y[0], want64, 1e-5, 1e-5, "grouped conv: the float64 reference")
+    allclose[DType.float32](y[0], want64, 1e-5, 1e-5, "grouped conv: the float64 reference")
 
 
 def _padded_pools[E: Exec & Movable & Deinitable, KIND: Int](sid: Int, h: Int, mut r: OpsSession[E]) raises:
@@ -439,9 +440,9 @@ def _padded_pools[E: Exec & Movable & Deinitable, KIND: Int](sid: Int, h: Int, m
     _same(got[1], want_a0, "AveragePool SAME_LOWER count_include_pad=0")
     _same(got[2], want_a1, "AveragePool count_include_pad=1")
     exact(got[0], _f32(_pool64(x, _BATCH, 3, 7, 8, 3, 2, 1, 1, 1, 1, True, False)), "MaxPool: the float64 reference")
-    allclose(got[1], _pool64(x, _BATCH, 3, 7, 8, 3, 2, 1, 1, 1, 0, False, False), 1e-5, 1e-6,
+    allclose[DType.float32](got[1], _pool64(x, _BATCH, 3, 7, 8, 3, 2, 1, 1, 1, 0, False, False), 1e-5, 1e-6,
              "AveragePool SAME_LOWER: the float64 reference")
-    allclose(got[2], _pool64(x, _BATCH, 3, 7, 8, 3, 2, 1, 1, 1, 1, False, True), 1e-5, 1e-6,
+    allclose[DType.float32](got[2], _pool64(x, _BATCH, 3, 7, 8, 3, 2, 1, 1, 1, 1, False, True), 1e-5, 1e-6,
              "AveragePool include pad: the float64 reference")
 
 
@@ -690,7 +691,7 @@ def _masked_tail[E: Exec & Movable & Deinitable, KIND: Int](sid: Int, h: Int, mu
             want_b.append(x[b * 6 + j] + Float32(0.0))
         for i in range(4):
             want_r.append(x[b * 6 + i] * (Float32(0.5) + Float32(i) * Float32(0.75)))
-    allclose(got[0], want, 1e-6, 1e-7, "the boolean-mask tail as a select (masked fill, then masked scatter)")
+    allclose[DType.float32](got[0], want, 1e-6, 1e-7, "the boolean-mask tail as a select (masked fill, then masked scatter)")
     exact(got[1], want_r, "x * Range(0.5, 3.0, 0.75)")
     exact(got[2], want_b, "x + Bernoulli of zero probabilities")
     # Einsum: the Gram matrix x^T x (a matmul over the batch) and its diagonal, against float64 sums
@@ -704,8 +705,8 @@ def _masked_tail[E: Exec & Movable & Deinitable, KIND: Int](sid: Int, h: Int, mu
             want_g.append(acc)
             if i == j:
                 want_d.append(acc)
-    allclose(got[3], want_g, 1e-5, 1e-6, "Einsum bi,bj->ij")
-    allclose(got[4], want_d, 1e-5, 1e-6, "Einsum ii->i of the Gram matrix")
+    allclose[DType.float32](got[3], want_g, 1e-5, 1e-6, "Einsum bi,bj->ij")
+    allclose[DType.float32](got[4], want_d, 1e-5, 1e-6, "Einsum ii->i of the Gram matrix")
     for i in range(6):
         require(bitcast[DType.uint32](got[4][i]) == bitcast[DType.uint32](got[3][i * 7]), "Einsum ii->i: the diagonal's own words")
 

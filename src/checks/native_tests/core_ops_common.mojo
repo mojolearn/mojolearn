@@ -12,7 +12,6 @@ within tolerance of an independent float64 formula) hold for any finite
 inputs of the drawn range, so the NumPy PCG64 draws are replaced by a fixed
 integer hash mapped into the same range; nothing here reads a stream.
 """
-from std.math import isfinite
 from std.memory import bitcast
 from autograd.ops_api import OpsSession
 from autograd.rankn import ShapeN
@@ -60,13 +59,8 @@ def wide(values: List[Float32]) -> List[Float64]:
     return out^
 
 
-def allclose(actual: List[Float32], expected: List[Float64], rtol: Float64, atol: Float64, what: String) raises:
-    """NumPy's assert_allclose rule |a - e| <= atol + rtol |e| (a NaN fails)."""
-    require(len(actual) == len(expected), what + ": extent " + String(len(actual)) + " vs " + String(len(expected)))
-    for i in range(len(actual)):
-        var a = Float64(actual[i])
-        if not (abs(a - expected[i]) <= atol + rtol * abs(expected[i])):
-            raise Error(what + ": at " + String(i) + " got " + String(a) + ", expected " + String(expected[i]))
+# (lane cxc-checks, 2026-12-11) allclose and all_finite are the kit's (checks/native_tests/kit.mojo, the same rule
+# and messages); the copies that were here are gone.
 
 
 def exact(actual: List[Float32], expected: List[Float32], what: String) raises:
@@ -78,11 +72,6 @@ def exact(actual: List[Float32], expected: List[Float32], what: String) raises:
         var both_nan = a != a and e != e
         if not (a == e or both_nan):
             raise Error(what + ": at " + String(i) + " got " + String(a) + ", expected " + String(e))
-
-
-def all_finite(values: List[Float32], what: String) raises:
-    for i in range(len(values)):
-        require(isfinite(values[i]), what + ": non-finite at " + String(i))
 
 
 def dims2(a: Int, b: Int) -> List[Int]:
