@@ -354,8 +354,10 @@ end
 
 % lane adapt2: one light case per second-wave form (tools/ops/adapter_templates/offer.py names each)
 function test_second_wave()
+% (wave 17, stale since thin8-g2 8e0597eb30: a cell of tuples is ONE nested value the gateway packs as a TREE, and
+% rich_value hands it on as it is; the "\x1f"-joined tuple texts this asked for were deleted there)
 t = mojolearn.Model.rich_value({{'w', 1}, {'b', 2}});
-check(isequal(t, {['w' char(31) '1'], ['b' char(31) '2']}), 'a cell of tuples is one text per tuple');
+check(isequal(t, {{'w', 1}, {'b', 2}}), 'a cell of tuples is passed on whole (one TREE value)');
 % (thin4-g2, D3: digest's TREE is packed by the gateway, ml_tree_node with the leaf kinds: LIST, None, bool, int, str,
 % BYTES raw, float, DICT, its key, its ARRAY item 0; the core writes the structure text and the bytes' hex)
 h = mojolearn.digest({[], true, int64(3), 'ab', uint8([0 1]), 1, struct('k', int32([1 2]))});
@@ -703,6 +705,12 @@ end
 labels = double(fx.y_codes(:)) * 10;
 m = case_fit(c, make_case(c, {}), X, labels, {});
 classes = m.attribute('classes_');
+% (wave 17, matlab.log ExtraTreesClassifier / GaussianProcessClassifier 'invalid conversion from cell to double': their
+% classes_ is the core's "list" container (scikit-learn's `classes_ : list`), a cell of the labels, as Julia's
+% Vector{Any} and R's list read it; its numbers are the labels)
+if iscell(classes)
+    classes = cellfun(@double, classes);
+end
 check(isequal(double(classes(:)), [0; 10]), 'classes_ is %s, not [0; 10]', mat2str(double(classes(:))'));
 p = m.predict(X);
 check(isnumeric(p) && all(ismember(double(p(:)), [0, 10])), 'predict does not give the labels');
@@ -722,9 +730,13 @@ if isempty(X) || isstruct(X)
 end
 Y = [fx.y(:), 2 * fx.y(:)];
 m = case_fit(c, make_case(c, {}), X, Y, {});
-p = m.predict(X);
-check(isequal(size(p), [fx.rows, 2]), 'predict is %s, not %d x 2', mat2str(size(p)), fx.rows);
 s = mojolearn.Model.schema_of(c.estimator);
+% (wave 17, matlab.log UMAP: the fit takes a target axis and the class has no predict, as in Python (the Julia and R
+% replays' rule: `targets` is set from the fit's y alone); one prediction column per target where it has one)
+if any(strcmp(s.method_names, 'predict'))
+    p = m.predict(X);
+    check(isequal(size(p), [fx.rows, 2]), 'predict is %s, not %d x 2', mat2str(size(p)), fx.rows);
+end
 if any(strcmp(s.attributes, 'intercept_'))
     check(numel(m.attribute('intercept_')) == 2, 'intercept_ has not one value per target');
 else
@@ -1105,7 +1117,10 @@ pairs = any(strcmp(dtype, {'C64', 'C128'})) || ...
 if iscell(o)
     % (wave 2, the C runner's flat field and the C++ runner's rule) a tuple / list output of numbers (trim_propensity's
     % band, a cell of one-element arrays) is its items' values in order; any other cell holds no numbers
-    if ~isempty(o) && all(cellfun(@(e) (isnumeric(e) || islogical(e)) && ~issparse(e), o(:)))
+    % (wave 17, matlab.log trim_propensity x2 / py188 band: a cell of size [2 1] read as no number: its items are cells
+    % themselves, a tuple's numbers each a one-item list as the gateway answers them; a nested cell of numbers is read
+    % item by item the same way)
+    if ~isempty(o) && all(cellfun(@(e) ((isnumeric(e) || islogical(e)) && ~issparse(e)) || iscell(e), o(:)))
         v = cell2mat(cellfun(@(e) row_major(e, dtype), reshape(o, 1, []), 'UniformOutput', false));
     else
         v = zeros(1, 0);
@@ -1390,6 +1405,11 @@ function f = mc_field(v)
 % one output as data: its dtype word, MATLAB size, elements as double (a complex element its (re, im) parts), texts
 f = struct('dtype', class(v), 'shape', size(v), 'values', zeros(0, 1), 'texts', {{}}, 'has_texts', false, ...
            'raw', {v}, 'stored', []);
+% (wave 17, matlab.log py188 band '0 elements': a cell whose items are one-item cells (a tuple's numbers as the gateway
+% answers them) is read as the cell of those items, then as the list of numbers below)
+if iscell(v) && ~isempty(v) && all(cellfun(@(e) iscell(e) && numel(e) == 1, v(:)))
+    v = cellfun(@(e) e{1}, v, 'UniformOutput', false);
+end
 % (version 2 `from` / `states`: a session tensor is its id, an int64, as the core answers it)
 if isa(v, 'mojolearn.Tensor')
     v = reshape(int64(arrayfun(@(t) t.Id, v)), [], 1);
@@ -3358,7 +3378,10 @@ unloadable = cell(0, 2);
 octave = exist('OCTAVE_VERSION', 'builtin') > 0;
 for k = 1:numel(files)
     n = files(k).name(1:end - 2);
-    if strcmp(n, 'Model')
+    % (wave 17, matlab.log 'Error: class not found: MException': +mojolearn/Error.m is the hand-written refusal class,
+    % MATLAB's alone (an MException subclass; mojolearn_mex.c never makes it under Octave, whose MException is no
+    % classdef), no generated estimator class, as Model is not)
+    if any(strcmp(n, {'Model', 'Error'}))
         continue;
     end
     if ~octave
