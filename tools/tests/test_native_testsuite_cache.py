@@ -229,14 +229,16 @@ def test_the_build_script_reuses_before_compiling_and_stores_after(tmp_path):
 
 
 def test_the_repository_checks_resolve_every_import():
-    # An unresolved import widens a program's key to the whole tree (no reuse for it). On 2026-11-26 none of the
-    # 797 check files had one; this keeps the first 40 (by name) honest without parsing the whole tree.
+    # An unresolved import widens a key to the whole tree, so any change reruns the check (lane w26-evidence: the first
+    # affected run selected 880 of 880; the linked checks' `native.` package and the generated sources were the forms the
+    # walker missed). EVERY check of the repository, both columns: no tree-hash fallback, with or without the generated
+    # files present (one parse of the graph, across the cores)
     import native_checks_report as ncr  # on sys.path through the module under test
-    picked = sorted(ncr.testsuite_paths(ROOT).items())[:40]
+    picked = sorted(ncr.testsuite_paths(ROOT).items())
     sources = cache.Sources(ROOT, [ROOT / rel for _, (rel, _) in picked])
-    unresolved = {name: sources.closure(ROOT / rel)[1] for name, (rel, _) in picked}
+    unresolved = {name: sources.key_closure(ROOT / rel)[1] for name, (rel, _) in picked}
     assert not any(unresolved.values()), {n: u for n, u in unresolved.items() if u}
-    files, _ = sources.closure(ROOT / picked[0][1][0])
+    files, _ = sources.key_closure(ROOT / picked[0][1][0])
     assert all(len(h) == 64 for h in sources.hashes(files).values())
 
 

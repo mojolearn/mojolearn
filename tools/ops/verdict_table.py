@@ -32,11 +32,11 @@ recorded whatever its scope), the verify units its C runner ran. A row whose key
 and log. A run CARRIES, never reruns, every row whose stored key equals its key now (`plan`), passed or failed:
 unchanged code gives the same answer (AGENTS.md "Every check runs once per content"). The table is overwritten in
 place on the box ($CPU_CHECKS_HOME/tiers/table/: verdicts.tsv and logs/; a new box starts from the committed
-docs/tests/latest/), and a copy goes into every job's results (evidence/), which tools/box_persist_run.sh keeps in R2:
+docs/tests/latest/), and a copy goes into every job's results (verdict-table/), which tools/box_persist_run.sh keeps in R2:
 the complete history is there, never in the tree.
 
 THE REPOSITORY COPY, docs/tests/latest/ (verdicts.tsv, logs/, README.md), is written by `write` ONLY in the all-green
-state for one sha: every row that sha has (evidence/keys.tsv of a job at that sha) present, of the same key and passed
+state for one sha: every row that sha has (verdict-table/keys.tsv of a job at that sha) present, of the same key and passed
 (owed allowed for a verify unit outside the release). A red, missing or stale-key row refuses the whole write and is
 named; nothing is written. So main shows only passing evidence, each row naming the sha that proved it. The directory
 is deleted and written whole each time: no dated file, no second copy. `add-columns` joins the release's admitted
@@ -266,14 +266,14 @@ def fallbacks(notes: dict) -> list[str]:
 # ---- the plan: what really runs, what is carried --------------------------------------------------------------------
 
 def plan(keys: dict, rows: dict, table: Path, native=None, adapters=None, units: bool = False,
-         everything: bool = False) -> tuple[dict, list, int, int]:
-    """({"native": [...], "adapter": [...], "verify": [units]}, carried rows, stale, missing) over the rows KEYS has,
-    restricted to the NATIVE checks and ADAPTERS given (None: every keyed one) and to the verify units when UNITS. A row
-    is carried when its stored key equals its key now (and, for a native check, its result text is beside the table:
-    the reused result is written from it); otherwise it runs. EVERYTHING carries nothing (`release --all`). A verify
-    unit to run makes the C runner run (its log is the verify's)."""
+         everything: bool = False) -> tuple[dict, list, dict]:
+    """({"native": [...], "adapter": [...], "verify": [units]}, carried rows, {stale, missing, for_verify}) over the rows
+    KEYS has, restricted to the NATIVE checks and ADAPTERS given (None: every keyed one) and to the verify units when
+    UNITS. A row is carried when its stored key equals its key now (and, for a native check, its result text is beside
+    the table: the reused result is written from it); otherwise it runs. EVERYTHING carries nothing (`release --all`).
+    A verify unit to run makes the C runner run (its log is the verify's): then the C runner is not carried."""
     run = {"native": [], "adapter": [], "verify": []}
-    carried, stale, missing = [], 0, 0
+    carried, stale, missing, for_verify = [], 0, 0, 0
     for (kind, name), key in sorted(keys.items()):
         if kind == "native" and native is not None and name not in native:
             continue
@@ -292,10 +292,16 @@ def plan(keys: dict, rows: dict, table: Path, native=None, adapters=None, units:
         else:
             stale += 1
         run[kind].append(name.split("/", 1)[1] if kind == "verify" else name)
+    # a considered check with no line in KEYS is missing, never silently dropped
+    for name in sorted(set(native or ()) - {n for k, n in keys if k == "native"}):
+        run["native"].append(name)
+        missing += 1
     if run["verify"] and "c" not in run["adapter"]:
         run["adapter"].append("c")
-        run["adapter"].sort(key=CT.ADAPTERS.index)
-    return run, carried, stale, missing
+        carried = [r for r in carried if (r["kind"], r["name"]) != ("adapter", "c")]
+        for_verify = 1
+    run["adapter"].sort(key=lambda a: CT.ADAPTERS.index(a) if a in CT.ADAPTERS else len(CT.ADAPTERS))
+    return run, carried, {"stale": stale, "missing": missing, "for_verify": for_verify}
 
 
 def reused_result(text: str, row: dict) -> str:
@@ -332,7 +338,7 @@ def cmd_plan(a) -> int:
     adapters = None if a.adapters in ("", "all") else {x for x in a.adapters.split(",") if x}
     if a.adapters == "":
         adapters = set()
-    run, carried, stale, missing = plan(keys, rows, table, native, adapters, a.units == "all", a.all)
+    run, carried, counts = plan(keys, rows, table, native, adapters, a.units == "all", a.all)
     if a.results:
         results = Path(a.results)
         results.mkdir(parents=True, exist_ok=True)
@@ -352,7 +358,9 @@ def cmd_plan(a) -> int:
     n_run = sum(len(v) for v in run.values())
     cores = a.cores or os.cpu_count() or 1
     falls = fallbacks(notes)
-    lines = [f"EVIDENCE PLAN: {n_run} rows really run ({stale} stale, {missing} missing), {len(carried)} carried "
+    why = f"{counts['stale']} stale, {counts['missing']} missing" + (
+        f", {counts['for_verify']} for the verify lanes" if counts["for_verify"] else "")
+    lines = [f"EVIDENCE PLAN: {n_run} rows really run ({why}), {len(carried)} carried "
              f"({len(red)} of them failed, unchanged); estimated wall time about "
              f"{max(1, round(estimate(run, rows, cores) / 60))} min on {cores} cores (the library build not included)",
              f"EVIDENCE run: {len(run['native'])} native checks, adapters {','.join(run['adapter']) or 'none'}, verify "
@@ -464,7 +472,7 @@ def cmd_last(a) -> int:
 # ---- the repository copy ---------------------------------------------------------------------------------------------
 
 def find_evidence(run: Path) -> Path | None:
-    """The evidence/ directory of a fetched job (the one holding keys.tsv and table/), shallowest first."""
+    """The verdict-table/ directory of a fetched job (the one holding keys.tsv and table/), shallowest first."""
     hits = sorted((p.parent for p in Path(run).rglob("keys.tsv") if (p.parent / "table" / TABLE).is_file()),
                   key=lambda p: len(p.parts))
     return hits[0] if hits else None
@@ -526,7 +534,7 @@ def write_latest(repo: Path, run: Path, column_reports: dict | None = None) -> t
     repo = Path(repo).resolve()
     ev = find_evidence(Path(run))
     if ev is None:
-        return 1, f"REFUSED: {run} holds no evidence/ (keys.tsv and table/verdicts.tsv of a tier job)"
+        return 1, f"REFUSED: {run} holds no verdict-table/ (keys.tsv and table/verdicts.tsv of a tier job)"
     head, keys, _ = read_keys(ev / "keys.tsv")
     sha, tier = head.get("sha", ""), head.get("tier", "")
     if not re.fullmatch(r"[0-9a-f]{40}", sha) or not keys:

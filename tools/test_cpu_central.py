@@ -479,11 +479,30 @@ def test_the_tiers_reach_the_job_and_release_is_the_orchestrators(tmp_path):
     assert got.returncode != 0 and "MOJOLEARN_ORCHESTRATOR=1" in got.stderr
     job = JOB.read_text()
     assert 'echo "verdict adapters: $(part_verdict' in job and "check_tiers.py select" in job
-    assert "native_testsuite_cache.py verdicts reuse" in job and "native_testsuite_cache.py verdicts store" in job
-    assert "check_tiers.py lib" in job and "MOJOLEARN_VERIFY_UNITS=" in job and "check_tiers.py last" in job
+    # lane w26-evidence: THE EVIDENCE TABLE is the one store of verdicts (keys, plan before the units, update after)
+    assert "verdict_table.py keys" in job and "verdict_table.py plan" in job and "verdict_table.py update" in job
+    assert job.index("verdict_table.py plan") < job.index("sched_loop\n") < job.index("verdict_table.py update")
+    assert "native_testsuite_cache.py verdicts" not in job and "check_tiers.py ran" not in job
+    assert "check_tiers.py lib" in job and "MOJOLEARN_VERIFY_UNITS=" in job and "verdict_table.py last" in job
+    assert "'verdict-table/*'" in job and "--unit-keys" in job
     for args in (["0" * 40, "native", "nonsense"],):
         got = run(tmp_path, *args, script=JOB)
         assert got.returncode == 2 and "usage" in got.stderr
+
+
+def test_main_is_a_tier_and_only_the_release_takes_all(tmp_path):
+    # lane w26-evidence: `check <sha> main` is the merge gate; --all (carry nothing) is the release's word only
+    text = CPC.read_text()
+    assert "affected|main|release) tier=$1" in text and '"CPU_CHECK_ALL=1"' in text
+    got = run(tmp_path, "check", "HEAD", "affected", "--all")
+    assert got.returncode != 0 and "--all is for the release tier" in got.stderr and no_box_rented(tmp_path)
+    got = run(tmp_path, "check", "HEAD", "main", "--all")
+    assert got.returncode != 0 and "--all is for the release tier" in got.stderr
+    # `evidence <id>` writes nothing for a job that is not green (here: no box answers)
+    got = run(tmp_path, "evidence", "cpc1-0001")
+    assert got.returncode != 0 and "is not green" in got.stderr
+    job = JOB.read_text()
+    assert "affected|main|release) SUITE=all" in job
 
 
 def test_summary_prints_compile_and_tools_verdicts_apart(tmp_path):

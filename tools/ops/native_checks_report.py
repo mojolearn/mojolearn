@@ -140,8 +140,8 @@ def parse_result(path: Path) -> dict:
             except ValueError:
                 pass
         elif key == "reused":
-            # a stored verdict taken for an unchanged verdict key (tools/ops/native_testsuite_cache.py VERDICT REUSE):
-            # `<sha> <time>` it really ran at; its rc and counts are that run's
+            # a verdict carried for an unchanged verdict key (the evidence table, tools/ops/verdict_table.py plan):
+            # `<sha> <date>` it really ran at; its rc and counts are that run's
             out["reused"] = value
     out["error"] = block.strip("\n")
     out["first_error"] = first_error(out["error"], out["rc"])

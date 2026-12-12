@@ -90,19 +90,19 @@ jobs:
           version=$(sed -n 's/.*  mojolearn_core-\([^-]*\)-.*/\1/p' dist/SHA256SUMS | head -n 1)
           test -n "$version" || { echo "::error::no mojolearn_core wheel in the candidate"; exit 1; }
           echo "version=$version" >> "$GITHUB_OUTPUT"
-      - name: The release gate passed for exactly this commit (tools/ops/check_tiers.py gate)
+      - name: The release gate passed for exactly this commit (tools/ops/verdict_table.py gate)
         # lane w22-tools: AGENTS.md "Test tiers": nothing publishes unless the release run is green for the exact sha.
-        # tools/release_capi.py publish gates the release verdict table, then uploads it to the candidate
+        # tools/release_capi.py publish gates the evidence table (lane w26-evidence), then uploads it to the candidate
         # (verdicts.tsv); this job gates it again for its own checkout, the candidate tag's commit, so a dispatch of
         # this workflow by hand publishes nothing whose release run did not pass (it checked only the wheels' bytes)
         if: inputs.publish != 'none'
         run: |
           set -euo pipefail
           test -f dist/verdicts.tsv || {
-            echo "::error::the candidate holds no release verdict table (verdicts.tsv; tools/release_capi.py publish uploads it after its gate)"; exit 1; }
-          mkdir -p docs/tests/latest/release
-          cp dist/verdicts.tsv docs/tests/latest/release/verdicts.tsv
-          python3 tools/ops/check_tiers.py gate --sha "$(git rev-parse HEAD)" --columns cpu,metal,cuda,ptx,hip
+            echo "::error::the candidate holds no evidence table (verdicts.tsv; tools/release_capi.py publish uploads it after its gate)"; exit 1; }
+          mkdir -p docs/tests/latest
+          cp dist/verdicts.tsv docs/tests/latest/verdicts.tsv
+          python3 tools/ops/verdict_table.py gate --sha "$(git rev-parse HEAD)" --columns cpu,metal,cuda,ptx,hip
       - name: Audit (tools/ops/capi_wheel.py)
         env:
           VERSION: ${{ steps.check.outputs.version }}

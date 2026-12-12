@@ -222,8 +222,8 @@ for a in "${AS[@]}"; do
     # the Mojo smoke's count line ("<n> of <m> cases passed, <f> failed"), green or red; none: it did not link or run
     # (a smoke that crashed, was stopped or never linked prints none: "no count line", never a count read as passed)
     count=""; [ "$a" = mojo ] && count="; $(grep -a -m 1 -o '[0-9][0-9]* of [0-9][0-9]* cases passed, [0-9][0-9]* failed' "$RES/logs/$a.log" || echo 'no count line')"
-    # its case scope on its line (the release gate, tools/ops/check_tiers.py release_gate, passes an adapter only with
-    # `cases all`)
+    # its case scope on its line (the evidence table, tools/ops/verdict_table.py, records a pass only with `cases all`,
+    # and its release gate passes an adapter only so)
     count="$count; cases $(cat "$RES/cases/$a" 2> /dev/null || echo all)"
     case "$rc" in
         0) GREEN=$(( GREEN + 1 )); LINES+=("- $a: green (${secs}s$count)") ;;

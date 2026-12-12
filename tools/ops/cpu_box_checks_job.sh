@@ -12,17 +12,25 @@
 # THE TIERS (lane w9-test-tiers, 2026-12-12; tools/ops/check_tiers.py says what each selects). CPU_CHECK_TIER:
 #   suite     (the default of a direct call) the suite above exactly as before: no selection, no verdict reuse
 #   affected  (tools/cpu_central.sh check's default) the native checks the change reaches (check_tiers.py select,
-#             since CPU_CHECK_SINCE or the box's last release record), less those with a stored verdict for their
-#             unchanged key (native_testsuite_cache.py VERDICT REUSE); the library with only its changed units rebuilt
+#             since CPU_CHECK_SINCE or the box's last release record), less those THE EVIDENCE TABLE carries (their
+#             key unchanged: tools/ops/verdict_table.py plan); the library with only its changed units rebuilt
 #             (unit lib-cpu: check_tiers.py lib, the box's store $CPU_CHECKS_HOME/lib/<column>); the linked checks
 #             against it; the changed adapters (unit adapters: tools/ops/adapter_tests_job.sh) with the verify lanes of
 #             the rebuilt units only plus the tamper check (MOJOLEARN_VERIFY_UNITS); the tool test files that name a
 #             changed tool. Every check not run is listed with the sha it last really ran at (tiers/last.txt).
-#   release   every native check, every adapter, every tool test, every unit rebuilt, the strict verify of every lane
-#             (MOJOLEARN_VERIFY_STRICT=1, MOJOLEARN_VERIFY_UNITS=all); a release run that leaves nothing unrun is
-#             recorded on the box (tiers/last-release.json) as the next affected run's <since>.
-# The tiers' box state: $CPU_CHECKS_HOME/tiers (last-release.json, ran.tsv) and the verdicts beside the programs
-# ($NC_TS_CACHE/verdicts); copies go into the results (tiers/, verdicts/), which tools/box_persist_run.sh takes to R2.
+#   main      THE GATE FOR MERGING TO MAIN (lane w26-evidence): every native check, adapter and verify unit is
+#             considered and exactly the rows whose key is stale or missing in the evidence table really run (the
+#             adapters replaying every case, the C runner the verify lanes of those units); the rest is carried. Green,
+#             tools/cpu_central.sh evidence <id> writes docs/tests/latest/ from this job's verdict-table/.
+#   release   `main` with the strict verify (MOJOLEARN_VERIFY_STRICT=1); CPU_CHECK_ALL=1 (check <sha> release --all)
+#             carries nothing and rebuilds every unit. A release run that leaves nothing unrun is recorded on the box
+#             (tiers/last-release.json) as the next affected run's <since>.
+# EVERY TIER prints its evidence plan before any unit starts (EVIDENCE PLAN: rows really run, stale and missing, rows
+# carried, the estimated wall time, the tree-hash fallbacks) and, after the units, updates the box's table with the
+# rows it really ran (verdict_table.py update). The tiers' box state: $CPU_CHECKS_HOME/tiers (last-release.json and
+# table/: verdicts.tsv and the logs of each row's last real run; a new box seeds it from the commit's committed
+# docs/tests/latest/); a copy goes into the results (verdict-table/: keys.tsv, the plan, table/; not evidence/, which
+# is the staged verification evidence's, tools/verification_evidence.py), which tools/box_persist_run.sh takes to R2.
 # The sha and suite also come from CPU_CHECK_SHA / CPU_CHECK_SUITE (tools/cpu_central.sh check passes them as --env);
 # NC_FILTER (comma separated globs over check names, `%` reads as `*`) and NC_TIMEOUT (seconds per check, default 900).
 #
@@ -75,10 +83,10 @@ BASE=${CPU_CHECKS_HOME:-/root/cpu-checks}
 SRC=$BASE/src
 PRE=0; [ "${1:-}" = --preflight ] && { PRE=1; shift; }
 SHA=${1:-${CPU_CHECK_SHA:-}}; SUITE=${2:-${CPU_CHECK_SUITE:-all}}; TIER=${3:-${CPU_CHECK_TIER:-suite}}
-usage() { echo "usage: cpu_box_checks_job.sh <40-hex sha> [native|tools|all] [suite|affected|release]" >&2; exit 2; }
+usage() { echo "usage: cpu_box_checks_job.sh <40-hex sha> [native|tools|all] [suite|affected|main|release]" >&2; exit 2; }
 [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || usage
 case "$SUITE" in native|tools|all) ;; *) usage ;; esac
-case "$TIER" in suite) ;; affected|release) SUITE=all ;; *) usage ;; esac
+case "$TIER" in suite) ;; affected|main|release) SUITE=all ;; *) usage ;; esac
 SINCE=${CPU_CHECK_SINCE:-}
 [ -z "$SINCE" ] || [[ "$SINCE" =~ ^[0-9a-f]{7,40}$ ]] || usage
 export PATH="/root/.pixi/bin:$PATH"
@@ -149,26 +157,42 @@ case "$SUITE" in native) DO_NATIVE=1 ;; tools) DO_TOOLS=1 ;; all) DO_NATIVE=1; D
 # a tier runs the tool tests only when it selected some (check_tiers.py select_tools)
 [ "$TIER" = suite ] || [ -s "$TOOLS_LIST" ] || { DO_TOOLS=0; say "tool tests: none selected (no changed tool is named by a test file)"; }
 
-# ---- VERDICT REUSE (tools/ops/native_testsuite_cache.py): run.txt is what this job compiles and runs ----
-# affected: a planned core-compiled check whose verdict key has a stored verdict is not compiled and not run (its stored
-# result is written, marked reused); release: every check runs, and both tiers store the verdicts of what ran
+# ---- THE EVIDENCE TABLE (tools/ops/verdict_table.py): run.txt is what this job compiles and runs ----
+# Every tier keys the rows it considers (the planned native checks; the selected adapters, every adapter for main and
+# release; every verify unit for main and release) and runs only those whose key is stale or missing in the box's
+# table; a carried native check's stored result is written, marked reused. The plan is printed before any unit starts.
 RUN_FILE=""
+TABLE=$TIERS/table; EV=$RES/verdict-table; PLAN_UNITS=""
 [ ! -f "$RES/plan/planned.txt" ] || cp "$RES/plan/planned.txt" "$RES/plan/run.txt"
-if [ "$TIER" != suite ] && [ -s "$RES/plan/planned.txt" ]; then
-    mkdir -p "$RES/native/results"
+if [ "$TIER" != suite ]; then
+    mkdir -p "$EV" "$RES/native/results"
+    # main and release: every unit's verify lanes, unless the plan carries them (a failed plan: every unit)
+    [ "$TIER" = affected ] || PLAN_UNITS=all
+    # a new box: the table starts from the commit's committed copy (the last all-green state merged to main)
+    ( flock 9; [ -f "$TABLE/verdicts.tsv" ] || [ ! -f docs/tests/latest/verdicts.tsv ] \
+        || { mkdir -p "$TABLE" && cp -R docs/tests/latest/. "$TABLE/"; } ) 9> "$TIERS/table.lock"
     ts_flags=$(bash tools/ops/native_testsuite.sh flags cpu)
-    if python3 tools/ops/native_testsuite_cache.py check-keys --column cpu --names "$RES/plan/planned.txt" \
-            --flags "$ts_flags" --timeout "${NC_TIMEOUT:-900}" --fields-dir "$RES/tiers/check-keys" \
-            > "$RES/tiers/check-keys.txt" 2> "$RES/logs/check-keys.log"; then
-        say "verdict keys: $(grep -c . "$RES/tiers/check-keys.txt") of $(grep -c . "$RES/plan/planned.txt") planned checks (linked checks have none: they always run)"
+    if python3 tools/ops/verdict_table.py keys --sha "$SHA" --tier "$TIER" --names "$RES/plan/planned.txt" \
+            --adapters all --flags "$ts_flags" --timeout "${NC_TIMEOUT:-900}" --unit-keys-out "$EV/unit-keys.json" \
+            --out "$EV/keys.tsv" > "$RES/logs/keys.log" 2>&1; then
+        say "$(grep -m 1 '^verdict_table keys' "$RES/logs/keys.log")"
+        if python3 tools/ops/verdict_table.py plan --keys "$EV/keys.tsv" --table "$TABLE" --out "$EV" --cores "$CORES" \
+                --native "$RES/plan/planned.txt" --adapters "$([ "$TIER" = affected ] && echo "$ADAPTERS_SEL" || echo all)" \
+                $([ "$TIER" = affected ] || echo --units all) $([ "${CPU_CHECK_ALL:-0}" = 1 ] && echo --all) \
+                --results "$RES/native/results" > "$RES/logs/evidence-plan.log" 2>&1; then
+            cp "$EV/run-native.txt" "$RES/plan/run.txt"
+            ADAPTERS_SEL=$(tr -d ' \n' < "$EV/run-adapters.txt")
+            if [ "$TIER" != affected ]; then
+                PLAN_UNITS=$(tr -d ' \n' < "$EV/run-units.txt")
+                FORMS_SEL=$(tr -d ' \n' < "$EV/run-forms.txt")   # the forms of the adapters that really run
+            fi
+        else
+            say "the evidence plan failed (logs/evidence-plan.log): every considered row runs"
+        fi
+        grep '^EVIDENCE' "$RES/logs/evidence-plan.log" 2> /dev/null | while IFS= read -r l; do say "$l"; done
     else
-        : > "$RES/tiers/check-keys.txt"; say "verdict keys failed (logs/check-keys.log): every planned check runs"
-    fi
-    if [ "$TIER" = affected ] && [ -s "$RES/tiers/check-keys.txt" ]; then
-        NC_TS_CACHE="$TSC" python3 tools/ops/native_testsuite_cache.py verdicts reuse --keys "$RES/tiers/check-keys.txt" \
-            --planned "$RES/plan/planned.txt" --results "$RES/native/results" --remaining "$RES/plan/run.txt" \
-            > "$RES/tiers/reused.txt" 2> "$RES/logs/reuse.log" || cp "$RES/plan/planned.txt" "$RES/plan/run.txt"
-        say "$(grep -m 1 'verdicts reused' "$RES/tiers/reused.txt")"
+        rm -f "$EV/keys.tsv"
+        say "the evidence keys failed (logs/keys.log): every considered row runs and the table is not updated"
     fi
     RUN_FILE="$RES/plan/run.txt"
 fi
@@ -261,9 +285,10 @@ run_unit() {
                  MOJOLEARN_LIB_DIR="$LINK_LIB_DIR" NC_LINK_JOBS="$LINK_JOBS" NC_LINK_BUILD_LIB=0 bash "$STEPS" link) ;;
         lib-cpu)
             # THE TIERS' LIBRARY (QUEUE note): only the changed units rebuilt in the box's store, copied here; a lock
-            # unit (the scheduler holds the build lock for it); release rebuilds every unit
+            # unit (the scheduler holds the build lock for it); the unit keys are the evidence keys' (never walked
+            # twice); `release --all` (CPU_CHECK_ALL=1) rebuilds every unit, every other tier only the moved ones
             cmd=(python3 tools/ops/check_tiers.py lib --store "$LIB_STORE" --out-dir "$LINK_LIB_DIR"
-                 $([ "$TIER" = release ] && echo --all)) ;;
+                 --unit-keys "$EV/unit-keys.json" $([ "${CPU_CHECK_ALL:-0}" = 1 ] && echo --all)) ;;
         adapters)
             # the selected adapters over this job's library (tools/ops/adapter_tests_job.sh: every one at once): the
             # verify lanes of VERIFY_UNITS only, plus the tamper check (src/capi/tests/smoke_verify.h,
@@ -337,7 +362,8 @@ sched_on_done() {  # <name> <rc>: the check slices are queued first once the bui
         # THE TIERS' LIBRARY is ready (or failed): the linked checks and the adapters follow it
         if [ "$rc" = 0 ]; then
             VERIFY_UNITS=$(tr -d ' \n' < "$LINK_LIB_DIR/changed-units.txt" 2> /dev/null)
-            [ "$TIER" = release ] && VERIFY_UNITS=all
+            # main and release: the units whose verify row the evidence plan found stale or missing (none: no lane)
+            [ "$TIER" = affected ] || VERIFY_UNITS=${PLAN_UNITS:-all}
             lines=()
             [ -z "$LINK_UNIT" ] || lines+=("link-cpu	link-cpu	$(( LINK_JOBS * LINK_PEAK ))")
             [ -z "$ADAPTERS_SEL" ] || lines+=("adapters	adapters	$AD_PEAK")
@@ -412,19 +438,20 @@ for t in "$RES"/time/*.txt; do
 done > "$RES/peaks.tsv"
 ( flock 9; cat "$RES/peaks.tsv" >> "$BASE/peaks.tsv" ) 9> "$BASE/peaks.lock"
 
-# ---- the tiers' records: the verdicts of what really ran, the ledger, the last sha of every check not run ----
-if [ "$TIER" != suite ] && [ "$DO_NATIVE" = 1 ]; then
-    if [ -s "$RES/tiers/check-keys.txt" ]; then
-        NC_TS_CACHE="$TSC" python3 tools/ops/native_testsuite_cache.py verdicts store --keys "$RES/tiers/check-keys.txt" \
-            --results "$RES/native/results" --sha "$SHA" --record "$RES/verdicts" >> "$RES/logs/reuse.log" 2>&1
+# ---- THE EVIDENCE TABLE's update: the rows this job really ran, nothing else; the last sha of every check not run ----
+if [ "$TIER" != suite ]; then
+    if [ -s "$EV/keys.tsv" ]; then
+        # one job at a time updates the box's table; the job's copy (verdict-table/table/) goes to R2 with the results
+        ( flock 9; python3 tools/ops/verdict_table.py update --table "$TABLE" --keys "$EV/keys.tsv" --run "$RES" \
+              --sha "$SHA" --job "$TAG" --units "${VERIFY_UNITS:-none}"
+          rm -rf "$EV/table"; cp -R "$TABLE" "$EV/table" ) 9> "$TIERS/table.lock" > "$RES/logs/evidence-update.log" 2>&1
+        say "$(grep -m 1 '^verdict_table update' "$RES/logs/evidence-update.log" || echo 'the evidence table was not updated (logs/evidence-update.log)')"
     fi
-    ( flock 9; python3 tools/ops/check_tiers.py ran --ledger "$TIERS/ran.tsv" --results "$RES/native" --sha "$SHA"
-      cp "$TIERS/ran.tsv" "$RES/tiers/ran.tsv" ) 9> "$TIERS/ran.lock" >> "$RES/logs/reuse.log" 2>&1
-    # every check of the column this job did not really run: skipped by the selection, or its verdict reused
-    { cat "$RES/tiers/native-skipped.txt" 2> /dev/null; sed -n 's/^REUSED //p' "$RES/tiers/reused.txt" 2> /dev/null; } \
+    # every check of the column this job did not really run: skipped by the selection, or carried by the table
+    { cat "$RES/tiers/native-skipped.txt" 2> /dev/null; sed -n 's/^CARRIED native \([^ ]*\) .*/\1/p' "$EV/carried.txt" 2> /dev/null; } \
         | sort -u > "$RES/tiers/not-run.txt"
-    python3 tools/ops/check_tiers.py last --ledger "$TIERS/ran.tsv" --names "$RES/tiers/not-run.txt" \
-        > "$RES/tiers/last.txt" 2>> "$RES/logs/reuse.log"
+    python3 tools/ops/verdict_table.py last --table "$TABLE" --names "$RES/tiers/not-run.txt" \
+        > "$RES/tiers/last.txt" 2>> "$RES/logs/evidence-update.log"
 fi
 # the adapters' part (a tier): adapters: N green: G red: R skipped: S, line 3 of adapters/SUMMARY.md
 AT=""; AF=0; AN=0
@@ -575,6 +602,14 @@ if [ -n "$FORMS_SEL" ]; then
     fi
 fi
 grep -h '^TOOLS: ' "$RES/logs/tools.log" 2> /dev/null | head -n 1 | sed 's/^/- /' > "$RES/tool-notes.txt"
+# a carried adapter or verify row that FAILED at an earlier sha with the same key is still a failure of this code (a
+# carried native check is already counted, through its reused result): counted failed, named, never rerun
+if [ "$TIER" != suite ] && [ -s "$EV/carried-red.txt" ]; then
+    while IFS= read -r l; do
+        case "$l" in native\ *) continue ;; esac
+        TOTAL=$(( TOTAL + 1 )); FAILED=$(( FAILED + 1 )); FIRST+=("- carried $l")
+    done < "$EV/carried-red.txt"
+fi
 if [ "$TIER" = affected ] && [ "$TOTAL" -eq 0 ]; then
     # the change reaches no check, no library unit, no adapter and no tool test (tiers/selection.txt says why)
     RESULT="green"; EXIT=0; PARTS+=("affected: the change reaches nothing this tier runs (tiers/selection.txt)")
@@ -603,7 +638,9 @@ part_verdict() {  # <total or ""> <failed> <not run>: green | red: ... | not in 
     for l in "${PARTS[@]}"; do echo "- $l"; done
     if [ "$TIER" != suite ]; then
         echo "- tier $TIER${SINCE:+ since ${SINCE:0:10}}: $(grep -m 1 '^native: ' "$RES/tiers/selection.txt" 2> /dev/null)"
-        echo "- $(grep -m 1 'verdicts reused' "$RES/tiers/reused.txt" 2> /dev/null || echo 'no verdict reused')"
+        grep -h -E '^EVIDENCE (PLAN|tree-hash)' "$EV/plan.txt" 2> /dev/null | sed 's/^/- /' \
+            || echo "- no evidence plan (logs/keys.log, logs/evidence-plan.log): every considered row ran"
+        echo "- $(grep -m 1 '^verdict_table update' "$RES/logs/evidence-update.log" 2> /dev/null || echo 'the evidence table was not updated')"
         echo "- library: units rebuilt $(tr -d '\n' < "$LINK_LIB_DIR/changed-units.txt" 2> /dev/null || echo '-')"
     fi
     cat "$RES/tool-notes.txt"
@@ -632,7 +669,7 @@ if [ "$TIER" = release ] && [ "$NOTRUN" -eq 0 ] && [ "$TOTAL" -gt 0 ]; then
     python3 "$WT/tools/ops/check_tiers.py" --repo "$WT" since --store "$TIERS" --set "$SHA" --tier release > /dev/null \
         && cp "$TIERS/last-release.json" "$RES/tiers/last-release.json"
 fi
-printf '%s\n' 'tiers/*' 'verdicts/*' >> "$RES/persist-keep.txt"
+printf '%s\n' 'tiers/*' 'verdict-table/*' >> "$RES/persist-keep.txt"
 # the worktree goes (its results are in $RES); the shared repo and the measured peaks stay
 cd / || true
 ( flock 9; git -C "$SRC" worktree remove --force "$WT" ) 9> "$BASE/src.lock" > /dev/null 2>&1 || true

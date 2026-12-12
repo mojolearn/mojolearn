@@ -28,13 +28,15 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
   freeze-changelog  CHANGELOG.md has `## <version>` (the prose is the releaser's: a missing entry stops here)
   freeze-commit     the files above committed if they changed, pushed; then THE RELEASE GATE (AGENTS.md "Test tiers":
                     nothing publishes unless the release run is green for the exact sha): HEAD is frozen as the source
-                    commit only when the release tier's verdict table (docs/tests/latest/release/verdicts.tsv,
-                    tools/ops/check_tiers.py release_gate) is of exactly HEAD and shows every native check of the CPU
+                    commit only when THE EVIDENCE TABLE (docs/tests/latest/verdicts.tsv, tools/ops/verdict_table.py
+                    release_gate; lane w26-evidence) is of exactly HEAD and shows every native check of the CPU
                     column passed (the linked suites of tests/native included), all ten adapters green with every
-                    conformance case replayed and the CPU column's strict verify passed. Without it the step submits
-                    the release run once (MOJOLEARN_ORCHESTRATOR=1 tools/cpu_central.sh check HEAD release), and a rerun
-                    reads it, fetches it, writes docs/tests/latest/ (check_tiers.py latest) and gates; a red or older
-                    record is a refusal naming what is missing. No waiver flag. (Replaces the step native-checks, which
+                    conformance case replayed and every unit's verify on the CPU passed. The table accumulates: a row
+                    proven at an earlier sha with the same key is carried, not rerun. Without it the step submits
+                    the release run once (MOJOLEARN_ORCHESTRATOR=1 tools/cpu_central.sh check HEAD release: only the
+                    stale or missing rows really run; its plan says how many, with the estimated wall time), and a rerun
+                    reads it, fetches it, writes docs/tests/latest/ (verdict_table.py write, which refuses a red,
+                    missing or stale-key row) and gates. No waiver flag. (Replaces the step native-checks, which
                     gated only the GitHub runners' native checks, without the linked suites, the adapters or the
                     verify: tools/release_native_checks.py, deleted.)
   build-linux       tools/cpu_central.sh build <commit> --version <version> on the CPU box (the orchestrator brings it up:
@@ -74,8 +76,8 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     records (tools/release_core_columns.py: a row per column and one for the admission, ledger.json);
                     a column whose library bytes were recorded before is taken by its content key (the library's
                     sha256: AGENTS.md "every check runs once per content"). publish and record read the same ledger.
-                    The admitted columns join the release verdict table as its `verify` rows (check_tiers.py latest
-                    --column-report)
+                    The admitted columns join the evidence table as its `verify <column>` rows (verdict_table.py
+                    add-columns)
   publish           --publish testpypi|pypi: THE RELEASE GATE again, now over every device column (cpu, metal, cuda,
                     ptx, hip), before any external action; then .github/workflows/release-provenance.yml dispatched with
                     the candidate tag
@@ -88,7 +90,7 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     bench/results/release_evidence/: every column's core verify evidence document, the admission, the
                     ledger (which must still pass over those very files), the references' summary, the audit, the
                     sums, the steps and the manifest (every wheel and item by sha256); committed with
-                    docs/tests/latest/ (the release run's logs and verdict table: written after the freeze, so never
+                    docs/tests/latest/ (the evidence table of the frozen commit and its logs: written after the freeze, so never
                     in the frozen commit), pushed, tagged v<version>
 
 CHANGED ONLY (lane changed-only, 2026-12-10; AGENTS.md part 4 "A release rebuilds and re-records only the families
@@ -140,7 +142,8 @@ sys.path.insert(0, str(ROOT / "tools"))
 import release_core_columns as CC  # noqa: E402  (the columns, the ledger over the new records, the box job)
 import release_changed as CHANGED  # noqa: E402  (THE ONE DECISION of which verify units changed; the column records)
 sys.path.insert(0, str(ROOT / "tools" / "ops"))
-import check_tiers as CT  # noqa: E402  (THE RELEASE GATE: the release tier's verdict table; docs/tests/latest/)
+import check_tiers as CT  # noqa: E402  (the adapters)
+import verdict_table as VT  # noqa: E402  (THE RELEASE GATE: the evidence table of exactly the commit; docs/tests/latest/)
 COLUMN_JOB = "tools/release_core_columns.py"
 # the columns of the release's verification: column word -> (where its report comes from, its core library)
 COLUMNS = {
@@ -160,8 +163,8 @@ STEPS = ("freeze-version", "freeze-changelog", "freeze-commit", "build-linux", "
 #: what a step's record keeps across reruns (go: the box job, its R2 tag). The release run's job lives in
 #: state["release_tier"] (its commit, job, tag, fetched run), outside every step's record
 KEPT = ("job", "tag")
-#: the release run's repository copy (tools/ops/check_tiers.py LATEST): written after the freeze, committed by record
-LATEST_DIR = str(CT.LATEST)
+#: the evidence table's repository copy (tools/ops/verdict_table.py LATEST): written after the freeze, committed by record
+LATEST_DIR = str(VT.LATEST)
 
 
 class Owed(Exception):
@@ -326,19 +329,20 @@ class Release:
         return "frozen at %s; %s" % (head, line)
 
     # ---- THE RELEASE GATE (lane w11-release-gate; AGENTS.md "Test tiers": "Nothing publishes unless all of it is green
-    # for the exact sha"). One gate, one record: the release tier's verdict table, tools/ops/check_tiers.py release_gate.
-    # It replaces the step native-checks (tools/release_native_checks.py, deleted), which gated only the GitHub runners'
-    # native checks: the 27 linked suites of tests/native could pass it without having run anywhere (GitHub builds no
-    # library), and no adapter and no verify was gated.
+    # for the exact sha"). One gate, one record: THE EVIDENCE TABLE of exactly the commit (lane w26-evidence,
+    # tools/ops/verdict_table.py release_gate). The release run carries every row proven at an earlier sha with the same
+    # key and really runs the rest (its plan, printed first in the job log: rows run, carried, the estimated wall time);
+    # its writer refuses a red, missing or stale-key row. It replaced the step native-checks
+    # (tools/release_native_checks.py, deleted), which gated only the GitHub runners' native checks.
     def release_tier(self, head, columns):
-        """The release run of HEAD, green: its verdict table read by check_tiers.release_gate for exactly HEAD and
-        COLUMNS. No record of HEAD: the release run is submitted once (owed); a rerun reads its summary (owed while it
-        runs), fetches the run, writes docs/tests/latest/ from it (check_tiers.write_latest) and gates. A red run or a
-        record of another sha FAILS naming every missing or failed item. Returns the gate's line."""
-        ok, problems = CT.release_gate(ROOT, head, columns)
+        """The release run of HEAD, green: the evidence table read by verdict_table.release_gate for exactly HEAD and
+        COLUMNS. No table of HEAD: the release run is submitted once (owed); a rerun reads its summary (owed while it
+        runs), fetches the run, writes docs/tests/latest/ from it (verdict_table.write_latest) and gates. A red run or a
+        table of another sha FAILS naming every missing or failed item. Returns the gate's line."""
+        ok, problems = VT.release_gate(ROOT, head, columns)
         if ok:
-            return "release run of %s green (%s/release/verdicts.tsv: every native check, the ten adapters with " \
-                   "every case, verify %s)" % (head[:12], LATEST_DIR, ",".join(columns))
+            return "evidence of %s green (%s/verdicts.tsv: every native check, the ten adapters with every case, " \
+                   "verify %s)" % (head[:12], LATEST_DIR, ",".join(columns))
         logs = self.dir / "logs"
         st = self.state.get("release_tier") or {}
         if st.get("commit") != head or not st.get("job"):
@@ -352,8 +356,9 @@ class Release:
             self.state["release_tier"] = dict(commit=head, job=job.group(1),
                                               tag=tag.group(1) if tag else tag_of_job(job.group(1), "cpuchk"))
             self.save()
-            raise Owed("no release run record of %s (%s); the release run is submitted as %s on the CPU box: rerun "
-                       "the release to read it" % (head[:12], problems[0], job.group(1)))
+            raise Owed("no release run record of %s (%s); the release run is submitted as %s on the CPU box (its plan, "
+                       "rows really run and carried with the estimated wall time: tools/cpu_central.sh log %s): rerun "
+                       "the release to read it" % (head[:12], problems[0], job.group(1), job.group(1)))
         rc = run(["bash", "tools/cpu_central.sh", "summary", st["job"]], logs / "release-tier-summary.log",
                  env=self.orch, check=False)
         if rc == 2:
@@ -368,23 +373,23 @@ class Release:
             dest = self.dir / "release-run" / head[:12]
             run([PY, "tools/box_persist.py", "fetch", "--tag", st["tag"], "--dest", dest, "--extract"],
                 logs / "release-tier-fetch.log")
-            found = sorted((p for p in dest.rglob("SUMMARY.md") if CT.run_identity(p.parent)[1] == head),
-                           key=lambda p: len(p.parts))
-            if not found:
-                raise Failed("the fetched release run %s holds no SUMMARY.md of %s (%s)" % (st["job"], head[:12], dest))
-            st["run"] = str(found[0].parent)
+            ev = VT.find_evidence(dest)
+            if ev is None or VT.read_keys(ev / "keys.tsv")[0].get("sha") != head:
+                raise Failed("the fetched release run %s holds no evidence table of %s (%s)" % (st["job"], head[:12],
+                                                                                                 dest))
+            st["run"] = str(ev)
             self.state["release_tier"] = st
             self.save()
-        rc, line = CT.write_latest(ROOT, Path(st["run"]), st.get("tag") or "")
+        rc, line = VT.write_latest(ROOT, Path(st["run"]))
         if rc != 0:
             raise Failed("the release run %s: %s" % (st["job"], line))
-        ok, problems = CT.release_gate(ROOT, head, columns)
+        ok, problems = VT.release_gate(ROOT, head, columns)
         if not ok:
-            raise Failed("the release run %s of %s does not pass the gate (%s/release/verdicts.tsv; %d items): %s" % (
+            raise Failed("the release run %s of %s does not pass the gate (%s/verdicts.tsv; %d items): %s" % (
                 st["job"], head[:12], LATEST_DIR, len(problems), "; ".join(problems[:15])
                 + ("; and %d more" % (len(problems) - 15) if len(problems) > 15 else "")))
-        return "release run %s of %s green (%s/release/verdicts.tsv: every native check, the ten adapters with every " \
-               "case, verify %s)" % (st["job"], head[:12], LATEST_DIR, ",".join(columns))
+        return "release run %s of %s green (%s/verdicts.tsv: every native check, the ten adapters with every case, " \
+               "verify %s)" % (st["job"], head[:12], LATEST_DIR, ",".join(columns))
 
     # ---- builds
     def step_build_linux(self):
@@ -759,15 +764,12 @@ class Release:
         ok, reasons = self.ledger()
         if not ok:
             raise Failed("the release ledger over the core verify records: " + "; ".join(reasons)[:600])
-        # the admitted columns join THE RELEASE VERDICT TABLE (its `verify` rows; the run's own CPU row is kept), which
-        # the publish step's gate reads over every column
-        # (the fetched run when this release fetched it, else the repository copy freeze-commit's gate passed on)
-        st = self.state.get("release_tier") or {}
-        source = Path(st["run"]) if st.get("commit") == self.commit and st.get("run") else ROOT / CT.LATEST / "release"
-        rc, line = CT.write_latest(ROOT, source, st.get("tag") or "", column_reports=reports)
+        # the admitted columns join THE EVIDENCE TABLE of the frozen commit (its `verify <column>` rows; every other row
+        # and log kept), which the publish step's gate reads over every column
+        rc, line = VT.add_columns(ROOT, reports, self.commit)
         if rc != 0:
-            raise Failed("the release verdict table with the admitted columns: %s" % line)
-        return "every identical lane agrees across %s; ledger %s passed; the columns joined %s/release/verdicts.tsv" % (
+            raise Failed("the evidence table with the admitted columns: %s" % line)
+        return "every identical lane agrees across %s; ledger %s passed; the columns joined %s/verdicts.tsv" % (
             ", ".join(sorted(reports)), self.rel / "ledger.json", LATEST_DIR)
 
     def ledger(self):
@@ -809,19 +811,19 @@ class Release:
         ok, reasons = self.ledger()
         if not ok:
             raise Failed("the release ledger blocks publication: " + "; ".join(reasons)[:600])
-        # THE RELEASE GATE over every device column (tools/ops/check_tiers.py release_gate): the release run's verdict
-        # table of exactly the frozen commit, with every native check, the ten adapters replaying every case and the
-        # strict verify of cpu, metal, cuda, ptx and hip passed. No waiver.
-        ok, problems = CT.release_gate(ROOT, self.commit, tuple(COLUMNS))
+        # THE RELEASE GATE over every device column (tools/ops/verdict_table.py release_gate): the evidence table of
+        # exactly the frozen commit, with every native check, the ten adapters replaying every case, every unit's
+        # verify on the CPU and the admitted columns cpu, metal, cuda, ptx and hip passed. No waiver.
+        ok, problems = VT.release_gate(ROOT, self.commit, tuple(COLUMNS))
         if not ok:
-            raise Failed("the release gate blocks publication (%s/release/verdicts.tsv; %d items): %s" % (
+            raise Failed("the release gate blocks publication (%s/verdicts.tsv; %d items): %s" % (
                 LATEST_DIR, len(problems), "; ".join(problems[:15])
                 + ("; and %d more" % (len(problems) - 15) if len(problems) > 15 else "")))
         # (lane w22-tools) the gated verdict table travels WITH the candidate: release-provenance.yml gates it again for
         # its checkout's commit (the candidate tag's) before any upload, so a dispatch of that workflow by hand cannot
         # publish bytes whose release run did not pass (it checked only that the wheels were the candidate's)
         run(["gh", "release", "upload", self.candidate_tag, "--repo", REPO, "--clobber",
-             str(ROOT / LATEST_DIR / "release" / "verdicts.tsv")], self.rel / "logs" / "publish-verdicts-upload.log")
+             str(ROOT / LATEST_DIR / "verdicts.tsv")], self.rel / "logs" / "publish-verdicts-upload.log")
         # TESTPYPI BEFORE PYPI (audit cicd-eval, 2026-12-10; restores v0.9.0's testpypi-rehearsal, which ran inside
         # `--publish pypi` before the first real upload: "everything that can be checked before the real publish is
         # checked before it", Andrew 2026-11-06). The same bytes (manifest) go to TestPyPI first, once: a TestPyPI
