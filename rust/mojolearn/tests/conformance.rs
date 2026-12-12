@@ -1764,7 +1764,11 @@ fn every_served_function_replays_its_cases_refusals_and_unknown_keyword() {
                     // read as newlines (every value, each followed by one)
                     Some(o) if x.contains.is_some() => {
                         let joined: Option<String> = match o {
-                            FunctionOutput::Texts(t) => Some(t.iter().map(|s| format!("{s}\n")).collect()),
+                            FunctionOutput::Texts(t) => Some(t.iter().fold(String::new(), |mut j, s| {
+                                j.push_str(s);
+                                j.push('\n');
+                                j
+                            })),
                             FunctionOutput::Text(t) => Some(format!("{t}\n")),
                             _ => None,
                         };
