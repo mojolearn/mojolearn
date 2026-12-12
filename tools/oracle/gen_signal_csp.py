@@ -272,12 +272,28 @@ def gen_csp():
     # were rounded from (signal/csp.mojo, "the data rank").
     x64 = np.asarray(x2, dtype=np.float64)
     x64 = x64 - x64.mean(axis=1, keepdims=True)
-    for reg in (None, "ledoit_wolf", "shrunk"):
-        case(fix, f"two_avg_ref_rank_none_{reg}", f32(x64), y2, CSP(n_components=4, reg=reg), "csp",
-             base_words(REG=REG[reg]), fit_x=x64,
+    # w43-csp (2026-12-12; job 0102: avg_ref_rank_none LW 2 cells, shrunk 14 cells, rank_given_below_data OAS 30
+    # transform cells): below full rank MNE 1.13.2's DATA-DRIVEN shrinkage (ledoit_wolf, oas, shrunk) is not a
+    # function of the data, so it cannot be an oracle. mne/cov.py:1353-1355 maps the channel picks into the subspace
+    # with `np.searchsorted(used, picks)`, used = the mask's positions [C - r .. C - 1] (mne/cov.py:1794-1795, the
+    # top r of eigh ascending): for one channel type that is [0] * (C - r + 1) + [1 .. r - 1], so LedoitWolf / OAS /
+    # GridSearchCV(ShrunkCovariance) are fitted on C columns, the subspace's FIRST coordinate repeated C - r + 1 times
+    # (cov.py:1390-1437), and `_ShrunkCovariance` takes mu over the same duplicated block (cov.py:1722-1724). That
+    # first coordinate is the first unit eigenvector of eigh(P) (`_eigvec_subspace`, cov.py:1285-1291), P the
+    # subspace's projector: its unit eigenvalue has multiplicity r, so LAPACK's choice of that vector is set by the
+    # rounding of P, and the shrinkage lambda and the target change with it. Mojolearn computes what the code
+    # intends and what the empirical and float-reg paths do (picks = the r subspace coordinates, n_features r,
+    # mu = trace / r: signal/csp.mojo `csp_shrink_info`); checked by hand natively (signal/checks/csp_suite.mojo
+    # `check_reduced_lambda`: Ledoit-Wolf, OAS and a float in a rank-2 subspace). The oracle keeps the reduced
+    # cases on the basis-free paths: reg None and a float reg (`_ShrunkCovariance(shrinkage=float)`: picks
+    # np.arange(r), cov.py:1706-1707). Tolerances unchanged.
+    for reg in (None, 0.3):
+        name = "None" if reg is None else "float"
+        case(fix, f"two_avg_ref_rank_none_{name}", f32(x64), y2, CSP(n_components=4, reg=reg), "csp",
+             base_words(REG=0 if reg is None else 1), regv=0.0 if reg is None else reg, fit_x=x64,
              why="rank None on an average reference: both find rank 5; every estimate in its 5-dim subspace")
-    case(fix, "two_rank_given_below_data", x2, y2, CSP(n_components=3, reg="oas", rank={"mag": 4}), "csp",
-         base_words(NCOMP=3, REG=3, RANK=4),
+    case(fix, "two_rank_given_below_data", x2, y2, CSP(n_components=3, reg=0.3, rank={"mag": 4}), "csp",
+         base_words(NCOMP=3, REG=1, RANK=4), regv=0.3,
          why="a rank below the data's: every estimate truncated to its own top-4 eigenspace before the shrinkage")
     # fit-stage refusals, MNE's own words (the native check reaches them through the fit)
     # MNE CSP._validate_params (csp.py:230-236): the text ends with y's repr, so the case keeps the head

@@ -405,6 +405,43 @@ def check_reduced_shrinkage() raises:
         _ = c^
 
 
+def check_reduced_lambda() raises:
+    """w43-csp: the data-driven shrinkage in a rank-deficient subspace, by hand (MNE's intent: the estimator on the
+    data projected onto the r = 2 subspace coordinates, n_features 2, mu = trace / 2). `csp_case_rank`: class 0 is
+    x = 2 s0 a + s1 b, class 1 x = s0 a + 2 s1 b (a = (1, 0, 1), b = (0, 1, 1); s0, s1 the +-1 Walsh rows, mean
+    s0 s1 = 0), n = 24 samples each, so C_0 = 4 a a' + b b', C_1 = a a' + 4 b b' (assume_centered): trace 10,
+    sum C_ab^2 = 16 |a|^4 + 8 (a.b)^2 + |b|^4 = 76, mu = 5, |x|^2 = 10 +- 4 (half each), mean |x|^4 = 116.
+      Ledoit-Wolf: beta = (116 - 76) / (2 * 24) = 5/6, delta = (76 - 2 * 5 * 10 + 2 * 25) / 2 = 13: lambda = 5/78.
+      OAS: alpha = 76 / 4 = 19, (19 + 25) / ((24 + 1) (19 - 25 / 2)) = 44 / 162.5 = 88/325.
+      a float: lambda = 0.2; reg None: 0.
+    In the basis u+- = (a +- b) / |a +- b| (|a + b|^2 = 6, |a - b|^2 = 2), C_0 = [[7.5, k0], [k0, 2.5]] and C_1 the
+    same with -k0 (k0 = 3 sqrt 3 / 2), so M_k = (1 - lambda) C_k + 5 lambda I sum to diag(15 - 5 lambda, 5 + 5 lambda)
+    and eigh(M_0, M_0 + M_1) = 1/2 +- (1 - lambda) 3 sqrt 3 / (10 sqrt((3 - lambda)(1 + lambda))) (MNE's n / (n - 1)
+    is the same 24/23 for both classes and cancels): 0.8 / 0.2 at lambda 0. The same estimator in the 3 channels
+    (n_features 3, mu = 10 / 3) gives Ledoit-Wolf lambda 0.039, and MNE 1.13.2's duplicated-column picks
+    (tools/oracle/gen_signal_csp.py, "w43-csp") a basis-dependent one: both miss these eigenvalues."""
+    var regs: List[Int] = [-1, CSP_REG_FIXED, CSP_REG_LEDOIT_WOLF, CSP_REG_OAS]
+    var lams: List[Float64] = [0.0, 0.2, 5.0 / 78.0, 88.0 / 325.0]
+    for i in range(len(regs)):  # small-loop(the regularizations)
+        var c = csp_case_rank()
+        if regs[i] >= 0:
+            c.req.reg = regs[i]
+        c.req.reg_value = 0.2
+        var fit = csp_fit_host(c.req)
+        require(fit.rank == 2 and len(fit.eigenvalues) == 2, "reduced lambda reg " + String(regs[i]) + ": rank "
+                + String(fit.rank))
+        var lam = lams[i]
+        var half = (1.0 - lam) * 3.0 * sqrt(3.0) / (10.0 * sqrt((3.0 - lam) * (1.0 + lam)))
+        var e0 = fit.eigenvalues[0]
+        var e1 = fit.eigenvalues[1]
+        var hi = e0 if e0 > e1 else e1
+        var lo = e1 if e0 > e1 else e0
+        require(_near(hi, 0.5 + half, 1e-5) and _near(lo, 0.5 - half, 1e-5), "reduced lambda reg " + String(regs[i])
+                + ": eigenvalues " + String(hi) + " " + String(lo) + ", want " + String(0.5 + half) + " "
+                + String(0.5 - half) + " (lambda " + String(lam) + ")")
+        _ = c^
+
+
 def check_xdawn() raises:
     """AUDIT (audit-new-csp): pyriemann's Xdawn on diagonal data, derived by hand. Class 0: two epochs ch0 =
     [2,-2,2,-2], ch1 = +-[1,1,-1,-1] (mean P_0 = (ch0, 0), scm(P_0) = diag(4, 0)); class 1: ch0 = +-[1,1,-1,-1], ch1 =
@@ -461,3 +498,4 @@ def run_checks() raises:
     check_rank()
     check_rank64()
     check_reduced_shrinkage()
+    check_reduced_lambda()

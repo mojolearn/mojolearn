@@ -4,7 +4,8 @@
 signal/checks/csp_suite.mojo (its module note derives each expectation); one test each here."""
 from std.testing import TestSuite
 from signal.checks.csp_suite import (
-    check_two_classes, check_sources, check_three_classes, check_spoc, check_csp_space, check_rank,
+    check_two_classes, check_sources, check_three_classes, check_spoc, check_csp_space, check_rank, check_rank64,
+    check_reduced_shrinkage, check_reduced_lambda, check_xdawn,
 )
 
 
@@ -30,6 +31,23 @@ def test_csp_space() raises:
 
 def test_rank() raises:
     check_rank()
+
+
+# w43-csp: the suite's audit checks were in `run_checks` only, which no test calls, so they never ran
+def test_rank64() raises:
+    check_rank64()
+
+
+def test_reduced_shrinkage() raises:
+    check_reduced_shrinkage()
+
+
+def test_reduced_lambda() raises:
+    check_reduced_lambda()
+
+
+def test_xdawn() raises:
+    check_xdawn()
 
 
 def main() raises:
