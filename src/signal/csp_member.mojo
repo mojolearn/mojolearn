@@ -449,7 +449,13 @@ def _outputs(call: _Call) raises:
         else:
             var steps = call[].x.steps
             if steps < 1 or call[].x.cols % steps != 0:
-                raise Error("member ABI: the width of transform_into='csp_space' is n_components x the times of X")
+                # lane w22-core (C9 of wave23-core-causes-w23-python, not settled by reading): the view the form ask
+                # was given, so the next run's refusal shows which step dropped X's steps (a form ask with rows / cols /
+                # dtype of a 2-D view, or the call's admission)
+                raise Error("member ABI: the width of transform_into='csp_space' is n_components x the times of X "
+                    + "(the form ask's X: rows " + String(call[].x.rows) + ", cols " + String(call[].x.cols)
+                    + ", steps " + String(steps) + ", dtype word " + String(call[].x.dtype) + ", kind "
+                    + String(kind) + ")")
             call[].out_cols = k * (call[].x.cols // steps)
     elif asked == MEMBER_OP_INVERSE_TRANSFORM:
         if c < 1:
