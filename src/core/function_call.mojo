@@ -1852,7 +1852,9 @@ def _admit_view(plan: FunctionPlan, i: Int, v: FunctionView, mut held: _Held) ra
     # after the call (`_Held.back`); every other in-place array keeps the refusals below
     var cast_back = (spec.inplace and castable and not takes and not complex_cast and not column_major
                      and not spec.column_major)
-    if spec.inplace and not takes and not cast_back and spec.dtype_text.byte_length() > 0:
+    # (lane w3-audit: a castable in-place array given column-major is refused below in the in-place ORDER words, not in
+    # dtype_text's, which said its dtype was refused)
+    if spec.inplace and not takes and not castable and spec.dtype_text.byte_length() > 0:
         # lane fix-hand: an in-place array (fft's out=) of a dtype the function does not take is refused in the
         # function's own words (its schema dtype_text, Python's: "mojolearn.fft.fft: out has dtype code 12; ..."), as
         # every other array of a wrong dtype is above; the C layer's words below are kept for a dtype it takes given
@@ -1861,7 +1863,7 @@ def _admit_view(plan: FunctionPlan, i: Int, v: FunctionView, mut held: _Held) ra
             .replace("{dtype_name}", _dtype_name(base)))
     if spec.inplace and not cast_back and not (takes and not wrong_order):
         raise Error("TypeError: mojolearn core C API: " + lay.name + "(): " + spec.name + " is written in place;"
-            + " give it row-major in a dtype the function takes as given (dtype code " + String(base) + " with"
+            + " give it row-major in a dtype the function takes or casts (dtype code " + String(base) + " with"
             + " the layout word " + String(v.dtype - base) + " is not)")
     if (base == MEMBER_C64 or base == MEMBER_C128) and column_major:
         raise Error("TypeError: mojolearn core C API: " + lay.name + "(): " + spec.name + " is a complex matrix; it is "
@@ -1924,13 +1926,23 @@ def _admit_view(plan: FunctionPlan, i: Int, v: FunctionView, mut held: _Held) ra
                     if spec.finite_text.byte_length() > 0:
                         finite = host_all_finite_f64(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst),
                                                      v.count())
-                elif column_major:
-                    # an integer matrix in column order: read as the row-major transpose and written column-major, which
-                    # is the caller's matrix row-major (core/member_convert.mojo; refuses a value that does not fit,
-                    # never wraps)
-                    member_convert(v.data, base, v.rows, dst, target, cols, v.rows, not spec.column_major)
                 else:
-                    member_convert(v.data, base, cols, dst, target, v.rows, cols, spec.column_major)
+                    # an integer target (int32 / int64 / int8 codes): core/member_convert.mojo refuses a value that does
+                    # not fit, never wraps; an integer matrix in column order is read as the row-major transpose and
+                    # written column-major, which is the caller's matrix row-major. (lane w3-audit: the refusal names
+                    # this input and its range, not member_convert's output words "the dtype the caller asked for ...
+                    # ask int64 or float64", which told R's int8 codes to ask a wider dtype; refusal path only)
+                    try:
+                        if column_major:
+                            member_convert(v.data, base, v.rows, dst, target, cols, v.rows, not spec.column_major)
+                        else:
+                            member_convert(v.data, base, cols, dst, target, v.rows, cols, spec.column_major)
+                    except e:
+                        var said = String(e)
+                        if not said.startswith("OverflowError"):
+                            raise e^
+                        raise Error("OverflowError: mojolearn core C API: " + lay.name + "(): " + spec.name
+                            + " holds a value outside the " + _dtype_name(target) + " range (refused, never wrapped)")
         address = dst
         dtype = target
         held.buffers.append(buffer^)

@@ -191,20 +191,12 @@ def _to[S: DType](src: Int, src_stride: Int, dst: Int, dst_dtype: Int, rows: Int
         # are int64 (integer and bool labels) or float64 (float16 labels) (core/member_labels.mojo `_encode_numeric`),
         # so only those two sources are compiled into the label dtypes (audit doors-data A: 16 forms, not 11 x 8);
         # every other source keeps the old refusal. One compare more only for a dst that was refused before.
-        comptime if S == DType.int64 or S == DType.float64:
+        # lane w3-core (2026-12-12): an int32 source too, through the same narrow dtypes: int32 words holding int8 codes
+        # (R's integers: linalg.dequantize_int8 codes, dequantize_int15 hi / lo, lowbit.Int8Weight codes) or bfloat16
+        # bits (lowbit.BF16Weight) into an int8 / uint16 input, converted once with the range refusal (`member_fits`,
+        # never wrapped). (lane w3-audit: folded onto `_to_label`, which held the same int8 / uint16 forms)
+        comptime if S == DType.int64 or S == DType.float64 or S == DType.int32:
             _to_label[S](src, src_stride, dst, dst_dtype, rows, cols, column_major)
-        elif S == DType.int32:
-            # lane w3-core (2026-12-12): int32 words holding int8 codes (R's integers: linalg.dequantize_int8 codes,
-            # dequantize_int15 hi / lo, lowbit.Int8Weight codes) or bfloat16 bits (lowbit.BF16Weight) into an int8 /
-            # uint16 input, converted once with the range refusal (`member_fits`, never wrapped); every other dtype
-            # keeps the refusal below
-            if dst_dtype == MEMBER_I8:
-                _convert[S, DType.int8](src, src_stride, dst, rows, cols, column_major)
-            elif dst_dtype == MEMBER_U16:
-                _convert[S, DType.uint16](src, src_stride, dst, rows, cols, column_major)
-            else:
-                raise Error("TypeError: mojolearn core: an output is written as float32, float64, int32, int64, "
-                    + "int8 or uint16, not dtype " + String(dst_dtype))
         elif S == DType.uint8:
             # lane core-audit (thin7-core's bool attributes): one-byte flags (a U8 / BOOL source) written as booleans,
             # v != 0, by the same row tasks (was a serial loop of its own in member_schema_run `_copy_converted`)
@@ -229,7 +221,8 @@ def _to[S: DType](src: Int, src_stride: Int, dst: Int, dst_dtype: Int, rows: Int
 
 def _to_label[S: DType](src: Int, src_stride: Int, dst: Int, dst_dtype: Int, rows: Int, cols: Int,
                         column_major: Bool) raises:
-    """An int64 / float64 source (a classifier's label table) into a label dtype (lane doors-data D1: bool, int8 /
+    """An int64 / float64 source (a classifier's label table), or an int32 one (R's integer codes / bits into a narrow
+    input), into a label dtype (lane doors-data D1: bool, int8 /
     int16, uint8 / 16 / 32 / 64, float16: numpy's np.unique keeps y's dtype); an integer value the dtype cannot hold
     is refused (`member_narrows` / `member_fits`), a bool written v != 0. Reached only by a caller asking one of these
     dtypes."""

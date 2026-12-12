@@ -1198,6 +1198,10 @@ def check_array(gen, f, a, w, req):
             gen.problem(w, "inplace takes true (the entry writes the caller's buffer)")
         # (lane w3-core, 2026-12-12: an inplace array MAY be cast: the core casts it in once and writes the result
         # back into the caller's own buffer after the call, core/function_call.mojo `_Held.back`; R holds only doubles)
+        # (lane w3-audit: but never from complex128: `_admit_view` writes back no complex cast and refuses it, so a
+        # schema declaring one would promise a form every call refuses)
+        elif "C128" in (a.get("cast_from") or []):
+            gen.problem(w, "an inplace array is never cast from C128 (no complex write-back): drop C128 from cast_from")
     if "extents_pack" in a:
         # audit-p3-f3b SN1 (W2-GEN): ints k .. k + RANK_MAX - 1 receive the array's extents (0 past its rank)
         k = int_target(gen, a["extents_pack"], w, req, "array %s extents_pack" % a.get("name"))

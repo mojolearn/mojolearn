@@ -1887,14 +1887,22 @@ def _low_integer_words(dtype: Int, packed: Int) -> Bool:
     return dtype == packed or dtype == MEMBER_I32 or dtype == MEMBER_I64
 
 
-def _low_words(data: Int, dtype: Int, shape: List[Int], packed: Int, convert_to: Int, item: Int) raises -> List[UInt8]:
-    """The weight's packed words: a copy when given in its packed dtype, else int32 / int64 integers converted once
-    (row tasks, a value out of the packed range refused, never wrapped: core/member_convert.mojo)."""
+def _low_words(data: Int, dtype: Int, shape: List[Int], packed: Int, what: String) raises -> List[UInt8]:
+    """The weight's packed words (`packed`: bfloat16 bits as uint16, or int8 codes): a copy when given in its packed
+    dtype, else int32 / int64 integers converted once (row tasks, a value out of the packed range refused, never
+    wrapped: core/member_convert.mojo), refused in the weight's words (lane w3-audit: was member_convert's output
+    words 'ask int64 or float64')."""
+    var item = 2 if packed == LINALG_FN_DT_BF16 else 1
     var count = linalg_fn_count(shape)
     if dtype == packed:
         return _copy_bytes(data, count * item)
     var words = List[UInt8](unsafe_uninit_length=max(count * item, 8))
-    member_convert(data, dtype, shape[1], Int(words.unsafe_ptr()), convert_to, shape[0], shape[1], False)
+    try:
+        member_convert(data, dtype, shape[1], Int(words.unsafe_ptr()), MEMBER_U16 if item == 2 else LINALG_FN_DT_I8,
+                       shape[0], shape[1], False)
+    except e:
+        raise Error("OverflowError: mojolearn.lowbit." + what + " holds a value outside the "
+            + (String("uint16") if item == 2 else String("int8")) + " range (refused, never wrapped)")
     return words^
 
 
@@ -1910,7 +1918,7 @@ def _low_weight(a: _IntP, q: _IntP, kind: Int) raises:
         if linalg_fn_count(shape) == 0:
             linalg_fn_empty_refuse(String("bits"), shape)
         linalg_fn_field(a, String("bits"), LINALG_FN_DT_BF16, shape,
-                        _low_words(a[LINALG_FN_IN0], dtype, shape, LINALG_FN_DT_BF16, MEMBER_U16, 2))
+                        _low_words(a[LINALG_FN_IN0], dtype, shape, LINALG_FN_DT_BF16, String("BF16Weight: bits")))
     else:
         if len(shape) != 2 or not _low_integer_words(dtype, LINALG_FN_DT_I8):
             raise Error("TypeError: mojolearn.lowbit.Int8Weight: codes must be a 2-D int8 array")
@@ -1921,7 +1929,7 @@ def _low_weight(a: _IntP, q: _IntP, kind: Int) raises:
             raise Error("TypeError: mojolearn.lowbit.Int8Weight: exponents must be int32 of shape (rows,)")
         _low_exponents_check(se, shape[0])
         linalg_fn_field(a, String("codes"), LINALG_FN_DT_I8, shape,
-                        _low_words(a[LINALG_FN_IN0], dtype, shape, LINALG_FN_DT_I8, LINALG_FN_DT_I8, 1))
+                        _low_words(a[LINALG_FN_IN0], dtype, shape, LINALG_FN_DT_I8, String("Int8Weight: codes")))
         linalg_fn_field(a, String("exponents"), MEMBER_I32, se, _copy_bytes(a[LINALG_FN_IN0 + 1], se[0] * 4))
     var shape_words = List[UInt8](length=16, fill=UInt8(0))
     var sw = _I64P(unsafe_from_address=Int(shape_words.unsafe_ptr()))
