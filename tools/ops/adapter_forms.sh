@@ -24,6 +24,8 @@
 #                           /private/tmp). logs/<adapter>.log holds each adapter's whole output.
 #       ADAPTER_FORMS_TIMEOUT  seconds per adapter (default 1800), where `timeout` / `gtimeout` exists
 #       CC, CXX             the C and C++ compilers (default cc, c++)
+#       ADAPTER_FORMS_TOOLCHAINS  a box's kept toolchains (default AT_TOOLCHAINS, else /root/.cache/mojolearn-toolchains
+#                           when it exists): its Go, Rust, Julia and Lean put on the PATH
 #
 # Exit status: 0 when no adapter is red (a skipped adapter, whose toolchain is absent, is named and is not red), 1 when
 # one is, 2 when the stub itself did not build.
@@ -81,6 +83,19 @@ for rt in libKGENCompilerRTShared libAsyncRTMojoBindings; do
         || { say "the runtime stand-in $rt did not build (logs/stub.log)"; exit 2; }
 done
 say "stub: $STUB/libmojolearn_core.$EXT ($(grep -m 1 -o '[0-9]* header functions.*defaults' "$OUT/logs/stub.log"))"
+
+# the toolchains a box keeps (tools/ops/adapter_tests_job.sh installs them once into AT_TOOLCHAINS; AGENTS.md "Keep
+# caches"): put on the PATH when present, so the forms run first on a box finds the same Go, Rust, Julia and Lean
+TC=${ADAPTER_FORMS_TOOLCHAINS:-${AT_TOOLCHAINS:-/root/.cache/mojolearn-toolchains}}
+if [ -d "$TC" ]; then
+    export RUSTUP_HOME="$TC/rustup" CARGO_HOME="$TC/cargo" ELAN_HOME="$TC/elan" JULIA_DEPOT_PATH="$TC/julia-depot"
+    export GOPATH="$TC/gopath" GOMODCACHE="$TC/gopath/pkg/mod" GOCACHE="$TC/gocache"
+    [ -n "${AT_RUST_VERSION:-}" ] && export RUSTUP_TOOLCHAIN="$AT_RUST_VERSION"
+    for d in "$TC"/go-*/bin "$TC"/cargo/bin "$TC"/julia-*/bin "$TC"/elan/bin; do
+        [ -d "$d" ] && PATH="$d:$PATH"
+    done
+    export PATH
+fi
 
 export MOJOLEARN_CAPI_DIR="$TREE/src/capi" MOJOLEARN_LIB_DIR="$STUB" MOJOLEARN_RUNTIME_LIB_DIR="$STUB"
 export MOJOLEARN_LIB_NAME=mojolearn_core MOJOLEARN_STUB_FORMS=1
