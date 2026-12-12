@@ -100,9 +100,10 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_leased_call
 from core.member_store import MemberStore
 from kernel_methods.km_door_run import (
-    KM_KERNEL_PRECOMPUTED, km_is_chi2, km_check_nonnegative, km_check_precomputed, km_check_targets,
+    KM_KERNEL_PRECOMPUTED, km_is_chi2, km_check_precomputed, km_check_targets,
     km_check_features, km_gamma_default, km_pointer_operation, km_krr_predict_operation,
 )
+from kernel_methods.km_chi2_refusal import km_check_nonnegative
 from kernel_methods.native_call_run import (
     KmCall, KmKernel, km_call, km_krr_fit_call, km_krr_predict_call, km_krr_prepare_call,
     KM_OP_KRR_PREDICT, KM_OP_KRR_PREDICT_RESIDENT, KM_OP_KRR_PREDICT_PTR,
