@@ -3299,6 +3299,11 @@ def _ivf_search_flags(call: _CallPtr, n: Int) raises -> Int:
     return data
 
 
+def _ivf_metric_name(code: Int) -> String:
+    """An IVFIndex metric code's name (core/schema/neighbors.json spellings: 0 'sqeuclidean', 1 'euclidean')."""
+    return String("euclidean") if code == 1 else String("sqeuclidean")
+
+
 def _index_member(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     """THE INDEX KINDS' MEMBER FORM (lane M-NBR, pass 3): every operation on IVFIndex made through the C library
     (kind 6, member form) and on the four ANN indexes (kinds 7 to 10), over cluster/ann_member_form.mojo's bodies and
@@ -3389,6 +3394,7 @@ def _index_member(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
             var options = List[Float64](capacity=6)
             for i in range(6):  # small-loop(the six fit option words, once per fit)
                 options.append(given[i])
+            options[3] = Float64(slot[].ivf_metric)  # lane w19-core: the state's metric (NEW word 5), not an option word
             handle = ivf_member_fit(slot[].ann, entry, on_device, options, x.data, x.rows, x.cols)
         else:
             var words = slot[].ann_words.copy()  # ten words, once per fit (the slot's `ann` is the mutable one)
@@ -3412,6 +3418,13 @@ def _index_member(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         var q = call[].x
         var k = 0
         if ivf:
+            if slot[].ann.metric != slot[].ivf_metric:
+                # lane w19-core (w16-pa tail4 row 8, the old package's _ivf_impl.search): the metric is a property of
+                # the BUILT index; after set_params(metric=...) carried the fit, a search under the new name is refused
+                # naming both (was answered under the built metric while get_params said the new one). One compare
+                raise Error("ValueError: mojolearn IVFIndex: metric='" + _ivf_metric_name(slot[].ivf_metric)
+                    + "' no longer names the metric the index was built under ('"
+                    + _ivf_metric_name(slot[].ann.metric) + "'): fit again to search under it")
             if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].param_count < 2 or call[].params == 0:
                 raise Error("member ABI: an IVFIndex member's search takes its two option words")
             k = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[0])
@@ -3610,6 +3623,12 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
         call[].state = _mint(words, algorithm, radius, member_form)
         if name.byte_length() > 0:
             _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))[].name = name^
+        if member_form and words[0] == Float64(NB_KIND_IVF):
+            # lane w19-core: IVFIndex's metric is its NEW word [5] (core/schema/neighbors.json; was fit option 3), kept
+            # as the state's setting: the fit builds under it, a search of an index built under another refuses
+            var minted = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
+            minted[].ivf_metric = Int(words[5])
+            minted[].query_tile = 0  # (word 5 is the k-NN kinds' query tile, which an IVF state never reads)
         return 0
     if operation == MEMBER_OP_FREE:
         var held = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))

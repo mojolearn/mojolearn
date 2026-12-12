@@ -65,6 +65,8 @@ from core.member_abi import (
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS,
     member_call_from_spans, member_unsupported,
 )
+from core.member_abi import MEMBER_BLOCK_BY_INDEX  # lane w19-core: the HMMs' state walk
+from core.member_walk import walk_name
 from core.entry_table import entry_ref_call
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -1176,12 +1178,27 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     if kind == SEQMC_KIND_FILTER and not slot[].has_result:
         raise Error("NotFittedError: This ParticleFilter instance is not fitted yet. Call 'filter' with appropriate "
             + "arguments before using this estimator.")
+    var walked = -1
+    if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0 and kind != SEQMC_KIND_FILTER:
+        # lane w19-core: THE STATE WALK of an HMM (core/member_walk.mojo; was refused "has no block 0", so the C smoke's
+        # restore check skipped both): SCALARS, then every parameter block the state holds (startprob_, transmat_,
+        # emissionprob_ / means_, covars_ (Gaussian), the monitor's history), which `_import` reads back by name
+        if not slot[].given[0]:
+            raise Error("NotFittedError: This " + who + " instance is not fitted yet. Call 'fit' with appropriate "
+                + "arguments before using this estimator.")
+        var names: List[Int] = [MEMBER_BLOCK_SCALARS]
+        for j in range(5):  # small-loop(the five parameter blocks)
+            if slot[].given[j] and not (kind == SEQMC_KIND_CATEGORICAL and j == 3):
+                names.append(MEMBER_BLOCK_FAMILY + j)
+        block = walk_name(names, block, who)
+        walked = len(names)
+        call[].block = block
     if block == MEMBER_BLOCK_SCALARS and kind != SEQMC_KIND_FILTER:
         if not slot[].given[0]:
             raise Error("NotFittedError: This " + who + " instance is not fitted yet. Call 'fit' with appropriate "
                 + "arguments before using this estimator.")
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, SEQMC_HMM_SCALARS, MEMBER_F64)
-        call[].out_cols = 6
+        call[].out_cols = walked if walked >= 0 else 6
         return
     var j = block - MEMBER_BLOCK_FAMILY
     var top = 7 if kind == SEQMC_KIND_FILTER else 4
@@ -1194,7 +1211,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         call[].dst = MemberMatrix(Int(slot[].rs.unsafe_ptr()), slot[].rows[3], slot[].cols[3], MEMBER_I64)
     else:
         call[].dst = MemberMatrix(Int(slot[].blocks[j].unsafe_ptr()), slot[].rows[j], slot[].cols[j], MEMBER_F64)
-    call[].out_cols = top + 2
+    call[].out_cols = walked if walked >= 0 else top + 2
 
 
 def _new_slot(words: _F64P, count: Int) raises -> SeqmcMemberSlot:

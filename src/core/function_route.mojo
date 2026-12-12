@@ -373,7 +373,7 @@ def _function_sizes_bound(plan: FunctionPlanPtr, keys: List[String], values: Lis
     """`_function_sizes_of` after the keys and lists are admitted: the shapes bound (`stage` 1 from then on), the
     params packed, the entry's size call, then each visible output's words."""
     ref lay = plan[].layout
-    var dims = function_bind_dims(plan[], view_of, arrays)
+    var dims = function_bind_dims(plan[], view_of, arrays, False)  # (lane w19-core: views with no dtype word)
     function_bind_lists(plan[], items, arrays, dims)
     stage = 1
     var packed = schema_words_staged_on(plan[].params, keys, values)

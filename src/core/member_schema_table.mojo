@@ -41691,8 +41691,8 @@ def _estimator_200() -> SchemaEstimator:
     var p3 = SchemaParam("metric", SCHEMA_ENUM, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
     p3.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("sqeuclidean"))
     schema_kind_texts(p3, e.name, "", "", _T1233, "", _T1234, _T378, _T379, _T380, "", "")
-    p3.pack = SCHEMA_PACK_FIT_OPTION
-    p3.index = 3
+    p3.pack = SCHEMA_PACK_WORD
+    p3.index = 5
     p3.untyped_rule = 1
     p3.untyped_parts = 64
     p3.spellings.append("sqeuclidean")

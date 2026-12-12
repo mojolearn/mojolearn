@@ -1554,11 +1554,29 @@ def member_host_spec_nested_fit(mut record: MemberSchemaRecord, values: List[Sch
     THIS state's fit stages (core/member_host_door.mojo `member_host_nested_fit`, `_nested_stage`), then the
     specification's own kept ones, as Python reads them at that fit (audit-p3-n-mixbayes R1-H); a copy of the named
     values: the caller may free the handle at once. The owner calls it after the construction. Once per construction;
-    a state given no estimator value pays one pass over its values' kinds."""
+    a state given no estimator value pays one pass over its values' kinds.
+
+    Lane w19-core (w17-jrm cause 4; Julia testsets "nested estimators are state handles; the core clones them":
+    GaussianProcessRegressor(kernel=LinearRegression()) closed its LinearRegression, then save_state refused "was freed
+    and the meta-estimator kept no copy"): an ESTIMATOR value of another role given to a state that neither holds nor
+    owns its nested estimators (not CONFORMAL / EXPLAIN / CAUSAL; ENSEMBLE never calls here) is kept too, its settings
+    only, so the save, as Python's pickle of the object it holds, never needs the caller's handle; its role is still
+    refused at the fit in the parameter's words. Once per such value per construction."""
+    var family = schema_estimator_ref(record.index)[].family if record.index >= 0 else -1
+    var keeps_others = (family != MEMBER_FAMILY_CONFORMAL and family != MEMBER_FAMILY_EXPLAIN
+                        and family != MEMBER_FAMILY_CAUSAL)
     for i in range(len(values)):  # small-loop(the named values of one construction)
         if values[i].kind != SCHEMA_VALUE_ESTIMATOR or len(values[i].nested) == 0 or len(values[i].handles) == 0:
             continue
         if values[i].nested[0].role != SCHEMA_ESTIMATOR_SPEC:
+            if keeps_others:
+                try:
+                    var other = member_state_find(Int(values[i].handles[0]))
+                    if other[].record.named():
+                        member_host_nested_fit(record, other[].record.index, other[].record.keys,
+                                               other[].record.values)
+                except:
+                    pass  # another library's state or a passthrough word: saved by its own route, as before
             continue
         var entry = member_state_find(Int(values[i].handles[0]))
         ref spec = entry[].record

@@ -44,7 +44,8 @@ KIND 1, WaveletPacket (pywt's WaveletPacket). NEW words (5): [0] 1, [1] the wave
     WP_SET_NODE (FAMILY + 19)   tree[path] = data (lane doors-data D3): the node's coefficients written in place (the
                                 root '' the data), so a reconstruct reads the edited leaves; FAMILY + 4 the node after
   EXPORT       FAMILY (data), SCALARS [maxlevel], FAMILY + 8 (`coeffs`, 1 x total float32, a view, by name only: the
-               digest's `_coeffs`, rt4r2-rest), and the query blocks above. No IMPORT (a tree is made by its fit).
+               digest's `_coeffs`, rt4r2-rest), and the query blocks above. BY INDEX (the state walk): 0 data,
+               1 SCALARS, 2 FAMILY + 8; IMPORT reads them back (lane w19-core, `_wp_import`)
 
 ONE STORE, its own process slot `MojolearnSignalMemberStoreV4` (core/member_store.mojo; fixed chunks; a slot never moves once minted, so an
 operation runs on its slot without the store's lock, which covers mint, free and the handle lookup). SECOND BINARY:
@@ -73,6 +74,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from core.member_store import MemberStore
+from core.member_walk import walk_take_f32, walk_take_f64  # lane w19-core: the state walk's block copies
 from signal.native_abi import SIGNAL_OP_RUN_WORDS
 from signal.sig_plan import SIG_WORDS, SIG_OP_DWT, SIG_OP_IDWT, SIG_OP_PELT
 from signal.wavelets import WaveletFilters, dwt_max_level
@@ -470,27 +472,23 @@ def _shape_with(slot: _Slot, length: Int) -> Tuple[Int, Int]:
     return (length, slot[].inner)
 
 
-def _wp_fit(slot: _Slot, call: _Call) raises:
-    """`WaveletPacket(data, ...)`'s decomposition (bindings/signal_door.mojo `_wp_decompose`) over X (module note)."""
-    _whole_x(call, _WP)
-    if call[].fit_output != 0:
-        raise Error("NotImplementedError: mojolearn core C API: a WaveletPacket fit writes no output")
-    if not call[].x.dense_host(MEMBER_F32):
-        raise Error("TypeError: a WaveletPacket member reads the data as a dense host float32 rows x cols view")
-    slot[].clear()
-    var rows = call[].x.rows
-    var cols = call[].x.cols
+def _wp_geometry(slot: _Slot, rows: Int, cols: Int, flen: Int, saved_maxlevel: Int) raises -> Int:
+    """The tree's line geometry, its levels' lengths and word offsets and SCALARS [maxlevel] for data of rows x cols and
+    filters of `flen` taps: the fit's (maxlevel from the settings, `saved_maxlevel` -1) and a loaded state's (its saved
+    maxlevel; lane w19-core: one body, moved out of `_wp_fit`). Returns the coefficient words. Metadata only, one pass
+    over the levels."""
     # the axis (core/schema/signal.json refused anything outside -2 .. 1, the door's `_axis` words for rank 2)
     var axis_at = slot[].axis + 2 if slot[].axis < 0 else slot[].axis
     slot[].axis_at = axis_at
     slot[].outer = rows if axis_at == 1 else 1
     slot[].inner = 1 if axis_at == 1 else cols
     var n = cols if axis_at == 1 else rows
-    var filters = WaveletFilters(slot[].order)
-    var flen = len(filters.dec_lo)
     slot[].flen = flen
-    var maxlevel = slot[].maxlevel_given if slot[].maxlevel_given >= 0 else dwt_max_level(n, flen)
+    var maxlevel = saved_maxlevel if saved_maxlevel >= 0 else (
+        slot[].maxlevel_given if slot[].maxlevel_given >= 0 else dwt_max_level(n, flen))
     # the levels' lengths and word offsets (metadata, one pass over the levels)
+    slot[].lengths = List[Int]()
+    slot[].offsets = List[Int]()
     slot[].lengths.append(n)
     slot[].offsets.append(0)
     var total = 0
@@ -507,6 +505,58 @@ def _wp_fit(slot: _Slot, call: _Call) raises:
     slot[].maxlevel = maxlevel
     var scalars: List[Float64] = [Float64(maxlevel)]
     slot[].scalars = scalars^
+    return total
+
+
+def _wp_import(slot: _Slot, call: _Call) raises:
+    """THE STATE WALK of a WaveletPacket read back (lane w19-core; core/member_walk.mojo): the data (FAMILY, float32
+    rows x cols: a new state, the earlier tree goes), SCALARS [maxlevel] and the coefficients (FAMILY + 8, 1 x total:
+    the tree as `tree[path] = data` may have edited it, so it is read, never recomputed). MEMBER_IMPORT_DONE lays the
+    geometry out from the data's shape and the saved maxlevel (`_wp_geometry`, the fit's body), checks the coefficients
+    hold the tree's words and marks the state fitted. No program runs. One copy per block."""
+    var block = call[].block
+    if block == SIGNAL_BLOCK_SAMPLES:
+        slot[].clear()
+        if call[].x.rows < 1 or call[].x.cols < 1:
+            raise Error("member ABI: the WaveletPacket state's data block is rows x cols")
+        slot[].data = walk_take_f32(call[].x, _WP, "data", call[].x.rows * call[].x.cols)
+        slot[].data_rows = call[].x.rows
+        slot[].data_cols = call[].x.cols
+    elif slot[].data_rows < 1:
+        raise Error("member ABI: the WaveletPacket state imports its data block first")
+    elif block == MEMBER_BLOCK_SCALARS:
+        slot[].scalars = walk_take_f64(call[].x, _WP, "scalars", 1)
+    elif block == WP_BLOCK_COEFFS:
+        slot[].coeffs = walk_take_f32(call[].x, _WP, "coefficients")
+    else:
+        raise Error("member ABI: a WaveletPacket member imports no fitted block " + String(block))
+    if (call[].flags & MEMBER_IMPORT_DONE) == 0:
+        return
+    var maxlevel = Int(slot[].scalars[0]) if len(slot[].scalars) == 1 else -1
+    if maxlevel < 0:
+        raise Error("member ABI: a loaded WaveletPacket state needs its scalars block [maxlevel]")
+    var total = _wp_geometry(slot, slot[].data_rows, slot[].data_cols, len(WaveletFilters(slot[].order).dec_lo),
+                             maxlevel)
+    if len(slot[].coeffs) != total:
+        raise Error("member ABI: a loaded WaveletPacket state's coefficients block holds " + String(len(slot[].coeffs))
+            + " words; its tree has " + String(total))
+    slot[].fitted = True
+
+
+def _wp_fit(slot: _Slot, call: _Call) raises:
+    """`WaveletPacket(data, ...)`'s decomposition (bindings/signal_door.mojo `_wp_decompose`) over X (module note)."""
+    _whole_x(call, _WP)
+    if call[].fit_output != 0:
+        raise Error("NotImplementedError: mojolearn core C API: a WaveletPacket fit writes no output")
+    if not call[].x.dense_host(MEMBER_F32):
+        raise Error("TypeError: a WaveletPacket member reads the data as a dense host float32 rows x cols view")
+    slot[].clear()
+    var rows = call[].x.rows
+    var cols = call[].x.cols
+    var filters = WaveletFilters(slot[].order)
+    var flen = len(filters.dec_lo)
+    var total = _wp_geometry(slot, rows, cols, flen, -1)
+    var maxlevel = slot[].maxlevel
     # the data, kept (Python's root node and `data`)
     slot[].data = List[Float32](unsafe_uninit_length=rows * cols)
     unsafe_memcpy(dest=slot[].data.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=rows * cols)
@@ -827,11 +877,16 @@ def _export(slot: _Slot, call: _Call) raises:
     if (call[].flags & MEMBER_EXPORT_OWN) != 0:
         return  # nothing borrowed: the state copies X at fit
     var block = call[].block
+    # lane w19-core: a WaveletPacket's walk carries its coefficients too (index 2: the tree as edited, which `_wp_import`
+    # reads back); Pelt's stays two blocks
+    var count = 2 if slot[].kind == SIGNAL_KIND_PELT else 3
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-        if block < 0 or block > 1:
-            raise Error("member ABI: a signal member has two fitted blocks")
+        if block < 0 or block >= count:
+            raise Error("member ABI: a signal member has " + String(count) + " fitted blocks")
         if block == 0:
             block = SIGNAL_BLOCK_SAMPLES
+        elif block == 2:
+            block = WP_BLOCK_COEFFS
         else:
             block = SIGNAL_BLOCK_BREAKPOINTS if slot[].kind == SIGNAL_KIND_PELT else MEMBER_BLOCK_SCALARS
     if slot[].kind == SIGNAL_KIND_PELT:
@@ -845,7 +900,7 @@ def _export(slot: _Slot, call: _Call) raises:
     else:
         _wp_export(slot, call, block)
     call[].block = block
-    call[].out_cols = 2
+    call[].out_cols = count
 
 
 def _signal_member(operation: Int, address: Int) raises -> Int:
@@ -855,8 +910,9 @@ def _signal_member(operation: Int, address: Int) raises -> Int:
         if call[].state != 0:
             kind = _Slot(unsafe_from_address=_STORE.lookup(call[].state))[].kind
         if kind == SIGNAL_KIND_WAVELET_PACKET:
-            # its data is float32, as the door admits it (`_signal`: "<f4"): the core's cast stays
-            return MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_IGNORES_Y
+            # its data is float32, as the door admits it (`_signal`: "<f4"): the core's cast stays. MEMBER_CAN_IMPORT
+            # (lane w19-core): the state walk read back (`_wp_import`)
+            return MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_IGNORES_Y
         if kind == SIGNAL_KIND_PELT:
             # the float64 signal read as given (`_X_AS_GIVEN`, `_pelt_fit`)
             return (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_IGNORES_Y
@@ -903,6 +959,8 @@ def _signal_member(operation: Int, address: Int) raises -> Int:
         _export(slot, call)
     elif operation == MEMBER_OP_IMPORT and slot[].kind == SIGNAL_KIND_PELT:
         _pelt_import(slot, call)
+    elif operation == MEMBER_OP_IMPORT:
+        _wp_import(slot, call)  # lane w19-core
     else:
         member_unsupported(String(_PELT) if slot[].kind == SIGNAL_KIND_PELT else String(_WP), operation)
     return 0

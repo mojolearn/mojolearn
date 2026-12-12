@@ -395,6 +395,7 @@ class Release:
             cmd = ["bash", "tools/cpu_central.sh", "build", self.commit, "--version", self.version]
             if not isinstance(self, Candidate):
                 cmd.append("--full-verify")   # the CPU column of the release's one verification
+                cmd.append("--strict")        # lane w19-core: strict verify is the release's word only
                 if self.record_all:
                     cmd.append("--record-all")   # every unit of the CPU column runs (no prior record taken)
             if self.args.modes:

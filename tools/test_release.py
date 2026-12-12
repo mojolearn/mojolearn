@@ -192,6 +192,40 @@ def test_a_measurement_build_dispatches_no_workflow(tmp_path, monkeypatch):
     assert "green" in c.step_build_linux() and r.sent == []
 
 
+class _Submitted(Exception):
+    pass
+
+
+@pytest.mark.parametrize("candidate", [False, True])
+def test_strict_verify_is_the_release_builds_word_only(tmp_path, monkeypatch, candidate):
+    # lane w19-core: tools/ops/capi_release_build_job.sh exported MOJOLEARN_VERIFY_STRICT=1 for every
+    # `cpu_central.sh build`, so a light development / measurement build reported stale verify references as failures.
+    # Now the release's build passes --strict (with --full-verify); a measurement build passes neither
+    r = fake_build(tmp_path, monkeypatch, None)
+    if candidate:
+        monkeypatch.setattr(RC, "read_versions", lambda: {"adapter": VERSION})
+        r = RC.Candidate(argparse.Namespace(commit=COMMIT, modes="", macos_libs="", publish=None, only="build-linux",
+                                            redo="", plan=False, refreeze=False, version="", record_all=False))
+    r.state["steps"].pop("build-linux", None)
+    seen = []
+
+    def run(cmd, log, env=None, check=True, cwd=None):
+        seen.append([str(c) for c in cmd])
+        raise _Submitted()
+    monkeypatch.setattr(RC, "run", run)
+    with pytest.raises(_Submitted):
+        r.step_build_linux()
+    cmd = seen[0]
+    assert cmd[:3] == ["bash", "tools/cpu_central.sh", "build"]
+    assert ("--strict" in cmd) is (not candidate) and ("--full-verify" in cmd) is (not candidate)
+    # the job sets the strict word only from the flag's CAPI_VERIFY_STRICT; never unconditionally
+    job = (RC.ROOT / "tools" / "ops" / "capi_release_build_job.sh").read_text()
+    assert 'if [ "${CAPI_VERIFY_STRICT:-0}" = 1 ]; then' in job
+    assert "\nexport MOJOLEARN_VERIFY_STRICT=1\n" not in job
+    central = (RC.ROOT / "tools" / "cpu_central.sh").read_text()
+    assert '--strict) jenv+=(--env "CAPI_VERIFY_STRICT=1")' in central
+
+
 def test_the_release_workflow_dispatch_refuses_anything_but_a_release():
     import verify_smoke_dispatch as VS
     for commit, release in (("c" * 40, ""), ("c" * 40, "main"), ("abc123", VERSION), ("", VERSION)):

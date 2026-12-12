@@ -51,7 +51,8 @@ THE C FORMS (core/schema/forecast_x.json, ProphetForecaster):
     (the door's `_auto_setting`, bindings/xseq_prophet_native_door.mojo:120-134): None packs code 6 and is refused
     there in int()'s words (audit-p3-n-prophet: the schema refused None at construction, where Python accepts it).
 
-FITTED BLOCKS (EXPORT by name; BY_INDEX 0 SCALARS, 1 FAMILY):
+FITTED BLOCKS (EXPORT by name; BY_INDEX the state walk, `_walk`: SCALARS, info_, changepoints_t_, params_, every
+seasonality's name and values, trend_; IMPORT reads it back, lane w19-core):
   MEMBER_BLOCK_SCALARS  float64 x 11: [0 kind 8, 1 series, 2 observations, 3 changepoints s, 4 K, 5 holiday columns,
                         6 start_, 7 t_scale_, 8 the `seasonalities` list's item count (2 per seasonality: its name,
                         its values), 9 the last predict's times, 10 1 while unfitted]; served before a fit too
@@ -88,6 +89,9 @@ from core.member_abi import (
     MEMBER_BLOCK_BY_INDEX, MEMBER_EXPORT_OWN, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY,
     member_call_from_spans, member_unsupported,
 )
+# lane w19-core: the state walk (export by index, import) through the walk's common part
+from core.member_abi import MEMBER_CAN_IMPORT, MEMBER_IMPORT_DONE
+from core.member_walk import walk_name, walk_take_f32, walk_take_f64, walk_take_text
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore, MEMBER_STORE_GONE
@@ -744,10 +748,13 @@ def _export(slot: _SlotP, call: _CallP) raises:
             raise Error(_not_fitted())
         return
     var block = call[].block
+    var walked = 2
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-        if block < 0 or block > 1:
-            raise Error("member ABI: a ProphetForecaster member has two fitted blocks by index (scalars, info_)")
-        block = MEMBER_BLOCK_SCALARS if block == 0 else _B_INFO
+        # lane w19-core: THE STATE WALK (`_walk`; was scalars and info_ only, with no import: the C smoke's restore
+        # check skipped the class), read back by `_import`
+        var names = _walk(slot)
+        block = walk_name(names, block, String(_CLASS))
+        walked = len(names)
     var b = slot[].batch
     if block == MEMBER_BLOCK_SCALARS:
         _scalars(slot)
@@ -799,7 +806,109 @@ def _export(slot: _SlotP, call: _CallP) raises:
             slot[].n_iter[r] = Int64(slot[].info[r * 4 + 2])
         call[].dst = MemberMatrix(Int(slot[].n_iter.unsafe_ptr()), b, 1, MEMBER_I64)
     call[].block = block
-    call[].out_cols = 2
+    call[].out_cols = walked
+
+
+def _walk(slot: _SlotP) -> List[Int]:
+    """THE STATE WALK (lane w19-core; core/member_walk.mojo): SCALARS (the fit's shape, start_, t_scale_, the
+    seasonality item count, word 10 unfitted), then, fitted, info_, changepoints_t_ and params_; every seasonality's
+    name and values in the model's order (the table a predict reads, add_seasonality's records included); trend_ last
+    when a predict made it. Once per walk index of a save (a handful of words)."""
+    var names: List[Int] = [MEMBER_BLOCK_SCALARS]
+    if slot[].fitted:
+        names.append(_B_INFO)
+        names.append(_B_CHANGEPOINTS)
+        names.append(_B_PARAMS)
+    for i in range(len(slot[].seasons)):  # driver-loop: over the model's seasonalities (two items each)
+        names.append(_B_SEASON + 2 * i)
+        names.append(_B_SEASON + 2 * i + 1)
+    if slot[].predicted:
+        names.append(_B_TREND)
+    return names^
+
+
+@always_inline
+def _one_at_least(var values: List[Float32]) -> List[Float32]:
+    """`values`, or one zero word for an empty block: the fit's own form (`max(..., 1)` words), so a RUN handed its
+    address reads a real word."""
+    if len(values) == 0:
+        return List[Float32](length=1, fill=0.0)
+    return values^
+
+
+def _import(slot: _SlotP, call: _CallP) raises:
+    """THE STATE WALK read back (lane w19-core; was refused "not imported from blocks yet (owed: lane S1)"): each
+    block by the name `_export` answered, SCALARS first (a new state: the earlier fit, table and trend_ go); a
+    seasonality's name item makes its record, its values item fills it; MEMBER_IMPORT_DONE checks the fitted blocks
+    against the scalars' shape and marks the state fitted as its saved word 10 says. No RUN. One copy per block."""
+    var block = call[].block
+    var x = call[].x
+    if block == MEMBER_BLOCK_SCALARS:
+        var w = walk_take_f64(x, String(_CLASS), "scalars", _SCALAR_WORDS)
+        if len(w) != _SCALAR_WORDS or Int(w[0]) != FX_KIND_PROPHET:
+            raise Error("member ABI: the ProphetForecaster state's scalars block is " + String(_SCALAR_WORDS)
+                + " dense host float64 values, word 0 kind " + String(FX_KIND_PROPHET))
+        slot[].fitted = False
+        slot[].predicted = False
+        slot[].seasons = List[ProphetSeason]()
+        slot[].params = List[Float32]()
+        slot[].info = List[Float32]()
+        slot[].changepoints = List[Float32]()
+        slot[].trend = List[Float32]()
+        slot[].trend_batch = 0
+        slot[].trend_m = 0
+        slot[].batch = Int(w[1])
+        slot[].n = Int(w[2])
+        slot[].s = Int(w[3])
+        slot[].k = Int(w[4])
+        slot[].nh = Int(w[5])
+        slot[].start = w[6]
+        slot[].t_scale = w[7]
+        slot[].scalars = w^
+    elif len(slot[].scalars) != _SCALAR_WORDS:
+        raise Error("member ABI: the ProphetForecaster state imports its scalars block first")
+    elif block == _B_INFO:
+        slot[].info = _one_at_least(walk_take_f32(x, String(_CLASS), "info_", slot[].batch * 4))
+    elif block == _B_CHANGEPOINTS:
+        slot[].changepoints = _one_at_least(walk_take_f32(x, String(_CLASS), "changepoints_t_", slot[].s))
+    elif block == _B_PARAMS:
+        slot[].params = _one_at_least(walk_take_f32(x, String(_CLASS), "params_",
+                                                    slot[].batch * prophet_run_parameter_count(slot[].s, slot[].k)))
+    elif block == _B_TREND:
+        slot[].trend = _one_at_least(walk_take_f32(x, String(_CLASS), "trend_"))
+        slot[].trend_batch = x.rows if x.rows > 0 else 0
+        slot[].trend_m = x.cols if x.cols > 0 else 0
+        slot[].predicted = True
+    elif block >= _B_SEASON:
+        var item = block - _B_SEASON
+        var i = item // 2
+        if item % 2 == 0:
+            if i != len(slot[].seasons):
+                raise Error("member ABI: a ProphetForecaster state imports its seasonality items in order")
+            slot[].seasons.append(ProphetSeason(walk_take_text(x, String(_CLASS), "seasonality name"), 0.0, 0, 0.0))
+        else:
+            if i != len(slot[].seasons) - 1:
+                raise Error("member ABI: a ProphetForecaster state imports a seasonality's values after its name")
+            var values = walk_take_f64(x, String(_CLASS), "seasonality values", 3)
+            if len(values) != 3:
+                raise Error("member ABI: a ProphetForecaster seasonality's values are (period, fourier_order, "
+                    + "prior_scale)")
+            slot[].seasons[i].period = values[0]
+            slot[].seasons[i].fourier_order = Int(values[1])
+            slot[].seasons[i].prior_scale = values[2]
+    else:
+        raise Error("member ABI: a ProphetForecaster member imports no fitted block " + String(block))
+    if (call[].flags & MEMBER_IMPORT_DONE) == 0:
+        return
+    var b = slot[].batch
+    var fitted = slot[].scalars[10] == 0.0
+    if 2 * len(slot[].seasons) != Int(slot[].scalars[8]) or (fitted and (
+            b < 1 or len(slot[].info) != max(b * 4, 1)
+            or len(slot[].params) != max(b * prophet_run_parameter_count(slot[].s, slot[].k), 1)
+            or len(slot[].changepoints) != max(slot[].s, 1))):
+        raise Error("member ABI: a loaded ProphetForecaster state needs its scalars, info_, changepoints_t_, params_ "
+            + "and every seasonality in the fit's sizes")
+    slot[].fitted = fitted
 
 
 def _outputs(call: _CallP, fitted_batch: Int) raises:
@@ -823,10 +932,10 @@ def _outputs(call: _CallP, fitted_batch: Int) raises:
 
 def _capabilities() -> Int:
     # MEMBER_X_AS_GIVEN: X is the time column, read in the caller's dtype (float64 days, datetime64 nanoseconds):
-    # the core does not cast it (SHARED NEED X1). No MEMBER_CAN_IMPORT: save / load is lane S1's (RESULT owed work);
-    # no MEMBER_BORROWS_FIT: every fit copies what the state reads later.
-    return (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_MULTI_OUTPUT | MEMBER_CAN_FORECAST
-            | MEMBER_X_AS_GIVEN)
+    # the core does not cast it (SHARED NEED X1). MEMBER_CAN_IMPORT (lane w19-core): the state walk read back
+    # (`_import`); no MEMBER_BORROWS_FIT: every fit copies what the state reads later.
+    return (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_MULTI_OUTPUT
+            | MEMBER_CAN_FORECAST | MEMBER_X_AS_GIVEN)
 
 
 # ---------------------------------------------------------------- NEW
@@ -888,8 +997,7 @@ def _prophet_member(operation: Int, address: Int) raises -> Int:
     elif operation == MEMBER_OP_EXPORT:
         _export(slot, call)
     elif operation == MEMBER_OP_IMPORT:
-        raise Error("NotImplementedError: mojolearn core C API: a ProphetForecaster state is not imported from blocks "
-            + "yet (owed: lane S1's save / load of the FORECAST_X family, C_LIBRARY_PASS3_SPEC.md 6)")
+        _import(slot, call)  # lane w19-core: the state walk read back
     else:
         member_unsupported(String(_CLASS), operation)
     return 0
