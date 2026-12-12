@@ -913,11 +913,27 @@ for e = 1:numel(k.expect)
     check(numel(got) == numel(x.values), '%s has %d values, not %d', x.name, numel(got), numel(x.values));
     check(close_to(got, x.values, x.tolerance), '%s differs from its expectation (tolerance %g)', x.name, x.tolerance);
 end
-if f.twice && ~any(cellfun(@(o) isa(o, 'mojolearn.Model') || iscell(o) && any(cellfun(@(e) isa(e, ...
-        'mojolearn.Model'), o(:))), outs))
+if f.twice
+    % lane go-mixins: a state-handle output (the schema's handle_family: compute_propensity_score's p_model,
+    % lm_corpus.prepare's corpus) is a NEW state each call, as Python's two calls answer two objects: it is asked only
+    % to be there in both, the same count (the Mojo runner's _state_output); every other output the same values. Was:
+    % a function with any state output skipped the check whole.
     [~, again] = fcall(f, k.arrays, k.values, {});
-    check(isequaln(again, outs), 'the same call twice gives other outputs');
+    check(numel(again) == numel(outs), 'the same call twice gives %d outputs, not %d', numel(again), numel(outs));
+    for j = 1:numel(outs)  % the outputs (a handful)
+        if is_state(outs{j})
+            check(is_state(again{j}) && numel(again{j}) == numel(outs{j}), ...
+                'the same call twice gives no state for %s', names{j});
+        else
+            check(isequaln(again{j}, outs{j}), 'the same call twice gives another %s', names{j});
+        end
+    end
 end
+end
+
+function tf = is_state(o)
+% A state output: a model, or a cell of them (a failed fit's entry [])
+tf = isa(o, 'mojolearn.Model') || iscell(o) && any(cellfun(@(e) isa(e, 'mojolearn.Model'), o(:)));
 end
 
 function tf = same_shape(o, shape)
