@@ -88793,7 +88793,7 @@ def _estimator_337() -> SchemaEstimator:
     m2.params.append(m2_p0^)
     m2.out_names.append("data")
     m2.out_dtypes.append(0)
-    m2.out_ranks.append(1)
+    m2.out_ranks.append(-2)
     m2.out_blocks.append(68)
     m2.out_names.append("path")
     m2.out_dtypes.append(5)
