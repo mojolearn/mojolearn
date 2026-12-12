@@ -751,7 +751,7 @@ struct MetaPlanStore(Defaultable, Movable):
 # V3 (lane p3-e0b, audit-p3-e1d SHARED NEED 7): MetaPlanSlot gained `rfe_door`, `rfe_door_at`, `rfe_weights`, and
 # (lane p3-e0b) `bag_targets`.
 # V6 (lane meta-cross, wave 6): MetaPlanSlot gained `library` and `foreign` (THE NESTED META OF THE OTHER LIBRARY).
-comptime _PLANS = SharedSlot[MetaPlanStore, "MojolearnEnsembleMemberPlanStoreV6", 6]  # V5: MemberPlan's call_options / cw_given / lent words and MetaPlanSlot.lent (lane nested-meta, 2026-12-09); V4: the nested fit options (audit doors-meta G)
+comptime _PLANS = SharedSlot[MetaPlanStore, "MojolearnEnsembleMemberPlanStoreV7", 7]  # V7: MemberPlan.cw_given became MemberCwGiven (lane core-owed-f: a float64 table for the float64 readers); V5: MemberPlan's call_options / cw_given / lent words and MetaPlanSlot.lent (lane nested-meta, 2026-12-09); V4: the nested fit options (audit doors-meta G)
 comptime _PlanSlotPtr = MutPointer[MetaPlanSlot, MutUntrackedOrigin]
 
 
@@ -1795,7 +1795,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
 # V10 (lane meta-cross, wave 6): EnsembleMemberSlot gained `library` (the minting library's word, checked by `_lookup`).
 # V12 (audit store-rollout merge, 2026-12-10): both V11s at once -- the store became MemberStoreTable[EnsembleMemberSlot]
 # (lane store-rollout) and EnsembleMemberSlot.ii_words was deleted (lane seams); name and version move together.
-comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV12", 12, "meta", _CHUNK, _INDEX_SPAN]  # V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
+comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV13", 13, "meta", _CHUNK, _INDEX_SPAN]  # V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
 comptime _SlotPtr = MutPointer[EnsembleMemberSlot, MutUntrackedOrigin]
 
 
@@ -2627,7 +2627,7 @@ def _cw_built(plan: MemberPlan, classes: Int) -> Bool:
     nested-meta lane's `_nested_cw_table` / `_nested_cw_write` moved to core/member_plan_cw.mojo, AUDIT H: one body
     with the calibration folds, the outputs and the IterativeImputer steps.)"""
     if plan.cw_form == MEMBER_CW_FORM_GIVEN:
-        return len(plan.cw_given) == classes
+        return plan.cw_given.count() == classes
     var at = plan.cw_word + 1
     return at >= 1 and len(plan.fit_options) > at and plan.fit_options[at] == Float64(classes)
 
@@ -8445,8 +8445,8 @@ def _operate(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
 # `ensemble_member_v2`, and a nested META cloned in such a unit runs that unit's copy. That is safe because every piece
 # of process state this member and its callees touch is a NAMED SharedSlot (core/shared_slot.mojo: one value per name
 # per process, whichever image asks; a layout mismatch aborts, never reinterprets): the state store `_STORE`
-# (MojolearnEnsembleMemberStoreV11) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV6) here, the member state
-# table (MojolearnMemberStateTableV15), the split spec store (MojolearnMselSplitSpecStoreV2), the arena stores, the entry
+# (MojolearnEnsembleMemberStoreV13) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV7) here, the member state
+# table (MojolearnMemberStateTableV20), the split spec store (MojolearnMselSplitSpecStoreV2), the arena stores, the entry
 # tables, the label-weights API, the trees glue's per-section address (MojolearnSplitTreesGlueV1). The tree holds no
 # `_Global` outside core/shared_slot.mojo and no other global mechanism; nothing compares a state's entry with this
 # image's `ensemble_member_v2` address (a nested META is told apart by its library word, MEMBER_STATE_LIBRARY, the same

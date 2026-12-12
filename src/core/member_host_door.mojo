@@ -112,7 +112,8 @@ from core.member_abi import MEMBER_U32  # lane wiring-core (G09 W2): a data outp
 from core.member_abi import MEMBER_NONE  # lane runtime-decisions: an output's "none_negative" field
 from core.member_families import MEMBER_FAMILY_XLINEAR
 from core.member_class_weight import member_cw_given_family, member_cw_given_wide  # lane core-owed-d: dicts lent
-from core.member_plan_cw import member_plan_cw_option_table, member_plan_cw_f32  # the one dict table write / narrowing
+from core.member_plan_cw import member_plan_cw_option_table  # the one dict table write
+from core.member_abi import MemberCwGiven  # lane core-owed-f: the one GIVEN table holder (a nested plan's too)
 from core.member_schema_types import SCHEMA_UNION, SCHEMA_PACK_WORD
 from core.member_result import member_result_array, member_result_labels, member_result_text_labels
 from core.member_result import member_result_shaped_by  # lane runtime-decisions (an output's "shape_block")
@@ -1726,22 +1727,19 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     # core-owed-d: SGD, LogisticRegression, LinearSVC, SVC): its table by THIS fit's classes (`_cw_match`, the one
     # body), lent as the member's MEMBER_CW_GIVEN words in `call.y_given`: k float64 for the float64 readers, k float32
     # for x_linear and SGD (as origin/main's door lent them). Five compares for every other family
-    var cw_given = List[Float64]()
-    var cw_given32 = List[Float32]()
+    # (core/member_abi.mojo `MemberCwGiven`: the one holder, a nested plan's too, so both take the same words)
+    var cw_given = MemberCwGiven()
     if named >= 0 and call.classes > 0 and member_cw_given_family(plan.family):
         # a later partial_fit on labels (SGD) matches the FIRST call's classes, the record's, as the table above does
         var cw_found = False
+        var cw_weights = List[Float64]()
         if partial and labels and len(classes) == 0:
-            cw_found = _class_weight_given(e, named_read, record.labels, labels, call.classes, cw_given)
+            cw_found = _class_weight_given(e, named_read, record.labels, labels, call.classes, cw_weights)
         else:
-            cw_found = _class_weight_given(e, named_read, classes, labels, call.classes, cw_given)
+            cw_found = _class_weight_given(e, named_read, classes, labels, call.classes, cw_weights)
         if cw_found:
-            if member_cw_given_wide(plan.family):
-                call.y_given = MemberMatrix(Int(cw_given.unsafe_ptr()), call.classes, 1, MEMBER_F64)
-            else:
-                cw_given32 = member_plan_cw_f32(cw_given)
-                call.y_given = MemberMatrix(Int(cw_given32.unsafe_ptr()), call.classes, 1, MEMBER_F32)
-            call.flags |= MEMBER_CW_GIVEN
+            cw_given.set(cw_weights^, member_cw_given_wide(plan.family))
+            cw_given.lend(call)
     if named >= 0 and e.classes_option >= 0 and call.classes > 0:
         # spec C42 (C33's data_words): the class count of a labelled fit into its fit option word (HighlyVariable-
         # Genes' batch count); the member's reading of it is pass 2's
@@ -1868,8 +1866,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         call.devices = 0  # the list ends here: the call no longer names it (the member copied the ids at FIT)
         call.device_count = 0
     _ = len(eval_codes)  # read by the member through `call.eval_y` during FIT: kept alive past it (W4)
-    _ = len(cw_given)  # read by the member through `call.y_given` during FIT (parity-main G19): alive past it
-    _ = len(cw_given32)  # the float32 form of the same table (x_linear, SGD): alive past the FIT too
+    _ = cw_given.count()  # read by the member through `call.y_given` during FIT (parity-main G19): alive past it
     _ = len(fit_read.finals)  # read by the member through `call.values` during FIT (dist-train W-4): alive past it
     call.values = 0
     call.value_count = 0

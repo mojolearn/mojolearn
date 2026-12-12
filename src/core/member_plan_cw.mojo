@@ -24,6 +24,7 @@ from core.class_weight_plan import class_weight_dict_refused, class_weight_absen
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_DICT
 from core.member_abi import MemberPlan, MEMBER_CW_FORM_OPTION, MEMBER_CW_FORM_GIVEN  # nested-meta AUDIT C / H
 from core.member_schema_text import schema_float_repr  # nested-meta AUDIT H: a step value in the refusal words
+from core.member_class_weight import member_cw_given_wide  # lane core-owed-f: the GIVEN table's reading dtype
 
 #: `MemberPlan.cw_keys` words before the pairs: the count of str keys (they name no code), then the numeric pairs.
 comptime CW_SPEC_TEXT = 0
@@ -79,22 +80,14 @@ def member_plan_cw_held(spec: List[Float64], held: List[Int32], names: List[Stri
 
 def member_plan_cw_write(mut plan: MemberPlan, weights: List[Float64], all_one: Bool):
     """A nested dict's weights onto `plan` in its form (nested-meta AUDIT C / H: one body for every META kind): the
-    tree families' option table after their class_weight option word (`member_plan_cw_option_table`), or x_linear's
-    MEMBER_CW_GIVEN float32 words (`MemberPlan.cw_given`, lent by core/member_abi.mojo `member_fit_lent`)."""
+    option table after their class_weight option word (`member_plan_cw_option_table`), or the MEMBER_CW_GIVEN table
+    in the member's reading dtype (`MemberPlan.cw_given`, core/member_abi.mojo `MemberCwGiven`: the standalone fit's
+    one holder, float64 for SVC / LogisticRegression / LinearSVC, float32 for x_linear / SGD; lent by
+    `member_fit_lent`)."""
     if plan.cw_form == MEMBER_CW_FORM_OPTION:
         member_plan_cw_option_table(plan.fit_options, plan.cw_word, weights, all_one)
     elif plan.cw_form == MEMBER_CW_FORM_GIVEN:
-        plan.cw_given = member_plan_cw_f32(weights)
-
-
-def member_plan_cw_f32(weights: List[Float64]) -> List[Float32]:
-    """A class-weight table as the float32 MEMBER_CW_GIVEN words a float32 reader takes (x_linear, SGD; the float64
-    readers widen them exactly): one rounding a weight. The one narrowing of a nested plan's table and of a
-    standalone fit's (core/member_host_door.mojo `_fit_steps`; lane core-owed-e: were two loops). Once per fit."""
-    var table = List[Float32](capacity=len(weights))
-    for c in range(len(weights)):  # small-loop(the fit's classes)
-        table.append(Float32(weights[c]))
-    return table^
+        plan.cw_given.set(weights.copy(), member_cw_given_wide(plan.family))
 
 
 def member_plan_cw_dict(plan: MemberPlan) -> Bool:

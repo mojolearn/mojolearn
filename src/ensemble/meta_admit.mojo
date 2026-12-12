@@ -308,9 +308,9 @@ def meta_nested_carry(mut plan: MemberPlan, family: Int, name: String, fit_words
                 # fit is then unweighted by class): a GIVEN table as well would weigh every row twice. Lane
                 # core-owed-e: every MEMBER_CW_GIVEN family (x_linear, SGD, LogisticRegression, LinearSVC, SVC; was
                 # x_linear only, the other four refused as META_NESTED_CW_DICT though their fits read the table). The
-                # plan's table is float32 (`MemberPlan.cw_given`): the float64 readers widen it exactly, so a nested
-                # SVC's bounds take the weight rounded once to float32 (LogisticRegression / LinearSVC narrow their
-                # row weights to float32 anyway: the same words as their standalone fit)
+                # plan's table is in the member's reading dtype (`MemberPlan.cw_given`, core/member_abi.mojo
+                # `MemberCwGiven`, the standalone fit's holder): float64 for SVC / LogisticRegression / LinearSVC,
+                # so a nested fit takes its standalone fit's words (lane core-owed-f)
                 plan.cw_form = MEMBER_CW_FORM_TAIL if (served_fit_words & 2) != 0 else MEMBER_CW_FORM_GIVEN
             else:
                 raise Error(String(META_NESTED_CW_DICT) + name)

@@ -1233,8 +1233,10 @@ struct MemberPlan(Copyable, Movable):
     # calls do (core/member_host_door.mojo `_apply`, `_aux_lend`, `_class_weight_given`):
     #   call_options  its call-stage option words (spec C22: MEMBER_FIT_OPTIONS on a non-fit call), handed to every
     #                 nested predict / transform / score / decision call (`member_call_options`)
-    #   cw_given      the float32 class-weight table of a class_weight dict whose member reads it as MEMBER_CW_GIVEN
-    #                 (core/member_class_weight.mojo `member_cw_given_family`), built over the labels the META's fit hands the nested estimator
+    #   cw_given      the class-weight table of a class_weight dict whose member reads it as MEMBER_CW_GIVEN
+    #                 (core/member_class_weight.mojo `member_cw_given_family`) in the member's reading dtype
+    #                 (`MemberCwGiven`: float64 for SVC / LogisticRegression / LinearSVC, as their standalone fit),
+    #                 built over the labels the META's fit hands the nested estimator
     #                 (ensemble/ensemble_member.mojo `meta_state_nested_cw`), lent at every nested fit
     #   lent / lent_rows / lent_cols / lent_slot
     #                 its LENT ARRAY words (the record's aux: MEMBER_SEEDS_LENT), one dense float32 host view: the
@@ -1244,7 +1246,7 @@ struct MemberPlan(Copyable, Movable):
     #                 `_aux_view`); `lent_index` the entry's buffer (1-based; 0 none), re-pointed by a deep copy
     # Empty / 0 for every other plan: no allocation (empty lists), nothing else reads them.
     var call_options: List[Float64]
-    var cw_given: List[Float32]
+    var cw_given: MemberCwGiven
     var lent: Int
     var lent_rows: Int
     var lent_cols: Int
@@ -1280,7 +1282,7 @@ struct MemberPlan(Copyable, Movable):
         self.fit_options = List[Float64]()
         self.fit_flags = 0
         self.call_options = List[Float64]()
-        self.cw_given = List[Float32]()
+        self.cw_given = MemberCwGiven()
         self.lent = 0
         self.lent_rows = 0
         self.lent_cols = 0
@@ -1290,6 +1292,52 @@ struct MemberPlan(Copyable, Movable):
         self.cw_word = -1
         self.cw_form = 0
         self.cw_names = List[String]()
+
+
+struct MemberCwGiven(Copyable, Movable):
+    """A class_weight dict's k weights lent at a FIT as MEMBER_CW_GIVEN (`call.y_given`), in the member's reading
+    dtype: float64 (`wide`: SVC, LogisticRegression and LinearSVC read the dict's own floats) or float32 (`narrow`:
+    x_linear and SGD read float32 words in place; one rounding a weight). The one holder of a standalone fit's table
+    (core/member_host_door.mojo `_fit_steps`, a local alive past the FIT) and of a nested estimator's
+    (`MemberPlan.cw_given`, lent by `member_fit_lent`), so a nested estimator takes the same words as its standalone
+    fit (lane core-owed-f: the plan held float32 only, so a nested SVC's bounds took each weight rounded once to
+    float32 while a standalone SVC took float64). Empty: no table, no allocation."""
+    var wide: List[Float64]
+    var narrow: List[Float32]
+
+    def __init__(out self):
+        self.wide = List[Float64]()
+        self.narrow = List[Float32]()
+
+    def set(mut self, var weights: List[Float64], wide: Bool):
+        """`weights` in the reading dtype: kept as they are (`wide`), else rounded once each to float32. Once per
+        fit, k words."""
+        self.narrow = List[Float32]()
+        if wide:
+            self.wide = weights^
+            return
+        self.wide = List[Float64]()
+        self.narrow = List[Float32](capacity=len(weights))
+        for c in range(len(weights)):  # small-loop(the fit's classes)
+            self.narrow.append(Float32(weights[c]))
+
+    def count(self) -> Int:
+        """The table's class count (0: none)."""
+        return len(self.wide) + len(self.narrow)
+
+    def weight(self, c: Int) -> Float64:
+        """Class `c`'s weight as the member reads it (a float32 word widened exactly)."""
+        return self.wide[c] if len(self.wide) > 0 else Float64(self.narrow[c])
+
+    def lend(self, mut call: MemberCall):
+        """The table as `call.y_given` with MEMBER_CW_GIVEN, by address (the holder outlives the FIT: THE LIFETIME
+        RULE). Nothing when empty. Two length tests."""
+        if len(self.wide) > 0:
+            call.y_given = MemberMatrix(Int(self.wide.unsafe_ptr()), len(self.wide), 1, MEMBER_F64)
+            call.flags |= MEMBER_CW_GIVEN
+        elif len(self.narrow) > 0:
+            call.y_given = MemberMatrix(Int(self.narrow.unsafe_ptr()), len(self.narrow), 1, MEMBER_F32)
+            call.flags |= MEMBER_CW_GIVEN
 
 
 #: `MemberPlan.cw_form` (lane nested-meta P3 b): how a nested estimator's class_weight dict table reaches its fit.
@@ -1341,9 +1389,7 @@ def member_fit_lent(plan: MemberPlan, mut call: MemberCall):
             call.eval_x = view
         else:
             call.y = view
-    if len(plan.cw_given) > 0:
-        call.y_given = MemberMatrix(Int(plan.cw_given.unsafe_ptr()), len(plan.cw_given), 1, MEMBER_F32)
-        call.flags |= MEMBER_CW_GIVEN
+    plan.cw_given.lend(call)
 
 
 def member_fit_own(plan: MemberPlan, mut call: MemberCall):

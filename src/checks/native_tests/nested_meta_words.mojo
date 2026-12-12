@@ -40,6 +40,8 @@ from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call_options, member_call_staged, member_fit_lent, member_call_of,
     MEMBER_FIT_OPTIONS, MEMBER_SEEDS_LENT, MEMBER_CW_GIVEN, MEMBER_LENT_EVAL_X, MEMBER_LENT_Y,
 )
+from core.member_abi import MEMBER_F32, MEMBER_F64  # lane core-owed-f: the GIVEN table's reading dtype
+from core.member_families import MEMBER_FAMILY_KERNEL_SVM  # lane core-owed-f: a float64 GIVEN reader
 from core.member_plan_cw import member_plan_cw_spec, member_plan_cw_codes, member_plan_cw_option_table
 from core.member_plan_cw import member_plan_cw_held  # nested-meta AUDIT C
 from core.member_plan_cw import (  # nested-meta AUDIT H
@@ -92,10 +94,19 @@ def test_fit_lent() raises:
     member_fit_lent(plan, orphan)
     require((orphan.flags & MEMBER_SEEDS_LENT) == 0, "words no entry holds are never lent as a null view")
     var cw = MemberPlan()
-    cw.cw_given = [2.0, 0.5]
+    cw.cw_given.set([2.0, 0.5], False)
     var weighted = MemberCall(cw.route)
     member_fit_lent(cw, weighted)
-    require((weighted.flags & MEMBER_CW_GIVEN) != 0 and weighted.y_given.rows == 2, "the class-weight table is lent")
+    require((weighted.flags & MEMBER_CW_GIVEN) != 0 and weighted.y_given.rows == 2
+            and weighted.y_given.dtype == MEMBER_F32, "the class-weight table is lent (float32 reader)")
+    # lane core-owed-f: a float64 reader (SVC) takes the dict's own floats, as its standalone fit (was float32 only).
+    # Fail-proof: narrow in `MemberCwGiven.set` for `wide` too.
+    var wide = MemberPlan()
+    wide.cw_given.set([0.1, 3.0], True)
+    var wide_call = MemberCall(wide.route)
+    member_fit_lent(wide, wide_call)
+    require((wide_call.flags & MEMBER_CW_GIVEN) != 0 and wide_call.y_given.dtype == MEMBER_F64
+            and wide.cw_given.weight(0) == 0.1, "a float64 reader's table is lent as float64, unrounded")
     _ = len(words)
 
 
@@ -173,21 +184,30 @@ def test_cw_plan_tables() raises:
     member_plan_cw_table(plan, 2)
     require(len(plan.fit_options) == 6 and plan.fit_options[2] == 2.0 and plan.fit_options[5] == 4.0,
             "the option table over the codes")
-    require(len(plan.cw_given) == 0, "no GIVEN words for an OPTION plan")
+    require(plan.cw_given.count() == 0, "no GIVEN words for an OPTION plan")
     var given = MemberPlan()
     given.cw_form = MEMBER_CW_FORM_GIVEN
     given.cw_keys = member_plan_cw_spec(_dict([1.0, 4.0], List[String]()))
     var held: List[Int32] = [1, 2]
     member_plan_cw_narrow(given, held)
-    require(len(given.cw_given) == 2 and given.cw_given[0] == 4.0 and given.cw_given[1] == 1.0,
+    require(given.cw_given.count() == 2 and given.cw_given.weight(0) == 4.0 and given.cw_given.weight(1) == 1.0,
             "the GIVEN table over a lacking fold's held codes")
+    # lane core-owed-f: a nested SVC's table is float64, its standalone fit's words (0.1 is not a float32 value)
+    var svc = MemberPlan()
+    svc.family = MEMBER_FAMILY_KERNEL_SVM
+    svc.cw_form = MEMBER_CW_FORM_GIVEN
+    svc.cw_keys = member_plan_cw_spec(_dict([0.0, 0.1], List[String]()))
+    member_plan_cw_table(svc, 2)
+    require(len(svc.cw_given.wide) == 2 and svc.cw_given.weight(0) == 0.1 and svc.cw_given.weight(1) == 1.0,
+            "a nested SVC's GIVEN table is float64")
     # an IterativeImputer step: the dict keyed by the target's VALUES
     var step = MemberPlan()
     step.cw_form = MEMBER_CW_FORM_GIVEN
     step.cw_keys = member_plan_cw_spec(_dict([10.0, 3.0], List[String]()))
     var values: List[Float32] = [-0.25, 10.0, 10.25]
     member_plan_cw_values(step, values)
-    require(len(step.cw_given) == 3 and step.cw_given[1] == 3.0 and step.cw_given[0] == 1.0, "a value's weight")
+    require(step.cw_given.count() == 3 and step.cw_given.weight(1) == 3.0 and step.cw_given.weight(0) == 1.0,
+            "a value's weight")
     var absent = MemberPlan()
     absent.cw_form = MEMBER_CW_FORM_GIVEN
     absent.cw_keys = member_plan_cw_spec(_dict([7.0, 3.0], List[String]()))
