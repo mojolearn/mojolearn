@@ -137,7 +137,7 @@ def _untyped_container(p: SchemaParam, value: SchemaValue) -> SchemaValue:
         var whole = List[Int64](capacity=len(value.numbers))
         for k in range(len(value.numbers)):  # small-loop(the value's elements, once per marked value)
             var x = value.numbers[k]
-            if not (x == x and x > -9.2e18 and x < 9.2e18 and Float64(Int64(x)) == x):
+            if not (x == x and x >= -9223372036854775808.0 and x < 9223372036854775808.0 and Float64(Int64(x)) == x):
                 return SchemaValue(SCHEMA_VALUE_OBJECT, 0.0, String("numeric array holding a value that is not a "
                     + "whole number"))
             whole.append(Int64(x))
@@ -389,7 +389,10 @@ def untyped_resolve(p: SchemaParam, value: SchemaValue) -> SchemaValue:
         return _untyped_container(p, value)
     var x = value.number
     var rule = untyped_rule(p)
-    var whole = x == x and x - x == 0.0 and x > -9.2e18 and x < 9.2e18 and Float64(Int(x)) == x
+    # lane w19-core (w17-jrm cause 5, R signal.filtfilt padlen = -2^63): the whole doubles are those of int64's whole
+    # range, its exact minimum -2^63 included (was |x| < 9.2e18, which read -2^63 as a float); 2^63 is outside it
+    var whole = (x == x and x >= -9223372036854775808.0 and x < 9223372036854775808.0
+                 and Float64(Int(x)) == x)
     if (len(p.kind_texts) > SCHEMA_VALUE_NUMBERS and p.kind_texts[SCHEMA_VALUE_NUMBERS].byte_length() == 0
             and p.kind_texts[SCHEMA_VALUE_INT].byte_length() > 0 and p.kind_texts[SCHEMA_VALUE_FLOAT].byte_length() > 0):
         # lane core10 (item 2, J2: R's / MATLAB's scalar is a vector of length one): a parameter that takes only a LIST
