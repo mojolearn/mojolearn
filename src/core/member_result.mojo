@@ -546,9 +546,8 @@ def member_result_reshape(mut field: ResultArray, var dims: List[Int]):
     answer in X's shape (lane thin4-core, capi `_x_answer_result`). Once per such field."""
     var n = len(dims)
     field.shape = List[Int]()
-    # (lane core-audit: a layout with a zero extent past the first holds no element; `cols` 0 alone reads as a vector
-    # of `rows`, so the zero-width mark says it, as `result_zero_width` does; any other layout clears a stale mark)
-    field.zero_width = False
+    # (lane core-audit: a layout with a zero extent past the first holds no element: rank >= 2 with `cols` 0, the
+    # field's `is_zero_width()`, read from the layout written here)
     if n == 0:
         field.rank = 0
         field.rows = 1
@@ -561,7 +560,6 @@ def member_result_reshape(mut field: ResultArray, var dims: List[Int]):
         field.rank = 2
         field.rows = dims[0]
         field.cols = dims[1]
-        field.zero_width = dims[1] == 0
     else:
         var rest = 1
         for a in range(1, n):  # small-loop(the extents after the first: at most 7)
@@ -569,7 +567,6 @@ def member_result_reshape(mut field: ResultArray, var dims: List[Int]):
         field.rank = n
         field.rows = dims[0]
         field.cols = rest
-        field.zero_width = rest == 0
         field.shape = dims^
 
 

@@ -110,7 +110,7 @@ def f5_field(var name: String, dtype: Int, shape: List[Int], zeroed: Bool) -> Re
     var bytes = max(count * _item_bytes(dtype), 8)
     var data = List[UInt8](length=bytes, fill=UInt8(0)) if zeroed else List[UInt8](unsafe_uninit_length=bytes)
     # core-owed-b (NONDETERMINISM, linprog case 10: con / eqlin_marginals of a batch with no equality rows, (B, 0)): a
-    # field of rank 2 or more with a zero trailing extent is marked zero_width (core/result_store.mojo `result_shaped`,
+    # field of rank 2 or more with a zero trailing extent holds no element (core/result_store.mojo `is_zero_width`, `result_shaped`,
     # the one body FnResult.alloc shares since core-owed-d)
     return result_shaped(name^, dtype, shape, data^)
 

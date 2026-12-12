@@ -108,8 +108,6 @@ def dense_f32_result_take(sink: Int, rows: Int, cols: Int, var values: List[UInt
     if sink == 0:
         raise Error("RuntimeError: mojolearn core: a held fit output has no result list (the caller passes a result)")
     var result = MutPointer[List[ResultArray], MutUntrackedOrigin](unsafe_from_address=sink)
-    var field = ResultArray(String("fit_output"), MEMBER_F32, 2, rows, cols, values^)
-    # rows x 0 (a forecast at h 0, scikit-learn's (n, 0)) is a ZERO-WIDTH field (core/result_store.mojo `zero_width`):
-    # `cols` 0 alone reads as a vector of `rows` values it does not hold
-    field.zero_width = cols == 0
-    result[].append(field^)
+    # rows x 0 (a forecast at h 0, scikit-learn's (n, 0)) is a ZERO-WIDTH field (core/result_store.mojo
+    # `is_zero_width()`: rank 2, `cols` 0), never a vector of `rows` values it does not hold
+    result[].append(ResultArray(String("fit_output"), MEMBER_F32, 2, rows, cols, values^))

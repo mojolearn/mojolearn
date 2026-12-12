@@ -276,8 +276,8 @@ struct FnResult(Movable):
                 raise Error("MemoryError: mojolearn core: output '" + self.names[which] + "' of shape "
                     + shape_text(shape) + " cannot be allocated")
             count *= n
-        # (lane core-owed-d) the one field body (core/result_store.mojo `result_shaped`): a (B, 0) field is marked
-        # zero_width, as f5_field's (was unmarked here: read as a vector of B elements out of the 8-byte placeholder)
+        # (lane core-owed-d) the one field body (core/result_store.mojo `result_shaped`): a (B, 0) field holds no
+        # element (`is_zero_width()`), as f5_field's (was read as a vector of B elements out of the 8-byte placeholder)
         self.fields.append(result_shaped(self.names[which].copy(), self.dtypes[which], shape,
                                          List[UInt8](unsafe_uninit_length=max(count * item, 8))))
         self.taken[which] = True
@@ -352,10 +352,8 @@ def field_vector(name: String, dtype: Int, rows: Int, var data: List[UInt8]) -> 
 
 def field_matrix(name: String, dtype: Int, rows: Int, cols: Int, var data: List[UInt8]) -> ResultArray:
     """A row-major matrix field (rank 2, rows x cols) the entry wrote into `data` (field_bytes(rows * cols, dtype)); a
-    rows x 0 matrix holds no element and is marked so (lane core-owed-d: never read as a vector of `rows`)."""
-    var field = ResultArray(name.copy(), dtype, 2, rows, cols, data^)
-    field.zero_width = cols == 0
-    return field^
+    rows x 0 matrix holds no element (its `is_zero_width()`; lane core-owed-d: never read as a vector of `rows`)."""
+    return ResultArray(name.copy(), dtype, 2, rows, cols, data^)
 
 
 def field_text(name: String, values: List[String]) -> ResultArray:

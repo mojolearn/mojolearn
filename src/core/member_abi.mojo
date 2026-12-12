@@ -172,7 +172,7 @@ comptime MEMBER_OP_NAMES = 64
 #: of a fit whose projection has rank 0). 0 stays "this member does not size it" (MemberCall.out_cols' default), so a
 #: member that sizes nothing is still refused in words, never read as an empty result; a member writes nothing into a
 #: zero-width output. The door keeps it as a RESULT field of rank 2, rows x 0 (core/result_store.mojo ResultArray
-#: `zero_width`).
+#: `is_zero_width`).
 comptime MEMBER_COLS_ZERO_WIDTH = -2
 
 comptime MEMBER_CAN_FIT = 1
