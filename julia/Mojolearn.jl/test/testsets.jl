@@ -1144,6 +1144,9 @@ LIGHT && @testset "nested estimators are state handles; the core clones them" be
         end
         # the core judged the nested model in its words, or took it
         @test outer isa Estimator || (outer isa MojolearnError && outer.kind in (:TypeError, :ValueError))
+        # the class of a model the core made (ABI 11: mojolearn_estimator_class names the state's class; W2-GEN), read
+        # while it is open (wave 23, box job cpc1-0095: it was read after close(inner), whose handle is 0: "state is 0")
+        outer isa Estimator && @test Mojolearn._state_class_name(inner.handle) === :LinearRegression
         close(inner)                            # cloned at construction: the outer model does not need it
         outer isa Estimator && @test outer.handle != 0
         outer isa Estimator || continue
@@ -1157,8 +1160,6 @@ LIGHT && @testset "nested estimators are state handles; the core clones them" be
         twin = restore_state(save_state(outer))
         @test twin.handle != 0 && twin.handle != outer.handle
         close(twin)
-        # the class of a model the core hands back (ABI 11: mojolearn_estimator_class names the state's class; W2-GEN)
-        @test Mojolearn._state_class_name(inner.handle) === :LinearRegression
     end
 end
 
