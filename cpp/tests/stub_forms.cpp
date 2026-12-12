@@ -152,10 +152,13 @@ void results_read() {
 
     const std::int64_t before = stub_live_states();
     {
+        // the core's form of a function's NEW state (lane w22-tools): a SCALAR int64 output, the handle word, which the
+        // generated wrapper adopts by the output's handle_family (OutputForm::handle); the dynamic call answers the word
         mojolearn::Outputs s = call("stub.state");
         CHECK(stub_live_states() == before + 1);
-        std::vector<mojolearn::Estimator> models = s.take_models("model");
-        CHECK(models.size() == 1);
+        const auto handle = static_cast<std::int64_t>(s.scalar("model"));
+        CHECK(handle > 0);
+        mojolearn::detail::Adopted owned("StubEstimator", 0, handle);
     }
     CHECK(stub_live_states() == before);  // owned, then freed once
 

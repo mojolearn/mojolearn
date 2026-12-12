@@ -28,8 +28,10 @@
  *                 m.shape (int64 [2] = 2, 3): the matrix ((1 0 2) (0 3 0))
  *   stub.nested   outputs a (a TUPLE of a float64 [2] = 1, 2 and the text "x") and b (a mapping: k int64 7, m float64
  *                 2.5), by dotted names and "@nesting"
- *   stub.state    output model: one NEW state handle (MOJOLEARN_DTYPE_ESTIMATOR) of class StubEstimator, owned by the
- *                 caller (free it with mojolearn_member_free); stub_live_states() counts the live ones
+ *   stub.state    output model: one NEW state of class StubEstimator as the core answers a function's new state (a
+ *                 SCALAR int64 output, its handle the word in `values`; the manifest's handle_family names such outputs),
+ *                 owned by the caller (free it once with mojolearn_member_free); stub_live_states() counts the live ones.
+ *                 (A MOJOLEARN_DTYPE_ESTIMATOR field is a handle the caller GAVE, never a new state: header get_params.)
  *   stub.warn     output value SCALAR 1.0 and two warnings on the RESULT: "stub warning one" (UserWarning, category 1),
  *                 "stub warning two" (RuntimeWarning, category 2)
  *   stub.refuse   refused; its TEXT value `kind` is the class word ("ValueError", "TypeError", "KeyError", ...; "" a
@@ -1321,12 +1323,30 @@ static void store_values(sstate *st, int64_t n, const char *const *keys, const i
 
 static int64_t construct(const char *what, const char *name, int64_t n, const char *const *keys, const int64_t *kinds,
                          const double *numbers, const int64_t *integers, const char *const *texts,
-                         const double *const *tuples, const int64_t *const *handles, int64_t *family, int64_t *state) {
+                         const double *const *tuples, const int64_t *const *handles, int64_t n_arrays,
+                         const char *const *array_keys, const void *const *arrays, const int64_t *ranks,
+                         const int64_t *const *shapes, const int64_t *array_dtypes, const void *x, int64_t rows,
+                         int64_t cols, int64_t x_dtype, int64_t *family, int64_t *state) {
     if (name == NULL) return stub_fail(1, "TypeError: %s: the estimator name must not be NULL", what);
     if (family == NULL || state == NULL) return stub_fail(2, "%s: family and state must not be NULL", what);
     if (n > 0 && (keys == NULL || kinds == NULL)) return stub_fail(2, "%s: keys and kinds must not be NULL", what);
+    if (n_arrays > 0 && (arrays == NULL || ranks == NULL || array_dtypes == NULL)) {
+        return stub_fail(2, "%s: arrays, ranks and array_dtypes must not be NULL with n_arrays %lld", what,
+                         (long long)n_arrays);
+    }
     sbuf rec = {0};
     sb_add(&rec, "construct %s\n", name);
+    /* (lane w22-tools) the construction's ARRAY BLOCK and x (mojolearn_estimator_new_with_block), one "array" line each
+     * as a function call's arrays, x under the key "x"; then the values */
+    for (int64_t i = 0; i < n_arrays; ++i) {
+        static const int64_t no_shape[8] = {0};
+        describe_array(&rec, array_keys != NULL && array_keys[i] != NULL ? array_keys[i] : "", arrays[i], ranks[i],
+                       (shapes != NULL && shapes[i] != NULL) ? shapes[i] : no_shape, array_dtypes[i]);
+    }
+    if (x != NULL) {
+        const int64_t xshape[2] = {rows, cols};
+        describe_array(&rec, "x", x, cols > 0 ? 2 : 1, xshape, x_dtype);
+    }
     for (int64_t i = 0; i < n; ++i) describe_value(&rec, i, keys, kinds, numbers, integers, texts, tuples, handles);
     keep_last(&rec);
     free(rec.p);
@@ -1348,8 +1368,8 @@ static int64_t construct(const char *what, const char *name, int64_t n, const ch
 int64_t mojolearn_estimator_new_named(const char *name, int64_t n, const char *const *keys, const int64_t *kinds,
                                       const double *numbers, const int64_t *integers, const char *const *texts,
                                       const double *const *tuples, int64_t *family, int64_t *state) {
-    return construct("mojolearn_estimator_new_named", name, n, keys, kinds, numbers, integers, texts, tuples, NULL,
-                     family, state);
+    return construct("mojolearn_estimator_new_named", name, n, keys, kinds, numbers, integers, texts, tuples, NULL, 0,
+                     NULL, NULL, NULL, NULL, NULL, NULL, 0, 0, 0, family, state);
 }
 
 int64_t mojolearn_estimator_new_with_handles(const char *name, int64_t n, const char *const *keys,
@@ -1357,7 +1377,20 @@ int64_t mojolearn_estimator_new_with_handles(const char *name, int64_t n, const 
                                              const char *const *texts, const double *const *tuples,
                                              const int64_t *const *handles, int64_t *family, int64_t *state) {
     return construct("mojolearn_estimator_new_with_handles", name, n, keys, kinds, numbers, integers, texts, tuples,
-                     handles, family, state);
+                     handles, 0, NULL, NULL, NULL, NULL, NULL, NULL, 0, 0, 0, family, state);
+}
+
+/* THE ONE-CALL CONSTRUCTION (lane w22-tools; header mojolearn_estimator_new_with_block): as _new_with_handles, its
+ * array block and x recorded too ("construct <name>", then one "array" line per block entry and "array x" for x, then
+ * the values: stub_last_call). Nothing is delivered or fitted (the stub computes nothing); a refusal makes no state. */
+int64_t mojolearn_estimator_new_with_block(const char *name, int64_t n, const char *const *keys, const int64_t *kinds,
+    const double *numbers, const int64_t *integers, const char *const *texts, const double *const *tuples,
+    const int64_t *const *handles, int64_t n_arrays, const char *const *array_keys, const void *const *arrays,
+    const int64_t *ranks, const int64_t *const *shapes, const int64_t *array_dtypes, const void *x, int64_t rows,
+    int64_t cols, int64_t x_dtype, int64_t *family, int64_t *state) {
+    return construct("mojolearn_estimator_new_with_block", name, n, keys, kinds, numbers, integers, texts, tuples,
+                     handles, n_arrays, array_keys, arrays, ranks, shapes, array_dtypes, x, rows, cols, x_dtype, family,
+                     state);
 }
 
 int64_t mojolearn_member_free(int64_t family, int64_t state) {
@@ -1626,7 +1659,7 @@ static const sout OUT_RANKS[] = {
 static const sout OUT_SPARSE[] = {{"m", K_DATA, MOJOLEARN_DTYPE_F64, -1, F_RES, {0, 0}}};
 static const sout OUT_NESTED[] = {{"a", K_DATA, MOJOLEARN_DTYPE_F64, -1, F_RES, {0, 0}},
                                   {"b", K_DATA, MOJOLEARN_DTYPE_F64, -1, F_RES, {0, 0}}};
-static const sout OUT_STATE[] = {{"model", K_DATA, MOJOLEARN_DTYPE_ESTIMATOR, -1, F_RES, {0, 0}}};
+static const sout OUT_STATE[] = {{"model", K_SCALAR, MOJOLEARN_DTYPE_I64, 0, F_SCALAR, {0, 0}}};
 static const sout OUT_WARN[] = {{"value", K_SCALAR, MOJOLEARN_DTYPE_F64, 0, F_SCALAR, {0, 0}}};
 static const sout OUT_REFUSE[] = {{"value", K_SCALAR, MOJOLEARN_DTYPE_F64, 0, F_SCALAR, {0, 0}}};
 static const sout OUT_BYTES[] = {{"items", K_DATA, MOJOLEARN_DTYPE_U8, -1, F_RES, {0, 0}}};
@@ -1851,12 +1884,8 @@ static int64_t answer(int64_t id, fieldlist *L, int64_t n, const char *const *ke
         fl_vector(L, "@nesting_counts", MOJOLEARN_DTYPE_I64, 1, counts);
         return 0;
     }
-    case FN_STATE: {
-        int64_t h = state_new("StubEstimator");
-        if (h == 0) return stub_fail(1, "MemoryError: the stub's state table is full");
-        fl_add(L, "model", MOJOLEARN_DTYPE_ESTIMATOR, 0, NULL, &h, 8);
-        return 0;
-    }
+    case FN_STATE:
+        return 0;  /* (its one output is the scalar handle word, written into `values` by the call) */
     case FN_WARN: {
         const char *notes[] = {"stub warning one", "stub warning two"};
         const int64_t cats[] = {1, 2};
@@ -1933,6 +1962,22 @@ int64_t mojolearn_function_call(int64_t function, int64_t n, const char *const *
         const sout *o = &f->outs[k];
         if (o->form == F_SCALAR) {
             double v = function == FN_RANKS ? 1.5 : 1.0;
+            if (function == FN_STATE) {
+                /* THE CORE'S NEW-STATE OUTPUT (lane w22-tools): a SCALAR int64 word, the handle in `values` (the
+                 * manifest's handle_family names the output: lm_corpus.prepare's corpus, compute_propensity_score's
+                 * p_model), owned by the caller, freed once with mojolearn_member_free; a caller that takes no value
+                 * slot gets none made */
+                if (values == NULL || slot >= n_values) {
+                    slot++;
+                    continue;
+                }
+                int64_t h = state_new("StubEstimator");
+                if (h == 0) {
+                    free(rec.p);
+                    return stub_fail(1, "MemoryError: the stub's state table is full");
+                }
+                v = (double)h;
+            }
             if (values != NULL && slot < n_values) values[slot] = v;
             slot++;
             continue;
@@ -1994,14 +2039,6 @@ int64_t mojolearn_function_call(int64_t function, int64_t n, const char *const *
         *result = mint(&L);
         if (*result == 0) return stub_fail(1, "MemoryError: the stub's result table is full");
     } else {
-        /* a NEW state nobody will read is freed (the caller asked for no RESULT) */
-        for (int i = 0; i < L.nf; ++i) {
-            if (L.f[i].dtype == MOJOLEARN_DTYPE_ESTIMATOR && L.f[i].nbytes == 8) {
-                int64_t h;
-                memcpy(&h, L.f[i].data, 8);
-                mojolearn_member_free(STUB_FAMILY, h);
-            }
-        }
         fl_free(&L);
     }
     return 0;

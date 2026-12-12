@@ -207,6 +207,13 @@ func elemsOf[T Number](d []T) []float64 {
 			out = append(out, float64(v))
 		case int8:
 			out = append(out, float64(v))
+		// (lane w22-tools: the integer widths lane w20-forms added to Number were dropped here: no value)
+		case int16:
+			out = append(out, float64(v))
+		case uint16:
+			out = append(out, float64(v))
+		case uint64:
+			out = append(out, float64(v))
 		}
 	}
 	return out
@@ -327,6 +334,27 @@ func fieldOf(a Array) (mcField, bool) {
 		return tensorField(v), true
 	case *Tensor[Float16]:
 		return tensorField(v), true
+	// lane w22-tools: the RESULT forms lane w20-forms added (int16 / uint16 / uint64 fields; a Datetime / Timedelta
+	// field's Ticks, read as its int64 ticks as the C runner reads them) were "an array this runner cannot read"
+	case *Matrix[int16]:
+		return matrixField(v), true
+	case *Matrix[uint16]:
+		return matrixField(v), true
+	case *Matrix[uint64]:
+		return matrixField(v), true
+	case *Tensor[int16]:
+		return tensorField(v), true
+	case *Tensor[uint16]:
+		return tensorField(v), true
+	case *Tensor[uint64]:
+		return tensorField(v), true
+	case Ticks:
+		f, ok := fieldOf(v.Values)
+		if ok {
+			f.dtype = v.Kind
+			f.array = v
+		}
+		return f, ok
 	}
 	return mcField{}, false
 }

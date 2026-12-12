@@ -223,9 +223,20 @@ func TestStubFormsNestedSparseBytesLabels(t *testing.T) {
 }
 
 func TestStubFormsStateWarningsErrors(t *testing.T) {
-	model := get(t, stubCall(t, "stub.state", nil), "model")
-	if refs, ok := model.Array.(EstimatorRefs); !ok || len(refs) != 1 || refs[0].Handle <= 0 {
-		t.Errorf("model %+v", model)
+	// the core's form of a function's NEW state (lane w22-tools): a SCALAR int64 output, its handle the word, adopted by
+	// the output's handle_family form (the generated functions' outputForm{handle: true}) as a model the caller owns
+	stateFn := &function{path: "stub.state", forms: []outputForm{{name: "model", handle: true}}}
+	out, err := stateFn.call(nil, nil)
+	if err != nil {
+		t.Fatalf("stub.state: %v", err)
+	}
+	model := get(t, out, "model")
+	owned, ok := model.Container.(Estimator)
+	if !ok || owned == nil || owned.base().state.Load() <= 0 {
+		t.Fatalf("model %+v", model)
+	}
+	if err := owned.base().Release(); err != nil || owned.base().state.Load() != 0 {
+		t.Errorf("the new state was not freed once: %v", err)
 	}
 	w := stubCall(t, "stub.warn", nil).Warnings()
 	if len(w) != 2 || w[0].Category != "UserWarning" || w[0].Text != "stub warning one" ||
@@ -244,6 +255,35 @@ func TestStubFormsStateWarningsErrors(t *testing.T) {
 	var e *Error
 	if !errors.As(err, &e) || (e.Kind != "" && e.Kind != "Error") || e.Field("stub_field") != "forty-two" {
 		t.Errorf("no class word: %+v", err)
+	}
+}
+
+// TestStubFormsConstructionWithABlock: THE ONE-CALL CONSTRUCTION (newModelBlock, mojolearn_estimator_new_with_block;
+// lane w22-tools: the stub answered no such call): named and unnamed block arrays and x in one call, a state the caller
+// owns and releases once, and a refused construction makes none. (The record is the stub's stub_last_call, which a Go
+// test cannot reach without cgo; the Python and C forms tests read it.)
+func TestStubFormsConstructionWithABlock(t *testing.T) {
+	w := NewMatrix[float32](2, 2)
+	copy(w.Data, []float32{1, 2, 3, 4})
+	x := NewMatrix[float64](1, 3)
+	m, err := newModelBlock("StubBlock", []Option{With("alpha", Int(4))}, []string{"weights"}, []Array{w}, x)
+	if err != nil {
+		t.Fatalf("new_with_block: %v", err)
+	}
+	if v, err := m.Param("alpha"); err != nil || v != int64(4) {
+		t.Errorf("alpha %v, %v", v, err)
+	}
+	if err := m.Release(); err != nil || m.state.Load() != 0 {
+		t.Errorf("the state was not freed once: %v", err)
+	}
+	u, err := newModelBlock("StubBlock", nil, []string{""}, []Array{w}, nil)
+	if err != nil {
+		t.Fatalf("new_with_block, an unnamed block: %v", err)
+	}
+	_ = u.Release()
+	if _, err := newModelBlock("StubBlock", []Option{With("alpha", Str("refuse"))}, []string{"weights"}, []Array{w},
+		nil); err == nil {
+		t.Error("a construction 'refuse' with a block was not refused")
 	}
 }
 
