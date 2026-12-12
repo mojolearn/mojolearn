@@ -304,7 +304,7 @@ if [ "$DO_TOOLS" = 1 ] || [ -n "$FORMS_SEL" ] || [ -n "$ADAPTERS_SEL" ]; then
         export MOJOLEARN_TEST_PY="$WT/.pixi/envs/test/bin/python"
         say "test environment installed once ($MOJOLEARN_TEST_PY): tools, forms and adapters use it"
     else
-        TEST_ENV_RED="pixi install --locked -e test failed (logs/pixi-install-test.log): $(tail -n 2 "$RES/logs/pixi-install-test.log" | tr '\n' ' ' | cut -c1-200)"
+        TEST_ENV_RED="the test environment did not install (logs/pixi-install-test.log): $(tail -n 2 "$RES/logs/pixi-install-test.log" | tr '\n' ' ' | cut -c1-200)"
         say "$TEST_ENV_RED"
     fi
 fi
