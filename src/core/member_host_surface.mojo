@@ -48,7 +48,7 @@ from core.member_families import (
     MEMBER_FAMILY_SCALER, MEMBER_FAMILY_KMEANS, MEMBER_FAMILY_LINEAR, MEMBER_FAMILY_FOREST, member_family_name,
     MEMBER_FAMILY_LOGISTIC, MEMBER_FAMILY_XLINEAR, MEMBER_FAMILY_SGD, MEMBER_FAMILY_CD, MEMBER_FAMILY_LINEAR_SVM,
     MEMBER_FAMILY_KERNEL_SVM, MEMBER_FAMILY_KERNEL_RIDGE, MEMBER_FAMILY_NAIVE_BAYES, MEMBER_FAMILY_DISCRIMINANT,
-    MEMBER_FAMILY_NEIGHBORS, MEMBER_FAMILY_XNEIGHBORS, MEMBER_FAMILY_TREE, MEMBER_FAMILY_EXTRA_TREES,
+    MEMBER_FAMILY_KERNEL_APPROX, MEMBER_FAMILY_NEIGHBORS, MEMBER_FAMILY_XNEIGHBORS, MEMBER_FAMILY_TREE, MEMBER_FAMILY_EXTRA_TREES,
     MEMBER_FAMILY_DART, MEMBER_FAMILY_ISOLATION_FOREST, MEMBER_FAMILY_MLP, MEMBER_FAMILY_SEQUENCE, MEMBER_FAMILY_CNN,
     MEMBER_FAMILY_PLS, MEMBER_FAMILY_XCLUSTER, MEMBER_FAMILY_HDBSCAN, MEMBER_FAMILY_SPECTRAL,
     MEMBER_FAMILY_DENSITY, MEMBER_FAMILY_HIERARCHY,
@@ -371,6 +371,13 @@ def member_host_admit(family: Int, kind: Int, kind_mask: Int, operation: Int, x:
         return
     if family == MEMBER_FAMILY_NAIVE_BAYES or family == MEMBER_FAMILY_DISCRIMINANT:
         seam_admit_value(family, kind, kind_mask, operation, x, y, weights, classes, est, x_deferred)  # kernel
+        return
+    if family == MEMBER_FAMILY_KERNEL_APPROX:
+        # Nystroem / RBFSampler's ignored y at a fit given y (kernel unit, kernel_methods/member_admit_kernel.mojo; lane
+        # w16-rest: the family map named the unit since lane w6-core but this chain never asked it, so a y of 2 rows
+        # for 6 was admitted, parity_b_neighbors). A call without y pays these compares only
+        if operation == MEMBER_OP_FIT and y.supplied():
+            seam_admit_value(family, kind, kind_mask, operation, x, y, weights, classes, est, x_deferred)  # kernel
         return
     if family == MEMBER_FAMILY_DART or family == MEMBER_FAMILY_ISOLATION_FOREST:
         # IsolationForest with X deferred (`member_host_x_deferred`: a GPU image's device scan) has nothing else
