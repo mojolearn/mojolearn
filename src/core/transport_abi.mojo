@@ -31,7 +31,11 @@ comptime XP_DEV_READ = 8       # a: [dst]                          i: [id, n_wor
 # (2 d float32 words at out) from the n x d float32 C-order host X at x. Only a GPU x_prep image built with
 # PREP3_MAXABS ships it; every other publisher refuses it as unknown.
 comptime XP_MAXABS_FIT_DIRECT = 9  # a: [x, out]                  i: [n, d]               -> 2 d
-comptime XP_OP_COUNT = 10
+# Lane w29-device-io (2026-12-12), an addition: a fresh slot of n_words unspecified words, no upload (the store's
+# `create`): THE DEVICE HAND-OFF's output slot (core/member_device_io.mojo `member_handoff_new`), written by a member's
+# entry before any read. The x_prep store's entries ship it; any other store refuses it as unknown.
+comptime XP_DEV_CREATE = 10        # (none)                           i: [n_words]            -> slot id
+comptime XP_OP_COUNT = 11
 
 
 def xp_schema(op: Int) raises -> Tuple[Int, Int]:
@@ -56,6 +60,8 @@ def xp_schema(op: Int) raises -> Tuple[Int, Int]:
         return (1, 2)
     if op == XP_MAXABS_FIT_DIRECT:
         return (2, 2)
+    if op == XP_DEV_CREATE:
+        return (0, 1)
     raise Error("x_prep transport ABI: unknown operation " + String(op))
 
 

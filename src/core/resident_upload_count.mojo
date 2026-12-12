@@ -37,7 +37,13 @@ comptime RUC_OPTIMIZER_STATE = 3
 comptime RUC_X_LINEAR = 4
 comptime RUC_ISOTONIC = 5
 comptime RUC_DECOMP_KIT = 6
-comptime RUC_FAMILIES = 7
+#: THE DEVICE HAND-OFF's crossings (lane w29-device-io, core/member_device_io.mojo): a block between two members of
+#: one carrier (a Pipeline step's output, a union's part) moved host to device or device to host by the carrier's
+#: helper (`member_handoff_put` / `member_handoff_read`), never a fitted operand. The check of "no host step between
+#: device steps" (checks/native_tests/w25_pipeline.mojo, GPU build) reads it around a call. The struct's two lists
+#: only grew (their length is this count), so the slot keeps its name and layout word.
+comptime RUC_HANDOFF = 7
+comptime RUC_FAMILIES = 8
 
 
 struct _ResidentUploadCounts(Defaultable, Movable):

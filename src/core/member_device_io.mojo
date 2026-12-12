@@ -1,0 +1,196 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE DEVICE HAND-OFF's one helper (lane w29-device-io, 2026-12-12; the form and its lifetime rule are the module note
+of core/member_abi.mojo, "THE DEVICE HAND-OFF").
+
+Every carrier that chains members (the Pipeline and union kinds, RFE's refits, Stacking's meta-features, a search's
+per-fold transforms) and every member family that reads or writes a hand-off view uses these, never a copy of its own:
+
+  member_device_x(mask, op) / member_device_dst(mask, op)
+                       may this kind (its kind-exact, route-exact capability mask) be handed X / dst of `op` as a
+                       hand-off view? One mask test (a FIT also needs the kind not to borrow its fit X).
+  member_handoff_new(route, rows, cols)
+                       a fresh slot of the x_prep store of `route`'s image, rows x cols float32 words, no upload: the
+                       caller owns it (`MemberHandoff`) until `member_handoff_free`.
+  member_handoff_put(route, address, rows, cols)
+                       a fresh slot holding the host rows at `address` (THE FALLBACK: a host block handed to a device
+                       step; counted, RUC_HANDOFF).
+  member_handoff_read(block, address)
+                       the slot's words into host memory (THE FALLBACK: a device block handed to a host step; counted).
+  member_x_word(view)  the X (or dst) address word an entry reads: `fold_x_word(slot)` for a hand-off view, the host
+                       address otherwise (core/fold_x_word.mojo; the entry's upload `fold_x_fill` and its download
+                       `fold_x_emit` read it, core/fold_x_device.mojo).
+  member_handoff_route(route)
+                       whether `route` is a device route whose image ships the x_prep store (a carrier asks it once per
+                       public call; on the host column no hand-off is ever made).
+
+A carrier's rule per hand-off between a producer step P (its output) and a consumer step C (its input): the block is
+a slot when P may write that operation's dst on the device and C may read that operation's X on the device; else it
+is a host block, and a step whose input or output is a host block on a device route is a HOST STEP, which the carrier
+names (a Pipeline: one MEMBER_NOTICE_HOST_STEP fit notice per step and operation, core/member_notices.mojo).
+
+No numerics: words are copied, never converted (a slot holds the bytes a host block would hold), so no bit moves.
+Cost: per hand-off one slot create and one free (two store calls), per public call one route question; nothing per row
+in the carrier. Serial by nature: each call is one store operation on one context.
+"""
+from core.member_abi import (
+    MemberMatrix, MEMBER_F32, MEMBER_HOME_HANDOFF, MEMBER_BORROWS_FIT,
+    MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_SCORE,
+    MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_TRANSFORM,
+    MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM,
+    MEMBER_DEVICE_DST_PREDICT,
+)
+from core.device_route import DeviceRoute, DEVICE_CPU
+from core.entry_table import EntryRef, entry_ref_unresolved
+from core.store_entry_table import xp_store_ref
+from core.prep_entry_table import xp_transport_call
+from core.transport_abi import XP_DEV_CREATE, XP_DEV_PUT, XP_DEV_READ, XP_DEV_FREE
+from core.fold_x_word import fold_x_word
+from core.resident_upload_count import resident_upload_note, RUC_HANDOFF
+
+
+@always_inline
+def member_device_x_bit(operation: Int) -> Int:
+    """The capability bit that lets a kind be handed `operation`'s X as a hand-off view (0: no such form)."""
+    if operation == MEMBER_OP_TRANSFORM:
+        return MEMBER_DEVICE_X_TRANSFORM
+    if operation == MEMBER_OP_FIT:
+        return MEMBER_DEVICE_X_FIT
+    if (operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA or operation == MEMBER_OP_DECISION
+            or operation == MEMBER_OP_SCORE or operation == MEMBER_OP_SCORE_SAMPLES):
+        return MEMBER_DEVICE_X_PREDICT
+    return 0
+
+
+@always_inline
+def member_device_dst_bit(operation: Int) -> Int:
+    """The capability bit that lets a kind be handed `operation`'s dst as a hand-off view (0: no such form)."""
+    if operation == MEMBER_OP_TRANSFORM:
+        return MEMBER_DEVICE_DST_TRANSFORM
+    if operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA or operation == MEMBER_OP_DECISION:
+        return MEMBER_DEVICE_DST_PREDICT
+    return 0
+
+
+@always_inline
+def member_device_x(mask: Int, operation: Int) -> Bool:
+    """May a kind with this kind-exact mask be handed `operation`'s X as a hand-off view? A FIT also needs a kind that
+    keeps no fit buffer (MEMBER_BORROWS_FIT clear: THE LIFETIME RULE; core/member_abi.mojo)."""
+    var bit = member_device_x_bit(operation)
+    if bit == 0 or (mask & bit) == 0:
+        return False
+    return operation != MEMBER_OP_FIT or (mask & MEMBER_BORROWS_FIT) == 0
+
+
+@always_inline
+def member_device_dst(mask: Int, operation: Int) -> Bool:
+    """May a kind with this kind-exact mask be handed `operation`'s dst as a hand-off view?"""
+    var bit = member_device_dst_bit(operation)
+    return bit != 0 and (mask & bit) != 0
+
+
+@always_inline
+def member_x_word(view: MemberMatrix) -> Int:
+    """The address word an entry reads for `view` (module note): THE FOLD X WORD of a hand-off slot, else the host
+    address."""
+    return fold_x_word(view.data) if view.home == MEMBER_HOME_HANDOFF else view.data
+
+
+@always_inline
+def member_is_handoff(view: MemberMatrix) -> Bool:
+    return view.home == MEMBER_HOME_HANDOFF
+
+
+def member_handoff_route(route: DeviceRoute) -> Bool:
+    """`route` runs on a GPU and its image ships the x_prep store (the hand-off store). Once per public call of a
+    carrier; never raises (a route whose store is not published makes no hand-off)."""
+    if route.device == DEVICE_CPU or route.vendor <= 0:
+        return False
+    try:
+        _ = xp_store_ref(route.mode, route.vendor)
+        return True
+    except:
+        return False
+
+
+struct MemberHandoff(Movable):
+    """One hand-off slot the CALLER owns (module note): the store of the image it lives in, its id (-1: none) and its
+    shape (float32 rows x cols, row-major)."""
+    var store: EntryRef
+    var slot: Int
+    var rows: Int
+    var cols: Int
+
+    def __init__(out self):
+        self.store = entry_ref_unresolved()
+        self.slot = -1
+        self.rows = 0
+        self.cols = 0
+
+    def given(self) -> Bool:
+        return self.slot >= 0
+
+    def view(self) -> MemberMatrix:
+        """The slot as a MEMBER_HOME_HANDOFF view (X of the next step, or the dst of the step that writes it)."""
+        var m = MemberMatrix(self.slot, self.rows, self.cols, MEMBER_F32)
+        m.home = MEMBER_HOME_HANDOFF
+        return m
+
+
+def member_handoff_new(route: DeviceRoute, rows: Int, cols: Int) raises -> MemberHandoff:
+    """A fresh hand-off slot of rows x cols float32 words on the image of `route` (XP_DEV_CREATE: no upload; the
+    member that writes it writes every word before any read). The caller frees it with `member_handoff_free`."""
+    var h = MemberHandoff()
+    h.store = xp_store_ref(route.mode, route.vendor)
+    h.rows = rows
+    h.cols = cols
+    h.slot = xp_transport_call(h.store, XP_DEV_CREATE, List[Int](), [max(rows * cols, 1)])
+    return h^
+
+
+def member_handoff_put(route: DeviceRoute, address: Int, rows: Int, cols: Int) raises -> MemberHandoff:
+    """THE FALLBACK into the device: a fresh slot holding the rows x cols host float32 words at `address` (one upload,
+    counted as a crossing, RUC_HANDOFF). For a host step's output read by a device step."""
+    var h = MemberHandoff()
+    h.store = xp_store_ref(route.mode, route.vendor)
+    h.rows = rows
+    h.cols = cols
+    var source: List[Int] = [address]
+    h.slot = xp_transport_call(h.store, XP_DEV_PUT, source, [max(rows * cols, 1)])
+    resident_upload_note(RUC_HANDOFF, rows * cols)
+    return h^
+
+
+def member_handoff_read(h: MemberHandoff, address: Int) raises:
+    """THE FALLBACK out of the device: the slot's rows x cols words into the host words at `address` (one download,
+    counted as a crossing, RUC_HANDOFF). For a device step's output read by a host step, or a carrier's own host
+    output."""
+    if h.rows * h.cols <= 0:
+        return
+    var dst: List[Int] = [address]
+    _ = xp_transport_call(h.store, XP_DEV_READ, dst, [h.slot, h.rows * h.cols])
+    resident_upload_note(RUC_HANDOFF, h.rows * h.cols)
+
+
+def member_handoff_free(mut h: MemberHandoff) raises:
+    """Release the slot (after every call that reads it returned: the store's free synchronizes its context). A
+    second free is nothing."""
+    if h.slot < 0:
+        return
+    var slot = h.slot
+    h.slot = -1
+    _ = xp_transport_call(h.store, XP_DEV_FREE, List[Int](), [slot])
+
+
+def member_handoffs_free(mut blocks: List[MemberHandoff]) -> String:
+    """Free every slot of `blocks`, newest first, attempting each even when one fails; the first failure's words
+    (empty: none). Never raises: a carrier calls it on its error path too."""
+    var failure = String("")
+    var i = len(blocks) - 1
+    while i >= 0:  # driver-loop: over the carrier's hand-off blocks (one per step)
+        try:
+            member_handoff_free(blocks[i])
+        except error:
+            if failure.byte_length() == 0:
+                failure = String(error)
+        i -= 1
+    return failure^

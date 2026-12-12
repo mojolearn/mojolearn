@@ -27,7 +27,7 @@ from core.shared_slot import SharedSlot
 from core.store_entry_table import STORE_TRANSPORT_ABI, store_table_publish
 from x_prep.store_slot import x_prep_ctx, X_PREP_STORE
 from core.transport_abi import (
-    XP_OP_COUNT, XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE, XP_DEV_READ, xp_validate_call,
+    XP_OP_COUNT, XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE, XP_DEV_READ, XP_DEV_CREATE, xp_validate_call,
     xp_vendor_word,
 )
 
@@ -50,6 +50,12 @@ def store_transport_op(op: Int, a: List[Int], p: List[Int]) raises -> Int:
             raise Error("x_prep: invalid read buffer")
         X_PREP_STORE.get_or_create_ptr()[].read(x_prep_ctx(), p[0], a[0], p[1])
         return 0
+    if op == XP_DEV_CREATE:
+        # THE DEVICE HAND-OFF (lane w29-device-io, core/member_abi.mojo): a caller's output slot, no upload; its words
+        # are written by a member's entry (core/fold_x_device.mojo `fold_x_emit`) before any read.
+        if p[0] < 1:
+            raise Error("x_prep: a hand-off slot holds at least one word")
+        return X_PREP_STORE.get_or_create_ptr()[].create(x_prep_ctx(), p[0])
     raise Error("x_prep transport ABI: unknown operation " + String(op))
 
 
