@@ -73,9 +73,9 @@ SERVED SINCE nested-meta AUDIT I (2026-12-09): a nested META member as a clone (
 core/member_meta_archive.mojo `meta_fitted_meta_clone`, the body a search's META best_estimator_ takes: made by name,
 the fitted walk saved and loaded into a new state with its own plan store entry; its nested estimators' handles must
 still be live, as for that best_estimator_) and initial_imputer_ (the schema's state attribute through
-core/member_host_door.mojo `member_host_attribute_state`). C_PENDING (refused in words): THE BATCHED ROUTE
-of a Bagging (its one forest holds every member tree: estimators_ as tree states needs the forest member's per-tree
-export); IterativeImputer's built-in estimator's steps (BayesianRidge states made from the ridge's run words).
+core/member_host_door.mojo `member_host_attribute_state`). SERVED SINCE lane w4-core-owed: estimators_ of THE BATCHED
+ROUTE of a Bagging, its one forest's trees sliced into tree states (`_batched_trees`). C_PENDING (refused in words):
+IterativeImputer's built-in estimator's steps (BayesianRidge states made from the ridge's run words).
 
 SECOND BINARY: compiled into the C library only (it reads the C state table); no state of its own. Cost: once per
 attribute read: one construction, one walk of the nested state's blocks (one copy each) and one mint per handle;
@@ -87,6 +87,7 @@ from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call,
     MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_FREE, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_FEATURE_IMPORTANCES, MEMBER_F64, MEMBER_I64,
+    MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_F32, MEMBER_I32,
 )
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_host_door import member_host_new_named
@@ -305,10 +306,8 @@ def meta_nested_result(entry: MemberStatePtr, name: String) raises -> List[Resul
                                       or kind == META_ADA_REGRESSOR):
             var count = view.bases if stack else len(view.states)
             if (kind == META_BAG_CLASSIFIER or kind == META_BAG_REGRESSOR) and view.batched:
-                raise Error(_PENDING + record.name + ".estimators_ of THE BATCHED ROUTE is not handed out yet (its "
-                    + "one forest holds every member tree; owed: the forest member's per-tree export into tree states, "
-                    + "core/meta_admit_result.mojo); bootstrap_features=True or a max_features below 1.0 fits the "
-                    + "members one by one")
+                _batched_trees(record, view, handles, families)
+                return _handles_result(String("estimators_"), handles, families)
             for u in range(count):  # driver-loop: over the fitted nested members (one clone each)
                 handles.append(_clone_unit(record, view, u, foreign))
                 families.append(view.plans[u].family)
@@ -344,6 +343,102 @@ def meta_nested_result(entry: MemberStatePtr, name: String) raises -> List[Resul
         _release_all(handles, families)
         raise error^
     raise Error("AttributeError: '" + record.name + "' object has no attribute '" + name + "'")
+
+
+def _export_view(plan: MemberPlan, state: Int, block: Int) raises -> MemberMatrix:
+    """Block `block` (by name) of the fitted state: a view of its own words, valid until its next fit, import or free."""
+    var out = MemberCall(plan.route, state)
+    out.block = block
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, out)
+    if out.dst.rows > 1 and (out.dst.stride != out.dst.cols or out.dst.offset != 0):
+        raise Error("RuntimeError: mojolearn core C API: forest block " + String(block) + " is not a dense row-major view")
+    return out.dst
+
+
+def _batched_trees(record: MemberSchemaRecord, view: MetaStateView, mut handles: List[Int],
+                   mut families: List[Int]) raises:
+    """estimators_ of THE BATCHED ROUTE of a Bagging (lane w4-core-owed, parity_a meta2 rows 0-1; was refused as owed):
+    its ONE forest (`view.states[0]`, the RandomForest image's RF layout, every member tree fitted on its draw over
+    every feature) handed out tree by tree, each a NEW state of the nested decision tree (made by name with its
+    member's sub-seed, as `_clone_unit` makes a member fitted one by one) holding THAT tree's slice of the forest's five
+    model arrays: the nodes offsets[u] .. offsets[u + 1] of colid / quesval / left_child (tree-local child numbers, as
+    every walk reads them from the tree's base) and of the leaves (nodes x outputs), with the forest's scalars for one
+    tree (trees 1, nodes the tree's, the RF metadata's tree count 1). The tree member is the same forest member body
+    (xtrees/tree_member.mojo `fm_member`, RF layout), so its IMPORT takes these blocks as a fitted tree's own; every
+    class is held (the batched fit reads the whole y), so its classes_ are the codes 0 .. k-1 as for a unit that held
+    every class. The forest's feature importances are the forest's, not a tree's: the trees hold none. Once per read: one
+    export of the forest's six views, then per tree one construction, one copy of its slice (the IMPORT's) and one
+    mint; serial by nature (a handful of metadata constructions, as the one-by-one clones)."""
+    if len(view.states) < 1 or view.states[0] == 0 or len(view.plans) < 1 or len(record.nested_index) < 1:
+        raise Error("RuntimeError: mojolearn core C API: the Bagging holds no fitted batched forest")
+    ref src = view.plans[0]
+    var forest = view.states[0]
+    var scalars = _export_view(src, forest, MEMBER_BLOCK_SCALARS)
+    var model = List[MemberMatrix](capacity=5)
+    for i in range(5):  # small-loop(the five model arrays: offsets, colid, quesval, left_child, leaves)
+        model.append(_export_view(src, forest, MEMBER_BLOCK_FAMILY + i))
+    var sc = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars.data)
+    var n_scalars = scalars.rows * scalars.cols
+    if n_scalars < 6:
+        raise Error("RuntimeError: mojolearn core C API: the batched forest's scalars block is short")
+    var trees = Int(sc[1])
+    var outputs = Int(sc[3])
+    var offsets = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=model[0].data)
+    if model[0].rows * model[0].cols != trees + 1:
+        raise Error("RuntimeError: mojolearn core C API: the batched forest's offsets do not match its trees")
+    var labels = _code_labels(List[Int32](), view.classes)
+    var n = 0  # the unit kinds' one nested estimator (`_nested_of`)
+    for u in range(trees):  # driver-loop: over the member trees (one construction, slice and mint each)
+        var lo = Int(offsets[u])
+        var nodes = Int(offsets[u + 1]) - lo
+        var own_scalars = List[Float64](capacity=n_scalars)
+        for k in range(n_scalars):  # small-loop(the forest's scalars and metadata words)
+            own_scalars.append(sc[k])
+        own_scalars[1] = 1.0
+        own_scalars[2] = Float64(nodes)
+        if Int(sc[5]) >= 1:
+            own_scalars[6] = 1.0  # the RF metadata's tree count (ensemble/forest_member_run.mojo `_scalars`)
+        var own_offsets: List[Int32] = [Int32(0), Int32(nodes)]
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if view.seed >= 0:
+            _seeded(record.nested_keys[n], record.nested_values[n], _sub_seed(view.seed, u), keys, values)
+        else:
+            keys = record.nested_keys[n].copy()
+            values = record.nested_values[n].copy()
+        var made = member_host_new_named(record.nested_index[n], keys, values)
+        var family = made.plan.family
+        try:
+            var parts = List[MemberMatrix](capacity=6)
+            parts.append(MemberMatrix(Int(own_offsets.unsafe_ptr()), 1, 2, MEMBER_I32))
+            parts.append(MemberMatrix(model[1].data + 4 * lo, 1, nodes, MEMBER_I32))
+            parts.append(MemberMatrix(model[2].data + 4 * lo, 1, nodes, MEMBER_F32))
+            parts.append(MemberMatrix(model[3].data + 4 * lo, 1, nodes, MEMBER_I32))
+            parts.append(MemberMatrix(model[4].data + 4 * lo * outputs, nodes, outputs, MEMBER_F32))
+            parts.append(MemberMatrix(Int(own_scalars.unsafe_ptr()), 1, len(own_scalars), MEMBER_F64))
+            for b in range(6):  # small-loop(the tree's six blocks: the model arrays, then the scalars last)
+                var into = MemberCall(made.plan.route, made.state)
+                into.block = MEMBER_BLOCK_FAMILY + b if b < 5 else MEMBER_BLOCK_SCALARS
+                into.flags = MEMBER_IMPORT_DONE if b == 5 else 0
+                into.classes = view.classes
+                into.x = parts[b]
+                _ = member_call(made.plan.member, MEMBER_OP_IMPORT, into)
+            _ = len(own_offsets)  # read by the IMPORT through `parts[0]`: alive past it
+            _ = len(own_scalars)
+            if len(labels) > 0:
+                made.record.keep_labels(labels[0].copy())
+            var kept = MemberSchemaRecord()
+            swap(kept, made.record)
+            handles.append(member_state_mint(made.plan.copy(), made.state, kept^))
+            families.append(family)
+        except error:
+            var free = MemberCall(made.plan.route, made.state)
+            try:
+                _ = member_call(made.plan.member, MEMBER_OP_FREE, free)
+            except:
+                pass  # best effort: the first refusal is raised (the caller releases the trees minted before)
+            raise error^
+    _ = scalars.rows  # the forest's views are read above (its words are the forest state's own)
 
 
 def _multi_classes(record: MemberSchemaRecord, view: MetaStateView) raises -> List[ResultArray]:
