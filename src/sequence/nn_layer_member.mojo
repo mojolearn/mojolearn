@@ -169,7 +169,7 @@ struct NnLayerSlot(Copyable, Movable, Defaultable):
 # slot to the store's cell); name and version moved together.
 # V2 / 2 (care-neural, 2026-12-08): the slot grew (the resident weight and bias words); V3 / 3 (lane leftovers-a):
 # the kept gradient scratch ids
-comptime _STORE = MemberStore[NnLayerSlot, "MojolearnNnLayerMemberStoreV4", 4, "layer", _CHUNK, _INDEX_SPAN]
+comptime _STORE = MemberStore[NnLayerSlot, "MojolearnNnLayerMemberStoreV5", 5, "layer", _CHUNK, _INDEX_SPAN]
 comptime _SlotP = MutPointer[NnLayerSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 
