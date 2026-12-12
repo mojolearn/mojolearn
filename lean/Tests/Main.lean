@@ -1244,8 +1244,8 @@ def mcSparsePart (a : NDArray) (part : String) : Option Value :=
   | .sparse data indices pointers _ _ indexType pointerType =>
     let vec : Buffer → DType → Option Value := fun b dt =>
       match b with
-      | .bytes bs => some (.array ⟨.bytes bs, #[bs.size / (mcPartBytes dt).max 1], dt⟩)
-      | .floats f => some (.array ⟨.floats f, #[f.size], dt⟩)
+      | .bytes bs => some (.array ⟨.bytes bs, #[bs.size / (mcPartBytes dt).max 1], dt, -1⟩)
+      | .floats f => some (.array ⟨.floats f, #[f.size], dt, -1⟩)
       | _ => Option.none
     match part with
     | "indptr" => vec pointers pointerType

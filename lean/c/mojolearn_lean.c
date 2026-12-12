@@ -543,6 +543,13 @@ static const int64_t ML_DTYPE_CODE[] = {MOJOLEARN_DTYPE_F32, MOJOLEARN_DTYPE_F64
 static const int64_t ML_DTYPE_SIZE[] = {4, 8, 4, 8, 1, 1, 2, 2, 4, 1, 8, 16, 1, 2, 2, 8, 8, 8, 8};
 #define ML_NDTYPES ((int)(sizeof ML_DTYPE_CODE / sizeof ML_DTYPE_CODE[0]))
 
+/* NDArray's layout (Runtime.lean: buffer, shape, dtype : DType, unit : Int64): two object fields, then the scalars
+ * by size, the 8-byte `unit` (the time unit word of a DATETIME / TIMEDELTA array, -1 otherwise) before the dtype's one
+ * byte, so 9 scalar bytes (lane w22-tools: the unit was dropped, the ticks answered without it) */
+#define ML_ND_UNIT_AT (2 * sizeof(void *))
+#define ML_ND_TAG_AT (2 * sizeof(void *) + 8)
+#define ML_ND_SCALARS 9
+
 static int ml_tag_of_code(int64_t code) {
     for (int t = 0; t < ML_NDTYPES; t++) {
         if (ML_DTYPE_CODE[t] == code) return t;
@@ -630,7 +637,7 @@ static const char *ml_nd_read(b_lean_obj_arg nd, ml_nd *a, const char *what) { r
 static const char *ml_nd_read_as(b_lean_obj_arg nd, ml_nd *a, const char *what, int allow_table) {
     lean_object *buf = lean_ctor_get(nd, 0);
     lean_object *shape = lean_ctor_get(nd, 1);
-    unsigned tag = lean_ctor_get_uint8(nd, 2 * sizeof(void *));
+    unsigned tag = lean_ctor_get_uint8(nd, ML_ND_TAG_AT);
     lean_object *store = ml_buf_store(buf);
     memset(a, 0, sizeof *a);
     if (tag >= (unsigned)ML_NDTYPES) return ml_fail("%s: an NDArray of an unknown dtype (%u)", what, tag);
@@ -1077,10 +1084,11 @@ static lean_object *ml_nd_alloc(int64_t code, int rank, const int64_t *ext, void
     }
     lean_object *shape = lean_alloc_array((size_t)rank, (size_t)rank);
     for (int k = 0; k < rank; k++) lean_array_set_core(shape, (size_t)k, lean_usize_to_nat((size_t)ext[k]));
-    lean_object *nd = lean_alloc_ctor(0, 2, 1);
+    lean_object *nd = lean_alloc_ctor(0, 2, ML_ND_SCALARS);
     lean_ctor_set(nd, 0, buf);
     lean_ctor_set(nd, 1, shape);
-    lean_ctor_set_uint8(nd, 2 * sizeof(void *), (uint8_t)tag);
+    lean_ctor_set_uint64(nd, ML_ND_UNIT_AT, (uint64_t)(int64_t)-1);  /* (a time field's reader sets its unit) */
+    lean_ctor_set_uint8(nd, ML_ND_TAG_AT, (uint8_t)tag);
     *data = lean_sarray_cptr(store);
     *bytes = count * ML_DTYPE_SIZE[tag];
     return nd;
@@ -1101,7 +1109,8 @@ static lean_object *ml_scalar_value(int64_t code, const void *p) {
         case MOJOLEARN_DTYPE_U64:
         case MOJOLEARN_DTYPE_DATETIME:
         case MOJOLEARN_DTYPE_TIMEDELTA: return ml_v_int(*(const int64_t *)p);
-        case MOJOLEARN_DTYPE_U8:
+        /* U8 is numbers, BOOL a flag (header mojolearn_estimator_attribute; lane w22-tools: a U8 was made a Bool) */
+        case MOJOLEARN_DTYPE_U8: return ml_v_int(*(const uint8_t *)p);
         case MOJOLEARN_DTYPE_BOOL: return ml_v_bool(*(const uint8_t *)p != 0);
         default: return NULL;
     }
@@ -1988,11 +1997,12 @@ static lean_object *ml_result_field(int64_t result, const char *name) {
     /* (lane fields-form: a listed field's dtype, rank, extents and stored bytes from the RESULT's one read: no shape or
      * sizing call, and its bytes copied from the read's address where they are read as stored) */
     const void *stored = NULL;
-    int64_t nstored = 0;
+    int64_t nstored = 0, unit_word = -1;
     int64_t at = ml_dir_find(result, name);
     if (at >= 0) {
         const int64_t *w = t_dir.words + MOJOLEARN_RESULT_FIELD_WORDS * at;
         dtype = w[1];
+        unit_word = w[14];
         rank = w[2];
         for (int a = 0; a < 8; a++) shape[a] = w[3 + a];
         stored = ml_dir_bytes(at, &nstored);
@@ -2055,6 +2065,12 @@ static lean_object *ml_result_field(int64_t result, const char *name) {
         lean_dec(nd);
         (void)ml_core_text("mojolearn_result_get", rc);
         return NULL;
+    }
+    if (dtype == MOJOLEARN_DTYPE_DATETIME || dtype == MOJOLEARN_DTYPE_TIMEDELTA) {
+        /* lane w22-tools: the ticks keep THE TIME UNIT WORD (the directory's word 14, header mojolearn_result_fields) as
+         * NDArray.unit, a rank-0 one too (it stays an array: a bare Int64 would drop the unit); was the ticks alone */
+        lean_ctor_set_uint64(nd, ML_ND_UNIT_AT, (uint64_t)unit_word);
+        return ml_v_obj(V_ARRAY, nd);
     }
     if (rank == 0) {
         lean_object *s = ml_rank0_value(dtype, data);
@@ -2477,7 +2493,7 @@ static lean_object *ml_result_csr(int64_t result, const char *prefix) {
     }
     lean_object *nds[3];
     for (int k = 0; k < 3; k++) nds[k] = lean_ctor_get(parts[k], 0);
-    size_t tag_at = 2 * sizeof(void *);
+    size_t tag_at = ML_ND_TAG_AT;
     lean_object *dbuf = lean_ctor_get(nds[0], 0), *ibuf = lean_ctor_get(nds[1], 0), *pbuf = lean_ctor_get(nds[2], 0);
     lean_inc(dbuf);
     lean_inc(ibuf);
@@ -2494,9 +2510,10 @@ static lean_object *ml_result_csr(int64_t result, const char *prefix) {
     lean_object *ext = lean_alloc_array(2, 2);
     lean_array_set_core(ext, 0, lean_usize_to_nat((size_t)shape[0]));
     lean_array_set_core(ext, 1, lean_usize_to_nat((size_t)shape[1]));
-    lean_object *nd = lean_alloc_ctor(0, 2, 1);
+    lean_object *nd = lean_alloc_ctor(0, 2, ML_ND_SCALARS);
     lean_ctor_set(nd, 0, sp);
     lean_ctor_set(nd, 1, ext);
+    lean_ctor_set_uint64(nd, ML_ND_UNIT_AT, (uint64_t)(int64_t)-1);
     lean_ctor_set_uint8(nd, tag_at, lean_ctor_get_uint8(nds[0], tag_at));
     for (int k = 0; k < 3; k++) lean_dec(parts[k]);
     return ml_v_obj(V_ARRAY, nd);

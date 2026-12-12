@@ -105,9 +105,10 @@ def main : IO UInt32 := do
   case "u16 field" (field "stub.dtypes" "u16" fun | .array a => a.dtype == .u16 && ints a == [0, 65535] | _ => false)
   case "u64 field" (field "stub.dtypes" "u64" fun | .array a => a.dtype == .u64 && a.size == 2 | _ => false)
   case "datetime field" (field "stub.dtypes" "datetime" fun
-    | .array a => a.dtype == .datetime && ints a == [0, 86400] | _ => false)
+    | .array a => a.dtype == .datetime && ints a == [0, 86400] && a.unit == 7 + 256 | _ => false)
+  -- (the unit word kept beside the ticks: seconds 7 | 1 << 8, ten milliseconds 8 | 10 << 8; lane w22-tools)
   case "timedelta field" (field "stub.dtypes" "timedelta" fun
-    | .array a => a.dtype == .timedelta && ints a == [10, -5] | _ => false)
+    | .array a => a.dtype == .timedelta && ints a == [10, -5] && a.unit == 8 + 10 * 256 | _ => false)
   case "scalar output" (field "stub.ranks" "r0" fun | .float x => x == 1.5 | _ => false)
   case "dst output" (field "stub.ranks" "r2" fun | .array a => a.shape == #[2, 3] | _ => false)
   case "rank 3 output" (field "stub.ranks" "r3" fun | .array a => a.shape == #[2, 2, 2] | _ => false)
