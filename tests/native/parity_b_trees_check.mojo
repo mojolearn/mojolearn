@@ -48,8 +48,8 @@ xtrees_shap_interactions_check.mojo. X = [[.25, -1], [.75, 1], [NaN, 0], [.5, Na
   check_forest_classifier_axis [875] RandomForestClassifier on 3 classes: interactions 5 x 3 x 3 x 3 summing to shap
   check_forest_refusals_close  [879] a 3-column query refused; after close refused; a forest without data refused
   check_imported_background    [877] no covers and no data refused; with four background rows the hand matrix
-                               [[-1.25, -.125], [-.125, -.25]]; 3-column background and query refused; the model freed:
-                               the explainer refuses, a new explainer refuses
+                               [[-1.25, -.125], [-.125, -.25]]; 3-column background and query refused; the caller's model
+                               freed: the explainer answers the same bytes from its own copy, a new explainer refuses
   check_imported_lightgbm      [878] three classes with covers: expected_value 3; interactions 4 x 2 x 2 x 3 summing
                                with ev to predict(raw_score)
 
@@ -832,10 +832,14 @@ def check_imported_background() raises:
             var q3 = List[Float32](length=6, fill=Float32(0.0))
             require(pb_call_refusal(e, String("shap_interaction_values"), q3, 2, 3).byte_length() > 0,
                     "a 3-column query answered")
+            # The explainer holds its OWN fitted copy of the model (xtrees/explain_member.mojo THE MODEL), so freeing
+            # the caller's handle leaves it whole: it answers the same bytes from its copy and never reads the freed
+            # state (the old package's close() freed one shared state, so its explainer refused)
+            var before = f64s(pb_call(e, String("shap_values"), _x2(), 4, 2)[0])
             pb_free(m)
             freed = True
-            require(pb_call_refusal(e, String("shap_values"), _x2(), 4, 2).byte_length() > 0,
-                    "the explainer of a freed model answered")
+            require(same_values(f64s(pb_call(e, String("shap_values"), _x2(), 4, 2)[0]), before),
+                    "the explainer's answer moved when the caller's model was freed")
         finally:
             pb_free(e)
         var said2 = String("")
