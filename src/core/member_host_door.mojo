@@ -142,6 +142,7 @@ from core.member_abi import MEMBER_COLS_ZERO_WIDTH  # parity-api: an (n, 0) outp
 # lane adapters-thin (row 1, THE LIST FORM): the counts attribute read by the core (was every adapter's read after the call)
 from core.member_abi import MEMBER_OP_PREDICT_PROBA
 from core.member_schema_run import schema_attribute_read, schema_attribute_copy
+from core.member_schema_run import SchemaAttributeRead  # lane w6-core: `_made_values`
 from core.member_untyped import untyped_resolve_given  # thin-core audit: the record keeps resolved values
 from core.member_abi import (
     MemberCall, MemberMatrix, MemberPlan, member_call,
@@ -4501,15 +4502,7 @@ def _new_made(index: Int, e: SchemaEstimator, keys: List[String], values: List[S
             # schedule's device (one compare for every other named constructor)
             seam_schedule_config_device_put(keys, values, record.keys, record.values)
         else:
-            # the constructor's own device word (LanguageModel(config, device='cpu') makes a Sequential on that
-            # device): kept as the made state's device, so its get_params answers it (it answered None) and its state
-            # blob carries it. One scan of the constructor's few named values, once per such construction
-            for k in range(len(keys)):  # small-loop(the named constructor's named values)
-                if (keys[k] == "device" and values[k].kind == SCHEMA_VALUE_TEXT
-                        and schema_param_index(made_e, String("device")) >= 0):
-                    record.keys.append(String("device"))
-                    record.values.append(values[k].copy())
-                    break
+            _made_values(e, made_e, keys, values, plan, call.state, record)
     else:
         record = _made_record(index, e, keys, values, plan, call.state, words, packed)
     if e.family == MEMBER_FAMILY_EXPLAIN and e.name == "ImportedTreeModel":
@@ -4517,6 +4510,77 @@ def _new_made(index: Int, e: SchemaEstimator, keys: List[String], values: List[S
     swap(record.aux, aux)  # the lent words (lane R1 READER-3): moved in, no copy
     swap(record.aux_parts, aux_parts)
     return MemberNamed(plan^, call.state, record^)
+
+
+def _made_values(e: SchemaEstimator, made_e: SchemaEstimator, keys: List[String], values: List[SchemaValue],
+                 plan: MemberPlan, state: Int, mut record: MemberSchemaRecord) raises:
+    """A NAMED CONSTRUCTOR's state answers get_params, and is made again by name (its state blob, pickle, clone), as
+    the constructed class (lane w6-core, wave5 python: Embedding.from_pretrained's state was made again without
+    num_embeddings, "Embedding.__init__() missing 1 required positional argument"):
+      1. the constructor's own device word (LanguageModel(config, device='cpu') makes a Sequential on that device):
+         kept as the made state's device, so its get_params answers it and its state blob carries it (as before);
+      2. every REQUIRED parameter of the constructed class still absent that the made state answers as a scalar
+         attribute of the same name (Embedding's num_embeddings and embedding_dim, from the table), as an int.
+    The table itself is the state's fitted block, carried by the state blob's walk. Other same-named constructor values
+    are not copied (a constructor's value may differ in meaning from the class's). Once per such construction: a scan of
+    the few named values and parameters, and one scalar read per filled parameter."""
+    for k in range(len(keys)):  # small-loop(the named constructor's named values)
+        if (keys[k] == "device" and values[k].kind == SCHEMA_VALUE_TEXT
+                and schema_param_index(made_e, String("device")) >= 0):
+            record.keys.append(String("device"))
+            record.values.append(values[k].copy())
+            break
+    # 1b. a constructor value that packs THE SAME NEW WORDS as a parameter of the constructed class (same pack form and
+    # word: the member reads them as that parameter) is that parameter, under its name: from_pretrained's `embeddings`
+    # (matrix words 6) is Embedding's `weight`, its padding_idx and plan Embedding's own
+    for k in range(len(keys)):  # small-loop(the named constructor's named values)
+        if values[k].kind == SCHEMA_VALUE_NONE:
+            continue
+        var at = schema_param_index(e, keys[k])
+        if at < 0 or e.params[at].index < 0 or e.params[at].pack == 0:  # 0: SCHEMA_PACK_NONE (packs no word)
+            continue
+        for j in range(len(made_e.params)):  # small-loop(the constructed class's parameters)
+            ref p = made_e.params[j]
+            if p.pack != e.params[at].pack or p.index != e.params[at].index:
+                continue
+            var seen = False
+            for q in range(len(record.keys)):  # small-loop(the made record's few keys)
+                seen = seen or record.keys[q] == p.name
+            if not seen:
+                record.keys.append(p.name.copy())
+                record.values.append(values[k].copy())
+            break
+    for j in range(len(made_e.params)):  # small-loop(the constructed class's parameters)
+        ref p = made_e.params[j]
+        if not p.required:
+            continue
+        var seen = False
+        for q in range(len(record.keys)):  # small-loop(the made record's few keys)
+            seen = seen or record.keys[q] == p.name
+        if seen:
+            continue
+        for a in range(len(made_e.attributes)):  # small-loop(the constructed class's attributes)
+            if made_e.attributes[a].name != p.name:
+                continue
+            var r: SchemaAttributeRead
+            try:
+                r = schema_attribute_read(plan, record, state, made_e, a)
+            except:
+                # a state that answers no such attribute yet (made unfitted): the parameter stays absent, as before
+                # this lane; its construction again by name refuses in Python's words
+                break
+            var number = Int64(0)
+            if r.held:
+                number = r.value
+            elif r.rows * max(r.cols, 1) == 1 and r.data != 0 and r.dtype == MEMBER_F64:
+                number = Int64(Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=r.data)[0]))
+            elif r.rows * max(r.cols, 1) == 1 and r.data != 0 and r.dtype == MEMBER_I64:
+                number = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=r.data)[0]
+            else:
+                break  # not one number: left absent (its construction by name refuses in Python's words)
+            record.keys.append(p.name.copy())
+            record.values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(Int(number)), number, String("")))
+            break
 
 
 def _imported_labels(plan: MemberPlan, state: Int, mut record: MemberSchemaRecord) raises:
