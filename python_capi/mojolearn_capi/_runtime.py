@@ -4467,9 +4467,13 @@ def _record_type(name, make, constants, repr_field, doc=""):
         value = self.__dict__.get(repr_field) if repr_field else None
         if value is None:
             return object.__repr__(self)
-        if isinstance(value, (list, tuple)) and len(value) == 1:
+        while isinstance(value, (list, tuple)) or (_np is not None and type(value) is _NDARRAY and value.ndim > 0):
             # (w5-python: the repr output is a TEXT field of ONE value, read as a list of one str: that str;
-            # test_lowbit_weights_are_classes got "['BF16Weight(shape=(2, 3))']". Once per repr, layout only)
+            # test_lowbit_weights_are_classes got "['BF16Weight(shape=(2, 3))']". w10-python: the field is read as a
+            # NumPy array of one str too (the previous test took lists only, so the box still printed the brackets).
+            # Once per repr, layout only)
+            if len(value) != 1:
+                break
             value = value[0]
         return value.decode("utf-8") if isinstance(value, (bytes, bytearray)) else str(value)
 
