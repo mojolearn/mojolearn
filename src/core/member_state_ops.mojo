@@ -104,6 +104,7 @@ from core.member_schema_types import SchemaEstimator
 from core.member_families import MEMBER_FAMILY_CAUSAL
 from core.member_schema_cache import schema_estimator_ref
 from core.member_present import member_present_take_y_matrix, member_present_y_role
+from core.member_present import member_present_take_text_objects  # lane w14-core item 1
 from core.member_labels import MEMBER_CLASSES_GIVEN, MEMBER_CLASSES_LABELS
 from core.member_schema_types import SCHEMA_INPUT_Y_CODES, SCHEMA_INPUT_Y_LABELS
 # lane old-python-core r2 F1: the column-vector y's DataConversionWarning
@@ -825,8 +826,9 @@ def member_state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int
     # given, or the codes-only refusal), decided here once per fit, before the META admission reads `call.classes`.
     # One AND and one compare for every fit that uses neither
     var y_matrix = member_present_take_y_matrix(call.y)
+    var text_objects = member_present_take_text_objects(call.y)  # lane w14-core item 1: object labels (one AND)
     member_state_y_series(entry[].record, y_matrix, call, operation)  # w12-audit: a forecaster's vector y, one series
-    var y_word = (call.y.dtype & 255) if call.y.supplied() else -1
+    var y_word = ((call.y.dtype & 255) | text_objects) if call.y.supplied() else -1
     # lane old-python-core r2 F12 (old bindings/trees_public_meta_door.mojo:3032 `_multioutput_y`, :3484, :3525): a
     # MultiOutputRegressor / MultiOutputClassifier FIT refuses a 1-D y (one column given without MEMBER_Y_MATRIX) in
     # scikit-learn's words, before anything reads it (the member's own check admits y.cols == 1 and never sees the
@@ -936,8 +938,9 @@ def member_state_fit_result(entry: MemberStatePtr, mut call: MemberCall, query: 
         call.route = entry[].plan.route
         member_state_hold_callers(entry)
     var y_matrix = member_present_take_y_matrix(call.y)
+    var text_objects = member_present_take_text_objects(call.y)  # lane w14-core item 1: object labels (one AND)
     member_state_y_series(entry[].record, y_matrix, call, MEMBER_OP_FIT)  # w12-audit: a vector series y
-    var y_word = (call.y.dtype & 255) if call.y.supplied() else -1
+    var y_word = ((call.y.dtype & 255) | text_objects) if call.y.supplied() else -1
     var y_column = member_state_y_column(entry[].record, entry[].plan, y_matrix, call, MEMBER_OP_FIT)
     if y_column:
         y_matrix = False

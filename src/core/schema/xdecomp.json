@@ -1473,10 +1473,10 @@
          ]}
       ],
       "attributes": [
-        {"name": "user_factors", "block": "FAMILY", "shape": "[n,f]", "dtype": "F32", "doc": "The user factors."},
-        {"name": "user_factors_", "block": "FAMILY", "shape": "[n,f]", "dtype": "F32", "doc": "The user factors (scikit-learn style name)."},
-        {"name": "item_factors", "block": "FAMILY+1", "shape": "[d,f]", "dtype": "F32", "doc": "The item factors."},
-        {"name": "item_factors_", "block": "FAMILY+1", "shape": "[d,f]", "dtype": "F32", "doc": "The item factors (scikit-learn style name)."},
+        {"name": "user_factors", "block": "FAMILY", "shape": "[n,f]", "dtype": "F32", "assignable": true, "doc": "The user factors."},
+        {"name": "user_factors_", "block": "FAMILY", "shape": "[n,f]", "dtype": "F32", "assignable": true, "doc": "The user factors (scikit-learn style name)."},
+        {"name": "item_factors", "block": "FAMILY+1", "shape": "[d,f]", "dtype": "F32", "assignable": true, "doc": "The item factors."},
+        {"name": "item_factors_", "block": "FAMILY+1", "shape": "[d,f]", "dtype": "F32", "assignable": true, "doc": "The item factors (scikit-learn style name)."},
         {"name": "training_loss_", "block": "FAMILY+4098", "shape": "[k]", "dtype": "F64", "note": "lane P3-M-XDEC: the losses recorded after the six head scalars (decomposition/xdecomp_member.mojo XDECOMP_BLOCK_ALS_LOSS), refused as Python's missing attribute without calculate_training_loss", "doc": "The training loss after each sweep (with `calculate_training_loss`)."},
         {"name": "fit_loop_", "container": "tuple", "item_types": ["int", "float"], "block": "FAMILY+4097", "shape": "[2]", "dtype": "F64", "note": "lane P3-M-XDEC: the member's float64 (iterations, milliseconds) block from its scalars' iteration and nanosecond words (decomposition/xdecomp_member.mojo XDECOMP_BLOCK_FIT_LOOP, `_export_fit_loop`), the Python door's tuple; refused after an import, as a loaded model has no fit_loop_", "doc": "The iterations the last fit ran and the milliseconds its iteration loop took."}
       ]

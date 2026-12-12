@@ -1894,10 +1894,13 @@ class _MemberCase:
         if list(fields) == [""] and name != "value":
             # a method whose slot names no output (its Python answer is the one value): the one output by any name
             return _Field(fields[""])
-        if name == "value" and len(fields) == 1:
-            only = next(iter(fields.values()))
-            if np.ndim(only) == 0 and not isinstance(only, (str, bytes, dict)):
-                return _Field(only)
+        if name == "value":
+            # mc_read's "else the call's scalar" (member_cases_run.h:426: the C call's *value, a method's one SCALAR
+            # output): the one scalar among the call's outputs (lane w14-core: Sequential.loss_and_grads answers loss and
+            # grads, so "value" is its loss, as in C; was found only when the call answered one output)
+            scalars = [v for v in fields.values() if np.ndim(v) == 0 and not isinstance(v, (str, bytes, dict))]
+            if len(scalars) == 1:
+                return _Field(scalars[0])
         path = getattr(fields, "path", None)
         if path is not None:
             # version 2 `function`: an item of a list / per-item output by its field name ("<output>_<i>", a named
@@ -2663,6 +2666,11 @@ def _attribute_path(obj, name):
     """mc_attribute_field's attribute as Python reads it: getattr(obj, name), or for a dotted C name of a submodule's
     attribute ("lin_l.grad_bias_" of SAGEConv) its parts in turn (obj.lin_l.grad_bias_). lane fix-py-conf."""
     if "." in name and not hasattr(obj, name):
+        # (lane w14-core: the generated class spells a dotted core name with "__" (adapter_templates/names.py: SAGEConv's
+        # `lin_l.grad_bias_` is `lin_l__grad_bias_`); that spelling first, then the parts in turn)
+        spelled = name.replace(".", "__")
+        if hasattr(type(obj), spelled):
+            return getattr(obj, spelled)
         for part in name.split("."):  # driver-loop: over the dotted name's parts
             obj = getattr(obj, part)
         return obj

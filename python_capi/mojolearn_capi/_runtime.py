@@ -121,6 +121,12 @@ CALL_CHECK_DST = _W.get("CALL_CHECK_DST", 1 << 60)
 CALL_KEEP_FORM = 1 << 59
 NOTICED = _W["NOTICED"]
 FORM_STALE = _W.get("FORM_STALE", 4)
+#: lane w14-core item 1 (capi MOJOLEARN_TEXT_OBJECTS / _TEXT_FIXED): a fit's TEXT y given as objects (the y word flag);
+#: a label answer's TEXT form word (a RESULT field's unit word, a PRESENT_TEXTS form's word 3): a fixed-width text array
+TEXT_OBJECTS = _W.get("TEXT_OBJECTS", 32768)
+TEXT_FIXED = _W.get("TEXT_FIXED", 1)
+#: lane w14-core item 3 (capi MOJOLEARN_FIELD_BYTES): a U8 RESULT field's unit word: one byte string (bytes)
+FIELD_BYTES = _W.get("FIELD_BYTES", 2)
 #: adapters3 (wire6 W6-1, audit-move-a W1): the reserved TEXTS keyword of the caller's column names (old
 #: `_sk_validate._column_names`); the core keeps them at fit, compares them at every later call and raises the old
 #: package's ValueError / warnings (core/admission_feature_names.mojo)
@@ -5048,14 +5054,13 @@ def _answer_form(value, form, *args):
         # the path's last character and its length. Layout only: one object per node
         data, paths = _field(value, args[0]), _field(value, "path")
         # (w10-python, fn683: the path TEXT field is read as a NumPy array of str: wp['ad'].path was "['ad']", the
-        # str() of that array; and a level's data read flat is its rows, one a node, as the schema states)
+        # str() of that array. Lane w14-core item 5: a level's data is the core's nodes x coefficients field, schema
+        # signal.json get_level "shape" "[n,k]": no reshape here)
         if isinstance(paths, str):
             paths = [paths]
         paths = [str(p) for p in paths]  # (np.str_ items as the plain str they hold)
         if form == "node":
             return _wp_node(paths[0] if paths else "", data)
-        if getattr(data, "ndim", 2) == 1 and len(paths) > 1:
-            data = data.reshape(len(paths), -1)
         return [_wp_node(p, data[r]) for r, p in enumerate(paths)]
     raise ValueError("mojolearn:no answer form %r" % (form,))
 
@@ -5319,8 +5324,9 @@ class _RaggedAttribute(_Attribute):
         # lane fields-form: the core's ANSWER (mojolearn_estimator_present: a LIST of U8 rank-1 fields) read by the one
         # reader: present 1 + read 1 (2 for more than 16 items: the sizes, then the whole directory), each item copied
         # once from its stored bytes; was the presented form's call and two calls per item
-        items = obj._read_result(self.key, present=True)
-        return self._kept(obj, [bytes(it.tobytes() if hasattr(it, "tobytes") else it) for it in items])
+        # (lane w14-core item 3: each item is the core's byte string field, MOJOLEARN_FIELD_BYTES, read as bytes by
+        # `_field_of`; the per-item conversion here went)
+        return self._kept(obj, list(obj._read_result(self.key, present=True)))
 
 
 class _Compose:
@@ -6269,7 +6275,14 @@ class _Estimator:
         labels one TEXT buffer). (Deleted: `_score_y`'s int32 codes copy and float targets copy.)"""
         if y is None or not slot.takes_y:
             return _NO_IN
-        return _y_in(y)
+        found = _y_in(y)
+        if (found.dtype == DTYPE_TEXT and slot.op in (OP_FIT, OP_PARTIAL_FIT)
+                and getattr(getattr(y, "dtype", None), "kind", None) == "O"):
+            # lane w14-core item 1: a fit's text labels held as OBJECTS (an object array, a pandas object column) say so
+            # (MOJOLEARN_TEXT_OBJECTS, the array's layout); the core keeps the form and answers classes_ and predict in
+            # it. A list or a '<U' / '<S' array is a fixed-width text array, as np.asarray lays it out. Fits only
+            found.dtype |= TEXT_OBJECTS
+        return found
 
     def _call_x(self, slot, X):
         """X of a call: absent for a method without X (or an optional X not given), else by the copy rule."""
@@ -6299,16 +6312,18 @@ class _Estimator:
         try:
             x = _NO_IN if cols_x is not None else self._call_x(slot, X)
         except TypeError:
-            if X is not None and not d.get("_fitted"):
-                # (w10-python, test_transform_before_fit_is_not_fitted_before_the_input_protocol: scikit-learn checks
-                # fitted before reading X; an X this adapter cannot read on an unfitted estimator is first handed to the
-                # core with no X, so its not-fitted refusal comes in its words; the refusal path only)
+            if X is not None:
+                # (lane w14-core item 4: scikit-learn checks fitted before reading X. The call's form asked with nothing
+                # is the core's fitted check first, core/member_host_door.mojo `member_host_unfitted_first`: its
+                # NotFittedError stands, else the unreadable X is the refusal. One ask, the refusal path only; no
+                # second call and no fitted guess here)
                 try:
-                    self._apply(slot, None, None, None, None)
+                    with d["_lock"]:
+                        self._output_form(self._live(), slot.op, slot.flags, _NO_IN, _NO_IN)
                 except NotFittedError:
                     raise
                 except Exception:
-                    pass  # (fitted another way, or refused for another reason: the unreadable X is the refusal)
+                    pass  # (any other answer to an empty ask: the unreadable X is the refusal)
             raise
         ya = _NO_IN if cols_y is not None else self._call_y(slot, y)
         block = None
@@ -6951,6 +6966,9 @@ class _Estimator:
             if kind in (_W["PRESENT_LIST"], _W["PRESENT_OPTIONAL"]):
                 n = form[2]
                 return [self._read_item(h, key, i, kind == _W["PRESENT_OPTIONAL"]) for i in range(n)]
+            if kind == _W["PRESENT_TEXTS"] and form[3] != TEXT_FIXED and _np is not None:
+                # lane w14-core item 1: the core's TEXT form word (word 3): classes_ of a fit on object labels is objects
+                return _np.asarray(self._read_present(h, key, -1, kind, ext, code), dtype=object)
             return self._read_present(h, key, -1, kind, ext, code)
 
     # (Deleted, lane adapters-thin row 1: `_split_outputs`, the read of the counts attribute after the call and its cut;
@@ -8226,6 +8244,9 @@ def _field_of(entry, given=None):
     dtype, rank, ext, nbytes, addr, unit = entry
     if dtype == DTYPE_NONE:
         return None
+    if unit == FIELD_BYTES and dtype == DTYPE_U8:
+        # lane w14-core item 3: ONE BYTE STRING (capi MOJOLEARN_FIELD_BYTES): Python's bytes from its pointer and length
+        return ctypes.string_at(addr, nbytes) if (addr and nbytes) else b""
     if dtype in _TICK_CODES:
         # lane w8-core: int64 ticks of the field's unit word, laid out as numpy's datetime64 / timedelta64 of that unit
         shape = ext if rank else (1,)
@@ -8249,7 +8270,11 @@ def _field_of(entry, given=None):
         values = _texts_of(ctypes.string_at(addr, nbytes)) if (addr and nbytes) else []
         if rank == 0:
             return values[0] if values else ""
-        return _np.asarray(values, dtype=object) if _np is not None else values
+        if _np is None:
+            return values
+        # lane w14-core item 1: the field's TEXT form word (its unit word): labels of a fit on a fixed-width text y are a
+        # '<U' array (scikit-learn's predict in the dtype of classes_); every other TEXT field objects, as before
+        return _np.asarray(values, dtype=str if unit == TEXT_FIXED else object)
     if dtype not in _DST_CODES and dtype != DTYPE_DATETIME_NS:
         return _BY_NAME  # (a dtype read as float64: the core converts it, mojolearn_result_get)
     shape = ext if rank else (1,)

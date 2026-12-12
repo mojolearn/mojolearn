@@ -915,6 +915,24 @@ typedef struct mojolearn_device_array {
  * name in UTF-8 ("int"), then its NUL. The core refuses a fit or score given one in np.unique's words ("TypeError: '<'
  * not supported between instances of 'int' and 'str'"; core/member_labels.mojo MEMBER_LABELS_TEXT_MIXED). */
 #define MOJOLEARN_TEXT_MIXED 254
+/* lane w14-core (ABI 15 addition): THE FORM OF TEXT LABELS, carried with the fitted state. Or-ed into a TEXT y's dtype
+ * word of a FIT: the caller's labels are OBJECTS (Python's object array, a pandas object column); without it TEXT labels
+ * are a fixed-width text array (NumPy's '<U': a text array or a list of str). The core keeps the form with the fit (and
+ * in its saved state) and answers every label of that fit in it, as scikit-learn answers predict in the dtype of
+ * classes_: a RESULT's TEXT field of labels has word 14 of its directory entry (mojolearn_result_fields) =
+ * MOJOLEARN_TEXT_FIXED for a fixed-width text array, -1 for objects; a PRESENT_TEXTS attribute form
+ * (mojolearn_estimator_attribute_form) has word 3 = MOJOLEARN_TEXT_FIXED, or 0 for classes_ of a fit on object labels.
+ * A language with one text type (R, Julia, Go, Rust, C++, MATLAB, Lean) reads neither. (core/member_present.mojo
+ * MEMBER_TEXT_OBJECTS, MEMBER_TEXT_FIXED) */
+#define MOJOLEARN_TEXT_OBJECTS 32768
+#define MOJOLEARN_TEXT_FIXED 1
+/* lane w14-core (ABI 15 addition): A BYTE STRING IN A RESULT. A U8 rank-1 field whose word 14 (mojolearn_result_fields)
+ * is MOJOLEARN_FIELD_BYTES is ONE byte string: its stored bytes (a NUL kept), its length the field's byte count, as an
+ * array travels; never NUL-ended text. A BYTES value answered by the core (get_params of TrainedBpeVocabulary's tokens:
+ * MOJOLEARN_VALUE_BYTES in) and a list of byte strings (a ragged attribute) are a LIST ("@nesting") of such fields. A
+ * language whose byte string is its uint8 vector reads it as every U8 field; Python reads bytes.
+ * (core/member_present.mojo MEMBER_FIELD_BYTES, core/answer_fields.mojo `answer_byte_string`) */
+#define MOJOLEARN_FIELD_BYTES 2
 /* ABI 14 (lane core-labels-out, row 4): `classes` of mojolearn_member_fit: y AS THE CALLER HOLDS IT. The core routes it
  * by the fit method's schema inputs (core/member_present.mojo `member_present_y_role`): labels encoded (as
  * MOJOLEARN_CLASSES_LABELS), targets cast (an integer y too), a y taken as given kept, and a method of class codes

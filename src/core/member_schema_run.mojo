@@ -34,6 +34,7 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_ESTIMATOR  # w5-python: an ESTIMATOR attribute's int64 handle storage
 from core.member_abi import MEMBER_OP_IMPORT  # lane thin7-core (item 2): `schema_attribute_assign`
+from core.member_abi import MEMBER_IMPORT_SET  # lane w14-core item 2: the assignment's live set
 from core.member_host_surface import member_host_shape
 from core.member_families import MEMBER_FAMILY_NN_BLOCK, MEMBER_FAMILY_LM_TOKENIZER, MEMBER_FAMILY_EXPLAIN
 # the same word as core/member_host_door.mojo MEMBER_LAYOUT_COLUMN_MAJOR (256), read from the light result store so
@@ -240,7 +241,10 @@ def schema_attribute_assign(plan: MemberPlan, record: MemberSchemaRecord, state:
         address = Int(held.unsafe_ptr())
     var call = MemberCall(plan.route, state)
     call.block = a.block
-    call.flags = 0  # one block into a fitted state: never MEMBER_IMPORT_DONE (the state stays fitted as it is)
+    # one block into a fitted state as THE SETTABLE ATTRIBUTE's live set (lane w14-core item 2: MEMBER_IMPORT_SET, the one
+    # flag `_set_live` sends too): the member replaces that block at its fitted size and the state stays fitted; never
+    # MEMBER_IMPORT_DONE. The record is untouched (no forget_fit): its fitted word stays true
+    call.flags = MEMBER_IMPORT_SET
     call.x = MemberMatrix(address, rows_in, cols_in, MEMBER_F32)
     _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
     _ = len(held)  # read through `address` by the IMPORT above: alive past it

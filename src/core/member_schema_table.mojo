@@ -13602,6 +13602,7 @@ def _estimator_51() -> SchemaEstimator:
     var a0 = SchemaAttribute("input_copied_", 20, 0, 0, 0, 4)
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("components_", 0, 64, 0, 2, 0)
+    a1.assignable = True
     e.attributes.append(a1^)
     var a2 = SchemaAttribute("explained_variance_", 0, 66, 0, 1, 0)
     e.attributes.append(a2^)
@@ -88745,7 +88746,7 @@ def _estimator_337() -> SchemaEstimator:
     m1.params.append(m1_p2^)
     m1.out_names.append("data")
     m1.out_dtypes.append(0)
-    m1.out_ranks.append(1)
+    m1.out_ranks.append(2)
     m1.out_blocks.append(66)
     m1.out_names.append("natural_index")
     m1.out_dtypes.append(3)
@@ -103800,12 +103801,16 @@ def _estimator_408() -> SchemaEstimator:
     m2.size_rule = -1
     e.methods.append(m2^)
     var a0 = SchemaAttribute("user_factors", 0, 64, 0, 2, 0)
+    a0.assignable = True
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("user_factors_", 0, 64, 0, 2, 0)
+    a1.assignable = True
     e.attributes.append(a1^)
     var a2 = SchemaAttribute("item_factors", 0, 65, 0, 2, 0)
+    a2.assignable = True
     e.attributes.append(a2^)
     var a3 = SchemaAttribute("item_factors_", 0, 65, 0, 2, 0)
+    a3.assignable = True
     e.attributes.append(a3^)
     var a4 = SchemaAttribute("training_loss_", 0, 4162, 0, 1, 1)
     e.attributes.append(a4^)

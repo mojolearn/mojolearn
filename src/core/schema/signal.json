@@ -187,7 +187,7 @@
             }
           ],
           "outputs": [
-            {"name": "data", "kind": "data", "dtype": "F32", "block": "FAMILY+2", "doc": "The level's nodes, one row each (each node's coefficients, C order)."},
+            {"name": "data", "kind": "data", "dtype": "F32", "shape": "[n,k]", "block": "FAMILY+2", "doc": "The level's nodes, one row each (each node's coefficients, C order).", "note": "lane w14-core item 5: rank 2, nodes x coefficients, as the member's block holds it (signal_member.mojo `_wp_export` WP_BLOCK_LEVEL), so no adapter reshapes a flat answer by its paths' count."},
             {"name": "natural_index", "kind": "data", "dtype": "I64", "block": "FAMILY+3", "doc": "Each row's node as its natural index: its path with a = 0 and d = 1, the first character the most significant bit."},
             {"name": "path", "kind": "data", "dtype": "TEXT", "block": "FAMILY+6", "doc": "Each row's node path ('aa', 'ad', ...), in the rows' order."}
           ],

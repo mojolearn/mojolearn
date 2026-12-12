@@ -314,6 +314,7 @@ from core.member_schema_types import METHOD_X_VECTOR_ROW  # lane thin2-core (row
 from core.member_schema_types import METHOD_X_VECTOR_COLUMN, METHOD_X_LEAD_ROWS, METHOD_X_ANY_RANK, METHOD_X_IMAGES
 # lane fix-convc-audit (THE FIELD FORM): a spherical transform's X by its trailing axes
 from core.member_schema_types import METHOD_X_FIELD2, method_x_field_axes
+from core.member_schema_types import PRESENT_WORD_FIELD_SHIFT  # lane w14-core item 6: a field method's rank-2 X
 from core.member_abi import MEMBER_C64, MEMBER_C128
 from core.array_contiguous import array_contiguous_bytes
 from core.member_schema_types import SCHEMA_ARRAY_FROM_F32, SCHEMA_ARRAY_FROM_F16  # lane leftovers-b
@@ -378,6 +379,7 @@ from core.model_sha256 import model_sha256_read, MODEL_SHA256_ATTRIBUTE  # audit
 # lane core-labels-out (rows 4-9, 24): the presented forms
 from core.member_present import MEMBER_Y_MATRIX, member_present_attribute, PRESENT_TEXTS
 from core.member_present import member_present_take_y_matrix  # lane old-python-core r3 MY
+from core.member_present import MEMBER_TEXT_OBJECTS, member_present_text_form  # lane w14-core item 1: the label form
 from core.member_present import PRESENT_NONE, PRESENT_RESULT  # lane adapters-thin (rows 3-5)
 from core.member_container_result import member_container_result  # lane adapters-thin (rows 3-5)
 from core.member_present import member_present_keeps_label_dtype  # lane doors-data D1
@@ -387,6 +389,7 @@ from core.member_present_entry import PRESENT_CALL_DST, PRESENT_CALL_NONE, PRESE
 from core.member_present_entry import member_present_width_after_fit  # lane fix-csmoke: `_fit_output_result`
 from core.member_host_door import member_host_pending_fit_refuse  # lane fix-csmoke: `_fit_output_result`
 from core.member_host_door import member_host_pending_refuse  # w2-core-b: the sizing entry's pending refusal
+from core.member_host_door import member_host_unfitted_first  # lane w14-core item 4: the fitted check first
 from core.member_abi import member_dtype_bytes  # lane fix-csmoke: `_fit_output_result`'s held dst
 from core.member_abi import MEMBER_FIT_OUTPUT_HELD  # fix-csmoke audit: `_fit_output_after_fit`, one fit
 from core.result_store import result_zero_width  # lane fix-csmoke: a zero-width fit output's field
@@ -787,8 +790,19 @@ def _x_vector(entry: MemberStatePtr, op: Int, method_query: Int, x: Int, x_dtype
     # lane thin4-core (D1 a): an X of rank 0, 1 or above 2 reads the method's form (x_vector_row / _column: rank 1, a
     # column also rank 0; x_lead_rows: rank 2 .. 8; x_any_rank: every rank); a rank-2 X pays the one compare it paid
     var rank = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=x)[2])
-    if rank == 2 or not entry[].record.named():
+    if not entry[].record.named():
         return 0
+    if rank == 2:
+        # lane w14-core item 6 (fn42 in Python, Julia, Lean, MATLAB: InverseRealSHT of ONE (10, 10) coefficient set
+        # answered (1, 200), not the field (10, 20)): a FIELD-FORM method (the spherical transforms: bit 60 of its
+        # presented-form word, resolved at construction) keeps its form for a rank-2 X too, so the X is one field set
+        # and the answer is laid out as one field. Every other rank-2 X: one length test, or one scan of the record's
+        # handful of presented-form words, and 0 as before
+        if len(entry[].record.present_ops) == 0:
+            return 0
+        var word = entry[].record.present_word(op, method_query)
+        if word < 0 or ((word >> PRESENT_WORD_FIELD_SHIFT) & 1) == 0:
+            return 0
     try:
         var m = _method_index(entry[].record, op, method_query)
         var form_of = schema_estimator_ref(entry[].record.index)[].methods[m].x_vector if m >= 0 else 0
@@ -2435,7 +2449,7 @@ def _fit_output_after_fit(entry: MemberStatePtr, mut call: MemberCall, query: In
     # in its own frame); y's matrix mark is the fit's word (member_state_fit takes it off its own view)
     var x_view = call.x
     var y_view = call.y
-    y_view.dtype = y_view.dtype & ~MEMBER_Y_MATRIX
+    y_view.dtype = y_view.dtype & ~MEMBER_Y_MATRIX & ~MEMBER_TEXT_OBJECTS  # (lane w14-core: the fit's words, both)
     call.fit_output = 0
     call.keyword_output = query  # (w10-python: the fit's keywords are still the fit output method's, fit_transform's)
     call.dst = MemberMatrix()
@@ -2505,7 +2519,7 @@ def _fit_output_result(entry: MemberStatePtr, mut call: MemberCall, query: Int, 
             call.classes = MEMBER_CLASSES_GIVEN
         member_state_fit(entry, call, MEMBER_OP_FIT, rows, cols, named.keys, named.values)
         kept.append(member_result_text_labels(name^, entry[].record.labels, Int(codes.unsafe_ptr()), MEMBER_I32,
-                                              out_rows, out_cols))
+                                              out_rows, out_cols, member_present_text_form(entry[].record)))
         _ = len(codes)  # read through its address above
         return
     var dtype = form[2] if form[2] >= 0 else (m.out_dtypes[0] if len(m.out_dtypes) > 0 and m.out_dtypes[0] >= 0 else (
@@ -3507,6 +3521,17 @@ def _member_call_form(family: Int, state: Int, op: Int, flags: Int, x: Int, rows
         return _arguments("mojolearn_member_call_form: a PARTIAL_FIT writes no output to size")
     var fields = flags & ~CAPI_CALL_NOTICES & ~CAPI_CALL_CHECK_DST & ~CAPI_CALL_KEEP_FORM
     var query = fields & CAPI_QUERY_MASK
+    if not x_given and not y_in and n_keywords == 0 and op != MEMBER_OP_FIT:
+        # lane w14-core item 4: a call that carries NOTHING is asked for the state's fitted check first, in scikit-learn's
+        # order (core/member_host_door.mojo `member_host_unfitted_first`): an adapter that cannot read the caller's X
+        # asks this once and raises the core's NotFittedError, never a second call of its own. Three compares for every
+        # call given an input; a forwarded state's own library answers its form (its member's order)
+        try:
+            var asked = _entry(family, state)
+            if not column_forward_owned(asked[].library):
+                member_host_unfitted_first(asked[].record, op, query - 1)
+        except error:
+            return _refused(String(error))
     var ask_op = op
     var ask_flags = fields
     if (x != 0 and y == 0 and n_keywords == 0 and query == 0 and op != MEMBER_OP_FIT

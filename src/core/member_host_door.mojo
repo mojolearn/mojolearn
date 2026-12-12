@@ -135,6 +135,7 @@ from core.member_schema_types import SCHEMA_VALUE_FLOAT  # lane thin4-core (D1 f
 from core.result_store import ResultNesting  # audit runtime-decisions: the list form's "@nesting" fields
 from core.member_present import member_present_text_coded  # lane core-labels-out (NOT_IN_CORE rows 5-6)
 from core.member_present import member_present_keeps_label_dtype  # lane doors-data D1
+from core.member_present import member_present_text_form  # lane w14-core item 1: the labels' TEXT form
 from core.member_schema_types import SCHEMA_ROLE_CLASS_CODES, SCHEMA_SPARSE_OUTPUT_SAME, SCHEMA_OUT_STATE
 from core.member_schema_types import method_x_field_axes, PRESENT_WORD_FIELD_SHIFT  # lane fix-round2b: field form
 from core.result_store import ResultArray, result_zero_width
@@ -901,8 +902,14 @@ def _forget_mark(record: MemberSchemaRecord, mut kept: MemberFitKept):
     and keeps scikit-learn's NotFittedError as its call refusal); the member's FIT returning unmarks it. Once per refit
     of such a class only (the NotFittedError text built here, never on another fit)."""
     kept.cleared = True
-    kept.cleared_text = ("NotFittedError: This " + record.name + " instance is not fitted yet. Call 'fit' with "
-        + "appropriate arguments before using this estimator.")
+    kept.cleared_text = _not_fitted_words(record.name)
+
+
+def _not_fitted_words(name: String) -> String:
+    """scikit-learn's NotFittedError words for class `name` (one text for the forgotten refit and the call that carries
+    nothing on an unfitted state). Built on the refusal path only."""
+    return ("NotFittedError: This " + name + " instance is not fitted yet. Call 'fit' with appropriate arguments "
+        + "before using this estimator.")
 
 
 def _no_fit(e: SchemaEstimator) -> Bool:
@@ -1013,6 +1020,20 @@ def member_host_pending_refuse(record: MemberSchemaRecord, operation: Int, query
     predict_proba" from the sizing, never the method's available_when words the call gives. One length test for a
     state with no pending method."""
     _pending_refuse(record, operation, query)
+
+
+def member_host_unfitted_first(record: MemberSchemaRecord, operation: Int, query: Int) raises:
+    """THE FITTED CHECK FIRST (lane w14-core item 4): a non-fit call of a method that reads X, asked with NOTHING (no X,
+    no y, no keyword) on a state of a class with a fit that holds none, is scikit-learn's NotFittedError
+    (`check_is_fitted` runs before the input is read), so an adapter that cannot read the caller's X asks the call's
+    form once with nothing and raises these words, never a second call of its own (was python_capi `_apply`'s second
+    `_apply`). Asked by mojolearn_member_call_form only for a call that carries nothing; a few compares, refusal path
+    and nothing-given asks only. A state with no fit (a splitter, a copula) and an X-less method (sample, a forecast)
+    are their members' to answer."""
+    if (record.fitted or not record.named() or len(record.fit_inputs) == 0 or operation == MEMBER_OP_FIT
+            or operation == MEMBER_OP_PARTIAL_FIT or record.no_x(operation, query)):
+        return
+    raise Error(_not_fitted_words(record.name))
 
 
 def member_host_fit_checks(record: MemberSchemaRecord, operation: Int) raises:
@@ -3411,10 +3432,13 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
     if text_coded and _outlier_decoded(plan, record, operation):
         # lane doors-meta D4: TEXT labels with a given outlier_label that is no class (core/outlier_label_decode.mojo)
         kept.append(member_result_text_labels(name0^, outlier_decode_labels(record), Int(first.unsafe_ptr()),
-                                              MEMBER_I32, rows, cols))
+                                              MEMBER_I32, rows, cols, member_present_text_form(record)))
         _ = len(first)  # read through its address above
     elif text_coded:
-        kept.append(member_result_text_labels(name0^, record.labels, Int(first.unsafe_ptr()), MEMBER_I32, rows, cols))
+        # lane w14-core item 1: the labels in the form the fit's y had (fixed-width text or objects), scikit-learn's
+        # predict in the dtype of classes_ (one AND)
+        kept.append(member_result_text_labels(name0^, record.labels, Int(first.unsafe_ptr()), MEMBER_I32, rows, cols,
+                                              member_present_text_form(record)))
         _ = len(first)  # read through its address above
     elif cols == 1 and (rank0 == 1 or ask.dst.steps == -1):
         kept.append(ResultArray(name0^, dtype, 1, rows, 0, first^))
@@ -3981,6 +4005,32 @@ def _x_optional(record: MemberSchemaRecord, operation: Int) raises -> Bool:
 #: member_present_entry.mojo `member_present_output_into` presents such an output as a RESULT of unknown width on the
 #: same words (audit fix-py-conf), as the fit-output ask does on `_WIDTH_AFTER_FIT`
 comptime MEMBER_NOT_SIZED_BEFORE_CALL = "is not sized before the call"
+
+
+def member_host_query_sized(plan: MemberPlan, state: Int, operation: Int, query: Int, rows: Int, features: Int,
+                            targets: Int, steps: Int) -> List[Int]:
+    """[rows, columns, dtype] of family query `query` asked AS ITSELF (the member's OUTPUTS with MEMBER_FAMILY_QUERY and
+    the query's block, as `member_host_call_result` asks a query with no size rule), when the member answers its rows
+    and columns; empty when it refuses or answers none (the caller keeps its own rule). Lane w14-core item 6: a staged
+    query whose member sizes it (a forest's staged_predict: rows x (trees * outputs), the outputs a classifier's
+    classes) was sized as predict's columns x the stage count, one column per stage for a classifier, so every
+    adapter's dst was refused "the staged buffer holds rows x (trees * outputs)". Once per staged sizing call."""
+    var ask = MemberCall(plan.route, state)
+    ask.flags = operation | MEMBER_FAMILY_QUERY
+    ask.block = query
+    ask.x.rows = rows
+    ask.x.cols = features
+    ask.x.steps = steps
+    ask.y.cols = targets
+    try:
+        _ = member_call(plan.member, MEMBER_OP_OUTPUTS, ask)
+    except:
+        return List[Int]()
+    if ask.dst.rows <= 0 or ask.out_cols <= 0 or ask.out_cols == MEMBER_COLS_ZERO_WIDTH:
+        return List[Int]()
+    var answer: List[Int] = [rows if rows > 0 else ask.dst.rows, ask.out_cols,
+                             ask.out_dtype if ask.out_dtype >= 0 else MEMBER_F32]
+    return answer^
 
 
 def member_host_outputs_sized(plan: MemberPlan, record: MemberSchemaRecord, state: Int, operation: Int, query: Int,

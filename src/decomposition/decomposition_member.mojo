@@ -90,6 +90,7 @@ from core.member_abi import (
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
 )
+from core.member_abi import MEMBER_IMPORT_SET  # lane w14-core item 2: an assigned components_
 from core.member_families import MEMBER_FAMILY_DECOMPOSITION
 from core.native_descriptor_abi import NativeDescriptorError
 from core.entry_table import EntryRef, entry_ref_unresolved
@@ -1127,6 +1128,16 @@ def _import(slot: _Slot, call: _Call) raises:
     var pca = slot[].kind() == DECOMP_KIND_PCA
     var block = call[].block
     _drop_lease(slot)
+    if (call[].flags & MEMBER_IMPORT_SET) != 0 and slot[].fitted and block == DECOMP_BLOCK_COMPONENTS:
+        # lane w14-core item 2: components_ ASSIGNED (core/member_schema_run.mojo `schema_attribute_assign`,
+        # MEMBER_IMPORT_SET; scikit-learn's `svd.components_ = a`): replaced at its fitted size, the state kept fitted
+        # (an import cleared the fitted word, so the next transform was "not fitted"). Once per assignment
+        var size = call[].x.rows * call[].x.cols
+        if size != len(slot[].components) or size == 0:
+            raise Error("ValueError: " + estimator + ": the assigned block has " + String(size) + " values, the fitted "
+                + "one " + String(len(slot[].components)))
+        slot[].components = _words(call[].x, estimator)
+        return
     if block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         slot[].fitted = False
     if block == MEMBER_BLOCK_SCALARS:

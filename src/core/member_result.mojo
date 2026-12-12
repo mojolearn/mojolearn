@@ -115,12 +115,17 @@ def member_result_form(mut arrays: List[ResultArray], asked: String):
 
 
 def member_result_text_labels(var name: String, labels: List[MemberLabels], codes: Int, codes_dtype: Int, rows: Int,
-                              cols: Int) raises -> ResultArray:
+                              cols: Int, form: Int = -1) raises -> ResultArray:
     """A class-coded output of a fit on TEXT labels as a TEXT field of the labels themselves (NOT_IN_CORE row 5: the
     adapter mapped each class index through classes_): `rows` x `cols` codes at `codes`, row-major, written as rows *
-    cols NUL-ended values (core/member_labels.mojo `member_labels_text_values`, over the host's cores). Once per call."""
+    cols NUL-ended values (core/member_labels.mojo `member_labels_text_values`, over the host's cores). `form` the
+    field's TEXT form word (ResultArray.unit, capi MOJOLEARN_TEXT_FIXED: the fit's labels were a fixed-width text array,
+    so the answer is one; -1 objects: core/member_present.mojo `member_present_text_form`, lane w14-core item 1). Once
+    per call."""
     var bytes = member_labels_text_values(labels, codes, codes_dtype, rows, cols)
-    return ResultArray(name^, SCHEMA_DTYPE_TEXT, 1, rows * cols, 0, bytes^)
+    var field = ResultArray(name^, SCHEMA_DTYPE_TEXT, 1, rows * cols, 0, bytes^)
+    field.unit = form
+    return field^
 
 
 def member_result_labels(var field: ResultArray, labels: List[MemberLabels]) raises -> ResultArray:

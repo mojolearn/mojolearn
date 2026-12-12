@@ -6716,7 +6716,11 @@ def manifest_method(m):
                 # audit doors-meta H: an answer every adapter iterates a window at a time
                 "iterated",
                 # lane thin2-core: the window's answer is the list of (first, second) pairs (THE PAIRS FORM)
-                "pairs"):
+                "pairs",
+                # lane w14-core item 6 (csmoke_b.p3nn2b_generator: Generator.dropout read its outputs by name, "no field
+                # 'values'"): the core answers (first, {name: value}) nested (member_result_pair_dict); the adapters
+                # read the nesting (python_template.py `slot_lines` flat=True), which needs the word in the manifest
+                "answer_pair"):
         if key in m:
             out[key] = copy.deepcopy(m[key])
     for key in ("python_no_y", "dict_keywords"):
@@ -7161,7 +7165,12 @@ CORE_WORDS = {
     "CELL_OVERFLOW": 6, "CELL_BAD_TEXT": 7, "CELL_OTHER": 8,
     # lane forms-c: a CODES piece's one-based codes (R's factor, Julia's refs); A DEVICE ARRAY THE CALLER OWNS (the
     # array block flag and the descriptor's word count: the Torch and MAX adapters' device tensors)
-    "COLUMN_ONE_BASED": 1, "LAYOUT_DEVICE": 16384, "DEVICE_ARRAY_WORDS": 22}
+    "COLUMN_ONE_BASED": 1, "LAYOUT_DEVICE": 16384, "DEVICE_ARRAY_WORDS": 22,
+    # lane w14-core item 1: a fit's TEXT y given as objects (the y word flag), and the TEXT form word of a label answer
+    # (a RESULT field's word 14, a PRESENT_TEXTS attribute form's word 3): a fixed-width text array
+    "TEXT_OBJECTS": 32768, "TEXT_FIXED": 1,
+    # lane w14-core item 3: a U8 RESULT field's word 14: one byte string (a BYTES value's item, a ragged attribute's)
+    "FIELD_BYTES": 2}
 _DEFINE_RE = re.compile(r"^#define MOJOLEARN_([A-Z0-9_]+)\s+(-?\d+)\b", re.M)
 
 

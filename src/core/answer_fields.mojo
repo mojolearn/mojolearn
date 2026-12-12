@@ -43,6 +43,7 @@ from core.member_present import (
     member_present_attribute, PRESENT_ARRAY, PRESENT_SCALAR, PRESENT_TEXTS, PRESENT_BOOL, PRESENT_LIST, PRESENT_NONE,
     PRESENT_OPTIONAL,
 )
+from core.member_present import MEMBER_FIELD_BYTES  # lane w14-core item 3: a U8 field that is one byte string
 from core.index_base import index_base_add
 from core.member_untyped import UNTYPED_MARK  # audit core-forms: an untyped whole double key read as Python's int
 # lane core-asks (item 3): THE KEY SEGMENTS' writers, moved unchanged (core/result_keys.mojo)
@@ -226,9 +227,18 @@ def answer_ragged_fields(plan: MemberPlan, record: MemberSchemaRecord, state: In
         n = 0
     nesting.as_list(at, n)
     for i in range(n):  # small-loop(the list's byte strings, once per read)
-        var raw = _raw_bytes(schema_attribute_item(plan, record, state, e, which, i))
-        var count = len(raw)
-        fields.append(ResultArray(answer_join(at, String(i)), MEMBER_U8, 1, count, 0, raw^))
+        fields.append(answer_byte_string(answer_join(at, String(i)),
+                                         _raw_bytes(schema_attribute_item(plan, record, state, e, which, i))))
+
+
+def answer_byte_string(var name: String, var raw: List[UInt8]) -> ResultArray:
+    """ONE BYTE STRING as a U8 rank-1 field of its raw bytes (a NUL kept; its length the field's), word 14
+    MOJOLEARN_FIELD_BYTES (lane w14-core item 3): the one form of a ragged attribute's items and of a BYTES value's items
+    (`answer_value_fields`), so a language reads its byte string type from the pointer and the length. Once per item."""
+    var count = len(raw)
+    var field = ResultArray(name^, MEMBER_U8, 1, count, 0, raw^)
+    field.unit = MEMBER_FIELD_BYTES
+    return field^
 
 
 def answer_key_texts(attr: SchemaAttributeRead) raises -> List[String]:
@@ -371,7 +381,17 @@ def answer_value_fields(value: SchemaValue, at: String, as_tuple: Bool, mut fiel
             fields.append(answer_text(at.copy(), value.text))
         return
     if kind == SCHEMA_VALUE_BYTES:
-        fields.append(answer_texts(at.copy(), value.texts))  # (each item's raw bytes, NUL-ended)
+        # lane w14-core item 3: a LIST at `at` of byte strings, each its raw bytes (`answer_byte_string`, the ragged
+        # attribute's form): was one NUL-ended TEXT field, which cut an item at its first 0 byte and handed bytes that are
+        # no UTF-8 to a text reader (TrainedBpeVocabulary's tokens: the single bytes 0 .. 255)
+        var count = len(value.texts)
+        nesting.as_list(at, count)
+        for i in range(count):  # small-loop(the value's byte strings, once per read)
+            var src = value.texts[i].as_bytes()
+            var raw = List[UInt8](capacity=max(len(src), 1))
+            for b in range(len(src)):  # small-loop(one byte string's bytes)
+                raw.append(src[b])
+            fields.append(answer_byte_string(answer_join(at, String(i)), raw^))
         return
     if kind == SCHEMA_VALUE_CALLABLE or kind == SCHEMA_VALUE_OBJECT:
         fields.append(answer_text(at.copy(), value.text))  # (its repr / its type's description, as given)
