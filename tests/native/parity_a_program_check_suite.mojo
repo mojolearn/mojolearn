@@ -46,14 +46,14 @@ from std.os import listdir, mkdir
 from std.os.path import isdir
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import check_cases_serial, require
-from checks.native_tests.parity_a_public import (
+from native.parity_a_public import (
     has, expect_words, one_key, one_value, made, call, same_bytes, same_f32, NdArg, nd_f32, nd_i64, nd_absent,
     admit_core, fields_bytes, same_byte_lists, field_shape, shape_is, ints2, ints3, pseudo, adopt_output,
     linked_device_word,
 )
 from mojo_api.functions import FunctionArray
-from checks.native_tests.parity_a_files import scratch_dir, drop_dir, write_bytes, write_text, read_bytes, npy_f32, npy_i64
-from checks.native_tests.parity_a_graphs import (
+from native.parity_a_files import scratch_dir, drop_dir, write_bytes, write_text, read_bytes, npy_f32, npy_i64
+from native.parity_a_graphs import (
     s_call, s_tensor, s_ids, s_state, s_op, s_two, s_one, s_reshape, s_numpy, s_capture, s_optimizer, p_call,
     p_refusal, first_field, json_int, OnnxTensor, t_f32, value_info, node, no_attrs, names1, names2, write_model,
     ONNX_F32,
@@ -399,9 +399,9 @@ def _import_graph() raises:
     try:
         var path = _matmul_model(directory)
         var by_path = _import(named_text(path), String(""))
-        var read = call(String("importers.onnx.read"), one_key(String("path")), one_value(named_text(path)),
-                        List[String](), List[FunctionArray]())
-        var graph = adopt_output(read, String("graph"))
+        var answer = call(String("importers.onnx.read"), one_key(String("path")), one_value(named_text(path)),
+                          List[String](), List[FunctionArray]())  # (not `read`: a reserved word, AGENTS.md part 6)
+        var graph = adopt_output(answer, String("graph"))
         var by_graph = _import(graph.estimator_value(), String(""))
         require(same_byte_lists(fields_bytes(by_path._io()), fields_bytes(by_graph._io())),
                 "the path and the read graph describe other inputs / outputs")

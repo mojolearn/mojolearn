@@ -228,7 +228,7 @@ sched_on_done() {  # <name> <rc>: the check slices are queued first once the bui
     [ "$name" = build-cpu ] || [ "$name" = "$LINK_UNIT" ] || return 0
     # both programs' sets must exist before any slice runs (a linked check run early would read MISSING)
     [ -f "$RES/rc/build-cpu" ] || return 0
-    [ -z "$LINK_UNIT" ] || [ -f "$RES/rc/$LINK_UNIT" ] || { say "$name done; the check slices wait for build-cpu"; return 0; }
+    [ -z "$LINK_UNIT" ] || [ -f "$RES/rc/$LINK_UNIT" ] || { say "$name done; the check slices wait for $LINK_UNIT"; return 0; }
     rc=$(cat "$RES/rc/build-cpu")
     if [ "$rc" = 0 ]; then
         # the checks dealt into one slice per core (each slice runs its checks one by one, like a shard)

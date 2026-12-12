@@ -150,7 +150,7 @@ def parse_result(path: Path) -> dict:
     """One results/<check>.txt as a dict: task (the check name), rc (int or None), seconds, maxrss_kb, cases,
     failed_cases, skipped, error (block text), first_error."""
     head, _, block = path.read_text(errors="replace").partition(_ERROR_HEADER)
-    out: dict = {"task": path.stem}
+    out: dict = {"task": path.stem, "not_run": ""}
     out.update({k: None for k in _INT_KEYS})
     for line in head.splitlines():
         key, sep, value = line.partition(":")
@@ -164,6 +164,8 @@ def parse_result(path: Path) -> dict:
                 out[key] = int(float(value))
             except ValueError:
                 pass
+        elif key == "not_run":
+            out["not_run"] = value
     out["error"] = block.strip("\n")
     out["first_error"] = first_error(out["error"], out["rc"])
     return out
@@ -198,20 +200,31 @@ def read_results(results_dir: Path) -> list[dict]:
     return sorted((parse_result(p) for p in base.glob("*.txt")), key=lambda r: r["task"])
 
 
+def not_run(result: dict) -> bool:
+    """A result the runner could not run for a stated reason (`not_run: <reason>` in its header: a linked check on a
+    runner with no C library to link, tools/ops/native_testsuite.sh NC_LINK_NO_LIBRARY=not-run). Never passed, never
+    failed: shown under its own heading and counted as `not run` (lane cxa-parity, 2026-12-12)."""
+    return bool(result.get("not_run"))
+
+
 def failed(result: dict) -> bool:
-    return result["rc"] != 0
+    return result["rc"] != 0 and not not_run(result)
 
 
 def summarize(results: list[dict], planned: list[str] | None = None, notes: list[str] | None = None) -> tuple[str, int]:
-    """SUMMARY.md text and the number of failing tasks (a planned task without a result counts as MISSING)."""
+    """SUMMARY.md text and the number of failing tasks (a planned task without a result counts as MISSING). A NOT RUN
+    result (`not_run`) is outside the checks / passed / failed counts and the table: its own count on the counts line
+    and its own list after the table, with its reason."""
     seen = {r["task"] for r in results}
     missing = sorted(set(planned or []) - seen)
+    skipped = [r for r in results if not_run(r)]
+    results = [r for r in results if not not_run(r)]
     bad = [r for r in results if failed(r)]
     lines = [
         "# Native checks",
         "",
         f"checks: {len(results) + len(missing)}  passed: {len(results) - len(bad)}  failed: {len(bad)}"
-        f"  missing: {len(missing)}",
+        f"  missing: {len(missing)}  not run: {len(skipped)}",
         "",
     ]
     lines += [f"- {n}" for n in notes or []]
@@ -230,17 +243,23 @@ def summarize(results: list[dict], planned: list[str] | None = None, notes: list
                      f" | {msg} |")
     for name in missing:
         lines.append(f"| {name} | MISSING |  |  |  | no result file (the build failed, or the shard died or never ran it) |")
+    if skipped:
+        lines += ["", f"NOT RUN ({len(skipped)}: neither passed nor failed; run them where their reason does not hold):"]
+        lines += [f"- {r['task']}: {r['not_run']}" for r in sorted(skipped, key=lambda r: r["task"])]
     return "\n".join(lines) + "\n", len(bad) + len(missing)
 
 
 def report(results: list[dict]) -> str:
     """Failing tasks grouped by normalized first error, largest group first."""
     groups: dict[str, list[dict]] = {}
+    skipped = sorted(r["task"] for r in results if not_run(r))
+    tail = f"{len(skipped)} not run: {', '.join(skipped)}\n" if skipped else ""
+    results = [r for r in results if not not_run(r)]
     for r in results:
         if failed(r):
             groups.setdefault(group_key(r["first_error"]), []).append(r)
     if not groups:
-        return f"all {len(results)} checks passed\n"
+        return f"all {len(results)} checks passed\n" + tail
     out = [f"{sum(len(v) for v in groups.values())} of {len(results)} checks failed, {len(groups)} distinct first errors",
            ""]
     for key, rs in sorted(groups.items(), key=lambda kv: (-len(kv[1]), kv[0])):
@@ -248,7 +267,7 @@ def report(results: list[dict]) -> str:
         for r in rs:
             out.append(f"  {r['task']} (rc {r['rc']}): {r['first_error'][:240]}")
         out.append("")
-    return "\n".join(out)
+    return "\n".join(out) + tail
 
 
 def _names(a) -> list[str]:
@@ -295,6 +314,8 @@ def _cmd_result(a) -> int:
     error block. Used by both runners so the format has one writer."""
     log = Path(a.log).read_text(errors="replace") if Path(a.log).exists() else ""
     head = [f"check: {a.check}", f"rc: {a.rc}", f"seconds: {a.seconds}"]
+    if a.not_run:
+        head.append(f"not_run: {' '.join(a.not_run.split())}")
     for key, value in check_line(log).items():
         head.append(f"{key}: {value}")
     if a.maxrss_kb:
@@ -349,6 +370,8 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--rc", type=int, required=True)
     s.add_argument("--seconds", type=int, required=True)
     s.add_argument("--maxrss-kb", dest="maxrss_kb", type=int)
+    s.add_argument("--not-run", dest="not_run", default="",
+                   help="the reason this check could not run here (a NOT RUN row: neither passed nor failed)")
     s.add_argument("--out-dir", required=True)
     s = sub.add_parser("report")
     s.add_argument("results_dir")

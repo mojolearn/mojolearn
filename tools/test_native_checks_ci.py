@@ -169,6 +169,24 @@ def test_summary_counts_failures_and_missing(tmp_path):
     assert rows[-2].startswith("| check-native-ok-cpu") and rows[-1].startswith("| check-native-gone-cpu")
 
 
+def test_a_not_run_row_is_neither_passed_nor_failed(tmp_path):
+    """A linked check on a runner with no C library (native_testsuite.sh NC_LINK_NO_LIBRARY=not-run): its own count
+    and list, outside the table, so it is never green and never a false red (lane cxa-parity)."""
+    res = tmp_path / "results"
+    _write(res, "ok", 0)
+    log = tmp_path / "l.log"
+    log.write_text("testsuite link: no libmojolearn_core in build/capi\n")
+    assert ncr.main(["result", "linked", "--log", str(log), "--rc", "2", "--seconds", "0", "--out-dir", str(res),
+                     "--not-run", "no C library on this runner"]) == 0
+    r = ncr.parse_result(res / "linked.txt")
+    assert r["not_run"] == "no C library on this runner" and not ncr.failed(r)
+    text, n_bad = ncr.summarize(ncr.read_results(tmp_path), ["ok", "linked"])
+    assert n_bad == 0
+    assert "checks: 1  passed: 1  failed: 0  missing: 0  not run: 1" in text
+    assert "- linked: no C library on this runner" in text and "| linked |" not in text
+    assert "1 not run: linked" in ncr.report(ncr.read_results(tmp_path))
+
+
 def test_summary_command_exit_status(tmp_path):
     res = tmp_path / "results"
     _write(res, "a", 0, rss=2048)

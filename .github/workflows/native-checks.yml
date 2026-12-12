@@ -133,11 +133,16 @@ jobs:
           path: ${{ runner.temp }}/ts-cache
           key: native-ts-${{ inputs.column }}-${{ github.run_id }}
           restore-keys: native-ts-${{ inputs.column }}-
+      # The linked checks (tests/native/: the Mojo adapter over the built C library, tools/ops/native_testsuite.sh
+      # header) need the column's library, which these runners do not build (the measurement build does, on its own
+      # runners): each is a NOT RUN row naming the missing library, shown with its reason, never green and never a
+      # false red. They run on the CPU box (tools/ops/cpu_box_checks_job.sh unit link-cpu / libcore-cpu) and the GPU pod.
       - name: Build the column's main once
         env:
           IN_COLUMN: ${{ inputs.column }}
           IN_FILTER: ${{ inputs.filter }}
           NC_TS_CACHE: ${{ runner.temp }}/ts-cache
+          NC_LINK_NO_LIBRARY: not-run
         run: bash .wf/tools/ops/native_checks_steps.sh build
       - uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
         if: always()
@@ -193,6 +198,7 @@ jobs:
           TASKS: ${{ matrix.tasks }}
           IN_TIMEOUT: ${{ inputs.timeout }}
           IN_COLUMN: ${{ inputs.column }}
+          NC_LINK_NO_LIBRARY: not-run
         run: bash .wf/tools/ops/native_checks_steps.sh shard
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()

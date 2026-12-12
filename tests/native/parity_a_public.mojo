@@ -28,7 +28,8 @@ a program of these suites imports nothing of core/, capi/ or a family directory:
 the header's words mojo_api/capi_extern.mojo's, and the column and mode are the LINKED library's, read at run time
 (`linked_column`: mojolearn_core_column), never a compile-time define of this program (it is built with none).
 tools/ops/native_testsuite.sh `link` builds them against the job's library with an include root that holds only
-checks/ and mojo_api/, so a core import fails the build instead of compiling a second core into the program.
+checks/, mojo_api/ and tests/native/ (as `native`), so a core import fails the build instead of compiling a second
+core into the program. They are in tests/native/ (lane cxa-parity: tests of the adapter over the library).
 """
 from mojo_api.member import Member, TreeValue, FoldPairs, NamedOutputs, f32_matrix, apply_float64
 from mojo_api.functions import FunctionArray, FunctionOutputs, AnsweredState, function_id, function_call
@@ -38,10 +39,6 @@ from mojo_api.capi_extern import (
     MEMBER_OP_PREDICT, MEMBER_CLASSES_GIVEN, VENDOR_CPU, MODE_IDENTICAL,
 )
 from mojo_api.capi_pack import core_column
-
-#: MOJOLEARN_LAYOUT_Y_MATRIX (capi/mojolearn_core.h): a fit's y of one column marked as an (n, 1) matrix. Not yet one
-#: of mojo_api/capi_extern.mojo's generated words (its template's EXTERN_WORDS); named here once for the suites.
-comptime LAYOUT_Y_MATRIX = 4096
 
 
 # ---- the linked library's column (mojolearn_core_column), read at run time
@@ -435,10 +432,10 @@ def meta_count(m: Member, name: String) raises -> Int:
     return len(hs)
 
 
-def adopt_output(mut out: FunctionOutputs, name: String) raises -> Member:
+def adopt_output(mut outputs: FunctionOutputs, name: String) raises -> Member:
     """A function's NEW state output `name` (a STATE field, int64 [family, handle]: import_model's program, an
     importer's graph) taken once (FunctionOutputs.take_state) and owned by a Member from here (freed once by it)."""
-    var answered = out.take_state(name, 0)
+    var answered = outputs.take_state(name, 0)
     return adopt_answered(answered^)
 
 
@@ -667,12 +664,3 @@ def keys_of(a: String) -> List[String]:
 def kv_add(mut keys: List[String], mut values: List[SchemaValue], key: String, var value: SchemaValue):
     keys.append(key)
     values.append(value^)
-
-
-def text_bytes(text: String) -> List[UInt8]:
-    """`text`'s UTF-8 bytes (a fixture file's content)."""
-    var raw = text.as_bytes()
-    var out = List[UInt8](capacity=len(raw))
-    for i in range(len(raw)):  # small-loop(a small fixture text)
-        out.append(raw[i])
-    return out^

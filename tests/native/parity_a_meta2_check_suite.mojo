@@ -65,7 +65,7 @@ estimator's own attribute) or the refusal words the old test asserted, so no val
 from std.math import nan, inf
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import check_cases_serial, require
-from checks.native_tests.parity_a_public import (
+from native.parity_a_public import (
     expect_words, one_key, one_value, pseudo, take_cols, codes_f64, fit_y, fit_w, fit_refused, made, plain, predict64,
     est_list, grid_reals, grid_ints, every_fold, folds_of, meta_state, meta_count, bools_of, ints_of, eliminate,
     same_f64, near_f64,

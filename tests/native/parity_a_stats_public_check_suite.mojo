@@ -19,7 +19,7 @@ public functions (core/schema/functions/stats.json) through mojo_api/functions.m
 from std.math import nan, isnan
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import check_cases_serial, require
-from checks.native_tests.parity_a_public import expect_words, one_key, one_value, call, call_refusal, linked_cpu
+from native.parity_a_public import expect_words, one_key, one_value, call, call_refusal, linked_cpu
 from mojo_api.member import named_text, named_bool, named_none, named_float
 from mojo_api.functions import FunctionArray, FunctionOutputs
 from mojo_api.values import SchemaValue

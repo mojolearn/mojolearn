@@ -76,7 +76,7 @@ fields train, train_ends, test, test_ends; n_splits).
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import check_cases_serial, require
-from checks.native_tests.parity_a_public import (
+from native.parity_a_public import (
     expect_words, one_key, one_value, call, call_refusal, pseudo, take_rows, take_f64, fit_y, fit_refused, made, plain,
     predict64, grid_reals, grid_ints, grid_bools, every_fold, folds_of, complement, meta_state, same_f64, near_f64,
     est_list, adopt_answered,

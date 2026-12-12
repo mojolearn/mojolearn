@@ -33,10 +33,10 @@ value is computed: shapes, names, equalities of two runs and the refusals' words
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import check_cases_serial, require
-from checks.native_tests.parity_a_public import (
+from native.parity_a_public import (
     has, expect_words, one_key, one_value, made, same_f64, same_bytes, field_shape, shape_is, ints2, ints3, kv_add,
 )
-from checks.native_tests.parity_a_files import scratch_dir, drop_dir
+from native.parity_a_files import scratch_dir, drop_dir
 from mojo_api.member import (
     Member, Value, NamedOutputs, TreeValue, named_text, named_int, named_float, named_bool, named_none, named_array,
     named_texts,

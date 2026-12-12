@@ -25,7 +25,7 @@ RFE admission runs at either), so `_made_and_fitted` reports the first.
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import check_cases_serial, require
-from checks.native_tests.parity_a_public import expect_words, one_key, one_value, blobs_x, line_x, line_y
+from native.parity_a_public import expect_words, one_key, one_value, blobs_x, line_x, line_y
 from mojo_api.member import Member, named_text, named_int, named_bool, named_array, f32_matrix
 from mojo_api.values import MemberMatrix, SchemaValue
 from mojo_api.capi_extern import MEMBER_F64, MEMBER_CLASSES_GIVEN

@@ -46,11 +46,11 @@ GLOBAL_NUMERIC_MODE).
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import check_cases_serial, require
-from checks.native_tests.parity_a_public import (
+from native.parity_a_public import (
     blobs_x, blobs_codes, blobs_codes3, same_f32, same_i32, same_f64, same_bytes, expect_words, call, linked_identical,
 )
-from checks.native_tests.parity_a_files import scratch_dir, drop_dir, read_bytes
-from checks.native_tests.parity_a_graphs import (
+from native.parity_a_files import scratch_dir, drop_dir, read_bytes
+from native.parity_a_graphs import (
     ml_node, ml_model, value_info, a_int, a_float, a_str, a_ints, a_floats, a_strs, ONNX_F32, ONNX_I64,
 )
 from mojo_api.member import Member, named_text

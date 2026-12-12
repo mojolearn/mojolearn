@@ -61,10 +61,7 @@ def write_bytes(path: String, data: List[UInt8]) raises:
 
 
 def write_text(path: String, text: String) raises:
-    var b = List[UInt8](capacity=text.byte_length())
-    for c in text.as_bytes():  # small-loop(a fixture file's bytes: at most a few kilobytes)
-        b.append(c)
-    write_bytes(path, b)
+    write_bytes(path, text_bytes(text))
 
 
 def read_bytes(path: String) raises -> List[UInt8]:
@@ -105,7 +102,8 @@ def get_le(src: List[UInt8], at: Int, width: Int) raises -> Int:
 
 def crc32(data: List[UInt8]) -> UInt32:
     """CRC-32 (IEEE 802.3, reflected polynomial 0xEDB88320, initial and final xor 0xFFFFFFFF), as zip and gzip store it.
-    One dependent chain over the bytes (serial by nature; a fixture file's few kilobytes)."""
+    One dependent chain over the bytes (serial by nature; a fixture file's few kilobytes). Known vector (the CRC
+    catalogue's check value): crc32("123456789") = 0xCBF43926, asserted by `codec_self_check`."""
     var c = UInt32(0xFFFFFFFF)
     for i in range(len(data)):  # small-loop(a fixture file's bytes: a dependent chain)
         c ^= UInt32(data[i])
@@ -123,7 +121,9 @@ def sha256_hex(data: List[UInt8]) -> String:
     """SHA-256 (FIPS 180-4) of `data`, 64 lowercase hex digits: the check's own reference for a digest the library
     answers (lane parity-link; was core/sha256.mojo, the library's own code, which this linked program cannot compile
     in and which as the reference would have checked the library against itself). One-shot over a fixture's bytes;
-    the blocks are a dependent chain (serial by nature)."""
+    the blocks are a dependent chain (serial by nature). Known vectors (FIPS 180-4 appendix B): SHA-256("abc") =
+    ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad; SHA-256("") =
+    e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855; both asserted by `codec_self_check`."""
     var k: List[UInt32] = [
         0x428A2F98, 0x71374491, 0xB5C0FBCF, 0xE9B5DBA5, 0x3956C25B, 0x59F111F1, 0x923F82A4, 0xAB1C5ED5,
         0xD807AA98, 0x12835B01, 0x243185BE, 0x550C7DC3, 0x72BE5D74, 0x80DEB1FE, 0x9BDC06A7, 0xC19BF174,
@@ -176,12 +176,32 @@ def sha256_hex(data: List[UInt8]) -> String:
     return out^
 
 
-def _ascii(text: String) -> List[UInt8]:
+def text_bytes(text: String) -> List[UInt8]:
+    """`text`'s UTF-8 bytes (a header, a member name, a fixture file's content): the one copy for every writer of the
+    kit (was also parity_a_public.mojo `text_bytes` and a byte loop in `write_text` and in parity_a_graphs `pb_str`)."""
     var raw = text.as_bytes()
-    var out = List[UInt8](capacity=len(raw))
-    for i in range(len(raw)):  # small-loop(a header text)
-        out.append(raw[i])
-    return out^
+    var bytes = List[UInt8](capacity=len(raw))
+    for i in range(len(raw)):  # small-loop(a header or fixture text)
+        bytes.append(raw[i])
+    return bytes^
+
+
+def codec_self_check() raises:
+    """The check's own codec against its definitions' published vectors, so a wrong test-side CRC-32 or SHA-256 fails
+    here in words and never makes a loader check fail for the wrong reason or pass vacuously: CRC-32 "123456789" =
+    0xCBF43926; SHA-256 "abc" and ""; and a stored zip written by `saved_bytes` read back whole by `saved_members`."""
+    var crc = crc32(text_bytes("123456789"))
+    if crc != UInt32(0xCBF43926):
+        raise Error("check codec: crc32('123456789') = " + String(crc) + ", not 0xCBF43926 (3421780262)")
+    var abc = sha256_hex(text_bytes("abc"))
+    if abc != "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad":
+        raise Error("check codec: sha256('abc') = " + abc)
+    var empty = sha256_hex(List[UInt8]())
+    if empty != "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855":
+        raise Error("check codec: sha256('') = " + empty)
+    var back = saved_members(tag_file(String("mojolearn-model"), String("KMeans")))
+    if len(back) != 2 or back[0].name != "estimator" or back[1].name != "format" or back[0].dtype != "<U6":
+        raise Error("check codec: a written model file does not read back as its two sorted text members")
 
 
 def npy_header_v1(descr: String, shape: List[Int]) -> List[UInt8]:
@@ -195,7 +215,7 @@ def npy_header_v1(descr: String, shape: List[Int]) -> List[UInt8]:
     if len(shape) == 1:
         dims += ","
     dims += ")"
-    var body = _ascii("{'descr': '" + descr + "', 'fortran_order': False, 'shape': " + dims + ", }")
+    var body = text_bytes("{'descr': '" + descr + "', 'fortran_order': False, 'shape': " + dims + ", }")
     var padding = 64 - ((10 + len(body) + 1) % 64)
     var out: List[UInt8] = [147, 78, 85, 77, 80, 89, 1, 0]  # \x93NUMPY 1.0
     put_le(out, UInt64(len(body) + padding + 1), 2)
@@ -325,7 +345,8 @@ def saved_bytes(members: List[SavedMember]) raises -> List[UInt8]:
     for i in range(len(members)):  # small-loop(the file's members: insertion by name)
         var j = len(order)
         order.append(i)
-        while j > 0 and members[order[j - 1]].name > members[i].name:  # small-loop(the members placed so far)
+        # String `<` as core/archive_member_module.mojo's insertion compiles it (no compiled `>` on String found)
+        while j > 0 and members[i].name < members[order[j - 1]].name:  # small-loop(the members placed so far)
             order[j] = order[j - 1]
             j -= 1
         order[j] = i
@@ -333,7 +354,7 @@ def saved_bytes(members: List[SavedMember]) raises -> List[UInt8]:
     var directory = List[UInt8]()
     for k in range(len(order)):  # driver-loop: over the members, dependent offsets
         ref m = members[order[k]]
-        var name = _ascii(m.name + ".npy")
+        var name = text_bytes(m.name + ".npy")
         var data = npy_header_v1(m.dtype, m.shape)
         data.extend(m.payload.copy())
         var crc = UInt64(crc32(data))

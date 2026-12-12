@@ -25,7 +25,7 @@ from std.collections import Optional
 from std.math import nan, inf, isnan, isinf
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import check_cases_serial, require
-from checks.native_tests.parity_a_public import expect_words, one_key, one_value, call, call_refusal, has, linked_cpu
+from native.parity_a_public import expect_words, one_key, one_value, call, call_refusal, has, linked_cpu
 from mojo_api.member import Member, Value, named_text, named_bool, named_int
 from mojo_api.functions import FunctionArray
 from mojo_api.estimators_generated import GradientBoosting, MLPClassifier

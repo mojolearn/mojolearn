@@ -29,7 +29,7 @@ Data (the old test's `_xy`): X = arange(64 * 3) / 7 as (64, 3) float32, y = row 
 from std.collections import Optional
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import check_cases_serial, require
-from checks.native_tests.parity_a_public import expect_words, is_none, is_text, one_key, one_value, call
+from native.parity_a_public import expect_words, is_none, is_text, one_key, one_value, call
 from mojo_api.member import Member, Value, named_text, named_int, named_bool, named_float
 from mojo_api.functions import FunctionArray
 from mojo_api.estimators_generated import GradientBoosting, GradientBoostingClassifier, GradientBoostingRegressor

@@ -27,7 +27,7 @@ python_capi/tests/test_parity_*.py. Through the Mojo API.
 from std.collections import Optional
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import check_cases_serial, require
-from checks.native_tests.parity_a_public import (
+from native.parity_a_public import (
     expect_words, one_key, one_value, call, call_refusal, is_text, blobs_x, blobs_codes, line_x, line_y, same_bytes,
     same_f32, same_i32, linked_identical, linked_mode_name,
 )
