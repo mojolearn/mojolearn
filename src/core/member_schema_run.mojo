@@ -34,7 +34,7 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_OP_IMPORT  # lane thin7-core (item 2): `schema_attribute_assign`
 from core.member_host_surface import member_host_shape
-from core.member_families import MEMBER_FAMILY_NN_BLOCK, MEMBER_FAMILY_LM_TOKENIZER
+from core.member_families import MEMBER_FAMILY_NN_BLOCK, MEMBER_FAMILY_LM_TOKENIZER, MEMBER_FAMILY_EXPLAIN
 # the same word as core/member_host_door.mojo MEMBER_LAYOUT_COLUMN_MAJOR (256), read from the light result store so
 # this module imports no door (lane W1C-CORE: the host door now calls this module for get_feature_names_out and the
 # per-state attribute shape; a door import here would make the two modules import each other)
@@ -448,7 +448,13 @@ def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: I
     if a.source == SCHEMA_ATTR_LABELS:
         # the classes of a fit on numeric labels (core/member_labels.mojo; lane CORE-ADMIT), in their own dtype; an
         # unfitted state is refused by its shape read, in the member's words
-        var fitted = member_host_shape(plan, state, mask, record.fitted_shape)
+        # an IMPORTED tree model (ImportedTreeModel, the Explain family) is never fitted: its labels are kept at the
+        # construction (core/member_host_door.mojo `_imported_labels`) and it has no fitted shape to read, so the
+        # read that refuses an unfitted state is skipped for it (it refused classes_ 'no fitted-shape reading for the
+        # Explain member family'). One compare for every other read
+        var fitted = List[Int]()
+        if len(record.labels) == 0 or plan.family != MEMBER_FAMILY_EXPLAIN:
+            fitted = member_host_shape(plan, state, mask, record.fitted_shape)
         if len(record.labels) == 0:
             # A FIT ON CLASS CODES (lane fix-round2; DECIDED, wave6_common: class labels are the core's): its classes
             # are the codes themselves, 0 .. k-1 as int64 (np.unique of the int codes), k the fitted class count (the
