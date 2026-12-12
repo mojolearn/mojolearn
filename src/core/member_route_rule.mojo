@@ -50,6 +50,10 @@ comptime MEMBER_ROUTE_VENDOR = (
             VENDOR_METAL if TARGET_HAS_APPLE_GPU else VENDOR_CPU))))
 #: This library's numeric mode (1 identical, 0 fast).
 comptime MEMBER_ROUTE_MODE = Int(GLOBAL_NUMERIC_MODE)
+#: A library with float64 routes (fast-kernels2's matmul float64 GEMM, gemm/gemm_f64_fast.mojo): a fast GPU library
+#: off Apple (no float64 on Metal). Elsewhere (an identical library, the CPU column, Apple) an array a function lists
+#: both as taken and as cast from float64 is cast once at admission (core/function_call.mojo `_admit_view`).
+comptime MEMBER_ROUTE_F64_OPEN = MEMBER_ROUTE_MODE == 0 and not TARGET_HAS_APPLE_GPU and not MEMBER_ROUTE_COLUMN_HOST
 #: A request's `device=None` / `numeric_mode=None`: the library's own.
 comptime MEMBER_ROUTE_DEVICE_DEFAULT = DEVICE_INSTALL
 comptime MEMBER_ROUTE_MODE_DEFAULT = -1

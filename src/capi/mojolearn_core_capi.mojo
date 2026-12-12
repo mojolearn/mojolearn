@@ -166,6 +166,7 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_CPU_FO
 # lane dev-cpu-audit (B6, MODE forwarding): numeric_mode='identical' asked of a fast GPU library is served the same way,
 # by this column's identical library beside it (core/column_forward.mojo target COLUMN_FORWARD_IDENTICAL)
 from core.member_route_rule import MEMBER_ROUTE_IDENTICAL_FORWARD_MARK
+from core.member_route_rule import MEMBER_ROUTE_F64_OPEN  # lane core-owed-d: a product follows float64 only there
 from core.device_route import DEVICE_CPU, DEVICE_GPU
 from core.column_forward import (
     COLUMN_FORWARD_CPU_LIBRARY, COLUMN_FORWARD_IDENTICAL_LIBRARY, COLUMN_FORWARD_CPU, COLUMN_FORWARD_IDENTICAL,
@@ -8065,8 +8066,10 @@ def mojolearn_function_output_dtypes(function: Int, n_arrays: Int, array_keys: I
             + "dst_dtypes n_dst entries")
     try:
         var plan = function_plan_at(function)
-        if not plan[].dtype_follows:
-            return CAPI_OK  # no output follows an input: one Bool test
+        if not plan[].dtype_follows or not MEMBER_ROUTE_F64_OPEN:
+            # no output follows an input, or a library without float64 routes (lane core-owed-d: its float64 inputs
+            # are cast to float32 at admission and the product is float32, core/function_call.mojo): one Bool test
+            return CAPI_OK
         ref specs = plan[].layout.outputs
         var keys = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=array_keys)
         var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=array_dtypes)

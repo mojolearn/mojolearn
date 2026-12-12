@@ -103,7 +103,7 @@ from core.cast_in import CAST_KIND_SIGNED, CAST_KIND_FLOAT, CAST_KIND_UNSIGNED
 from core.host_finite_scan import host_all_finite_f32_strided, host_all_finite_f64
 from core.text_values import text_longest_value, text_extent  # lane caps2-core: a TEXT list item, sized once
 from core.device_route import DEVICE_GPU, DEVICE_CPU, DEVICE_INSTALL
-from core.member_route_rule import member_route_device_refusal, MEMBER_ROUTE_MODE
+from core.member_route_rule import member_route_device_refusal, MEMBER_ROUTE_MODE, MEMBER_ROUTE_F64_OPEN
 from core.member_schema import (
     SchemaAt, schema_check_at, schema_words_staged_on, SchemaGiven, schema_given, schema_check_given, schema_check_missing,
     SchemaPacked, schema_check_param,
@@ -1805,6 +1805,12 @@ def _admit_view(plan: FunctionPlan, i: Int, v: FunctionView, mut buffers: List[L
             .replace("{dtype_name}", _dtype_name(base)))
     # numeric labels of the four dtypes are taken as held (FUNCTION_DTYPE_LABELS), never the narrow / complex codes
     var takes = (spec.dtypes & mask) != 0 or ((spec.dtypes & FUNCTION_DTYPE_LABELS) != 0 and base <= MEMBER_I64)
+    comptime if not MEMBER_ROUTE_F64_OPEN:
+        # lane core-owed-d: an array a function takes as float64 only for a float64 route (linalg.matmul's fast GPU
+        # GEMM) and also casts from float64 is cast once here in a library without that route (identical, the CPU
+        # column, Apple): R's doubles reach matmul instead of the float32 profile's refusal. One compare a float64 array
+        if base == MEMBER_F64 and spec.cast >= 0 and (spec.cast_from & mask) != 0:
+            takes = False
     # audit P3-F0-AUDIT: only the dtypes of `cast_from` are cast (Python's door refuses the rest: r2_score casts float64
     # and refuses an int64 array, bindings/metrics_reg_door.mojo:147-161); a matrix the entry takes in its dtype but
     # given column-major is copied once in the SAME dtype (no rounding); an in-place array is never copied (the entry
@@ -2945,7 +2951,10 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
             var dt = o.dtype
             if o.dtype_follows >= 0:
                 var at = view_of[o.dtype_follows]
-                if at >= 0 and (arrays[at].dtype & (FUNCTION_LAYOUT_COLUMN_MAJOR - 1)) == MEMBER_F64:
+                # (lane core-owed-d) only in a library with float64 routes: elsewhere the input was cast to float32
+                # at admission (`_admit_view`) and the product is float32
+                if (MEMBER_ROUTE_F64_OPEN and at >= 0
+                        and (arrays[at].dtype & (FUNCTION_LAYOUT_COLUMN_MAJOR - 1)) == MEMBER_F64):
                     dt = MEMBER_F64
                 if o.dtype_word >= 0:
                     _put_int(packed.words, o.dtype_word, dt)

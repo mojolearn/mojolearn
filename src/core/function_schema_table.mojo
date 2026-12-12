@@ -2144,6 +2144,7 @@ comptime _T1519: StaticString = "TypeError: {@E}: {@P} is a report's path (str) 
 comptime _T1520: StaticString = "TypeError: {@E}: {@P} is a directory's path (str)"
 comptime _T1521: StaticString = "TypeError: {@E}: {@P} is an evidence document's path (str) or None"
 comptime _T1522: StaticString = "TypeError: {@E}: {@P} is a comma-separated list of lane names (str) or None"
+comptime _T1523: StaticString = "TypeError: mojolearn.linalg: {name} has dtype {dtype_name}, and only float32 is in this profile (mojolearn.identical.gemm.fp32.v1; contract section 1 makes FP32 a hard requirement, and section 0.5 excludes FP16, BF16 and TF32). A float64 array is cast to float32 once; convert any other dtype yourself with np.asarray({name}, dtype=np.float32) if that is what you want."
 
 
 def function_schema_path(index: Int) -> String:
@@ -19881,22 +19882,24 @@ def _layout_146() -> FunctionLayout:
     lay.dim_select_slot.append(1)
     lay.dim_select_first.append(3)
     lay.dim_select_second.append(2)
-    var a0 = FunctionArraySpec(String("a"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_BF16 | FUNCTION_DTYPE_I8, -1, 2, 3)
+    var a0 = FunctionArraySpec(String("a"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_BF16 | FUNCTION_DTYPE_I8, 0, 2, 3)
     a0.role = String("x")
     a0.dim0 = 0
     a0.dim1 = 1
     a0.dtype_slot = 8
-    a0.dtype_text = String(_T399)
+    a0.dtype_text = String(_T1523)
+    a0.cast_from = FUNCTION_DTYPE_F64
     a0.rank_slot = 16
     a0.extents_slot = 17
     a0.any_rank = True
     lay.arrays.append(a0^)
-    var a1 = FunctionArraySpec(String("b"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_BF16 | FUNCTION_DTYPE_I8, -1, 2, 4)
+    var a1 = FunctionArraySpec(String("b"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_BF16 | FUNCTION_DTYPE_I8, 0, 2, 4)
     a1.role = String("x")
     a1.dim0 = 2
     a1.dim1 = 3
     a1.dtype_slot = 9
-    a1.dtype_text = String(_T399)
+    a1.dtype_text = String(_T1523)
+    a1.cast_from = FUNCTION_DTYPE_F64
     a1.rank_slot = 25
     a1.extents_slot = 26
     a1.any_rank = True
@@ -21590,7 +21593,7 @@ def _layout_171() -> FunctionLayout:
     a0.dim0 = 0
     a0.dim1 = 1
     a0.dtype_slot = 8
-    a0.dtype_text = String(_T399)
+    a0.dtype_text = String(_T1523)
     a0.cast_from = FUNCTION_DTYPE_F64
     a0.rank_slot = 16
     a0.extents_slot = 17
@@ -21601,7 +21604,7 @@ def _layout_171() -> FunctionLayout:
     a1.dim0 = 2
     a1.dim1 = 3
     a1.dtype_slot = 9
-    a1.dtype_text = String(_T399)
+    a1.dtype_text = String(_T1523)
     a1.cast_from = FUNCTION_DTYPE_F64
     a1.rank_slot = 25
     a1.extents_slot = 26
