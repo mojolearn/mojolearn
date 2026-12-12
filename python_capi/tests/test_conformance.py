@@ -1131,8 +1131,10 @@ def by_name(path, out, wanted=()):
         # output its items in order, as the C reads "<output>.<j>")
         cols = list(zip(*out)) if out else [()] * len(zipped)
         return _with_words(slot, {n: list(c) for n, c in zip(zipped, cols)}, wanted)
-    if len(answered) == 1 and len(names) > 1 and not (isinstance(out, tuple) and hasattr(out, "_fields")
-                                                      and set(out._fields) & set(names)):
+    record = isinstance(out, tuple) and hasattr(out, "_fields")
+    # (w5-python: a ONE-output function's named-tuple answer whose fields are no output names, shared_neighbors_graph's
+    # SparseOutput, is that output too; was read by its fields, so graph.indptr found "graph" = its data)
+    if len(answered) == 1 and (len(names) > 1 or record) and not (record and set(out._fields) & set(names)):
         return _with_words(slot, {answered[0]: out}, wanted)
     if isinstance(out, tuple) and hasattr(out, "_fields"):
         # a named tuple (a tuple-bunch's other outputs are its attributes too: scipy's KstestResult)
