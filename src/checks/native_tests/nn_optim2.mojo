@@ -34,6 +34,7 @@ from autograd.nn_optim import (
 )
 from checks.native_tests.core_ops_common import normal
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD
+from checks.native_tests.kit import same_words
 from core.host_parallel import host_parallelize
 
 comptime _PI = 3.141592653589793
@@ -49,14 +50,6 @@ def _fail(message: String) raises:
 def _close(what: String, got: Float64, want: Float64, rel: Float64, absol: Float64 = 0.0) raises:
     if not (got == got) or abs(got - want) > rel * abs(want) + absol:
         _fail(what + ": got " + String(got) + " want " + String(want))
-
-
-def _same_words(what: String, a: List[Float32], b: List[Float32]) raises:
-    if len(a) != len(b):
-        _fail(what + ": " + String(len(a)) + " words on the host column, " + String(len(b)) + " on the device")
-    for i in range(len(a)):  # small-loop(compared words)
-        if bitcast[DType.uint32](a[i]) != bitcast[DType.uint32](b[i]):
-            _fail(what + ": word " + String(i) + " differs between the host column and the device")
 
 
 def _grad(k: Int, i: Int) -> Float64:
@@ -380,7 +373,7 @@ def test_nn_optim2_steps() raises:
     comptime if not CPU_COLUMN_BUILD:
         for k in range(n):  # driver-loop: over the step cases on the one device
             var dev = DeviceExec()
-            _same_words(cases[k].name, host_words[k], run_step_case(dev, cases[k]))
+            same_words[DType.float32](host_words[k], run_step_case(dev, cases[k]), cases[k].name)
     _ = failed^
     _ = host_words^
     _ = cases^
@@ -392,7 +385,7 @@ def test_nn_optim2_train_lane() raises:
     var words = run_train_lane(host)
     comptime if not CPU_COLUMN_BUILD:
         var dev = DeviceExec()
-        _same_words("train lane", words, run_train_lane(dev))
+        same_words[DType.float32](words, run_train_lane(dev), "train lane")
     print("PASS NN_OPTIM2 accumulation and clip")
 
 

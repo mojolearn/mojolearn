@@ -42,6 +42,7 @@ from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
 from checks.native_tests.training_sequential_common import SeqModel, L_LINEAR, L_TANH
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD
+from checks.native_tests.kit import same_words
 
 
 def _fail(message: String) raises:
@@ -69,15 +70,6 @@ def _close(name: String, actual: List[Float32], expected: List[Float64]) raises:
         var tol = 3.0e-4 + 3.0e-4 * abs(e)
         if not (abs(Float64(actual[i]) - e) <= tol):
             _fail(name + ": index " + String(i) + " is " + String(actual[i]) + ", the float64 oracle " + String(e))
-
-
-def _same_words(name: String, a: List[Float32], b: List[Float32]) raises:
-    if len(a) != len(b):
-        _fail(name + ": host and device word counts differ")
-    for i in range(len(a)):  # small-loop(check comparison): fixture-sized
-        if bitcast[DType.uint32](a[i]) != bitcast[DType.uint32](b[i]):
-            _fail(name + ": host and device words differ at " + String(i) + " (" + String(a[i]) + " vs "
-                  + String(b[i]) + ")")
 
 
 # ---------------------------------------------------------------- float64 oracle
@@ -294,7 +286,7 @@ def test_nn_losses_tape() raises:
         comptime if not CPU_COLUMN_BUILD:
             var dev = DeviceExec()
             var dw = run_tape_case(dev, cases[k], True)
-            _same_words(cases[k].name, hw, dw)
+            same_words[DType.float32](hw, dw, cases[k].name)
     print("PASS NN_LOSSES tape cases", len(cases))
 
 
@@ -491,14 +483,14 @@ def test_nn_losses_fit() raises:
         comptime if not CPU_COLUMN_BUILD:
             var dev = DeviceExec()
             var dw = run_fit_case(dev, which)
-            _same_words("fit_" + String(which), hw, dw)
+            same_words[DType.float32](hw, dw, "fit_" + String(which))
     for kind in [LS_NLL, LS_KL_DIV]:
         var host = HostExec()
         var hw = run_tape_fit(host, kind)
         comptime if not CPU_COLUMN_BUILD:
             var dev = DeviceExec()
             var dw = run_tape_fit(dev, kind)
-            _same_words("tape_fit_" + String(kind), hw, dw)
+            same_words[DType.float32](hw, dw, "tape_fit_" + String(kind))
     print("PASS NN_LOSSES fits 5")
 
 

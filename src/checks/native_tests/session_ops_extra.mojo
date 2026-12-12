@@ -46,6 +46,7 @@ from sequence.exec_trait import Exec
 from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD
+from checks.native_tests.kit import same_words
 
 comptime _UNITS = 6
 
@@ -65,14 +66,6 @@ def _digest(words: List[Float32]) -> UInt64:
     for i in range(len(words)):  # small-loop(check digest): fixture-sized, no product work
         d = (d ^ UInt64(bitcast[DType.uint32](words[i]))) * UInt64(1099511628211)
     return d
-
-
-def _same_words(name: String, a: List[Float32], b: List[Float32]) raises:
-    if len(a) != len(b):
-        _fail(name + ": word counts differ " + String(len(a)) + " vs " + String(len(b)))
-    for i in range(len(a)):  # small-loop(check comparison): fixture-sized
-        if bitcast[DType.uint32](a[i]) != bitcast[DType.uint32](b[i]):
-            _fail(name + ": words differ at " + String(i) + " (" + String(a[i]) + " vs " + String(b[i]) + ")")
 
 
 def _close(name: String, got: Float32, want: Float64, tol: Float64) raises:
@@ -179,7 +172,7 @@ def _topk_case[E: Exec](
             _require(bitcast[DType.uint32](vw[at]) == bitcast[DType.uint32](x[r * cols + order[q]]),
                      "topk value at row " + String(r) + " rank " + String(q))
             want_g[r * cols + order[q]] = w[at]
-    _same_words("topk gradient (w at the selected positions)", g, want_g)
+    same_words[DType.float32](g, want_g, "topk gradient (w at the selected positions)")
     words.extend(iw^)
     words.extend(vw^)
     words.extend(g^)
@@ -483,7 +476,7 @@ def test_session_ops_extra() raises:
         for unit in range(_UNITS):  # driver-loop: over the units on the one device
             var dev = DeviceExec()
             var dw = _run_unit(dev, unit)
-            _same_words("unit " + String(unit) + " host vs device", host_words[unit], dw)
+            same_words[DType.float32](host_words[unit], dw, "unit " + String(unit) + " host vs device")
     _ = failed^
     _ = host_words^
     print("PASS SESSION_OPS_EXTRA units", _UNITS)

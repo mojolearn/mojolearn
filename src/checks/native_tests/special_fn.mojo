@@ -35,6 +35,7 @@ from sequence.exec_trait import Exec
 from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD
+from checks.native_tests.kit import same_words
 
 comptime _UNITS = 5
 comptime _PI: Float64 = 3.141592653589793
@@ -56,14 +57,6 @@ def _digest(words: List[Float32]) -> UInt64:
     for i in range(len(words)):  # small-loop(check digest): fixture-sized, no product work
         d = (d ^ UInt64(bitcast[DType.uint32](words[i]))) * UInt64(1099511628211)
     return d
-
-
-def _same_words(name: String, a: List[Float32], b: List[Float32]) raises:
-    if len(a) != len(b):
-        _fail(name + ": word counts differ " + String(len(a)) + " vs " + String(len(b)))
-    for i in range(len(a)):  # small-loop(check comparison): fixture-sized
-        if bitcast[DType.uint32](a[i]) != bitcast[DType.uint32](b[i]):
-            _fail(name + ": words differ at " + String(i) + " (" + String(a[i]) + " vs " + String(b[i]) + ")")
 
 
 def _close(name: String, got: Float32, want: Float64, abs_tol: Float64, rel_tol: Float64) raises:
@@ -311,7 +304,7 @@ def run_randn[E: Exec](mut ex: E) raises -> List[Float32]:
     var c = tape.values(ex, spf_randn_like(tape, ex, shape_src, UInt64(7), 1))
     var r = spf_randn_like(tape, ex, shape_src, UInt64(7), 2)
     _require(not tape.requires_grad(r), "randn_like must take no gradient")
-    _same_words("randn_like at one (seed, counter)", a, b)
+    same_words[DType.float32](a, b, "randn_like at one (seed, counter)")
     var moved = 0
     var mean = 0.0
     for i in range(len(a)):  # small-loop(fixture)
@@ -415,7 +408,7 @@ def test_special_fn() raises:
         for unit in range(_UNITS):  # driver-loop: over the units on the one device
             var dev = DeviceExec()
             var dw = _run_unit(dev, unit)
-            _same_words("unit " + String(unit) + " host vs device", host_words[unit], dw)
+            same_words[DType.float32](host_words[unit], dw, "unit " + String(unit) + " host vs device")
     _ = failed^
     _ = host_words^
     print("PASS SPECIAL_FN units", _UNITS)

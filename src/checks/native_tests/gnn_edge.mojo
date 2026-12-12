@@ -46,6 +46,7 @@ from sequence.exec_trait import Exec
 from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD
+from checks.native_tests.kit import same_words
 
 
 def _fail(message: String) raises:
@@ -63,14 +64,6 @@ def _digest(words: List[Float32]) -> UInt64:
     for i in range(len(words)):  # small-loop(check digest): fixture-sized, no product work
         d = (d ^ UInt64(bitcast[DType.uint32](words[i]))) * UInt64(1099511628211)
     return d
-
-
-def _same_words(name: String, a: List[Float32], b: List[Float32]) raises:
-    if len(a) != len(b):
-        _fail(name + ": word counts differ " + String(len(a)) + " vs " + String(len(b)))
-    for i in range(len(a)):  # small-loop(check comparison): fixture-sized
-        if bitcast[DType.uint32](a[i]) != bitcast[DType.uint32](b[i]):
-            _fail(name + ": words differ at " + String(i) + " (" + String(a[i]) + " vs " + String(b[i]) + ")")
 
 
 def _close(name: String, got: List[Float32], want: List[Float64], tol: Float64) raises:
@@ -765,7 +758,7 @@ def _dm_dropout_call[E: Exec](mut ex: E, p: Float32, training: Int, counter: Int
 def run_dropout_case[E: Exec](mut ex: E) raises -> List[Float32]:
     var a = _dm_dropout_call(ex, Float32(0.4), 1, 5)
     var b = _dm_dropout_call(ex, Float32(0.4), 1, 5)
-    _same_words("dropout: the same seed and counter", a, b)
+    same_words[DType.float32](a, b, "dropout: the same seed and counter")
     var other = _dm_dropout_call(ex, Float32(0.4), 1, 6)
     var differ = False
     for i in range(len(a)):  # small-loop(fixture)
@@ -774,7 +767,7 @@ def run_dropout_case[E: Exec](mut ex: E) raises -> List[Float32]:
     _require(differ, "dropout: counter 6 gave counter 5's words")
     var off = _dm_dropout_call(ex, Float32(0.4), 0, 5)
     var zero = _dm_dropout_call(ex, Float32(0.0), 1, 5)
-    _same_words("dropout: training=False against dropout=0", off, zero)
+    same_words[DType.float32](off, zero, "dropout: training=False against dropout=0")
     var words = a.copy()
     for i in range(len(other)):  # small-loop(fixture)
         words.append(other[i])
@@ -923,8 +916,8 @@ def run_kept_index_case[E: Exec](mut ex: E) raises -> List[Float32]:
     var second = _ec_step_words(ex, cache, keys, c)
     _require(len(cache.addrs) == 2 and cache.run_begins[0] == b0 and cache.run_begins[1] == b1,
              "kept indices: the second step rebuilt an index")
-    _same_words("kept indices step 1 vs unkept", want, first)
-    _same_words("kept indices step 2 vs unkept", want, second)
+    same_words[DType.float32](want, first, "kept indices step 1 vs unkept")
+    same_words[DType.float32](want, second, "kept indices step 2 vs unkept")
     var gone = List[Int]()
     cache.forget(101, gone)
     _require(len(cache.addrs) == 1 and len(gone) == 2, "kept indices: forget did not drop the src entry")
@@ -982,7 +975,7 @@ def test_gnn_edge() raises:
         for unit in range(_UNITS):  # driver-loop: over the units on the one device
             var dev = DeviceExec()
             var dw = _run_unit(dev, unit)
-            _same_words("unit " + String(unit) + " host vs device", host_words[unit], dw)
+            same_words[DType.float32](host_words[unit], dw, "unit " + String(unit) + " host vs device")
     _ = failed^
     _ = host_words^
     print("PASS GNN_EDGE units", _UNITS)

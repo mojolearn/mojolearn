@@ -50,6 +50,7 @@ from checks.native_tests.training_sequential_common import (
     SeqModel, L_LINEAR, L_RELU, L_LAYER_NORM, L_DROPOUT, L_RESIDUAL, L_FLATTEN,
 )
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD
+from checks.native_tests.kit import same_words
 
 comptime L_BRANCH = 19
 comptime _H = Float64(1.0) / Float64(128)
@@ -64,15 +65,6 @@ def _fail(message: String) raises:
 def _mix(mut digest: UInt64, values: List[Float32]):
     for i in range(len(values)):  # small-loop(check words)
         digest = (digest ^ UInt64(bitcast[DType.uint32](values[i]))) * UInt64(1099511628211)
-
-
-def _same_words(name: String, a: List[Float32], b: List[Float32]) raises:
-    if len(a) != len(b):
-        _fail(name + ": host and device word counts differ")
-    for i in range(len(a)):  # small-loop(check words)
-        if bitcast[DType.uint32](a[i]) != bitcast[DType.uint32](b[i]):
-            _fail(name + ": host and device differ at word " + String(i) + " (" + String(a[i]) + " vs "
-                  + String(b[i]) + ")")
 
 
 def _vals(n: Int, step: Int, modulus: Int, denom: Int) -> List[Float32]:
@@ -604,7 +596,7 @@ def test_nn_attention_layers() raises:
         comptime if not CPU_COLUMN_BUILD:
             var dev = DeviceExec()
             var dw = run_case(dev, cases[k], False)
-            _same_words(cases[k].name, hw, dw)
+            same_words[DType.float32](hw, dw, cases[k].name)
     print("PASS NN_ATTENTION layers", len(cases))
 
 
