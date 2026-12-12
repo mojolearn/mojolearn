@@ -22,6 +22,9 @@
 #
 #   env ADAPTER_FORMS_DIR   where the stub, the logs and the build trees go (default <tree>/build/adapter_forms; never
 #                           /private/tmp). logs/<adapter>.log holds each adapter's whole output.
+#       ADAPTER_FORMS_RUST_TARGET  the rust unit's cargo target directory (default <ADAPTER_FORMS_DIR>/work/rust): a box
+#                           keeps ONE across its jobs (warm builds; cargo locks it), while each job's own stub, logs and
+#                           work trees stay in its own ADAPTER_FORMS_DIR, so jobs side by side never share them
 #       ADAPTER_FORMS_TIMEOUT  seconds per adapter (default 1800), where `timeout` / `gtimeout` exists
 #       CC, CXX             the C and C++ compilers (default cc, c++)
 #       ADAPTER_FORMS_TOOLCHAINS  a box's kept toolchains (default AT_TOOLCHAINS, else /root/.cache/mojolearn-toolchains
@@ -59,6 +62,7 @@ mkdir -p "$OUT/stub" "$OUT/logs" "$OUT/rc" "$OUT/seconds" "$OUT/work"
 OUT=$(cd "$OUT" && pwd)
 STUB=$OUT/stub
 W=$OUT/work
+RUST_TARGET=${ADAPTER_FORMS_RUST_TARGET:-$W/rust}
 say() { echo "[adapter-forms] $*"; }
 
 # ---- 1. the stub library -------------------------------------------------------------------------------------------
@@ -129,7 +133,7 @@ unit_cmd() {
             echo ". go/mojolearn/mojolearn_env.sh && cd go/mojolearn && go test -count=1 -tags mojolearn_stub_forms -run TestStubForms ./..." ;;
         rust)
             have cargo || { echo "SKIP no cargo"; return; }
-            echo "cd rust && RUSTFLAGS='--cfg mojolearn_stub_forms' CARGO_TARGET_DIR='$W/rust' cargo test -p mojolearn --test stub_forms" ;;
+            echo "cd rust && RUSTFLAGS='--cfg mojolearn_stub_forms' CARGO_TARGET_DIR='$RUST_TARGET' cargo test -p mojolearn --test stub_forms" ;;
         cpp)
             have "$CXX" || { echo "SKIP no $CXX"; return; }
             echo "'$CXX' -std=c++17 -O0 -pthread -I cpp/include -I src/capi cpp/tests/stub_forms.cpp -L'$STUB' -lmojolearn_core $RPATH -o '$W/cpp_stub_forms' && '$W/cpp_stub_forms'" ;;

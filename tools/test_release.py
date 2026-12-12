@@ -305,7 +305,22 @@ def _publish_ready(tmp_path, monkeypatch, publish):
         r.state["steps"][step] = dict(status="done", line="fixture")
     r.ledger = lambda: (True, [])
     monkeypatch.setattr(RC.CT, "release_gate", lambda repo, sha, columns: (True, []))
+    # (lane w22-tools: the verdict table's upload to the candidate, a gh call, recorded instead of run)
+    r.uploads = []
+    monkeypatch.setattr(RC, "run", lambda cmd, *a, **kw: r.uploads.append(cmd) or 0)
     return r
+
+
+def test_the_gated_verdict_table_goes_with_the_candidate_before_any_publish(tmp_path, monkeypatch):
+    # lane w22-tools: release-provenance.yml gates the candidate's verdicts.tsv for its own commit, so the table must be
+    # on the candidate before the workflow is dispatched
+    r = _publish_ready(tmp_path, monkeypatch, "testpypi")
+    order = []
+    r.gh_run = lambda workflow, inputs, log: order.append(("dispatch", len(r.uploads))) or "1"
+    r.step_publish()
+    up = [c for c in r.uploads if c[:3] == ["gh", "release", "upload"]]
+    assert len(up) == 1 and up[0][3] == r.candidate_tag and up[0][-1].endswith("docs/tests/latest/release/verdicts.tsv")
+    assert order == [("dispatch", 1)]
 
 
 def test_pypi_publishes_the_same_manifest_to_testpypi_first_and_only_once(tmp_path, monkeypatch):

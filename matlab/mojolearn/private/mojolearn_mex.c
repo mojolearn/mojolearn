@@ -3657,7 +3657,7 @@ static int64_t ml_attr_read(const char *est, int64_t state, const char *attribut
 
 /* One attribute value (the whole attribute, item < 0, or one item of a list attribute) of `rank` (the schema's, or the
  * state's for a setting-shaped one; 3: extents[0 .. 2]), in `want` (-1: its stored dtype; else the manifest's "as"):
- * Python's None []; TEXT a column cell of char rows; uint8 a logical; a rank-3 one an N-D array (read as stored,
+ * Python's None []; TEXT a column cell of char rows; BOOL a logical (uint8 a uint8); a rank-3 one an N-D array (read as stored,
  * reordered once); a matrix (or a list item of rows x cols) a matrix the core writes in MATLAB's layout; a scalar or a
  * vector a column; each in the core's dtype as its MATLAB class (int64 n_features_in_ an int64, float32 a single). */
 static mxArray *ml_attribute_value(const char *est, int64_t state, const char *attribute, int64_t item, int64_t rank,
@@ -3697,9 +3697,13 @@ static mxArray *ml_attribute_value(const char *est, int64_t state, const char *a
     }
     mwSize dims[ML_RANK_MAX];
     mwSize nd = ml_dims_of(r, ext, dims);
-    if (dtype == MOJOLEARN_DTYPE_U8 || dtype == MOJOLEARN_DTYPE_BOOL) {
-        /* a Python bool or bool array: one byte 0 / 1 an element (the header); BOOL: the classes_ of a fit on logical
-         * labels (lane doors-data D1). Lane adopt-r-matlab (core-forms B6): read in MATLAB's COLUMN-MAJOR order by the
+    if (dtype == MOJOLEARN_DTYPE_BOOL) {
+        /* a flag attribute (a Python bool or bool array: one byte 0 / 1 an element; the core answers every such attribute
+         * MOJOLEARN_DTYPE_BOOL, header mojolearn_estimator_attribute "Wave 2", core/member_schema_run.mojo
+         * schema_attribute_read_dtype) and the classes_ of a fit on logical labels (lane doors-data D1). A U8 attribute
+         * is NUMBERS (a byte string's bytes, LMTokenizer tokens' items; uint8 data): the uint8 read below (lane w22-tools:
+         * it was made a logical here, from the header's stale "BYTE attribute = bool" sentence). Lane adopt-r-matlab
+         * (core-forms B6): read in MATLAB's COLUMN-MAJOR order by the
          * core in its own dtype (a u8 / bool matrix and any rank above 2), then each byte made a logical, the one change
          * of type. (Deleted: the row-major read and ml_reorder of the bytes.) */
         unsigned char *col = (unsigned char *)mxMalloc(n > 0 ? (size_t)n : 1);

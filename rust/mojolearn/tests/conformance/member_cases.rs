@@ -968,7 +968,7 @@ fn view_of(c: &mut Case<'_>, f: &Field, x: &Node, prefix: &str, what: &str) -> O
         let mut idx = Vec::with_capacity(m);
         for i in 0..m {
             let flat: i64 = if has_at {
-                let a = ats[i].int().unwrap_or(0);
+                let a = ats.get(i).and_then(|x| x.int()).unwrap_or(0);
                 if a < 0 {
                     a + n as i64
                 } else {
@@ -1272,7 +1272,9 @@ fn expect(c: &mut Case<'_>, sname: &str, x: &Node) {
         let cols = if rows > 0 && n > 0 { n / rows } else { 0 };
         for i in 0..rows {
             let sum: f64 = v[i * cols..(i + 1) * cols].iter().sum();
-            if !((sum - want).abs() <= tol + rtol * want.abs()) {
+            // (a NaN sum is outside: the comparison held in a bool, clippy neg_cmp_op_on_partial_ord)
+            let within = (sum - want).abs() <= tol + rtol * want.abs();
+            if !within {
                 c.fail(format!("{what} row {i} sums to {sum:e}, expected {want} (tolerance {tol}, rtol {rtol})"));
             }
         }
@@ -1408,7 +1410,7 @@ fn do_call(c: &mut Case<'_>, call: &Node, op: &str, name: &str, on: &str) -> Opt
                         _ => options = options.sample_weight(view),
                     }
                 }
-                let Some(model) = c.slot_mut(on).and_then(|s| s.model.as_mut()) else { return None };
+                let model = c.slot_mut(on).and_then(|s| s.model.as_mut())?;
                 model.call_member(name, x, y, &options)
             };
             c.keep.push(inputs);

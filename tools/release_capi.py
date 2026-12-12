@@ -817,6 +817,11 @@ class Release:
             raise Failed("the release gate blocks publication (%s/release/verdicts.tsv; %d items): %s" % (
                 LATEST_DIR, len(problems), "; ".join(problems[:15])
                 + ("; and %d more" % (len(problems) - 15) if len(problems) > 15 else "")))
+        # (lane w22-tools) the gated verdict table travels WITH the candidate: release-provenance.yml gates it again for
+        # its checkout's commit (the candidate tag's) before any upload, so a dispatch of that workflow by hand cannot
+        # publish bytes whose release run did not pass (it checked only that the wheels were the candidate's)
+        run(["gh", "release", "upload", self.candidate_tag, "--repo", REPO, "--clobber",
+             str(ROOT / LATEST_DIR / "release" / "verdicts.tsv")], self.rel / "logs" / "publish-verdicts-upload.log")
         # TESTPYPI BEFORE PYPI (audit cicd-eval, 2026-12-10; restores v0.9.0's testpypi-rehearsal, which ran inside
         # `--publish pypi` before the first real upload: "everything that can be checked before the real publish is
         # checked before it", Andrew 2026-11-06). The same bytes (manifest) go to TestPyPI first, once: a TestPyPI

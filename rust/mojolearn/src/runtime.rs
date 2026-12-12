@@ -5196,8 +5196,9 @@ impl Estimator {
         Ok(data)
     }
 
-    /// A BYTE attribute (stored MOJOLEARN_DTYPE_U8: a bool array, one byte 0 or 1 per element), row-major, as stored
-    /// (the only form the core copies it in).
+    /// A one-byte attribute's bytes, row-major, as stored (the only form the core copies it in): a FLAG attribute
+    /// (MOJOLEARN_DTYPE_BOOL, one byte 0 or 1 per element) or a U8 one (numbers, never flags: header,
+    /// mojolearn_estimator_attribute).
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a method or attribute
     pub(crate) fn attribute_bytes(&self, attribute: &CStr) -> Result<Vec<u8>> {
         let (rows, cols, _) = self.attr_size(attribute)?;
@@ -7777,8 +7778,15 @@ fn read_result(result: i64, name: &CStr) -> Result<NdArray> {
     }
     let rank = whole(rank, "a result's rank")?.min(8);
     let shape = extents.iter().take(rank).map(|&e| whole(e, "a result's extent")).collect::<Result<Vec<usize>>>()?;
-    // (a field read by name answers no unit word: a tick field is read with it from the directory, ResultRead::field_at)
-    Ok(NdArray { shape, data, dtype, unit: -1 })
+    // A tick field's unit word lives in the RESULT's directory only (word 14): one directory read, for a DATETIME /
+    // TIMEDELTA field alone (lane w22-tools: a by-name read dropped it; every other field pays nothing)
+    let unit = if dtype == sys::MOJOLEARN_DTYPE_DATETIME || dtype == sys::MOJOLEARN_DTYPE_TIMEDELTA {
+        let key = name.to_str().unwrap_or("");
+        ResultRead::new(result)?.entry(key).map_or(-1, |e| e.unit)
+    } else {
+        -1
+    };
+    Ok(NdArray { shape, data, dtype, unit })
 }
 
 /// One column of the core verify's report or coverage listing (ABI 12, lane CORE-VERIFY): a TEXT field's values or an

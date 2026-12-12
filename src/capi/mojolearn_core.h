@@ -1924,10 +1924,12 @@ int64_t mojolearn_estimator_attribute_info(const char *estimator, const char *at
  * size, then again to copy (as mojolearn_member_export). An unfitted state is refused in the member's words.
  * SIZING BY DTYPE (lane P3-W1B, core/member_schema_run.mojo): a TEXT attribute (*dtype MOJOLEARN_DTYPE_TEXT) is
  * rows 1 x cols = its BYTE COUNT (every value's UTF-8 bytes and its NUL): dst_bytes >= cols, copied as stored only
- * (dst_dtype -1 or MOJOLEARN_DTYPE_TEXT; another is refused in words). A BYTE attribute (*dtype MOJOLEARN_DTYPE_U8: a
- * Python bool or a bool array, one byte 0 or 1 per element) is copied as stored only (dst_dtype -1, one byte an
- * element; a converted dtype is refused in the converter's words): the adapter reads each byte as its language's
- * boolean (nonzero = true), a change of type, not a computation. A held scalar (n_features_in_, ...) is 1 x 1 of
+ * (dst_dtype -1 or MOJOLEARN_DTYPE_TEXT; another is refused in words). A FLAG attribute (a Python bool or a bool
+ * array, stored one byte 0 or 1 per element) answers *dtype MOJOLEARN_DTYPE_BOOL (Wave 2 below) and is copied as stored
+ * only (dst_dtype -1, one byte an element; a converted dtype is refused in the converter's words): the adapter reads
+ * each byte as its language's boolean (nonzero = true), a change of type, not a computation. *dtype
+ * MOJOLEARN_DTYPE_U8 is NUMBERS, never a flag (an item of a list of byte strings: its bytes, read as the language's
+ * uint8 / byte vector). A held scalar (n_features_in_, ...) is 1 x 1 of
  * int64. ABI 11 (audit-p3-n-rand N-1): an attribute whose value is Python's None (a copula's always-None theta_, ...)
  * answers *rows 0, *cols 0, *dtype MOJOLEARN_DTYPE_NONE, fitted or not, and copies nothing (dst may be NULL): the
  * adapter answers its language's null (None, NULL, nothing, nil, std::nullopt).

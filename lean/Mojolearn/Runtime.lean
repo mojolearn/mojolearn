@@ -57,20 +57,25 @@ inductive Buffer where
 /-- A dense, row-major array: its storage, its extents (axis 0 first) and its element type. Float32, int32, int64 and
 the other fixed-width types are a `ByteArray` of little-endian elements; float64 may be a `FloatArray`; `text` is the
 values' UTF-8 bytes, each followed by a NUL byte (`NDArray.ofStrings`). An array is handed to the core by pointer: the
-core converts a dtype it does not take as given once, never the adapter. -/
+core converts a dtype it does not take as given once, never the adapter. `unit` is THE TIME UNIT WORD of a `datetime`
+or `timedelta` array the core answered (capi/mojolearn_core.h mojolearn_result_fields word 14: numpy's
+NPY_DATETIMEUNIT number in the low 8 bits, D 4, h 5, m 6, s 7, ms 8, us 9, ns 10, and its multiplier above them:
+datetime64[10s] is 7 + 10 * 256), so its int64 ticks keep their unit; -1 for every other array. The C file reads this
+layout (`unit`, an 8-byte scalar, is stored before `dtype`'s byte): do not reorder the fields. -/
 structure NDArray where
   buffer : Buffer
   shape : Array Nat
   dtype : DType
+  unit : Int64 := -1
   deriving Inhabited
 
 namespace NDArray
 
 /-- A float64 array over a `FloatArray` (no copy); a vector unless `shape` says otherwise. -/
-def ofFloatArray (a : FloatArray) (shape : Array Nat := #[a.size]) : NDArray := ⟨.floats a, shape, .f64⟩
+def ofFloatArray (a : FloatArray) (shape : Array Nat := #[a.size]) : NDArray := ⟨.floats a, shape, .f64, -1⟩
 
 /-- An array over raw little-endian bytes of `dtype` (no copy). -/
-def ofBytes (b : ByteArray) (dtype : DType) (shape : Array Nat) : NDArray := ⟨.bytes b, shape, dtype⟩
+def ofBytes (b : ByteArray) (dtype : DType) (shape : Array Nat) : NDArray := ⟨.bytes b, shape, dtype, -1⟩
 
 /-- A float64 vector of the values. -/
 def vector (xs : Array Float) : NDArray := ofFloatArray ⟨xs⟩ #[xs.size]
@@ -112,7 +117,7 @@ private def packText {α : Type} (who : String) (xs : Array α) (label : α → 
       if t.any (· == '\x00') then throw s!"NDArray.{who}: the type name {repr t} holds a NUL character"
       b := b.push textMixed ++ t.toUTF8
     b := b.push 0
-  return ⟨.bytes b, #[xs.size], .text⟩
+  return ⟨.bytes b, #[xs.size], .text, -1⟩
 
 /-- Text values (class labels, names) in the core's TEXT form: each value's UTF-8 bytes and a NUL, back to back (the
 one packing copy). A value holding a NUL character cannot be passed and is refused. -/
@@ -138,7 +143,7 @@ private def sparseOf (layout : UInt8) (rows cols : Nat) (data : Option NDArray) 
     (oneBased canonical : Bool) : NDArray :=
   let flags : UInt8 := (if oneBased then 1 else 0) + (if canonical then 2 else 0)
   ⟨.sparse (data.map (·.buffer)) indices.buffer pointers.buffer layout flags indices.dtype pointers.dtype,
-   #[rows, cols], (data.map (·.dtype)).getD .f64⟩
+   #[rows, cols], (data.map (·.dtype)).getD .f64, -1⟩
 
 /-- A sparse matrix of `rows` x `cols` in CSR form: `data` its stored values (none: a pattern matrix, every stored
 value 1), `indices` their columns, `indptr` the `rows + 1` offsets (int32 or int64 NDArrays). No part is copied: the
@@ -224,7 +229,7 @@ def toNDArray (t : Table) : NDArray :=
       | .numbers v => .column v.buffer #[] 1 0 v.dtype
       | .texts xs => .column (.bytes ByteArray.empty) xs 2 0 .u8
       | .codes c cats one => .column c.buffer (cats.map some) 5 (if one then 1 else 0) c.dtype),
-   #[t.rows, t.columns.size], .f64⟩
+   #[t.rows, t.columns.size], .f64, -1⟩
 
 end Table
 

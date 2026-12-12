@@ -28,6 +28,12 @@ conformance = []
 # no dev-dependency: tests/conformance.rs parses the one shared case file (src/capi/tests/conformance.cases) itself
 [dev-dependencies]
 
+# The light forms tier compiles tests/stub_forms.rs with RUSTFLAGS="--cfg mojolearn_stub_forms"
+# (tools/ops/adapter_forms.sh). The cfg is declared so rustc's unexpected_cfgs lint (on by default since Rust 1.80)
+# does not fail `cargo clippy --all-targets -- -D warnings` on that file's `#![cfg(...)]`.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(mojolearn_stub_forms)"] }
+
 [[test]]
 name = "conformance"
 path = "tests/conformance.rs"

@@ -1244,8 +1244,8 @@ def mcSparsePart (a : NDArray) (part : String) : Option Value :=
   | .sparse data indices pointers _ _ indexType pointerType =>
     let vec : Buffer → DType → Option Value := fun b dt =>
       match b with
-      | .bytes bs => some (.array ⟨.bytes bs, #[bs.size / (mcPartBytes dt).max 1], dt⟩)
-      | .floats f => some (.array ⟨.floats f, #[f.size], dt⟩)
+      | .bytes bs => some (.array ⟨.bytes bs, #[bs.size / (mcPartBytes dt).max 1], dt, -1⟩)
+      | .floats f => some (.array ⟨.floats f, #[f.size], dt, -1⟩)
       | _ => Option.none
     match part with
     | "indptr" => vec pointers pointerType
@@ -2350,7 +2350,16 @@ def xSame (a b : Float) : Bool := a == b || (a.isNaN && b.isNaN)
 /-- Output `name` of an answer: a field of several outputs (dotted names nested), or the one output itself. -/
 def xOutput (ans : Value) (name : String) : Option Value :=
   match ans with
-  | .fields _ => mcLookup ans name
+  -- several outputs by name; or ONE mapping output answered as itself (ml_function_call answers a single field as its
+  -- value), whose expectations still name it first: "report.class 0.precision" is the key path "class 0.precision"
+  -- below it (classification_report's output_dict; was "report.class 0.precision: no output")
+  | .fields _ =>
+    match mcLookup ans name with
+    | some x => some x
+    | Option.none =>
+      match name.splitOn "." with
+      | _ :: rest@(_ :: _) => mcLookup ans (".".intercalate rest)
+      | _ => Option.none
   -- one output answered as itself: "<output>.<part>" walks its items or a sparse output's part, as the C runner reads
   -- the RESULT field of that name (total.0, resampled.0, coeffs.0, graph.indptr: was the whole output, "3 elements,
   -- expected 2", "graph.indptr: 0 elements"); the output's own name is the output
