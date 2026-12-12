@@ -861,6 +861,7 @@ int64_t mojolearn_result_shape(int64_t result, const char *name, int64_t *rank, 
 
 /* a field into the caller's buffer: as stored, or converted, or column-major (the core's result_copy) */
 static int64_t copy_field(const sfield *f, void *dst, int64_t dst_bytes, int64_t dst_dtype) {
+    if (f->dtype == MOJOLEARN_DTYPE_NONE) return 0;  /* Python's None: rows 0, cols 0, nothing copied */
     if (f->dtype == MOJOLEARN_DTYPE_TEXT) {
         if (dst_dtype >= 0 && (dst_dtype & 255) != MOJOLEARN_DTYPE_TEXT) {
             return stub_fail(1, "TypeError: mojolearn core: result field '%s' is TEXT (NUL-ended UTF-8 values): read it "
@@ -976,9 +977,11 @@ int64_t mojolearn_result_get(int64_t result, const char *name, void *dst, int64_
         int64_t rc = copy_field(f, dst, dst_bytes, dst_dtype);
         if (rc) return rc;
     }
-    if (rows != NULL) *rows = f->dtype == MOJOLEARN_DTYPE_TEXT ? (f->rank == 0 ? 1 : f->ext[0]) : f_rows(f);
+    int none = f->dtype == MOJOLEARN_DTYPE_NONE;
+    if (rows != NULL) *rows = none ? 0 : f->dtype == MOJOLEARN_DTYPE_TEXT ? (f->rank == 0 ? 1 : f->ext[0]) : f_rows(f);
     if (cols != NULL) {
-        *cols = f->dtype == MOJOLEARN_DTYPE_TEXT ? f->nbytes : (f_zero_width(f) ? MOJOLEARN_COLS_ZERO_WIDTH : f_cols(f));
+        *cols = none ? 0 : f->dtype == MOJOLEARN_DTYPE_TEXT ? f->nbytes
+                                                           : (f_zero_width(f) ? MOJOLEARN_COLS_ZERO_WIDTH : f_cols(f));
     }
     if (dtype != NULL) *dtype = f->dtype;
     return 0;
