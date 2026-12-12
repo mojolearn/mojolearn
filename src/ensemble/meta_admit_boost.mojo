@@ -378,7 +378,7 @@ def _clone_base(given: SchemaValue, default_name: String, default_depth: Int, mu
             served = _SERVED_FIT_WORDS
         # search_ok (lane w22-meta, THE NESTED SEARCH RENEW): a Bagging renews a nested search at each fit; an
         # AdaBoost refuses it as no tree (`_require_tree`)
-        nested.append(meta_nested_of_handle(handle, served, True))
+        nested.append(meta_nested_of_handle(handle, served, True, True))  # lane w24-audit: carriers deep too
     elif _is_none(given):
         var keys = List[String]()
         var values = List[SchemaValue]()

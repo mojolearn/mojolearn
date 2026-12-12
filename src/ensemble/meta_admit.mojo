@@ -140,6 +140,7 @@ from core.meta_words import (
     MetaNested, MetaAdmitFit, meta_admit_handle, META_ITERIMP, META_PARAM_COUNT, META_SEARCH_CLASSIFIER,
     META_SEARCH_REGRESSOR, meta_rfe_renews,
     meta_carrier_renews,  # lane w22-meta: THE NESTED SEARCH RENEW
+    META_MULTI_CLASSIFIER,  # lane w24-audit: a MultiOutputClassifier over a search is not renewed nested
 )
 
 #: The C library's words for a nested estimator handle it cannot take (the C ABI's own refusals: no Python class
@@ -197,16 +198,18 @@ def meta_nested_of_plan(var plan: MemberPlan) raises -> MetaNested:
     return nested^
 
 
-def meta_nested_of_handle(handle: Int, served_fit_words: Int = 0, search_ok: Bool = False) raises -> MetaNested:
+def meta_nested_of_handle(handle: Int, served_fit_words: Int = 0, search_ok: Bool = False,
+                          carrier_ok: Bool = False) raises -> MetaNested:
     """The clone of the nested C state `handle` (module note). 0 is refused (None is the schema's NONE, read by the
     caller); a stale or made-up handle in the state table's words. `served_fit_words`: the fit option words the
     calling kind turns into its own words (bit k: option word k; `_options_refused`). `search_ok`: the calling kind
     admits a nested search again at each of its fits (RFE: `meta_rfe_renew`; lane w22-meta: every ensemble carrier,
-    ensemble/meta_admit_named.mojo `meta_carrier_renew`); a kind that admits nothing per fit refuses one. The clone's
-    `source` is `handle`."""
+    ensemble/meta_admit_named.mojo `meta_carrier_renew`); a kind that admits nothing per fit refuses one.
+    `carrier_ok` (lane w24-audit): the calling kind is a carrier whose renew walks a nested carrier of a search too
+    (`meta_carrier_renew`). The clone's `source` is `handle`."""
     if handle == 0:
         raise Error("ValueError: mojolearn core C API: a nested estimator handle is 0 (pass None as NONE)")
-    var nested = meta_nested_of_state(member_state_find(handle), served_fit_words, handle, search_ok)
+    var nested = meta_nested_of_state(member_state_find(handle), served_fit_words, handle, search_ok, carrier_ok)
     nested.source = handle  # lane w22-meta: a nested search is admitted again from this state at the carrier's fit
     return nested^
 
@@ -354,7 +357,7 @@ def meta_nested_carry(mut plan: MemberPlan, family: Int, name: String, fit_words
 
 
 def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0, handle: Int = 0,
-                         search_ok: Bool = False) raises -> MetaNested:
+                         search_ok: Bool = False, carrier_ok: Bool = False) raises -> MetaNested:
     """The clone of the nested C state `entry` holds (module note): this library's route of its family and kind, its
     construction words, its record's kind-exact mask, class name and named values; a nested META's plan store entry
     deep-copied (`owned`); a leaf's fit option words and flags carried on its plan (`meta_nested_carry`). Refusals
@@ -393,14 +396,22 @@ def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0, handl
         raise Error("NotImplementedError: mojolearn core C API: a search is not taken as the nested estimator of "
             + "this meta-estimator, which admits nothing at its fit and would fit the search's last candidates: "
             + entry[].record.name)
-    if family == MEMBER_FAMILY_ENSEMBLE and (meta_rfe_renews(entry[].plan) or meta_carrier_renews(entry[].plan)):
-        # w7-audit, widened by lane w22-meta: a meta-estimator over a search is admitted again only at its OWN fit
-        # (core/member_state_ops.mojo's C owner, ensemble/meta_admit_named.mojo `meta_rfe_renew` /
-        # `meta_carrier_renew`); its clone nested one level further down is fitted by the outer member, which renews
-        # only its own nested searches, and would fit the search plan of that meta-estimator's construction
+    # A CARRIER OF A NESTED SEARCH as a nested estimator (lane w24-audit; lane w22-meta refused it at every depth):
+    # taken by a carrier that renews (`carrier_ok`: Voting, Stacking, OneVsRest, Calibrated, MultiOutput, Bagging,
+    # AdaBoost), whose fit-time admission walks its copied entry down the carrier chain and admits every nested search
+    # again for that fit (ensemble/meta_admit_named.mojo `meta_carrier_renew`, bounded depth). Still refused, in words:
+    # an RFE over a search (its renew is the RFE's own admission over the search, `meta_rfe_renew`, which a carrier's
+    # walk does not run); a MultiOutputClassifier over a search (its renew mints one search plan PER OUTPUT into its
+    # fitted state, `meta_state_output_plans`: a nested copy has no state to hold them until the outer member fits
+    # it); and any carrier under a kind that renews nothing per fit (a search, whose candidates are re-made from its
+    # base's settings each fit; an RFE; the causal learners): each would fit the nested search's last candidates
+    var carrier = family == MEMBER_FAMILY_ENSEMBLE and meta_carrier_renews(entry[].plan)
+    if family == MEMBER_FAMILY_ENSEMBLE and (meta_rfe_renews(entry[].plan) or (carrier and (
+            not carrier_ok or Int(entry[].plan.params[0]) == META_MULTI_CLASSIFIER))):
         raise Error("NotImplementedError: mojolearn core C API: a meta-estimator over a search is not taken as a "
-            + "nested estimator (its search is admitted again only at its own fit; nest the search directly): "
-            + entry[].record.name)
+            + "nested estimator here (its search is admitted again only at its own fit, or by a Voting, Stacking, "
+            + "OneVsRest, CalibratedClassifierCV, MultiOutput, Bagging or AdaBoost carrier over it; an RFE or a "
+            + "MultiOutputClassifier over a search only at its own fit): " + entry[].record.name)
     var plan = MemberPlan()
     if family == MEMBER_FAMILY_ENSEMBLE:
         plan = meta_route(family, MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, -1)

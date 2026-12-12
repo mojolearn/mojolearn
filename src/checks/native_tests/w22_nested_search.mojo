@@ -16,6 +16,11 @@ each on its own states.
       case 2  MultiOutputRegressor(GridSearchCV(LinearRegression(), {"fit_intercept": [True]}, cv=2)) on two exact
               planes (y0 = 1 + 2 x0 - x1 + 0.5 x2, y1 = -3 + x1): every output's search fits its plane on every fold,
               so predict is both planes (tolerance 1e-2, chosen before any run).
+      case 3  (lane w24-audit) VotingClassifier([("bag", BaggingClassifier(GridSearchCV(RidgeClassifier(), ...),
+              n_estimators=2, bootstrap=False)), ("dt", DecisionTreeClassifier(max_depth=2))], voting="hard"), the
+              Bagging and the search freed by the caller right after the Voting's construction: predict is the group
+              on every row. Fail-proof: restore the carrier-of-a-search refusal (`carrier_ok` ignored): construction
+              is refused; or drop the holds: the fit reads a freed search.
     Fail-proof: restore the refusal in ensemble/meta_admit.mojo `meta_nested_of_state` (search_ok False): every case's
     construction is refused.
 
@@ -158,8 +163,53 @@ def _case_multioutput() raises -> Bool:
     return ok
 
 
+def _case_two_deep() raises -> Bool:
+    """Lane w24-audit: VotingClassifier([("bag", BaggingClassifier(GridSearchCV(...))), ("dt", tree)]): the search
+    TWO carriers deep, renewed by the Voting's fit through the carrier walk. The caller frees the Bagging and the
+    search right after the Voting's construction (each is held: the Voting holds the Bagging, which holds its search),
+    so the fit also proves the chain of holds."""
+    var x = _x()
+    var gs = _ridge_search()
+    var bag = 0
+    var dt = 0
+    var vote = 0
+    var ok = False
+    try:
+        var bag_kw = Kw()
+        bag_kw.put_estimator(String("estimator"), gs)
+        bag_kw.put_int(String("n_estimators"), 2)
+        bag_kw.put_bool(String("bootstrap"), False)
+        bag_kw.put_int(String("random_state"), 0)
+        bag = pb_new(String("BaggingClassifier"), bag_kw)
+        var dt_kw = Kw()
+        dt_kw.put_int(String("max_depth"), 2)
+        dt = pb_new(String("DecisionTreeClassifier"), dt_kw)
+        var kw = Kw()
+        var names: List[String] = [String("bag"), String("dt")]
+        var handles: List[Int] = [bag, dt]
+        kw.put_estimators(String("estimators"), names, handles)
+        kw.put_text(String("voting"), String("hard"))
+        vote = pb_new(String("VotingClassifier"), kw)
+        pb_free(bag)
+        bag = 0
+        pb_free(gs)
+        gs = 0
+        pb_fit_labels(vote, x, _ROWS, _COLS, _groups(), 1)
+        ok = _predicts_groups(vote, x)
+    finally:
+        if vote != 0:
+            pb_free(vote)
+        if dt != 0:
+            pb_free(dt)
+        if bag != 0:
+            pb_free(bag)
+        if gs != 0:
+            pb_free(gs)
+    return ok
+
+
 def test_search_nested_in_carriers() raises:
-    comptime cases = 3
+    comptime cases = 4
     var failed = List[UInt8](length=cases, fill=UInt8(0))
     var failed_at = Int(failed.unsafe_ptr())
 
@@ -171,8 +221,10 @@ def test_search_nested_in_carriers() raises:
                 ok = _case_voting()
             elif c == 1:
                 ok = _case_bagging()
-            else:
+            elif c == 2:
                 ok = _case_multioutput()
+            else:
+                ok = _case_two_deep()
             if not ok:
                 verdict = UInt8(1)
         except:
@@ -186,6 +238,8 @@ def test_search_nested_in_carriers() raises:
             + String(Int(failed[1])) + ")")
     require(failed[2] == UInt8(0), "MultiOutputRegressor over a GridSearchCV fits both planes (verdict "
             + String(Int(failed[2])) + ")")
+    require(failed[3] == UInt8(0), "a GridSearchCV two carriers deep (Voting over Bagging over it), its Bagging and "
+            + "search freed before the fit, fits and predicts the groups (verdict " + String(Int(failed[3])) + ")")
     _ = len(failed)
 
 

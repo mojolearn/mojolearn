@@ -351,6 +351,7 @@ from core.meta_words import (
     META_KIND_LAST, META_ITERIMP, META_PARAM_COUNT, META_PARAM_SERVING, META_BLOCK_NESTED, META_EXPORT_RELEASE,
     MetaStateView,
 )
+from core.meta_words import meta_carrier_renews  # lane w24-audit: `meta_plan_nested_carriers`
 # lane fault-arms (2026-12-09; property row 26): Bagging's estimators_ setter (`_set_bag_estimators`) reads the given
 # handles' states and copies each fitted state into its unit by the one walk
 from core.member_state_table import member_state_find
@@ -1096,6 +1097,28 @@ def meta_plan_search_sources(handle: Int) raises -> List[Int]:
             if kind == META_SEARCH_CLASSIFIER or kind == META_SEARCH_REGRESSOR:
                 pairs.append(u)
                 pairs.append(entry[].sources[u])
+    finally:
+        shared_slot_unlock(lock)
+    return pairs^
+
+
+def meta_plan_nested_carriers(handle: Int) raises -> List[Int]:
+    """THE NESTED SEARCH RENEW, CARRIERS DEEP (lane w24-audit; ensemble/meta_admit_named.mojo `meta_carrier_renew`):
+    pairs (the plan store entry its params[1] names, its kind word) of entry `handle`'s nested plans that are
+    themselves carriers of a nested search (NEW word 5 META_PARAM_RENEW_NESTED, never a search or an RFE; another
+    library's nested META is not walked). In a copy made by `meta_plan_clone` each named entry is the copy's own, so
+    renewing its nested searches touches nothing of the source's. One locked read per nested carrier per carrier fit."""
+    var store = _PLANS.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    var pairs = List[Int]()
+    shared_slot_lock(lock)
+    try:
+        var entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle, store[].count))
+        for u in range(len(entry[].plans)):  # small-loop(the entry's nested plans)
+            if _plan_is_foreign(entry[].foreign, u) or not meta_carrier_renews(entry[].plans[u]):
+                continue
+            pairs.append(Int(entry[].plans[u].params[1]))
+            pairs.append(Int(entry[].plans[u].params[0]))
     finally:
         shared_slot_unlock(lock)
     return pairs^
