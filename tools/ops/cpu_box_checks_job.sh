@@ -553,15 +553,17 @@ active_slices() {  # slices queued or running
 }
 sched_on_tick() {
     disk_tick
-    [ -n "${SCHED_PID[build-cpu]:-}" ] && [ -s "$READY" ] || return 0
+    [ -s "$READY" ] || return 0
     local total running=0 free names=()
     total=$(wc -l < "$READY")
     [ "$total" -gt "$READY_SEEN" ] || return 0
-    [ -f "$CSTATE" ] && read -r _ running _ < "$CSTATE"
+    [ -f "$CSTATE" ] && [ -n "${SCHED_PID[build-cpu]:-}" ] && read -r _ running _ < "$CSTATE"
     [[ "$running" =~ ^[0-9]+$ ]] || running=0
     free=$(( CORES - running - $(active_slices) ))
     [ "$free" -gt 0 ] || return 0
-    mapfile -t names < <(sed -n "$(( READY_SEEN + 1 )),${total}p" "$READY" | tr ' ' '\n' | grep . | grep -x -F -f "$RES/plan/run.txt")
+    # (built, in the run list, and not dealt yet: the build's end may have dealt the rest already, sched_on_done)
+    mapfile -t names < <(sed -n "$(( READY_SEEN + 1 )),${total}p" "$READY" | tr ' ' '\n' | grep . \
+        | grep -x -F -f "$RES/plan/run.txt" | grep -v -x -F -f "$DEALT")
     READY_SEEN=$total
     [ ${#names[@]} -gt 0 ] || return 0
     deal_slices "$free" "${names[@]}"
