@@ -42,8 +42,8 @@ classdef HalvingGridSearchCV < mojolearn.Model
         n_remaining_candidates_  % The number of candidates left after the last iteration.
         max_resources_  % The most resource any candidate was allowed.
         min_resources_  % The resource of the first iteration.
-        n_possible_iterations_  % The iterations the resources allow.
-        n_required_iterations_  % The iterations needed to end with at most factor candidates.
+        n_possible_iterations_  % The iterations the resources allow: 1 + the largest whole p with factor ** p <= max_resources_ // min_resources_, counted exactly in whole numbers (scikit-learn takes a floating-point logarithm, which can fall one short at an exact power).
+        n_required_iterations_  % The iterations needed to end with at most factor candidates: 1 + the largest whole p with factor ** p <= the number of candidates, counted exactly in whole numbers. At an exact power this can be one more than scikit-learn's floating-point logarithm gives: 243 candidates at factor 3 need 6 iterations here and 5 in scikit-learn.
         n_iterations_  % The iterations run.
     end
 

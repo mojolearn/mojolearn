@@ -2069,10 +2069,10 @@ def maxResources_ (m : HalvingGridSearchCV) : IO Value := Runtime.attr m.model "
 /-- The resource of the first iteration. (Python's `min_resources_`, shape scalar.) -/
 def minResources_ (m : HalvingGridSearchCV) : IO Value := Runtime.attr m.model "min_resources_"
 
-/-- The iterations the resources allow. (Python's `n_possible_iterations_`, shape scalar.) -/
+/-- The iterations the resources allow: 1 + the largest whole p with factor ** p <= max_resources_ // min_resources_, counted exactly in whole numbers (scikit-learn takes a floating-point logarithm, which can fall one short at an exact power). (Python's `n_possible_iterations_`, shape scalar.) -/
 def nPossibleIterations_ (m : HalvingGridSearchCV) : IO Value := Runtime.attr m.model "n_possible_iterations_"
 
-/-- The iterations needed to end with at most factor candidates. (Python's `n_required_iterations_`, shape scalar.) -/
+/-- The iterations needed to end with at most factor candidates: 1 + the largest whole p with factor ** p <= the number of candidates, counted exactly in whole numbers. At an exact power this can be one more than scikit-learn's floating-point logarithm gives: 243 candidates at factor 3 need 6 iterations here and 5 in scikit-learn. (Python's `n_required_iterations_`, shape scalar.) -/
 def nRequiredIterations_ (m : HalvingGridSearchCV) : IO Value := Runtime.attr m.model "n_required_iterations_"
 
 /-- The iterations run. (Python's `n_iterations_`, shape scalar.) -/
@@ -2200,10 +2200,10 @@ def maxResources_ (m : HalvingRandomSearchCV) : IO Value := Runtime.attr m.model
 /-- The resource of the first iteration. (Python's `min_resources_`, shape scalar.) -/
 def minResources_ (m : HalvingRandomSearchCV) : IO Value := Runtime.attr m.model "min_resources_"
 
-/-- The iterations the resources allow. (Python's `n_possible_iterations_`, shape scalar.) -/
+/-- The iterations the resources allow: 1 + the largest whole p with factor ** p <= max_resources_ // min_resources_, counted exactly in whole numbers (scikit-learn takes a floating-point logarithm, which can fall one short at an exact power). (Python's `n_possible_iterations_`, shape scalar.) -/
 def nPossibleIterations_ (m : HalvingRandomSearchCV) : IO Value := Runtime.attr m.model "n_possible_iterations_"
 
-/-- The iterations needed to end with at most factor candidates. (Python's `n_required_iterations_`, shape scalar.) -/
+/-- The iterations needed to end with at most factor candidates: 1 + the largest whole p with factor ** p <= the number of candidates, counted exactly in whole numbers. At an exact power this can be one more than scikit-learn's floating-point logarithm gives: 243 candidates at factor 3 need 6 iterations here and 5 in scikit-learn. (Python's `n_required_iterations_`, shape scalar.) -/
 def nRequiredIterations_ (m : HalvingRandomSearchCV) : IO Value := Runtime.attr m.model "n_required_iterations_"
 
 /-- The iterations run. (Python's `n_iterations_`, shape scalar.) -/

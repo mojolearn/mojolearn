@@ -20,7 +20,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 875167145520953839
+const schemaHash int64 = 823386663209416024
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -5363,12 +5363,12 @@ func (e *HalvingGridSearchCV) MinResources() (Outputs, error) {
 	return modelOf(e).AttributeResult("min_resources_")
 }
 
-// NPossibleIterations returns the fitted attribute n_possible_iterations_: The iterations the resources allow. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+// NPossibleIterations returns the fitted attribute n_possible_iterations_: The iterations the resources allow: 1 + the largest whole p with factor ** p <= max_resources_ // min_resources_, counted exactly in whole numbers (scikit-learn takes a floating-point logarithm, which can fall one short at an exact power). Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
 func (e *HalvingGridSearchCV) NPossibleIterations() (Outputs, error) {
 	return modelOf(e).AttributeResult("n_possible_iterations_")
 }
 
-// NRequiredIterations returns the fitted attribute n_required_iterations_: The iterations needed to end with at most factor candidates. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+// NRequiredIterations returns the fitted attribute n_required_iterations_: The iterations needed to end with at most factor candidates: 1 + the largest whole p with factor ** p <= the number of candidates, counted exactly in whole numbers. At an exact power this can be one more than scikit-learn's floating-point logarithm gives: 243 candidates at factor 3 need 6 iterations here and 5 in scikit-learn. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
 func (e *HalvingGridSearchCV) NRequiredIterations() (Outputs, error) {
 	return modelOf(e).AttributeResult("n_required_iterations_")
 }
@@ -5509,12 +5509,12 @@ func (e *HalvingRandomSearchCV) MinResources() (Outputs, error) {
 	return modelOf(e).AttributeResult("min_resources_")
 }
 
-// NPossibleIterations returns the fitted attribute n_possible_iterations_: The iterations the resources allow. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+// NPossibleIterations returns the fitted attribute n_possible_iterations_: The iterations the resources allow: 1 + the largest whole p with factor ** p <= max_resources_ // min_resources_, counted exactly in whole numbers (scikit-learn takes a floating-point logarithm, which can fall one short at an exact power). Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
 func (e *HalvingRandomSearchCV) NPossibleIterations() (Outputs, error) {
 	return modelOf(e).AttributeResult("n_possible_iterations_")
 }
 
-// NRequiredIterations returns the fitted attribute n_required_iterations_: The iterations needed to end with at most factor candidates. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+// NRequiredIterations returns the fitted attribute n_required_iterations_: The iterations needed to end with at most factor candidates: 1 + the largest whole p with factor ** p <= the number of candidates, counted exactly in whole numbers. At an exact power this can be one more than scikit-learn's floating-point logarithm gives: 243 candidates at factor 3 need 6 iterations here and 5 in scikit-learn. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
 func (e *HalvingRandomSearchCV) NRequiredIterations() (Outputs, error) {
 	return modelOf(e).AttributeResult("n_required_iterations_")
 }
