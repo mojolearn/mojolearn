@@ -5668,7 +5668,10 @@ def mojolearn_estimator_new_with_block(name: Int, n: Int, keys: Int, kinds: Int,
             step_lock.give()
             if rc != CAPI_OK:
                 break
-        var f = member_construct_fit(index) if rc == CAPI_OK else -1
+        # (w2-core-b, from w2-adapters-b item 1: the construction fits on its data only when it is given, x or the
+        # block's arrays; WaveletPacket() made with none is fitted later, as the C runner makes it: was a fit of no
+        # rows refused "Found array with 0 sample(s)")
+        var f = member_construct_fit(index) if (rc == CAPI_OK and (x != 0 or n_arrays > 0)) else -1
         if f >= 0:
             if x != 0:
                 # lane capi-root2 (thin7-core FOR 6, g2 #8; was MATLAB Model.m:163-166 / R model.R:736): a construction's
