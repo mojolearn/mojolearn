@@ -1,4 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
+# LINKED (lane w22-core, 2026-12-12): was checks/native_tests/parity_c_nnblock_suite.mojo, which compiled the core in;
+# a helper module (no main: parity_c_transformer_check.mojo imports its steps), run by parity_c_nnblock_check.mojo; the
+# steps are native.parity_c_common's over the built C library, same cases, same assertions and words.
 """THE NEURAL BLOCK MEMBERS AND SEQUENTIAL'S DEVICE ROWS AT THE CORE'S BOUNDARY (lane checks-c, 2026-12-09), from old
 tests with no successor check (parity-audit-E, verdict MISSING): test_transformer_options, test_neural_block_device_boundary
 (the non-device rows: 106 107 110 113), test_neural_dtype_diagnostics, test_neural_repeat_calls and
@@ -29,20 +32,18 @@ call's X (and Y) with MemberMatrix.steps. What a state runs on is core/member_us
 Light: (4, 16, 32) inputs and one block each; serial.
 """
 from std.math import isfinite
-from checks.native_tests.testsuite_cases import require
-from checks.native_tests.parity_b_common import (
-    Kw, Failures, pb_new, pb_free, pb_set_params_refusal, has_words, shown, f64s,
+from checks.native_tests.testsuite_base import require
+from native.parity_b_common import (
+    Kw, Failures, pb_new, pb_free, pb_set_params_refusal, has_words, shown, f64s, ResultArray,
 )
-from checks.native_tests.parity_c_common import (
+from native.parity_c_common import (
     Block, seq_new, add_ok, add0, compile_ok, predict, fit_y, pc_call, pc_call_raw, used_of, kw_int, kw_float,
     kw_text, kw_bool, ints1, ints2, ints3, refused_with, accepted, all_finite, same64, scratch_path, drop_file,
     save_checkpoint, grid,
 )
 from std.math import nan
-from checks.native_tests.parity_c_common import put_ints
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_U16
-from core.device_route import DEVICE_CPU, VENDOR_CPU
-from core.result_store import ResultArray
+from native.parity_c_common import put_ints
+from mojo_api.capi_extern import MEMBER_F32, MEMBER_F64, MEMBER_U16, DEVICE_CPU, VENDOR_CPU
 
 comptime _DM = 32
 comptime _NH = 2
