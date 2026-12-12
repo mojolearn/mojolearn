@@ -2967,7 +2967,11 @@ for k = 1:numel(list)
     if isfield(answer, 'models') && strcmp(of, answer.names{1}) && at < numel(answer.models)
         m = answer.models{at + 1};
         owned = c('owned');
-        c('owned') = owned(~cellfun(@(e) isequal(e, m), owned));
+        % (wave 23, box job cpc1-0095, 4 member cases: isequal of two models compares their properties, and Octave reads
+        % every Dependent property to do it, each an attribute of the core: a nested tree's fit_loop_ and a nested
+        % NaiveBayes / Gp state's fitted shape were refused, "the runner could not make the call"; a model is its state
+        % handle, compared as that number)
+        c('owned') = owned(~cellfun(@(e) isa(e, 'mojolearn.Model') && isequal(e.Handle, m.Handle), owned));
         slots(as) = struct('kind', 'state', 'model', m, 'cls', m.Estimator);
         continue;
     end
