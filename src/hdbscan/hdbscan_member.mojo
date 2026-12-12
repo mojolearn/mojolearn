@@ -470,7 +470,10 @@ def _export(slot: _Slot, call: _Call) raises:
     arrays by name (HDB_BLOCK_LABELS / _CORE / _PROBABILITIES, 1 x rows) and the state's notices (any state: rows 0
     when it has none)."""
     var block = call[].block
-    if block == MEMBER_BLOCK_NOTICES:
+    # lane w17-core (c.log 'HDBSCAN restore: import of block 6 (name 5): ... imports no fitted block 5'): a walk INDEX
+    # is never read as a block name: walk index 5 (the condensed tree's children) was answered as the notices block
+    # (MEMBER_BLOCK_NOTICES = 5), so the restored state lacked its children and refused its completion
+    if block == MEMBER_BLOCK_NOTICES and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
         var count = len(slot[].notices) // 3
         call[].dst = MemberMatrix(Int(slot[].notices.unsafe_ptr()) if count > 0 else 0, count, 3, MEMBER_F64)
         call[].block = block
