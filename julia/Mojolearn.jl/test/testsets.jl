@@ -425,8 +425,54 @@ function before_fit!(case, m)
     Mojolearn._fit!(m, Mojolearn._METHODS[i], nothing, nothing, nothing, NamedTuple())
     return m
 end
-# a fit of the case's model with the case's before-fit and fit keywords (the test's keywords after them)
-cfit!(case, m, args...; kw...) = fit!(before_fit!(case, m), args...; case_keywords(case)..., kw...)
+# THE POSITIONAL ARGUMENTS BY NAME (wave 10, box job cpc1-0089): a generated method's positional slots are Python's
+# (econml's fit(Y, T, *, X): DRLearner's `fit!(model, y, T; X)`; IPWEstimator's `fit!(model, X, treatment, y, p)`),
+# so the X and y given (`xg` / `yg`: given, `nothing` included) go where the method names them, every other positional
+# slot before the last one given is left unset (`Mojolearn._UNSET`: not sent, as the method's own default), and an X
+# the method takes by keyword only goes as the keyword `X` (the runtime's `_keyword_x`). `nothing` when the method
+# names neither (a method of `args...`) or has no slot for a y given: the caller passes its arguments as given. The
+# 12 conformance fits of the causal estimators passed (X, y) as (Y, T) or (X, treatment): "Y must be
+# one-dimensional", "IPWEstimator.fit() missing 1 required positional argument: 'y'", "unexpected keyword 'y'".
+function by_name(f, model, X, xg::Bool, y, yg::Bool)
+    longest = Symbol[]
+    for d in methods(f, Tuple{typeof(model),Vararg{Any}})  # driver-loop: over the function's arities (a few)
+        n = Base.method_argnames(d)
+        length(n) - 2 > length(longest) && (longest = n[3:end])
+    end
+    (:X in longest || :y in longest) || return nothing
+    (yg && !(:y in longest)) && return nothing
+    last = 0
+    for (i, n) in enumerate(longest)
+        ((n === :X && xg) || (n === :y && yg)) && (last = i)
+    end
+    pos = Any[n === :X ? X : n === :y ? y : Mojolearn._UNSET for n in longest[1:last]]
+    kws = (xg && X !== nothing && !(:X in longest)) ? Pair{Symbol,Any}[:X => X] : Pair{Symbol,Any}[]
+    return pos, kws
+end
+
+# a fit of the case's model with the case's before-fit and fit keywords (the test's keywords after them); `args` as the
+# replay passes them (X then y for a fit with an X input, y alone for one without), placed by the method's names
+function cfit!(case, m, args...; kw...)
+    m = before_fit!(case, m)
+    xin = has_input(case.estimator, Mojolearn._INPUT.X)
+    if length(args) <= (xin ? 2 : 1)
+        xg, yg = xin && length(args) >= 1, length(args) >= (xin ? 2 : 1)
+        placed = by_name(fit!, m, xg ? args[1] : nothing, xg, yg ? args[end] : nothing, yg)
+        if placed !== nothing
+            pos, xkw = placed
+            return fit!(m, pos...; xkw..., case_keywords(case)..., kw...)
+        end
+    end
+    return fit!(m, args...; case_keywords(case)..., kw...)
+end
+
+# A FIT OF NO X ON FLOAT TARGETS IS A FORECASTER'S SERIES ("y:F32[s,o]", core/schema/forecast*.json): the fixture's y as
+# ONE series of its rows, 1 x rows, as capi_smoke.c case_fit_of and the Python runner pass it (lane cfix-g SHARED FIX
+# 1). Wave 10 (box job cpc1-0089): the vector y reached the core as rows series of one observation ("arima_fit: n_obs
+# must be at least 2 (n_obs=1)", "Theta: each series needs more than 3 observations", ETS, GARCH: 10 fits). A label
+# transformer's codes and a y_column fit (KaplanMeierFitter, handled before) keep their rows x 1.
+series_y(est, y) = (y isa AbstractVector && no_x_at_all(est) && !has_input(est, Mojolearn._INPUT.y_codes)) ?
+                   reshape(y, 1, :) : y
 
 # THE CASE'S FIT FORM (lane W1C-GEN `fit_cases`, as the C runner's case_fit_of reads it): "xy" the fixture's X and y;
 # "y_only" a label-only transformer's labels alone; "label_counts" X one column of ones (each row's label count) and y
@@ -445,7 +491,13 @@ function case_fit!(case, m; kw...)
     elseif form == "y_only" || no_x_at_all(est)
         # (wave 2: a fit that takes no data at all, ExponentialSmoothing's endog given at construction, has the
         # signature fit!(model; ...): no positional `nothing`)
-        return y === nothing && !has_input(est, Mojolearn._INPUT.y) ? cfit!(case, m; kw...) : cfit!(case, m, y; kw...)
+        y === nothing && !has_input(est, Mojolearn._INPUT.y) && return cfit!(case, m; kw...)
+        return cfit!(case, m, series_y(est, y); kw...)
+    elseif case.fixture == "series_times" && !has_input(est, Mojolearn._INPUT.y_codes)
+        # a forecaster taking its times beside the series (ProphetForecaster "X:given[o]", "y:F32[s,o]"): y ONE series,
+        # 1 x rows, X the rows' times (capi_smoke.c case_fit_of, lane SFIX-TS; wave 10: the vector y was rows series
+        # of one observation, "y and t lengths differ, or fewer than 2 points")
+        return cfit!(case, m, case_input_x(case, fx), reshape(y, 1, :); kw...)
     elseif form == "label_counts"
         return cfit!(case, m, ones(fx.rows, 1), y; kw...)
     end
