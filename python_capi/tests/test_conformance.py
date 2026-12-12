@@ -1834,7 +1834,10 @@ class _MemberCase:
             else:
                 raise _Broken("array %s: its fill could not be read (rule %r)" % (a["key"], rule))
             doubles.append(v)
-            words.append(w if w is not None else int(v))  # C's (int64_t)v: truncation toward zero
+            if not real:
+                # C's (int64_t)v: truncation toward zero. (w5-python: an integer dtype's only: a float fill's "nan" /
+                # "inf" has no int, "cannot convert float NaN to integer" refused every float case holding one)
+                words.append(w if w is not None else int(v))
         if real:
             return np.asarray(doubles, dtype=np.float64).astype(_ARRAY_DTYPES[dtype])
         ints = np.asarray(words, dtype=np.int64)
