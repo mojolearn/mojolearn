@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -311,39 +312,73 @@ def test_grouped_build_copy_lists_tests_by_name_and_keeps_listed_mains():
     assert g.copy_source("def test_a() raises:\n    pass\n")[0] is None
 
 
-def test_grouped_build_deal_is_deterministic_balanced_and_keeps_families():
+def test_unit_groups_are_one_per_unit_named_after_it_and_deterministic():
+    # lane w9-test-tiers (Andrew 2026-12-12): the check groups line up exactly with the library units
     g = _groups_module()
-    names = [f"fam{f}_{i}" for f in range(6) for i in range(5)] + ["big_0", "big_1", "big_2", "big_3"]
-    cost = {n: 1.0 for n in names} | {"big_0": 9.0, "big_1": 9.0, "big_2": 9.0, "big_3": 9.0}
-    a = g.deal(names, cost, 4)
-    assert a == g.deal(list(reversed(names)), cost, 4)
-    assert sorted(n for grp in a for n in grp) == sorted(names)
-    loads = [sum(cost[n] for n in grp) for grp in a]
-    assert max(loads) - min(loads) <= 9.0
-    for f in range(6):  # a small family never splits
-        assert sum(1 for grp in a if any(n.startswith(f"fam{f}_") for n in grp)) == 1
-    assert len(g.deal(["one"], {"one": 1.0}, 8)) == 1
+    unit_of = {"km_a": "cluster", "km_b": "cluster", "lin_a": "linear", "core_x": "shared"}
+    a = g.unit_groups(list(unit_of), unit_of)
+    assert a == {"cluster": ["km_a", "km_b"], "linear": ["lin_a"], "shared": ["core_x"]}
+    assert a == g.unit_groups(list(reversed(list(unit_of))), unit_of)
+    assert g.unit_groups(["orphan"], {}) == {"shared": ["orphan"]}
 
 
-def test_group_plan_survives_a_change_in_builder_allocation(tmp_path, monkeypatch):
-    listing = tmp_path / "checks.txt"
-    source = tmp_path / "check.mojo"
-    source.write_text("def test_a() raises:\n    pass\n\ndef main() raises:\n"
-                      "    TestSuite.discover_tests[__functions_in_module()]().run()\n")
-    listing.write_text("".join(f"family{i}_check {source}\n" for i in range(32)))
-    monkeypatch.delenv("NC_TS_GROUPS", raising=False)
+_DISCOVER_MAIN = ("from std.testing import TestSuite\n{imports}\ndef test_a() raises:\n    pass\n\ndef main() raises:\n"
+                  "    TestSuite.discover_tests[__functions_in_module()]().run()\n")
 
-    def plan(cores):
-        monkeypatch.setenv("MOJOLEARN_ALLOC_CORES", str(cores))
-        monkeypatch.setenv("NC_TS_JOBS", str(cores))
-        gen = tmp_path / f"plan{cores}"
-        subprocess.run([sys.executable, str(ROOT / "tools/ops/native_testsuite_groups.py"), "plan",
-                        "--column", "cpu", "--list", str(listing), "--gen", str(gen)],
-                       check=True, capture_output=True)
-        return (gen / "plan.txt").read_bytes()
 
-    small = plan(4)
-    assert small == plan(32)
-    assert small.count(b"group ") == 14
-    monkeypatch.setenv("NC_TS_GROUPS", "3")
-    assert plan(4).count(b"group ") == 3
+def _unit_repo(root: Path) -> Path:
+    """A tree with two library units (alpha owned by unit `a`, beta by unit `b`) and checks importing them."""
+    (root / "tools/ops").mkdir(parents=True)
+    (root / "tools/ops/capi_units.json").write_text(json.dumps({"units": [
+        {"unit": "a", "root": "capi/split/unit_a.mojo", "member_rows": ["alpha/rows.mojo"], "function_rows": []},
+        {"unit": "b", "root": "capi/split/unit_b.mojo", "member_rows": ["beta/rows.mojo"], "function_rows": []}]}))
+    for d in ("alpha", "beta", "capi/split", "checks/native_tests"):
+        (root / "src" / d).mkdir(parents=True, exist_ok=True)
+    for d in ("alpha", "beta", "checks", "checks/native_tests"):
+        (root / "src" / d / "__init__.mojo").write_text("")
+    (root / "src/alpha/rows.mojo").write_text("def fa() -> Int:\n    return 1\n")
+    (root / "src/beta/rows.mojo").write_text("def fb() -> Int:\n    return 2\n")
+    (root / "src/capi/split/unit_a.mojo").write_text("from alpha.rows import fa\n")
+    (root / "src/capi/split/unit_b.mojo").write_text("from beta.rows import fb\n")
+    lines = []
+    for name, imp in (("alpha_one", "from alpha.rows import fa"), ("alpha_two", "from alpha.rows import fa"),
+                      ("beta_one", "from beta.rows import fb"), ("plain_one", "")):
+        rel = f"src/checks/native_tests/{name}.mojo"
+        (root / rel).write_text("# x\n# native-check: cpu\n" + _DISCOVER_MAIN.format(imports=imp))
+        lines.append(f"{name} {rel}\n")
+    (root / "all.txt").write_text("".join(lines))
+    return root
+
+
+def _plan(repo: Path, gen: Path, select: str = "", env=None) -> list[str]:
+    args = [sys.executable, str(ROOT / "tools/ops/native_testsuite_groups.py"), "plan", "--column", "cpu",
+            "--list", str(repo / "all.txt"), "--repo", str(repo), "--gen", str(gen)]
+    if select:
+        args += ["--select", select]
+    subprocess.run(args, check=True, capture_output=True, env=env)
+    return (gen / "plan.txt").read_text().splitlines()
+
+
+def test_group_plan_follows_the_units_and_not_the_machine(tmp_path, monkeypatch):
+    repo = _unit_repo(tmp_path / "repo")
+    plans = []
+    for cores in ("4", "32"):
+        env = dict(os.environ, MOJOLEARN_ALLOC_CORES=cores, NC_TS_JOBS=cores)
+        plans.append(_plan(repo, tmp_path / f"gen{cores}", env=env))
+    assert plans[0] == plans[1]
+    groups = {ln.split()[1]: ln.split()[2:] for ln in plans[0] if ln.startswith("group ")}
+    assert groups == {"a": ["alpha_one", "alpha_two"], "b": ["beta_one"], "shared": ["plain_one"]}
+    assert all(any(ln.startswith(f"why {g} ") and "core-compiled" in ln for ln in plans[0]) for g in groups)
+
+
+def test_group_plan_builds_only_groups_with_a_selected_member_and_keeps_their_members(tmp_path):
+    repo = _unit_repo(tmp_path / "repo")
+    full = _plan(repo, tmp_path / "full")
+    (tmp_path / "sel.txt").write_text("beta_one src/checks/native_tests/beta_one.mojo\n")
+    part = _plan(repo, tmp_path / "part", select=str(tmp_path / "sel.txt"))
+    assert [ln for ln in part if ln.startswith("group ")] == ["group b beta_one"]
+    assert sorted(ln.split()[1] for ln in part if ln.startswith("idle ")) == ["a", "shared"]
+    # the built group's driver is byte for byte the one a full plan writes: its program key does not move
+    assert (tmp_path / "part/ts_group_b.mojo").read_bytes() == (tmp_path / "full/ts_group_b.mojo").read_bytes()
+    assert not (tmp_path / "part/ts_group_a.mojo").exists()
+    assert "group b beta_one" in full
