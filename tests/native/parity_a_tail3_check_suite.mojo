@@ -1006,10 +1006,10 @@ def _unfitted_and_selectors() raises:
     fit_y(k1, x, 20, 4, y, 20, 1)
     var once = apply_float64(k1, MEMBER_OP_TRANSFORM, x, 20, 4)
     var k2 = made(String("SelectKBest"), one_key("k"), one_value(named_int(2)))
-    var size = k2.fit_outputs(MEMBER_OP_TRANSFORM, 20, 4, 1)
-    var both = List[Float32](length=size[0] * size[1], fill=0.0)
-    k2.fit_output(f32_matrix(x, 20, 4, "X"), MemberMatrix(Int(y.unsafe_ptr()), 20, 1, MEMBER_F64), MemberMatrix(),
-                  MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, MemberMatrix(Int(both.unsafe_ptr()), size[0], size[1], MEMBER_F32))
+    # fit_transform in the form the core presents for THIS input (Member.fit_output_list), as the adapters ask it
+    var both = k2.fit_output_list[DType.float32](f32_matrix(x, 20, 4, "X"), MemberMatrix(Int(y.unsafe_ptr()), 20, 1, MEMBER_F64),
+                                                 MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, MEMBER_F32)
+    _ = len(x)  # viewed by the fit (AGENTS.md part 6: was its last use inside the call's arguments)
     _ = len(y)
     require(len(both) == len(once), "SelectKBest fit_transform is not transform's shape")
     for i in range(len(both)):  # small-loop(output values)
