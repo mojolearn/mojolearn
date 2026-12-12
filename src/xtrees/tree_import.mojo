@@ -1195,13 +1195,13 @@ def _cb_labels(doc: JsonDoc, arr: Int, count: Int, mut f: ImportedForest) raises
         var kind = Int(doc.kind[child])
         if kind == J_NUM:
             var v = doc.number(child)
+            # the label as the model file spells it (its own token bytes, never reprinted from the double)
+            texts.append(_substr(doc.text, doc.a[child], doc.b[child]))
             # an exact integer in int64's range (2^63 is the first double past it)
             if v == v and v >= -9223372036854775808.0 and v < 9223372036854775808.0 and Float64(Int64(v)) == v:
                 labels.append(Int64(v))
-                texts.append(String(Int64(v)))
             else:
                 text = True
-                texts.append(String(v))
         elif kind == J_STR:
             text = True
             texts.append(doc.decoded_string(child))
