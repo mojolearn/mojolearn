@@ -531,6 +531,13 @@ def member_state_route_y(record: MemberSchemaRecord, family: Int, operation: Int
     elif op == MEMBER_OP_FIT and fit_output >= 0 and fit_output < len(record.fit_inputs):
         known = record.fit_inputs[fit_output]
     var classes = _y_role_known(known, record.y_raw, y_supplied)
+    if (classes == MEMBER_CLASSES_LABELS and op == MEMBER_OP_FIT and family == MEMBER_FAMILY_ENSEMBLE
+            and (record.mask & MEMBER_CAN_CLASSIFIER) == 0):
+        # lane w3-core (Python GridSearchCV(Ridge(), scoring=r2).fit: "Unknown label type: continuous"): a META's
+        # schema fit declares y as labels for every base (GridSearchCV's fit inputs carry Y_CODES | Y_LABELS), so a
+        # search over a REGRESSOR had its float y encoded as classes. A META's y follows its state's classifier bit
+        # (the kind its admission chose from the base: META_SEARCH_REGRESSOR answers no MEMBER_CAN_CLASSIFIER): targets
+        return 0
     if (classes == 0 and op == MEMBER_OP_FIT and y_supplied and not record.y_raw and family == MEMBER_FAMILY_ENSEMBLE
             and (record.mask & MEMBER_CAN_CLASSIFIER) != 0):
         # lane smoke-rest (smoke 17b5d89640 identity.x-prep-score-edges-rfe-fit-transform: "a RFE member reads y as
