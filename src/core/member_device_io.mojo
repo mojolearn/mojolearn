@@ -33,7 +33,7 @@ Cost: per hand-off one slot create and one free (two store calls), per public ca
 in the carrier. Serial by nature: each call is one store operation on one context.
 """
 from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_HOME_HANDOFF, MEMBER_BORROWS_FIT,
+    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_HOME_HANDOFF, MEMBER_BORROWS_FIT, MEMBER_X_UNTESTED,
     MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_SCORE,
     MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_TRANSFORM,
     MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM,
@@ -43,7 +43,7 @@ from core.device_route import DeviceRoute, DEVICE_CPU
 from core.entry_table import EntryRef, entry_ref_unresolved
 from core.store_entry_table import xp_store_ref
 from core.prep_entry_table import xp_transport_call
-from core.transport_abi import XP_DEV_CREATE, XP_DEV_PUT, XP_DEV_READ, XP_DEV_FREE, XP_DEV_WRITE
+from core.transport_abi import XP_DEV_CREATE, XP_DEV_PUT, XP_DEV_READ, XP_DEV_FREE, XP_DEV_WRITE, XP_DEV_FINITE
 from core.fold_x_word import fold_x_word
 from core.resident_upload_count import resident_upload_note, RUC_HANDOFF, RUC_HANDOFF_SLOTS
 
@@ -100,18 +100,44 @@ def member_is_handoff(view: MemberMatrix) -> Bool:
     return view.home == MEMBER_HOME_HANDOFF
 
 
-def member_handoff_enter(call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String) raises -> MemberMatrix:
+@fieldwise_init
+struct MemberHandoffSaved(ImplicitlyCopyable, Movable):
+    """What `member_handoff_enter` changed on a call: the caller's X view and flags, put back by `restore`."""
+    var x: MemberMatrix
+    var flags: Int
+
+    def restore(self, call: MutPointer[MemberCall, MutUntrackedOrigin]):
+        call[].x = self.x
+        call[].flags = self.flags
+
+
+def member_handoff_enter(call: MutPointer[MemberCall, MutUntrackedOrigin],
+                         estimator: String) raises -> MemberHandoffSaved:
     """THE DEVICE HAND-OFF's X for a member whose entries read THE FOLD X WORD (the families whose `_fold_op` hands
     their plain operation `MemberMatrix(fold.word(), rows, cols)`): `call.x`, a whole float32 hand-off view, becomes
-    that word's view, and the caller's view is returned for the member to restore after its operation (returned or
-    raised). The rows never visit the host: the entry's upload copies the slot device to device (`fold_x_fill`)."""
+    that word's view. A deferred finite test (MEMBER_X_UNTESTED) is made here ON THE DEVICE (XP_DEV_FINITE: one
+    status word home) and refused in the entry wording the caller maps ("X contains NaN or infinity"), so no member
+    scans a hand-off X on the host; the flag is then cleared for the member's operation. The member restores the
+    returned words after its operation (returned or raised: `MemberHandoffSaved.restore`). The rows never visit the
+    host: the entry's upload copies the slot device to device (`fold_x_fill`)."""
     var x = call[].x
+    var saved = MemberHandoffSaved(x, call[].flags)
     if call[].row_index.rows > 0 or call[].column_index.rows > 0:
         raise Error("TypeError: a " + estimator + " member reads a hand-off X whole (no row or column index)")
     if x.dtype != MEMBER_F32 or x.stride != x.cols or x.offset != 0 or x.rows <= 0:
         raise Error("TypeError: a " + estimator + " member reads a hand-off X as float32 rows")
+    if (call[].flags & MEMBER_X_UNTESTED) != 0:
+        if not member_handoff_finite(call[].route, x):
+            raise Error("ValueError: mojolearn: X contains NaN or infinity (" + estimator + " member)")
+        call[].flags = call[].flags & ~MEMBER_X_UNTESTED
     call[].x = MemberMatrix(member_x_word(x), x.rows, x.cols)
-    return x
+    return saved
+
+
+def member_handoff_finite(route: DeviceRoute, view: MemberMatrix) raises -> Bool:
+    """Whether every float32 word of the hand-off VIEW is finite, tested on the device (XP_DEV_FINITE)."""
+    var store = xp_store_ref(route.mode, route.vendor)
+    return xp_transport_call(store, XP_DEV_FINITE, List[Int](), [view.data, view.rows * view.cols]) != 0
 
 
 def member_handoff_route(route: DeviceRoute) -> Bool:

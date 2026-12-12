@@ -2446,7 +2446,7 @@ def _xlinear_member(operation: Int, address: Int) raises -> Int:
         try:
             _op(slot, call, operation)
         finally:
-            call[].x = saved
+            saved.restore(call)
         return 0
     # MEMBER_X_FOLD_GIVEN (lane typed-core-L1 wave 4f): the caller's resident
     # DeviceRows fold is the kind's own door route (`_cls_fit`), not this one;

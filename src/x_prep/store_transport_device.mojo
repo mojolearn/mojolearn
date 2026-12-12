@@ -26,9 +26,10 @@ from core.native_descriptor_call import native_descriptor_words, native_descript
 from core.shared_slot import SharedSlot
 from core.store_entry_table import STORE_TRANSPORT_ABI, store_table_publish
 from x_prep.store_slot import x_prep_ctx, X_PREP_STORE
+from core.input_device import device_buffer_all_finite
 from core.transport_abi import (
     XP_OP_COUNT, XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE, XP_DEV_READ, XP_DEV_CREATE, XP_DEV_WRITE,
-    xp_validate_call,
+    XP_DEV_FINITE, xp_validate_call,
     xp_vendor_word,
 )
 
@@ -63,6 +64,14 @@ def store_transport_op(op: Int, a: List[Int], p: List[Int]) raises -> Int:
             raise Error("x_prep: invalid write buffer")
         X_PREP_STORE.get_or_create_ptr()[].write(x_prep_ctx(), p[0], a[0], p[1])
         return 0
+    if op == XP_DEV_FINITE:
+        # a deferred finite test of a hand-off X, on the device (lane w29-device-io)
+        if p[1] < 1:
+            return 1
+        var held = X_PREP_STORE.get_or_create_ptr()[]._held(p[0], p[1])
+        var finite = device_buffer_all_finite(x_prep_ctx(), held, p[1])
+        _ = held^  # the slot's buffer stays referenced past the scan (it synchronized)
+        return 1 if finite else 0
     raise Error("x_prep transport ABI: unknown operation " + String(op))
 
 

@@ -91,8 +91,8 @@ from core.member_abi import (
 from core.member_families import MEMBER_FAMILY_LOGISTIC
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_view, member_fold_store_ready
-from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
-from core.member_device_io import member_is_handoff, member_x_word
+from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_X_UNTESTED
+from core.member_device_io import member_is_handoff, member_handoff_enter
 from core.member_class_weight import MEMBER_CW_HEAD, MEMBER_CW_NONE, member_cw_mode, member_cw_rows, member_cw_given_f64
 from glm.qn_regressor_member import qn_regressor_member, qn_regressor_member_owns
 from core.native_descriptor_abi import NativeDescriptorError
@@ -658,19 +658,19 @@ def _handoff_op(slot: _SlotP, call: _CallP, operation: Int) raises:
     if operation != MEMBER_OP_FIT and operation != MEMBER_OP_PREDICT and operation != MEMBER_OP_DECISION and (
             operation != MEMBER_OP_PREDICT_PROBA and operation != MEMBER_OP_SCORE):
         member_unsupported(_ESTIMATOR, operation)
-    var x = call[].x
-    if (call[].row_index.rows > 0 or call[].column_index.rows > 0 or x.dtype != MEMBER_F32 or x.stride != x.cols
-            or x.offset != 0 or call[].route.device != DEVICE_GPU):
-        raise Error("TypeError: a LogisticRegression member reads a whole float32 hand-off X on a GPU route")
-    var failure = String("")
+    if call[].route.device != DEVICE_GPU:
+        raise Error("TypeError: a LogisticRegression member reads a hand-off X on a GPU route")
+    # the QN entries test the words they upload (MEMBER_CAN_TEST_ROWS), so the helper's device test is not asked
+    var flags = call[].flags
+    call[].flags = flags & ~MEMBER_X_UNTESTED
     try:
-        call[].x = MemberMatrix(member_x_word(x), x.rows, x.cols)
-        _op(slot, call, operation)
-    except error:
-        failure = String(error)
-    call[].x = x
-    if failure.byte_length() > 0:
-        raise Error(failure)
+        var saved = member_handoff_enter(call, _ESTIMATOR)
+        try:
+            _op(slot, call, operation)
+        finally:
+            saved.restore(call)
+    finally:
+        call[].flags = flags
 
 
 def _op(slot: _SlotP, call: _CallP, operation: Int) raises:

@@ -39,7 +39,11 @@ comptime XP_DEV_CREATE = 10        # (none)                           i: [n_word
 # waits): THE FALLBACK of a hand-off slot whose writer finished on the host (core/member_device_io.mojo
 # `member_handoff_write`, counted). Same shippers as XP_DEV_CREATE.
 comptime XP_DEV_WRITE = 11         # a: [src]                          i: [id, n_words]        -> 0
-comptime XP_OP_COUNT = 12
+# Lane w29-device-io, an addition: whether the slot's first n_words float32 words are all finite, tested ON THE DEVICE
+# (core/input_device.mojo `device_buffer_all_finite`, one status word home): a deferred finite test of a hand-off X
+# (core/member_device_io.mojo `member_handoff_enter`). Same shippers as XP_DEV_CREATE.
+comptime XP_DEV_FINITE = 12        # (none)                           i: [id, n_words]        -> 1 finite / 0 not
+comptime XP_OP_COUNT = 13
 
 
 def xp_schema(op: Int) raises -> Tuple[Int, Int]:
@@ -68,6 +72,8 @@ def xp_schema(op: Int) raises -> Tuple[Int, Int]:
         return (0, 1)
     if op == XP_DEV_WRITE:
         return (1, 2)
+    if op == XP_DEV_FINITE:
+        return (0, 2)
     raise Error("x_prep transport ABI: unknown operation " + String(op))
 
 

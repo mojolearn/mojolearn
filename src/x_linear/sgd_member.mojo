@@ -822,7 +822,7 @@ def _sgd_member(operation: Int, address: Int) raises -> Int:
         try:
             _op(slot, call, operation)
         finally:
-            call[].x = saved
+            saved.restore(call)
         return 0
     if (call[].row_index.rows > 0 and call[].column_index.rows == 0 and call[].route.device == DEVICE_GPU
             and operation != MEMBER_OP_EXPORT and operation != MEMBER_OP_IMPORT):

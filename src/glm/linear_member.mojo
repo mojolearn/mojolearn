@@ -84,7 +84,7 @@ from core.member_fold_x import (
 from core.fold_x_word import fold_x_slot
 from core.arena_cache_run import arena_cache_free
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
-from core.member_device_io import member_is_handoff, member_x_word, member_handoff_route, member_handoff_read_view
+from core.member_device_io import member_is_handoff, member_handoff_route, member_handoff_enter
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
@@ -173,43 +173,23 @@ def _handoff_op(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin],
                 call: MutPointer[MemberCall, MutUntrackedOrigin], operation: Int) raises:
     """THE DEVICE HAND-OFF (lane w29-device-io; core/member_abi.mojo): FIT / PREDICT / SCORE of a hand-off X, read by
     every fit route and both prediction entries as THE FOLD X WORD (`_route_slot_x`: the routes `_fold_op` reads a
-    fold slot on), so the rows never visit the host. A deferred finite test (MEMBER_X_UNTESTED) is the prediction
-    entry's own (its status word); the host scans of a deferred test elsewhere read the slot's words home once
-    (counted: core/member_device_io.mojo RUC_HANDOFF). The caller's views and flags are restored before this
-    returns or raises."""
+    fold slot on), so the rows never visit the host. A deferred finite test (MEMBER_X_UNTESTED) is made on the device
+    by `member_handoff_enter` (the host scans `_scan_x` makes for a host X are never made of a slot). The caller's
+    view and flags are restored before this returns or raises."""
     var estimator = _name(slot[].ridge)
-    var x = call[].x
-    var flags = call[].flags
-    if call[].row_index.rows > 0 or call[].column_index.rows > 0:
-        raise Error("TypeError: a " + estimator + " member reads a hand-off X whole (no row or column index)")
-    if x.dtype != MEMBER_F32 or x.stride != x.cols or x.offset != 0 or not _route_slot_x(call):
-        raise Error("TypeError: a " + estimator + " member reads a float32 hand-off X only on a GPU route whose "
-                    + "entries read X by address")
-    var failure = String("")
+    if not _route_slot_x(call):
+        raise Error("TypeError: a " + estimator + " member reads a hand-off X only on a GPU route whose entries read "
+                    + "X by address")
+    var saved = member_handoff_enter(call, estimator)
     try:
-        if _x_untested(call) and operation == MEMBER_OP_PREDICT and x.cols != slot[].state.features:
-            # the width refusal (the host scan before it reads host words; the entry tests the words it uploads)
-            call[].flags = flags & ~MEMBER_X_UNTESTED
-        elif _x_untested(call) and operation != MEMBER_OP_PREDICT:
-            var home = List[Float32](length=max(x.rows * x.cols, 1), fill=Float32(0))
-            member_handoff_read_view(call[].route, x, Int(home.unsafe_ptr()))
-            if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(home.unsafe_ptr())),
-                                       x.rows * x.cols):
-                _refuse_x(estimator)
-            call[].flags = flags & ~MEMBER_X_UNTESTED
-        call[].x = MemberMatrix(member_x_word(x), x.rows, x.cols)
         if operation == MEMBER_OP_FIT:
             _fit_whole(slot, call)
         elif operation == MEMBER_OP_PREDICT:
             _predict_whole(slot, call)
         else:
             _score_whole(slot, call)
-    except error:
-        failure = String(error)
-    call[].x = x
-    call[].flags = flags
-    if failure.byte_length() > 0:
-        raise Error(failure)
+    finally:
+        saved.restore(call)
 
 
 def _fit(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
