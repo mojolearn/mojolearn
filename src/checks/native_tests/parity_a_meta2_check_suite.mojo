@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: cpu gpu
 """Meta-estimator members and RFE rounds at the public boundary (lane checks-a run 3, 2026-12-09; suite module, no
-`main`: checks/native_tests/parity_a_public_check.mojo runs it). Old tests (archive/python-tests-disaster-20261209):
+`main`: checks/native_tests/parity_a_public_check.mojo ran it; a linked check of its own since lane parity-link). Old tests (archive/python-tests-disaster-20261209):
 python_capi/tests/test_parity_meta.py, test_parity_mf.py (old test_mf_del8_refusals, test_mf_rfe6_members,
 test_mf_rfe7_members, test_rfe_gbdt_fit_params), test_parity_prep_boundary.py. The old inputs were NumPy draws; here
 they are `pseudo` draws (checks/native_tests/parity_a_public.mojo) of the same sizes or smaller: every case checks an
@@ -62,7 +63,8 @@ estimator's own attribute) or the refusal words the old test asserted, so no val
        RESULT; not pinned.)
 """
 from std.math import nan, inf
-from checks.native_tests.testsuite_cases import check_cases_serial, require
+from std.testing import TestSuite
+from checks.native_tests.testsuite_base import check_cases_serial, require
 from checks.native_tests.parity_a_public import (
     expect_words, one_key, one_value, pseudo, take_cols, codes_f64, fit_y, fit_w, fit_refused, made, plain, predict64,
     est_list, grid_reals, grid_ints, every_fold, folds_of, meta_state, meta_count, bools_of, ints_of, eliminate,
@@ -71,9 +73,11 @@ from checks.native_tests.parity_a_public import (
 from mojo_api.member import (
     Member, FoldPairs, named_text, named_int, named_float, named_bool, f32_matrix, apply_float64,
 )
-from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_INVERSE_TRANSFORM
-from core.member_labels import MEMBER_CLASSES_GIVEN, MEMBER_CLASSES_LABELS
-from core.member_schema_types import SchemaValue
+from mojo_api.values import MemberMatrix, SchemaValue
+from mojo_api.capi_extern import (
+    MEMBER_F32, MEMBER_F64, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_CLASSES_GIVEN,
+    MEMBER_CLASSES_LABELS,
+)
 
 comptime PARITY_META2_CASES = 17
 
@@ -668,3 +672,11 @@ def meta2_case(which: Int) raises:
 
 def run_checks() raises:
     check_cases_serial("parity_a meta2", PARITY_META2_CASES, meta2_case)
+
+
+def test_meta_members_and_rfe_rounds() raises:
+    run_checks()
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()
