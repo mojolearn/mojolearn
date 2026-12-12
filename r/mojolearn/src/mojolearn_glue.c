@@ -2022,9 +2022,13 @@ static void ml_call_form(ml_handle *h, int64_t op, int64_t flags, const void *xv
  * or 1 of one row or one column; a matrix at the member's own rows x cols), 0 when it is read from the call's RESULT,
  * which the core lays out in X's terms and R reads at any rank (an array of rank 3 .. 8; a matrix of another shape; a
  * RESULT form). Nothing reshaped here; no core call (lane behind-c-b: the ask is `ml_call_form`'s). */
+/* (wave 32: every call given a described X is presented in X's terms, as Python's `_empty(form[9:...])` and Julia's
+ * `_form_x_array` present it; the method data's `xform` that limited it to the methods stating an x form no longer
+ * reaches the glue. A rank-1 answer of rows x cols values, the core's one vector in row-major order (one code per time
+ * step), is that vector dst as before, never a RESULT read: the third test, one compare.) */
 static int ml_x_terms_dst(const int64_t *form) {
     if (ML_RESULT_FORMED(form[7])) return 0;
-    if (form[8] <= 1) return form[0] <= 1 || form[1] <= 1;
+    if (form[8] <= 1) return form[0] <= 1 || form[1] <= 1 || (form[8] == 1 && form[9] == form[0] * form[1]);
     return form[8] == 2 && form[9] == form[0] && form[10] == form[1];
 }
 
@@ -2220,7 +2224,7 @@ SEXP ml_fit(SEXP state, SEXP X, SEXP y, SEXP weights, SEXP fit_output, SEXP keyw
  * classifier fitted on text labels answers PREDICT with the class INDEX (int32): R/model.R maps it through classes_.
  * ABI 10 (lane A3-R): X dense or sparse (ml_x, no copy); y also for TRANSFORM (a label transformer's labels, text or
  * numbers: header ABI 10); `steps` MOJOLEARN_X_STEPS' t for a rank-3 X (0 a matrix), or-ed into the flags. */
-SEXP ml_call(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP query_, SEXP weights, SEXP steps_, SEXP xform_) {
+SEXP ml_call(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP query_, SEXP weights, SEXP steps_) {
     ml_handle *h = ml_live(state);
     int64_t op = (int64_t)Rf_asInteger(op_);
     /* ABI 8: the method's query (ml_method's 7th word; -1 none) travels as mojolearn_member_call's flags = query + 1 */
@@ -2248,9 +2252,10 @@ SEXP ml_call(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP query_, SEXP weights, SE
     int64_t form[MOJOLEARN_X_FORM_WORDS] = {0};
     /* lane predict-cache: a plain call's form kept on the model (ml_formed: 1 kept, its call made with CHECK_DST) */
     int kept = ml_formed(h, op, flags, &in, 0, form);
-    /* thin5-g2: a method stating an x form presents its answer in X's terms (`ml_x_terms_dst`; lane last-g2: a matrix X
-       too, now described like every X; a sparse or table X as before); every other method as before (one compare) */
-    int xform = Rf_asLogical(xform_) == TRUE && in.x != NULL && (in.x_dtype & MOJOLEARN_LAYOUT_STRIDED) != 0;
+    /* the answer of a described X in X's terms (`ml_x_terms_dst`; lane last-g2: a matrix X is described like every X; a
+       sparse or table X as before). Wave 32: for every method (was a method stating an x form only, the `xform`
+       argument, so InverseRealSHT's (nlat, nlon) answer was the member's 1 x nlat*nlon, box job cpc1-0097 fn42) */
+    int xform = in.x != NULL && (in.x_dtype & MOJOLEARN_LAYOUT_STRIDED) != 0;
     for (;;) {  /* (at most twice: a kept form refused, then the form asked again; lane predict-cache) */
         int to_dst = xform ? ml_x_terms_dst(form) : !ML_RESULT_FORMED(form[7]);
         if (!to_dst) {
@@ -2853,14 +2858,14 @@ SEXP ml_call_named(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP weights, SEXP keyw
     ml_inputs_of(op, X, y, weights, &in);
     ml_named kw;
     ml_keywords_of(keywords, 8, &kw);
-    /* want_result: 1 keeps the call's RESULT; thin5-g2: 2 or-ed in, the method states an x form (R/model.R
-       `.ml_call_named`, the method data's `xform`); lane adopt-r-matlab (core-forms B3): 4 or-ed in, a grid candidate's
+    /* want_result: 1 keeps the call's RESULT (wave 32: 2, the `xform` mark, deleted: a described X is always presented
+       in X's terms); lane adopt-r-matlab (core-forms B3): 4 or-ed in, a grid candidate's
        values (the method data's `grid_candidates`): its ESTIMATOR fields are the handles the caller gave, read as their
        words (ML_LIST_GIVEN), never adopted, its ints R integers (ML_LIST_INTS) */
     int wr = Rf_asInteger(want_result);
     int want = (wr & 1) != 0;
     int given = (wr & 4) != 0;
-    int xform = (wr & 2) != 0 && in.x != NULL && (in.x_dtype & MOJOLEARN_LAYOUT_STRIDED) != 0;
+    int xform = in.x != NULL && (in.x_dtype & MOJOLEARN_LAYOUT_STRIDED) != 0;
     int64_t form[MOJOLEARN_X_FORM_WORDS] = {0};
     int64_t asked_dst = n_dst;  /* (lane predict-cache: the caller's dst count, again for a kept form's retry) */
     int asked_want = want;

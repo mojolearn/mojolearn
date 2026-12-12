@@ -1433,9 +1433,9 @@ is_live <- function(model) {
   if (!is.null(X)) x3 <- .ml_x3(.check_x(X, "newdata"))
   X <- x3$X
   # thin5-g2 (thin4-core D1 a): a method stating an x form takes a vector or an array in that form (the glue asks
-  # mojolearn_member_call_form, lane behind-c-b E2): no steps word, the answer in X's terms as the core lays it out
-  xform <- isTRUE(spec$xform)
-  if (xform) x3$steps <- 0
+  # mojolearn_member_call_form, lane behind-c-b E2): no steps word. (Wave 32: the answer of every described X is in X's
+  # terms, the glue's rule for every method; `xform` is no longer handed to the glue)
+  if (isTRUE(spec$xform)) x3$steps <- 0
   # ABI 14 (row 32; lane adapters2): a model fitted on named columns hands X's names to the core (reserved keyword
   # "feature_names_by_name", R's convention: adapters3, wire6 W6-1), which matches the columns by name in R's rule and
   # words; a method whose X is not in the fit's feature space (R/frames.R `.ml_positional_methods`) is taken by position
@@ -1457,14 +1457,14 @@ is_live <- function(model) {
     # (lane adopt-r-matlab, core-forms B2: a method returning Python's result object, the manifest's "result_object",
     # is a FIT, answered by the core in its RESULT through `.ml_fit` / `.ml_fitted`; the schema states it for no other
     # method (STL.fit only), so the branch here that read its attributes after the call is gone)
-    return(.ml_call_named(model, state, method, m, outs, X, y, sample_weight, keywords, x3$steps, xform = xform))
+    return(.ml_call_named(model, state, method, m, outs, X, y, sample_weight, keywords, x3$steps))
   }
   if (form == .ml_outputs[["scalar"]]) {
-    return(.ml_noticed(.ml_na_words(.Call(C_ml_call, state, m[[1L]], X, y, m[[7L]], sample_weight, x3$steps, xform),
+    return(.ml_noticed(.ml_na_words(.Call(C_ml_call, state, m[[1L]], X, y, m[[7L]], sample_weight, x3$steps),
                                     newdata = X, y = y, sample_weight = sample_weight), state))
   }
   # m[[7L]]: the method's query (-1 none; ABI 8), handed to the core as the call's query field
-  out <- .ml_noticed(.ml_na_words(.Call(C_ml_call, state, m[[1L]], X, y, m[[7L]], NULL, x3$steps, xform), newdata = X),
+  out <- .ml_noticed(.ml_na_words(.Call(C_ml_call, state, m[[1L]], X, y, m[[7L]], NULL, x3$steps), newdata = X),
                      state)
   # ABI 15 (lane adapters-thin K2): an answer the core presents in a RESULT (TEXT labels; THE LIST FORM of a fit of
   # several outputs: a list of one matrix per output) is read by the one nested reader; the list is the answer.
@@ -1531,7 +1531,7 @@ is_live <- function(model) {
 # (nested models as their states), the query (+ 1) and the step count as the flags; a RESULT method's fields, a
 # scalar's value, or its one or two outputs of rows (sized by the core; the first one's dtype the core's answer, a
 # second its own), the first as `.ml_output` gives it, two as a named list.
-.ml_call_named <- function(model, state, method, m, outs, X, y, sample_weight, keywords, steps, xform = FALSE) {
+.ml_call_named <- function(model, state, method, m, outs, X, y, sample_weight, keywords, steps) {
   kw <- NULL
   meth <- .ml_spec(model$estimator)$methods[[method]]
   call <- if (is.null(meth$call)) "" else meth$call
@@ -1558,13 +1558,13 @@ is_live <- function(model) {
     r <- if (outs$n >= n_dst) outs$ranks[seq_len(n_dst)] else rep(2L, n_dst)
     as.integer(ifelse(r == 1L, 1L, 2L))
   } else integer(0)
-  # (want_result: 1 the RESULT kept; thin5-g2: 2 or-ed in for a method stating an x form, the glue's ml_form_x; lane
+  # (want_result: 1 the RESULT kept (wave 32: no 2, the x form mark: the glue presents every described X in X's terms); lane
   # adopt-r-matlab, core-forms B3: 4 or-ed in for a grid candidate's values, the glue reading a nested estimator as the
   # handle the caller gave, never adopted)
   grid <- meth$grid_candidates
   r <- .ml_noticed(.ml_na_words(.Call(C_ml_call_named, state, m[[1L]], X, y, sample_weight, kw, flags, n_dst,
                                       as.integer(dtypes), ranks,
-                                      as.integer(result) + (if (xform) 2L else 0L) + (if (is.null(grid)) 0L else 4L)),
+                                      as.integer(result) + (if (is.null(grid)) 0L else 4L)),
                                 newdata = X, y = y, sample_weight = sample_weight), state)
   .ml_warn_result(r$fields)  # a method's RESULT warnings (mojolearn_result_notice), as Python raises them
   if (call == "names") {
