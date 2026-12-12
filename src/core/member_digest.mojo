@@ -115,6 +115,7 @@ from core.member_lent import lent_len, lent_f64_ptr
 # audit verify-parts (lane untangle-front OWED 3): through core/seam_verify.mojo, once per digest of an IterativeImputer
 from core.seam_verify import seam_meta_iterimp_steps
 from core.seam_language import seam_byte_lm_member_digest  # lane split-build round 2 (training/byte_lm_member.mojo)
+from core.seqmc_pf_words import seqmc_pf_settings_end  # lane w5-verify: ParticleFilter's program paths
 from core.native_archive_write import NativeArchiveMember, archive_owned, archive_uint
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import (
@@ -360,7 +361,14 @@ def _settings(e: SchemaEstimator, record: MemberSchemaRecord, mut members: List[
     var packed = schema_words_staged_on(e, record.keys, record.values)
     var handle_word = _handle_words(e, record, len(packed.words))
     var words = List[Float64]()
-    for k in range(len(packed.words)):  # small-loop(the NEW words of one state, once per digest)
+    var hashed = len(packed.words)
+    if e.name == "ParticleFilter":
+        # lane w5-verify (2026-12-12): a UserStateSpace model's two program PATHS, which the filter's hook packs after
+        # the model's words, are where the programs were saved, not settings (core/seqmc_pf_words.mojo; as the file
+        # paths of `_run_names`). Hashed, they gave the verify lane identity.fn-seqmc-user three digests in three runs
+        # (its programs are saved in the scratch directory, named by the process id) and would differ between hosts
+        hashed = seqmc_pf_settings_end(packed.words)
+    for k in range(hashed):  # small-loop(the NEW words of one state, once per digest)
         if k != e.mode_word:
             # rt4r2-walk: a C state handle packed as a word (an estimator param's handle bits: the conformal
             # estimator, an explainer's model, ConformalizedQuantileRegressor's three; a nested state's member and
