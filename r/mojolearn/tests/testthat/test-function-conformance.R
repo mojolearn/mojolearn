@@ -95,6 +95,10 @@ fc_call <- function(path, arrays, values, extra = list()) {
 # tolerance 0
 fc_close <- function(got, want, tolerance) {
   if (length(got) != length(want)) return(FALSE)
+  # (wave 17, r.log trim_propensity x2 / lowbit.unpack: the values compared as doubles, bit for bit; `identical` also
+  # compared their R type and attributes, an integer or a named vector of the same numbers was "not the same bits")
+  got <- as.double(unname(unlist(got)))
+  want <- as.double(unlist(want))
   # (lane mrun2-g2, cases2: a "nan" expectation matches any NaN, its sign and payload not the case's, as
   # function_smoke.c compares; R's NA is a NaN payload too)
   if (tolerance == 0) {
@@ -167,6 +171,14 @@ for (fc in function_conformance$functions) local({
       out <- fc_call(fc$path, case$arrays, case$values)
       for (x in case$expect) {
         got_o <- fc_output(out, x$name)
+        if (x$name %in% fc$data_outputs && !is.null(x$text) && requireNamespace("jsonlite", quietly = TRUE)) {
+          # (wave 17, r.log models.tokenizer.pattern_name x3: a data output's expected TEXT is its JSON, '"gpt2"' /
+          # 'null'; R presents a "json" text parsed (R/model.R `.ml_text_value`): "gpt2", and None as NULL, an R list
+          # element that is no element at all. Compared as the parsed value, absence as NULL)
+          expect_identical(if (got_o$found) got_o$value else NULL, jsonlite::fromJSON(x$text, simplifyVector = FALSE),
+                           info = sprintf("%s (%s): %s", fc$path, case$source, x$name))
+          next
+        }
         expect_true(got_o$found, info = sprintf("%s (%s): no output named %s", fc$path, case$source, x$name))
         if (!got_o$found) next
         o <- got_o$value
@@ -191,8 +203,10 @@ for (fc in function_conformance$functions) local({
         got <- fc_row_major(o)
         expect_length(got, length(x$values))
         expect_true(fc_close(got, x$values, x$tolerance),
-                    info = sprintf("%s (%s): %s differs from its expectation (tolerance %g)", fc$path, case$source,
-                                   x$name, x$tolerance))
+                    info = sprintf("%s (%s): %s differs from its expectation (tolerance %g): got %s, want %s", fc$path,
+                                   case$source, x$name, x$tolerance,
+                                   paste(format(utils::head(unlist(got), 8), digits = 17), collapse = " "),
+                                   paste(format(utils::head(unlist(x$values), 8), digits = 17), collapse = " ")))
       }
       if (isTRUE(fc$twice)) {
         # the same call twice: the same outputs, bit for bit. (wave 5, r.log compute_propensity_score / lm_corpus.prepare:

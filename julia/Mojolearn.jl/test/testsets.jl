@@ -141,6 +141,18 @@ end
 _case_num(x) = x isa AbstractString ? _NUMBER_WORDS[lowercase(strip(x))] : Float64(x)
 named_values(list) = Pair{Symbol,Any}[Symbol(c["param"]) => case_value(c["kind"], get(c, "value", nothing))
                                       for c in (list === nothing ? Any[] : list)]
+# a position value of a case (0-based, the C reference's) as a Julia caller gives it: from 1 (+1 on each value >= 0;
+# -1, the core's none, as it is). Lane thin9-g2 (mrun2-g2's doubt): the function's position params are sent from 1, as
+# the member cases' `function` calls send them; the core takes them from 1 by "__index_base__" (core10). The replay
+# sent them as given, 0-based, which the core then read one lower. (Wave 17: the member cases' runner uses it too, and
+# so do the estimator records' construct values: ExperimentalTwoLevelFeatureFreq's sources [0, 1] went as 0-based and
+# the core read [-1, 0], "sources [-1, 0] outside 3 features".)
+case_base1(v::Bool) = v
+case_base1(v::Real) = v >= 0 ? v + 1 : v
+case_base1(v::Union{AbstractArray,Tuple}) = map(case_base1, v)
+case_base1(v) = v
+# a record's values with its position params (the class's `_position_params`) from 1
+from1(values, positions) = Pair{Symbol,Any}[String(k) in positions ? k => case_base1(v) : k => v for (k, v) in values]
 
 # a fixture as the NamedTuple the replay reads (rows, cols, row-major x, y, y_codes; any other field as read)
 function _fixture(fx)
@@ -164,8 +176,9 @@ for e in _RECORDS["E"]  # driver-loop: over the estimator records (once, at load
     if !_served(name)
         push!(SKIPPED, name => "not offered in Julia (see estimators_generated.jl)"); continue
     end
+    positions = String[String(p) for p in Mojolearn._position_params(Estimator{Symbol(name)})]
     construct, keywords = try
-        named_values(get(e, "construct", Any[])), named_values(get(e, "fit_keywords", nothing))
+        from1(named_values(get(e, "construct", Any[])), positions), named_values(get(e, "fit_keywords", nothing))
     catch why
         push!(SKIPPED, name => "LEFT: a construct or fit keyword value Julia cannot pass: $(sprint(showerror, why))")
         continue
@@ -175,6 +188,7 @@ for e in _RECORDS["E"]  # driver-loop: over the estimator records (once, at load
     if r !== nothing
         try
             value = case_value(r["kind"], get(r, "value", nothing))
+            r["param"] in positions && (value = case_base1(value))
         catch
             r = nothing  # (a refusal value Julia cannot pass: the case replays without it, as the template's LEFT)
         end
@@ -261,14 +275,19 @@ function case_array(a)
                  (get(a, "rows", 0), get(a, "cols", 0))
     return cols == 0 ? data : permutedims(reshape(data, Int(cols), Int(rows)))
 end
-function case_arrays(arrays)
-    order, items = String[], Dict{String,Vector{Any}}()
-    for a in arrays
-        haskey(items, a["key"]) || (push!(order, a["key"]); items[a["key"]] = Any[])
-        push!(items[a["key"]], case_array(a))
+# THE BLOCK ARRAYS BY KEY (one rule for the function cases, the member cases' methods, named fits and functions): each
+# key once, in the record's order; a key repeated in the record (a list's items: MultiLabelBinarizer's label sets, one
+# entry "y" per sample) or the name of a VARIADIC declared array (`variadic`) is the Vector{Any} of its arrays in order,
+# any other key its one array. (Wave 17: folds case_arrays' and mc_public_function's two copies of the rule.)
+function block_items(pairs::Vector{Pair{Symbol,Any}}, variadic = ())
+    lists = Pair{Symbol,Vector{Any}}[]
+    for (k, v) in pairs  # driver-loop: over a call's arrays (a handful)
+        i = findfirst(p -> p.first === k, lists)
+        i === nothing ? push!(lists, k => Any[v]) : push!(lists[i].second, v)
     end
-    return Pair{Symbol,Any}[Symbol(k) => (length(items[k]) == 1 ? items[k][1] : items[k]) for k in order]
+    return Pair{Symbol,Any}[k => (length(vs) == 1 && !(String(k) in variadic) ? vs[1] : vs) for (k, vs) in lists]
 end
+case_arrays(arrays) = block_items(Pair{Symbol,Any}[Symbol(a["key"]) => case_array(a) for a in arrays])
 function case_named(v)
     kind = v["kind"]
     kind == "numbers" && return Symbol(v["key"]) => Tuple(Float64(x) for x in get(v, "tuple", Any[]))
@@ -280,14 +299,6 @@ function case_named(v)
     raw === nothing && kind in ("float", "str") && (raw = kind == "float" ? 0.0 : "")
     return Symbol(v["key"]) => case_value(kind, raw)
 end
-# a position value of a case (0-based, the C reference's) as a Julia caller gives it: from 1 (+1 on each value >= 0;
-# -1, the core's none, as it is). Lane thin9-g2 (mrun2-g2's doubt): the function's position params are sent from 1, as
-# the member cases' `function` calls send them; the core takes them from 1 by "__index_base__" (core10). The replay
-# sent them as given, 0-based, which the core then read one lower.
-case_base1(v::Bool) = v
-case_base1(v::Real) = v >= 0 ? v + 1 : v
-case_base1(v::Union{AbstractArray,Tuple}) = map(case_base1, v)
-case_base1(v) = v
 function function_case(c, positions, position_params = String[])
     expect = Any[]
     for x in get(c, "expect", Any[])
@@ -437,21 +448,29 @@ end
 # names neither (a method of `args...`) or has no slot for a y given: the caller passes its arguments as given. The
 # 12 conformance fits of the causal estimators passed (X, y) as (Y, T) or (X, treatment): "Y must be
 # one-dimensional", "IPWEstimator.fit() missing 1 required positional argument: 'y'", "unexpected keyword 'y'".
-function by_name(f, model, X, xg::Bool, y, yg::Bool)
-    longest = Symbol[]
-    for d in methods(f, Tuple{typeof(model),Vararg{Any}})  # driver-loop: over the function's arities (a few)
-        n = Base.method_argnames(d)
-        length(n) - 2 > length(longest) && (longest = n[3:end])
+# Wave 17: ONE rule for the replays (the member cases' runner calls it too, with every named value: HFConfig's
+# getindex(model, key)): the inputs in the slots of their own names in the Julia method for `args` that places the most
+# of them; an unplaced slot before the last placed one is its generated default (`nothing` for X / y, `_UNSET`
+# otherwise: the wrapper drops it). Answers (the positional values, the names placed); an input no slot names is the
+# caller's to pass by keyword. (Deleted: `by_name`, this file's copy for fits, and member_cases.jl's first-slot test.)
+function slot_positions(f, args::Vector{Any}, inputs::Vector{Pair{Symbol,Any}})
+    best, placed = Any[], Symbol[]
+    isempty(inputs) && return best, placed
+    for d in methods(f, Tuple{map(typeof, args)...,Vararg{Any}})  # driver-loop: over the function's methods (a few)
+        names = Base.method_argnames(d)[2:end]  # (without the function itself)
+        d.isva && (names = names[1:end-1])      # (a vararg slot takes no input by name)
+        length(names) > length(args) || continue
+        rest = names[length(args)+1:end]
+        found = Tuple{Int,Symbol,Any}[(i, k, v) for (k, v) in inputs for i in (findfirst(==(k), rest),) if i !== nothing]
+        length(found) > length(placed) || continue
+        vals = Any[n === :X || n === :y ? nothing : Mojolearn._UNSET for n in rest[1:maximum(first, found)]]
+        for (i, _, v) in found
+            vals[i] = v
+        end
+        applicable(f, args..., vals...) || continue
+        best, placed = vals, Symbol[k for (_, k, _) in found]
     end
-    (:X in longest || :y in longest) || return nothing
-    (yg && !(:y in longest)) && return nothing
-    last = 0
-    for (i, n) in enumerate(longest)
-        ((n === :X && xg) || (n === :y && yg)) && (last = i)
-    end
-    pos = Any[n === :X ? X : n === :y ? y : Mojolearn._UNSET for n in longest[1:last]]
-    kws = (xg && X !== nothing && !(:X in longest)) ? Pair{Symbol,Any}[:X => X] : Pair{Symbol,Any}[]
-    return pos, kws
+    return best, placed
 end
 
 # a fit of the case's model with the case's before-fit and fit keywords (the test's keywords after them); `args` as the
@@ -461,9 +480,14 @@ function cfit!(case, m, args...; kw...)
     xin = has_input(case.estimator, Mojolearn._INPUT.X)
     if length(args) <= (xin ? 2 : 1)
         xg, yg = xin && length(args) >= 1, length(args) >= (xin ? 2 : 1)
-        placed = by_name(fit!, m, xg ? args[1] : nothing, xg, yg ? args[end] : nothing, yg)
-        if placed !== nothing
-            pos, xkw = placed
+        X = xg ? args[1] : nothing
+        inputs = Pair{Symbol,Any}[]
+        xg && push!(inputs, :X => X)
+        yg && push!(inputs, :y => args[end])
+        pos, placed = slot_positions(fit!, Any[m], inputs)
+        # (a method that names neither, or no slot for a y given: the arguments as given, below)
+        if !isempty(placed) && (!yg || :y in placed)
+            xkw = (xg && X !== nothing && !(:X in placed)) ? Pair{Symbol,Any}[:X => X] : Pair{Symbol,Any}[]
             return fit!(m, pos...; xkw..., case_keywords(case)..., kw...)
         end
     end
@@ -479,6 +503,8 @@ end
 # the fixture's codes; a fit without X (a forecaster's series) takes y alone; lane W2-GEN: 3 ("y_column") no X and the
 # fixture's float y, one value per row (KaplanMeierFitter: the slot's y_rows sends it n x 1); 4 ("y_pairs") the fixture's
 # X and y as rows x 2 (class code, float y) (RandomSurvivalForest's (event, time))
+# the labels of a "label_counts" fit (one label per row: its count column is ones) as the label sets Julia takes
+label_sets(y) = Any[y[i:i] for i in eachindex(y)]
 function case_fit!(case, m; kw...)
     fx = fixture(case)
     est = case.estimator
@@ -494,7 +520,11 @@ function case_fit!(case, m; kw...)
         y === nothing && !has_input(est, Mojolearn._INPUT.y) && return cfit!(case, m; kw...)
         return cfit!(case, m, y; kw...)
     elseif form == "label_counts"
-        return cfit!(case, m, ones(fx.rows, 1), y; kw...)
+        # (wave 17, box job cpc1-0092: the C form, X each row's label count (ones) and y the labels back to back, is
+        # Julia's label sets, one vector per sample, as python_capi/tests/test_conformance.py `python_inputs` cuts it
+        # for MultiLabelBinarizer.fit(y); the C form given to fit!(model, X, y) reached the core as two samples, the
+        # first a matrix: "sample 0's labels have rank 2", 3 failures and an error)
+        return cfit!(case, m, label_sets(y); kw...)
     end
     return y === nothing ? cfit!(case, m, case_input_x(case, fx); kw...) : cfit!(case, m, case_input_x(case, fx), y; kw...)
 end
@@ -576,6 +606,13 @@ end
         est = case.estimator
         y = case_y(est, fx)
         gpu_only_here(case) && continue
+        if isempty(methods(fit!, Tuple{Estimator{Symbol(est)},Vararg{Any}}))
+            # (wave 17: a class whose constructor takes the data and fits, WaveletPacket(data), offers no fit! in Julia,
+            # as Python offers no fit (python_capi/tests/test_conformance.py _UNREPLAYED_RULES, the template's rule):
+            # the C fit's unknown keyword has no Julia call to go with; it was Julia's MethodError, not a refusal)
+            @info "no fit! of this class: its constructor takes the data (the unknown fit keyword is not replayed)" est
+            continue
+        end
         @test refuses(() -> case_fit!(case, model_of(est, params_of(case)); bogus = true), case.unknown_keyword)
         (get(case, :fit_form, "xy") == "xy" && !no_x_at_all(est)) || continue
         if case.labels
@@ -696,7 +733,12 @@ end
             @test refuses(() -> cfit!(case, model_of(est, params_of(case)), nothing), missing_y)
             continue
         end
-        get(case, :fit_form, "xy") == "label_counts" && (X = ones(size(X, 1), 1))
+        if get(case, :fit_form, "xy") == "label_counts"
+            # (wave 17: a label-set fit has no X; its missing y is no label set at all, fit!(model), as Python's
+            # MultiLabelBinarizer().fit(); the C form's column of counts went to the core as a sample's labels)
+            @test refuses(() -> cfit!(case, model_of(est, params_of(case))), missing_y)
+            continue
+        end
         @test refuses(() -> cfit!(case, model_of(est, params_of(case)), X), missing_y)
     end
     # KMeans.fit(X, y=None): Python ignores y; the wrapper takes it and sends none
@@ -731,30 +773,40 @@ end
             catch err
                 err
             end
+            # (wave 17: every assertion names the estimator and the query, so a failure says which: box job cpc1-0092's
+            # 37 failures here named none; a refusal also prints its words)
+            q = (est, s.name)
             if out isa MojolearnError
                 # a query whose size the inputs do not give (kneighbors' k): refused by the core's sizing in words
-                @test out.kind === :NotImplementedError
+                @test (q, out.kind, out.kind === :NotImplementedError ? "" : out.text) == (q, :NotImplementedError, "")
                 continue
             end
             if s.rich !== nothing && Tuple(Symbol(o[1]) for o in s.rich.outputs) == (:distances, :indices)
-                @test keys(out) == (:distances, :indices)
-                @test size(out.distances) == size(out.indices)
-                @test size(out.indices, 1) == fx.rows
+                @test (q, keys(out)) == (q, (:distances, :indices))
+                @test (q, size(out.distances)) == (q, size(out.indices))
+                @test (q, size(out.indices, 1)) == (q, fx.rows)
             else
                 # (a query of several outputs, predict_with_leaves' (prediction, leaves), is a NamedTuple: each output
                 # one row per input row)
-                @test all(o -> size(o, 1) == fx.rows, out isa NamedTuple ? values(out) : (out,))
+                @test (q, map(o -> size(o, 1), out isa NamedTuple ? values(out) : (out,))) ==
+                      (q, map(_ -> fx.rows, out isa NamedTuple ? values(out) : (out,)))
             end
             # sized as its base method where its shape is the base's (predict_log_proba as predict_proba)
             i = findfirst(t -> t.op == s.op && t.query < 0 && t.output == Mojolearn._OUTPUT.rows && t.shape === s.shape,
                           slots)
             if i !== nothing
                 base = Mojolearn._apply(m, slots[i], X, nothing, nothing, NamedTuple())
-                if out isa NamedTuple
-                    @test keys(out) == keys(base)
-                    @test map(size, out) == map(size, base)
+                q = (est, s.name, slots[i].name)
+                if out isa NamedTuple && base isa NamedTuple
+                    @test (q, keys(out)) == (q, keys(base))
+                    @test (q, map(size, out)) == (q, map(size, base))
+                elseif out isa NamedTuple
+                    # (wave 17: a query of several outputs over a base of one, predict's (mean, var) beside predict's
+                    # mean: its first output, the prediction, is sized as the base; keys of a NamedTuple and of a
+                    # Vector never agree, which failed 6 times)
+                    @test (q, size(first(out))) == (q, size(base))
                 else
-                    @test size(out) == size(base)
+                    @test (q, size(out)) == (q, size(base))
                 end
             end
         end
@@ -1325,7 +1377,7 @@ end
 # an expectation's dtype name as the Julia eltype the runtime answers it in
 const EXPECT_TYPES = Dict("F32" => Float32, "F64" => Float64, "I32" => Int32, "I64" => Int64, "U8" => UInt8,
                           "U32" => UInt32, "I8" => Int8, "C64" => ComplexF32, "C128" => ComplexF64, "TEXT" => String,
-                          "DATETIME_NS" => Int64,  # (lane arrow-y: a datetime output is its Int64 nanoseconds)
+                          "DATETIME_NS" => Int64,  # (a datetime output is its Int64 ticks in the input's unit)
                           # lane r8-cpp-rust: a BOOL output is a Bool array, a BF16 output its raw UInt16 bits
                           # (runtime.jl _io_type)
                           "BOOL" => Bool, "BF16" => UInt16,
@@ -1444,8 +1496,13 @@ end
                 end
                 a = rowmajor(out)
                 @test length(a) == length(x.values)
+                # (wave 17, julia.log resample x5: a DATETIME_NS case array reaches the core as Julia's DateTime, in
+                # milliseconds (`case_array`: Julia has no finer DateTime), and the core keeps an input's unit, so a
+                # datetime output is in milliseconds: the case's nanoseconds are expected as milliseconds, the same
+                # conversion as the input's; got 1.5778368e12 for want 1.5778368e18 compared ms to ns)
+                scale = hasproperty(x, :dtype) && x.dtype == "DATETIME_NS" ? 1.0e6 : 1.0
                 for i in 1:min(length(a), length(x.values))
-                    want = x.values[i]
+                    want = x.values[i] / scale
                     # a NaN is expected as a NaN (its payload is the platform's, not the case's literal)
                     good = isnan(want) ? isnan(a[i]) : x.tolerance == 0 ? same_bits(a[i], want) :
                            isinf(want) ? a[i] == want : abs(a[i] - want) <= x.tolerance
@@ -1617,7 +1674,8 @@ LIGHT && @testset "the table X: numbers by descriptor, text as CELLS, categorica
     m =Mojolearn._x_arg(rand(Float32, 3, 2), s)
     @test m.dtype != Mojolearn._X_TABLE
     # a fit's eval_set X through the array block: rank 2, rows x cols, MOJOLEARN_X_TABLE
-    data, rank, shape, dtype = Mojolearn._rich_array(X, String[], "eval_set")
+    # (wave 17: `_rich_array(a, key)`, its dtypes argument gone from the runtime; the call kept the old three)
+    data, rank, shape, dtype = Mojolearn._rich_array(X, "eval_set")
     @test data isa Mojolearn._TableHold && rank == 2 && shape == Int64[3, 3] && dtype == Mojolearn._X_TABLE
 end
 

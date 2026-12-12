@@ -1709,6 +1709,9 @@ static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP 
             sdtypes[k] == MOJOLEARN_DTYPE_U8 || sdtypes[k] == MOJOLEARN_DTYPE_C64 || sdtypes[k] == MOJOLEARN_DTYPE_C128 ||
             sdtypes[k] == MOJOLEARN_DTYPE_I8 || sdtypes[k] == MOJOLEARN_DTYPE_I16 || sdtypes[k] == MOJOLEARN_DTYPE_U16 ||
             sdtypes[k] == MOJOLEARN_DTYPE_U32 ||
+            /* (wave 17, r.log linalg.to_bf16: a bfloat16 output, its uint16 words, is written into a dst of its own
+             * dtype only, as int8 / uint32 are: kept in the RESULT and read from it) */
+            sdtypes[k] == MOJOLEARN_DTYPE_BF16 ||
             sdtypes[k] == MOJOLEARN_DTYPE_ESTIMATOR) {  /* ABI 11: a NEW state handle, adopted (ml_result_states) */
             continue;
         }

@@ -1371,9 +1371,14 @@ end
 # array) as (the value sent at NEW: not sent, the block's key => array pairs); any other value as (itself, no block).
 # ABI 15 (lane adapters-thin, K7 row 35): the arrays go AS GIVEN, the named block; the core counts and delivers them.
 # (Deleted: the Dict of element counts sent as the param's value.)
+# (wave 17, julia.log p3lm2_refusals / p1c2 trainer: "SmallByteLanguageModelTrainer.__init__() missing 1 required
+# positional argument: 'parameters'": the value at NEW is the DICT naming what the block holds, each name its element
+# count, as python_capi `_delivered_block` sends it (an array: {key: its length}); it was left unset, so the core saw
+# no parameters. Layout only: names and sizes.)
 function _delivered(value, key::String)
-    (value isa AbstractDict || value isa NamedTuple) && return (_UNSET, _named_block(value))
-    value isa AbstractArray && return (_UNSET, Pair{String,Any}[key => value])
+    (value isa AbstractDict || value isa NamedTuple) &&
+        return (Dict{String,Any}(String(k) => length(a) for (k, a) in pairs(value)), _named_block(value))
+    value isa AbstractArray && return (Dict{String,Any}(key => length(value)), Pair{String,Any}[key => value])
     return (value, nothing)
 end
 
@@ -1498,6 +1503,16 @@ function _describe(A::AbstractArray, arg::AbstractString)
     for k in 1:N
         w[6 + k] = Int64(size(A, k))
         w[14 + k] = Int64(s[k]) * item
+    end
+    if length(A) == 0
+        # (wave 17, julia.log p3xnb_svgp_inducing_empty: an EMPTY array's Julia strides hold a zero, (1, 0) for 0 x 3,
+        # read as a broadcast axis and the array as 1-D shape (0,): its strides are the dense column-major ones of its
+        # extents, each extent at least 1, as numpy lays out an empty array. Nothing is read through them.)
+        acc = item
+        for k in 1:N
+            w[14 + k] = acc
+            acc *= max(Int64(size(A, k)), Int64(1))
+        end
     end
     return _Desc(w, A)
 end
@@ -2062,7 +2077,13 @@ function _call_rich(@nospecialize(m::Estimator),s::_Method, args::Tuple, kwargs,
     for n in r.unused
         delete!(given, n)  # (adapters4, difference 2: an unused slot's value is dropped, as Python passes nothing)
     end
-    X = pop!(given, "X", nothing)
+    # (wave 17, julia.log of box job cpc1-0092: an X the method DECLARES among its arrays (Sequential.train_step /
+    # train_steps / evaluate / loss_and_grads, SplitConformalRegressor.predict_interval, Tree/KernelExplainer.shap_values,
+    # SCVI.get_latent_representation / get_elbo, Conv2d / BatchNorm2d.transform: 52 methods, none ragged) is the array
+    # block's entry "X" in its declared place, as Python's `_block_arrays` and the C runner send it; it was popped here
+    # as the call's X and the core answered "missing 1 required positional argument: 'X'". A ragged X keeps its items.)
+    x_in_block = !r.ragged && any(a -> a[1] == "X", r.arrays)
+    X = x_in_block ? nothing : pop!(given, "X", nothing)
     # (lane mlb-fix: y is taken as the call's y below, AFTER the declared arrays: a method whose array is named "y" (THE
     # LABEL SETS, MultiLabelBinarizer: its samples' label sets, one block entry "y" each) has its value in the block.
     # Was: popped here first, so the sets went as one y and the block was empty)
@@ -2073,7 +2094,11 @@ function _call_rich(@nospecialize(m::Estimator),s::_Method, args::Tuple, kwargs,
     # (Deleted: the items' join here and their lengths sent as y. Lane thin8-g2, capi-root2 g2 #1: an id item goes as
     # the caller holds it, by THE COPY RULE; the core casts float64 / int32 ids to int64 once in its parallel join and
     # refuses a non-whole id in words. Deleted: the Vector{Int64} copy of every item.)
-    ragged = r.ragged && X !== nothing ?
+    # (wave 17, box job cpc1-0092: an X of NUMBERS given to a ragged method is the JOINED form, the C caller's: the items'
+    # bytes or ids back to back, the lengths as y (encode_batch, BpeVocabularyTrainer.train, decode_batch); it goes as the
+    # call's X below and the core cuts it by y. It was taken as items, one per element: String(::UInt8) / an id per
+    # item and the core's "give no y". Items are a vector of texts or of vectors.)
+    ragged = r.ragged && X !== nothing && !(X isa AbstractArray{<:Number}) ?
              (r.x_dtype === :U8 ? Any[e isa Vector{UInt8} ? e : e isa AbstractVector{UInt8} ? Vector{UInt8}(e) :
                                       Vector{UInt8}(codeunits(String(e))) for e in X] :
                                   Any[e for e in X]) : nothing
@@ -2090,6 +2115,10 @@ function _call_rich(@nospecialize(m::Estimator),s::_Method, args::Tuple, kwargs,
         # (lane thin9-g2, core10 item 4: ids as the caller holds them, a dense Vector of Int64 / Int32 / Float64 /
         # Float32 by pointer; the core casts them to int64 once and refuses a non-whole id in words. Any other form is
         # copied once by THE COPY RULE. Deleted: the Vector{Int64} copy of every ids X)
+        # (wave 17, julia.log decode 'Vector{Int64}(::Matrix{Int64})': ids held as a one-row or one-column matrix, the
+        # C form (1, n), are its ids in order: `vec` views the same memory, no copy; any other matrix is copied once
+        # in row-major order, as the C caller lays it out)
+        X isa AbstractMatrix && (X = min(size(X)...) <= 1 ? vec(X) : vec(permutedims(X)))
         ids = X isa Union{Vector{Int64},Vector{Int32},Vector{Float64},Vector{Float32}} ? X : Vector{Int64}(X)
         xa = _Arr(ids, Int64(1), Int64(length(ids)), _dword(eltype(ids)), ids !== X)
     end
@@ -2153,16 +2182,18 @@ function _call_rich(@nospecialize(m::Estimator),s::_Method, args::Tuple, kwargs,
                 for (key, item) in pairs(a)
                     push_array!(String(key), item, describe)
                 end
-            elseif a isa Tuple || (a isa AbstractVector && !isempty(a) && all(e -> e isa Tuple, a))
+            elseif a isa Tuple || (a isa AbstractVector && !isempty(a) &&
+                                   (all(e -> e isa Tuple, a) || all(e -> e isa AbstractArray, a)))
                 # lane wire-gen2 (lack-a2 W10): a tuple keyword (eval_set = (X_val, y_val)) or a vector of them: each
-                # array under the repeated key, in order
-                for item in (a isa Tuple ? a : Iterators.flatten(a))
+                # array under the repeated key, in order. (Wave 17: a vector of arrays, eval_set = [X_val, y_val], the
+                # same entries; it went whole to `_function_array`, and the core counts the entries in its words)
+                for item in (a isa Tuple || !all(e -> e isa Tuple, a) ? a : Iterators.flatten(a))
                     push_array!(name, item, describe)
                 end
             else
                 push_array!(name, a, describe)
             end
-        elseif !optional && name != "X" && name != "sample_weight"
+        elseif !optional && (name != "X" || x_in_block) && name != "sample_weight"
             # lane fix-julia-r audit (fix-cpp-args finding, as C++ / Rust / Go): a REQUIRED declared array not given
             # keeps its slot as the one None form (no data, rank 0): the core reads some blocks by POSITION (conformal
             # X_train, y_train, X_conformalize, y_conformalize), so leaving it out put the next array in its slot, read
@@ -2234,7 +2265,11 @@ function _call_rich(@nospecialize(m::Estimator),s::_Method, args::Tuple, kwargs,
             value[]
         else
             # (a text output is the core's TEXT / BOOL answer already: thin2-core row 32)
-            get(fields, name, nothing)
+            # (wave 17, julia.log fam2d agglomerative: a FIT whose output is a rows output, fit_predict's labels, is the
+            # RESULT's one public field under the core's name, not the method's: the method's one output is that
+            # field, as the C runner reads "its one" output; read only when the name finds none)
+            v = get(fields, name, nothing)
+            v === nothing && length(fields) == 1 && length(r.outputs) == 1 ? first(values(fields)) : v
         end
         val === nothing && when && continue
         push!(names, Symbol(name))
@@ -2624,18 +2659,23 @@ _with_positional(kwargs, given::NamedTuple) = (; kwargs..., (k => v for (k, v) i
 # (`total(model, X; kwargs...)`), then one `window(model, X; start, count)` call per `chunk` splits, as they are
 # iterated. Each item is the core's (train, test) Tuple as `_result_value` reads it (positions from 1: the state's
 # index base, as every position output of Julia's); nothing is cut or shifted here. Its length is the count.
+# (wave 17, julia.log p3split leave_p_out x4: the FIRST window is asked at the call, before the count, so the split's
+# own refusal (p at or past the rows, a stored value of another type, a float p) is raised by split as the C call and
+# Python's first step raise it, in the split's words; it was deferred to the first iteration and the count's words
+# came first. `first` is those items, read once: no extra core call, the first iteration reads them.)
 struct _Windows
     model::Any
     X::Any
     window::Any
     chunk::Int
     n::Int
+    first::Any
 end
 Base.IteratorSize(::Type{_Windows}) = Base.HasLength()
 # (thin4-g2 audit: the items' type is the core's answer, read as they come: `collect` narrows to it)
 Base.IteratorEltype(::Type{_Windows}) = Base.EltypeUnknown()
 Base.length(w::_Windows) = w.n
-function Base.iterate(w::_Windows, state = (0, Any[], 1))
+function Base.iterate(w::_Windows, state = (w.chunk, w.first === nothing ? Any[] : w.first, 1))
     start, items, k = state
     if k > length(items)
         start >= w.n && return nothing
@@ -2648,8 +2688,9 @@ function Base.iterate(w::_Windows, state = (0, Any[], 1))
 end
 
 function _windows(model, X, kwargs, total, window, chunk::Int)
+    items = window(model, X; kwargs..., start = 0, count = chunk)
     count = total(model, X; kwargs...)
-    return _Windows(model, X, window, chunk, Int(count isa AbstractArray ? first(count) : count))
+    return _Windows(model, X, window, chunk, Int(count isa AbstractArray ? first(count) : count), items)
 end
 
 # (Deleted, lane core-asks item 4: `_names_keywords`, get_feature_names_out's input_features given one String or Symbol
@@ -2877,7 +2918,11 @@ function _present(@nospecialize(m::Estimator),h::Int64, name::String, dicts::Boo
                 end
                 return (handles, families, keys)
             end
-            value = dicts ? _result_tree(rd; dicts = true) : _result_value(rd)
+            # (wave 17, julia.log `opt.momentum`: a construction value's plain VALUE answer, not nested, is the value
+            # itself, as `_result_value` reads it; the dict form read it as Dict("momentum" => 0.0). Only a nested
+            # answer, a dict-valued param, keeps its dicts as Dicts)
+            plain = form[1] == _RESULT_FORM_VALUE && form[3] != 1
+            value = dicts && !plain ? _result_tree(rd; dicts = true) : _result_value(rd)
             return (value,)
         finally
             ccall(_fp_result_free[], Int64, (Int64,), r[])
@@ -3788,11 +3833,15 @@ function _function_call(f::_Function, @nospecialize(arrays::NamedTuple), @nospec
     # output's dst (`_out_dst`), and the call returns it
     given_dst = Dict{String,Any}()
     if !isempty(f.dst_of)
+        # (wave 17, julia.log matmul / matmul_bf16 / matmul_int8 / matmul_int15: an out= that is no array is the named
+        # value it is, which the core refuses in its words ("out is the dst of the output 'product' ..., not a value");
+        # it was this adapter's ArgumentError from `_out_dst`)
+        dst_given(k, x) = haskey(f.dst_of, String(k)) && (x === nothing || x isa _Unset || x isa AbstractArray)
         for (k, x) in pairs(values)
             (x === nothing || x isa _Unset) && continue
-            haskey(f.dst_of, String(k)) && (given_dst[f.dst_of[String(k)]] = x)
+            dst_given(k, x) && (given_dst[f.dst_of[String(k)]] = x)
         end
-        values = NamedTuple{Tuple(k for k in keys(values) if !haskey(f.dst_of, String(k)))}(values)
+        values = NamedTuple{Tuple(k for k in keys(values) if !dst_given(k, values[k]))}(values)
     end
     # (lane thin9-g2, core10 "FOR THE LANGUAGE LANES": the position VALUES go as given, unmarked: the core takes the
     # function's position params from 1 by "__index_base__" below; the per-value MOJOLEARN_VALUE_BASE1 mark shifted them

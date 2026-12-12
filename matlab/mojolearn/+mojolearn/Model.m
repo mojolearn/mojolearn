@@ -93,12 +93,13 @@ classdef Model < handle
             mojolearn.Model.ready();
             s = mojolearn.Model.schema_of(estimator);
             data = [];
-            if strcmp(s.construct_input, 'data')
+            if strcmp(s.construct_input, 'data') && mod(numel(varargin), 2) == 1
                 % (the manifest's "construct_input": "data": WaveletPacket(data, ...) decomposes at once; the C form
-                % takes the data as fit's X, a vector as one row)
-                if isempty(varargin)
-                    error('mojolearn:TypeError', '%s() missing 1 required positional argument: ''data''', estimator);
-                end
+                % takes the data as fit's X, a vector as one row. Wave 17, matlab.log WaveletPacket x9: the data is the
+                % one argument before the name-value pairs (an odd count); without it the model is made unfitted, as
+                % Julia's WaveletPacket(; ...) and the C construction are, and its later fit takes the data. Was: the
+                % first argument always, so WaveletPacket('wavelet', 'db20') took 'wavelet' as the data and refused
+                % 'db20' as no name-value pair.)
                 data = varargin{1};
                 varargin = varargin(2:end);
             end
@@ -596,6 +597,19 @@ classdef Model < handle
                         continue;
                     end
                 end
+                if isempty(j) && isfield(spec, 'part_names')
+                    % (wave 17, matlab.log simulate's term_shapes x3, matmul_int15's a_lo: a C-only PART of a whole
+                    % argument ("part_of") given by its own name is that array, in its part's rank, as the record form
+                    % gives it; it went among the named values and the core refused it, "an array argument; pass it
+                    % among the arrays")
+                    p = find(strcmp(spec.part_names, names{k}), 1);
+                    if ~isempty(p)
+                        akeys{end + 1} = names{k}; %#ok<AGROW>
+                        arrays{end + 1} = mojolearn.Model.array_value(values{k}); %#ok<AGROW>
+                        ranks(end + 1) = spec.part_ranks(p); %#ok<AGROW>
+                        continue;
+                    end
+                end
                 if isempty(j)
                     vkeys{end + 1} = names{k}; %#ok<AGROW>
                     vvals{end + 1} = values{k}; %#ok<AGROW>
@@ -919,8 +933,14 @@ classdef Model < handle
             try
                 m = feval(['mojolearn.' estimator], args{:});
             catch err
-                if any(strcmp(err.identifier, {'MATLAB:undefinedVarOrClass', 'MATLAB:UndefinedFunction', ...
-                                                'Octave:undefined-function'}))
+                % (wave 17, matlab.log: GNU Octave raised "feval: function 'mojolearn.LanguageModel' not found" (a named
+                % constructor, the class's static method, has no file of its own) with no identifier, so the base
+                % class was never tried: 12 member cases. An answer naming this estimator as not found is that case.)
+                missing = any(strcmp(err.identifier, {'MATLAB:undefinedVarOrClass', 'MATLAB:UndefinedFunction', ...
+                                                      'Octave:undefined-function'})) || ...
+                          (~isempty(strfind(err.message, ['mojolearn.' estimator])) && ...
+                           ~isempty(strfind(err.message, 'not found')));
+                if missing
                     m = mojolearn.Model(estimator, args{:});
                 else
                     rethrow(err);
@@ -1963,12 +1983,22 @@ classdef Model < handle
                 % adapters4 (difference 2): a value given in an unused slot is dropped (Python passes nothing)
                 remove(given, intersect(given.keys(), r.unused));
             end
-            if isKey(given, 'X'), X = given('X'); remove(given, 'X'); end
+            % (wave 17, matlab.log of box job cpc1-0092: an X the method DECLARES among its arrays (Sequential.train_step /
+            % train_steps / evaluate, SplitConformalRegressor.predict_interval, Tree/KernelExplainer.shap_values, SCVI's
+            % queries, Conv2d / BatchNorm2d.transform; none ragged) is the array block's entry 'X' in its declared place,
+            % as Python and the C runner send it; taken here as the call's X, the core answered "missing 1 required
+            % positional argument: 'X'". The loop over the declared arrays below takes it.)
+            x_in_block = ~r.ragged && any(strcmp(r.array_names, 'X'));
+            if isKey(given, 'X') && ~x_in_block, X = given('X'); remove(given, 'X'); end
             % (lane mlb-fix: y is taken as the call's y after the declared arrays, below: a method whose array is named
             % 'y' (THE LABEL SETS, MultiLabelBinarizer: one block entry 'y' per sample) has its value in the block. Was:
             % taken here first, so the sets went as one y and the block was empty)
             if isKey(given, 'sample_weight'), w = given('sample_weight'); remove(given, 'sample_weight'); end
-            if r.ragged && ~isempty(X)
+            % (wave 17: a NUMERIC X of a ragged method is the joined form, the C caller's: the items' bytes or ids back to
+            % back, their lengths as y (encode_batch, BpeVocabularyTrainer.train, decode_batch); it goes as the call's X
+            % below and the core cuts it by y. Taken as items it was one per element: "give no y", 'X: an array is
+            % numeric, logical or a cell of texts'. Items are a cell of texts or of vectors, or a string array.)
+            if r.ragged && ~isempty(X) && ~(isnumeric(X) || islogical(X))
                 % thin4-g2 (thin3-core row 31, core/member_call_forms.mojo member_call_ragged): a RAGGED X (lm1 G4) is
                 % the array block's entries named 'X', one row vector per item (uint8 bytes, a text's UTF-8 bytes, or
                 % ids as MATLAB holds them: lane thin8-g2, capi-root2 g2 #1, the core casts double / int32 ids to int64
@@ -2071,7 +2101,7 @@ classdef Model < handle
                 elseif ~isempty(v)
                     keys{end + 1} = name; %#ok<AGROW>
                     arrays{end + 1} = mojolearn.Model.rich_array(v, r.array_dtypes{a}); %#ok<AGROW>
-                elseif ~r.array_optional(a) && ~any(strcmp(name, {'X', 'sample_weight'}))
+                elseif ~r.array_optional(a) && ~strcmp(name, 'sample_weight') && (~strcmp(name, 'X') || x_in_block)
                     % lane matlab-mojo (fix-cpp-args audit finding, as C++ / Rust / Go / Julia / R): a REQUIRED
                     % declared array not given keeps its slot as the one None form ([]: mojolearn_mex ml_farray_of, no
                     % data, rank 0): the core reads some blocks by POSITION (conformal X_train, y_train,

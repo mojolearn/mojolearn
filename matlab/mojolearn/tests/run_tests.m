@@ -354,8 +354,10 @@ end
 
 % lane adapt2: one light case per second-wave form (tools/ops/adapter_templates/offer.py names each)
 function test_second_wave()
+% (wave 17, stale since thin8-g2 8e0597eb30: a cell of tuples is ONE nested value the gateway packs as a TREE, and
+% rich_value hands it on as it is; the "\x1f"-joined tuple texts this asked for were deleted there)
 t = mojolearn.Model.rich_value({{'w', 1}, {'b', 2}});
-check(isequal(t, {['w' char(31) '1'], ['b' char(31) '2']}), 'a cell of tuples is one text per tuple');
+check(isequal(t, {{'w', 1}, {'b', 2}}), 'a cell of tuples is passed on whole (one TREE value)');
 % (thin4-g2, D3: digest's TREE is packed by the gateway, ml_tree_node with the leaf kinds: LIST, None, bool, int, str,
 % BYTES raw, float, DICT, its key, its ARRAY item 0; the core writes the structure text and the bytes' hex)
 h = mojolearn.digest({[], true, int64(3), 'ab', uint8([0 1]), 1, struct('k', int32([1 2]))});
@@ -630,17 +632,31 @@ end
 % (wave 10, as the R and C runners: an OPTIONAL X, "X:F32[n,d]?", sets NO_X beside X (IPWEstimator, the AFT fitters,
 % the recurrent classifiers) and keeps the fixture's X; only a fit with no X input at all drops it)
 no_x_at_all = bitand(inputs, I.no_x) && ~bitand(inputs, I.X);
-if strcmp(c.fit_form, 'y_only') || (no_x_at_all && ~isempty(y))
+% (wave 17, matlab.log VAR / STL / ExponentialSmoothing / AutoARIMA / GEE / MixedLM / MixedGLM x8: a fit of NO data
+% input at all, its arrays the constructor's, is given no X either, as the Julia and C runners give none; the fixture's
+% X went and the core refused it, "VAR.fit() takes no data")
+if strcmp(c.fit_form, 'y_only') || no_x_at_all
     X = [];
 end
 % (w12-audit: a forecaster's series y ("y:F32[s,o]") goes as the fixture's column, as a user passes it: the gateway
 % sends a vector without MOJOLEARN_LAYOUT_Y_MATRIX and the core takes it as ONE series, 1 x n
 % (core/member_state_ops.mojo `member_state_y_series`); wave 10's transpose here is reverted)
 if strcmp(c.fit_form, 'label_counts')
-    X = ones(fx.rows, 1);
+    % (wave 17, matlab.log MultiLabelBinarizer x3: the C form, X each row's label count (ones) and y the labels back to
+    % back, is MATLAB's label sets, one cell per sample, as python_capi/tests/test_conformance.py `python_inputs` cuts
+    % it; X and y given beside the sets were refused, "give no X and no y beside it")
+    X = [];
+    y = num2cell(y(:)).';
 end
 if ~isempty(X) && bitand(inputs, I.x3)
-    X = mojolearn.Model.shaped(X, [fx.rows, fx.cols, 1]);  % rows x steps x 1 feature
+    if strcmp(c.fit_form, 'epochs')
+        % (wave 17, matlab.log SPoC x3 'B is not positive definite': an epochs x channels x times fit that takes each
+        % epoch's covariance reads the fixture as n epochs of ONE channel x cols samples, as R's case_xy and
+        % capi_smoke.c case_fit_of FIT_EPOCHS do; rows x steps x 1 gave every epoch one sample)
+        X = mojolearn.Model.shaped(X, [fx.rows, 1, fx.cols]);
+    else
+        X = mojolearn.Model.shaped(X, [fx.rows, fx.cols, 1]);  % rows x steps x 1 feature
+    end
 end
 if strcmp(c.fit_form, 'y_column')
     X = [];
@@ -660,7 +676,11 @@ if ~isempty(c.before_fit)
           sprintf('its case runs %s first, and MATLAB does not offer it', c.before_fit));
     m.apply_method(c.before_fit);
 end
-args = [{'X', X, 'y', y}, reshape(c.fit_keywords.', 1, []), extra];
+% (wave 17: an X or y the case does not give is not passed: a fit of no data, VAR's, takes none at all)
+args = {};
+if ~isempty(X), args = [args, {'X', X}]; end
+if ~isempty(y), args = [args, {'y', y}]; end
+args = [args, reshape(c.fit_keywords.', 1, []), extra];
 m.apply_method('fit', args{:});
 end
 
@@ -692,6 +712,12 @@ end
 labels = double(fx.y_codes(:)) * 10;
 m = case_fit(c, make_case(c, {}), X, labels, {});
 classes = m.attribute('classes_');
+% (wave 17, matlab.log ExtraTreesClassifier / GaussianProcessClassifier 'invalid conversion from cell to double': their
+% classes_ is the core's "list" container (scikit-learn's `classes_ : list`), a cell of the labels, as Julia's
+% Vector{Any} and R's list read it; its numbers are the labels)
+if iscell(classes)
+    classes = cellfun(@double, classes);
+end
 check(isequal(double(classes(:)), [0; 10]), 'classes_ is %s, not [0; 10]', mat2str(double(classes(:))'));
 p = m.predict(X);
 check(isnumeric(p) && all(ismember(double(p(:)), [0, 10])), 'predict does not give the labels');
@@ -711,9 +737,13 @@ if isempty(X) || isstruct(X)
 end
 Y = [fx.y(:), 2 * fx.y(:)];
 m = case_fit(c, make_case(c, {}), X, Y, {});
-p = m.predict(X);
-check(isequal(size(p), [fx.rows, 2]), 'predict is %s, not %d x 2', mat2str(size(p)), fx.rows);
 s = mojolearn.Model.schema_of(c.estimator);
+% (wave 17, matlab.log UMAP: the fit takes a target axis and the class has no predict, as in Python (the Julia and R
+% replays' rule: `targets` is set from the fit's y alone); one prediction column per target where it has one)
+if any(strcmp(s.method_names, 'predict'))
+    p = m.predict(X);
+    check(isequal(size(p), [fx.rows, 2]), 'predict is %s, not %d x 2', mat2str(size(p)), fx.rows);
+end
 if any(strcmp(s.attributes, 'intercept_'))
     check(numel(m.attribute('intercept_')) == 2, 'intercept_ has not one value per target');
 else
@@ -932,6 +962,13 @@ for q = 1:numel(lead)
     pos{end + 1} = args{2 * j}; %#ok<AGROW>
     args(2 * j - 1:2 * j) = [];
 end
+if numel(pos) < numel(lead)
+    % (wave 17, matlab.log digest: the file's leading argument, digest(value, ...), is a MATLAB value the case does not
+    % hold: the case states the C form, the structure and its items, which the file builds from that value; the file's
+    % call cannot be made from it (the C form itself is replayed by function_case))
+    skip('%s: its file takes %s by position, which the case (the C form) does not give', f.matlab_name, ...
+         strjoin(lead(numel(pos) + 1:end), ', '));
+end
 feval(f.matlab_name, pos{:}, args{:});
 end
 
@@ -1087,7 +1124,10 @@ pairs = any(strcmp(dtype, {'C64', 'C128'})) || ...
 if iscell(o)
     % (wave 2, the C runner's flat field and the C++ runner's rule) a tuple / list output of numbers (trim_propensity's
     % band, a cell of one-element arrays) is its items' values in order; any other cell holds no numbers
-    if ~isempty(o) && all(cellfun(@(e) (isnumeric(e) || islogical(e)) && ~issparse(e), o(:)))
+    % (wave 17, matlab.log trim_propensity x2 / py188 band: a cell of size [2 1] read as no number: its items are cells
+    % themselves, a tuple's numbers each a one-item list as the gateway answers them; a nested cell of numbers is read
+    % item by item the same way)
+    if ~isempty(o) && all(cellfun(@(e) ((isnumeric(e) || islogical(e)) && ~issparse(e)) || iscell(e), o(:)))
         v = cell2mat(cellfun(@(e) row_major(e, dtype), reshape(o, 1, []), 'UniformOutput', false));
     else
         v = zeros(1, 0);
@@ -1372,6 +1412,11 @@ function f = mc_field(v)
 % one output as data: its dtype word, MATLAB size, elements as double (a complex element its (re, im) parts), texts
 f = struct('dtype', class(v), 'shape', size(v), 'values', zeros(0, 1), 'texts', {{}}, 'has_texts', false, ...
            'raw', {v}, 'stored', []);
+% (wave 17, matlab.log py188 band '0 elements': a cell whose items are one-item cells (a tuple's numbers as the gateway
+% answers them) is read as the cell of those items, then as the list of numbers below)
+if iscell(v) && ~isempty(v) && all(cellfun(@(e) iscell(e) && numel(e) == 1, v(:)))
+    v = cellfun(@(e) e{1}, v, 'UniformOutput', false);
+end
 % (version 2 `from` / `states`: a session tensor is its id, an int64, as the core answers it)
 if isa(v, 'mojolearn.Tensor')
     v = reshape(int64(arrayfun(@(t) t.Id, v)), [], 1);
@@ -1612,12 +1657,16 @@ for k = 1:numel(keys_)
         d(k, :) = {key, nums(numbers(k))};
     end
 end
-if any_text
-    if numeric
-        d = containers.Map(cell2mat(d(:, 1)).', d(:, 2).', 'UniformValues', false);
-    else
-        d = containers.Map(d(:, 1).', d(:, 2).', 'UniformValues', false);
-    end
+% (wave 17, matlab.log class_weight x5: a dict of numbers given as {key, number} rows reached a parameter whose type
+% takes a dict OR a list (class_weight) as a list of pairs, scikit-learn's multi-output form, "For multi-output,
+% class_weight should be a list of dicts": every dict is a containers.Map, the gateway's dict node by node, whatever
+% its values; an empty dict too)
+if isempty(keys_)
+    d = containers.Map();
+elseif numeric
+    d = containers.Map(cell2mat(d(:, 1)).', d(:, 2).', 'UniformValues', false);
+else
+    d = containers.Map(d(:, 1).', d(:, 2).', 'UniformValues', false);
 end
 end
 
@@ -1944,6 +1993,16 @@ if classes > 0
     args = [args, {'__classes__', int64(classes)}];
 end
 arrays = g(call, 'arrays', {});
+% (wave 17: THE BLOCK ARRAYS BY KEY, as the Julia runner's block_items: each key once in the record's order; a key the
+% record repeats (MultiLabelBinarizer's label sets, one entry 'y' per sample) or a VARIADIC declared array is the cell
+% of its arrays in order. A repeated key went as repeated name-value pairs and only the last reached the call
+% (lack_b2_mlb, p3prep_multilabel), and one TEXT sample's cell was read as its labels, one item each.)
+variadic = {};
+if isfield(mi, 'rich') && ~isempty(mi.rich) && isfield(mi.rich, 'array_variadic')
+    variadic = mi.rich.array_names(logical(mi.rich.array_variadic));
+end
+bkeys = {};
+bvals = {};
 for k = 1:numel(arrays)
     a = arrays{k};
     v = mc_array(c, a);
@@ -1955,8 +2014,22 @@ for k = 1:numel(arrays)
         case 'weights'
             args = [args, {'sample_weight', v}]; %#ok<AGROW>
         otherwise
-            args = [args, {g(a, 'key', ''), v}]; %#ok<AGROW>
+            key = g(a, 'key', '');
+            j = find(strcmp(bkeys, key), 1);
+            if isempty(j)
+                bkeys{end + 1} = key; %#ok<AGROW>
+                bvals{end + 1} = {v}; %#ok<AGROW>
+            else
+                bvals{j}{end + 1} = v; %#ok<AGROW>
+            end
     end
+end
+for k = 1:numel(bkeys)
+    items = bvals{k};
+    if numel(items) == 1 && ~any(strcmp(variadic, bkeys{k}))
+        items = items{1};
+    end
+    args = [args, {bkeys{k}, items}]; %#ok<AGROW>
 end
 [names, n] = mc_out_names(on.cls, method);
 outs = cell(1, n);
@@ -2190,7 +2263,10 @@ f = mc_read(c, s, of);
 if isempty(f)
     return;
 end
-if isKey(x, 'dtype') && ~strcmp(f.dtype, x('dtype'))
+% (wave 17, matlab.log sets / bioequivalent / converged: a U8 field of 0 / 1, Python's bool array, is a MATLAB logical
+% array, the gateway's one form of a U8 and a BOOL field (mojolearn_mex.c ml_result_field): its class 'logical' is the
+% expected 'U8' as much as 'BOOL'; every other dtype is compared exactly)
+if isKey(x, 'dtype') && ~strcmp(f.dtype, x('dtype')) && ~(strcmp(f.dtype, 'BOOL') && strcmp(x('dtype'), 'U8'))
     mc_fail(c, '%s: dtype %s, expected %s', what, f.dtype, x('dtype'));
 end
 if isKey(x, 'shape') && ~mc_same_shape(f.shape, nums(x('shape')))
@@ -2377,6 +2453,11 @@ if isKey(x, 'partition')
 end
 if isKey(x, 'range')
     range = nums(x('range'));
+    if shift
+        % (wave 17: a positions output's range is from 1 too, as its values and partition: fn444's [0, 4999] and
+        % scrublet's [0, 119] failed on the last position, 5000 / 120)
+        range(range >= 0) = range(range >= 0) + 1;
+    end
     i = find(~(v >= range(1) & v <= range(2)), 1);
     if ~isempty(i)
         mc_fail(c, '%s[%d] = %.17g is outside [%g, %g]', what, i - 1, v(i), range(1), range(2));
@@ -3304,7 +3385,10 @@ unloadable = cell(0, 2);
 octave = exist('OCTAVE_VERSION', 'builtin') > 0;
 for k = 1:numel(files)
     n = files(k).name(1:end - 2);
-    if strcmp(n, 'Model')
+    % (wave 17, matlab.log 'Error: class not found: MException': +mojolearn/Error.m is the hand-written refusal class,
+    % MATLAB's alone (an MException subclass; mojolearn_mex.c never makes it under Octave, whose MException is no
+    % classdef), no generated estimator class, as Model is not)
+    if any(strcmp(n, {'Model', 'Error'}))
         continue;
     end
     if ~octave
@@ -3367,6 +3451,20 @@ for k = 1:numel(R.E)  % driver-loop: over the estimator records (once per sessio
             c.text = g(r, 'text', '');
         else
             dropped = dropped + 1;  % (the case replays without its refusal: the template's LEFT line)
+        end
+    end
+    % (wave 17, matlab.log ExperimentalTwoLevelFeatureFreq x2: a position parameter's construct value (and a refusal's)
+    % is given from 1, as the member cases' make gives it (mc_make); sources [0, 1] went 0-based and the core read
+    % [-1, 0], "sources [-1, 0] outside 3 features")
+    s = mojolearn.Model.schema_of(name);
+    if isfield(s, 'param_names') && isfield(s, 'param_types')
+        for q = 1:size(construct, 1)
+            if mc_is_positions(construct{q, 1}, s.param_names, s.param_types)
+                construct{q, 2} = mc_base1(construct{q, 2});
+            end
+        end
+        if ~isempty(c.param) && mc_is_positions(c.param, s.param_names, s.param_types)
+            c.value = mc_base1(c.value);
         end
     end
     c.construct = construct;
