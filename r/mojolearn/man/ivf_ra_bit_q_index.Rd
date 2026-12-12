@@ -4,7 +4,7 @@
 \title{Approximate nearest-neighbor index with inverted lists and one-bit RaBitQ codes (IVF-RaBitQ)}
 \description{Approximate nearest-neighbor index with inverted lists and one-bit RaBitQ codes (IVF-RaBitQ). The estimator IVFRaBitQIndex of the mojolearn core.}
 \usage{
-ivf_ra_bit_q_index(n_lists, n_probes, n_neighbors = 8, kmeans_n_iters = 20, random_state = 0, ..., device = NULL)
+ivf_ra_bit_q_index(n_lists, n_probes, n_neighbors = 8, kmeans_n_iters = 20, random_state = 0, ..., numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{n_lists}{Number of inverted lists; in [1, n_samples], checked at `fit` (required).}
@@ -12,6 +12,7 @@ ivf_ra_bit_q_index(n_lists, n_probes, n_neighbors = 8, kmeans_n_iters = 20, rand
 \item{n_neighbors}{Neighbors `search` returns per query (default 8).}
 \item{kmeans_n_iters}{k-means iterations of the coarse quantizer (default 20).}
 \item{random_state}{Seed of the k-means initialization and the random rotation (default 0).}
+\item{numeric_mode}{Numeric mode for this index; None uses the library's. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the index is built and searched: None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }

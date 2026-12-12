@@ -12,6 +12,7 @@ classdef IVFSQIndex < mojolearn.Model
 %     kmeans_n_iters: k-means iterations of the coarse quantizer (int, default 20).
 %     random_state: Seed of the k-means initialization (int, default 0).
 %     max_train_points_per_cluster: Training rows per list for the quantizer; None uses the library's default. Must be positive (int|None, default null).
+%     numeric_mode: Numeric mode for this index; None uses the library's (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the index is built and searched: None uses this installation's device (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: search
 %   Fitted attributes (properties): n_features_in_, centers_, list_offsets_, list_indices_, codes_, sq_vmin_, sq_delta_, n_candidates_, n_rows_, n_lists_

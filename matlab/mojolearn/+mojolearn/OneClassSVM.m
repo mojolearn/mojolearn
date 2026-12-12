@@ -17,6 +17,7 @@ classdef OneClassSVM < mojolearn.Model
 %     verbose: Accepted for scikit-learn compatibility; nothing is printed (bool, default false).
 %     max_iter: Iteration cap of the solve; -1 for no cap (int, default -1).
 %     numeric_mode: Numeric mode for this estimator (str|None, default null). Kernels exist for: identical, fast.
+%     device: Where the estimator fits and predicts: None uses this installation's device (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: decision_function, score_samples
 %   Fitted attributes (properties): support_, support_vectors_, dual_coef_, intercept_, offset_, n_gamma, n_iter_, fit_status_, n_features_in_
 %

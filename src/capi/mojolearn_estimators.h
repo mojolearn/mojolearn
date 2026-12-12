@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 435
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 526501162868768655LL
+#define MOJOLEARN_SCHEMA_HASH 331267030008082909LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -53,7 +53,7 @@
 #define MOJOLEARN_EST_IVFPQINDEX "IVFPQIndex"
 #define MOJOLEARN_EST_IVFPQINDEX_FAMILY MOJOLEARN_FAMILY_NEIGHBORS
 #define MOJOLEARN_EST_IVFPQINDEX_KIND 7
-#define MOJOLEARN_EST_IVFPQINDEX_PARAMS 9
+#define MOJOLEARN_EST_IVFPQINDEX_PARAMS 10
 #define MOJOLEARN_EST_IVFPQINDEX_DEVICES 3
 #define MOJOLEARN_EST_IVFPQINDEX_MODES 3
 /* IVFPQIndex parameters:
@@ -65,6 +65,7 @@
  *   pq_kmeans_n_iters          number                 fit_xy    default 20
  *   n_probes                   number                 call      default null
  *   n_neighbors                number                 call      default 8
+ *   numeric_mode               mode                   construct default null
  *   device                     device                 construct default null
  * IVFPQIndex methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
@@ -87,7 +88,7 @@
 #define MOJOLEARN_EST_IVFSQINDEX "IVFSQIndex"
 #define MOJOLEARN_EST_IVFSQINDEX_FAMILY MOJOLEARN_FAMILY_NEIGHBORS
 #define MOJOLEARN_EST_IVFSQINDEX_KIND 8
-#define MOJOLEARN_EST_IVFSQINDEX_PARAMS 7
+#define MOJOLEARN_EST_IVFSQINDEX_PARAMS 8
 #define MOJOLEARN_EST_IVFSQINDEX_DEVICES 3
 #define MOJOLEARN_EST_IVFSQINDEX_MODES 3
 /* IVFSQIndex parameters:
@@ -97,6 +98,7 @@
  *   random_state               number                 fit_xy    default 0
  *   n_probes                   number                 call      default null
  *   n_neighbors                number                 call      default 8
+ *   numeric_mode               mode                   construct default null
  *   device                     device                 construct default null
  * IVFSQIndex methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
@@ -117,7 +119,7 @@
 #define MOJOLEARN_EST_IVFRABITQINDEX "IVFRaBitQIndex"
 #define MOJOLEARN_EST_IVFRABITQINDEX_FAMILY MOJOLEARN_FAMILY_NEIGHBORS
 #define MOJOLEARN_EST_IVFRABITQINDEX_KIND 9
-#define MOJOLEARN_EST_IVFRABITQINDEX_PARAMS 6
+#define MOJOLEARN_EST_IVFRABITQINDEX_PARAMS 7
 #define MOJOLEARN_EST_IVFRABITQINDEX_DEVICES 3
 #define MOJOLEARN_EST_IVFRABITQINDEX_MODES 3
 /* IVFRaBitQIndex parameters:
@@ -126,6 +128,7 @@
  *   random_state               number                 fit_xy    default 0
  *   n_probes                   number                 call      default null
  *   n_neighbors                number                 call      default 8
+ *   numeric_mode               mode                   construct default null
  *   device                     device                 construct default null
  * IVFRaBitQIndex methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
@@ -147,7 +150,7 @@
 #define MOJOLEARN_EST_CAGRAINDEX "CagraIndex"
 #define MOJOLEARN_EST_CAGRAINDEX_FAMILY MOJOLEARN_FAMILY_NEIGHBORS
 #define MOJOLEARN_EST_CAGRAINDEX_KIND 10
-#define MOJOLEARN_EST_CAGRAINDEX_PARAMS 9
+#define MOJOLEARN_EST_CAGRAINDEX_PARAMS 10
 #define MOJOLEARN_EST_CAGRAINDEX_DEVICES 3
 #define MOJOLEARN_EST_CAGRAINDEX_MODES 3
 /* CagraIndex parameters:
@@ -159,6 +162,7 @@
  *   max_iterations             number                 call      default 0
  *   n_seeds                    number                 call      default 0
  *   random_state               number                 call      default null
+ *   numeric_mode               mode                   construct default null
  *   device                     device                 construct default null
  * CagraIndex methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
@@ -3977,9 +3981,9 @@
  *   device                     device                 construct default null
  *   n_jobs                     ignored                fit       default null
  * Nystroem methods:
- *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:batch[n,c]?) -> self
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,q]
- *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d]) -> F32[n,q]
+ *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d], y:batch[n,c]?) -> F32[n,q]
  *   get_feature_names_out names of components_ axis 0 (*, input_features=null) -> RESULT text "names"
  * Nystroem attributes:
  *   components_            MOJOLEARN_BLOCK_FAMILY [q,d] F32
@@ -4004,9 +4008,9 @@
  *   numeric_mode               mode                   fit       default null
  *   device                     device                 construct default null
  * RBFSampler methods:
- *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:batch[n,c]?) -> self
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,q]
- *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d]) -> F32[n,q]
+ *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d], y:batch[n,c]?) -> F32[n,q]
  *   get_feature_names_out names of random_offset_ axis 0 (*, input_features=null) -> RESULT text "names"
  * RBFSampler attributes:
  *   random_weights_        MOJOLEARN_BLOCK_FAMILY [d,q] F32
@@ -5897,7 +5901,7 @@
 #define MOJOLEARN_EST_IVFINDEX "IVFIndex"
 #define MOJOLEARN_EST_IVFINDEX_FAMILY MOJOLEARN_FAMILY_NEIGHBORS
 #define MOJOLEARN_EST_IVFINDEX_KIND 6
-#define MOJOLEARN_EST_IVFINDEX_PARAMS 7
+#define MOJOLEARN_EST_IVFINDEX_PARAMS 8
 #define MOJOLEARN_EST_IVFINDEX_DEVICES 3
 #define MOJOLEARN_EST_IVFINDEX_MODES 3
 /* IVFIndex parameters:
@@ -5907,6 +5911,7 @@
  *   metric                     enum                   fit_xy    default "sqeuclidean"
  *   n_probes                   number                 call      default null
  *   n_neighbors                number                 call      default 8
+ *   numeric_mode               mode                   construct default null
  *   device                     device                 construct default null
  * IVFIndex methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
@@ -13219,7 +13224,7 @@
 #define MOJOLEARN_EST_ONECLASSSVM "OneClassSVM"
 #define MOJOLEARN_EST_ONECLASSSVM_FAMILY MOJOLEARN_FAMILY_XNEIGHBORS
 #define MOJOLEARN_EST_ONECLASSSVM_KIND 2
-#define MOJOLEARN_EST_ONECLASSSVM_PARAMS 11
+#define MOJOLEARN_EST_ONECLASSSVM_PARAMS 12
 #define MOJOLEARN_EST_ONECLASSSVM_DEVICES 3
 #define MOJOLEARN_EST_ONECLASSSVM_MODES 3
 /* OneClassSVM parameters:
@@ -13234,6 +13239,7 @@
  *   cache_size                 ignored                fit       default 200
  *   verbose                    ignored                fit       default false
  *   numeric_mode               mode                   fit       default null
+ *   device                     device                 construct default null
  * OneClassSVM methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], sample_weight:F32[n]?) -> self
  *   fit_predict        MOJOLEARN_OP_FIT fit_output PREDICT (X:F32[n,d], sample_weight:F32[n]?) -> I64[n]

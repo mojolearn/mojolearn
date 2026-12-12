@@ -4,7 +4,7 @@
 \title{Approximate nearest-neighbor index with inverted lists (IVF-Flat)}
 \description{Approximate nearest-neighbor index with inverted lists (IVF-Flat). The estimator IVFIndex of the mojolearn core.}
 \usage{
-ivf_index(n_lists, n_probes, n_neighbors = 8, kmeans_n_iters = 20, metric = "sqeuclidean", random_state = 0, ..., device = NULL)
+ivf_index(n_lists, n_probes, n_neighbors = 8, kmeans_n_iters = 20, metric = "sqeuclidean", random_state = 0, ..., numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{n_lists}{Number of inverted lists the coarse k-means quantizer splits the rows into (required).}
@@ -13,6 +13,7 @@ ivf_index(n_lists, n_probes, n_neighbors = 8, kmeans_n_iters = 20, metric = "sqe
 \item{kmeans_n_iters}{Iterations of the coarse quantizer's k-means (default 20).}
 \item{metric}{'sqeuclidean' (code 0) or 'euclidean' (code 1) (default "sqeuclidean").}
 \item{random_state}{Seed of the coarse quantizer (default 0).}
+\item{numeric_mode}{Numeric mode for this index; None uses the library's. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the index is built and searched: None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }

@@ -4,7 +4,7 @@
 \title{Approximate nearest-neighbor index with inverted lists and product-quantized rows (IVF-PQ)}
 \description{Approximate nearest-neighbor index with inverted lists and product-quantized rows (IVF-PQ). The estimator IVFPQIndex of the mojolearn core.}
 \usage{
-ivfpq_index(n_lists, n_probes, pq_dim = 4, pq_bits = 8, n_neighbors = 8, kmeans_n_iters = 20, pq_kmeans_n_iters = 20, random_state = 0, ..., device = NULL)
+ivfpq_index(n_lists, n_probes, pq_dim = 4, pq_bits = 8, n_neighbors = 8, kmeans_n_iters = 20, pq_kmeans_n_iters = 20, random_state = 0, ..., numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{n_lists}{Number of inverted lists (k-means clusters); in [1, n_samples], checked at `fit` (required).}
@@ -15,6 +15,7 @@ ivfpq_index(n_lists, n_probes, pq_dim = 4, pq_bits = 8, n_neighbors = 8, kmeans_
 \item{kmeans_n_iters}{k-means iterations of the coarse quantizer (default 20).}
 \item{pq_kmeans_n_iters}{k-means iterations of each sub-vector codebook (default 20).}
 \item{random_state}{Seed of the k-means initializations (default 0).}
+\item{numeric_mode}{Numeric mode for this index; None uses the library's. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the index is built and searched: None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }

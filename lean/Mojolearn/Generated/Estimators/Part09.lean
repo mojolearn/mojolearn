@@ -3075,10 +3075,12 @@ structure Params where
   maxIter : Arg := .unset
   /-- Numeric mode for this estimator. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
+  /-- Where the estimator fits and predicts: None uses this installation's device. One of: "gpu", "cpu". Default: `none`. -/
+  device : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("kernel", p.kernel), ("degree", p.degree), ("gamma", p.gamma), ("coef0", p.coef0), ("tol", p.tol), ("nu", p.nu), ("shrinking", p.shrinking), ("cache_size", p.cacheSize), ("verbose", p.verbose), ("max_iter", p.maxIter), ("numeric_mode", p.numericMode)]
+  #[("kernel", p.kernel), ("degree", p.degree), ("gamma", p.gamma), ("coef0", p.coef0), ("tol", p.tol), ("nu", p.nu), ("shrinking", p.shrinking), ("cache_size", p.cacheSize), ("verbose", p.verbose), ("max_iter", p.maxIter), ("numeric_mode", p.numericMode), ("device", p.device)]
 
 mojolearn_new OneClassSVM "OneClassSVM"
 

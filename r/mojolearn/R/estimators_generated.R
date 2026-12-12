@@ -750,7 +750,7 @@
 # LEFT: KNNImputer.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "526501162868768655"
+.ml_schema_hash <- "331267030008082909"
 .ml_abi_version <- 15L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L)
@@ -2227,23 +2227,23 @@
 )
 
 # ivfpq_index: Approximate nearest-neighbor index with inverted lists and product-quantized rows (IVF-PQ). (man/ivfpq_index.Rd)
-ivfpq_index <- function(n_lists, n_probes, pq_dim = 4, pq_bits = 8, n_neighbors = 8, kmeans_n_iters = 20, pq_kmeans_n_iters = 20, random_state = 0, ..., device = NULL) {
-  .ml_model("IVFPQIndex", c(list(n_lists = n_lists, n_probes = n_probes, pq_dim = pq_dim, pq_bits = pq_bits, n_neighbors = n_neighbors, kmeans_n_iters = kmeans_n_iters, pq_kmeans_n_iters = pq_kmeans_n_iters, random_state = random_state, device = device)[c(!missing(n_lists), !missing(n_probes), !missing(pq_dim), !missing(pq_bits), !missing(n_neighbors), !missing(kmeans_n_iters), !missing(pq_kmeans_n_iters), !missing(random_state), !missing(device))], .ml_extra("ivfpq_index", 8L, ...)))
+ivfpq_index <- function(n_lists, n_probes, pq_dim = 4, pq_bits = 8, n_neighbors = 8, kmeans_n_iters = 20, pq_kmeans_n_iters = 20, random_state = 0, ..., numeric_mode = NULL, device = NULL) {
+  .ml_model("IVFPQIndex", c(list(n_lists = n_lists, n_probes = n_probes, pq_dim = pq_dim, pq_bits = pq_bits, n_neighbors = n_neighbors, kmeans_n_iters = kmeans_n_iters, pq_kmeans_n_iters = pq_kmeans_n_iters, random_state = random_state, numeric_mode = numeric_mode, device = device)[c(!missing(n_lists), !missing(n_probes), !missing(pq_dim), !missing(pq_bits), !missing(n_neighbors), !missing(kmeans_n_iters), !missing(pq_kmeans_n_iters), !missing(random_state), !missing(numeric_mode), !missing(device))], .ml_extra("ivfpq_index", 8L, ...)))
 }
 
 # ivfsq_index: Approximate nearest-neighbor index with inverted lists and scalar-quantized rows (IVF-SQ). (man/ivfsq_index.Rd)
-ivfsq_index <- function(n_lists, n_probes, n_neighbors = 8, kmeans_n_iters = 20, random_state = 0, max_train_points_per_cluster = NULL, ..., device = NULL) {
-  .ml_model("IVFSQIndex", c(list(n_lists = n_lists, n_probes = n_probes, n_neighbors = n_neighbors, kmeans_n_iters = kmeans_n_iters, random_state = random_state, max_train_points_per_cluster = max_train_points_per_cluster, device = device)[c(!missing(n_lists), !missing(n_probes), !missing(n_neighbors), !missing(kmeans_n_iters), !missing(random_state), !missing(max_train_points_per_cluster), !missing(device))], .ml_extra("ivfsq_index", 6L, ...)))
+ivfsq_index <- function(n_lists, n_probes, n_neighbors = 8, kmeans_n_iters = 20, random_state = 0, max_train_points_per_cluster = NULL, ..., numeric_mode = NULL, device = NULL) {
+  .ml_model("IVFSQIndex", c(list(n_lists = n_lists, n_probes = n_probes, n_neighbors = n_neighbors, kmeans_n_iters = kmeans_n_iters, random_state = random_state, max_train_points_per_cluster = max_train_points_per_cluster, numeric_mode = numeric_mode, device = device)[c(!missing(n_lists), !missing(n_probes), !missing(n_neighbors), !missing(kmeans_n_iters), !missing(random_state), !missing(max_train_points_per_cluster), !missing(numeric_mode), !missing(device))], .ml_extra("ivfsq_index", 6L, ...)))
 }
 
 # ivf_ra_bit_q_index: Approximate nearest-neighbor index with inverted lists and one-bit RaBitQ codes (IVF-RaBitQ). (man/ivf_ra_bit_q_index.Rd)
-ivf_ra_bit_q_index <- function(n_lists, n_probes, n_neighbors = 8, kmeans_n_iters = 20, random_state = 0, ..., device = NULL) {
-  .ml_model("IVFRaBitQIndex", c(list(n_lists = n_lists, n_probes = n_probes, n_neighbors = n_neighbors, kmeans_n_iters = kmeans_n_iters, random_state = random_state, device = device)[c(!missing(n_lists), !missing(n_probes), !missing(n_neighbors), !missing(kmeans_n_iters), !missing(random_state), !missing(device))], .ml_extra("ivf_ra_bit_q_index", 5L, ...)))
+ivf_ra_bit_q_index <- function(n_lists, n_probes, n_neighbors = 8, kmeans_n_iters = 20, random_state = 0, ..., numeric_mode = NULL, device = NULL) {
+  .ml_model("IVFRaBitQIndex", c(list(n_lists = n_lists, n_probes = n_probes, n_neighbors = n_neighbors, kmeans_n_iters = kmeans_n_iters, random_state = random_state, numeric_mode = numeric_mode, device = device)[c(!missing(n_lists), !missing(n_probes), !missing(n_neighbors), !missing(kmeans_n_iters), !missing(random_state), !missing(numeric_mode), !missing(device))], .ml_extra("ivf_ra_bit_q_index", 5L, ...)))
 }
 
 # cagra_index: Approximate nearest-neighbor index over a k-nearest-neighbor graph (CAGRA). (man/cagra_index.Rd)
-cagra_index <- function(graph_degree = 32, intermediate_graph_degree = 64, n_neighbors = 8, itopk_size = 64, search_width = 1, max_iterations = 0, n_seeds = 0, random_state = NULL, ..., device = NULL) {
-  .ml_model("CagraIndex", c(list(graph_degree = graph_degree, intermediate_graph_degree = intermediate_graph_degree, n_neighbors = n_neighbors, itopk_size = itopk_size, search_width = search_width, max_iterations = max_iterations, n_seeds = n_seeds, random_state = random_state, device = device)[c(!missing(graph_degree), !missing(intermediate_graph_degree), !missing(n_neighbors), !missing(itopk_size), !missing(search_width), !missing(max_iterations), !missing(n_seeds), !missing(random_state), !missing(device))], .ml_extra("cagra_index", 8L, ...)))
+cagra_index <- function(graph_degree = 32, intermediate_graph_degree = 64, n_neighbors = 8, itopk_size = 64, search_width = 1, max_iterations = 0, n_seeds = 0, random_state = NULL, ..., numeric_mode = NULL, device = NULL) {
+  .ml_model("CagraIndex", c(list(graph_degree = graph_degree, intermediate_graph_degree = intermediate_graph_degree, n_neighbors = n_neighbors, itopk_size = itopk_size, search_width = search_width, max_iterations = max_iterations, n_seeds = n_seeds, random_state = random_state, numeric_mode = numeric_mode, device = device)[c(!missing(graph_degree), !missing(intermediate_graph_degree), !missing(n_neighbors), !missing(itopk_size), !missing(search_width), !missing(max_iterations), !missing(n_seeds), !missing(random_state), !missing(numeric_mode), !missing(device))], .ml_extra("cagra_index", 8L, ...)))
 }
 
 # mcmc: Run a sampler: warmup, then the kept draws of every chain (NumPyro's MCMC). (man/mcmc.Rd)
@@ -3227,8 +3227,8 @@ radius_neighbors_regressor <- function(radius = 1.0, ..., weights = "uniform", a
 }
 
 # ivf_index: Approximate nearest-neighbor index with inverted lists (IVF-Flat). (man/ivf_index.Rd)
-ivf_index <- function(n_lists, n_probes, n_neighbors = 8, kmeans_n_iters = 20, metric = "sqeuclidean", random_state = 0, ..., device = NULL) {
-  .ml_model("IVFIndex", c(list(n_lists = n_lists, n_probes = n_probes, n_neighbors = n_neighbors, kmeans_n_iters = kmeans_n_iters, metric = metric, random_state = random_state, device = device)[c(!missing(n_lists), !missing(n_probes), !missing(n_neighbors), !missing(kmeans_n_iters), !missing(metric), !missing(random_state), !missing(device))], .ml_extra("ivf_index", 6L, ...)))
+ivf_index <- function(n_lists, n_probes, n_neighbors = 8, kmeans_n_iters = 20, metric = "sqeuclidean", random_state = 0, ..., numeric_mode = NULL, device = NULL) {
+  .ml_model("IVFIndex", c(list(n_lists = n_lists, n_probes = n_probes, n_neighbors = n_neighbors, kmeans_n_iters = kmeans_n_iters, metric = metric, random_state = random_state, numeric_mode = numeric_mode, device = device)[c(!missing(n_lists), !missing(n_probes), !missing(n_neighbors), !missing(kmeans_n_iters), !missing(metric), !missing(random_state), !missing(numeric_mode), !missing(device))], .ml_extra("ivf_index", 6L, ...)))
 }
 
 # nonlinear_mixed_effects: Population nonlinear mixed-effects model fitted by maximum likelihood (NONMEM-style estimation). (man/nonlinear_mixed_effects.Rd)
@@ -4348,8 +4348,8 @@ local_outlier_factor <- function(n_neighbors = 20, ..., algorithm = "auto", leaf
 }
 
 # one_class_svm: Unsupervised outlier detection with a one-class support vector machine. (man/one_class_svm.Rd)
-one_class_svm <- function(..., kernel = "rbf", degree = 3, gamma = "scale", coef0 = 0.0, tol = 0.001, nu = 0.5, shrinking = TRUE, cache_size = 200, verbose = FALSE, max_iter = -1, numeric_mode = NULL) {
-  .ml_model("OneClassSVM", c(list(kernel = kernel, degree = degree, gamma = gamma, coef0 = coef0, tol = tol, nu = nu, shrinking = shrinking, cache_size = cache_size, verbose = verbose, max_iter = max_iter, numeric_mode = numeric_mode)[c(!missing(kernel), !missing(degree), !missing(gamma), !missing(coef0), !missing(tol), !missing(nu), !missing(shrinking), !missing(cache_size), !missing(verbose), !missing(max_iter), !missing(numeric_mode))], .ml_extra("one_class_svm", 0L, ...)))
+one_class_svm <- function(..., kernel = "rbf", degree = 3, gamma = "scale", coef0 = 0.0, tol = 0.001, nu = 0.5, shrinking = TRUE, cache_size = 200, verbose = FALSE, max_iter = -1, numeric_mode = NULL, device = NULL) {
+  .ml_model("OneClassSVM", c(list(kernel = kernel, degree = degree, gamma = gamma, coef0 = coef0, tol = tol, nu = nu, shrinking = shrinking, cache_size = cache_size, verbose = verbose, max_iter = max_iter, numeric_mode = numeric_mode, device = device)[c(!missing(kernel), !missing(degree), !missing(gamma), !missing(coef0), !missing(tol), !missing(nu), !missing(shrinking), !missing(cache_size), !missing(verbose), !missing(max_iter), !missing(numeric_mode), !missing(device))], .ml_extra("one_class_svm", 0L, ...)))
 }
 
 # kernel_pca: Kernel principal component analysis. (man/kernel_pca.Rd)

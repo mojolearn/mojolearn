@@ -898,7 +898,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 526501162868768655
+comptime MOJO_API_SCHEMA_HASH = 331267030008082909
 
 
 trait MojolearnModel:
@@ -992,7 +992,7 @@ struct IVFPQIndex(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, n_lists: Optional[Value] = None, n_probes: Optional[Value] = None, pq_dim: Int = 4, pq_bits: Int = 8, n_neighbors: Int = 8, kmeans_n_iters: Int = 20, pq_kmeans_n_iters: Int = 20, random_state: Int = 0, *, device: Optional[String] = None) raises:
+    def __init__(out self, n_lists: Optional[Value] = None, n_probes: Optional[Value] = None, pq_dim: Int = 4, pq_bits: Int = 8, n_neighbors: Int = 8, kmeans_n_iters: Int = 20, pq_kmeans_n_iters: Int = 20, random_state: Int = 0, *, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Approximate nearest-neighbor index with inverted lists and product-quantized rows (IVF-PQ) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: n_lists=None, n_probes=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -1006,6 +1006,7 @@ struct IVFPQIndex(MojolearnModelFile, Movable):
         put(keys, values, "kmeans_n_iters", named_int(kmeans_n_iters))
         put(keys, values, "pq_kmeans_n_iters", named_int(pq_kmeans_n_iters))
         put(keys, values, "random_state", named_int(random_state))
+        put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
         put(keys, values, "device", named_opt_text(device))
         self.member = Member(String("IVFPQIndex"), keys^, values^)
 
@@ -1096,7 +1097,7 @@ struct IVFSQIndex(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, n_lists: Optional[Value] = None, n_probes: Optional[Value] = None, n_neighbors: Int = 8, kmeans_n_iters: Int = 20, random_state: Int = 0, max_train_points_per_cluster: Optional[Int] = None, *, device: Optional[String] = None) raises:
+    def __init__(out self, n_lists: Optional[Value] = None, n_probes: Optional[Value] = None, n_neighbors: Int = 8, kmeans_n_iters: Int = 20, random_state: Int = 0, max_train_points_per_cluster: Optional[Int] = None, *, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Approximate nearest-neighbor index with inverted lists and scalar-quantized rows (IVF-SQ) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: n_lists=None, n_probes=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -1108,6 +1109,7 @@ struct IVFSQIndex(MojolearnModelFile, Movable):
         put(keys, values, "kmeans_n_iters", named_int(kmeans_n_iters))
         put(keys, values, "random_state", named_int(random_state))
         put(keys, values, "max_train_points_per_cluster", named_opt_int(max_train_points_per_cluster))
+        put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
         put(keys, values, "device", named_opt_text(device))
         self.member = Member(String("IVFSQIndex"), keys^, values^)
 
@@ -1190,7 +1192,7 @@ struct IVFRaBitQIndex(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, n_lists: Optional[Value] = None, n_probes: Optional[Value] = None, n_neighbors: Int = 8, kmeans_n_iters: Int = 20, random_state: Int = 0, *, device: Optional[String] = None) raises:
+    def __init__(out self, n_lists: Optional[Value] = None, n_probes: Optional[Value] = None, n_neighbors: Int = 8, kmeans_n_iters: Int = 20, random_state: Int = 0, *, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Approximate nearest-neighbor index with inverted lists and one-bit RaBitQ codes (IVF-RaBitQ) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: n_lists=None, n_probes=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -1201,6 +1203,7 @@ struct IVFRaBitQIndex(MojolearnModelFile, Movable):
         put(keys, values, "n_neighbors", named_int(n_neighbors))
         put(keys, values, "kmeans_n_iters", named_int(kmeans_n_iters))
         put(keys, values, "random_state", named_int(random_state))
+        put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
         put(keys, values, "device", named_opt_text(device))
         self.member = Member(String("IVFRaBitQIndex"), keys^, values^)
 
@@ -1287,7 +1290,7 @@ struct CagraIndex(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, graph_degree: Int = 32, intermediate_graph_degree: Int = 64, n_neighbors: Int = 8, itopk_size: Int = 64, search_width: Int = 1, max_iterations: Int = 0, n_seeds: Int = 0, random_state: Optional[Int] = None, *, device: Optional[String] = None) raises:
+    def __init__(out self, graph_degree: Int = 32, intermediate_graph_degree: Int = 64, n_neighbors: Int = 8, itopk_size: Int = 64, search_width: Int = 1, max_iterations: Int = 0, n_seeds: Int = 0, random_state: Optional[Int] = None, *, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Approximate nearest-neighbor index over a k-nearest-neighbor graph (CAGRA) (the Python class's parameters, names, order and defaults)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -1299,6 +1302,7 @@ struct CagraIndex(MojolearnModelFile, Movable):
         put(keys, values, "max_iterations", named_int(max_iterations))
         put(keys, values, "n_seeds", named_int(n_seeds))
         put(keys, values, "random_state", named_opt_int(random_state))
+        put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
         put(keys, values, "device", named_opt_text(device))
         self.member = Member(String("CagraIndex"), keys^, values^)
 
@@ -13577,17 +13581,17 @@ struct Nystroem(MojolearnModelFile, Movable):
     def class_name() -> String:
         return String("Nystroem")
 
-    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
-        """`fit`: X -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`transform`: X -> F32[n,q]."""
         return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
 
-    def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
-        """`fit_transform`: X -> F32[n,q]."""
-        return self.member.fit_output_list[DType.float32](f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_TRANSFORM, MEMBER_F32)
+    def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`fit_transform`: X, y -> F32[n,q]."""
+        return self.member.fit_output_list[DType.float32](f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, MEMBER_F32)
 
     def get_feature_names_out(mut self, *, input_features: Optional[List[String]] = None) raises -> List[String]:
         """`get_feature_names_out` (the Python method get_feature_names_out): the output feature names (the RESULT's TEXT field "names")."""
@@ -13667,17 +13671,17 @@ struct RBFSampler(MojolearnModelFile, Movable):
     def class_name() -> String:
         return String("RBFSampler")
 
-    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
-        """`fit`: X -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`transform`: X -> F32[n,q]."""
         return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
 
-    def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
-        """`fit_transform`: X -> F32[n,q]."""
-        return self.member.fit_output_list[DType.float32](f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_TRANSFORM, MEMBER_F32)
+    def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`fit_transform`: X, y -> F32[n,q]."""
+        return self.member.fit_output_list[DType.float32](f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, MEMBER_F32)
 
     def get_feature_names_out(mut self, *, input_features: Optional[List[String]] = None) raises -> List[String]:
         """`get_feature_names_out` (the Python method get_feature_names_out): the output feature names (the RESULT's TEXT field "names")."""
@@ -20475,7 +20479,7 @@ struct IVFIndex(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, n_lists: Optional[Value] = None, n_probes: Optional[Value] = None, n_neighbors: Int = 8, kmeans_n_iters: Int = 20, metric: Optional[Value] = None, random_state: Int = 0, *, device: Optional[String] = None) raises:
+    def __init__(out self, n_lists: Optional[Value] = None, n_probes: Optional[Value] = None, n_neighbors: Int = 8, kmeans_n_iters: Int = 20, metric: Optional[Value] = None, random_state: Int = 0, *, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Approximate nearest-neighbor index with inverted lists (IVF-Flat) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: n_lists=None, n_probes=None, metric='sqeuclidean'; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -20488,6 +20492,7 @@ struct IVFIndex(MojolearnModelFile, Movable):
         if metric:
             put(keys, values, "metric", metric.value().named())
         put(keys, values, "random_state", named_int(random_state))
+        put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
         put(keys, values, "device", named_opt_text(device))
         self.member = Member(String("IVFIndex"), keys^, values^)
 
@@ -49280,7 +49285,7 @@ struct OneClassSVM(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, *, kernel: String = "rbf", degree: Int = 3, gamma: Optional[Value] = None, coef0: Float64 = 0.0, tol: Float64 = 0.001, nu: Float64 = 0.5, shrinking: Bool = True, cache_size: Float64 = 200, verbose: Bool = False, max_iter: Int = -1, numeric_mode: Optional[String] = None) raises:
+    def __init__(out self, *, kernel: String = "rbf", degree: Int = 3, gamma: Optional[Value] = None, coef0: Float64 = 0.0, tol: Float64 = 0.001, nu: Float64 = 0.5, shrinking: Bool = True, cache_size: Float64 = 200, verbose: Bool = False, max_iter: Int = -1, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Unsupervised outlier detection with a one-class support vector machine (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: gamma='scale'; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -49296,6 +49301,7 @@ struct OneClassSVM(MojolearnModel, Movable):
         put(keys, values, "verbose", named_bool(verbose))
         put(keys, values, "max_iter", named_int(max_iter))
         put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
+        put(keys, values, "device", named_opt_text(device))
         self.member = Member(String("OneClassSVM"), keys^, values^)
 
     def __init__(out self, *, var wrapped: Member):

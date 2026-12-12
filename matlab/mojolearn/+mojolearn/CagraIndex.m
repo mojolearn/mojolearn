@@ -14,6 +14,7 @@ classdef CagraIndex < mojolearn.Model
 %     max_iterations: Search iterations; 0 uses itopk_size (int, default 0).
 %     n_seeds: Random entry points per query; 0 uses itopk_size + search_width * graph_degree (int, default 0).
 %     random_state: Seed of the search's random entry points; None uses a fixed seed (int|None, default null).
+%     numeric_mode: Numeric mode for this index; None uses the library's (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the index is built and searched: None uses this installation's device (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: search
 %   Fitted attributes (properties): n_features_in_, dataset_, graph_, n_rows_, graph_degree_

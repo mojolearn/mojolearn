@@ -20,7 +20,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 526501162868768655
+const schemaHash int64 = 331267030008082909
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -42,6 +42,7 @@ type IVFPQIndexParams struct {
 	KmeansNIters   Opt[int]    `ml:"kmeans_n_iters"`    // k-means iterations of the coarse quantizer. Default: 20.
 	PqKmeansNIters Opt[int]    `ml:"pq_kmeans_n_iters"` // k-means iterations of each sub-vector codebook. Default: 20.
 	RandomState    Opt[int]    `ml:"random_state"`      // Seed of the k-means initializations. Default: 0.
+	NumericMode    Opt[string] `ml:"numeric_mode"`      // Numeric mode for this index; None uses the library's. One of 'fast', 'identical'. Default: None.
 	Device         Opt[string] `ml:"device"`            // Where the index is built and searched: None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
 }
 
@@ -149,6 +150,7 @@ type IVFSQIndexParams struct {
 	KmeansNIters             Opt[int]    `ml:"kmeans_n_iters"`               // k-means iterations of the coarse quantizer. Default: 20.
 	RandomState              Opt[int]    `ml:"random_state"`                 // Seed of the k-means initialization. Default: 0.
 	MaxTrainPointsPerCluster Opt[int]    `ml:"max_train_points_per_cluster"` // Training rows per list for the quantizer; None uses the library's default. Must be positive. Default: None.
+	NumericMode              Opt[string] `ml:"numeric_mode"`                 // Numeric mode for this index; None uses the library's. One of 'fast', 'identical'. Default: None.
 	Device                   Opt[string] `ml:"device"`                       // Where the index is built and searched: None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
 }
 
@@ -249,6 +251,7 @@ type IVFRaBitQIndexParams struct {
 	NNeighbors   Opt[int]    `ml:"n_neighbors"`    // Neighbors `search` returns per query. Default: 8.
 	KmeansNIters Opt[int]    `ml:"kmeans_n_iters"` // k-means iterations of the coarse quantizer. Default: 20.
 	RandomState  Opt[int]    `ml:"random_state"`   // Seed of the k-means initialization and the random rotation. Default: 0.
+	NumericMode  Opt[string] `ml:"numeric_mode"`   // Numeric mode for this index; None uses the library's. One of 'fast', 'identical'. Default: None.
 	Device       Opt[string] `ml:"device"`         // Where the index is built and searched: None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
 }
 
@@ -361,6 +364,7 @@ type CagraIndexParams struct {
 	MaxIterations           Opt[int]    `ml:"max_iterations"`            // Search iterations; 0 uses itopk_size. Default: 0.
 	NSeeds                  Opt[int]    `ml:"n_seeds"`                   // Random entry points per query; 0 uses itopk_size + search_width * graph_degree. Default: 0.
 	RandomState             Opt[int]    `ml:"random_state"`              // Seed of the search's random entry points; None uses a fixed seed. Default: None.
+	NumericMode             Opt[string] `ml:"numeric_mode"`              // Numeric mode for this index; None uses the library's. One of 'fast', 'identical'. Default: None.
 	Device                  Opt[string] `ml:"device"`                    // Where the index is built and searched: None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
 }
 
@@ -10778,7 +10782,7 @@ type Nystroem struct {
 	*Model
 	cloner[Nystroem]
 	transformer[*Matrix[float32]]
-	fitTransformerX[*Matrix[float32]]
+	fitTransformerXY[*Matrix[float32]]
 	namer
 	componentsMatrix[float32]
 	nFeaturesInScalar[int64]
@@ -10799,7 +10803,7 @@ type NystroemGetFeatureNamesOutArgs struct {
 }
 
 func (e *Nystroem) bind(m *Model) {
-	*e = Nystroem{m, cloner[Nystroem]{m}, transformer[*Matrix[float32]]{m, nystroemTransformMethod}, fitTransformerX[*Matrix[float32]]{m, nystroemFitTransformMethod}, namer{m, nystroemGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, nFeaturesInScalar[int64]{m}}
+	*e = Nystroem{m, cloner[Nystroem]{m}, transformer[*Matrix[float32]]{m, nystroemTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, nystroemFitTransformMethod}, namer{m, nystroemGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewNystroem = newOf[Nystroem, NystroemParams](nystroemInfo)
@@ -10807,11 +10811,11 @@ var RestoreNystroem = restoreOf[Nystroem](nystroemInfo)
 var LoadNystroem = loadOf[Nystroem](nystroemInfo)
 var LoadNystroemFile = loadFileOf[Nystroem](nystroemInfo)
 
-var nystroemFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var nystroemFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
-func (e *Nystroem) Fit(x Array, opts ...CallOption) error {
-	_, err := modelOf(e).fit(nystroemFitMethod, x, nil, opts)
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *Nystroem) Fit(x, y Array, opts ...CallOption) error {
+	_, err := modelOf(e).fit(nystroemFitMethod, x, y, opts)
 	return err
 }
 
@@ -10839,7 +10843,7 @@ func (e *Nystroem) Eigenvectors() (*Matrix[float32], error) {
 func (e *Nystroem) Sweeps() (int64, error) { return attributeScalar[int64](modelOf(e), "sweeps_") }
 
 var nystroemTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
-var nystroemFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
+var nystroemFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 var nystroemGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[NystroemGetFeatureNamesOutArgs]}
 
 var nystroemInfo = &estimatorInfo{name: "Nystroem", params: paramsOf[NystroemParams], wrap: wrapAs[Nystroem], fit: nystroemFitMethod, methods: []*methodInfo{nystroemFitMethod, nystroemTransformMethod, nystroemFitTransformMethod, nystroemGetFeatureNamesOutMethod}, attributes: []string{"components_", "component_indices_", "normalization_", "eigenvalues_", "eigenvectors_", "sweeps_", "n_features_in_"}}
@@ -10853,7 +10857,7 @@ type RBFSampler struct {
 	*Model
 	cloner[RBFSampler]
 	transformer[*Matrix[float32]]
-	fitTransformerX[*Matrix[float32]]
+	fitTransformerXY[*Matrix[float32]]
 	namer
 	nFeaturesInScalar[int64]
 }
@@ -10869,7 +10873,7 @@ type RBFSamplerGetFeatureNamesOutArgs struct {
 }
 
 func (e *RBFSampler) bind(m *Model) {
-	*e = RBFSampler{m, cloner[RBFSampler]{m}, transformer[*Matrix[float32]]{m, rBFSamplerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, rBFSamplerFitTransformMethod}, namer{m, rBFSamplerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+	*e = RBFSampler{m, cloner[RBFSampler]{m}, transformer[*Matrix[float32]]{m, rBFSamplerTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, rBFSamplerFitTransformMethod}, namer{m, rBFSamplerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewRBFSampler = newOf[RBFSampler, RBFSamplerParams](rBFSamplerInfo)
@@ -10877,11 +10881,11 @@ var RestoreRBFSampler = restoreOf[RBFSampler](rBFSamplerInfo)
 var LoadRBFSampler = loadOf[RBFSampler](rBFSamplerInfo)
 var LoadRBFSamplerFile = loadFileOf[RBFSampler](rBFSamplerInfo)
 
-var rBFSamplerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var rBFSamplerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
-func (e *RBFSampler) Fit(x Array, opts ...CallOption) error {
-	_, err := modelOf(e).fit(rBFSamplerFitMethod, x, nil, opts)
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *RBFSampler) Fit(x, y Array, opts ...CallOption) error {
+	_, err := modelOf(e).fit(rBFSamplerFitMethod, x, y, opts)
 	return err
 }
 
@@ -10906,7 +10910,7 @@ func (e *RBFSampler) Scale() (float64, error) {
 }
 
 var rBFSamplerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
-var rBFSamplerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
+var rBFSamplerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 var rBFSamplerGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[RBFSamplerGetFeatureNamesOutArgs]}
 
 var rBFSamplerInfo = &estimatorInfo{name: "RBFSampler", params: paramsOf[RBFSamplerParams], wrap: wrapAs[RBFSampler], fit: rBFSamplerFitMethod, methods: []*methodInfo{rBFSamplerFitMethod, rBFSamplerTransformMethod, rBFSamplerFitTransformMethod, rBFSamplerGetFeatureNamesOutMethod}, attributes: []string{"random_weights_", "random_offset_", "sigma_", "scale_", "n_features_in_"}}
@@ -16500,6 +16504,7 @@ type IVFIndexParams struct {
 	KmeansNIters Opt[int]    `ml:"kmeans_n_iters"` // Iterations of the coarse quantizer's k-means. Default: 20.
 	Metric       Opt[Value]  `ml:"metric"`         // 'sqeuclidean' (code 0) or 'euclidean' (code 1). One of 'sqeuclidean', 'l2_expanded', 'euclidean', 'l2_sqrt_expanded', 'l2'. Default: 'sqeuclidean'.
 	RandomState  Opt[int]    `ml:"random_state"`   // Seed of the coarse quantizer. Default: 0.
+	NumericMode  Opt[string] `ml:"numeric_mode"`   // Numeric mode for this index; None uses the library's. One of 'fast', 'identical'. Default: None.
 	Device       Opt[string] `ml:"device"`         // Where the index is built and searched: None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
 }
 
@@ -42965,6 +42970,7 @@ type OneClassSVMParams struct {
 	Verbose     Opt[bool]    `ml:"verbose"`      // Accepted for scikit-learn compatibility; nothing is printed. Default: False.
 	MaxIter     Opt[int]     `ml:"max_iter"`     // Iteration cap of the solve; -1 for no cap. Default: -1.
 	NumericMode Opt[string]  `ml:"numeric_mode"` // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
+	Device      Opt[string]  `ml:"device"`       // Where the estimator fits and predicts: None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
 }
 
 func (e *OneClassSVM) bind(m *Model) {

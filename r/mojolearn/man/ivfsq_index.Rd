@@ -4,7 +4,7 @@
 \title{Approximate nearest-neighbor index with inverted lists and scalar-quantized rows (IVF-SQ)}
 \description{Approximate nearest-neighbor index with inverted lists and scalar-quantized rows (IVF-SQ). The estimator IVFSQIndex of the mojolearn core.}
 \usage{
-ivfsq_index(n_lists, n_probes, n_neighbors = 8, kmeans_n_iters = 20, random_state = 0, max_train_points_per_cluster = NULL, ..., device = NULL)
+ivfsq_index(n_lists, n_probes, n_neighbors = 8, kmeans_n_iters = 20, random_state = 0, max_train_points_per_cluster = NULL, ..., numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{n_lists}{Number of inverted lists; in [1, n_samples], checked at `fit` (required).}
@@ -13,6 +13,7 @@ ivfsq_index(n_lists, n_probes, n_neighbors = 8, kmeans_n_iters = 20, random_stat
 \item{kmeans_n_iters}{k-means iterations of the coarse quantizer (default 20).}
 \item{random_state}{Seed of the k-means initialization (default 0).}
 \item{max_train_points_per_cluster}{Training rows per list for the quantizer; None uses the library's default. Must be positive (default NULL).}
+\item{numeric_mode}{Numeric mode for this index; None uses the library's. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the index is built and searched: None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }

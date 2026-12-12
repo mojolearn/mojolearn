@@ -643,16 +643,16 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 mojolearn_new Nystroem "Nystroem"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
-def fit (m : Nystroem) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 433 "fit" (Option.some X) Option.none Option.none kwargs
+def fit (m : Nystroem) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
+  let _ ← Runtime.call m.model 433 "fit" (Option.some X) y Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : Nystroem) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 434 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
-def fitTransform (m : Nystroem) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 435 "fit_transform" (Option.some X) Option.none Option.none kwargs
+def fitTransform (m : Nystroem) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 435 "fit_transform" (Option.some X) y Option.none kwargs
 
 /-- Python's `Nystroem.get_feature_names_out`: the core runs it and returns its output. -/
 def getFeatureNamesOut (m : Nystroem) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
@@ -712,16 +712,16 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 mojolearn_new RBFSampler "RBFSampler"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
-def fit (m : RBFSampler) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 437 "fit" (Option.some X) Option.none Option.none kwargs
+def fit (m : RBFSampler) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
+  let _ ← Runtime.call m.model 437 "fit" (Option.some X) y Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : RBFSampler) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 438 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
-def fitTransform (m : RBFSampler) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 439 "fit_transform" (Option.some X) Option.none Option.none kwargs
+def fitTransform (m : RBFSampler) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 439 "fit_transform" (Option.some X) y Option.none kwargs
 
 /-- Python's `RBFSampler.get_feature_names_out`: the core runs it and returns its output. -/
 def getFeatureNamesOut (m : RBFSampler) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=

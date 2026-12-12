@@ -31,12 +31,14 @@ structure Params where
   pqKmeansNIters : Arg := .unset
   /-- Seed of the k-means initializations. Default: `0`. -/
   randomState : Arg := .unset
+  /-- Numeric mode for this index; None uses the library's. One of: "fast", "identical". Default: `none`. -/
+  numericMode : Arg := .unset
   /-- Where the index is built and searched: None uses this installation's device. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("n_lists", p.nLists), ("n_probes", p.nProbes), ("pq_dim", p.pqDim), ("pq_bits", p.pqBits), ("n_neighbors", p.nNeighbors), ("kmeans_n_iters", p.kmeansNIters), ("pq_kmeans_n_iters", p.pqKmeansNIters), ("random_state", p.randomState), ("device", p.device)]
+  #[("n_lists", p.nLists), ("n_probes", p.nProbes), ("pq_dim", p.pqDim), ("pq_bits", p.pqBits), ("n_neighbors", p.nNeighbors), ("kmeans_n_iters", p.kmeansNIters), ("pq_kmeans_n_iters", p.pqKmeansNIters), ("random_state", p.randomState), ("numeric_mode", p.numericMode), ("device", p.device)]
 
 mojolearn_new IVFPQIndex "IVFPQIndex"
 
@@ -111,12 +113,14 @@ structure Params where
   randomState : Arg := .unset
   /-- Training rows per list for the quantizer; None uses the library's default. Must be positive. Default: `none`. -/
   maxTrainPointsPerCluster : Arg := .unset
+  /-- Numeric mode for this index; None uses the library's. One of: "fast", "identical". Default: `none`. -/
+  numericMode : Arg := .unset
   /-- Where the index is built and searched: None uses this installation's device. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("n_lists", p.nLists), ("n_probes", p.nProbes), ("n_neighbors", p.nNeighbors), ("kmeans_n_iters", p.kmeansNIters), ("random_state", p.randomState), ("max_train_points_per_cluster", p.maxTrainPointsPerCluster), ("device", p.device)]
+  #[("n_lists", p.nLists), ("n_probes", p.nProbes), ("n_neighbors", p.nNeighbors), ("kmeans_n_iters", p.kmeansNIters), ("random_state", p.randomState), ("max_train_points_per_cluster", p.maxTrainPointsPerCluster), ("numeric_mode", p.numericMode), ("device", p.device)]
 
 mojolearn_new IVFSQIndex "IVFSQIndex"
 
@@ -183,12 +187,14 @@ structure Params where
   kmeansNIters : Arg := .unset
   /-- Seed of the k-means initialization and the random rotation. Default: `0`. -/
   randomState : Arg := .unset
+  /-- Numeric mode for this index; None uses the library's. One of: "fast", "identical". Default: `none`. -/
+  numericMode : Arg := .unset
   /-- Where the index is built and searched: None uses this installation's device. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("n_lists", p.nLists), ("n_probes", p.nProbes), ("n_neighbors", p.nNeighbors), ("kmeans_n_iters", p.kmeansNIters), ("random_state", p.randomState), ("device", p.device)]
+  #[("n_lists", p.nLists), ("n_probes", p.nProbes), ("n_neighbors", p.nNeighbors), ("kmeans_n_iters", p.kmeansNIters), ("random_state", p.randomState), ("numeric_mode", p.numericMode), ("device", p.device)]
 
 mojolearn_new IVFRaBitQIndex "IVFRaBitQIndex"
 
@@ -264,12 +270,14 @@ structure Params where
   nSeeds : Arg := .unset
   /-- Seed of the search's random entry points; None uses a fixed seed. Default: `none`. -/
   randomState : Arg := .unset
+  /-- Numeric mode for this index; None uses the library's. One of: "fast", "identical". Default: `none`. -/
+  numericMode : Arg := .unset
   /-- Where the index is built and searched: None uses this installation's device. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("graph_degree", p.graphDegree), ("intermediate_graph_degree", p.intermediateGraphDegree), ("n_neighbors", p.nNeighbors), ("itopk_size", p.itopkSize), ("search_width", p.searchWidth), ("max_iterations", p.maxIterations), ("n_seeds", p.nSeeds), ("random_state", p.randomState), ("device", p.device)]
+  #[("graph_degree", p.graphDegree), ("intermediate_graph_degree", p.intermediateGraphDegree), ("n_neighbors", p.nNeighbors), ("itopk_size", p.itopkSize), ("search_width", p.searchWidth), ("max_iterations", p.maxIterations), ("n_seeds", p.nSeeds), ("random_state", p.randomState), ("numeric_mode", p.numericMode), ("device", p.device)]
 
 mojolearn_new CagraIndex "CagraIndex"
 

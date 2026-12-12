@@ -53,7 +53,7 @@ from core.function_call import (
 
 comptime FUNCTION_SCHEMA_COUNT = 563
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`: the manifest covers the functions).
-comptime FUNCTION_SCHEMA_HASH = 526501162868768655
+comptime FUNCTION_SCHEMA_HASH = 331267030008082909
 # The table index of each function (by its public path).
 comptime FUNCTION_INDEX_REFINE = 0
 comptime FUNCTION_INDEX_KNN_GRAPH = 1
@@ -38666,9 +38666,10 @@ def _params_364() -> SchemaEstimator:
 def _layout_364() -> FunctionLayout:
     """cross_entropy: its call layout (core/schema/functions/nn_training_top.json)."""
     var lay = FunctionLayout(String("cross_entropy"), String("cross_entropy"), String("mojolearn.training.functions.v1"), 6, 0, 10, 52, 5)
-    var a0 = FunctionArraySpec(String("logits"), FUNCTION_DTYPE_F32, -1, FUNCTION_RANK_ANY, 0)
+    var a0 = FunctionArraySpec(String("logits"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("features")
     a0.dtype_text = String(_T935)
+    a0.cast_from = FUNCTION_DTYPE_F64
     a0.rank_slot = 0
     a0.extents_slot = 1
     lay.arrays.append(a0^)

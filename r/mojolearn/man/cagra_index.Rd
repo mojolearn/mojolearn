@@ -4,7 +4,7 @@
 \title{Approximate nearest-neighbor index over a k-nearest-neighbor graph (CAGRA)}
 \description{Approximate nearest-neighbor index over a k-nearest-neighbor graph (CAGRA). The estimator CagraIndex of the mojolearn core.}
 \usage{
-cagra_index(graph_degree = 32, intermediate_graph_degree = 64, n_neighbors = 8, itopk_size = 64, search_width = 1, max_iterations = 0, n_seeds = 0, random_state = NULL, ..., device = NULL)
+cagra_index(graph_degree = 32, intermediate_graph_degree = 64, n_neighbors = 8, itopk_size = 64, search_width = 1, max_iterations = 0, n_seeds = 0, random_state = NULL, ..., numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{graph_degree}{Degree of the pruned search graph (at most the intermediate degree) (default 32).}
@@ -15,6 +15,7 @@ cagra_index(graph_degree = 32, intermediate_graph_degree = 64, n_neighbors = 8, 
 \item{max_iterations}{Search iterations; 0 uses itopk_size (default 0).}
 \item{n_seeds}{Random entry points per query; 0 uses itopk_size + search_width * graph_degree (default 0).}
 \item{random_state}{Seed of the search's random entry points; None uses a fixed seed (default NULL).}
+\item{numeric_mode}{Numeric mode for this index; None uses the library's. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the index is built and searched: None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }

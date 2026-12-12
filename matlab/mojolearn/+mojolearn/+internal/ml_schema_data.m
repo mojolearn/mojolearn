@@ -882,9 +882,9 @@ s.role = 'transformer';
 s.family = 'NEIGHBORS';
 s.construct_input = '';
 s.param_names = {'n_lists', 'n_probes', 'pq_dim', 'pq_bits', 'n_neighbors', 'kmeans_n_iters', 'pq_kmeans_n_iters', ...
-    'random_state', 'device'};
-s.param_types = {'int', 'int', 'int', 'int', 'int', 'int', 'int', 'int', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', ''};
+    'random_state', 'numeric_mode', 'device'};
+s.param_types = {'int', 'int', 'int', 'int', 'int', 'int', 'int', 'int', 'str|None', 'str|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'n_features_in_', 'centers_', 'list_offsets_', 'list_indices_', 'codebooks_', 'codes_', 'n_candidates_', ...
     'n_rows_', 'n_lists_', 'pq_dim_', 'pq_bits_', 'pq_len_'};
 s.states = cell(1, 0);
@@ -922,9 +922,9 @@ s.role = 'transformer';
 s.family = 'NEIGHBORS';
 s.construct_input = '';
 s.param_names = {'n_lists', 'n_probes', 'n_neighbors', 'kmeans_n_iters', 'random_state', 'max_train_points_per_cluster', ...
-    'device'};
-s.param_types = {'int', 'int', 'int', 'int', 'int', 'int|None', 'str|None'};
-s.readings = {'', '', '', '', '', '', ''};
+    'numeric_mode', 'device'};
+s.param_types = {'int', 'int', 'int', 'int', 'int', 'int|None', 'str|None', 'str|None'};
+s.readings = {'', '', '', '', '', '', '', ''};
 s.attributes = {'n_features_in_', 'centers_', 'list_offsets_', 'list_indices_', 'codes_', 'sq_vmin_', 'sq_delta_', ...
     'n_candidates_', 'n_rows_', 'n_lists_'};
 s.states = cell(1, 0);
@@ -961,9 +961,9 @@ s.name = 'IVFRaBitQIndex';
 s.role = 'transformer';
 s.family = 'NEIGHBORS';
 s.construct_input = '';
-s.param_names = {'n_lists', 'n_probes', 'n_neighbors', 'kmeans_n_iters', 'random_state', 'device'};
-s.param_types = {'int', 'int', 'int', 'int', 'int', 'str|None'};
-s.readings = {'', '', '', '', '', ''};
+s.param_names = {'n_lists', 'n_probes', 'n_neighbors', 'kmeans_n_iters', 'random_state', 'numeric_mode', 'device'};
+s.param_types = {'int', 'int', 'int', 'int', 'int', 'str|None', 'str|None'};
+s.readings = {'', '', '', '', '', '', ''};
 s.attributes = {'n_features_in_', 'centers_', 'list_offsets_', 'list_indices_', 'codes_', 'norms_', 'ip_factors_', ...
     'n_candidates_', 'n_rows_', 'n_lists_', 'seed_'};
 s.states = cell(1, 0);
@@ -1001,9 +1001,9 @@ s.role = 'transformer';
 s.family = 'NEIGHBORS';
 s.construct_input = '';
 s.param_names = {'graph_degree', 'intermediate_graph_degree', 'n_neighbors', 'itopk_size', 'search_width', 'max_iterations', ...
-    'n_seeds', 'random_state', 'device'};
-s.param_types = {'int', 'int', 'int', 'int', 'int', 'int', 'int', 'int|None', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', ''};
+    'n_seeds', 'random_state', 'numeric_mode', 'device'};
+s.param_types = {'int', 'int', 'int', 'int', 'int', 'int', 'int', 'int|None', 'str|None', 'str|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'n_features_in_', 'dataset_', 'graph_', 'n_rows_', 'graph_degree_'};
 s.states = cell(1, 0);
 s.as_names = {'n_rows_', 'graph_degree_'};
@@ -9099,9 +9099,9 @@ s.name = 'IVFIndex';
 s.role = 'transformer';
 s.family = 'NEIGHBORS';
 s.construct_input = '';
-s.param_names = {'n_lists', 'n_probes', 'n_neighbors', 'kmeans_n_iters', 'metric', 'random_state', 'device'};
-s.param_types = {'int', 'int', 'int', 'int', 'str|int', 'int', 'str|None'};
-s.readings = {'', '', '', '', '', '', ''};
+s.param_names = {'n_lists', 'n_probes', 'n_neighbors', 'kmeans_n_iters', 'metric', 'random_state', 'numeric_mode', 'device'};
+s.param_types = {'int', 'int', 'int', 'int', 'str|int', 'int', 'str|None', 'str|None'};
+s.readings = {'', '', '', '', '', '', '', ''};
 s.attributes = {'n_features_in_', 'centers_', 'center_norms_', 'list_offsets_', 'list_indices_', 'list_data_', 'n_rows_', ...
     'n_lists_', 'metric_code_', 'n_candidates_', 'extend_labels_'};
 s.states = cell(1, 0);
@@ -19215,9 +19215,9 @@ s.role = 'outlier_detector';
 s.family = 'XNEIGHBORS';
 s.construct_input = '';
 s.param_names = {'kernel', 'degree', 'gamma', 'coef0', 'tol', 'nu', 'shrinking', 'cache_size', 'verbose', 'max_iter', ...
-    'numeric_mode'};
-s.param_types = {'str', 'int', 'float|str', 'float', 'float', 'float', 'bool', 'float', 'bool', 'int', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', '', '', ''};
+    'numeric_mode', 'device'};
+s.param_types = {'str', 'int', 'float|str', 'float', 'float', 'float', 'bool', 'float', 'bool', 'int', 'str|None', 'str|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'support_', 'support_vectors_', 'dual_coef_', 'intercept_', 'offset_', '_gamma', 'n_iter_', 'fit_status_', ...
     'n_features_in_'};
 s.states = cell(1, 0);

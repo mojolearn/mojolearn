@@ -32,7 +32,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 526501162868768655;
+pub const SCHEMA_HASH: i64 = 331267030008082909;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -56,6 +56,7 @@ impl IVFPQIndexBuilder {
         #[doc = " k-means iterations of the coarse quantizer. Python default: `20`."] kmeans_n_iters(i64) c"kmeans_n_iters" => |value| Value::Int(value);
         #[doc = " k-means iterations of each sub-vector codebook. Python default: `20`."] pq_kmeans_n_iters(i64) c"pq_kmeans_n_iters" => |value| Value::Int(value);
         #[doc = " Seed of the k-means initializations. Python default: `0`."] random_state(i64) c"random_state" => |value| Value::Int(value);
+        #[doc = " Numeric mode for this index; None uses the library's. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the index is built and searched: None uses this installation's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
@@ -106,6 +107,7 @@ impl IVFSQIndexBuilder {
         #[doc = " k-means iterations of the coarse quantizer. Python default: `20`."] kmeans_n_iters(i64) c"kmeans_n_iters" => |value| Value::Int(value);
         #[doc = " Seed of the k-means initialization. Python default: `0`."] random_state(i64) c"random_state" => |value| Value::Int(value);
         #[doc = " Training rows per list for the quantizer; None uses the library's default. Must be positive. Python default: `None`."] max_train_points_per_cluster(Option<i64>) c"max_train_points_per_cluster" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " Numeric mode for this index; None uses the library's. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the index is built and searched: None uses this installation's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
@@ -153,6 +155,7 @@ impl IVFRaBitQIndexBuilder {
         #[doc = " Neighbors `search` returns per query. Python default: `8`."] n_neighbors(i64) c"n_neighbors" => |value| Value::Int(value);
         #[doc = " k-means iterations of the coarse quantizer. Python default: `20`."] kmeans_n_iters(i64) c"kmeans_n_iters" => |value| Value::Int(value);
         #[doc = " Seed of the k-means initialization and the random rotation. Python default: `0`."] random_state(i64) c"random_state" => |value| Value::Int(value);
+        #[doc = " Numeric mode for this index; None uses the library's. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the index is built and searched: None uses this installation's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
@@ -204,6 +207,7 @@ impl CagraIndexBuilder {
         #[doc = " Search iterations; 0 uses itopk_size. Python default: `0`."] max_iterations(i64) c"max_iterations" => |value| Value::Int(value);
         #[doc = " Random entry points per query; 0 uses itopk_size + search_width * graph_degree. Python default: `0`."] n_seeds(i64) c"n_seeds" => |value| Value::Int(value);
         #[doc = " Seed of the search's random entry points; None uses a fixed seed. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " Numeric mode for this index; None uses the library's. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the index is built and searched: None uses this installation's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
@@ -6950,10 +6954,10 @@ static M_NYSTROEM__FIT_TRANSFORM: MethodCell = MethodCell::new(c"Nystroem", c"fi
 
 impl Nystroem {
     crate::runtime::members! {
-        #[doc = " `fit` of the Python class: `X` -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>) -> () = fit_spec(M_NYSTROEM__FIT.get()?, x.into(), None, None);
+        #[doc = " `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_NYSTROEM__FIT.get()?, x.into(), y, None);
         #[doc = " `transform` of the Python class: `X` -> `F32[n,q]`."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_NYSTROEM__TRANSFORM.get()?, x.into(), None);
         #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_NYSTROEM__TRANSFORM.get()?, x.into(), dst, None);
-        #[doc = " `fit_transform` of the Python class: `X` -> `F32[n,q]`."] rw fit_transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = fit_rows(M_NYSTROEM__FIT_TRANSFORM.get()?, x.into(), None, None);
+        #[doc = " `fit_transform` of the Python class: `X`, `y` (optional) -> `F32[n,q]`."] rw fit_transform['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Matrix<f32> = fit_rows(M_NYSTROEM__FIT_TRANSFORM.get()?, x.into(), y, None);
         #[doc = " `get_feature_names_out(input_features)` of the Python class: the output feature names (the core answers them)."] ro get_feature_names_out(input_features: Option<&[&str]>) -> Vec<String> = get_feature_names_out(input_features);
         #[doc = " The basis rows (`[q,d]`, F32)."] ro components_() -> Matrix<f32> = attribute_matrix(c"components_");
         #[doc = " Indices of the basis rows in the training data (`[q]`, I32)."] ro component_indices_() -> Matrix<i32> = attribute_matrix(c"component_indices_");
@@ -6996,10 +7000,10 @@ static M_RBFSAMPLER__FIT_TRANSFORM: MethodCell = MethodCell::new(c"RBFSampler", 
 
 impl RBFSampler {
     crate::runtime::members! {
-        #[doc = " `fit` of the Python class: `X` -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>) -> () = fit_spec(M_RBFSAMPLER__FIT.get()?, x.into(), None, None);
+        #[doc = " `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_RBFSAMPLER__FIT.get()?, x.into(), y, None);
         #[doc = " `transform` of the Python class: `X` -> `F32[n,q]`."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_RBFSAMPLER__TRANSFORM.get()?, x.into(), None);
         #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_RBFSAMPLER__TRANSFORM.get()?, x.into(), dst, None);
-        #[doc = " `fit_transform` of the Python class: `X` -> `F32[n,q]`."] rw fit_transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = fit_rows(M_RBFSAMPLER__FIT_TRANSFORM.get()?, x.into(), None, None);
+        #[doc = " `fit_transform` of the Python class: `X`, `y` (optional) -> `F32[n,q]`."] rw fit_transform['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Matrix<f32> = fit_rows(M_RBFSAMPLER__FIT_TRANSFORM.get()?, x.into(), y, None);
         #[doc = " `get_feature_names_out(input_features)` of the Python class: the output feature names (the core answers them)."] ro get_feature_names_out(input_features: Option<&[&str]>) -> Vec<String> = get_feature_names_out(input_features);
         #[doc = " The random projection weights (`[d,q]`, F32)."] ro random_weights_() -> Matrix<f32> = attribute_matrix(c"random_weights_");
         #[doc = " The random phase offsets (`[q]`, F32)."] ro random_offset_() -> Matrix<f32> = attribute_matrix(c"random_offset_");
@@ -10423,6 +10427,7 @@ impl IVFIndexBuilder {
         #[doc = " Iterations of the coarse quantizer's k-means. Python default: `20`."] kmeans_n_iters(i64) c"kmeans_n_iters" => |value| Value::Int(value);
         #[doc = " 'sqeuclidean' (code 0) or 'euclidean' (code 1). Python default: `'sqeuclidean'`."] metric(impl Into<Value>) c"metric" => |value| value.into();
         #[doc = " Seed of the coarse quantizer. Python default: `0`."] random_state(i64) c"random_state" => |value| Value::Int(value);
+        #[doc = " Numeric mode for this index; None uses the library's. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the index is built and searched: None uses this installation's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
@@ -27804,6 +27809,7 @@ impl OneClassSVMBuilder {
         #[doc = " Accepted for scikit-learn compatibility; nothing is printed. Python default: `False`."] verbose(bool) c"verbose" => |value| Value::Bool(value);
         #[doc = " Iteration cap of the solve; -1 for no cap. Python default: `-1`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
         #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the estimator fits and predicts: None uses this installation's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }

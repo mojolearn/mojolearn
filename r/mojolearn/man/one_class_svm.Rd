@@ -4,7 +4,7 @@
 \title{Unsupervised outlier detection with a one-class support vector machine}
 \description{Unsupervised outlier detection with a one-class support vector machine. The estimator OneClassSVM of the mojolearn core.}
 \usage{
-one_class_svm(..., kernel = "rbf", degree = 3, gamma = "scale", coef0 = 0.0, tol = 0.001, nu = 0.5, shrinking = TRUE, cache_size = 200, verbose = FALSE, max_iter = -1, numeric_mode = NULL)
+one_class_svm(..., kernel = "rbf", degree = 3, gamma = "scale", coef0 = 0.0, tol = 0.001, nu = 0.5, shrinking = TRUE, cache_size = 200, verbose = FALSE, max_iter = -1, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{kernel}{Kernel: 'linear', 'poly', 'rbf', 'sigmoid' or 'precomputed' (default "rbf").}
@@ -18,6 +18,7 @@ one_class_svm(..., kernel = "rbf", degree = 3, gamma = "scale", coef0 = 0.0, tol
 \item{verbose}{Accepted for scikit-learn compatibility; nothing is printed (default FALSE).}
 \item{max_iter}{Iteration cap of the solve; -1 for no cap (default -1).}
 \item{numeric_mode}{Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
+\item{device}{Where the estimator fits and predicts: None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

@@ -2072,12 +2072,14 @@ structure Params where
   metric : Arg := .unset
   /-- Seed of the coarse quantizer. Default: `0`. -/
   randomState : Arg := .unset
+  /-- Numeric mode for this index; None uses the library's. One of: "fast", "identical". Default: `none`. -/
+  numericMode : Arg := .unset
   /-- Where the index is built and searched: None uses this installation's device. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("n_lists", p.nLists), ("n_probes", p.nProbes), ("n_neighbors", p.nNeighbors), ("kmeans_n_iters", p.kmeansNIters), ("metric", p.metric), ("random_state", p.randomState), ("device", p.device)]
+  #[("n_lists", p.nLists), ("n_probes", p.nProbes), ("n_neighbors", p.nNeighbors), ("kmeans_n_iters", p.kmeansNIters), ("metric", p.metric), ("random_state", p.randomState), ("numeric_mode", p.numericMode), ("device", p.device)]
 
 mojolearn_new IVFIndex "IVFIndex"
 
