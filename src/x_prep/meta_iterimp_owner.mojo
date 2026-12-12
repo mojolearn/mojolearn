@@ -314,8 +314,8 @@ comptime _OWNER_GONE = "RuntimeError: mojolearn: this IterativeImputer member st
 # moved (generation / live from the slot to the store's cell; the store became MemberStoreTable[_OwnerSlot]). V5: the
 # save walk's words (lane iterimp-save, 2026-12-10); V4: _OwnerSlot.nested_aux and the MemberPlan change (lane
 # nested-meta, 2026-12-09); V3: rt4r2-rest slot fields; V2 (lane lack-a2): initial_words / initial_keep.
-# V8 (lane w35-core): _OwnerSlot.step_entries and renew (THE PER-STEP RENEW).
-comptime _STORE = MemberStore[_OwnerSlot, "MojolearnIterImpOwnerStoreV8", 8, "IterativeImputer", _CHUNK, _INDEX_SPAN, _OWNER_GONE]
+# V8 (lane w35-core): _OwnerSlot.step_entries and renew (THE PER-STEP RENEW). V9 (lane w37-audit): step_renew.
+comptime _STORE = MemberStore[_OwnerSlot, "MojolearnIterImpOwnerStoreV9", 9, "IterativeImputer", _CHUNK, _INDEX_SPAN, _OWNER_GONE]
 comptime _SlotPtr = MutPointer[_OwnerSlot, MutUntrackedOrigin]
 
 
