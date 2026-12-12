@@ -685,7 +685,15 @@ def _ridge_cv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, 
             raise Error("mojolearn RidgeCV: X'X + alpha I is singular even in float-float (alpha="
                 + String(Float64(result[d + 1])) + "); rescale X or use a larger alpha")
         _keep_block(slot, result, d)
-        slot[].scalars = [Float64(result[d]), Float64(result[d + 1]), Float64(result[d + 2])]
+        # alpha_ is the user's own value, as the k-fold and split paths keep it (`chosen[best]`): the grid entry whose
+        # float32 the plain fit chose (scikit-learn's alpha_ = 0.1, never float32(0.1) = 0.10000000149011612)
+        var alpha32 = result[d + 1]
+        var alpha_ = Float64(alpha32)
+        for i in range(grid):  # small-loop(the alpha grid, once per fit)
+            if Float32(p[5 + i]) == alpha32:
+                alpha_ = p[5 + i]
+                break
+        slot[].scalars = [Float64(result[d]), alpha_, Float64(result[d + 2])]
         if store:
             slot[].record = List[Float32](length=grid, fill=0.0)
             unsafe_memcpy(dest=slot[].record.unsafe_ptr(), src=result.unsafe_ptr() + d + 3, count=grid)
