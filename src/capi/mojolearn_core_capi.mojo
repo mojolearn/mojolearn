@@ -9063,6 +9063,11 @@ def mojolearn_estimator_set_attribute(estimator: Int, state: Int, attribute: Int
                 _ = len(held)  # read through a.address above
             else:
                 schema_attribute_assign(entry[].plan, entry[].record, entry[].state, e, which, src, rows, cols, dtype)
+            # lane w15-audit (w14-core item 4): the fitted content changed: a copy keyed by the fit epoch (a device copy,
+            # parallel/parallel_drive.mojo; a held index's hash) is never reused, and a model file kept between a save's
+            # sizing and copy is of the old values. One add and one list reset per assignment
+            entry[].record.fit_epoch += 1
+            entry[].record.save_bytes = List[UInt8]()
         return CAPI_OK
     except error:
         return _refused(String(error))

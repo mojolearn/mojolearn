@@ -53,6 +53,8 @@ from core.member_schema_types import (
     SCHEMA_VALUE_TEXT,  # lane leftovers-b (`_given_spelling`)
 )
 from core.member_convert import member_convert
+from core.admitted_values import admitted_values_finite  # lane w15-audit: an assigned attribute's finite scan
+from core.admitted_refusals import admitted_finite_wording  # (its words, the one non-finite text)
 
 comptime _BYTES = MutPointer[UInt8, MutUntrackedOrigin]
 
@@ -239,6 +241,11 @@ def schema_attribute_assign(plan: MemberPlan, record: MemberSchemaRecord, state:
         else:
             member_convert(src, kind, cols_in, Int(held.unsafe_ptr()), MEMBER_F32, rows_in, cols_in, False)
         address = Int(held.unsafe_ptr())
+    if not admitted_values_finite(address, n):
+        # lane w15-audit (w14-core item 4): a NaN or an infinity is refused BEFORE the member's IMPORT, so the state keeps
+        # its fitted block unchanged (the strided and the dense C forms alike; neither scanned before). One scan of the
+        # assigned values over the host's cores, once per assignment
+        raise Error("ValueError: " + admitted_finite_wording(e.name, a.name))
     var call = MemberCall(plan.route, state)
     call.block = a.block
     # one block into a fitted state as THE SETTABLE ATTRIBUTE's live set (lane w14-core item 2: MEMBER_IMPORT_SET, the one
