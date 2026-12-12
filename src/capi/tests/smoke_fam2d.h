@@ -369,9 +369,13 @@ static void smoke_fam2d_xneighbors(const float *fx, const float *fpos) {
     fam2d_run("SVGP", &sv, fx, "predict_f,predict_y", &family, &state);
     if (state) OK(mojolearn_member_free(family, state));
     /* KernelPCA(n_components=2, kernel='rbf', gamma=0.1) (lane afam2-d: routed on the x_decomp image's eigensolver;
-     * transform 12 x 2 finite, eigenvalues_ decreasing: member case fam2d_xneighbors_kernelpca) */
-    fam2d_params kp = {3, {"n_components", "kernel", "gamma"}, {FAM2D_I, FAM2D_T, FAM2D_F}, {2, 0, 0.1},
-                       {NULL, "rbf", NULL}};
+     * transform 12 x 2 finite, eigenvalues_ decreasing: member case fam2d_xneighbors_kernelpca). Lane w17-core:
+     * fit_inverse_transform=True, so the method loop's inverse_transform runs (lane w7-core serves the pre-image map);
+     * without it the core refuses as scikit-learn does ("The fit_inverse_transform parameter was not set to True ...",
+     * cpc1-0092 c.log); n_components FAM2D_COLS, so the loop's one X (rows x FAM2D_COLS) is also a transformed X of
+     * the width inverse_transform takes */
+    fam2d_params kp = {4, {"n_components", "kernel", "gamma", "fit_inverse_transform"},
+                       {FAM2D_I, FAM2D_T, FAM2D_F, FAM2D_B}, {FAM2D_COLS, 0, 0.1, 1}, {NULL, "rbf", NULL, NULL}};
     fam2d_run("KernelPCA", &kp, fx, NULL, &family, &state);
     if (state) OK(mojolearn_member_free(family, state));
 }
