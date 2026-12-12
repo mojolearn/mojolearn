@@ -6226,6 +6226,18 @@ func resultField(result C.int64_t, name string, cname *C.char) (Array, error) {
 	if err != nil {
 		return nil, err
 	}
+	if dt == C.MOJOLEARN_DTYPE_DATETIME || dt == C.MOJOLEARN_DTYPE_TIMEDELTA {
+		// lane w22-tools: a tick field read by name keeps its unit word, which only the RESULT's directory lists (word
+		// 14): read through the one directory read (fieldAt wraps it as Ticks); was the bare int64 ticks. Tick fields
+		// only: every other field is read by name as before
+		r, err := readResult(result)
+		if err != nil {
+			return nil, err
+		}
+		if i, ok := r.index[name]; ok {
+			return r.fieldAt(i)
+		}
+	}
 	return shapedField(name, rank, rows, cols, dt, shape, func(ptr unsafe.Pointer, n C.int64_t) error {
 		return ccall("result_get", func() C.int64_t {
 			return C.mojolearn_result_get(result, cname, ptr, n, -1, &rows, &cols, &dt)
