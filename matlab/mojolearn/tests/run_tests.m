@@ -3346,10 +3346,11 @@ switch kind
             why = 'the stated value is no float';
             return;
         end
-        v = double(value);
-        if isfinite(v) && v == fix(v)
-            v = mojolearn.Model.as_float(v);
-        end
+        % (wave 23, box job cpc1-0095: a float the record states is Python's float, typed, every value; an untyped
+        % double is also read as the list of it where the parameter takes a list, so MinMaxScaler(feature_range=0.5)
+        % met "feature_range must contain two numeric endpoints", not the scalar's refusal the case states. Was: only a
+        % whole float typed)
+        v = mojolearn.Model.as_float(double(value));
     case 'bool'
         if ~(islogical(value) || (isnumeric(value) && any(value == [0 1])))
             why = 'the stated value is no bool';
