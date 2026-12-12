@@ -120,6 +120,8 @@ comptime NOTICE_CATEGORY_DEPRECATION = 5  # MOJOLEARN_NOTICE_CATEGORY_DEPRECATIO
 comptime NOTICE_CATEGORY_COMPLEX = 6  # MOJOLEARN_NOTICE_CATEGORY_COMPLEX
 comptime NOTICE_CATEGORY_NUMERIC_SPEED = 7  # MOJOLEARN_NOTICE_CATEGORY_NUMERIC_SPEED
 comptime NOTICE_CATEGORY_FIT_FAILED = 8  # MOJOLEARN_NOTICE_CATEGORY_FIT_FAILED
+comptime CAPI_GIL_FREE = 268435456  # MOJOLEARN_GIL_FREE
+comptime CAPI_BLOCK_BY_INDEX = 1  # MOJOLEARN_BLOCK_BY_INDEX
 
 
 @always_inline
@@ -205,6 +207,16 @@ def mojolearn_member_training_digest(family: Int, state: Int, buf: Int, cap: Int
 @always_inline
 def mojolearn_member_used(family: Int, state: Int, device: Int, vendor: Int, mode: Int) -> Int:
     return external_call["mojolearn_member_used", Int](family, state, device, vendor, mode)
+
+
+@always_inline
+def mojolearn_member_capabilities(family: Int, state: Int, mask: Int, devices: Int, modes: Int) -> Int:
+    return external_call["mojolearn_member_capabilities", Int](family, state, mask, devices, modes)
+
+
+@always_inline
+def mojolearn_estimator_grid(state: Int, grid: Int, key: Int, n: Int, kinds: Int, numbers: Int, integers: Int, texts: Int, tuples: Int, handles: Int) -> Int:
+    return external_call["mojolearn_estimator_grid", Int](state, grid, key, n, kinds, numbers, integers, texts, tuples, handles)
 
 
 @always_inline
