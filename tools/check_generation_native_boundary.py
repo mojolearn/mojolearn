@@ -29,9 +29,11 @@ CALLBACK_TOKENS = re.compile(r"\b(?:PythonObject|PyObjectPtr|Python|py_call|py_c
 # nn.topk is supplied by lib/mojo/nn.mojoc; package hash/provenance is retained
 # in experiments/neural_provider_layout_20261027/external_native.json.
 # layout.tensor_engine (DefaultEngine for top_k, Mojo 1.2.0, 7911e021d6) and comm.sync (enable_p2p, 2b4af0abe6) are
-# Modular's layout.mojoc and comm.mojoc.
+# Modular's layout.mojoc and comm.mojoc. nn.conv.conv (conv_gpu) is nn.mojoc's: x_cnn/max_conv_arm.mojo imports it
+# function-locally under MOJOLEARN_CNN_FAST_MAX_CONV (lane max-kernels-ab, 2026-12-08), and x_cnn/device.mojo imports
+# that module, so every closure through autograd/kernels/cnn.mojo reaches it.
 EXTERNAL_MODULES = {"layout", "layout.tile_layout", "layout.tensor_engine", "linalg.gemv", "linalg.matmul", "nn.topk",
-                    "comm.sync"}
+                    "nn.conv.conv", "comm.sync"}
 
 
 def unbuilt_generated(problems, root=ROOT):
