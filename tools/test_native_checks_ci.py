@@ -653,7 +653,7 @@ def test_compile_passes_a_unit_that_does_not_fit_with_one_that_does(tmp_path):
                                   "cost big2 800 1000000000000 1/1\ncost small 10 0 1/1\n")
     log, mark = tmp_path / "log.txt", tmp_path / "small.done"
     stub = ('compile_unit() { echo "start $1 $2" >> "$LOG"; if [ "$2" = big1 ]; then for i in $(seq 100); do '
-            '[ -f "$MARK" ] && break; sleep 0.1; done; fi; [ "$2" = small ] && touch "$MARK"; echo "end $2" >> "$LOG"; }; '
+            '[ -f "$MARK" ] && break; sleep 0.1; done; fi; echo "end $2" >> "$LOG"; if [ "$2" = small ]; then touch "$MARK"; fi; }; '
             'export -f compile_unit; ')
     tool = ROOT / "tools/ops/native_testsuite_groups.py"
     run = f'"{sys.executable}" "{tool}" compile --gen "{gen}" --cores 2 --workers 2 --reserve-gib 0 --report-seconds 60'
