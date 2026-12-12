@@ -274,12 +274,14 @@ def _python_float(text: String) raises -> Float64:
     return parsed.number
 
 
-def _slice(block: Int, member: NativeArchiveDecoded, offset: Int, rows: Int, cols: Int, width: Int,
+def _slice(block: Int, member: NativeArchiveDecoded, first: Int, rows: Int, cols: Int, width: Int,
            dtype: Int) -> ArchiveBlock:
-    """Words [offset * cols, (offset + rows) * cols) of a flat C-order member (a pair's part of a joined pair
-    member) as an import block, borrowed in place. The reader bounded every pair block against its member
-    (`_archive_svm_block`)."""
-    return ArchiveBlock(block, member.layout.payload.address + offset * cols * width if rows * cols > 0 else 0, rows,
+    """Words [first, first + rows * cols) of a flat C-order member (a pair's part of a joined pair member) as a rows x
+    cols import block, borrowed in place. `first` is a WORD offset (lane w16-rest: it was a row offset multiplied by
+    the block's own cols, so every pair after the first read its duals and support indices `rows` times too far into
+    the joined members: a loaded one-vs-one SVC decided otherwise and a precomputed one gathered out of range,
+    parity_b_svc). The reader bounded every pair block against its member (`_archive_svm_block`)."""
+    return ArchiveBlock(block, member.layout.payload.address + first * width if rows * cols > 0 else 0, rows,
                         cols, dtype)
 
 
@@ -445,8 +447,10 @@ def _load_ovo(mut load: ArchiveLoad, members: List[NativeArchiveDecoded], plan: 
         iterations.append(plan.ints[at_pairs + 2 * p + 1])
         bias.append(plan.reals[at_bias + p])
         if rows > 0:
+            # `offset` counts the support rows of the pairs before this one: the duals and indices one word each, the
+            # support rows nf words each
             load.block(_slice(_B_MACHINE0 + 3 * p, dual, offset, 1, rows, 4, MEMBER_F32))
-            load.block(_slice(_B_MACHINE0 + 3 * p + 1, vectors, offset, rows, nf, 4, MEMBER_F32))
+            load.block(_slice(_B_MACHINE0 + 3 * p + 1, vectors, offset * nf, rows, nf, 4, MEMBER_F32))
             load.block(_slice(_B_MACHINE0 + 3 * p + 2, support, offset, 1, rows, 4, MEMBER_I32))
         offset += rows
     # `_set_ovo`'s layout (the reader's `plan.words`: support_ n_sv, n_support_ k, dual_coef_ (k - 1) x n_sv float32
