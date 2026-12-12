@@ -365,6 +365,7 @@
 # LEFT: CrostonSBA.forecast: Python's positional keywords (y, h, X, X_future, level, fitted) are given by name in R
 # LEFT: GARCH.fit: Python's positional keywords (horizon) are given by name in R
 # LEFT: GARCH.forecast: Python's positional keywords (horizon) are given by name in R
+# LEFT: GARCH.simulate: Python's positional keywords (nobs) are given by name in R
 # LEFT: VAR.fit: Python's positional keywords (maxlags, method, ic, trend) are given by name in R
 # LEFT: STL.fit: Python's positional keywords (inner_iter, outer_iter) are given by name in R
 # LEFT: ExponentialSmoothing.predict: Python's positional keywords (start, end, index) are given by name in R
@@ -750,11 +751,11 @@
 # LEFT: KNNImputer.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "258365321920653316"
+.ml_schema_hash <- "413902814253961368"
 .ml_abi_version <- 15L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L)
-.ml_inputs <- c(X = 1L, y = 2L, y_codes = 4L, sample_weight = 8L, y_labels = 16L, classes = 32L, exog = 64L, lengths = 128L, no_x = 256L, x3 = 512L, scalars = 1024L, y_optional = 2048L, sparse = 4096L, y_raw = 8192L, x4 = 16384L, y_vector = 32768L, rows_independent = 65536L)
+.ml_inputs <- c(X = 1L, y = 2L, y_codes = 4L, sample_weight = 8L, y_labels = 16L, classes = 32L, exog = 64L, lengths = 128L, no_x = 256L, x3 = 512L, scalars = 1024L, y_optional = 2048L, sparse = 4096L, y_raw = 8192L, x4 = 16384L, y_vector = 32768L, rows_independent = 65536L, y_series = 131072L)
 .ml_outputs <- c(self = 0L, rows = 1L, scalar = 2L, result = 3L)
 .ml_roles <- c(values = 0L, class_codes = 1L, cluster_labels = 2L)
 # `classes` of a fit whose y holds numeric labels the core encodes (MOJOLEARN_CLASSES_LABELS).

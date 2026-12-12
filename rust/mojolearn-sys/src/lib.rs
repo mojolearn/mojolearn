@@ -910,6 +910,11 @@ pub const MOJOLEARN_INPUT_Y_VECTOR: i64 = 32768;
 /// "rows_independent"); a method without it (a signal filter along the rows, a forecast over a horizon, anything that
 /// reads other rows) is called once per request. A row-count output (MOJOLEARN_OUTPUT_ROWS) says nothing of it.
 pub const MOJOLEARN_INPUT_ROWS_INDEPENDENT: i64 = 65536;
+/// (w12-audit; additive, signatures unchanged): the fit's y is one series per row (schema "y:F32[s,o]": ARIMA, Theta,
+/// ETS, GARCH, Prophet). A y given as a VECTOR (rank 1, without MOJOLEARN_LAYOUT_Y_MATRIX) is ONE series of its values,
+/// taken by the core as 1 x n (the same words, no copy), as statsmodels' endog: no adapter reshapes it.
+/// SCHEMA_INPUT_Y_SERIES in core/member_schema_types.mojo.
+pub const MOJOLEARN_INPUT_Y_SERIES: i64 = 131072;
 /// Its output: the estimator itself (fit), rows x mojolearn_member_outputs columns of the output dtype, or one
 /// double (mojolearn_member_call's *value: score).
 pub const MOJOLEARN_OUTPUT_SELF: i64 = 0;
@@ -1350,7 +1355,7 @@ pub const MOJOLEARN_VERIFY_OUTCOME_UNSTABLE: i64 = 5;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 435;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 258365321920653316;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 413902814253961368;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)

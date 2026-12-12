@@ -15272,7 +15272,7 @@ class GARCH(_Estimator):
     def forecast(self, horizon=_D_M_GARCH_forecast[0], *, method=_D_M_GARCH_forecast[1], simulations=_D_M_GARCH_forecast[2], seed=_D_M_GARCH_forecast[3]):
         return self._named(_M_GARCH_forecast, None, None, None, _given(_D_M_GARCH_forecast, (horizon, method, simulations, seed), _K_M_GARCH_forecast))
 
-    def simulate(self, *, nobs, burn=_D_M_GARCH_simulate[1], simulations=_D_M_GARCH_simulate[2], seed=_D_M_GARCH_simulate[3]):
+    def simulate(self, nobs, *, burn=_D_M_GARCH_simulate[1], simulations=_D_M_GARCH_simulate[2], seed=_D_M_GARCH_simulate[3]):
         return self._named(_M_GARCH_simulate, None, None, None, _given(_D_M_GARCH_simulate, (nobs, burn, simulations, seed), _K_M_GARCH_simulate))
 
     params_ = _Attribute('params_', 2, -1, "``mu, omega, alpha[1..p], gamma[1..o], beta[1..q]`` per series, then ``nu`` (the degrees of freedom) with Student's t errors.")

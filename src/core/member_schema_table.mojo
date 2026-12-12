@@ -26,19 +26,19 @@ from core.member_schema_types import (
     SCHEMA_INPUT_CLASSES, SCHEMA_INPUT_EXOG, SCHEMA_INPUT_LENGTHS, SCHEMA_INPUT_NO_X, SCHEMA_INPUT_ROWS_INDEPENDENT,
     SCHEMA_INPUT_SCALARS, SCHEMA_INPUT_SPARSE, SCHEMA_INPUT_WEIGHTS, SCHEMA_INPUT_X, SCHEMA_INPUT_X3,
     SCHEMA_INPUT_X4, SCHEMA_INPUT_Y, SCHEMA_INPUT_Y_CODES, SCHEMA_INPUT_Y_LABELS, SCHEMA_INPUT_Y_OPTIONAL,
-    SCHEMA_INPUT_Y_RAW, SCHEMA_INPUT_Y_VECTOR, SCHEMA_INT_LIST, SCHEMA_MAX_FEATURES, SCHEMA_MAX_LEAVES, SCHEMA_MODE,
-    SCHEMA_NAMED_ARRAYS, SCHEMA_NUMBER, SCHEMA_NUMBERS, SCHEMA_NUMBER_LIST, SCHEMA_OP_NAMES, SCHEMA_OUTPUT_RESULT,
-    SCHEMA_OUTPUT_ROWS, SCHEMA_OUTPUT_SCALAR, SCHEMA_OUTPUT_SELF, SCHEMA_PACK_APPEND_SLOT, SCHEMA_PACK_AUX,
-    SCHEMA_PACK_CALL_OPTION, SCHEMA_PACK_COUNT_TAIL, SCHEMA_PACK_FIT_OPTION, SCHEMA_PACK_MATRIX_WORDS,
-    SCHEMA_PACK_NONE, SCHEMA_PACK_SLOT, SCHEMA_PACK_SPLIT32, SCHEMA_PACK_WORD, SCHEMA_PACK_WORDS,
-    SCHEMA_PACK_WORD_AND_BITS, SCHEMA_PACK_WORD_BITS, SCHEMA_PARAM_GRID, SCHEMA_PROGRAM,
-    SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_ROLE_CLASS_CODES, SCHEMA_ROLE_CLUSTER_LABELS, SCHEMA_ROLE_VALUES,
-    SCHEMA_SCORER, SCHEMA_SCORE_ACCURACY, SCHEMA_SCORE_MEMBER, SCHEMA_SCORE_MEMBER_OR_ACCURACY, SCHEMA_SCORE_R2,
-    SCHEMA_SCORE_R2_WEIGHTED, SCHEMA_SIZE_BASE, SCHEMA_SIZE_SCALAR, SCHEMA_SIZE_SQUARE, SCHEMA_SIZE_UNKNOWN,
-    SCHEMA_STAGE_CALL, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_X,
-    SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_UNFITTED_CALL, SCHEMA_TENSOR, SCHEMA_TRUTHY, SCHEMA_UNION, SCHEMA_VALUE_ARRAY,
-    SCHEMA_VALUE_BOOL, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_VALUE_FLOAT,
-    SCHEMA_VALUE_INT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_TEXT,
+    SCHEMA_INPUT_Y_RAW, SCHEMA_INPUT_Y_SERIES, SCHEMA_INPUT_Y_VECTOR, SCHEMA_INT_LIST, SCHEMA_MAX_FEATURES,
+    SCHEMA_MAX_LEAVES, SCHEMA_MODE, SCHEMA_NAMED_ARRAYS, SCHEMA_NUMBER, SCHEMA_NUMBERS, SCHEMA_NUMBER_LIST,
+    SCHEMA_OP_NAMES, SCHEMA_OUTPUT_RESULT, SCHEMA_OUTPUT_ROWS, SCHEMA_OUTPUT_SCALAR, SCHEMA_OUTPUT_SELF,
+    SCHEMA_PACK_APPEND_SLOT, SCHEMA_PACK_AUX, SCHEMA_PACK_CALL_OPTION, SCHEMA_PACK_COUNT_TAIL,
+    SCHEMA_PACK_FIT_OPTION, SCHEMA_PACK_MATRIX_WORDS, SCHEMA_PACK_NONE, SCHEMA_PACK_SLOT, SCHEMA_PACK_SPLIT32,
+    SCHEMA_PACK_WORD, SCHEMA_PACK_WORDS, SCHEMA_PACK_WORD_AND_BITS, SCHEMA_PACK_WORD_BITS, SCHEMA_PARAM_GRID,
+    SCHEMA_PROGRAM, SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_ROLE_CLASS_CODES, SCHEMA_ROLE_CLUSTER_LABELS,
+    SCHEMA_ROLE_VALUES, SCHEMA_SCORER, SCHEMA_SCORE_ACCURACY, SCHEMA_SCORE_MEMBER, SCHEMA_SCORE_MEMBER_OR_ACCURACY,
+    SCHEMA_SCORE_R2, SCHEMA_SCORE_R2_WEIGHTED, SCHEMA_SIZE_BASE, SCHEMA_SIZE_SCALAR, SCHEMA_SIZE_SQUARE,
+    SCHEMA_SIZE_UNKNOWN, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_DATA,
+    SCHEMA_STAGE_FIT_X, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_UNFITTED_CALL, SCHEMA_TENSOR, SCHEMA_TRUTHY, SCHEMA_UNION,
+    SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST,
+    SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_TEXT,
 )
 
 from core.seam_lm_finish import seam_byte_lm_config_finish
@@ -48,7 +48,7 @@ from core.member_schema_hooks import schema_hooks_dispatch
 
 comptime SCHEMA_ESTIMATOR_COUNT = 435
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 258365321920653316
+comptime SCHEMA_HASH = 413902814253961368
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
 # files the JSON names.
 comptime SCHEMA_FIT_FLAG_FM_FIT_FLAGS_C = 1048576
@@ -18432,7 +18432,7 @@ def _estimator_82() -> SchemaEstimator:
     p8.enum_text = String(_T8)
     p8.fold = 2
     e.params.append(p8^)
-    var m0 = SchemaMethod("fit", 3, 0, 322, 0, -1, 0)
+    var m0 = SchemaMethod("fit", 3, 0, 131394, 0, -1, 0)
     e.methods.append(m0^)
     var m1 = SchemaMethod("forecast", 4, 0, 320, 1, 0, 0)
     m1.query = 0
@@ -18652,7 +18652,7 @@ def _estimator_83() -> SchemaEstimator:
     p7.enum_text = String(_T8)
     p7.fold = 2
     e.params.append(p7^)
-    var m0 = SchemaMethod("fit", 3, 0, 258, 0, -1, 0)
+    var m0 = SchemaMethod("fit", 3, 0, 131330, 0, -1, 0)
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 256, 1, 0, 0)
     m1.options = 1
@@ -18681,7 +18681,7 @@ def _estimator_83() -> SchemaEstimator:
     m1.shape_form = 5
     m1.defined_in = String("AutoTheta")
     e.methods.append(m1^)
-    var m2 = SchemaMethod("forecast", 3, 4, 258, 1, 0, 0)
+    var m2 = SchemaMethod("forecast", 3, 4, 131330, 1, 0, 0)
     m2.options = 1
     # forecast.h
     var m2_p0 = SchemaParam("h", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -18836,7 +18836,7 @@ def _estimator_84() -> SchemaEstimator:
     p7.enum_text = String(_T8)
     p7.fold = 2
     e.params.append(p7^)
-    var m0 = SchemaMethod("fit", 3, 0, 258, 0, -1, 0)
+    var m0 = SchemaMethod("fit", 3, 0, 131330, 0, -1, 0)
     m0.missing_y = String(_T527)
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 256, 1, 0, 0)
@@ -18866,7 +18866,7 @@ def _estimator_84() -> SchemaEstimator:
     m1.shape_form = 5
     m1.defined_in = String("AutoTheta")
     e.methods.append(m1^)
-    var m2 = SchemaMethod("forecast", 3, 4, 258, 1, 0, 0)
+    var m2 = SchemaMethod("forecast", 3, 4, 131330, 1, 0, 0)
     m2.options = 1
     # forecast.h
     var m2_p0 = SchemaParam("h", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -19022,7 +19022,7 @@ def _estimator_85() -> SchemaEstimator:
     p7.enum_text = String(_T8)
     p7.fold = 2
     e.params.append(p7^)
-    var m0 = SchemaMethod("fit", 3, 0, 258, 0, -1, 0)
+    var m0 = SchemaMethod("fit", 3, 0, 131330, 0, -1, 0)
     m0.missing_y = String(_T527)
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 256, 1, 0, 0)
@@ -19052,7 +19052,7 @@ def _estimator_85() -> SchemaEstimator:
     m1.shape_form = 5
     m1.defined_in = String("AutoTheta")
     e.methods.append(m1^)
-    var m2 = SchemaMethod("forecast", 3, 4, 258, 1, 0, 0)
+    var m2 = SchemaMethod("forecast", 3, 4, 131330, 1, 0, 0)
     m2.options = 1
     # forecast.h
     var m2_p0 = SchemaParam("h", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -19208,7 +19208,7 @@ def _estimator_86() -> SchemaEstimator:
     p7.enum_text = String(_T8)
     p7.fold = 2
     e.params.append(p7^)
-    var m0 = SchemaMethod("fit", 3, 0, 258, 0, -1, 0)
+    var m0 = SchemaMethod("fit", 3, 0, 131330, 0, -1, 0)
     m0.missing_y = String(_T527)
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 256, 1, 0, 0)
@@ -19238,7 +19238,7 @@ def _estimator_86() -> SchemaEstimator:
     m1.shape_form = 5
     m1.defined_in = String("AutoTheta")
     e.methods.append(m1^)
-    var m2 = SchemaMethod("forecast", 3, 4, 258, 1, 0, 0)
+    var m2 = SchemaMethod("forecast", 3, 4, 131330, 1, 0, 0)
     m2.options = 1
     # forecast.h
     var m2_p0 = SchemaParam("h", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -19394,7 +19394,7 @@ def _estimator_87() -> SchemaEstimator:
     p7.enum_text = String(_T8)
     p7.fold = 2
     e.params.append(p7^)
-    var m0 = SchemaMethod("fit", 3, 0, 258, 0, -1, 0)
+    var m0 = SchemaMethod("fit", 3, 0, 131330, 0, -1, 0)
     m0.missing_y = String(_T527)
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 256, 1, 0, 0)
@@ -19424,7 +19424,7 @@ def _estimator_87() -> SchemaEstimator:
     m1.shape_form = 5
     m1.defined_in = String("AutoTheta")
     e.methods.append(m1^)
-    var m2 = SchemaMethod("forecast", 3, 4, 258, 1, 0, 0)
+    var m2 = SchemaMethod("forecast", 3, 4, 131330, 1, 0, 0)
     m2.options = 1
     # forecast.h
     var m2_p0 = SchemaParam("h", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -19580,7 +19580,7 @@ def _estimator_88() -> SchemaEstimator:
     p8.enum_text = String(_T8)
     p8.fold = 2
     e.params.append(p8^)
-    var m0 = SchemaMethod("fit", 3, 0, 258, 0, -1, 0)
+    var m0 = SchemaMethod("fit", 3, 0, 131330, 0, -1, 0)
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 256, 1, 0, 0)
     m1.options = 1
@@ -19609,7 +19609,7 @@ def _estimator_88() -> SchemaEstimator:
     m1.shape_form = 5
     m1.defined_in = String("ETS")
     e.methods.append(m1^)
-    var m2 = SchemaMethod("forecast", 3, 4, 258, 1, 0, 0)
+    var m2 = SchemaMethod("forecast", 3, 4, 131330, 1, 0, 0)
     m2.options = 1
     # forecast.h
     var m2_p0 = SchemaParam("h", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -19746,7 +19746,7 @@ def _estimator_89() -> SchemaEstimator:
     p6.enum_text = String(_T8)
     p6.fold = 2
     e.params.append(p6^)
-    var m0 = SchemaMethod("fit", 3, 0, 258, 0, -1, 0)
+    var m0 = SchemaMethod("fit", 3, 0, 131330, 0, -1, 0)
     m0.missing_y = String(_T533)
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 256, 1, 0, 0)
@@ -19776,7 +19776,7 @@ def _estimator_89() -> SchemaEstimator:
     m1.shape_form = 5
     m1.defined_in = String("ETS")
     e.methods.append(m1^)
-    var m2 = SchemaMethod("forecast", 3, 4, 258, 1, 0, 0)
+    var m2 = SchemaMethod("forecast", 3, 4, 131330, 1, 0, 0)
     m2.options = 1
     # forecast.h
     var m2_p0 = SchemaParam("h", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -19848,7 +19848,7 @@ def _estimator_90() -> SchemaEstimator:
     p1.enum_text = String(_T8)
     p1.fold = 2
     e.params.append(p1^)
-    var m0 = SchemaMethod("fit", 3, 0, 258, 0, -1, 0)
+    var m0 = SchemaMethod("fit", 3, 0, 131330, 0, -1, 0)
     m0.defined_in = String("_Croston")
     m0.missing_y = String(_T535)
     e.methods.append(m0^)
@@ -19875,7 +19875,7 @@ def _estimator_90() -> SchemaEstimator:
     m1.shape_form = 5
     m1.defined_in = String("_Croston")
     e.methods.append(m1^)
-    var m2 = SchemaMethod("forecast", 3, 4, 258, 1, 0, 0)
+    var m2 = SchemaMethod("forecast", 3, 4, 131330, 1, 0, 0)
     m2.options = 1
     # forecast.h
     var m2_p0 = SchemaParam("h", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -19939,7 +19939,7 @@ def _estimator_91() -> SchemaEstimator:
     p1.enum_text = String(_T8)
     p1.fold = 2
     e.params.append(p1^)
-    var m0 = SchemaMethod("fit", 3, 0, 258, 0, -1, 0)
+    var m0 = SchemaMethod("fit", 3, 0, 131330, 0, -1, 0)
     m0.defined_in = String("_Croston")
     m0.missing_y = String(_T535)
     e.methods.append(m0^)
@@ -19966,7 +19966,7 @@ def _estimator_91() -> SchemaEstimator:
     m1.shape_form = 5
     m1.defined_in = String("_Croston")
     e.methods.append(m1^)
-    var m2 = SchemaMethod("forecast", 3, 4, 258, 1, 0, 0)
+    var m2 = SchemaMethod("forecast", 3, 4, 131330, 1, 0, 0)
     m2.options = 1
     # forecast.h
     var m2_p0 = SchemaParam("h", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -20030,7 +20030,7 @@ def _estimator_92() -> SchemaEstimator:
     p1.enum_text = String(_T8)
     p1.fold = 2
     e.params.append(p1^)
-    var m0 = SchemaMethod("fit", 3, 0, 258, 0, -1, 0)
+    var m0 = SchemaMethod("fit", 3, 0, 131330, 0, -1, 0)
     m0.defined_in = String("_Croston")
     m0.missing_y = String(_T535)
     e.methods.append(m0^)
@@ -20057,7 +20057,7 @@ def _estimator_92() -> SchemaEstimator:
     m1.shape_form = 5
     m1.defined_in = String("_Croston")
     e.methods.append(m1^)
-    var m2 = SchemaMethod("forecast", 3, 4, 258, 1, 0, 0)
+    var m2 = SchemaMethod("forecast", 3, 4, 131330, 1, 0, 0)
     m2.options = 1
     # forecast.h
     var m2_p0 = SchemaParam("h", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -20205,7 +20205,7 @@ def _estimator_93() -> SchemaEstimator:
     p7.enum_text = String(_T8)
     p7.fold = 2
     e.params.append(p7^)
-    var m0 = SchemaMethod("fit", 3, 0, 258, 0, -1, 0)
+    var m0 = SchemaMethod("fit", 3, 0, 131330, 0, -1, 0)
     m0.options = 1
     # fit.horizon
     var m0_p0 = SchemaParam("horizon", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -21662,7 +21662,7 @@ def _estimator_98() -> SchemaEstimator:
     p13.text_read = 2
     p13.scalar_as_list = 1
     e.params.append(p13^)
-    var m0 = SchemaMethod("fit", 3, 0, 3, 0, -1, 0)
+    var m0 = SchemaMethod("fit", 3, 0, 131075, 0, -1, 0)
     m0.options = 2
     # fit.holidays
     var m0_p0 = SchemaParam("holidays", SCHEMA_NUMBER_LIST, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)

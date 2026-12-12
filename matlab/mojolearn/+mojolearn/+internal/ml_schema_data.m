@@ -4717,7 +4717,7 @@ s.method_names = {'fit', 'forecast', 'simulate'};
 s.method_info = cell(1, 3);
 s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'horizon'}}, 'param_types', {{'int'}}, 'positional', {{'y', 'horizon'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{2} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'horizon', 'method', 'simulations', 'seed'}}, 'param_types', {{'int', 'str', 'int', 'int'}}, 'positional', {{'horizon'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{3} = struct('call', 'result', 'outputs', {{'values', 'volatility'}}, 'param_names', {{'nobs', 'burn', 'simulations', 'seed'}}, 'param_types', {{'int', 'int', 'int', 'int'}}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{3} = struct('call', 'result', 'outputs', {{'values', 'volatility'}}, 'param_names', {{'nobs', 'burn', 'simulations', 'seed'}}, 'param_types', {{'int', 'int', 'int', 'int'}}, 'positional', {{'nobs'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end
 
 function s = ml_schema_VAR()
