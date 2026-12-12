@@ -517,7 +517,18 @@ end
 # X and y as rows x 2 (class code, float y) (RandomSurvivalForest's (event, time))
 # the labels of a "label_counts" fit (one label per row: its count column is ones) as the label sets Julia takes
 label_sets(y) = Any[y[i:i] for i in eachindex(y)]
-function case_fit!(case, m; kw...)
+# the case's fit, answering the fitted MODEL (wave 23, box job cpc1-0095: a fit whose Python answer is not the estimator,
+# statsmodels' STL.fit() and its DecomposeResult, answers that object in Julia too, and fitted_digest(case_fit!(...))
+# was given a NamedTuple of observed / seasonal / trend / resid / weights)
+case_fit!(case, m; kw...) = (case_fit_call!(case, m; kw...); m)
+# whether the class offers fit! (wave 17: a class whose constructor takes the data and fits, WaveletPacket(data), offers
+# none in Julia, as Python offers no fit: python_capi/tests/test_conformance.py _UNREPLAYED_RULES, the template's rule)
+offers_fit(est) = !isempty(methods(fit!, Tuple{Estimator{Symbol(est)},Vararg{Any}}))
+# the case's fitted model made with `params`: by its fit, or (wave 23, box job cpc1-0095: the digest testset called
+# fit!(::WaveletPacket, X), a MethodError) by the constructor that takes the data, with the case's X
+fitted_of(case, params) = offers_fit(case.estimator) ? case_fit!(case, model_of(case.estimator, params)) :
+                          Estimator{Symbol(case.estimator)}(case_input_x(case); params...)
+function case_fit_call!(case, m; kw...)
     fx = fixture(case)
     est = case.estimator
     y = case_y(est, fx)
@@ -630,10 +641,9 @@ end
         est = case.estimator
         y = case_y(est, fx)
         gpu_only_here(case) && continue
-        if isempty(methods(fit!, Tuple{Estimator{Symbol(est)},Vararg{Any}}))
-            # (wave 17: a class whose constructor takes the data and fits, WaveletPacket(data), offers no fit! in Julia,
-            # as Python offers no fit (python_capi/tests/test_conformance.py _UNREPLAYED_RULES, the template's rule):
-            # the C fit's unknown keyword has no Julia call to go with; it was Julia's MethodError, not a refusal)
+        if !offers_fit(est)
+            # (a class whose constructor takes the data offers no fit!: the C fit's unknown keyword has no Julia call to
+            # go with; it was Julia's MethodError, not a refusal)
             @info "no fit! of this class: its constructor takes the data (the unknown fit keyword is not replayed)" est
             continue
         end
@@ -783,7 +793,7 @@ end
         # (wave 2: a fit the core refuses is this case's failure, named, and the other cases still replay; ARIMA's
         # refusal aborted the whole testset in box job cpc1-0080)
         m = try
-            case_fit!(case, model_of(est, params_of(case)))
+            fitted_of(case, params_of(case))
         catch err
             err isa MojolearnError || rethrow()
             @error "the case's fit was refused" est err.text
@@ -874,11 +884,10 @@ end
         @test vendor_used(fresh) === COLUMN.vendor
         gpu_only_here(case) && continue
         if case.digest && COLUMN.numeric_mode === :fast
-            @test refuses(() -> fitted_digest(case_fit!(case, model_of(est, params_of(case)))),
-                          "digest_ exists in identical mode only")
+            @test refuses(() -> fitted_digest(fitted_of(case, params_of(case))), "digest_ exists in identical mode only")
         elseif case.digest
-            a = fitted_digest(case_fit!(case, model_of(est, params_of(case))))
-            b = fitted_digest(case_fit!(case, model_of(est, params_of(case))))
+            a = fitted_digest(fitted_of(case, params_of(case)))
+            b = fitted_digest(fitted_of(case, params_of(case)))
             @test occursin(r"^[0-9a-f]{64}$", a)
             @test a == b
         end
@@ -891,16 +900,12 @@ end
             if COLUMN.device !== :cpu && case.device.on_gpu_served
                 # device='cpu' on a GPU library is SERVED (core/column_forward.mojo: the CPU column's library beside
                 # it answers): the model is made, and fitted where the device is read at the fit
-                m = model_of(est, bad)
-                @test m isa Estimator
-                if case.device.stage != "construct"
-                    case_fit!(case, m)
-                    @test m.fitted
-                end
+                @test model_of(est, bad) isa Estimator
+                case.device.stage != "construct" && @test fitted_of(case, bad).fitted
             elseif case.device.stage == "construct"
                 @test refuses(() -> model_of(est, bad), text)
             else
-                @test refuses(() -> case_fit!(case, model_of(est, bad)), text)
+                @test refuses(() -> fitted_of(case, bad), text)
             end
         end
         if case.mode !== nothing
@@ -908,13 +913,13 @@ end
             other = COLUMN.numeric_mode === :fast ? "identical" : "fast"
             params = params_of(case, key => other)
             if COLUMN.numeric_mode === :fast && case.mode.stage == "call"
-                m = case_fit!(case, model_of(est, params))
+                m = fitted_of(case, params)
                 @test refuses(() -> first_call(m, X), case.mode.on_fast)
             elseif COLUMN.numeric_mode === :fast
-                @test refuses(() -> case_fit!(case, model_of(est, params)), case.mode.on_fast)
+                @test refuses(() -> fitted_of(case, params), case.mode.on_fast)
             else
                 # an identical library answers `fast` with its identical kernels: the fit runs
-                @test case_fit!(case, model_of(est, params)) isa Estimator
+                @test fitted_of(case, params) isa Estimator
             end
         end
     end
