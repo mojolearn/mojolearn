@@ -5196,8 +5196,9 @@ impl Estimator {
         Ok(data)
     }
 
-    /// A BYTE attribute (stored MOJOLEARN_DTYPE_U8: a bool array, one byte 0 or 1 per element), row-major, as stored
-    /// (the only form the core copies it in).
+    /// A one-byte attribute's bytes, row-major, as stored (the only form the core copies it in): a FLAG attribute
+    /// (MOJOLEARN_DTYPE_BOOL, one byte 0 or 1 per element) or a U8 one (numbers, never flags: header,
+    /// mojolearn_estimator_attribute).
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a method or attribute
     pub(crate) fn attribute_bytes(&self, attribute: &CStr) -> Result<Vec<u8>> {
         let (rows, cols, _) = self.attr_size(attribute)?;
