@@ -660,8 +660,24 @@ static const void *ml_weights(SEXP v, int64_t *n, int64_t *dtype) {
  * thin8-g2 (core9 item 9, capi/mojolearn_core.h MOJOLEARN_TEXT_NA): R's NA is the one byte 0xFF (+ its NUL), the
  * missing label; the core refuses it in scikit-learn's words where it takes labels (deleted: this glue's own NA
  * refusal). Two passes over the n value pointers (the lengths, then the copy); no sort, no lookup: the core encodes.
- * *count the values. */
+ * adapters-a-owed (capi/mojolearn_core.h MOJOLEARN_TEXT_MIXED): a y given as an R LIST (`ml_y`; Python's object array)
+ * is read value by value: a character value of one element is its text (NA the missing label), NULL or a logical NA
+ * the missing label, any other value the byte 0xFE and its R type's name ("double"), which the core refuses in
+ * np.unique's words ("'<' not supported between instances of 'double' and 'str'"). *count the values. */
 static const char ml_text_na[2] = {(char)MOJOLEARN_TEXT_NA, '\0'};
+
+/* One value of an R list of labels as `ml_text` packs it (R_alloc'd for this .Call when it is the 0xFE word). */
+static const char *ml_list_label(SEXP e) {
+    if (TYPEOF(e) == STRSXP && XLENGTH(e) == 1)
+        return STRING_ELT(e, 0) == NA_STRING ? ml_text_na : translateCharUTF8(STRING_ELT(e, 0));
+    if (Rf_isNull(e) || (TYPEOF(e) == LGLSXP && XLENGTH(e) == 1 && LOGICAL(e)[0] == NA_LOGICAL)) return ml_text_na;
+    const char *name = Rf_type2char(TYPEOF(e));
+    size_t len = strlen(name);
+    char *word = (char *)ml_alloc((int64_t)len + 2, 1);
+    word[0] = (char)MOJOLEARN_TEXT_MIXED;
+    memcpy(word + 1, name, len + 1);  /* with its NUL */
+    return word;
+}
 
 static const void *ml_text(SEXP v, const char *what, int64_t *count) {
     (void)what;
@@ -669,9 +685,14 @@ static const void *ml_text(SEXP v, const char *what, int64_t *count) {
     *count = (int64_t)n;
     const char **at = (const char **)ml_alloc((int64_t)n, sizeof(char *));
     size_t bytes = 0;
+    int list = TYPEOF(v) == VECSXP;
     for (R_xlen_t i = 0; i < n; i++) {  /* one label of the caller's: its UTF-8 bytes */
-        SEXP s = STRING_ELT(v, i);
-        at[i] = s == NA_STRING ? ml_text_na : translateCharUTF8(s);
+        if (list) {
+            at[i] = ml_list_label(VECTOR_ELT(v, i));
+        } else {
+            SEXP s = STRING_ELT(v, i);
+            at[i] = s == NA_STRING ? ml_text_na : translateCharUTF8(s);
+        }
         bytes += strlen(at[i]) + 1;
     }
     char *buf = (char *)ml_alloc(bytes > 0 ? (int64_t)bytes : 1, 1);
@@ -696,7 +717,7 @@ static const void *ml_y(SEXP y, int64_t *n, int64_t *cols, int64_t *dtype) {
     if (Rf_isNull(y)) return NULL;
     *n = (int64_t)XLENGTH(y);
     *cols = 1;
-    if (TYPEOF(y) == STRSXP) {
+    if (TYPEOF(y) == STRSXP || TYPEOF(y) == VECSXP) {  /* (a list: value by value, `ml_text`; adapters-a-owed) */
         *dtype = MOJOLEARN_DTYPE_TEXT;
         return ml_text(y, "y", n);
     }
@@ -767,6 +788,36 @@ static SEXP ml_result(int64_t rows, int64_t cols, int64_t dtype, int64_t *dst_dt
         *dst_dtype = ML_R_MATRIX;
         *dst = (void *)REAL(out);
     }
+    return out;
+}
+
+/* THE FIRST OUTPUT'S DST, one body for ml_fit, ml_call and ml_call_named (adapters-a-owed; Python's `_dst_shape`,
+ * MATLAB's `ml_form_output`): the R result of the presented form, PROTECTed as `ml_result`'s, and its description to
+ * the core: *drank 1 for a rank-1 answer of at most one native column (a rank-1 descriptor reads as one column), else
+ * 2; extent[] the rows x cols the member writes (form[0], form[1]). `vec`: R shows the answer as a vector (a rank-1
+ * answer; an answer in X's terms of rank 0 or 1), its dims dropped. A vector of several native columns (one code per
+ * time step) is the core's ONE vector of rows x cols values in its row-major order (core/member_present.mojo
+ * `member_present_rank_words`): R's vector of rows x cols elements written in C order (the column-major bit cleared),
+ * so its elements read in the core's order with no copy or reorder here. An answer R shows as a matrix stays its
+ * column-major rows x cols. (audit cxb's `ml_form_result` sized that vector by form[4], a presented extent, and made
+ * it also for an answer in X's terms of rank 2, which R shows as a matrix; `ml_dst_rank` and `ml_flat_dst` folded in.) */
+static SEXP ml_form_dst(const int64_t *form, int64_t dtype, int vec, int64_t *dst_dtype, void **dst, int64_t *drank,
+                        int64_t *extent) {
+    int64_t rows = form[0], cols = form[1];
+    *drank = form[3] == 1 && cols <= 1 ? 1 : 2;
+    extent[0] = rows;
+    extent[1] = cols;
+    SEXP out;
+    if (vec && cols > 1) {
+        if (rows < 0 || rows > INT_MAX || cols > INT_MAX) {
+            Rf_error("mojolearn: an output of %lld x %lld does not fit an R vector", (long long)rows, (long long)cols);
+        }
+        out = ml_result(rows * cols, 1, dtype, dst_dtype, dst);
+        *dst_dtype &= ~(int64_t)MOJOLEARN_LAYOUT_COLUMN_MAJOR;
+    } else {
+        out = ml_result(rows, *drank == 2 ? cols : 1, dtype, dst_dtype, dst);
+    }
+    if (vec) Rf_setAttrib(out, R_DimSymbol, R_NilValue);
     return out;
 }
 
@@ -2060,13 +2111,7 @@ SEXP ml_fit(SEXP state, SEXP X, SEXP y, SEXP weights, SEXP fit_output, SEXP keyw
             g_ml_noticed = 0;  /* (a fit's notices: read after every fit by R/model.R) */
             return ml_first_field(result);
         }
-        extent[0] = form[0];
-        extent[1] = form[1];
-        out = ml_result(form[0], form[1], form[2], &dst_dtype, &dst);
-        if (form[3] == 1) {
-            Rf_setAttrib(out, R_DimSymbol, R_NilValue);  /* the core's rank: a vector */
-            drank = 1;
-        }
+        out = ml_form_dst(form, form[2], form[3] == 1, &dst_dtype, &dst, &drank, extent);  /* (rank 1: a vector) */
     }
     /* lane behind-c-b (E1; was mojolearn_member_fit with its classes word): the fit and its output's one dst */
     int64_t n_dst = op != 0 ? 1 : 0;
@@ -2125,17 +2170,11 @@ SEXP ml_call(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP query_, SEXP weights, SE
             UNPROTECT(1);
             return first;
         }
-        int64_t out_rows = form[0], out_cols = form[1], out_dtype = form[2];
         void *dst = NULL;
-        int64_t dst_dtype = 0;
-        SEXP out = ml_result(out_rows, out_cols, out_dtype, &dst_dtype, &dst);
+        int64_t dst_dtype = 0, drank = 2;
+        int64_t extent[2] = {0, 0};
         /* the core's rank: a vector (an answer in X's terms of rank 0 or 1 too: R's number is a vector of one) */
-        int64_t drank = 2;
-        if (xform ? form[8] <= 1 : form[3] == 1) {
-            Rf_setAttrib(out, R_DimSymbol, R_NilValue);
-            drank = form[3] == 1 ? 1 : 2;  /* (the core writes out_rows x out_cols; R shows a vector) */
-        }
-        int64_t extent[2] = {out_rows, out_cols};
+        SEXP out = ml_form_dst(form, form[2], xform ? form[8] <= 1 : form[3] == 1, &dst_dtype, &dst, &drank, extent);
         const int64_t *dshape = extent;
         /* lane behind-c-b (E1): the call and its one dst through mojolearn_member_call_named (was mojolearn_member_call:
            a call with no keyword, one dst and no RESULT runs its body at its cost) */
@@ -2730,16 +2769,23 @@ SEXP ml_call_named(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP weights, SEXP keyw
         for (int64_t k = 0; k < n_dst; k++) {
             int64_t dt = (int64_t)INTEGER(dst_dtypes)[k];
             if (dt < 0) dt = odt;
-            /* the first output's rank is the core's presented one (ABI 14); a second one's the caller's */
-            int64_t rank = k == 0 ? (form[3] == 1 ? 1 : 2) : ((int64_t)INTEGER(dst_ranks)[k] == 2 ? 2 : 1);
-            SEXP obj = ml_result(orows, rank == 2 ? ocols : 1, dt, &ddtypes[k], &dsts[k]);
-            /* (thin5-g2: an answer in X's terms of rank 0 or 1 is R's vector whatever the member's rows x cols) */
-            if (rank < 2 || (k == 0 && xform && form[8] <= 1)) Rf_setAttrib(obj, R_DimSymbol, R_NilValue);
+            SEXP obj;
+            if (k == 0) {
+                /* the first output: the core's presented form, described as fit's and call's (`ml_form_dst`; thin5-g2:
+                   an answer in X's terms of rank 0 or 1 is R's vector) */
+                obj = ml_form_dst(form, dt, xform ? form[8] <= 1 : form[3] == 1, &ddtypes[0], &dsts[0], &dranks[0],
+                                  extents[0]);
+            } else {
+                /* a second one at the caller's rank */
+                int64_t rank = (int64_t)INTEGER(dst_ranks)[k] == 2 ? 2 : 1;
+                obj = ml_result(orows, rank == 2 ? ocols : 1, dt, &ddtypes[k], &dsts[k]);
+                if (rank < 2) Rf_setAttrib(obj, R_DimSymbol, R_NilValue);
+                dranks[k] = rank;
+                extents[k][0] = orows;
+                extents[k][1] = ocols;
+            }
             SET_VECTOR_ELT(outputs, (R_xlen_t)k, obj);
             UNPROTECT(1); /* obj: held by outputs */
-            dranks[k] = rank;
-            extents[k][0] = orows;
-            extents[k][1] = ocols;
         }
     }
     double value = 0.0;

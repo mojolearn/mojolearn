@@ -1035,7 +1035,13 @@ def _strided_in(obj, arg):
     if _np is None:
         raise TypeError("%s must be an array: an object with __array_interface__ or the buffer protocol (a numpy "
                         "array, array.array, memoryview); install numpy to pass a list or another sequence" % arg)
-    arr = _laid_out(obj, arg)
+    return _laid_in(obj, _laid_out(obj, arg), arg)
+
+
+def _laid_in(obj, arr, arg):
+    """`obj`'s descriptor from `arr`, its one numpy layout (`_laid_out`): a list of datetime / date objects as
+    datetime64 of numpy's own unit; `obj` and `arr` kept with the call. (audit cxb: split out of `_strided_in` so that
+    `_y_in` reads the kind of a list y's one layout without laying it out twice.)"""
     if arr.dtype.kind == "O" and arr.size and isinstance(arr.flat[0], _datetime.date):
         arr = _np.asarray(obj, dtype="datetime64")  # Python's datetime / date objects laid out as numpy's datetime64
     found = _strided_in(arr, arg)
@@ -1641,58 +1647,100 @@ def _w_in(w):
 
 
 def _is_text_labels(y):
-    if isinstance(y, (list, tuple)):
-        return len(y) > 0 and isinstance(y[0], str)
+    """Whether an ARRAY y (not a list: `_y_in` reads a list by its one layout) is text labels: numpy's str or bytes
+    kind; a one-dimensional array of numpy's OBJECT dtype (an ndarray, a pandas object Series) whatever its values
+    (adapters-a-owed: a value that is no str travels as MOJOLEARN_TEXT_MIXED and the core refuses it in np.unique's
+    words; was: its first value decided, and an object array starting with a number met `_describe`'s own TypeError);
+    another object dtype (a pandas Categorical) by its first value. Types are read with type(), never isinstance(),
+    which reads a caller's `__class__` hook (audit cxb)."""
     dtype = getattr(y, "dtype", None)
     kind = getattr(dtype, "kind", None)
     if kind in ("U", "S"):
         return True
-    if kind == "O":  # the first value decides (a pandas Series is indexed by label: iterate, never y[0])
-        return isinstance(next(iter(y), None), str)
+    if kind == "O":
+        if _np is not None and issubclass(type(dtype), _np.dtype):
+            return getattr(y, "ndim", 1) == 1
+        return issubclass(type(next(iter(y), None)), str)  # (indexed by label: iterate, never y[0])
     return False
 
 
-def _text_buffer(values, arg="y"):
-    """values (a sequence of str) as ONE buffer of NUL-ended UTF-8 values: (bytes, count)."""
+#: capi/mojolearn_core.h MOJOLEARN_TEXT_NA (255: the missing label) and MOJOLEARN_TEXT_MIXED (254: a value that is no
+#: str, its type's name after it) as the lone surrogates the "surrogateescape" encode writes as those single bytes
+_TEXT_NA, _TEXT_MIXED = "\udcff", "\udcfe"
+
+
+def _text_in(values, joined=None):
+    """TEXT labels as the core's ONE buffer of NUL-ended UTF-8 values (DTYPE_TEXT, rank 1), held by the descriptor.
+    `values` a list / tuple, or an array whose values are listed once (bytes labels decoded once, by one join);
+    `joined` their plain join when the caller made it. Where the plain join fails (a value that is no str), each such
+    value is written as the core's word for it: None the missing label (MOJOLEARN_TEXT_NA), any other value
+    MOJOLEARN_TEXT_MIXED and its type's name; the core refuses the fit or score in np.unique's words. Only on that
+    path: str labels pay one join. (adapters-a-owed: one function for `_text_buffer` and `_text_in`; every value that
+    is no str was the missing label, so the core's words named NoneType for an int.)"""
     if not isinstance(values, (list, tuple)):
+        kind = getattr(getattr(values, "dtype", None), "kind", None)
         values = values.tolist()
+        if kind == "S":
+            joined = b"\0".join(values).decode("utf-8")  # bytes labels: once, as text
     n = len(values)
-    if n == 0:
-        return b"", 0  # no labels: the core refuses the empty y in its words (not a NUL refusal here)
-    try:
-        joined = "\0".join(values)
-    except TypeError:
-        # lane core9 (MOJOLEARN_TEXT_NA): a None label travels as the missing label's one byte 0xFF (the core refuses
-        # it in scikit-learn's words); any other non-str value still raises Python's TypeError here. Only on the path
-        # where the plain join failed: str labels pay nothing
-        joined = "\0".join("\udcff" if v is None else v for v in values)
-    if joined.count("\0") != n - 1:
-        raise ValueError("%s holds a label with a NUL character, which the core's text labels cannot carry" % arg)
-    return (joined + "\0").encode("utf-8", "surrogateescape"), n
+    if joined is None and n:
+        try:
+            joined = "\0".join(values)
+        except TypeError:
+            joined = "\0".join(v if issubclass(type(v), str) else _TEXT_NA if v is None
+                               else _TEXT_MIXED + _TYPE_NAME(type(v)) for v in values)
+    if n and joined.count("\0") != n - 1:
+        raise ValueError("y holds a label with a NUL character, which the core's text labels cannot carry")
+    # (no labels: an empty buffer; the core refuses the empty y in its words)
+    buf = (joined + "\0").encode("utf-8", "surrogateescape") if n else b""
+    addr = ctypes.cast(c_char_p(buf), c_void_p).value
+    return _In(addr, n, 1, DTYPE_TEXT, buf, True, 1)
 
 
 def _y_in(y):
     """ABI 14 (core-labels-out row 4): y AS THE CALLER HOLDS IT (passed with MOJOLEARN_CLASSES_GIVEN to a fit; a
-    function's label array): text labels as one TEXT buffer, any other array its strided descriptor; the core decides
-    labels / targets / as-given and every cast. (lane py-thin: `_labels_in`, its unread label-kind answer and
-    LABELS_TEXT merged into this one reader.)"""
+    function's label array, `_function_array`): text labels as one TEXT buffer (`_text_in`), any other array its
+    strided descriptor; the core decides labels / targets / as-given and every cast. (lane py-thin: `_labels_in`, its
+    unread label-kind answer and LABELS_TEXT merged into this one reader.)
+
+    A LIST or tuple (adapters-a-owed, decided: as scikit-learn reads it, through numpy's one layout): str labels by one
+    join (the common path: no layout); any other list by its one numpy layout: a list numpy lays out as text (labels of
+    mixed types, [1, "a"] -> '1' and 'a') is those text labels; one it lays out as objects ([None, 1]) goes value by
+    value, the core refusing a value that is no str; a list of numbers is described. Without numpy the list is packed
+    by array.array, and a list holding a str is text with its numbers written as numpy writes them (str())."""
+    if isinstance(y, (list, tuple)):
+        if y and issubclass(type(y[0]), str):
+            try:
+                return _text_in(y, "\0".join(y))  # str labels: one join
+            except TypeError:
+                pass  # (a value that is no str: the list's layout decides, below)
+        if _np is None:
+            import array
+            try:
+                packed = array.array("q", y)
+            except TypeError:
+                try:
+                    packed = array.array("d", y)
+                except TypeError:
+                    # (reached only after both packings failed: a list of numbers pays nothing)
+                    if not any(issubclass(type(v), str) for v in y):
+                        raise
+                    return _text_in([str(v) if id(type(v)) in _NUMBER_IDS else v for v in y])
+            found = _array_in(packed, "y")
+            found.copied = True
+            return found
+        # the list's one numpy layout, as `_array_in` makes it (its `with resident():` pin too)
+        arr = _laid_out(y, "y")
+        kind = arr.dtype.kind
+        if arr.ndim == 1 and (kind in ("U", "S") or (kind == "O" and not (arr.size and isinstance(arr.flat[0],
+                                                                                                _datetime.date)))):
+            return _text_in(y if kind == "O" else arr)  # (a list of dates is described below, as datetime64)
+        pins = getattr(_RESIDENT_LOCAL, "pins", None)
+        if pins is not None:
+            pins.append(y)
+        return _laid_in(y, arr, "y")
     if _is_text_labels(y):
-        if getattr(getattr(y, "dtype", None), "kind", None) == "S":
-            values = [v.decode("utf-8") for v in y.tolist()]  # bytes labels: once, as text
-        else:
-            values = y
-        buf, n = _text_buffer(values)
-        addr = ctypes.cast(c_char_p(buf), c_void_p).value
-        return _In(addr, n, 1, DTYPE_TEXT, buf, True, 1)
-    if isinstance(y, (list, tuple)) and _np is None:
-        import array
-        try:
-            packed = array.array("q", y)
-        except TypeError:
-            packed = array.array("d", y)
-        found = _array_in(packed, "y")
-        found.copied = True
-        return found
+        return _text_in(y)
     # lane caps2-adapt (item 1): a pyarrow / Polars y as the table of its ARROW pieces (the core admits it)
     return _arrow_in(y, "y") or _array_in(y, "y")
 
@@ -2334,6 +2382,8 @@ _NP_BYTES_IDS = _type_ids(*_np_types("bytes_"))
 #: fix-py audit: the items an object array of texts may hold, each written as the text it was before by C's own str()
 #: (a str, a number, a bool, None); an item of any other type is a caller's object whose __str__ is never run
 _PLAIN_TEXT_IDS = _STR_IDS | _INT_IDS | _REAL_IDS | _BOOL_IDS | _type_ids(type(None))
+#: adapters-a-owed: the numbers numpy writes as text in a list of mixed types (`_y_in` without numpy writes them so)
+_NUMBER_IDS = _INT_IDS | _REAL_IDS | _BOOL_IDS
 #: Exact built-in mappings and iterables admitted as arrays without calling user iteration hooks.
 _COLLECTIONS = __import__("collections")
 _DICT_IDS = _type_ids(dict, _COLLECTIONS.OrderedDict, _COLLECTIONS.defaultdict)
@@ -5966,8 +6016,8 @@ class _Estimator:
                 # lane adopt-py (behind-c-a E1): EVERY fit and partial step is ONE mojolearn_member_call_named (op FIT /
                 # PARTIAL_FIT, y as held: the core encodes it, MOJOLEARN_CALL_NOTICES, the fit output in the flags'
                 # query field with its one dst); was mojolearn_member_fit and its CLASSES_GIVEN word
-                n_dst, dsts, ranks, shapes, dtypes, dkeep = _one_dst(dst, form[4:4 + form[3]] if dst else (),
-                                                                     dst_dtype)
+                # (the dst described as a call's is, `_dst_shape`. Once per fit.)
+                n_dst, dsts, ranks, shapes, dtypes, dkeep = _one_dst(dst, _dst_shape(form) if dst else (), dst_dtype)
                 rc = _member_call_named(d["_family"], h, op, x.addr, x.rows, x.cols, x.dtype, ya.addr, ya.rows,
                                         ya.cols, ya.dtype, wa.addr, wa.rows, wa.dtype, n, keys, kinds, numbers,
                                         integers, texts, tuples, _h, 0, None, None, None, None, None, n_dst, dsts,
@@ -6216,7 +6266,7 @@ class _Estimator:
             wa = _w_in(w)
             value = c_double(0.0)
             with d["_lock"]:
-                self._call(slot, self._live(), x, ya, wa, packed, None, 0, 0, 0, byref(value), block=block)
+                self._call(slot, self._live(), x, ya, wa, packed, None, (), 0, byref(value), block=block)
             return value.value
         with d["_lock"]:
             h = self._live()
@@ -6248,16 +6298,14 @@ class _Estimator:
                     # (lane adapters-thin, row 1: MOJOLEARN_CALL_FORM_LIST, a fit of several outputs: the core answers one
                     # array per output in the RESULT; the list is read as the RESULT says, nothing cut here)
                     return _answered(self._result_call(h, slot.op, x, ya, _NO_IN, packed, slot.flags, block), root)
-                rows, cols, code, rank = form[0], form[1], form[2], form[3]
                 # (lane thin4-core, D1 a: the 17-word form's answer rank and extents in X's terms, words 8 .. 16: the dst
                 # is allocated in X's shape, the same C-order bytes; a rank-0 answer is Python's scalar)
                 # (lane adopt-py, E2: every form has the 17 words; X's terms decide the scalar answer only for a
                 # described X, as before)
                 shaped = x.addr is not None and bool(x.dtype & LAYOUT_STRIDED)
-                out, dst = _empty(code, form[9:9 + form[8]] if shaped else form[4:4 + rank])
-                # A public vector can hold all time steps of a native rows-by-steps destination.
-                vector_dst = rank == 1 and cols <= 1
-                refused = self._call(slot, h, x, ya, _NO_IN, packed, dst, rows, cols, code, None, vector_dst, block=block,
+                # The storage is the presented form; its descriptor the rows x cols the member writes (`_dst_shape`)
+                out, dst = _empty(form[2], form[9:9 + form[8]] if shaped else form[4:4 + form[3]])
+                refused = self._call(slot, h, x, ya, _NO_IN, packed, dst, _dst_shape(form), form[2], None, block=block,
                                      kept=-form[16] if kept else 0)
                 if refused is None:
                     break
@@ -6756,7 +6804,7 @@ class _Estimator:
             out = slot.result_type(*(fields.get(name) for name in slot.outputs))
         return {slot.output_key: out} if slot.output_key else out
 
-    def _call(self, slot, h, x, ya, wa, packed, dst, rows, cols, code, value, vector=False, block=None, kept=False):
+    def _call(self, slot, h, x, ya, wa, packed, dst, shape, code, value, block=None, kept=False):
         """mojolearn_member_call, or mojolearn_member_call_named when a keyword is given (the core checks it and
         refuses an unknown one in Python's words). Called under the estimator's lock. `block` (lane parity29): the
         call's keyword arrays, `_keyword_array_block`'s (n, keys, arrays, ranks, shapes, dtypes, keep), or None.
@@ -6780,15 +6828,8 @@ class _Estimator:
         plain = packed is None and block is None
         n, keys, kinds, numbers, integers, texts, tuples, handles, keep = packed or _EMPTY_PACKED
         result = c_int64(0)
-        if dst is None:
-            n_dst, dsts, ranks, shapes, dtypes, keep2 = 0, None, None, None, None, None
-        else:
-            shape = (c_int64 * 2)(rows, cols)
-            dst_arr = (c_void_p * 1)(dst)
-            shape_arr = (c_void_p * 1)(ctypes.addressof(shape))
-            n_dst, dsts, ranks, shapes, dtypes = (1, ctypes.addressof(dst_arr), (c_int64 * 1)(1 if vector else 2),
-                                                  ctypes.addressof(shape_arr), (c_int64 * 1)(code))
-            keep2 = (shape, dst_arr, shape_arr)
+        # (`shape` the dst's descriptor, `_dst_shape`; adapters-a-owed: the dst block is `_one_dst`'s, as a fit's)
+        n_dst, dsts, ranks, shapes, dtypes, keep2 = _one_dst(dst, shape, code)
         rc = _member_call_named(family, h, slot.op, x.addr, x.rows, x.cols, xw, ya.addr, ya.rows, ya.cols,
                                 ya.dtype, wa.addr, wa.rows, wa.dtype, n, keys, kinds, numbers, integers, texts, tuples,
                                 handles, na, akeys, aaddr, aranks, ashapes, adtypes, n_dst, dsts, ranks, shapes, dtypes,
@@ -7153,6 +7194,17 @@ _EMPTY = _Named()
 _EMPTY_PACKED = _EMPTY.c()
 
 
+def _dst_shape(form):
+    """THE DST DESCRIPTION, one rule for a fit output and a call's answer (R's and MATLAB's `ml_dst_rank`): the rows x
+    cols the member writes (form[0], form[1]), C order, rank 2; a rank-1 answer of at most one native column its rows
+    alone, rank 1. A rank-1 answer of several native columns (one code per time step) is the core's one vector of
+    rows x cols values in its row-major order (core/member_present.mojo `member_present_rank_words`): its storage stays
+    that presented vector (`_empty` of form[4 .. ]), described as rows x cols, the same C-order bytes (a rank-1
+    descriptor reads as one column and the core refuses it). (adapters-a-owed: was one expression in the fit and
+    another in the call, the fit's at the presented extents.) Once per call."""
+    return (form[0],) if form[3] == 1 and form[1] <= 1 else (form[0], form[1])
+
+
 def _one_dst(dst, shape, code):
     """mojolearn_member_call_named's dst block of ONE output (lane adopt-py, behind-c-a E1: every fit and call goes
     through that entry): `dst` the output's address (None: no dst, n_dst 0), `shape` its extents (the core's form), `code`
@@ -7492,11 +7544,16 @@ def _function_array(a, key):
         code = DTYPE_I64 if (_is_int(a) and not _is_bool(a)) else DTYPE_F64
         cell = (c_int64 if code == DTYPE_I64 else c_double)(a)
         return _In(ctypes.addressof(cell), 1, 1, code, cell, True, 0), 0, ()
-    if _is_text_labels(a):
+    if isinstance(a, (list, tuple)) or _is_text_labels(a):
         # ABI 10 (decision (c)): an array of str labels (a metric's y_true / y_pred) as TEXT, rank 1: the values'
-        # UTF-8 bytes, each followed by a NUL, in one buffer (one join, one encode)
+        # UTF-8 bytes, each followed by a NUL, in one buffer (one join, one encode). adapters-a-owed: a list as a y is
+        # read (`_y_in`: str labels by one join, any other list by its one numpy layout: text as numpy lays it out,
+        # [1, "a"] -> '1', 'a', as scikit-learn reads it; numbers described as before)
         found = _y_in(a)
-        return found, 1, (found.rows,)
+        if found.dtype == DTYPE_TEXT:
+            return found, 1, (found.rows,)
+        d = _descriptor(found)
+        return found, d.rank, tuple(d.extents[:d.rank])
     layout = _sparse_layout(a)
     if layout is not None:
         found = _sparse_in(a, layout, key)  # ABI 10: a sparse matrix as its descriptor (rank 2)

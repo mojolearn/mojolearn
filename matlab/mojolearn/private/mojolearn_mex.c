@@ -746,8 +746,11 @@ static mxArray *ml_split(const char *buf, int64_t bytes) {
 
 /* A cell of texts (each a char row) as ONE buffer of NUL-ended UTF-8 values (the TEXT y / TEXTS / TEXT array form:
  * capi/mojolearn_core.h "THE LABELS RULE"): the one copy of the texts this adapter makes. A text holding a NUL byte is
- * refused here, the one check the core cannot make (it finds the values by their NULs). *count the values. */
-static char *ml_pack_texts(const mxArray *c, const char *what, int64_t *count, size_t *total) {
+ * refused here, the one check the core cannot make (it finds the values by their NULs). *count the values.
+ * adapters-a-owed (capi/mojolearn_core.h MOJOLEARN_TEXT_MIXED): `labels` 1 (a y, a function's label array; Python's
+ * object array): a cell that is no text (a number among the labels) is the byte 0xFE and its MATLAB class name
+ * ("double"), which the core refuses in np.unique's words; `labels` 0 (a keyword's texts): refused here as before. */
+static char *ml_pack_texts(const mxArray *c, const char *what, int64_t *count, size_t *total, int labels) {
     if (!mxIsCell(c)) ml_fail("%s is a cell array of texts", what);
     size_t n = mxGetNumberOfElements(c);
     char **parts = (char **)mxMalloc(sizeof(char *) * (n ? n : 1));
@@ -764,6 +767,15 @@ static char *ml_pack_texts(const mxArray *c, const char *what, int64_t *count, s
             parts[i][1] = '\0';
             lens[i] = 1;
             bytes += 2;
+            continue;
+        }
+        if (labels && !mxIsChar(e)) {
+            const char *name = mxGetClassName(e);
+            lens[i] = strlen(name) + 1;
+            parts[i] = (char *)mxMalloc(lens[i] + 1);
+            parts[i][0] = (char)MOJOLEARN_TEXT_MIXED;
+            memcpy(parts[i] + 1, name, lens[i]);  /* with its NUL */
+            bytes += lens[i] + 1;
             continue;
         }
         parts[i] = ml_utf8(e, what, &lens[i]);
@@ -1355,7 +1367,7 @@ static const void *ml_y_of(const mxArray *y, int64_t *rows, int64_t *cols, int64
     if (ml_is_none(y)) return NULL;
     if (mxIsCell(y)) {
         int64_t count = 0;
-        const void *buf = ml_pack_texts(y, "y", &count, NULL);
+        const void *buf = ml_pack_texts(y, "y", &count, NULL, 1);
         *rows = count;
         *cols = 1;
         *dtype = MOJOLEARN_DTYPE_TEXT;
@@ -2108,7 +2120,7 @@ static void ml_value_of(const mxArray *v, const char *key, const char *types, ml
         }
         int64_t count = 0;
         out->kinds[i] = MOJOLEARN_VALUE_TEXTS;
-        out->texts[i] = ml_pack_texts(v, key, &count, NULL);
+        out->texts[i] = ml_pack_texts(v, key, &count, NULL, 0);
         out->integers[i] = count;
         return;
     }
@@ -2871,6 +2883,37 @@ static void ml_call_form(int64_t family, int64_t state, int64_t op, int64_t flag
                                               ycols, y_dtype, n_kw, form));
 }
 
+static void ml_x_vector_dims(mxArray *a);  /* below */
+
+/* THE FIRST OUTPUT'S DST, one body for cmd_fit, cmd_call and cmd_call_named (adapters-a-owed; Python's `_dst_shape`,
+ * R's `ml_form_dst`): the MATLAB array of the presented form (`dtype`, else `fallback`) and its description to the
+ * core: *drank 1 for a rank-1 answer of at most one native column (a rank-1 descriptor reads as one column), else 2;
+ * extent[] the rows x cols the member writes (form[0], form[1]). An answer MATLAB shows as a vector (a rank-1 answer;
+ * `by_x`: an answer in X's terms of rank 0 or 1, MATLAB's column, `ml_x_vector_dims`) of several native columns (one
+ * code per time step) is the core's ONE vector of rows x cols values in its row-major order (core/member_present.mojo
+ * `member_present_rank_words`): MATLAB's column of rows x cols elements written in C order (the column-major bit
+ * cleared), so its elements read in the core's order with no copy or reorder here. Every other answer is `ml_output`'s
+ * column-major rows x cols (a matrix in X's terms of rank 2 included). (audit cxb's `ml_form_output` sized that column
+ * by form[4], a presented extent, and made it also for an answer in X's terms of rank 2; `ml_dst_rank` folded in.) */
+static mxArray *ml_form_dst(const int64_t *form, int64_t dtype, int64_t fallback, int by_x, int64_t *dst_dtype,
+                            int64_t *drank, int64_t *extent) {
+    int64_t rows = form[0], cols = form[1];
+    *drank = form[3] == 1 && cols <= 1 ? 1 : 2;
+    extent[0] = rows;
+    extent[1] = cols;
+    mxArray *out;
+    if ((by_x ? form[8] <= 1 : form[3] == 1) && cols > 1) {
+        if (rows < 0 || rows > INT64_MAX / cols) ml_fail("mojolearn: an output of %lld x %lld does not fit a MATLAB "
+                                                         "array", (long long)rows, (long long)cols);
+        out = ml_output(rows * cols, 1, dtype, fallback, dst_dtype);
+        *dst_dtype &= ~(int64_t)MOJOLEARN_LAYOUT_COLUMN_MAJOR;
+    } else {
+        out = ml_output(rows, *drank == 2 ? cols : 1, dtype, fallback, dst_dtype);
+        if (by_x && form[8] <= 1) ml_x_vector_dims(out);  /* (the core's rank in X's terms: a column) */
+    }
+    return out;
+}
+
 /* thin5-g2 (MATLAB's presentation of an answer in X's terms, a method stating an x form: the method data's 'xform'): 1
  * when the answer is one MATLAB dst of form[0] x form[1] written as before (rank 0 or 1: a vector of one row or one
  * column, whose bytes are the same in either order; rank 2 at the member's own rows x cols), 0 when it is read from the
@@ -3085,10 +3128,7 @@ static void cmd_fit(ML_ARGS) {
             plhs[0] = ml_first_field(result);
             return;
         }
-        extent[0] = form[0];
-        extent[1] = form[1];
-        drank = form[3] == 1 ? 1 : 2;
-        plhs[0] = ml_output(form[0], form[1], form[2], MOJOLEARN_DTYPE_F64, &dst_dtype);
+        plhs[0] = ml_form_dst(form, form[2], MOJOLEARN_DTYPE_F64, 0, &dst_dtype, &drank, extent);
         dst = mxGetData(plhs[0]);
     } else {
         plhs[0] = mxCreateDoubleMatrix(0, 0, mxREAL);
@@ -3146,13 +3186,11 @@ static void cmd_call(ML_ARGS) {
         ml_warn_noticed(family, state);
         return;
     }
-    int64_t out_rows = form[0], out_cols = form[1];
-    plhs[0] = ml_output(out_rows, out_cols, form[2], MOJOLEARN_DTYPE_F32, &dst_dtype);
-    if (by_x && form[8] <= 1) ml_x_vector_dims(plhs[0]);  /* (the core's rank in X's terms: a column) */
+    int64_t drank = 2, extent[2] = {0, 0};
+    plhs[0] = ml_form_dst(form, form[2], MOJOLEARN_DTYPE_F32, by_x, &dst_dtype, &drank, extent);
     /* lane behind-c-b (E1): the call and its one dst through mojolearn_member_call_named (was mojolearn_member_call: a
        call with no keyword, one dst and no RESULT runs its body at its cost) */
     void *dst = mxGetData(plhs[0]);
-    int64_t drank = form[3] == 1 ? 1 : 2, extent[2] = {out_rows, out_cols};
     const int64_t *dshape = extent;
     if (kept) {
         /* lane predict-cache: a kept form's call; refused, the model's kept forms are dropped and the form asked again
@@ -3241,16 +3279,22 @@ static void cmd_call_named(ML_ARGS) {
         int64_t orows = form[0], ocols = form[1], odt = form[2];
         for (int64_t k = 0; k < n_dst; k++) {
             int64_t dt = (int64_t)mxGetPr(prhs[12])[k];
-            /* the first output's rank is the core's presented one; a second one's the caller's */
-            int64_t rank = k == 0 ? (form[3] == 1 ? 1 : 2) : ((int64_t)mxGetPr(prhs[13])[k] == 2 ? 2 : 1);
-            mxArray *obj = ml_output(orows, rank == 2 ? ocols : 1, dt < 0 ? odt : dt, MOJOLEARN_DTYPE_F32, &ddtypes[k]);
-            /* (thin5-g2: the first output in X's terms of rank 0 or 1 is MATLAB's column, the dims only) */
-            if (k == 0 && by_x && form[8] <= 1) ml_x_vector_dims(obj);
+            mxArray *obj;
+            if (k == 0) {
+                /* the first output: the core's presented form, described as cmd_fit's and cmd_call's (`ml_form_dst`;
+                   thin5-g2: in X's terms of rank 0 or 1, MATLAB's column) */
+                obj = ml_form_dst(form, dt < 0 ? odt : dt, MOJOLEARN_DTYPE_F32, by_x, &ddtypes[0], &dranks[0],
+                                  extents[0]);
+            } else {
+                /* a second one at the caller's rank */
+                int64_t rank = (int64_t)mxGetPr(prhs[13])[k] == 2 ? 2 : 1;
+                obj = ml_output(orows, rank == 2 ? ocols : 1, dt < 0 ? odt : dt, MOJOLEARN_DTYPE_F32, &ddtypes[k]);
+                dranks[k] = rank;
+                extents[k][0] = orows;
+                extents[k][1] = ocols;
+            }
             dsts[k] = mxGetData(obj);
             mxSetCell(plhs[0], (mwIndex)k, obj);
-            dranks[k] = rank;
-            extents[k][0] = orows;
-            extents[k][1] = ocols;
         }
     }
     double value = 0.0;
@@ -4400,7 +4444,7 @@ static void ml_farray_of(const mxArray *a, int64_t declared, const char *key, ml
     size_t numel = mxGetNumberOfElements(a);
     if (mxIsCell(a)) {
         int64_t count = 0;
-        f->data = ml_pack_texts(a, key, &count, NULL);
+        f->data = ml_pack_texts(a, key, &count, NULL, 1);
         f->rank = 1;
         f->shape[0] = count;
         f->dtype = MOJOLEARN_DTYPE_TEXT;

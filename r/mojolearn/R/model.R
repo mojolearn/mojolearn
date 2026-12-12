@@ -984,8 +984,13 @@ is_live <- function(model) {
 .ml_y <- function(y) {
   if (is.factor(y)) return(as.character(y))
   if (is.character(y)) return(y)
+  # adapters-a-owed (capi/mojolearn_core.h MOJOLEARN_TEXT_MIXED): a plain list (Python's object array) goes as R holds
+  # it, read value by value by the glue (`ml_text`); the core refuses a value that is no string among the labels in
+  # np.unique's words. A data frame is no list of labels.
+  if (is.list(y) && !is.data.frame(y) && is.null(dim(y))) return(y)
   if (!(is.numeric(y) || is.logical(y)) || (!is.null(dim(y)) && length(dim(y)) != 2L)) {
-    stop("y must be a numeric or logical vector or matrix, a character vector or a factor", call. = FALSE)
+    stop("y must be a numeric or logical vector or matrix, a character vector, a factor or a list of strings",
+         call. = FALSE)
   }
   # thin5-g2 (thin4-core D2): a logical y goes as R holds it, its 4-byte storage as MOJOLEARN_DTYPE_BOOL32 (the glue's
   # ml_y, no copy): a classifier keeps logical labels (classes_ and predict answer logical), a regressor's targets are
