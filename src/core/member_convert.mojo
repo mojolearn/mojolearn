@@ -133,11 +133,14 @@ def _hi_f64[D: DType]() -> Float64:
 comptime MEMBER_NARROW_TEXT = "OverflowError: mojolearn core: a value does not fit the integer dtype the caller asked for (refused, never wrapped): ask int64 or float64"
 
 
-def _convert[S: DType, D: DType](src: Int, src_stride: Int, dst: Int, rows: Int, cols: Int, column_major: Bool) raises:
+def _convert[S: DType, D: DType, TRUTH: Bool = False](src: Int, src_stride: Int, dst: Int, rows: Int, cols: Int,
+                                                      column_major: Bool) raises:
     """dst (dtype D, dense, row- or column-major) <- src (dtype S, row stride `src_stride` elements). A value an
     integer D cannot hold (a float64 / float32 into an int32 or int64, an int64 into an int32) is refused, never
     wrapped: the test is compiled only into those narrowing forms (`comptime`), so a widening or same-dtype write
-    tests nothing; each task keeps its own verdict word (no shared write), read once after the tasks."""
+    tests nothing; each task keeps its own verdict word (no shared write), read once after the tasks. `TRUTH` (lane
+    core-owed-d: R's logical, MEMBER_BOOL32): each value written as its truth, 1 for v != 0 and 0 otherwise, as a
+    bool dst reads it (a byte above 1 written as it was is no canonical TRUE in R)."""
     var tasks = host_predict_task_count_work(rows, rows * cols)
     var chunk = host_predict_chunk(rows, tasks)
     var verdicts = List[Int32](length=max(tasks, 1), fill=Int32(0))
@@ -152,12 +155,15 @@ def _convert[S: DType, D: DType](src: Int, src_stride: Int, dst: Int, rows: Int,
             for c in range(cols):  # native output marshaling: one element a cell
                 var at = r + c * rows if column_major else r * cols + c
                 var v = s[r * src_stride + c]
-                comptime if member_narrows[S, D]():
-                    if not member_fits[S, D](v):
-                        MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=bad)[t] = Int32(1)
-                        d[at] = Scalar[D](0)
-                        continue
-                d[at] = v.cast[D]()
+                comptime if TRUTH:
+                    d[at] = Scalar[D](1) if v != Scalar[S](0) else Scalar[D](0)
+                else:
+                    comptime if member_narrows[S, D]():
+                        if not member_fits[S, D](v):
+                            MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=bad)[t] = Int32(1)
+                            d[at] = Scalar[D](0)
+                            continue
+                    d[at] = v.cast[D]()
 
     if tasks <= 1:
         _rows(0)
@@ -191,9 +197,18 @@ def _to[S: DType](src: Int, src_stride: Int, dst: Int, dst_dtype: Int, rows: Int
             # v != 0, by the same row tasks (was a serial loop of its own in member_schema_run `_copy_converted`)
             if dst_dtype == MEMBER_BOOL:
                 _convert[S, DType.bool](src, src_stride, dst, rows, cols, column_major)
+            elif dst_dtype == MEMBER_U8:
+                # core-owed-a (2026-12-11; adapter audit cxa-adapters-a: R / MATLAB image.resize of a uint8 image,
+                # conformal.classification_*_score's U8 sets): a one-byte source into a uint8 dst, the bytes as they
+                # are (was refused "not dtype 4": every one-byte source to a one-byte dst). Same row tasks
+                _convert[S, DType.uint8](src, src_stride, dst, rows, cols, column_major)
+            elif dst_dtype == MEMBER_BOOL32:
+                # core-owed-a: R's logical answer of a one-byte flag output as int32 words; core-owed-d: each byte's
+                # truth, 0 / 1 (a uint8 source above 1 was written as itself: no canonical TRUE)
+                _convert[S, DType.int32, True](src, src_stride, dst, rows, cols, column_major)
             else:
-                raise Error("TypeError: mojolearn core: an output is written as float32, float64, int32, int64 or "
-                    + "bool, not dtype " + String(dst_dtype))
+                raise Error("TypeError: mojolearn core: an output is written as float32, float64, int32, int64, bool, "
+                    + "uint8 or R's logical, not dtype " + String(dst_dtype))
         else:
             raise Error("TypeError: mojolearn core: an output is written as float32, float64, int32 or int64, not "
                 + "dtype " + String(dst_dtype))
@@ -222,8 +237,9 @@ def _to_label[S: DType](src: Int, src_stride: Int, dst: Int, dst_dtype: Int, row
     elif dst_dtype == MEMBER_F16:
         _convert[S, DType.float16](src, src_stride, dst, rows, cols, column_major)
     elif dst_dtype == MEMBER_BOOL32:
-        # lane thin4-core (D2): R's logical labels, 0 / 1 as int32 words (the label table's 0 / 1 values)
-        _convert[S, DType.int32](src, src_stride, dst, rows, cols, column_major)
+        # lane thin4-core (D2): R's logical labels, 0 / 1 as int32 words (the label table's 0 / 1 values; core-owed-d:
+        # written as each value's truth, as the bool dst above, so no label is ever a non-canonical TRUE)
+        _convert[S, DType.int32, True](src, src_stride, dst, rows, cols, column_major)
     else:
         raise Error("TypeError: mojolearn core: an output is written as float32, float64, int32, int64, bool, int8, "
             + "int16, uint8, uint16, uint32, uint64 or float16, not dtype " + String(dst_dtype))

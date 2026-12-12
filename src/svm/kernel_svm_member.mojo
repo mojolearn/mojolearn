@@ -178,7 +178,9 @@ from core.member_fold_x import (
 )
 from core.member_families import MEMBER_FAMILY_KERNEL_SVM
 from kernel_methods.kernel_family_admit import KERNEL_SVM_FP_ADMITTED
-from core.member_class_weight import MEMBER_CW_HEAD, MEMBER_CW_NONE, member_cw_mode, member_cw_table_f64
+from core.member_class_weight import (
+    MEMBER_CW_HEAD, MEMBER_CW_NONE, member_cw_mode, member_cw_table_f64, member_cw_given_f64,
+)
 from core.entry_table import EntryRef, entry_ref_unresolved
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -722,8 +724,13 @@ def _fit_svc(slot: _Slot, call: _Call, src: _Rows, words: Int, fp: Bool) raises:
     # class_weight (lane mf-adm3): the door's float64 class weights, from
     # this fit's own codes ('balanced') or the table read at UNPACK.
     var class_table = List[Float64]()
-    var class_weights = 0
-    if member_cw_mode(p, _PARAMS) != MEMBER_CW_NONE:
+    # MEMBER_CW_GIVEN (lane core-owed-c; reader shared by lane core-owed-d): a DICT class_weight on the C path. The
+    # core matched the dict's keys to THIS fit's classes (core/member_host_door.mojo `_class_weight_given`) and lends
+    # the k float64 weights in `call.y_given` (core/member_class_weight.mojo `member_cw_given_f64`: float64 in place,
+    # float32 widened exactly); they reach the same per-row bounds C * class_weight[y_i] * w_i as 'balanced' and the
+    # tail's dict. Once per fit, k words; one flag test otherwise.
+    var class_weights = member_cw_given_f64(call[].flags, call[].y_given, classes, "SVC", class_table)
+    if class_weights == 0 and member_cw_mode(p, _PARAMS) != MEMBER_CW_NONE:
         class_table = member_cw_table_f64(p, _PARAMS, call[].y.data, MEMBER_I32, rows, classes,
             "mojolearn SVC: class_weight names a label which is not in y's classes")
         class_weights = Int(class_table.unsafe_ptr())

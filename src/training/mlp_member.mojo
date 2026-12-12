@@ -672,7 +672,7 @@ def _score(slot: _SlotP, call: _CallP) raises:
     _require_fitted(slot, estimator)
     _dense(call[].y, MEMBER_F32, "y", estimator)
     var rows = seq_rows_count(call)
-    var outputs = Int(slot[].scalars[5]) if slot[].fitted else 0
+    var outputs = Int(slot[].scalars[5])  # (fitted: `_require_fitted` above)
     if call[].y.cols != 1 or outputs != 1:
         raise Error("NotImplementedError: mojolearn: the MLPRegressor member scores one output column; the caller "
             + "predicts and runs its own multi-output R^2")

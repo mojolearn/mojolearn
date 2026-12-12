@@ -105,7 +105,7 @@ from gemm.contract import (
 # the build's numeric mode: the value the linalg table answers for LIN_OP_LINALG_NUMERIC_MODE (gemm/linalg_dispatch.mojo)
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, NUMERIC_FAST
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
-from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_F64_OPEN
 from gemm.gemm_f64_fast import gemm_f64_host
 from pkpd.pkpd_api import PkpdDriver
 from pkpd.door_run import pk_time_grid
@@ -127,10 +127,9 @@ comptime LINALG_FN_FLOATS = 8
 comptime LINALG_FN_OPERATIONS = "0 matmul -;1 numeric_mode -;2 profile -;3 require_identical -;4 to_bf16 -;5 from_bf16 -;6 quantize_int8 -;7 dequantize_int8 -;8 matmul_bf16 -;9 matmul_int8 -;10 quantize_int15 -;11 dequantize_int15 -;12 matmul_int15 -;13 qr -;14 eigh -;15 svdvals -;16 svd -;17 expm -;18 expm_multiply grid;19 matmul_fused -;20 has_fused -;21 has_bf16 -;22 widen_bf16 -;23 pack_one -;24 materialize_one -;25 is_packed -;26 format_of -;27 pack -;28 unpack -;29 BF16Weight -;30 Int8Weight -;31 widen_f16 -"
 
 #: fast-kernels2 (2026-12-07): matmul's float64 route (gemm/gemm_f64_fast.mojo) exists in a fast GPU library off
-#: Apple (no float64 on Metal); an identical library, the CPU column and Apple keep the float32 profile's refusal.
-comptime LINALG_FN_F64_OPEN = (
-    GLOBAL_NUMERIC_MODE == NUMERIC_FAST and not TARGET_HAS_APPLE_GPU and not MEMBER_ROUTE_COLUMN_HOST
-)
+#: Apple (no float64 on Metal); in an identical library, the CPU column and Apple the C call casts float64 operands
+#: to float32 once at admission (lane core-owed-d: core/function_call.mojo `_admit_view`, the one rule both read).
+comptime LINALG_FN_F64_OPEN = MEMBER_ROUTE_F64_OPEN
 #: matmul's ints word 15 (the lent count, which matmul does not lend): the product dst's dtype (MEMBER_* code; 0
 #: float32). The C call writes MEMBER_F64 there when the product follows float64 inputs (WIRING fast-kernels2); the
 #: float64 route runs only then, so a float32 dst is never written with float64 words.
@@ -660,6 +659,14 @@ def _matmul(a: _IntP, q: _IntP) raises:
                 and q[LINALG_FN_OUT_DTYPE] == MEMBER_F64):
             _matmul_f64(a, ta, tb, op)
             return
+        if q[LINALG_FN_DTYPE0] == MEMBER_F64 or q[LINALG_FN_DTYPE0 + 1] == MEMBER_F64:
+            # lane core-owed-d: one float64 operand in a library with the float64 route (the float32 profile's words
+            # below spoke of a cast this library does not make); refusal path only
+            raise Error("TypeError: mojolearn.linalg.matmul: a is " + linalg_fn_dtype_name(q[LINALG_FN_DTYPE0])
+                + " and b is " + linalg_fn_dtype_name(q[LINALG_FN_DTYPE0 + 1]) + " with a "
+                + linalg_fn_dtype_name(q[LINALG_FN_OUT_DTYPE] if q[LINALG_FN_OUT_DTYPE] != 0 else MEMBER_F32)
+                + " product; this fast library multiplies float64 a and b into a float64 product, or float32 a and b "
+                + "into a float32 product: give both operands and the product one dtype")
     _operand_at("a", a, q, 0)
     _operand_at("b", a, q, 1)
     var m = _dim_at(a, 0, 1) if ta else _dim_at(a, 0, 0)

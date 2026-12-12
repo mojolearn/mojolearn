@@ -40,6 +40,9 @@ from std.memory import bitcast
 #: the `integer` word of a FLOAT decoded from MOJOLEARN_VALUE_UNTYPED ("uTypedNo" read as bytes; no FLOAT carries it).
 #: Lane core-forms (B5): also the word of an untyped NUMBERS / ARRAY / TEXT value (capi `_c_named_into`)
 comptime UNTYPED_MARK = Int64(0x7554797065644E6F)
+#: The `number` of a marked TEXT that carries an integer outside int64 (capi `_c_named_into`: its decimal spelling in
+#: `text`, its low 64 bits in `cols`); every other marked TEXT carries 0.0. Read by `_untyped_container`.
+comptime UNTYPED_WIDE_INT_NUMBER = Float64(1.0)
 #: lane core-forms (B5): the word of an untyped numeric array given with a BOOL element dtype (a logical vector)
 comptime UNTYPED_BOOLS_MARK = Int64(0x7554797065644E62)
 #: lane core-asks (item 2): the `integer` word of an untyped CALLABLE that is a FUNCTION given with its name, and of an
@@ -98,7 +101,7 @@ def _untyped_container(p: SchemaParam, value: SchemaValue) -> SchemaValue:
         return _untyped_python_forms(p, value)
     if value.kind == SCHEMA_VALUE_TEXT:
         # Only the boundary's wide INT carrier sets number to one on a marked TEXT.
-        if value.number == 1.0:
+        if value.number == UNTYPED_WIDE_INT_NUMBER:
             if p.low_bits > 0:
                 var low = Int64(value.cols)
                 return SchemaValue(SCHEMA_VALUE_INT, Float64(low), low, value.text.copy())

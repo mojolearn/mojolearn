@@ -32,7 +32,7 @@
         {"name": "intercept_", "kind": "scalar", "dtype": "F64", "pack": {"address": 10}, "elements": 1, "doc": "The fitted model's intercept_."},
         {"name": "n_iter_", "kind": "scalar", "dtype": "I64", "pack": {"address": 11}, "elements": 1, "doc": "The fitted model's n_iter_."},
         {"name": "n_features_in_", "kind": "scalar", "dtype": "I64", "pack": {"address": 12}, "elements": 1, "doc": "The fitted model's n_features_in_."},
-        {"name": "p_model", "kind": "scalar", "dtype": "I64", "result": true, "doc": "The fitted model: the given state, or a new LogisticRegressionPropensityModel state the caller frees."}
+        {"name": "p_model", "kind": "scalar", "dtype": "I64", "result": true, "handle_of": "CAUSAL", "given_param": "p_model", "doc": "The fitted model: the given state, or a new LogisticRegressionPropensityModel state the caller frees."}
       ],
       "conformance": {"refusal": {"param": "p_model", "kind": "int", "value": 3, "text": "TypeError: compute_propensity_score: p_model must be None or a mojolearn LogisticRegressionPropensityModel (got int)"}}
     },

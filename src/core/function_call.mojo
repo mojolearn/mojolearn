@@ -103,7 +103,7 @@ from core.cast_in import CAST_KIND_SIGNED, CAST_KIND_FLOAT, CAST_KIND_UNSIGNED
 from core.host_finite_scan import host_all_finite_f32_strided, host_all_finite_f64
 from core.text_values import text_longest_value, text_extent  # lane caps2-core: a TEXT list item, sized once
 from core.device_route import DEVICE_GPU, DEVICE_CPU, DEVICE_INSTALL
-from core.member_route_rule import member_route_device_refusal, MEMBER_ROUTE_MODE
+from core.member_route_rule import member_route_device_refusal, MEMBER_ROUTE_MODE, MEMBER_ROUTE_F64_OPEN
 from core.member_schema import (
     SchemaAt, schema_check_at, schema_words_staged_on, SchemaGiven, schema_given, schema_check_given, schema_check_missing,
     SchemaPacked, schema_check_param,
@@ -1260,6 +1260,21 @@ def function_admit_keys(plan: FunctionPlan, keys: List[String], array_keys: List
     return view_of^
 
 
+def function_absent_views(plan: FunctionPlan, arrays: List[FunctionView], mut view_of: List[Int]):
+    """THE C HEADER'S ABSENT OPTIONAL ARRAY (lane core-owed-d): an optional, non-list array given with NULL data at
+    rank 0 is "not given" (`view_of` -1), as capi/mojolearn_core.h says: the call's view of it (`FunctionView.none`,
+    capi `_c_views`) and a sizing's (which reads no data: rank 0 with no data, the same form). Both were read as a
+    present array ("r2_score: sample_weight must be 1-D, got shape ()" for every adapter that sizes before it calls;
+    the call lent an empty array). The one rule for the call and the sizing; one pass over the function's arrays."""
+    ref lay = plan.layout
+    for i in range(len(lay.arrays)):  # small-loop(the function's arrays, once per call)
+        var at = view_of[i]
+        if at < 0 or not lay.arrays[i].optional or lay.arrays[i].list:
+            continue
+        if arrays[at].none or (arrays[at].rank == 0 and arrays[at].data == 0):
+            view_of[i] = -1
+
+
 def function_list_owner(plan: FunctionPlan, key: String) -> Int:
     """The array spec an array KEY names (-1 none): the spec of that name, or a NAMED list "<list>.<item name>" (the
     item's name is the rest of the key, UTF-8, may be empty; audit-p3-f3a L1). Once per array key per call."""
@@ -1805,6 +1820,12 @@ def _admit_view(plan: FunctionPlan, i: Int, v: FunctionView, mut buffers: List[L
             .replace("{dtype_name}", _dtype_name(base)))
     # numeric labels of the four dtypes are taken as held (FUNCTION_DTYPE_LABELS), never the narrow / complex codes
     var takes = (spec.dtypes & mask) != 0 or ((spec.dtypes & FUNCTION_DTYPE_LABELS) != 0 and base <= MEMBER_I64)
+    comptime if not MEMBER_ROUTE_F64_OPEN:
+        # lane core-owed-d: an array a function takes as float64 only for a float64 route (linalg.matmul's fast GPU
+        # GEMM) and also casts from float64 is cast once here in a library without that route (identical, the CPU
+        # column, Apple): R's doubles reach matmul instead of the float32 profile's refusal. One compare a float64 array
+        if base == MEMBER_F64 and spec.cast >= 0 and (spec.cast_from & mask) != 0:
+            takes = False
     # audit P3-F0-AUDIT: only the dtypes of `cast_from` are cast (Python's door refuses the rest: r2_score casts float64
     # and refuses an int64 array, bindings/metrics_reg_door.mojo:147-161); a matrix the entry takes in its dtype but
     # given column-major is copied once in the SAME dtype (no rounding); an in-place array is never copied (the entry
@@ -2755,6 +2776,7 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
     # 1. the keys, in Python's words (and each param's value index, read below with no second scan)
     var given_at = List[Int]()
     var view_of = function_admit_keys(plan, keys, array_keys, given_at)
+    function_absent_views(plan, arrays, view_of)  # an optional array given as the C header's NULL: not given
     # THE ARRAY LISTs' items (empty lists for a function without one: one pass over its arrays)
     var items = function_admit_lists(plan, array_keys)
     function_list_none_items(plan, items, arrays)  # lane core11 (R7): a None item, in the list's words
@@ -2945,7 +2967,10 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
             var dt = o.dtype
             if o.dtype_follows >= 0:
                 var at = view_of[o.dtype_follows]
-                if at >= 0 and (arrays[at].dtype & (FUNCTION_LAYOUT_COLUMN_MAJOR - 1)) == MEMBER_F64:
+                # (lane core-owed-d) only in a library with float64 routes: elsewhere the input was cast to float32
+                # at admission (`_admit_view`) and the product is float32
+                if (MEMBER_ROUTE_F64_OPEN and at >= 0
+                        and (arrays[at].dtype & (FUNCTION_LAYOUT_COLUMN_MAJOR - 1)) == MEMBER_F64):
                     dt = MEMBER_F64
                 if o.dtype_word >= 0:
                     _put_int(packed.words, o.dtype_word, dt)
@@ -3279,12 +3304,16 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
                 for axis in range(1, full[0]):  # small-loop(the array's axes: at most 8)
                     c0 *= full[1 + axis]
             var shaped_field = ResultArray(o.name.copy(), _out_dtype(out_dtype, i, o.dtype), full[0], r0, c0, moved^)
+            # (lane core-owed-d) an input of zero trailing extents gives a field of no element: marked, never read as
+            # a vector of r0 (core/result_store.mojo `result_shaped`'s rule)
+            shaped_field.zero_width = full[0] >= 2 and c0 == 0
             if full[0] > 2:
                 for axis in range(full[0]):  # small-loop(the array's axes: at most 8)
                     shaped_field.shape.append(full[1 + axis])
             kept.append(shaped_field^)
             continue
         var field = ResultArray(o.name.copy(), _out_dtype(out_dtype, i, o.dtype), o.rank, rows, cols_out, moved^)
+        field.zero_width = o.rank >= 2 and cols_out == 0  # (lane core-owed-d) a (rows, 0) output holds no element
         if o.rank > 2:
             # lane RECONCILE (ABI 9 ranks): the field keeps every extent (rows: the reported count for a DATA output; the
             # counted axis its count: new-csp SN2); a rank 0-2 output allocates nothing here
@@ -3661,11 +3690,14 @@ def _per_item_fields(plan: FunctionPlan, which: Int, item_views: List[Int], arra
             # audit doors-data I ("[n,...]" items, P6's ResampleRows of any rank): the field keeps the item's rank, its
             # first axis the drawn rows and every later extent the item's (its row-major flat view: cols the product)
             var field = ResultArray(name^, dtype, v.rank, rows, v.cols, moved^)
+            field.zero_width = v.cols == 0  # (lane core-owed-d) an item of zero trailing extents: no element
             field.shape.append(rows)
             for axis in range(1, v.rank):  # small-loop(the item's axes: at most 8)
                 field.shape.append(v.extent(axis))
             kept.append(field^)
         elif v.rank == 2:
-            kept.append(ResultArray(name^, dtype, 2, rows, v.cols, moved^))
+            var matrix = ResultArray(name^, dtype, 2, rows, v.cols, moved^)
+            matrix.zero_width = v.cols == 0  # (lane core-owed-d) an (n, 0) item drawn: no element, never a vector
+            kept.append(matrix^)
         else:
             kept.append(ResultArray(name^, dtype, 1, rows, 0, moved^))

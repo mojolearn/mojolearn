@@ -270,6 +270,8 @@ def mojo_name(define):
              "MOJOLEARN_VALUE_BASE1": ("capi", "CAPI_VALUE_BASE1"),  # lane wiring-core
              # lane core9 (thin6-g2b R4): the missing TEXT label's one byte
              "MOJOLEARN_TEXT_NA": ("labels", "MEMBER_LABELS_TEXT_NA"),
+             # core-owed-a (ABI 15 addition): a non-str value among TEXT labels, then its type name
+             "MOJOLEARN_TEXT_MIXED": ("labels", "MEMBER_LABELS_TEXT_MIXED"),
              "MOJOLEARN_VALUE_BOOLS": ("capi", "CAPI_VALUE_BOOLS"),  # lane wiring-rows (G06 W-G06-1)
              # lane adapters-thin (2026-12-09, ABI 15 additions): R's / MATLAB's untyped double; the list answer form
              "MOJOLEARN_VALUE_UNTYPED": ("capi", "CAPI_VALUE_UNTYPED"),

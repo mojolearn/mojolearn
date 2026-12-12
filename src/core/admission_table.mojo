@@ -970,7 +970,8 @@ def table_call_in(mut call: MemberCall, family: Int, mut held: List[UInt64], kin
         call.x = MemberMatrix(a.address, a.rows, a.cols, a.dtype)
         return
     var t = table_admit("X", descriptor, held)
-    # ImportedTreeModel (EXPLAIN kind 3) resolves its model format at load.
+    # ImportedTreeModel (EXPLAIN kind 3: xtrees/import_member.mojo IMPORT_KIND, not imported into this shared module)
+    # resolves its model format at load.
     # Its predict entry checks the column roles against the loaded model.
     var takes_keys = family == MEMBER_FAMILY_GBDT or (family == MEMBER_FAMILY_EXPLAIN and kind == 3)
     if t.keyed > 0 and not takes_keys:

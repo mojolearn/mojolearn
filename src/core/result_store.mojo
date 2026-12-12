@@ -310,6 +310,27 @@ struct ResultArray(Copyable, Movable):
         return self.rows if axis == 0 else self.cols
 
 
+def result_shaped(var name: String, dtype: Int, shape: List[Int], var data: List[UInt8]) -> ResultArray:
+    """One field of `shape` (row-major: rank 0 a scalar, rank 1 a vector, rank 2 rows x cols, rank > 2 keeping every
+    extent, its flat view rows x the product of the rest) over `data`. A field of rank 2 or more whose trailing extents
+    multiply to 0 holds NO element and is marked `zero_width` (lane core-owed-b / core-owed-d: unmarked, `cols` 0 reads
+    as a vector of `rows`, so a read copied `rows` elements out of a placeholder: linprog's (B, 0) fields, uninitialised
+    bits each call). The one body of core/fn_f5_shared.mojo `f5_field` and core/fn_entry_kit.mojo `FnResult.alloc`.
+    Once per field (at most 8 axes)."""
+    var rank = len(shape)
+    var rows = shape[0] if rank > 0 else 1
+    var cols = 0
+    if rank >= 2:
+        cols = 1
+        for k in range(1, rank):  # small-loop(the field's axes: at most 8)
+            cols *= shape[k]
+    var field = ResultArray(name^, dtype, rank, rows, cols, data^)
+    if rank > 2:
+        field.shape = shape.copy()
+    field.zero_width = rank >= 2 and cols == 0
+    return field^
+
+
 def result_zero_width(var name: String, dtype: Int, rows: Int) -> ResultArray:
     """parity-api (2026-12-09): a ZERO-WIDTH field: rank 2, `rows` x 0, no element (scikit-learn's (n, 0); its reads:
     mojolearn_result_shape answers rank 2 and extents (rows, 0), mojolearn_result_get *cols MOJOLEARN_COLS_ZERO_WIDTH and

@@ -47,7 +47,7 @@ from core.native_descriptor_call import native_descriptor_call
 from core.admitted_input import admitted_cast_f32_words, admitted_f64_overflow_refuse
 from core.cast_in import CAST_KIND_UNSIGNED, CAST_KIND_SIGNED, CAST_KIND_FLOAT
 from core.tensor_view import shape_text
-from core.result_store import ResultArray, result_mint, result_item_bytes, result_notices_append
+from core.result_store import ResultArray, result_mint, result_item_bytes, result_notices_append, result_shaped
 from core.member_abi import MEMBER_F64, MEMBER_I64, member_dtype_bytes
 from core.member_schema_types import SCHEMA_DTYPE_TEXT
 
@@ -276,17 +276,10 @@ struct FnResult(Movable):
                 raise Error("MemoryError: mojolearn core: output '" + self.names[which] + "' of shape "
                     + shape_text(shape) + " cannot be allocated")
             count *= n
-        var rows = shape[0] if rank >= 1 else 1
-        var cols = 0
-        if rank >= 2:
-            cols = 1
-            for k in range(1, rank):  # small-loop(the field's axes: at most 8)
-                cols *= shape[k]
-        var field = ResultArray(self.names[which].copy(), self.dtypes[which], rank, rows, cols,
-                                List[UInt8](unsafe_uninit_length=max(count * item, 8)))
-        if rank > 2:
-            field.shape = shape.copy()
-        self.fields.append(field^)
+        # (lane core-owed-d) the one field body (core/result_store.mojo `result_shaped`): a (B, 0) field is marked
+        # zero_width, as f5_field's (was unmarked here: read as a vector of B elements out of the 8-byte placeholder)
+        self.fields.append(result_shaped(self.names[which].copy(), self.dtypes[which], shape,
+                                         List[UInt8](unsafe_uninit_length=max(count * item, 8))))
         self.taken[which] = True
         return Int(self.fields[len(self.fields) - 1].data.unsafe_ptr())
 
@@ -358,8 +351,11 @@ def field_vector(name: String, dtype: Int, rows: Int, var data: List[UInt8]) -> 
 
 
 def field_matrix(name: String, dtype: Int, rows: Int, cols: Int, var data: List[UInt8]) -> ResultArray:
-    """A row-major matrix field (rank 2, rows x cols) the entry wrote into `data` (field_bytes(rows * cols, dtype))."""
-    return ResultArray(name.copy(), dtype, 2, rows, cols, data^)
+    """A row-major matrix field (rank 2, rows x cols) the entry wrote into `data` (field_bytes(rows * cols, dtype)); a
+    rows x 0 matrix holds no element and is marked so (lane core-owed-d: never read as a vector of `rows`)."""
+    var field = ResultArray(name.copy(), dtype, 2, rows, cols, data^)
+    field.zero_width = cols == 0
+    return field^
 
 
 def field_text(name: String, values: List[String]) -> ResultArray:

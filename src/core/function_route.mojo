@@ -75,7 +75,7 @@ from core.member_schema_types import SchemaValue
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.function_call import (
     FunctionPlan, FunctionLayout, FunctionRoute, FunctionView, function_plan_make, function_call_body,
-    function_admit_keys, function_bind_dims, function_dims_from_params, function_output_active,
+    function_admit_keys, function_absent_views, function_bind_dims, function_dims_from_params, function_output_active,
     function_output_extent, FUNCTION_OUTPUT_DATA, FUNCTION_SIZE_WORDS, FUNCTION_RANK_MAX,
     # the second batch's sizing (W2-CORE's names: audit-p3-f6b SN-SIZE `function_size_call`, audit-p3-f6a N1
     # `function_aux_counts`, audit-p3-f3a S-SHAPE-OF `function_output_shape_of`; FunctionOutputSpec `by_entry` /
@@ -345,6 +345,7 @@ def _function_sizes_of(plan: FunctionPlanPtr, keys: List[String], values: List[S
         raise Error(plan[].route.refusal)
     var given_at = List[Int]()
     var view_of = function_admit_keys(plan[], keys, array_keys, given_at)
+    function_absent_views(plan[], arrays, view_of)  # an optional array given as the C header's NULL: not given
     # THE ARRAY LISTs' items (empty lists for a function without one: one pass over its arrays), as the call
     var items = function_admit_lists(plan[], array_keys)
     function_list_none_items(plan[], items, arrays)  # lane core11 (py-thin R7): a None item, as the call refuses it

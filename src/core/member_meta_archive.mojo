@@ -373,13 +373,7 @@ def meta_state_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, a
     else:
         inner = meta_settings_save(plan, record, state)
     var w = _Writer()
-    var tag = String(STATE_BLOB_FORMAT)
-    var span = tag.as_bytes()
-    for k in range(len(span)):  # small-loop(the 16 bytes of the tag)
-        w.bytes.append(span[k])
-    w.word(STATE_BLOB_VERSION)
-    var total_at = len(w.bytes)
-    w.word(0)
+    var total_at = _open_file(w, String(STATE_BLOB_FORMAT), STATE_BLOB_VERSION)
     w.word(abi)
     w.word(SCHEMA_HASH)
     w.text(member_host_class(record))
@@ -396,11 +390,27 @@ def meta_state_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, a
     w.word(record.feature_names_mode)  # lane wire6 (audit-move-a W1): the names' convention, one word after them
     w.raw(Int(inner.unsafe_ptr()), len(inner))
     _ = inner  # read by the copy above: alive past it (AGENTS.md part 6)
-    var total = UInt64(len(w.bytes))
-    for k in range(8):  # small-loop(the 8 bytes of the length word)
-        w.bytes[total_at + k] = ((total >> UInt64(8 * k)) & UInt64(255)).cast[DType.uint8]()
+    return _close_file(w, total_at)
+
+
+def _open_file(mut w: _Writer, tag: String, version: Int) -> Int:
+    """core-owed-b (one body for the three writers: the state blob, `meta_archive_save`, `meta_settings_save`): the
+    file's 16-byte tag, its version word and a length word `_close_file` fills in; returns where that word sits."""
+    var span = tag.as_bytes()
+    for k in range(len(span)):  # small-loop(the 16 bytes of the tag)
+        w.bytes.append(span[k])
+    w.word(version)
+    var total_at = len(w.bytes)
+    w.word(0)
+    return total_at
+
+
+def _close_file(mut w: _Writer, total_at: Int) -> List[UInt8]:
+    """The file's length written into its length word (at `total_at`) and the bytes moved out of the writer, not copied
+    (the writer stays destructible)."""
+    w.patch(total_at, UInt64(len(w.bytes)))
     var bytes = List[UInt8]()
-    swap(bytes, w.bytes)  # moved out, not copied; the writer stays destructible
+    swap(bytes, w.bytes)
     return bytes^
 
 
@@ -765,9 +775,13 @@ struct _Writer(Movable):
         return at
 
     def close(mut self, at: Int):
-        var length = UInt64(len(self.bytes) - at - 8)
+        self.patch(at, UInt64(len(self.bytes) - at - 8))
+
+    def patch(mut self, at: Int, value: UInt64):
+        """The little-endian word at `at` (written 0 by `open` / `_open_file`) set to `value` (core-owed-d: the one
+        patch of a CHILD's length and a file's total length)."""
         for k in range(8):  # small-loop(the 8 bytes of the length word)
-            self.bytes[at + k] = ((length >> UInt64(8 * k)) & UInt64(255)).cast[DType.uint8]()
+            self.bytes[at + k] = ((value >> UInt64(8 * k)) & UInt64(255)).cast[DType.uint8]()
 
 
 # ------------------------------------------------------------------ the reader
@@ -920,20 +934,9 @@ def meta_archive_save(plan: MemberPlan, record: MemberSchemaRecord, state: Int) 
             raise Error("NotFittedError: This " + record.name + " instance is not fitted yet. Call 'fit' with "
                 + "appropriate arguments before using this estimator.")
     var w = _Writer()
-    var tag = String(META_ARCHIVE_FORMAT)
-    var span = tag.as_bytes()
-    for k in range(len(span)):  # small-loop(the 16 bytes of the tag)
-        w.bytes.append(span[k])
-    w.word(META_ARCHIVE_VERSION)
-    var total_at = len(w.bytes)
-    w.word(0)
+    var total_at = _open_file(w, String(META_ARCHIVE_FORMAT), META_ARCHIVE_VERSION)
     _save_named(w, record, plan, state, fitted, 0)
-    var total = UInt64(len(w.bytes))
-    for k in range(8):  # small-loop(the 8 bytes of the length word)
-        w.bytes[total_at + k] = ((total >> UInt64(8 * k)) & UInt64(255)).cast[DType.uint8]()
-    var bytes = List[UInt8]()
-    swap(bytes, w.bytes)  # moved out, not copied; the writer stays destructible
-    return bytes^
+    return _close_file(w, total_at)
 
 
 def meta_settings_save(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[UInt8]:
@@ -947,20 +950,9 @@ def meta_settings_save(plan: MemberPlan, record: MemberSchemaRecord, state: Int)
         raise Error("TypeError: check: fit_both rebuilds the estimator by name in the other library: make it by name "
             + "(mojolearn_estimator_new_named)")
     var w = _Writer()
-    var tag = String(META_ARCHIVE_FORMAT)
-    var span = tag.as_bytes()
-    for k in range(len(span)):  # small-loop(the 16 bytes of the tag)
-        w.bytes.append(span[k])
-    w.word(META_ARCHIVE_VERSION)
-    var total_at = len(w.bytes)
-    w.word(0)
+    var total_at = _open_file(w, String(META_ARCHIVE_FORMAT), META_ARCHIVE_VERSION)
     _save_named(w, record, plan, state, False, 0, True)
-    var total = UInt64(len(w.bytes))
-    for k in range(8):  # small-loop(the 8 bytes of the length word)
-        w.bytes[total_at + k] = ((total >> UInt64(8 * k)) & UInt64(255)).cast[DType.uint8]()
-    var bytes = List[UInt8]()
-    swap(bytes, w.bytes)  # moved out, not copied; the writer stays destructible
-    return bytes^
+    return _close_file(w, total_at)
 
 
 def _save_named(mut w: _Writer, record: MemberSchemaRecord, plan: MemberPlan, state: Int, fitted: Bool,
@@ -1007,8 +999,13 @@ def _save_named(mut w: _Writer, record: MemberSchemaRecord, plan: MemberPlan, st
         for q in range(len(labels.words)):  # small-loop(the classes of one output)
             w.bits(labels.words[q])
         w.raw(Int(labels.text.unsafe_ptr()), len(labels.text))
-    if (plan.family == MEMBER_FAMILY_NEIGHBORS and len(record.labels) > 0 and plan.classes == 0
-            and len(plan.class_counts) == 0):
+    # core-owed-b (2026-12-11; adapter audit cxa-adapters-b: SGDClassifier, LinearSVC, Perceptron, RidgeClassifier,
+    # PassiveAggressiveClassifier, LogisticRegressionCV restored from a state blob were refused "... needs its class
+    # count at import"): the k-NN rule below holds for EVERY classifier made by name whose hand-over is this archive (a
+    # class with no model file of its own): its plan carries no class count, so the head takes it from the record's
+    # tables. Was the NEIGHBORS family only. A META's and a held family's counts come from their own walk (unchanged)
+    if (plan.family != MEMBER_FAMILY_ENSEMBLE and not _held_family(plan.family) and len(record.labels) > 0
+            and plan.classes == 0 and len(plan.class_counts) == 0):
         # lane labels-2d, audit labels-2d D3: a k-NN classifier fitted on labels by name (RadiusNeighborsClassifier,
         # which has no model file of its own, so its hand-over is this archive): the member's completing import reads
         # the class count (`call.classes`, one output: cluster/neighbors_member.mojo `_import` refuses 0) or each

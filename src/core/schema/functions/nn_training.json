@@ -11,8 +11,8 @@
       "entry": {"table": "mojolearn.training.functions.v1", "operation": 0, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
       "dims": {}, "entry_result": true,
       "arrays": [
-        {"name": "a", "role": "features", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn.linear_forward: a must be float32", "doc": "(M, K) float32 input (any leading axes)."},
-        {"name": "weight", "role": "parameter", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "dtype_text": "TypeError: mojolearn.linear_forward: weight must be float32", "doc": "(N, K) float32 weight, in torch's layout."}
+        {"name": "a", "role": "features", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn.linear_forward: a must be float32", "doc": "(M, K) float32 input (any leading axes)."},
+        {"name": "weight", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "dtype_text": "TypeError: mojolearn.linear_forward: weight must be float32", "doc": "(N, K) float32 weight, in torch's layout."}
       ],
       "params": [
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
@@ -29,9 +29,9 @@
       "entry": {"table": "mojolearn.training.functions.v1", "operation": 1, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
       "dims": {}, "entry_result": true,
       "arrays": [
-        {"name": "dc", "role": "gradient", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn.linear_backward: dc must be float32", "doc": "(M, N) gradient of the output."},
-        {"name": "a", "role": "features", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "dtype_text": "TypeError: mojolearn.linear_backward: a must be float32", "doc": "(M, K) forward input."},
-        {"name": "weight", "role": "parameter", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 2}, "dtype_text": "TypeError: mojolearn.linear_backward: weight must be float32", "doc": "(N, K) forward weight."}
+        {"name": "dc", "role": "gradient", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn.linear_backward: dc must be float32", "doc": "(M, N) gradient of the output."},
+        {"name": "a", "role": "features", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "dtype_text": "TypeError: mojolearn.linear_backward: a must be float32", "doc": "(M, K) forward input."},
+        {"name": "weight", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 2}, "dtype_text": "TypeError: mojolearn.linear_backward: weight must be float32", "doc": "(N, K) forward weight."}
       ],
       "params": [
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
@@ -50,8 +50,8 @@
       "entry": {"table": "mojolearn.training.functions.v1", "operation": 2, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
       "dims": {}, "entry_result": true,
       "arrays": [
-        {"name": "x", "role": "features", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn.rms_norm_forward: x must be float32", "doc": "(M, D) float32 input."},
-        {"name": "weight", "role": "parameter", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "dtype_text": "TypeError: mojolearn.rms_norm_forward: weight must be float32", "doc": "(D,) float32 scale."}
+        {"name": "x", "role": "features", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn.rms_norm_forward: x must be float32", "doc": "(M, D) float32 input."},
+        {"name": "weight", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "dtype_text": "TypeError: mojolearn.rms_norm_forward: weight must be float32", "doc": "(D,) float32 scale."}
       ],
       "params": [
         {"name": "eps", "type": "number", "default": null, "required": true, "text_read": "float", "pack": {"float": 0}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "Added to the mean square."},
@@ -68,9 +68,9 @@
       "entry": {"table": "mojolearn.training.functions.v1", "operation": 3, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
       "dims": {}, "entry_result": true,
       "arrays": [
-        {"name": "dy", "role": "gradient", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn.rms_norm_backward: dy must be float32", "doc": "(M, D) gradient of the output."},
-        {"name": "x", "role": "features", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "dtype_text": "TypeError: mojolearn.rms_norm_backward: x must be float32", "doc": "(M, D) forward input."},
-        {"name": "weight", "role": "parameter", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 2}, "dtype_text": "TypeError: mojolearn.rms_norm_backward: weight must be float32", "doc": "(D,) forward scale."}
+        {"name": "dy", "role": "gradient", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn.rms_norm_backward: dy must be float32", "doc": "(M, D) gradient of the output."},
+        {"name": "x", "role": "features", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "dtype_text": "TypeError: mojolearn.rms_norm_backward: x must be float32", "doc": "(M, D) forward input."},
+        {"name": "weight", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 2}, "dtype_text": "TypeError: mojolearn.rms_norm_backward: weight must be float32", "doc": "(D,) forward scale."}
       ],
       "params": [
         {"name": "eps", "type": "number", "default": null, "required": true, "text_read": "float", "pack": {"float": 0}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "The forward's epsilon."},
@@ -91,7 +91,7 @@
       "entry": {"table": "mojolearn.training.functions.v1", "operation": 4, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
       "dims": {}, "entry_result": true,
       "arrays": [
-        {"name": "weight", "role": "parameter", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn.embedding_forward: weight must be float32", "doc": "(V, D) float32 table."},
+        {"name": "weight", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn.embedding_forward: weight must be float32", "doc": "(V, D) float32 table."},
         {"name": "ids", "role": "labels", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "dtype_text": "TypeError: embedding indices require a supported real numeric buffer", "doc": "Integer row indices, any shape (read flat: N of them)."}
       ],
       "params": [
@@ -108,7 +108,7 @@
       "entry": {"table": "mojolearn.training.functions.v1", "operation": 5, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
       "dims": {}, "entry_result": true,
       "arrays": [
-        {"name": "dy", "role": "gradient", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn.embedding_backward: dy must be float32", "doc": "(N, D) float32 gradient of the output."},
+        {"name": "dy", "role": "gradient", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn.embedding_backward: dy must be float32", "doc": "(N, D) float32 gradient of the output."},
         {"name": "ids", "role": "labels", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "dtype_text": "TypeError: embedding indices require a supported real numeric buffer", "doc": "The forward's ids (N of them)."}
       ],
       "params": [
@@ -158,8 +158,8 @@
       "entry": {"table": "mojolearn.training.functions.v1", "operation": 10, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
       "dims": {}, "entry_result": true,
       "arrays": [
-        {"name": "hidden", "role": "features", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn.training.chunked_lm_head_loss: hidden must be float32", "doc": "(rows, width) float32 hidden states."},
-        {"name": "weight", "role": "parameter", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "dtype_text": "TypeError: mojolearn.training.chunked_lm_head_loss: weight must be float32", "doc": "(vocab, width) float32 output embedding, vocab >= 2."},
+        {"name": "hidden", "role": "features", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn.training.chunked_lm_head_loss: hidden must be float32", "doc": "(rows, width) float32 hidden states."},
+        {"name": "weight", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "dtype_text": "TypeError: mojolearn.training.chunked_lm_head_loss: weight must be float32", "doc": "(vocab, width) float32 output embedding, vocab >= 2."},
         {"name": "targets", "role": "labels", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 2}, "dtype_text": "TypeError: embedding indices require a supported real numeric buffer", "doc": "(rows,) integer class indices in [0, vocab)."}
       ],
       "params": [
@@ -182,10 +182,10 @@
       "dims": {}, "entry_result": true,
       "arrays": [
         {"name": "inputs", "role": "features", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "list": true, "any_rank": true, "min_items": 1, "min_text": "ValueError: MLP sessions require at least one (rows, width) input", "pack": {"address": 8}, "doc": "The sessions, float32 (rows_i, width) each, in order."},
-        {"name": "weight1", "role": "parameter", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn.mlp_inference_sessions: weight1 must be float32", "doc": "(hidden, width)."},
-        {"name": "bias1", "role": "parameter", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "dtype_text": "TypeError: mojolearn.mlp_inference_sessions: bias1 must be float32", "doc": "(hidden,)."},
-        {"name": "weight2", "role": "parameter", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 2}, "dtype_text": "TypeError: mojolearn.mlp_inference_sessions: weight2 must be float32", "doc": "(out_width, hidden)."},
-        {"name": "bias2", "role": "parameter", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "pack": {"address": 3}, "dtype_text": "TypeError: mojolearn.mlp_inference_sessions: bias2 must be float32", "doc": "(out_width,)."}
+        {"name": "weight1", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn.mlp_inference_sessions: weight1 must be float32", "doc": "(hidden, width)."},
+        {"name": "bias1", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "dtype_text": "TypeError: mojolearn.mlp_inference_sessions: bias1 must be float32", "doc": "(hidden,)."},
+        {"name": "weight2", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 2}, "dtype_text": "TypeError: mojolearn.mlp_inference_sessions: weight2 must be float32", "doc": "(out_width, hidden)."},
+        {"name": "bias2", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[...]", "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "pack": {"address": 3}, "dtype_text": "TypeError: mojolearn.mlp_inference_sessions: bias2 must be float32", "doc": "(out_width,)."}
       ],
       "params": [
         {"name": "numeric_mode", "type": "mode", "default": "identical", "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: this library's own ('identical' by default, as Python)."},
@@ -201,8 +201,8 @@
       "entry": {"table": "mojolearn.training.functions.v1", "operation": 12, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
       "dims": {}, "entry_result": true,
       "arrays": [
-        {"name": "values", "role": "features", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "dtype_text": "ValueError: values must be a C-contiguous native float32 buffer", "doc": "float32 values."},
-        {"name": "residual", "role": "features", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "dtype_text": "ValueError: residual must be a C-contiguous native float32 buffer", "doc": "float32 residual, the shape of values."}
+        {"name": "values", "role": "features", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "dtype_text": "ValueError: values must be a C-contiguous native float32 buffer", "doc": "float32 values."},
+        {"name": "residual", "role": "features", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "dtype_text": "ValueError: residual must be a C-contiguous native float32 buffer", "doc": "float32 residual, the shape of values."}
       ],
       "params": [
         {"name": "p", "type": "number", "default": 0.5, "text_read": "float", "pack": {"float": 4}, "kind_texts": ["", "", "TypeError: p must be a real dropout probability", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "Drop probability in [0, 1)."},
@@ -222,7 +222,7 @@
       "entry": {"table": "mojolearn.training.functions.v1", "operation": 13, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
       "dims": {}, "entry_result": true,
       "arrays": [
-        {"name": "gradient", "role": "gradient", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "dtype_text": "ValueError: gradient must be a C-contiguous native float32 buffer", "doc": "float32 upstream gradient."}
+        {"name": "gradient", "role": "gradient", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "dtype_text": "ValueError: gradient must be a C-contiguous native float32 buffer", "doc": "float32 upstream gradient."}
       ],
       "params": [
         {"name": "p", "type": "number", "default": 0.5, "text_read": "float", "pack": {"float": 4}, "kind_texts": ["", "", "TypeError: p must be a real dropout probability", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "The forward's p."},

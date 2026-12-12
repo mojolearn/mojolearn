@@ -78,7 +78,7 @@ from core.member_abi import (
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_families import MEMBER_FAMILY_LINEAR_SVM
-from core.member_class_weight import MEMBER_CW_HEAD, MEMBER_CW_NONE, member_cw_mode, member_cw_rows
+from core.member_class_weight import MEMBER_CW_HEAD, MEMBER_CW_NONE, member_cw_mode, member_cw_rows, member_cw_given_f64
 from glm.linear_score_run import member_r2_score
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_report
@@ -273,10 +273,15 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         raise Error("mojolearn LinearSVC: y has one class")
     # class_weight (lane mf-adm3): the door's row weights from this fit's
     # codes, held until the fit returned.
+    # A DICT on the C path (lane core-owed-d) arrives as MEMBER_CW_GIVEN, the core's table over this fit's classes
+    # (core/member_class_weight.mojo `member_cw_given_f64`), through the same rows step; one flag test otherwise.
     var class_rows = List[Float32]()
-    if member_cw_mode(p, LINEAR_SVM_MEMBER_PARAMS) != MEMBER_CW_NONE:
+    var given_held = List[Float64]()
+    var given = member_cw_given_f64(call[].flags, call[].y_given, k, estimator, given_held)
+    if given != 0 or member_cw_mode(p, LINEAR_SVM_MEMBER_PARAMS) != MEMBER_CW_NONE:
         sw = member_cw_rows(p, LINEAR_SVM_MEMBER_PARAMS, call[].y.data, MEMBER_I32, rows, k, sw,
-            "class_weight contains labels absent from y", class_rows)
+            "class_weight contains labels absent from y", class_rows, given)
+    _ = len(given_held)  # the widened words `given` points at, read by the rows step above
     # The original OVR selection: binary fits class 1 once.
     var first = 1 if k == 2 else 0
     var fits = 1 if k == 2 else k

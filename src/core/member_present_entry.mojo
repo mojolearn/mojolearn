@@ -211,6 +211,18 @@ def member_present_output_into(plan: MemberPlan, record: MemberSchemaRecord, sta
         e2 = sized[1] // stages
     else:
         member_present_rank_words(shape_form, sized[0], sized[1], steps, y_matrix, rank, e0, e1, e2)
+    # core-owed-a (2026-12-11): THE CORE'S GUARANTEE to every adapter: the extents it sizes its storage from multiply
+    # out to the rows x cols the member writes (rank 1: extent0 = rows x cols, the flat answer of a "[n]" method of
+    # several columns included, which the adapters size from word 4 and describe as a rows x cols dst; rank 2 and 3
+    # their extents). A mismatch is a defect in the rank rule (core/member_present.mojo), refused in words before any
+    # adapter allocates. Once per sizing call: three multiplies and a compare, no allocation. core-owed-b: compared to
+    # rows x cols exactly (was rows x max(cols, 1): a member of cols 0 presented as rank 1 / 2 spans 0 elements and was
+    # refused as a rank-rule defect)
+    var spanned = e0 if rank == 1 else (e0 * e1 if rank == 2 else e0 * e1 * e2)
+    if spanned != sized[0] * sized[1]:
+        raise Error("ValueError: mojolearn core: the presented form of rank " + String(rank) + " spans "
+            + String(spanned) + " elements, the member writes " + String(sized[0]) + " x " + String(sized[1])
+            + " (a defect in core/member_present.mojo's rank rule)")
     var form = PRESENT_CALL_RESULT if dtype == SCHEMA_DTYPE_TEXT else PRESENT_CALL_DST
     if not fit_ask and word >= 0 and ((word >> 48) & 4095) > 0:
         # lane adapters-thin (row 1): THE LIST FORM: a fit of several outputs (the counts attribute the word names is not
