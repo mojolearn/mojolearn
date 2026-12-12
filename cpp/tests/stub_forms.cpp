@@ -1,0 +1,223 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// THE LIGHT FORMS TEST of the C++ adapter (lane w18-stub, 2026-12-12): the header-only adapter linked against the STUB
+// core library (src/capi/tests/stub/mojolearn_stub.c, built by tools/ops/adapter_forms.sh into a directory of its own).
+// No estimator math, no fixture: what the adapter SENDS is checked in the stub's record of the call (stub_last_call,
+// declared below; it is the stub's symbol, not the header's), what it READS in the canned answers of the stub's
+// functions. Built by tools/ops/adapter_forms.sh alone (not a CMake target: the adapter's own build is unchanged):
+//
+//     c++ -std=c++17 -I cpp/include -I src/capi cpp/tests/stub_forms.cpp -L<stub> -lmojolearn_core -Wl,-rpath,<stub>
+//
+// What it cannot catch: anything the core computes or decides (that stays with the conformance cases).
+#include <mojolearn/mojolearn.hpp>
+
+#include <cstdio>
+#include <string>
+#include <vector>
+
+extern "C" std::int64_t stub_last_call(char *buf, std::int64_t cap, std::int64_t *length);
+extern "C" std::int64_t stub_live_states(void);
+
+namespace {
+
+int failures = 0;
+
+#define CHECK(cond)                                                                    \
+    do {                                                                               \
+        if (!(cond)) {                                                                 \
+            ++failures;                                                                \
+            std::fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);     \
+        }                                                                              \
+    } while (0)
+
+std::string last_call() {
+    std::int64_t n = 0;
+    stub_last_call(nullptr, 0, &n);
+    std::string s(static_cast<std::size_t>(n) + 1, '\0');
+    stub_last_call(&s[0], n + 1, &n);
+    s.resize(static_cast<std::size_t>(n));
+    return s;
+}
+
+std::string line(const std::string &record, const std::string &head) {
+    std::size_t at = 0;
+    while (at < record.size()) {
+        std::size_t end = record.find('\n', at);
+        if (end == std::string::npos) end = record.size();
+        std::string l = record.substr(at, end - at);
+        if (l.rfind(head + " ", 0) == 0) return l;
+        at = end + 1;
+    }
+    std::fprintf(stderr, "no line '%s' in the record:\n%s\n", head.c_str(), record.c_str());
+    ++failures;
+    return std::string();
+}
+
+bool has(const std::string &l, const char *part) {
+    if (l.find(part) != std::string::npos) return true;
+    std::fprintf(stderr, "  '%s' lacks '%s'\n", l.c_str(), part);
+    return false;
+}
+
+mojolearn::Outputs call(const char *path, const char *const *names = nullptr, const mojolearn::Input *arrays = nullptr,
+                        std::size_t n = 0, const mojolearn::Keywords &kw = mojolearn::Keywords()) {
+    const mojolearn::detail::FunctionTable table(path);
+    mojolearn::detail::Pack values = mojolearn::detail::pack(kw);
+    return table.call(names, arrays, n, values);
+}
+
+std::string echo(const mojolearn::Input &a, const mojolearn::Keywords &kw = mojolearn::Keywords()) {
+    static const char *const names[] = {"a"};
+    const mojolearn::Input arrays[] = {a};
+    mojolearn::Outputs out = call("stub.echo", names, arrays, 1, kw);
+    CHECK(out.text("call") == last_call());
+    return out.text("call");
+}
+
+void arrays_sent() {
+    const double m[] = {1, 2, 3, 4, 5, 6};
+    const double cm[] = {1, 4, 2, 5, 3, 6};  // the same matrix, column-major
+    for (const std::string &l : {line(echo(mojolearn::Input(m, 2, 3)), "array a"),
+                                 line(echo(mojolearn::Input(cm, 2, 3, mojolearn::Layout::column_major)), "array a")}) {
+        CHECK(has(l, "dtype=F64") && has(l, "rank=2 shape=2x3") && has(l, "sum=21") && has(l, "row0=1,2,3"));
+    }
+    // every other column of m: a strided view, described by its byte strides
+    const std::string s = line(echo(mojolearn::Input::strided(m, MOJOLEARN_DTYPE_F64, {2, 2}, {24, 16})), "array a");
+    CHECK(has(s, "layout=strided") && has(s, "row0=1,3") && has(s, "sum=14"));
+    const double cube[] = {0, 1, 2, 3, 4, 5, 6, 7};
+    CHECK(has(line(echo(mojolearn::Input(cube, {2, 2, 2})), "array a"), "rank=3 shape=2x2x2"));
+    const double scalar = 2.5;
+    CHECK(has(line(echo(mojolearn::Input::shaped(&scalar, std::vector<std::int64_t>{})), "array a"), "sum=2.5"));
+    const std::vector<float> f32 = {1.5f, 2.0f};
+    CHECK(has(line(echo(mojolearn::Input(f32)), "array a"), "dtype=F32 "));
+    const std::vector<std::int32_t> i32 = {1, 0, 1};
+    CHECK(has(line(echo(mojolearn::Input(i32)), "array a"), "dtype=I32 "));
+    const std::vector<std::uint8_t> u8 = {1, 0, 1};
+    CHECK(has(line(echo(mojolearn::Input(u8)), "array a"), "dtype=U8 "));
+    const std::vector<std::complex<float>> c64 = {{1, 2}, {3, -4}};
+    CHECK(has(line(echo(mojolearn::Input(c64)), "array a"), "dtype=C64 "));
+    const std::uint8_t bools[] = {1, 0, 1};
+    CHECK(has(line(echo(mojolearn::Input::strided(bools, MOJOLEARN_DTYPE_BOOL, {3}, {})), "array a"), "dtype=BOOL "));
+    const std::vector<std::string> labels = {"x", "yy"};
+    CHECK(has(line(echo(mojolearn::Input(labels)), "array a"), "texts=x|yy"));
+}
+
+void values_sent() {
+    const double one = 1;
+    const std::string rec = echo(mojolearn::Input(&one, {1}),
+                                 mojolearn::Keywords{{"alpha", 0.5}, {"n", 3}, {"name", "hi"}, {"flag", true},
+                                                     {"nothing", mojolearn::Value()},
+                                                     {"pair", mojolearn::Value::numbers({1.0, 2.0})}});
+    CHECK(has(line(rec, "value alpha"), "kind=FLOAT") && has(line(rec, "value alpha"), "number=0.5"));
+    CHECK(has(line(rec, "value n"), "kind=INT") && has(line(rec, "value n"), "integer=3"));
+    CHECK(has(line(rec, "value name"), "text=hi"));
+    CHECK(has(line(rec, "value flag"), "kind=BOOL"));
+    CHECK(has(line(rec, "value nothing"), "kind=NONE"));
+    CHECK(has(line(rec, "value pair"), "sum=3"));
+}
+
+void results_read() {
+    mojolearn::Outputs d = call("stub.dtypes");
+    CHECK(d.array("f32").data<float>()[1] == -2.0f);
+    CHECK(d.array("f64").data<double>()[0] == 1.5);
+    CHECK(d.array("i64").data<std::int64_t>()[0] == (std::int64_t(1) << 40));
+    CHECK(d.array("u8").data<std::uint8_t>()[1] == 255);
+    CHECK(d.array("c64").data<std::complex<float>>()[1] == std::complex<float>(3, -4));
+    CHECK(d.array("u32").data<std::uint32_t>()[1] == 4294967295u);
+    CHECK(d.array("i8").data<std::int8_t>()[0] == -128);
+    for (const char *name : {"f16", "bf16", "i16", "u16", "u64", "bool", "datetime", "timedelta"}) {
+        const mojolearn::Outputs::Entry *e = d.find(name);
+        CHECK(e != nullptr && e->present);
+    }
+    CHECK((d.texts("text") == std::vector<std::string>{"a", "bc", ""}));
+
+    mojolearn::Outputs r = call("stub.ranks");
+    CHECK(r.scalar("r0") == 1.5);
+    CHECK(r.array("r1").size() == 3 && r.array("r1").data<double>()[2] == 3.0);
+    CHECK(r.array("r2").rank() == 2 && r.array("r2").extent(1) == 3 && r.array("r2").data<float>()[3] == 4.0f);
+    CHECK(r.array("r3").rank() == 3 && r.array("r3").data<double>()[7] == 7.0);
+    CHECK(r.find("absent") == nullptr || !r.at("absent").present);
+    CHECK(r.array("zw").rank() == 2 && r.array("zw").extent(0) == 2 && r.array("zw").extent(1) == 0);
+
+    mojolearn::Outputs n = call("stub.nested");
+    CHECK(n.find("a") != nullptr && n.at("a").tree != nullptr);
+    CHECK(n.find("b") != nullptr && n.at("b").tree != nullptr);
+    mojolearn::Outputs sp = call("stub.sparse");
+    CHECK(sp.find("m") != nullptr && sp.at("m").tree != nullptr);
+    mojolearn::Outputs b = call("stub.bytes");
+    CHECK(b.find("items") != nullptr && b.at("items").tree != nullptr);
+    mojolearn::Outputs l = call("stub.labels");
+    CHECK((l.texts("fixed") == std::vector<std::string>{"cat", "dog"}));
+    CHECK((l.texts("objects") == std::vector<std::string>{"cat", "dog"}));
+
+    const std::int64_t before = stub_live_states();
+    {
+        mojolearn::Outputs s = call("stub.state");
+        CHECK(stub_live_states() == before + 1);
+        std::vector<mojolearn::Estimator> models = s.take_models("model");
+        CHECK(models.size() == 1);
+    }
+    CHECK(stub_live_states() == before);  // owned, then freed once
+
+    mojolearn::Outputs w = call("stub.warn");
+    CHECK(w.warnings().size() == 2);
+    CHECK(w.warnings().size() == 2 && w.warnings()[0].text == "stub warning one" &&
+          std::string(w.warnings()[0].category_name()) == "UserWarning" &&
+          std::string(w.warnings()[1].category_name()) == "RuntimeWarning");
+}
+
+void errors_read() {
+    for (const char *word : {"ValueError", "TypeError", "KeyError", "IndexError", "AttributeError", "NotImplementedError",
+                             "RuntimeError", "NotFittedError", "MemoryError", "UnsupportedModel"}) {
+        bool raised = false;
+        try {
+            call("stub.refuse", nullptr, nullptr, 0, mojolearn::Keywords{{"kind", word}});
+        } catch (const mojolearn::Error &e) {
+            raised = true;
+            CHECK(e.kind() == word);
+            CHECK(std::string(e.what()).find(std::string("stub refusal of kind ") + word) != std::string::npos);
+        }
+        CHECK(raised);
+    }
+    try {
+        call("stub.refuse", nullptr, nullptr, 0, mojolearn::Keywords{{"kind", ""}, {"field", true}});
+        CHECK(false);
+    } catch (const mojolearn::Error &e) {
+        CHECK(e.field("stub_field") == "forty-two");
+    }
+}
+
+void a_refused_set_params_leaves_the_state() {
+    mojolearn::Estimator est("KMeans", mojolearn::Keywords{{"n_clusters", 3}});
+    bool raised = false;
+    try {
+        est.set_params(mojolearn::Keywords{{"n_clusters", "refuse"}});
+    } catch (const mojolearn::Error &) {
+        raised = true;
+    }
+    CHECK(raised);
+    CHECK(est.get_param("n_clusters").integer() == 3);
+    est.set_params(mojolearn::Keywords{{"n_clusters", 5}});
+    CHECK(est.get_param("n_clusters").integer() == 5);
+}
+
+}  // namespace
+
+int main() {
+    mojolearn::set_warning_handler([](const mojolearn::Warning &) {});  // the stub's warnings are read, not printed
+    const std::pair<const char *, void (*)()> tests[] = {
+        {"arrays_sent", arrays_sent}, {"values_sent", values_sent}, {"results_read", results_read},
+        {"errors_read", errors_read}, {"a_refused_set_params_leaves_the_state", a_refused_set_params_leaves_the_state}};
+    for (const auto &t : tests) {
+        const int before = failures;
+        try {
+            t.second();
+        } catch (const std::exception &e) {
+            ++failures;
+            std::fprintf(stderr, "FAIL %s: %s\n", t.first, e.what());
+        }
+        std::printf("%s %s\n", failures == before ? "PASS" : "FAIL", t.first);
+    }
+    std::printf("cpp stub forms: %d failure(s)\n", failures);
+    return failures == 0 ? 0 : 1;
+}
