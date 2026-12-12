@@ -3381,8 +3381,8 @@ def replay_member(r: CaseRecord) raises -> Int:
 
 def run_conformance_cases(schema_hash: Int) raises -> Int:
     """Every record of the case file this runner replays (module note); `schema_hash` the core's (the file's function
-    schema hash must be it). Prints `cases <kind> <n>` and `skipped <n>`; raises at the first difference or a count the
-    header does not state. The cases replayed."""
+    schema hash must be it). Prints `cases <kind> <n>` and `skipped <n>`, a FAIL line per failing record; replays every
+    record, then raises when any failed or a count is not the header's. The cases replayed."""
     var f = read_cases()
     if f.function_schema_hash != 0 and f.function_schema_hash != schema_hash:
         raise Error("conformance cases: the case file is of function schema " + String(f.function_schema_hash)
@@ -3394,6 +3394,7 @@ def run_conformance_cases(schema_hash: Int) raises -> Int:
     var replayed_e = 0
     var replayed_m = 0
     var failed_m = 0
+    var failed_xse = 0  # X, S and E records that failed (their FAIL lines printed)
     var skipped = 0
     # the linked library's column (mojolearn_core_column), for the device cases, and its mode, for the mode and digest
     # cases (lane mojo-link-c: the mode was the compiled-in MEMBER_ROUTE_MODE)
@@ -3417,18 +3418,25 @@ def run_conformance_cases(schema_hash: Int) raises -> Int:
             tally.append(1)
         else:
             tally[seen] += 1
-        if rec.kind == ord("X"):
-            replayed_x += replay_function(rec, f.root)
-        elif rec.kind == ord("S"):
-            var done = replay_split(rec)
-            replayed_s += done
-            skipped += 1 - done
-        elif rec.kind == ord("E"):
-            if fixtures_at < 0:
+        if rec.kind == ord("X") or rec.kind == ord("S") or rec.kind == ord("E"):
+            if rec.kind == ord("E") and fixtures_at < 0:
                 raise Error("conformance cases: estimator records and no fixtures record (kind F)")
-            var done = replay_estimator(rec, f.records[fixtures_at], cpu_column, fast_column)
-            replayed_e += done
-            skipped += 1 - done
+            # cxa-mojo-link: a failing record prints its FAIL line and the run goes on (was: the first difference raised
+            # out of the whole run, hiding every later record); counted and raised once at the end, as the M records
+            try:
+                if rec.kind == ord("X"):
+                    replayed_x += replay_function(rec, f.root)
+                elif rec.kind == ord("S"):
+                    var done = replay_split(rec)
+                    replayed_s += done
+                    skipped += 1 - done
+                else:
+                    var done = replay_estimator(rec, f.records[fixtures_at], cpu_column, fast_column)
+                    replayed_e += done
+                    skipped += 1 - done
+            except err:
+                failed_xse += 1
+                print("FAIL " + chr(rec.kind) + " record " + String(i) + ": " + String(err))
         elif rec.kind == ord("M"):
             var outcome = replay_member(rec)
             if outcome > 0:
@@ -3456,6 +3464,8 @@ def run_conformance_cases(schema_hash: Int) raises -> Int:
         if got != f.count_values[c]:
             raise Error("conformance cases: read " + String(got) + " records of kind " + chr(f.count_kinds[c])
                 + ", the header counts " + String(f.count_values[c]))
-    if failed_m > 0:
-        raise Error("conformance cases: " + String(failed_m) + " member case(s) failed (the FAIL lines above)")
+    print("failed X/S/E " + String(failed_xse))
+    if failed_m > 0 or failed_xse > 0:
+        raise Error("conformance cases: " + String(failed_xse) + " function / split / estimator record(s) and "
+            + String(failed_m) + " member case(s) failed (the FAIL lines above)")
     return replayed_x + replayed_s + replayed_e + replayed_m

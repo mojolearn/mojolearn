@@ -15,9 +15,11 @@ mojolearn_core for the CPU column, MOJOLEARN_RUNTIME_LIB_DIR the Mojo runtime's)
         src/mojo_api/tests/mojo_api_smoke.mojo
     build/mojo_api_smoke
 
-It prints `mojo_api_smoke: PASS` and exits 0, or raises with the failed claim.
+It runs every case and prints one line per case (PASS, or FAIL with the failed claim or the core's words), a count line,
+then `mojo_api_smoke: PASS` and exits 0, or exits 1 when any case failed.
 """
 from std.math import sqrt, nan
+from std.sys import exit
 from std.collections import Optional
 from mojo_api.member import (
     Member, apply_int32, apply_float32, f32_matrix, out_matrix, named_int, named_text, named_integers, named_texts,
@@ -801,26 +803,73 @@ def forms_c_case() raises:
              "the notice categories 4 .. 8 named")
 
 
+def _run_case(which: Int) raises:
+    """Case `which` of `_CASE_NAMES` (the same order)."""
+    if which == 0:
+        forms_c_case()
+    elif which == 1:
+        forms_b_case()
+    elif which == 2:
+        second_wave_case()
+    elif which == 3:
+        named_case()
+    elif which == 4:
+        abi10_case()
+    elif which == 5:
+        digest_case()
+    elif which == 6:
+        minmax_case()
+    elif which == 7:
+        scaler_case()
+    elif which == 8:
+        kmeans_case()
+    elif which == 9:
+        linear_case()
+    elif which == 10:
+        forest_case()
+    elif which == 11:
+        core_admit_case()
+    elif which == 12:
+        text_labels_case()
+    elif which == 13:
+        stl_case()
+    elif which == 14:
+        y_only_fit_case()
+    elif which == 15:
+        arima_forecast_case()
+    elif which == 16:
+        function_case()
+    elif which == 17:
+        unrouted_case()
+    else:
+        # the core's size rule for a query of another op's shape (core/schema "size_as": predict_log_proba as
+        # predict_proba): this case is expected to pass
+        sizing_case()
+
+
 def main() raises:
-    forms_c_case()
-    forms_b_case()
-    second_wave_case()
-    named_case()
-    abi10_case()
-    digest_case()
-    minmax_case()
-    scaler_case()
-    kmeans_case()
-    linear_case()
-    forest_case()
-    core_admit_case()
-    text_labels_case()
-    stl_case()
-    y_only_fit_case()
-    arima_forecast_case()
-    function_case()
-    unrouted_case()
-    # the core's size rule for a query of another op's shape (a2-r RESULT, SHARED NEEDS 1) is on lane/pass3 (lane
-    # AUDIT-W1B: core/schema "size_as": predict_log_proba as predict_proba): this case is expected to pass
-    sizing_case()
+    """EVERY case runs (cxa-mojo-link: was one unhandled exception at the first failing case, hiding every later one):
+    one line per case, `mojo_api_smoke: <case> PASS` or `mojo_api_smoke: <case> FAIL: <the core's words>`, then the
+    count line; exit 1 when any failed. The cases are independent units (each makes its own states; the error text is
+    per calling thread; the adapter's process slots are locked), so the C rules allow them on several threads, but
+    they run serially: a case is milliseconds of fixture work and most kinds take the core's one process-wide lock
+    (capi/mojolearn_core.h THREADS), so threads would mostly wait on it; the conformance cases (function_case) are the
+    bulk and a host splits those by process."""
+    var names: List[String] = [
+        "forms_c_case", "forms_b_case", "second_wave_case", "named_case", "abi10_case", "digest_case", "minmax_case",
+        "scaler_case", "kmeans_case", "linear_case", "forest_case", "core_admit_case", "text_labels_case", "stl_case",
+        "y_only_fit_case", "arima_forecast_case", "function_case", "unrouted_case", "sizing_case",
+    ]
+    var failed = 0
+    for k in range(len(names)):  # driver-loop: over the smoke's cases
+        try:
+            _run_case(k)
+            print("mojo_api_smoke: " + names[k] + " PASS")
+        except error:
+            failed += 1
+            print("mojo_api_smoke: " + names[k] + " FAIL: " + String(error))
+    print("mojo_api_smoke: " + String(len(names) - failed) + " of " + String(len(names)) + " cases passed, "
+          + String(failed) + " failed")
+    if failed > 0:
+        exit(1)
     print("mojo_api_smoke: PASS")
