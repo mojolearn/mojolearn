@@ -464,7 +464,9 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
         # so its length is the caller's; a state the door imports per call holds none and the door hands its
         # list's length in `call.block`, as before (lane P3 M-MLPSEQ: the C path passed 0 and every continued
         # partial_fit was refused as "invalid MLP optimizer checkpoint counters"). One length read per call.
-        var losses = len(slot[].history) if len(slot[].history) > 0 else call[].block
+        # (lane w3-core: a state loaded from its saved checkpoint holds the fit's curve and no history: its length)
+        var losses = len(slot[].history) if len(slot[].history) > 0 else (
+            call[].block if call[].block > 0 else len(slot[].curve))
         resumed[].check_resume(rows, Int(slot[].scalars[0]), Int(slot[].scalars[3]), losses)
         shuffle_seed = Int(resumed[].seed)
         if want_order:
@@ -713,11 +715,20 @@ def _export(slot: _SlotP, call: _CallP) raises:
     if not slot[].fitted:
         raise Error("NotFittedError: this " + _name(slot[].classifier) + " member is not fitted yet")
     var block = call[].block
+    # lane w3-core (Python test_a_pickled_one_epoch_mlp_resumes_to_the_two_epoch_fit): a state holding its own
+    # optimizer checkpoint (not one lent for the next PARTIAL_FIT) saves it too: by index 4 the progress words, 5 the
+    # moments, 6 the shuffle order (progress first: its import resets the other two), so a pickled / saved MLP resumes
+    # partial_fit as the original does (it was refused 'no saved optimizer state' after a load)
+    var owns_checkpoint = slot[].checkpoint and slot[].prior_moments == 0 and slot[].prior_order == 0
+    var by_index = 7 if owns_checkpoint else 4
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-        if block < 0 or block > 3:
-            raise Error("member ABI: an MLP member has four fitted blocks")
-        block = MEMBER_BLOCK_SCALARS if block == 0 else (
-            _BLOCK_PARAMS if block == 1 else (_BLOCK_SIZES if block == 2 else _BLOCK_CURVE))
+        if block < 0 or block >= by_index:
+            raise Error("member ABI: an MLP member has " + String(by_index) + " fitted blocks")
+        if block >= 4:
+            block = _BLOCK_PROGRESS if block == 4 else (_BLOCK_MOMENTS if block == 5 else _BLOCK_ORDER)
+        else:
+            block = MEMBER_BLOCK_SCALARS if block == 0 else (
+                _BLOCK_PARAMS if block == 1 else (_BLOCK_SIZES if block == 2 else _BLOCK_CURVE))
     if block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     elif block == _BLOCK_PARAMS:
@@ -775,7 +786,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
     else:
         raise Error("member ABI: an MLP member has no fitted block " + String(block))
     call[].block = block
-    call[].out_cols = 4
+    call[].out_cols = by_index
 
 
 def _import(slot: _SlotP, call: _CallP) raises:
@@ -819,12 +830,25 @@ def _import(slot: _SlotP, call: _CallP) raises:
             slot[].scalars = words^
         else:
             slot[].widths = words^
+    elif (block == _BLOCK_MOMENTS or block == _BLOCK_ORDER) and (call[].flags & MEMBER_FIT_CHECKPOINT) == 0:
+        # lane w3-core: a SAVED checkpoint (the state's own, written by the save walk after its progress block) is
+        # copied into the slot, so a loaded state resumes partial_fit from it; its progress block came first
+        if not slot[].checkpoint:
+            raise Error("member ABI: an MLP checkpoint's moments / order are imported after its progress block")
+        var count = call[].x.rows * call[].x.cols
+        if count > 0:
+            _dense(call[].x, MEMBER_F32, "a checkpoint block", estimator)
+        var words = List[Float32](length=count, fill=0.0)
+        if count > 0:
+            unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
+        if block == _BLOCK_MOMENTS:
+            slot[].moments = words^
+        else:
+            slot[].order = words^
     elif block == _BLOCK_MOMENTS or block == _BLOCK_ORDER:
         # LENT, not copied (MEMBER_FIT_CHECKPOINT): the previous moments or
         # shuffle order, read in place by the next PARTIAL_FIT only (the
         # caller pins them through it), as the door read the checkpoint.
-        if (call[].flags & MEMBER_FIT_CHECKPOINT) == 0:
-            raise Error("member ABI: an MLP checkpoint block is imported under MEMBER_FIT_CHECKPOINT")
         _dense(call[].x, MEMBER_F32, "a checkpoint block", estimator)
         if block == _BLOCK_MOMENTS:
             slot[].prior_moments = call[].x.data
@@ -834,9 +858,8 @@ def _import(slot: _SlotP, call: _CallP) raises:
             slot[].prior_order_count = call[].x.rows * call[].x.cols
     elif block == _BLOCK_PROGRESS:
         # Copied (nine words). The caller checked the checkpoint's tags
-        # against the estimator's settings and this route, as the door did.
-        if (call[].flags & MEMBER_FIT_CHECKPOINT) == 0:
-            raise Error("member ABI: an MLP checkpoint block is imported under MEMBER_FIT_CHECKPOINT")
+        # against the estimator's settings and this route, as the door did; a saved state's own progress block
+        # (lane w3-core: the save walk's index 4) is imported the same way, without the flag
         _dense(call[].x, MEMBER_I64, "the progress block", estimator)
         if call[].x.rows * call[].x.cols != MLP_PROGRESS_WORDS:
             raise Error("ValueError: invalid MLP optimizer checkpoint vector length")
