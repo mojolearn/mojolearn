@@ -6299,16 +6299,18 @@ class _Estimator:
         try:
             x = _NO_IN if cols_x is not None else self._call_x(slot, X)
         except TypeError:
-            if X is not None and not d.get("_fitted"):
-                # (w10-python, test_transform_before_fit_is_not_fitted_before_the_input_protocol: scikit-learn checks
-                # fitted before reading X; an X this adapter cannot read on an unfitted estimator is first handed to the
-                # core with no X, so its not-fitted refusal comes in its words; the refusal path only)
+            if X is not None:
+                # (lane w14-core item 4: scikit-learn checks fitted before reading X. The call's form asked with nothing
+                # is the core's fitted check first, core/member_host_door.mojo `member_host_unfitted_first`: its
+                # NotFittedError stands, else the unreadable X is the refusal. One ask, the refusal path only; no
+                # second call and no fitted guess here)
                 try:
-                    self._apply(slot, None, None, None, None)
+                    with d["_lock"]:
+                        self._output_form(self._live(), slot.op, slot.flags, _NO_IN, _NO_IN)
                 except NotFittedError:
                     raise
                 except Exception:
-                    pass  # (fitted another way, or refused for another reason: the unreadable X is the refusal)
+                    pass  # (any other answer to an empty ask: the unreadable X is the refusal)
             raise
         ya = _NO_IN if cols_y is not None else self._call_y(slot, y)
         block = None
