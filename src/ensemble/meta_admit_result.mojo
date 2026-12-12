@@ -100,7 +100,7 @@ from core.member_labels import MemberLabels
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import (
-    SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_HANDLE_DROP,
+    SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_HANDLE_DROP,
 )
 from core.member_state_table import MemberStatePtr, member_state_mint, member_state_find, member_state_release
 from core.result_store import ResultArray
@@ -281,6 +281,39 @@ def _seeded(keys: List[String], values: List[SchemaValue], seed: Int, mut out_ke
     out_values.append(value^)
 
 
+def _member_keys(record: MemberSchemaRecord, view: MetaStateView, n: Int, u: Int, mut keys: List[String],
+                 mut values: List[SchemaValue]) raises:
+    """The named values of a Bagging's / an AdaBoost's fitted member `u` (nested estimator `n`): the nested values with
+    the member's sub-seed (`_seeded`, when the ensemble is seeded) and THE MEMBER DEVICE RULE's hand-out (the old
+    package's test_trees_boost_device_boundary.py: every estimators_ member reads the ensemble's device): a member
+    whose estimator named no device carries the ensemble's own named device. A member naming another device was
+    refused at construction (ensemble/meta_admit_boost.mojo `_device_check`, core/meta_nested_device.mojo); a nested
+    estimator with no `device` parameter is left as made. Once per member handed out."""
+    if view.seed >= 0:
+        _seeded(record.nested_keys[n], record.nested_values[n], _sub_seed(view.seed, u), keys, values)
+    else:
+        keys = record.nested_keys[n].copy()
+        values = record.nested_values[n].copy()
+    var device = _record_value(record, "device")
+    if device.kind != SCHEMA_VALUE_TEXT:
+        return
+    ref e = schema_estimator_ref(record.nested_index[n])[]
+    var has_device = False
+    for p in range(len(e.params)):  # small-loop(the nested estimator's parameters, once per member read)
+        if e.params[p].name == "device":
+            has_device = True
+            break
+    if not has_device:
+        return
+    for i in range(len(keys)):  # small-loop(the nested estimator's named values)
+        if keys[i] == "device":
+            if values[i].kind != SCHEMA_VALUE_TEXT:
+                values[i] = device.copy()
+            return
+    keys.append(String("device"))
+    values.append(device^)
+
+
 # ------------------------------------------------------------ THE ATTRIBUTES
 
 
@@ -414,11 +447,7 @@ body (FM_FLAG_TREE_IMPORTANCE: the decision tree's own normalization, written on
         var own_offsets: List[Int32] = [Int32(0), Int32(nodes)]
         var keys = List[String]()
         var values = List[SchemaValue]()
-        if view.seed >= 0:
-            _seeded(record.nested_keys[n], record.nested_values[n], _sub_seed(view.seed, u), keys, values)
-        else:
-            keys = record.nested_keys[n].copy()
-            values = record.nested_values[n].copy()
+        _member_keys(record, view, n, u, keys, values)
         var made = member_host_new_named(record.nested_index[n], keys, values)
         var family = made.plan.family
         try:
@@ -529,10 +558,10 @@ def _clone_unit(record: MemberSchemaRecord, view: MetaStateView, u: Int, foreign
           or kind == META_ADA_CLASSIFIER):
         labels = _code_labels(_held(view, u), k)
     if (kind == META_BAG_CLASSIFIER or kind == META_BAG_REGRESSOR or kind == META_ADA_CLASSIFIER
-            or kind == META_ADA_REGRESSOR) and view.seed >= 0:
+            or kind == META_ADA_REGRESSOR):
         var keys = List[String]()
         var values = List[SchemaValue]()
-        _seeded(record.nested_keys[n], record.nested_values[n], _sub_seed(view.seed, u), keys, values)
+        _member_keys(record, view, n, u, keys, values)
         var held_seeded = foreign.of(view.plans[u])
         if held_seeded != 0:
             return meta_foreign_fitted_handle(held_seeded, view.plans[u], view.states[u], keys, values, labels,
