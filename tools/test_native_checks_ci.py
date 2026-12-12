@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -609,7 +610,9 @@ echo 5 > {tmp_path}/free; disk_tick; echo "QUEUE ${{#QUEUE[@]}} RED $DISK_RED"
     # 30 GiB is under the prune mark: the finished job's trees went, the live job's, this job's and the caches stayed
     assert not (base / "wt/old").exists() and not (base / "forms/old").exists()
     assert (base / "wt/live").is_dir() and (base / "wt/me").is_dir() and (base / "forms/rust-target").is_dir()
-    assert (base / "lib/host-identical").is_dir() and not (base / "lib/sm_80-identical").exists()
+    assert (base / "lib/host-identical").is_dir()
+    if shutil.which("flock"):   # the store prune takes the box build lock with flock (Linux); without it stores stay
+        assert not (base / "lib/sm_80-identical").exists()
     # under the floor: every queued unit ends NOT RUN naming the free space, and the job counts the red row
     assert "QUEUE 0 RED disk: 5 GiB free" in out and "under the floor of 20 GiB" in out
     assert (tmp_path / "res/notrun/shard-1").read_text().startswith("disk: 5 GiB free")

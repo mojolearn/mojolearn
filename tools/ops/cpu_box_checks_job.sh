@@ -555,7 +555,7 @@ sched_on_tick() {
     disk_tick
     [ -s "$READY" ] || return 0
     local total running=0 free names=()
-    total=$(wc -l < "$READY")
+    total=$(( $(wc -l < "$READY") ))   # arithmetic: a wc that pads its count still gives a bare number
     [ "$total" -gt "$READY_SEEN" ] || return 0
     [ -f "$CSTATE" ] && [ -n "${SCHED_PID[build-cpu]:-}" ] && read -r _ running _ < "$CSTATE"
     [[ "$running" =~ ^[0-9]+$ ]] || running=0
