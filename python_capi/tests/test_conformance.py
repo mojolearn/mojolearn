@@ -895,7 +895,9 @@ def parts_left(path, fn, kwargs):
         taken = set(inspect.signature(fn).parameters)
     except (TypeError, ValueError):
         return None
-    for a in f.get("arrays", ()):
+    # (w5-python: a param too, digest's structure, "adapter_filled": "value"; was the arrays only, so digest(structure=..)
+    # was called and refused "unexpected keyword argument 'structure'")
+    for a in tuple(f.get("arrays", ())) + tuple(f.get("params", ())):
         whole = a.get("part_of") or a.get("adapter_filled")
         if whole and a["name"] in kwargs and a["name"] not in taken:
             return "the case gives %s, a part of the value %s Python takes whole" % (a["name"], whole)
