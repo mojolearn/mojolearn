@@ -22,7 +22,7 @@ end
 build_mojolearn();
 rehash;
 tests = {@t_library, @t_arrays_sent, @t_values_sent, @t_dtypes_read, @t_ranks_read, @t_nested_read, ...
-         @t_state_warnings_errors, @t_refused_set_params};
+         @t_state_warnings_errors, @t_refused_set_params, @t_construction_with_a_block};
 failed = 0;
 for k = 1:numel(tests)
     name = func2str(tests{k});
@@ -203,4 +203,29 @@ p = m.get_params();
 check(double(p.n_clusters) == 3, 'n_clusters after the refusal');
 m.set_params('n_clusters', 5);
 check(double(m.get_params('n_clusters')) == 5, 'n_clusters');
+end
+
+function t_construction_with_a_block()
+% (wave 32, as python_capi/tests/test_stub_forms.py and go stub_forms_test.go) THE ONE-CALL CONSTRUCTION, the MEX's
+% 'new_block' (mojolearn_estimator_new_with_block): named block arrays, X and the values in one call, a state the caller
+% frees once; a held float32 array (returned as the core left it); a refused construction raises the
+% core's ValueError. The MEX reaches no stub symbol (stub_last_call), so this checks what MATLAB sees.
+w = single([1 2; 3 4]);
+[h, fam, held] = mojolearn.internal.mojolearn_mex('new_block', 'StubBlock', {'alpha'}, {int64(4)}, {''}, ...
+    {'weights', 'bias'}, {w, int64([5 6 7])}, [1 2 3], zeros(1, 0));
+check(isscalar(h) && double(h) > 0 && isempty(held), 'new_block with a named block and X');
+mojolearn.internal.mojolearn_mex('free', h, fam);
+[h, fam, held] = mojolearn.internal.mojolearn_mex('new_block', 'StubBlock', {}, {}, {}, {'params'}, ...
+    {single([1 2 3])}, [], 1);
+check(double(h) > 0 && numel(held) == 1 && isequal(double(held{1}), [1 2 3]), 'new_block with a held float32 array');
+mojolearn.internal.mojolearn_mex('free', h, fam);
+raised = false;
+try
+    mojolearn.internal.mojolearn_mex('new_block', 'StubBlock', {'alpha'}, {'refuse'}, {''}, {'weights'}, {w}, [], ...
+                                     zeros(1, 0));
+catch err
+    raised = true;
+    check(strcmp(err.identifier, 'mojolearn:ValueError'), err.identifier);
+end
+check(raised, 'a refused construction with a block');
 end
