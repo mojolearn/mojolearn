@@ -32,6 +32,7 @@ from core.member_abi import (
     MemberCall, MemberPlan, MemberMatrix, member_call, MEMBER_OP_EXPORT, MEMBER_I64, MEMBER_I32, MEMBER_F32,
     MEMBER_F64, MEMBER_U8, MEMBER_BLOCK_SCALARS, MEMBER_NONE,
 )
+from core.member_abi import MEMBER_ESTIMATOR  # w5-python: an ESTIMATOR attribute's int64 handle storage
 from core.member_abi import MEMBER_OP_IMPORT  # lane thin7-core (item 2): `schema_attribute_assign`
 from core.member_host_surface import member_host_shape
 from core.member_families import MEMBER_FAMILY_NN_BLOCK, MEMBER_FAMILY_LM_TOKENIZER, MEMBER_FAMILY_EXPLAIN
@@ -543,7 +544,11 @@ def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: I
     # a block_dim attribute is the block's row or column count (below), whatever the block's dtype: its schema
     # dtype is the count's (lane cfix-d SHARED FIX 2: LocalOutlierFactor.n_neighbors_, the cols of a float32 block); a
     # `dtype_from_block` attribute answers the block's own dtype (audit-p3-n-mixbayes R1-G)
-    if (view.dtype != a.dtype and not converted and a.source != SCHEMA_ATTR_BLOCK_DIM
+    # w5-python: an ESTIMATOR attribute (a state handle: a decode session's state, an optimizer's lr_schedule) is stored
+    # as its int64 C handle, as core/result_store.mojo stores a MEMBER_ESTIMATOR field; was refused "stored with dtype
+    # 3, the schema says 13" at every read (Python's DecodeSession.close answers its state). One compare more per read
+    var handle = a.dtype == MEMBER_ESTIMATOR and view.dtype == MEMBER_I64
+    if (view.dtype != a.dtype and not converted and not handle and a.source != SCHEMA_ATTR_BLOCK_DIM
             and a.source != SCHEMA_ATTR_TEXT_CODES and not a.dtype_from_block):
         raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + " is stored with dtype "
             + String(view.dtype) + ", the schema says " + String(a.dtype))
