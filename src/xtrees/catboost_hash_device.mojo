@@ -121,7 +121,7 @@ struct CatBoostBatchHashes(Movable):
             raise e^
 
     def check(mut self, categories: List[Int32]) raises:
-        # The caller has already synchronized its prediction and output copy.
+        # The caller has waited for this batch's status copy (an event after the projection, or a synchronize).
         for col in range(len(categories)):  # one status per category column
             var row = self.host_errors.unsafe_ptr()[unsafe_offset=col]
             if row != _NO_ERROR:

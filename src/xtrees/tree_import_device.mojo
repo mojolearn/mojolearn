@@ -25,7 +25,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.registry_lock import RegistryLock, RegistryHold
-from std.memory import ArcPointer, bitcast, unsafe_memcpy
+from std.memory import ArcPointer, bitcast
 from xtrees.catboost_predict import U64P, catboost_margin_unit, catboost_leaf_unit
 from xtrees.catboost_features_device import CatBoostDeviceFeatures
 from core.shared_slot import shared_slot_published, shared_slot_publish, SHARED_SLOT_PUBLISHED
@@ -393,49 +393,54 @@ def import_release(handle: Int) raises:
     _ = released^
 
 
-def _catboost_result_words(fo: _DeviceForest, kind: Int, t0: Int, t1: Int) -> Int:
-    """The 4-byte words per row `_catboost_predict_device` copies out: one leaf id per tree of the range, else k
-    margins or outputs (one class index for an ARGMAX objective's output)."""
-    if kind == IMP_KIND_LEAF:
-        return (t1 - t0) // fo.n_groups
-    if kind != IMP_KIND_MARGIN and fo.objective == IMP_OBJ_ARGMAX:
-        return 1
-    return fo.n_groups
+struct _CatBoostScores(Movable):
+    """The device buffers of one enqueued CatBoost scoring: `res` holds the result's 4-byte words (int32 leaf ids
+    for IMP_KIND_LEAF, else margins or outputs); `margin` keeps the transform's input alive until the copy-out's
+    synchronize (Mojo part 6: a buffer a queued launch reads is named after it)."""
+    var res: DeviceBuffer[DType.float32]
+    var margin: Optional[DeviceBuffer[DType.float32]]
+
+    def __init__(out self, var res: DeviceBuffer[DType.float32], var margin: Optional[DeviceBuffer[DType.float32]]):
+        self.res = res^
+        self.margin = margin^
 
 
-def _catboost_predict_device(ctx: DeviceContext, mut fo: _DeviceForest, x: F32P,
-                             dst_addr: Int, n: Int, d: Int, kind: Int, t0: Int, t1: Int) raises:
+def _catboost_enqueue_scores(ctx: DeviceContext, mut fo: _DeviceForest, x: F32P, n: Int, d: Int, kind: Int,
+                             t0: Int, t1: Int) raises -> _CatBoostScores:
+    """Enqueues the CatBoost scoring launches. Nothing is copied or synchronized here: the caller issues the one
+    copy-out (`_catboost_copy_out`), so a category batch can read its status before the caller's output is
+    written. The launches, buffers and arithmetic are those of the former single function."""
     ref cb = fo.catboost.value()
     var k = fo.n_groups
     if kind == IMP_KIND_LEAF:
         var count = (t1 - t0) // k
-        var dl = ctx.enqueue_create_buffer[DType.int32](n * count)
+        var dl = ctx.enqueue_create_buffer[DType.float32](n * count)  # int32 leaf ids, copied out as 4-byte words
+        var dl_ptr = dl.unsafe_ptr().bitcast[Int32]()
         ctx.enqueue_function[_catboost_leaf_kernel](
             Int32(n * count), Int32(d), Int32(count), Int32(t0), Int32(k), x, fo.off.unsafe_ptr(),
             fo.feat.unsafe_ptr(), fo.thr.unsafe_ptr(), fo.left.unsafe_ptr(), fo.right.unsafe_ptr(),
-            fo.flags.unsafe_ptr(), fo.leaf_id.unsafe_ptr(), dl.unsafe_ptr(), grid_dim=_grid(n * count), block_dim=TPB)
-        ctx.enqueue_copy(dst_ptr=I32P(unsafe_from_address=dst_addr), src_buf=dl)
-        ctx.synchronize()
-        _ = dl^
-        return
+            fo.flags.unsafe_ptr(), fo.leaf_id.unsafe_ptr(), dl_ptr, grid_dim=_grid(n * count), block_dim=TPB)
+        return _CatBoostScores(dl^, Optional[DeviceBuffer[DType.float32]]())
     var dm = ctx.enqueue_create_buffer[DType.float32](n * k)
     ctx.enqueue_function[_catboost_margin_kernel](
         Int32(n * k), Int32(d), Int32(k), Int32(t0), Int32(t1), x, fo.off.unsafe_ptr(), fo.feat.unsafe_ptr(),
         fo.thr.unsafe_ptr(), fo.left.unsafe_ptr(), fo.right.unsafe_ptr(), fo.flags.unsafe_ptr(),
         cb.leaves.unsafe_ptr(), cb.scale, cb.bias.unsafe_ptr(), dm.unsafe_ptr(), grid_dim=_grid(n * k), block_dim=TPB)
     if kind == IMP_KIND_MARGIN or fo.objective == IMP_OBJ_IDENTITY:
-        ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=dst_addr), src_buf=dm)
-        ctx.synchronize()
-    else:
-        var width = 1 if fo.objective == IMP_OBJ_ARGMAX else k
-        var output = ctx.enqueue_create_buffer[DType.float32](n * width)
-        ctx.enqueue_function[transform_kernel](
-            Int32(n), Int32(k), Int32(fo.objective), fo.scale, dm.unsafe_ptr(), output.unsafe_ptr(),
-            grid_dim=_grid(n), block_dim=TPB)
-        ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=dst_addr), src_buf=output)
-        ctx.synchronize()
-        _ = output^
-    _ = dm^
+        return _CatBoostScores(dm^, Optional[DeviceBuffer[DType.float32]]())
+    var width = 1 if fo.objective == IMP_OBJ_ARGMAX else k
+    var output = ctx.enqueue_create_buffer[DType.float32](n * width)
+    ctx.enqueue_function[transform_kernel](
+        Int32(n), Int32(k), Int32(fo.objective), fo.scale, dm.unsafe_ptr(), output.unsafe_ptr(),
+        grid_dim=_grid(n), block_dim=TPB)
+    return _CatBoostScores(output^, Optional[DeviceBuffer[DType.float32]](dm^))
+
+
+def _catboost_copy_out(ctx: DeviceContext, var scores: _CatBoostScores, dst_addr: Int) raises:
+    """The one copy of a CatBoost result into the caller's output and the one synchronize of the call."""
+    ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=dst_addr), src_buf=scores.res)
+    ctx.synchronize()
+    _ = scores^
 
 
 def import_predict(handle: Int, x_addr: Int, dst_addr: Int, n: Int, d: Int, kind: Int, t0: Int, t1: Int,
@@ -459,30 +464,38 @@ def _predict_on(mut fo: _DeviceForest, x_addr: Int, dst_addr: Int, n: Int, d: In
             var batch = cb.features.project(ctx, x_addr, n, d, keys_addr, info_addr, keyed)
             var width = cb.width
             if batch.hashes:
-                # lane cxc-catboost (was, lane cxb-catboost: a second ctx.synchronize() here, before the scoring
-                # launches, so the status words could be read before dst was written; before that, the status was
-                # read after the scores had been copied into dst). The hash kernel's per-column status words are
-                # copied back on the same stream when the hashes are made (xtrees/catboost_hash_device.mojo), so the
-                # one synchronize of the result's copy also delivers them. The result goes to a pinned staging
-                # buffer of this call, the status is read, and only a valid batch is copied into the caller's
-                # output: a refusal leaves dst untouched with no synchronize beyond the result's own. A copy into
-                # a pageable dst is staged through pinned memory by the driver anyway; this staging replaces it.
-                var words = _catboost_result_words(fo, kind, t0, t1)
-                var stage = ctx.enqueue_create_host_buffer[DType.float32](max(1, n * words))
-                _catboost_predict_device(ctx, fo, batch.x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
-                                         Int(stage.unsafe_ptr()), n, width, kind, t0, t1)
-                batch.check_categories(cb.features.categories, n)
-                unsafe_memcpy(dest=F32P(unsafe_from_address=dst_addr),
-                              src=F32P(unsafe_from_address=Int(stage.unsafe_ptr())), count=n * words)
-                _ = stage^
+                # lane cxd-catboost (was, lane cxc-catboost: the result went to a pinned host buffer allocated per
+                # call and was memcpy'd into dst after the status read, an extra host copy of the whole result and
+                # a pinned allocation per predict; lane cxb-catboost before it: a full ctx.synchronize() between the
+                # hash stage and the scoring launches). The hash stage enqueues the copy of its per-column status
+                # words before anything else of the batch (xtrees/catboost_hash_device.mojo); an event recorded
+                # after the projection marks it. The scoring launches are enqueued, the host waits on that event
+                # only (the GPU keeps scoring meanwhile; the stream is not drained), reads the status, and only then
+                # issues the one copy into dst and the one synchronize, exactly as a batch with no categories.
+                # Valid batch: one event, no extra copy, no extra synchronize. Refused batch: the queued scoring is
+                # drained (one synchronize) so its buffers outlive it, and dst is never written.
+                var status_ready = ctx.create_event()
+                ctx.stream().record_event(status_ready)
+                var scores = _catboost_enqueue_scores(ctx, fo, batch.x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+                                                      n, width, kind, t0, t1)
+                status_ready.synchronize()
+                try:
+                    batch.check_categories(cb.features.categories, n)
+                except e:
+                    ctx.synchronize()
+                    _ = scores^
+                    _ = batch^
+                    raise e^
+                _catboost_copy_out(ctx, scores^, dst_addr)
             else:
-                _catboost_predict_device(ctx, fo, batch.x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), dst_addr,
-                                         n, width, kind, t0, t1)
+                _catboost_copy_out(ctx, _catboost_enqueue_scores(
+                    ctx, fo, batch.x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, width, kind, t0, t1), dst_addr)
             _ = batch^
         else:
             var raw = ctx.enqueue_create_buffer[DType.float32](n * d)
             ctx.enqueue_copy(dst_buf=raw, src_ptr=F32P(unsafe_from_address=x_addr))
-            _catboost_predict_device(ctx, fo, raw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), dst_addr, n, d, kind, t0, t1)
+            _catboost_copy_out(ctx, _catboost_enqueue_scores(
+                ctx, fo, raw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, d, kind, t0, t1), dst_addr)
             _ = raw^
         return
     var dx = ctx.enqueue_create_buffer[DType.float32](n * d)
