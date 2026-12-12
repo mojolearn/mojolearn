@@ -48,7 +48,13 @@ case_xy <- function(case, fx) {
   # required when p is not given")
   if (identical(case$fit_form, "y_only") || (bit("no_x") && !bit("X") && !is.null(y))) X <- NULL
   if (identical(case$fit_form, "label_counts")) X <- matrix(1, nrow = fx$rows, ncol = 1L)
-  if (!is.null(X) && bit("x3")) X <- array(X, dim = c(nrow(X), ncol(X), 1L))
+  # (wave 2, as capi_smoke.c case_fit_of's FIT_EPOCHS: an epochs x channels x times fit that takes each epoch's
+  # covariance (SPoC) reads the fixture as n epochs of ONE channel x cols samples; the generic n x cols x 1 gave every
+  # epoch one sample and the core refused B as not positive definite, 2 R failures)
+  if (!is.null(X) && bit("x3")) {
+    X <- if (identical(case$fit_form, "epochs")) array(X, dim = c(nrow(X), 1L, ncol(X)))
+         else array(X, dim = c(nrow(X), ncol(X), 1L))
+  }
   # lane SFIX-CORE's conformance fit forms (capi/tests/capi_smoke.c case_fit_of; lane audit-w2-gen): "y_column" no X,
   # y the fixture's float y, rows x 1 (KaplanMeierFitter's durations); "y_pairs" the fixture's X, y rows x 2 (each
   # row's class code, its float y: RandomSurvivalForest's (event, time))

@@ -80,7 +80,7 @@ for (fc in function_conformance$functions) local({
   fc <- fc
   test_that(sprintf("function %s replays its conformance cases", fc$path), {
     if (!is.null(fc$skip)) skip(sprintf("%s: %s", fc$path, fc$skip))
-    left <- character(0)
+    left <- if (is.null(fc$refusal_left)) character(0) else fc$refusal_left
     runnable <- Filter(function(c) is.null(c$skip), fc$cases)
     left <- c(left, vapply(Filter(function(c) !is.null(c$skip), fc$cases), function(c) c$skip, character(1)))
     # the arrays and values of the first case that succeeds: the call the keyword checks are made on (a refusal of a
@@ -95,7 +95,24 @@ for (fc in function_conformance$functions) local({
       if (!is.null(fc$refusal)) {
         values <- base$values
         values[fc$refusal$param] <- list(fc$refusal$value)
-        expect_error(fc_call(fc$path, base$arrays, values), fc$refusal$text, fixed = TRUE)
+        if (length(good) == 0L) {
+          # (wave 2, as the C++ and Rust runners: no succeeding case gives the function's other values, so a function
+          # that requires some is refused for them first, "cheby1() missing 3 required positional arguments", the
+          # core's order; so is a call of another column's kernel: that stated refusal cannot be reached here and is
+          # LEFT with the core's words; any other answer is compared)
+          got <- tryCatch({ fc_call(fc$path, base$arrays, values); "" }, error = function(e) conditionMessage(e))
+          if ((grepl("() missing ", got, fixed = TRUE) && grepl(" required ", got, fixed = TRUE)) ||
+              grepl("has no kernel on this library's column", got, fixed = TRUE)) {
+            if (!identical(got, fc$refusal$text)) {
+              left <- c(left, sprintf("%s: its stated refusal needs values no succeeding case gives (%s)", fc$path, got))
+            }
+          } else {
+            expect_true(grepl(fc$refusal$text, got, fixed = TRUE),
+                        info = sprintf("%s: the stated refusal: got \"%s\"", fc$path, got))
+          }
+        } else {
+          expect_error(fc_call(fc$path, base$arrays, values), fc$refusal$text, fixed = TRUE)
+        }
       }
     }
     for (case in runnable) {
