@@ -19995,9 +19995,11 @@ def _layout_148() -> FunctionLayout:
     lay.outputs.append(o13^)
     var o14 = FunctionOutputSpec(String("qualification"), 2, 5, FUNCTION_RANK_ANY, -1)
     o14.by_entry = True
+    o14.entry_may_omit = True
     lay.outputs.append(o14^)
     var o15 = FunctionOutputSpec(String("experiment_source"), 2, 5, FUNCTION_RANK_ANY, -1)
     o15.by_entry = True
+    o15.entry_may_omit = True
     lay.outputs.append(o15^)
     lay.result_object = True
     lay.devices = 3
