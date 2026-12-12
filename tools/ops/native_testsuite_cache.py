@@ -374,7 +374,8 @@ RUN_INPUTS = ("tools/ops/native_testsuite.sh", "tools/ops/native_checks_steps.sh
 #: where the checks' run-time data lives (fixtures, oracle values, packed cases): repository-relative
 DATA_ROOTS = ("src/checks", "tests/native", "fixtures", "bench")
 _LITERAL = re.compile(r'"([^"\n]{3,240})"')
-_LINKED = re.compile(r"^[ \t]*(from|import)[ \t]+mojo_api([.\s]|$)", re.M)
+# mojo_api directly, or the linked checks' package `native` (tests/native: mojo_api through it; cpc1-0098, lane w30-groups)
+_LINKED = re.compile(r"^[ \t]*(from|import)[ \t]+(mojo_api|native)([.\s]|$)", re.M)
 
 
 def is_linked(path: Path) -> bool:

@@ -449,3 +449,48 @@ def test_the_forms_tier_runs_python_and_mojo_through_pixi_on_a_box():
     mojo = text[text.index("        mojo)"):text.index("        *) echo \"SKIP unknown")]
     assert mojo.index("pixi run mojo build -j 1 -I src") < mojo.index("elif have mojo")
     assert 'LD_LIBRARY_PATH=\\"\\$CONDA_PREFIX/lib:\\$0\\"' in mojo  # the real runtime before the stub's stand-ins
+
+
+def test_a_check_reaching_mojo_api_through_the_native_package_is_linked():
+    # cpc1-0098: 14 suites of tests/native import mojo_api only through native.parity_b_common; read as core-compiled,
+    # grouped, they failed at link ("undefined reference to `mojolearn_estimator_class'"). Both detectors (the build's
+    # shell is_linked, the verdict key's native_testsuite_cache.is_linked) say linked, with one pattern.
+    import re
+    spec = importlib.util.spec_from_file_location("ntc_linked", ROOT / "tools/ops/native_testsuite_cache.py")
+    ntc = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ntc)
+    sh = (ROOT / "tools/ops/native_testsuite.sh").read_text()
+    assert "(from|import)[[:space:]]+(mojo_api|native)([.[:space:]]|$)" in sh and "(mojo_api|native)" in ntc._LINKED.pattern
+    imports = re.compile(r"^[ \t]*(?:from|import)[ \t]+(native\.\w+|mojo_api)", re.M)
+    reach_cache: dict[str, bool] = {}
+
+    def reaches(path: Path) -> bool:  # this file or a native.* module it imports, transitively, imports mojo_api
+        key = str(path)
+        if key not in reach_cache:
+            reach_cache[key] = False
+            for mod in imports.findall(path.read_text(errors="replace")):
+                dep = ROOT / "tests" / (mod.replace(".", "/") + ".mojo")
+                if mod == "mojo_api" or (dep.is_file() and reaches(dep)):
+                    reach_cache[key] = True
+                    break
+        return reach_cache[key]
+    checks = [p for p in (ROOT / "tests/native").glob("*.mojo") if "# native-check:" in p.read_text(errors="replace")[:400]]
+    assert checks
+    missed = [p.name for p in checks if reaches(p) and not ntc.is_linked(p)]
+    assert missed == []
+    assert ntc.is_linked(ROOT / "tests/native/parity_b_misc_check.mojo")
+
+
+def test_every_header_function_is_exported_by_the_core_source():
+    # the coordinator's ask after cpc1-0098: every C function of the header is an @export of the core's Mojo source, so
+    # the front (which capi_split.py build checks against the same header list at every build) can carry it
+    import re
+    header = (ROOT / "src/capi/mojolearn_core.h").read_text()
+    declared = set(re.findall(r"^int64_t[ \t]*(mojolearn_[a-z_0-9]*)[ \t]*\(", header, re.M))
+    exported: set[str] = set()
+    for p in (ROOT / "src").rglob("*.mojo"):
+        if "checks" in p.relative_to(ROOT / "src").parts[:1]:
+            continue
+        exported |= set(re.findall(r"^@export[^\n]*\n(?:@[^\n]*\n)*def (mojolearn_\w+)\(", p.read_text(errors="replace"), re.M))
+    assert len(declared) > 100
+    assert sorted(declared - exported) == []

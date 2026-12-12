@@ -118,7 +118,11 @@ column_flags() {
 # ---- the linked checks (header: THE LINKED CHECKS)
 
 # A check file that imports the Mojo adapter.
-is_linked() { grep -qE '^[[:space:]]*(from|import)[[:space:]]+mojo_api([.[:space:]]|$)' "$1"; }
+# Or that imports the linked checks' own package `native` (tests/native, which exists only in the link include root,
+# link_prepare): cpc1-0098, 14 suites (parity_b_misc, models, names, ...) import mojo_api only through
+# native.parity_b_common, were read as core-compiled, grouped, and failed at link with "undefined reference to
+# `mojolearn_estimator_class'" (a core-compiled program links no library). Same pattern: native_testsuite_cache._LINKED.
+is_linked() { grep -qE '^[[:space:]]*(from|import)[[:space:]]+(mojo_api|native)([.[:space:]]|$)' "$1"; }
 
 # link_env <column>: LNK_DIR, LNK_NAME, LNK_RT (the library a linked check links and the Mojo runtime beside it) and
 # LNK_LIB (the library file, empty when absent).
