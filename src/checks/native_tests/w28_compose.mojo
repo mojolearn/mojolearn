@@ -47,6 +47,8 @@ EXPECTED VALUES ARE DERIVED INDEPENDENTLY, never read from the class under test:
               TransformedTargetRegressor and HalvingGridSearchCV answer bit for bit as the fitted state.
       case 10 Pipeline([ColumnTransformer by name (a TREE), GridSearchCV(Ridge, {"alpha": [0.5]})]) on columns named
               c0 c1 c2: the nested by-name renew (word 3) beside the nested search's (word 5); predict equals by hand.
+      case 11 a Pipeline inside cross_val_score (each fold's score by hand), StackingRegressor (meta features over
+              KFold(2) by hand) and BaggingRegressor (n_estimators=1, bootstrap=False: equals its one fitted unit).
     (Already in src/checks/native_tests/w25_pipeline.mojo: a Pipeline inside GridSearchCV with a `step__param` grid.)
     Fail-proof: in model_selection/msel_halving_run.mojo `_top_k`, keep the FIRST candidates instead of the last: case 0's
     iteration 1 rows differ.
@@ -55,8 +57,10 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from checks.native_tests.parity_b_common import (
     Kw, pb_new, pb_new0, pb_free, pb_grid, pb_fit, pb_call, f64s, pb_fit_refusal, pb_result, pb_field, pb_param,
-    pb_fit_labels, pb_save, pb_load, pb_state_save, pb_state_load, pb_clone,
+    pb_fit_labels, pb_save, pb_load, pb_state_save, pb_state_load, pb_clone, pb_score,
 )
+from checks.native_tests.parity_c_common import Block
+from checks.native_tests.parity_c_common2 import fn_call
 from ensemble.ensemble_member import meta_state_notices_read
 from core.member_notices import MEMBER_NOTICE_TTR_INVERSE
 from model_selection.meta_halving import _floor_log
@@ -584,6 +588,122 @@ def _case_nested_by_name() raises -> Bool:
     return ok
 
 
+def _take_rows(x: List[Float32], first: Int, count: Int, cols: Int) -> List[Float32]:
+    """Rows first .. first + count - 1 of a row-major block."""
+    var out = List[Float32](capacity=max(count * cols, 1))
+    for r in range(first, first + count):  # small-loop(a fold's rows)
+        for j in range(cols):  # small-loop(the columns)
+            out.append(x[r * cols + j])
+    return out^
+
+
+def _pipe_hand(xtr: List[Float32], ytr: List[Float32], xte: List[Float32], yte: List[Float32], n_tr: Int,
+               n_te: Int) raises -> Tuple[List[Float64], Float64]:
+    """Pipeline([StandardScaler, LinearRegression]) by hand on a train block: the scaler fitted alone, its transforms
+    rounded to float32, LinearRegression fitted; its predict and its own score (R^2) on the test block."""
+    var scaler = pb_new0(String("StandardScaler"))
+    var lin = pb_new0(String("LinearRegression"))
+    var pred = List[Float64]()
+    var score = 0.0
+    try:
+        pb_fit(scaler, xtr, n_tr, _COLS, List[Float32]())
+        var ttr = _rounded(f64s(pb_call(scaler, String("transform"), xtr, n_tr, _COLS)[0]))
+        var tte = _rounded(f64s(pb_call(scaler, String("transform"), xte, n_te, _COLS)[0]))
+        pb_fit(lin, ttr, n_tr, _COLS, ytr)
+        pred = f64s(pb_call(lin, String("predict"), tte, n_te, _COLS)[0])
+        score = pb_score(lin, tte, n_te, _COLS, yte)
+    finally:
+        pb_free(lin)
+        pb_free(scaler)
+    return (pred^, score)
+
+
+def _case_carriers() raises -> Bool:
+    """A Pipeline([StandardScaler, LinearRegression]) inside the carriers, every expected value by hand over KFold(2)'s
+    two contiguous folds (rows 0-5 then 6-11; scikit-learn's KFold without shuffling):
+    - cross_val_score(pipe, X, y, cv=2): each fold's score is the pipeline fitted by hand on the other fold, LinearRegression's
+      own score (R^2) on the test fold's float32-rounded transform (Pipeline.score is its final step's).
+    - StackingRegressor([("p", pipe)], final_estimator=LinearRegression(), cv=2).predict: the meta feature of each row
+      the by-hand pipeline fitted on the other fold, the final LinearRegression fitted on those (float32-rounded) and y,
+      then asked on the by-hand pipeline refitted on every row.
+    - BaggingRegressor(pipe, n_estimators=1, bootstrap=False).predict equals its one fitted unit's (estimators_[0], a
+      Pipeline) predict: the mean of one member is that member."""
+    var x = _x()
+    var y = _plane(x)
+    var half = _ROWS // 2
+    var x0 = _take_rows(x, 0, half, _COLS)
+    var x1 = _take_rows(x, half, half, _COLS)
+    var y0 = _take_rows(y, 0, half, 1)
+    var y1 = _take_rows(y, half, half, 1)
+    var fold0 = _pipe_hand(x1, y1, x0, y0, half, half)  # test fold 0 (rows 0-5)
+    var fold1 = _pipe_hand(x0, y0, x1, y1, half, half)  # test fold 1 (rows 6-11)
+    var meta = List[Float32](capacity=_ROWS)
+    for i in range(half):  # small-loop(fold 0's meta features)
+        meta.append(Float32(fold0[0][i]))
+    for i in range(half):  # small-loop(fold 1's meta features)
+        meta.append(Float32(fold1[0][i]))
+    var full = _scaled_linear(x, y, String("LinearRegression"), 0.0)
+    var final_alone = pb_new0(String("LinearRegression"))
+    var want_stack = List[Float64]()
+    try:
+        pb_fit(final_alone, meta, _ROWS, 1, y)
+        want_stack = f64s(pb_call(final_alone, String("predict"), _rounded(full), _ROWS, 1)[0])
+    finally:
+        pb_free(final_alone)
+    var lin = pb_new0(String("LinearRegression"))
+    var pipe = 0
+    var stack = 0
+    var bag = 0
+    var unit = 0
+    var ok = False
+    try:
+        pipe = _scaler_pipe(lin)
+        # cross_val_score through its schema function (the C library's function call)
+        var fkw = Kw()
+        fkw.put_estimator(String("estimator"), pipe)
+        fkw.put_int(String("cv"), 2)
+        var block = Block()
+        block.f32(x, [_ROWS, _COLS])
+        block.f32(y, [_ROWS])
+        var scores = pb_field(fn_call(String("cross_val_score"), fkw, [String("X"), String("y")], block),
+                              String("scores"))
+        ok = len(scores) == 2 and scores[0] == fold0[1] and scores[1] == fold1[1]
+        var skw = Kw()
+        var members: List[Int] = [pipe]
+        skw.put_estimators(String("estimators"), [String("p")], members)
+        skw.put_estimator(String("final_estimator"), lin)
+        skw.put_int(String("cv"), 2)
+        stack = pb_new(String("StackingRegressor"), skw)
+        pb_fit(stack, x, _ROWS, _COLS, y)
+        ok = ok and _same(f64s(pb_call(stack, String("predict"), x, _ROWS, _COLS)[0]), want_stack)
+        var bkw = Kw()
+        bkw.put_estimator(String("estimator"), pipe)
+        bkw.put_int(String("n_estimators"), 1)
+        bkw.put_bool(String("bootstrap"), False)
+        bkw.put_int(String("random_state"), 0)
+        bag = pb_new(String("BaggingRegressor"), bkw)
+        pb_fit(bag, x, _ROWS, _COLS, y)
+        var units = pb_field(pb_result(bag, String("estimators_")), String("estimators_"))
+        if len(units) == 1:
+            unit = Int(units[0])
+            ok = ok and member_state_find(unit)[].record.name == "Pipeline"
+            ok = ok and _same(f64s(pb_call(bag, String("predict"), x, _ROWS, _COLS)[0]),
+                              f64s(pb_call(unit, String("predict"), x, _ROWS, _COLS)[0]))
+        else:
+            ok = False
+    finally:
+        if unit != 0:
+            pb_free(unit)
+        if bag != 0:
+            pb_free(bag)
+        if stack != 0:
+            pb_free(stack)
+        if pipe != 0:
+            pb_free(pipe)
+        pb_free(lin)
+    return ok
+
+
 def _groups() -> List[Float32]:
     var y = List[Float32](capacity=_ROWS)
     for r in range(_ROWS):  # small-loop(the rows' groups)
@@ -827,7 +947,7 @@ def _case_round_trips() raises -> Bool:
 
 
 def test_compose_cases() raises:
-    comptime cases = 11
+    comptime cases = 12
     var failed = List[UInt8](length=cases, fill=UInt8(0))
     var failed_at = Int(failed.unsafe_ptr())
 
@@ -855,8 +975,10 @@ def test_compose_cases() raises:
                 ok = _case_nested()
             elif c == 9:
                 ok = _case_round_trips()
-            else:
+            elif c == 10:
                 ok = _case_nested_by_name()
+            else:
+                ok = _case_carriers()
             if not ok:
                 verdict = UInt8(1)
         except:
@@ -886,6 +1008,8 @@ def test_compose_cases() raises:
             + "and HalvingGridSearchCV answer as the fitted state (verdict " + String(Int(failed[9])) + ")")
     require(failed[10] == UInt8(0), "a ColumnTransformer by name nested in a Pipeline that also nests a search "
             + "answers as the steps by hand (verdict " + String(Int(failed[10])) + ")")
+    require(failed[11] == UInt8(0), "a Pipeline inside cross_val_score, StackingRegressor and BaggingRegressor answers "
+            + "as by hand (verdict " + String(Int(failed[11])) + ")")
     _ = len(failed)
 
 
