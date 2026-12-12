@@ -1,0 +1,122 @@
+# SPDX-License-Identifier: Apache-2.0
+# native-check: cpu
+"""ITERATIVEIMPUTER OVER A META-ESTIMATOR (lane w33-iterimp, 2026-12-12; core/meta_admit_select.mojo `_admit_iterimp`
+THE NESTED META, x_prep/meta_iterimp_owner.mojo): IterativeImputer(estimator=Pipeline([("scale", StandardScaler()),
+("lr", LinearRegression())]), max_iter=1, random_state=0) was refused ITERIMP_NESTED_META; each imputation step's state
+is now a Pipeline state made from the imputer plan's own copy of the Pipeline's plan and refitted on that step's rows.
+
+THE DATA AND THE ANSWER, BY HAND (5 x 2, x1 = 2 x0, one missing entry):
+
+    x0 = 1 2 3 4 5        x1 = NaN 4 6 8 10
+
+  initial imputation (initial_strategy 'mean'): x1[0] = (4 + 6 + 8 + 10) / 4 = 7
+  round 1, imputation_order 'ascending' (skip_complete=False: both features, x0 first, it has no missing entry): the
+    x0 step fits and predicts nothing; the x1 step fits the Pipeline on the rows where x1 is observed (X = x0 rows 1-4
+    = 2 3 4 5, y = 4 6 8 10): StandardScaler then LinearRegression is the exact line y = 2 x0 (an affine scaling of X
+    leaves a least-squares fit's predictions unchanged), so x1[0] = 2 * 1 = 2
+  transform(X) runs the fitted steps again on X: [[1, 2], [2, 4], [3, 6], [4, 8], [5, 10]]
+
+  unit 0  fit, then transform: x1[0] is 2 within 1e-4 (float32 solves), every observed entry word for word as given
+  unit 1  clone (the settings hand-over: the imputer made again by name, a fresh copy of the Pipeline's plan) fitted
+          on the same X transforms to unit 0's words exactly (same code, same inputs)
+  unit 2  the state blob (every adapter's pickle) of the fitted imputer loads back to a fitted IterativeImputer whose
+          transform is the saved state's word for word (its step states are Pipeline states, saved and loaded through
+          their own walk: core/member_meta_archive.mojo `_iterimp_step_plan`, wave33-core-causes.md item C)
+
+The Pipeline's step handles and the Pipeline handle are freed right after the imputer is made (the imputer holds its
+own copies, capi/mojolearn_core.h THREADS). PARALLEL PLAN: the three units are independent across the host cores
+(`check_cases`), each with its own states.
+"""
+from checks.native_tests.testsuite_cases import check_cases, require
+from checks.native_tests.parity_b_common import (
+    Kw, pb_new, pb_new0, pb_free, pb_fit, pb_call, f64s, pb_clone, pb_state_save, pb_state_load,
+)
+from core.member_state_table import member_state_find
+from core.member_host_params import member_host_class
+from std.testing import TestSuite
+
+comptime N = 5
+comptime D = 2
+
+
+def _x() -> List[Float32]:
+    var nan = Float32(0.0) / Float32(0.0)
+    var x: List[Float32] = [1.0, nan, 2.0, 4.0, 3.0, 6.0, 4.0, 8.0, 5.0, 10.0]
+    return x^
+
+
+def _imputer() raises -> Int:
+    """IterativeImputer(estimator=Pipeline([("scale", StandardScaler()), ("lr", LinearRegression())]), max_iter=1,
+    random_state=0), unfitted; the Pipeline and its steps freed before it is used."""
+    var scale = pb_new0(String("StandardScaler"))
+    var lr = pb_new0(String("LinearRegression"))
+    var pipe = 0
+    var imp = 0
+    try:
+        var pkw = Kw()
+        var steps: List[Int] = [scale, lr]
+        pkw.put_estimators(String("steps"), [String("scale"), String("lr")], steps)
+        pipe = pb_new(String("Pipeline"), pkw)
+        var ikw = Kw()
+        ikw.put_estimator(String("estimator"), pipe)
+        ikw.put_int(String("max_iter"), 1)
+        ikw.put_int(String("random_state"), 0)
+        imp = pb_new(String("IterativeImputer"), ikw)
+    finally:
+        if pipe != 0:
+            pb_free(pipe)
+        pb_free(lr)
+        pb_free(scale)
+    return imp
+
+
+def _transform(handle: Int) raises -> List[Float64]:
+    return f64s(pb_call(handle, String("transform"), _x(), N, D)[0])
+
+
+def _same(label: String, want: List[Float64], got: List[Float64]) raises:
+    require(len(want) == N * D and len(got) == N * D, label + ": " + String(len(got)) + " words, expected "
+        + String(N * D))
+    for k in range(N * D):  # small-loop(oracle: one 5 x 2 result)
+        require(got[k] == want[k], label + ": word " + String(k) + " is " + String(got[k]) + ", expected "
+            + String(want[k]))
+
+
+def meta_case(unit: Int) raises:
+    var imp = _imputer()
+    var other = 0
+    try:
+        pb_fit(imp, _x(), N, D, List[Float32]())
+        var got = _transform(imp)
+        if unit == 0:
+            var by_hand: List[Float64] = [1.0, 2.0, 2.0, 4.0, 3.0, 6.0, 4.0, 8.0, 5.0, 10.0]
+            require(len(got) == N * D, "IterativeImputer(Pipeline): " + String(len(got)) + " words")
+            for k in range(N * D):  # small-loop(oracle: one 5 x 2 result)
+                if k == 1:
+                    require(abs(got[k] - by_hand[k]) <= 1e-4, "IterativeImputer(Pipeline): x1[0] imputed "
+                        + String(got[k]) + ", by hand 2 (the line y = 2 x0 at x0 = 1; the initial mean was 7)")
+                else:
+                    require(got[k] == by_hand[k], "IterativeImputer(Pipeline): observed word " + String(k) + " is "
+                        + String(got[k]) + ", given " + String(by_hand[k]))
+        elif unit == 1:
+            other = pb_clone(imp)
+            require(member_host_class(member_state_find(other)[].record) == "IterativeImputer", "clone: the class")
+            pb_fit(other, _x(), N, D, List[Float32]())
+            _same("IterativeImputer(Pipeline) clone", got, _transform(other))
+        else:
+            var bytes = pb_state_save(imp)
+            other = pb_state_load(bytes)
+            require(member_state_find(other)[].record.fitted, "state blob: the loaded IterativeImputer is fitted")
+            _same("IterativeImputer(Pipeline) state blob", got, _transform(other))
+    finally:
+        if other != 0:
+            pb_free(other)
+        pb_free(imp)
+
+
+def test_iterimp_meta() raises:
+    check_cases("iterimp_meta", 3, meta_case)
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()
