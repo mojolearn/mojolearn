@@ -1432,6 +1432,11 @@ def function_lanes(function_conformance, manifest, references):
         for gpu in (False, True):
             for c in fc.get("cases", []):
                 col = c.get("column", "any")
+                # w5-glcm: a case the case writer took FROM a core verify lane (gen_function_schema.py
+                # verify_lane_case, its source "the core verify lane <lane>: ...") is that lane already, never a second
+                # lane of the same call
+                if str(c.get("source") or "").startswith("the core verify lane "):
+                    continue
                 if not c.get("refusal") and col not in fast_only and (col in on_gpu) == gpu:
                     candidates.append(("case", c, gpu))
             if fc.get("verify") and (fc["verify"].get("column", "any") in on_gpu) == gpu:

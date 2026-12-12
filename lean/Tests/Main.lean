@@ -1046,10 +1046,12 @@ field, its "@nesting" a TUPLE / LIST, which the adapter presents as Lean's tuple
 that field (src/capi/tests/member_cases_run.h mc_result_field / mc_attribute_field): its items' elements in order, shape
 [items] then the items' common shape (else the element count), the dtype and stored words only when every item shares
 one stored dtype. Was: every tuple / list answer failed "reads no elements of" (fit_loop_, band, estimators' lists). -/
-def mcField (v : Value) : Except String MField :=
+partial def mcField (v : Value) : Except String MField :=
   match v with
+  -- (an item that is itself a tuple / list, optimizer_runs_' rows of (iterations, evaluations, stop, lml), is read the
+  -- same way, its elements in order, as the C runner's one flat field; was "reads no elements of: (NDArray(I64 ...")
   | .tuple items | .list items => do
-    let fs ← items.mapM mcLeaf
+    let fs ← items.mapM mcField
     let dt := ((fs[0]?).map (·.dtype)).getD ""
     let oneDtype := fs.all (·.dtype == dt)
     let first := ((fs[0]?).map (·.shape)).getD #[]
@@ -1064,6 +1066,7 @@ def mcField (v : Value) : Except String MField :=
              values := fs.foldl (fun a f => a ++ f.values) #[], texts := texts,
              raw := if words then fs.foldl (fun b f => b ++ f.raw) ByteArray.empty else ByteArray.empty,
              part := if words then part else 0 }
+  | .tree x => mcField x
   | other => mcLeaf other
 
 /-- mc_close: NaN matches NaN; tolerance = rtol = 0: the same float64 bits; an infinite want exactly; else
@@ -1142,9 +1145,28 @@ def mcSlot (c : MCase) (name : String) : IO (Option MSlot) := do
 def mcPut (c : MCase) (name : String) (s : MSlot) : IO Unit :=
   unless name.isEmpty do c.slots.modify (·.push (name, s))
 
+/-- A sparse (CSR) answer's part "indptr", "indices" or "data" as a dense vector in its own dtype: the RESULT field the
+C runner reads under a sparse output's name ("graph.indptr", as the Go, Rust and C++ runners). -/
+def mcSparsePart (a : NDArray) (part : String) : Option Value :=
+  match a.buffer with
+  | .sparse data indices pointers _ _ indexType pointerType =>
+    let vec : Buffer → DType → Option Value := fun b dt =>
+      match b with
+      | .bytes bs => some (.array ⟨.bytes bs, #[bs.size / (mcPartBytes dt).max 1], dt⟩)
+      | .floats f => some (.array ⟨.floats f, #[f.size], dt⟩)
+      | _ => Option.none
+    match part with
+    | "indptr" => vec pointers pointerType
+    | "indices" => vec indices indexType
+    | "data" => data.bind fun d => vec d a.dtype
+    | _ => Option.none
+  | _ => Option.none
+
 /-- The value at a dotted path of a Value.fields (the adapter nests a RESULT's dotted names). -/
 partial def mcLookup (v : Value) (path : String) : Option Value :=
   match v with
+  -- a sparse output's part (the C runner's "<output>.indptr" field; was "no output distances.indptr")
+  | .array a => if a.isSparse then mcSparsePart a path else Option.none
   | .fields fs =>
     match fs.find? (·.1 == path) with
     | some (_, x) => some x
@@ -1979,9 +2001,12 @@ def mcTakeStates (c : MCase) (s : MSlot) (list : J) : IO Unit := do
       mcPut c asName (.state m)
       continue
     let hw := mcWords v
+    -- a function's scalar state handle (lm_corpus.prepare's corpus, check_cv's cv: the schema's handle_of, answered by
+    -- the dynamic call as one word without its family): family -1, Runtime.adopt takes the family of its class, as the
+    -- C runner's mc_take_states
     let pair : Int64 × Int64 := match mcNamedOnly s "family" with
       | some fv => ((mcWords fv)[i]?.getD (-1), hw[i]?.getD 0)
-      | Option.none => (hw[2 * i]?.getD (-1), hw[2 * i + 1]?.getD 0)
+      | Option.none => if i == 0 && hw.size == 1 then (-1, hw[0]?.getD 0) else (hw[2 * i]?.getD (-1), hw[2 * i + 1]?.getD 0)
     let fam := pair.1
     let h := pair.2
     if h == 0 then
@@ -2233,7 +2258,13 @@ def xSame (a b : Float) : Bool := a == b || (a.isNaN && b.isNaN)
 def xOutput (ans : Value) (name : String) : Option Value :=
   match ans with
   | .fields _ => mcLookup ans name
-  | v => some v
+  -- one output answered as itself: "<output>.<part>" walks its items or a sparse output's part, as the C runner reads
+  -- the RESULT field of that name (total.0, resampled.0, coeffs.0, graph.indptr: was the whole output, "3 elements,
+  -- expected 2", "graph.indptr: 0 elements"); the output's own name is the output
+  | v =>
+    match name.splitOn "." with
+    | _ :: rest@(_ :: _) => mcLookup v (".".intercalate rest)
+    | _ => some v
 
 /-- An expectation's texts: a text of NUL-separated values (a last empty part dropped), a list, else its `values`. -/
 def xTexts (text values : J) : Array String :=

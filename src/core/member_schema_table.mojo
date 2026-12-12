@@ -88303,6 +88303,7 @@ def _estimator_337() -> SchemaEstimator:
     p4.low_text = String(_T1714)
     e.params.append(p4^)
     var m0 = SchemaMethod("fit", 3, 0, 1, 0, -1, 0)
+    m0.x_vector = 1
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("get_level", 4, 0, 256, 3, 0, 0)
