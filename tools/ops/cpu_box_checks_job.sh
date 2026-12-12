@@ -638,8 +638,8 @@ part_verdict() {  # <total or ""> <failed> <not run>: green | red: ... | not in 
     for l in "${PARTS[@]}"; do echo "- $l"; done
     if [ "$TIER" != suite ]; then
         echo "- tier $TIER${SINCE:+ since ${SINCE:0:10}}: $(grep -m 1 '^native: ' "$RES/tiers/selection.txt" 2> /dev/null)"
-        grep -h -E '^EVIDENCE (PLAN|tree-hash)' "$EV/plan.txt" 2> /dev/null | sed 's/^/- /' \
-            || echo "- no evidence plan (logs/keys.log, logs/evidence-plan.log): every considered row ran"
+        if [ -s "$EV/plan.txt" ]; then grep -h -E '^EVIDENCE (PLAN|tree-hash)' "$EV/plan.txt" | sed 's/^/- /'
+        else echo "- no evidence plan (logs/keys.log, logs/evidence-plan.log): every considered row ran"; fi
         echo "- $(grep -m 1 '^verdict_table update' "$RES/logs/evidence-update.log" 2> /dev/null || echo 'the evidence table was not updated')"
         echo "- library: units rebuilt $(tr -d '\n' < "$LINK_LIB_DIR/changed-units.txt" 2> /dev/null || echo '-')"
     fi
