@@ -1085,7 +1085,13 @@ def attr_raw(handle: Int, name: String) raises -> List[UInt8]:
 
 
 def attr_text(handle: Int, name: String) raises -> String:
+    """A one-value TEXT attribute: its UTF-8 bytes up to the NUL that ends every stored TEXT value
+    (core/member_schema_run.mojo: "the one form of every TEXT read"; the NUL was kept in the String before)."""
     var b = attr_raw(handle, name)
+    var n = 0
+    while n < len(b) and b[n] != 0:  # small-loop(one text value's bytes)
+        n += 1
+    b.resize(n, UInt8(0))
     return String(StringSlice(unsafe_from_utf8=Span(b)))
 
 
