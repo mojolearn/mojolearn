@@ -968,6 +968,10 @@ trait MojolearnModel:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.core_words().used()[1])
 
+    def estimator_value(self) -> SchemaValue:
+        """This model as an estimator-valued parameter of another model or a function (a meta-estimator's base; a list of them through EstimatorList, a nested value's leaf through TreeValue.estimator)."""
+        return self.core_words().estimator_value()
+
 
 trait MojolearnModelFile(MojolearnModel):
     """A generated estimator whose class the model file serves: `load` and `save`, written once."""
@@ -36922,10 +36926,12 @@ struct Pipeline(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, *, transform_input: Optional[List[Float64]] = None, memory: Optional[String] = None, verbose: Bool = False) raises:
-        """Chain transformers and a final estimator: each step's transform feeds the next step, the final step predicts (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: transform_input=None)."""
+    def __init__(out self, steps: Optional[Value] = None, *, transform_input: Optional[List[Float64]] = None, memory: Optional[String] = None, verbose: Bool = False) raises:
+        """Chain transformers and a final estimator: each step's transform feeds the next step, the final step predicts (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: steps=None, transform_input=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
+        if steps:
+            put(keys, values, "steps", steps.value().named())
         if transform_input:
             put(keys, values, "transform_input", named_numbers(transform_input.value()))
         put(keys, values, "memory", named_opt_text(memory))

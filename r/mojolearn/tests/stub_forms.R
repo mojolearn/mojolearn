@@ -177,3 +177,21 @@ test_that("a refused set_params leaves the state", {
   expect_equal(as.numeric(get_params(m5)$n_clusters), 5)
   expect_equal(as.numeric(get_params(m)$n_clusters), 3)
 })
+
+# (wave 32, as python_capi/tests/test_stub_forms.py and go stub_forms_test.go) THE ONE-CALL CONSTRUCTION
+# (`.ml_construct`'s block and x, the glue's ml_new_block, mojolearn_estimator_new_with_block): the named block arrays,
+# a construct_input's items, x and the values in one call. R reaches no stub symbol (stub_last_call / stub_live_states
+# are read by the C, C++, Python and Julia forms tests), so this checks what R sees: the state is made and holds the
+# values, an unnamed block is one call too, and a refused construction raises the core's ValueError (no model).
+test_that("a construction with an array block and x is one call", {
+  w <- matrix(c(1, 3, 2, 4), nrow = 2)
+  m <- mojolearn:::.ml_construct("KMeans", list(n_clusters = 4L),
+                                 arrays = list(weights = mojolearn::as_float32(w), bias = c(5L, 6L, 7L)),
+                                 x = matrix(c(1, 2, 3), nrow = 1))
+  expect_false(is.null(m$state))
+  expect_equal(as.numeric(get_params(m)$n_clusters), 4)
+  u <- mojolearn:::.ml_construct("KMeans", list(n_clusters = 2L), input = list(w), input_name = "")
+  expect_false(is.null(u$state))
+  expect_error(mojolearn:::.ml_construct("KMeans", list(n_clusters = "refuse"), arrays = list(weights = w)),
+               class = "ValueError")
+})

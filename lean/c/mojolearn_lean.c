@@ -564,6 +564,7 @@ typedef struct ml_nd {
     int64_t ext[8];
     int64_t count;         /* elements (TEXT: values) */
     int64_t esize;
+    int64_t unit;          /* NDArray.unit: the time unit word of a DATETIME / TIMEDELTA array (-1 otherwise) */
     int64_t nbytes;        /* the buffer's bytes */
     lean_object *store;    /* the ByteArray / FloatArray (borrowed) */
     /* lane lean4b: a SPARSE NDArray (Buffer.sparse): `sp` is its borrowed descriptor (capi/mojolearn_core.h
@@ -658,6 +659,7 @@ static const char *ml_nd_read_as(b_lean_obj_arg nd, ml_nd *a, const char *what, 
     }
     a->dtype = ML_DTYPE_CODE[tag];
     a->esize = ML_DTYPE_SIZE[tag];
+    a->unit = (int64_t)lean_ctor_get_uint64(nd, ML_ND_UNIT_AT);  /* (wave 32: sent with a time array, ml_strided_of) */
     if (store == NULL && lean_obj_tag(buf) == ML_BUFFER_TABLE) {
         /* lane forms-c: THE TABLE X, shape #[rows, cols] (Table.toNDArray); laid out by `ml_table_build` */
         if (!allow_table) return ml_fail("%s: a Table is taken as X (and as a fit's eval_set X) only", what);
@@ -705,12 +707,19 @@ static int ml_opt_nd_x(b_lean_obj_arg o, ml_nd *a) {
     return ml_nd_read_as(lean_ctor_get(o, 0), a, "X", 1) == NULL ? 1 : -1;
 }
 
-/* The strided descriptor of a dense row-major NDArray: the core reads the Lean buffer in place. */
+/* The strided descriptor of a dense row-major NDArray: the core reads the Lean buffer in place. A DATETIME / TIMEDELTA
+ * array's ticks carry their unit (wave 32: NDArray.unit, the RESULT's unit word, low 8 bits numpy's unit number into
+ * the descriptor's `unit`, the multiplier above them into `count`; was dropped, so ticks the core answered in seconds
+ * went back to it with no unit). */
 static void ml_strided_of(const ml_nd *a, mojolearn_strided *s) {
     memset(s, 0, sizeof *s);
     s->data = a->data;
     s->dtype = a->dtype;
     s->rank = a->rank;
+    if ((a->dtype == MOJOLEARN_DTYPE_DATETIME || a->dtype == MOJOLEARN_DTYPE_TIMEDELTA) && a->unit >= 0) {
+        s->unit = a->unit & 255;
+        s->count = a->unit >> 8;
+    }
     int64_t *w = (int64_t *)s;
     int64_t step = a->esize;
     for (int k = a->rank - 1; k >= 0; k--) {
@@ -934,6 +943,15 @@ static const char *ml_block_push(ml_block *b, ml_scratch *sc, const char *key, b
     b->ranks[i] = a.rank;
     for (int k = 0; k < a.rank; k++) b->words[8 * i + k] = a.ext[k];
     b->dtypes[i] = a.dtype;
+    if (a.dtype == MOJOLEARN_DTYPE_DATETIME || a.dtype == MOJOLEARN_DTYPE_TIMEDELTA) {
+        /* (wave 32) a time array's unit has no word in a dense entry: it goes as its strided descriptor (one per such
+         * entry, in the call's scratch), the unit and multiplier in it (`ml_strided_of`) */
+        mojolearn_strided *s = (mojolearn_strided *)ml_salloc(sc, sizeof *s);
+        if (s == NULL) return ml_fail("out of memory");
+        ml_strided_of(&a, s);
+        b->ptrs[i] = s;
+        b->dtypes[i] = a.dtype | MOJOLEARN_LAYOUT_STRIDED;
+    }
     return NULL;
 }
 

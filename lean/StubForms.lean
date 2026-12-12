@@ -128,6 +128,36 @@ def main : IO UInt32 := do
     let refused ← (do Estimator.setParams est #[("n_clusters", .text "refuse")]; return false) <|> pure true
     let kept ← Estimator.getParam est "n_clusters"
     return refused && (match kept with | .int k => k == 3 | _ => false)
+  -- (wave 32) SENT: a datetime / timedelta array goes with its unit word (NDArray.unit: numpy's unit number in the low
+  -- 8 bits into the descriptor's unit, the multiplier above them into its count), as Python's datetime64[s] does; the
+  -- unit was dropped before (the ticks reached the core with none)
+  let dt : NDArray := { bytesOf .datetime [0, 0, 0, 0, 0, 0, 0, 0, 0x80, 0x51, 0x01, 0, 0, 0, 0, 0] #[2] with
+                        unit := 7 + 256 }
+  case "datetime sent with its unit" do
+    return has (lineOf (← echo #[("a", some dt)]) "array a") ["dtype=DATETIME", "unit=7 count=1", "sum=86400"]
+  let td : NDArray := { bytesOf .timedelta [10, 0, 0, 0, 0, 0, 0, 0, 0xFB, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF]
+                          #[2] with unit := 8 + 10 * 256 }
+  case "timedelta sent with its unit" do
+    return has (lineOf (← echo #[("a", some td)]) "array a") ["dtype=TIMEDELTA", "unit=8 count=10", "sum=5"]
+  -- (wave 32, as python_capi/tests/test_stub_forms.py and go stub_forms_test.go) THE ONE-CALL CONSTRUCTION
+  -- (Runtime.constructWith, mojolearn_estimator_new_with_block): named block arrays, x and the values in one call. Lean
+  -- reaches no stub symbol (stub_last_call / stub_live_states, read by the C, C++, Python and Julia forms tests), so
+  -- this checks what Lean sees: the state holds its values, and a refused construction raises the core's refusal.
+  let w := bytesOf .f32 [0, 0, 0x80, 0x3F, 0, 0, 0, 0x40, 0, 0, 0x40, 0x40, 0, 0, 0x80, 0x40] #[2, 2]
+  case "construction with a block and x" do
+    let est ← Runtime.constructWith "StubBlock" #[("alpha", .int 4)]
+      (some (NDArray.ofFloatArray ⟨#[1, 2, 3]⟩ #[1, 3])) #[("weights", w)] .none "" 0
+    let alpha ← Estimator.getParam est "alpha"
+    return match alpha with | .int k => k == 4 | _ => false
+  case "construction with an unnamed block" do
+    let est ← Estimator.make "StubBlock" #[] #[("", w)]
+    let _ ← Estimator.getParams est
+    return true
+  case "refused construction with a block" do
+    let text ← refusal (do
+      let _ ← Estimator.make "StubBlock" #[("alpha", .text "refuse")] #[("weights", w)]
+      return Value.none)
+    return has text ["ValueError"]
   let failed ← failures.get
   IO.println s!"lean stub forms: {failed} failure(s)"
   return if failed == 0 then 0 else 1

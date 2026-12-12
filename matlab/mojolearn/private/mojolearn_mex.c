@@ -3000,9 +3000,13 @@ static mxArray *ml_form_dst(const int64_t *form, int64_t dtype, int64_t fallback
  * call's RESULT, which the core lays out in X's terms and `ml_formed` reads at any rank (an array of rank 3 .. 8, a
  * matrix of another shape, a RESULT form). Nothing reshaped here; no core call (lane behind-c-b: the ask is
  * `ml_call_form`'s). */
+/* (wave 32: every call given a described X is presented in X's terms, as Python's `_empty(form[9:...])` and Julia's
+ * `_form_x_array` present it; the 'xform' method mark that limited it to the methods stating an x form is deleted. A
+ * rank-1 answer of rows x cols values, the core's one vector in row-major order (one code per time step), is that
+ * vector dst as before, never a RESULT read: the third test, one compare.) */
 static int ml_x_terms_dst(const int64_t *form) {
     if (ML_RESULT_FORMED(form[7])) return 0;
-    if (form[8] <= 1) return form[0] <= 1 || form[1] <= 1;
+    if (form[8] <= 1) return form[0] <= 1 || form[1] <= 1 || (form[8] == 1 && form[9] == form[0] * form[1]);
     return form[8] == 2 && form[9] == form[0] && form[10] == form[1];
 }
 
@@ -3228,8 +3232,6 @@ static void cmd_call(ML_ARGS) {
     ML_NEED(8);
     int64_t state = ml_i64(prhs[1], "handle"), family = ml_i64(prhs[2], "family");
     int64_t op = ml_i64(prhs[3], "op"), query = ml_i64(prhs[4], "query");
-    /* thin5-g2: an optional 9th argument, the method data's 'xform' (Model.m call_method): the method states an x form */
-    int xform = nrhs > 8 && ml_i64(prhs[8], "xform") != 0;
     /* (w: SCORE's sample_weight; Model.m passes [] for every other method) */
     ml_inputs in;
     ml_inputs_of(prhs[5], prhs[6], prhs[7], &in);
@@ -3254,7 +3256,9 @@ static void cmd_call(ML_ARGS) {
        thin5-g2: a method stating an x form, given X as its descriptor, presents its answer in X's terms
        (`ml_x_terms_dst`); every other method as before (one compare) */
     int kept = ml_formed_call_form(family, state, op, flags, &in, 0, form);
-    int by_x = xform && in.x.data != NULL && (in.x.dtype & MOJOLEARN_LAYOUT_STRIDED) != 0;
+    /* (wave 32: any described X, `ml_x_terms_dst`; was only a method stating an x form, so InverseRealSHT's (10, 20)
+       answer of a 10 x 10 complex X was the member's 1 x 200: box job cpc1-0097 fn42) */
+    int by_x = in.x.data != NULL && (in.x.dtype & MOJOLEARN_LAYOUT_STRIDED) != 0;
   formed:;
     int to_dst = (by_x ? ml_x_terms_dst(form) : !ML_RESULT_FORMED(form[7])) && !ML_COMPLEX_FORM(form);
     if (!to_dst) {
@@ -3304,8 +3308,8 @@ static void cmd_call_named(ML_ARGS) {
     ML_NEED(15);
     int64_t state = ml_i64(prhs[1], "handle"), family = ml_i64(prhs[2], "family");
     int64_t op = ml_i64(prhs[3], "op");
-    /* want_result: 1 keeps the call's RESULT; thin5-g2: 2 or-ed in, the method states an x form (Model.m call_named,
-       the method data's 'xform'); lane adopt-r-matlab (core-forms B3): 4 or-ed in, a grid candidate's values (the
+    /* want_result: 1 keeps the call's RESULT (wave 32: 2, the 'xform' mark, deleted: every described X is presented in
+       X's terms); lane adopt-r-matlab (core-forms B3): 4 or-ed in, a grid candidate's values (the
        method data's 'grid'): its ESTIMATOR fields the handles the caller gave (g_ml_given), never held nor adopted */
     int64_t wr = ml_i64(prhs[14], "want_result");
     int want = (wr & 1) != 0;
@@ -3320,7 +3324,7 @@ static void cmd_call_named(ML_ARGS) {
         (int64_t)mxGetNumberOfElements(prhs[13]) < n_dst) {
         ml_fail("mojolearn: the method's outputs are malformed");
     }
-    int by_x = (wr & 2) != 0 && in.x.data != NULL && (in.x.dtype & MOJOLEARN_LAYOUT_STRIDED) != 0;
+    int by_x = in.x.data != NULL && (in.x.dtype & MOJOLEARN_LAYOUT_STRIDED) != 0;
     int64_t form[MOJOLEARN_X_FORM_WORDS] = {0};
     int64_t asked_dst = n_dst;  /* (lane predict-cache: the caller's dst count, again for a kept form's retry) */
     int asked_want = want;

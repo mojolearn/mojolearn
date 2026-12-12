@@ -836,12 +836,9 @@ def method_info(m):
     # (lane runtime-decisions: "exog_series_from" and Model.exog_rows are gone: the core lays exog out from any rank)
     # (lane del-g2, core12: no 'x_table': Model.method_args / call_rich lay out every table X with table_in and the core
     # refuses it in its words for a method that takes X as an array)
-    if any(i["name"] == "X" for i in m.get("inputs") or []) and any(m.get(k) for k in plan.X_FORM_KEYS):
-        # lane thin5-g2 (thin4-core D1 a, plan.X_FORM_KEYS): the method states an x form (x_vector_row / _column,
-        # x_lead_rows, x_any_rank): an X the gateway describes (a shaped [n] vector, an array of rank 3 .. 8) is sized
-        # by mojolearn_member_call_form (lane behind-c-b E2) and presented in X's terms (mojolearn_mex.c
-        # `ml_x_terms_dst`); written only then
-        extra += ", 'xform', true"
+    # (wave 32: no 'xform' mark: every X the gateway describes is presented in X's terms (mojolearn_mex.c
+    # `ml_x_terms_dst`), as Python and Julia present it; the mark limited it to plan.X_FORM_KEYS methods and InverseRealSHT's
+    # (nlat, nlon) answer came back as the member's 1 x nlat*nlon)
     if ro_attrs and m.get("result_object_has_class"):
         # lane adopt-r-matlab (core-forms B2): the Python class of the method's result object (STL fit's
         # DecomposeResult), the core's "@result_class", as R's python_class; read by the member-case runner's named_fit

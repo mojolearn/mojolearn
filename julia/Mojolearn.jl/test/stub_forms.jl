@@ -156,4 +156,32 @@ end
         close(m)
         @test live_states() == before - 1
     end
+
+    # (wave 32, as python_capi/tests/test_stub_forms.py and go stub_forms_test.go) THE ONE-CALL CONSTRUCTION
+    # (`_construct_any`'s block and x, mojolearn_estimator_new_with_block): the named block arrays, x and the values in
+    # one call, the state owned and freed once; an unnamed block is one call too; a refused construction makes no state
+    @testset "a construction with an array block and x is one call" begin
+        T = ML.Estimator{:StubBlock}
+        before = live_states()
+        w = Float32[1 2; 3 4]
+        m = ML._construct_any(T, "StubBlock", String[], (alpha = 4,), NamedTuple();
+                              block = ["weights" => w, "bias" => Int64[5, 6, 7]], x = [1.0 2.0 3.0])
+        rec = last_call()
+        @test startswith(rec, "construct StubBlock")
+        @test live_states() == before + 1
+        lw = line(rec, "array weights")
+        @test occursin("dtype=F32", lw) && occursin("rank=2", lw) && occursin("shape=2x2", lw) && occursin("sum=10", lw)
+        @test occursin("rank=1", line(rec, "array bias")) && occursin("sum=18", line(rec, "array bias"))
+        @test occursin("shape=1x3", line(rec, "array x")) && occursin("sum=6", line(rec, "array x"))
+        @test occursin("integer=4", line(rec, "value alpha"))
+        close(m)
+        @test live_states() == before
+        u = ML._construct_any(T, "StubBlock", String[], NamedTuple(), NamedTuple(); block = ["" => w])
+        @test occursin("dtype=F32", line(last_call(), "array"))  # (no key: the line is "array  dtype=...")
+        close(u)
+        @test live_states() == before
+        @test_throws ML.MojolearnError ML._construct_any(T, "StubBlock", String[], (alpha = "refuse",), NamedTuple();
+                                                         block = ["weights" => w])
+        @test live_states() == before
+    end
 end

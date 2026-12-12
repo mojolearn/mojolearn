@@ -60,7 +60,8 @@ values' UTF-8 bytes, each followed by a NUL byte (`NDArray.ofStrings`). An array
 core converts a dtype it does not take as given once, never the adapter. `unit` is THE TIME UNIT WORD of a `datetime`
 or `timedelta` array the core answered (capi/mojolearn_core.h mojolearn_result_fields word 14: numpy's
 NPY_DATETIMEUNIT number in the low 8 bits, D 4, h 5, m 6, s 7, ms 8, us 9, ns 10, and its multiplier above them:
-datetime64[10s] is 7 + 10 * 256), so its int64 ticks keep their unit; -1 for every other array. The C file reads this
+datetime64[10s] is 7 + 10 * 256), so its int64 ticks keep their unit, and such an array given to a call goes with that
+unit (the descriptor's unit and multiplier); -1 for every other array. The C file reads this
 layout (`unit`, an 8-byte scalar, is stored before `dtype`'s byte): do not reorder the fields. -/
 structure NDArray where
   buffer : Buffer
