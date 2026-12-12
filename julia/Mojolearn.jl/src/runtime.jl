@@ -2414,8 +2414,21 @@ _forget_forms!(m::Estimator) = (empty!(m.kept_forms); m.kept_next = 0; nothing)
 # tensors and byte lists among them) and the dst of the fit output. (Deleted: the mojolearn_member_fit call, its classes
 # word, the "given handles" route to call_named and `_fit_result!`, the RESULT fit's own path: three entries chosen
 # here by the arguments, now one.)
+# (wave 2, box job cpc1-0080) Python's KEYWORD-ONLY X (econml's fit(Y, T, *, X), a forecaster's exogenous X): the
+# method's inputs (the core's description, `s.inputs`) read an X and Julia's signature has no positional one, so an `X`
+# keyword is the call's X, sent as X and not as a value (it was a value: "_MetaLearner.fit() got an unexpected keyword
+# argument 'X'", TLearner / XLearner / DRLearner). A method whose inputs read no X keeps the keyword for the core to
+# refuse. Once per call, outside every loop; a NamedTuple without X is built only when X was given so.
+function _keyword_x(s::_Method, X, kwargs)
+    (X === nothing && (s.inputs & _INPUT.X) != 0) || return X, kwargs
+    xk = get(kwargs, :X, nothing)
+    (xk === nothing || xk isa _Unset) && return X, kwargs
+    return xk, (; (k => v for (k, v) in pairs(kwargs) if k !== :X)...)
+end
+
 function _fit!(m::Estimator, s::_Method, X, y, w, kwargs)
     _usable(s)
+    X, kwargs = _keyword_x(s, X, kwargs)
     if s.rich_kw !== nothing && any(k -> (v = get(kwargs, Symbol(k), nothing); v !== nothing && !(v isa _Unset)),
                                     s.array_kw)
         # lane wire-gen2 (lack-a2 W10): a fit GIVEN keyword arrays sends them in the array block (the rich form)
@@ -2533,6 +2546,7 @@ end
 # method whose outputs are a RESULT (a grid's candidates: `_candidates`). (Deleted: `_call_y`'s routing.)
 function _apply(m::Estimator, s::_Method, X, y, w, kwargs; reader = _result_value)
     _usable(s)
+    X, kwargs = _keyword_x(s, X, kwargs)
     h = _live(m)
     xa = _inout(_x_arg(X, s), s.op)
     flags = s.query >= 0 ? s.query + 1 : Int64(0)
