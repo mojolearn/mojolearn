@@ -30,8 +30,8 @@ from std.ffi import _Global
 # root itself, called in process
 from mojo_api.capi_extern import (
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_C64, MEMBER_C128, MEMBER_U8, MEMBER_I8, MEMBER_U32,
-    MEMBER_BF16, MEMBER_BOOL, MEMBER_ESTIMATOR, MEMBER_DATETIME_NS, SCHEMA_VALUE_ESTIMATOR, CAPI_DTYPE_TEXT,
-    mojolearn_function_find, mojolearn_function_describe, mojolearn_function_output, mojolearn_function_call,
+    MEMBER_BF16, MEMBER_F16, MEMBER_BOOL, MEMBER_ESTIMATOR, MEMBER_DATETIME_NS, SCHEMA_VALUE_ESTIMATOR,
+    CAPI_DTYPE_TEXT, mojolearn_function_find, mojolearn_function_describe, mojolearn_function_output, mojolearn_function_call,
     mojolearn_member_free,
 )
 from mojo_api.values import SchemaValue, slot_lock, slot_unlock, slot_word
@@ -186,6 +186,15 @@ struct FunctionArray(Copyable, Movable):
         return a^
 
     @staticmethod
+    def f16(var bits: List[UInt16], rows: Int, cols: Int) raises -> FunctionArray:
+        """float16 elements as their IEEE half words (MOJOLEARN_DTYPE_F16, taken as given: a safetensors F16 tensor's
+        bits), moved in. Held in the 16-bit word list, as bfloat16's."""
+        FunctionArray._check(len(bits), rows, cols)
+        var a = FunctionArray(rows, cols, MEMBER_F16)
+        a.bf16s = bits^
+        return a^
+
+    @staticmethod
     def c64(var parts: List[Float32], rows: Int, cols: Int) raises -> FunctionArray:
         """complex64 elements as their interleaved (re, im) float32 parts (2 x rows x cols parts: MOJOLEARN_DTYPE_C64;
         rows / cols count ELEMENTS), moved in."""
@@ -249,7 +258,7 @@ struct FunctionArray(Copyable, Movable):
             return Int(self.i8s.unsafe_ptr()) if len(self.i8s) > 0 else 0
         if self.dtype == MEMBER_U32:
             return Int(self.u32s.unsafe_ptr()) if len(self.u32s) > 0 else 0
-        if self.dtype == MEMBER_BF16:
+        if self.dtype == MEMBER_BF16 or self.dtype == MEMBER_F16:  # (both held as 16-bit words in bf16s)
             return Int(self.bf16s.unsafe_ptr()) if len(self.bf16s) > 0 else 0
         return Int(self.f32s.unsafe_ptr()) if len(self.f32s) > 0 else 0
 

@@ -26,6 +26,7 @@ from std.os import getenv, mkdir
 from std.os.path import isdir
 from std.ffi import c_int, external_call
 from std.math import inf, nan, log, sqrt
+from std.memory import bitcast
 # lane mojo-link-c: the header's words and the library's entries (mojo_api/capi_extern.mojo, generated from the
 # headers), the adapter's values and its one dtype table (mojo_api/values.mojo); were the core's modules
 # (core/member_abi.mojo, core/member_schema_types.mojo, core/member_labels.mojo, core/result_store.mojo,
@@ -554,6 +555,13 @@ def _call_of(r: CaseRecord, which: Int, skip_key: String, root: String) raises -
             for k in range(n):  # small-loop(the array's elements)
                 xs.append(UInt16(r.integer(r.at(data, k))))
             made = FunctionArray.bf16(xs^, rows, cols)
+        elif dtype == "F16":
+            # lane w10-glcm: a F16 case array is given as its values (widen_f16's verify-lane case); encoded once to
+            # the IEEE half words FunctionArray.f16 passes (MOJOLEARN_DTYPE_F16)
+            var xs = List[UInt16](capacity=n)
+            for k in range(n):  # small-loop(the array's elements)
+                xs.append(_f16_bits(r.number(r.at(data, k))))
+            made = FunctionArray.f16(xs^, rows, cols)
         elif dtype == "BOOL":
             # lane r8-cpp-rust: one byte 0 / 1 each, MOJOLEARN_DTYPE_BOOL (the C runner's form)
             var xs = List[UInt8](capacity=n)
@@ -578,6 +586,38 @@ def _call_of(r: CaseRecord, which: Int, skip_key: String, root: String) raises -
             made = made^.with_shape(extents)
         call.arrays.append(made^)
     return call^
+
+
+def _f16_round(m: UInt64, shift: UInt64) -> UInt64:
+    """`m` >> `shift` rounded to nearest, ties to even (shift 1 .. 53)."""
+    var q = m >> shift
+    var rem = m & ((UInt64(1) << shift) - 1)
+    var half = UInt64(1) << (shift - 1)
+    if rem > half or (rem == half and (q & 1) == 1):
+        q += 1
+    return q
+
+
+def _f16_bits(v: Float64) -> UInt16:
+    """The IEEE binary16 bits of `v`, rounded to nearest even from the Float64 itself (no Float32 step, so no double
+    rounding); inf / nan / overflow and subnormals as IEEE says. Test data only (lane w10-glcm: a F16 case array is
+    given as its values)."""
+    var b = bitcast[DType.uint64](v)
+    var sign = (b >> 48) & 0x8000
+    var exp = Int((b >> 52) & 0x7FF)
+    var man = b & 0x000FFFFFFFFFFFFF
+    if exp == 0x7FF:
+        return UInt16(sign | (UInt64(0x7E00) if man != 0 else UInt64(0x7C00)))
+    var e = exp - 1023 + 15
+    if e >= 0x1F:
+        return UInt16(sign | 0x7C00)
+    if e <= 0:
+        if e < -10:
+            return UInt16(sign)
+        # a subnormal half: the 53-bit significand in units of 2^-24 (a carry to 0x400 is the smallest normal)
+        return UInt16(sign | _f16_round(man | (UInt64(1) << 52), UInt64(43 - e)))
+    # a normal half: exponent and the top 10 fraction bits (a carry into the exponent is right, up to inf)
+    return UInt16(sign | _f16_round((UInt64(e) << 52) | man, 42))
 
 
 def _same(a: Float64, b: Float64) -> Bool:
