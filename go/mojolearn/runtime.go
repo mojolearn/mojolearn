@@ -6059,7 +6059,11 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 		if out[k].Absent || out[k].Array != nil || result == 0 {
 			continue
 		}
-		if f.inResult(f.names[k]) {
+		_, plain := rd.index[f.names[k]]
+		if f.inResult(f.names[k]) || (!plain && !(len(f.byKey) > 0 && f.isByKey(f.names[k]))) {
+			// a nested output, or one the RESULT keeps as dotted fields only (a CSR output: distances.indptr, .indices,
+			// .data, .shape; was read as one field by its name: "KeyError: the result has no field 'distances'" in
+			// neighbors_graph, shared_neighbors_graph, fingerprint_radius_neighbors_graph, spatial_neighbors)
 			if !keptRead {
 				if kept, err = rd.outputs(nil); err != nil {
 					return nil, err
