@@ -905,7 +905,7 @@
                    {"col": 4, "values": [0, 0, 0, 0, 1, 0, 0, 1, 0, 0]}]}
      ]},
     {"name": "p3select_iterimp_member_case",
-     "fixture": "capi/tests/smoke_p3select.h:295-371 (5962180d95) sel_iterimp_member_case: IterativeImputer(estimator = a BayesianRidge state, its handle given by value: the imputer holds a clone) on the same 10 x 3: fit_transform and transform hold no NaN and keep the observed words; two transforms of one fit give the same bits; a splitter='random' DecisionTreeRegressor is refused at construction in the C_PENDING words (contains); sample_posterior=True over LinearRegression (no return_std) and imputation_order 'bogus' refused at the fit (bindings/prep_iterimp_native_door.mojo:169, :204-215) (lane conv-b, version 2 construct ref)",
+     "fixture": "capi/tests/smoke_p3select.h:295-371 (5962180d95) sel_iterimp_member_case: IterativeImputer(estimator = a BayesianRidge state, its handle given by value: the imputer holds a clone) on the same 10 x 3: fit_transform and transform hold no NaN and keep the observed words; two transforms of one fit give the same bits; a splitter='random' DecisionTreeRegressor is served (w10-glcm: w6-core deleted `_iterimp_pending`, model_selection/meta_admit_select.mojo:556; the case still expected the old C_PENDING refusal): its fit_transform holds no NaN and keeps the observed words; sample_posterior=True over LinearRegression (no return_std) and imputation_order 'bogus' refused at the fit (bindings/prep_iterimp_native_door.mojo:169, :204-215) (lane conv-b, version 2 construct ref)",
      "calls": [
        {"make": {"estimator": "BayesianRidge"}, "as": "$br"},
        {"make": {"estimator": "IterativeImputer", "construct": [{"param": "estimator", "ref": "$br"}]}, "as": "$imp"},
@@ -916,8 +916,9 @@
        {"method": "transform", "on": "$imp", "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 3, "data": [1, 0, 1, "nan", 2, 4, 3, 4, 7, 4, 1, 5, 5, 3, "nan", 6, 0, 6, 7, 2, 9, 8, 4, "nan", 9, 1, 10, 10, 3, 13]}],
         "expect": [{"same_as": "$t1"}]},
        {"make": {"estimator": "DecisionTreeRegressor", "construct": [{"param": "splitter", "kind": "str", "value": "random"}]}, "as": "$tree"},
-       {"make": {"estimator": "IterativeImputer", "construct": [{"param": "estimator", "ref": "$tree"}]}, "as": "$tree_imp",
-        "refusal": {"contains": "with splitter='random' (c_pending"}},
+       {"make": {"estimator": "IterativeImputer", "construct": [{"param": "estimator", "ref": "$tree"}]}, "as": "$tree_imp"},
+       {"method": "fit_transform", "on": "$tree_imp", "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 3, "data": [1, 0, 1, "nan", 2, 4, 3, 4, 7, 4, 1, 5, 5, 3, "nan", 6, 0, 6, 7, 2, 9, 8, 4, "nan", 9, 1, 10, 10, 3, 13]}],
+        "expect": [{"finite": true}, {"at": [0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 17, 18, 19, 20, 21, 22, 24, 25, 26, 27, 28, 29], "values": [1, 0, 1, 2, 4, 3, 4, 7, 4, 1, 5, 5, 3, 6, 0, 6, 7, 2, 9, 8, 4, 9, 1, 10, 10, 3, 13]}]},
        {"make": {"estimator": "LinearRegression"}, "as": "$lr"},
        {"make": {"estimator": "IterativeImputer", "construct": [{"param": "estimator", "ref": "$lr"}, {"param": "sample_posterior", "kind": "bool", "value": true}]}, "as": "$post"},
        {"method": "fit", "on": "$post", "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 3, "data": [1, 0, 1, "nan", 2, 4, 3, 4, 7, 4, 1, 5, 5, 3, "nan", 6, 0, 6, 7, 2, 9, 8, 4, "nan", 9, 1, 10, 10, 3, 13]}],

@@ -4890,6 +4890,8 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
                        # lane leftovers-a (rt-classical X): a function param before "*" in its signature, set by
                        # gen_function_schema.py `params_lines` (a missing one is a missing POSITIONAL argument)
                        ("_positional", "positional"),
+                       # lane w10-glcm: a method keyword after "*" (a missing one is a missing KEYWORD-ONLY argument)
+                       ("keyword_only", "keyword_only"),
                        ("hook_default", "hook_default")):  # sfix-gbdt (SchemaParam.hook_default)
         if p.get(key):
             lines.append("    %s.%s = True" % (v, field))

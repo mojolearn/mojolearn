@@ -19,7 +19,7 @@ use std::sync::OnceLock;
 
 use mojolearn::estimators::registry;
 use mojolearn::{
-    call_function, column, ArrayData, ArrayRef, Attribute, Bf16, DateTimes, Device, Error, Estimator, FunctionOutput, Labels, MatrixView,
+    call_function, column, ArrayData, ArrayRef, Attribute, Bf16, DateTimes, Device, Error, Estimator, F16, FunctionOutput, Labels, MatrixView,
     Mode, Options, Output, Outputs, PackedText, Params, SavedState, Target, Value,
 };
 
@@ -514,9 +514,42 @@ struct Cases {
 /// The case format's dtype words, every one (tools/ops/conformance_cases.py DTYPES, THE ONE dtype table): the crate
 /// hands each as given (BF16 as [`Bf16`] raw bits, BOOL as `bool` bytes described at the call, DATETIME_NS as
 /// [`DateTimes`]). (lane r8-cpp-rust: BF16 and BOOL were missing, so every conformance test panicked reading the file
-/// at tanimoto_similarity's BOOL array.)
-const ARRAY_DTYPES: [&str; 13] =
-    ["F32", "F64", "I32", "I64", "U8", "BF16", "U32", "I8", "C64", "C128", "TEXT", "BOOL", "DATETIME_NS"];
+/// at tanimoto_similarity's BOOL array.) (lane w10-glcm: F16, the case's float values encoded once to their IEEE half
+/// bits and passed as [`F16`]; the verify lane's call of models.safetensors.widen_f16 became a case, and the word
+/// missing here failed the load of every conformance test.)
+const ARRAY_DTYPES: [&str; 14] =
+    ["F32", "F64", "I32", "I64", "U8", "BF16", "U32", "I8", "C64", "C128", "TEXT", "BOOL", "DATETIME_NS", "F16"];
+
+/// The IEEE binary16 bits of `v`, rounded to nearest even from the f64 itself (no f32 step, so no double rounding);
+/// inf / nan / overflow and subnormals as IEEE says. Test data only: the crate never converts.
+fn f16_bits(v: f64) -> u16 {
+    let b = v.to_bits();
+    let sign = ((b >> 48) & 0x8000) as u16;
+    let exp = ((b >> 52) & 0x7ff) as i32;
+    let man = b & 0x000f_ffff_ffff_ffff;
+    if exp == 0x7ff {
+        return sign | if man != 0 { 0x7e00 } else { 0x7c00 };
+    }
+    let e = exp - 1023 + 15;
+    if e >= 0x1f {
+        return sign | 0x7c00;
+    }
+    let round = |m: u64, shift: u32| -> u16 {
+        let q = m >> shift;
+        let rem = m & ((1u64 << shift) - 1);
+        let half = 1u64 << (shift - 1);
+        (if rem > half || (rem == half && q & 1 == 1) { q + 1 } else { q }) as u16
+    };
+    if e <= 0 {
+        if e < -10 {
+            return sign;
+        }
+        // a subnormal half: the 53-bit significand in units of 2^-24 (a carry to 0x400 is the smallest normal)
+        return sign | round(man | (1u64 << 52), (43 - e) as u32);
+    }
+    // a normal half: exponent and the top 10 fraction bits (a carry into the exponent is right, up to inf)
+    sign | round(((e as u64) << 52) | man, 42)
+}
 
 fn case_path() -> String {
     std::env::var("MOJOLEARN_CASES")
@@ -1449,6 +1482,8 @@ enum CaseArray {
     C128(Vec<[f64; 2]>),
     // lane r8-cpp-rust: bfloat16 as its raw bits (the case's integers, as the C stores them) and BOOL as bytes 0 / 1
     Bf16(Vec<Bf16>),
+    // lane w10-glcm: float16 as its bits (the case's values encoded once, f16_bits)
+    F16(Vec<F16>),
     Bool(Vec<bool>),
     Text(PackedText),
     // lane arrow-y: int64 nanoseconds, passed as datetimes (ArrayRef::datetimes, rank 1)
@@ -1468,6 +1503,7 @@ impl CaseArray {
             "C64" => CaseArray::C64(a.data.chunks_exact(2).map(|p| [p[0] as f32, p[1] as f32]).collect()),
             "C128" => CaseArray::C128(a.data.chunks_exact(2).map(|p| [p[0], p[1]]).collect()),
             "BF16" => CaseArray::Bf16(a.data.iter().map(|&v| Bf16(v as u16)).collect()),
+            "F16" => CaseArray::F16(a.data.iter().map(|&v| F16(f16_bits(v))).collect()),
             "BOOL" => CaseArray::Bool(a.data.iter().map(|&v| v != 0.0).collect()),
             "TEXT" => CaseArray::Text(PackedText::new(&a.texts)?),
             "DATETIME_NS" => CaseArray::DateTime(DateTimes::from_nanoseconds(a.data.iter().map(|&v| v as i64).collect())),
@@ -1497,6 +1533,7 @@ impl CaseArray {
             CaseArray::C64(v) => ArrayRef::of(v, shape),
             CaseArray::C128(v) => ArrayRef::of(v, shape),
             CaseArray::Bf16(v) => ArrayRef::of(v, shape),
+            CaseArray::F16(v) => ArrayRef::of(v, shape),
             CaseArray::Bool(v) => ArrayRef::bools(v, shape),
             // a TEXT array: rank 1, its values (header: "rank 1 [values]")
             CaseArray::Text(t) => Ok(ArrayRef::from(t)),
@@ -1621,6 +1658,7 @@ fn dtype_word(name: &str) -> Option<i64> {
         "U8" => sys::MOJOLEARN_DTYPE_U8,
         "TEXT" => sys::MOJOLEARN_DTYPE_TEXT,
         "BF16" => sys::MOJOLEARN_DTYPE_BF16,
+        "F16" => sys::MOJOLEARN_DTYPE_F16,
         "BOOL" => sys::MOJOLEARN_DTYPE_BOOL,
         "U32" => sys::MOJOLEARN_DTYPE_U32,
         "I8" => sys::MOJOLEARN_DTYPE_I8,

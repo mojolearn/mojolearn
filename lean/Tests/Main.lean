@@ -923,6 +923,7 @@ def mcDType? : String → Option DType
   | "BF16" => some .bf16 | "U32" => some .u32 | "I8" => some .i8 | "C64" => some .c64 | "C128" => some .c128
   | "TEXT" => some .text | "BOOL" => some .bool
   | "DATETIME_NS" => some .datetimeNs  -- (lane arrow-y: resample's datetime array, int64 nanoseconds)
+  | "F16" => some .f16  -- (lane w10-glcm: its values, encoded once to IEEE half bits, mcHalfBits; widen_f16's case)
   | _ => Option.none
 
 /-- `v` as `n` little-endian bytes (two's complement). -/
@@ -951,6 +952,29 @@ def mcHalf (h : Nat) : Float :=
     else if e == 31 then (if m != 0 then 0.0 / 0.0 else 1.0 / 0.0)
     else Float.scaleB (Float.ofNat (m + 1024)) (Int.ofNat e - 25)
   if (h >>> 15) % 2 == 1 then -v else v
+
+/-- The IEEE half bits of `d`, rounded to nearest even from the Float itself (no Float32 step, so no double rounding);
+inf / nan / overflow and subnormals as IEEE says (lane w10-glcm: a F16 case array is given as its values). -/
+def mcHalfBits (d : Float) : Nat :=
+  let b := d.toBits.toNat
+  let sign := (b >>> 48) &&& 0x8000
+  let exp := (b >>> 52) &&& 0x7ff
+  let man := b &&& 0xfffffffffffff
+  let round (m s : Nat) : Nat :=
+    let q := m >>> s
+    let rem := m % (2 ^ s)
+    let half := 2 ^ (s - 1)
+    if decide (rem > half) || (rem == half && q % 2 == 1) then q + 1 else q
+  if exp == 0x7ff then sign ||| (if man != 0 then 0x7e00 else 0x7c00)
+  else
+    let e : Int := Int.ofNat exp - 1023 + 15
+    if e ≥ 31 then sign ||| 0x7c00
+    else if e ≤ 0 then
+      -- a subnormal half: the 53-bit significand in units of 2^-24 (a carry to 0x400 is the smallest normal)
+      if e < -10 then sign else sign ||| round (man ||| 2 ^ 52) (43 - e).toNat
+    else
+      -- a normal half: exponent and the top 10 fraction bits (a carry into the exponent is right, up to inf)
+      sign ||| round ((e.toNat <<< 52) ||| man) 42
 
 /-- mc_element: element (or complex part) `i` of little-endian bytes stored as `dt`, as a Float. -/
 def mcElement (b : ByteArray) (dt : DType) (i : Nat) : Float :=
@@ -1006,6 +1030,7 @@ def mcStore (dt : DType) (d : Float) (w : Int) : ByteArray :=
   | .i32 | .u32 => mcLE w 4
   | .i64 | .datetimeNs => mcLE w 8  -- (lane arrow-y: DATETIME_NS, its int64 nanoseconds)
   | .bf16 => mcLE w 2
+  | .f16 => mcLE (Int.ofNat (mcHalfBits d)) 2
   | _ => mcLE w 1
 
 /-- Version 2 `bits` (mc_bits_bytes): each word into its part's little-endian bytes (the host order the library reads);
@@ -1481,6 +1506,7 @@ def mcArray (a : J) : Except String NDArray := do
   | .i32 | .u32 => return NDArray.ofBytes (intBytes 4) dt shape
   | .i64 => return NDArray.ofBytes (intBytes 8) dt shape
   | .bf16 => return NDArray.ofBytes (intBytes 2) dt shape
+  | .f16 => return NDArray.ofBytes (nums.foldl (fun b f => b ++ mcLE (Int.ofNat (mcHalfBits f)) 2) ByteArray.empty) dt shape
   | _ => return NDArray.ofBytes (intBytes 1) dt shape
 
 /-- A refusal of the call: the adapter's own refusal (its words start "mojolearn (Lean adapter): ") is the runner's

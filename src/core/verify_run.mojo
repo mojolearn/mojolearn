@@ -687,6 +687,10 @@ def _call_digest(entry: MemberStatePtr, index: Int, lane: VerifyLane, mut fx: Ve
     var call = MemberCall(entry[].plan.route, entry[].state)
     if lane.call_input != VERIFY_INPUT_NONE:
         call.x = _view(Int(fx.x.unsafe_ptr()), fx.rows, fx.cols, MEMBER_F32)
+        # lane w10-glcm: a SEQUENCE fixture's L (15 / 16), as the fit's view carries it (`_fixture_fit`); since
+        # 21238286e2 a neural block's forward / decode refuses a 2-D x (steps 0), so the 20 block, decode-session and
+        # state lanes were refused 'got a 2-D x of shape (2, 48)'. 0 for every other fixture
+        call.x.steps = fx.steps
     if lane.call_input == VERIFY_INPUT_XY:
         call.y = _view(Int(fx.y.unsafe_ptr()), fx.rows, 1, MEMBER_F32)
         # WIRING fix-classical W2 (applied by audit verify-parts, 2026-12-09; 19 score lanes): a classifier fitted on
@@ -771,11 +775,13 @@ def _call_digest(entry: MemberStatePtr, index: Int, lane: VerifyLane, mut fx: Ve
 
 
 def _rows_result(entry: MemberStatePtr, index: Int, m: Int, op: Int, lane: VerifyLane, x: List[Float32], rows: Int,
-                 cols: Int) raises -> List[ResultArray]:
-    """`_batch_check`'s one call: the lane's method on `rows` x `cols` float32 rows `x`, every output kept."""
+                 cols: Int, steps: Int) raises -> List[ResultArray]:
+    """`_batch_check`'s one call: the lane's method on `rows` x `cols` float32 rows `x` (`steps` a SEQUENCE fixture's
+    L, 0 otherwise), every output kept."""
     ref e = schema_estimator_ref(index)[]
     var call = MemberCall(entry[].plan.route, entry[].state)
     call.x = _view(Int(x.unsafe_ptr()), rows, cols, MEMBER_F32)
+    call.x.steps = steps  # (lane w10-glcm: as `_call_digest`'s view; a neural block refuses a 2-D x)
     call.weights = MemberMatrix()
     call.dst = MemberMatrix()
     call.flags = 0
@@ -807,8 +813,8 @@ def _batch_check(entry: MemberStatePtr, index: Int, m: Int, op: Int, lane: Verif
     var low = List[Float32](capacity=(rows - h) * cols)
     for i in range(h * cols, rows * cols):  # small-loop(the light fixture's other rows)
         low.append(fx.x[i])
-    var a = _rows_result(entry, index, m, op, lane, top, h, cols)
-    var b = _rows_result(entry, index, m, op, lane, low, rows - h, cols)
+    var a = _rows_result(entry, index, m, op, lane, top, h, cols, fx.steps)
+    var b = _rows_result(entry, index, m, op, lane, low, rows - h, cols, fx.steps)
     if len(a) != len(kept) or len(b) != len(kept):
         raise Error("ValueError: " + _WORDS + lane.name + "." + lane.call_method + " answers " + String(len(a))
             + " and " + String(len(b)) + " fields on the two halves of its rows, " + String(len(kept)) + " on all")

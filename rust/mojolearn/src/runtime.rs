@@ -6310,6 +6310,13 @@ impl<'a> ArrayRef<'a> {
 #[repr(transparent)]
 pub struct Bf16(pub u16);
 
+/// One IEEE float16 element as its raw 16 bits (MOJOLEARN_DTYPE_F16; lane w10-glcm: an [`ArrayRef`] of them reaches a
+/// function that takes float16, `models.safetensors.widen_f16`'s bits, as given). Rust has no stable `f16`: the crate
+/// carries the bits and never computes on them.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[repr(transparent)]
+pub struct F16(pub u16);
+
 /// lane thin8-g1 (mrun-g1 SKIPPED: a method's X, y and sample_weight took f32 / f64 / i32 / i64 only): an array of ANY
 /// element type the core takes ([`ArrayRef`]: u8, u32, i8, complex, [`Bf16`], bool, datetimes, the four reals) given as
 /// a method's X, y or sample_weight, DESCRIBED once (one row-major mojolearn_strided over the caller's own elements,
@@ -6425,6 +6432,7 @@ pub unsafe fn arrow_release(array: *mut c_void, schema: *mut c_void) {
 mod sealed_array {
     pub trait Sealed {}
     impl Sealed for super::Bf16 {}
+    impl Sealed for super::F16 {}
     impl Sealed for f32 {}
     impl Sealed for f64 {}
     impl Sealed for i32 {}
@@ -6472,6 +6480,9 @@ impl ArrayElement for [f64; 2] {
 }
 impl ArrayElement for Bf16 {
     const ARRAY_DTYPE: i64 = sys::MOJOLEARN_DTYPE_BF16;
+}
+impl ArrayElement for F16 {
+    const ARRAY_DTYPE: i64 = sys::MOJOLEARN_DTYPE_F16;
 }
 
 /// DATETIMES (ABI 11: a datetime X of a method whose X is "given", Prophet's ds; a function's datetime array): the

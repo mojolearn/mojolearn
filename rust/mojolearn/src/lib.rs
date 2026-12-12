@@ -37,6 +37,8 @@ pub use runtime::{
     Table, TableColumn, CodeElement,
     // lane thin8-g1: a method's X / y / weights of any element type (described), bfloat16 elements
     Bf16, Described,
+    // lane w10-glcm: float16 elements (raw bits), for a function that takes float16
+    F16,
     // lane thin9-g1: a dict value with text values
     DictValue,
     // lane interchange: a DLPack tensor described by the core; the tensor's deleter and Arrow's releases, once
