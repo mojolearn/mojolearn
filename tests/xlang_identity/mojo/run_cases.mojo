@@ -14,6 +14,9 @@ compiler thread, and checks the program loads that library):
         -Xlinker -rpath -Xlinker <runtime lib dir> tests/xlang_identity/mojo/run_cases.mojo
     <bin> <cases_dir> <out_dir>
 
+On Linux the build also passes -Xlinker --disable-new-dtags, as the C runner does: the rpaths then serve the
+library's own dependency on the Mojo runtime too.
+
 The cases are cases_generated.mojo (tools/ops/gen_xlang_identity.py). Serial by nature: eight small fits.
 """
 from std.sys import argv
