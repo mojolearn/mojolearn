@@ -284,6 +284,15 @@ def take_rows(x: List[Float32], cols: Int, keep: List[Int]) -> List[Float32]:
     return out^
 
 
+def head_f32(x: List[Float32], count: Int) -> List[Float32]:
+    """The first `count` values of `x` (the leading rows of a row-major matrix: `rows * cols` values). f32_matrix views
+    a list of exactly rows x cols values, so a case reading the first rows of a longer fixture takes them here."""
+    var out = List[Float32](capacity=count)
+    for i in range(count):  # small-loop(fixture values)
+        out.append(x[i])
+    return out^
+
+
 def take_f64(y: List[Float64], keep: List[Int]) -> List[Float64]:
     var out = List[Float64](capacity=len(keep))
     for i in range(len(keep)):  # small-loop(fixture rows)

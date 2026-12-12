@@ -150,8 +150,14 @@ def _text(r: NamedOutputs, name: String) raises -> String:
     var k = r.index(name)
     if k < 0:
         return String("")
+    # a U8 output the schema marks "text" "utf8" (sha256, state) is answered as ONE TEXT value, NUL-ended
+    # (core/member_result.mojo row 32): its NUL is not part of the text (box run 0098, lm rows 0 and 6: the digests
+    # compared with their NUL)
     var data = r.bytes_of(name)
-    var text = String(StringSlice(unsafe_from_utf8=Span(data)))
+    var n = len(data)
+    while n > 0 and data[n - 1] == 0:  # small-loop(the trailing NUL)
+        n -= 1
+    var text = String(StringSlice(unsafe_from_utf8=Span(data)[0:n]))
     _ = len(data)
     return text^
 
@@ -413,9 +419,11 @@ def _ragged() raises:
                            MemberMatrix(), MemberMatrix(), _no_k(), _no_v(), MemberMatrix(), MemberMatrix())
     _ = len(wide)
     require(len(r64.f64(String("logits"))) == 2 * 2 * 32, "int64 ids are not admitted as (2, 2)")
-    var train: List[Int32] = [1, 3, 5, 7, -100]
-    var bits = _query(m, MEMBER_OP_TRANSFORM, 21, train, 1, 5, _no_k(), _no_v()).ints(String("bits"))[0]
-    var loss = _query(m, MEMBER_OP_SCORE, 22, train, 1, 5, _no_k(), _no_v()).value
+    # the loss reads ids of exactly the configured [batch, length + 1] = [2, 5] (training/byte_lm_member.mojo
+    # `_inference_query`, the door's rule); was one row of a batch-2 model (box run 0098, lm row 8: "ids must be [2, 5]")
+    var train: List[Int32] = [1, 3, 5, 7, -100, 2, 4, 6, 8, -100]
+    var bits = _query(m, MEMBER_OP_TRANSFORM, 21, train, 2, 5, _no_k(), _no_v()).ints(String("bits"))[0]
+    var loss = _query(m, MEMBER_OP_SCORE, 22, train, 2, 5, _no_k(), _no_v()).value
     require(Int(bitcast[DType.uint32](Float32(loss))) == bits, "loss_bits is not the float32 loss's bits")
 
 

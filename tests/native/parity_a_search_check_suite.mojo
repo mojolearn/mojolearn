@@ -253,6 +253,13 @@ def _none_equals_own(estimator: String, keys: List[String], values: List[SchemaV
     var base = made(estimator, keys, values)
     var s = _search(base, grid, cv, named_none(), False, True)
     fit_y(s, x, n, 3, y, n, 1)
+    # w31-pa (box run 0098, search rows 3-4: split 0 candidate 0 differed by a whole row, not an ulp; the one-candidate
+    # 'accuracy' search over the same folds matches): the failure prints every split score beside every own score, its
+    # train-side score too, which settles a candidate / fold transposition or a score on the wrong side
+    var got = String("")
+    var want = String("")
+    var train_side = String("")
+    var same = True
     for c in range(len(candidates)):  # small-loop(the candidates)
         var k2 = keys.copy()
         var v2 = values.copy()
@@ -261,8 +268,14 @@ def _none_equals_own(estimator: String, keys: List[String], values: List[SchemaV
         for f in range(len(tests)):  # small-loop(the folds)
             var train = complement(n, tests[f])
             var own = _own_score(estimator, k2, v2, x, 3, y, train, tests[f])
-            require(_split(s, f, c) == own, estimator + ": scoring=None split " + String(f) + " candidate " + String(c)
-                    + " is " + String(_split(s, f, c)) + ", its own score " + String(own))
+            var split = _split(s, f, c)
+            same = same and split == own
+            got += " c" + String(c) + "f" + String(f) + "=" + String(split)
+            want += " c" + String(c) + "f" + String(f) + "=" + String(own)
+            train_side += " c" + String(c) + "f" + String(f) + "=" + String(
+                _own_score(estimator, k2, v2, x, 3, y, train, train))
+    require(same, estimator + ": scoring=None splits differ from the own scores: splits" + got + "; own" + want
+            + "; own on the train side" + train_side)
     _ = base.handle
 
 
@@ -915,6 +928,14 @@ def _splits_of(mut m: Member, x: List[Float32], y: List[Float64], groups: List[F
     var n = m.call_named(MEMBER_OP_SCORE, -1, xv, yv, MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
     _ = len(x)
     _ = len(y)
+    if a.index(String("train")) < 0:
+        # w31-pa (box run 0098, search row 18: "no field named 'train'", the splitter unnamed): the failure names the
+        # splitter and the fields its split answered, which settles which splitter answers another form
+        var names = a.names()
+        var shown = String("")
+        for i in range(len(names)):  # small-loop(the RESULT's fields, for the failure's words)
+            shown += ("" if i == 0 else ", ") + names[i]
+        raise Error("split answered no 'train' field; its fields: [" + shown + "]")
     var flat = a.ints(String("train"))
     flat.append(-1)
     var test = a.ints(String("test"))
@@ -937,8 +958,13 @@ def _every_splitter() raises:
     for which in range(15):  # small-loop(the 15 splitters)
         var a = _splitter(which)
         var b = _splitter(which)
-        var first = _splits_of(a, x, y, groups)
-        var again = _splits_of(b, x, y, groups)
+        var first: Tuple[List[Int], Int]
+        var again: Tuple[List[Int], Int]
+        try:
+            first = _splits_of(a, x, y, groups)
+            again = _splits_of(b, x, y, groups)
+        except problem:
+            raise Error("splitter " + String(which) + " (the old test's order): " + String(problem))
         var keys: List[String] = ["groups"]
         var values = List[SchemaValue]()
         values.append(SchemaValue(groups.copy()))

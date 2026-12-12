@@ -1042,18 +1042,26 @@ def _centroid_kinds() raises:
     var pf = predict64(mf, q, 3, 2)
     require(pf[0] == -3.0 and pf[1] == -3.0 and pf[2] == 7.0, "float labels are not predicted as [-3, -3, 7]")
     # non-ASCII text
-    var fox = String("\U0001F98A")
-    var e = String("é")
+    # a = 'é' (U+00E9) on rows 0-3 and b = the fox (U+1F98A) on rows 4-7, so a sorts first as in every other kind
+    # (lo < hi, False < True, -3 < 7): the equidistant middle query answers the FIRST class of classes_ (scikit-learn's
+    # argmin), which is a. Was the fox on rows 0-3, whose classes_ sort 'é' first, so the middle query is 'é' and the
+    # expected [fox, fox, é] contradicted the case's own rule (box run 0098, tail4 row 21)
+    var a = String("é")
+    var b = String("\U0001F98A")
     var yt = List[String]()
     for i in range(8):  # small-loop(fixture rows)
-        yt.append(fox.copy() if i < 4 else e.copy())
+        yt.append(a.copy() if i < 4 else b.copy())
     var mt = made(String("NearestCentroid"), one_key("priors"), one_value(named_text("uniform")))
     var x = _centroid_x()
     mt.fit_text(f32_matrix(x, 8, 2, "X"), yt, MemberMatrix(), List[String](), List[SchemaValue]())
     _ = len(x)
     var pt = mt.predict_text(MEMBER_OP_PREDICT, f32_matrix(q, 3, 2, "X"))
     _ = len(q)
-    require(len(pt) == 3 and pt[0] == fox and pt[1] == fox and pt[2] == e, "text labels are not predicted as themselves")
+    var shown = String("")
+    for i in range(len(pt)):  # small-loop(the predicted labels, for the failure's words)
+        shown += ("" if i == 0 else ", ") + "'" + pt[i] + "'"
+    require(len(pt) == 3 and pt[0] == a and pt[1] == a and pt[2] == b,
+            "text labels are not predicted as themselves: got [" + shown + "], want ['é', 'é', fox]")
 
 
 # ---- 22 ParallelForestPredictor (GPU library)

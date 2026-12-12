@@ -73,6 +73,7 @@ from core.native_json_value import (
     json_string, json_truthy, json_number_int, JSON_NULL, JSON_STRING, JSON_ARRAY, JSON_OBJECT, JSON_NUMBER,
 )
 from sequence.exec_trait import Exec
+from sequence.execution_profile import ExecutionProfile  # w31-pa: one writer of the executor profile's JSON
 from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
 from sequence.ops import FP
@@ -377,8 +378,12 @@ def _download_into[E: Exec & Movable & Deinitable](
     """`numpy(h)` / `grad(h)` (ops door:914): into the caller's dst 0 when it gave one (float32, the tensor's
     element count: one download, no copy, as the door's uninitialized ndarray), else a RESULT field `array`."""
     var sh = s.shape_nd(h)
+    # an ids tensor (Session.ids, Session.state(ids=True)) holds int32 words: its values are those words, answered as
+    # an int32 field, never written into a float32 dst nor tagged float32 (w31-pa, box run 0098, parity_a program row
+    # 3: the int32 word 4 read back as the float32 of its bits, 0). One flag read
+    var ids = not gradient and s.holds_ids(h)
     var at = sink.dst(0)
-    if at != 0 and (sink.dst_dtype(0) & MEMBER_DTYPE_MASK) == MEMBER_F32:
+    if at != 0 and not ids and (sink.dst_dtype(0) & MEMBER_DTYPE_MASK) == MEMBER_F32:
         if gradient:
             s.gradient_into(h, FP(unsafe_from_address=at))
         else:
@@ -388,8 +393,8 @@ def _download_into[E: Exec & Movable & Deinitable](
     if gradient:
         s.gradient_into(h, FP(unsafe_from_address=Int(data.unsafe_ptr())))
     else:
-        s.download(h, FP(unsafe_from_address=Int(data.unsafe_ptr())))
-    sink.put_field(_shape_field("array", sh, data^, MEMBER_F32))
+        s.download(h, FP(unsafe_from_address=Int(data.unsafe_ptr())))  # the tensor's 4-byte words as stored
+    sink.put_field(_shape_field("array", sh, data^, MEMBER_I32 if ids else MEMBER_F32))
 
 
 def _json_text(doc: JsonDoc, root: Int) raises -> String:
@@ -955,23 +960,7 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
     if query == _SOP_EXECUTION_PROFILE_END:
         var p = s[].ex.execution_profile_end()
         var doc = JsonDoc()
-        var d = json_add_object(doc)
-        json_put(doc, d, "format", json_add_string(doc, "mojolearn-execution-profile/1"))
-        json_put(doc, d, "device", json_add_string(doc, String(p.device)))
-        json_put(doc, d, "complete", json_add_bool(doc, p.opaque_calls == 0))
-        json_put(doc, d, "opaque_external_calls", json_add_int(doc, p.opaque_calls))
-        json_put(doc, d, "allocations", json_add_int(doc, p.allocations))
-        json_put(doc, d, "allocated_bytes", json_add_int(doc, p.allocated_bytes))
-        json_put(doc, d, "frees", json_add_int(doc, p.frees))
-        json_put(doc, d, "freed_bytes", json_add_int(doc, p.freed_bytes))
-        json_put(doc, d, "live_bytes", json_add_int(doc, p.live_bytes))
-        json_put(doc, d, "retained_bytes", json_add_int(doc, p.retained_bytes))
-        json_put(doc, d, "peak_retained_bytes", json_add_int(doc, p.peak_retained_bytes))
-        json_put(doc, d, "upload_calls", json_add_int(doc, p.upload_calls))
-        json_put(doc, d, "upload_bytes", json_add_int(doc, p.upload_bytes))
-        json_put(doc, d, "download_calls", json_add_int(doc, p.download_calls))
-        json_put(doc, d, "download_bytes", json_add_int(doc, p.download_bytes))
-        json_put(doc, d, "sync_calls", json_add_int(doc, p.sync_calls))
+        var d = _execution_profile_json(doc, p)
         sink.put_text("profile", _json_text(doc, d))
         return
     if query == _SOP_CAPTURE:
@@ -1590,6 +1579,11 @@ def _program_execute[E: Exec & Movable & Deinitable, KIND: Int](
         return
     var doc = JsonDoc()
     var report = json_add_object(doc)
+    # w31-pa (box run 0098, parity_a program row 5): the executor's counters over the run (program_execute_run's
+    # `executor`, its execution profile begun and ended around the run) as the report's "executor", the old door's
+    # key (8d12e1df4b ops_program_execute_py: report["executor"] = execution_profile_object(...)); the move into core
+    # measured them and dropped them
+    json_put(doc, report, "executor", _execution_profile_json(doc, r.executor))
     json_put(doc, report, "timing", json_add_string(doc, "host enqueue and synchronized wait; profiling serializes the queue"))
     json_put(doc, report, "original_nodes", json_add_int(doc, plan.original_nodes))
     json_put(doc, report, "executed_nodes", json_add_int(doc, plan.program.n_nodes()))
@@ -1615,6 +1609,29 @@ def _program_execute[E: Exec & Movable & Deinitable, KIND: Int](
         json_push(doc, rows, row)
     json_put(doc, report, "nodes", rows)
     sink.put_text("profile", _json_text(doc, report))
+
+
+def _execution_profile_json(mut doc: JsonDoc, p: ExecutionProfile) -> Int:
+    """An executor's counters as the "mojolearn-execution-profile/1" object (Session.execution_profile_end's document
+    and a profiled Program run's "executor": ONE writer for both). Its node in `doc`."""
+    var d = json_add_object(doc)
+    json_put(doc, d, "format", json_add_string(doc, "mojolearn-execution-profile/1"))
+    json_put(doc, d, "device", json_add_string(doc, String(p.device)))
+    json_put(doc, d, "complete", json_add_bool(doc, p.opaque_calls == 0))
+    json_put(doc, d, "opaque_external_calls", json_add_int(doc, p.opaque_calls))
+    json_put(doc, d, "allocations", json_add_int(doc, p.allocations))
+    json_put(doc, d, "allocated_bytes", json_add_int(doc, p.allocated_bytes))
+    json_put(doc, d, "frees", json_add_int(doc, p.frees))
+    json_put(doc, d, "freed_bytes", json_add_int(doc, p.freed_bytes))
+    json_put(doc, d, "live_bytes", json_add_int(doc, p.live_bytes))
+    json_put(doc, d, "retained_bytes", json_add_int(doc, p.retained_bytes))
+    json_put(doc, d, "peak_retained_bytes", json_add_int(doc, p.peak_retained_bytes))
+    json_put(doc, d, "upload_calls", json_add_int(doc, p.upload_calls))
+    json_put(doc, d, "upload_bytes", json_add_int(doc, p.upload_bytes))
+    json_put(doc, d, "download_calls", json_add_int(doc, p.download_calls))
+    json_put(doc, d, "download_bytes", json_add_int(doc, p.download_bytes))
+    json_put(doc, d, "sync_calls", json_add_int(doc, p.sync_calls))
+    return d
 
 
 def _program_component(handle: Int, owner: Int, what: String) raises -> Int:
@@ -1843,8 +1860,11 @@ def _program_method[E: Exec & Movable & Deinitable, KIND: Int](
         for k in range(len(r.outputs)):  # driver-loop: over program outputs
             sink.put_field(_host_field("output" + String(k), r.outputs[k]))
         if plan.is_loop:
-            sink.put_int(0, "iterations", r.iterations)
-            sink.put_int(1, "stopped", 1 if r.stopped else 0)
+            # dst k is the schema's output k (core/schema/nn_session.json while_loop: outputs, iterations, stopped), as
+            # every adapter lays its dst block; were dsts 0 and 1, so a caller's iterations word stayed 0 and a dst
+            # given for `outputs` would have taken an int (w31-pa, box run 0098, parity_a program row 2)
+            sink.put_int(1, "iterations", r.iterations)
+            sink.put_int(2, "stopped", 1 if r.stopped else 0)
         return
     if query == SESSION_Q_PROGRAM_DECODE:
         # decode(*arrays, n, state=None, unroll=None, iteration=False) (bindings/autograd_program_control_pyapi_pack
@@ -1871,7 +1891,7 @@ def _program_method[E: Exec & Movable & Deinitable, KIND: Int](
         for k in range(len(r.outputs)):  # driver-loop: over program outputs
             sink.put_field(_host_field("output" + String(k), r.outputs[k]))
         sink.put_field(_host_field("tokens", r.history[0]))
-        sink.put_int(0, "iterations", r.iterations)
+        sink.put_int(2, "iterations", r.iterations)  # schema output 2 (decode: outputs, tokens, iterations; row 0)
         return
     if query == SESSION_Q_PROGRAM_VJP_IF or query == SESSION_Q_PROGRAM_VJP_WHILE:
         # vjp_if(condition, otherwise, *arrays, seeds, parameters=None); vjp_while(*arrays, condition,
@@ -1913,8 +1933,9 @@ def _program_method[E: Exec & Movable & Deinitable, KIND: Int](
         for k in range(len(r.parameters)):  # small-loop(parameters: one gradient per parameter)
             if r.parameter_present[k]:
                 sink.put_field(_host_field("parameter_gradient" + String(r.parameters[k]), r.parameter_gradients[k]))
-        sink.put_int(0, "iterations", r.iterations)
-        sink.put_int(1, "stopped", 1 if r.stopped else 0)
+        # schema outputs 3 and 4 (vjp_while: outputs, input_gradients, parameter_gradients, iterations, stopped)
+        sink.put_int(3, "iterations", r.iterations)
+        sink.put_int(4, "stopped", 1 if r.stopped else 0)
         return
     if query == SESSION_Q_PROGRAM_FIT or query == SESSION_Q_PROGRAM_FIT_IF:
         _program_fit[E, KIND](slot, s, sid, query, a, arrays, sink)

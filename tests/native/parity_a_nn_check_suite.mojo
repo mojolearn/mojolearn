@@ -24,12 +24,13 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_base import check_cases_serial, require
 from native.parity_a_public import (
     expect_words, one_key, one_value, new_refusal, made, plain, fit_y, predict64, grid_reals, every_fold, meta_state,
-    is_none, same_f32, same_f64, same_bytes, blobs_x, blobs_codes, linked_device_word, pseudo,
+    is_none, same_f32, same_f64, same_bytes, blobs_x, blobs_codes, linked_device_word, pseudo, head_f32, NdArg,
+    nd_i64, nd_f32, nd_absent, admit_flags, ints2, ints3,
 )
 from mojo_api.member import Member, Value, named_text, named_int, named_float, named_bool, named_array, f32_matrix
 from mojo_api.estimators_generated import Embedding, KernelExplainer
 from mojo_api.values import MemberMatrix, SchemaValue, member_used_vendor_name
-from mojo_api.capi_extern import MEMBER_F32, MEMBER_I64
+from mojo_api.capi_extern import MEMBER_F32, MEMBER_I64, MEMBER_OP_PREDICT
 
 comptime PARITY_NN_CASES = 7
 
@@ -73,19 +74,27 @@ def _lookup() raises:
     for i in range(8):  # small-loop(the ids)
         for c in range(6):  # small-loop(embedding dim)
             require(y[i * 6 + c] == Float64(w[Int(ids[i]) * 6 + c]), "forward row " + String(i) + " is not weight[id]")
+    # w31-pa (box run 0098, nn row 1: "dy has an unexpected shape"): dy is ids' shape plus the embedding dim, (2, 4, 6)
+    # (sequence/nn_graph_layer_member.mojo `_embedding_backward`), so it goes through the any-rank admission; `grad` is
+    # a carried accumulator the core copies and never writes (absent here), and the gradient is the RESULT's dW
     var dy = List[Float32](length=48, fill=1.0)
-    var grad = List[Float32](length=60, fill=0.0)
+    var args = List[NdArg]()
+    args.append(nd_i64(ids, ints2(2, 4)))
+    args.append(nd_f32(dy, ints3(2, 4, 6)))
+    args.append(nd_absent())
     var words = List[Int64](length=2, fill=0)
-    _ = e.backward(words, MemberMatrix(Int(ids.unsafe_ptr()), 2, 4, MEMBER_I64), f32_matrix(dy, 8, 6, "dy"),
-                   MemberMatrix(Int(grad.unsafe_ptr()), 10, 6, MEMBER_F32))
+    var flags: List[Bool] = [False, True]
+    var back_r = admit_flags(e.member, MEMBER_OP_PREDICT, 1, List[String](), List[SchemaValue](), args, flags, words)
+    var grad = back_r.f64(String("dW"))
     _ = len(ids)
     _ = len(dy)
+    require(len(grad) == 60, "backward's dW is not (10, 6)")
     for k in range(10):  # small-loop(the table rows)
         var count = 0
         for i in range(8):  # small-loop(the ids)
             if Int(ids[i]) == k:
                 count += 1
-        require(grad[k * 6] == Float32(count), "gradient row " + String(k) + " is not the count of its id")
+        require(grad[k * 6] == Float64(count), "gradient row " + String(k) + " is not the count of its id")
     var back = Embedding.load(e.save())
     require(same_f32(back.weight(), e.weight()), "load changed the weight bytes")
     require(back.padding_idx() == e.padding_idx(), "load changed padding_idx")
@@ -205,9 +214,11 @@ def _explainer_device() raises:
     values.append(named_array(bg, 2))
     values.append(named_text(_column_device()))
     var ke = KernelExplainer(wrapped=Member(String("KernelExplainer"), keys^, values^))
-    var phi = ke.shap_values(f32_matrix(x, 3, 2, "X")).f64(String("shap_values"))
+    var x3 = head_f32(x, 6)  # rows 0-2: f32_matrix views exactly rows x cols values (box run 0098, nn row 6)
+    var phi = ke.shap_values(f32_matrix(x3, 3, 2, "X")).f64(String("shap_values"))
     require(len(phi) == 6, "KernelExplainer on its own column's device did not answer (3, 2) values")
     _ = len(x)
+    _ = len(x3)
     # the model's state lives through the construction that names its handle: Mojo frees a local at its last named use
     # (AGENTS.md part 6), which was estimator_value() (box run 0090, nn row 6: "state ... is not a live member state")
     _ = model.handle
