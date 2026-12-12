@@ -174,7 +174,8 @@ def test_the_fault_arm_must_be_seen_so_every_check_is_shown_able_to_fail():
     for which, fault in (("one", "shift"), ("multi", "shift"), ("fault", "input")):
         env = MG.worker_env(which, fault)
         assert not any(k in env for k in MG.FAULT_ENV), (which, fault)
-        assert env["MOJOLEARN_NUMERIC_MODE"] == "identical"
+        # the core library the variables name decides the column (old-python-tools, 2026-12-08); no mode switch is set
+        assert "MOJOLEARN_NUMERIC_MODE" not in env
     assert sorted(MG.FAULT_ENV) == ["MOJOLEARN_HOST_ALLOW_SABOTAGE", "MOJOLEARN_PAR_DRIVER_SABOTAGE"]
     door = (ROOT / "src/parallel/parallel_shard_common_run.mojo").read_text()
     assert all(name in door for name in MG.FAULT_ENV), "the native negative control's switches moved"
