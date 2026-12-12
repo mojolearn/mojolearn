@@ -119,11 +119,12 @@
          "doc": "Accepted; the inverse check's warning is not raised."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "self"},
-        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F64[n]",
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "self",
+         "note": "One target or several (when the regressor takes several)."},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F64[n,t]",
          "note": "The regressor's predict, then the transformer's inverse_transform (in its own dtype)."},
-        {"name": "score", "op": "SCORE", "score": "member", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "F64",
-         "note": "R^2 of predict (ensemble/meta_ttr_run.mojo `ttr_score`)."}
+        {"name": "score", "op": "SCORE", "score": "member", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "F64",
+         "note": "R^2 of predict, the uniform average over several targets (ensemble/meta_ttr_run.mojo `ttr_score`)."}
       ],
       "attributes": [
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in fit."},

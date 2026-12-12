@@ -52,8 +52,8 @@ def ttr_mask(masks: List[Int]) -> Int:
                 | MEMBER_BORROWS_FIT)
     if len(masks) == 0:
         return mask
-    # one target column (exact gap: a 2-D y needs the uniform-average R^2 of several targets in `ttr_score`)
-    mask |= masks[0] & MEMBER_CAN_SAMPLE_WEIGHT
+    # several target columns when the regressor takes them (`ttr_score`: the uniform-average R^2)
+    mask |= masks[0] & (MEMBER_CAN_SAMPLE_WEIGHT | MEMBER_CAN_MULTI_OUTPUT)
     var free = True
     var either = True
     for u in range(len(masks)):  # small-loop(the regressor and the transformer)
@@ -123,8 +123,8 @@ def ttr_fit_check(call: MemberCall, name: String) raises:
     if call.y.rows != call.x.rows:
         raise Error("ValueError: Found input variables with inconsistent numbers of samples: [" + String(call.x.rows)
                     + ", " + String(call.y.rows) + "]")
-    if not call.y.dense_host(MEMBER_F32) or call.y.cols != 1:
-        raise Error("TypeError: a " + name + " member reads y as one dense host column of float32 targets")
+    if not call.y.dense_host(MEMBER_F32):
+        raise Error("TypeError: a " + name + " member reads y as dense host float32 targets")
     if call.weights.given() and (not call.weights.dense_host(MEMBER_F32) or call.weights.rows != call.x.rows):
         raise Error("TypeError: a " + name + " member reads the sample weights as one dense host float32 column")
 
@@ -241,10 +241,8 @@ def ttr_score(plans: List[MemberPlan], states: List[Int], words: List[Float64], 
     member_convert(Int(wide.unsafe_ptr()), dtype, asked.out_cols, Int(pred.unsafe_ptr()), MEMBER_F32, n,
                    asked.out_cols, False)
     _ = len(wide)
-    var r2: Float64
-    if call.weights.rows > 0:
-        r2 = seam_score_r2_weighted(call.y.data, Int(pred.unsafe_ptr()), n, cols, call.weights.data)
-    else:
-        r2 = seam_score_r2(call.y.data, Int(pred.unsafe_ptr()), n)
+    # one body for one or several targets (several: scikit-learn's uniform average of the per-target R^2), weights 0: none
+    var r2 = seam_score_r2_weighted(call.y.data, Int(pred.unsafe_ptr()), n, cols,
+                                    call.weights.data if call.weights.rows > 0 else 0)
     _ = len(pred)
     return r2
