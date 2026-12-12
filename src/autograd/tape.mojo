@@ -637,7 +637,14 @@ struct Tape(Movable):
                 if not (shared >= 0 and self._alias_root(i) == shared and g == a and count == n):
                     raise Error(what + " overlaps the gradient storage of a recorded tensor")
             if values and _ranges_overlap(a, n, Int(node.value), count):
-                raise Error(what + " overlaps the value storage of a recorded tensor")
+                # lane w22-core (JM6 of wave23-core-causes-w23-jm, not settled by reading: SAGEConv backward refused in
+                # Julia and MATLAB only, whose column-major x / grad_out the core copies): the ranges, so the next run
+                # names which recorded value the destination meets (refusal path only)
+                raise Error(what + " overlaps the value storage of a recorded tensor (destination [" + String(a) + ", +"
+                    + String(n) + " floats) meets node " + String(i) + " of " + String(len(self._nodes)) + " (value ["
+                    + String(Int(node.value)) + ", +" + String(count) + " floats), " + String(node.rows) + " x "
+                    + String(node.cols) + ", requires_grad " + String(node.requires_grad) + ", own gradient at "
+                    + String(g) + ")")
 
     def _refuse_seed_overlap(self, root: Int, seed: FP, accumulate: Bool) raises:
         """A backward seed may not overlap any recorded gradient, except
