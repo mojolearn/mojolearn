@@ -490,18 +490,21 @@ def member_cw_table_f64(params: List[Float64], start: Int, codes: Int, dtype: In
     """FIT, the float64 step (SVC; module note): the k class weights."""
     if member_cw_mode(params, start) == MEMBER_CW_BALANCED:
         return _balanced_ratios(codes, dtype, n, k)
-    member_cw_dict_ready(params, start, k, absent)
-    var values = List[Float64](length=k, fill=1.0)
-    for c in range(k):  # driver-loop: over the classes (the table read at UNPACK)
-        values[c] = member_cw_value(params, start, c)
-    return values^
+    return _cw_dict_values[DType.float64](params, start, k, absent)
 
 
 def member_cw_table_f32(params: List[Float64], start: Int, k: Int, absent: String) raises -> List[Float32]:
     """FIT, the float32 step of a dict (x_linear kinds; module note): the
     k class weights the x_linear class step reads."""
+    return _cw_dict_values[DType.float32](params, start, k, absent)
+
+
+def _cw_dict_values[D: DType](params: List[Float64], start: Int, k: Int, absent: String) raises -> List[Scalar[D]]:
+    """A dict tail's k class weights in dtype D (one rounding from the float64 word for float32), after its
+    absent-label check (`member_cw_dict_ready`). The one body of the float64 (SVC) and float32 (x_linear) steps
+    (lane core-owed-e: were two copies). Once per fit, k words."""
     member_cw_dict_ready(params, start, k, absent)
-    var values = List[Float32](length=k, fill=Float32(1.0))
+    var values = List[Scalar[D]](capacity=k)
     for c in range(k):  # driver-loop: over the classes (the table read at UNPACK)
-        values[c] = Float32(member_cw_value(params, start, c))
+        values.append(member_cw_value(params, start, c).cast[D]())
     return values^

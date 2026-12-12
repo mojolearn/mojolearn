@@ -74,7 +74,9 @@ func (n caseNode) text() string {
 	return ""
 }
 
-// number is a number's value (an int's too; true 1), 0 otherwise.
+// number is a number's value (an int's too; true 1; the words "inf", "+inf", "-inf", "nan" as text too), 0 otherwise.
+// (lane go-mixins: an array element written as the text "inf" read 0: linprog's bounds (1, inf), the None side of a
+// pair, reached the core as (1.0, 0.0), "invalid bounds"; the C runner reads the words.)
 func (n caseNode) number() float64 {
 	switch n.kind {
 	case 'i':
@@ -86,6 +88,11 @@ func (n caseNode) number() float64 {
 		return n.d
 	case 't':
 		return 1
+	case 's':
+		// strconv.ParseFloat reads "inf", "+Inf", "-inf", "NaN" in any case; any other text stays 0 here
+		if f, err := strconv.ParseFloat(strings.TrimSpace(n.s), 64); err == nil && (math.IsInf(f, 0) || math.IsNaN(f)) {
+			return f
+		}
 	}
 	return 0
 }
@@ -649,17 +656,9 @@ func statedFloat(v caseNode) (float64, error) {
 	case 'i', 'd':
 		return v.number(), nil
 	case 's':
-		switch w := strings.ToLower(strings.TrimSpace(v.s)); w {
-		case "inf", "+inf":
-			return math.Inf(1), nil
-		case "-inf":
-			return math.Inf(-1), nil
-		case "nan":
-			return math.NaN(), nil
-		default:
-			if f, err := strconv.ParseFloat(w, 64); err == nil {
-				return f, nil
-			}
+		// (strconv.ParseFloat reads "inf", "+inf", "-inf" and "nan" in any case: the words' own switch folded)
+		if f, err := strconv.ParseFloat(strings.TrimSpace(v.s), 64); err == nil {
+			return f, nil
 		}
 	}
 	return 0, fmt.Errorf("the stated value %s is no float", v)

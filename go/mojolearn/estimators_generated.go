@@ -33,6 +33,7 @@ const PackageVersion = "0.9.1"
 type IVFPQIndex struct {
 	*Model
 	cloner[IVFPQIndex]
+	nFeaturesInScalar[int64]
 }
 type IVFPQIndexParams struct {
 	PqDim          Opt[int]    `ml:"pq_dim"`            // Number of sub-vectors a row is split into; in [1, n_features]. Default: 4.
@@ -45,7 +46,7 @@ type IVFPQIndexParams struct {
 }
 
 func (e *IVFPQIndex) bind(m *Model) {
-	*e = IVFPQIndex{m, cloner[IVFPQIndex]{m}}
+	*e = IVFPQIndex{m, cloner[IVFPQIndex]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 // NewIVFPQIndex makes a IVFPQIndex from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -80,11 +81,6 @@ func (e *IVFPQIndex) Search(x Array, opts ...CallOption) (r0 *Matrix[float32], r
 		return
 	}
 	return
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
-func (e *IVFPQIndex) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // Centers returns the fitted attribute centers_: Coarse quantizer centers.
@@ -146,6 +142,7 @@ var iVFPQIndexInfo = &estimatorInfo{name: "IVFPQIndex", params: paramsOf[IVFPQIn
 type IVFSQIndex struct {
 	*Model
 	cloner[IVFSQIndex]
+	nFeaturesInScalar[int64]
 }
 type IVFSQIndexParams struct {
 	NNeighbors               Opt[int]    `ml:"n_neighbors"`                  // Neighbors `search` returns per query. Default: 8.
@@ -156,7 +153,7 @@ type IVFSQIndexParams struct {
 }
 
 func (e *IVFSQIndex) bind(m *Model) {
-	*e = IVFSQIndex{m, cloner[IVFSQIndex]{m}}
+	*e = IVFSQIndex{m, cloner[IVFSQIndex]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 // NewIVFSQIndex makes a IVFSQIndex from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -191,11 +188,6 @@ func (e *IVFSQIndex) Search(x Array, opts ...CallOption) (r0 *Matrix[float32], r
 		return
 	}
 	return
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
-func (e *IVFSQIndex) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // Centers returns the fitted attribute centers_: Coarse quantizer centers.
@@ -251,6 +243,7 @@ var iVFSQIndexInfo = &estimatorInfo{name: "IVFSQIndex", params: paramsOf[IVFSQIn
 type IVFRaBitQIndex struct {
 	*Model
 	cloner[IVFRaBitQIndex]
+	nFeaturesInScalar[int64]
 }
 type IVFRaBitQIndexParams struct {
 	NNeighbors   Opt[int]    `ml:"n_neighbors"`    // Neighbors `search` returns per query. Default: 8.
@@ -260,7 +253,7 @@ type IVFRaBitQIndexParams struct {
 }
 
 func (e *IVFRaBitQIndex) bind(m *Model) {
-	*e = IVFRaBitQIndex{m, cloner[IVFRaBitQIndex]{m}}
+	*e = IVFRaBitQIndex{m, cloner[IVFRaBitQIndex]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 // NewIVFRaBitQIndex makes a IVFRaBitQIndex from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -295,11 +288,6 @@ func (e *IVFRaBitQIndex) Search(x Array, opts ...CallOption) (r0 *Matrix[float32
 		return
 	}
 	return
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
-func (e *IVFRaBitQIndex) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // Centers returns the fitted attribute centers_: Coarse quantizer centers.
@@ -362,6 +350,7 @@ var iVFRaBitQIndexInfo = &estimatorInfo{name: "IVFRaBitQIndex", params: paramsOf
 type CagraIndex struct {
 	*Model
 	cloner[CagraIndex]
+	nFeaturesInScalar[int64]
 }
 type CagraIndexParams struct {
 	GraphDegree             Opt[int]    `ml:"graph_degree"`              // Degree of the pruned search graph (at most the intermediate degree). Default: 32.
@@ -376,7 +365,7 @@ type CagraIndexParams struct {
 }
 
 func (e *CagraIndex) bind(m *Model) {
-	*e = CagraIndex{m, cloner[CagraIndex]{m}}
+	*e = CagraIndex{m, cloner[CagraIndex]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewCagraIndex = newOf[CagraIndex, CagraIndexParams](cagraIndexInfo)
@@ -407,11 +396,6 @@ func (e *CagraIndex) Search(x Array, opts ...CallOption) (r0 *Matrix[float32], r
 		return
 	}
 	return
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
-func (e *CagraIndex) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // Dataset returns the fitted attribute dataset_: The indexed rows (the index's own copy).
@@ -779,6 +763,8 @@ var nUTSInfo = &estimatorInfo{name: "NUTS", params: paramsOf[NUTSParams], wrap: 
 type CoxTimeVaryingFitter struct {
 	*Model
 	cloner[CoxTimeVaryingFitter]
+	nFeaturesInScalar[int64]
+	nSamplesScalar[int64]
 }
 type CoxTimeVaryingFitterParams struct {
 	Alpha       Opt[float64] `ml:"alpha"`        // Confidence intervals cover each coefficient with level 1 - alpha. Default: 0.05.
@@ -808,7 +794,7 @@ type CoxTimeVaryingFitterFitArgs struct {
 }
 
 func (e *CoxTimeVaryingFitter) bind(m *Model) {
-	*e = CoxTimeVaryingFitter{m, cloner[CoxTimeVaryingFitter]{m}}
+	*e = CoxTimeVaryingFitter{m, cloner[CoxTimeVaryingFitter]{m}, nFeaturesInScalar[int64]{m}, nSamplesScalar[int64]{m}}
 }
 
 var NewCoxTimeVaryingFitter = newOf[CoxTimeVaryingFitter, CoxTimeVaryingFitterParams](coxTimeVaryingFitterInfo)
@@ -834,16 +820,6 @@ var coxTimeVaryingFitterPredictLogPartialHazardMethod = &methodInfo{name: "predi
 // PredictLogPartialHazard returns the Python method predict_log_partial_hazard's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *CoxTimeVaryingFitter) PredictLogPartialHazard(x Array, opts ...CallOption) (*Matrix[float64], error) {
 	return answerAs[*Matrix[float64]](modelOf(e).call(coxTimeVaryingFitterPredictLogPartialHazardMethod, x, nil, opts))
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of covariates (the table's columns without a role).
-func (e *CoxTimeVaryingFitter) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
-// NSamples returns the fitted attribute n_samples_: Rows (intervals) of the fit.
-func (e *CoxTimeVaryingFitter) NSamples() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_samples_")
 }
 
 // NSubjects returns the fitted attribute n_subjects_: Distinct subject ids (the rows when no id_col).
@@ -1003,6 +979,7 @@ type ComBat struct {
 	cloner[ComBat]
 	fitTransformerX[*Matrix[float32]]
 	transformer[*Matrix[float32]]
+	nIterScalar[int64]
 }
 type ComBatParams struct {
 	CategoricalCols Opt[Value]  `ml:"categorical_cols"` // Positions of the categorical covariates to preserve (one indicator per level but the first, levels in ascending order). Default: None.
@@ -1016,7 +993,7 @@ type ComBatParams struct {
 }
 
 func (e *ComBat) bind(m *Model) {
-	*e = ComBat{m, cloner[ComBat]{m}, fitTransformerX[*Matrix[float32]]{m, comBatFitTransformMethod}, transformer[*Matrix[float32]]{m, comBatTransformMethod}}
+	*e = ComBat{m, cloner[ComBat]{m}, fitTransformerX[*Matrix[float32]]{m, comBatFitTransformMethod}, transformer[*Matrix[float32]]{m, comBatTransformMethod}, nIterScalar[int64]{m}}
 }
 
 // NewComBat makes a ComBat from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -1043,9 +1020,6 @@ func (e *ComBat) NFeatures() (int64, error) {
 func (e *ComBat) NBatches() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_batches_")
 }
-
-// NIter returns the fitted attribute n_iter_: Iterations of the parametric empirical Bayes solve (0 otherwise).
-func (e *ComBat) NIter() (int64, error) { return attributeScalar[int64](modelOf(e), "n_iter_") }
 
 // MeanOnly returns the fitted attribute mean_only_: The mean_only the fit used (True also when a site had one subject).
 func (e *ComBat) MeanOnly() (bool, error) { return attributeBool(modelOf(e), "mean_only_") }
@@ -1151,6 +1125,10 @@ var comBatInfo = &estimatorInfo{name: "ComBat", params: paramsOf[ComBatParams], 
 type LogisticRegressionPropensityModel struct {
 	*Model
 	cloner[LogisticRegressionPropensityModel]
+	coefVector[float32]
+	interceptScalar[float64]
+	nIterScalar[int64]
+	nFeaturesInScalar[int64]
 }
 type LogisticRegressionPropensityModelParams struct {
 	C            Opt[float64] `ml:"C"`             // Inverse regularization strength, > 0. Default: 1.0.
@@ -1163,7 +1141,7 @@ type LogisticRegressionPropensityModelParams struct {
 }
 
 func (e *LogisticRegressionPropensityModel) bind(m *Model) {
-	*e = LogisticRegressionPropensityModel{m, cloner[LogisticRegressionPropensityModel]{m}}
+	*e = LogisticRegressionPropensityModel{m, cloner[LogisticRegressionPropensityModel]{m}, coefVector[float32]{m}, interceptScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewLogisticRegressionPropensityModel = newOf[LogisticRegressionPropensityModel, LogisticRegressionPropensityModelParams](logisticRegressionPropensityModelInfo)
@@ -1191,26 +1169,6 @@ func (e *LogisticRegressionPropensityModel) FitPredict(x, y Array, opts ...CallO
 	return modelOf(e).callResult(logisticRegressionPropensityModelFitPredictMethod, x, y, opts)
 }
 
-// Coef returns the fitted attribute coef_: Coefficients of the logistic regression.
-func (e *LogisticRegressionPropensityModel) Coef() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "coef_")
-}
-
-// Intercept returns the fitted attribute intercept_: Its intercept (0 when fit_intercept is False).
-func (e *LogisticRegressionPropensityModel) Intercept() (float64, error) {
-	return attributeScalar[float64](modelOf(e), "intercept_")
-}
-
-// NIter returns the fitted attribute n_iter_: Number of solver iterations run.
-func (e *LogisticRegressionPropensityModel) NIter() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_iter_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in fit.
-func (e *LogisticRegressionPropensityModel) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 var logisticRegressionPropensityModelInfo = &estimatorInfo{name: "LogisticRegressionPropensityModel", params: paramsOf[LogisticRegressionPropensityModelParams], wrap: wrapAs[LogisticRegressionPropensityModel], fit: logisticRegressionPropensityModelFitMethod, methods: []*methodInfo{logisticRegressionPropensityModelFitMethod, logisticRegressionPropensityModelPredictMethod, logisticRegressionPropensityModelFitPredictMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "n_features_in_"}}
 
 // IPWEstimator is Inverse probability weighting estimate of an average treatment effect (ATE or ATT), with its influence-function standard error.
@@ -1221,6 +1179,7 @@ var logisticRegressionPropensityModelInfo = &estimatorInfo{name: "LogisticRegres
 type IPWEstimator struct {
 	*Model
 	cloner[IPWEstimator]
+	nIterScalar[int64]
 }
 type IPWEstimatorParams struct {
 	Estimand        Opt[string]  `ml:"estimand"`         // 'ate' or 'att'. Default: 'ate'.
@@ -1244,7 +1203,7 @@ type IPWEstimatorConfIntArgs struct {
 }
 
 func (e *IPWEstimator) bind(m *Model) {
-	*e = IPWEstimator{m, cloner[IPWEstimator]{m}}
+	*e = IPWEstimator{m, cloner[IPWEstimator]{m}, nIterScalar[int64]{m}}
 }
 
 var NewIPWEstimator = newOf[IPWEstimator, IPWEstimatorParams](iPWEstimatorInfo)
@@ -1302,11 +1261,6 @@ func (e *IPWEstimator) NKept() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_kept_")
 }
 
-// NIter returns the fitted attribute n_iter_: Solver iterations of the propensity fit (0 when scores were given).
-func (e *IPWEstimator) NIter() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_iter_")
-}
-
 // Propensity returns the fitted attribute propensity_: Clipped propensity scores used.
 func (e *IPWEstimator) Propensity() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "propensity_")
@@ -1342,6 +1296,9 @@ var iPWEstimatorInfo = &estimatorInfo{name: "IPWEstimator", params: paramsOf[IPW
 type DRLearner struct {
 	*Model
 	cloner[DRLearner]
+	interceptScalar[float64]
+	nFeaturesInScalar[int64]
+	coefVector[float32]
 }
 type DRLearnerParams struct {
 	ModelPropensity Opt[Value]     `ml:"model_propensity"` // A LogisticRegression or LogisticRegressionPropensityModel whose parameters fit the propensity; 'auto' and None are LogisticRegression(). Default: 'auto'.
@@ -1379,7 +1336,7 @@ type DRLearnerAttIntervalArgs struct {
 }
 
 func (e *DRLearner) bind(m *Model) {
-	*e = DRLearner{m, cloner[DRLearner]{m}}
+	*e = DRLearner{m, cloner[DRLearner]{m}, interceptScalar[float64]{m}, nFeaturesInScalar[int64]{m}, coefVector[float32]{m}}
 }
 
 var NewDRLearner = newOf[DRLearner, DRLearnerParams](dRLearnerInfo)
@@ -1449,16 +1406,6 @@ func (e *DRLearner) AttPvalue() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "att_pvalue_")
 }
 
-// Intercept returns the fitted attribute intercept_: Intercept of the final model (the ATE when fitted without X).
-func (e *DRLearner) Intercept() (float64, error) {
-	return attributeScalar[float64](modelOf(e), "intercept_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features of X (0 without X).
-func (e *DRLearner) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 // Propensity returns the fitted attribute propensity_: Out-of-fold propensities (clipped).
 func (e *DRLearner) Propensity() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "propensity_")
@@ -1477,11 +1424,6 @@ func (e *DRLearner) PseudoOutcome() ([]float64, error) {
 
 // Folds returns the fitted attribute folds_: Fold of each row.
 func (e *DRLearner) Folds() ([]int64, error) { return attributeVector[int64](modelOf(e), "folds_") }
-
-// Coef returns the fitted attribute coef_: Coefficients of the final CATE model (empty when fitted without X).
-func (e *DRLearner) Coef() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "coef_")
-}
 
 var dRLearnerInfo = &estimatorInfo{name: "DRLearner", params: paramsOf[DRLearnerParams], wrap: wrapAs[DRLearner], fit: dRLearnerFitMethod, methods: []*methodInfo{dRLearnerFitMethod, dRLearnerEffectMethod, dRLearnerAteMethod, dRLearnerAteIntervalMethod, dRLearnerAttIntervalMethod}, attributes: []string{"ate_", "ate_stderr_", "ate_pvalue_", "att_", "att_stderr_", "att_pvalue_", "intercept_", "n_features_in_", "propensity_", "mu0_", "mu1_", "pseudo_outcome_", "folds_", "coef_"}}
 
@@ -1586,6 +1528,7 @@ var nearestNeighborMatchInfo = &estimatorInfo{name: "NearestNeighborMatch", para
 type SLearner struct {
 	*Model
 	cloner[SLearner]
+	nFeaturesInScalar[int64]
 }
 type SLearnerParams struct {
 	OverallModel Opt[Value]  `ml:"overall_model"` // A LinearRegression or Ridge whose parameters fit the outcome model; None is LinearRegression(). Default: None.
@@ -1607,7 +1550,7 @@ type SLearnerAteArgs struct {
 }
 
 func (e *SLearner) bind(m *Model) {
-	*e = SLearner{m, cloner[SLearner]{m}}
+	*e = SLearner{m, cloner[SLearner]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewSLearner = newOf[SLearner, SLearnerParams](sLearnerInfo)
@@ -1647,11 +1590,6 @@ func (e *SLearner) ModelsCoef() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "models_coef_")
 }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in fit.
-func (e *SLearner) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 var sLearnerInfo = &estimatorInfo{name: "SLearner", params: paramsOf[SLearnerParams], wrap: wrapAs[SLearner], fit: sLearnerFitMethod, methods: []*methodInfo{sLearnerFitMethod, sLearnerEffectMethod, sLearnerAteMethod, sLearnerPredictMethod}, attributes: []string{"models_coef_", "n_features_in_"}}
 
 // TLearner is T-learner: one outcome model per arm; the effect is mu1(x) - mu0(x) (econml's TLearner).
@@ -1662,6 +1600,7 @@ var sLearnerInfo = &estimatorInfo{name: "SLearner", params: paramsOf[SLearnerPar
 type TLearner struct {
 	*Model
 	cloner[TLearner]
+	nFeaturesInScalar[int64]
 }
 type TLearnerParams struct {
 	Models       Opt[Value]  `ml:"models"`        // A LinearRegression or Ridge for both arms, or two of them (control, treated); None is LinearRegression(). Default: None.
@@ -1683,7 +1622,7 @@ type TLearnerAteArgs struct {
 }
 
 func (e *TLearner) bind(m *Model) {
-	*e = TLearner{m, cloner[TLearner]{m}}
+	*e = TLearner{m, cloner[TLearner]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewTLearner = newOf[TLearner, TLearnerParams](tLearnerInfo)
@@ -1723,11 +1662,6 @@ func (e *TLearner) ModelsCoef() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "models_coef_")
 }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in fit.
-func (e *TLearner) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 var tLearnerInfo = &estimatorInfo{name: "TLearner", params: paramsOf[TLearnerParams], wrap: wrapAs[TLearner], fit: tLearnerFitMethod, methods: []*methodInfo{tLearnerFitMethod, tLearnerEffectMethod, tLearnerAteMethod, tLearnerPredictMethod}, attributes: []string{"models_coef_", "n_features_in_"}}
 
 // XLearner is X-learner of Kunzel, Sekhon, Bickel and Yu (2019): T-learner outcome models, imputed effects fitted per arm, blended by a propensity model (econml's XLearner).
@@ -1738,6 +1672,7 @@ var tLearnerInfo = &estimatorInfo{name: "TLearner", params: paramsOf[TLearnerPar
 type XLearner struct {
 	*Model
 	cloner[XLearner]
+	nFeaturesInScalar[int64]
 }
 type XLearnerParams struct {
 	Models          Opt[Value]  `ml:"models"`           // Outcome models: a LinearRegression or Ridge for both arms, or two of them (control, treated); None is LinearRegression(). Default: None.
@@ -1761,7 +1696,7 @@ type XLearnerAteArgs struct {
 }
 
 func (e *XLearner) bind(m *Model) {
-	*e = XLearner{m, cloner[XLearner]{m}}
+	*e = XLearner{m, cloner[XLearner]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewXLearner = newOf[XLearner, XLearnerParams](xLearnerInfo)
@@ -1801,11 +1736,6 @@ func (e *XLearner) ModelsCoef() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "models_coef_")
 }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in fit.
-func (e *XLearner) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 var xLearnerInfo = &estimatorInfo{name: "XLearner", params: paramsOf[XLearnerParams], wrap: wrapAs[XLearner], fit: xLearnerFitMethod, methods: []*methodInfo{xLearnerFitMethod, xLearnerEffectMethod, xLearnerAteMethod, xLearnerPredictMethod}, attributes: []string{"models_coef_", "n_features_in_"}}
 
 // ElasticNet is Linear regression with a combined l1 and l2 penalty, fitted by coordinate descent.
@@ -1818,6 +1748,10 @@ type ElasticNet struct {
 	cloner[ElasticNet]
 	predictor[*Matrix[float32]]
 	scorerXY
+	coefVector[float32]
+	interceptScalar[float64]
+	nIterScalar[int64]
+	nFeaturesInScalar[int64]
 }
 type ElasticNetParams struct {
 	Alpha        Opt[float64] `ml:"alpha"`         // Overall penalty strength, >= 0. Default: 1.0.
@@ -1836,7 +1770,7 @@ type ElasticNetParams struct {
 }
 
 func (e *ElasticNet) bind(m *Model) {
-	*e = ElasticNet{m, cloner[ElasticNet]{m}, predictor[*Matrix[float32]]{m, elasticNetPredictMethod}, scorerXY{m, elasticNetScoreMethod}}
+	*e = ElasticNet{m, cloner[ElasticNet]{m}, predictor[*Matrix[float32]]{m, elasticNetPredictMethod}, scorerXY{m, elasticNetScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewElasticNet = newOf[ElasticNet, ElasticNetParams](elasticNetInfo)
@@ -1850,24 +1784,6 @@ var elasticNetFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, quer
 func (e *ElasticNet) Fit(x, y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(elasticNetFitMethod, x, y, opts)
 	return err
-}
-
-// Coef returns the fitted attribute coef_: The fitted coefficients.
-func (e *ElasticNet) Coef() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "coef_")
-}
-
-// Intercept returns the fitted attribute intercept_: The fitted intercept; exactly 0.0 when `fit_intercept` is False.
-func (e *ElasticNet) Intercept() (float64, error) {
-	return attributeScalar[float64](modelOf(e), "intercept_")
-}
-
-// NIter returns the fitted attribute n_iter_: The number of epochs run.
-func (e *ElasticNet) NIter() (int64, error) { return attributeScalar[int64](modelOf(e), "n_iter_") }
-
-// NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *ElasticNet) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // InputCopied returns the fitted attribute input_copied_: Whether `fit` had to copy `X` to float32.
@@ -1895,6 +1811,10 @@ type Lasso struct {
 	cloner[Lasso]
 	predictor[*Matrix[float32]]
 	scorerXY
+	coefVector[float32]
+	interceptScalar[float64]
+	nIterScalar[int64]
+	nFeaturesInScalar[int64]
 }
 type LassoParams struct {
 	Alpha        Opt[float64] `ml:"alpha"`         // Penalty strength, finite and >= 0. Default: 1.0.
@@ -1912,7 +1832,7 @@ type LassoParams struct {
 }
 
 func (e *Lasso) bind(m *Model) {
-	*e = Lasso{m, cloner[Lasso]{m}, predictor[*Matrix[float32]]{m, lassoPredictMethod}, scorerXY{m, lassoScoreMethod}}
+	*e = Lasso{m, cloner[Lasso]{m}, predictor[*Matrix[float32]]{m, lassoPredictMethod}, scorerXY{m, lassoScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewLasso = newOf[Lasso, LassoParams](lassoInfo)
@@ -1926,22 +1846,6 @@ var lassoFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1
 func (e *Lasso) Fit(x, y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(lassoFitMethod, x, y, opts)
 	return err
-}
-
-// Coef returns the fitted attribute coef_: The fitted coefficients; the l1 penalty sets some exactly to zero.
-func (e *Lasso) Coef() ([]float32, error) { return attributeVector[float32](modelOf(e), "coef_") }
-
-// Intercept returns the fitted attribute intercept_: The fitted intercept; exactly 0.0 when `fit_intercept` is False.
-func (e *Lasso) Intercept() (float64, error) {
-	return attributeScalar[float64](modelOf(e), "intercept_")
-}
-
-// NIter returns the fitted attribute n_iter_: The number of epochs run.
-func (e *Lasso) NIter() (int64, error) { return attributeScalar[int64](modelOf(e), "n_iter_") }
-
-// NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *Lasso) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // InputCopied returns the fitted attribute input_copied_: Whether `fit` had to copy `X` to float32.
@@ -2041,6 +1945,7 @@ type CNNClassifier struct {
 	probaPredictor[*Matrix[float32]]
 	classesAttr
 	fitLoopAttr
+	nFeaturesInScalar[int64]
 }
 type CNNClassifierParams struct {
 	ConvChannels Opt[[]float64] `ml:"conv_channels"` // Output channels of each convolution block. Default: (8).
@@ -2063,7 +1968,7 @@ type CNNClassifierParams struct {
 }
 
 func (e *CNNClassifier) bind(m *Model) {
-	*e = CNNClassifier{m, cloner[CNNClassifier]{m}, predictor[Array]{m, cNNClassifierPredictMethod}, probaPredictor[*Matrix[float32]]{m, cNNClassifierPredictProbaMethod}, classesAttr{m}, fitLoopAttr{m}}
+	*e = CNNClassifier{m, cloner[CNNClassifier]{m}, predictor[Array]{m, cNNClassifierPredictMethod}, probaPredictor[*Matrix[float32]]{m, cNNClassifierPredictProbaMethod}, classesAttr{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 // NewCNNClassifier makes a CNNClassifier from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -2096,11 +2001,6 @@ func (e *CNNClassifier) WeightShapes() (Output, error) {
 
 // Weights returns the fitted attribute weights: Every trained array, in layer order: [w0, b0, w1, b1, ...], each as its row-major values. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *CNNClassifier) Weights() (Output, error) { return attributeNested(modelOf(e), "weights") }
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of input features (C * H * W).
-func (e *CNNClassifier) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
 
 var cNNClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var cNNClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -2907,6 +2807,7 @@ type EmpiricalCovariance struct {
 	*Model
 	cloner[EmpiricalCovariance]
 	scorerX
+	nFeaturesInScalar[int64]
 }
 type EmpiricalCovarianceParams struct {
 	StorePrecision Opt[bool]   `ml:"store_precision"` // Whether `precision_` is published (the precision is always computed: `mahalanobis`, `score` and `get_precision` read it). Default: True.
@@ -2921,7 +2822,7 @@ type EmpiricalCovarianceErrorNormArgs struct {
 }
 
 func (e *EmpiricalCovariance) bind(m *Model) {
-	*e = EmpiricalCovariance{m, cloner[EmpiricalCovariance]{m}, scorerX{m, empiricalCovarianceScoreMethod}}
+	*e = EmpiricalCovariance{m, cloner[EmpiricalCovariance]{m}, scorerX{m, empiricalCovarianceScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewEmpiricalCovariance = newOf[EmpiricalCovariance, EmpiricalCovarianceParams](empiricalCovarianceInfo)
@@ -2981,11 +2882,6 @@ func (e *EmpiricalCovariance) PrecisionPinv() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "precision_pinv_")
 }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *EmpiricalCovariance) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 var empiricalCovarianceScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
 var empiricalCovarianceInfo = &estimatorInfo{name: "EmpiricalCovariance", params: paramsOf[EmpiricalCovarianceParams], wrap: wrapAs[EmpiricalCovariance], fit: empiricalCovarianceFitMethod, methods: []*methodInfo{empiricalCovarianceFitMethod, empiricalCovarianceScoreMethod, empiricalCovarianceMahalanobisMethod, empiricalCovarianceErrorNormMethod, empiricalCovarianceGetPrecisionMethod}, attributes: []string{"location_", "covariance_", "precision_", "covariance_eigenvalues_", "precision_pinv_", "n_features_in_"}}
@@ -2999,6 +2895,7 @@ type ShrunkCovariance struct {
 	*Model
 	cloner[ShrunkCovariance]
 	scorerX
+	nFeaturesInScalar[int64]
 }
 type ShrunkCovarianceParams struct {
 	StorePrecision Opt[bool]    `ml:"store_precision"` // Whether `precision_` is published. Default: True.
@@ -3014,7 +2911,7 @@ type ShrunkCovarianceErrorNormArgs struct {
 }
 
 func (e *ShrunkCovariance) bind(m *Model) {
-	*e = ShrunkCovariance{m, cloner[ShrunkCovariance]{m}, scorerX{m, shrunkCovarianceScoreMethod}}
+	*e = ShrunkCovariance{m, cloner[ShrunkCovariance]{m}, scorerX{m, shrunkCovarianceScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewShrunkCovariance = newOf[ShrunkCovariance, ShrunkCovarianceParams](shrunkCovarianceInfo)
@@ -3074,11 +2971,6 @@ func (e *ShrunkCovariance) PrecisionPinv() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "precision_pinv_")
 }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *ShrunkCovariance) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 var shrunkCovarianceScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
 var shrunkCovarianceInfo = &estimatorInfo{name: "ShrunkCovariance", params: paramsOf[ShrunkCovarianceParams], wrap: wrapAs[ShrunkCovariance], fit: shrunkCovarianceFitMethod, methods: []*methodInfo{shrunkCovarianceFitMethod, shrunkCovarianceScoreMethod, shrunkCovarianceMahalanobisMethod, shrunkCovarianceErrorNormMethod, shrunkCovarianceGetPrecisionMethod}, attributes: []string{"location_", "covariance_", "precision_", "covariance_eigenvalues_", "precision_pinv_", "n_features_in_"}}
@@ -3092,6 +2984,7 @@ type LedoitWolf struct {
 	*Model
 	cloner[LedoitWolf]
 	scorerX
+	nFeaturesInScalar[int64]
 }
 type LedoitWolfParams struct {
 	StorePrecision Opt[bool]   `ml:"store_precision"` // Whether `precision_` is published. Default: True.
@@ -3107,7 +3000,7 @@ type LedoitWolfErrorNormArgs struct {
 }
 
 func (e *LedoitWolf) bind(m *Model) {
-	*e = LedoitWolf{m, cloner[LedoitWolf]{m}, scorerX{m, ledoitWolfScoreMethod}}
+	*e = LedoitWolf{m, cloner[LedoitWolf]{m}, scorerX{m, ledoitWolfScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewLedoitWolf = newOf[LedoitWolf, LedoitWolfParams](ledoitWolfInfo)
@@ -3172,11 +3065,6 @@ func (e *LedoitWolf) Shrinkage() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "shrinkage_")
 }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *LedoitWolf) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 var ledoitWolfScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
 var ledoitWolfInfo = &estimatorInfo{name: "LedoitWolf", params: paramsOf[LedoitWolfParams], wrap: wrapAs[LedoitWolf], fit: ledoitWolfFitMethod, methods: []*methodInfo{ledoitWolfFitMethod, ledoitWolfScoreMethod, ledoitWolfMahalanobisMethod, ledoitWolfErrorNormMethod, ledoitWolfGetPrecisionMethod}, attributes: []string{"location_", "covariance_", "precision_", "covariance_eigenvalues_", "precision_pinv_", "shrinkage_", "n_features_in_"}}
@@ -3190,6 +3078,7 @@ type OAS struct {
 	*Model
 	cloner[OAS]
 	scorerX
+	nFeaturesInScalar[int64]
 }
 type OASParams struct {
 	StorePrecision Opt[bool]   `ml:"store_precision"` // Whether `precision_` is published. Default: True.
@@ -3204,7 +3093,7 @@ type OASErrorNormArgs struct {
 }
 
 func (e *OAS) bind(m *Model) {
-	*e = OAS{m, cloner[OAS]{m}, scorerX{m, oASScoreMethod}}
+	*e = OAS{m, cloner[OAS]{m}, scorerX{m, oASScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewOAS = newOf[OAS, OASParams](oASInfo)
@@ -3267,11 +3156,6 @@ func (e *OAS) PrecisionPinv() (*Matrix[float32], error) {
 // Shrinkage returns the fitted attribute shrinkage_: The OAS shrinkage coefficient in [0, 1].
 func (e *OAS) Shrinkage() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "shrinkage_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *OAS) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 var oASScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -3776,6 +3660,7 @@ type CSP struct {
 	transformer[*Matrix[float32]]
 	fitTransformerXY[*Matrix[float32]]
 	inverseTransformer[*Matrix[float32]]
+	meanVector[float32]
 	classesAttr
 }
 type CSPParams struct {
@@ -3793,7 +3678,7 @@ type CSPParams struct {
 }
 
 func (e *CSP) bind(m *Model) {
-	*e = CSP{m, cloner[CSP]{m}, transformer[*Matrix[float32]]{m, cSPTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, cSPFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, cSPInverseTransformMethod}, classesAttr{m}}
+	*e = CSP{m, cloner[CSP]{m}, transformer[*Matrix[float32]]{m, cSPTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, cSPFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, cSPInverseTransformMethod}, meanVector[float32]{m}, classesAttr{m}}
 }
 
 var NewCSP = newOf[CSP, CSPParams](cSPInfo)
@@ -3816,9 +3701,6 @@ func (e *CSP) Filters() (*Matrix[float32], error) {
 func (e *CSP) Patterns() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "patterns_")
 }
-
-// Mean returns the fitted attribute mean_: The mean of the training epochs' band power per component.
-func (e *CSP) Mean() ([]float32, error) { return attributeVector[float32](modelOf(e), "mean_") }
 
 // Std returns the fitted attribute std_: The standard deviation of the training epochs' band power per component.
 func (e *CSP) Std() ([]float32, error) { return attributeVector[float32](modelOf(e), "std_") }
@@ -3848,6 +3730,7 @@ type SPoC struct {
 	transformer[*Matrix[float32]]
 	fitTransformerXY[*Matrix[float32]]
 	inverseTransformer[*Matrix[float32]]
+	meanVector[float32]
 }
 type SPoCParams struct {
 	NComponents     Opt[int]    `ml:"n_components"`      // The number of filters used by `transform` and in `mean_` / `std_`. Default: 4.
@@ -3861,7 +3744,7 @@ type SPoCParams struct {
 }
 
 func (e *SPoC) bind(m *Model) {
-	*e = SPoC{m, cloner[SPoC]{m}, transformer[*Matrix[float32]]{m, sPoCTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, sPoCFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, sPoCInverseTransformMethod}}
+	*e = SPoC{m, cloner[SPoC]{m}, transformer[*Matrix[float32]]{m, sPoCTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, sPoCFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, sPoCInverseTransformMethod}, meanVector[float32]{m}}
 }
 
 var NewSPoC = newOf[SPoC, SPoCParams](sPoCInfo)
@@ -3884,9 +3767,6 @@ func (e *SPoC) Filters() (*Matrix[float32], error) {
 func (e *SPoC) Patterns() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "patterns_")
 }
-
-// Mean returns the fitted attribute mean_: The mean of the training epochs' band power per component.
-func (e *SPoC) Mean() ([]float32, error) { return attributeVector[float32](modelOf(e), "mean_") }
 
 // Std returns the fitted attribute std_: The standard deviation of the training epochs' band power per component.
 func (e *SPoC) Std() ([]float32, error) { return attributeVector[float32](modelOf(e), "std_") }
@@ -3968,6 +3848,7 @@ type DARTRegressor struct {
 	cloner[DARTRegressor]
 	predictor[*Matrix[float64]]
 	scorerXY
+	nFeaturesInScalar[int64]
 }
 type DARTRegressorParams struct {
 	NEstimators         Opt[int]     `ml:"n_estimators"`          // Number of boosting iterations; must be at least 1. Default: 100.
@@ -3996,7 +3877,7 @@ type DARTRegressorParams struct {
 }
 
 func (e *DARTRegressor) bind(m *Model) {
-	*e = DARTRegressor{m, cloner[DARTRegressor]{m}, predictor[*Matrix[float64]]{m, dARTRegressorPredictMethod}, scorerXY{m, dARTRegressorScoreMethod}}
+	*e = DARTRegressor{m, cloner[DARTRegressor]{m}, predictor[*Matrix[float64]]{m, dARTRegressorPredictMethod}, scorerXY{m, dARTRegressorScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewDARTRegressor = newOf[DARTRegressor, DARTRegressorParams](dARTRegressorInfo)
@@ -4050,11 +3931,6 @@ func (e *DARTRegressor) TreeCoefs() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "_tree_coefs")
 }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
-func (e *DARTRegressor) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 // InitScore returns the fitted attribute init_score_: Starting score.
 func (e *DARTRegressor) InitScore() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "init_score_")
@@ -4082,6 +3958,8 @@ type DARTClassifier struct {
 	probaPredictor[*Matrix[float64]]
 	decider[*Matrix[float64]]
 	scorerXY
+	nFeaturesInScalar[int64]
+	nClassesScalar[int64]
 	classesAttr
 }
 type DARTClassifierParams struct {
@@ -4111,7 +3989,7 @@ type DARTClassifierParams struct {
 }
 
 func (e *DARTClassifier) bind(m *Model) {
-	*e = DARTClassifier{m, cloner[DARTClassifier]{m}, predictor[Array]{m, dARTClassifierPredictMethod}, probaPredictor[*Matrix[float64]]{m, dARTClassifierPredictProbaMethod}, decider[*Matrix[float64]]{m, dARTClassifierDecisionFunctionMethod}, scorerXY{m, dARTClassifierScoreMethod}, classesAttr{m}}
+	*e = DARTClassifier{m, cloner[DARTClassifier]{m}, predictor[Array]{m, dARTClassifierPredictMethod}, probaPredictor[*Matrix[float64]]{m, dARTClassifierPredictProbaMethod}, decider[*Matrix[float64]]{m, dARTClassifierDecisionFunctionMethod}, scorerXY{m, dARTClassifierScoreMethod}, nFeaturesInScalar[int64]{m}, nClassesScalar[int64]{m}, classesAttr{m}}
 }
 
 var NewDARTClassifier = newOf[DARTClassifier, DARTClassifierParams](dARTClassifierInfo)
@@ -4165,16 +4043,6 @@ func (e *DARTClassifier) TreeCoefs() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "_tree_coefs")
 }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
-func (e *DARTClassifier) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
-// NClasses returns the fitted attribute n_classes_: Number of classes.
-func (e *DARTClassifier) NClasses() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_classes_")
-}
-
 // InitScore returns the fitted attribute init_score_: Starting score per boosted output (one value for two classes).
 func (e *DARTClassifier) InitScore() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "init_score_")
@@ -4204,6 +4072,11 @@ type PCA struct {
 	fitTransformerX[*Matrix[float32]]
 	inverseTransformer[*Matrix[float32]]
 	namer
+	componentsMatrix[float32]
+	meanVector[float32]
+	nComponentsScalar[int64]
+	nSamplesScalar[int64]
+	nFeaturesInScalar[int64]
 }
 type PCAParams struct {
 	NComponents              Opt[Value]   `ml:"n_components"`               // Number of components to keep: an int in [1, n_features], None for min(n_samples, n_features), a float in (0, 1) for an explained-variance fraction, or 'mle'. Default: None.
@@ -4223,7 +4096,7 @@ type PCAGetFeatureNamesOutArgs struct {
 }
 
 func (e *PCA) bind(m *Model) {
-	*e = PCA{m, cloner[PCA]{m}, transformer[*Matrix[float32]]{m, pCATransformMethod}, fitTransformerX[*Matrix[float32]]{m, pCAFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, pCAInverseTransformMethod}, namer{m, pCAGetFeatureNamesOutMethod}}
+	*e = PCA{m, cloner[PCA]{m}, transformer[*Matrix[float32]]{m, pCATransformMethod}, fitTransformerX[*Matrix[float32]]{m, pCAFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, pCAInverseTransformMethod}, namer{m, pCAGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, meanVector[float32]{m}, nComponentsScalar[int64]{m}, nSamplesScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewPCA = newOf[PCA, PCAParams](pCAInfo)
@@ -4243,14 +4116,6 @@ func (e *PCA) Fit(x Array, opts ...CallOption) error {
 func (e *PCA) InputCopied() (uint8, error) {
 	return attributeScalar[uint8](modelOf(e), "input_copied_")
 }
-
-// Components returns the fitted attribute components_: Principal axes, sorted by decreasing explained variance.
-func (e *PCA) Components() (*Matrix[float32], error) {
-	return attributeAs[float32](modelOf(e), "components_")
-}
-
-// Mean returns the fitted attribute mean_: Per-feature mean of the training data.
-func (e *PCA) Mean() ([]float32, error) { return attributeVector[float32](modelOf(e), "mean_") }
 
 // ExplainedVariance returns the fitted attribute explained_variance_: Variance explained by each component.
 func (e *PCA) ExplainedVariance() ([]float32, error) {
@@ -4272,19 +4137,6 @@ func (e *PCA) NoiseVariance() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "noise_variance_")
 }
 
-// NComponents returns the fitted attribute n_components_: Number of components kept.
-func (e *PCA) NComponents() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_components_")
-}
-
-// NSamples returns the fitted attribute n_samples_: Number of training rows.
-func (e *PCA) NSamples() (int64, error) { return attributeScalar[int64](modelOf(e), "n_samples_") }
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *PCA) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 var pCATransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var pCAFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 var pCAInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -4304,6 +4156,9 @@ type TruncatedSVD struct {
 	fitTransformerX[*Matrix[float32]]
 	inverseTransformer[*Matrix[float32]]
 	namer
+	componentsMatrix[float32]
+	nComponentsScalar[int64]
+	nFeaturesInScalar[int64]
 }
 type TruncatedSVDParams struct {
 	NComponents              Opt[int]     `ml:"n_components"`               // Number of components, in [1, n_features]. Default: 2.
@@ -4321,7 +4176,7 @@ type TruncatedSVDGetFeatureNamesOutArgs struct {
 }
 
 func (e *TruncatedSVD) bind(m *Model) {
-	*e = TruncatedSVD{m, cloner[TruncatedSVD]{m}, transformer[*Matrix[float32]]{m, truncatedSVDTransformMethod}, fitTransformerX[*Matrix[float32]]{m, truncatedSVDFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, truncatedSVDInverseTransformMethod}, namer{m, truncatedSVDGetFeatureNamesOutMethod}}
+	*e = TruncatedSVD{m, cloner[TruncatedSVD]{m}, transformer[*Matrix[float32]]{m, truncatedSVDTransformMethod}, fitTransformerX[*Matrix[float32]]{m, truncatedSVDFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, truncatedSVDInverseTransformMethod}, namer{m, truncatedSVDGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, nComponentsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewTruncatedSVD = newOf[TruncatedSVD, TruncatedSVDParams](truncatedSVDInfo)
@@ -4342,11 +4197,6 @@ func (e *TruncatedSVD) InputCopied() (uint8, error) {
 	return attributeScalar[uint8](modelOf(e), "input_copied_")
 }
 
-// Components returns the fitted attribute components_: Right singular vectors.
-func (e *TruncatedSVD) Components() (*Matrix[float32], error) {
-	return attributeAs[float32](modelOf(e), "components_")
-}
-
 // ExplainedVariance returns the fitted attribute explained_variance_: Variance of each transformed column.
 func (e *TruncatedSVD) ExplainedVariance() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "explained_variance_")
@@ -4360,16 +4210,6 @@ func (e *TruncatedSVD) ExplainedVarianceRatio() ([]float32, error) {
 // SingularValues returns the fitted attribute singular_values_: Singular values.
 func (e *TruncatedSVD) SingularValues() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "singular_values_")
-}
-
-// NComponents returns the fitted attribute n_components_: Number of components.
-func (e *TruncatedSVD) NComponents() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_components_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *TruncatedSVD) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 var truncatedSVDTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -4389,6 +4229,7 @@ type KernelDensity struct {
 	cloner[KernelDensity]
 	sampleScorer[*Matrix[float32]]
 	scorerX
+	nFeaturesInScalar[int64]
 }
 type KernelDensityParams struct {
 	Bandwidth    Opt[float64] `ml:"bandwidth"`     // Kernel bandwidth; a rule name ('scott', 'silverman') is refused: compute it and pass the float. Default: 1.0.
@@ -4409,7 +4250,7 @@ type KernelDensitySampleArgs struct {
 }
 
 func (e *KernelDensity) bind(m *Model) {
-	*e = KernelDensity{m, cloner[KernelDensity]{m}, sampleScorer[*Matrix[float32]]{m, kernelDensityScoreSamplesMethod}, scorerX{m, kernelDensityScoreMethod}}
+	*e = KernelDensity{m, cloner[KernelDensity]{m}, sampleScorer[*Matrix[float32]]{m, kernelDensityScoreSamplesMethod}, scorerX{m, kernelDensityScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewKernelDensity = newOf[KernelDensity, KernelDensityParams](kernelDensityInfo)
@@ -4447,11 +4288,6 @@ func (e *KernelDensity) SampleWeight() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "_sample_weight")
 }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
-func (e *KernelDensity) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 var kernelDensityScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var kernelDensityScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -4467,6 +4303,10 @@ type DBSCAN struct {
 	cloner[DBSCAN]
 	fitPredictorX[*Matrix[int32]]
 	predictor[*Matrix[int32]]
+	labelsVector[int32]
+	componentsMatrix[float32]
+	nIterScalar[int64]
+	nFeaturesInScalar[int64]
 }
 type DBSCANParams struct {
 	Eps               Opt[float64] `ml:"eps"`                  // Neighborhood radius. Default: 0.5.
@@ -4481,7 +4321,7 @@ type DBSCANParams struct {
 }
 
 func (e *DBSCAN) bind(m *Model) {
-	*e = DBSCAN{m, cloner[DBSCAN]{m}, fitPredictorX[*Matrix[int32]]{m, dBSCANFitPredictMethod}, predictor[*Matrix[int32]]{m, dBSCANPredictMethod}}
+	*e = DBSCAN{m, cloner[DBSCAN]{m}, fitPredictorX[*Matrix[int32]]{m, dBSCANFitPredictMethod}, predictor[*Matrix[int32]]{m, dBSCANPredictMethod}, labelsVector[int32]{m}, componentsMatrix[float32]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewDBSCAN = newOf[DBSCAN, DBSCANParams](dBSCANInfo)
@@ -4497,30 +4337,14 @@ func (e *DBSCAN) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-// Labels returns the fitted attribute labels_: Cluster of each training row; -1 for noise.
-func (e *DBSCAN) Labels() ([]int32, error) { return attributeVector[int32](modelOf(e), "labels_") }
-
 // CoreSampleIndices returns the fitted attribute core_sample_indices_: Row index of each core sample. Positions are 0-based; a negative one is none.
 func (e *DBSCAN) CoreSampleIndices() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "core_sample_indices_")
 }
 
-// Components returns the fitted attribute components_: The core samples' rows.
-func (e *DBSCAN) Components() (*Matrix[float32], error) {
-	return attributeAs[float32](modelOf(e), "components_")
-}
-
-// NIter returns the fitted attribute n_iter_: Total label-propagation passes, summed over batches.
-func (e *DBSCAN) NIter() (int64, error) { return attributeScalar[int64](modelOf(e), "n_iter_") }
-
 // NSamplesFit returns the fitted attribute n_samples_fit_: Number of training rows.
 func (e *DBSCAN) NSamplesFit() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_samples_fit_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
-func (e *DBSCAN) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 var dBSCANFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
@@ -4545,6 +4369,9 @@ type LinearDiscriminantAnalysis struct {
 	scorerXY
 	namer
 	classesAttr
+	coefMatrix[float32]
+	interceptVector[float32]
+	nFeaturesInScalar[int64]
 }
 type LinearDiscriminantAnalysisParams struct {
 	Solver              Opt[string]    `ml:"solver"`               // 'svd' needs no covariance matrix; 'lsqr' solves with the pooled class covariance and has no transform; 'eigen' solves the generalized eigenproblem between the between-class and within-class scatter. One of 'svd', 'lsqr', 'eigen'. Default: 'svd'.
@@ -4561,7 +4388,7 @@ type LinearDiscriminantAnalysisGetFeatureNamesOutArgs struct {
 }
 
 func (e *LinearDiscriminantAnalysis) bind(m *Model) {
-	*e = LinearDiscriminantAnalysis{m, cloner[LinearDiscriminantAnalysis]{m}, predictor[Array]{m, linearDiscriminantAnalysisPredictMethod}, probaPredictor[*Matrix[float32]]{m, linearDiscriminantAnalysisPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, linearDiscriminantAnalysisPredictLogProbaMethod}, decider[*Matrix[float32]]{m, linearDiscriminantAnalysisDecisionFunctionMethod}, transformer[*Matrix[float32]]{m, linearDiscriminantAnalysisTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, linearDiscriminantAnalysisFitTransformMethod}, scorerXY{m, linearDiscriminantAnalysisScoreMethod}, namer{m, linearDiscriminantAnalysisGetFeatureNamesOutMethod}, classesAttr{m}}
+	*e = LinearDiscriminantAnalysis{m, cloner[LinearDiscriminantAnalysis]{m}, predictor[Array]{m, linearDiscriminantAnalysisPredictMethod}, probaPredictor[*Matrix[float32]]{m, linearDiscriminantAnalysisPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, linearDiscriminantAnalysisPredictLogProbaMethod}, decider[*Matrix[float32]]{m, linearDiscriminantAnalysisDecisionFunctionMethod}, transformer[*Matrix[float32]]{m, linearDiscriminantAnalysisTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, linearDiscriminantAnalysisFitTransformMethod}, scorerXY{m, linearDiscriminantAnalysisScoreMethod}, namer{m, linearDiscriminantAnalysisGetFeatureNamesOutMethod}, classesAttr{m}, coefMatrix[float32]{m}, interceptVector[float32]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewLinearDiscriminantAnalysis = newOf[LinearDiscriminantAnalysis, LinearDiscriminantAnalysisParams](linearDiscriminantAnalysisInfo)
@@ -4580,16 +4407,6 @@ var linearDiscriminantAnalysisPredictJointLogProbaMethod = &methodInfo{name: "pr
 // PredictJointLogProba returns the Python method predict_joint_log_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LinearDiscriminantAnalysis) PredictJointLogProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	return answerAs[*Matrix[float32]](modelOf(e).call(linearDiscriminantAnalysisPredictJointLogProbaMethod, x, nil, opts))
-}
-
-// Coef returns the fitted attribute coef_: Weights of the decision function: one row per class, or one row for two classes.
-func (e *LinearDiscriminantAnalysis) Coef() (*Matrix[float32], error) {
-	return attributeAs[float32](modelOf(e), "coef_")
-}
-
-// Intercept returns the fitted attribute intercept_: Intercepts of the decision function: one per class, or one for two classes.
-func (e *LinearDiscriminantAnalysis) Intercept() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "intercept_")
 }
 
 // Means returns the fitted attribute means_: Class means.
@@ -4620,11 +4437,6 @@ func (e *LinearDiscriminantAnalysis) ExplainedVarianceRatio() ([]float32, error)
 // Covariance returns the fitted attribute covariance_: Pooled within-class covariance, when stored.
 func (e *LinearDiscriminantAnalysis) Covariance() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "covariance_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *LinearDiscriminantAnalysis) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
@@ -4672,6 +4484,7 @@ type QuadraticDiscriminantAnalysis struct {
 	decider[*Matrix[float32]]
 	scorerXY
 	classesAttr
+	nFeaturesInScalar[int64]
 }
 type QuadraticDiscriminantAnalysisParams struct {
 	Solver              Opt[string]    `ml:"solver"`               // 'svd' regularizes with reg_param; 'eigen' uses the empirical (optionally shrunk) class covariances and ignores reg_param. One of 'svd', 'eigen'. Default: 'svd'.
@@ -4685,7 +4498,7 @@ type QuadraticDiscriminantAnalysisParams struct {
 }
 
 func (e *QuadraticDiscriminantAnalysis) bind(m *Model) {
-	*e = QuadraticDiscriminantAnalysis{m, cloner[QuadraticDiscriminantAnalysis]{m}, predictor[Array]{m, quadraticDiscriminantAnalysisPredictMethod}, probaPredictor[*Matrix[float32]]{m, quadraticDiscriminantAnalysisPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, quadraticDiscriminantAnalysisPredictLogProbaMethod}, decider[*Matrix[float32]]{m, quadraticDiscriminantAnalysisDecisionFunctionMethod}, scorerXY{m, quadraticDiscriminantAnalysisScoreMethod}, classesAttr{m}}
+	*e = QuadraticDiscriminantAnalysis{m, cloner[QuadraticDiscriminantAnalysis]{m}, predictor[Array]{m, quadraticDiscriminantAnalysisPredictMethod}, probaPredictor[*Matrix[float32]]{m, quadraticDiscriminantAnalysisPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, quadraticDiscriminantAnalysisPredictLogProbaMethod}, decider[*Matrix[float32]]{m, quadraticDiscriminantAnalysisDecisionFunctionMethod}, scorerXY{m, quadraticDiscriminantAnalysisScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewQuadraticDiscriminantAnalysis = newOf[QuadraticDiscriminantAnalysis, QuadraticDiscriminantAnalysisParams](quadraticDiscriminantAnalysisInfo)
@@ -4731,11 +4544,6 @@ func (e *QuadraticDiscriminantAnalysis) Covariance() (Output, error) {
 	return attributeNested(modelOf(e), "covariance_")
 }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *QuadraticDiscriminantAnalysis) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 // NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
 func (e *QuadraticDiscriminantAnalysis) NumericMode() (string, error) {
 	return attributeText(modelOf(e), "numeric_mode_")
@@ -4771,6 +4579,8 @@ type BaggingClassifier struct {
 	probaPredictor[*Matrix[float64]]
 	scorerXY
 	classesAttr
+	nClassesScalar[int64]
+	nFeaturesInScalar[int64]
 	fitLoopAttr
 }
 type BaggingClassifierParams struct {
@@ -4790,7 +4600,7 @@ type BaggingClassifierParams struct {
 }
 
 func (e *BaggingClassifier) bind(m *Model) {
-	*e = BaggingClassifier{m, cloner[BaggingClassifier]{m}, predictor[Array]{m, baggingClassifierPredictMethod}, probaPredictor[*Matrix[float64]]{m, baggingClassifierPredictProbaMethod}, scorerXY{m, baggingClassifierScoreMethod}, classesAttr{m}, fitLoopAttr{m}}
+	*e = BaggingClassifier{m, cloner[BaggingClassifier]{m}, predictor[Array]{m, baggingClassifierPredictMethod}, probaPredictor[*Matrix[float64]]{m, baggingClassifierPredictProbaMethod}, scorerXY{m, baggingClassifierScoreMethod}, classesAttr{m}, nClassesScalar[int64]{m}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
 }
 
 var NewBaggingClassifier = newOf[BaggingClassifier, BaggingClassifierParams](baggingClassifierInfo)
@@ -4813,16 +4623,6 @@ func (e *BaggingClassifier) SetEstimators(value []ListItem, opts ...CallOption) 
 	arrs_, keys_ := []Array{}, []string(nil)
 	_, err := modelOf(e).callAdmit(baggingClassifierSetEstimatorsMethod, arrs_, keys_, []admitOut{{kind: "none"}}, append([]CallOption{Keyword("value", NestedList(value...))}, opts...))
 	return err
-}
-
-// NClasses returns the fitted attribute n_classes_: Number of classes.
-func (e *BaggingClassifier) NClasses() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_classes_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in fit.
-func (e *BaggingClassifier) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // OobScore returns the fitted attribute oob_score_: Out-of-bag accuracy; present when oob_score=True.
@@ -4861,6 +4661,7 @@ type BaggingRegressor struct {
 	cloner[BaggingRegressor]
 	predictor[*Matrix[float64]]
 	scorerXY
+	nFeaturesInScalar[int64]
 	fitLoopAttr
 }
 type BaggingRegressorParams struct {
@@ -4880,7 +4681,7 @@ type BaggingRegressorParams struct {
 }
 
 func (e *BaggingRegressor) bind(m *Model) {
-	*e = BaggingRegressor{m, cloner[BaggingRegressor]{m}, predictor[*Matrix[float64]]{m, baggingRegressorPredictMethod}, scorerXY{m, baggingRegressorScoreMethod}, fitLoopAttr{m}}
+	*e = BaggingRegressor{m, cloner[BaggingRegressor]{m}, predictor[*Matrix[float64]]{m, baggingRegressorPredictMethod}, scorerXY{m, baggingRegressorScoreMethod}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
 }
 
 var NewBaggingRegressor = newOf[BaggingRegressor, BaggingRegressorParams](baggingRegressorInfo)
@@ -4903,11 +4704,6 @@ func (e *BaggingRegressor) SetEstimators(value []ListItem, opts ...CallOption) e
 	arrs_, keys_ := []Array{}, []string(nil)
 	_, err := modelOf(e).callAdmit(baggingRegressorSetEstimatorsMethod, arrs_, keys_, []admitOut{{kind: "none"}}, append([]CallOption{Keyword("value", NestedList(value...))}, opts...))
 	return err
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in fit.
-func (e *BaggingRegressor) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // OobScore returns the fitted attribute oob_score_: Out-of-bag R^2; present when oob_score=True.
@@ -4948,6 +4744,8 @@ type AdaBoostClassifier struct {
 	predictor[Array]
 	scorerXY
 	classesAttr
+	nClassesScalar[int64]
+	nFeaturesInScalar[int64]
 	fitLoopAttr
 }
 type AdaBoostClassifierParams struct {
@@ -4961,7 +4759,7 @@ type AdaBoostClassifierParams struct {
 }
 
 func (e *AdaBoostClassifier) bind(m *Model) {
-	*e = AdaBoostClassifier{m, cloner[AdaBoostClassifier]{m}, decider[*Matrix[float64]]{m, adaBoostClassifierDecisionFunctionMethod}, probaPredictor[*Matrix[float64]]{m, adaBoostClassifierPredictProbaMethod}, predictor[Array]{m, adaBoostClassifierPredictMethod}, scorerXY{m, adaBoostClassifierScoreMethod}, classesAttr{m}, fitLoopAttr{m}}
+	*e = AdaBoostClassifier{m, cloner[AdaBoostClassifier]{m}, decider[*Matrix[float64]]{m, adaBoostClassifierDecisionFunctionMethod}, probaPredictor[*Matrix[float64]]{m, adaBoostClassifierPredictProbaMethod}, predictor[Array]{m, adaBoostClassifierPredictMethod}, scorerXY{m, adaBoostClassifierScoreMethod}, classesAttr{m}, nClassesScalar[int64]{m}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
 }
 
 var NewAdaBoostClassifier = newOf[AdaBoostClassifier, AdaBoostClassifierParams](adaBoostClassifierInfo)
@@ -4975,16 +4773,6 @@ var adaBoostClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput:
 func (e *AdaBoostClassifier) Fit(x, y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(adaBoostClassifierFitMethod, x, y, opts)
 	return err
-}
-
-// NClasses returns the fitted attribute n_classes_: Number of classes.
-func (e *AdaBoostClassifier) NClasses() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_classes_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in fit.
-func (e *AdaBoostClassifier) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // EstimatorWeights returns the fitted attribute estimator_weights_: Weight of each member. Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
@@ -5019,6 +4807,7 @@ type AdaBoostRegressor struct {
 	cloner[AdaBoostRegressor]
 	predictor[*Matrix[float32]]
 	scorerXY
+	nFeaturesInScalar[int64]
 	fitLoopAttr
 }
 type AdaBoostRegressorParams struct {
@@ -5032,7 +4821,7 @@ type AdaBoostRegressorParams struct {
 }
 
 func (e *AdaBoostRegressor) bind(m *Model) {
-	*e = AdaBoostRegressor{m, cloner[AdaBoostRegressor]{m}, predictor[*Matrix[float32]]{m, adaBoostRegressorPredictMethod}, scorerXY{m, adaBoostRegressorScoreMethod}, fitLoopAttr{m}}
+	*e = AdaBoostRegressor{m, cloner[AdaBoostRegressor]{m}, predictor[*Matrix[float32]]{m, adaBoostRegressorPredictMethod}, scorerXY{m, adaBoostRegressorScoreMethod}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
 }
 
 var NewAdaBoostRegressor = newOf[AdaBoostRegressor, AdaBoostRegressorParams](adaBoostRegressorInfo)
@@ -5046,11 +4835,6 @@ var adaBoostRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 
 func (e *AdaBoostRegressor) Fit(x, y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(adaBoostRegressorFitMethod, x, y, opts)
 	return err
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in fit.
-func (e *AdaBoostRegressor) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // EstimatorWeights returns the fitted attribute estimator_weights_: Weight of each member. Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
@@ -5285,6 +5069,7 @@ type RFE struct {
 	scorerXY
 	transformer[*Matrix[float32]]
 	namer
+	nFeaturesInScalar[int64]
 }
 type RFEParams struct {
 	NFeaturesToSelect Opt[Value]  `ml:"n_features_to_select"` // Number of features to keep, or a fraction of them when a float in ``(0, 1)``. None keeps half. Default: None.
@@ -5304,7 +5089,7 @@ type RFEGetFeatureNamesOutArgs struct {
 }
 
 func (e *RFE) bind(m *Model) {
-	*e = RFE{m, cloner[RFE]{m}, predictor[*Matrix[float32]]{m, rFEPredictMethod}, probaPredictor[*Matrix[float32]]{m, rFEPredictProbaMethod}, decider[*Matrix[float32]]{m, rFEDecisionFunctionMethod}, scorerXY{m, rFEScoreMethod}, transformer[*Matrix[float32]]{m, rFETransformMethod}, namer{m, rFEGetFeatureNamesOutMethod}}
+	*e = RFE{m, cloner[RFE]{m}, predictor[*Matrix[float32]]{m, rFEPredictMethod}, probaPredictor[*Matrix[float32]]{m, rFEPredictProbaMethod}, decider[*Matrix[float32]]{m, rFEDecisionFunctionMethod}, scorerXY{m, rFEScoreMethod}, transformer[*Matrix[float32]]{m, rFETransformMethod}, namer{m, rFEGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 // NewRFE makes a RFE from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -5345,11 +5130,6 @@ func (e *RFE) GetSupportIndices(opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(rFEGetSupportIndicesMethod, nil, nil, opts)
 }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *RFE) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 // NFeatures returns the fitted attribute n_features_: Number of selected features.
 func (e *RFE) NFeatures() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_features_")
@@ -5387,6 +5167,8 @@ type IterativeImputer struct {
 	transformer[*Matrix[float32]]
 	namer
 	fitTransformerXY[*Matrix[float32]]
+	nFeaturesInScalar[int64]
+	nIterScalar[int64]
 }
 type IterativeImputerParams struct {
 	Estimator         Opt[Estimator] `ml:"estimator"`           // A Mojolearn regressor, cloned for each step. None uses the built-in Bayesian ridge regression. Default: None.
@@ -5412,7 +5194,7 @@ type IterativeImputerGetFeatureNamesOutArgs struct {
 }
 
 func (e *IterativeImputer) bind(m *Model) {
-	*e = IterativeImputer{m, cloner[IterativeImputer]{m}, transformer[*Matrix[float32]]{m, iterativeImputerTransformMethod}, namer{m, iterativeImputerGetFeatureNamesOutMethod}, fitTransformerXY[*Matrix[float32]]{m, iterativeImputerFitTransformMethod}}
+	*e = IterativeImputer{m, cloner[IterativeImputer]{m}, transformer[*Matrix[float32]]{m, iterativeImputerTransformMethod}, namer{m, iterativeImputerGetFeatureNamesOutMethod}, fitTransformerXY[*Matrix[float32]]{m, iterativeImputerFitTransformMethod}, nFeaturesInScalar[int64]{m}, nIterScalar[int64]{m}}
 }
 
 var NewIterativeImputer = newOf[IterativeImputer, IterativeImputerParams](iterativeImputerInfo)
@@ -5426,16 +5208,6 @@ var iterativeImputerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0
 func (e *IterativeImputer) Fit(x, y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(iterativeImputerFitMethod, x, y, opts)
 	return err
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *IterativeImputer) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
-// NIter returns the fitted attribute n_iter_: Number of rounds run.
-func (e *IterativeImputer) NIter() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_iter_")
 }
 
 // NFeaturesWithMissing returns the fitted attribute n_features_with_missing_: Number of features with missing values in fit.
@@ -5489,6 +5261,8 @@ type VotingClassifier struct {
 	fitTransformerXY[*Matrix[float64]]
 	namer
 	classesAttr
+	nClassesScalar[int64]
+	nFeaturesInScalar[int64]
 }
 type VotingClassifierParams struct {
 	Voting           Opt[string]    `ml:"voting"`            // 'hard' predicts the weighted majority of the members' predicted labels; 'soft' the argmax of the weighted average of their predict_proba (every member then needs predict_proba). One of 'hard', 'soft'. Default: 'hard'.
@@ -5504,7 +5278,7 @@ type VotingClassifierGetFeatureNamesOutArgs struct {
 }
 
 func (e *VotingClassifier) bind(m *Model) {
-	*e = VotingClassifier{m, cloner[VotingClassifier]{m}, predictor[Array]{m, votingClassifierPredictMethod}, probaPredictor[*Matrix[float64]]{m, votingClassifierPredictProbaMethod}, scorerXY{m, votingClassifierScoreMethod}, transformer[*Matrix[float64]]{m, votingClassifierTransformMethod}, fitTransformerXY[*Matrix[float64]]{m, votingClassifierFitTransformMethod}, namer{m, votingClassifierGetFeatureNamesOutMethod}, classesAttr{m}}
+	*e = VotingClassifier{m, cloner[VotingClassifier]{m}, predictor[Array]{m, votingClassifierPredictMethod}, probaPredictor[*Matrix[float64]]{m, votingClassifierPredictProbaMethod}, scorerXY{m, votingClassifierScoreMethod}, transformer[*Matrix[float64]]{m, votingClassifierTransformMethod}, fitTransformerXY[*Matrix[float64]]{m, votingClassifierFitTransformMethod}, namer{m, votingClassifierGetFeatureNamesOutMethod}, classesAttr{m}, nClassesScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 // NewVotingClassifier makes a VotingClassifier from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -5522,16 +5296,6 @@ var votingClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0
 func (e *VotingClassifier) Fit(x, y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(votingClassifierFitMethod, x, y, opts)
 	return err
-}
-
-// NClasses returns the fitted attribute n_classes_: Number of classes.
-func (e *VotingClassifier) NClasses() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_classes_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in fit.
-func (e *VotingClassifier) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // Estimators returns the fitted attribute estimators_: The fitted clones, in order (fitted on integer class codes). Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
@@ -5571,6 +5335,7 @@ type VotingRegressor struct {
 	transformer[*Matrix[float64]]
 	fitTransformerXY[*Matrix[float64]]
 	namer
+	nFeaturesInScalar[int64]
 }
 type VotingRegressorParams struct {
 	Weights     Opt[[]float64] `ml:"weights"`      // One weight per active estimator; None weighs them equally. A count that does not match the active estimators raises ValueError after the members are fitted. Default: None.
@@ -5584,7 +5349,7 @@ type VotingRegressorGetFeatureNamesOutArgs struct {
 }
 
 func (e *VotingRegressor) bind(m *Model) {
-	*e = VotingRegressor{m, cloner[VotingRegressor]{m}, predictor[*Matrix[float64]]{m, votingRegressorPredictMethod}, scorerXY{m, votingRegressorScoreMethod}, transformer[*Matrix[float64]]{m, votingRegressorTransformMethod}, fitTransformerXY[*Matrix[float64]]{m, votingRegressorFitTransformMethod}, namer{m, votingRegressorGetFeatureNamesOutMethod}}
+	*e = VotingRegressor{m, cloner[VotingRegressor]{m}, predictor[*Matrix[float64]]{m, votingRegressorPredictMethod}, scorerXY{m, votingRegressorScoreMethod}, transformer[*Matrix[float64]]{m, votingRegressorTransformMethod}, fitTransformerXY[*Matrix[float64]]{m, votingRegressorFitTransformMethod}, namer{m, votingRegressorGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 // NewVotingRegressor makes a VotingRegressor from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -5602,11 +5367,6 @@ var votingRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0,
 func (e *VotingRegressor) Fit(x, y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(votingRegressorFitMethod, x, y, opts)
 	return err
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in fit.
-func (e *VotingRegressor) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // Estimators returns the fitted attribute estimators_: The fitted clones, in order. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
@@ -5647,6 +5407,7 @@ type StackingClassifier struct {
 	namer
 	fitTransformerXY[*Matrix[float64]]
 	classesAttr
+	nFeaturesInScalar[int64]
 }
 type StackingClassifierParams struct {
 	FinalEstimator Opt[Estimator] `ml:"final_estimator"` // The classifier fitted on the meta features; None uses LogisticRegression(). Default: None.
@@ -5663,7 +5424,7 @@ type StackingClassifierGetFeatureNamesOutArgs struct {
 }
 
 func (e *StackingClassifier) bind(m *Model) {
-	*e = StackingClassifier{m, cloner[StackingClassifier]{m}, predictor[Array]{m, stackingClassifierPredictMethod}, probaPredictor[*Matrix[float64]]{m, stackingClassifierPredictProbaMethod}, scorerXY{m, stackingClassifierScoreMethod}, transformer[*Matrix[float64]]{m, stackingClassifierTransformMethod}, namer{m, stackingClassifierGetFeatureNamesOutMethod}, fitTransformerXY[*Matrix[float64]]{m, stackingClassifierFitTransformMethod}, classesAttr{m}}
+	*e = StackingClassifier{m, cloner[StackingClassifier]{m}, predictor[Array]{m, stackingClassifierPredictMethod}, probaPredictor[*Matrix[float64]]{m, stackingClassifierPredictProbaMethod}, scorerXY{m, stackingClassifierScoreMethod}, transformer[*Matrix[float64]]{m, stackingClassifierTransformMethod}, namer{m, stackingClassifierGetFeatureNamesOutMethod}, fitTransformerXY[*Matrix[float64]]{m, stackingClassifierFitTransformMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 // NewStackingClassifier makes a StackingClassifier from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -5681,11 +5442,6 @@ var stackingClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput:
 func (e *StackingClassifier) Fit(x, y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(stackingClassifierFitMethod, x, y, opts)
 	return err
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in fit.
-func (e *StackingClassifier) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // Estimators returns the fitted attribute estimators_: The members refitted on all rows (fitted on integer class codes). Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
@@ -5735,6 +5491,7 @@ type StackingRegressor struct {
 	transformer[*Matrix[float64]]
 	namer
 	fitTransformerXY[*Matrix[float64]]
+	nFeaturesInScalar[int64]
 }
 type StackingRegressorParams struct {
 	FinalEstimator Opt[Estimator] `ml:"final_estimator"` // The regressor fitted on the meta features; None uses Ridge(). Default: None.
@@ -5750,7 +5507,7 @@ type StackingRegressorGetFeatureNamesOutArgs struct {
 }
 
 func (e *StackingRegressor) bind(m *Model) {
-	*e = StackingRegressor{m, cloner[StackingRegressor]{m}, predictor[*Matrix[float64]]{m, stackingRegressorPredictMethod}, scorerXY{m, stackingRegressorScoreMethod}, transformer[*Matrix[float64]]{m, stackingRegressorTransformMethod}, namer{m, stackingRegressorGetFeatureNamesOutMethod}, fitTransformerXY[*Matrix[float64]]{m, stackingRegressorFitTransformMethod}}
+	*e = StackingRegressor{m, cloner[StackingRegressor]{m}, predictor[*Matrix[float64]]{m, stackingRegressorPredictMethod}, scorerXY{m, stackingRegressorScoreMethod}, transformer[*Matrix[float64]]{m, stackingRegressorTransformMethod}, namer{m, stackingRegressorGetFeatureNamesOutMethod}, fitTransformerXY[*Matrix[float64]]{m, stackingRegressorFitTransformMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 // NewStackingRegressor makes a StackingRegressor from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -5768,11 +5525,6 @@ var stackingRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 
 func (e *StackingRegressor) Fit(x, y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(stackingRegressorFitMethod, x, y, opts)
 	return err
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in fit.
-func (e *StackingRegressor) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // Estimators returns the fitted attribute estimators_: The members refitted on all rows. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
@@ -5820,6 +5572,7 @@ type OneVsRestClassifier struct {
 	probaPredictor[*Matrix[float64]]
 	scorerXY
 	classesAttr
+	nFeaturesInScalar[int64]
 }
 type OneVsRestClassifierParams struct {
 	NJobs       Opt[int]    `ml:"n_jobs"`       // The most members fitted at the same time. None and -1 use every core; the results do not depend on it. Default: None.
@@ -5829,7 +5582,7 @@ type OneVsRestClassifierParams struct {
 }
 
 func (e *OneVsRestClassifier) bind(m *Model) {
-	*e = OneVsRestClassifier{m, cloner[OneVsRestClassifier]{m}, predictor[Array]{m, oneVsRestClassifierPredictMethod}, probaPredictor[*Matrix[float64]]{m, oneVsRestClassifierPredictProbaMethod}, scorerXY{m, oneVsRestClassifierScoreMethod}, classesAttr{m}}
+	*e = OneVsRestClassifier{m, cloner[OneVsRestClassifier]{m}, predictor[Array]{m, oneVsRestClassifierPredictMethod}, probaPredictor[*Matrix[float64]]{m, oneVsRestClassifierPredictProbaMethod}, scorerXY{m, oneVsRestClassifierScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 // NewOneVsRestClassifier makes a OneVsRestClassifier from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -5847,11 +5600,6 @@ var oneVsRestClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput
 func (e *OneVsRestClassifier) Fit(x, y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(oneVsRestClassifierFitMethod, x, y, opts)
 	return err
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in fit.
-func (e *OneVsRestClassifier) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // Estimators returns the fitted attribute estimators_: The fitted clones, one per class (one in total for two classes). Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
@@ -5877,6 +5625,7 @@ type CalibratedClassifierCV struct {
 	probaPredictor[*Matrix[float64]]
 	scorerXY
 	classesAttr
+	nFeaturesInScalar[int64]
 }
 type CalibratedClassifierCVParams struct {
 	Estimator   Opt[Estimator] `ml:"estimator"`    // The classifier to calibrate, cloned at construction (the handle may be freed at once); None uses LinearSVC(). Default: None.
@@ -5889,7 +5638,7 @@ type CalibratedClassifierCVParams struct {
 }
 
 func (e *CalibratedClassifierCV) bind(m *Model) {
-	*e = CalibratedClassifierCV{m, cloner[CalibratedClassifierCV]{m}, predictor[Array]{m, calibratedClassifierCVPredictMethod}, probaPredictor[*Matrix[float64]]{m, calibratedClassifierCVPredictProbaMethod}, scorerXY{m, calibratedClassifierCVScoreMethod}, classesAttr{m}}
+	*e = CalibratedClassifierCV{m, cloner[CalibratedClassifierCV]{m}, predictor[Array]{m, calibratedClassifierCVPredictMethod}, probaPredictor[*Matrix[float64]]{m, calibratedClassifierCVPredictProbaMethod}, scorerXY{m, calibratedClassifierCVScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewCalibratedClassifierCV = newOf[CalibratedClassifierCV, CalibratedClassifierCVParams](calibratedClassifierCVInfo)
@@ -5903,11 +5652,6 @@ var calibratedClassifierCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOut
 func (e *CalibratedClassifierCV) Fit(x, y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(calibratedClassifierCVFitMethod, x, y, opts)
 	return err
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in fit.
-func (e *CalibratedClassifierCV) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // CalibratedClassifiers returns the fitted attribute calibrated_classifiers_: One (fitted classifier, calibrators) pair per fold, or a single pair when ensemble=False. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
@@ -5936,6 +5680,7 @@ type MultiOutputRegressor struct {
 	cloner[MultiOutputRegressor]
 	predictor[*Matrix[float64]]
 	scorerXY
+	nFeaturesInScalar[int64]
 }
 type MultiOutputRegressorParams struct {
 	NJobs       Opt[int]    `ml:"n_jobs"`       // The most members fitted at the same time. None and -1 use every core; the results do not depend on it. Default: None.
@@ -5944,7 +5689,7 @@ type MultiOutputRegressorParams struct {
 }
 
 func (e *MultiOutputRegressor) bind(m *Model) {
-	*e = MultiOutputRegressor{m, cloner[MultiOutputRegressor]{m}, predictor[*Matrix[float64]]{m, multiOutputRegressorPredictMethod}, scorerXY{m, multiOutputRegressorScoreMethod}}
+	*e = MultiOutputRegressor{m, cloner[MultiOutputRegressor]{m}, predictor[*Matrix[float64]]{m, multiOutputRegressorPredictMethod}, scorerXY{m, multiOutputRegressorScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 // NewMultiOutputRegressor makes a MultiOutputRegressor from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -5962,11 +5707,6 @@ var multiOutputRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutpu
 func (e *MultiOutputRegressor) Fit(x, y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(multiOutputRegressorFitMethod, x, y, opts)
 	return err
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in fit.
-func (e *MultiOutputRegressor) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // Estimators returns the fitted attribute estimators_: One fitted clone per column of y. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
@@ -5989,6 +5729,7 @@ type MultiOutputClassifier struct {
 	cloner[MultiOutputClassifier]
 	predictor[*Matrix[int64]]
 	scorerXY
+	nFeaturesInScalar[int64]
 }
 type MultiOutputClassifierParams struct {
 	NJobs       Opt[int]    `ml:"n_jobs"`       // The most members fitted at the same time. None and -1 use every core; the results do not depend on it. Default: None.
@@ -5997,7 +5738,7 @@ type MultiOutputClassifierParams struct {
 }
 
 func (e *MultiOutputClassifier) bind(m *Model) {
-	*e = MultiOutputClassifier{m, cloner[MultiOutputClassifier]{m}, predictor[*Matrix[int64]]{m, multiOutputClassifierPredictMethod}, scorerXY{m, multiOutputClassifierScoreMethod}}
+	*e = MultiOutputClassifier{m, cloner[MultiOutputClassifier]{m}, predictor[*Matrix[int64]]{m, multiOutputClassifierPredictMethod}, scorerXY{m, multiOutputClassifierScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 // NewMultiOutputClassifier makes a MultiOutputClassifier from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -6029,11 +5770,6 @@ func (e *MultiOutputClassifier) PredictProbaOutputs(x Array, opts ...CallOption)
 	return callList[float64](modelOf(e), multiOutputClassifierPredictProbaMethod, x, opts)
 }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in fit.
-func (e *MultiOutputClassifier) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 // Classes returns the fitted attribute classes_: The sorted class labels of each output column. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
 func (e *MultiOutputClassifier) Classes() (Outputs, error) {
 	return modelOf(e).AttributeResult("classes_")
@@ -6060,6 +5796,8 @@ var multiOutputClassifierInfo = &estimatorInfo{name: "MultiOutputClassifier", pa
 type TreeExplainer struct {
 	*Model
 	cloner[TreeExplainer]
+	nOutputsScalar[int64]
+	nFeaturesInScalar[int64]
 }
 type TreeExplainerParams struct {
 	Data                Opt[*Matrix[float64]] `ml:"data"`                 // Background rows of shape (n_background, n_features) that define the node covers; optional for an ImportedTreeModel and a GradientBoosting model that stores leaf weights. Default: None.
@@ -6084,7 +5822,7 @@ type TreeExplainerShapInteractionValuesArgs struct {
 }
 
 func (e *TreeExplainer) bind(m *Model) {
-	*e = TreeExplainer{m, cloner[TreeExplainer]{m}}
+	*e = TreeExplainer{m, cloner[TreeExplainer]{m}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 // NewTreeExplainer makes a TreeExplainer from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -6140,16 +5878,6 @@ func (e *TreeExplainer) ExpectedValue() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "expected_value")
 }
 
-// NOutputs returns the fitted attribute n_outputs_: Number of model outputs explained.
-func (e *TreeExplainer) NOutputs() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_outputs_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features.
-func (e *TreeExplainer) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 var treeExplainerInfo = &estimatorInfo{name: "TreeExplainer", params: paramsOf[TreeExplainerParams], wrap: wrapAs[TreeExplainer], fit: nil, methods: []*methodInfo{treeExplainerShapValuesMethod, treeExplainerShapInteractionValuesMethod, treeExplainerCloseMethod}, attributes: []string{"expected_value", "n_outputs_", "n_features_in_"}}
 
 // KernelExplainer is Model-agnostic Kernel SHAP values.
@@ -6158,6 +5886,8 @@ var treeExplainerInfo = &estimatorInfo{name: "TreeExplainer", params: paramsOf[T
 type KernelExplainer struct {
 	*Model
 	cloner[KernelExplainer]
+	nOutputsScalar[int64]
+	nFeaturesInScalar[int64]
 }
 type KernelExplainerParams struct {
 	Link        Opt[string] `ml:"link"`         // 'identity' or 'logit', applied to the model output before it is explained. One of 'identity', 'logit'. Default: 'identity'.
@@ -6171,7 +5901,7 @@ type KernelExplainerShapValuesArgs struct {
 }
 
 func (e *KernelExplainer) bind(m *Model) {
-	*e = KernelExplainer{m, cloner[KernelExplainer]{m}}
+	*e = KernelExplainer{m, cloner[KernelExplainer]{m}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 // NewKernelExplainer makes a KernelExplainer from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -6203,16 +5933,6 @@ func (e *KernelExplainer) ExpectedValue() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "expected_value")
 }
 
-// NOutputs returns the fitted attribute n_outputs_: Number of model outputs explained.
-func (e *KernelExplainer) NOutputs() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_outputs_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features in data.
-func (e *KernelExplainer) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 var kernelExplainerInfo = &estimatorInfo{name: "KernelExplainer", params: paramsOf[KernelExplainerParams], wrap: wrapAs[KernelExplainer], fit: nil, methods: []*methodInfo{kernelExplainerShapValuesMethod}, attributes: []string{"expected_value", "n_outputs_", "n_features_in_"}}
 
 // PermutationExplainer is Model-agnostic Permutation SHAP values.
@@ -6221,6 +5941,8 @@ var kernelExplainerInfo = &estimatorInfo{name: "KernelExplainer", params: params
 type PermutationExplainer struct {
 	*Model
 	cloner[PermutationExplainer]
+	nOutputsScalar[int64]
+	nFeaturesInScalar[int64]
 }
 type PermutationExplainerParams struct {
 	RandomState Opt[int]    `ml:"random_state"` // Seed of the permutations: None (seed 0) or a nonnegative int. Default: None.
@@ -6232,7 +5954,7 @@ type PermutationExplainerShapValuesArgs struct {
 }
 
 func (e *PermutationExplainer) bind(m *Model) {
-	*e = PermutationExplainer{m, cloner[PermutationExplainer]{m}}
+	*e = PermutationExplainer{m, cloner[PermutationExplainer]{m}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 // NewPermutationExplainer makes a PermutationExplainer from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -6264,16 +5986,6 @@ func (e *PermutationExplainer) ExpectedValue() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "expected_value")
 }
 
-// NOutputs returns the fitted attribute n_outputs_: Number of model outputs explained.
-func (e *PermutationExplainer) NOutputs() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_outputs_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features in data.
-func (e *PermutationExplainer) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 var permutationExplainerInfo = &estimatorInfo{name: "PermutationExplainer", params: paramsOf[PermutationExplainerParams], wrap: wrapAs[PermutationExplainer], fit: nil, methods: []*methodInfo{permutationExplainerShapValuesMethod}, attributes: []string{"expected_value", "n_outputs_", "n_features_in_"}}
 
 // ImportedTreeModel is A tree ensemble imported from an XGBoost JSON, CatBoost JSON or LightGBM text model.
@@ -6285,6 +5997,9 @@ type ImportedTreeModel struct {
 	*Model
 	cloner[ImportedTreeModel]
 	predictor[*Matrix[float32]]
+	nFeaturesInScalar[int64]
+	nOutputsScalar[int64]
+	nClassesScalar[int64]
 	classesAttr
 }
 type ImportedTreeModelParams struct {
@@ -6312,21 +6027,11 @@ type ImportedTreeModelPredictArgs struct {
 }
 
 func (e *ImportedTreeModel) bind(m *Model) {
-	*e = ImportedTreeModel{m, cloner[ImportedTreeModel]{m}, predictor[*Matrix[float32]]{m, importedTreeModelPredictMethod}, classesAttr{m}}
+	*e = ImportedTreeModel{m, cloner[ImportedTreeModel]{m}, predictor[*Matrix[float32]]{m, importedTreeModelPredictMethod}, nFeaturesInScalar[int64]{m}, nOutputsScalar[int64]{m}, nClassesScalar[int64]{m}, classesAttr{m}}
 }
 
 var NewImportedTreeModel = newOf[ImportedTreeModel, ImportedTreeModelParams](importedTreeModelInfo)
 var RestoreImportedTreeModel = restoreOf[ImportedTreeModel](importedTreeModelInfo)
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features the model reads.
-func (e *ImportedTreeModel) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
-// NOutputs returns the fitted attribute n_outputs_: Number of outputs (classes for a multiclass model, else 1).
-func (e *ImportedTreeModel) NOutputs() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_outputs_")
-}
 
 // NTrees returns the fitted attribute n_trees_: Number of trees.
 func (e *ImportedTreeModel) NTrees() (int64, error) {
@@ -6336,11 +6041,6 @@ func (e *ImportedTreeModel) NTrees() (int64, error) {
 // NIterations returns the fitted attribute n_iterations_: Number of boosting iterations.
 func (e *ImportedTreeModel) NIterations() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_iterations_")
-}
-
-// NClasses returns the fitted attribute n_classes_: Number of classes, for a classifier objective only.
-func (e *ImportedTreeModel) NClasses() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_classes_")
 }
 
 // Objective returns the fitted attribute objective_: The objective the model was trained with, as the source library names it.
@@ -6370,6 +6070,7 @@ type ExtraTreesClassifier struct {
 	cloner[ExtraTreesClassifier]
 	predictor[Array]
 	scorerXY
+	nFeaturesInScalar[int64]
 	fitLoopAttr
 }
 type ExtraTreesClassifierParams struct {
@@ -6398,7 +6099,7 @@ type ExtraTreesClassifierParams struct {
 }
 
 func (e *ExtraTreesClassifier) bind(m *Model) {
-	*e = ExtraTreesClassifier{m, cloner[ExtraTreesClassifier]{m}, predictor[Array]{m, extraTreesClassifierPredictMethod}, scorerXY{m, extraTreesClassifierScoreMethod}, fitLoopAttr{m}}
+	*e = ExtraTreesClassifier{m, cloner[ExtraTreesClassifier]{m}, predictor[Array]{m, extraTreesClassifierPredictMethod}, scorerXY{m, extraTreesClassifierScoreMethod}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
 }
 
 var NewExtraTreesClassifier = newOf[ExtraTreesClassifier, ExtraTreesClassifierParams](extraTreesClassifierInfo)
@@ -6482,11 +6183,6 @@ func (e *ExtraTreesClassifier) Leaves() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "_leaves")
 }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
-func (e *ExtraTreesClassifier) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 // InferenceEngine returns the fitted attribute inference_engine_: The engine predict runs: 'sequential' or 'parallel_groves'.
 func (e *ExtraTreesClassifier) InferenceEngine() (string, error) {
 	return attributeText(modelOf(e), "inference_engine_")
@@ -6522,6 +6218,7 @@ type ExtraTreesRegressor struct {
 	cloner[ExtraTreesRegressor]
 	predictor[*Matrix[float32]]
 	scorerXY
+	nFeaturesInScalar[int64]
 	fitLoopAttr
 }
 type ExtraTreesRegressorParams struct {
@@ -6549,7 +6246,7 @@ type ExtraTreesRegressorParams struct {
 }
 
 func (e *ExtraTreesRegressor) bind(m *Model) {
-	*e = ExtraTreesRegressor{m, cloner[ExtraTreesRegressor]{m}, predictor[*Matrix[float32]]{m, extraTreesRegressorPredictMethod}, scorerXY{m, extraTreesRegressorScoreMethod}, fitLoopAttr{m}}
+	*e = ExtraTreesRegressor{m, cloner[ExtraTreesRegressor]{m}, predictor[*Matrix[float32]]{m, extraTreesRegressorPredictMethod}, scorerXY{m, extraTreesRegressorScoreMethod}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
 }
 
 var NewExtraTreesRegressor = newOf[ExtraTreesRegressor, ExtraTreesRegressorParams](extraTreesRegressorInfo)
@@ -6619,11 +6316,6 @@ func (e *ExtraTreesRegressor) LeftChild() ([]int32, error) {
 // Leaves returns the fitted attribute _leaves: Each node's leaf values, nodes x outputs (float32).
 func (e *ExtraTreesRegressor) Leaves() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "_leaves")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
-func (e *ExtraTreesRegressor) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // InferenceEngine returns the fitted attribute inference_engine_: The engine predict runs: 'sequential' or 'parallel_groves'.
@@ -6900,6 +6592,7 @@ var inverseRealVectorSHTInfo = &estimatorInfo{name: "InverseRealVectorSHT", para
 type ARIMA struct {
 	*Model
 	cloner[ARIMA]
+	nIterVector[int32]
 }
 type ARIMAParams struct {
 	Order         Opt[[]float64] `ml:"order"`          // Non-seasonal AR order, differencing and MA order. Default: (1, 0, 0).
@@ -6921,7 +6614,7 @@ type ARIMAPredictArgs struct {
 }
 
 func (e *ARIMA) bind(m *Model) {
-	*e = ARIMA{m, cloner[ARIMA]{m}}
+	*e = ARIMA{m, cloner[ARIMA]{m}, nIterVector[int32]{m}}
 }
 
 var NewARIMA = newOf[ARIMA, ARIMAParams](aRIMAInfo)
@@ -6981,9 +6674,6 @@ func (e *ARIMA) X0() (*Matrix[float32], error) { return attributeAs[float32](mod
 
 // Llf returns the fitted attribute llf_: Log-likelihood at the fitted parameters.
 func (e *ARIMA) Llf() ([]float64, error) { return attributeVector[float64](modelOf(e), "llf_") }
-
-// NIter returns the fitted attribute n_iter_: L-BFGS iterations per series.
-func (e *ARIMA) NIter() ([]int32, error) { return attributeVector[int32](modelOf(e), "n_iter_") }
 
 // Retcode returns the fitted attribute retcode_: 0 when the series converged.
 func (e *ARIMA) Retcode() ([]int32, error) { return attributeVector[int32](modelOf(e), "retcode_") }
@@ -7549,6 +7239,7 @@ var dampedETSInfo = &estimatorInfo{name: "DampedETS", params: paramsOf[DampedETS
 type CrostonClassic struct {
 	*Model
 	cloner[CrostonClassic]
+	meanVector[float32]
 }
 type CrostonClassicParams struct {
 	Alias       Opt[string] `ml:"alias"`        // A display name for the model, stored as ``alias``. Default: None.
@@ -7565,7 +7256,7 @@ type CrostonClassicForecastArgs struct {
 }
 
 func (e *CrostonClassic) bind(m *Model) {
-	*e = CrostonClassic{m, cloner[CrostonClassic]{m}}
+	*e = CrostonClassic{m, cloner[CrostonClassic]{m}, meanVector[float32]{m}}
 }
 
 var NewCrostonClassic = newOf[CrostonClassic, CrostonClassicParams](crostonClassicInfo)
@@ -7593,11 +7284,6 @@ func (e *CrostonClassic) Forecast(y Array, opts ...CallOption) (Outputs, error) 
 	return modelOf(e).callResult(crostonClassicForecastMethod, nil, y, opts)
 }
 
-// Mean returns the fitted attribute mean_: The fitted demand rate of each series; the point forecast.
-func (e *CrostonClassic) Mean() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "mean_")
-}
-
 var crostonClassicInfo = &estimatorInfo{name: "CrostonClassic", params: paramsOf[CrostonClassicParams], wrap: wrapAs[CrostonClassic], fit: crostonClassicFitMethod, methods: []*methodInfo{crostonClassicFitMethod, crostonClassicPredictMethod, crostonClassicForecastMethod}, attributes: []string{"mean_"}}
 
 // CrostonOptimized is Croston's method with optimized smoothing parameters.
@@ -7606,6 +7292,7 @@ var crostonClassicInfo = &estimatorInfo{name: "CrostonClassic", params: paramsOf
 type CrostonOptimized struct {
 	*Model
 	cloner[CrostonOptimized]
+	meanVector[float32]
 }
 type CrostonOptimizedParams struct {
 	Alias       Opt[string] `ml:"alias"`        // A display name for the model, stored as ``alias``. Default: None.
@@ -7622,7 +7309,7 @@ type CrostonOptimizedForecastArgs struct {
 }
 
 func (e *CrostonOptimized) bind(m *Model) {
-	*e = CrostonOptimized{m, cloner[CrostonOptimized]{m}}
+	*e = CrostonOptimized{m, cloner[CrostonOptimized]{m}, meanVector[float32]{m}}
 }
 
 var NewCrostonOptimized = newOf[CrostonOptimized, CrostonOptimizedParams](crostonOptimizedInfo)
@@ -7650,11 +7337,6 @@ func (e *CrostonOptimized) Forecast(y Array, opts ...CallOption) (Outputs, error
 	return modelOf(e).callResult(crostonOptimizedForecastMethod, nil, y, opts)
 }
 
-// Mean returns the fitted attribute mean_: The fitted demand rate of each series; the point forecast.
-func (e *CrostonOptimized) Mean() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "mean_")
-}
-
 var crostonOptimizedInfo = &estimatorInfo{name: "CrostonOptimized", params: paramsOf[CrostonOptimizedParams], wrap: wrapAs[CrostonOptimized], fit: crostonOptimizedFitMethod, methods: []*methodInfo{crostonOptimizedFitMethod, crostonOptimizedPredictMethod, crostonOptimizedForecastMethod}, attributes: []string{"mean_"}}
 
 // CrostonSBA is Syntetos-Boylan approximation (SBA) of Croston's method.
@@ -7663,6 +7345,7 @@ var crostonOptimizedInfo = &estimatorInfo{name: "CrostonOptimized", params: para
 type CrostonSBA struct {
 	*Model
 	cloner[CrostonSBA]
+	meanVector[float32]
 }
 type CrostonSBAParams struct {
 	Alias       Opt[string] `ml:"alias"`        // A display name for the model, stored as ``alias``. Default: None.
@@ -7679,7 +7362,7 @@ type CrostonSBAForecastArgs struct {
 }
 
 func (e *CrostonSBA) bind(m *Model) {
-	*e = CrostonSBA{m, cloner[CrostonSBA]{m}}
+	*e = CrostonSBA{m, cloner[CrostonSBA]{m}, meanVector[float32]{m}}
 }
 
 var NewCrostonSBA = newOf[CrostonSBA, CrostonSBAParams](crostonSBAInfo)
@@ -7707,11 +7390,6 @@ func (e *CrostonSBA) Forecast(y Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(crostonSBAForecastMethod, nil, y, opts)
 }
 
-// Mean returns the fitted attribute mean_: The fitted demand rate of each series; the point forecast.
-func (e *CrostonSBA) Mean() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "mean_")
-}
-
 var crostonSBAInfo = &estimatorInfo{name: "CrostonSBA", params: paramsOf[CrostonSBAParams], wrap: wrapAs[CrostonSBA], fit: crostonSBAFitMethod, methods: []*methodInfo{crostonSBAFitMethod, crostonSBAPredictMethod, crostonSBAForecastMethod}, attributes: []string{"mean_"}}
 
 // GARCH is GARCH(p, o, q) conditional volatility model with normal or Student's t errors.
@@ -7720,6 +7398,7 @@ var crostonSBAInfo = &estimatorInfo{name: "CrostonSBA", params: paramsOf[Croston
 type GARCH struct {
 	*Model
 	cloner[GARCH]
+	nIterVector[int64]
 }
 type GARCHParams struct {
 	P           Opt[int]     `ml:"p"`            // Order of the lagged squared innovations (ARCH terms). Default: 1.
@@ -7748,7 +7427,7 @@ type GARCHSimulateArgs struct {
 }
 
 func (e *GARCH) bind(m *Model) {
-	*e = GARCH{m, cloner[GARCH]{m}}
+	*e = GARCH{m, cloner[GARCH]{m}, nIterVector[int64]{m}}
 }
 
 var NewGARCH = newOf[GARCH, GARCHParams](gARCHInfo)
@@ -7800,9 +7479,6 @@ func (e *GARCH) ConditionalVolatility() (*Matrix[float32], error) {
 func (e *GARCH) Loglikelihood() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "loglikelihood_")
 }
-
-// NIter returns the fitted attribute n_iter_: Nelder-Mead iterations used per series.
-func (e *GARCH) NIter() ([]int64, error) { return attributeVector[int64](modelOf(e), "n_iter_") }
 
 // Y returns the fitted attribute y_: The fitted series, one row per series.
 func (e *GARCH) Y() (*Matrix[float32], error) { return attributeAs[float32](modelOf(e), "y_") }
@@ -8019,6 +7695,7 @@ var sTLInfo = &estimatorInfo{name: "STL", params: paramsOf[STLParams], wrap: wra
 type ExponentialSmoothing struct {
 	*Model
 	cloner[ExponentialSmoothing]
+	nIterVector[int32]
 }
 type ExponentialSmoothingParams struct {
 	Seasonal             Opt[string]  `ml:"seasonal"`              // Seasonal component type. One of 'additive', 'add', 'multiplicative', 'mul'. Default: 'additive'.
@@ -8052,7 +7729,7 @@ type ExponentialSmoothingGetSeasonArgs struct {
 }
 
 func (e *ExponentialSmoothing) bind(m *Model) {
-	*e = ExponentialSmoothing{m, cloner[ExponentialSmoothing]{m}}
+	*e = ExponentialSmoothing{m, cloner[ExponentialSmoothing]{m}, nIterVector[int32]{m}}
 }
 
 // NewExponentialSmoothing makes a ExponentialSmoothing from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -8147,11 +7824,6 @@ func (e *ExponentialSmoothing) Beta() ([]float32, error) {
 // Gamma returns the fitted attribute gamma_: Fitted season smoothing parameter per series.
 func (e *ExponentialSmoothing) Gamma() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "gamma_")
-}
-
-// NIter returns the fitted attribute n_iter_: Optimizer iterations per series.
-func (e *ExponentialSmoothing) NIter() ([]int32, error) {
-	return attributeVector[int32](modelOf(e), "n_iter_")
 }
 
 // Criterion returns the fitted attribute criterion_: Why the optimizer stopped, per series.
@@ -8277,6 +7949,7 @@ type ProphetForecaster struct {
 	*Model
 	cloner[ProphetForecaster]
 	predictor[*Matrix[float32]]
+	nIterVector[int64]
 }
 type ProphetForecasterParams struct {
 	Growth                Opt[string]  `ml:"growth"`                  // Trend type; only ``"linear"`` (``"logistic"`` and ``"flat"`` raise NotImplementedError). One of 'linear'. Default: 'linear'.
@@ -8305,7 +7978,7 @@ type ProphetForecasterAddSeasonalityArgs struct {
 }
 
 func (e *ProphetForecaster) bind(m *Model) {
-	*e = ProphetForecaster{m, cloner[ProphetForecaster]{m}, predictor[*Matrix[float32]]{m, prophetForecasterPredictMethod}}
+	*e = ProphetForecaster{m, cloner[ProphetForecaster]{m}, predictor[*Matrix[float32]]{m, prophetForecasterPredictMethod}, nIterVector[int64]{m}}
 }
 
 var NewProphetForecaster = newOf[ProphetForecaster, ProphetForecasterParams](prophetForecasterInfo)
@@ -8342,11 +8015,6 @@ func (e *ProphetForecaster) Params() (*Matrix[float32], error) {
 // Objective returns the fitted attribute objective_: Final objective value per series.
 func (e *ProphetForecaster) Objective() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "objective_")
-}
-
-// NIter returns the fitted attribute n_iter_: L-BFGS iterations per series.
-func (e *ProphetForecaster) NIter() ([]int64, error) {
-	return attributeVector[int64](modelOf(e), "n_iter_")
 }
 
 // Trend returns the fitted attribute trend_: Trend component at the times of the last predict call.
@@ -8390,6 +8058,7 @@ type RandomForestClassifier struct {
 	predictor[Array]
 	scorerXY
 	fitLoopAttr
+	nFeaturesInScalar[int64]
 	classesAttr
 }
 type RandomForestClassifierParams struct {
@@ -8425,7 +8094,7 @@ type RandomForestClassifierFitArgs struct {
 }
 
 func (e *RandomForestClassifier) bind(m *Model) {
-	*e = RandomForestClassifier{m, cloner[RandomForestClassifier]{m}, predictor[Array]{m, randomForestClassifierPredictMethod}, scorerXY{m, randomForestClassifierScoreMethod}, fitLoopAttr{m}, classesAttr{m}}
+	*e = RandomForestClassifier{m, cloner[RandomForestClassifier]{m}, predictor[Array]{m, randomForestClassifierPredictMethod}, scorerXY{m, randomForestClassifierScoreMethod}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}, classesAttr{m}}
 }
 
 var NewRandomForestClassifier = newOf[RandomForestClassifier, RandomForestClassifierParams](randomForestClassifierInfo)
@@ -8514,11 +8183,6 @@ func (e *RandomForestClassifier) InferenceEngine() (string, error) {
 	return attributeText(modelOf(e), "inference_engine_")
 }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
-func (e *RandomForestClassifier) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 // FeatureImportances returns the fitted attribute feature_importances_: Impurity importances, float32; present when `fit` was called with `feature_importances=True`.
 func (e *RandomForestClassifier) FeatureImportances() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "feature_importances_")
@@ -8560,6 +8224,7 @@ type RandomForestRegressor struct {
 	predictor[*Matrix[float32]]
 	scorerXY
 	fitLoopAttr
+	nFeaturesInScalar[int64]
 }
 type RandomForestRegressorParams struct {
 	NEstimators           Opt[int]     `ml:"n_estimators"`             // Number of trees. Default: 100.
@@ -8593,7 +8258,7 @@ type RandomForestRegressorFitArgs struct {
 }
 
 func (e *RandomForestRegressor) bind(m *Model) {
-	*e = RandomForestRegressor{m, cloner[RandomForestRegressor]{m}, predictor[*Matrix[float32]]{m, randomForestRegressorPredictMethod}, scorerXY{m, randomForestRegressorScoreMethod}, fitLoopAttr{m}}
+	*e = RandomForestRegressor{m, cloner[RandomForestRegressor]{m}, predictor[*Matrix[float32]]{m, randomForestRegressorPredictMethod}, scorerXY{m, randomForestRegressorScoreMethod}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewRandomForestRegressor = newOf[RandomForestRegressor, RandomForestRegressorParams](randomForestRegressorInfo)
@@ -8670,11 +8335,6 @@ func (e *RandomForestRegressor) InferenceEngine() (string, error) {
 	return attributeText(modelOf(e), "inference_engine_")
 }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
-func (e *RandomForestRegressor) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 // FeatureImportances returns the fitted attribute feature_importances_: Impurity importances, float32; present when `fit` was called with `feature_importances=True`.
 func (e *RandomForestRegressor) FeatureImportances() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "feature_importances_")
@@ -8705,6 +8365,7 @@ type GradientBoosting struct {
 	cloner[GradientBoosting]
 	predictor[*Matrix[float32]]
 	probaPredictor[*Matrix[float64]]
+	nFeaturesInScalar[int64]
 	fitLoopAttr
 }
 type GradientBoostingParams struct {
@@ -8772,7 +8433,7 @@ type GradientBoostingFitArgs struct {
 }
 
 func (e *GradientBoosting) bind(m *Model) {
-	*e = GradientBoosting{m, cloner[GradientBoosting]{m}, predictor[*Matrix[float32]]{m, gradientBoostingPredictMethod}, probaPredictor[*Matrix[float64]]{m, gradientBoostingPredictProbaMethod}, fitLoopAttr{m}}
+	*e = GradientBoosting{m, cloner[GradientBoosting]{m}, predictor[*Matrix[float32]]{m, gradientBoostingPredictMethod}, probaPredictor[*Matrix[float64]]{m, gradientBoostingPredictProbaMethod}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
 }
 
 var NewGradientBoosting = newOf[GradientBoosting, GradientBoostingParams](gradientBoostingInfo)
@@ -8807,11 +8468,6 @@ var gradientBoostingGetLeafValuesMethod = &methodInfo{name: "get_leaf_values", o
 // GetLeafValues returns the Python method get_leaf_values: its outputs by name (leaf_values), each read once from the core's RESULT.
 func (e *GradientBoosting) GetLeafValues(opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(gradientBoostingGetLeafValuesMethod, nil, nil, opts)
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
-func (e *GradientBoosting) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // FeatureImportances returns the fitted attribute feature_importances_: The impurity-based feature importances of the fitted model.
@@ -8876,6 +8532,8 @@ type GradientBoostingClassifier struct {
 	probaPredictor[*Matrix[float32]]
 	decider[*Matrix[float32]]
 	scorerXY
+	nFeaturesInScalar[int64]
+	nClassesScalar[int64]
 	classesAttr
 	fitLoopAttr
 }
@@ -8928,7 +8586,7 @@ type GradientBoostingClassifierFitArgs struct {
 }
 
 func (e *GradientBoostingClassifier) bind(m *Model) {
-	*e = GradientBoostingClassifier{m, cloner[GradientBoostingClassifier]{m}, predictor[Array]{m, gradientBoostingClassifierPredictMethod}, probaPredictor[*Matrix[float32]]{m, gradientBoostingClassifierPredictProbaMethod}, decider[*Matrix[float32]]{m, gradientBoostingClassifierDecisionFunctionMethod}, scorerXY{m, gradientBoostingClassifierScoreMethod}, classesAttr{m}, fitLoopAttr{m}}
+	*e = GradientBoostingClassifier{m, cloner[GradientBoostingClassifier]{m}, predictor[Array]{m, gradientBoostingClassifierPredictMethod}, probaPredictor[*Matrix[float32]]{m, gradientBoostingClassifierPredictProbaMethod}, decider[*Matrix[float32]]{m, gradientBoostingClassifierDecisionFunctionMethod}, scorerXY{m, gradientBoostingClassifierScoreMethod}, nFeaturesInScalar[int64]{m}, nClassesScalar[int64]{m}, classesAttr{m}, fitLoopAttr{m}}
 }
 
 var NewGradientBoostingClassifier = newOf[GradientBoostingClassifier, GradientBoostingClassifierParams](gradientBoostingClassifierInfo)
@@ -8942,16 +8600,6 @@ var gradientBoostingClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fi
 func (e *GradientBoostingClassifier) Fit(x, y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(gradientBoostingClassifierFitMethod, x, y, opts)
 	return err
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
-func (e *GradientBoostingClassifier) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
-// NClasses returns the fitted attribute n_classes_: Always 2.
-func (e *GradientBoostingClassifier) NClasses() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_classes_")
 }
 
 // FeatureImportances returns the fitted attribute feature_importances_: The impurity-based feature importances of the fitted model.
@@ -9011,6 +8659,7 @@ type GradientBoostingRegressor struct {
 	cloner[GradientBoostingRegressor]
 	predictor[*Matrix[float32]]
 	scorerXY
+	nFeaturesInScalar[int64]
 	fitLoopAttr
 }
 type GradientBoostingRegressorParams struct {
@@ -9062,7 +8711,7 @@ type GradientBoostingRegressorFitArgs struct {
 }
 
 func (e *GradientBoostingRegressor) bind(m *Model) {
-	*e = GradientBoostingRegressor{m, cloner[GradientBoostingRegressor]{m}, predictor[*Matrix[float32]]{m, gradientBoostingRegressorPredictMethod}, scorerXY{m, gradientBoostingRegressorScoreMethod}, fitLoopAttr{m}}
+	*e = GradientBoostingRegressor{m, cloner[GradientBoostingRegressor]{m}, predictor[*Matrix[float32]]{m, gradientBoostingRegressorPredictMethod}, scorerXY{m, gradientBoostingRegressorScoreMethod}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
 }
 
 var NewGradientBoostingRegressor = newOf[GradientBoostingRegressor, GradientBoostingRegressorParams](gradientBoostingRegressorInfo)
@@ -9076,11 +8725,6 @@ var gradientBoostingRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fit
 func (e *GradientBoostingRegressor) Fit(x, y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(gradientBoostingRegressorFitMethod, x, y, opts)
 	return err
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
-func (e *GradientBoostingRegressor) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // FeatureImportances returns the fitted attribute feature_importances_: The impurity-based feature importances of the fitted model.
@@ -9138,6 +8782,7 @@ type OrderedRMSE struct {
 	cloner[OrderedRMSE]
 	predictor[*Matrix[float32]]
 	probaPredictor[*Matrix[float64]]
+	nFeaturesInScalar[int64]
 }
 type OrderedRMSEParams struct {
 	NEstimators  Opt[int]     `ml:"n_estimators"`  // Number of trees. Default: 100.
@@ -9153,7 +8798,7 @@ type OrderedRMSEFitArgs struct {
 }
 
 func (e *OrderedRMSE) bind(m *Model) {
-	*e = OrderedRMSE{m, cloner[OrderedRMSE]{m}, predictor[*Matrix[float32]]{m, orderedRMSEPredictMethod}, probaPredictor[*Matrix[float64]]{m, orderedRMSEPredictProbaMethod}}
+	*e = OrderedRMSE{m, cloner[OrderedRMSE]{m}, predictor[*Matrix[float32]]{m, orderedRMSEPredictMethod}, probaPredictor[*Matrix[float64]]{m, orderedRMSEPredictProbaMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewOrderedRMSE = newOf[OrderedRMSE, OrderedRMSEParams](orderedRMSEInfo)
@@ -9188,11 +8833,6 @@ var orderedRMSEGetLeafValuesMethod = &methodInfo{name: "get_leaf_values", op: op
 // GetLeafValues returns the Python method get_leaf_values: its outputs by name (leaf_values), each read once from the core's RESULT.
 func (e *OrderedRMSE) GetLeafValues(opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(orderedRMSEGetLeafValuesMethod, nil, nil, opts)
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
-func (e *OrderedRMSE) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // FeatureImportances returns the fitted attribute feature_importances_: The impurity-based feature importances of the fitted model.
@@ -9246,6 +8886,7 @@ type ExperimentalTwoLevelFeatureFreq struct {
 	cloner[ExperimentalTwoLevelFeatureFreq]
 	predictor[*Matrix[float32]]
 	probaPredictor[*Matrix[float64]]
+	nFeaturesInScalar[int64]
 }
 type ExperimentalTwoLevelFeatureFreqParams struct {
 	LearningRate Opt[float64] `ml:"learning_rate"` // The learning rate. Default: 0.03.
@@ -9256,7 +8897,7 @@ type ExperimentalTwoLevelFeatureFreqParams struct {
 }
 
 func (e *ExperimentalTwoLevelFeatureFreq) bind(m *Model) {
-	*e = ExperimentalTwoLevelFeatureFreq{m, cloner[ExperimentalTwoLevelFeatureFreq]{m}, predictor[*Matrix[float32]]{m, experimentalTwoLevelFeatureFreqPredictMethod}, probaPredictor[*Matrix[float64]]{m, experimentalTwoLevelFeatureFreqPredictProbaMethod}}
+	*e = ExperimentalTwoLevelFeatureFreq{m, cloner[ExperimentalTwoLevelFeatureFreq]{m}, predictor[*Matrix[float32]]{m, experimentalTwoLevelFeatureFreqPredictMethod}, probaPredictor[*Matrix[float64]]{m, experimentalTwoLevelFeatureFreqPredictProbaMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 // NewExperimentalTwoLevelFeatureFreq makes a ExperimentalTwoLevelFeatureFreq from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -9295,11 +8936,6 @@ var experimentalTwoLevelFeatureFreqGetLeafValuesMethod = &methodInfo{name: "get_
 // GetLeafValues returns the Python method get_leaf_values: its outputs by name (leaf_values), each read once from the core's RESULT.
 func (e *ExperimentalTwoLevelFeatureFreq) GetLeafValues(opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(experimentalTwoLevelFeatureFreqGetLeafValuesMethod, nil, nil, opts)
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
-func (e *ExperimentalTwoLevelFeatureFreq) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // FeatureImportances returns the fitted attribute feature_importances_: The impurity-based feature importances of the fitted model.
@@ -9357,6 +8993,8 @@ type HostGBDT struct {
 	cloner[HostGBDT]
 	predictor[*Matrix[float32]]
 	probaPredictor[*Matrix[float64]]
+	nFeaturesInScalar[int64]
+	nClassesScalar[int64]
 }
 type HostGBDTParams struct {
 	NClasses    Opt[int]     `ml:"n_classes"`    // Number of classes of a classification model, or None. Default: None.
@@ -9367,7 +9005,7 @@ type HostGBDTParams struct {
 }
 
 func (e *HostGBDT) bind(m *Model) {
-	*e = HostGBDT{m, cloner[HostGBDT]{m}, predictor[*Matrix[float32]]{m, hostGBDTPredictMethod}, probaPredictor[*Matrix[float64]]{m, hostGBDTPredictProbaMethod}}
+	*e = HostGBDT{m, cloner[HostGBDT]{m}, predictor[*Matrix[float32]]{m, hostGBDTPredictMethod}, probaPredictor[*Matrix[float64]]{m, hostGBDTPredictProbaMethod}, nFeaturesInScalar[int64]{m}, nClassesScalar[int64]{m}}
 }
 
 // NewHostGBDT makes a HostGBDT from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -9377,19 +9015,9 @@ func NewHostGBDT(loss string, text string, nFeaturesIn int, approxDim int, p Hos
 
 var RestoreHostGBDT = restoreOf[HostGBDT](hostGBDTInfo)
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of input features.
-func (e *HostGBDT) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 // ApproxDim returns the fitted attribute approx_dim_: Number of raw outputs per row.
 func (e *HostGBDT) ApproxDim() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "approx_dim_")
-}
-
-// NClasses returns the fitted attribute n_classes_: Number of classes; None for a regression model.
-func (e *HostGBDT) NClasses() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_classes_")
 }
 
 // Bias returns the fitted attribute bias_: The starting constant.
@@ -9429,6 +9057,7 @@ var hostGBDTInfo = &estimatorInfo{name: "HostGBDT", params: paramsOf[HostGBDTPar
 type VariogramModel struct {
 	*Model
 	cloner[VariogramModel]
+	nIterScalar[int64]
 }
 type VariogramModelParams struct {
 	Model  Opt[string]  `ml:"model"`  // 'spherical', 'exponential', 'gaussian', 'matern' or 'nugget'. Default: 'spherical'.
@@ -9442,7 +9071,7 @@ type VariogramModelParams struct {
 }
 
 func (e *VariogramModel) bind(m *Model) {
-	*e = VariogramModel{m, cloner[VariogramModel]{m}}
+	*e = VariogramModel{m, cloner[VariogramModel]{m}, nIterScalar[int64]{m}}
 }
 
 var NewVariogramModel = newOf[VariogramModel, VariogramModelParams](variogramModelInfo)
@@ -9490,11 +9119,6 @@ func (e *VariogramModel) Sill() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "sill_")
 }
 
-// NIter returns the fitted attribute n_iter_: Iterations of the fit.
-func (e *VariogramModel) NIter() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_iter_")
-}
-
 // Converged returns the fitted attribute converged_: Whether the fit's stopping test held.
 func (e *VariogramModel) Converged() (bool, error) {
 	return attributeBool(modelOf(e), "converged_")
@@ -9515,6 +9139,7 @@ var variogramModelInfo = &estimatorInfo{name: "VariogramModel", params: paramsOf
 type SimpleKriging struct {
 	*Model
 	cloner[SimpleKriging]
+	nIterScalar[int64]
 }
 type SimpleKrigingParams struct {
 	Mean                Opt[float64] `ml:"mean"`                 // The known mean of the field. Default: 0.0.
@@ -9544,7 +9169,7 @@ type SimpleKrigingExecuteArgs struct {
 }
 
 func (e *SimpleKriging) bind(m *Model) {
-	*e = SimpleKriging{m, cloner[SimpleKriging]{m}}
+	*e = SimpleKriging{m, cloner[SimpleKriging]{m}, nIterScalar[int64]{m}}
 }
 
 // NewSimpleKriging makes a SimpleKriging from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -9607,11 +9232,6 @@ func (e *SimpleKriging) YADJUSTED() ([]float32, error) {
 // Z returns the fitted attribute Z: The values of the data, as given.
 func (e *SimpleKriging) Z() ([]float32, error) { return attributeVector[float32](modelOf(e), "Z") }
 
-// NIter returns the fitted attribute n_iter_: Iterations of the variogram fit (set only when variogram_parameters is None).
-func (e *SimpleKriging) NIter() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_iter_")
-}
-
 // Converged returns the fitted attribute converged_: Whether the variogram fit's stopping test held (set only when variogram_parameters is None).
 func (e *SimpleKriging) Converged() (bool, error) { return attributeBool(modelOf(e), "converged_") }
 
@@ -9625,6 +9245,7 @@ var simpleKrigingInfo = &estimatorInfo{name: "SimpleKriging", params: paramsOf[S
 type OrdinaryKriging struct {
 	*Model
 	cloner[OrdinaryKriging]
+	nIterScalar[int64]
 }
 type OrdinaryKrigingParams struct {
 	VariogramModel      Opt[string]  `ml:"variogram_model"`      // 'spherical', 'exponential', 'gaussian', 'matern' or 'nugget' (bounded models only: the system is solved in its covariance form). Default: 'spherical'.
@@ -9653,7 +9274,7 @@ type OrdinaryKrigingExecuteArgs struct {
 }
 
 func (e *OrdinaryKriging) bind(m *Model) {
-	*e = OrdinaryKriging{m, cloner[OrdinaryKriging]{m}}
+	*e = OrdinaryKriging{m, cloner[OrdinaryKriging]{m}, nIterScalar[int64]{m}}
 }
 
 // NewOrdinaryKriging makes a OrdinaryKriging from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -9718,11 +9339,6 @@ func (e *OrdinaryKriging) Z() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "Z")
 }
 
-// NIter returns the fitted attribute n_iter_: Iterations of the variogram fit (set only when variogram_parameters is None).
-func (e *OrdinaryKriging) NIter() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_iter_")
-}
-
 // Converged returns the fitted attribute converged_: Whether the variogram fit's stopping test held (set only when variogram_parameters is None).
 func (e *OrdinaryKriging) Converged() (bool, error) {
 	return attributeBool(modelOf(e), "converged_")
@@ -9738,6 +9354,7 @@ var ordinaryKrigingInfo = &estimatorInfo{name: "OrdinaryKriging", params: params
 type UniversalKriging struct {
 	*Model
 	cloner[UniversalKriging]
+	nIterScalar[int64]
 }
 type UniversalKrigingParams struct {
 	VariogramModel      Opt[string]           `ml:"variogram_model"`      // 'spherical', 'exponential', 'gaussian', 'matern' or 'nugget' (bounded models only: the system is solved in its covariance form). Default: 'spherical'.
@@ -9771,7 +9388,7 @@ type UniversalKrigingExecuteArgs struct {
 }
 
 func (e *UniversalKriging) bind(m *Model) {
-	*e = UniversalKriging{m, cloner[UniversalKriging]{m}}
+	*e = UniversalKriging{m, cloner[UniversalKriging]{m}, nIterScalar[int64]{m}}
 }
 
 // NewUniversalKriging makes a UniversalKriging from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -9836,11 +9453,6 @@ func (e *UniversalKriging) Z() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "Z")
 }
 
-// NIter returns the fitted attribute n_iter_: Iterations of the variogram fit (set only when variogram_parameters is None).
-func (e *UniversalKriging) NIter() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_iter_")
-}
-
 // Converged returns the fitted attribute converged_: Whether the variogram fit's stopping test held (set only when variogram_parameters is None).
 func (e *UniversalKriging) Converged() (bool, error) {
 	return attributeBool(modelOf(e), "converged_")
@@ -9856,6 +9468,7 @@ var universalKrigingInfo = &estimatorInfo{name: "UniversalKriging", params: para
 type OrdinaryKriging3D struct {
 	*Model
 	cloner[OrdinaryKriging3D]
+	nIterScalar[int64]
 }
 type OrdinaryKriging3DParams struct {
 	VariogramModel      Opt[string]  `ml:"variogram_model"`      // 'spherical', 'exponential', 'gaussian', 'matern' or 'nugget' (bounded models only: the system is solved in its covariance form). Default: 'spherical'.
@@ -9886,7 +9499,7 @@ type OrdinaryKriging3DExecuteArgs struct {
 }
 
 func (e *OrdinaryKriging3D) bind(m *Model) {
-	*e = OrdinaryKriging3D{m, cloner[OrdinaryKriging3D]{m}}
+	*e = OrdinaryKriging3D{m, cloner[OrdinaryKriging3D]{m}, nIterScalar[int64]{m}}
 }
 
 // NewOrdinaryKriging3D makes a OrdinaryKriging3D from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -9956,11 +9569,6 @@ func (e *OrdinaryKriging3D) VALUES() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "VALUES")
 }
 
-// NIter returns the fitted attribute n_iter_: Iterations of the variogram fit (set only when variogram_parameters is None).
-func (e *OrdinaryKriging3D) NIter() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_iter_")
-}
-
 // Converged returns the fitted attribute converged_: Whether the variogram fit's stopping test held (set only when variogram_parameters is None).
 func (e *OrdinaryKriging3D) Converged() (bool, error) {
 	return attributeBool(modelOf(e), "converged_")
@@ -9978,6 +9586,7 @@ type GaussianProcessRegressor struct {
 	cloner[GaussianProcessRegressor]
 	predictor[*Matrix[float32]]
 	scorerXY
+	nFeaturesInScalar[int64]
 }
 type GaussianProcessRegressorParams struct {
 	Kernel             Opt[Estimator] `ml:"kernel"`               // A combination of RBF, Matern, ConstantKernel, WhiteKernel, TanimotoKernel and MinMaxKernel with + and *; None means ConstantKernel(1.0, 'fixed') * RBF(1.0, 'fixed'). Default: None.
@@ -10002,7 +9611,7 @@ type GaussianProcessRegressorLogMarginalLikelihoodArgs struct {
 }
 
 func (e *GaussianProcessRegressor) bind(m *Model) {
-	*e = GaussianProcessRegressor{m, cloner[GaussianProcessRegressor]{m}, predictor[*Matrix[float32]]{m, gaussianProcessRegressorPredictMethod}, scorerXY{m, gaussianProcessRegressorScoreMethod}}
+	*e = GaussianProcessRegressor{m, cloner[GaussianProcessRegressor]{m}, predictor[*Matrix[float32]]{m, gaussianProcessRegressorPredictMethod}, scorerXY{m, gaussianProcessRegressorScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewGaussianProcessRegressor = newOf[GaussianProcessRegressor, GaussianProcessRegressorParams](gaussianProcessRegressorInfo)
@@ -10121,11 +9730,6 @@ func (e *GaussianProcessRegressor) OptimizerRuns() (Output, error) {
 	return attributeNested(modelOf(e), "optimizer_runs_")
 }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during fit.
-func (e *GaussianProcessRegressor) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 // Clamped returns the fitted attribute clamped_: Set by predict(X, return_std=True): a per-point flag marking variances that were clamped to zero.
 func (e *GaussianProcessRegressor) Clamped() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "clamped_")
@@ -10162,6 +9766,9 @@ type GaussianProcessClassifier struct {
 	predictor[Array]
 	probaPredictor[*Matrix[float64]]
 	scorerXY
+	nClassesScalar[int64]
+	nIterVector[int64]
+	nFeaturesInScalar[int64]
 }
 type GaussianProcessClassifierParams struct {
 	Kernel             Opt[Estimator] `ml:"kernel"`               // A combination of RBF, Matern, ConstantKernel, WhiteKernel, TanimotoKernel and MinMaxKernel with + and *; None means ConstantKernel(1.0) * RBF(1.0). Default: None.
@@ -10183,7 +9790,7 @@ type GaussianProcessClassifierLogMarginalLikelihoodArgs struct {
 }
 
 func (e *GaussianProcessClassifier) bind(m *Model) {
-	*e = GaussianProcessClassifier{m, cloner[GaussianProcessClassifier]{m}, predictor[Array]{m, gaussianProcessClassifierPredictMethod}, probaPredictor[*Matrix[float64]]{m, gaussianProcessClassifierPredictProbaMethod}, scorerXY{m, gaussianProcessClassifierScoreMethod}}
+	*e = GaussianProcessClassifier{m, cloner[GaussianProcessClassifier]{m}, predictor[Array]{m, gaussianProcessClassifierPredictMethod}, probaPredictor[*Matrix[float64]]{m, gaussianProcessClassifierPredictProbaMethod}, scorerXY{m, gaussianProcessClassifierScoreMethod}, nClassesScalar[int64]{m}, nIterVector[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewGaussianProcessClassifier = newOf[GaussianProcessClassifier, GaussianProcessClassifierParams](gaussianProcessClassifierInfo)
@@ -10228,11 +9835,6 @@ func (e *GaussianProcessClassifier) Classes() (Output, error) {
 	return attributeNested(modelOf(e), "classes_")
 }
 
-// NClasses returns the fitted attribute n_classes_: Number of classes.
-func (e *GaussianProcessClassifier) NClasses() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_classes_")
-}
-
 // XTrain returns the fitted attribute X_train_: The training inputs.
 func (e *GaussianProcessClassifier) XTrain() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "X_train_")
@@ -10243,19 +9845,9 @@ func (e *GaussianProcessClassifier) LogMarginalLikelihoodValue() (float64, error
 	return attributeScalar[float64](modelOf(e), "log_marginal_likelihood_value_")
 }
 
-// NIter returns the fitted attribute n_iter_: Newton iterations run: one per binary fit.
-func (e *GaussianProcessClassifier) NIter() ([]int64, error) {
-	return attributeVector[int64](modelOf(e), "n_iter_")
-}
-
 // Nb returns the fitted attribute nb_: The Cholesky panel width of a binary Laplace fit (an estimators_ item).
 func (e *GaussianProcessClassifier) Nb() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "nb_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during fit.
-func (e *GaussianProcessClassifier) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // YTrain returns the fitted attribute y_train_: The binary model's training targets (0 / 1), two classes only.
@@ -10580,6 +10172,7 @@ var productInfo = &estimatorInfo{name: "Product", wrap: wrapAs[Product], fit: ni
 type PageRank struct {
 	*Model
 	cloner[PageRank]
+	nIterScalar[int64]
 }
 type PageRankParams struct {
 	Alpha           Opt[float64] `ml:"alpha"`           // Damping factor. Default: 0.85.
@@ -10594,7 +10187,7 @@ type PageRankParams struct {
 }
 
 func (e *PageRank) bind(m *Model) {
-	*e = PageRank{m, cloner[PageRank]{m}}
+	*e = PageRank{m, cloner[PageRank]{m}, nIterScalar[int64]{m}}
 }
 
 var NewPageRank = newOf[PageRank, PageRankParams](pageRankInfo)
@@ -10613,9 +10206,6 @@ func (e *PageRank) Pagerank() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "pagerank_")
 }
 
-// NIter returns the fitted attribute n_iter_: Number of iterations run.
-func (e *PageRank) NIter() (int64, error) { return attributeScalar[int64](modelOf(e), "n_iter_") }
-
 var pageRankInfo = &estimatorInfo{name: "PageRank", params: paramsOf[PageRankParams], wrap: wrapAs[PageRank], fit: pageRankFitMethod, methods: []*methodInfo{pageRankFitMethod}, attributes: []string{"pagerank_", "n_iter_"}}
 
 // Louvain is Louvain community detection on an undirected weighted graph.
@@ -10627,6 +10217,7 @@ type Louvain struct {
 	*Model
 	cloner[Louvain]
 	fitPredictorXY[*Matrix[int32]]
+	labelsVector[int32]
 }
 type LouvainParams struct {
 	Resolution  Opt[float64] `ml:"resolution"`   // Resolution of the modularity; larger values favor smaller communities. Default: 1.0.
@@ -10639,7 +10230,7 @@ type LouvainParams struct {
 }
 
 func (e *Louvain) bind(m *Model) {
-	*e = Louvain{m, cloner[Louvain]{m}, fitPredictorXY[*Matrix[int32]]{m, louvainFitPredictMethod}}
+	*e = Louvain{m, cloner[Louvain]{m}, fitPredictorXY[*Matrix[int32]]{m, louvainFitPredictMethod}, labelsVector[int32]{m}}
 }
 
 var NewLouvain = newOf[Louvain, LouvainParams](louvainInfo)
@@ -10652,9 +10243,6 @@ func (e *Louvain) Fit(x, y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(louvainFitMethod, x, y, opts)
 	return err
 }
-
-// Labels returns the fitted attribute labels_: Community of each node, numbered as label_order says.
-func (e *Louvain) Labels() ([]int32, error) { return attributeVector[int32](modelOf(e), "labels_") }
 
 // NCommunities returns the fitted attribute n_communities_: Number of communities.
 func (e *Louvain) NCommunities() (int64, error) {
@@ -10684,6 +10272,7 @@ type Leiden struct {
 	*Model
 	cloner[Leiden]
 	fitPredictorXY[*Matrix[int32]]
+	labelsVector[int32]
 }
 type LeidenParams struct {
 	Resolution        Opt[float64] `ml:"resolution"`         // Resolution of the quality function; None is 1.0. Default: 1.0.
@@ -10698,7 +10287,7 @@ type LeidenParams struct {
 }
 
 func (e *Leiden) bind(m *Model) {
-	*e = Leiden{m, cloner[Leiden]{m}, fitPredictorXY[*Matrix[int32]]{m, leidenFitPredictMethod}}
+	*e = Leiden{m, cloner[Leiden]{m}, fitPredictorXY[*Matrix[int32]]{m, leidenFitPredictMethod}, labelsVector[int32]{m}}
 }
 
 var NewLeiden = newOf[Leiden, LeidenParams](leidenInfo)
@@ -10711,9 +10300,6 @@ func (e *Leiden) Fit(x, y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(leidenFitMethod, x, y, opts)
 	return err
 }
-
-// Labels returns the fitted attribute labels_: Community of each node, numbered as label_order says.
-func (e *Leiden) Labels() ([]int32, error) { return attributeVector[int32](modelOf(e), "labels_") }
 
 // NCommunities returns the fitted attribute n_communities_: Number of communities.
 func (e *Leiden) NCommunities() (int64, error) {
@@ -10793,6 +10379,7 @@ type PhenoGraph struct {
 	*Model
 	cloner[PhenoGraph]
 	fitPredictorXY[*Matrix[int32]]
+	labelsVector[int32]
 }
 type PhenoGraphParams struct {
 	ClusteringAlgo      Opt[string]  `ml:"clustering_algo"`      // Community detection on the graph: 'louvain' or 'leiden'. One of 'louvain', 'leiden'. Default: 'louvain'.
@@ -10816,7 +10403,7 @@ type PhenoGraphParams struct {
 }
 
 func (e *PhenoGraph) bind(m *Model) {
-	*e = PhenoGraph{m, cloner[PhenoGraph]{m}, fitPredictorXY[*Matrix[int32]]{m, phenoGraphFitPredictMethod}}
+	*e = PhenoGraph{m, cloner[PhenoGraph]{m}, fitPredictorXY[*Matrix[int32]]{m, phenoGraphFitPredictMethod}, labelsVector[int32]{m}}
 }
 
 var NewPhenoGraph = newOf[PhenoGraph, PhenoGraphParams](phenoGraphInfo)
@@ -10828,11 +10415,6 @@ var phenoGraphFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, quer
 func (e *PhenoGraph) Fit(x, y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(phenoGraphFitMethod, x, y, opts)
 	return err
-}
-
-// Labels returns the fitted attribute labels_: Community of each sample, numbered by size; -1 for a sample of a community of min_cluster_size samples or fewer.
-func (e *PhenoGraph) Labels() ([]int32, error) {
-	return attributeVector[int32](modelOf(e), "labels_")
 }
 
 // NCommunities returns the fitted attribute n_communities_: Number of communities kept (labelled 0 and up).
@@ -10864,6 +10446,8 @@ type HDBSCAN struct {
 	*Model
 	cloner[HDBSCAN]
 	fitPredictorXY[*Matrix[int32]]
+	labelsVector[int32]
+	nFeaturesInScalar[int64]
 }
 type HDBSCANParams struct {
 	MinClusterSize          Opt[int]     `ml:"min_cluster_size"`          // Smallest group of points that counts as a cluster. Default: 5.
@@ -10891,7 +10475,7 @@ type HDBSCANAllPointsMembershipVectorsArgs struct {
 }
 
 func (e *HDBSCAN) bind(m *Model) {
-	*e = HDBSCAN{m, cloner[HDBSCAN]{m}, fitPredictorXY[*Matrix[int32]]{m, hDBSCANFitPredictMethod}}
+	*e = HDBSCAN{m, cloner[HDBSCAN]{m}, fitPredictorXY[*Matrix[int32]]{m, hDBSCANFitPredictMethod}, labelsVector[int32]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewHDBSCAN = newOf[HDBSCAN, HDBSCANParams](hDBSCANInfo)
@@ -10938,9 +10522,6 @@ func (e *HDBSCAN) AllPointsMembershipVectors(opts ...CallOption) (Outputs, error
 	return modelOf(e).callResult(hDBSCANAllPointsMembershipVectorsMethod, nil, nil, opts)
 }
 
-// Labels returns the fitted attribute labels_: Cluster of each training point, or -1 for noise.
-func (e *HDBSCAN) Labels() ([]int32, error) { return attributeVector[int32](modelOf(e), "labels_") }
-
 // CoreDistances returns the fitted attribute core_distances_: Distance from each point to its min_samples-th nearest neighbor.
 func (e *HDBSCAN) CoreDistances() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "core_distances_")
@@ -10969,11 +10550,6 @@ func (e *HDBSCAN) NBoruvkaRounds() (int64, error) {
 // NCondensedClusters returns the fitted attribute n_condensed_clusters_: Number of clusters in the condensed tree.
 func (e *HDBSCAN) NCondensedClusters() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_condensed_clusters_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *HDBSCAN) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // RawData returns the fitted attribute _raw_data: The training rows (prediction_data=True).
@@ -11030,6 +10606,8 @@ type AgglomerativeClustering struct {
 	cloner[AgglomerativeClustering]
 	fitPredictorX[*Matrix[int32]]
 	predictor[*Matrix[int32]]
+	labelsVector[int32]
+	nFeaturesInScalar[int64]
 }
 type AgglomerativeClusteringParams struct {
 	NClusters         Opt[int]     `ml:"n_clusters"`         // Number of clusters, between 1 and the number of samples; None with `distance_threshold`. Default: 2.
@@ -11045,7 +10623,7 @@ type AgglomerativeClusteringParams struct {
 }
 
 func (e *AgglomerativeClustering) bind(m *Model) {
-	*e = AgglomerativeClustering{m, cloner[AgglomerativeClustering]{m}, fitPredictorX[*Matrix[int32]]{m, agglomerativeClusteringFitPredictMethod}, predictor[*Matrix[int32]]{m, agglomerativeClusteringPredictMethod}}
+	*e = AgglomerativeClustering{m, cloner[AgglomerativeClustering]{m}, fitPredictorX[*Matrix[int32]]{m, agglomerativeClusteringFitPredictMethod}, predictor[*Matrix[int32]]{m, agglomerativeClusteringPredictMethod}, labelsVector[int32]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewAgglomerativeClustering = newOf[AgglomerativeClustering, AgglomerativeClusteringParams](agglomerativeClusteringInfo)
@@ -11059,11 +10637,6 @@ var agglomerativeClusteringFitMethod = &methodInfo{name: "fit", op: opFit, fitOu
 func (e *AgglomerativeClustering) Fit(x Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(agglomerativeClusteringFitMethod, x, nil, opts)
 	return err
-}
-
-// Labels returns the fitted attribute labels_: Cluster of each training row.
-func (e *AgglomerativeClustering) Labels() ([]int32, error) {
-	return attributeVector[int32](modelOf(e), "labels_")
 }
 
 // Children returns the fitted attribute children_: The merges, one per row. Positions are 0-based; a negative one is none.
@@ -11101,11 +10674,6 @@ func (e *AgglomerativeClustering) NLeaves() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_leaves_")
 }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
-func (e *AgglomerativeClustering) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 var agglomerativeClusteringFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
 var agglomerativeClusteringPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -11123,6 +10691,7 @@ type IsolationForest struct {
 	decider[*Matrix[float64]]
 	predictor[*Matrix[int32]]
 	fitPredictorX[*Matrix[int32]]
+	nFeaturesInScalar[int64]
 	fitLoopAttr
 }
 type IsolationForestParams struct {
@@ -11142,7 +10711,7 @@ type IsolationForestParams struct {
 }
 
 func (e *IsolationForest) bind(m *Model) {
-	*e = IsolationForest{m, cloner[IsolationForest]{m}, sampleScorer[*Matrix[float64]]{m, isolationForestScoreSamplesMethod}, decider[*Matrix[float64]]{m, isolationForestDecisionFunctionMethod}, predictor[*Matrix[int32]]{m, isolationForestPredictMethod}, fitPredictorX[*Matrix[int32]]{m, isolationForestFitPredictMethod}, fitLoopAttr{m}}
+	*e = IsolationForest{m, cloner[IsolationForest]{m}, sampleScorer[*Matrix[float64]]{m, isolationForestScoreSamplesMethod}, decider[*Matrix[float64]]{m, isolationForestDecisionFunctionMethod}, predictor[*Matrix[int32]]{m, isolationForestPredictMethod}, fitPredictorX[*Matrix[int32]]{m, isolationForestFitPredictMethod}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
 }
 
 var NewIsolationForest = newOf[IsolationForest, IsolationForestParams](isolationForestInfo)
@@ -11193,11 +10762,6 @@ func (e *IsolationForest) MaxSamples() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "max_samples_")
 }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
-func (e *IsolationForest) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 var isolationForestScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var isolationForestDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var isolationForestPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -11216,6 +10780,8 @@ type Nystroem struct {
 	transformer[*Matrix[float32]]
 	fitTransformerX[*Matrix[float32]]
 	namer
+	componentsMatrix[float32]
+	nFeaturesInScalar[int64]
 }
 type NystroemParams struct {
 	Kernel      Opt[string]  `ml:"kernel"`       // One of 'linear', 'poly', 'rbf', 'sigmoid', 'laplacian', 'cosine', 'chi2' or 'additive_chi2'. One of 'linear', 'poly', 'polynomial', 'rbf', 'sigmoid', 'laplacian', 'cosine', 'chi2', 'additive_chi2'. Default: 'rbf'.
@@ -11233,7 +10799,7 @@ type NystroemGetFeatureNamesOutArgs struct {
 }
 
 func (e *Nystroem) bind(m *Model) {
-	*e = Nystroem{m, cloner[Nystroem]{m}, transformer[*Matrix[float32]]{m, nystroemTransformMethod}, fitTransformerX[*Matrix[float32]]{m, nystroemFitTransformMethod}, namer{m, nystroemGetFeatureNamesOutMethod}}
+	*e = Nystroem{m, cloner[Nystroem]{m}, transformer[*Matrix[float32]]{m, nystroemTransformMethod}, fitTransformerX[*Matrix[float32]]{m, nystroemFitTransformMethod}, namer{m, nystroemGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewNystroem = newOf[Nystroem, NystroemParams](nystroemInfo)
@@ -11247,11 +10813,6 @@ var nystroemFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query:
 func (e *Nystroem) Fit(x Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(nystroemFitMethod, x, nil, opts)
 	return err
-}
-
-// Components returns the fitted attribute components_: The basis rows.
-func (e *Nystroem) Components() (*Matrix[float32], error) {
-	return attributeAs[float32](modelOf(e), "components_")
 }
 
 // ComponentIndices returns the fitted attribute component_indices_: Indices of the basis rows in the training data. Positions are 0-based; a negative one is none.
@@ -11277,11 +10838,6 @@ func (e *Nystroem) Eigenvectors() (*Matrix[float32], error) {
 // Sweeps returns the fitted attribute sweeps_: Number of Jacobi sweeps the eigensolver ran.
 func (e *Nystroem) Sweeps() (int64, error) { return attributeScalar[int64](modelOf(e), "sweeps_") }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during fit.
-func (e *Nystroem) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 var nystroemTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var nystroemFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 var nystroemGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[NystroemGetFeatureNamesOutArgs]}
@@ -11299,6 +10855,7 @@ type RBFSampler struct {
 	transformer[*Matrix[float32]]
 	fitTransformerX[*Matrix[float32]]
 	namer
+	nFeaturesInScalar[int64]
 }
 type RBFSamplerParams struct {
 	Gamma       Opt[Value]  `ml:"gamma"`        // RBF kernel coefficient, positive; 'scale' is 1 / (n_features * X.var()) (1.0 when the variance is zero). One of 'scale'. Default: 1.0.
@@ -11312,7 +10869,7 @@ type RBFSamplerGetFeatureNamesOutArgs struct {
 }
 
 func (e *RBFSampler) bind(m *Model) {
-	*e = RBFSampler{m, cloner[RBFSampler]{m}, transformer[*Matrix[float32]]{m, rBFSamplerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, rBFSamplerFitTransformMethod}, namer{m, rBFSamplerGetFeatureNamesOutMethod}}
+	*e = RBFSampler{m, cloner[RBFSampler]{m}, transformer[*Matrix[float32]]{m, rBFSamplerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, rBFSamplerFitTransformMethod}, namer{m, rBFSamplerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewRBFSampler = newOf[RBFSampler, RBFSamplerParams](rBFSamplerInfo)
@@ -11348,11 +10905,6 @@ func (e *RBFSampler) Scale() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "scale_")
 }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during fit.
-func (e *RBFSampler) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 var rBFSamplerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var rBFSamplerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 var rBFSamplerGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[RBFSamplerGetFeatureNamesOutArgs]}
@@ -11369,6 +10921,7 @@ type KernelRidge struct {
 	cloner[KernelRidge]
 	predictor[*Matrix[float32]]
 	scorerXY
+	nFeaturesInScalar[int64]
 }
 type KernelRidgeParams struct {
 	Alpha       Opt[float64] `ml:"alpha"`        // Regularization strength, added to the kernel matrix diagonal; must be >= 0. Default: 1.0.
@@ -11381,7 +10934,7 @@ type KernelRidgeParams struct {
 }
 
 func (e *KernelRidge) bind(m *Model) {
-	*e = KernelRidge{m, cloner[KernelRidge]{m}, predictor[*Matrix[float32]]{m, kernelRidgePredictMethod}, scorerXY{m, kernelRidgeScoreMethod}}
+	*e = KernelRidge{m, cloner[KernelRidge]{m}, predictor[*Matrix[float32]]{m, kernelRidgePredictMethod}, scorerXY{m, kernelRidgeScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewKernelRidge = newOf[KernelRidge, KernelRidgeParams](kernelRidgeInfo)
@@ -11410,11 +10963,6 @@ func (e *KernelRidge) XFit() (*Matrix[float32], error) {
 // Info returns the fitted attribute info_: Status of the factorization; always 0 on a fitted model.
 func (e *KernelRidge) Info() (int64, error) { return attributeScalar[int64](modelOf(e), "info_") }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during fit.
-func (e *KernelRidge) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 // NTargets returns the fitted attribute n_targets_: Number of regression targets.
 func (e *KernelRidge) NTargets() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_targets_")
@@ -11439,6 +10987,10 @@ type SVC struct {
 	logProbaPredictor[*Matrix[float64]]
 	scorerXY
 	classesAttr
+	interceptVector[float32]
+	coefMatrix[float32]
+	nIterVector[int32]
+	nFeaturesInScalar[int64]
 }
 type SVCParams struct {
 	C                     Opt[float64] `ml:"C"`                       // Regularization: the penalty of a misclassified row, positive and finite. Default: 1.0.
@@ -11461,7 +11013,7 @@ type SVCParams struct {
 }
 
 func (e *SVC) bind(m *Model) {
-	*e = SVC{m, cloner[SVC]{m}, decider[*Matrix[float32]]{m, sVCDecisionFunctionMethod}, predictor[Array]{m, sVCPredictMethod}, probaPredictor[*Matrix[float64]]{m, sVCPredictProbaMethod}, logProbaPredictor[*Matrix[float64]]{m, sVCPredictLogProbaMethod}, scorerXY{m, sVCScoreMethod}, classesAttr{m}}
+	*e = SVC{m, cloner[SVC]{m}, decider[*Matrix[float32]]{m, sVCDecisionFunctionMethod}, predictor[Array]{m, sVCPredictMethod}, probaPredictor[*Matrix[float64]]{m, sVCPredictProbaMethod}, logProbaPredictor[*Matrix[float64]]{m, sVCPredictLogProbaMethod}, scorerXY{m, sVCScoreMethod}, classesAttr{m}, interceptVector[float32]{m}, coefMatrix[float32]{m}, nIterVector[int32]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewSVC = newOf[SVC, SVCParams](sVCInfo)
@@ -11490,21 +11042,10 @@ func (e *SVC) DualCoef() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "dual_coef_")
 }
 
-// Intercept returns the fitted attribute intercept_: Intercepts of the decision functions.
-func (e *SVC) Intercept() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "intercept_")
-}
-
-// Coef returns the fitted attribute coef_: Primal weights, only for kernel='linear'.
-func (e *SVC) Coef() (*Matrix[float32], error) { return attributeAs[float32](modelOf(e), "coef_") }
-
 // NSupport returns the fitted attribute n_support_: Number of support vectors per class.
 func (e *SVC) NSupport() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "n_support_")
 }
-
-// NIter returns the fitted attribute n_iter_: Inner SMO iterations per class pair.
-func (e *SVC) NIter() ([]int32, error) { return attributeVector[int32](modelOf(e), "n_iter_") }
 
 // ProbA returns the fitted attribute probA_: Platt sigmoid slope per class pair, when probability=True.
 func (e *SVC) ProbA() ([]float64, error) { return attributeVector[float64](modelOf(e), "probA_") }
@@ -11514,11 +11055,6 @@ func (e *SVC) ProbB() ([]float64, error) { return attributeVector[float64](model
 
 // Gamma returns the fitted attribute _gamma: The kernel coefficient the fit used (gamma='scale' and 'auto' resolved).
 func (e *SVC) Gamma() (float64, error) { return attributeScalar[float64](modelOf(e), "_gamma") }
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during fit.
-func (e *SVC) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
 
 var sVCDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var sVCPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -11538,6 +11074,10 @@ type SVR struct {
 	cloner[SVR]
 	predictor[*Matrix[float32]]
 	scorerXY
+	interceptVector[float32]
+	coefMatrix[float32]
+	nIterScalar[int32]
+	nFeaturesInScalar[int64]
 }
 type SVRParams struct {
 	Kernel        Opt[string]  `ml:"kernel"`         // The kernel: 'linear', 'poly', 'rbf', 'sigmoid', 'precomputed' (X is the kernel matrix), or 'tanimoto' / 'minmax' on fingerprint rows (bit-packed bytes for 'tanimoto', non-negative counts for 'minmax'; the n x n training kernel is evaluated once at fit). One of 'linear', 'poly', 'rbf', 'sigmoid', 'precomputed', 'tanimoto', 'minmax'. Default: 'rbf'.
@@ -11556,7 +11096,7 @@ type SVRParams struct {
 }
 
 func (e *SVR) bind(m *Model) {
-	*e = SVR{m, cloner[SVR]{m}, predictor[*Matrix[float32]]{m, sVRPredictMethod}, scorerXY{m, sVRScoreMethod}}
+	*e = SVR{m, cloner[SVR]{m}, predictor[*Matrix[float32]]{m, sVRPredictMethod}, scorerXY{m, sVRScoreMethod}, interceptVector[float32]{m}, coefMatrix[float32]{m}, nIterScalar[int32]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewSVR = newOf[SVR, SVRParams](sVRInfo)
@@ -11585,27 +11125,11 @@ func (e *SVR) DualCoef() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "dual_coef_")
 }
 
-// Intercept returns the fitted attribute intercept_: Intercept of the decision function.
-func (e *SVR) Intercept() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "intercept_")
-}
-
-// Coef returns the fitted attribute coef_: Primal weights, only for kernel='linear'.
-func (e *SVR) Coef() (*Matrix[float32], error) { return attributeAs[float32](modelOf(e), "coef_") }
-
 // NSupport returns the fitted attribute n_support_: Number of support vectors.
 func (e *SVR) NSupport() (int32, error) { return attributeScalar[int32](modelOf(e), "n_support_") }
 
-// NIter returns the fitted attribute n_iter_: Inner SMO iterations.
-func (e *SVR) NIter() (int32, error) { return attributeScalar[int32](modelOf(e), "n_iter_") }
-
 // Gamma returns the fitted attribute _gamma: The kernel coefficient the fit used (gamma='scale' and 'auto' resolved).
 func (e *SVR) Gamma() (float64, error) { return attributeScalar[float64](modelOf(e), "_gamma") }
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during fit.
-func (e *SVR) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
 
 var sVRPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var sVRScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
@@ -11626,7 +11150,10 @@ type KMeans struct {
 	fitTransformerX[*Matrix[float32]]
 	scorerX
 	namer
+	labelsVector[int32]
+	nIterScalar[int64]
 	fitLoopAttr
+	nFeaturesInScalar[int64]
 }
 type KMeansParams struct {
 	NClusters          Opt[int]              `ml:"n_clusters"`          // Number of clusters. Default: 8.
@@ -11648,7 +11175,7 @@ type KMeansGetFeatureNamesOutArgs struct {
 }
 
 func (e *KMeans) bind(m *Model) {
-	*e = KMeans{m, cloner[KMeans]{m}, predictor[*Matrix[int32]]{m, kMeansPredictMethod}, fitPredictorX[*Matrix[int32]]{m, kMeansFitPredictMethod}, transformer[*Matrix[float32]]{m, kMeansTransformMethod}, fitTransformerX[*Matrix[float32]]{m, kMeansFitTransformMethod}, scorerX{m, kMeansScoreMethod}, namer{m, kMeansGetFeatureNamesOutMethod}, fitLoopAttr{m}}
+	*e = KMeans{m, cloner[KMeans]{m}, predictor[*Matrix[int32]]{m, kMeansPredictMethod}, fitPredictorX[*Matrix[int32]]{m, kMeansFitPredictMethod}, transformer[*Matrix[float32]]{m, kMeansTransformMethod}, fitTransformerX[*Matrix[float32]]{m, kMeansFitTransformMethod}, scorerX{m, kMeansScoreMethod}, namer{m, kMeansGetFeatureNamesOutMethod}, labelsVector[int32]{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewKMeans = newOf[KMeans, KMeansParams](kMeansInfo)
@@ -11669,16 +11196,10 @@ func (e *KMeans) ClusterCenters() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "cluster_centers_")
 }
 
-// Labels returns the fitted attribute labels_: The cluster of each training row, assigned against the final centers.
-func (e *KMeans) Labels() ([]int32, error) { return attributeVector[int32](modelOf(e), "labels_") }
-
 // Inertia returns the fitted attribute inertia_: Weighted sum of distances (under `metric`) from each row to its final center.
 func (e *KMeans) Inertia() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "inertia_")
 }
-
-// NIter returns the fitted attribute n_iter_: Number of iterations run.
-func (e *KMeans) NIter() (int64, error) { return attributeScalar[int64](modelOf(e), "n_iter_") }
 
 // SumScale returns the fitted attribute sum_scale_: The fixed-point accumulator scale of the sums chosen for your data.
 func (e *KMeans) SumScale() (float64, error) {
@@ -11688,11 +11209,6 @@ func (e *KMeans) SumScale() (float64, error) {
 // WeightScale returns the fitted attribute weight_scale_: The fixed-point accumulator scale of the weights chosen for your data.
 func (e *KMeans) WeightScale() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "weight_scale_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *KMeans) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 var kMeansPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -11714,6 +11230,9 @@ type LinearRegression struct {
 	cloner[LinearRegression]
 	predictor[*Matrix[float32]]
 	scorerXY
+	coefVector[float32]
+	interceptScalar[float64]
+	nFeaturesInScalar[int64]
 }
 type LinearRegressionParams struct {
 	FitIntercept Opt[bool]   `ml:"fit_intercept"` // Whether to fit an intercept. Default: True.
@@ -11722,7 +11241,7 @@ type LinearRegressionParams struct {
 }
 
 func (e *LinearRegression) bind(m *Model) {
-	*e = LinearRegression{m, cloner[LinearRegression]{m}, predictor[*Matrix[float32]]{m, linearRegressionPredictMethod}, scorerXY{m, linearRegressionScoreMethod}}
+	*e = LinearRegression{m, cloner[LinearRegression]{m}, predictor[*Matrix[float32]]{m, linearRegressionPredictMethod}, scorerXY{m, linearRegressionScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewLinearRegression = newOf[LinearRegression, LinearRegressionParams](linearRegressionInfo)
@@ -11736,21 +11255,6 @@ var linearRegressionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0
 func (e *LinearRegression) Fit(x, y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(linearRegressionFitMethod, x, y, opts)
 	return err
-}
-
-// Coef returns the fitted attribute coef_: The fitted coefficients.
-func (e *LinearRegression) Coef() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "coef_")
-}
-
-// Intercept returns the fitted attribute intercept_: The fitted intercept; 0.0 when `fit_intercept` is False.
-func (e *LinearRegression) Intercept() (float64, error) {
-	return attributeScalar[float64](modelOf(e), "intercept_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *LinearRegression) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // InputCopied returns the fitted attribute input_copied_: Whether `fit` had to copy `X` to float32 C order.
@@ -11773,6 +11277,9 @@ type Ridge struct {
 	cloner[Ridge]
 	predictor[*Matrix[float32]]
 	scorerXY
+	coefMatrix[float32]
+	interceptVector[float64]
+	nFeaturesInScalar[int64]
 }
 type RidgeParams struct {
 	Alpha        Opt[float64] `ml:"alpha"`         // Regularization strength, non-negative. Default: 1.0.
@@ -11784,7 +11291,7 @@ type RidgeParams struct {
 }
 
 func (e *Ridge) bind(m *Model) {
-	*e = Ridge{m, cloner[Ridge]{m}, predictor[*Matrix[float32]]{m, ridgePredictMethod}, scorerXY{m, ridgeScoreMethod}}
+	*e = Ridge{m, cloner[Ridge]{m}, predictor[*Matrix[float32]]{m, ridgePredictMethod}, scorerXY{m, ridgeScoreMethod}, coefMatrix[float32]{m}, interceptVector[float64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewRidge = newOf[Ridge, RidgeParams](ridgeInfo)
@@ -11800,23 +11307,8 @@ func (e *Ridge) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-// Coef returns the fitted attribute coef_: The fitted coefficients, one row per target for a 2-D `y`.
-func (e *Ridge) Coef() (*Matrix[float32], error) {
-	return attributeAs[float32](modelOf(e), "coef_")
-}
-
-// Intercept returns the fitted attribute intercept_: The fitted intercept, one per target for a 2-D `y`; 0.0 when `fit_intercept` is False.
-func (e *Ridge) Intercept() ([]float64, error) {
-	return attributeVector[float64](modelOf(e), "intercept_")
-}
-
 // Solver returns the fitted attribute solver_: The solver used, always 'eig'.
 func (e *Ridge) Solver() (string, error) { return attributeText(modelOf(e), "solver_") }
-
-// NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *Ridge) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
 
 // InputCopied returns the fitted attribute input_copied_: Whether `fit` had to copy `X` to float32 C order.
 func (e *Ridge) InputCopied() (uint8, error) {
@@ -11839,7 +11331,11 @@ type LinearSVC struct {
 	decider[*Matrix[float32]]
 	predictor[Array]
 	scorerXY
+	coefMatrix[float32]
+	interceptVector[float32]
+	nIterVector[int64]
 	classesAttr
+	nFeaturesInScalar[int64]
 }
 type LinearSVCParams struct {
 	Penalty            Opt[string]  `ml:"penalty"`             // The regularization term; 'l1' uses OWL-QN and gives exact zeros. One of 'l1', 'l2'. Default: 'l2'.
@@ -11858,7 +11354,7 @@ type LinearSVCParams struct {
 }
 
 func (e *LinearSVC) bind(m *Model) {
-	*e = LinearSVC{m, cloner[LinearSVC]{m}, decider[*Matrix[float32]]{m, linearSVCDecisionFunctionMethod}, predictor[Array]{m, linearSVCPredictMethod}, scorerXY{m, linearSVCScoreMethod}, classesAttr{m}}
+	*e = LinearSVC{m, cloner[LinearSVC]{m}, decider[*Matrix[float32]]{m, linearSVCDecisionFunctionMethod}, predictor[Array]{m, linearSVCPredictMethod}, scorerXY{m, linearSVCScoreMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, nIterVector[int64]{m}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewLinearSVC = newOf[LinearSVC, LinearSVCParams](linearSVCInfo)
@@ -11872,21 +11368,6 @@ func (e *LinearSVC) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-// Coef returns the fitted attribute coef_: Coefficients: one row for two classes, one row per class for more.
-func (e *LinearSVC) Coef() (*Matrix[float32], error) {
-	return attributeAs[float32](modelOf(e), "coef_")
-}
-
-// Intercept returns the fitted attribute intercept_: Intercepts; zeros when `fit_intercept` is False.
-func (e *LinearSVC) Intercept() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "intercept_")
-}
-
-// NIter returns the fitted attribute n_iter_: The largest iteration count over the machines.
-func (e *LinearSVC) NIter() ([]int64, error) {
-	return attributeVector[int64](modelOf(e), "n_iter_")
-}
-
 // Objective returns the fitted attribute objective_: The final objective value of each machine (one for two classes, one per class for more).
 func (e *LinearSVC) Objective() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "objective_")
@@ -11895,11 +11376,6 @@ func (e *LinearSVC) Objective() ([]float64, error) {
 // Retcode returns the fitted attribute retcode_: The solver's return code of each machine, as on `LogisticRegression`.
 func (e *LinearSVC) Retcode() ([]int64, error) {
 	return attributeVector[int64](modelOf(e), "retcode_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *LinearSVC) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // InputCopied returns the fitted attribute input_copied_: Whether `fit` had to copy `X` to float32 C order.
@@ -11923,6 +11399,10 @@ type LinearSVR struct {
 	cloner[LinearSVR]
 	predictor[*Matrix[float32]]
 	scorerXY
+	coefVector[float32]
+	interceptScalar[float32]
+	nIterVector[int64]
+	nFeaturesInScalar[int64]
 }
 type LinearSVRParams struct {
 	Epsilon            Opt[float64] `ml:"epsilon"`             // Width of the insensitive zone, finite and >= 0. Default: 0.0.
@@ -11941,7 +11421,7 @@ type LinearSVRParams struct {
 }
 
 func (e *LinearSVR) bind(m *Model) {
-	*e = LinearSVR{m, cloner[LinearSVR]{m}, predictor[*Matrix[float32]]{m, linearSVRPredictMethod}, scorerXY{m, linearSVRScoreMethod}}
+	*e = LinearSVR{m, cloner[LinearSVR]{m}, predictor[*Matrix[float32]]{m, linearSVRPredictMethod}, scorerXY{m, linearSVRScoreMethod}, coefVector[float32]{m}, interceptScalar[float32]{m}, nIterVector[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewLinearSVR = newOf[LinearSVR, LinearSVRParams](linearSVRInfo)
@@ -11955,21 +11435,6 @@ func (e *LinearSVR) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-// Coef returns the fitted attribute coef_: The fitted coefficients.
-func (e *LinearSVR) Coef() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "coef_")
-}
-
-// Intercept returns the fitted attribute intercept_: The fitted intercept; 0.0 when `fit_intercept` is False.
-func (e *LinearSVR) Intercept() (float32, error) {
-	return attributeScalar[float32](modelOf(e), "intercept_")
-}
-
-// NIter returns the fitted attribute n_iter_: The number of solver iterations run.
-func (e *LinearSVR) NIter() ([]int64, error) {
-	return attributeVector[int64](modelOf(e), "n_iter_")
-}
-
 // Objective returns the fitted attribute objective_: The final value of the minimized objective.
 func (e *LinearSVR) Objective() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "objective_")
@@ -11978,11 +11443,6 @@ func (e *LinearSVR) Objective() (float64, error) {
 // Retcode returns the fitted attribute retcode_: The solver's return code, as on `LogisticRegression`.
 func (e *LinearSVR) Retcode() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "retcode_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *LinearSVR) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // InputCopied returns the fitted attribute input_copied_: Whether `fit` had to copy `X` to float32 C order.
@@ -14766,7 +14226,11 @@ type LogisticRegression struct {
 	probaPredictor[*Matrix[float64]]
 	logProbaPredictor[*Matrix[float64]]
 	scorerXY
+	coefMatrix[float32]
+	interceptVector[float32]
+	nIterVector[int64]
 	classesAttr
+	nFeaturesInScalar[int64]
 }
 type LogisticRegressionParams struct {
 	Penalty           Opt[string]  `ml:"penalty"`             // The regularization term; 'l1' and 'elasticnet' use OWL-QN and are available for two classes only. One of 'l1', 'l2', 'elasticnet'. Default: 'l2'.
@@ -14783,7 +14247,7 @@ type LogisticRegressionParams struct {
 }
 
 func (e *LogisticRegression) bind(m *Model) {
-	*e = LogisticRegression{m, cloner[LogisticRegression]{m}, decider[*Matrix[float32]]{m, logisticRegressionDecisionFunctionMethod}, predictor[Array]{m, logisticRegressionPredictMethod}, probaPredictor[*Matrix[float64]]{m, logisticRegressionPredictProbaMethod}, logProbaPredictor[*Matrix[float64]]{m, logisticRegressionPredictLogProbaMethod}, scorerXY{m, logisticRegressionScoreMethod}, classesAttr{m}}
+	*e = LogisticRegression{m, cloner[LogisticRegression]{m}, decider[*Matrix[float32]]{m, logisticRegressionDecisionFunctionMethod}, predictor[Array]{m, logisticRegressionPredictMethod}, probaPredictor[*Matrix[float64]]{m, logisticRegressionPredictProbaMethod}, logProbaPredictor[*Matrix[float64]]{m, logisticRegressionPredictLogProbaMethod}, scorerXY{m, logisticRegressionScoreMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, nIterVector[int64]{m}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewLogisticRegression = newOf[LogisticRegression, LogisticRegressionParams](logisticRegressionInfo)
@@ -14799,21 +14263,6 @@ func (e *LogisticRegression) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-// Coef returns the fitted attribute coef_: Coefficients: one row for two classes, one row per class (in `classes_` order) for more.
-func (e *LogisticRegression) Coef() (*Matrix[float32], error) {
-	return attributeAs[float32](modelOf(e), "coef_")
-}
-
-// Intercept returns the fitted attribute intercept_: Intercepts; zeros when `fit_intercept` is False.
-func (e *LogisticRegression) Intercept() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "intercept_")
-}
-
-// NIter returns the fitted attribute n_iter_: The number of solver iterations run.
-func (e *LogisticRegression) NIter() ([]int64, error) {
-	return attributeVector[int64](modelOf(e), "n_iter_")
-}
-
 // Objective returns the fitted attribute objective_: The final value of the minimized objective.
 func (e *LogisticRegression) Objective() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "objective_")
@@ -14822,11 +14271,6 @@ func (e *LogisticRegression) Objective() (float64, error) {
 // Retcode returns the fitted attribute retcode_: The solver's return code: 0 converged, 1 numeric error, 2 line search failed, 3 maximum iterations reached, 4 invalid arguments.
 func (e *LogisticRegression) Retcode() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "retcode_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *LogisticRegression) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // InputCopied returns the fitted attribute input_copied_: Whether `fit` had to copy `X` to float32 C order.
@@ -14852,6 +14296,10 @@ type QNRegressor struct {
 	cloner[QNRegressor]
 	predictor[*Matrix[float32]]
 	scorerXY
+	coefVector[float32]
+	interceptScalar[float64]
+	nIterVector[int64]
+	nFeaturesInScalar[int64]
 }
 type QNRegressorParams struct {
 	Loss              Opt[string]  `ml:"loss"`                // The data-fit loss; any other value raises `ValueError`. One of 'squared_error', 'absolute_error'. Default: 'squared_error'.
@@ -14870,7 +14318,7 @@ type QNRegressorParams struct {
 }
 
 func (e *QNRegressor) bind(m *Model) {
-	*e = QNRegressor{m, cloner[QNRegressor]{m}, predictor[*Matrix[float32]]{m, qNRegressorPredictMethod}, scorerXY{m, qNRegressorScoreMethod}}
+	*e = QNRegressor{m, cloner[QNRegressor]{m}, predictor[*Matrix[float32]]{m, qNRegressorPredictMethod}, scorerXY{m, qNRegressorScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, nIterVector[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewQNRegressor = newOf[QNRegressor, QNRegressorParams](qNRegressorInfo)
@@ -14884,21 +14332,6 @@ func (e *QNRegressor) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-// Coef returns the fitted attribute coef_: The fitted coefficients.
-func (e *QNRegressor) Coef() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "coef_")
-}
-
-// Intercept returns the fitted attribute intercept_: The fitted intercept; 0.0 when `fit_intercept` is False.
-func (e *QNRegressor) Intercept() (float64, error) {
-	return attributeScalar[float64](modelOf(e), "intercept_")
-}
-
-// NIter returns the fitted attribute n_iter_: The number of solver iterations run.
-func (e *QNRegressor) NIter() ([]int64, error) {
-	return attributeVector[int64](modelOf(e), "n_iter_")
-}
-
 // Objective returns the fitted attribute objective_: The final value of the minimized objective.
 func (e *QNRegressor) Objective() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "objective_")
@@ -14907,11 +14340,6 @@ func (e *QNRegressor) Objective() (float64, error) {
 // Retcode returns the fitted attribute retcode_: The solver's return code, as on `LogisticRegression` (0 means converged).
 func (e *QNRegressor) Retcode() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "retcode_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *QNRegressor) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // InputCopied returns the fitted attribute input_copied_: Whether `fit` had to copy `X` to float32 C order.
@@ -14935,6 +14363,7 @@ type UMAP struct {
 	fitTransformerXY[*Matrix[float32]]
 	transformer[*Matrix[float32]]
 	namer
+	nFeaturesInScalar[int64]
 }
 type UMAPParams struct {
 	NNeighbors         Opt[int]     `ml:"n_neighbors"`          // Size of the local neighborhood. A fit over no more rows than n_neighbors uses n_samples - 1 and warns, as umap-learn does; the neighbor graph needs each row and at least one other, so a fit of two rows uses 2 where umap-learn uses 1 (and warns only when n_neighbors is above 2). A fit of one row returns a zero embedding with no graph, as umap-learn does, and its transform is refused. Default: 15.
@@ -14967,7 +14396,7 @@ type UMAPGetFeatureNamesOutArgs struct {
 }
 
 func (e *UMAP) bind(m *Model) {
-	*e = UMAP{m, cloner[UMAP]{m}, fitTransformerXY[*Matrix[float32]]{m, uMAPFitTransformMethod}, transformer[*Matrix[float32]]{m, uMAPTransformMethod}, namer{m, uMAPGetFeatureNamesOutMethod}}
+	*e = UMAP{m, cloner[UMAP]{m}, fitTransformerXY[*Matrix[float32]]{m, uMAPFitTransformMethod}, transformer[*Matrix[float32]]{m, uMAPTransformMethod}, namer{m, uMAPGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewUMAP = newOf[UMAP, UMAPParams](uMAPInfo)
@@ -15002,11 +14431,6 @@ func (e *UMAP) B() (float64, error) { return attributeScalar[float64](modelOf(e)
 // NNeighbors returns the fitted attribute _n_neighbors: The n_neighbors the fit used (umap-learn's name): n_neighbors, or n_samples - 1 (at least 2) when that is smaller; after a fit of one row, n_neighbors.
 func (e *UMAP) NNeighbors() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "_n_neighbors")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *UMAP) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // InputCopied returns the fitted attribute input_copied_: Whether X had to be copied to C-order float32.
@@ -15678,6 +15102,8 @@ type GaussianMixture struct {
 	probaPredictor[*Matrix[float32]]
 	sampleScorer[*Matrix[float32]]
 	scorerX
+	nIterScalar[int64]
+	nFeaturesInScalar[int64]
 }
 type GaussianMixtureParams struct {
 	NComponents    Opt[int]              `ml:"n_components"`    // Number of mixture components. Default: 1.
@@ -15700,7 +15126,7 @@ type GaussianMixtureSampleArgs struct {
 }
 
 func (e *GaussianMixture) bind(m *Model) {
-	*e = GaussianMixture{m, cloner[GaussianMixture]{m}, fitPredictorX[*Matrix[int32]]{m, gaussianMixtureFitPredictMethod}, predictor[*Matrix[int32]]{m, gaussianMixturePredictMethod}, probaPredictor[*Matrix[float32]]{m, gaussianMixturePredictProbaMethod}, sampleScorer[*Matrix[float32]]{m, gaussianMixtureScoreSamplesMethod}, scorerX{m, gaussianMixtureScoreMethod}}
+	*e = GaussianMixture{m, cloner[GaussianMixture]{m}, fitPredictorX[*Matrix[int32]]{m, gaussianMixtureFitPredictMethod}, predictor[*Matrix[int32]]{m, gaussianMixturePredictMethod}, probaPredictor[*Matrix[float32]]{m, gaussianMixturePredictProbaMethod}, sampleScorer[*Matrix[float32]]{m, gaussianMixtureScoreSamplesMethod}, scorerX{m, gaussianMixtureScoreMethod}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewGaussianMixture = newOf[GaussianMixture, GaussianMixtureParams](gaussianMixtureInfo)
@@ -15777,11 +15203,6 @@ func (e *GaussianMixture) LogConstants() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "log_constants_")
 }
 
-// NIter returns the fitted attribute n_iter_: Number of EM iterations run.
-func (e *GaussianMixture) NIter() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_iter_")
-}
-
 // Converged returns the fitted attribute converged_: False when the fit stopped at `max_iter` before reaching `tol`.
 func (e *GaussianMixture) Converged() (bool, error) {
 	return attributeBool(modelOf(e), "converged_")
@@ -15790,11 +15211,6 @@ func (e *GaussianMixture) Converged() (bool, error) {
 // LowerBound returns the fitted attribute lower_bound_: Lower bound on the log likelihood at the end of the fit.
 func (e *GaussianMixture) LowerBound() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "lower_bound_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *GaussianMixture) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 var gaussianMixtureFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
@@ -15816,7 +15232,10 @@ type MLPRegressor struct {
 	partialFitXY
 	predictor[*Matrix[float32]]
 	scorerXY
+	nIterScalar[int64]
 	fitLoopAttr
+	nOutputsScalar[int64]
+	nFeaturesInScalar[int64]
 }
 type MLPRegressorParams struct {
 	HiddenLayerSizes   Opt[Value]   `ml:"hidden_layer_sizes"`  // Width of each hidden layer; every width must be > 0. Default: (100).
@@ -15847,7 +15266,7 @@ type MLPRegressorParams struct {
 }
 
 func (e *MLPRegressor) bind(m *Model) {
-	*e = MLPRegressor{m, cloner[MLPRegressor]{m}, partialFitXY{m, mLPRegressorPartialFitMethod}, predictor[*Matrix[float32]]{m, mLPRegressorPredictMethod}, scorerXY{m, mLPRegressorScoreMethod}, fitLoopAttr{m}}
+	*e = MLPRegressor{m, cloner[MLPRegressor]{m}, partialFitXY{m, mLPRegressorPartialFitMethod}, predictor[*Matrix[float32]]{m, mLPRegressorPredictMethod}, scorerXY{m, mLPRegressorScoreMethod}, nIterScalar[int64]{m}, fitLoopAttr{m}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewMLPRegressor = newOf[MLPRegressor, MLPRegressorParams](mLPRegressorInfo)
@@ -15859,11 +15278,6 @@ var mLPRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, qu
 func (e *MLPRegressor) Fit(x, y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(mLPRegressorFitMethod, x, y, opts)
 	return err
-}
-
-// NIter returns the fitted attribute n_iter_: Number of epochs run.
-func (e *MLPRegressor) NIter() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_iter_")
 }
 
 // Loss returns the fitted attribute loss_: Loss of the last epoch.
@@ -15902,16 +15316,6 @@ func (e *MLPRegressor) OutActivation() (string, error) {
 	return attributeText(modelOf(e), "out_activation_")
 }
 
-// NOutputs returns the fitted attribute n_outputs_: Number of outputs.
-func (e *MLPRegressor) NOutputs() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_outputs_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of input features.
-func (e *MLPRegressor) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 var mLPRegressorPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var mLPRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var mLPRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
@@ -15931,7 +15335,10 @@ type MLPClassifier struct {
 	probaPredictor[*Matrix[float32]]
 	scorerXY
 	classesAttr
+	nIterScalar[int64]
 	fitLoopAttr
+	nOutputsScalar[int64]
+	nFeaturesInScalar[int64]
 }
 type MLPClassifierParams struct {
 	HiddenLayerSizes   Opt[Value]   `ml:"hidden_layer_sizes"`  // Width of each hidden layer; every width must be > 0. Default: (100).
@@ -15962,7 +15369,7 @@ type MLPClassifierParams struct {
 }
 
 func (e *MLPClassifier) bind(m *Model) {
-	*e = MLPClassifier{m, cloner[MLPClassifier]{m}, partialFitXY{m, mLPClassifierPartialFitMethod}, predictor[Array]{m, mLPClassifierPredictMethod}, probaPredictor[*Matrix[float32]]{m, mLPClassifierPredictProbaMethod}, scorerXY{m, mLPClassifierScoreMethod}, classesAttr{m}, fitLoopAttr{m}}
+	*e = MLPClassifier{m, cloner[MLPClassifier]{m}, partialFitXY{m, mLPClassifierPartialFitMethod}, predictor[Array]{m, mLPClassifierPredictMethod}, probaPredictor[*Matrix[float32]]{m, mLPClassifierPredictProbaMethod}, scorerXY{m, mLPClassifierScoreMethod}, classesAttr{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewMLPClassifier = newOf[MLPClassifier, MLPClassifierParams](mLPClassifierInfo)
@@ -15974,11 +15381,6 @@ var mLPClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, q
 func (e *MLPClassifier) Fit(x, y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(mLPClassifierFitMethod, x, y, opts)
 	return err
-}
-
-// NIter returns the fitted attribute n_iter_: Number of epochs run.
-func (e *MLPClassifier) NIter() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_iter_")
 }
 
 // Loss returns the fitted attribute loss_: Loss of the last epoch.
@@ -16017,16 +15419,6 @@ func (e *MLPClassifier) OutActivation() (string, error) {
 	return attributeText(modelOf(e), "out_activation_")
 }
 
-// NOutputs returns the fitted attribute n_outputs_: Number of outputs.
-func (e *MLPClassifier) NOutputs() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_outputs_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of input features.
-func (e *MLPClassifier) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 var mLPClassifierPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var mLPClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var mLPClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -16048,6 +15440,7 @@ type GaussianNB struct {
 	logProbaPredictor[*Matrix[float32]]
 	scorerXY
 	classesAttr
+	nFeaturesInScalar[int64]
 }
 type GaussianNBParams struct {
 	Priors       Opt[[]float64] `ml:"priors"`        // Class prior probabilities; nonnegative and summing to one. None uses the class frequencies in the training data. Default: None.
@@ -16057,7 +15450,7 @@ type GaussianNBParams struct {
 }
 
 func (e *GaussianNB) bind(m *Model) {
-	*e = GaussianNB{m, cloner[GaussianNB]{m}, partialFitXY{m, gaussianNBPartialFitMethod}, predictor[Array]{m, gaussianNBPredictMethod}, probaPredictor[*Matrix[float32]]{m, gaussianNBPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, gaussianNBPredictLogProbaMethod}, scorerXY{m, gaussianNBScoreMethod}, classesAttr{m}}
+	*e = GaussianNB{m, cloner[GaussianNB]{m}, partialFitXY{m, gaussianNBPartialFitMethod}, predictor[Array]{m, gaussianNBPredictMethod}, probaPredictor[*Matrix[float32]]{m, gaussianNBPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, gaussianNBPredictLogProbaMethod}, scorerXY{m, gaussianNBScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewGaussianNB = newOf[GaussianNB, GaussianNBParams](gaussianNBInfo)
@@ -16108,11 +15501,6 @@ func (e *GaussianNB) Epsilon() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "epsilon_")
 }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *GaussianNB) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 // NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
 func (e *GaussianNB) NumericMode() (string, error) {
 	return attributeText(modelOf(e), "numeric_mode_")
@@ -16140,6 +15528,7 @@ type MultinomialNB struct {
 	logProbaPredictor[*Matrix[float32]]
 	scorerXY
 	classesAttr
+	nFeaturesInScalar[int64]
 }
 type MultinomialNBParams struct {
 	Alpha      Opt[float64]   `ml:"alpha"`       // Additive smoothing, at least 0; a negative alpha, or alpha = 0 with force_alpha=True, is refused. Default: 1.0.
@@ -16150,7 +15539,7 @@ type MultinomialNBParams struct {
 }
 
 func (e *MultinomialNB) bind(m *Model) {
-	*e = MultinomialNB{m, cloner[MultinomialNB]{m}, partialFitXY{m, multinomialNBPartialFitMethod}, predictor[Array]{m, multinomialNBPredictMethod}, probaPredictor[*Matrix[float32]]{m, multinomialNBPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, multinomialNBPredictLogProbaMethod}, scorerXY{m, multinomialNBScoreMethod}, classesAttr{m}}
+	*e = MultinomialNB{m, cloner[MultinomialNB]{m}, partialFitXY{m, multinomialNBPartialFitMethod}, predictor[Array]{m, multinomialNBPredictMethod}, probaPredictor[*Matrix[float32]]{m, multinomialNBPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, multinomialNBPredictLogProbaMethod}, scorerXY{m, multinomialNBScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewMultinomialNB = newOf[MultinomialNB, MultinomialNBParams](multinomialNBInfo)
@@ -16191,11 +15580,6 @@ func (e *MultinomialNB) FeatureLogProb() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "feature_log_prob_")
 }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *MultinomialNB) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 // NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
 func (e *MultinomialNB) NumericMode() (string, error) {
 	return attributeText(modelOf(e), "numeric_mode_")
@@ -16223,6 +15607,7 @@ type BernoulliNB struct {
 	logProbaPredictor[*Matrix[float32]]
 	scorerXY
 	classesAttr
+	nFeaturesInScalar[int64]
 }
 type BernoulliNBParams struct {
 	Alpha      Opt[float64]   `ml:"alpha"`       // Additive smoothing, at least 0; a negative alpha, or alpha = 0 with force_alpha=True, is refused. Default: 1.0.
@@ -16234,7 +15619,7 @@ type BernoulliNBParams struct {
 }
 
 func (e *BernoulliNB) bind(m *Model) {
-	*e = BernoulliNB{m, cloner[BernoulliNB]{m}, partialFitXY{m, bernoulliNBPartialFitMethod}, predictor[Array]{m, bernoulliNBPredictMethod}, probaPredictor[*Matrix[float32]]{m, bernoulliNBPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, bernoulliNBPredictLogProbaMethod}, scorerXY{m, bernoulliNBScoreMethod}, classesAttr{m}}
+	*e = BernoulliNB{m, cloner[BernoulliNB]{m}, partialFitXY{m, bernoulliNBPartialFitMethod}, predictor[Array]{m, bernoulliNBPredictMethod}, probaPredictor[*Matrix[float32]]{m, bernoulliNBPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, bernoulliNBPredictLogProbaMethod}, scorerXY{m, bernoulliNBScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewBernoulliNB = newOf[BernoulliNB, BernoulliNBParams](bernoulliNBInfo)
@@ -16285,11 +15670,6 @@ func (e *BernoulliNB) Bias() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "_bias")
 }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *BernoulliNB) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 // NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
 func (e *BernoulliNB) NumericMode() (string, error) {
 	return attributeText(modelOf(e), "numeric_mode_")
@@ -16317,6 +15697,7 @@ type ComplementNB struct {
 	logProbaPredictor[*Matrix[float32]]
 	scorerXY
 	classesAttr
+	nFeaturesInScalar[int64]
 }
 type ComplementNBParams struct {
 	Alpha      Opt[float64]   `ml:"alpha"`       // Additive smoothing, at least 0; a negative alpha, or alpha = 0 with force_alpha=True, is refused. Default: 1.0.
@@ -16328,7 +15709,7 @@ type ComplementNBParams struct {
 }
 
 func (e *ComplementNB) bind(m *Model) {
-	*e = ComplementNB{m, cloner[ComplementNB]{m}, partialFitXY{m, complementNBPartialFitMethod}, predictor[Array]{m, complementNBPredictMethod}, probaPredictor[*Matrix[float32]]{m, complementNBPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, complementNBPredictLogProbaMethod}, scorerXY{m, complementNBScoreMethod}, classesAttr{m}}
+	*e = ComplementNB{m, cloner[ComplementNB]{m}, partialFitXY{m, complementNBPartialFitMethod}, predictor[Array]{m, complementNBPredictMethod}, probaPredictor[*Matrix[float32]]{m, complementNBPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, complementNBPredictLogProbaMethod}, scorerXY{m, complementNBScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewComplementNB = newOf[ComplementNB, ComplementNBParams](complementNBInfo)
@@ -16369,11 +15750,6 @@ func (e *ComplementNB) FeatureLogProb() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "feature_log_prob_")
 }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *ComplementNB) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 // NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
 func (e *ComplementNB) NumericMode() (string, error) {
 	return attributeText(modelOf(e), "numeric_mode_")
@@ -16401,6 +15777,7 @@ type CategoricalNB struct {
 	logProbaPredictor[*Matrix[float32]]
 	scorerXY
 	classesAttr
+	nFeaturesInScalar[int64]
 }
 type CategoricalNBParams struct {
 	Alpha         Opt[float64]   `ml:"alpha"`          // Additive smoothing, at least 0; a negative alpha, or alpha = 0 with force_alpha=True, is refused. Default: 1.0.
@@ -16412,7 +15789,7 @@ type CategoricalNBParams struct {
 }
 
 func (e *CategoricalNB) bind(m *Model) {
-	*e = CategoricalNB{m, cloner[CategoricalNB]{m}, partialFitXY{m, categoricalNBPartialFitMethod}, predictor[Array]{m, categoricalNBPredictMethod}, probaPredictor[*Matrix[float32]]{m, categoricalNBPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, categoricalNBPredictLogProbaMethod}, scorerXY{m, categoricalNBScoreMethod}, classesAttr{m}}
+	*e = CategoricalNB{m, cloner[CategoricalNB]{m}, partialFitXY{m, categoricalNBPartialFitMethod}, predictor[Array]{m, categoricalNBPredictMethod}, probaPredictor[*Matrix[float32]]{m, categoricalNBPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, categoricalNBPredictLogProbaMethod}, scorerXY{m, categoricalNBScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewCategoricalNB = newOf[CategoricalNB, CategoricalNBParams](categoricalNBInfo)
@@ -16458,11 +15835,6 @@ func (e *CategoricalNB) NCategories() ([]int64, error) {
 	return attributeVector[int64](modelOf(e), "n_categories_")
 }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *CategoricalNB) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 // NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
 func (e *CategoricalNB) NumericMode() (string, error) {
 	return attributeText(modelOf(e), "numeric_mode_")
@@ -16484,6 +15856,7 @@ var categoricalNBInfo = &estimatorInfo{name: "CategoricalNB", params: paramsOf[C
 type NearestNeighbors struct {
 	*Model
 	cloner[NearestNeighbors]
+	nFeaturesInScalar[int64]
 }
 type NearestNeighborsParams struct {
 	NNeighbors Opt[int]     `ml:"n_neighbors"` // Number of neighbors returned by `kneighbors`. Default: 5.
@@ -16512,7 +15885,7 @@ type NearestNeighborsRadiusNeighborsGraphArgs struct {
 }
 
 func (e *NearestNeighbors) bind(m *Model) {
-	*e = NearestNeighbors{m, cloner[NearestNeighbors]{m}}
+	*e = NearestNeighbors{m, cloner[NearestNeighbors]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewNearestNeighbors = newOf[NearestNeighbors, NearestNeighborsParams](nearestNeighborsInfo)
@@ -16569,11 +15942,6 @@ func (e *NearestNeighbors) FitX() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "_fit_X")
 }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
-func (e *NearestNeighbors) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 // UsedQueryTile returns the fitted attribute used_query_tile_: Query batch size the last `kneighbors` call ran with.
 func (e *NearestNeighbors) UsedQueryTile() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "used_query_tile_")
@@ -16597,6 +15965,7 @@ type KNeighborsClassifier struct {
 	predictor[Array]
 	scorerXY
 	classesAttr
+	nFeaturesInScalar[int64]
 }
 type KNeighborsClassifierParams struct {
 	NNeighbors Opt[int]     `ml:"n_neighbors"` // Number of neighbors that vote. Default: 5.
@@ -16625,7 +15994,7 @@ type KNeighborsClassifierRadiusNeighborsGraphArgs struct {
 }
 
 func (e *KNeighborsClassifier) bind(m *Model) {
-	*e = KNeighborsClassifier{m, cloner[KNeighborsClassifier]{m}, predictor[Array]{m, kNeighborsClassifierPredictMethod}, scorerXY{m, kNeighborsClassifierScoreMethod}, classesAttr{m}}
+	*e = KNeighborsClassifier{m, cloner[KNeighborsClassifier]{m}, predictor[Array]{m, kNeighborsClassifierPredictMethod}, scorerXY{m, kNeighborsClassifierScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewKNeighborsClassifier = newOf[KNeighborsClassifier, KNeighborsClassifierParams](kNeighborsClassifierInfo)
@@ -16697,11 +16066,6 @@ func (e *KNeighborsClassifier) FitX() (*Matrix[float32], error) {
 // Y returns the fitted attribute _y: The fitted targets, one row per output (class codes for a classifier). Its dtype is the fit's own (float64, int64 or text).
 func (e *KNeighborsClassifier) Y() (Array, error) { return modelOf(e).Attribute("_y") }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
-func (e *KNeighborsClassifier) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 // UsedQueryTile returns the fitted attribute used_query_tile_: Query batch size the last query ran with.
 func (e *KNeighborsClassifier) UsedQueryTile() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "used_query_tile_")
@@ -16737,6 +16101,7 @@ type KNeighborsRegressor struct {
 	cloner[KNeighborsRegressor]
 	predictor[*Matrix[float32]]
 	scorerXY
+	nFeaturesInScalar[int64]
 }
 type KNeighborsRegressorParams struct {
 	NNeighbors Opt[int]     `ml:"n_neighbors"` // Number of neighbors averaged. Default: 5.
@@ -16765,7 +16130,7 @@ type KNeighborsRegressorRadiusNeighborsGraphArgs struct {
 }
 
 func (e *KNeighborsRegressor) bind(m *Model) {
-	*e = KNeighborsRegressor{m, cloner[KNeighborsRegressor]{m}, predictor[*Matrix[float32]]{m, kNeighborsRegressorPredictMethod}, scorerXY{m, kNeighborsRegressorScoreMethod}}
+	*e = KNeighborsRegressor{m, cloner[KNeighborsRegressor]{m}, predictor[*Matrix[float32]]{m, kNeighborsRegressorPredictMethod}, scorerXY{m, kNeighborsRegressorScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewKNeighborsRegressor = newOf[KNeighborsRegressor, KNeighborsRegressorParams](kNeighborsRegressorInfo)
@@ -16825,11 +16190,6 @@ func (e *KNeighborsRegressor) FitX() (*Matrix[float32], error) {
 // Y returns the fitted attribute _y: The fitted targets, one row per output (class codes for a classifier). Its dtype is the fit's own (float64, int64 or text).
 func (e *KNeighborsRegressor) Y() (Array, error) { return modelOf(e).Attribute("_y") }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
-func (e *KNeighborsRegressor) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 // UsedQueryTile returns the fitted attribute used_query_tile_: Query batch size the last query ran with.
 func (e *KNeighborsRegressor) UsedQueryTile() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "used_query_tile_")
@@ -16858,6 +16218,7 @@ var kNeighborsRegressorInfo = &estimatorInfo{name: "KNeighborsRegressor", params
 type RadiusNeighbors struct {
 	*Model
 	cloner[RadiusNeighbors]
+	nFeaturesInScalar[int64]
 }
 type RadiusNeighborsParams struct {
 	Radius    Opt[float64] `ml:"radius"`    // Default search radius; must be positive and finite. Default: 1.0.
@@ -16873,7 +16234,7 @@ type RadiusNeighborsRadiusNeighborsArgs struct {
 }
 
 func (e *RadiusNeighbors) bind(m *Model) {
-	*e = RadiusNeighbors{m, cloner[RadiusNeighbors]{m}}
+	*e = RadiusNeighbors{m, cloner[RadiusNeighbors]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewRadiusNeighbors = newOf[RadiusNeighbors, RadiusNeighborsParams](radiusNeighborsInfo)
@@ -16906,11 +16267,6 @@ func (e *RadiusNeighbors) FitX() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "_fit_X")
 }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
-func (e *RadiusNeighbors) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 var radiusNeighborsInfo = &estimatorInfo{name: "RadiusNeighbors", params: paramsOf[RadiusNeighborsParams], wrap: wrapAs[RadiusNeighbors], fit: radiusNeighborsFitMethod, methods: []*methodInfo{radiusNeighborsFitMethod, radiusNeighborsRadiusNeighborsMethod}, attributes: []string{"n_samples_fit_", "_fit_X", "n_features_in_"}}
 
 // RadiusNeighborsClassifier is Classifier that votes among the training points within a radius.
@@ -16924,6 +16280,7 @@ type RadiusNeighborsClassifier struct {
 	predictor[Array]
 	scorerXY
 	classesAttr
+	nFeaturesInScalar[int64]
 }
 type RadiusNeighborsClassifierParams struct {
 	Radius       Opt[float64] `ml:"radius"`        // Range of the neighbor search; must be positive and finite. Default: 1.0.
@@ -16949,7 +16306,7 @@ type RadiusNeighborsClassifierRadiusNeighborsGraphArgs struct {
 }
 
 func (e *RadiusNeighborsClassifier) bind(m *Model) {
-	*e = RadiusNeighborsClassifier{m, cloner[RadiusNeighborsClassifier]{m}, predictor[Array]{m, radiusNeighborsClassifierPredictMethod}, scorerXY{m, radiusNeighborsClassifierScoreMethod}, classesAttr{m}}
+	*e = RadiusNeighborsClassifier{m, cloner[RadiusNeighborsClassifier]{m}, predictor[Array]{m, radiusNeighborsClassifierPredictMethod}, scorerXY{m, radiusNeighborsClassifierScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewRadiusNeighborsClassifier = newOf[RadiusNeighborsClassifier, RadiusNeighborsClassifierParams](radiusNeighborsClassifierInfo)
@@ -17002,11 +16359,6 @@ func (e *RadiusNeighborsClassifier) FitX() (*Matrix[float32], error) {
 // Y returns the fitted attribute _y: The fitted targets, one row per output (class codes for a classifier). Its dtype is the fit's own (float64, int64 or text).
 func (e *RadiusNeighborsClassifier) Y() (Array, error) { return modelOf(e).Attribute("_y") }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
-func (e *RadiusNeighborsClassifier) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 // EffectiveMetric returns the fitted attribute effective_metric_: The metric the search uses.
 func (e *RadiusNeighborsClassifier) EffectiveMetric() (string, error) {
 	return attributeText(modelOf(e), "effective_metric_")
@@ -17047,6 +16399,7 @@ type RadiusNeighborsRegressor struct {
 	cloner[RadiusNeighborsRegressor]
 	predictor[*Matrix[float32]]
 	scorerXY
+	nFeaturesInScalar[int64]
 }
 type RadiusNeighborsRegressorParams struct {
 	Radius       Opt[float64] `ml:"radius"`        // Range of the neighbor search; must be positive and finite. Default: 1.0.
@@ -17071,7 +16424,7 @@ type RadiusNeighborsRegressorRadiusNeighborsGraphArgs struct {
 }
 
 func (e *RadiusNeighborsRegressor) bind(m *Model) {
-	*e = RadiusNeighborsRegressor{m, cloner[RadiusNeighborsRegressor]{m}, predictor[*Matrix[float32]]{m, radiusNeighborsRegressorPredictMethod}, scorerXY{m, radiusNeighborsRegressorScoreMethod}}
+	*e = RadiusNeighborsRegressor{m, cloner[RadiusNeighborsRegressor]{m}, predictor[*Matrix[float32]]{m, radiusNeighborsRegressorPredictMethod}, scorerXY{m, radiusNeighborsRegressorScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewRadiusNeighborsRegressor = newOf[RadiusNeighborsRegressor, RadiusNeighborsRegressorParams](radiusNeighborsRegressorInfo)
@@ -17112,11 +16465,6 @@ func (e *RadiusNeighborsRegressor) FitX() (*Matrix[float32], error) {
 // Y returns the fitted attribute _y: The fitted targets, one row per output (class codes for a classifier). Its dtype is the fit's own (float64, int64 or text).
 func (e *RadiusNeighborsRegressor) Y() (Array, error) { return modelOf(e).Attribute("_y") }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
-func (e *RadiusNeighborsRegressor) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 // EffectiveMetric returns the fitted attribute effective_metric_: The metric the search uses.
 func (e *RadiusNeighborsRegressor) EffectiveMetric() (string, error) {
 	return attributeText(modelOf(e), "effective_metric_")
@@ -17145,6 +16493,7 @@ var radiusNeighborsRegressorInfo = &estimatorInfo{name: "RadiusNeighborsRegresso
 type IVFIndex struct {
 	*Model
 	cloner[IVFIndex]
+	nFeaturesInScalar[int64]
 }
 type IVFIndexParams struct {
 	NNeighbors   Opt[int]    `ml:"n_neighbors"`    // Neighbors returned per query. Default: 8.
@@ -17155,7 +16504,7 @@ type IVFIndexParams struct {
 }
 
 func (e *IVFIndex) bind(m *Model) {
-	*e = IVFIndex{m, cloner[IVFIndex]{m}}
+	*e = IVFIndex{m, cloner[IVFIndex]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 // NewIVFIndex makes a IVFIndex from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -17198,11 +16547,6 @@ var iVFIndexExtendMethod = &methodInfo{name: "extend", op: opPartialFit, fitOutp
 func (e *IVFIndex) Extend(x Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(iVFIndexExtendMethod, x, nil, opts)
 	return err
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
-func (e *IVFIndex) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // Centers returns the fitted attribute centers_: Coarse quantizer centers.
@@ -17262,6 +16606,7 @@ type NonlinearMixedEffects struct {
 	*Model
 	cloner[NonlinearMixedEffects]
 	predictor[*Matrix[float32]]
+	nIterScalar[int64]
 }
 type NonlinearMixedEffectsParams struct {
 	Model              Opt[string]           `ml:"model"`               // The structural model: 'one_compartment', 'one_compartment_oral', 'two_compartment', 'two_compartment_oral', 'three_compartment' or 'three_compartment_oral'. Default: 'one_compartment'.
@@ -17345,7 +16690,7 @@ type NonlinearMixedEffectsSimulateArgs struct {
 }
 
 func (e *NonlinearMixedEffects) bind(m *Model) {
-	*e = NonlinearMixedEffects{m, cloner[NonlinearMixedEffects]{m}, predictor[*Matrix[float32]]{m, nonlinearMixedEffectsPredictMethod}}
+	*e = NonlinearMixedEffects{m, cloner[NonlinearMixedEffects]{m}, predictor[*Matrix[float32]]{m, nonlinearMixedEffectsPredictMethod}, nIterScalar[int64]{m}}
 }
 
 var NewNonlinearMixedEffects = newOf[NonlinearMixedEffects, NonlinearMixedEffectsParams](nonlinearMixedEffectsInfo)
@@ -17546,11 +16891,6 @@ func (e *NonlinearMixedEffects) Aic() (float64, error) {
 // Bic returns the fitted attribute bic_: BIC.
 func (e *NonlinearMixedEffects) Bic() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "bic_")
-}
-
-// NIter returns the fitted attribute n_iter_: Outer iterations run.
-func (e *NonlinearMixedEffects) NIter() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_iter_")
 }
 
 // NEvaluations returns the fitted attribute n_evaluations_: Objective evaluations.
@@ -18875,6 +18215,7 @@ var transformerStateInfo = &estimatorInfo{name: "TransformerState", params: para
 type Conv2d struct {
 	*Model
 	cloner[Conv2d]
+	nFeaturesInScalar[float64]
 }
 type Conv2dParams struct {
 	Stride      Opt[Value]     `ml:"stride"`       // The step between windows. Default: 1.
@@ -18897,7 +18238,7 @@ type Conv2dBackwardTensorArgs struct {
 }
 
 func (e *Conv2d) bind(m *Model) {
-	*e = Conv2d{m, cloner[Conv2d]{m}}
+	*e = Conv2d{m, cloner[Conv2d]{m}, nFeaturesInScalar[float64]{m}}
 }
 
 // NewConv2d makes a Conv2d from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -19122,11 +18463,6 @@ func (e *Conv2d) Padding() (Output, error) { return attributeNested(modelOf(e), 
 // BiasAttr returns the fitted attribute bias: Whether the layer adds a learned bias.
 func (e *Conv2d) BiasAttr() (bool, error) { return attributeBool(modelOf(e), "bias") }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Features of the rows fit saw.
-func (e *Conv2d) NFeaturesIn() (float64, error) {
-	return attributeScalar[float64](modelOf(e), "n_features_in_")
-}
-
 var conv2dInfo = &estimatorInfo{name: "Conv2d", params: paramsOf[Conv2dParams], wrap: wrapAs[Conv2d], fit: conv2dFitMethod, methods: []*methodInfo{conv2dForwardMethod, conv2dBackwardMethod, conv2dTransformMethod, conv2dFitMethod, conv2dSetWeightsMethod, conv2dStateDictMethod, conv2dParametersMethod, conv2dNamedParametersMethod, conv2dLoadStateDictMethod, conv2dPinWeightsMethod, conv2dUnpinWeightsMethod, conv2dForwardTensorMethod, conv2dBackwardTensorMethod}, attributes: []string{"weight_", "bias_", "grad_weight_", "grad_bias_", "in_channels", "out_channels", "groups", "kernel_size", "stride", "dilation", "padding", "bias", "n_features_in_"}}
 
 // Conv1d is 1-D convolution layer, as PyTorch's nn.Conv1d.
@@ -19135,6 +18471,7 @@ var conv2dInfo = &estimatorInfo{name: "Conv2d", params: paramsOf[Conv2dParams], 
 type Conv1d struct {
 	*Model
 	cloner[Conv1d]
+	nFeaturesInScalar[float64]
 }
 type Conv1dParams struct {
 	Stride      Opt[Value]     `ml:"stride"`       // The step between windows. Default: 1.
@@ -19157,7 +18494,7 @@ type Conv1dBackwardTensorArgs struct {
 }
 
 func (e *Conv1d) bind(m *Model) {
-	*e = Conv1d{m, cloner[Conv1d]{m}}
+	*e = Conv1d{m, cloner[Conv1d]{m}, nFeaturesInScalar[float64]{m}}
 }
 
 // NewConv1d makes a Conv1d from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -19386,11 +18723,6 @@ func (e *Conv1d) Padding() (Output, error) { return attributeNested(modelOf(e), 
 
 // BiasAttr returns the fitted attribute bias: Whether the layer adds a learned bias.
 func (e *Conv1d) BiasAttr() (bool, error) { return attributeBool(modelOf(e), "bias") }
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Features of the rows fit saw.
-func (e *Conv1d) NFeaturesIn() (float64, error) {
-	return attributeScalar[float64](modelOf(e), "n_features_in_")
-}
 
 var conv1dInfo = &estimatorInfo{name: "Conv1d", params: paramsOf[Conv1dParams], wrap: wrapAs[Conv1d], fit: conv1dFitMethod, methods: []*methodInfo{conv1dForwardMethod, conv1dBackwardMethod, conv1dTransformMethod, conv1dFitMethod, conv1dSetWeightsMethod, conv1dStateDictMethod, conv1dParametersMethod, conv1dNamedParametersMethod, conv1dLoadStateDictMethod, conv1dPinWeightsMethod, conv1dUnpinWeightsMethod, conv1dForwardTensorMethod, conv1dBackwardTensorMethod}, attributes: []string{"weight_", "weight1d_", "bias_", "grad_weight_", "grad_bias_", "in_channels", "out_channels", "groups", "kernel_size", "stride", "dilation", "padding", "bias", "n_features_in_"}}
 
@@ -25557,6 +24889,7 @@ type SCVI struct {
 	*Model
 	cloner[SCVI]
 	fitTransformerX[*Matrix[float32]]
+	nFeaturesInScalar[int64]
 }
 type SCVIParams struct {
 	NHidden                Opt[int]     `ml:"n_hidden"`                 // Nodes in each hidden layer. Default: 128.
@@ -25648,7 +24981,7 @@ type SCVISaveArgs struct {
 }
 
 func (e *SCVI) bind(m *Model) {
-	*e = SCVI{m, cloner[SCVI]{m}, fitTransformerX[*Matrix[float32]]{m, sCVIFitTransformMethod}}
+	*e = SCVI{m, cloner[SCVI]{m}, fitTransformerX[*Matrix[float32]]{m, sCVIFitTransformMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewSCVI = newOf[SCVI, SCVIParams](sCVIInfo)
@@ -25776,11 +25109,6 @@ func (e *SCVI) NLabels() (int64, error) { return attributeScalar[int64](modelOf(
 // NEpochs returns the fitted attribute n_epochs_: Epochs the last fit ran.
 func (e *SCVI) NEpochs() (int64, error) { return attributeScalar[int64](modelOf(e), "n_epochs_") }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Genes seen in fit.
-func (e *SCVI) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 // LossCurve returns the fitted attribute loss_curve_: Each epoch's mean training loss.
 func (e *SCVI) LossCurve() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "loss_curve_")
@@ -25807,6 +25135,9 @@ type Sequential struct {
 	probaPredictor[Array]
 	classesAttr
 	fitLoopAttr
+	nIterScalar[int64]
+	nFeaturesInScalar[int64]
+	nOutputsScalar[int64]
 }
 type SequentialParams struct {
 	NumericMode Opt[string] `ml:"numeric_mode"` // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
@@ -26280,7 +25611,7 @@ type SequentialSlidingWindowInferenceArgs struct {
 }
 
 func (e *Sequential) bind(m *Model) {
-	*e = Sequential{m, cloner[Sequential]{m}, predictor[Array]{m, sequentialPredictMethod}, probaPredictor[Array]{m, sequentialPredictProbaMethod}, classesAttr{m}, fitLoopAttr{m}}
+	*e = Sequential{m, cloner[Sequential]{m}, predictor[Array]{m, sequentialPredictMethod}, probaPredictor[Array]{m, sequentialPredictProbaMethod}, classesAttr{m}, fitLoopAttr{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}, nOutputsScalar[int64]{m}}
 }
 
 var NewSequential = newOf[Sequential, SequentialParams](sequentialInfo)
@@ -27122,19 +26453,6 @@ func (e *Sequential) OptimizerV() (Array, error) { return modelOf(e).Attribute("
 // OptimizerW returns the fitted attribute optimizer_w_: The momentum buffer of centered 'rmsprop'; empty for every other optimizer (Python: None).
 func (e *Sequential) OptimizerW() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "optimizer_w_")
-}
-
-// NIter returns the fitted attribute n_iter_: Number of epochs run.
-func (e *Sequential) NIter() (int64, error) { return attributeScalar[int64](modelOf(e), "n_iter_") }
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of input features.
-func (e *Sequential) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
-// NOutputs returns the fitted attribute n_outputs_: Number of model outputs.
-func (e *Sequential) NOutputs() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_outputs_")
 }
 
 // EpochsRun returns the fitted attribute epochs_run_: Epochs executed by the last fit (with validation_data and restore_best_weights it can exceed n_iter_).
@@ -30844,6 +30162,7 @@ var sessionInfo = &estimatorInfo{name: "Session", params: paramsOf[SessionParams
 type Program struct {
 	*Model
 	cloner[Program]
+	nIterScalar[int64]
 }
 type ProgramRunArgs struct {
 	DynamicShapes Opt[bool] `ml:"dynamic_shapes"` // Run the program on new input arrays (see :meth:`Session.run`). Default: False.
@@ -30940,7 +30259,7 @@ type ProgramSaveArgs struct {
 }
 
 func (e *Program) bind(m *Model) {
-	*e = Program{m, cloner[Program]{m}}
+	*e = Program{m, cloner[Program]{m}, nIterScalar[int64]{m}}
 }
 
 var NewProgram = newPlainOf[Program](programInfo)
@@ -31141,9 +30460,6 @@ func (e *Program) LossCurve() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "loss_curve_")
 }
 
-// NIter returns the fitted attribute n_iter_: The epochs the last fit ran.
-func (e *Program) NIter() (int64, error) { return attributeScalar[int64](modelOf(e), "n_iter_") }
-
 // GraphCode returns the fitted attribute _graph_code: The operation code of each node of the captured graph.
 func (e *Program) GraphCode() ([]int64, error) {
 	return attributeVector[int64](modelOf(e), "_graph_code")
@@ -31200,6 +30516,7 @@ var programInfo = &estimatorInfo{name: "Program", wrap: wrapAs[Program], fit: pr
 type ImportedProgram struct {
 	*Model
 	cloner[ImportedProgram]
+	nIterScalar[int64]
 }
 type ImportedProgramSaveArgs struct {
 	Verify Opt[bool] `ml:"verify"` // Also write the verification report <path>.verify.json beside it, for verify_model on another machine. Default: True.
@@ -31292,7 +30609,7 @@ type ImportedProgramSaveTrainingArgs struct {
 }
 
 func (e *ImportedProgram) bind(m *Model) {
-	*e = ImportedProgram{m, cloner[ImportedProgram]{m}}
+	*e = ImportedProgram{m, cloner[ImportedProgram]{m}, nIterScalar[int64]{m}}
 }
 
 var NewImportedProgram = newPlainOf[ImportedProgram](importedProgramInfo)
@@ -31521,11 +30838,6 @@ func (e *ImportedProgram) describe(opts ...CallOption) (Array, error) {
 // LossCurve returns the fitted attribute loss_curve_: The per-epoch losses of the last fit.
 func (e *ImportedProgram) LossCurve() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "loss_curve_")
-}
-
-// NIter returns the fitted attribute n_iter_: The epochs the last fit ran.
-func (e *ImportedProgram) NIter() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_iter_")
 }
 
 // GraphCode returns the fitted attribute _graph_code: The operation code of each node of the captured graph.
@@ -32124,6 +31436,7 @@ type ParallelForestPredictor struct {
 	cloner[ParallelForestPredictor]
 	predictor[*Matrix[float32]]
 	probaPredictor[*Matrix[float32]]
+	nFeaturesInScalar[int64]
 	classesAttr
 }
 type ParallelForestPredictorParams struct {
@@ -32131,7 +31444,7 @@ type ParallelForestPredictorParams struct {
 }
 
 func (e *ParallelForestPredictor) bind(m *Model) {
-	*e = ParallelForestPredictor{m, cloner[ParallelForestPredictor]{m}, predictor[*Matrix[float32]]{m, parallelForestPredictorPredictMethod}, probaPredictor[*Matrix[float32]]{m, parallelForestPredictorPredictProbaMethod}, classesAttr{m}}
+	*e = ParallelForestPredictor{m, cloner[ParallelForestPredictor]{m}, predictor[*Matrix[float32]]{m, parallelForestPredictorPredictMethod}, probaPredictor[*Matrix[float32]]{m, parallelForestPredictorPredictProbaMethod}, nFeaturesInScalar[int64]{m}, classesAttr{m}}
 }
 
 // NewParallelForestPredictor makes a ParallelForestPredictor from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -32140,11 +31453,6 @@ func NewParallelForestPredictor(estimator Estimator, p ParallelForestPredictorPa
 }
 
 var RestoreParallelForestPredictor = restoreOf[ParallelForestPredictor](parallelForestPredictorInfo)
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during fit.
-func (e *ParallelForestPredictor) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
 
 // NEstimators returns the fitted attribute n_estimators_: Number of trees.
 func (e *ParallelForestPredictor) NEstimators() (int64, error) {
@@ -32294,10 +31602,11 @@ var referenceShardedNeighborsInfo = &estimatorInfo{name: "ReferenceShardedNeighb
 type DistributedIVFIndex struct {
 	*Model
 	cloner[DistributedIVFIndex]
+	nFeaturesInScalar[int64]
 }
 
 func (e *DistributedIVFIndex) bind(m *Model) {
-	*e = DistributedIVFIndex{m, cloner[DistributedIVFIndex]{m}}
+	*e = DistributedIVFIndex{m, cloner[DistributedIVFIndex]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewDistributedIVFIndex = newPlainOf[DistributedIVFIndex](distributedIVFIndexInfo)
@@ -32323,11 +31632,6 @@ func (e *DistributedIVFIndex) Search(x Array, opts ...CallOption) (r0 *Matrix[fl
 // NCandidates returns the fitted attribute n_candidates_: Candidates scanned per query row by the last search (every device's part together). An entry Python holds as None is nil; an attribute that is None is nil.
 func (e *DistributedIVFIndex) NCandidates() ([]*int64, error) {
 	return modelOf(e).OptionalItems("n_candidates_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features of the index.
-func (e *DistributedIVFIndex) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // NNeighbors returns the fitted attribute n_neighbors: Neighbors returned per query row (the index's n_neighbors).
@@ -32363,6 +31667,10 @@ type PLSRegression struct {
 	predictor[*Matrix[float32]]
 	scorerXY
 	namer
+	coefMatrix[float32]
+	interceptVector[float32]
+	nIterVector[int64]
+	nFeaturesInScalar[int64]
 }
 type PLSRegressionParams struct {
 	NComponents Opt[int]     `ml:"n_components"` // Number of components to keep, between 1 and `n_features`. Default: 2.
@@ -32384,7 +31692,7 @@ type PLSRegressionGetFeatureNamesOutArgs struct {
 }
 
 func (e *PLSRegression) bind(m *Model) {
-	*e = PLSRegression{m, cloner[PLSRegression]{m}, predictor[*Matrix[float32]]{m, pLSRegressionPredictMethod}, scorerXY{m, pLSRegressionScoreMethod}, namer{m, pLSRegressionGetFeatureNamesOutMethod}}
+	*e = PLSRegression{m, cloner[PLSRegression]{m}, predictor[*Matrix[float32]]{m, pLSRegressionPredictMethod}, scorerXY{m, pLSRegressionScoreMethod}, namer{m, pLSRegressionGetFeatureNamesOutMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, nIterVector[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewPLSRegression = newOf[PLSRegression, PLSRegressionParams](pLSRegressionInfo)
@@ -32437,16 +31745,6 @@ var pLSRegressionFitTransformMethod = &methodInfo{name: "fit_transform", op: opF
 // FitTransform fits the model on X and y and returns its outputs by name (x_scores, y_scores), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *PLSRegression) FitTransform(x, y Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(pLSRegressionFitTransformMethod, x, y, opts)
-}
-
-// Coef returns the fitted attribute coef_: The fitted coefficients, one row per target.
-func (e *PLSRegression) Coef() (*Matrix[float32], error) {
-	return attributeAs[float32](modelOf(e), "coef_")
-}
-
-// Intercept returns the fitted attribute intercept_: The fitted intercept (the target means), one per target.
-func (e *PLSRegression) Intercept() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "intercept_")
 }
 
 // XWeights returns the fitted attribute x_weights_: The X weights of each component.
@@ -32504,16 +31802,6 @@ func (e *PLSRegression) YScores() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "y_scores_")
 }
 
-// NIter returns the fitted attribute n_iter_: NIPALS iterations for each component.
-func (e *PLSRegression) NIter() ([]int64, error) {
-	return attributeVector[int64](modelOf(e), "n_iter_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *PLSRegression) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 var pLSRegressionPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[PLSRegressionPredictArgs]}
 var pLSRegressionScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var pLSRegressionGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[PLSRegressionGetFeatureNamesOutArgs]}
@@ -32531,6 +31819,10 @@ type PLSCanonical struct {
 	predictor[*Matrix[float32]]
 	scorerXY
 	namer
+	coefMatrix[float32]
+	interceptVector[float32]
+	nIterVector[int64]
+	nFeaturesInScalar[int64]
 }
 type PLSCanonicalParams struct {
 	NComponents Opt[int]     `ml:"n_components"` // Number of components to keep, between 1 and `min(n_samples, n_features, n_targets)`. Default: 2.
@@ -32553,7 +31845,7 @@ type PLSCanonicalGetFeatureNamesOutArgs struct {
 }
 
 func (e *PLSCanonical) bind(m *Model) {
-	*e = PLSCanonical{m, cloner[PLSCanonical]{m}, predictor[*Matrix[float32]]{m, pLSCanonicalPredictMethod}, scorerXY{m, pLSCanonicalScoreMethod}, namer{m, pLSCanonicalGetFeatureNamesOutMethod}}
+	*e = PLSCanonical{m, cloner[PLSCanonical]{m}, predictor[*Matrix[float32]]{m, pLSCanonicalPredictMethod}, scorerXY{m, pLSCanonicalScoreMethod}, namer{m, pLSCanonicalGetFeatureNamesOutMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, nIterVector[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewPLSCanonical = newOf[PLSCanonical, PLSCanonicalParams](pLSCanonicalInfo)
@@ -32608,16 +31900,6 @@ func (e *PLSCanonical) FitTransform(x, y Array, opts ...CallOption) (Outputs, er
 	return modelOf(e).callResult(pLSCanonicalFitTransformMethod, x, y, opts)
 }
 
-// Coef returns the fitted attribute coef_: The fitted coefficients, one row per target.
-func (e *PLSCanonical) Coef() (*Matrix[float32], error) {
-	return attributeAs[float32](modelOf(e), "coef_")
-}
-
-// Intercept returns the fitted attribute intercept_: The fitted intercept (the target means), one per target.
-func (e *PLSCanonical) Intercept() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "intercept_")
-}
-
 // XWeights returns the fitted attribute x_weights_: The X weights of each component.
 func (e *PLSCanonical) XWeights() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "x_weights_")
@@ -32663,16 +31945,6 @@ func (e *PLSCanonical) YRotations() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "y_rotations_")
 }
 
-// NIter returns the fitted attribute n_iter_: NIPALS iterations for each component.
-func (e *PLSCanonical) NIter() ([]int64, error) {
-	return attributeVector[int64](modelOf(e), "n_iter_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *PLSCanonical) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 var pLSCanonicalPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[PLSCanonicalPredictArgs]}
 var pLSCanonicalScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var pLSCanonicalGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[PLSCanonicalGetFeatureNamesOutArgs]}
@@ -32690,6 +31962,10 @@ type CCA struct {
 	predictor[*Matrix[float32]]
 	scorerXY
 	namer
+	coefMatrix[float32]
+	interceptVector[float32]
+	nIterVector[int64]
+	nFeaturesInScalar[int64]
 }
 type CCAParams struct {
 	NComponents Opt[int]     `ml:"n_components"` // Number of components to keep, between 1 and `min(n_samples, n_features, n_targets)`. Default: 2.
@@ -32711,7 +31987,7 @@ type CCAGetFeatureNamesOutArgs struct {
 }
 
 func (e *CCA) bind(m *Model) {
-	*e = CCA{m, cloner[CCA]{m}, predictor[*Matrix[float32]]{m, cCAPredictMethod}, scorerXY{m, cCAScoreMethod}, namer{m, cCAGetFeatureNamesOutMethod}}
+	*e = CCA{m, cloner[CCA]{m}, predictor[*Matrix[float32]]{m, cCAPredictMethod}, scorerXY{m, cCAScoreMethod}, namer{m, cCAGetFeatureNamesOutMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, nIterVector[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewCCA = newOf[CCA, CCAParams](cCAInfo)
@@ -32766,14 +32042,6 @@ func (e *CCA) FitTransform(x, y Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(cCAFitTransformMethod, x, y, opts)
 }
 
-// Coef returns the fitted attribute coef_: The fitted coefficients, one row per target.
-func (e *CCA) Coef() (*Matrix[float32], error) { return attributeAs[float32](modelOf(e), "coef_") }
-
-// Intercept returns the fitted attribute intercept_: The fitted intercept (the target means), one per target.
-func (e *CCA) Intercept() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "intercept_")
-}
-
 // XWeights returns the fitted attribute x_weights_: The X weights of each component.
 func (e *CCA) XWeights() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "x_weights_")
@@ -32813,14 +32081,6 @@ func (e *CCA) YRotations() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "y_rotations_")
 }
 
-// NIter returns the fitted attribute n_iter_: NIPALS iterations for each component.
-func (e *CCA) NIter() ([]int64, error) { return attributeVector[int64](modelOf(e), "n_iter_") }
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *CCA) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 var cCAPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[CCAPredictArgs]}
 var cCAScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var cCAGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[CCAGetFeatureNamesOutArgs]}
@@ -32838,6 +32098,7 @@ type RobustScaler struct {
 	transformer[*Matrix[float32]]
 	fitTransformerXY[*Matrix[float32]]
 	namer
+	nFeaturesInScalar[int64]
 }
 type RobustScalerParams struct {
 	WithCentering Opt[bool]      `ml:"with_centering"` // Subtract the median before scaling. Default: True.
@@ -32853,7 +32114,7 @@ type RobustScalerGetFeatureNamesOutArgs struct {
 }
 
 func (e *RobustScaler) bind(m *Model) {
-	*e = RobustScaler{m, cloner[RobustScaler]{m}, transformer[*Matrix[float32]]{m, robustScalerTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, robustScalerFitTransformMethod}, namer{m, robustScalerGetFeatureNamesOutMethod}}
+	*e = RobustScaler{m, cloner[RobustScaler]{m}, transformer[*Matrix[float32]]{m, robustScalerTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, robustScalerFitTransformMethod}, namer{m, robustScalerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewRobustScaler = newOf[RobustScaler, RobustScalerParams](robustScalerInfo)
@@ -32870,11 +32131,6 @@ func (e *RobustScaler) Fit(x, y Array, opts ...CallOption) error {
 // NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
 func (e *RobustScaler) NumericMode() (string, error) {
 	return attributeText(modelOf(e), "numeric_mode_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *RobustScaler) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // Center returns the fitted attribute center_: Per-column median, or None when `with_centering=False`.
@@ -32904,6 +32160,7 @@ type MaxAbsScaler struct {
 	transformer[*Matrix[float32]]
 	fitTransformerXY[*Matrix[float32]]
 	namer
+	nFeaturesInScalar[int64]
 }
 type MaxAbsScalerParams struct {
 	Copy        Opt[bool]   `ml:"copy"`         // Accepted for scikit-learn compatibility; transform always returns a new array. Default: True.
@@ -32915,7 +32172,7 @@ type MaxAbsScalerGetFeatureNamesOutArgs struct {
 }
 
 func (e *MaxAbsScaler) bind(m *Model) {
-	*e = MaxAbsScaler{m, cloner[MaxAbsScaler]{m}, transformer[*Matrix[float32]]{m, maxAbsScalerTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, maxAbsScalerFitTransformMethod}, namer{m, maxAbsScalerGetFeatureNamesOutMethod}}
+	*e = MaxAbsScaler{m, cloner[MaxAbsScaler]{m}, transformer[*Matrix[float32]]{m, maxAbsScalerTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, maxAbsScalerFitTransformMethod}, namer{m, maxAbsScalerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewMaxAbsScaler = newOf[MaxAbsScaler, MaxAbsScalerParams](maxAbsScalerInfo)
@@ -32932,11 +32189,6 @@ func (e *MaxAbsScaler) Fit(x, y Array, opts ...CallOption) error {
 // NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
 func (e *MaxAbsScaler) NumericMode() (string, error) {
 	return attributeText(modelOf(e), "numeric_mode_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *MaxAbsScaler) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // NSamplesSeen returns the fitted attribute n_samples_seen_: Number of rows seen in fit.
@@ -32971,6 +32223,7 @@ type Binarizer struct {
 	transformer[*Matrix[float32]]
 	fitTransformerX[*Matrix[float32]]
 	namer
+	nFeaturesInScalar[int64]
 }
 type BinarizerParams struct {
 	Threshold Opt[float64] `ml:"threshold"` // Values above this become 1. Default: 0.0.
@@ -32985,7 +32238,7 @@ type BinarizerGetFeatureNamesOutArgs struct {
 }
 
 func (e *Binarizer) bind(m *Model) {
-	*e = Binarizer{m, cloner[Binarizer]{m}, transformer[*Matrix[float32]]{m, binarizerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, binarizerFitTransformMethod}, namer{m, binarizerGetFeatureNamesOutMethod}}
+	*e = Binarizer{m, cloner[Binarizer]{m}, transformer[*Matrix[float32]]{m, binarizerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, binarizerFitTransformMethod}, namer{m, binarizerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewBinarizer = newOf[Binarizer, BinarizerParams](binarizerInfo)
@@ -33002,11 +32255,6 @@ func (e *Binarizer) Fit(x Array, opts ...CallOption) error {
 // NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
 func (e *Binarizer) NumericMode() (string, error) {
 	return attributeText(modelOf(e), "numeric_mode_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *Binarizer) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 var binarizerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[BinarizerTransformArgs]}
@@ -33026,6 +32274,7 @@ type Normalizer struct {
 	transformer[*Matrix[float32]]
 	fitTransformerX[*Matrix[float32]]
 	namer
+	nFeaturesInScalar[int64]
 }
 type NormalizerParams struct {
 	Norm   Opt[string] `ml:"norm"`   // Norm used for each row. One of 'l1', 'l2', 'max'. Default: 'l2'.
@@ -33040,7 +32289,7 @@ type NormalizerGetFeatureNamesOutArgs struct {
 }
 
 func (e *Normalizer) bind(m *Model) {
-	*e = Normalizer{m, cloner[Normalizer]{m}, transformer[*Matrix[float32]]{m, normalizerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, normalizerFitTransformMethod}, namer{m, normalizerGetFeatureNamesOutMethod}}
+	*e = Normalizer{m, cloner[Normalizer]{m}, transformer[*Matrix[float32]]{m, normalizerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, normalizerFitTransformMethod}, namer{m, normalizerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewNormalizer = newOf[Normalizer, NormalizerParams](normalizerInfo)
@@ -33057,11 +32306,6 @@ func (e *Normalizer) Fit(x Array, opts ...CallOption) error {
 // NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
 func (e *Normalizer) NumericMode() (string, error) {
 	return attributeText(modelOf(e), "numeric_mode_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *Normalizer) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 var normalizerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[NormalizerTransformArgs]}
@@ -33081,6 +32325,7 @@ type PolynomialFeatures struct {
 	transformer[*Matrix[float32]]
 	fitTransformerX[*Matrix[float32]]
 	namer
+	nFeaturesInScalar[int64]
 }
 type PolynomialFeaturesParams struct {
 	Degree          Opt[Value]  `ml:"degree"`           // Largest degree, or ``(min_degree, max_degree)``. Default: 2.
@@ -33094,7 +32339,7 @@ type PolynomialFeaturesGetFeatureNamesOutArgs struct {
 }
 
 func (e *PolynomialFeatures) bind(m *Model) {
-	*e = PolynomialFeatures{m, cloner[PolynomialFeatures]{m}, transformer[*Matrix[float32]]{m, polynomialFeaturesTransformMethod}, fitTransformerX[*Matrix[float32]]{m, polynomialFeaturesFitTransformMethod}, namer{m, polynomialFeaturesGetFeatureNamesOutMethod}}
+	*e = PolynomialFeatures{m, cloner[PolynomialFeatures]{m}, transformer[*Matrix[float32]]{m, polynomialFeaturesTransformMethod}, fitTransformerX[*Matrix[float32]]{m, polynomialFeaturesFitTransformMethod}, namer{m, polynomialFeaturesGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewPolynomialFeatures = newOf[PolynomialFeatures, PolynomialFeaturesParams](polynomialFeaturesInfo)
@@ -33111,11 +32356,6 @@ func (e *PolynomialFeatures) Fit(x Array, opts ...CallOption) error {
 // NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
 func (e *PolynomialFeatures) NumericMode() (string, error) {
 	return attributeText(modelOf(e), "numeric_mode_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *PolynomialFeatures) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // NOutputFeatures returns the fitted attribute n_output_features_: Number of output columns.
@@ -33146,6 +32386,7 @@ type QuantileTransformer struct {
 	fitTransformerX[*Matrix[float32]]
 	inverseTransformer[*Matrix[float32]]
 	namer
+	nFeaturesInScalar[int64]
 }
 type QuantileTransformerParams struct {
 	NQuantiles          Opt[int]    `ml:"n_quantiles"`           // Number of quantiles; capped at the number of rows used in fit. Default: 1000.
@@ -33161,7 +32402,7 @@ type QuantileTransformerGetFeatureNamesOutArgs struct {
 }
 
 func (e *QuantileTransformer) bind(m *Model) {
-	*e = QuantileTransformer{m, cloner[QuantileTransformer]{m}, transformer[*Matrix[float32]]{m, quantileTransformerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, quantileTransformerFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, quantileTransformerInverseTransformMethod}, namer{m, quantileTransformerGetFeatureNamesOutMethod}}
+	*e = QuantileTransformer{m, cloner[QuantileTransformer]{m}, transformer[*Matrix[float32]]{m, quantileTransformerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, quantileTransformerFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, quantileTransformerInverseTransformMethod}, namer{m, quantileTransformerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewQuantileTransformer = newOf[QuantileTransformer, QuantileTransformerParams](quantileTransformerInfo)
@@ -33178,11 +32419,6 @@ func (e *QuantileTransformer) Fit(x Array, opts ...CallOption) error {
 // NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
 func (e *QuantileTransformer) NumericMode() (string, error) {
 	return attributeText(modelOf(e), "numeric_mode_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *QuantileTransformer) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // NQuantiles returns the fitted attribute n_quantiles_: Number of quantiles used.
@@ -33224,6 +32460,7 @@ type PowerTransformer struct {
 	fitTransformerX[*Matrix[float32]]
 	inverseTransformer[*Matrix[float32]]
 	namer
+	nFeaturesInScalar[int64]
 }
 type PowerTransformerParams struct {
 	Method      Opt[string] `ml:"method"`      // ``'box-cox'`` requires strictly positive data (``ValueError`` otherwise). One of 'yeo-johnson', 'box-cox'. Default: 'yeo-johnson'.
@@ -33236,7 +32473,7 @@ type PowerTransformerGetFeatureNamesOutArgs struct {
 }
 
 func (e *PowerTransformer) bind(m *Model) {
-	*e = PowerTransformer{m, cloner[PowerTransformer]{m}, transformer[*Matrix[float32]]{m, powerTransformerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, powerTransformerFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, powerTransformerInverseTransformMethod}, namer{m, powerTransformerGetFeatureNamesOutMethod}}
+	*e = PowerTransformer{m, cloner[PowerTransformer]{m}, transformer[*Matrix[float32]]{m, powerTransformerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, powerTransformerFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, powerTransformerInverseTransformMethod}, namer{m, powerTransformerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewPowerTransformer = newOf[PowerTransformer, PowerTransformerParams](powerTransformerInfo)
@@ -33253,11 +32490,6 @@ func (e *PowerTransformer) Fit(x Array, opts ...CallOption) error {
 // NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
 func (e *PowerTransformer) NumericMode() (string, error) {
 	return attributeText(modelOf(e), "numeric_mode_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *PowerTransformer) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // Lambdas returns the fitted attribute lambdas_: Fitted lambda of each column.
@@ -33303,6 +32535,7 @@ type SimpleImputer struct {
 	transformer[*Matrix[float32]]
 	fitTransformerX[*Matrix[float32]]
 	namer
+	nFeaturesInScalar[int64]
 }
 type SimpleImputerParams struct {
 	MissingValues     Opt[float64] `ml:"missing_values"`      // Value that marks a missing entry. Default: None.
@@ -33318,7 +32551,7 @@ type SimpleImputerGetFeatureNamesOutArgs struct {
 }
 
 func (e *SimpleImputer) bind(m *Model) {
-	*e = SimpleImputer{m, cloner[SimpleImputer]{m}, transformer[*Matrix[float32]]{m, simpleImputerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, simpleImputerFitTransformMethod}, namer{m, simpleImputerGetFeatureNamesOutMethod}}
+	*e = SimpleImputer{m, cloner[SimpleImputer]{m}, transformer[*Matrix[float32]]{m, simpleImputerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, simpleImputerFitTransformMethod}, namer{m, simpleImputerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewSimpleImputer = newOf[SimpleImputer, SimpleImputerParams](simpleImputerInfo)
@@ -33335,11 +32568,6 @@ func (e *SimpleImputer) Fit(x Array, opts ...CallOption) error {
 // NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
 func (e *SimpleImputer) NumericMode() (string, error) {
 	return attributeText(modelOf(e), "numeric_mode_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *SimpleImputer) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // Statistics returns the fitted attribute statistics_: Fill value of each column (NaN for an all-missing column unless `keep_empty_features`).
@@ -33380,6 +32608,7 @@ type KBinsDiscretizer struct {
 	fitTransformerX[*Matrix[float32]]
 	inverseTransformer[*Matrix[float32]]
 	namer
+	nFeaturesInScalar[int64]
 }
 type KBinsDiscretizerParams struct {
 	NBins          Opt[Value]  `ml:"n_bins"`          // Number of bins, one value for all columns or one per column; each must be ``>= 2``. Default: 5.
@@ -33396,7 +32625,7 @@ type KBinsDiscretizerGetFeatureNamesOutArgs struct {
 }
 
 func (e *KBinsDiscretizer) bind(m *Model) {
-	*e = KBinsDiscretizer{m, cloner[KBinsDiscretizer]{m}, transformer[*Matrix[float32]]{m, kBinsDiscretizerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, kBinsDiscretizerFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, kBinsDiscretizerInverseTransformMethod}, namer{m, kBinsDiscretizerGetFeatureNamesOutMethod}}
+	*e = KBinsDiscretizer{m, cloner[KBinsDiscretizer]{m}, transformer[*Matrix[float32]]{m, kBinsDiscretizerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, kBinsDiscretizerFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, kBinsDiscretizerInverseTransformMethod}, namer{m, kBinsDiscretizerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewKBinsDiscretizer = newOf[KBinsDiscretizer, KBinsDiscretizerParams](kBinsDiscretizerInfo)
@@ -33413,11 +32642,6 @@ func (e *KBinsDiscretizer) Fit(x Array, opts ...CallOption) error {
 // NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
 func (e *KBinsDiscretizer) NumericMode() (string, error) {
 	return attributeText(modelOf(e), "numeric_mode_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *KBinsDiscretizer) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // NBins returns the fitted attribute n_bins_: Number of bins of each column (fewer than requested for a constant column).
@@ -33448,6 +32672,7 @@ type SplineTransformer struct {
 	transformer[*Matrix[float32]]
 	fitTransformerX[*Matrix[float32]]
 	namer
+	nFeaturesInScalar[int64]
 }
 type SplineTransformerParams struct {
 	NKnots        Opt[int]    `ml:"n_knots"`        // Number of base knots, at least 2 (``ValueError`` otherwise). Default: 5.
@@ -33465,7 +32690,7 @@ type SplineTransformerGetFeatureNamesOutArgs struct {
 }
 
 func (e *SplineTransformer) bind(m *Model) {
-	*e = SplineTransformer{m, cloner[SplineTransformer]{m}, transformer[*Matrix[float32]]{m, splineTransformerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, splineTransformerFitTransformMethod}, namer{m, splineTransformerGetFeatureNamesOutMethod}}
+	*e = SplineTransformer{m, cloner[SplineTransformer]{m}, transformer[*Matrix[float32]]{m, splineTransformerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, splineTransformerFitTransformMethod}, namer{m, splineTransformerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewSplineTransformer = newOf[SplineTransformer, SplineTransformerParams](splineTransformerInfo)
@@ -33482,11 +32707,6 @@ func (e *SplineTransformer) Fit(x Array, opts ...CallOption) error {
 // NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
 func (e *SplineTransformer) NumericMode() (string, error) {
 	return attributeText(modelOf(e), "numeric_mode_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *SplineTransformer) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // NFeaturesOut returns the fitted attribute n_features_out_: Number of output columns.
@@ -33517,6 +32737,7 @@ type OrdinalEncoder struct {
 	fitTransformerX[*Matrix[float32]]
 	inverseTransformer[*Matrix[float32]]
 	namer
+	nFeaturesInScalar[int64]
 }
 type OrdinalEncoderParams struct {
 	Categories          Opt[Value]   `ml:"categories"`            // ``'auto'`` takes the categories from the training data; a list gives each column's categories (sorted, numeric). Default: 'auto'.
@@ -33533,7 +32754,7 @@ type OrdinalEncoderGetFeatureNamesOutArgs struct {
 }
 
 func (e *OrdinalEncoder) bind(m *Model) {
-	*e = OrdinalEncoder{m, cloner[OrdinalEncoder]{m}, transformer[*Matrix[float32]]{m, ordinalEncoderTransformMethod}, fitTransformerX[*Matrix[float32]]{m, ordinalEncoderFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, ordinalEncoderInverseTransformMethod}, namer{m, ordinalEncoderGetFeatureNamesOutMethod}}
+	*e = OrdinalEncoder{m, cloner[OrdinalEncoder]{m}, transformer[*Matrix[float32]]{m, ordinalEncoderTransformMethod}, fitTransformerX[*Matrix[float32]]{m, ordinalEncoderFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, ordinalEncoderInverseTransformMethod}, namer{m, ordinalEncoderGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewOrdinalEncoder = newOf[OrdinalEncoder, OrdinalEncoderParams](ordinalEncoderInfo)
@@ -33550,11 +32771,6 @@ func (e *OrdinalEncoder) Fit(x Array, opts ...CallOption) error {
 // NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
 func (e *OrdinalEncoder) NumericMode() (string, error) {
 	return attributeText(modelOf(e), "numeric_mode_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *OrdinalEncoder) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // Categories returns the fitted attribute categories_: Sorted categories of each column, float32, NaN last when present. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
@@ -33591,6 +32807,7 @@ type OneHotEncoder struct {
 	fitTransformerX[*Matrix[float32]]
 	inverseTransformer[*Matrix[float32]]
 	namer
+	nFeaturesInScalar[int64]
 }
 type OneHotEncoderParams struct {
 	Categories          Opt[Value]  `ml:"categories"`            // ``'auto'`` takes the categories from the training data; a list gives each column's categories (sorted, numeric). Default: 'auto'.
@@ -33608,7 +32825,7 @@ type OneHotEncoderGetFeatureNamesOutArgs struct {
 }
 
 func (e *OneHotEncoder) bind(m *Model) {
-	*e = OneHotEncoder{m, cloner[OneHotEncoder]{m}, transformer[*Matrix[float32]]{m, oneHotEncoderTransformMethod}, fitTransformerX[*Matrix[float32]]{m, oneHotEncoderFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, oneHotEncoderInverseTransformMethod}, namer{m, oneHotEncoderGetFeatureNamesOutMethod}}
+	*e = OneHotEncoder{m, cloner[OneHotEncoder]{m}, transformer[*Matrix[float32]]{m, oneHotEncoderTransformMethod}, fitTransformerX[*Matrix[float32]]{m, oneHotEncoderFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, oneHotEncoderInverseTransformMethod}, namer{m, oneHotEncoderGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewOneHotEncoder = newOf[OneHotEncoder, OneHotEncoderParams](oneHotEncoderInfo)
@@ -33625,11 +32842,6 @@ func (e *OneHotEncoder) Fit(x Array, opts ...CallOption) error {
 // NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
 func (e *OneHotEncoder) NumericMode() (string, error) {
 	return attributeText(modelOf(e), "numeric_mode_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *OneHotEncoder) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // Categories returns the fitted attribute categories_: Sorted categories of each column, float32, NaN last when present. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
@@ -33668,6 +32880,7 @@ type TargetEncoder struct {
 	transformer[*Matrix[float32]]
 	fitTransformerXY[*Matrix[float32]]
 	namer
+	nFeaturesInScalar[int64]
 	classesAttr
 }
 type TargetEncoderParams struct {
@@ -33684,7 +32897,7 @@ type TargetEncoderGetFeatureNamesOutArgs struct {
 }
 
 func (e *TargetEncoder) bind(m *Model) {
-	*e = TargetEncoder{m, cloner[TargetEncoder]{m}, transformer[*Matrix[float32]]{m, targetEncoderTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, targetEncoderFitTransformMethod}, namer{m, targetEncoderGetFeatureNamesOutMethod}, classesAttr{m}}
+	*e = TargetEncoder{m, cloner[TargetEncoder]{m}, transformer[*Matrix[float32]]{m, targetEncoderTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, targetEncoderFitTransformMethod}, namer{m, targetEncoderGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}, classesAttr{m}}
 }
 
 var NewTargetEncoder = newOf[TargetEncoder, TargetEncoderParams](targetEncoderInfo)
@@ -33701,11 +32914,6 @@ func (e *TargetEncoder) Fit(x, y Array, opts ...CallOption) error {
 // NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
 func (e *TargetEncoder) NumericMode() (string, error) {
 	return attributeText(modelOf(e), "numeric_mode_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *TargetEncoder) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // TargetType returns the fitted attribute target_type_: `'binary'`, `'multiclass'` or `'continuous'`: the target's type, as given or inferred from `y`.
@@ -33745,6 +32953,7 @@ type Log1pTransformer struct {
 	transformer[Array]
 	fitTransformerX[*Matrix[float32]]
 	namer
+	nFeaturesInScalar[int64]
 }
 type Log1pTransformerParams struct {
 	Base   Opt[float64] `ml:"base"`   // The logarithm's base; None is the natural logarithm. Default: None.
@@ -33755,7 +32964,7 @@ type Log1pTransformerGetFeatureNamesOutArgs struct {
 }
 
 func (e *Log1pTransformer) bind(m *Model) {
-	*e = Log1pTransformer{m, cloner[Log1pTransformer]{m}, transformer[Array]{m, log1pTransformerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, log1pTransformerFitTransformMethod}, namer{m, log1pTransformerGetFeatureNamesOutMethod}}
+	*e = Log1pTransformer{m, cloner[Log1pTransformer]{m}, transformer[Array]{m, log1pTransformerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, log1pTransformerFitTransformMethod}, namer{m, log1pTransformerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewLog1pTransformer = newOf[Log1pTransformer, Log1pTransformerParams](log1pTransformerInfo)
@@ -33772,11 +32981,6 @@ func (e *Log1pTransformer) Fit(x Array, opts ...CallOption) error {
 // NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
 func (e *Log1pTransformer) NumericMode() (string, error) {
 	return attributeText(modelOf(e), "numeric_mode_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *Log1pTransformer) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 var log1pTransformerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, sparseSame: true}
@@ -33797,6 +33001,7 @@ type ArcsinhTransformer struct {
 	fitTransformerX[*Matrix[float32]]
 	inverseTransformer[Array]
 	namer
+	nFeaturesInScalar[int64]
 }
 type ArcsinhTransformerParams struct {
 	Cofactor Opt[float64] `ml:"cofactor"` // Every value is divided by ``cofactor`` before the arcsinh. Default: 5.0.
@@ -33807,7 +33012,7 @@ type ArcsinhTransformerGetFeatureNamesOutArgs struct {
 }
 
 func (e *ArcsinhTransformer) bind(m *Model) {
-	*e = ArcsinhTransformer{m, cloner[ArcsinhTransformer]{m}, transformer[Array]{m, arcsinhTransformerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, arcsinhTransformerFitTransformMethod}, inverseTransformer[Array]{m, arcsinhTransformerInverseTransformMethod}, namer{m, arcsinhTransformerGetFeatureNamesOutMethod}}
+	*e = ArcsinhTransformer{m, cloner[ArcsinhTransformer]{m}, transformer[Array]{m, arcsinhTransformerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, arcsinhTransformerFitTransformMethod}, inverseTransformer[Array]{m, arcsinhTransformerInverseTransformMethod}, namer{m, arcsinhTransformerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewArcsinhTransformer = newOf[ArcsinhTransformer, ArcsinhTransformerParams](arcsinhTransformerInfo)
@@ -33824,11 +33029,6 @@ func (e *ArcsinhTransformer) Fit(x Array, opts ...CallOption) error {
 // NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
 func (e *ArcsinhTransformer) NumericMode() (string, error) {
 	return attributeText(modelOf(e), "numeric_mode_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *ArcsinhTransformer) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 var arcsinhTransformerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, sparseSame: true}
@@ -33849,6 +33049,7 @@ type TotalCountNormalizer struct {
 	transformer[Array]
 	fitTransformerX[*Matrix[float32]]
 	namer
+	nFeaturesInScalar[int64]
 }
 type TotalCountNormalizerParams struct {
 	TargetSum              Opt[float64]          `ml:"target_sum"`               // The total every row is scaled to. Default: None.
@@ -33862,7 +33063,7 @@ type TotalCountNormalizerGetFeatureNamesOutArgs struct {
 }
 
 func (e *TotalCountNormalizer) bind(m *Model) {
-	*e = TotalCountNormalizer{m, cloner[TotalCountNormalizer]{m}, transformer[Array]{m, totalCountNormalizerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, totalCountNormalizerFitTransformMethod}, namer{m, totalCountNormalizerGetFeatureNamesOutMethod}}
+	*e = TotalCountNormalizer{m, cloner[TotalCountNormalizer]{m}, transformer[Array]{m, totalCountNormalizerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, totalCountNormalizerFitTransformMethod}, namer{m, totalCountNormalizerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewTotalCountNormalizer = newOf[TotalCountNormalizer, TotalCountNormalizerParams](totalCountNormalizerInfo)
@@ -33879,11 +33080,6 @@ func (e *TotalCountNormalizer) Fit(x Array, opts ...CallOption) error {
 // NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
 func (e *TotalCountNormalizer) NumericMode() (string, error) {
 	return attributeText(modelOf(e), "numeric_mode_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *TotalCountNormalizer) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // TargetSum returns the fitted attribute target_sum_: The total each row is scaled to.
@@ -33913,6 +33109,8 @@ type ClippedStandardScaler struct {
 	transformer[Array]
 	fitTransformerX[*Matrix[float32]]
 	namer
+	nFeaturesInScalar[int64]
+	meanVector[float32]
 }
 type ClippedStandardScalerParams struct {
 	ZeroCenter Opt[bool]    `ml:"zero_center"` // Subtract each column's mean before scaling. Default: True.
@@ -33924,7 +33122,7 @@ type ClippedStandardScalerGetFeatureNamesOutArgs struct {
 }
 
 func (e *ClippedStandardScaler) bind(m *Model) {
-	*e = ClippedStandardScaler{m, cloner[ClippedStandardScaler]{m}, transformer[Array]{m, clippedStandardScalerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, clippedStandardScalerFitTransformMethod}, namer{m, clippedStandardScalerGetFeatureNamesOutMethod}}
+	*e = ClippedStandardScaler{m, cloner[ClippedStandardScaler]{m}, transformer[Array]{m, clippedStandardScalerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, clippedStandardScalerFitTransformMethod}, namer{m, clippedStandardScalerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}, meanVector[float32]{m}}
 }
 
 var NewClippedStandardScaler = newOf[ClippedStandardScaler, ClippedStandardScalerParams](clippedStandardScalerInfo)
@@ -33943,19 +33141,9 @@ func (e *ClippedStandardScaler) NumericMode() (string, error) {
 	return attributeText(modelOf(e), "numeric_mode_")
 }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *ClippedStandardScaler) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 // NSamplesSeen returns the fitted attribute n_samples_seen_: Number of rows seen in fit.
 func (e *ClippedStandardScaler) NSamplesSeen() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "n_samples_seen_")
-}
-
-// Mean returns the fitted attribute mean_: Each column's mean.
-func (e *ClippedStandardScaler) Mean() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "mean_")
 }
 
 // Scale returns the fitted attribute scale_: Each column's standard deviation, one for a constant column.
@@ -33989,6 +33177,9 @@ type RegressOut struct {
 	cloner[RegressOut]
 	fitTransformerXY[*Matrix[float32]]
 	namer
+	nFeaturesInScalar[int64]
+	meanVector[float32]
+	coefMatrix[float32]
 }
 type RegressOutParams struct {
 	Device Opt[string] `ml:"device"` // Where the transformer runs: ``'cpu'``, a GPU, or None for the default device. One of 'gpu', 'cpu'. Default: None.
@@ -33998,7 +33189,7 @@ type RegressOutGetFeatureNamesOutArgs struct {
 }
 
 func (e *RegressOut) bind(m *Model) {
-	*e = RegressOut{m, cloner[RegressOut]{m}, fitTransformerXY[*Matrix[float32]]{m, regressOutFitTransformMethod}, namer{m, regressOutGetFeatureNamesOutMethod}}
+	*e = RegressOut{m, cloner[RegressOut]{m}, fitTransformerXY[*Matrix[float32]]{m, regressOutFitTransformMethod}, namer{m, regressOutGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}, meanVector[float32]{m}, coefMatrix[float32]{m}}
 }
 
 var NewRegressOut = newOf[RegressOut, RegressOutParams](regressOutInfo)
@@ -34024,11 +33215,6 @@ func (e *RegressOut) NumericMode() (string, error) {
 	return attributeText(modelOf(e), "numeric_mode_")
 }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *RegressOut) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 // NCovariates returns the fitted attribute n_covariates_: Number of covariates seen in fit.
 func (e *RegressOut) NCovariates() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "n_covariates_")
@@ -34042,16 +33228,6 @@ func (e *RegressOut) CovariateMean() ([]float32, error) {
 // CovariateScale returns the fitted attribute covariate_scale_: The covariates' standard deviations used to scale them.
 func (e *RegressOut) CovariateScale() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "covariate_scale_")
-}
-
-// Mean returns the fitted attribute mean_: Each column's mean (the intercept).
-func (e *RegressOut) Mean() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "mean_")
-}
-
-// Coef returns the fitted attribute coef_: Each column's coefficients on the centered and scaled covariates.
-func (e *RegressOut) Coef() (*Matrix[float32], error) {
-	return attributeAs[float32](modelOf(e), "coef_")
 }
 
 var regressOutFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
@@ -34070,6 +33246,7 @@ type HighlyVariableGenes struct {
 	transformer[Array]
 	fitTransformerXY[*Matrix[float32]]
 	namer
+	nFeaturesInScalar[int64]
 }
 type HighlyVariableGenesParams struct {
 	Flavor    Opt[string]  `ml:"flavor"`      // ``'seurat'`` and ``'cell_ranger'`` expect log-transformed data and rank genes by their dispersion normalized within bins of similar mean; ``'seurat_v3'`` expects raw counts and ranks genes by their variance after a loess fit of variance on mean. One of 'seurat', 'cell_ranger', 'seurat_v3'. Default: 'seurat'.
@@ -34087,7 +33264,7 @@ type HighlyVariableGenesGetFeatureNamesOutArgs struct {
 }
 
 func (e *HighlyVariableGenes) bind(m *Model) {
-	*e = HighlyVariableGenes{m, cloner[HighlyVariableGenes]{m}, transformer[Array]{m, highlyVariableGenesTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, highlyVariableGenesFitTransformMethod}, namer{m, highlyVariableGenesGetFeatureNamesOutMethod}}
+	*e = HighlyVariableGenes{m, cloner[HighlyVariableGenes]{m}, transformer[Array]{m, highlyVariableGenesTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, highlyVariableGenesFitTransformMethod}, namer{m, highlyVariableGenesGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewHighlyVariableGenes = newOf[HighlyVariableGenes, HighlyVariableGenesParams](highlyVariableGenesInfo)
@@ -34104,11 +33281,6 @@ func (e *HighlyVariableGenes) Fit(x, y Array, opts ...CallOption) error {
 // NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
 func (e *HighlyVariableGenes) NumericMode() (string, error) {
 	return attributeText(modelOf(e), "numeric_mode_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *HighlyVariableGenes) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // NHighlyVariable returns the fitted attribute n_highly_variable_: The number of selected genes.
@@ -34349,6 +33521,7 @@ type Scrublet struct {
 	*Model
 	cloner[Scrublet]
 	fitPredictorX[*Matrix[int32]]
+	nFeaturesInScalar[int64]
 }
 type ScrubletParams struct {
 	SimDoubletRatio     Opt[float64]          `ml:"sim_doublet_ratio"`     // Simulated doublets per observed cell. Default: 2.0.
@@ -34364,7 +33537,7 @@ type ScrubletParams struct {
 }
 
 func (e *Scrublet) bind(m *Model) {
-	*e = Scrublet{m, cloner[Scrublet]{m}, fitPredictorX[*Matrix[int32]]{m, scrubletFitPredictMethod}}
+	*e = Scrublet{m, cloner[Scrublet]{m}, fitPredictorX[*Matrix[int32]]{m, scrubletFitPredictMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewScrublet = newOf[Scrublet, ScrubletParams](scrubletInfo)
@@ -34381,11 +33554,6 @@ func (e *Scrublet) Fit(x Array, opts ...CallOption) error {
 // NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
 func (e *Scrublet) NumericMode() (string, error) {
 	return attributeText(modelOf(e), "numeric_mode_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of genes seen in fit.
-func (e *Scrublet) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // Threshold returns the fitted attribute threshold_: The threshold used.
@@ -34758,6 +33926,8 @@ type StandardScaler struct {
 	inverseTransformer[*Matrix[float32]]
 	partialFitX
 	namer
+	nFeaturesInScalar[int64]
+	meanVector[float32]
 }
 type StandardScalerParams struct {
 	Copy        Opt[bool]   `ml:"copy"`         // If False, transform in place when `X` is already a writable C-contiguous float32 buffer. Default: True.
@@ -34777,7 +33947,7 @@ type StandardScalerGetFeatureNamesOutArgs struct {
 }
 
 func (e *StandardScaler) bind(m *Model) {
-	*e = StandardScaler{m, cloner[StandardScaler]{m}, transformer[*Matrix[float32]]{m, standardScalerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, standardScalerFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, standardScalerInverseTransformMethod}, partialFitX{m, standardScalerPartialFitMethod}, namer{m, standardScalerGetFeatureNamesOutMethod}}
+	*e = StandardScaler{m, cloner[StandardScaler]{m}, transformer[*Matrix[float32]]{m, standardScalerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, standardScalerFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, standardScalerInverseTransformMethod}, partialFitX{m, standardScalerPartialFitMethod}, namer{m, standardScalerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}, meanVector[float32]{m}}
 }
 
 var NewStandardScaler = newOf[StandardScaler, StandardScalerParams](standardScalerInfo)
@@ -34791,16 +33961,6 @@ var standardScalerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, 
 func (e *StandardScaler) Fit(x Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(standardScalerFitMethod, x, nil, opts)
 	return err
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *StandardScaler) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
-// Mean returns the fitted attribute mean_: Per-feature mean; None when both `with_mean` and `with_std` are False.
-func (e *StandardScaler) Mean() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "mean_")
 }
 
 // Var returns the fitted attribute var_: Per-feature variance; None when `with_std=False`.
@@ -34844,6 +34004,7 @@ type MinMaxScaler struct {
 	inverseTransformer[*Matrix[float32]]
 	partialFitX
 	namer
+	nFeaturesInScalar[int64]
 }
 type MinMaxScalerParams struct {
 	FeatureRange Opt[[]float64] `ml:"feature_range"` // Target range `(min, max)`; both finite in float32, with `min < max` after rounding. Default: (0, 1).
@@ -34857,7 +34018,7 @@ type MinMaxScalerGetFeatureNamesOutArgs struct {
 }
 
 func (e *MinMaxScaler) bind(m *Model) {
-	*e = MinMaxScaler{m, cloner[MinMaxScaler]{m}, transformer[*Matrix[float32]]{m, minMaxScalerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, minMaxScalerFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, minMaxScalerInverseTransformMethod}, partialFitX{m, minMaxScalerPartialFitMethod}, namer{m, minMaxScalerGetFeatureNamesOutMethod}}
+	*e = MinMaxScaler{m, cloner[MinMaxScaler]{m}, transformer[*Matrix[float32]]{m, minMaxScalerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, minMaxScalerFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, minMaxScalerInverseTransformMethod}, partialFitX{m, minMaxScalerPartialFitMethod}, namer{m, minMaxScalerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewMinMaxScaler = newOf[MinMaxScaler, MinMaxScalerParams](minMaxScalerInfo)
@@ -34871,11 +34032,6 @@ var minMaxScalerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, qu
 func (e *MinMaxScaler) Fit(x Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(minMaxScalerFitMethod, x, nil, opts)
 	return err
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *MinMaxScaler) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // NSamplesSeen returns the fitted attribute n_samples_seen_: Number of rows processed.
@@ -34987,6 +34143,7 @@ type VarianceThreshold struct {
 	transformer[*Matrix[float32]]
 	fitTransformerX[*Matrix[float32]]
 	namer
+	nFeaturesInScalar[int64]
 }
 type VarianceThresholdParams struct {
 	Threshold Opt[float64] `ml:"threshold"` // Columns with variance at or below this are removed. Default: 0.0.
@@ -35000,7 +34157,7 @@ type VarianceThresholdGetFeatureNamesOutArgs struct {
 }
 
 func (e *VarianceThreshold) bind(m *Model) {
-	*e = VarianceThreshold{m, cloner[VarianceThreshold]{m}, transformer[*Matrix[float32]]{m, varianceThresholdTransformMethod}, fitTransformerX[*Matrix[float32]]{m, varianceThresholdFitTransformMethod}, namer{m, varianceThresholdGetFeatureNamesOutMethod}}
+	*e = VarianceThreshold{m, cloner[VarianceThreshold]{m}, transformer[*Matrix[float32]]{m, varianceThresholdTransformMethod}, fitTransformerX[*Matrix[float32]]{m, varianceThresholdFitTransformMethod}, namer{m, varianceThresholdGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewVarianceThreshold = newOf[VarianceThreshold, VarianceThresholdParams](varianceThresholdInfo)
@@ -35019,11 +34176,6 @@ var varianceThresholdGetSupportMethod = &methodInfo{name: "get_support", op: opP
 // GetSupport returns the Python method get_support: its outputs by name (support), each read once from the core's RESULT. Its keyword options: Args(VarianceThresholdGetSupportArgs{...}), or Arg(name, v) by name.
 func (e *VarianceThreshold) GetSupport(opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(varianceThresholdGetSupportMethod, nil, nil, opts)
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *VarianceThreshold) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
@@ -35053,6 +34205,7 @@ type SelectKBest struct {
 	transformer[*Matrix[float32]]
 	fitTransformerXY[*Matrix[float32]]
 	namer
+	nFeaturesInScalar[int64]
 }
 type SelectKBestParams struct {
 	ScoreFunc Opt[string] `ml:"score_func"` // One of the scoring functions above, called as ``score_func(X, y)`` with its defaults. One of 'f_classif', 'chi2', 'f_regression', 'r_regression', 'mutual_info_classif', 'mutual_info_regression'. Default: 'f_classif'.
@@ -35067,7 +34220,7 @@ type SelectKBestGetFeatureNamesOutArgs struct {
 }
 
 func (e *SelectKBest) bind(m *Model) {
-	*e = SelectKBest{m, cloner[SelectKBest]{m}, transformer[*Matrix[float32]]{m, selectKBestTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, selectKBestFitTransformMethod}, namer{m, selectKBestGetFeatureNamesOutMethod}}
+	*e = SelectKBest{m, cloner[SelectKBest]{m}, transformer[*Matrix[float32]]{m, selectKBestTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, selectKBestFitTransformMethod}, namer{m, selectKBestGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewSelectKBest = newOf[SelectKBest, SelectKBestParams](selectKBestInfo)
@@ -35086,11 +34239,6 @@ var selectKBestGetSupportMethod = &methodInfo{name: "get_support", op: opPredict
 // GetSupport returns the Python method get_support: its outputs by name (support), each read once from the core's RESULT. Its keyword options: Args(SelectKBestGetSupportArgs{...}), or Arg(name, v) by name.
 func (e *SelectKBest) GetSupport(opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(selectKBestGetSupportMethod, nil, nil, opts)
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *SelectKBest) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
@@ -35652,7 +34800,10 @@ type LSTMRegressor struct {
 	partialFitXY
 	predictor[*Matrix[float32]]
 	scorerXY
+	nIterScalar[int64]
 	fitLoopAttr
+	nOutputsScalar[int64]
+	nFeaturesInScalar[int64]
 }
 type LSTMRegressorParams struct {
 	HiddenSize         Opt[int]     `ml:"hidden_size"`         // Size of the hidden state of each recurrent layer. Default: 16.
@@ -35709,7 +34860,7 @@ type LSTMRegressorStepArgs struct {
 }
 
 func (e *LSTMRegressor) bind(m *Model) {
-	*e = LSTMRegressor{m, cloner[LSTMRegressor]{m}, partialFitXY{m, lSTMRegressorPartialFitMethod}, predictor[*Matrix[float32]]{m, lSTMRegressorPredictMethod}, scorerXY{m, lSTMRegressorScoreMethod}, fitLoopAttr{m}}
+	*e = LSTMRegressor{m, cloner[LSTMRegressor]{m}, partialFitXY{m, lSTMRegressorPartialFitMethod}, predictor[*Matrix[float32]]{m, lSTMRegressorPredictMethod}, scorerXY{m, lSTMRegressorScoreMethod}, nIterScalar[int64]{m}, fitLoopAttr{m}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewLSTMRegressor = newOf[LSTMRegressor, LSTMRegressorParams](lSTMRegressorInfo)
@@ -35749,11 +34900,6 @@ func (e *LSTMRegressor) LoadStateDict(opts ...CallOption) (*LSTMRegressor, error
 	return selfOr(e, modelOf(e).callSelf(lSTMRegressorLoadStateDictMethod, nil, nil, opts))
 }
 
-// NIter returns the fitted attribute n_iter_: Number of optimizer steps taken.
-func (e *LSTMRegressor) NIter() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_iter_")
-}
-
 // NTimesteps returns the fitted attribute n_timesteps_: Sequence length seen in `fit`.
 func (e *LSTMRegressor) NTimesteps() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_timesteps_")
@@ -35779,16 +34925,6 @@ func (e *LSTMRegressor) BestEpoch() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "best_epoch_")
 }
 
-// NOutputs returns the fitted attribute n_outputs_: Number of head outputs.
-func (e *LSTMRegressor) NOutputs() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_outputs_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of input features.
-func (e *LSTMRegressor) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 var lSTMRegressorPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[LSTMRegressorPartialFitArgs]}
 var lSTMRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[LSTMRegressorPredictArgs]}
 var lSTMRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[LSTMRegressorScoreArgs]}
@@ -35809,7 +34945,10 @@ type LSTMClassifier struct {
 	probaPredictor[*Matrix[float32]]
 	scorerXY
 	classesAttr
+	nIterScalar[int64]
 	fitLoopAttr
+	nOutputsScalar[int64]
+	nFeaturesInScalar[int64]
 }
 type LSTMClassifierParams struct {
 	HiddenSize         Opt[int]     `ml:"hidden_size"`         // Size of the hidden state of each recurrent layer. Default: 16.
@@ -35871,7 +35010,7 @@ type LSTMClassifierStepArgs struct {
 }
 
 func (e *LSTMClassifier) bind(m *Model) {
-	*e = LSTMClassifier{m, cloner[LSTMClassifier]{m}, partialFitXY{m, lSTMClassifierPartialFitMethod}, predictor[Array]{m, lSTMClassifierPredictMethod}, probaPredictor[*Matrix[float32]]{m, lSTMClassifierPredictProbaMethod}, scorerXY{m, lSTMClassifierScoreMethod}, classesAttr{m}, fitLoopAttr{m}}
+	*e = LSTMClassifier{m, cloner[LSTMClassifier]{m}, partialFitXY{m, lSTMClassifierPartialFitMethod}, predictor[Array]{m, lSTMClassifierPredictMethod}, probaPredictor[*Matrix[float32]]{m, lSTMClassifierPredictProbaMethod}, scorerXY{m, lSTMClassifierScoreMethod}, classesAttr{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewLSTMClassifier = newOf[LSTMClassifier, LSTMClassifierParams](lSTMClassifierInfo)
@@ -35911,11 +35050,6 @@ func (e *LSTMClassifier) LoadStateDict(opts ...CallOption) (*LSTMClassifier, err
 	return selfOr(e, modelOf(e).callSelf(lSTMClassifierLoadStateDictMethod, nil, nil, opts))
 }
 
-// NIter returns the fitted attribute n_iter_: Number of optimizer steps taken.
-func (e *LSTMClassifier) NIter() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_iter_")
-}
-
 // NTimesteps returns the fitted attribute n_timesteps_: Sequence length seen in `fit`.
 func (e *LSTMClassifier) NTimesteps() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_timesteps_")
@@ -35941,16 +35075,6 @@ func (e *LSTMClassifier) BestEpoch() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "best_epoch_")
 }
 
-// NOutputs returns the fitted attribute n_outputs_: Number of head outputs.
-func (e *LSTMClassifier) NOutputs() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_outputs_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of input features.
-func (e *LSTMClassifier) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 var lSTMClassifierPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[LSTMClassifierPartialFitArgs]}
 var lSTMClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[LSTMClassifierPredictArgs]}
 var lSTMClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[LSTMClassifierPredictProbaArgs]}
@@ -35970,7 +35094,10 @@ type GRURegressor struct {
 	partialFitXY
 	predictor[*Matrix[float32]]
 	scorerXY
+	nIterScalar[int64]
 	fitLoopAttr
+	nOutputsScalar[int64]
+	nFeaturesInScalar[int64]
 }
 type GRURegressorParams struct {
 	HiddenSize         Opt[int]     `ml:"hidden_size"`         // Size of the hidden state of each recurrent layer. Default: 16.
@@ -36027,7 +35154,7 @@ type GRURegressorStepArgs struct {
 }
 
 func (e *GRURegressor) bind(m *Model) {
-	*e = GRURegressor{m, cloner[GRURegressor]{m}, partialFitXY{m, gRURegressorPartialFitMethod}, predictor[*Matrix[float32]]{m, gRURegressorPredictMethod}, scorerXY{m, gRURegressorScoreMethod}, fitLoopAttr{m}}
+	*e = GRURegressor{m, cloner[GRURegressor]{m}, partialFitXY{m, gRURegressorPartialFitMethod}, predictor[*Matrix[float32]]{m, gRURegressorPredictMethod}, scorerXY{m, gRURegressorScoreMethod}, nIterScalar[int64]{m}, fitLoopAttr{m}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewGRURegressor = newOf[GRURegressor, GRURegressorParams](gRURegressorInfo)
@@ -36067,11 +35194,6 @@ func (e *GRURegressor) LoadStateDict(opts ...CallOption) (*GRURegressor, error) 
 	return selfOr(e, modelOf(e).callSelf(gRURegressorLoadStateDictMethod, nil, nil, opts))
 }
 
-// NIter returns the fitted attribute n_iter_: Number of optimizer steps taken.
-func (e *GRURegressor) NIter() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_iter_")
-}
-
 // NTimesteps returns the fitted attribute n_timesteps_: Sequence length seen in `fit`.
 func (e *GRURegressor) NTimesteps() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_timesteps_")
@@ -36097,16 +35219,6 @@ func (e *GRURegressor) BestEpoch() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "best_epoch_")
 }
 
-// NOutputs returns the fitted attribute n_outputs_: Number of head outputs.
-func (e *GRURegressor) NOutputs() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_outputs_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of input features.
-func (e *GRURegressor) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 var gRURegressorPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[GRURegressorPartialFitArgs]}
 var gRURegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[GRURegressorPredictArgs]}
 var gRURegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[GRURegressorScoreArgs]}
@@ -36127,7 +35239,10 @@ type GRUClassifier struct {
 	probaPredictor[*Matrix[float32]]
 	scorerXY
 	classesAttr
+	nIterScalar[int64]
 	fitLoopAttr
+	nOutputsScalar[int64]
+	nFeaturesInScalar[int64]
 }
 type GRUClassifierParams struct {
 	HiddenSize         Opt[int]     `ml:"hidden_size"`         // Size of the hidden state of each recurrent layer. Default: 16.
@@ -36189,7 +35304,7 @@ type GRUClassifierStepArgs struct {
 }
 
 func (e *GRUClassifier) bind(m *Model) {
-	*e = GRUClassifier{m, cloner[GRUClassifier]{m}, partialFitXY{m, gRUClassifierPartialFitMethod}, predictor[Array]{m, gRUClassifierPredictMethod}, probaPredictor[*Matrix[float32]]{m, gRUClassifierPredictProbaMethod}, scorerXY{m, gRUClassifierScoreMethod}, classesAttr{m}, fitLoopAttr{m}}
+	*e = GRUClassifier{m, cloner[GRUClassifier]{m}, partialFitXY{m, gRUClassifierPartialFitMethod}, predictor[Array]{m, gRUClassifierPredictMethod}, probaPredictor[*Matrix[float32]]{m, gRUClassifierPredictProbaMethod}, scorerXY{m, gRUClassifierScoreMethod}, classesAttr{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewGRUClassifier = newOf[GRUClassifier, GRUClassifierParams](gRUClassifierInfo)
@@ -36229,11 +35344,6 @@ func (e *GRUClassifier) LoadStateDict(opts ...CallOption) (*GRUClassifier, error
 	return selfOr(e, modelOf(e).callSelf(gRUClassifierLoadStateDictMethod, nil, nil, opts))
 }
 
-// NIter returns the fitted attribute n_iter_: Number of optimizer steps taken.
-func (e *GRUClassifier) NIter() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_iter_")
-}
-
 // NTimesteps returns the fitted attribute n_timesteps_: Sequence length seen in `fit`.
 func (e *GRUClassifier) NTimesteps() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_timesteps_")
@@ -36259,16 +35369,6 @@ func (e *GRUClassifier) BestEpoch() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "best_epoch_")
 }
 
-// NOutputs returns the fitted attribute n_outputs_: Number of head outputs.
-func (e *GRUClassifier) NOutputs() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_outputs_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of input features.
-func (e *GRUClassifier) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 var gRUClassifierPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[GRUClassifierPartialFitArgs]}
 var gRUClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[GRUClassifierPredictArgs]}
 var gRUClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[GRUClassifierPredictProbaArgs]}
@@ -36288,7 +35388,10 @@ type RNNRegressor struct {
 	partialFitXY
 	predictor[*Matrix[float32]]
 	scorerXY
+	nIterScalar[int64]
 	fitLoopAttr
+	nOutputsScalar[int64]
+	nFeaturesInScalar[int64]
 }
 type RNNRegressorParams struct {
 	HiddenSize         Opt[int]     `ml:"hidden_size"`         // Size of the hidden state of each recurrent layer. Default: 16.
@@ -36345,7 +35448,7 @@ type RNNRegressorStepArgs struct {
 }
 
 func (e *RNNRegressor) bind(m *Model) {
-	*e = RNNRegressor{m, cloner[RNNRegressor]{m}, partialFitXY{m, rNNRegressorPartialFitMethod}, predictor[*Matrix[float32]]{m, rNNRegressorPredictMethod}, scorerXY{m, rNNRegressorScoreMethod}, fitLoopAttr{m}}
+	*e = RNNRegressor{m, cloner[RNNRegressor]{m}, partialFitXY{m, rNNRegressorPartialFitMethod}, predictor[*Matrix[float32]]{m, rNNRegressorPredictMethod}, scorerXY{m, rNNRegressorScoreMethod}, nIterScalar[int64]{m}, fitLoopAttr{m}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewRNNRegressor = newOf[RNNRegressor, RNNRegressorParams](rNNRegressorInfo)
@@ -36385,11 +35488,6 @@ func (e *RNNRegressor) LoadStateDict(opts ...CallOption) (*RNNRegressor, error) 
 	return selfOr(e, modelOf(e).callSelf(rNNRegressorLoadStateDictMethod, nil, nil, opts))
 }
 
-// NIter returns the fitted attribute n_iter_: Number of optimizer steps taken.
-func (e *RNNRegressor) NIter() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_iter_")
-}
-
 // NTimesteps returns the fitted attribute n_timesteps_: Sequence length seen in `fit`.
 func (e *RNNRegressor) NTimesteps() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_timesteps_")
@@ -36415,16 +35513,6 @@ func (e *RNNRegressor) BestEpoch() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "best_epoch_")
 }
 
-// NOutputs returns the fitted attribute n_outputs_: Number of head outputs.
-func (e *RNNRegressor) NOutputs() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_outputs_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of input features.
-func (e *RNNRegressor) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 var rNNRegressorPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[RNNRegressorPartialFitArgs]}
 var rNNRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[RNNRegressorPredictArgs]}
 var rNNRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[RNNRegressorScoreArgs]}
@@ -36445,7 +35533,10 @@ type RNNClassifier struct {
 	probaPredictor[*Matrix[float32]]
 	scorerXY
 	classesAttr
+	nIterScalar[int64]
 	fitLoopAttr
+	nOutputsScalar[int64]
+	nFeaturesInScalar[int64]
 }
 type RNNClassifierParams struct {
 	HiddenSize         Opt[int]     `ml:"hidden_size"`         // Size of the hidden state of each recurrent layer. Default: 16.
@@ -36507,7 +35598,7 @@ type RNNClassifierStepArgs struct {
 }
 
 func (e *RNNClassifier) bind(m *Model) {
-	*e = RNNClassifier{m, cloner[RNNClassifier]{m}, partialFitXY{m, rNNClassifierPartialFitMethod}, predictor[Array]{m, rNNClassifierPredictMethod}, probaPredictor[*Matrix[float32]]{m, rNNClassifierPredictProbaMethod}, scorerXY{m, rNNClassifierScoreMethod}, classesAttr{m}, fitLoopAttr{m}}
+	*e = RNNClassifier{m, cloner[RNNClassifier]{m}, partialFitXY{m, rNNClassifierPartialFitMethod}, predictor[Array]{m, rNNClassifierPredictMethod}, probaPredictor[*Matrix[float32]]{m, rNNClassifierPredictProbaMethod}, scorerXY{m, rNNClassifierScoreMethod}, classesAttr{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewRNNClassifier = newOf[RNNClassifier, RNNClassifierParams](rNNClassifierInfo)
@@ -36547,11 +35638,6 @@ func (e *RNNClassifier) LoadStateDict(opts ...CallOption) (*RNNClassifier, error
 	return selfOr(e, modelOf(e).callSelf(rNNClassifierLoadStateDictMethod, nil, nil, opts))
 }
 
-// NIter returns the fitted attribute n_iter_: Number of optimizer steps taken.
-func (e *RNNClassifier) NIter() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_iter_")
-}
-
 // NTimesteps returns the fitted attribute n_timesteps_: Sequence length seen in `fit`.
 func (e *RNNClassifier) NTimesteps() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_timesteps_")
@@ -36577,16 +35663,6 @@ func (e *RNNClassifier) BestEpoch() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "best_epoch_")
 }
 
-// NOutputs returns the fitted attribute n_outputs_: Number of head outputs.
-func (e *RNNClassifier) NOutputs() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_outputs_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of input features.
-func (e *RNNClassifier) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 var rNNClassifierPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[RNNClassifierPartialFitArgs]}
 var rNNClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[RNNClassifierPredictArgs]}
 var rNNClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[RNNClassifierPredictProbaArgs]}
@@ -36607,8 +35683,12 @@ type SGDClassifier struct {
 	predictor[Array]
 	probaPredictor[*Matrix[float32]]
 	scorerXY
+	coefMatrix[float32]
+	interceptVector[float32]
+	nIterScalar[int64]
 	fitLoopAttr
 	classesAttr
+	nFeaturesInScalar[int64]
 }
 type SGDClassifierParams struct {
 	Loss          Opt[string]  `ml:"loss"`             // The loss; 'log_loss' also gives `predict_proba`. One of 'hinge', 'log_loss', 'modified_huber', 'squared_hinge', 'perceptron'. Default: 'hinge'.
@@ -36637,7 +35717,7 @@ type SGDClassifierParams struct {
 }
 
 func (e *SGDClassifier) bind(m *Model) {
-	*e = SGDClassifier{m, cloner[SGDClassifier]{m}, decider[*Matrix[float32]]{m, sGDClassifierDecisionFunctionMethod}, predictor[Array]{m, sGDClassifierPredictMethod}, probaPredictor[*Matrix[float32]]{m, sGDClassifierPredictProbaMethod}, scorerXY{m, sGDClassifierScoreMethod}, fitLoopAttr{m}, classesAttr{m}}
+	*e = SGDClassifier{m, cloner[SGDClassifier]{m}, decider[*Matrix[float32]]{m, sGDClassifierDecisionFunctionMethod}, predictor[Array]{m, sGDClassifierPredictMethod}, probaPredictor[*Matrix[float32]]{m, sGDClassifierPredictProbaMethod}, scorerXY{m, sGDClassifierScoreMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewSGDClassifier = newOf[SGDClassifier, SGDClassifierParams](sGDClassifierInfo)
@@ -36651,28 +35731,8 @@ func (e *SGDClassifier) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-// Coef returns the fitted attribute coef_: Coefficients: one row for two classes, one row per class for more.
-func (e *SGDClassifier) Coef() (*Matrix[float32], error) {
-	return attributeAs[float32](modelOf(e), "coef_")
-}
-
-// Intercept returns the fitted attribute intercept_: Intercepts, one per row of `coef_`.
-func (e *SGDClassifier) Intercept() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "intercept_")
-}
-
-// NIter returns the fitted attribute n_iter_: The number of epochs run.
-func (e *SGDClassifier) NIter() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_iter_")
-}
-
 // T returns the fitted attribute t_: The number of weight updates performed.
 func (e *SGDClassifier) T() (float64, error) { return attributeScalar[float64](modelOf(e), "t_") }
-
-// NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *SGDClassifier) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
 
 var sGDClassifierDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var sGDClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -36691,7 +35751,11 @@ type SGDRegressor struct {
 	cloner[SGDRegressor]
 	predictor[*Matrix[float32]]
 	scorerXY
+	coefVector[float32]
+	interceptVector[float32]
+	nIterScalar[int64]
 	fitLoopAttr
+	nFeaturesInScalar[int64]
 }
 type SGDRegressorParams struct {
 	Loss          Opt[string]  `ml:"loss"`             // The loss. One of 'squared_error', 'huber', 'epsilon_insensitive', 'squared_epsilon_insensitive'. Default: 'squared_error'.
@@ -36718,7 +35782,7 @@ type SGDRegressorParams struct {
 }
 
 func (e *SGDRegressor) bind(m *Model) {
-	*e = SGDRegressor{m, cloner[SGDRegressor]{m}, predictor[*Matrix[float32]]{m, sGDRegressorPredictMethod}, scorerXY{m, sGDRegressorScoreMethod}, fitLoopAttr{m}}
+	*e = SGDRegressor{m, cloner[SGDRegressor]{m}, predictor[*Matrix[float32]]{m, sGDRegressorPredictMethod}, scorerXY{m, sGDRegressorScoreMethod}, coefVector[float32]{m}, interceptVector[float32]{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewSGDRegressor = newOf[SGDRegressor, SGDRegressorParams](sGDRegressorInfo)
@@ -36732,28 +35796,8 @@ func (e *SGDRegressor) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-// Coef returns the fitted attribute coef_: The fitted coefficients.
-func (e *SGDRegressor) Coef() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "coef_")
-}
-
-// Intercept returns the fitted attribute intercept_: The fitted intercept.
-func (e *SGDRegressor) Intercept() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "intercept_")
-}
-
-// NIter returns the fitted attribute n_iter_: The number of epochs run.
-func (e *SGDRegressor) NIter() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_iter_")
-}
-
 // T returns the fitted attribute t_: The number of weight updates performed.
 func (e *SGDRegressor) T() (float64, error) { return attributeScalar[float64](modelOf(e), "t_") }
-
-// NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *SGDRegressor) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
 
 var sGDRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var sGDRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
@@ -36771,8 +35815,12 @@ type Perceptron struct {
 	decider[*Matrix[float32]]
 	predictor[Array]
 	scorerXY
+	coefMatrix[float32]
+	interceptVector[float32]
+	nIterScalar[int64]
 	fitLoopAttr
 	classesAttr
+	nFeaturesInScalar[int64]
 }
 type PerceptronParams struct {
 	Penalty            Opt[string]  `ml:"penalty"`             // The regularization term (None: none). One of 'l2', 'l1', 'elasticnet'. Default: None.
@@ -36797,7 +35845,7 @@ type PerceptronParams struct {
 }
 
 func (e *Perceptron) bind(m *Model) {
-	*e = Perceptron{m, cloner[Perceptron]{m}, decider[*Matrix[float32]]{m, perceptronDecisionFunctionMethod}, predictor[Array]{m, perceptronPredictMethod}, scorerXY{m, perceptronScoreMethod}, fitLoopAttr{m}, classesAttr{m}}
+	*e = Perceptron{m, cloner[Perceptron]{m}, decider[*Matrix[float32]]{m, perceptronDecisionFunctionMethod}, predictor[Array]{m, perceptronPredictMethod}, scorerXY{m, perceptronScoreMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewPerceptron = newOf[Perceptron, PerceptronParams](perceptronInfo)
@@ -36811,26 +35859,8 @@ func (e *Perceptron) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-// Coef returns the fitted attribute coef_: Coefficients: one row for two classes, one row per class for more.
-func (e *Perceptron) Coef() (*Matrix[float32], error) {
-	return attributeAs[float32](modelOf(e), "coef_")
-}
-
-// Intercept returns the fitted attribute intercept_: Intercepts, one per row of `coef_`.
-func (e *Perceptron) Intercept() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "intercept_")
-}
-
-// NIter returns the fitted attribute n_iter_: The number of epochs run.
-func (e *Perceptron) NIter() (int64, error) { return attributeScalar[int64](modelOf(e), "n_iter_") }
-
 // T returns the fitted attribute t_: The number of weight updates performed.
 func (e *Perceptron) T() (float64, error) { return attributeScalar[float64](modelOf(e), "t_") }
-
-// NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *Perceptron) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
 
 var perceptronDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var perceptronPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -36849,8 +35879,12 @@ type PassiveAggressiveClassifier struct {
 	decider[*Matrix[float32]]
 	predictor[Array]
 	scorerXY
+	coefMatrix[float32]
+	interceptVector[float32]
+	nIterScalar[int64]
 	fitLoopAttr
 	classesAttr
+	nFeaturesInScalar[int64]
 }
 type PassiveAggressiveClassifierParams struct {
 	C                  Opt[float64] `ml:"C"`                   // The maximum step size (regularization). Default: 1.0.
@@ -36874,7 +35908,7 @@ type PassiveAggressiveClassifierParams struct {
 }
 
 func (e *PassiveAggressiveClassifier) bind(m *Model) {
-	*e = PassiveAggressiveClassifier{m, cloner[PassiveAggressiveClassifier]{m}, decider[*Matrix[float32]]{m, passiveAggressiveClassifierDecisionFunctionMethod}, predictor[Array]{m, passiveAggressiveClassifierPredictMethod}, scorerXY{m, passiveAggressiveClassifierScoreMethod}, fitLoopAttr{m}, classesAttr{m}}
+	*e = PassiveAggressiveClassifier{m, cloner[PassiveAggressiveClassifier]{m}, decider[*Matrix[float32]]{m, passiveAggressiveClassifierDecisionFunctionMethod}, predictor[Array]{m, passiveAggressiveClassifierPredictMethod}, scorerXY{m, passiveAggressiveClassifierScoreMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewPassiveAggressiveClassifier = newOf[PassiveAggressiveClassifier, PassiveAggressiveClassifierParams](passiveAggressiveClassifierInfo)
@@ -36888,29 +35922,9 @@ func (e *PassiveAggressiveClassifier) Fit(x, y Array, opts ...CallOption) error 
 	return err
 }
 
-// Coef returns the fitted attribute coef_: Coefficients: one row for two classes, one row per class for more.
-func (e *PassiveAggressiveClassifier) Coef() (*Matrix[float32], error) {
-	return attributeAs[float32](modelOf(e), "coef_")
-}
-
-// Intercept returns the fitted attribute intercept_: Intercepts, one per row of `coef_`.
-func (e *PassiveAggressiveClassifier) Intercept() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "intercept_")
-}
-
-// NIter returns the fitted attribute n_iter_: The number of epochs run.
-func (e *PassiveAggressiveClassifier) NIter() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_iter_")
-}
-
 // T returns the fitted attribute t_: The number of weight updates performed.
 func (e *PassiveAggressiveClassifier) T() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "t_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *PassiveAggressiveClassifier) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 var passiveAggressiveClassifierDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -36929,7 +35943,11 @@ type PassiveAggressiveRegressor struct {
 	cloner[PassiveAggressiveRegressor]
 	predictor[*Matrix[float32]]
 	scorerXY
+	coefVector[float32]
+	interceptVector[float32]
+	nIterScalar[int64]
 	fitLoopAttr
+	nFeaturesInScalar[int64]
 }
 type PassiveAggressiveRegressorParams struct {
 	C                  Opt[float64] `ml:"C"`                   // The maximum step size (regularization). Default: 1.0.
@@ -36952,7 +35970,7 @@ type PassiveAggressiveRegressorParams struct {
 }
 
 func (e *PassiveAggressiveRegressor) bind(m *Model) {
-	*e = PassiveAggressiveRegressor{m, cloner[PassiveAggressiveRegressor]{m}, predictor[*Matrix[float32]]{m, passiveAggressiveRegressorPredictMethod}, scorerXY{m, passiveAggressiveRegressorScoreMethod}, fitLoopAttr{m}}
+	*e = PassiveAggressiveRegressor{m, cloner[PassiveAggressiveRegressor]{m}, predictor[*Matrix[float32]]{m, passiveAggressiveRegressorPredictMethod}, scorerXY{m, passiveAggressiveRegressorScoreMethod}, coefVector[float32]{m}, interceptVector[float32]{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewPassiveAggressiveRegressor = newOf[PassiveAggressiveRegressor, PassiveAggressiveRegressorParams](passiveAggressiveRegressorInfo)
@@ -36966,29 +35984,9 @@ func (e *PassiveAggressiveRegressor) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-// Coef returns the fitted attribute coef_: The fitted coefficients.
-func (e *PassiveAggressiveRegressor) Coef() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "coef_")
-}
-
-// Intercept returns the fitted attribute intercept_: The fitted intercept.
-func (e *PassiveAggressiveRegressor) Intercept() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "intercept_")
-}
-
-// NIter returns the fitted attribute n_iter_: The number of epochs run.
-func (e *PassiveAggressiveRegressor) NIter() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_iter_")
-}
-
 // T returns the fitted attribute t_: The number of weight updates performed.
 func (e *PassiveAggressiveRegressor) T() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "t_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *PassiveAggressiveRegressor) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 var passiveAggressiveRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -37007,7 +36005,10 @@ type SGDOneClassSVM struct {
 	decider[*Matrix[float32]]
 	sampleScorer[*Matrix[float32]]
 	predictor[*Matrix[int32]]
+	coefVector[float32]
+	nIterScalar[int64]
 	fitLoopAttr
+	nFeaturesInScalar[int64]
 }
 type SGDOneClassSVMParams struct {
 	Nu           Opt[float64] `ml:"nu"`            // An upper bound on the fraction of training errors and a lower bound on the fraction of support vectors, in (0, 1]. Default: 0.5.
@@ -37027,7 +36028,7 @@ type SGDOneClassSVMParams struct {
 }
 
 func (e *SGDOneClassSVM) bind(m *Model) {
-	*e = SGDOneClassSVM{m, cloner[SGDOneClassSVM]{m}, decider[*Matrix[float32]]{m, sGDOneClassSVMDecisionFunctionMethod}, sampleScorer[*Matrix[float32]]{m, sGDOneClassSVMScoreSamplesMethod}, predictor[*Matrix[int32]]{m, sGDOneClassSVMPredictMethod}, fitLoopAttr{m}}
+	*e = SGDOneClassSVM{m, cloner[SGDOneClassSVM]{m}, decider[*Matrix[float32]]{m, sGDOneClassSVMDecisionFunctionMethod}, sampleScorer[*Matrix[float32]]{m, sGDOneClassSVMScoreSamplesMethod}, predictor[*Matrix[int32]]{m, sGDOneClassSVMPredictMethod}, coefVector[float32]{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewSGDOneClassSVM = newOf[SGDOneClassSVM, SGDOneClassSVMParams](sGDOneClassSVMInfo)
@@ -37041,28 +36042,13 @@ func (e *SGDOneClassSVM) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-// Coef returns the fitted attribute coef_: The fitted coefficients.
-func (e *SGDOneClassSVM) Coef() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "coef_")
-}
-
 // Offset returns the fitted attribute offset_: The offset of the decision function.
 func (e *SGDOneClassSVM) Offset() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "offset_")
 }
 
-// NIter returns the fitted attribute n_iter_: The number of epochs run.
-func (e *SGDOneClassSVM) NIter() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_iter_")
-}
-
 // T returns the fitted attribute t_: The number of weight updates performed.
 func (e *SGDOneClassSVM) T() (float64, error) { return attributeScalar[float64](modelOf(e), "t_") }
-
-// NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *SGDOneClassSVM) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
 
 var sGDOneClassSVMDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var sGDOneClassSVMScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -37235,6 +36221,9 @@ type SpectralClustering struct {
 	cloner[SpectralClustering]
 	fitPredictorX[*Matrix[int32]]
 	predictor[*Matrix[int32]]
+	labelsVector[int32]
+	nComponentsScalar[int64]
+	nFeaturesInScalar[int64]
 }
 type SpectralClusteringParams struct {
 	NClusters      Opt[int]     `ml:"n_clusters"`      // Number of clusters. Default: 8.
@@ -37256,7 +36245,7 @@ type SpectralClusteringParams struct {
 }
 
 func (e *SpectralClustering) bind(m *Model) {
-	*e = SpectralClustering{m, cloner[SpectralClustering]{m}, fitPredictorX[*Matrix[int32]]{m, spectralClusteringFitPredictMethod}, predictor[*Matrix[int32]]{m, spectralClusteringPredictMethod}}
+	*e = SpectralClustering{m, cloner[SpectralClustering]{m}, fitPredictorX[*Matrix[int32]]{m, spectralClusteringFitPredictMethod}, predictor[*Matrix[int32]]{m, spectralClusteringPredictMethod}, labelsVector[int32]{m}, nComponentsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewSpectralClustering = newOf[SpectralClustering, SpectralClusteringParams](spectralClusteringInfo)
@@ -37270,11 +36259,6 @@ var spectralClusteringFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput:
 func (e *SpectralClustering) Fit(x Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(spectralClusteringFitMethod, x, nil, opts)
 	return err
-}
-
-// Labels returns the fitted attribute labels_: Cluster of each training row.
-func (e *SpectralClustering) Labels() ([]int32, error) {
-	return attributeVector[int32](modelOf(e), "labels_")
 }
 
 // Embedding returns the fitted attribute embedding_: The spectral embedding of the training rows.
@@ -37307,11 +36291,6 @@ func (e *SpectralClustering) Centroids() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "centroids_")
 }
 
-// NComponents returns the fitted attribute n_components_: Number of eigenvectors used.
-func (e *SpectralClustering) NComponents() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_components_")
-}
-
 // NIterAssign returns the fitted attribute n_iter_assign_: Iterations of the 'discretize' label assignment; set only for it.
 func (e *SpectralClustering) NIterAssign() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_iter_assign_")
@@ -37320,11 +36299,6 @@ func (e *SpectralClustering) NIterAssign() (int64, error) {
 // AffinityMatrix returns the fitted attribute affinity_matrix_: The affinity matrix used by the fit: X itself for 'precomputed', the dense matrix for 'rbf' and 'precomputed_nearest_neighbors'.
 func (e *SpectralClustering) AffinityMatrix() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "affinity_matrix_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
-func (e *SpectralClustering) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 var spectralClusteringFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
@@ -37341,6 +36315,7 @@ type SpectralEmbedding struct {
 	*Model
 	cloner[SpectralEmbedding]
 	fitTransformerX[*Matrix[float32]]
+	nFeaturesInScalar[int64]
 }
 type SpectralEmbeddingParams struct {
 	NComponents Opt[int]     `ml:"n_components"` // Dimension of the embedding. Default: 2.
@@ -37355,7 +36330,7 @@ type SpectralEmbeddingParams struct {
 }
 
 func (e *SpectralEmbedding) bind(m *Model) {
-	*e = SpectralEmbedding{m, cloner[SpectralEmbedding]{m}, fitTransformerX[*Matrix[float32]]{m, spectralEmbeddingFitTransformMethod}}
+	*e = SpectralEmbedding{m, cloner[SpectralEmbedding]{m}, fitTransformerX[*Matrix[float32]]{m, spectralEmbeddingFitTransformMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewSpectralEmbedding = newOf[SpectralEmbedding, SpectralEmbeddingParams](spectralEmbeddingInfo)
@@ -37389,11 +36364,6 @@ func (e *SpectralEmbedding) Gamma() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "gamma_")
 }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
-func (e *SpectralEmbedding) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 var spectralEmbeddingFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 
 var spectralEmbeddingInfo = &estimatorInfo{name: "SpectralEmbedding", params: paramsOf[SpectralEmbeddingParams], wrap: wrapAs[SpectralEmbedding], fit: spectralEmbeddingFitMethod, methods: []*methodInfo{spectralEmbeddingFitMethod, spectralEmbeddingFitTransformMethod}, attributes: []string{"embedding_", "affinity_matrix_", "n_neighbors_", "gamma_", "n_features_in_"}}
@@ -37407,6 +36377,7 @@ type DiffusionMap struct {
 	*Model
 	cloner[DiffusionMap]
 	fitTransformerX[*Matrix[float32]]
+	nFeaturesInScalar[int64]
 }
 type DiffusionMapParams struct {
 	NComps      Opt[int] `ml:"n_comps"`      // Number of eigenvectors to compute; at least 1 and fewer than the number of nodes. Default: 15.
@@ -37419,7 +36390,7 @@ type DiffusionMapPseudotimeArgs struct {
 }
 
 func (e *DiffusionMap) bind(m *Model) {
-	*e = DiffusionMap{m, cloner[DiffusionMap]{m}, fitTransformerX[*Matrix[float32]]{m, diffusionMapFitTransformMethod}}
+	*e = DiffusionMap{m, cloner[DiffusionMap]{m}, fitTransformerX[*Matrix[float32]]{m, diffusionMapFitTransformMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewDiffusionMap = newOf[DiffusionMap, DiffusionMapParams](diffusionMapInfo)
@@ -37448,11 +36419,6 @@ func (e *DiffusionMap) Embedding() (*Matrix[float32], error) {
 // Eigenvalues returns the fitted attribute eigenvalues_: Their eigenvalues, decreasing (Scanpy's diffmap_evals).
 func (e *DiffusionMap) Eigenvalues() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "eigenvalues_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of nodes of the graph.
-func (e *DiffusionMap) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 var diffusionMapFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
@@ -38615,6 +37581,8 @@ var unobservedComponentsInfo = &estimatorInfo{name: "UnobservedComponents", para
 type KaplanMeierFitter struct {
 	*Model
 	cloner[KaplanMeierFitter]
+	alphaScalar[float64]
+	nSamplesScalar[int64]
 }
 type KaplanMeierFitterParams struct {
 	Alpha       Opt[float64] `ml:"alpha"`        // The band covers the survival probability with level 1 - alpha (0 < alpha <= 1; checked at fit after the data). Default: 0.05.
@@ -38653,7 +37621,7 @@ type KaplanMeierFitterCumulativeDensityAtTimesArgs struct {
 }
 
 func (e *KaplanMeierFitter) bind(m *Model) {
-	*e = KaplanMeierFitter{m, cloner[KaplanMeierFitter]{m}}
+	*e = KaplanMeierFitter{m, cloner[KaplanMeierFitter]{m}, alphaScalar[float64]{m}, nSamplesScalar[int64]{m}}
 }
 
 var NewKaplanMeierFitter = newOf[KaplanMeierFitter, KaplanMeierFitterParams](kaplanMeierFitterInfo)
@@ -38770,16 +37738,6 @@ func (e *KaplanMeierFitter) MedianSurvivalTime() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "median_survival_time_")
 }
 
-// Alpha returns the fitted attribute alpha_: Level used by the last fit.
-func (e *KaplanMeierFitter) Alpha() (float64, error) {
-	return attributeScalar[float64](modelOf(e), "alpha_")
-}
-
-// NSamples returns the fitted attribute n_samples_: Number of subjects in the fit.
-func (e *KaplanMeierFitter) NSamples() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_samples_")
-}
-
 // Label returns the fitted attribute label_: Name of the estimate.
 func (e *KaplanMeierFitter) Label() (string, error) { return attributeText(modelOf(e), "label_") }
 
@@ -38798,6 +37756,9 @@ var kaplanMeierFitterInfo = &estimatorInfo{name: "KaplanMeierFitter", params: pa
 type CoxPHFitter struct {
 	*Model
 	cloner[CoxPHFitter]
+	nSamplesScalar[int64]
+	nFeaturesInScalar[int64]
+	alphaScalar[float64]
 }
 type CoxPHFitterParams struct {
 	BaselineEstimationMethod Opt[string]           `ml:"baseline_estimation_method"` // The baseline hazard estimator; only 'breslow'. One of 'breslow'. Default: 'breslow'.
@@ -38850,7 +37811,7 @@ type CoxPHFitterPredictExpectationArgs struct {
 }
 
 func (e *CoxPHFitter) bind(m *Model) {
-	*e = CoxPHFitter{m, cloner[CoxPHFitter]{m}}
+	*e = CoxPHFitter{m, cloner[CoxPHFitter]{m}, nSamplesScalar[int64]{m}, nFeaturesInScalar[int64]{m}, alphaScalar[float64]{m}}
 }
 
 var NewCoxPHFitter = newOf[CoxPHFitter, CoxPHFitterParams](coxPHFitterInfo)
@@ -39033,24 +37994,9 @@ func (e *CoxPHFitter) Iterations() (int64, error) {
 // Converged returns the fitted attribute converged_: Whether a convergence rule stopped the iterations.
 func (e *CoxPHFitter) Converged() (bool, error) { return attributeBool(modelOf(e), "converged_") }
 
-// NSamples returns the fitted attribute n_samples_: Subjects of the fit.
-func (e *CoxPHFitter) NSamples() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_samples_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Covariates of the fit.
-func (e *CoxPHFitter) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 // NEvents returns the fitted attribute n_events_: Observed events of the fit.
 func (e *CoxPHFitter) NEvents() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_events_")
-}
-
-// Alpha returns the fitted attribute alpha_: Level of the intervals.
-func (e *CoxPHFitter) Alpha() (float64, error) {
-	return attributeScalar[float64](modelOf(e), "alpha_")
 }
 
 // Robust returns the fitted attribute robust_: Whether the standard errors are the robust (sandwich) ones.
@@ -39066,6 +38012,8 @@ var coxPHFitterInfo = &estimatorInfo{name: "CoxPHFitter", params: paramsOf[CoxPH
 type AalenJohansenFitter struct {
 	*Model
 	cloner[AalenJohansenFitter]
+	alphaScalar[float64]
+	nSamplesScalar[int64]
 }
 type AalenJohansenFitterParams struct {
 	Alpha             Opt[float64] `ml:"alpha"`              // The band covers the cumulative incidence with level 1 - alpha (0 < alpha <= 1, checked at fit after the data). Default: 0.05.
@@ -39089,7 +38037,7 @@ type AalenJohansenFitterCumulativeDensityAtTimesArgs struct {
 }
 
 func (e *AalenJohansenFitter) bind(m *Model) {
-	*e = AalenJohansenFitter{m, cloner[AalenJohansenFitter]{m}}
+	*e = AalenJohansenFitter{m, cloner[AalenJohansenFitter]{m}, alphaScalar[float64]{m}, nSamplesScalar[int64]{m}}
 }
 
 var NewAalenJohansenFitter = newOf[AalenJohansenFitter, AalenJohansenFitterParams](aalenJohansenFitterInfo)
@@ -39150,16 +38098,6 @@ func (e *AalenJohansenFitter) EventOfInterest() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "event_of_interest_")
 }
 
-// Alpha returns the fitted attribute alpha_: Level used by the last fit.
-func (e *AalenJohansenFitter) Alpha() (float64, error) {
-	return attributeScalar[float64](modelOf(e), "alpha_")
-}
-
-// NSamples returns the fitted attribute n_samples_: Number of subjects.
-func (e *AalenJohansenFitter) NSamples() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_samples_")
-}
-
 // Label returns the fitted attribute label_: Name of the estimate.
 func (e *AalenJohansenFitter) Label() (string, error) { return attributeText(modelOf(e), "label_") }
 
@@ -39178,6 +38116,9 @@ var aalenJohansenFitterInfo = &estimatorInfo{name: "AalenJohansenFitter", params
 type FineGrayFitter struct {
 	*Model
 	cloner[FineGrayFitter]
+	nSamplesScalar[int64]
+	nFeaturesInScalar[int64]
+	alphaScalar[float64]
 }
 type FineGrayFitterParams struct {
 	Penalizer Opt[Value]   `ml:"penalizer"` // Elastic-net penalty on the standardized coefficients, as in CoxPHFitter. Default: 0.0.
@@ -39198,7 +38139,7 @@ type FineGrayFitterPredictCumulativeIncidenceArgs struct {
 }
 
 func (e *FineGrayFitter) bind(m *Model) {
-	*e = FineGrayFitter{m, cloner[FineGrayFitter]{m}}
+	*e = FineGrayFitter{m, cloner[FineGrayFitter]{m}, nSamplesScalar[int64]{m}, nFeaturesInScalar[int64]{m}, alphaScalar[float64]{m}}
 }
 
 var NewFineGrayFitter = newOf[FineGrayFitter, FineGrayFitterParams](fineGrayFitterInfo)
@@ -39324,24 +38265,9 @@ func (e *FineGrayFitter) Converged() (bool, error) {
 	return attributeBool(modelOf(e), "converged_")
 }
 
-// NSamples returns the fitted attribute n_samples_: Number of subjects.
-func (e *FineGrayFitter) NSamples() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_samples_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Covariates.
-func (e *FineGrayFitter) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 // NEvents returns the fitted attribute n_events_: Event rows of the expansion.
 func (e *FineGrayFitter) NEvents() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_events_")
-}
-
-// Alpha returns the fitted attribute alpha_: Level of the intervals.
-func (e *FineGrayFitter) Alpha() (float64, error) {
-	return attributeScalar[float64](modelOf(e), "alpha_")
 }
 
 // Robust returns the fitted attribute robust_: Whether the standard errors are the sandwich ones.
@@ -39372,6 +38298,8 @@ var fineGrayFitterInfo = &estimatorInfo{name: "FineGrayFitter", params: paramsOf
 type CauseSpecificCoxFitter struct {
 	*Model
 	cloner[CauseSpecificCoxFitter]
+	nSamplesScalar[int64]
+	nFeaturesInScalar[int64]
 }
 type CauseSpecificCoxFitterParams struct {
 	Penalizer Opt[Value]   `ml:"penalizer"` // Elastic-net penalty on the standardized coefficients of every model. Default: 0.0.
@@ -39393,7 +38321,7 @@ type CauseSpecificCoxFitterPredictCumulativeIncidenceArgs struct {
 }
 
 func (e *CauseSpecificCoxFitter) bind(m *Model) {
-	*e = CauseSpecificCoxFitter{m, cloner[CauseSpecificCoxFitter]{m}}
+	*e = CauseSpecificCoxFitter{m, cloner[CauseSpecificCoxFitter]{m}, nSamplesScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewCauseSpecificCoxFitter = newOf[CauseSpecificCoxFitter, CauseSpecificCoxFitterParams](causeSpecificCoxFitterInfo)
@@ -39429,16 +38357,6 @@ func (e *CauseSpecificCoxFitter) StandardErrors() (*Matrix[float64], error) {
 	return attributeAs[float64](modelOf(e), "standard_errors_")
 }
 
-// NSamples returns the fitted attribute n_samples_: Number of subjects.
-func (e *CauseSpecificCoxFitter) NSamples() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_samples_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Covariates.
-func (e *CauseSpecificCoxFitter) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 // Fitters returns the fitted attribute fitters_: Cause -> its fitted Cox model. Python's dict keyed by causes_.
 func (e *CauseSpecificCoxFitter) Fitters() (map[int64]Estimator, error) {
 	return keyedStates[int64](modelOf(e), "fitters_")
@@ -39454,6 +38372,9 @@ var causeSpecificCoxFitterInfo = &estimatorInfo{name: "CauseSpecificCoxFitter", 
 type WeibullAFTFitter struct {
 	*Model
 	cloner[WeibullAFTFitter]
+	alphaScalar[float64]
+	nSamplesScalar[int64]
+	nFeaturesInScalar[int64]
 }
 type WeibullAFTFitterParams struct {
 	Alpha          Opt[float64] `ml:"alpha"`           // Confidence level of the intervals is 1 - alpha. Default: 0.05.
@@ -39481,7 +38402,7 @@ type WeibullAFTFitterPredictPercentileArgs struct {
 }
 
 func (e *WeibullAFTFitter) bind(m *Model) {
-	*e = WeibullAFTFitter{m, cloner[WeibullAFTFitter]{m}}
+	*e = WeibullAFTFitter{m, cloner[WeibullAFTFitter]{m}, alphaScalar[float64]{m}, nSamplesScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewWeibullAFTFitter = newOf[WeibullAFTFitter, WeibullAFTFitterParams](weibullAFTFitterInfo)
@@ -39600,21 +38521,6 @@ func (e *WeibullAFTFitter) Converged() (bool, error) {
 	return attributeBool(modelOf(e), "converged_")
 }
 
-// Alpha returns the fitted attribute alpha_: Level of the intervals.
-func (e *WeibullAFTFitter) Alpha() (float64, error) {
-	return attributeScalar[float64](modelOf(e), "alpha_")
-}
-
-// NSamples returns the fitted attribute n_samples_: Number of subjects.
-func (e *WeibullAFTFitter) NSamples() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_samples_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Covariates.
-func (e *WeibullAFTFitter) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 // ParamNames returns the fitted attribute param_names_: lifelines' (parameter, covariate) names of params_.
 func (e *WeibullAFTFitter) ParamNames() ([]string, error) {
 	return attributeTexts(modelOf(e), "param_names_")
@@ -39630,6 +38536,9 @@ var weibullAFTFitterInfo = &estimatorInfo{name: "WeibullAFTFitter", params: para
 type ExponentialAFTFitter struct {
 	*Model
 	cloner[ExponentialAFTFitter]
+	alphaScalar[float64]
+	nSamplesScalar[int64]
+	nFeaturesInScalar[int64]
 }
 type ExponentialAFTFitterParams struct {
 	Alpha          Opt[float64] `ml:"alpha"`           // Confidence level of the intervals is 1 - alpha. Default: 0.05.
@@ -39657,7 +38566,7 @@ type ExponentialAFTFitterPredictPercentileArgs struct {
 }
 
 func (e *ExponentialAFTFitter) bind(m *Model) {
-	*e = ExponentialAFTFitter{m, cloner[ExponentialAFTFitter]{m}}
+	*e = ExponentialAFTFitter{m, cloner[ExponentialAFTFitter]{m}, alphaScalar[float64]{m}, nSamplesScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewExponentialAFTFitter = newOf[ExponentialAFTFitter, ExponentialAFTFitterParams](exponentialAFTFitterInfo)
@@ -39776,21 +38685,6 @@ func (e *ExponentialAFTFitter) Converged() (bool, error) {
 	return attributeBool(modelOf(e), "converged_")
 }
 
-// Alpha returns the fitted attribute alpha_: Level of the intervals.
-func (e *ExponentialAFTFitter) Alpha() (float64, error) {
-	return attributeScalar[float64](modelOf(e), "alpha_")
-}
-
-// NSamples returns the fitted attribute n_samples_: Number of subjects.
-func (e *ExponentialAFTFitter) NSamples() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_samples_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Covariates.
-func (e *ExponentialAFTFitter) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 // ParamNames returns the fitted attribute param_names_: lifelines' (parameter, covariate) names of params_.
 func (e *ExponentialAFTFitter) ParamNames() ([]string, error) {
 	return attributeTexts(modelOf(e), "param_names_")
@@ -39806,6 +38700,9 @@ var exponentialAFTFitterInfo = &estimatorInfo{name: "ExponentialAFTFitter", para
 type LogNormalAFTFitter struct {
 	*Model
 	cloner[LogNormalAFTFitter]
+	alphaScalar[float64]
+	nSamplesScalar[int64]
+	nFeaturesInScalar[int64]
 }
 type LogNormalAFTFitterParams struct {
 	Alpha          Opt[float64] `ml:"alpha"`           // Confidence level of the intervals is 1 - alpha. Default: 0.05.
@@ -39833,7 +38730,7 @@ type LogNormalAFTFitterPredictPercentileArgs struct {
 }
 
 func (e *LogNormalAFTFitter) bind(m *Model) {
-	*e = LogNormalAFTFitter{m, cloner[LogNormalAFTFitter]{m}}
+	*e = LogNormalAFTFitter{m, cloner[LogNormalAFTFitter]{m}, alphaScalar[float64]{m}, nSamplesScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewLogNormalAFTFitter = newOf[LogNormalAFTFitter, LogNormalAFTFitterParams](logNormalAFTFitterInfo)
@@ -39952,21 +38849,6 @@ func (e *LogNormalAFTFitter) Converged() (bool, error) {
 	return attributeBool(modelOf(e), "converged_")
 }
 
-// Alpha returns the fitted attribute alpha_: Level of the intervals.
-func (e *LogNormalAFTFitter) Alpha() (float64, error) {
-	return attributeScalar[float64](modelOf(e), "alpha_")
-}
-
-// NSamples returns the fitted attribute n_samples_: Number of subjects.
-func (e *LogNormalAFTFitter) NSamples() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_samples_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Covariates.
-func (e *LogNormalAFTFitter) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 // ParamNames returns the fitted attribute param_names_: lifelines' (parameter, covariate) names of params_.
 func (e *LogNormalAFTFitter) ParamNames() ([]string, error) {
 	return attributeTexts(modelOf(e), "param_names_")
@@ -39982,6 +38864,9 @@ var logNormalAFTFitterInfo = &estimatorInfo{name: "LogNormalAFTFitter", params: 
 type LogLogisticAFTFitter struct {
 	*Model
 	cloner[LogLogisticAFTFitter]
+	alphaScalar[float64]
+	nSamplesScalar[int64]
+	nFeaturesInScalar[int64]
 }
 type LogLogisticAFTFitterParams struct {
 	Alpha          Opt[float64] `ml:"alpha"`           // Confidence level of the intervals is 1 - alpha. Default: 0.05.
@@ -40009,7 +38894,7 @@ type LogLogisticAFTFitterPredictPercentileArgs struct {
 }
 
 func (e *LogLogisticAFTFitter) bind(m *Model) {
-	*e = LogLogisticAFTFitter{m, cloner[LogLogisticAFTFitter]{m}}
+	*e = LogLogisticAFTFitter{m, cloner[LogLogisticAFTFitter]{m}, alphaScalar[float64]{m}, nSamplesScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewLogLogisticAFTFitter = newOf[LogLogisticAFTFitter, LogLogisticAFTFitterParams](logLogisticAFTFitterInfo)
@@ -40128,21 +39013,6 @@ func (e *LogLogisticAFTFitter) Converged() (bool, error) {
 	return attributeBool(modelOf(e), "converged_")
 }
 
-// Alpha returns the fitted attribute alpha_: Level of the intervals.
-func (e *LogLogisticAFTFitter) Alpha() (float64, error) {
-	return attributeScalar[float64](modelOf(e), "alpha_")
-}
-
-// NSamples returns the fitted attribute n_samples_: Number of subjects.
-func (e *LogLogisticAFTFitter) NSamples() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_samples_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Covariates.
-func (e *LogLogisticAFTFitter) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 // ParamNames returns the fitted attribute param_names_: lifelines' (parameter, covariate) names of params_.
 func (e *LogLogisticAFTFitter) ParamNames() ([]string, error) {
 	return attributeTexts(modelOf(e), "param_names_")
@@ -40158,6 +39028,7 @@ var logLogisticAFTFitterInfo = &estimatorInfo{name: "LogLogisticAFTFitter", para
 type RandomSurvivalForest struct {
 	*Model
 	cloner[RandomSurvivalForest]
+	nFeaturesInScalar[int64]
 }
 type RandomSurvivalForestParams struct {
 	NEstimators         Opt[int]     `ml:"n_estimators"`          // The number of trees (1 to 100000, checked by the member). Default: 100.
@@ -40189,7 +39060,7 @@ type RandomSurvivalForestPredictSurvivalFunctionArgs struct {
 }
 
 func (e *RandomSurvivalForest) bind(m *Model) {
-	*e = RandomSurvivalForest{m, cloner[RandomSurvivalForest]{m}}
+	*e = RandomSurvivalForest{m, cloner[RandomSurvivalForest]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewRandomSurvivalForest = newOf[RandomSurvivalForest, RandomSurvivalForestParams](randomSurvivalForestInfo)
@@ -40254,11 +39125,6 @@ func (e *RandomSurvivalForest) Curves() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "_curves")
 }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen during fit.
-func (e *RandomSurvivalForest) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 var randomSurvivalForestInfo = &estimatorInfo{name: "RandomSurvivalForest", params: paramsOf[RandomSurvivalForestParams], wrap: wrapAs[RandomSurvivalForest], fit: randomSurvivalForestFitMethod, methods: []*methodInfo{randomSurvivalForestFitMethod, randomSurvivalForestPredictMethod, randomSurvivalForestPredictCumulativeHazardFunctionMethod, randomSurvivalForestPredictSurvivalFunctionMethod}, attributes: []string{"unique_times_", "_offsets", "_colid", "_quesval", "_left", "_curves", "n_features_in_"}}
 
 // DecisionTreeClassifier is A single classification tree (CART).
@@ -40271,6 +39137,7 @@ type DecisionTreeClassifier struct {
 	cloner[DecisionTreeClassifier]
 	predictor[Array]
 	scorerXY
+	nFeaturesInScalar[int64]
 	classesAttr
 	fitLoopAttr
 }
@@ -40295,7 +39162,7 @@ type DecisionTreeClassifierParams struct {
 }
 
 func (e *DecisionTreeClassifier) bind(m *Model) {
-	*e = DecisionTreeClassifier{m, cloner[DecisionTreeClassifier]{m}, predictor[Array]{m, decisionTreeClassifierPredictMethod}, scorerXY{m, decisionTreeClassifierScoreMethod}, classesAttr{m}, fitLoopAttr{m}}
+	*e = DecisionTreeClassifier{m, cloner[DecisionTreeClassifier]{m}, predictor[Array]{m, decisionTreeClassifierPredictMethod}, scorerXY{m, decisionTreeClassifierScoreMethod}, nFeaturesInScalar[int64]{m}, classesAttr{m}, fitLoopAttr{m}}
 }
 
 var NewDecisionTreeClassifier = newOf[DecisionTreeClassifier, DecisionTreeClassifierParams](decisionTreeClassifierInfo)
@@ -40393,11 +39260,6 @@ func (e *DecisionTreeClassifier) Leaves() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "_leaves")
 }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
-func (e *DecisionTreeClassifier) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 // NClasses returns the fitted attribute n_classes_: Number of classes (a list, one count per output, for a fit on a 2-D `y`).
 func (e *DecisionTreeClassifier) NClasses() ([]int64, error) {
 	return attributeVector[int64](modelOf(e), "n_classes_")
@@ -40443,6 +39305,7 @@ type DecisionTreeRegressor struct {
 	cloner[DecisionTreeRegressor]
 	predictor[*Matrix[float32]]
 	scorerXY
+	nFeaturesInScalar[int64]
 	fitLoopAttr
 }
 type DecisionTreeRegressorParams struct {
@@ -40465,7 +39328,7 @@ type DecisionTreeRegressorParams struct {
 }
 
 func (e *DecisionTreeRegressor) bind(m *Model) {
-	*e = DecisionTreeRegressor{m, cloner[DecisionTreeRegressor]{m}, predictor[*Matrix[float32]]{m, decisionTreeRegressorPredictMethod}, scorerXY{m, decisionTreeRegressorScoreMethod}, fitLoopAttr{m}}
+	*e = DecisionTreeRegressor{m, cloner[DecisionTreeRegressor]{m}, predictor[*Matrix[float32]]{m, decisionTreeRegressorPredictMethod}, scorerXY{m, decisionTreeRegressorScoreMethod}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
 }
 
 var NewDecisionTreeRegressor = newOf[DecisionTreeRegressor, DecisionTreeRegressorParams](decisionTreeRegressorInfo)
@@ -40551,11 +39414,6 @@ func (e *DecisionTreeRegressor) Leaves() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "_leaves")
 }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
-func (e *DecisionTreeRegressor) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 // InferenceEngine returns the fitted attribute inference_engine_: The engine predict runs: 'sequential' or 'parallel_groves'.
 func (e *DecisionTreeRegressor) InferenceEngine() (string, error) {
 	return attributeText(modelOf(e), "inference_engine_")
@@ -40591,6 +39449,7 @@ type RandomTreesEmbedding struct {
 	cloner[RandomTreesEmbedding]
 	transformer[*Matrix[float64]]
 	namer
+	nFeaturesInScalar[int64]
 }
 type RandomTreesEmbeddingParams struct {
 	NEstimators           Opt[int]     `ml:"n_estimators"`             // Number of trees. Default: 100.
@@ -40613,7 +39472,7 @@ type RandomTreesEmbeddingGetFeatureNamesOutArgs struct {
 }
 
 func (e *RandomTreesEmbedding) bind(m *Model) {
-	*e = RandomTreesEmbedding{m, cloner[RandomTreesEmbedding]{m}, transformer[*Matrix[float64]]{m, randomTreesEmbeddingTransformMethod}, namer{m, randomTreesEmbeddingGetFeatureNamesOutMethod}}
+	*e = RandomTreesEmbedding{m, cloner[RandomTreesEmbedding]{m}, transformer[*Matrix[float64]]{m, randomTreesEmbeddingTransformMethod}, namer{m, randomTreesEmbeddingGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewRandomTreesEmbedding = newOf[RandomTreesEmbedding, RandomTreesEmbeddingParams](randomTreesEmbeddingInfo)
@@ -40639,11 +39498,6 @@ var randomTreesEmbeddingApplyMethod = &methodInfo{name: "apply", op: opPredict, 
 // Apply returns the Python method apply's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RandomTreesEmbedding) Apply(x Array, opts ...CallOption) (*Matrix[int32], error) {
 	return answerAs[*Matrix[int32]](modelOf(e).call(randomTreesEmbeddingApplyMethod, x, nil, opts))
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
-func (e *RandomTreesEmbedding) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // NTrees returns the fitted attribute n_trees_: Number of trees.
@@ -40711,7 +39565,9 @@ type HostForest struct {
 	cloner[HostForest]
 	predictor[*Matrix[float32]]
 	probaPredictor[Array]
+	nFeaturesInScalar[int64]
 	classesAttr
+	nClassesScalar[int64]
 }
 type HostForestParams struct {
 	Classes         Opt[*Matrix[float64]] `ml:"classes"`          // Class labels (classifiers only). Default: None.
@@ -40720,7 +39576,7 @@ type HostForestParams struct {
 }
 
 func (e *HostForest) bind(m *Model) {
-	*e = HostForest{m, cloner[HostForest]{m}, predictor[*Matrix[float32]]{m, hostForestPredictMethod}, probaPredictor[Array]{m, hostForestPredictProbaMethod}, classesAttr{m}}
+	*e = HostForest{m, cloner[HostForest]{m}, predictor[*Matrix[float32]]{m, hostForestPredictMethod}, probaPredictor[Array]{m, hostForestPredictProbaMethod}, nFeaturesInScalar[int64]{m}, classesAttr{m}, nClassesScalar[int64]{m}}
 }
 
 // NewHostForest makes a HostForest from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -40730,11 +39586,6 @@ func NewHostForest(estimator string, offsets *Matrix[float64], colid *Matrix[flo
 
 var RestoreHostForest = restoreOf[HostForest](hostForestInfo)
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features the model expects.
-func (e *HostForest) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 // NTrees returns the fitted attribute n_trees: Number of trees in the model.
 func (e *HostForest) NTrees() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_trees")
@@ -40743,11 +39594,6 @@ func (e *HostForest) NTrees() (int64, error) {
 // ModelSha256 returns the fitted attribute model_sha256: SHA-256 hex digest of the model arrays' bytes, in save order: identifies the exact model used for a prediction.
 func (e *HostForest) ModelSha256() (string, error) {
 	return attributeText(modelOf(e), "model_sha256")
-}
-
-// NClasses returns the fitted attribute n_classes_: Number of classes (classifiers only).
-func (e *HostForest) NClasses() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_classes_")
 }
 
 // Estimator returns the fitted attribute estimator: Name of the estimator class that saved the model. The construction value (the record; no fitted read).
@@ -40773,7 +39619,9 @@ type TSNE struct {
 	*Model
 	cloner[TSNE]
 	fitTransformerXY[*Matrix[float32]]
+	nIterScalar[int64]
 	fitLoopAttr
+	nFeaturesInScalar[int64]
 }
 type TSNEParams struct {
 	NComponents                        Opt[int]     `ml:"n_components"`                           // Dimension of the embedded space (1 or 2). Default: 2.
@@ -40791,7 +39639,7 @@ type TSNEParams struct {
 }
 
 func (e *TSNE) bind(m *Model) {
-	*e = TSNE{m, cloner[TSNE]{m}, fitTransformerXY[*Matrix[float32]]{m, tSNEFitTransformMethod}, fitLoopAttr{m}}
+	*e = TSNE{m, cloner[TSNE]{m}, fitTransformerXY[*Matrix[float32]]{m, tSNEFitTransformMethod}, nIterScalar[int64]{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewTSNE = newOf[TSNE, TSNEParams](tSNEInfo)
@@ -40820,14 +39668,6 @@ func (e *TSNE) LearningRate() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "learning_rate_")
 }
 
-// NIter returns the fitted attribute n_iter_: Number of iterations run (always `max_iter`).
-func (e *TSNE) NIter() (int64, error) { return attributeScalar[int64](modelOf(e), "n_iter_") }
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *TSNE) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 var tSNEFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 
 var tSNEInfo = &estimatorInfo{name: "TSNE", params: paramsOf[TSNEParams], wrap: wrapAs[TSNE], fit: tSNEFitMethod, methods: []*methodInfo{tSNEFitMethod, tSNEFitTransformMethod}, attributes: []string{"embedding_", "kl_divergence_", "learning_rate_", "n_iter_", "fit_loop_", "n_features_in_"}}
@@ -40847,7 +39687,10 @@ type MiniBatchKMeans struct {
 	predictor[*Matrix[int32]]
 	transformer[*Matrix[float32]]
 	scorerX
+	labelsVector[int32]
+	nIterScalar[int64]
 	fitLoopAttr
+	nFeaturesInScalar[int64]
 }
 type MiniBatchKMeansParams struct {
 	NClusters         Opt[int]     `ml:"n_clusters"`         // Number of clusters; between 1 and the number of samples. Default: 8.
@@ -40870,7 +39713,7 @@ type MiniBatchKMeansGetFeatureNamesOutArgs struct {
 }
 
 func (e *MiniBatchKMeans) bind(m *Model) {
-	*e = MiniBatchKMeans{m, cloner[MiniBatchKMeans]{m}, partialFitX{m, miniBatchKMeansPartialFitMethod}, namer{m, miniBatchKMeansGetFeatureNamesOutMethod}, fitPredictorX[*Matrix[int32]]{m, miniBatchKMeansFitPredictMethod}, fitTransformerX[*Matrix[float32]]{m, miniBatchKMeansFitTransformMethod}, predictor[*Matrix[int32]]{m, miniBatchKMeansPredictMethod}, transformer[*Matrix[float32]]{m, miniBatchKMeansTransformMethod}, scorerX{m, miniBatchKMeansScoreMethod}, fitLoopAttr{m}}
+	*e = MiniBatchKMeans{m, cloner[MiniBatchKMeans]{m}, partialFitX{m, miniBatchKMeansPartialFitMethod}, namer{m, miniBatchKMeansGetFeatureNamesOutMethod}, fitPredictorX[*Matrix[int32]]{m, miniBatchKMeansFitPredictMethod}, fitTransformerX[*Matrix[float32]]{m, miniBatchKMeansFitTransformMethod}, predictor[*Matrix[int32]]{m, miniBatchKMeansPredictMethod}, transformer[*Matrix[float32]]{m, miniBatchKMeansTransformMethod}, scorerX{m, miniBatchKMeansScoreMethod}, labelsVector[int32]{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewMiniBatchKMeans = newOf[MiniBatchKMeans, MiniBatchKMeansParams](miniBatchKMeansInfo)
@@ -40894,11 +39737,6 @@ func (e *MiniBatchKMeans) Counts() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "counts_")
 }
 
-// Labels returns the fitted attribute labels_: Cluster of each training row.
-func (e *MiniBatchKMeans) Labels() ([]int32, error) {
-	return attributeVector[int32](modelOf(e), "labels_")
-}
-
 // Inertia returns the fitted attribute inertia_: Sum of squared distances of the training rows to their nearest center.
 func (e *MiniBatchKMeans) Inertia() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "inertia_")
@@ -40907,16 +39745,6 @@ func (e *MiniBatchKMeans) Inertia() (float64, error) {
 // NSteps returns the fitted attribute n_steps_: Number of mini-batch steps run.
 func (e *MiniBatchKMeans) NSteps() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_steps_")
-}
-
-// NIter returns the fitted attribute n_iter_: Number of passes over the data (set by fit).
-func (e *MiniBatchKMeans) NIter() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_iter_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
-func (e *MiniBatchKMeans) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 var miniBatchKMeansPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -40943,6 +39771,8 @@ type BisectingKMeans struct {
 	transformer[*Matrix[float32]]
 	scorerX
 	namer
+	labelsVector[int32]
+	nFeaturesInScalar[int64]
 }
 type BisectingKMeansParams struct {
 	NClusters         Opt[int]     `ml:"n_clusters"`         // Number of clusters; between 1 and the number of samples. Default: 8.
@@ -40963,7 +39793,7 @@ type BisectingKMeansGetFeatureNamesOutArgs struct {
 }
 
 func (e *BisectingKMeans) bind(m *Model) {
-	*e = BisectingKMeans{m, cloner[BisectingKMeans]{m}, fitPredictorX[*Matrix[int32]]{m, bisectingKMeansFitPredictMethod}, fitTransformerX[*Matrix[float32]]{m, bisectingKMeansFitTransformMethod}, predictor[*Matrix[int32]]{m, bisectingKMeansPredictMethod}, transformer[*Matrix[float32]]{m, bisectingKMeansTransformMethod}, scorerX{m, bisectingKMeansScoreMethod}, namer{m, bisectingKMeansGetFeatureNamesOutMethod}}
+	*e = BisectingKMeans{m, cloner[BisectingKMeans]{m}, fitPredictorX[*Matrix[int32]]{m, bisectingKMeansFitPredictMethod}, fitTransformerX[*Matrix[float32]]{m, bisectingKMeansFitTransformMethod}, predictor[*Matrix[int32]]{m, bisectingKMeansPredictMethod}, transformer[*Matrix[float32]]{m, bisectingKMeansTransformMethod}, scorerX{m, bisectingKMeansScoreMethod}, namer{m, bisectingKMeansGetFeatureNamesOutMethod}, labelsVector[int32]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewBisectingKMeans = newOf[BisectingKMeans, BisectingKMeansParams](bisectingKMeansInfo)
@@ -40982,11 +39812,6 @@ func (e *BisectingKMeans) ClusterCenters() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "cluster_centers_")
 }
 
-// Labels returns the fitted attribute labels_: Cluster of each training row.
-func (e *BisectingKMeans) Labels() ([]int32, error) {
-	return attributeVector[int32](modelOf(e), "labels_")
-}
-
 // Inertia returns the fitted attribute inertia_: Sum of squared distances of the training rows to their cluster center.
 func (e *BisectingKMeans) Inertia() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "inertia_")
@@ -41000,11 +39825,6 @@ func (e *BisectingKMeans) TreeNodes() (*Matrix[int32], error) {
 // TreeCenters returns the fitted attribute tree_centers_: The center of every node of the bisecting tree, in tree_nodes_ order.
 func (e *BisectingKMeans) TreeCenters() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "tree_centers_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
-func (e *BisectingKMeans) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 var bisectingKMeansFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
@@ -41026,6 +39846,9 @@ type MeanShift struct {
 	cloner[MeanShift]
 	fitPredictorX[*Matrix[int32]]
 	predictor[*Matrix[int32]]
+	labelsVector[int32]
+	nIterScalar[int64]
+	nFeaturesInScalar[int64]
 }
 type MeanShiftParams struct {
 	Bandwidth   Opt[float64]          `ml:"bandwidth"`    // Kernel bandwidth; None estimates it from the data. Default: None.
@@ -41040,7 +39863,7 @@ type MeanShiftParams struct {
 }
 
 func (e *MeanShift) bind(m *Model) {
-	*e = MeanShift{m, cloner[MeanShift]{m}, fitPredictorX[*Matrix[int32]]{m, meanShiftFitPredictMethod}, predictor[*Matrix[int32]]{m, meanShiftPredictMethod}}
+	*e = MeanShift{m, cloner[MeanShift]{m}, fitPredictorX[*Matrix[int32]]{m, meanShiftFitPredictMethod}, predictor[*Matrix[int32]]{m, meanShiftPredictMethod}, labelsVector[int32]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewMeanShift = newOf[MeanShift, MeanShiftParams](meanShiftInfo)
@@ -41059,22 +39882,9 @@ func (e *MeanShift) ClusterCenters() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "cluster_centers_")
 }
 
-// Labels returns the fitted attribute labels_: Cluster of each training row.
-func (e *MeanShift) Labels() ([]int32, error) {
-	return attributeVector[int32](modelOf(e), "labels_")
-}
-
 // Bandwidth returns the fitted attribute bandwidth_: Bandwidth used, given or estimated.
 func (e *MeanShift) Bandwidth() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "bandwidth_")
-}
-
-// NIter returns the fitted attribute n_iter_: Largest number of iterations over the seeds.
-func (e *MeanShift) NIter() (int64, error) { return attributeScalar[int64](modelOf(e), "n_iter_") }
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
-func (e *MeanShift) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 var meanShiftFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
@@ -41091,6 +39901,8 @@ type OPTICS struct {
 	*Model
 	cloner[OPTICS]
 	fitPredictorX[*Matrix[int32]]
+	labelsVector[int32]
+	nFeaturesInScalar[int64]
 }
 type OPTICSParams struct {
 	MinSamples            Opt[Value]   `ml:"min_samples"`            // Rows in a neighborhood for a point to be a core point (a count, or a fraction of the rows). Default: 5.
@@ -41112,7 +39924,7 @@ type OPTICSParams struct {
 }
 
 func (e *OPTICS) bind(m *Model) {
-	*e = OPTICS{m, cloner[OPTICS]{m}, fitPredictorX[*Matrix[int32]]{m, oPTICSFitPredictMethod}}
+	*e = OPTICS{m, cloner[OPTICS]{m}, fitPredictorX[*Matrix[int32]]{m, oPTICSFitPredictMethod}, labelsVector[int32]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewOPTICS = newOf[OPTICS, OPTICSParams](oPTICSInfo)
@@ -41125,9 +39937,6 @@ func (e *OPTICS) Fit(x Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(oPTICSFitMethod, x, nil, opts)
 	return err
 }
-
-// Labels returns the fitted attribute labels_: Cluster of each training row; -1 for noise.
-func (e *OPTICS) Labels() ([]int32, error) { return attributeVector[int32](modelOf(e), "labels_") }
 
 // CoreDistances returns the fitted attribute core_distances_: Distance at which each row becomes a core point.
 func (e *OPTICS) CoreDistances() ([]float32, error) {
@@ -41154,11 +39963,6 @@ func (e *OPTICS) ClusterHierarchy() (*Matrix[int32], error) {
 	return attributeAs[int32](modelOf(e), "cluster_hierarchy_")
 }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
-func (e *OPTICS) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 var oPTICSFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
 
 var oPTICSInfo = &estimatorInfo{name: "OPTICS", params: paramsOf[OPTICSParams], wrap: wrapAs[OPTICS], fit: oPTICSFitMethod, methods: []*methodInfo{oPTICSFitMethod, oPTICSFitPredictMethod}, attributes: []string{"labels_", "core_distances_", "reachability_", "ordering_", "predecessor_", "cluster_hierarchy_", "n_features_in_"}}
@@ -41173,6 +39977,9 @@ type AffinityPropagation struct {
 	cloner[AffinityPropagation]
 	fitPredictorX[*Matrix[int32]]
 	predictor[*Matrix[int32]]
+	labelsVector[int32]
+	nIterScalar[int64]
+	nFeaturesInScalar[int64]
 }
 type AffinityPropagationParams struct {
 	Damping         Opt[float64] `ml:"damping"`          // Damping factor in [0.5, 1). Default: 0.5.
@@ -41188,7 +39995,7 @@ type AffinityPropagationParams struct {
 }
 
 func (e *AffinityPropagation) bind(m *Model) {
-	*e = AffinityPropagation{m, cloner[AffinityPropagation]{m}, fitPredictorX[*Matrix[int32]]{m, affinityPropagationFitPredictMethod}, predictor[*Matrix[int32]]{m, affinityPropagationPredictMethod}}
+	*e = AffinityPropagation{m, cloner[AffinityPropagation]{m}, fitPredictorX[*Matrix[int32]]{m, affinityPropagationFitPredictMethod}, predictor[*Matrix[int32]]{m, affinityPropagationPredictMethod}, labelsVector[int32]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewAffinityPropagation = newOf[AffinityPropagation, AffinityPropagationParams](affinityPropagationInfo)
@@ -41212,11 +40019,6 @@ func (e *AffinityPropagation) ClusterCentersIndices() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "cluster_centers_indices_")
 }
 
-// Labels returns the fitted attribute labels_: Cluster of each training row.
-func (e *AffinityPropagation) Labels() ([]int32, error) {
-	return attributeVector[int32](modelOf(e), "labels_")
-}
-
 // AffinityMatrix returns the fitted attribute affinity_matrix_: The similarity matrix the messages ran on.
 func (e *AffinityPropagation) AffinityMatrix() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "affinity_matrix_")
@@ -41225,16 +40027,6 @@ func (e *AffinityPropagation) AffinityMatrix() (*Matrix[float32], error) {
 // MessageDiag returns the fitted attribute message_diag_: Diagonals of the final messages: the availabilities A[i, i], then the responsibilities R[i, i].
 func (e *AffinityPropagation) MessageDiag() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "message_diag_")
-}
-
-// NIter returns the fitted attribute n_iter_: Number of iterations run.
-func (e *AffinityPropagation) NIter() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_iter_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
-func (e *AffinityPropagation) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 var affinityPropagationFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
@@ -41255,6 +40047,9 @@ type BayesianGaussianMixture struct {
 	probaPredictor[*Matrix[float32]]
 	sampleScorer[*Matrix[float32]]
 	scorerX
+	nIterScalar[int64]
+	labelsVector[int32]
+	nFeaturesInScalar[int64]
 }
 type BayesianGaussianMixtureParams struct {
 	NComponents                  Opt[int]              `ml:"n_components"`                    // Upper bound on the number of components. Default: 1.
@@ -41279,7 +40074,7 @@ type BayesianGaussianMixtureParams struct {
 }
 
 func (e *BayesianGaussianMixture) bind(m *Model) {
-	*e = BayesianGaussianMixture{m, cloner[BayesianGaussianMixture]{m}, fitPredictorX[*Matrix[int32]]{m, bayesianGaussianMixtureFitPredictMethod}, predictor[*Matrix[int32]]{m, bayesianGaussianMixturePredictMethod}, probaPredictor[*Matrix[float32]]{m, bayesianGaussianMixturePredictProbaMethod}, sampleScorer[*Matrix[float32]]{m, bayesianGaussianMixtureScoreSamplesMethod}, scorerX{m, bayesianGaussianMixtureScoreMethod}}
+	*e = BayesianGaussianMixture{m, cloner[BayesianGaussianMixture]{m}, fitPredictorX[*Matrix[int32]]{m, bayesianGaussianMixtureFitPredictMethod}, predictor[*Matrix[int32]]{m, bayesianGaussianMixturePredictMethod}, probaPredictor[*Matrix[float32]]{m, bayesianGaussianMixturePredictProbaMethod}, sampleScorer[*Matrix[float32]]{m, bayesianGaussianMixtureScoreSamplesMethod}, scorerX{m, bayesianGaussianMixtureScoreMethod}, nIterScalar[int64]{m}, labelsVector[int32]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewBayesianGaussianMixture = newOf[BayesianGaussianMixture, BayesianGaussianMixtureParams](bayesianGaussianMixtureInfo)
@@ -41363,24 +40158,9 @@ func (e *BayesianGaussianMixture) LowerBound() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "lower_bound_")
 }
 
-// NIter returns the fitted attribute n_iter_: Iterations of the best fit.
-func (e *BayesianGaussianMixture) NIter() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_iter_")
-}
-
 // Converged returns the fitted attribute converged_: Whether the best fit converged.
 func (e *BayesianGaussianMixture) Converged() (bool, error) {
 	return attributeBool(modelOf(e), "converged_")
-}
-
-// Labels returns the fitted attribute labels_: Component of each training row.
-func (e *BayesianGaussianMixture) Labels() ([]int32, error) {
-	return attributeVector[int32](modelOf(e), "labels_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
-func (e *BayesianGaussianMixture) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 var bayesianGaussianMixtureFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
@@ -41400,6 +40180,8 @@ type Harmony struct {
 	*Model
 	cloner[Harmony]
 	fitTransformerXY[*Matrix[float32]]
+	nIterScalar[int64]
+	nFeaturesInScalar[int64]
 }
 type HarmonyParams struct {
 	NClusters       Opt[int]     `ml:"n_clusters"`       // Number of soft clusters; None uses min(round(n_samples / 30), 100), at least 1. Default: None.
@@ -41420,7 +40202,7 @@ type HarmonyParams struct {
 }
 
 func (e *Harmony) bind(m *Model) {
-	*e = Harmony{m, cloner[Harmony]{m}, fitTransformerXY[*Matrix[float32]]{m, harmonyFitTransformMethod}}
+	*e = Harmony{m, cloner[Harmony]{m}, fitTransformerXY[*Matrix[float32]]{m, harmonyFitTransformMethod}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewHarmony = newOf[Harmony, HarmonyParams](harmonyInfo)
@@ -41450,20 +40232,12 @@ func (e *Harmony) ClusterCenters() (*Matrix[float32], error) {
 // Objective returns the fitted attribute objective_: Objective after the initialization and after each round. Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *Harmony) Objective() (Output, error) { return attributeNested(modelOf(e), "objective_") }
 
-// NIter returns the fitted attribute n_iter_: Number of rounds run.
-func (e *Harmony) NIter() (int64, error) { return attributeScalar[int64](modelOf(e), "n_iter_") }
-
 // Converged returns the fitted attribute converged_: Whether the objective converged before max_iter_harmony rounds.
 func (e *Harmony) Converged() (bool, error) { return attributeBool(modelOf(e), "converged_") }
 
 // NClusters returns the fitted attribute n_clusters_: Number of clusters used.
 func (e *Harmony) NClusters() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_clusters_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of embedding dimensions seen in `fit`.
-func (e *Harmony) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 var harmonyFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
@@ -41480,6 +40254,8 @@ type SelfOrganizingMap struct {
 	cloner[SelfOrganizingMap]
 	fitPredictorX[*Matrix[int32]]
 	predictor[*Matrix[int32]]
+	labelsVector[int32]
+	nFeaturesInScalar[int64]
 }
 type SelfOrganizingMapParams struct {
 	Xdim         Opt[int]              `ml:"xdim"`         // Width of the map grid. Default: 10.
@@ -41503,7 +40279,7 @@ type SelfOrganizingMapParams struct {
 }
 
 func (e *SelfOrganizingMap) bind(m *Model) {
-	*e = SelfOrganizingMap{m, cloner[SelfOrganizingMap]{m}, fitPredictorX[*Matrix[int32]]{m, selfOrganizingMapFitPredictMethod}, predictor[*Matrix[int32]]{m, selfOrganizingMapPredictMethod}}
+	*e = SelfOrganizingMap{m, cloner[SelfOrganizingMap]{m}, fitPredictorX[*Matrix[int32]]{m, selfOrganizingMapFitPredictMethod}, predictor[*Matrix[int32]]{m, selfOrganizingMapPredictMethod}, labelsVector[int32]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewSelfOrganizingMap = newOf[SelfOrganizingMap, SelfOrganizingMapParams](selfOrganizingMapInfo)
@@ -41527,11 +40303,6 @@ func (e *SelfOrganizingMap) ClusterLabels() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "cluster_labels_")
 }
 
-// Labels returns the fitted attribute labels_: The same as cluster_labels_.
-func (e *SelfOrganizingMap) Labels() ([]int32, error) {
-	return attributeVector[int32](modelOf(e), "labels_")
-}
-
 // Distances returns the fitted attribute distances_: Distance of each training row to its code, by distf.
 func (e *SelfOrganizingMap) Distances() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "distances_")
@@ -41540,11 +40311,6 @@ func (e *SelfOrganizingMap) Distances() ([]float32, error) {
 // Radius returns the fitted attribute radius_: Start radius used.
 func (e *SelfOrganizingMap) Radius() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "radius_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
-func (e *SelfOrganizingMap) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 var selfOrganizingMapFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
@@ -41562,6 +40328,8 @@ type FlowSOM struct {
 	cloner[FlowSOM]
 	fitPredictorX[*Matrix[int32]]
 	predictor[*Matrix[int32]]
+	labelsVector[int32]
+	nFeaturesInScalar[int64]
 }
 type FlowSOMParams struct {
 	NClusters          Opt[int]              `ml:"n_clusters"`          // Number of metaclusters. Default: 10.
@@ -41589,7 +40357,7 @@ type FlowSOMParams struct {
 }
 
 func (e *FlowSOM) bind(m *Model) {
-	*e = FlowSOM{m, cloner[FlowSOM]{m}, fitPredictorX[*Matrix[int32]]{m, flowSOMFitPredictMethod}, predictor[*Matrix[int32]]{m, flowSOMPredictMethod}}
+	*e = FlowSOM{m, cloner[FlowSOM]{m}, fitPredictorX[*Matrix[int32]]{m, flowSOMFitPredictMethod}, predictor[*Matrix[int32]]{m, flowSOMPredictMethod}, labelsVector[int32]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewFlowSOM = newOf[FlowSOM, FlowSOMParams](flowSOMInfo)
@@ -41628,9 +40396,6 @@ func (e *FlowSOM) MetaclusterLabels() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "metacluster_labels_")
 }
 
-// Labels returns the fitted attribute labels_: The same as metacluster_labels_.
-func (e *FlowSOM) Labels() ([]int32, error) { return attributeVector[int32](modelOf(e), "labels_") }
-
 // ConsensusMatrix returns the fitted attribute consensus_matrix_: Share of the repetitions drawing both codes that clustered them together.
 func (e *FlowSOM) ConsensusMatrix() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "consensus_matrix_")
@@ -41656,11 +40421,6 @@ func (e *FlowSOM) NClusters() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_clusters_")
 }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
-func (e *FlowSOM) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 var flowSOMFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
 var flowSOMPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -41679,6 +40439,10 @@ type IncrementalPCA struct {
 	fitTransformerX[*Matrix[float32]]
 	inverseTransformer[*Matrix[float32]]
 	namer
+	componentsMatrix[float32]
+	meanVector[float32]
+	nComponentsScalar[int64]
+	nFeaturesInScalar[int64]
 }
 type IncrementalPCAParams struct {
 	NComponents Opt[int]    `ml:"n_components"` // Number of components to keep; None keeps `n_features`. Default: None.
@@ -41693,7 +40457,7 @@ type IncrementalPCAGetFeatureNamesOutArgs struct {
 }
 
 func (e *IncrementalPCA) bind(m *Model) {
-	*e = IncrementalPCA{m, cloner[IncrementalPCA]{m}, partialFitX{m, incrementalPCAPartialFitMethod}, transformer[*Matrix[float32]]{m, incrementalPCATransformMethod}, fitTransformerX[*Matrix[float32]]{m, incrementalPCAFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, incrementalPCAInverseTransformMethod}, namer{m, incrementalPCAGetFeatureNamesOutMethod}}
+	*e = IncrementalPCA{m, cloner[IncrementalPCA]{m}, partialFitX{m, incrementalPCAPartialFitMethod}, transformer[*Matrix[float32]]{m, incrementalPCATransformMethod}, fitTransformerX[*Matrix[float32]]{m, incrementalPCAFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, incrementalPCAInverseTransformMethod}, namer{m, incrementalPCAGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, meanVector[float32]{m}, nComponentsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewIncrementalPCA = newOf[IncrementalPCA, IncrementalPCAParams](incrementalPCAInfo)
@@ -41707,19 +40471,9 @@ func (e *IncrementalPCA) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-// Components returns the fitted attribute components_: Principal axes, sorted by decreasing explained variance.
-func (e *IncrementalPCA) Components() (*Matrix[float32], error) {
-	return attributeAs[float32](modelOf(e), "components_")
-}
-
 // SingularValues returns the fitted attribute singular_values_: Singular values of each component.
 func (e *IncrementalPCA) SingularValues() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "singular_values_")
-}
-
-// Mean returns the fitted attribute mean_: Per-feature mean.
-func (e *IncrementalPCA) Mean() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "mean_")
 }
 
 // Var returns the fitted attribute var_: Per-feature variance.
@@ -41737,11 +40491,6 @@ func (e *IncrementalPCA) ExplainedVarianceRatio() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "explained_variance_ratio_")
 }
 
-// NComponents returns the fitted attribute n_components_: Number of components kept.
-func (e *IncrementalPCA) NComponents() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_components_")
-}
-
 // NSamplesSeen returns the fitted attribute n_samples_seen_: Number of rows processed.
 func (e *IncrementalPCA) NSamplesSeen() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_samples_seen_")
@@ -41755,11 +40504,6 @@ func (e *IncrementalPCA) NoiseVariance() (float64, error) {
 // BatchSize returns the fitted attribute batch_size_: Rows per batch used by `fit`.
 func (e *IncrementalPCA) BatchSize() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "batch_size_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *IncrementalPCA) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 var incrementalPCAPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -41782,7 +40526,11 @@ type NMF struct {
 	transformer[*Matrix[float32]]
 	inverseTransformer[*Matrix[float32]]
 	namer
+	componentsMatrix[float32]
+	nComponentsScalar[int64]
+	nIterScalar[int64]
 	fitLoopAttr
+	nFeaturesInScalar[int64]
 }
 type NMFParams struct {
 	NComponents Opt[Value]   `ml:"n_components"` // Number of components; None or 'auto' uses `n_features` (or the shape of a custom `H`). One of 'auto'. Default: 'auto'.
@@ -41813,7 +40561,7 @@ type NMFGetFeatureNamesOutArgs struct {
 }
 
 func (e *NMF) bind(m *Model) {
-	*e = NMF{m, cloner[NMF]{m}, fitTransformerX[*Matrix[float32]]{m, nMFFitTransformMethod}, transformer[*Matrix[float32]]{m, nMFTransformMethod}, inverseTransformer[*Matrix[float32]]{m, nMFInverseTransformMethod}, namer{m, nMFGetFeatureNamesOutMethod}, fitLoopAttr{m}}
+	*e = NMF{m, cloner[NMF]{m}, fitTransformerX[*Matrix[float32]]{m, nMFFitTransformMethod}, transformer[*Matrix[float32]]{m, nMFTransformMethod}, inverseTransformer[*Matrix[float32]]{m, nMFInverseTransformMethod}, namer{m, nMFGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, nComponentsScalar[int64]{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewNMF = newOf[NMF, NMFParams](nMFInfo)
@@ -41827,27 +40575,9 @@ func (e *NMF) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-// Components returns the fitted attribute components_: The factorization matrix H.
-func (e *NMF) Components() (*Matrix[float32], error) {
-	return attributeAs[float32](modelOf(e), "components_")
-}
-
-// NComponents returns the fitted attribute n_components_: Number of components.
-func (e *NMF) NComponents() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_components_")
-}
-
-// NIter returns the fitted attribute n_iter_: Number of iterations run.
-func (e *NMF) NIter() (int64, error) { return attributeScalar[int64](modelOf(e), "n_iter_") }
-
 // ReconstructionErr returns the fitted attribute reconstruction_err_: The beta divergence between X and W @ H.
 func (e *NMF) ReconstructionErr() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "reconstruction_err_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *NMF) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 var nMFFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false, args: argsOf[NMFFitTransformArgs]}
@@ -41869,6 +40599,9 @@ type GaussianRandomProjection struct {
 	fitTransformerX[*Matrix[float32]]
 	inverseTransformer[*Matrix[float32]]
 	namer
+	componentsMatrix[float32]
+	nComponentsScalar[int64]
+	nFeaturesInScalar[int64]
 }
 type GaussianRandomProjectionParams struct {
 	NComponents              Opt[Value]   `ml:"n_components"`               // Target dimension; 'auto' uses the Johnson-Lindenstrauss bound for `eps`. One of 'auto'. Default: 'auto'.
@@ -41883,7 +40616,7 @@ type GaussianRandomProjectionGetFeatureNamesOutArgs struct {
 }
 
 func (e *GaussianRandomProjection) bind(m *Model) {
-	*e = GaussianRandomProjection{m, cloner[GaussianRandomProjection]{m}, transformer[*Matrix[float32]]{m, gaussianRandomProjectionTransformMethod}, fitTransformerX[*Matrix[float32]]{m, gaussianRandomProjectionFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, gaussianRandomProjectionInverseTransformMethod}, namer{m, gaussianRandomProjectionGetFeatureNamesOutMethod}}
+	*e = GaussianRandomProjection{m, cloner[GaussianRandomProjection]{m}, transformer[*Matrix[float32]]{m, gaussianRandomProjectionTransformMethod}, fitTransformerX[*Matrix[float32]]{m, gaussianRandomProjectionFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, gaussianRandomProjectionInverseTransformMethod}, namer{m, gaussianRandomProjectionGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, nComponentsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewGaussianRandomProjection = newOf[GaussianRandomProjection, GaussianRandomProjectionParams](gaussianRandomProjectionInfo)
@@ -41897,24 +40630,9 @@ func (e *GaussianRandomProjection) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-// Components returns the fitted attribute components_: The random projection matrix.
-func (e *GaussianRandomProjection) Components() (*Matrix[float32], error) {
-	return attributeAs[float32](modelOf(e), "components_")
-}
-
 // InverseComponents returns the fitted attribute inverse_components_: Pseudo-inverse of the components (with `compute_inverse_components`).
 func (e *GaussianRandomProjection) InverseComponents() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "inverse_components_")
-}
-
-// NComponents returns the fitted attribute n_components_: Target dimension.
-func (e *GaussianRandomProjection) NComponents() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_components_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *GaussianRandomProjection) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 var gaussianRandomProjectionTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -41936,6 +40654,9 @@ type SparseRandomProjection struct {
 	fitTransformerX[*Matrix[float32]]
 	inverseTransformer[*Matrix[float32]]
 	namer
+	componentsMatrix[float32]
+	nComponentsScalar[int64]
+	nFeaturesInScalar[int64]
 }
 type SparseRandomProjectionParams struct {
 	NComponents              Opt[Value]   `ml:"n_components"`               // Target dimension; 'auto' uses the Johnson-Lindenstrauss bound for `eps`. One of 'auto'. Default: 'auto'.
@@ -41952,7 +40673,7 @@ type SparseRandomProjectionGetFeatureNamesOutArgs struct {
 }
 
 func (e *SparseRandomProjection) bind(m *Model) {
-	*e = SparseRandomProjection{m, cloner[SparseRandomProjection]{m}, transformer[*Matrix[float32]]{m, sparseRandomProjectionTransformMethod}, fitTransformerX[*Matrix[float32]]{m, sparseRandomProjectionFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, sparseRandomProjectionInverseTransformMethod}, namer{m, sparseRandomProjectionGetFeatureNamesOutMethod}}
+	*e = SparseRandomProjection{m, cloner[SparseRandomProjection]{m}, transformer[*Matrix[float32]]{m, sparseRandomProjectionTransformMethod}, fitTransformerX[*Matrix[float32]]{m, sparseRandomProjectionFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, sparseRandomProjectionInverseTransformMethod}, namer{m, sparseRandomProjectionGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, nComponentsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewSparseRandomProjection = newOf[SparseRandomProjection, SparseRandomProjectionParams](sparseRandomProjectionInfo)
@@ -41966,29 +40687,14 @@ func (e *SparseRandomProjection) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-// Components returns the fitted attribute components_: The random projection matrix.
-func (e *SparseRandomProjection) Components() (*Matrix[float32], error) {
-	return attributeAs[float32](modelOf(e), "components_")
-}
-
 // InverseComponents returns the fitted attribute inverse_components_: Pseudo-inverse of the components (with `compute_inverse_components`).
 func (e *SparseRandomProjection) InverseComponents() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "inverse_components_")
 }
 
-// NComponents returns the fitted attribute n_components_: Target dimension.
-func (e *SparseRandomProjection) NComponents() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_components_")
-}
-
 // Density returns the fitted attribute density_: The density used.
 func (e *SparseRandomProjection) Density() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "density_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *SparseRandomProjection) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 var sparseRandomProjectionTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -42010,7 +40716,11 @@ type FastICA struct {
 	transformer[*Matrix[float32]]
 	inverseTransformer[*Matrix[float32]]
 	namer
+	componentsMatrix[float32]
+	meanVector[float32]
+	nIterScalar[int64]
 	fitLoopAttr
+	nFeaturesInScalar[int64]
 }
 type FastICAParams struct {
 	NComponents  Opt[int]              `ml:"n_components"`  // Number of components; None uses min(n_samples, n_features). Default: None.
@@ -42037,7 +40747,7 @@ type FastICAGetFeatureNamesOutArgs struct {
 }
 
 func (e *FastICA) bind(m *Model) {
-	*e = FastICA{m, cloner[FastICA]{m}, fitTransformerX[*Matrix[float32]]{m, fastICAFitTransformMethod}, transformer[*Matrix[float32]]{m, fastICATransformMethod}, inverseTransformer[*Matrix[float32]]{m, fastICAInverseTransformMethod}, namer{m, fastICAGetFeatureNamesOutMethod}, fitLoopAttr{m}}
+	*e = FastICA{m, cloner[FastICA]{m}, fitTransformerX[*Matrix[float32]]{m, fastICAFitTransformMethod}, transformer[*Matrix[float32]]{m, fastICATransformMethod}, inverseTransformer[*Matrix[float32]]{m, fastICAInverseTransformMethod}, namer{m, fastICAGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, meanVector[float32]{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewFastICA = newOf[FastICA, FastICAParams](fastICAInfo)
@@ -42051,11 +40761,6 @@ func (e *FastICA) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-// Components returns the fitted attribute components_: The unmixing matrix.
-func (e *FastICA) Components() (*Matrix[float32], error) {
-	return attributeAs[float32](modelOf(e), "components_")
-}
-
 // Mixing returns the fitted attribute mixing_: The pseudo-inverse of `components_`.
 func (e *FastICA) Mixing() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "mixing_")
@@ -42064,17 +40769,6 @@ func (e *FastICA) Mixing() (*Matrix[float32], error) {
 // Whitening returns the fitted attribute whitening_: The whitening matrix (whitening only).
 func (e *FastICA) Whitening() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "whitening_")
-}
-
-// Mean returns the fitted attribute mean_: Per-feature mean (whitening only).
-func (e *FastICA) Mean() ([]float32, error) { return attributeVector[float32](modelOf(e), "mean_") }
-
-// NIter returns the fitted attribute n_iter_: Number of iterations run.
-func (e *FastICA) NIter() (int64, error) { return attributeScalar[int64](modelOf(e), "n_iter_") }
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *FastICA) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 var fastICAFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
@@ -42097,7 +40791,11 @@ type FactorAnalysis struct {
 	sampleScorer[*Matrix[float32]]
 	scorerX
 	namer
+	componentsMatrix[float32]
+	meanVector[float32]
+	nIterScalar[int64]
 	fitLoopAttr
+	nFeaturesInScalar[int64]
 }
 type FactorAnalysisParams struct {
 	NComponents       Opt[int]     `ml:"n_components"`        // Dimension of the latent space; None (or 0) uses `n_features`. Default: None.
@@ -42117,7 +40815,7 @@ type FactorAnalysisGetFeatureNamesOutArgs struct {
 }
 
 func (e *FactorAnalysis) bind(m *Model) {
-	*e = FactorAnalysis{m, cloner[FactorAnalysis]{m}, fitTransformerX[*Matrix[float32]]{m, factorAnalysisFitTransformMethod}, transformer[*Matrix[float32]]{m, factorAnalysisTransformMethod}, sampleScorer[*Matrix[float32]]{m, factorAnalysisScoreSamplesMethod}, scorerX{m, factorAnalysisScoreMethod}, namer{m, factorAnalysisGetFeatureNamesOutMethod}, fitLoopAttr{m}}
+	*e = FactorAnalysis{m, cloner[FactorAnalysis]{m}, fitTransformerX[*Matrix[float32]]{m, factorAnalysisFitTransformMethod}, transformer[*Matrix[float32]]{m, factorAnalysisTransformMethod}, sampleScorer[*Matrix[float32]]{m, factorAnalysisScoreSamplesMethod}, scorerX{m, factorAnalysisScoreMethod}, namer{m, factorAnalysisGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, meanVector[float32]{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewFactorAnalysis = newOf[FactorAnalysis, FactorAnalysisParams](factorAnalysisInfo)
@@ -42145,34 +40843,14 @@ func (e *FactorAnalysis) GetPrecision(opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(factorAnalysisGetPrecisionMethod, nil, nil, opts)
 }
 
-// Components returns the fitted attribute components_: Components with maximum variance.
-func (e *FactorAnalysis) Components() (*Matrix[float32], error) {
-	return attributeAs[float32](modelOf(e), "components_")
-}
-
 // NoiseVariance returns the fitted attribute noise_variance_: Estimated noise variance per feature.
 func (e *FactorAnalysis) NoiseVariance() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "noise_variance_")
 }
 
-// Mean returns the fitted attribute mean_: Per-feature mean.
-func (e *FactorAnalysis) Mean() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "mean_")
-}
-
-// NIter returns the fitted attribute n_iter_: Number of EM iterations run.
-func (e *FactorAnalysis) NIter() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_iter_")
-}
-
 // Loglike returns the fitted attribute loglike_: The log-likelihood at each EM iteration.
 func (e *FactorAnalysis) Loglike() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "loglike_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *FactorAnalysis) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 var factorAnalysisFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
@@ -42195,6 +40873,9 @@ type DictionaryLearning struct {
 	transformer[*Matrix[float32]]
 	inverseTransformer[*Matrix[float32]]
 	namer
+	componentsMatrix[float32]
+	nIterScalar[int64]
+	nFeaturesInScalar[int64]
 }
 type DictionaryLearningParams struct {
 	NComponents            Opt[int]              `ml:"n_components"`              // Number of dictionary atoms; None uses `n_features`. Default: None.
@@ -42223,7 +40904,7 @@ type DictionaryLearningGetFeatureNamesOutArgs struct {
 }
 
 func (e *DictionaryLearning) bind(m *Model) {
-	*e = DictionaryLearning{m, cloner[DictionaryLearning]{m}, fitTransformerX[*Matrix[float32]]{m, dictionaryLearningFitTransformMethod}, transformer[*Matrix[float32]]{m, dictionaryLearningTransformMethod}, inverseTransformer[*Matrix[float32]]{m, dictionaryLearningInverseTransformMethod}, namer{m, dictionaryLearningGetFeatureNamesOutMethod}}
+	*e = DictionaryLearning{m, cloner[DictionaryLearning]{m}, fitTransformerX[*Matrix[float32]]{m, dictionaryLearningFitTransformMethod}, transformer[*Matrix[float32]]{m, dictionaryLearningTransformMethod}, inverseTransformer[*Matrix[float32]]{m, dictionaryLearningInverseTransformMethod}, namer{m, dictionaryLearningGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewDictionaryLearning = newOf[DictionaryLearning, DictionaryLearningParams](dictionaryLearningInfo)
@@ -42237,24 +40918,9 @@ func (e *DictionaryLearning) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-// Components returns the fitted attribute components_: The dictionary atoms.
-func (e *DictionaryLearning) Components() (*Matrix[float32], error) {
-	return attributeAs[float32](modelOf(e), "components_")
-}
-
 // Error returns the fitted attribute error_: Objective value at each iteration (a list).
 func (e *DictionaryLearning) Error() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "error_")
-}
-
-// NIter returns the fitted attribute n_iter_: Number of iterations run.
-func (e *DictionaryLearning) NIter() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_iter_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *DictionaryLearning) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 var dictionaryLearningFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
@@ -42276,6 +40942,9 @@ type MiniBatchDictionaryLearning struct {
 	transformer[*Matrix[float32]]
 	inverseTransformer[*Matrix[float32]]
 	namer
+	componentsMatrix[float32]
+	nIterScalar[int64]
+	nFeaturesInScalar[int64]
 }
 type MiniBatchDictionaryLearningParams struct {
 	NComponents            Opt[int]              `ml:"n_components"`              // Number of dictionary atoms; None uses `n_features`. Default: None.
@@ -42306,7 +40975,7 @@ type MiniBatchDictionaryLearningGetFeatureNamesOutArgs struct {
 }
 
 func (e *MiniBatchDictionaryLearning) bind(m *Model) {
-	*e = MiniBatchDictionaryLearning{m, cloner[MiniBatchDictionaryLearning]{m}, fitTransformerX[*Matrix[float32]]{m, miniBatchDictionaryLearningFitTransformMethod}, transformer[*Matrix[float32]]{m, miniBatchDictionaryLearningTransformMethod}, inverseTransformer[*Matrix[float32]]{m, miniBatchDictionaryLearningInverseTransformMethod}, namer{m, miniBatchDictionaryLearningGetFeatureNamesOutMethod}}
+	*e = MiniBatchDictionaryLearning{m, cloner[MiniBatchDictionaryLearning]{m}, fitTransformerX[*Matrix[float32]]{m, miniBatchDictionaryLearningFitTransformMethod}, transformer[*Matrix[float32]]{m, miniBatchDictionaryLearningTransformMethod}, inverseTransformer[*Matrix[float32]]{m, miniBatchDictionaryLearningInverseTransformMethod}, namer{m, miniBatchDictionaryLearningGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewMiniBatchDictionaryLearning = newOf[MiniBatchDictionaryLearning, MiniBatchDictionaryLearningParams](miniBatchDictionaryLearningInfo)
@@ -42320,24 +40989,9 @@ func (e *MiniBatchDictionaryLearning) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-// Components returns the fitted attribute components_: The dictionary atoms.
-func (e *MiniBatchDictionaryLearning) Components() (*Matrix[float32], error) {
-	return attributeAs[float32](modelOf(e), "components_")
-}
-
-// NIter returns the fitted attribute n_iter_: Number of passes over the data.
-func (e *MiniBatchDictionaryLearning) NIter() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_iter_")
-}
-
 // NSteps returns the fitted attribute n_steps_: Number of mini-batches processed.
 func (e *MiniBatchDictionaryLearning) NSteps() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_steps_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *MiniBatchDictionaryLearning) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 var miniBatchDictionaryLearningFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
@@ -42359,6 +41013,9 @@ type SparseCoder struct {
 	transformer[*Matrix[float32]]
 	inverseTransformer[*Matrix[float32]]
 	namer
+	componentsMatrix[float32]
+	nComponentsScalar[int64]
+	nFeaturesInScalar[int64]
 }
 type SparseCoderParams struct {
 	TransformAlgorithm     Opt[string]  `ml:"transform_algorithm"`       // How `transform` codes the data. One of 'lasso_lars', 'lasso_cd', 'lars', 'omp', 'threshold'. Default: 'omp'.
@@ -42376,7 +41033,7 @@ type SparseCoderGetFeatureNamesOutArgs struct {
 }
 
 func (e *SparseCoder) bind(m *Model) {
-	*e = SparseCoder{m, cloner[SparseCoder]{m}, fitTransformerX[*Matrix[float32]]{m, sparseCoderFitTransformMethod}, transformer[*Matrix[float32]]{m, sparseCoderTransformMethod}, inverseTransformer[*Matrix[float32]]{m, sparseCoderInverseTransformMethod}, namer{m, sparseCoderGetFeatureNamesOutMethod}}
+	*e = SparseCoder{m, cloner[SparseCoder]{m}, fitTransformerX[*Matrix[float32]]{m, sparseCoderFitTransformMethod}, transformer[*Matrix[float32]]{m, sparseCoderTransformMethod}, inverseTransformer[*Matrix[float32]]{m, sparseCoderInverseTransformMethod}, namer{m, sparseCoderGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, nComponentsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 // NewSparseCoder makes a SparseCoder from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -42392,21 +41049,6 @@ var sparseCoderFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, que
 func (e *SparseCoder) Fit(x Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(sparseCoderFitMethod, x, nil, opts)
 	return err
-}
-
-// Components returns the fitted attribute components_: The dictionary atoms (the `dictionary` as float32).
-func (e *SparseCoder) Components() (*Matrix[float32], error) {
-	return attributeAs[float32](modelOf(e), "components_")
-}
-
-// NComponents returns the fitted attribute n_components_: Number of dictionary atoms.
-func (e *SparseCoder) NComponents() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_components_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features of the dictionary.
-func (e *SparseCoder) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 var sparseCoderFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
@@ -42428,6 +41070,11 @@ type SparsePCA struct {
 	transformer[*Matrix[float32]]
 	inverseTransformer[*Matrix[float32]]
 	namer
+	componentsMatrix[float32]
+	meanVector[float32]
+	nComponentsScalar[int64]
+	nIterScalar[int64]
+	nFeaturesInScalar[int64]
 }
 type SparsePCAParams struct {
 	NComponents Opt[int]              `ml:"n_components"` // Number of sparse components; None uses `n_features`. Default: None.
@@ -42449,7 +41096,7 @@ type SparsePCAGetFeatureNamesOutArgs struct {
 }
 
 func (e *SparsePCA) bind(m *Model) {
-	*e = SparsePCA{m, cloner[SparsePCA]{m}, fitTransformerX[*Matrix[float32]]{m, sparsePCAFitTransformMethod}, transformer[*Matrix[float32]]{m, sparsePCATransformMethod}, inverseTransformer[*Matrix[float32]]{m, sparsePCAInverseTransformMethod}, namer{m, sparsePCAGetFeatureNamesOutMethod}}
+	*e = SparsePCA{m, cloner[SparsePCA]{m}, fitTransformerX[*Matrix[float32]]{m, sparsePCAFitTransformMethod}, transformer[*Matrix[float32]]{m, sparsePCATransformMethod}, inverseTransformer[*Matrix[float32]]{m, sparsePCAInverseTransformMethod}, namer{m, sparsePCAGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, meanVector[float32]{m}, nComponentsScalar[int64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewSparsePCA = newOf[SparsePCA, SparsePCAParams](sparsePCAInfo)
@@ -42463,32 +41110,9 @@ func (e *SparsePCA) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-// Components returns the fitted attribute components_: The sparse components.
-func (e *SparsePCA) Components() (*Matrix[float32], error) {
-	return attributeAs[float32](modelOf(e), "components_")
-}
-
-// Mean returns the fitted attribute mean_: Per-feature mean of the training data.
-func (e *SparsePCA) Mean() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "mean_")
-}
-
-// NComponents returns the fitted attribute n_components_: Number of components.
-func (e *SparsePCA) NComponents() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_components_")
-}
-
-// NIter returns the fitted attribute n_iter_: Number of iterations run.
-func (e *SparsePCA) NIter() (int64, error) { return attributeScalar[int64](modelOf(e), "n_iter_") }
-
 // Error returns the fitted attribute error_: Objective value at each iteration (a list).
 func (e *SparsePCA) Error() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "error_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *SparsePCA) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 var sparsePCAFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
@@ -42510,6 +41134,11 @@ type MiniBatchSparsePCA struct {
 	transformer[*Matrix[float32]]
 	inverseTransformer[*Matrix[float32]]
 	namer
+	componentsMatrix[float32]
+	meanVector[float32]
+	nComponentsScalar[int64]
+	nIterScalar[int64]
+	nFeaturesInScalar[int64]
 }
 type MiniBatchSparsePCAParams struct {
 	NComponents      Opt[int]     `ml:"n_components"`       // Number of sparse components; None uses `n_features`. Default: None.
@@ -42533,7 +41162,7 @@ type MiniBatchSparsePCAGetFeatureNamesOutArgs struct {
 }
 
 func (e *MiniBatchSparsePCA) bind(m *Model) {
-	*e = MiniBatchSparsePCA{m, cloner[MiniBatchSparsePCA]{m}, fitTransformerX[*Matrix[float32]]{m, miniBatchSparsePCAFitTransformMethod}, transformer[*Matrix[float32]]{m, miniBatchSparsePCATransformMethod}, inverseTransformer[*Matrix[float32]]{m, miniBatchSparsePCAInverseTransformMethod}, namer{m, miniBatchSparsePCAGetFeatureNamesOutMethod}}
+	*e = MiniBatchSparsePCA{m, cloner[MiniBatchSparsePCA]{m}, fitTransformerX[*Matrix[float32]]{m, miniBatchSparsePCAFitTransformMethod}, transformer[*Matrix[float32]]{m, miniBatchSparsePCATransformMethod}, inverseTransformer[*Matrix[float32]]{m, miniBatchSparsePCAInverseTransformMethod}, namer{m, miniBatchSparsePCAGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, meanVector[float32]{m}, nComponentsScalar[int64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewMiniBatchSparsePCA = newOf[MiniBatchSparsePCA, MiniBatchSparsePCAParams](miniBatchSparsePCAInfo)
@@ -42545,31 +41174,6 @@ var miniBatchSparsePCAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput:
 func (e *MiniBatchSparsePCA) Fit(x Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(miniBatchSparsePCAFitMethod, x, nil, opts)
 	return err
-}
-
-// Components returns the fitted attribute components_: The sparse components.
-func (e *MiniBatchSparsePCA) Components() (*Matrix[float32], error) {
-	return attributeAs[float32](modelOf(e), "components_")
-}
-
-// Mean returns the fitted attribute mean_: Per-feature mean of the training data.
-func (e *MiniBatchSparsePCA) Mean() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "mean_")
-}
-
-// NComponents returns the fitted attribute n_components_: Number of components.
-func (e *MiniBatchSparsePCA) NComponents() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_components_")
-}
-
-// NIter returns the fitted attribute n_iter_: Number of passes over the data.
-func (e *MiniBatchSparsePCA) NIter() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_iter_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *MiniBatchSparsePCA) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 var miniBatchSparsePCAFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
@@ -42588,6 +41192,7 @@ type MinCovDet struct {
 	*Model
 	cloner[MinCovDet]
 	scorerX
+	nFeaturesInScalar[int64]
 }
 type MinCovDetParams struct {
 	StorePrecision  Opt[bool]    `ml:"store_precision"`  // Publish `precision_` (the precision is always computed). Default: True.
@@ -42599,7 +41204,7 @@ type MinCovDetParams struct {
 }
 
 func (e *MinCovDet) bind(m *Model) {
-	*e = MinCovDet{m, cloner[MinCovDet]{m}, scorerX{m, minCovDetScoreMethod}}
+	*e = MinCovDet{m, cloner[MinCovDet]{m}, scorerX{m, minCovDetScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewMinCovDet = newOf[MinCovDet, MinCovDetParams](minCovDetInfo)
@@ -42665,11 +41270,6 @@ func (e *MinCovDet) RawSupport() ([]bool, error) {
 // Support returns the fitted attribute support_: The rows of the support (a mask: True in, False out).
 func (e *MinCovDet) Support() ([]bool, error) { return attributeBoolVector(modelOf(e), "support_") }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *MinCovDet) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 var minCovDetScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
 var minCovDetInfo = &estimatorInfo{name: "MinCovDet", params: paramsOf[MinCovDetParams], wrap: wrapAs[MinCovDet], fit: minCovDetFitMethod, methods: []*methodInfo{minCovDetFitMethod, minCovDetScoreMethod, minCovDetMahalanobisMethod, minCovDetGetPrecisionMethod}, attributes: []string{"location_", "precision_", "raw_location_", "raw_covariance_", "covariance_", "dist_", "raw_support_", "support_", "n_features_in_"}}
@@ -42687,6 +41287,7 @@ type EllipticEnvelope struct {
 	decider[*Matrix[float32]]
 	sampleScorer[*Matrix[float32]]
 	scorerXY
+	nFeaturesInScalar[int64]
 }
 type EllipticEnvelopeParams struct {
 	StorePrecision  Opt[bool]    `ml:"store_precision"`  // Publish `precision_` (the precision is always computed). Default: True.
@@ -42699,7 +41300,7 @@ type EllipticEnvelopeParams struct {
 }
 
 func (e *EllipticEnvelope) bind(m *Model) {
-	*e = EllipticEnvelope{m, cloner[EllipticEnvelope]{m}, predictor[*Matrix[int32]]{m, ellipticEnvelopePredictMethod}, fitPredictorX[*Matrix[int32]]{m, ellipticEnvelopeFitPredictMethod}, decider[*Matrix[float32]]{m, ellipticEnvelopeDecisionFunctionMethod}, sampleScorer[*Matrix[float32]]{m, ellipticEnvelopeScoreSamplesMethod}, scorerXY{m, ellipticEnvelopeScoreMethod}}
+	*e = EllipticEnvelope{m, cloner[EllipticEnvelope]{m}, predictor[*Matrix[int32]]{m, ellipticEnvelopePredictMethod}, fitPredictorX[*Matrix[int32]]{m, ellipticEnvelopeFitPredictMethod}, decider[*Matrix[float32]]{m, ellipticEnvelopeDecisionFunctionMethod}, sampleScorer[*Matrix[float32]]{m, ellipticEnvelopeScoreSamplesMethod}, scorerXY{m, ellipticEnvelopeScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewEllipticEnvelope = newOf[EllipticEnvelope, EllipticEnvelopeParams](ellipticEnvelopeInfo)
@@ -42772,11 +41373,6 @@ func (e *EllipticEnvelope) Offset() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "offset_")
 }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *EllipticEnvelope) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 var ellipticEnvelopePredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var ellipticEnvelopeFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
 var ellipticEnvelopeDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -42798,6 +41394,9 @@ type LatentDirichletAllocation struct {
 	fitTransformerX[*Matrix[float32]]
 	scorerX
 	namer
+	componentsMatrix[float32]
+	nIterScalar[int64]
+	nFeaturesInScalar[int64]
 }
 type LatentDirichletAllocationParams struct {
 	NComponents      Opt[int]     `ml:"n_components"`        // Number of topics. Default: 10.
@@ -42833,7 +41432,7 @@ type LatentDirichletAllocationGetFeatureNamesOutArgs struct {
 }
 
 func (e *LatentDirichletAllocation) bind(m *Model) {
-	*e = LatentDirichletAllocation{m, cloner[LatentDirichletAllocation]{m}, partialFitX{m, latentDirichletAllocationPartialFitMethod}, transformer[*Matrix[float32]]{m, latentDirichletAllocationTransformMethod}, fitTransformerX[*Matrix[float32]]{m, latentDirichletAllocationFitTransformMethod}, scorerX{m, latentDirichletAllocationScoreMethod}, namer{m, latentDirichletAllocationGetFeatureNamesOutMethod}}
+	*e = LatentDirichletAllocation{m, cloner[LatentDirichletAllocation]{m}, partialFitX{m, latentDirichletAllocationPartialFitMethod}, transformer[*Matrix[float32]]{m, latentDirichletAllocationTransformMethod}, fitTransformerX[*Matrix[float32]]{m, latentDirichletAllocationFitTransformMethod}, scorerX{m, latentDirichletAllocationScoreMethod}, namer{m, latentDirichletAllocationGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewLatentDirichletAllocation = newOf[LatentDirichletAllocation, LatentDirichletAllocationParams](latentDirichletAllocationInfo)
@@ -42854,19 +41453,9 @@ func (e *LatentDirichletAllocation) Perplexity(x Array, opts ...CallOption) (flo
 	return modelOf(e).score(latentDirichletAllocationPerplexityMethod, x, nil, opts)
 }
 
-// Components returns the fitted attribute components_: Variational parameters of the topic-word distribution.
-func (e *LatentDirichletAllocation) Components() (*Matrix[float32], error) {
-	return attributeAs[float32](modelOf(e), "components_")
-}
-
 // ExpDirichletComponent returns the fitted attribute exp_dirichlet_component_: Exponential of the expected log topic-word distribution.
 func (e *LatentDirichletAllocation) ExpDirichletComponent() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "exp_dirichlet_component_")
-}
-
-// NIter returns the fitted attribute n_iter_: Number of passes over the data.
-func (e *LatentDirichletAllocation) NIter() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_iter_")
 }
 
 // NBatchIter returns the fitted attribute n_batch_iter_: Number of EM steps.
@@ -42889,11 +41478,6 @@ func (e *LatentDirichletAllocation) TopicWordPrior() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "topic_word_prior_")
 }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *LatentDirichletAllocation) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 var latentDirichletAllocationPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var latentDirichletAllocationTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[LatentDirichletAllocationTransformArgs]}
 var latentDirichletAllocationFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false, args: argsOf[LatentDirichletAllocationFitTransformArgs]}
@@ -42913,6 +41497,7 @@ type Isomap struct {
 	fitTransformerXY[*Matrix[float32]]
 	transformer[*Matrix[float32]]
 	namer
+	nFeaturesInScalar[int64]
 }
 type IsomapParams struct {
 	NNeighbors         Opt[int]     `ml:"n_neighbors"`         // Neighbors of each point; None with a `radius`. Default: 5.
@@ -42935,7 +41520,7 @@ type IsomapGetFeatureNamesOutArgs struct {
 }
 
 func (e *Isomap) bind(m *Model) {
-	*e = Isomap{m, cloner[Isomap]{m}, fitTransformerXY[*Matrix[float32]]{m, isomapFitTransformMethod}, transformer[*Matrix[float32]]{m, isomapTransformMethod}, namer{m, isomapGetFeatureNamesOutMethod}}
+	*e = Isomap{m, cloner[Isomap]{m}, fitTransformerXY[*Matrix[float32]]{m, isomapFitTransformMethod}, transformer[*Matrix[float32]]{m, isomapTransformMethod}, namer{m, isomapGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewIsomap = newOf[Isomap, IsomapParams](isomapInfo)
@@ -42999,11 +41584,6 @@ func (e *Isomap) NConnectedComponents() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_connected_components_")
 }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *Isomap) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 var isomapFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 var isomapTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var isomapGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[IsomapGetFeatureNamesOutArgs]}
@@ -43021,6 +41601,7 @@ type LocallyLinearEmbedding struct {
 	fitTransformerXY[*Matrix[float32]]
 	transformer[*Matrix[float32]]
 	namer
+	nFeaturesInScalar[int64]
 }
 type LocallyLinearEmbeddingParams struct {
 	NNeighbors         Opt[int]     `ml:"n_neighbors"`         // Neighbors of each point. Default: 5.
@@ -43043,7 +41624,7 @@ type LocallyLinearEmbeddingGetFeatureNamesOutArgs struct {
 }
 
 func (e *LocallyLinearEmbedding) bind(m *Model) {
-	*e = LocallyLinearEmbedding{m, cloner[LocallyLinearEmbedding]{m}, fitTransformerXY[*Matrix[float32]]{m, locallyLinearEmbeddingFitTransformMethod}, transformer[*Matrix[float32]]{m, locallyLinearEmbeddingTransformMethod}, namer{m, locallyLinearEmbeddingGetFeatureNamesOutMethod}}
+	*e = LocallyLinearEmbedding{m, cloner[LocallyLinearEmbedding]{m}, fitTransformerXY[*Matrix[float32]]{m, locallyLinearEmbeddingFitTransformMethod}, transformer[*Matrix[float32]]{m, locallyLinearEmbeddingTransformMethod}, namer{m, locallyLinearEmbeddingGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewLocallyLinearEmbedding = newOf[LocallyLinearEmbedding, LocallyLinearEmbeddingParams](locallyLinearEmbeddingInfo)
@@ -43072,11 +41653,6 @@ func (e *LocallyLinearEmbedding) FitX() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "fit_X_")
 }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *LocallyLinearEmbedding) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 var locallyLinearEmbeddingFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 var locallyLinearEmbeddingTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var locallyLinearEmbeddingGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[LocallyLinearEmbeddingGetFeatureNamesOutArgs]}
@@ -43092,6 +41668,8 @@ type MDS struct {
 	*Model
 	cloner[MDS]
 	fitTransformerXY[*Matrix[float32]]
+	nIterScalar[int64]
+	nFeaturesInScalar[int64]
 }
 type MDSParams struct {
 	NComponents      Opt[int]     `ml:"n_components"`      // Embedding dimension. Default: 2.
@@ -43117,7 +41695,7 @@ type MDSFitTransformArgs struct {
 }
 
 func (e *MDS) bind(m *Model) {
-	*e = MDS{m, cloner[MDS]{m}, fitTransformerXY[*Matrix[float32]]{m, mDSFitTransformMethod}}
+	*e = MDS{m, cloner[MDS]{m}, fitTransformerXY[*Matrix[float32]]{m, mDSFitTransformMethod}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewMDS = newOf[MDS, MDSParams](mDSInfo)
@@ -43144,14 +41722,6 @@ func (e *MDS) Embedding() (*Matrix[float32], error) {
 // Stress returns the fitted attribute stress_: Final value of the stress.
 func (e *MDS) Stress() (float64, error) { return attributeScalar[float64](modelOf(e), "stress_") }
 
-// NIter returns the fitted attribute n_iter_: Number of iterations of the best start.
-func (e *MDS) NIter() (int64, error) { return attributeScalar[int64](modelOf(e), "n_iter_") }
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *MDS) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 var mDSFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false, args: argsOf[MDSFitTransformArgs]}
 
 var mDSInfo = &estimatorInfo{name: "MDS", params: paramsOf[MDSParams], wrap: wrapAs[MDS], fit: mDSFitMethod, methods: []*methodInfo{mDSFitMethod, mDSFitTransformMethod}, attributes: []string{"dissimilarity_matrix_", "embedding_", "stress_", "n_iter_", "n_features_in_"}}
@@ -43165,6 +41735,7 @@ type ClassicalMDS struct {
 	*Model
 	cloner[ClassicalMDS]
 	fitTransformerXY[*Matrix[float32]]
+	nFeaturesInScalar[int64]
 }
 type ClassicalMDSParams struct {
 	NComponents  Opt[int]    `ml:"n_components"`  // Embedding dimension. Default: 2.
@@ -43175,7 +41746,7 @@ type ClassicalMDSParams struct {
 }
 
 func (e *ClassicalMDS) bind(m *Model) {
-	*e = ClassicalMDS{m, cloner[ClassicalMDS]{m}, fitTransformerXY[*Matrix[float32]]{m, classicalMDSFitTransformMethod}}
+	*e = ClassicalMDS{m, cloner[ClassicalMDS]{m}, fitTransformerXY[*Matrix[float32]]{m, classicalMDSFitTransformMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewClassicalMDS = newOf[ClassicalMDS, ClassicalMDSParams](classicalMDSInfo)
@@ -43202,11 +41773,6 @@ func (e *ClassicalMDS) Eigenvalues() ([]float32, error) {
 // Embedding returns the fitted attribute embedding_: The embedding of the training rows.
 func (e *ClassicalMDS) Embedding() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "embedding_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *ClassicalMDS) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 var classicalMDSFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
@@ -43315,6 +41881,10 @@ type PoissonRegressor struct {
 	cloner[PoissonRegressor]
 	predictor[*Matrix[float32]]
 	scorerXY
+	coefVector[float32]
+	interceptScalar[float64]
+	nIterScalar[int64]
+	nFeaturesInScalar[int64]
 }
 type PoissonRegressorParams struct {
 	Alpha        Opt[float64] `ml:"alpha"`         // The l2 penalty strength, >= 0. Default: 1.0.
@@ -43329,7 +41899,7 @@ type PoissonRegressorParams struct {
 }
 
 func (e *PoissonRegressor) bind(m *Model) {
-	*e = PoissonRegressor{m, cloner[PoissonRegressor]{m}, predictor[*Matrix[float32]]{m, poissonRegressorPredictMethod}, scorerXY{m, poissonRegressorScoreMethod}}
+	*e = PoissonRegressor{m, cloner[PoissonRegressor]{m}, predictor[*Matrix[float32]]{m, poissonRegressorPredictMethod}, scorerXY{m, poissonRegressorScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewPoissonRegressor = newOf[PoissonRegressor, PoissonRegressorParams](poissonRegressorInfo)
@@ -43341,26 +41911,6 @@ var poissonRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0
 func (e *PoissonRegressor) Fit(x, y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(poissonRegressorFitMethod, x, y, opts)
 	return err
-}
-
-// Coef returns the fitted attribute coef_: The fitted coefficients.
-func (e *PoissonRegressor) Coef() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "coef_")
-}
-
-// Intercept returns the fitted attribute intercept_: The fitted intercept.
-func (e *PoissonRegressor) Intercept() (float64, error) {
-	return attributeScalar[float64](modelOf(e), "intercept_")
-}
-
-// NIter returns the fitted attribute n_iter_: The number of solver iterations run.
-func (e *PoissonRegressor) NIter() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_iter_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *PoissonRegressor) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 var poissonRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -43378,6 +41928,10 @@ type GammaRegressor struct {
 	cloner[GammaRegressor]
 	predictor[*Matrix[float32]]
 	scorerXY
+	coefVector[float32]
+	interceptScalar[float64]
+	nIterScalar[int64]
+	nFeaturesInScalar[int64]
 }
 type GammaRegressorParams struct {
 	Alpha        Opt[float64] `ml:"alpha"`         // The l2 penalty strength, >= 0. Default: 1.0.
@@ -43392,7 +41946,7 @@ type GammaRegressorParams struct {
 }
 
 func (e *GammaRegressor) bind(m *Model) {
-	*e = GammaRegressor{m, cloner[GammaRegressor]{m}, predictor[*Matrix[float32]]{m, gammaRegressorPredictMethod}, scorerXY{m, gammaRegressorScoreMethod}}
+	*e = GammaRegressor{m, cloner[GammaRegressor]{m}, predictor[*Matrix[float32]]{m, gammaRegressorPredictMethod}, scorerXY{m, gammaRegressorScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewGammaRegressor = newOf[GammaRegressor, GammaRegressorParams](gammaRegressorInfo)
@@ -43404,26 +41958,6 @@ var gammaRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, 
 func (e *GammaRegressor) Fit(x, y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(gammaRegressorFitMethod, x, y, opts)
 	return err
-}
-
-// Coef returns the fitted attribute coef_: The fitted coefficients.
-func (e *GammaRegressor) Coef() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "coef_")
-}
-
-// Intercept returns the fitted attribute intercept_: The fitted intercept.
-func (e *GammaRegressor) Intercept() (float64, error) {
-	return attributeScalar[float64](modelOf(e), "intercept_")
-}
-
-// NIter returns the fitted attribute n_iter_: The number of solver iterations run.
-func (e *GammaRegressor) NIter() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_iter_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *GammaRegressor) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 var gammaRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -43441,6 +41975,10 @@ type TweedieRegressor struct {
 	cloner[TweedieRegressor]
 	predictor[*Matrix[float32]]
 	scorerXY
+	coefVector[float32]
+	interceptScalar[float64]
+	nIterScalar[int64]
+	nFeaturesInScalar[int64]
 }
 type TweedieRegressorParams struct {
 	Power        Opt[float64] `ml:"power"`         // The Tweedie power: 0 normal, 1 Poisson, 2 Gamma; values in (0, 1) and below 0 are refused. Default: 0.0.
@@ -43457,7 +41995,7 @@ type TweedieRegressorParams struct {
 }
 
 func (e *TweedieRegressor) bind(m *Model) {
-	*e = TweedieRegressor{m, cloner[TweedieRegressor]{m}, predictor[*Matrix[float32]]{m, tweedieRegressorPredictMethod}, scorerXY{m, tweedieRegressorScoreMethod}}
+	*e = TweedieRegressor{m, cloner[TweedieRegressor]{m}, predictor[*Matrix[float32]]{m, tweedieRegressorPredictMethod}, scorerXY{m, tweedieRegressorScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewTweedieRegressor = newOf[TweedieRegressor, TweedieRegressorParams](tweedieRegressorInfo)
@@ -43469,26 +42007,6 @@ var tweedieRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0
 func (e *TweedieRegressor) Fit(x, y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(tweedieRegressorFitMethod, x, y, opts)
 	return err
-}
-
-// Coef returns the fitted attribute coef_: The fitted coefficients.
-func (e *TweedieRegressor) Coef() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "coef_")
-}
-
-// Intercept returns the fitted attribute intercept_: The fitted intercept.
-func (e *TweedieRegressor) Intercept() (float64, error) {
-	return attributeScalar[float64](modelOf(e), "intercept_")
-}
-
-// NIter returns the fitted attribute n_iter_: The number of solver iterations run.
-func (e *TweedieRegressor) NIter() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_iter_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *TweedieRegressor) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 var tweedieRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -43506,6 +42024,10 @@ type HuberRegressor struct {
 	cloner[HuberRegressor]
 	predictor[*Matrix[float32]]
 	scorerXY
+	coefVector[float32]
+	interceptScalar[float64]
+	nIterScalar[int64]
+	nFeaturesInScalar[int64]
 }
 type HuberRegressorParams struct {
 	Epsilon      Opt[float64] `ml:"epsilon"`       // The threshold between the squared and the absolute loss, >= 1. Default: 1.35.
@@ -43519,7 +42041,7 @@ type HuberRegressorParams struct {
 }
 
 func (e *HuberRegressor) bind(m *Model) {
-	*e = HuberRegressor{m, cloner[HuberRegressor]{m}, predictor[*Matrix[float32]]{m, huberRegressorPredictMethod}, scorerXY{m, huberRegressorScoreMethod}}
+	*e = HuberRegressor{m, cloner[HuberRegressor]{m}, predictor[*Matrix[float32]]{m, huberRegressorPredictMethod}, scorerXY{m, huberRegressorScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewHuberRegressor = newOf[HuberRegressor, HuberRegressorParams](huberRegressorInfo)
@@ -43533,34 +42055,14 @@ func (e *HuberRegressor) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-// Coef returns the fitted attribute coef_: The fitted coefficients.
-func (e *HuberRegressor) Coef() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "coef_")
-}
-
-// Intercept returns the fitted attribute intercept_: The fitted intercept.
-func (e *HuberRegressor) Intercept() (float64, error) {
-	return attributeScalar[float64](modelOf(e), "intercept_")
-}
-
 // Scale returns the fitted attribute scale_: The fitted scale of the residuals.
 func (e *HuberRegressor) Scale() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "scale_")
 }
 
-// NIter returns the fitted attribute n_iter_: The number of iterations run.
-func (e *HuberRegressor) NIter() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_iter_")
-}
-
 // Outliers returns the fitted attribute outliers_: True for a training row flagged as an outlier.
 func (e *HuberRegressor) Outliers() ([]bool, error) {
 	return attributeBoolVector(modelOf(e), "outliers_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *HuberRegressor) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 var huberRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -43578,6 +42080,11 @@ type BayesianRidge struct {
 	cloner[BayesianRidge]
 	predictor[*Matrix[float32]]
 	scorerXY
+	coefVector[float32]
+	interceptScalar[float64]
+	alphaScalar[float64]
+	nIterScalar[int64]
+	nFeaturesInScalar[int64]
 }
 type BayesianRidgeParams struct {
 	MaxIter      Opt[int]     `ml:"max_iter"`      // Maximum number of iterations. Default: 300.
@@ -43600,7 +42107,7 @@ type BayesianRidgePredictArgs struct {
 }
 
 func (e *BayesianRidge) bind(m *Model) {
-	*e = BayesianRidge{m, cloner[BayesianRidge]{m}, predictor[*Matrix[float32]]{m, bayesianRidgePredictMethod}, scorerXY{m, bayesianRidgeScoreMethod}}
+	*e = BayesianRidge{m, cloner[BayesianRidge]{m}, predictor[*Matrix[float32]]{m, bayesianRidgePredictMethod}, scorerXY{m, bayesianRidgeScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, alphaScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewBayesianRidge = newOf[BayesianRidge, BayesianRidgeParams](bayesianRidgeInfo)
@@ -43631,34 +42138,9 @@ func (e *BayesianRidge) PredictStd(x Array, opts ...CallOption) (r0 *Matrix[floa
 	return
 }
 
-// Coef returns the fitted attribute coef_: The fitted coefficients (the posterior mean).
-func (e *BayesianRidge) Coef() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "coef_")
-}
-
-// Intercept returns the fitted attribute intercept_: The fitted intercept.
-func (e *BayesianRidge) Intercept() (float64, error) {
-	return attributeScalar[float64](modelOf(e), "intercept_")
-}
-
-// Alpha returns the fitted attribute alpha_: The estimated noise precision.
-func (e *BayesianRidge) Alpha() (float64, error) {
-	return attributeScalar[float64](modelOf(e), "alpha_")
-}
-
 // Lambda returns the fitted attribute lambda_: The estimated weight precision.
 func (e *BayesianRidge) Lambda() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "lambda_")
-}
-
-// NIter returns the fitted attribute n_iter_: The number of iterations run.
-func (e *BayesianRidge) NIter() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_iter_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *BayesianRidge) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // XOffset returns the fitted attribute X_offset_: The training features' means the fit centred X with.
@@ -43696,6 +42178,11 @@ type ARDRegression struct {
 	cloner[ARDRegression]
 	predictor[*Matrix[float32]]
 	scorerXY
+	coefVector[float32]
+	interceptScalar[float64]
+	alphaScalar[float64]
+	nIterScalar[int64]
+	nFeaturesInScalar[int64]
 }
 type ARDRegressionParams struct {
 	MaxIter         Opt[int]     `ml:"max_iter"`         // Maximum number of iterations. Default: 300.
@@ -43714,7 +42201,7 @@ type ARDRegressionParams struct {
 }
 
 func (e *ARDRegression) bind(m *Model) {
-	*e = ARDRegression{m, cloner[ARDRegression]{m}, predictor[*Matrix[float32]]{m, aRDRegressionPredictMethod}, scorerXY{m, aRDRegressionScoreMethod}}
+	*e = ARDRegression{m, cloner[ARDRegression]{m}, predictor[*Matrix[float32]]{m, aRDRegressionPredictMethod}, scorerXY{m, aRDRegressionScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, alphaScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewARDRegression = newOf[ARDRegression, ARDRegressionParams](aRDRegressionInfo)
@@ -43726,31 +42213,6 @@ var aRDRegressionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, q
 func (e *ARDRegression) Fit(x, y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(aRDRegressionFitMethod, x, y, opts)
 	return err
-}
-
-// Coef returns the fitted attribute coef_: The fitted coefficients (the posterior mean).
-func (e *ARDRegression) Coef() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "coef_")
-}
-
-// Intercept returns the fitted attribute intercept_: The fitted intercept.
-func (e *ARDRegression) Intercept() (float64, error) {
-	return attributeScalar[float64](modelOf(e), "intercept_")
-}
-
-// Alpha returns the fitted attribute alpha_: The estimated noise precision.
-func (e *ARDRegression) Alpha() (float64, error) {
-	return attributeScalar[float64](modelOf(e), "alpha_")
-}
-
-// NIter returns the fitted attribute n_iter_: The number of iterations run.
-func (e *ARDRegression) NIter() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_iter_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *ARDRegression) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // Lambda returns the fitted attribute lambda_: The estimated precision of each weight.
@@ -43788,6 +42250,11 @@ type Lars struct {
 	cloner[Lars]
 	predictor[*Matrix[float32]]
 	scorerXY
+	coefVector[float32]
+	interceptScalar[float64]
+	nIterScalar[int64]
+	alphaScalar[float64]
+	nFeaturesInScalar[int64]
 }
 type LarsParams struct {
 	FitIntercept  Opt[bool]    `ml:"fit_intercept"`   // Whether to fit an intercept. Default: True.
@@ -43804,7 +42271,7 @@ type LarsParams struct {
 }
 
 func (e *Lars) bind(m *Model) {
-	*e = Lars{m, cloner[Lars]{m}, predictor[*Matrix[float32]]{m, larsPredictMethod}, scorerXY{m, larsScoreMethod}}
+	*e = Lars{m, cloner[Lars]{m}, predictor[*Matrix[float32]]{m, larsPredictMethod}, scorerXY{m, larsScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, nIterScalar[int64]{m}, alphaScalar[float64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewLars = newOf[Lars, LarsParams](larsInfo)
@@ -43816,25 +42283,6 @@ var larsFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1,
 func (e *Lars) Fit(x, y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(larsFitMethod, x, y, opts)
 	return err
-}
-
-// Coef returns the fitted attribute coef_: The fitted coefficients.
-func (e *Lars) Coef() ([]float32, error) { return attributeVector[float32](modelOf(e), "coef_") }
-
-// Intercept returns the fitted attribute intercept_: The fitted intercept.
-func (e *Lars) Intercept() (float64, error) {
-	return attributeScalar[float64](modelOf(e), "intercept_")
-}
-
-// NIter returns the fitted attribute n_iter_: The number of path steps run.
-func (e *Lars) NIter() (int64, error) { return attributeScalar[int64](modelOf(e), "n_iter_") }
-
-// Alpha returns the fitted attribute alpha_: The last maximum correlation of the path.
-func (e *Lars) Alpha() (float64, error) { return attributeScalar[float64](modelOf(e), "alpha_") }
-
-// NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *Lars) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // Active returns the fitted attribute active_: The active features, in the order the path took them. Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
@@ -43855,6 +42303,11 @@ type LassoLars struct {
 	cloner[LassoLars]
 	predictor[*Matrix[float32]]
 	scorerXY
+	coefVector[float32]
+	interceptScalar[float64]
+	nIterScalar[int64]
+	alphaScalar[float64]
+	nFeaturesInScalar[int64]
 }
 type LassoLarsParams struct {
 	Alpha        Opt[float64] `ml:"alpha"`         // The l1 penalty strength, >= 0. Default: 1.0.
@@ -43873,7 +42326,7 @@ type LassoLarsParams struct {
 }
 
 func (e *LassoLars) bind(m *Model) {
-	*e = LassoLars{m, cloner[LassoLars]{m}, predictor[*Matrix[float32]]{m, lassoLarsPredictMethod}, scorerXY{m, lassoLarsScoreMethod}}
+	*e = LassoLars{m, cloner[LassoLars]{m}, predictor[*Matrix[float32]]{m, lassoLarsPredictMethod}, scorerXY{m, lassoLarsScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, nIterScalar[int64]{m}, alphaScalar[float64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewLassoLars = newOf[LassoLars, LassoLarsParams](lassoLarsInfo)
@@ -43885,29 +42338,6 @@ var lassoLarsFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query
 func (e *LassoLars) Fit(x, y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(lassoLarsFitMethod, x, y, opts)
 	return err
-}
-
-// Coef returns the fitted attribute coef_: The fitted coefficients.
-func (e *LassoLars) Coef() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "coef_")
-}
-
-// Intercept returns the fitted attribute intercept_: The fitted intercept.
-func (e *LassoLars) Intercept() (float64, error) {
-	return attributeScalar[float64](modelOf(e), "intercept_")
-}
-
-// NIter returns the fitted attribute n_iter_: The number of path steps run.
-func (e *LassoLars) NIter() (int64, error) { return attributeScalar[int64](modelOf(e), "n_iter_") }
-
-// Alpha returns the fitted attribute alpha_: The last maximum correlation of the path.
-func (e *LassoLars) Alpha() (float64, error) {
-	return attributeScalar[float64](modelOf(e), "alpha_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *LassoLars) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // Active returns the fitted attribute active_: The active features, in the order the path took them. Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
@@ -43928,6 +42358,10 @@ type QuantileRegressor struct {
 	cloner[QuantileRegressor]
 	predictor[*Matrix[float32]]
 	scorerXY
+	coefVector[float32]
+	interceptScalar[float64]
+	nIterScalar[int64]
+	nFeaturesInScalar[int64]
 }
 type QuantileRegressorParams struct {
 	Quantile      Opt[float64] `ml:"quantile"`       // The quantile to predict, strictly between 0 and 1. Default: 0.5.
@@ -43942,7 +42376,7 @@ type QuantileRegressorParams struct {
 }
 
 func (e *QuantileRegressor) bind(m *Model) {
-	*e = QuantileRegressor{m, cloner[QuantileRegressor]{m}, predictor[*Matrix[float32]]{m, quantileRegressorPredictMethod}, scorerXY{m, quantileRegressorScoreMethod}}
+	*e = QuantileRegressor{m, cloner[QuantileRegressor]{m}, predictor[*Matrix[float32]]{m, quantileRegressorPredictMethod}, scorerXY{m, quantileRegressorScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewQuantileRegressor = newOf[QuantileRegressor, QuantileRegressorParams](quantileRegressorInfo)
@@ -43954,26 +42388,6 @@ var quantileRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 
 func (e *QuantileRegressor) Fit(x, y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(quantileRegressorFitMethod, x, y, opts)
 	return err
-}
-
-// Coef returns the fitted attribute coef_: The fitted coefficients.
-func (e *QuantileRegressor) Coef() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "coef_")
-}
-
-// Intercept returns the fitted attribute intercept_: The fitted intercept.
-func (e *QuantileRegressor) Intercept() (float64, error) {
-	return attributeScalar[float64](modelOf(e), "intercept_")
-}
-
-// NIter returns the fitted attribute n_iter_: The number of solver iterations run.
-func (e *QuantileRegressor) NIter() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_iter_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *QuantileRegressor) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 var quantileRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -43992,7 +42406,10 @@ type RidgeClassifier struct {
 	decider[*Matrix[float32]]
 	predictor[Array]
 	scorerXY
+	coefMatrix[float32]
+	interceptVector[float32]
 	classesAttr
+	nFeaturesInScalar[int64]
 }
 type RidgeClassifierParams struct {
 	Alpha        Opt[float64] `ml:"alpha"`         // The l2 penalty strength, >= 0. Default: 1.0.
@@ -44009,7 +42426,7 @@ type RidgeClassifierParams struct {
 }
 
 func (e *RidgeClassifier) bind(m *Model) {
-	*e = RidgeClassifier{m, cloner[RidgeClassifier]{m}, decider[*Matrix[float32]]{m, ridgeClassifierDecisionFunctionMethod}, predictor[Array]{m, ridgeClassifierPredictMethod}, scorerXY{m, ridgeClassifierScoreMethod}, classesAttr{m}}
+	*e = RidgeClassifier{m, cloner[RidgeClassifier]{m}, decider[*Matrix[float32]]{m, ridgeClassifierDecisionFunctionMethod}, predictor[Array]{m, ridgeClassifierPredictMethod}, scorerXY{m, ridgeClassifierScoreMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewRidgeClassifier = newOf[RidgeClassifier, RidgeClassifierParams](ridgeClassifierInfo)
@@ -44021,21 +42438,6 @@ var ridgeClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0,
 func (e *RidgeClassifier) Fit(x, y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(ridgeClassifierFitMethod, x, y, opts)
 	return err
-}
-
-// Coef returns the fitted attribute coef_: Coefficients: one row for two classes, one row per class for more.
-func (e *RidgeClassifier) Coef() (*Matrix[float32], error) {
-	return attributeAs[float32](modelOf(e), "coef_")
-}
-
-// Intercept returns the fitted attribute intercept_: Intercepts, one per row of `coef_`.
-func (e *RidgeClassifier) Intercept() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "intercept_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *RidgeClassifier) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 var ridgeClassifierDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -44054,6 +42456,10 @@ type RidgeCV struct {
 	cloner[RidgeCV]
 	predictor[*Matrix[float32]]
 	scorerXY
+	coefVector[float32]
+	interceptScalar[float64]
+	alphaScalar[float64]
+	nFeaturesInScalar[int64]
 }
 type RidgeCVParams struct {
 	Alphas         Opt[Value]  `ml:"alphas"`           // The candidate penalty strengths, each > 0. Default: (0.1, 1.0, 10.0).
@@ -44068,7 +42474,7 @@ type RidgeCVParams struct {
 }
 
 func (e *RidgeCV) bind(m *Model) {
-	*e = RidgeCV{m, cloner[RidgeCV]{m}, predictor[*Matrix[float32]]{m, ridgeCVPredictMethod}, scorerXY{m, ridgeCVScoreMethod}}
+	*e = RidgeCV{m, cloner[RidgeCV]{m}, predictor[*Matrix[float32]]{m, ridgeCVPredictMethod}, scorerXY{m, ridgeCVScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, alphaScalar[float64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewRidgeCV = newOf[RidgeCV, RidgeCVParams](ridgeCVInfo)
@@ -44082,25 +42488,9 @@ func (e *RidgeCV) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-// Coef returns the fitted attribute coef_: The fitted coefficients.
-func (e *RidgeCV) Coef() ([]float32, error) { return attributeVector[float32](modelOf(e), "coef_") }
-
-// Intercept returns the fitted attribute intercept_: The fitted intercept.
-func (e *RidgeCV) Intercept() (float64, error) {
-	return attributeScalar[float64](modelOf(e), "intercept_")
-}
-
-// Alpha returns the fitted attribute alpha_: The chosen penalty strength.
-func (e *RidgeCV) Alpha() (float64, error) { return attributeScalar[float64](modelOf(e), "alpha_") }
-
 // BestScore returns the fitted attribute best_score_: The cross-validated score of the chosen alpha.
 func (e *RidgeCV) BestScore() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "best_score_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *RidgeCV) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // CvResults returns the fitted attribute cv_results_: The leave-one-out errors of each alpha (store_cv_results=True).
@@ -44123,6 +42513,11 @@ type LassoCV struct {
 	cloner[LassoCV]
 	predictor[*Matrix[float32]]
 	scorerXY
+	coefVector[float32]
+	interceptScalar[float64]
+	alphaScalar[float64]
+	nIterScalar[int64]
+	nFeaturesInScalar[int64]
 }
 type LassoCVParams struct {
 	Eps          Opt[float64] `ml:"eps"`           // The length of the path: alpha_min / alpha_max. Default: 0.001.
@@ -44144,7 +42539,7 @@ type LassoCVParams struct {
 }
 
 func (e *LassoCV) bind(m *Model) {
-	*e = LassoCV{m, cloner[LassoCV]{m}, predictor[*Matrix[float32]]{m, lassoCVPredictMethod}, scorerXY{m, lassoCVScoreMethod}}
+	*e = LassoCV{m, cloner[LassoCV]{m}, predictor[*Matrix[float32]]{m, lassoCVPredictMethod}, scorerXY{m, lassoCVScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, alphaScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewLassoCV = newOf[LassoCV, LassoCVParams](lassoCVInfo)
@@ -44156,25 +42551,6 @@ var lassoCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: 
 func (e *LassoCV) Fit(x, y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(lassoCVFitMethod, x, y, opts)
 	return err
-}
-
-// Coef returns the fitted attribute coef_: The fitted coefficients.
-func (e *LassoCV) Coef() ([]float32, error) { return attributeVector[float32](modelOf(e), "coef_") }
-
-// Intercept returns the fitted attribute intercept_: The fitted intercept.
-func (e *LassoCV) Intercept() (float64, error) {
-	return attributeScalar[float64](modelOf(e), "intercept_")
-}
-
-// Alpha returns the fitted attribute alpha_: The chosen penalty strength.
-func (e *LassoCV) Alpha() (float64, error) { return attributeScalar[float64](modelOf(e), "alpha_") }
-
-// NIter returns the fitted attribute n_iter_: The number of epochs of the final fit.
-func (e *LassoCV) NIter() (int64, error) { return attributeScalar[int64](modelOf(e), "n_iter_") }
-
-// NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *LassoCV) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // Alphas returns the fitted attribute alphas_: The alphas of the path.
@@ -44202,6 +42578,11 @@ type ElasticNetCV struct {
 	cloner[ElasticNetCV]
 	predictor[*Matrix[float32]]
 	scorerXY
+	coefVector[float32]
+	interceptScalar[float64]
+	alphaScalar[float64]
+	nIterScalar[int64]
+	nFeaturesInScalar[int64]
 }
 type ElasticNetCVParams struct {
 	L1Ratio      Opt[Value]   `ml:"l1_ratio"`      // The l1 share of the penalty, in (0, 1], or a list of them to search. Default: 0.5.
@@ -44224,7 +42605,7 @@ type ElasticNetCVParams struct {
 }
 
 func (e *ElasticNetCV) bind(m *Model) {
-	*e = ElasticNetCV{m, cloner[ElasticNetCV]{m}, predictor[*Matrix[float32]]{m, elasticNetCVPredictMethod}, scorerXY{m, elasticNetCVScoreMethod}}
+	*e = ElasticNetCV{m, cloner[ElasticNetCV]{m}, predictor[*Matrix[float32]]{m, elasticNetCVPredictMethod}, scorerXY{m, elasticNetCVScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, alphaScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewElasticNetCV = newOf[ElasticNetCV, ElasticNetCVParams](elasticNetCVInfo)
@@ -44238,34 +42619,9 @@ func (e *ElasticNetCV) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-// Coef returns the fitted attribute coef_: The fitted coefficients.
-func (e *ElasticNetCV) Coef() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "coef_")
-}
-
-// Intercept returns the fitted attribute intercept_: The fitted intercept.
-func (e *ElasticNetCV) Intercept() (float64, error) {
-	return attributeScalar[float64](modelOf(e), "intercept_")
-}
-
-// Alpha returns the fitted attribute alpha_: The chosen penalty strength.
-func (e *ElasticNetCV) Alpha() (float64, error) {
-	return attributeScalar[float64](modelOf(e), "alpha_")
-}
-
 // L1Ratio returns the fitted attribute l1_ratio_: The chosen l1 share (the grid entry nearest the best).
 func (e *ElasticNetCV) L1Ratio() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "l1_ratio_")
-}
-
-// NIter returns the fitted attribute n_iter_: The number of epochs of the final fit.
-func (e *ElasticNetCV) NIter() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_iter_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *ElasticNetCV) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // Alphas returns the fitted attribute alphas_: The alphas of the path: one row per l1_ratio when a list of them is searched. Its rank is the fitted model's own ([l,g] or [g]).
@@ -44295,7 +42651,11 @@ type LogisticRegressionCV struct {
 	predictor[Array]
 	probaPredictor[*Matrix[float32]]
 	scorerXY
+	coefMatrix[float32]
+	interceptVector[float32]
+	nIterScalar[int64]
 	classesAttr
+	nFeaturesInScalar[int64]
 }
 type LogisticRegressionCVParams struct {
 	Cs               Opt[Value]            `ml:"Cs"`                // An int m: m values of C log-spaced in [1e-4, 1e4]; or the values themselves. Default: 10.
@@ -44319,7 +42679,7 @@ type LogisticRegressionCVParams struct {
 }
 
 func (e *LogisticRegressionCV) bind(m *Model) {
-	*e = LogisticRegressionCV{m, cloner[LogisticRegressionCV]{m}, decider[*Matrix[float32]]{m, logisticRegressionCVDecisionFunctionMethod}, predictor[Array]{m, logisticRegressionCVPredictMethod}, probaPredictor[*Matrix[float32]]{m, logisticRegressionCVPredictProbaMethod}, scorerXY{m, logisticRegressionCVScoreMethod}, classesAttr{m}}
+	*e = LogisticRegressionCV{m, cloner[LogisticRegressionCV]{m}, decider[*Matrix[float32]]{m, logisticRegressionCVDecisionFunctionMethod}, predictor[Array]{m, logisticRegressionCVPredictMethod}, probaPredictor[*Matrix[float32]]{m, logisticRegressionCVPredictProbaMethod}, scorerXY{m, logisticRegressionCVScoreMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, nIterScalar[int64]{m}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewLogisticRegressionCV = newOf[LogisticRegressionCV, LogisticRegressionCVParams](logisticRegressionCVInfo)
@@ -44333,29 +42693,9 @@ func (e *LogisticRegressionCV) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-// Coef returns the fitted attribute coef_: Coefficients: one row for two classes, one row per class for more.
-func (e *LogisticRegressionCV) Coef() (*Matrix[float32], error) {
-	return attributeAs[float32](modelOf(e), "coef_")
-}
-
-// Intercept returns the fitted attribute intercept_: Intercepts, one per row of `coef_`.
-func (e *LogisticRegressionCV) Intercept() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "intercept_")
-}
-
 // C returns the fitted attribute C_: The chosen C (the Cs entry nearest the best), once per row of `coef_`.
 func (e *LogisticRegressionCV) C() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "C_")
-}
-
-// NIter returns the fitted attribute n_iter_: The number of iterations of the final fit.
-func (e *LogisticRegressionCV) NIter() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_iter_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *LogisticRegressionCV) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // Scores returns the fitted attribute scores_: The held-out accuracy of each fold and C (one table every class label shares; Python: {class label: that table}, the first label left out for two classes). Python's labels_dict as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
@@ -44386,6 +42726,7 @@ type IsotonicRegression struct {
 	namer
 	fitTransformerXY[*Matrix[float32]]
 	scorerXY
+	nFeaturesInScalar[int64]
 }
 type IsotonicRegressionParams struct {
 	YMin        Opt[float64] `ml:"y_min"`         // The lower bound of the fitted values; None: unbounded. Default: None.
@@ -44399,7 +42740,7 @@ type IsotonicRegressionGetFeatureNamesOutArgs struct {
 }
 
 func (e *IsotonicRegression) bind(m *Model) {
-	*e = IsotonicRegression{m, cloner[IsotonicRegression]{m}, predictor[*Matrix[float32]]{m, isotonicRegressionPredictMethod}, transformer[*Matrix[float32]]{m, isotonicRegressionTransformMethod}, namer{m, isotonicRegressionGetFeatureNamesOutMethod}, fitTransformerXY[*Matrix[float32]]{m, isotonicRegressionFitTransformMethod}, scorerXY{m, isotonicRegressionScoreMethod}}
+	*e = IsotonicRegression{m, cloner[IsotonicRegression]{m}, predictor[*Matrix[float32]]{m, isotonicRegressionPredictMethod}, transformer[*Matrix[float32]]{m, isotonicRegressionTransformMethod}, namer{m, isotonicRegressionGetFeatureNamesOutMethod}, fitTransformerXY[*Matrix[float32]]{m, isotonicRegressionFitTransformMethod}, scorerXY{m, isotonicRegressionScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewIsotonicRegression = newOf[IsotonicRegression, IsotonicRegressionParams](isotonicRegressionInfo)
@@ -44426,11 +42767,6 @@ func (e *IsotonicRegression) XMin() (float64, error) {
 // XMax returns the fitted attribute X_max_: The largest training X.
 func (e *IsotonicRegression) XMax() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "X_max_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit` (1).
-func (e *IsotonicRegression) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // XThresholds returns the fitted attribute X_thresholds_: The X knots of the fitted step function.
@@ -44465,6 +42801,7 @@ type NearestCentroid struct {
 	logProbaPredictor[*Matrix[float32]]
 	scorerXY
 	classesAttr
+	nFeaturesInScalar[int64]
 }
 type NearestCentroidParams struct {
 	Metric          Opt[string]  `ml:"metric"`           // Distance to the centroids: 'euclidean' or 'manhattan'. One of 'euclidean', 'manhattan'. Default: 'euclidean'.
@@ -44474,7 +42811,7 @@ type NearestCentroidParams struct {
 }
 
 func (e *NearestCentroid) bind(m *Model) {
-	*e = NearestCentroid{m, cloner[NearestCentroid]{m}, predictor[Array]{m, nearestCentroidPredictMethod}, decider[*Matrix[float32]]{m, nearestCentroidDecisionFunctionMethod}, probaPredictor[*Matrix[float32]]{m, nearestCentroidPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, nearestCentroidPredictLogProbaMethod}, scorerXY{m, nearestCentroidScoreMethod}, classesAttr{m}}
+	*e = NearestCentroid{m, cloner[NearestCentroid]{m}, predictor[Array]{m, nearestCentroidPredictMethod}, decider[*Matrix[float32]]{m, nearestCentroidDecisionFunctionMethod}, probaPredictor[*Matrix[float32]]{m, nearestCentroidPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, nearestCentroidPredictLogProbaMethod}, scorerXY{m, nearestCentroidScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewNearestCentroid = newOf[NearestCentroid, NearestCentroidParams](nearestCentroidInfo)
@@ -44508,11 +42845,6 @@ func (e *NearestCentroid) ClassPrior() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "class_prior_")
 }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
-func (e *NearestCentroid) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 var nearestCentroidPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var nearestCentroidDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var nearestCentroidPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -44533,6 +42865,7 @@ type LocalOutlierFactor struct {
 	predictor[*Matrix[int64]]
 	decider[*Matrix[float32]]
 	sampleScorer[*Matrix[float32]]
+	nFeaturesInScalar[int64]
 }
 type LocalOutlierFactorParams struct {
 	NNeighbors    Opt[int]     `ml:"n_neighbors"`   // Number of neighbors. Default: 20.
@@ -44548,7 +42881,7 @@ type LocalOutlierFactorParams struct {
 }
 
 func (e *LocalOutlierFactor) bind(m *Model) {
-	*e = LocalOutlierFactor{m, cloner[LocalOutlierFactor]{m}, fitPredictorX[*Matrix[int64]]{m, localOutlierFactorFitPredictMethod}, predictor[*Matrix[int64]]{m, localOutlierFactorPredictMethod}, decider[*Matrix[float32]]{m, localOutlierFactorDecisionFunctionMethod}, sampleScorer[*Matrix[float32]]{m, localOutlierFactorScoreSamplesMethod}}
+	*e = LocalOutlierFactor{m, cloner[LocalOutlierFactor]{m}, fitPredictorX[*Matrix[int64]]{m, localOutlierFactorFitPredictMethod}, predictor[*Matrix[int64]]{m, localOutlierFactorPredictMethod}, decider[*Matrix[float32]]{m, localOutlierFactorDecisionFunctionMethod}, sampleScorer[*Matrix[float32]]{m, localOutlierFactorScoreSamplesMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewLocalOutlierFactor = newOf[LocalOutlierFactor, LocalOutlierFactorParams](localOutlierFactorInfo)
@@ -44597,11 +42930,6 @@ func (e *LocalOutlierFactor) NSamplesFit() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_samples_fit_")
 }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
-func (e *LocalOutlierFactor) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 var localOutlierFactorFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
 var localOutlierFactorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var localOutlierFactorDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -44621,6 +42949,9 @@ type OneClassSVM struct {
 	predictor[*Matrix[int64]]
 	decider[*Matrix[float32]]
 	sampleScorer[*Matrix[float32]]
+	interceptVector[float32]
+	nIterScalar[int64]
+	nFeaturesInScalar[int64]
 }
 type OneClassSVMParams struct {
 	Kernel      Opt[string]  `ml:"kernel"`       // Kernel: 'linear', 'poly', 'rbf', 'sigmoid' or 'precomputed'. One of 'linear', 'poly', 'rbf', 'sigmoid', 'precomputed'. Default: 'rbf'.
@@ -44637,7 +42968,7 @@ type OneClassSVMParams struct {
 }
 
 func (e *OneClassSVM) bind(m *Model) {
-	*e = OneClassSVM{m, cloner[OneClassSVM]{m}, fitPredictorX[*Matrix[int64]]{m, oneClassSVMFitPredictMethod}, predictor[*Matrix[int64]]{m, oneClassSVMPredictMethod}, decider[*Matrix[float32]]{m, oneClassSVMDecisionFunctionMethod}, sampleScorer[*Matrix[float32]]{m, oneClassSVMScoreSamplesMethod}}
+	*e = OneClassSVM{m, cloner[OneClassSVM]{m}, fitPredictorX[*Matrix[int64]]{m, oneClassSVMFitPredictMethod}, predictor[*Matrix[int64]]{m, oneClassSVMPredictMethod}, decider[*Matrix[float32]]{m, oneClassSVMDecisionFunctionMethod}, sampleScorer[*Matrix[float32]]{m, oneClassSVMScoreSamplesMethod}, interceptVector[float32]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewOneClassSVM = newOf[OneClassSVM, OneClassSVMParams](oneClassSVMInfo)
@@ -44666,11 +42997,6 @@ func (e *OneClassSVM) DualCoef() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "dual_coef_")
 }
 
-// Intercept returns the fitted attribute intercept_: Constant in the decision function (minus `offset_`).
-func (e *OneClassSVM) Intercept() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "intercept_")
-}
-
 // Offset returns the fitted attribute offset_: Offset (rho) subtracted from the raw scores to give decision_function.
 func (e *OneClassSVM) Offset() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "offset_")
@@ -44681,19 +43007,9 @@ func (e *OneClassSVM) Gamma() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "_gamma")
 }
 
-// NIter returns the fitted attribute n_iter_: Number of iterations of the solve.
-func (e *OneClassSVM) NIter() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_iter_")
-}
-
 // FitStatus returns the fitted attribute fit_status_: 0 when the fit succeeded (a failed fit raises).
 func (e *OneClassSVM) FitStatus() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "fit_status_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
-func (e *OneClassSVM) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 var oneClassSVMFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
@@ -44714,6 +43030,7 @@ type KernelPCA struct {
 	fitTransformerX[*Matrix[float32]]
 	transformer[*Matrix[float32]]
 	namer
+	nFeaturesInScalar[int64]
 }
 type KernelPCAParams struct {
 	NComponents         Opt[int]     `ml:"n_components"`          // Number of components; None keeps every non-zero one. Default: None.
@@ -44743,7 +43060,7 @@ type KernelPCAGetFeatureNamesOutArgs struct {
 }
 
 func (e *KernelPCA) bind(m *Model) {
-	*e = KernelPCA{m, cloner[KernelPCA]{m}, fitTransformerX[*Matrix[float32]]{m, kernelPCAFitTransformMethod}, transformer[*Matrix[float32]]{m, kernelPCATransformMethod}, namer{m, kernelPCAGetFeatureNamesOutMethod}}
+	*e = KernelPCA{m, cloner[KernelPCA]{m}, fitTransformerX[*Matrix[float32]]{m, kernelPCAFitTransformMethod}, transformer[*Matrix[float32]]{m, kernelPCATransformMethod}, namer{m, kernelPCAGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewKernelPCA = newOf[KernelPCA, KernelPCAParams](kernelPCAInfo)
@@ -44782,11 +43099,6 @@ func (e *KernelPCA) KFitAll() (float32, error) {
 	return attributeScalar[float32](modelOf(e), "K_fit_all_")
 }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
-func (e *KernelPCA) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 var kernelPCAFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false, args: argsOf[KernelPCAFitTransformArgs]}
 var kernelPCATransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var kernelPCAGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[KernelPCAGetFeatureNamesOutArgs]}
@@ -44804,6 +43116,7 @@ type PolynomialCountSketch struct {
 	fitTransformerX[*Matrix[float32]]
 	transformer[*Matrix[float32]]
 	namer
+	nFeaturesInScalar[int64]
 }
 type PolynomialCountSketchParams struct {
 	Gamma       Opt[float64] `ml:"gamma"`        // Coefficient of the polynomial kernel. Default: 1.0.
@@ -44818,7 +43131,7 @@ type PolynomialCountSketchGetFeatureNamesOutArgs struct {
 }
 
 func (e *PolynomialCountSketch) bind(m *Model) {
-	*e = PolynomialCountSketch{m, cloner[PolynomialCountSketch]{m}, fitTransformerX[*Matrix[float32]]{m, polynomialCountSketchFitTransformMethod}, transformer[*Matrix[float32]]{m, polynomialCountSketchTransformMethod}, namer{m, polynomialCountSketchGetFeatureNamesOutMethod}}
+	*e = PolynomialCountSketch{m, cloner[PolynomialCountSketch]{m}, fitTransformerX[*Matrix[float32]]{m, polynomialCountSketchFitTransformMethod}, transformer[*Matrix[float32]]{m, polynomialCountSketchTransformMethod}, namer{m, polynomialCountSketchGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewPolynomialCountSketch = newOf[PolynomialCountSketch, PolynomialCountSketchParams](polynomialCountSketchInfo)
@@ -44842,11 +43155,6 @@ func (e *PolynomialCountSketch) BitHash() (*Matrix[int32], error) {
 	return attributeAs[int32](modelOf(e), "bitHash_")
 }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
-func (e *PolynomialCountSketch) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 var polynomialCountSketchFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 var polynomialCountSketchTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var polynomialCountSketchGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[PolynomialCountSketchGetFeatureNamesOutArgs]}
@@ -44864,6 +43172,7 @@ type AdditiveChi2Sampler struct {
 	fitTransformerX[*Matrix[float32]]
 	transformer[Array]
 	namer
+	nFeaturesInScalar[int64]
 }
 type AdditiveChi2SamplerParams struct {
 	SampleSteps    Opt[int]     `ml:"sample_steps"`    // Number of sampling points. Default: 2.
@@ -44876,7 +43185,7 @@ type AdditiveChi2SamplerGetFeatureNamesOutArgs struct {
 }
 
 func (e *AdditiveChi2Sampler) bind(m *Model) {
-	*e = AdditiveChi2Sampler{m, cloner[AdditiveChi2Sampler]{m}, fitTransformerX[*Matrix[float32]]{m, additiveChi2SamplerFitTransformMethod}, transformer[Array]{m, additiveChi2SamplerTransformMethod}, namer{m, additiveChi2SamplerGetFeatureNamesOutMethod}}
+	*e = AdditiveChi2Sampler{m, cloner[AdditiveChi2Sampler]{m}, fitTransformerX[*Matrix[float32]]{m, additiveChi2SamplerFitTransformMethod}, transformer[Array]{m, additiveChi2SamplerTransformMethod}, namer{m, additiveChi2SamplerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewAdditiveChi2Sampler = newOf[AdditiveChi2Sampler, AdditiveChi2SamplerParams](additiveChi2SamplerInfo)
@@ -44888,11 +43197,6 @@ var additiveChi2SamplerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput
 func (e *AdditiveChi2Sampler) Fit(x Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(additiveChi2SamplerFitMethod, x, nil, opts)
 	return err
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
-func (e *AdditiveChi2Sampler) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 var additiveChi2SamplerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false, sparseSame: true}
@@ -44912,6 +43216,7 @@ type SkewedChi2Sampler struct {
 	fitTransformerX[*Matrix[float32]]
 	transformer[*Matrix[float32]]
 	namer
+	nFeaturesInScalar[int64]
 }
 type SkewedChi2SamplerParams struct {
 	Skewedness  Opt[float64] `ml:"skewedness"`   // The kernel's skewedness parameter. Default: 1.0.
@@ -44925,7 +43230,7 @@ type SkewedChi2SamplerGetFeatureNamesOutArgs struct {
 }
 
 func (e *SkewedChi2Sampler) bind(m *Model) {
-	*e = SkewedChi2Sampler{m, cloner[SkewedChi2Sampler]{m}, fitTransformerX[*Matrix[float32]]{m, skewedChi2SamplerFitTransformMethod}, transformer[*Matrix[float32]]{m, skewedChi2SamplerTransformMethod}, namer{m, skewedChi2SamplerGetFeatureNamesOutMethod}}
+	*e = SkewedChi2Sampler{m, cloner[SkewedChi2Sampler]{m}, fitTransformerX[*Matrix[float32]]{m, skewedChi2SamplerFitTransformMethod}, transformer[*Matrix[float32]]{m, skewedChi2SamplerTransformMethod}, namer{m, skewedChi2SamplerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewSkewedChi2Sampler = newOf[SkewedChi2Sampler, SkewedChi2SamplerParams](skewedChi2SamplerInfo)
@@ -44949,11 +43254,6 @@ func (e *SkewedChi2Sampler) RandomOffset() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "random_offset_")
 }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
-func (e *SkewedChi2Sampler) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 var skewedChi2SamplerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 var skewedChi2SamplerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var skewedChi2SamplerGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[SkewedChi2SamplerGetFeatureNamesOutArgs]}
@@ -44972,7 +43272,9 @@ type LabelPropagation struct {
 	probaPredictor[*Matrix[float32]]
 	scorerXY
 	classesAttr
+	nIterScalar[int64]
 	fitLoopAttr
+	nFeaturesInScalar[int64]
 }
 type LabelPropagationParams struct {
 	Kernel      Opt[string]  `ml:"kernel"`       // Graph kernel: 'rbf' or 'knn'. One of 'rbf', 'knn'. Default: 'rbf'.
@@ -44986,7 +43288,7 @@ type LabelPropagationParams struct {
 }
 
 func (e *LabelPropagation) bind(m *Model) {
-	*e = LabelPropagation{m, cloner[LabelPropagation]{m}, predictor[Array]{m, labelPropagationPredictMethod}, probaPredictor[*Matrix[float32]]{m, labelPropagationPredictProbaMethod}, scorerXY{m, labelPropagationScoreMethod}, classesAttr{m}, fitLoopAttr{m}}
+	*e = LabelPropagation{m, cloner[LabelPropagation]{m}, predictor[Array]{m, labelPropagationPredictMethod}, probaPredictor[*Matrix[float32]]{m, labelPropagationPredictProbaMethod}, scorerXY{m, labelPropagationScoreMethod}, classesAttr{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewLabelPropagation = newOf[LabelPropagation, LabelPropagationParams](labelPropagationInfo)
@@ -45015,16 +43317,6 @@ func (e *LabelPropagation) Transduction() (Array, error) {
 	return modelOf(e).Attribute("transduction_")
 }
 
-// NIter returns the fitted attribute n_iter_: Number of iterations run.
-func (e *LabelPropagation) NIter() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_iter_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
-func (e *LabelPropagation) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 var labelPropagationPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var labelPropagationPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var labelPropagationScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
@@ -45043,7 +43335,9 @@ type LabelSpreading struct {
 	probaPredictor[*Matrix[float32]]
 	scorerXY
 	classesAttr
+	nIterScalar[int64]
 	fitLoopAttr
+	nFeaturesInScalar[int64]
 }
 type LabelSpreadingParams struct {
 	Kernel      Opt[string]  `ml:"kernel"`       // Graph kernel: 'rbf' or 'knn'. One of 'rbf', 'knn'. Default: 'rbf'.
@@ -45058,7 +43352,7 @@ type LabelSpreadingParams struct {
 }
 
 func (e *LabelSpreading) bind(m *Model) {
-	*e = LabelSpreading{m, cloner[LabelSpreading]{m}, predictor[Array]{m, labelSpreadingPredictMethod}, probaPredictor[*Matrix[float32]]{m, labelSpreadingPredictProbaMethod}, scorerXY{m, labelSpreadingScoreMethod}, classesAttr{m}, fitLoopAttr{m}}
+	*e = LabelSpreading{m, cloner[LabelSpreading]{m}, predictor[Array]{m, labelSpreadingPredictMethod}, probaPredictor[*Matrix[float32]]{m, labelSpreadingPredictProbaMethod}, scorerXY{m, labelSpreadingScoreMethod}, classesAttr{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewLabelSpreading = newOf[LabelSpreading, LabelSpreadingParams](labelSpreadingInfo)
@@ -45087,16 +43381,6 @@ func (e *LabelSpreading) Transduction() (Array, error) {
 	return modelOf(e).Attribute("transduction_")
 }
 
-// NIter returns the fitted attribute n_iter_: Number of iterations run.
-func (e *LabelSpreading) NIter() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_iter_")
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
-func (e *LabelSpreading) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
-
 var labelSpreadingPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var labelSpreadingPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var labelSpreadingScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
@@ -45114,6 +43398,7 @@ type KNNImputer struct {
 	fitTransformerX[*Matrix[float32]]
 	transformer[*Matrix[float32]]
 	namer
+	nFeaturesInScalar[int64]
 }
 type KNNImputerParams struct {
 	MissingValues     Opt[float64] `ml:"missing_values"`      // The placeholder of a missing value: a number, or NaN. Default: nan.
@@ -45130,7 +43415,7 @@ type KNNImputerGetFeatureNamesOutArgs struct {
 }
 
 func (e *KNNImputer) bind(m *Model) {
-	*e = KNNImputer{m, cloner[KNNImputer]{m}, fitTransformerX[*Matrix[float32]]{m, kNNImputerFitTransformMethod}, transformer[*Matrix[float32]]{m, kNNImputerTransformMethod}, namer{m, kNNImputerGetFeatureNamesOutMethod}}
+	*e = KNNImputer{m, cloner[KNNImputer]{m}, fitTransformerX[*Matrix[float32]]{m, kNNImputerFitTransformMethod}, transformer[*Matrix[float32]]{m, kNNImputerTransformMethod}, namer{m, kNNImputerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewKNNImputer = newOf[KNNImputer, KNNImputerParams](kNNImputerInfo)
@@ -45142,11 +43427,6 @@ var kNNImputerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, quer
 func (e *KNNImputer) Fit(x Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(kNNImputerFitMethod, x, nil, opts)
 	return err
-}
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
-func (e *KNNImputer) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
 }
 
 // FitX returns the fitted attribute _fit_X: The training rows (scikit-learn's private _fit_X).
@@ -45180,6 +43460,7 @@ type SVGP struct {
 	cloner[SVGP]
 	predictor[*Matrix[float32]]
 	scorerXY
+	nFeaturesInScalar[int64]
 }
 type SVGPParams struct {
 	NInducing      Opt[int]              `ml:"n_inducing"`      // Number of inducing points when `inducing_points` is None. Default: 32.
@@ -45193,7 +43474,7 @@ type SVGPParams struct {
 }
 
 func (e *SVGP) bind(m *Model) {
-	*e = SVGP{m, cloner[SVGP]{m}, predictor[*Matrix[float32]]{m, sVGPPredictMethod}, scorerXY{m, sVGPScoreMethod}}
+	*e = SVGP{m, cloner[SVGP]{m}, predictor[*Matrix[float32]]{m, sVGPPredictMethod}, scorerXY{m, sVGPScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewSVGP = newOf[SVGP, SVGPParams](sVGPInfo)
@@ -45263,11 +43544,6 @@ func (e *SVGP) Elbo() (float64, error) { return attributeScalar[float64](modelOf
 
 // Precision returns the fitted attribute precision_: Arithmetic of the fit: 'float-float'.
 func (e *SVGP) Precision() (string, error) { return attributeText(modelOf(e), "precision_") }
-
-// NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
-func (e *SVGP) NFeaturesIn() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_features_in_")
-}
 
 var sVGPPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var sVGPScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}

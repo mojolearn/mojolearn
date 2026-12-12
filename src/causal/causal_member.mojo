@@ -257,7 +257,7 @@ struct CausalSlot(Copyable, Movable, Defaultable):
 # lists and nested plan are freed after the unlock). V5: the store became MemberStoreTable[CausalSlot] (generation /
 # live moved from the slot to the store's cell); V4: the MemberPlan change (lane nested-meta, 2026-12-09); V3: audit
 # doors-meta G; name and version move together (THE RULE).
-comptime _STORE = MemberStore[CausalSlot, "MojolearnCausalMemberStoreV5", 5, "causal", _CHUNK, _INDEX_SPAN]
+comptime _STORE = MemberStore[CausalSlot, "MojolearnCausalMemberStoreV6", 6, "causal", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[CausalSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 

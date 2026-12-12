@@ -781,12 +781,9 @@ def pb_field(results: List[ResultArray], name: String) raises -> List[Float64]:
 
 
 def count_of(r: ResultArray) -> Int:
-    """The elements of a result field (rank 0: one; a zero-width matrix: none)."""
-    if r.zero_width:
-        return 0
-    if r.rank == 0:
-        return 1
-    return r.rows * max(r.cols, 1)
+    """The elements of a result field (rank 0: one; a zero-width matrix: none): the field's own `count()`
+    (core/result_store.mojo, `is_zero_width()` from the shape; lane core-owed-f: was a second body over the mark)."""
+    return r.count()
 
 
 def _widen(data: Int, dtype: Int, n: Int) -> List[Float64]:

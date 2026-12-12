@@ -3215,7 +3215,7 @@ def _lane_179() raises -> VerifyLane:
 
 
 def _lane_180() raises -> VerifyLane:
-    var lane = VerifyLane(String("parallel_classical.bootstrap"), VERIFY_KIND_FUNCTION, String(""), True)
+    var lane = VerifyLane(String("parallel_classical.bootstrap"), VERIFY_KIND_FUNCTION, String(""), False)
     _kv(lane.keys, lane.values, String("devices"), _integers_value(_i64([Int64(0)])))
     _ki(lane.keys, lane.values, String("n_resamples"), 9)
     lane.arrays.append(VerifyArray(String("data"), 1, _shape([Int64(4)]), verify_hex_bytes(String("000000000000f03f000000000000004000000000000008400000000000001040"))))
@@ -3223,7 +3223,7 @@ def _lane_180() raises -> VerifyLane:
 
 
 def _lane_181() raises -> VerifyLane:
-    var lane = VerifyLane(String("parallel_classical.permutation_test"), VERIFY_KIND_FUNCTION, String(""), True)
+    var lane = VerifyLane(String("parallel_classical.permutation_test"), VERIFY_KIND_FUNCTION, String(""), False)
     _kv(lane.keys, lane.values, String("devices"), _integers_value(_i64([Int64(0)])))
     _ki(lane.keys, lane.values, String("n_resamples"), 9)
     lane.arrays.append(VerifyArray(String("x"), 1, _shape([Int64(3)]), verify_hex_bytes(String("000000000000f03f00000000000000400000000000000840"))))
@@ -3232,7 +3232,7 @@ def _lane_181() raises -> VerifyLane:
 
 
 def _lane_182() raises -> VerifyLane:
-    var lane = VerifyLane(String("parallel_classical.monte_carlo_integrate"), VERIFY_KIND_FUNCTION, String(""), True)
+    var lane = VerifyLane(String("parallel_classical.monte_carlo_integrate"), VERIFY_KIND_FUNCTION, String(""), False)
     _kt(lane.keys, lane.values, String("integrand"), String("product"))
     _kv(lane.keys, lane.values, String("lower"), SchemaValue(_f64([0.0, 0.0])))
     _kv(lane.keys, lane.values, String("upper"), SchemaValue(_f64([1.0, 2.0])))

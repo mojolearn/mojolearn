@@ -273,10 +273,6 @@ struct ResultArray(Copyable, Movable):
     var cols: Int
     var data: List[UInt8]
     var shape: List[Int]
-    # parity-api (2026-12-09): a rank-2 field of ZERO columns (rows x 0, scikit-learn's (n, 0): core/member_abi.mojo
-    # MEMBER_COLS_ZERO_WIDTH); `cols` 0 alone is a vector of `rows`, so the mark tells them apart. False for every field
-    # but one made by `result_zero_width`
-    var zero_width: Bool
 
     def __init__(out self, var name: String, dtype: Int, rank: Int, rows: Int, cols: Int, var data: List[UInt8]):
         self.name = name^
@@ -286,13 +282,21 @@ struct ResultArray(Copyable, Movable):
         self.cols = cols
         self.data = data^
         self.shape = List[Int]()
-        self.zero_width = False
+
+    @always_inline
+    def is_zero_width(self) -> Bool:
+        """The field holds NO element by its shape (parity-api 2026-12-09: rows x 0, scikit-learn's (n, 0),
+        core/member_abi.mojo MEMBER_COLS_ZERO_WIDTH): rank 2 or more with trailing extents that multiply to 0 (`cols`
+        0; a vector is rank 1). Read from the shape, so a (B, 0) field is never read as a vector of B out of a
+        placeholder whatever producer built it (lane core-owed-e). Lane core-owed-f: the `zero_width` mark every
+        producer wrote beside the shape (always this same test) is deleted. Two compares per read."""
+        return self.rank >= 2 and self.cols == 0
 
     def count(self) -> Int:
         """The field's element count (a TEXT field: its value count)."""
         if self.cols > 0:
             return self.rows * self.cols
-        return 0 if self.zero_width else self.rows  # parity-api: a zero-width field holds no element
+        return 0 if self.is_zero_width() else self.rows  # parity-api: a zero-width field holds no element
 
     def byte_count(self) -> Int:
         """The field's bytes as a read copies them: a TEXT field's whole `data` (its NUL-ended values), else its
@@ -313,9 +317,8 @@ struct ResultArray(Copyable, Movable):
 def result_shaped(var name: String, dtype: Int, shape: List[Int], var data: List[UInt8]) -> ResultArray:
     """One field of `shape` (row-major: rank 0 a scalar, rank 1 a vector, rank 2 rows x cols, rank > 2 keeping every
     extent, its flat view rows x the product of the rest) over `data`. A field of rank 2 or more whose trailing extents
-    multiply to 0 holds NO element and is marked `zero_width` (lane core-owed-b / core-owed-d: unmarked, `cols` 0 reads
-    as a vector of `rows`, so a read copied `rows` elements out of a placeholder: linprog's (B, 0) fields, uninitialised
-    bits each call). The one body of core/fn_f5_shared.mojo `f5_field` and core/fn_entry_kit.mojo `FnResult.alloc`.
+    multiply to 0 holds NO element (`is_zero_width()`; lane core-owed-b / core-owed-d: read as a vector of `rows`, a
+    read copied `rows` elements out of a placeholder: linprog's (B, 0) fields, uninitialised bits each call). The one body of core/fn_f5_shared.mojo `f5_field` and core/fn_entry_kit.mojo `FnResult.alloc`.
     Once per field (at most 8 axes)."""
     var rank = len(shape)
     var rows = shape[0] if rank > 0 else 1
@@ -327,7 +330,6 @@ def result_shaped(var name: String, dtype: Int, shape: List[Int], var data: List
     var field = ResultArray(name^, dtype, rank, rows, cols, data^)
     if rank > 2:
         field.shape = shape.copy()
-    field.zero_width = rank >= 2 and cols == 0
     return field^
 
 
@@ -335,9 +337,7 @@ def result_zero_width(var name: String, dtype: Int, rows: Int) -> ResultArray:
     """parity-api (2026-12-09): a ZERO-WIDTH field: rank 2, `rows` x 0, no element (scikit-learn's (n, 0); its reads:
     mojolearn_result_shape answers rank 2 and extents (rows, 0), mojolearn_result_get *cols MOJOLEARN_COLS_ZERO_WIDTH and
     copies nothing). Its data is the empty list. Once per such output."""
-    var field = ResultArray(name^, dtype, 2, rows, 0, List[UInt8]())
-    field.zero_width = True
-    return field^
+    return ResultArray(name^, dtype, 2, rows, 0, List[UInt8]())
 
 
 struct ResultDevice(Copyable, Movable):
@@ -469,7 +469,8 @@ struct ResultStore(Defaultable, Movable):
 # V4 (lane adapters-thin): FunctionResult gained `public`, `form`, `nested` (made at mint)
 # V5 (lane interchange): FunctionResult gained `holders` (the exports that read its bytes in place)
 # V6 (lane fields-form): FunctionResult gained `formed` (its '@' form fields, listed by mojolearn_result_read)
-comptime _STORE = SharedSlot[ResultStore, "MojolearnFunctionResultsV6", 6]
+# V7 (lane core-owed-f): ResultArray lost `zero_width` (read from the shape: `is_zero_width()`)
+comptime _STORE = SharedSlot[ResultStore, "MojolearnFunctionResultsV7", 7]
 comptime _EntryPtr = MutPointer[ResultEntry, MutUntrackedOrigin]
 
 

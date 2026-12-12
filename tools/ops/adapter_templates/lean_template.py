@@ -85,7 +85,7 @@ LEAN_KEYWORDS = name_rule.RESERVED["lean"]
 RUNTIME_NAMES = {
     "DType", "Buffer", "NDArray", "EstimatorPointed", "Estimator", "Nested", "Value", "Kwargs", "Arg", "Runtime",
     "column", "version", "verify", "verifyCoverage", "VerifyRow", "CoverageRow", "Generated", "Tests", "schemaHash",
-    "load", "Tensor",
+    "load", "Tensor", "stateHandleOutputs",
     "abiVersion", "packageVersion", "Array", "String", "Float", "FloatArray", "ByteArray", "Option", "IO", "Bool",
     "Nat", "Int", "Int64", "UInt8", "UInt32", "UInt64", "USize", "Unit", "Except", "List", "Prod", "Init", "Lean",
     "Std", "Lake", "Mojolearn"}
@@ -1472,7 +1472,14 @@ def constants_text(plans, namespaces, functions, estimators):
            # loaded; the library is checked against the C header at every load, and against these files here)
            doc("Loads the core library now and checks that it was built from the schema these files were generated "
                "from (the library is loaded at the first call otherwise, checked against the C header)."),
-           "def load : IO Unit := Runtime.expectSchema schemaHash", ""]
+           "def load : IO Unit := Runtime.expectSchema schemaHash", "",
+           # lane go-mixins: the state-handle outputs (the manifest's "handle_family"), the Mojo runner's
+           # FN_STATE_HANDLE_OUTPUTS: lean/Tests/Main.lean's "same call twice" asks such an output only to be there in
+           # both calls (a NEW state each call, as Python's two calls answer two objects)
+           doc("The functions' state-handle outputs, as (path, output): each call answers a new state there."),
+           "def stateHandleOutputs : Array (String × String) := #[%s]" % ", ".join(
+               "(%s, %s)" % (lean_string(f["path"]), lean_string(o["name"]))
+               for f in functions for o in f.get("outputs") or [] if "handle_family" in o), ""]
     for c in by_ns.get("", []):
         out += c
     out += ["end Mojolearn", ""]

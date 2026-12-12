@@ -24,6 +24,7 @@ from core.class_weight_plan import class_weight_dict_refused, class_weight_absen
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_DICT
 from core.member_abi import MemberPlan, MEMBER_CW_FORM_OPTION, MEMBER_CW_FORM_GIVEN  # nested-meta AUDIT C / H
 from core.member_schema_text import schema_float_repr  # nested-meta AUDIT H: a step value in the refusal words
+from core.member_class_weight import member_cw_given_wide  # lane core-owed-f: the GIVEN table's reading dtype
 
 #: `MemberPlan.cw_keys` words before the pairs: the count of str keys (they name no code), then the numeric pairs.
 comptime CW_SPEC_TEXT = 0
@@ -58,10 +59,15 @@ def member_plan_cw_codes(spec: List[Float64], k: Int, mut all_one: Bool) raises 
     unweighted (the codes listed as ints, as `np.array(unweighted).tolist()` prints them). `all_one`: every weight is
     1.0 (the forest member then fits unweighted, core/forest_member_run.mojo FM_OPTION_CW_TABLE). Once per nested plan
     per META fit."""
+    return _cw_over(spec, _code_list(k), List[String](), all_one)
+
+
+def _code_list(k: Int) -> List[Int]:
+    """The codes 0 .. k-1 (lane core-owed-f: one body for `member_plan_cw_codes` and `member_plan_cw_table`)."""
     var codes = List[Int](capacity=max(k, 0))
     for c in range(k):  # small-loop(the fit's classes)
         codes.append(c)
-    return _cw_over(spec, codes, List[String](), all_one)
+    return codes^
 
 
 def member_plan_cw_held(spec: List[Float64], held: List[Int32], names: List[String],
@@ -79,15 +85,14 @@ def member_plan_cw_held(spec: List[Float64], held: List[Int32], names: List[Stri
 
 def member_plan_cw_write(mut plan: MemberPlan, weights: List[Float64], all_one: Bool):
     """A nested dict's weights onto `plan` in its form (nested-meta AUDIT C / H: one body for every META kind): the
-    tree families' option table after their class_weight option word (`member_plan_cw_option_table`), or x_linear's
-    MEMBER_CW_GIVEN float32 words (`MemberPlan.cw_given`, lent by core/member_abi.mojo `member_fit_lent`)."""
+    option table after their class_weight option word (`member_plan_cw_option_table`), or the MEMBER_CW_GIVEN table
+    in the member's reading dtype (`MemberPlan.cw_given`, core/member_abi.mojo `MemberCwGiven`: the standalone fit's
+    one holder, float64 for SVC / LogisticRegression / LinearSVC, float32 for x_linear / SGD; lent by
+    `member_fit_lent`)."""
     if plan.cw_form == MEMBER_CW_FORM_OPTION:
         member_plan_cw_option_table(plan.fit_options, plan.cw_word, weights, all_one)
     elif plan.cw_form == MEMBER_CW_FORM_GIVEN:
-        var table = List[Float32](capacity=len(weights))
-        for c in range(len(weights)):  # small-loop(the fit's classes: the float32 words the member reads)
-            table.append(Float32(weights[c]))
-        plan.cw_given = table^
+        plan.cw_given.set(weights.copy(), member_cw_given_wide(plan.family))
 
 
 def member_plan_cw_dict(plan: MemberPlan) -> Bool:
@@ -101,11 +106,8 @@ def member_plan_cw_table(mut plan: MemberPlan, classes: Int) raises:
     refusals naming `cw_names` when a labels fit rebuilt the spec), written in its form. Once per unit per fit."""
     if classes <= 0:
         return
-    var codes = List[Int](capacity=classes)
-    for c in range(classes):  # small-loop(the fit's classes)
-        codes.append(c)
     var all_one = True
-    var weights = _cw_over(plan.cw_keys, codes, plan.cw_names, all_one)
+    var weights = _cw_over(plan.cw_keys, _code_list(classes), plan.cw_names, all_one)
     member_plan_cw_write(plan, weights, all_one)
 
 

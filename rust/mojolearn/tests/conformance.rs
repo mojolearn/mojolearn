@@ -496,8 +496,9 @@ struct Cases {
     /// (estimator, why) of every E record with no case here (never silent).
     skipped: Vec<(String, String)>,
     refused_by_name: Vec<String>,
-    /// The specifications (skip "spec": no fit): each constructs with its defaults.
-    construct_only: Vec<String>,
+    /// The specifications (skip "spec": no fit), each with its record's construct values (LeavePOut's p,
+    /// PredefinedSplit's test_fold): each constructs from them.
+    construct_only: Vec<(String, Vec<(String, CaseValue)>)>,
     functions: Vec<FunctionCase>,
     /// (function, why) of every function case or stated refusal the runner cannot carry.
     function_left: Vec<(String, String)>,
@@ -648,8 +649,16 @@ fn member_record(e: &Node, fixtures_left: &std::collections::HashMap<String, Str
             out.refused_by_name.push(name.clone());
         }
         if skip == "spec" {
-            // a specification (a GP kernel, a scorer): no fit; what the runner can replay is its construction
-            out.construct_only.push(name.clone());
+            // a specification (a GP kernel, a scorer, a splitter): no fit; what the runner can replay is its
+            // construction, from the record's construct values (lane go-mixins: they were dropped, so LeavePOut,
+            // PredefinedSplit, LeavePGroupsOut were made with no required parameter and refused)
+            match pairs_of(e.get("construct")) {
+                Ok(construct) => out.construct_only.push((name.clone(), construct)),
+                Err(why) => {
+                    out.skipped.push((name, format!("LEFT: the Rust case form: {why}")));
+                    return Ok(());
+                }
+            }
         }
         out.skipped.push((name, skip));
         return Ok(());
@@ -963,12 +972,18 @@ fn repository_text(s: &str) -> String {
 
 /// The case's construct values with `extra` added (`extra` wins), as test-conformance.R `case_params`.
 fn params(case: &Case, extra: Option<(&str, Value)>) -> Params {
-    let mut p = Params::new();
-    for (k, v) in &case.construct {
-        p.set(k, value(v));
-    }
+    let mut p = construct_params(&case.construct);
     if let Some((k, v)) = extra {
         p.set(k, v);
+    }
+    p
+}
+
+/// A record's construct values as the construction's parameters.
+fn construct_params(construct: &[(String, CaseValue)]) -> Params {
+    let mut p = Params::new();
+    for (k, v) in construct {
+        p.set(k, value(v));
     }
     p
 }
@@ -1113,9 +1128,9 @@ fn every_estimator_constructs_and_refuses_as_the_core_does() {
 #[test]
 fn every_specification_constructs_with_its_defaults() {
     // the record's "skip": spec (a GP kernel, a scorer: no fit): what the runner can replay is the construction
-    report(each(&cases().construct_only, |name, failures| {
-        if let Err(e) = Estimator::new(name, &Params::new()) {
-            failures.push(format!("{name}: the defaults are refused: {e}"));
+    report(each(&cases().construct_only, |(name, construct), failures| {
+        if let Err(e) = Estimator::new(name, &construct_params(construct)) {
+            failures.push(format!("{name}: its construct values are refused: {e}"));
         }
     }));
 }

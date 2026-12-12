@@ -848,8 +848,8 @@ struct FunctionPlan(Movable):
 
 struct FunctionView(ImplicitlyCopyable, Movable):
     """A caller's array: `rows` x `cols` elements of `dtype` (MEMBER_*, or-ed with FUNCTION_LAYOUT_COLUMN_MAJOR), row-
-    major unless that bit is set; `cols` 0 is a vector of `rows` elements (rank 1). Not given: address 0 and 0
-    rows. ABI 9 RANKS (lane RECONCILE): `rank` 0 .. FUNCTION_RANK_MAX; a rank 0-2 array is its rows / cols as before
+    major unless that bit is set; `cols` 0 is a vector of `rows` elements (rank 1). Not given: `given()` (the
+    presence word `none`, or NULL data at rank 0). ABI 9 RANKS (lane RECONCILE): `rank` 0 .. FUNCTION_RANK_MAX; a rank 0-2 array is its rows / cols as before
     (rank 0: one element, rows 1, cols 0); a rank > 2 array is its row-major FLAT view, rows = extent 0 and cols =
     the product of the other extents, and `shape_at` the address of the caller's `rank` int64 extents (borrowed for
     the call, read only by `extent` for an axis of such an array; 0 for rank 0-2). A rank > 2 array is row-major."""
@@ -916,7 +916,11 @@ struct FunctionView(ImplicitlyCopyable, Movable):
         return view
 
     def given(self) -> Bool:
-        return self.data != 0 or self.rows > 0
+        """The caller gave this array: the one rule of `function_absent_views` (lane core-owed-d): absent is the
+        presence word (`none`) or the C header's NULL data at rank 0; an EMPTY array (rank >= 1, an extent 0, data may
+        be NULL) is GIVEN (lane core-owed-f: was `data != 0 or rows > 0`, which read an empty NULL array as absent
+        against the `none` note). Two compares."""
+        return not self.none and (self.rank != 0 or self.data != 0)
 
     def count(self) -> Int:
         if self.rank >= 2:
@@ -1271,7 +1275,7 @@ def function_absent_views(plan: FunctionPlan, arrays: List[FunctionView], mut vi
         var at = view_of[i]
         if at < 0 or not lay.arrays[i].optional or lay.arrays[i].list:
             continue
-        if arrays[at].none or (arrays[at].rank == 0 and arrays[at].data == 0):
+        if not arrays[at].given():  # the one rule (`FunctionView.given`)
             view_of[i] = -1
 
 
@@ -3303,17 +3307,15 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
                 c0 = 1
                 for axis in range(1, full[0]):  # small-loop(the array's axes: at most 8)
                     c0 *= full[1 + axis]
+            # (lane core-owed-d) an input of zero trailing extents gives a field of no element (rank >= 2, c0 0: its
+            # `is_zero_width()`), never read as a vector of r0
             var shaped_field = ResultArray(o.name.copy(), _out_dtype(out_dtype, i, o.dtype), full[0], r0, c0, moved^)
-            # (lane core-owed-d) an input of zero trailing extents gives a field of no element: marked, never read as
-            # a vector of r0 (core/result_store.mojo `result_shaped`'s rule)
-            shaped_field.zero_width = full[0] >= 2 and c0 == 0
             if full[0] > 2:
                 for axis in range(full[0]):  # small-loop(the array's axes: at most 8)
                     shaped_field.shape.append(full[1 + axis])
             kept.append(shaped_field^)
             continue
         var field = ResultArray(o.name.copy(), _out_dtype(out_dtype, i, o.dtype), o.rank, rows, cols_out, moved^)
-        field.zero_width = o.rank >= 2 and cols_out == 0  # (lane core-owed-d) a (rows, 0) output holds no element
         if o.rank > 2:
             # lane RECONCILE (ABI 9 ranks): the field keeps every extent (rows: the reported count for a DATA output; the
             # counted axis its count: new-csp SN2); a rank 0-2 output allocates nothing here
@@ -3690,14 +3692,11 @@ def _per_item_fields(plan: FunctionPlan, which: Int, item_views: List[Int], arra
             # audit doors-data I ("[n,...]" items, P6's ResampleRows of any rank): the field keeps the item's rank, its
             # first axis the drawn rows and every later extent the item's (its row-major flat view: cols the product)
             var field = ResultArray(name^, dtype, v.rank, rows, v.cols, moved^)
-            field.zero_width = v.cols == 0  # (lane core-owed-d) an item of zero trailing extents: no element
             field.shape.append(rows)
             for axis in range(1, v.rank):  # small-loop(the item's axes: at most 8)
                 field.shape.append(v.extent(axis))
             kept.append(field^)
         elif v.rank == 2:
-            var matrix = ResultArray(name^, dtype, 2, rows, v.cols, moved^)
-            matrix.zero_width = v.cols == 0  # (lane core-owed-d) an (n, 0) item drawn: no element, never a vector
-            kept.append(matrix^)
+            kept.append(ResultArray(name^, dtype, 2, rows, v.cols, moved^))  # (n, 0): `is_zero_width()`, no element
         else:
             kept.append(ResultArray(name^, dtype, 1, rows, 0, moved^))
