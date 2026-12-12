@@ -5,7 +5,9 @@ enters the repo, and no binaries (`.so`, `.tgz`, `.npz`) or raw logs. Copies int
 original in `~/mojolearn-evidence/`.
 
 Retention (Andrew, 2026-10-28): the repo holds only the latest run's small summary (`docs/measurements/latest/`,
-`docs/verification/latest/`); it is overwritten on each new run. The full history of every run is retained in
+`docs/tests/latest/`); it is overwritten on each new run. `docs/tests/latest/` is the test evidence table of the last
+commit merged to main or released (`verdicts.tsv`, the log of each row's last real run, `README.md`), written whole
+by `tools/cpu_central.sh evidence <id>` (`tools/ops/verdict_table.py write`) only when every row passed. The full history of every run is retained in
 `~/mojolearn-evidence/<run dir>` (for example `full-measurement-nvidia-20261027/`, `full-api-verifier-20261027/`) and in
 R2 (`measurements/<date>/<job>.tar.gz`, `boards/<box>/<root>.tar.gz`, `measurements/box-archive/<box>/`, indexed in
 `bench/results/r2-index.tsv`), and the per-release boards under `bench/results/bench_board/` (old roots in
@@ -19,7 +21,7 @@ R2 (`measurements/<date>/<job>.tar.gz`, `boards/<box>/<root>.tar.gz`, `measureme
 | Ops scripts the rules name | repo `tools/`, `tools/ops/` | `tools/compile_slot.sh` (evidence path is a shim), `tools/ops/lq`, `tools/ops/archive_all_boxes.sh`; origins in `tools/ops/README.md` |
 | Compile and lane receipts | repo `experiments/<scope>/` | `compile.json`, `CHECKPOINT.txt`, `HANDOFF*.txt`; lane handoffs in `experiments/handoffs_<date>/` |
 | Lane briefs | repo `docs/briefs/<date>/` (mirror of `~/mojolearn-evidence/briefs-<date>/`) | `docs/briefs/README.md` |
-| Board and verifier summaries | repo `bench/results/bench_board/main-<box>/` (canonical board), `docs/measurements/latest/`, `docs/verification/latest/`, `bench/results/light_verifier/<date>/` | config, manifest, controller state, `races.tsv`, summary JSON |
+| Board and verifier summaries | repo `bench/results/bench_board/main-<box>/` (canonical board), `docs/measurements/latest/`, `docs/tests/latest/`, `bench/results/light_verifier/<date>/` | config, manifest, controller state, `races.tsv`, summary JSON |
 | Claim files for a merge | repo `bench/results/<topic>-<date>/` | SUMMARY.md, races.txt, digest JSON (`docs/MEASUREMENT_STORAGE.md`) |
 | A run's results bundle (rows, JSON, log tails; never full logs, binaries, wheels, arrays or source bundles) | `~/mojolearn-evidence/<lane-or-run>/` on the Mac | `box-persist/<tag>/fetched/`, `box-archive/` |
 | Retention of results | R2 `measurements/box-jobs/`, `measurements/box-archive/` (both expire after 30 days, `tools/r2_lifecycle.py`); `pinned/` for what a board, the paper or a release needs | uploaded from the box by `tools/box_persist_run.sh` and `tools/box_archive.sh`; pinned by `tools/box_persist.py pin` |

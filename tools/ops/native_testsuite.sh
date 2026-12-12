@@ -254,8 +254,30 @@ split_linked() {
     mv "$1.core" "$1"
 }
 
+# unit_ready <kind> <id>: a program that is built (compiled or copied from the cache) is runnable AT ONCE (lane
+# w32-tools-audit, 2026-12-12; tools/ops/cpu_box_checks_job.sh THE CHECKS RUN AS THEIR PROGRAMS ARE BUILT): a group's
+# members get their wrapper bin/ts/<name> now, and every name it serves is appended to TS_READY (one short line per
+# program, an O_APPEND write: whole lines from compiles side by side). Before, the wrappers were written after the last
+# compile and the box job dealt no check until build-cpu had ended: cpc1-0101 sat at 11 busy cores of 32 for its last
+# programs with every built check waiting.
+unit_ready() {
+    local kind=$1 id=$2 members m
+    if [ "$kind" = group ]; then
+        members=$(awk -v i="$id" '$1 == "group" && $2 == i {for (k = 3; k <= NF; k++) printf "%s ", $k}' "$TS_GEN/plan.txt")
+        for m in $members; do
+            printf '#!/bin/sh\n# %s is a member of group %s (tools/ops/native_testsuite_groups.py)\nexport MOJOLEARN_TS_FILE=%s\nexec "$(dirname "$0")/../tsg/group_%s" "$@"\n' \
+                "$m" "$id" "$m" "$id" > "$TS_BIN/ts/$m"
+            chmod +x "$TS_BIN/ts/$m"
+        done
+    else
+        members=$id
+    fi
+    [ -z "${TS_READY:-}" ] || echo "$members" >> "$TS_READY"
+}
+export -f unit_ready
+
 # One compile of the build: `group <k>` (the generated driver of group k) or `single <name>` (the file alone). A
-# single that fails writes its result row now. Run by xargs, so exported.
+# single that fails writes its result row now. Run by native_testsuite_groups.py compile, so exported.
 compile_unit() {
     local kind=$1 id=$2 log src dst t0 rc tm key miss=
     t0=$(date +%s)
@@ -276,6 +298,7 @@ compile_unit() {
         mv "$log.get" "$log"
         local from=local; grep -q '^native_testsuite_cache: R2 hit' "$log" && from=r2
         echo "reused from NC_TS_CACHE ($from), key $key" >> "$log"
+        unit_ready "$kind" "$id"
         echo "testsuite build $kind $id reused ${key:0:12} from $from $(( $(date +%s) - t0 ))s"
         return 0
     fi
@@ -301,6 +324,7 @@ compile_unit() {
     if [ -f "$log.get" ]; then cat "$log.get" >> "$log"; miss=$(grep -m 1 '^native_testsuite_cache: R2 miss report:' "$log.get"); rm -f "$log.get"; fi
     [ -n "${miss:-}" ] && echo "testsuite build $kind $id ${miss#native_testsuite_cache: }"
     [ $rc -eq 0 ] && [ -n "$key" ] && $TS_PY tools/ops/native_testsuite_cache.py put "$key" "$dst" --fields "$TS_GEN/keys" >> "$log" 2>&1
+    [ $rc -eq 0 ] && unit_ready "$kind" "$id"
     if [ $rc -ne 0 ]; then
         rm -f "$dst"
         [ "$kind" = single ] && $TS_PY tools/ops/native_checks_report.py result "$id" --log "$log" --rc "$rc" \
@@ -371,6 +395,10 @@ build)
     TS_CJ=${MOJOLEARN_COMPILE_JOBS:-1}
     echo "testsuite: $jobs unit(s) at once x $TS_CJ compiler thread(s) per unit"
     export TS_BIN="$bindir" TS_OUT="$out" TS_PY="$PY" TS_FLAGS="-j $TS_CJ $TS_DEFINES $TS_TARGET" TS_GEN="$gen"
+    # the names whose program is built, as each is (unit_ready), and the compiles' running count (cmd_compile --state):
+    # read by tools/ops/cpu_box_checks_job.sh, which runs those checks while the rest compile
+    export TS_READY="$out/logs/testsuite-ready-$column.txt"; : > "$TS_READY"
+    TS_STATE="$out/logs/testsuite-compile-state-$column.txt"
     # NC_TS_CACHE (a directory on the box; unset = every program compiles): one key per planned unit. A failure to
     # key is not a build failure: the units compile.
     export TS_KEYS=""
@@ -387,7 +415,7 @@ build)
     # every group and every planned single side by side (independent compiles; native_testsuite_groups.py cmd_compile:
     # longest first, up to the cores, each admitted by its measured peak through the box's memory gate, busy cores of
     # total every minute)
-    $PY tools/ops/native_testsuite_groups.py compile --gen "$gen" --cores "$cores" --workers "$jobs" \
+    $PY tools/ops/native_testsuite_groups.py compile --gen "$gen" --cores "$cores" --workers "$jobs" --state "$TS_STATE" \
         | tee "$out/logs/testsuite-units-$column.txt"
     # a group that did not compile: its files one at a time, so each failing file has its own red row
     : > "$out/logs/testsuite-regroup-$column.txt"
@@ -400,17 +428,10 @@ build)
     # (the same runner; a file alone is admitted by its own share, the plan's `est` line)
     : > "$out/logs/testsuite-units-regroup-$column.txt"
     [ -s "$out/logs/testsuite-regroup-$column.txt" ] && \
-        $PY tools/ops/native_testsuite_groups.py compile --gen "$gen" --cores "$cores" --workers "$jobs" \
+        $PY tools/ops/native_testsuite_groups.py compile --gen "$gen" --cores "$cores" --workers "$jobs" --state "$TS_STATE" \
             --units "$out/logs/testsuite-regroup-$column.txt" | tee "$out/logs/testsuite-units-regroup-$column.txt"
-    # bin/ts/<name>: the group members' wrappers (singles are their own binary there already)
-    while read -r _ k members; do
-        [ -x "$bindir/tsg/group_$k" ] || continue
-        for m in $members; do
-            printf '#!/bin/sh\n# %s is a member of group %s (tools/ops/native_testsuite_groups.py)\nexport MOJOLEARN_TS_FILE=%s\nexec "$(dirname "$0")/../tsg/group_%s" "$@"\n' \
-                "$m" "$k" "$m" "$k" > "$bindir/ts/$m"
-            chmod +x "$bindir/ts/$m"
-        done
-    done < <(grep '^group ' "$gen/plan.txt")
+    # (bin/ts/<name>, the group members' wrappers, are written by unit_ready as each program is built; singles are
+    # their own binary there already)
     link_after
     failed=$(awk '{print $1}' "$list" | while read -r x; do [ -x "$bindir/ts/$x" ] || printf '%s ' "$x"; done)
     regrouped=$(awk '{print $2}' "$out/logs/testsuite-regroup-$column.txt" | wc -l)

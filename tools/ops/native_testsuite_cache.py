@@ -49,14 +49,9 @@ library unit, sized for at most 5 minutes' estimated compile; it still gets ONE 
 generated driver and member copies and the union of its members' closures, as every unit before (unit_fields: nothing
 here changed, the key follows whatever the plan holds). A program id (`<unit>_<i>`) is in no key, so the same members
 key the same under another id. What re-keys: a different member set (another selection, or the box's record of
-compiles moving a check to another program), as before when a group gained or lost a member. THE ONE-TIME RE-KEY of
-that lane: every stored program key misses once (no stored program has the new member sets), and since
-native_testsuite.sh and native_testsuite_groups.py are RUN_INPUTS, every native check's verdict key moves too, so the
-first `affected` or `main` run after it compiles and runs every native check once (883 on 2026-12-12: the full build,
-about 45 minutes on 32 cores by the arithmetic in ~/mojolearn-evidence/briefs-20261211/wave30-w30-groups.md, against
-95 minutes as one program per unit). The library and its keys are not touched (capi_split.py, in its build key, was not
-edited), so no library unit, adapter or verify lane reruns for it; tools/ops/adapter_forms.sh's change reruns the light
-forms tier once.
+compiles moving a check to another program), as before when a group gained or lost a member. (That lane's one-time
+re-key of every VERDICT key came from the check machinery being in the verdict key, `runner`; it is no longer: module
+note KEYS DEPEND ON CHECK INPUTS, COMPILER AND FLAGS ONLY below.)
 
 A cached program was linked in another checkout. Its runpath names that checkout's toolchain directory, so the
 runner puts the current checkout's `.pixi/envs/default/lib` on LD_LIBRARY_PATH (same toolchain: it is in the key).
@@ -67,6 +62,7 @@ checkout that built it, which appears only in a failure's file name.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import platform
@@ -291,6 +287,12 @@ def toolchain_fields(repo: Path, flags: list[str]) -> dict | None:
     if not facts.get("available"):
         return None
     out = {k: facts[k] for k in ("compiler_sha256", "version", "locked", "installed", "precompiled_packages", "apple")}
+    # THE COMPILER, NOT THE LOCK FILE (lane w32-tools-audit, 2026-12-12; Andrew: keys depend on check inputs, compiler
+    # and flags only): the locked toolchain is its compiler packages; the sha256 of the whole pixi.lock moved every
+    # program and verdict key when a test-only package (numpy, pytest) was added. The compiler's bytes, version, installed
+    # packages and precompiled standard library are each keyed above.
+    if isinstance(out.get("locked"), dict):
+        out["locked"] = {k: v for k, v in out["locked"].items() if k != "pixi_lock_sha256"}
     system = dict(facts.get("os") or {})
     if "--target-cpu" in flags:
         system.pop("cpu", None)  # the target is pinned by the flags, so the build machine's chip is not an input
@@ -355,22 +357,29 @@ def unit_fields(repo: Path, column: str, gen: Path, flags: list[str], environ=No
 
 # --- THE VERDICT KEY of one check (lane w9-test-tiers; lane w26-evidence, 2026-12-12) --------------------------------
 # Andrew, 2026-12-12: "we should mostly be using UNIT tests ... RENTING BOXES ... just to run tests we have already
-# run". A check whose VERDICT KEY equals the key of its row in THE EVIDENCE TABLE (tools/ops/verdict_table.py) is
-# neither compiled nor run: its stored result (pass or fail, the sha it ran at) is written as its result, marked
-# `reused:` (tools/ops/native_checks_report.py shows it so). The verdict key is the program key's fields for ONE check:
-# its own source closure (not its group's: another member cannot change what this check runs; a generated file by its
-# inputs, Sources.key_closure), the flags, the toolchain, the compiler's environment, the column and device, plus what
-# the check READS at run time that no import names (`data`: every tracked file under DATA_ROOTS that a string literal
-# of its Mojo closure names), THE RUNNER (`runner`: the sha256 of each of RUN_INPUTS, the files that build the program
-# it runs in and run it) and the per-check timeout. A LINKED check (it imports mojo_api: its answers are the built C
-# library's) also holds the LIBRARY KEY (`library`: verdict_table.library_key, over every unit's verify key); without
-# one it gets no key and always runs.
-# THE CHECK MACHINERY (item 6 of lane w26-evidence): a change to a file of RUN_INPUTS moves every key (it changes how
-# every check is built or run); the toolchain moves every key through `toolchain`; every other tier or cache file
-# (this module, the selection, the report reader, the import walker, the binary cache) changes no check's program
-# or run, so it is in no key and selects only the tool tests that name it (tools/ops/check_tiers.py MACHINERY).
-RUN_INPUTS = ("tools/ops/native_testsuite.sh", "tools/ops/native_checks_steps.sh", "tools/ops/native_testsuite_groups.py",
-              "tools/fixture_packs.py")
+# run". A check whose VERDICT KEY equals the key of its row in THE EVIDENCE TABLE (tools/ops/verdict_table.py) and
+# PASSED is neither compiled nor run: its stored result (the sha it ran at) is written as its result, marked `reused:`
+# (tools/ops/native_checks_report.py shows it so). The verdict key is the program key's fields for ONE check: its own
+# source closure (not its group's: another member cannot change what this check runs; a generated file by its inputs,
+# Sources.key_closure), the flags, the compiler (toolchain_fields), the compiler's environment, the column and device,
+# what the check READS at run time that no import names (`data`: every tracked file under DATA_ROOTS that a string
+# literal of its Mojo closure names), THE SOURCE COMPILED FOR IT (`copy`: the sha256 of the member copy
+# tools/ops/native_testsuite_groups.py copy_source writes for a grouped check, None when the file is compiled as it is)
+# and the per-check timeout. A LINKED check (it imports mojo_api: its answers are the built C library's) also holds the
+# LIBRARY KEY (`library`: verdict_table.library_key, over every unit's verify key); without one it gets no key and
+# always runs.
+# KEYS DEPEND ON CHECK INPUTS, COMPILER AND FLAGS ONLY (lane w32-tools-audit, 2026-12-12; Andrew, after box job
+# cpc1-0101 compiled and ran all 884 checks because the key format moved with a tooling-only change). Before, `runner`
+# held the sha256 of the check machinery (native_testsuite.sh, native_checks_steps.sh, native_testsuite_groups.py,
+# tools/fixture_packs.py, RUN_INPUTS), so every edit of the scheduler, the planner or the compile runner re-keyed every
+# check. Removed: what those files change in what a check COMPILES is keyed where it lands (the flags `args`, the member
+# copy `copy`, the generated sources by their inputs, the data by its bytes); how a check is scheduled, grouped or run
+# is not an input of its answer. A tooling defect that made a check fail is not carried: a FAILED row always runs
+# again (verdict_table.plan), so a machinery fix reruns exactly the red rows. (One last re-key with this change: the
+# `runner` field leaves every stored key.)
+# THE CHECK MACHINERY: every tier or cache file (this module, the selection, the report reader, the import walker, the
+# binary cache, the build and run scripts) is in no key and selects only the tool tests that name it
+# (tools/ops/check_tiers.py MACHINERY); the toolchain moves every key through `toolchain`.
 #: where the checks' run-time data lives (fixtures, oracle values, packed cases): repository-relative
 DATA_ROOTS = ("src/checks", "tests/native", "fixtures", "bench")
 _LITERAL = re.compile(r'"([^"\n]{3,240})"')
@@ -384,6 +393,17 @@ def is_linked(path: Path) -> bool:
         return bool(_LINKED.search(path.read_text(errors="replace")))
     except OSError:
         return False
+
+
+def member_copy_sha(ntg, path: Path) -> str | None:
+    """The sha256 of the member copy native_testsuite_groups.copy_source writes for PATH when it differs from the file
+    (its `main()` rewritten to list its tests), else None (the file is compiled as it is, already in `source`)."""
+    try:
+        text = path.read_text(errors="replace")
+    except OSError:
+        return None
+    copy, _ = ntg.copy_source(text)
+    return hashlib.sha256(copy.encode()).hexdigest() if copy is not None and copy != text else None
 
 
 def tracked_data(repo: Path) -> list[str]:
@@ -462,9 +482,9 @@ def check_fields(repo: Path, column: str, names: list[str], flags: list[str], ti
     keyed = [n for n in names if n in paths and (library is not None or not is_linked(paths[n]))]
     if not keyed:
         return []
+    import native_testsuite_groups as ntg   # copy_source: the member copy a grouped check is compiled from
     sources = Sources(repo, [paths[n] for n in keyed])
     data = DataIndex(repo, tracked_data(repo))
-    runner = {rel: sha256_file(repo / rel) if (repo / rel).is_file() else None for rel in RUN_INPUTS}
     data_sha: dict[str, str] = {}
     tree = None
     out = []
@@ -474,10 +494,11 @@ def check_fields(repo: Path, column: str, names: list[str], flags: list[str], ti
         for rel in refs:
             if rel not in data_sha:
                 data_sha[rel] = sha256_file(repo / rel) if (repo / rel).is_file() else None
+        linked = is_linked(paths[name])
         fields = dict(common, kind="check", members=[name], source=sources.hashes(closure),
                       unresolved=sorted(unresolved), data={rel: data_sha[rel] for rel in refs},
-                      runner=runner, timeout=str(timeout))
-        if is_linked(paths[name]):
+                      copy=None if linked else member_copy_sha(ntg, paths[name]), timeout=str(timeout))
+        if linked:
             fields.update(kind="linked-check", library=library)
         if unresolved:
             tree = tree or sources.tree()   # once per call, not once per check
@@ -504,11 +525,22 @@ def entry(root: Path, key: str) -> Path:
     return root / key[:2] / key
 
 
+def _link_or_copy(src: Path, dst: Path) -> None:
+    """DST as a hard link to SRC on the same file system, else a copy (lane w32-tools-audit, 2026-12-12: the program
+    cache and the job's bin/ held two copies of every program, one reason box job cpc1-0101 ran its disk down to 260 MB;
+    nothing writes a program in place, and every read of the cache checks the bytes' sha256)."""
+    try:
+        os.link(src, dst)
+    except OSError:
+        shutil.copyfile(src, dst)
+
+
 def _copy_executable(src: Path, dst: Path) -> None:
     dst.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=dst.parent, prefix=dst.name + ".")
     os.close(fd)
-    shutil.copyfile(src, tmp)
+    os.unlink(tmp)
+    _link_or_copy(src, Path(tmp))
     os.chmod(tmp, 0o755)
     os.replace(tmp, dst)
 
@@ -550,7 +582,7 @@ def local_put(root: Path | None, key: str, src: Path, days: float = 14.0) -> Pat
     home.parent.mkdir(parents=True, exist_ok=True)
     tmp = Path(tempfile.mkdtemp(dir=home.parent, prefix=key[:8] + "."))
     try:
-        shutil.copyfile(src, tmp / "bin")
+        _link_or_copy(Path(src), tmp / "bin")
         (tmp / "meta.json").write_text(json.dumps({"schema": SCHEMA, "key": key, "sha256": sha256_file(tmp / "bin"),
                                                    "stored": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}))
         try:

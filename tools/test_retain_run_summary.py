@@ -26,7 +26,10 @@ def write(path, value):
 
 
 def saved(repo, kind, stream):
-    return json.loads((repo / 'docs' / kind / 'latest/auto' / (stream + '.json')).read_text())['results']
+    # verification summaries live in the one place of test evidence, docs/tests/latest/ (lane w32-tools-audit)
+    place = 'tests' if kind == 'verification' else kind
+    assert not (repo / 'docs/verification').exists()
+    return json.loads((repo / 'docs' / place / 'latest/auto' / (stream + '.json')).read_text())['results']
 
 
 def board():
@@ -142,7 +145,7 @@ def test_symlink_cannot_redirect_repository_writes(repo, tmp_path):
     (repo/'docs').symlink_to(tmp_path)
     with pytest.raises(ValueError, match='symlinks'):
         R.retain('verification', 'test', {})
-    assert not (tmp_path/'verification').exists()
+    assert not (tmp_path/'verification').exists() and not (tmp_path/'tests').exists()
 
 
 def test_controller_collects_failure_without_provisioning_or_running_a_campaign(repo, tmp_path):

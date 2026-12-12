@@ -110,6 +110,12 @@ DEFAULT_CHECK_SECONDS = 90
 DEFAULT_CHECK_PEAK_MB = {"cpu": 1200, "gpu": 2300}
 #: the record is rewritten without superseded rows once it passes this size (one row per compiled program)
 COSTS_COMPACT_BYTES = 4 << 20
+#: A SHARE IS TRUSTED ONLY FROM A SMALL PROGRAM (lane w32-tools-audit, 2026-12-12). A check's share of a program of more
+#: members than this is never taken below the defaults: compile cost is not linear in the members, so a share of a large
+#: program says little about the check alone (box job cpc1-0101: the programs planned at 5 minutes and about 2 GB each
+#: compiled for 30 minutes and more at 10 to 12 GB each, the box at 11 busy cores of 32). The plan's programs hold about
+#: three checks at the defaults, so after one run every check's share comes from a program this small.
+SHARE_TRUST_MEMBERS = 4
 
 
 def read_costs(path: str, column: str) -> dict[str, tuple[float, float, int]]:
@@ -143,6 +149,18 @@ def read_costs(path: str, column: str) -> dict[str, tuple[float, float, int]]:
         tmp.write_text("".join(rows[i] + "\n" for i in keep))
         tmp.replace(p)
     return out
+
+
+def estimators(costs: dict[str, tuple[float, float, int]], peak_default: float):
+    """(seconds(check), peak kB(check)): its share from the record (read_costs), never below the defaults when the
+    program it was measured in had more than SHARE_TRUST_MEMBERS members; DEFAULT_CHECK_SECONDS and peak_default for a
+    check never compiled here."""
+    def pick(m: str, i: int, default: float) -> float:
+        if m not in costs:
+            return default
+        share = costs[m][i]
+        return share if costs[m][2] <= SHARE_TRUST_MEMBERS else max(share, default)
+    return (lambda m: pick(m, 0, DEFAULT_CHECK_SECONDS)), (lambda m: pick(m, 1, peak_default))
 
 
 def split_programs(units: dict[str, list[str]], seconds, cores: int, target: float = TARGET_SECONDS) -> dict[str, list[str]]:
@@ -324,10 +342,7 @@ def cmd_plan(a) -> int:
     # the estimates (module note PROGRAMS SIZED FOR WALL TIME): the box's record, else the defaults
     costs = read_costs(a.costs, a.column)
     peak_default = DEFAULT_CHECK_PEAK_MB[a.column] * 1024
-    def secs(m: str) -> float:
-        return costs[m][0] if m in costs else DEFAULT_CHECK_SECONDS
-    def peak(m: str) -> float:
-        return costs[m][1] if m in costs else peak_default
+    secs, peak = estimators(costs, peak_default)
     programs = split_programs(unit_groups(grouped, unit_of), secs, a.cores, a.target_seconds) if grouped else {}
     plan, est = [], []
     for gid, members in programs.items():
@@ -386,7 +401,10 @@ def cmd_compile(a) -> int:
     this build is a unit of a box job (SCHED_LEDGER_ENTRY / SCHED_BUDGET_KB, tools/ops/box_mem_sched.sh UNIT MEMORY THAT
     GROWS), within the box's budget less every other job's entries, its own ledger entry kept at what its compiles
     reserve. A unit alone always starts. Every minute: busy cores of total (the allocation's CPU counter,
-    tools/ops/allocation.py), running, waiting and done. Each unit's own line goes to stdout when it ends."""
+    tools/ops/allocation.py), running, waiting and done. Each unit's own line goes to stdout when it ends. --state FILE
+    holds `running <n> done <n> of <n>`, rewritten at every start and end: the box job reads it to give the cores the
+    compiles leave to the checks already built (tools/ops/cpu_box_checks_job.sh THE CHECKS RUN AS THEIR PROGRAMS ARE
+    BUILT)."""
     import subprocess
     import threading
     import time
@@ -402,6 +420,14 @@ def cmd_compile(a) -> int:
     out_lock = threading.Lock()
     state = {"running": 0, "done": 0}
     stop = threading.Event()
+
+    def publish():  # under cond: the running count for the box job (docstring)
+        if a.state:
+            tmp = Path(a.state + ".tmp")
+            tmp.write_text(f"running {state['running']} done {state['done']} of {len(units)}\n")
+            tmp.replace(a.state)
+    with cond:
+        publish()
     print(f"testsuite compile: {len(units)} units, up to {workers} at once ({a.cores} cores), longest first, each "
           f"admitted by its measured peak (memory for compiles now {gate.base:.1f} GiB"
           f"{', within the box ledger' if gate.ledger is not None else ''})", flush=True)
@@ -426,6 +452,7 @@ def cmd_compile(a) -> int:
             while gate.n >= workers or not gate.admit(need):
                 cond.wait(timeout=30.0)  # woken when a compile ends; the timeout re-reads memory other jobs freed
             state["running"] += 1
+            publish()
         try:
             r = subprocess.run(["bash", "-c", 'compile_unit "$0" "$1"', kind, ident], stdin=subprocess.DEVNULL,
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -435,6 +462,7 @@ def cmd_compile(a) -> int:
                 gate.finish(need)
                 state["running"] -= 1
                 state["done"] += 1
+                publish()
                 cond.notify_all()
         with out_lock:
             sys.stdout.write(text if text.endswith("\n") or not text else text + "\n")
@@ -460,6 +488,7 @@ def main() -> int:
     c.add_argument("--workers", type=int, default=0, help="at most this many at once (NC_TS_JOBS; default the cores)")
     c.add_argument("--reserve-gib", type=float, default=2.0, help="memory kept free of compiles (the job's own shell)")
     c.add_argument("--report-seconds", type=float, default=60.0)
+    c.add_argument("--state", default="", help="rewrite `running N done N of N` here at every start and end")
     pl = sub.add_parser("plan")
     pl.add_argument("--column", required=True, choices=("cpu", "gpu"))
     pl.add_argument("--list", required=True, help="the core-compiled checks this run runs (`<name> <path>`)")

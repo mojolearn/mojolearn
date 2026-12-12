@@ -28,7 +28,8 @@
 #
 # CONFIG. Files in the queue dir, written at install: slots (GPU count),
 # vendor (amd|nvidia|cpu; cpu: the CPU check box of tools/cpu_central.sh, a slot is one concurrent job), mode (systemd|plain), service (the systemd unit name),
-# default_cap and max_cap (minutes; max_cap 0 = none). With no files, the
+# default_cap and max_cap (minutes; max_cap 0 = none), plan_max_cap (minutes, default 720: the most a running job's
+# own plan may raise its cap to, through <job dir>/cap_min). With no files, the
 # values are the central AMD box's (2 slots, amd, systemd, 720, none), so the
 # AMD install behaves as it did before this script was generalized.
 #
@@ -85,6 +86,7 @@ MODE=$(cfg mode systemd)
 SERVICE=$(cfg service amd-queue.service)
 DEFAULT_CAP_MIN=$(cfg default_cap 720)
 MAX_CAP_MIN=$(cfg max_cap 0)
+PLAN_MAX_CAP_MIN=$(cfg plan_max_cap 720)   # the most a job's own plan may raise its cap to (runner: THE CAP FROM THE PLAN)
 export PATH=/root/.pixi/bin:/opt/rocm/bin:/usr/local/cuda/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 now() { date -u +%FT%TZ; }
@@ -330,6 +332,7 @@ runner)
         cd "$TREE" || exit 97
         export HOME=/root USER=root LOGNAME=root LANG=C.UTF-8 SHELL=/bin/bash
         export GQ_JOB_ID=$id GQ_LANE=$LANE GQ_JOB_TOKEN=$token GQ_DEADLINE=$deadline   # GQ_DEADLINE: the cap, epoch s (the job's own cap guard)
+        export GQ_JOB_DIR=$d GQ_PLAN_MAX_CAP_MIN=$PLAN_MAX_CAP_MIN   # THE CAP FROM THE PLAN (below): where the job may write cap_min
         if [ "$VENDOR" = nvidia ]; then
             export CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=$got NVQ_JOB_ID=$id NVQ_LANE=$LANE
         elif [ "$VENDOR" = cpu ]; then
@@ -340,11 +343,25 @@ runner)
         fi
         exec bash "$SCRIPT" < /dev/null
     ) >> $d/log 2>&1 &
-    cpid=$!; reason=''; rc=''
+    cpid=$!; reason=''; rc=''; capped=$CAP_MIN
     while :; do
         if [ -z "$rc" ] && ! kill -0 $cpid 2>/dev/null; then wait $cpid; rc=$?; fi
         if [ -n "$rc" ]; then others; [ -z "$OTHERS" ] && break; fi                       # the script AND everything it started are done
         if [ -e $d/cancel ]; then reason=cancelled; killall_job; break; fi
+        # THE CAP FROM THE PLAN (lane w32-tools-audit, 2026-12-12): a job whose own plan needs longer than its cap writes
+        # the minutes it needs from its start into $GQ_JOB_DIR/cap_min (tools/ops/cpu_box_checks_job.sh, a main or release
+        # tier after its evidence plan); the deadline follows it, never past plan_max_cap (default 720 min) and never
+        # below the cap it was submitted with. Before, a full re-key main run (884 checks) died at the 3 h cap.
+        if [ -s $d/cap_min ]; then
+            want=$(tr -dc 0-9 < $d/cap_min | head -c 6)
+            if [ -n "$want" ] && [ "$want" -gt "$capped" ]; then
+                [ "$want" -le "$PLAN_MAX_CAP_MIN" ] || want=$PLAN_MAX_CAP_MIN
+                if [ "$want" -gt "$capped" ]; then
+                    capped=$want; deadline=$(( start + capped * ${GQ_MIN_SECONDS:-60} ))
+                    echo "gpuq: job $id cap raised to ${capped}min by its plan ($d/cap_min; plan_max_cap ${PLAN_MAX_CAP_MIN}min)" >> $d/log
+                fi
+            fi
+        fi
         if [ "$(date +%s)" -ge $deadline ]; then reason=timeout; killall_job; break; fi
         sleep "${GQ_RUNNER_POLL:-5}"
     done

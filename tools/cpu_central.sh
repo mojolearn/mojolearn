@@ -98,7 +98,10 @@ export MOJOLEARN_NVC_HOME="${MOJOLEARN_CPC_HOME:-$HOME/mojolearn-evidence/cpu_ce
 export MOJOLEARN_NVC_CONF="${MOJOLEARN_CPC_CONF:-/dev/null}"   # the NVIDIA pods' settings file does not apply here
 CPC_IDLE_MIN=${CPC_IDLE_MIN:-120}
 export NVC_IDLE_MIN=$CPC_IDLE_MIN                     # the queue's lease: deleted this many idle minutes after its last job
-export NVC_CAP_MIN=${CPC_CAP_MIN:-180}                # a check job's default and maximum wall-clock cap
+export NVC_CAP_MIN=${CPC_CAP_MIN:-180}                # a check job's default and maximum wall-clock cap at submit; a main
+                                                      # or release job raises its own from its evidence plan, up to the
+                                                      # queue's plan_max_cap (720 min; tools/gpu_queue_box.sh THE CAP FROM
+                                                      # THE PLAN, tools/ops/cpu_box_checks_job.sh)
 # shellcheck source=tools/nvidia_central.sh
 . "$_CPC_ROOT/tools/nvidia_central.sh"
 ROOT=$_CPC_ROOT

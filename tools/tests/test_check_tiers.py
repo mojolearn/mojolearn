@@ -127,15 +127,44 @@ def test_a_template_selects_its_adapter_and_a_shared_input_selects_all_ten(tmp_p
     assert adapters == list(tiers.ADAPTERS)
 
 
-def test_the_check_runner_selects_every_native_check_and_the_rest_of_the_machinery_none(tmp_path):
-    # lane w26-evidence, item 6: the runner and the toolchain are in every check's key; a selection, cache or report
-    # file is in none, so it selects only the tool tests that name it (here none), never 880 of 880
+def test_the_toolchain_pin_selects_every_native_check_and_the_machinery_none(tmp_path):
+    # lane w26-evidence, item 6, and lane w32-tools-audit (keys depend on check inputs, compiler and flags only; box job
+    # cpc1-0101 ran all 884 checks for a tooling change): the toolchain pin may move the compiler, in every key; the
+    # build, run, selection, cache and report files are in no key, so they select only the tool tests that name them
     root = _tree(tmp_path / "r")
-    native, _, _ = _select(root, tmp_path, {"tools/ops/native_testsuite.sh": "# edited\n"})
+    native, _, _ = _select(root, tmp_path, {"pixi.lock": "# edited\n"})
     assert native == ["ta", "tb", "tl"]
+    for rel in ("tools/ops/native_testsuite.sh", "tools/ops/native_checks_steps.sh",
+                "tools/ops/native_testsuite_groups.py", "tools/fixture_packs.py", "tools/ops/cpu_box_checks_job.sh"):
+        assert rel in tiers.MACHINERY, rel
     for rel in tiers.MACHINERY:
         native, adapters, _ = _select(root, tmp_path, {rel: "# edited by the test\n"})
         assert native == [] and adapters == [], rel
+
+
+def test_a_verdict_key_never_moves_with_the_check_machinery_or_a_test_only_lock_change(tmp_path):
+    # lane w32-tools-audit: the scripts that schedule, group, compile side by side and run the checks, and a pixi.lock
+    # line that is not the compiler, leave every verdict key where it was; the member copy a grouped check is compiled
+    # from is keyed (`copy`), a linked check's file is compiled as it is (None)
+    root = _tree(tmp_path / "r")
+    (root / "pixi.lock").write_text("conda.modular.com/max/linux-64/mojo-1.2.0-0.conda\n")
+    _change(root, {})
+    root = root.resolve()
+    before = dict(cache.check_fields(root, "cpu", ["ta", "tb", "tl"], FLAGS, "900", ENV, library="L"))
+    _change(root, {"tools/ops/native_testsuite.sh": "# edited\n", "tools/ops/native_testsuite_groups.py": "# edited\n",
+                   "tools/ops/native_checks_steps.sh": "# edited\n", "tools/fixture_packs.py": "# edited\n",
+                   "pixi.lock": "conda.modular.com/max/linux-64/mojo-1.2.0-0.conda\npypi: numpy 2.1\n"})
+    after = dict(cache.check_fields(root, "cpu", ["ta", "tb", "tl"], FLAGS, "900", ENV, library="L"))
+    assert {n: cache.key_of(f) for n, f in before.items()} == {n: cache.key_of(f) for n, f in after.items()}
+    assert "runner" not in after["ta"] and "pixi_lock_sha256" not in json.dumps(after["ta"]["toolchain"])
+    assert after["tl"]["copy"] is None
+    # ta's main() is neither form here (no main at all), so it is compiled as it is: no copy; a discovery main is copied
+    disc = HEAD + "def test_x() raises:\n    pass\n\n\ndef main() raises:\n" \
+                  "    TestSuite.discover_tests[__functions_in_module()]().run()\n"
+    (root / "src/checks/native_tests/td.mojo").write_text(disc)
+    import native_testsuite_groups as ntg
+    assert cache.member_copy_sha(ntg, root / "src/checks/native_tests/td.mojo") not in (None, "")
+    assert cache.member_copy_sha(ntg, root / "src/checks/native_tests/ta.mojo") is None
 
 
 def test_a_generated_source_is_keyed_by_its_inputs_and_the_linked_package_resolves(tmp_path):
