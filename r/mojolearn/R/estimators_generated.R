@@ -751,7 +751,7 @@
 # LEFT: KNNImputer.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "539848125348056589"
+.ml_schema_hash <- "821781521610504778"
 .ml_abi_version <- 15L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L)
@@ -857,6 +857,21 @@
   CNNClassifier = list(r_class = "mojolearn_cnn_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "CNN",
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]")),
     attributes = c("classes_", "loss_curve_", "losses_", "fit_loop_", "weight_shapes_", "weights", "n_features_in_")),
+  FeatureUnion = list(r_class = "mojolearn_feature_union", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "ENSEMBLE",
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,k]"), fit_transform = list(output = "rows", shape = "[n,k]")),
+    attributes = c("n_features_in_", "named_transformers"),
+    readings = c(transformer_list = "estimator_list"),
+    results = c("named_transformers")),
+  ColumnTransformer = list(r_class = "mojolearn_column_transformer", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "ENSEMBLE",
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,k]"), fit_transform = list(output = "rows", shape = "[n,k]")),
+    attributes = c("n_features_in_", "named_transformers_", "transformers_"),
+    readings = c(transformers = "estimator_list"),
+    results = c("named_transformers_", "transformers_")),
+  TransformedTargetRegressor = list(r_class = "mojolearn_transformed_target_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "ENSEMBLE",
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n,t]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("n_features_in_", "regressor_", "transformer_"),
+    readings = c(regressor = "estimator", transformer = "estimator"),
+    results = c("regressor_", "transformer_")),
   SplitConformalRegressor = list(r_class = "mojolearn_split_conformal_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "CONFORMAL", persistent = TRUE,
     methods = list(fit = list(output = "result", shape = NULL, query = 1L, rich = list(order = c("X_train", "y_train", "fit_params"), arrays = list(list(name = "X_train", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = FALSE), list(name = "y_train", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = FALSE), list(name = "fit_params_arrays", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = TRUE)), arrays_named = TRUE, outputs = list(list(name = "self", kind = "self")))), conformalize = list(output = "result", shape = NULL, query = 2L, rich = list(order = c("X_conformalize", "y_conformalize", "predict_params"), arrays = list(list(name = "X_conformalize", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = FALSE), list(name = "y_conformalize", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = FALSE), list(name = "predict_params_arrays", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = TRUE)), arrays_named = TRUE, outputs = list(list(name = "self", kind = "self")))), predict_interval = list(output = "result", shape = NULL, query = 3L, rich = list(order = c("X", "minimize_interval_width", "allow_infinite_bounds"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "y_pred", kind = "data"), list(name = "y_pred_intervals", kind = "data")))), predict = list(output = "result", shape = NULL, query = 4L, rich = list(order = c("X"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "y_pred", kind = "data"))))),
     attributes = c("conformity_scores_", "estimator_"),
@@ -1744,6 +1759,11 @@
     methods = list(),
     attributes = c(),
     readings = c(index = "estimator")),
+  Pipeline = list(r_class = "mojolearn_pipeline", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "ENSEMBLE",
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), predict_log_proba = list(output = "rows", shape = "[n,c]", query = 1L), decision_function = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL), score_samples = list(output = "rows", shape = "[n]"), transform = list(output = "rows", shape = "[n,k]"), fit_transform = list(output = "rows", shape = "[n,k]"), fit_predict = list(output = "rows", shape = "[n]"), inverse_transform = list(output = "rows", shape = "[n,d]")),
+    attributes = c("classes_", "n_features_in_", "named_steps"),
+    readings = c(steps = "estimator_list"),
+    results = c("named_steps")),
   PLSRegression = list(r_class = "mojolearn_pls_regression", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "PLS",
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n,t]"), transform = list(output = "rows", shape = "[n,c]", call = "result"), inverse_transform = list(output = "rows", shape = "[n,d]", call = "result"), score = list(output = "scalar", shape = NULL), fit_transform = list(output = "rows", shape = "[n,c]", call = "result"), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
     attributes = c("coef_", "intercept_", "x_weights_", "y_weights_", "x_loadings_", "y_loadings_", "x_rotations_", "_x_mean", "_x_std", "_y_std", "y_rotations_", "x_scores_", "y_scores_", "n_iter_", "n_features_in_")),
@@ -2355,6 +2375,21 @@ cholesky <- function(jitter = NULL, ..., numeric_mode = NULL, device = NULL) {
 # cnn_classifier: A small convolutional image classifier with the scikit-learn interface. (man/cnn_classifier.Rd)
 cnn_classifier <- function(input_shape, conv_channels = c(8.0), kernel_size = 3, pool_size = 2, learning_rate = 0.01, momentum = 0.9, weight_decay = 0.0, batch_size = 32, max_iter = 10, shuffle = TRUE, random_state = 0, numeric_mode = NULL, optimizer = "sgd", dampening = 0.0, nesterov = FALSE, betas = c(0.9, 0.999), eps = 1e-08, device = NULL) {
   .ml_model("CNNClassifier", c(list(input_shape = input_shape, conv_channels = conv_channels, kernel_size = kernel_size, pool_size = pool_size, learning_rate = learning_rate, momentum = momentum, weight_decay = weight_decay, batch_size = batch_size, max_iter = max_iter, shuffle = shuffle, random_state = random_state, numeric_mode = numeric_mode, optimizer = optimizer, dampening = dampening, nesterov = nesterov, betas = betas, eps = eps, device = device)[c(!missing(input_shape), !missing(conv_channels), !missing(kernel_size), !missing(pool_size), !missing(learning_rate), !missing(momentum), !missing(weight_decay), !missing(batch_size), !missing(max_iter), !missing(shuffle), !missing(random_state), !missing(numeric_mode), !missing(optimizer), !missing(dampening), !missing(nesterov), !missing(betas), !missing(eps), !missing(device))]))
+}
+
+# feature_union: Concatenate the outputs of several transformers fitted on the same data. (man/feature_union.Rd)
+feature_union <- function(transformer_list, ..., n_jobs = NULL, transformer_weights = NULL, verbose = FALSE, verbose_feature_names_out = TRUE) {
+  .ml_model("FeatureUnion", c(list(transformer_list = transformer_list, n_jobs = n_jobs, transformer_weights = transformer_weights, verbose = verbose, verbose_feature_names_out = verbose_feature_names_out)[c(!missing(transformer_list), !missing(n_jobs), !missing(transformer_weights), !missing(verbose), !missing(verbose_feature_names_out))], .ml_extra("feature_union", 1L, ...)))
+}
+
+# column_transformer: Apply transformers to columns of an array and concatenate their outputs. (man/column_transformer.Rd)
+column_transformer <- function(transformers, ..., remainder = "drop", sparse_threshold = 0.3, n_jobs = NULL, transformer_weights = NULL, verbose = FALSE, verbose_feature_names_out = TRUE, force_int_remainder_cols = TRUE) {
+  .ml_model("ColumnTransformer", c(list(transformers = transformers, remainder = remainder, sparse_threshold = sparse_threshold, n_jobs = n_jobs, transformer_weights = transformer_weights, verbose = verbose, verbose_feature_names_out = verbose_feature_names_out, force_int_remainder_cols = force_int_remainder_cols)[c(!missing(transformers), !missing(remainder), !missing(sparse_threshold), !missing(n_jobs), !missing(transformer_weights), !missing(verbose), !missing(verbose_feature_names_out), !missing(force_int_remainder_cols))], .ml_extra("column_transformer", 1L, ...)))
+}
+
+# transformed_target_regressor: Fit a regressor on a transformed target and predict on the original target's scale. (man/transformed_target_regressor.Rd)
+transformed_target_regressor <- function(regressor = NULL, ..., transformer = NULL, func = NULL, inverse_func = NULL, check_inverse = TRUE) {
+  .ml_model("TransformedTargetRegressor", c(list(regressor = regressor, transformer = transformer, func = func, inverse_func = inverse_func, check_inverse = check_inverse)[c(!missing(regressor), !missing(transformer), !missing(func), !missing(inverse_func), !missing(check_inverse))], .ml_extra("transformed_target_regressor", 1L, ...)))
 }
 
 # split_conformal_regressor: Prediction intervals from a regressor and a held-out conformalization set (MAPIE's class). (man/split_conformal_regressor.Rd)
@@ -3625,6 +3660,11 @@ distributed_ivf_index <- function() {
 # distributed_ivf_index_from_index: Make a DistributedIVFIndex from a fitted IVFIndex: its coarse quantizer and probes are kept, so the answers are the index's own; queries are spread over `devices`. (man/distributed_ivf_index_from_index.Rd)
 distributed_ivf_index_from_index <- function(index, ..., devices = c(0.0, 1.0)) {
   .ml_construct_named("DistributedIVFIndex.from_index", "DistributedIVFIndex", list(index = index, devices = devices)[c(!missing(index), !missing(devices))])
+}
+
+# pipeline: Chain transformers and a final estimator: each step's transform feeds the next step, the final step predicts. (man/pipeline.Rd)
+pipeline <- function(steps, ..., transform_input = NULL, memory = NULL, verbose = FALSE) {
+  .ml_model("Pipeline", c(list(steps = steps, transform_input = transform_input, memory = memory, verbose = verbose)[c(!missing(steps), !missing(transform_input), !missing(memory), !missing(verbose))], .ml_extra("pipeline", 1L, ...)))
 }
 
 # pls_regression: Partial least squares regression. (man/pls_regression.Rd)

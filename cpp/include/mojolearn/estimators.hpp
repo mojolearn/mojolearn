@@ -7,6 +7,11 @@
 //   ProphetForecaster: fit takes X of shape [o]: the runtime passes a matrix or a rank-3 array
 //   HostStandardScaler: an alias of StandardScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
 //   HostMinMaxScaler: an alias of MinMaxScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
+//   FeatureUnion.named_transformers (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
+//   ColumnTransformer.named_transformers_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
+//   ColumnTransformer.transformers_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
+//   TransformedTargetRegressor.regressor_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
+//   TransformedTargetRegressor.transformer_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
 //   SplitConformalRegressor.estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
 //   SplitConformalClassifier.estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
 //   CrossConformalRegressor.estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
@@ -192,6 +197,7 @@
 //   Sequential.pixel_unshuffle: C++ runtime: a call returning the model (other than fit / partial_fit) has no C++ form in this pass
 //   Sequential.compile: C++ runtime: a call returning the model (other than fit / partial_fit) has no C++ form in this pass
 //   Sequential.add: C++ runtime: a call returning the model (other than fit / partial_fit) has no C++ form in this pass
+//   Pipeline.named_steps (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
 //   LSTMRegressor.load_state_dict: C++ runtime: a call returning the model (other than fit / partial_fit) has no C++ form in this pass
 //   LSTMClassifier.load_state_dict: C++ runtime: a call returning the model (other than fit / partial_fit) has no C++ form in this pass
 //   GRURegressor.load_state_dict: C++ runtime: a call returning the model (other than fit / partial_fit) has no C++ form in this pass
@@ -214,7 +220,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 539848125348056589LL;
+inline constexpr std::int64_t schema_hash = 821781521610504778LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -1062,6 +1068,90 @@ public:
     NestedValue weight_shapes_() { return nested_attribute("weight_shapes_"); }  ///< weight_shapes_: The shape of every trained array of weights(), in the same order. Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
     NestedValue weights() { return nested_attribute("weights"); }  ///< weights: Every trained array, in layer order: [w0, b0, w1, b1, ...], each as its row-major values. Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of input features (C * H * W).
+};
+
+/// Concatenate the outputs of several transformers fitted on the same data.
+///
+/// Role: transformer. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+///
+/// The X of fit, transform, fit_transform may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
+class FeatureUnion : public Model {
+public:
+    struct Params {
+        std::optional<Value> transformer_list;  ///< list of estimators, required: The (name, transformer) entries; an entry may be 'drop' (left out) or 'passthrough' (X itself). Cloned at construction.
+        std::optional<Value> n_jobs;  ///< int or None, default None: The most entries fitted at the same time. None and -1 use every core; the results do not depend on it.
+        std::optional<Value> transformer_weights;  ///< dict or None, default None: A weight per entry name multiplying that entry's output; an entry without one is not weighted.
+        std::optional<Value> verbose;  ///< bool, default False: Only False is accepted.
+        std::optional<Value> verbose_feature_names_out;  ///< bool, default True: Prefix each output feature name with its entry's name (get_feature_names_out).
+        detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"transformer_list", &Params::transformer_list}, {"n_jobs", &Params::n_jobs}, {"transformer_weights", &Params::transformer_weights}, {"verbose", &Params::verbose}, {"verbose_feature_names_out", &Params::verbose_feature_names_out}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
+    };
+    explicit FeatureUnion(const Params &params) : Model("FeatureUnion", params.pack()) {}  ///< A new unfitted model (its required parameters must be set).
+    static constexpr const char *python_class = "FeatureUnion"; static constexpr bool has_model_file = false; static constexpr const char *file_format = nullptr;
+    std::vector<unsigned char> save_bytes() = delete;  ///< No model file for this class: save_blob() gives the block form only.
+    void save_model(const std::string &path) = delete;
+    explicit FeatureUnion(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+    FeatureUnion &fit(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords); return *this; }  ///< fit(X, y): fits the model in place and returns it.
+    template <class T = double> Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< transform(X): F64 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    void transform(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
+    template <class T = double> Matrix<T> fit_transform(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) { return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, y, Input(), keywords); }  ///< fit_transform(X, y): fits the model in place and returns the training rows' transform (F64 [n,k], sized by the core before the fit; T: the element type wanted).
+    std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
+};
+
+/// Apply transformers to columns of an array and concatenate their outputs.
+///
+/// Role: transformer. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+///
+/// The X of fit, transform, fit_transform may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
+class ColumnTransformer : public Model {
+public:
+    struct Params {
+        std::optional<Value> transformers;  ///< list of estimators, required: The (name, transformer, columns) entries; a transformer may be 'drop' or 'passthrough'. Columns by index, slice or boolean mask. Cloned at construction.
+        std::optional<Value> remainder;  ///< str or estimator, default 'drop': What the columns no entry names get: 'drop' (left out), 'passthrough' (kept as they are, last) or a transformer.
+        std::optional<Value> sparse_threshold;  ///< float, default 0.3: Taken for scikit-learn compatibility: no entry of this library writes a sparse block, so the output is always dense (scikit-learn's rule when no block is sparse).
+        std::optional<Value> n_jobs;  ///< int or None, default None: The most entries fitted at the same time. None and -1 use every core; the results do not depend on it.
+        std::optional<Value> transformer_weights;  ///< dict or None, default None: A weight per entry name multiplying that entry's output.
+        std::optional<Value> verbose;  ///< bool, default False: Only False is accepted.
+        std::optional<Value> verbose_feature_names_out;  ///< bool, default True: Prefix each output feature name with its entry's name (get_feature_names_out).
+        std::optional<Value> force_int_remainder_cols;  ///< bool, default True: Taken for scikit-learn compatibility (it only changes how transformers_ lists the remainder's columns).
+        detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"transformers", &Params::transformers}, {"remainder", &Params::remainder}, {"sparse_threshold", &Params::sparse_threshold}, {"n_jobs", &Params::n_jobs}, {"transformer_weights", &Params::transformer_weights}, {"verbose", &Params::verbose}, {"verbose_feature_names_out", &Params::verbose_feature_names_out}, {"force_int_remainder_cols", &Params::force_int_remainder_cols}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
+    };
+    explicit ColumnTransformer(const Params &params) : Model("ColumnTransformer", params.pack()) {}  ///< A new unfitted model (its required parameters must be set).
+    static constexpr const char *python_class = "ColumnTransformer"; static constexpr bool has_model_file = false; static constexpr const char *file_format = nullptr;
+    std::vector<unsigned char> save_bytes() = delete;  ///< No model file for this class: save_blob() gives the block form only.
+    void save_model(const std::string &path) = delete;
+    explicit ColumnTransformer(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+    ColumnTransformer &fit(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords); return *this; }  ///< fit(X, y): fits the model in place and returns it.
+    template <class T = double> Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< transform(X): F64 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    void transform(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
+    template <class T = double> Matrix<T> fit_transform(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) { return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, y, Input(), keywords); }  ///< fit_transform(X, y): fits the model in place and returns the training rows' transform (F64 [n,k], sized by the core before the fit; T: the element type wanted).
+    std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
+};
+
+/// Fit a regressor on a transformed target and predict on the original target's scale.
+///
+/// Role: regressor. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+///
+/// The X of fit, predict, score may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
+class TransformedTargetRegressor : public Model {
+public:
+    struct Params {
+        std::optional<Value> regressor;  ///< estimator or None, default None: The regressor fitted on the transformed target, cloned at construction; None uses LinearRegression().
+        std::optional<Value> transformer;  ///< estimator or None, default None: A transformer with inverse_transform, fitted on y and applied to it; None leaves y as it is.
+        std::optional<Value> func;  ///< None, default None: Only None is accepted (a Python function cannot run in the core): give a transformer instead.
+        std::optional<Value> inverse_func;  ///< None, default None: Only None is accepted (a Python function cannot run in the core): give a transformer instead.
+        std::optional<Value> check_inverse;  ///< bool, default True: Accepted; the inverse check's warning is not raised.
+        detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"regressor", &Params::regressor}, {"transformer", &Params::transformer}, {"func", &Params::func}, {"inverse_func", &Params::inverse_func}, {"check_inverse", &Params::check_inverse}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
+    };
+    explicit TransformedTargetRegressor(const Params &params = Params()) : Model("TransformedTargetRegressor", params.pack()) {}
+    static constexpr const char *python_class = "TransformedTargetRegressor"; static constexpr bool has_model_file = false; static constexpr const char *file_format = nullptr;
+    std::vector<unsigned char> save_bytes() = delete;  ///< No model file for this class: save_blob() gives the block form only.
+    void save_model(const std::string &path) = delete;
+    explicit TransformedTargetRegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+    TransformedTargetRegressor &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords); return *this; }  ///< fit(X, y, sample_weight): fits the model in place and returns it.
+    template <class T = double> Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< predict(X): F64 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
+    double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords); }  ///< score(X, y, sample_weight): one number.
+    std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
 };
 
 /// Prediction intervals from a regressor and a held-out conformalization set (MAPIE's class).
@@ -12315,6 +12405,47 @@ public:
     std::int64_t metric_code_() { return integer_attribute("metric_code_"); }  ///< metric_code_: The metric the index was built under: 0 for 'sqeuclidean', 1 for 'euclidean'.
     template <class T = std::int64_t> Matrix<T> devices() { return attribute<T>("devices"); }  ///< devices: The device indices the stored rows are split over.
     std::string _index_sha256() { return text_attribute("_index_sha256"); }  ///< _index_sha256: SHA-256 hex digest of the source index's arrays (centers, list offsets, stored ids, norms, list data): identifies the index the searches answer from.
+};
+
+/// Chain transformers and a final estimator: each step's transform feeds the next step, the final step predicts.
+///
+/// Role: transformer. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+///
+/// The X of fit, predict, predict_proba, predict_log_proba, decision_function, score, score_samples, transform, fit_transform, fit_predict, inverse_transform may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
+class Pipeline : public Model {
+public:
+    struct Params {
+        std::optional<Value> steps;  ///< list of estimators, required: The (name, estimator) steps in order: every step but the last is a transformer, the last any estimator; a step may be 'passthrough' or None (skipped). The estimators are cloned at construction (the handles may be freed at once).
+        std::optional<Value> transform_input;  ///< list of numbers or None, default None: Only None is accepted: transforming fit parameters needs metadata routing, which Mojolearn does not have.
+        std::optional<Value> memory;  ///< str or None, default None: Only None is accepted: no fitted transformer is cached.
+        std::optional<Value> verbose;  ///< bool, default False: Only False is accepted.
+        detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"steps", &Params::steps}, {"transform_input", &Params::transform_input}, {"memory", &Params::memory}, {"verbose", &Params::verbose}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
+    };
+    explicit Pipeline(const Params &params) : Model("Pipeline", params.pack()) {}  ///< A new unfitted model (its required parameters must be set).
+    static constexpr const char *python_class = "Pipeline"; static constexpr bool has_model_file = false; static constexpr const char *file_format = nullptr;
+    std::vector<unsigned char> save_bytes() = delete;  ///< No model file for this class: save_blob() gives the block form only.
+    void save_model(const std::string &path) = delete;
+    explicit Pipeline(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+    Pipeline &fit(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_OPTIONAL, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords); return *this; }  ///< fit(X, y): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
+    template <class T = float> Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
+    template <class T = double> Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< predict_proba(X): F64 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    void predict_proba(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
+    template <class T = double> Matrix<T> predict_log_proba(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< predict_log_proba(X): F64 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    void predict_log_proba(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
+    template <class T = double> Matrix<T> decision_function(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< decision_function(X): F64 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    void decision_function(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
+    double score(const Input &X, const Input &y = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords); }  ///< score(X, y, sample_weight): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
+    template <class T = double> Matrix<T> score_samples(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_SCORE_SAMPLES, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< score_samples(X): F64 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    void score_samples(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_SCORE_SAMPLES, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
+    template <class T = double> Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< transform(X): F64 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    void transform(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
+    template <class T = double> Matrix<T> fit_transform(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) { return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_OPTIONAL, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, y, Input(), keywords); }  ///< fit_transform(X, y): fits the model in place and returns the training rows' transform (F64 [n,k], sized by the core before the fit; T: the element type wanted); y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
+    template <class T = float> Matrix<T> fit_predict(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) { return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_PREDICT, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_OPTIONAL, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, y, Input(), keywords); }  ///< fit_predict(X, y): fits the model in place and returns the training rows' predict (F32 [n], sized by the core before the fit; T: the element type wanted); y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
+    template <class T = double> Matrix<T> inverse_transform(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_INVERSE_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< inverse_transform(X): F64 [n,d] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    void inverse_transform(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_INVERSE_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
+    template <class T = double> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: The class labels of the final step (a classifier pipeline fitted on labels).
+    std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit by the first step.
 };
 
 /// Partial least squares regression.
