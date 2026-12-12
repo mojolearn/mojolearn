@@ -8656,6 +8656,13 @@ def meta_state_plans(state: Int) raises -> List[MemberPlan]:
     return slot[].plans.copy()
 
 
+def meta_state_words(state: Int) raises -> List[Float64]:
+    """PACK (lane w28-compose): a META state's kind settings words (a union's entry words, a Pipeline's step words),
+    copied. Once per get_feature_names_out of a composition."""
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
+    return slot[].words.copy()
+
+
 def meta_state_nested_plan(state: Int, u: Int, family: Int, kind: Int) raises -> MemberPlan:
     """THE RESTORE OF A NESTED STATE (lane META-SAVE, core/member_meta_archive.mojo): the plan nested state `u` of an
     UNFITTED META state (made by name, before its IMPORT) is made on, for a saved nested state of member `family` and
