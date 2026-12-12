@@ -1668,29 +1668,68 @@ static int64_t restore_bytes(int64_t rows, int64_t cols, int64_t dtype) {
  * (RegressOut.transform's covariates, MultiLabelBinarizer.transform's labels: refused "needs the covariates" / "y holds
  * 0" without it), and its PRESENTED FORM (mojolearn_member_output_form) deciding the call: a dst for the DST forms, the
  * call's RESULT for an output only its call sizes (the causal and survx members, Pelt.predict: refused "has no
- * operation 8" / "not sized before the call" by the bare mojolearn_member_outputs ask), its first public field read as
- * float64. A method the state's settings leave out (DBSCAN / LOF predict: scikit-learn's available_if) stays refused
- * alike on both states. */
+ * operation 8" / "not sized before the call" by the bare mojolearn_member_outputs ask), EVERY public field read in
+ * order into one word list (lane w21-audit: was the first field only, and a TEXT or zero-width first field gave no
+ * words and no refusal, so a restored state answering otherwise passed: each field now adds its rows and cols, then its
+ * values as float64, a TEXT field its bytes, a zero-width one nothing more; an ESTIMATOR field (a handle, another on
+ * each state) its shape only). A method the state's settings leave out (DBSCAN / LOF predict: scikit-learn's
+ * available_if) stays refused alike on both states. */
 static double *restore_result_field(int64_t result, int64_t *n, char *refusal, size_t cap) {
-    int64_t count = 0, len = 0, r = 0, c = 0, t = -1;
+    int64_t count = 0, len = 0, used = 0, room = 16;
     char name[256];
     double *words = NULL;
-    if (mojolearn_result_count(result, &count) != 0 || count < 1 ||
-        mojolearn_result_name(result, 0, name, (int64_t)sizeof name, &len) != 0 ||
-        mojolearn_result_get(result, name, NULL, 0, -1, &r, &c, &t) != 0) {
+    if (mojolearn_result_count(result, &count) != 0 || count < 1) {
         snprintf(refusal, cap, "result: %s", count < 1 ? "no public field" : last_error());
-    } else if (t != MOJOLEARN_DTYPE_TEXT && c != MOJOLEARN_COLS_ZERO_WIDTH) {
-        int64_t m = r * (c > 0 ? c : 1);
-        words = (double *)calloc((size_t)(m > 0 ? m : 1), sizeof(double));
-        if (m > 0 && mojolearn_result_get(result, name, words, m * (int64_t)sizeof(double), MOJOLEARN_DTYPE_F64, &r, &c,
-                                          &t) != 0) {
+        mojolearn_result_free(result);
+        return NULL;
+    }
+    words = (double *)calloc((size_t)room, sizeof(double));
+    for (int64_t f = 0; f < count && words != NULL; f++) {
+        int64_t r = 0, c = 0, t = -1;
+        if (mojolearn_result_name(result, f, name, (int64_t)sizeof name, &len) != 0 ||
+            mojolearn_result_get(result, name, NULL, 0, -1, &r, &c, &t) != 0) {
+            snprintf(refusal, cap, "result field %lld: %s", (long long)f, last_error());
+            free(words);
+            words = NULL;
+            break;
+        }
+        int text = t == MOJOLEARN_DTYPE_TEXT;
+        int64_t m = (t == MOJOLEARN_DTYPE_ESTIMATOR || t == MOJOLEARN_DTYPE_NONE || c == MOJOLEARN_COLS_ZERO_WIDTH) ? 0
+                    : text ? c : r * (c > 0 ? c : 1);
+        if (m < 0) m = 0;
+        if (used + 2 + m > room) {
+            while (used + 2 + m > room) room *= 2;
+            double *grown = (double *)realloc(words, (size_t)room * sizeof(double));
+            if (grown == NULL) {
+                snprintf(refusal, cap, "result %s: out of memory", name);
+                free(words);
+                words = NULL;
+                break;
+            }
+            words = grown;
+        }
+        words[used++] = (double)r;
+        words[used++] = (double)c;
+        if (m == 0) continue;
+        int64_t rc;
+        if (text) {
+            unsigned char *bytes = (unsigned char *)malloc((size_t)m);
+            rc = bytes == NULL ? -1 : mojolearn_result_get(result, name, bytes, m, -1, &r, &c, &t);
+            for (int64_t i = 0; rc == 0 && i < m; i++) words[used + i] = (double)bytes[i];
+            free(bytes);
+        } else {
+            rc = mojolearn_result_get(result, name, words + used, m * (int64_t)sizeof(double), MOJOLEARN_DTYPE_F64, &r,
+                                      &c, &t);
+        }
+        if (rc != 0) {
             snprintf(refusal, cap, "result %s: %s", name, last_error());
             free(words);
             words = NULL;
-        } else {
-            *n = m;
+            break;
         }
+        used += m;
     }
+    if (words != NULL) *n = used;
     mojolearn_result_free(result);
     return words;
 }
