@@ -5,8 +5,10 @@
 # Run with the checkout under test as the working directory (as tools/ops/native_checks_steps.sh is).
 #
 #   build <column> <bindir> <outdir>   compile every TestSuite file of the column, GROUPED (lane ts-build, 2026-11-22;
-#                                      tools/ops/native_testsuite_groups.py): the files are dealt into G group programs
-#                                      (families together, balanced by tools/ops/native_testsuite_costs.tsv), each one
+#                                      tools/ops/native_testsuite_groups.py): ONE group program PER LIBRARY UNIT of
+#                                      tools/ops/capi_units.json, named after it (`shared` for checks of no unit),
+#                                      planned over every check of the column and built only when a member is selected
+#                                      (IN_FILTER / IN_FILTER_FILE), each one
 #                                      `mojo build`, so the code its members share compiles once per group, not once
 #                                      per file. <bindir>/ts/<name> is a two-line wrapper that runs its group's binary
 #                                      (<bindir>/tsg/group_<k>) with MOJOLEARN_TS_FILE=<name>: same command line
@@ -15,11 +17,11 @@
 #                                      own result (<outdir>/results/<name>.txt, the compile's first errors) and no
 #                                      binary, and its group's other files build on. The plan's singles (a file that
 #                                      cannot share a program) compile alone, as before.
-#                                      G defaults to 14, the existing full-column cache layout. Compiles at once
+#                                      Compiles at once
 #                                      = min(allocation cores, remaining allocation memory x 0.8 /
 #                                      NC_TS_GROUP_PEAK_MB) (the measured peak of one group compile: 7.0 GB host column,
 #                                      13.2 GB device column on cpc2; defaults 7500 / 13500 MB);
-#                                      NC_TS_GROUPS / NC_TS_JOBS override groups / concurrent group compiles; a single file's compile is budgeted at
+#                                      NC_TS_JOBS overrides the concurrent group compiles; a single file's compile is budgeted at
 #                                      NC_TS_PEAK_MB (default 1200: 0.2-1.1 GB measured on cpc1). The step prepares
 #                                      what the files need itself: the generated sources (tools/generated_sources.py),
 #                                      the fixture packs (tools/fixture_packs.py unpack), the column's defines
@@ -299,6 +301,12 @@ compile_unit() {
 export -f compile_unit
 
 case "$cmd" in
+flags)
+    # the compile flags of a column's check programs exactly as `build` passes them (TS_FLAGS: the reuse keys' `args`);
+    # tools/ops/cpu_box_checks_job.sh keys the verdicts with them (one definition, column_flags)
+    column_flags "${2:?flags <column>}"
+    echo "-j ${MOJOLEARN_COMPILE_JOBS:-1} $TS_DEFINES $TS_TARGET"
+    exit 0 ;;
 is)
     # checks/native_tests/<name>.mojo, or a standalone check at the top of checks/ (lane ts-b9, 2026-11-22), or an
     # adapter-side native check in tests/native/ (lane SPLIT, 2026-12-05)
@@ -313,10 +321,17 @@ build)
     prepare "$out/logs" || exit 2
     column_flags "$column"
     list="$out/logs/testsuite-$column.txt"
-    $PY tools/ops/native_checks_report.py testsuite --column "$column" --filter "${IN_FILTER:-*}" > "$list" || exit 2
+    $PY tools/ops/native_checks_report.py testsuite --column "$column" --filter "${IN_FILTER:-*}" \
+        ${IN_FILTER_FILE:+--filter-file "$IN_FILTER_FILE"} > "$list" || exit 2
     # the linked checks (header) leave the group plan; they are built by do_link below (or by `link`, NC_LINK_IN_BUILD=0)
     linked="$out/logs/testsuite-linked-$column.txt"
     split_linked "$list" "$linked"
+    # EVERY core-compiled check of the column, for the group plan (tools/ops/native_testsuite_groups.py GROUPS BY
+    # PRODUCT UNIT: the groups, and so the program keys, never depend on which checks a run selects); $list is what
+    # this run builds and runs
+    all_list="$out/logs/testsuite-all-$column.txt"
+    $PY tools/ops/native_checks_report.py testsuite --column "$column" > "$all_list" || exit 2
+    split_linked "$all_list" "$all_list.linked"
     link_after() { [ "${NC_LINK_IN_BUILD:-1}" = 0 ] || do_link "$column" "$bindir" "$out" "$linked"; }
     n=$(grep -c . "$list")
     [ "$n" -gt 0 ] || { echo "testsuite: no core-compiled TestSuite file on the $column column"; link_after; exit 0; }
@@ -340,10 +355,10 @@ build)
     jobs=${NC_TS_JOBS:-$(compile_slots "$gpeak")}
     [ "$jobs" -ge 1 ] || jobs=1
     gen="$bindir/tsgen"
-    $PY tools/ops/native_testsuite_groups.py plan --column "$column" --list "$list" --gen "$gen" \
+    $PY tools/ops/native_testsuite_groups.py plan --column "$column" --list "$all_list" --select "$list" --gen "$gen" \
         > "$out/logs/testsuite-plan-$column.txt" || { echo "testsuite: group plan failed"; exit 2; }
-    ng=$(grep -c '^group ' "$gen/plan.txt"); ns=$(grep -c '^single ' "$gen/plan.txt")
-    echo "testsuite: building $n files on the $column column as $ng group programs and $ns single files, $jobs compiles at once ($cores cores; $gpeak MB budget per group)"
+    ng=$(grep -c '^group ' "$gen/plan.txt"); ns=$(grep -c '^single ' "$gen/plan.txt"); ni=$(grep -c '^idle ' "$gen/plan.txt")
+    echo "testsuite: building $n selected files on the $column column as $ng group programs (by product unit; $ni groups with no selected member not built) and $ns single files, $jobs compiles at once ($cores cores; $gpeak MB budget per group)"
     # ONE COMPILER THREAD PER UNIT (AGENTS.md "Compiles", Andrew 2026-12-06; bindings/compile_jobs.sh): every group's
     # `mojo build` runs `-j 1` (MOJOLEARN_COMPILE_JOBS overrides; mojo's default is every thread) and `$jobs` groups
     # compile at once. The `-j` is in TS_FLAGS, so it is in every reuse key (native_testsuite_cache.py `args`): a
@@ -369,10 +384,12 @@ build)
         | xargs -P "$jobs" -n 2 bash -c 'compile_unit "$0" "$1"' | tee "$out/logs/testsuite-units-$column.txt"
     # a group that did not compile: its files one at a time, so each failing file has its own red row
     : > "$out/logs/testsuite-regroup-$column.txt"
+    # (only its SELECTED files: a member this run does not run gets no program and no row)
     while read -r _ k members; do
         [ -x "$bindir/tsg/group_$k" ] && continue
-        echo "testsuite: group $k did not compile (logs/build-ts-group-$k.log); its $(wc -w <<< "$members") files one at a time"
-        printf 'single %s\n' $members >> "$out/logs/testsuite-regroup-$column.txt"
+        sel=$(for m in $members; do grep -q "^$m " "$list" && printf '%s ' "$m"; done)
+        echo "testsuite: group $k did not compile (logs/build-ts-group-$k.log); its $(wc -w <<< "$sel") selected files one at a time"
+        [ -z "$sel" ] || printf 'single %s\n' $sel >> "$out/logs/testsuite-regroup-$column.txt"
     done < <(grep '^group ' "$gen/plan.txt")
     # (a file alone is smaller than a group: its own memory budget, NC_TS_PEAK_MB)
     : > "$out/logs/testsuite-units-regroup-$column.txt"
@@ -408,7 +425,8 @@ link)
     case "$bindir" in /*) ;; *) bindir="$PWD/$bindir" ;; esac
     column_flags "$column"
     list="$out/logs/testsuite-link-all-$column.txt"
-    $PY tools/ops/native_checks_report.py testsuite --column "$column" --filter "${IN_FILTER:-*}" > "$list" || exit 2
+    $PY tools/ops/native_checks_report.py testsuite --column "$column" --filter "${IN_FILTER:-*}" \
+        ${IN_FILTER_FILE:+--filter-file "$IN_FILTER_FILE"} > "$list" || exit 2
     linked="$out/logs/testsuite-linked-$column.txt"
     split_linked "$list" "$linked"
     do_link "$column" "$bindir" "$out" "$linked"
@@ -491,7 +509,7 @@ run)
     # program) is refused here rather than run against another checkout's libraries.
     prog=$bin
     if head -c 2 "$prog" 2> /dev/null | grep -q '^#!'; then
-        g=$(grep -o 'tsg/group_[0-9]*' "$prog" | head -n 1); [ -n "$g" ] && prog="$(dirname "$bin")/../$g"
+        g=$(grep -o 'tsg/group_[A-Za-z0-9_]*' "$prog" | head -n 1); [ -n "$g" ] && prog="$(dirname "$bin")/../$g"
     fi
     if command -v readelf > /dev/null 2>&1; then
         rpath=$(readelf -d "$prog" 2> /dev/null | sed -n 's/.*(RPATH).*\[\(.*\)\]/\1/p')

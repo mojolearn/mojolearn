@@ -27,12 +27,10 @@ generated drivers changed and every program key missed (cpc1-0083: 31 misses of 
 `generated.driver` in 29 of them, 5,698 s of its 8,080 s). Now a check belongs to the C library unit it exercises
 (tools/ops/capi_units.json: a unit OWNS the top-level source directories its rows and hook modules live in, and
 those only its root's import closure reaches; a check's unit is the one owning most files of its closure; none:
-`shared`), so a change in one family invalidates that family's groups only. A unit holding more than
---part-seconds (NC_TS_PART_SECONDS, default 1200: the summed single-file compile seconds of
-tools/ops/native_testsuite_costs.tsv, about the load each of cpc1-0083's 28 groups had) is cut into
-ceil(load / part-seconds) parts, each FAMILY (the name up to its first `_`) placed by a stable hash of its name (a
-family larger than a part: each file by the hash of its own name), so adding a file changes one group only, and no
-part count depends on the machine. Every group is core-compiled: no core check imports only the C library's public
+`shared`). ONE GROUP PER UNIT, named after it (Andrew, 2026-12-12: "the check groups line up exactly with the library
+units"), so a change in one unit's sources recompiles that unit's group only (and `shared`'s when shared code
+changed), and no membership depends on the machine. A large unit is one long compile: its peak and seconds are
+measured per unit in the build's unit lines (the next jobs' estimates). Every group is core-compiled: no core check imports only the C library's public
 surface (2026-12-12: the two that import capi/ import core/ too); the checks of that surface are the linked suites
 of tests/native (tools/ops/native_testsuite.sh THE LINKED CHECKS), never in a group. The `why` line says so per group.
 
@@ -48,20 +46,15 @@ does not list that module's functions (0 tests ran), so the copy's `main()` regi
 (`suite.test[test_x]()`, the form the files whose GPU kernels refuse discovery already use), in source order. A file
 whose `main()` already lists its tests is copied unchanged.
 
-The costs: tools/ops/native_testsuite_costs.tsv holds each file's single-file compile seconds per column (measured
-once on cpc2; a file not in it costs the column's median). Singles: a file whose `main()` is neither form, and the
-names in SINGLES (with the reason). (Removed 2026-12-12: `deal`, the LPT over families into G groups, and --groups /
-NC_TS_GROUPS, the count from the cores; see GROUPS BY PRODUCT UNIT.)
+Singles: a file whose `main()` is neither form, and the names in SINGLES (with the reason). (Removed 2026-12-12:
+`deal`, the LPT over families into G groups by cost, --groups / NC_TS_GROUPS, the count from the cores, and
+tools/ops/native_testsuite_costs.tsv, the per-file compile seconds only `deal` read; see GROUPS BY PRODUCT UNIT.)
 """
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
-import math
-import os
 import re
-import statistics
 import sys
 from pathlib import Path
 
@@ -107,22 +100,6 @@ def copy_source(src: str) -> tuple[str | None, str]:
     lines += [f"    suite.test[{t}]()" for t in tests]
     lines += ["    suite^.run()", ""]
     return src[:m.start()] + "\n".join(lines) + src[m.end():], ""
-
-
-def load_costs(path: Path | None, column: str) -> dict[str, float]:
-    costs: dict[str, float] = {}
-    if path and path.exists():
-        for line in path.read_text().splitlines():
-            if not line.strip() or line.startswith("#"):
-                continue
-            parts = line.split("\t")
-            if len(parts) >= 3 and parts[1] == column:
-                costs[parts[0]] = float(parts[2])
-    return costs
-
-
-def _stable(text: str) -> int:
-    return int(hashlib.sha256(text.encode()).hexdigest()[:12], 16)
 
 
 def unit_roots(repo: Path) -> list[tuple[str, Path]]:
@@ -189,26 +166,14 @@ def check_units(repo: Path, entries: list[tuple[str, str]]) -> tuple[dict[str, s
     return units, dirs
 
 
-def parts(names: list[str], unit_of: dict[str, str], cost: dict[str, float],
-          part_seconds: float) -> dict[str, list[str]]:
-    """{group id `<unit>_<part>`: its members, sorted} (module note GROUPS BY PRODUCT UNIT): deterministic, from the
-    names, their units and costs only (never the machine)."""
-    by_unit: dict[str, list[str]] = {}
-    for n in sorted(names):
-        by_unit.setdefault(unit_of.get(n, "shared"), []).append(n)
+def unit_groups(names: list[str], unit_of: dict[str, str]) -> dict[str, list[str]]:
+    """{group id = the unit's name: its members, sorted} (module note GROUPS BY PRODUCT UNIT; Andrew 2026-12-12: "the
+    check groups line up exactly with the library units"): ONE group per unit, deterministic from the names and their
+    units only (never the machine, never the costs)."""
     out: dict[str, list[str]] = {}
-    for unit, members in sorted(by_unit.items()):
-        load = sum(cost[n] for n in members)
-        count = max(1, math.ceil(load / max(part_seconds, 1.0)))
-        fams: dict[str, list[str]] = {}
-        for n in members:
-            fams.setdefault(family(n), []).append(n)
-        for fam, fm in fams.items():
-            big = sum(cost[n] for n in fm) > part_seconds
-            for n in fm:
-                k = _stable(n if big else fam) % count
-                out.setdefault(f"{unit}_{k}", []).append(n)
-    return {g: sorted(m) for g, m in sorted(out.items())}
+    for n in sorted(names):
+        out.setdefault(unit_of.get(n, "shared"), []).append(n)
+    return dict(sorted(out.items()))
 
 
 def driver(members: list[str]) -> str:
@@ -236,8 +201,6 @@ def cmd_plan(a) -> int:
     gen.mkdir(parents=True, exist_ok=True)
     for old in gen.glob("ts_*.mojo"):
         old.unlink()
-    costs = load_costs(Path(a.costs) if a.costs else None, a.column)
-    median = statistics.median(costs.values()) if costs else 1.0
     grouped: list[str] = []
     copies: dict[str, str] = {}
     singles: list[tuple[str, str]] = []
@@ -251,10 +214,9 @@ def cmd_plan(a) -> int:
             continue
         copies[name] = text
         grouped.append(name)
-    cost = {n: costs.get(n, median) for n in grouped}
     unit_of, dirs = check_units(repo, [(n, p) for n, p in entries if n in copies]) if grouped else ({}, {})
     plan, idle = [], []
-    for gid, members in (parts(grouped, unit_of, cost, a.part_seconds) if grouped else {}).items():
+    for gid, members in (unit_groups(grouped, unit_of) if grouped else {}).items():
         if not selected.intersection(members):
             idle.append(f"idle {gid} {len(members)}")
             continue
@@ -283,10 +245,8 @@ def main() -> int:
     pl.add_argument("--column", required=True, choices=("cpu", "gpu"))
     pl.add_argument("--list", required=True, help="every core-compiled check of the column (`<name> <path>`)")
     pl.add_argument("--select", default="", help="the checks this run runs (same form; default --list)")
-    pl.add_argument("--part-seconds", type=float, default=float(os.environ.get("NC_TS_PART_SECONDS") or 1200))
     pl.add_argument("--repo", default=".")
     pl.add_argument("--gen", required=True)
-    pl.add_argument("--costs", default=str(Path(__file__).with_name("native_testsuite_costs.tsv")))
     a = p.parse_args()
     return cmd_plan(a)
 
