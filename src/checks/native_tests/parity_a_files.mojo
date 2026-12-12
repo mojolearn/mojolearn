@@ -1,21 +1,28 @@
 # SPDX-License-Identifier: Apache-2.0
 """File fixtures of the parity_a_* suites (lane checks-a run 4, 2026-12-09; helper module, no `main`): a scratch
 directory per check (made under TMPDIR, removed by the check), byte and text files written into it, and MODEL FILE
-EDITS done through the core's own archive codec, so an edited file is a well-formed archive (CRCs and headers written
-by core/archive_member_common.mojo `archive_zip_bytes`) whose ONE changed member is what a loader is asked about.
+EDITS: a model file (a zip of stored .npy members, np.savez's form) read into its members and written back, so an
+edited file is a well-formed archive (CRCs and headers right) whose ONE changed member is what a loader is asked about.
 
 The directory helpers are the forms of lane checks-c's checks/native_tests/parity_c_common2.mojo (`scratch_dir`,
 `drop_dir`, `write_bytes`, `write_text`, `read_bytes`), copied here (this lane does not import that lane's files).
 Nothing is committed as a binary: every fixture file is written by the check that reads it.
+
+THE CODEC IS THE CHECK'S OWN (lane parity-link, 2026-12-11; was the core's: core/archive_member_common.mojo
+`archive_members_of` / `archive_zip_bytes`, core/native_archive_write.mojo, core/native_archive_npy_header.mojo). The
+suites that use this module link the built C library through the Mojo API and compile no core module (two copies of
+the core's process state in one process: its zlib slot is one). The forms written are the ones the core writes (the
+zip records of core/native_archive_write.mojo `archive_local` / `archive_central` / `archive_footer`, the npy v1 header
+of `archive_prepare_member`), with the CRC-32 computed here (IEEE, reflected 0xEDB88320); the reader takes STORED
+members only (what every Mojolearn writer and np.savez write) and refuses another method in words. So a model file the
+core wrote is read by an independent reader, and an edited file is written by an independent writer: the loader under
+test is checked against the zip and npy formats, not against its own codec. `gzip_stored` (a .gz of stored deflate
+blocks, RFC 1951 / 1952) uses the same CRC.
 """
 from std.os import getenv, mkdir, rmdir, remove, listdir
 from std.os.path import isdir
 from std.ffi import c_int, external_call
 from std.memory import unsafe_memcpy
-from core.archive_member_common import archive_members_of, archive_zip_bytes
-from core.native_archive_write import NativeArchiveMember, archive_owned, archive_string
-from core.native_archive_writer import archive_add_named
-from core.native_archive_npy_header import npy_header_v1
 
 
 def scratch_dir(word: String) raises -> String:
@@ -65,7 +72,94 @@ def read_bytes(path: String) raises -> List[UInt8]:
         return fh.read_bytes()
 
 
-# ---- model file edits (the core's codec reads the file, the core's writer writes it back)
+# ---- the byte words, the CRC-32, the npy header
+
+
+def put_le(mut dst: List[UInt8], value: UInt64, width: Int):
+    """`value`'s low `width` bytes appended, little-endian."""
+    for k in range(width):  # small-loop(one word's bytes)
+        dst.append(UInt8((value >> UInt64(8 * k)) & 255))
+
+
+def get_le(src: List[UInt8], at: Int, width: Int) raises -> Int:
+    """The little-endian word of `width` bytes at `at` (the extent checked)."""
+    if at < 0 or at + width > len(src):
+        raise Error("model file: a header word at " + String(at) + " runs past the file's " + String(len(src))
+                    + " bytes")
+    var v = 0
+    for k in range(width):  # small-loop(one word's bytes)
+        v |= Int(src[at + k]) << (8 * k)
+    return v
+
+
+def crc32(data: List[UInt8]) -> UInt32:
+    """CRC-32 (IEEE 802.3, reflected polynomial 0xEDB88320, initial and final xor 0xFFFFFFFF), as zip and gzip store it.
+    One dependent chain over the bytes (serial by nature; a fixture file's few kilobytes)."""
+    var c = UInt32(0xFFFFFFFF)
+    for i in range(len(data)):  # small-loop(a fixture file's bytes: a dependent chain)
+        c ^= UInt32(data[i])
+        for _ in range(8):  # small-loop(one byte's bits)
+            c = (c >> 1) ^ (UInt32(0xEDB88320) if (c & 1) != 0 else UInt32(0))
+    return c ^ UInt32(0xFFFFFFFF)
+
+
+def _ascii(text: String) -> List[UInt8]:
+    var raw = text.as_bytes()
+    var out = List[UInt8](capacity=len(raw))
+    for i in range(len(raw)):  # small-loop(a header text)
+        out.append(raw[i])
+    return out^
+
+
+def npy_header_v1(descr: String, shape: List[Int]) -> List[UInt8]:
+    """An npy format 1.0 header (C order), padded as core/native_archive_write.mojo `archive_prepare_member` and NumPy
+    pad it: magic, version 1.0, the header length, the dict text, spaces and a newline to a multiple of 64 bytes."""
+    var dims = String("(")
+    for i in range(len(shape)):  # small-loop(a rank)
+        if i > 0:
+            dims += ", "
+        dims += String(shape[i])
+    if len(shape) == 1:
+        dims += ","
+    dims += ")"
+    var body = _ascii("{'descr': '" + descr + "', 'fortran_order': False, 'shape': " + dims + ", }")
+    var padding = 64 - ((10 + len(body) + 1) % 64)
+    var out: List[UInt8] = [147, 78, 85, 77, 80, 89, 1, 0]  # \x93NUMPY 1.0
+    put_le(out, UInt64(len(body) + padding + 1), 2)
+    out.extend(body^)
+    for _ in range(padding):  # small-loop(the header's padding)
+        out.append(32)
+    out.append(10)
+    return out^
+
+
+def _quoted(text: String, key: String) raises -> String:
+    """The quoted value after `'key': '` in an npy dict text."""
+    var at = text.find("'" + key + "': '")
+    if at < 0:
+        raise Error("model file: an npy header without " + key)
+    var start = at + key.byte_length() + 5
+    var end = text.find("'", start)
+    return String(text[byte=start:end])
+
+
+def _shape_of(text: String) raises -> List[Int]:
+    """The `'shape': (a, b, ...)` tuple of an npy dict text."""
+    var at = text.find("'shape': (")
+    if at < 0:
+        raise Error("model file: an npy header without shape")
+    var start = at + 10
+    var end = text.find(")", start)
+    var out = List[Int]()
+    var inside = String(text[byte=start:end])
+    for tok in inside.split(","):  # small-loop(a rank)
+        var d = String(String(tok).strip())
+        if d.byte_length() > 0:
+            out.append(Int(atol(d)))
+    return out^
+
+
+# ---- model file edits (the check's own codec: module note)
 
 
 struct SavedMember(Movable):
@@ -86,20 +180,60 @@ struct SavedMember(Movable):
         self.payload = payload^
 
 
+def _slice(src: List[UInt8], start: Int, count: Int) raises -> List[UInt8]:
+    if start < 0 or count < 0 or start + count > len(src):
+        raise Error("model file: " + String(count) + " bytes at " + String(start) + " run past the file's "
+                    + String(len(src)))
+    var out = List[UInt8](length=count, fill=UInt8(0))
+    if count > 0:
+        unsafe_memcpy(dest=out.unsafe_ptr(), src=src.unsafe_ptr() + start, count=count)
+    return out^
+
+
 def saved_members(bytes: List[UInt8]) raises -> List[SavedMember]:
-    """Every member of the model file `bytes`, decoded by the core (core/archive_member_common.mojo
-    `archive_members_of`, the loader's own read), each payload copied out."""
-    var decoded = archive_members_of(Int(bytes.unsafe_ptr()), len(bytes))
+    """Every member of the model file `bytes` (its central directory, in its order), each a stored .npy whose header is
+    read for dtype and shape and whose payload is copied out; the member name without its `.npy`. A member that is not
+    stored, or whose CRC-32 is not its bytes', is refused in words."""
+    var end = len(bytes) - 22
+    while end >= 0 and get_le(bytes, end, 4) != 0x06054B50:  # small-loop(a zip comment's bytes, none written)
+        end -= 1
+    if end < 0:
+        raise Error("model file: no zip end-of-directory record")
+    var count = get_le(bytes, end + 10, 2)
+    var at = get_le(bytes, end + 16, 4)
     var out = List[SavedMember]()
-    for i in range(len(decoded)):  # small-loop(the file's members: a handful)
-        ref lay = decoded[i].layout
-        var payload = List[UInt8](length=lay.payload.size, fill=UInt8(0))
-        if lay.payload.size > 0:
-            unsafe_memcpy(dest=payload.unsafe_ptr(),
-                          src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=lay.payload.address),
-                          count=lay.payload.size)
-        out.append(SavedMember(decoded[i].name.copy(), lay.dtype.copy(), lay.shape.copy(), lay.width, payload^))
-    _ = len(bytes)  # (the stored payloads are views of these bytes: alive past the copies)
+    for _ in range(count):  # small-loop(the file's members: a handful)
+        if get_le(bytes, at, 4) != 0x02014B50:
+            raise Error("model file: a central directory entry at " + String(at) + " has no signature")
+        var method = get_le(bytes, at + 10, 2)
+        var crc = get_le(bytes, at + 16, 4)
+        var size = get_le(bytes, at + 20, 4)
+        var name_len = get_le(bytes, at + 28, 2)
+        var next = at + 46 + name_len + get_le(bytes, at + 30, 2) + get_le(bytes, at + 32, 2)
+        var local = get_le(bytes, at + 42, 4)
+        var name_bytes = _slice(bytes, at + 46, name_len)
+        var name = String(StringSlice(unsafe_from_utf8=Span(name_bytes)))
+        if method != 0:
+            raise Error("model file: member " + name + " is compressed (method " + String(method)
+                        + "); this reader takes stored members")
+        var data_at = local + 30 + get_le(bytes, local + 26, 2) + get_le(bytes, local + 28, 2)
+        var data = _slice(bytes, data_at, size)
+        if Int(crc32(data)) != crc:
+            raise Error("model file: member " + name + "'s CRC-32 is not its bytes'")
+        if size < 10 or data[0] != 147:
+            raise Error("model file: member " + name + " is not an .npy")
+        var header_len = get_le(data, 8, 2)
+        var header_bytes = _slice(data, 10, header_len)
+        var header = String(StringSlice(unsafe_from_utf8=Span(header_bytes)))
+        var dtype = _quoted(header, "descr")
+        var digits = String(dtype[byte=2:])
+        var width = Int(atol(digits)) * (4 if dtype.startswith("<U") or dtype.startswith(">U") else 1)
+        var stem = name.copy()
+        if name.endswith(".npy"):
+            stem = String(name[byte=0:name.byte_length() - 4])
+        out.append(SavedMember(stem^, dtype^, _shape_of(header), width, _slice(data, 10 + header_len,
+                                                                                size - 10 - header_len)))
+        at = next
     return out^
 
 
@@ -111,25 +245,87 @@ def saved_index(members: List[SavedMember], name: String) raises -> Int:
 
 
 def saved_bytes(members: List[SavedMember]) raises -> List[UInt8]:
-    """The model file of `members` (each as given), written by the core's writer in name order."""
-    var out = List[NativeArchiveMember]()
-    for i in range(len(members)):  # small-loop(the file's members)
-        archive_add_named(out, archive_owned(members[i].name.copy(), members[i].dtype.copy(), members[i].shape.copy(),
-                                             members[i].width, members[i].payload.copy()))
-    return archive_zip_bytes(out)
+    """The model file of `members` (each as given, sorted by name as the core's writers order them), written with the
+    core's records (module note): per member its local header, its npy header and payload; the central directory;
+    the end record."""
+    var order = List[Int](capacity=len(members))
+    for i in range(len(members)):  # small-loop(the file's members: insertion by name)
+        var j = len(order)
+        order.append(i)
+        while j > 0 and members[order[j - 1]].name > members[i].name:  # small-loop(the members placed so far)
+            order[j] = order[j - 1]
+            j -= 1
+        order[j] = i
+    var out = List[UInt8]()
+    var directory = List[UInt8]()
+    for k in range(len(order)):  # driver-loop: over the members, dependent offsets
+        ref m = members[order[k]]
+        var name = _ascii(m.name + ".npy")
+        var data = npy_header_v1(m.dtype, m.shape)
+        data.extend(m.payload.copy())
+        var crc = UInt64(crc32(data))
+        var offset = len(out)
+        put_le(out, 0x04034B50, 4)
+        var local: List[UInt64] = [20, 0, 0, 0, 33]
+        for w in local:  # small-loop(five header words)
+            put_le(out, w, 2)
+        put_le(out, crc, 4)
+        put_le(out, UInt64(len(data)), 4)
+        put_le(out, UInt64(len(data)), 4)
+        put_le(out, UInt64(len(name)), 2)
+        put_le(out, 0, 2)
+        out.extend(name.copy())
+        out.extend(data.copy())
+        put_le(directory, 0x02014B50, 4)
+        var central: List[UInt64] = [(3 << 8) | 20, 20, 0, 0, 0, 33]
+        for w in central:  # small-loop(six header words)
+            put_le(directory, w, 2)
+        put_le(directory, crc, 4)
+        put_le(directory, UInt64(len(data)), 4)
+        put_le(directory, UInt64(len(data)), 4)
+        put_le(directory, UInt64(len(name)), 2)
+        put_le(directory, 0, 8)  # extra, comment, disk, internal attributes: four zero words of two bytes
+        put_le(directory, UInt64(0o644 << 16), 4)
+        put_le(directory, UInt64(offset), 4)
+        directory.extend(name^)
+    var at = len(out)
+    out.extend(directory.copy())
+    put_le(out, 0x06054B50, 4)
+    put_le(out, 0, 4)
+    put_le(out, UInt64(len(order)), 2)
+    put_le(out, UInt64(len(order)), 2)
+    put_le(out, UInt64(len(directory)), 4)
+    put_le(out, UInt64(at), 4)
+    put_le(out, 0, 2)
+    return out^
+
+
+def text_member(name: String, text: String) -> SavedMember:
+    """A text member as np.savez writes a str (core/native_archive_write.mojo `archive_string`): '<U<n>' of shape (1,),
+    one UTF-32 little-endian code point per character (one NUL for an empty text)."""
+    var payload = List[UInt8]()
+    var count = 0
+    for point in text.codepoints():  # small-loop(a short text's characters)
+        put_le(payload, UInt64(Int(point)), 4)
+        count += 1
+    if count == 0:
+        put_le(payload, 0, 4)
+        count = 1
+    var shape: List[Int] = [1]
+    return SavedMember(name.copy(), "<U" + String(count), shape^, 4 * count, payload^)
 
 
 def tag_file(format_tag: String, estimator: String) raises -> List[UInt8]:
     """A model file of two text members, `format` and `estimator` (what np.savez wrote in the old test)."""
-    var out = List[NativeArchiveMember]()
-    archive_add_named(out, archive_string("format", format_tag))
-    archive_add_named(out, archive_string("estimator", estimator))
-    return archive_zip_bytes(out)
+    var members = List[SavedMember]()
+    members.append(text_member("format", format_tag))
+    members.append(text_member("estimator", estimator))
+    return saved_bytes(members)
 
 
 def npy_f32(shape: List[Int], values: List[Float32]) raises -> List[UInt8]:
-    """A float32 .npy file's bytes (version 1 header from the core's writer, C order)."""
-    var out = npy_header_v1(String("<f4"), False, shape)
+    """A float32 .npy file's bytes (version 1 header, C order)."""
+    var out = npy_header_v1(String("<f4"), shape)
     var at = len(out)
     out.resize(at + 4 * len(values), UInt8(0))
     if len(values) > 0:
@@ -139,11 +335,33 @@ def npy_f32(shape: List[Int], values: List[Float32]) raises -> List[UInt8]:
 
 def npy_i64(shape: List[Int], values: List[Int64]) raises -> List[UInt8]:
     """An int64 .npy file's bytes."""
-    var out = npy_header_v1(String("<i8"), False, shape)
+    var out = npy_header_v1(String("<i8"), shape)
     var at = len(out)
     out.resize(at + 8 * len(values), UInt8(0))
     if len(values) > 0:
         unsafe_memcpy(dest=out.unsafe_ptr() + at, src=values.unsafe_ptr().bitcast[UInt8](), count=8 * len(values))
+    return out^
+
+
+def gzip_stored(data: List[UInt8]) -> List[UInt8]:
+    """`data` as one gzip member (RFC 1952) of STORED deflate blocks (RFC 1951 BTYPE 00, at most 65535 bytes each):
+    the header (no name, no time), the blocks, the CRC-32 and the length. Every inflater reads it (a `.nii.gz` file of
+    the medimage suite; was the core's zlib deflate, formats/formats_io.mojo `mi_gzip`, which this program cannot
+    compile in)."""
+    var out: List[UInt8] = [0x1F, 0x8B, 8, 0, 0, 0, 0, 0, 0, 255]
+    var at = 0
+    while True:  # small-loop(the 64 KiB blocks of a small file)
+        var n = min(len(data) - at, 65535)
+        out.append(UInt8(1) if at + n == len(data) else UInt8(0))  # BFINAL on the last block; BTYPE 00
+        put_le(out, UInt64(n), 2)
+        put_le(out, UInt64(n ^ 0xFFFF), 2)
+        for i in range(n):  # small-loop(one block's bytes)
+            out.append(data[at + i])
+        at += n
+        if at >= len(data):
+            break
+    put_le(out, UInt64(crc32(data)), 4)
+    put_le(out, UInt64(len(data) & 0xFFFFFFFF), 4)
     return out^
 
 
