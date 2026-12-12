@@ -38,6 +38,7 @@ from core.member_abi import (
 from core.member_abi import (
     MemberPlan, MemberCall, member_call, MEMBER_OP_EXPORT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_F64,
 )
+from core.member_abi import MEMBER_C64, MEMBER_C128  # lane nf-pa: a complex ignored y
 from core.member_families import (
     MEMBER_FAMILY_PLS, MEMBER_FAMILY_DECOMPOSITION, MEMBER_FAMILY_XDECOMP, MEMBER_FAMILY_MANIFOLD,
     MEMBER_FAMILY_CHOLESKY, MEMBER_FAMILY_TSNE,
@@ -195,6 +196,12 @@ def manifold_ignored_y(kind: Int, family: Int, operation: Int, rows: Int, y: Mem
         return
     var code = y.dtype & 255
     var count = y.rows * max(y.cols, 1)
+    if code == MEMBER_C64 or code == MEMBER_C128:
+        # lane nf-pa: a complex y is refused as the old door's float conversion refused it, in the admission's words
+        # (core/admission_array.mojo "Complex data not supported"); it was admitted (box run 0083, parity_a tail4
+        # row 20). One compare per fit given y
+        raise Error("ValueError: Complex data not supported: y holds "
+            + (String("complex64") if code == MEMBER_C64 else String("complex128")) + " values (" + est + ")")
     if count > 0 and y.data != 0 and (code == MEMBER_F32 or code == MEMBER_F64):
         var finite = (host_all_finite_f32(_F32P(unsafe_from_address=y.data), count) if code == MEMBER_F32
                       else host_all_finite_f64(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=y.data),
