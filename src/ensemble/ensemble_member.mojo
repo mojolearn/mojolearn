@@ -507,6 +507,10 @@ comptime META_ADA_WORDS = 12
 #: deviations, m ranks, and with the train flag m x folds train scores and
 #: m train means. The best index and score are the refit scorer's.
 comptime META_BLOCK_SEARCH = MEMBER_BLOCK_FAMILY + 7
+#: Lane w28-compose: a ColumnTransformer's entry words as its fit left them (its columns by name resolved from the fit's
+#: feature names, ensemble/meta_union_run.mojo UNION_SEL_NAMES), float64 1 x words; export and import (the restore
+#: walk), so a loaded state takes the columns its fit resolved. Its IMPORT replaces words of the same length only.
+comptime META_BLOCK_UNION_WORDS = MEMBER_BLOCK_FAMILY + 24
 comptime META_SEARCH_HEAD = 8
 #: THE SEARCH KIND's settings words: the fixed head, then `META_SEARCH_COUNT`
 #: scorer codes (a multi-metric `scoring` in its name order; none: the one
@@ -8273,6 +8277,9 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
             call[].dst = MemberMatrix(Int(slot[].feature_iota.unsafe_ptr()), 1, slot[].features, MEMBER_I32)
     elif block == META_BLOCK_SEARCH and _search_kind(slot[].kind):
         call[].dst = MemberMatrix(Int(slot[].search_words.unsafe_ptr()), 1, len(slot[].search_words), MEMBER_F64)
+    elif block == META_BLOCK_UNION_WORDS and slot[].kind == META_COLUMNS:
+        # lane w28-compose: the entry words with the fit's resolved columns by name
+        call[].dst = MemberMatrix(Int(slot[].words.unsafe_ptr()), 1, len(slot[].words), MEMBER_F64)
     elif block == META_BLOCK_FOLDS and _search_kind(slot[].kind):
         call[].dst = MemberMatrix(Int(slot[].fold_words.unsafe_ptr()), 1 if len(slot[].fold_words) > 0 else 0,
                                   len(slot[].fold_words), MEMBER_I64)
@@ -8328,6 +8335,8 @@ def _walk_blocks(slot: _SlotPtr) -> List[Int]:
         names.append(META_BLOCK_RFE)
     elif not _unit_kind(kind):
         names.append(META_BLOCK_WIDTHS)
+        if kind == META_COLUMNS:
+            names.append(META_BLOCK_UNION_WORDS)  # lane w28-compose: the fit's resolved columns by name
     elif _ada_kind(kind):
         names.append(META_BLOCK_ADA)
     elif kind == META_CALIBRATED:
@@ -8557,6 +8566,15 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         if call[].x.dtype != MEMBER_F64 or call[].x.data == 0:
             raise Error("member ABI: a search member imports its words as float64 words")
         _import_search(slot, _F64P(unsafe_from_address=call[].x.data), call[].x.rows * call[].x.cols)
+    elif call[].block == META_BLOCK_UNION_WORDS and slot[].kind == META_COLUMNS:
+        # lane w28-compose: the saved entry words (the fit's resolved columns by name), of the admitted words' length
+        var count = call[].x.rows * call[].x.cols
+        if call[].x.dtype != MEMBER_F64 or call[].x.data == 0 or count != len(slot[].words):
+            raise Error("member ABI: a ColumnTransformer member imports its entry words as float64 words of its "
+                        + "admitted length")
+        var words = _F64P(unsafe_from_address=call[].x.data)
+        for i in range(count):  # small-loop(the entry words)
+            slot[].words[i] = words[i]
     elif call[].block == META_BLOCK_RFE and _rfe_kind(slot[].kind):
         if call[].x.dtype != MEMBER_F64 or call[].x.data == 0:
             raise Error("member ABI: an RFE member imports its words as float64 words")
