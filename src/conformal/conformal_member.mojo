@@ -773,21 +773,26 @@ def _take_rows(a: _In, rows: List[Int]) -> List[UInt8]:
     var rp = _IntP(unsafe_from_address=Int(rows.unsafe_ptr()))
     var units = tasks_for(n, n * width)
     var chunk = host_predict_chunk(n, units)
-    var cm = a.column_major
     var column = a.rows * item  # a Fortran-order column's bytes
 
-    def body(unit: Int) {imm chunk, imm n, imm src, imm dst, imm width, imm rp, imm cm, imm cols, imm item, imm column}:
+    def body(unit: Int) {imm chunk, imm n, imm src, imm dst, imm width, imm rp}:
         for j in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's taken rows
-            if cm:
-                for c in range(cols):  # small-loop(one row's elements, Fortran order)
-                    unsafe_memcpy(dest=_U8P(unsafe_from_address=dst + j * width + c * item),
-                                  src=_U8P(unsafe_from_address=src + c * column + rp[j] * item), count=item)
-            else:
-                unsafe_memcpy(dest=_U8P(unsafe_from_address=dst + j * width),
-                              src=_U8P(unsafe_from_address=src + rp[j] * width), count=width)
+            unsafe_memcpy(dest=_U8P(unsafe_from_address=dst + j * width),
+                          src=_U8P(unsafe_from_address=src + rp[j] * width), count=width)
 
-    host_parallelize(body, units)
+    def body_f(unit: Int) {imm chunk, imm n, imm src, imm dst, imm width, imm rp, imm cols, imm item, imm column}:
+        for j in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's taken rows
+            for c in range(cols):  # small-loop(one row's elements, Fortran order)
+                unsafe_memcpy(dest=_U8P(unsafe_from_address=dst + j * width + c * item),
+                              src=_U8P(unsafe_from_address=src + c * column + rp[j] * item), count=item)
+
+    # (w12-audit: the order decided once, outside the row loop; the C-order body is the old one, unchanged)
+    if a.column_major:
+        host_parallelize(body_f, units)
+    else:
+        host_parallelize(body, units)
     _ = len(rows)
+    _ = len(out)
     return out^
 
 
