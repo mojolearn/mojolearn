@@ -422,7 +422,8 @@ def check_radius_text_labels() raises:
         var want: List[String] = ["a", "b"]
         require(same_texts(classes, want), "classes_ " + shown_texts(classes))
         var q: List[Float32] = [1.5]
-        require(f64s(pb_call(h, String("predict"), q, 1, 1)[0])[0] == 0.0, "predict([1.5]) is not class 'a'")
+        var got = f64s(pb_call(h, String("predict"), q, 1, 1)[0])
+        require(got[0] == 0.0, "predict([1.5]) is not class 'a' (index 0): it answered " + shown(got))
         var far: List[Float32] = [9.0]
         _ = pb_call(h, String("predict"), far, 1, 1)
     finally:
