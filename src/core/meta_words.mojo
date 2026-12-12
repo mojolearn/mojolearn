@@ -45,6 +45,13 @@ comptime META_KIND_LAST = META_RFE_REGRESSOR
 #: the rest 0. FIT / TRANSFORM take their request box (`MemberCall.params`, `param_count` META_ITERIMP_BOX);
 #: no EXPORT / IMPORT: the caller reads the FIT box and hands imported step states with `meta_iterimp_adopt`.
 comptime META_ITERIMP = 16
+#: Lane w25-pipeline (2026-12-12), THE PIPELINE KIND (ensemble/meta_pipeline_run.mojo): scikit-learn's Pipeline, its
+#: steps the nested members; one schema kind (17, core/schema/pipeline.json), the admission picks 17 for a final step
+#: whose class is a classifier and 18 for any other final step (a regressor, a transformer, a clusterer, passthrough),
+#: as RFE's picks 14 / 15. The next numbers after META_ITERIMP; outside META_VOTE_CLASSIFIER .. META_KIND_LAST like it
+#: (that range is the older kinds' NEW check), accepted by NEW by name (core/ensemble_member.mojo `_pipe_kind`).
+comptime META_PIPE_CLASSIFIER = 17
+comptime META_PIPE_REGRESSOR = 18
 comptime META_PARAM_COUNT = 6
 #: NEW parameter [5] (lane mf-door7, 2026-11-23): 1.0 marks a SERVING search plan (the admission of a fitted
 #: search for a caller that only predicts: bindings/member_ensemble_boundary_door.mojo

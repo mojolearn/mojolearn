@@ -1,0 +1,144 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE META ADMISSION OF PIPELINE, BY NAME (lane w25-pipeline, 2026-12-12): scikit-learn's Pipeline(steps, *,
+transform_input=None, memory=None, verbose=False) made by the C library from its checked named values
+(ensemble/meta_admit_named.mojo calls `meta_admit_pipeline` when `meta_admit_pipeline_serves`), every step given as a
+STATE HANDLE of this library (an ESTIMATOR_LIST: the step names in `keys`, the handles in `handles`, None as
+SCHEMA_HANDLE_DROP, 'passthrough' as SCHEMA_HANDLE_PASSTHROUGH) and cloned here (ensemble/meta_admit.mojo, the same
+clones Voting and Stacking make). The plan: THE PIPELINE KIND's words (ensemble/meta_pipeline_run.mojo: the step count,
+then each step's nested plan index or PIPE_PASSTHROUGH), the fitted steps' plans and masks in step order, the six NEW
+words of `meta_admit_plan`. ONE BODY: fit, predict, transform, score, inverse_transform are ensemble/ensemble_member.mojo
+over ensemble/meta_pipeline_run.mojo; save / load, clone, results and `step__param` get / set_params are the META
+machinery's (an ESTIMATOR_LIST named "steps" is a _BaseComposition list: core/member_host_params.mojo `_member_value`).
+
+THE CHECKS, IN SCIKIT-LEARN'S ORDER AND WORDS (Pipeline.fit: `_validate_params`, then `_validate_steps`, which calls
+`_validate_names`), raised by the FIT first (core/ensemble_member.mojo `meta_plan_refuse(handle, words, False)`, the
+clones' settings kept for clone, save and get_params: ensemble/meta_admit_vote.mojo `_refused`):
+  * memory, transform_input, verbose: the schema's fit-stage checks (core/schema/pipeline.json), before this;
+  * no steps: "not enough values to unpack (expected 2, got 0)" (`names, estimators = zip(*self.steps)`);
+  * repeated names, a name that is a constructor argument, a name holding "__" (`_validate_names`);
+  * an intermediate step that is not passthrough / None and has no transform, or a final step without fit
+    (`_validate_steps`), named by the class (the C path holds no Python repr; the class name is its repr's head).
+Refused HERE, in the C library's words: a nested handle the clone refuses (ensemble/meta_admit.mojo
+`meta_nested_of_handle`: 0, freed, made up, of another library, not made by name).
+
+THE KIND: META_PIPE_CLASSIFIER when the final step's class is a classifier (scikit-learn's Pipeline `_estimator_type`
+is its last step's), else META_PIPE_REGRESSOR; the record's role follows it (core/member_host_params.mojo
+`member_host_meta_new_named`: the final step's role, a transformer for a passthrough final).
+
+SECOND BINARY: compiled into the C library only (it reads the C state table through ensemble/meta_admit.mojo); no
+state of its own. Cost: once per Pipeline construction: one reading of the named values, one clone per step, a few
+compares per step; nothing per fit, call or row. Serial by nature (a handful of steps, metadata only).
+"""
+from core.member_abi import MemberPlan, MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM
+from core.member_families import MEMBER_FAMILY_ENSEMBLE
+from core.member_schema import schema_given
+from core.member_schema_types import (
+    SchemaEstimator, SchemaValue, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_HANDLE_DROP, SCHEMA_HANDLE_PASSTHROUGH,
+)
+from core.py_str_repr import py_str_repr
+from core.meta_words import MetaNested, META_PIPE_CLASSIFIER, META_PIPE_REGRESSOR
+from ensemble.meta_admit import meta_admit_cap
+# THE SHARED ADMISSION TAIL of the list kinds (Voting / Stacking): one body, reused (never a second copy)
+from ensemble.meta_admit_vote import _admitted, _refused, _clone, _final
+from model_selection.msel_split_spec_run import MselSplitSpec
+from ensemble.meta_pipeline_run import PIPE_PASSTHROUGH
+
+def meta_admit_pipeline_serves(e: SchemaEstimator) -> Bool:
+    """Whether this admission serves schema estimator `e`: Pipeline (family ENSEMBLE, kinds 17 / 18). Two compares."""
+    return e.family == MEMBER_FAMILY_ENSEMBLE and (e.kind == META_PIPE_CLASSIFIER or e.kind == META_PIPE_REGRESSOR)
+
+
+def _names_repr(names: List[String]) -> String:
+    """Python's repr of a list of str (`['a', 'b']`)."""
+    var text = String("[")
+    for i in range(len(names)):  # small-loop(the step names, a refusal path only)
+        if i > 0:
+            text += ", "
+        text += py_str_repr(names[i])
+    return text + "]"
+
+
+def _names_refusal(names: List[String]) -> String:
+    """scikit-learn's `_BaseComposition._validate_names` in its order and words; empty when the names pass."""
+    for i in range(len(names)):  # small-loop(the step names)
+        for j in range(i + 1, len(names)):  # small-loop(the later names)
+            if names[i] == names[j]:
+                return "ValueError: Names provided are not unique: " + _names_repr(names)
+    var conflict = List[String]()
+    # Pipeline's constructor arguments (scikit-learn 1.6+: `get_params(deep=False)`'s keys), in sorted order
+    var params: List[String] = ["memory", "steps", "transform_input", "verbose"]
+    for p in range(len(params)):  # small-loop(Pipeline's four constructor arguments)
+        for i in range(len(names)):  # small-loop(the step names)
+            if names[i] == params[p]:
+                conflict.append(params[p].copy())
+                break
+    if len(conflict) > 0:
+        return "ValueError: Estimator names conflict with constructor arguments: " + _names_repr(conflict)
+    var dunder = List[String]()
+    for i in range(len(names)):  # small-loop(the step names)
+        if names[i].find("__") >= 0:
+            dunder.append(names[i].copy())
+    if len(dunder) > 0:
+        return "ValueError: Estimator names must not contain __: got " + _names_repr(dunder)
+    return String("")
+
+
+def meta_admit_pipeline(e: SchemaEstimator, keys: List[String], values: List[SchemaValue],
+                        mut nested: List[MetaNested]) raises -> MemberPlan:
+    """The admitted plan of a Pipeline from its named values (module note). Every clone the plan holds is appended to
+    `nested` (the C owner keeps each one's fit-stage checks). Once per construction."""
+    var given = schema_given(e, keys, values)
+    var cap = meta_admit_cap(-1)  # Pipeline has no n_jobs: the steps run one after the other
+    var made = List[MetaNested]()
+    var listed = _final(e, given, "steps")
+    if listed.kind != SCHEMA_VALUE_ESTIMATOR_LIST or len(listed.handles) == 0:
+        return _refused(META_PIPE_REGRESSOR, cap, String("ValueError: not enough values to unpack (expected 2, got 0)"),
+                        made, nested)
+    var count = len(listed.handles)
+    var names = List[String](capacity=count)
+    for s in range(count):  # small-loop(the steps, once per construction)
+        names.append(listed.keys[s].copy() if s < len(listed.keys) else String(""))
+    var bad_names = _names_refusal(names)
+    if bad_names.byte_length() > 0:
+        return _refused(META_PIPE_REGRESSOR, cap, bad_names^, made, nested)
+    var words = List[Float64](capacity=1 + count)
+    words.append(Float64(count))
+    for s in range(count):  # small-loop(the steps: one clone each, once per construction)
+        var h = Int(listed.handles[s])
+        if h == SCHEMA_HANDLE_DROP or h == SCHEMA_HANDLE_PASSTHROUGH:
+            words.append(Float64(PIPE_PASSTHROUGH))  # None and 'passthrough' alike (scikit-learn's `_iter`)
+            continue
+        _clone(h, made)
+        words.append(Float64(len(made) - 1))
+    # the final step's class decides the kind (Pipeline._estimator_type is its last step's)
+    var final_at = Int(words[count])  # the last step's word
+    var kind = META_PIPE_REGRESSOR
+    if final_at >= 0 and made[final_at].classifier():
+        kind = META_PIPE_CLASSIFIER
+    # `_validate_steps`: every intermediate step that is not passthrough transforms; the final one fits
+    for s in range(count - 1):  # small-loop(the intermediate steps)
+        var u = Int(words[1 + s])
+        if u >= 0 and not made[u].has(MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM):
+            var t = made[u].name.copy()
+            var words_bad = ("TypeError: All intermediate steps should be transformers and implement fit and transform "
+                + "or be the string 'passthrough' '" + t + "()' (type <class 'mojolearn." + t + "'>) doesn't")
+            return _refused(kind, cap, words_bad^, made, nested)
+    if final_at >= 0 and not made[final_at].has(MEMBER_CAN_FIT):
+        var t = made[final_at].name.copy()
+        var final_bad = ("TypeError: Last step of Pipeline should implement fit or be the string 'passthrough'. '" + t
+            + "()' (type <class 'mojolearn." + t + "'>) doesn't")
+        return _refused(kind, cap, final_bad^, made, nested)
+    return _admitted(kind, 0.0, 0, cap, made, List[Float64](), List[Int](), words^, String(""), nested, MselSplitSpec())
+
+
+def meta_pipe_final_index(plan: MemberPlan, nested: List[MetaNested]) -> Int:
+    """The position in `nested` of the clone whose class role a Pipeline's record takes (scikit-learn's
+    `_estimator_type`, its last step's): the last clone (the final step's, or with a passthrough final the last
+    fitted step's, a transformer by `_validate_steps`); -1 for a plan that is no Pipeline or holds no clone (the
+    schema's role, transformer, stays). Two compares."""
+    if plan.family != MEMBER_FAMILY_ENSEMBLE or len(plan.params) < 1:
+        return -1
+    var kind = Int(plan.params[0])
+    if (kind != META_PIPE_CLASSIFIER and kind != META_PIPE_REGRESSOR) or len(nested) == 0:
+        return -1
+    return len(nested) - 1
