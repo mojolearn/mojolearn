@@ -7544,7 +7544,9 @@ def _function_array(a, key):
         code = DTYPE_I64 if (_is_int(a) and not _is_bool(a)) else DTYPE_F64
         cell = (c_int64 if code == DTYPE_I64 else c_double)(a)
         return _In(ctypes.addressof(cell), 1, 1, code, cell, True, 0), 0, ()
-    if isinstance(a, (list, tuple)) or _is_text_labels(a):
+    if _is_seq(a) or _is_text_labels(a):
+        # (w2-python: the sequence test by type, `_is_seq`, here and in `_function_call_body`; isinstance() read a
+        # caller's `__class__` property twice per array, test_parallel_fit_kmeans_refuses_protocol_objects...[X])
         # ABI 10 (decision (c)): an array of str labels (a metric's y_true / y_pred) as TEXT, rank 1: the values'
         # UTF-8 bytes, each followed by a NUL, in one buffer (one join, one encode). adapters-a-owed: a list as a y is
         # read (`_y_in`: str labels by one join, any other list by its one numpy layout: text as numpy lays it out,
@@ -7635,7 +7637,7 @@ def _function_call_body(f, arrays, values, outs=()):
         if a is None:
             continue
         fr = from_result.get(key)
-        if fr is not None and not hasattr(a, "__array_interface__") and not isinstance(a, (list, tuple)):
+        if fr is not None and not hasattr(a, "__array_interface__") and not _is_seq(a):
             # (lane wiring-core, parity-main G08 W1: a dict or result object given for the array is read at its field:
             # woe_binning's result given as woe_transform's binning, as origin/main read `_binning`; layout only)
             a = a[fr] if isinstance(a, dict) else getattr(a, fr)
@@ -7663,7 +7665,7 @@ def _function_call_body(f, arrays, values, outs=()):
                 else ((key, a),)
         else:
             # an ARRAY LIST: a sequence of arrays, the key repeated once per item, in order (audit-p3-f3a L1)
-            if hasattr(a, "__array_interface__") or not isinstance(a, (list, tuple)):
+            if hasattr(a, "__array_interface__") or not _is_seq(a):
                 raise TypeError("%s is a list or tuple of arrays" % key)
             items = tuple((key, item) for item in a)
         listed = form is not None and form != "per_key"
