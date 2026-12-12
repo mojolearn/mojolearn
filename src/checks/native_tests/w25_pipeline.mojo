@@ -24,6 +24,8 @@ running its steps by hand").
               step: model_selection/meta_admit_search.mojo `_nested_set`).
       case 4  Pipeline([("memory", StandardScaler()), ("lr", LinearRegression())]).fit is refused in scikit-learn's words
               "ValueError: Estimator names conflict with constructor arguments: ['memory']".
+      case 5  FeatureUnion([("std", StandardScaler()), ("mm", MinMaxScaler())]).transform equals each scaler fitted
+              alone, its transform side by side (ensemble/meta_union_run.mojo).
     Fail-proof: drop the float32 rounding of a float64 step output in ensemble/meta_pipeline_run.mojo `_through` (hand
     the next step the float64 block as float32 words): cases 0, 1 and 3 differ.
 """
@@ -270,8 +272,51 @@ def _case_name_refusal() raises -> Bool:
     return ok
 
 
+def _alone_transform(name: String, x: List[Float32]) raises -> List[Float64]:
+    var est = pb_new0(name)
+    var out = List[Float64]()
+    try:
+        pb_fit(est, x, _ROWS, _COLS, List[Float32]())
+        out = f64s(pb_call(est, String("transform"), x, _ROWS, _COLS)[0])
+    finally:
+        pb_free(est)
+    return out^
+
+
+def _case_union() raises -> Bool:
+    """FeatureUnion([("std", StandardScaler()), ("mm", MinMaxScaler())]).fit(X).transform(X): each row the
+    StandardScaler's own transform of it, then the MinMaxScaler's (each fitted alone)."""
+    var x = _x()
+    var a = _alone_transform(String("StandardScaler"), x)
+    var b = _alone_transform(String("MinMaxScaler"), x)
+    var expected = List[Float64](capacity=2 * _ROWS * _COLS)
+    for r in range(_ROWS):  # small-loop(the rows: the two blocks side by side)
+        for j in range(_COLS):  # small-loop(the first block's columns)
+            expected.append(a[r * _COLS + j])
+        for j in range(_COLS):  # small-loop(the second block's columns)
+            expected.append(b[r * _COLS + j])
+    var std = pb_new0(String("StandardScaler"))
+    var mm = pb_new0(String("MinMaxScaler"))
+    var union = 0
+    var ok = False
+    try:
+        var kw = Kw()
+        var names: List[String] = [String("std"), String("mm")]
+        var handles: List[Int] = [std, mm]
+        kw.put_estimators(String("transformer_list"), names, handles)
+        union = pb_new(String("FeatureUnion"), kw)
+        pb_fit(union, x, _ROWS, _COLS, List[Float32]())
+        ok = _same(f64s(pb_call(union, String("transform"), x, _ROWS, _COLS)[0]), expected)
+    finally:
+        if union != 0:
+            pb_free(union)
+        pb_free(mm)
+        pb_free(std)
+    return ok
+
+
 def test_pipeline_cases() raises:
-    comptime cases = 5
+    comptime cases = 6
     var failed = List[UInt8](length=cases, fill=UInt8(0))
     var failed_at = Int(failed.unsafe_ptr())
 
@@ -287,8 +332,10 @@ def test_pipeline_cases() raises:
                 ok = _case_passthrough_final()
             elif c == 3:
                 ok = _case_search()
-            else:
+            elif c == 4:
                 ok = _case_name_refusal()
+            else:
+                ok = _case_union()
             if not ok:
                 verdict = UInt8(1)
         except:
@@ -306,6 +353,8 @@ def test_pipeline_cases() raises:
             + "(verdict " + String(Int(failed[3])) + ")")
     require(failed[4] == UInt8(0), "a step named after a constructor argument is refused in scikit-learn's words "
             + "(verdict " + String(Int(failed[4])) + ")")
+    require(failed[5] == UInt8(0), "FeatureUnion(StandardScaler, MinMaxScaler).transform equals each one's own "
+            + "transform side by side (verdict " + String(Int(failed[5])) + ")")
     _ = len(failed)
 
 
