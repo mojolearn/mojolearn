@@ -23,14 +23,38 @@ THE DATA AND THE ANSWER, BY HAND (5 x 2, x1 = 2 x0, one missing entry):
           transform is the saved state's word for word (its step states are Pipeline states, saved and loaded through
           their own walk: core/member_meta_archive.mojo `_iterimp_step_plan`, wave33-core-causes.md item C)
 
+  units 3-5 (lane w35-core, THE NESTED SEARCH; wave33-core-causes.md D, was refused "a search is not taken as the
+          nested estimator of this meta-estimator"): the same three with estimator=GridSearchCV(LinearRegression(),
+          {"fit_intercept": [True]}, cv=2), admitted again at EVERY imputation step on that step's rows
+          (model_selection/meta_admit_search.mojo `meta_iterimp_renew_v1`). By hand: each step's search fits one
+          candidate on 2-fold splits and refits it on the step's rows; the x1 step's rows are the exact line y = 2 x0,
+          so its refit predicts x1[0] = 2 (the initial mean was 7), within 1e-4 (float32 solves); clone and state
+          blob as units 1 and 2. The search handle is freed right after the imputer is made: the imputer HOLDS it
+          (core/meta_words.mojo `meta_iterimp_renews`), so every step's admission still reads it.
+          Fail-proof: restore the refusal (`meta_nested_of_handle` without search_ok in `_admit_iterimp`): construction
+          is refused; drop the hold: the steps' admission reads a freed search.
+  unit 6  (lane w35-core, THE NESTED CV SPLITTER; wave33-core-causes.md D, second item: the spec had no holder and
+          leaked once per construction) IterativeImputer(estimator=RidgeCV(cv=KFold(n_splits=2)), max_iter=1): the
+          imputer plan's word 1 names its own entry, whose plan holds the minted spec as RidgeCV's cv word 3 (minus
+          its handle); a copy of the plan (`meta_nested_of_plan`, a search candidate's) holds ANOTHER spec (minted for
+          it, released with it: one owner each). By hand, the x1 step: RidgeCV's alphas (0.1, 1, 10) scored on KFold(2)
+          of x0 = 2 3 4 5, y = 4 6 8 10 (an exact line, so every fold scores the smallest alpha best); the refit at
+          alpha 0.1 has slope Sxy / (Sxx + alpha) = 10 / 5.1 about mean x0 3.5 and mean y 7, so
+          x1[0] = 7 - 2.5 x 10 / 5.1 = 2.0980392 (within 1e-4); every observed entry as given.
+
 The Pipeline's step handles and the Pipeline handle are freed right after the imputer is made (the imputer holds its
-own copies, capi/mojolearn_core.h THREADS). PARALLEL PLAN: the three units are independent across the host cores
+own copies, capi/mojolearn_core.h THREADS). PARALLEL PLAN: the seven units are independent across the host cores
 (`check_cases`), each with its own states.
 """
 from checks.native_tests.testsuite_cases import check_cases, require
 from checks.native_tests.parity_b_common import (
     Kw, pb_new, pb_new0, pb_free, pb_fit, pb_call, f64s, pb_clone, pb_state_save, pb_state_load,
 )
+from checks.native_tests.parity_b_common import pb_grid  # lane w35-core: the search's grid
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_BOOL
+from core.meta_iterimp_words import II_OWNER_STORE  # unit 6
+from ensemble.ensemble_member import meta_plan_wrapped  # unit 6
+from ensemble.meta_admit import meta_nested_of_plan, meta_nested_release  # unit 6
 from core.member_state_table import member_state_find
 from core.member_host_params import member_host_class
 from std.testing import TestSuite
@@ -70,6 +94,32 @@ def _imputer() raises -> Int:
     return imp
 
 
+def _search_imputer() raises -> Int:
+    """IterativeImputer(estimator=GridSearchCV(LinearRegression(), {"fit_intercept": [True]}, cv=2), max_iter=1,
+    random_state=0), unfitted; the regressor and the search freed before it is used (the imputer holds the search)."""
+    var lr = pb_new0(String("LinearRegression"))
+    var gs = 0
+    var imp = 0
+    try:
+        var gkw = Kw()
+        gkw.put_estimator(String("estimator"), lr)
+        gkw.put_int(String("cv"), 2)
+        gs = pb_new(String("GridSearchCV"), gkw)
+        var flags = List[SchemaValue]()
+        flags.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+        pb_grid(gs, 0, String("fit_intercept"), flags)
+        var ikw = Kw()
+        ikw.put_estimator(String("estimator"), gs)
+        ikw.put_int(String("max_iter"), 1)
+        ikw.put_int(String("random_state"), 0)
+        imp = pb_new(String("IterativeImputer"), ikw)
+    finally:
+        if gs != 0:
+            pb_free(gs)
+        pb_free(lr)
+    return imp
+
+
 def _transform(handle: Int) raises -> List[Float64]:
     return f64s(pb_call(handle, String("transform"), _x(), N, D)[0])
 
@@ -82,32 +132,86 @@ def _same(label: String, want: List[Float64], got: List[Float64]) raises:
             + String(want[k]))
 
 
+def _cv_case() raises:
+    """Unit 6 (module note)."""
+    var kfold_kw = Kw()
+    kfold_kw.put_int(String("n_splits"), 2)
+    var kfold = pb_new(String("KFold"), kfold_kw)
+    var ridge = 0
+    var imp = 0
+    try:
+        var rkw = Kw()
+        rkw.put_estimator(String("cv"), kfold)
+        ridge = pb_new(String("RidgeCV"), rkw)
+        var ikw = Kw()
+        ikw.put_estimator(String("estimator"), ridge)
+        ikw.put_int(String("max_iter"), 1)
+        ikw.put_int(String("random_state"), 0)
+        imp = pb_new(String("IterativeImputer"), ikw)
+    finally:
+        if ridge != 0:
+            pb_free(ridge)
+        pb_free(kfold)  # the spec was minted at construction: the splitter may go
+    try:
+        var plan = member_state_find(imp)[].plan.copy()
+        var store = Int(plan.params[II_OWNER_STORE])
+        require(store != 0, "IterativeImputer(RidgeCV(cv=KFold)): the plan names no entry of its own")
+        var foreign = 1
+        var held = meta_plan_wrapped(store, foreign)
+        require(foreign == 0 and len(held.params) > 3 and held.params[3] < 0.0,
+                "IterativeImputer(RidgeCV(cv=KFold)): its entry's RidgeCV words hold no minted cv spec at word 3")
+        var copy = meta_nested_of_plan(plan.copy())
+        var copy_held = meta_plan_wrapped(Int(copy.plan.params[II_OWNER_STORE]), foreign)
+        var own_spec = copy_held.params[3] < 0.0 and copy_held.params[3] != held.params[3]
+        meta_nested_release(copy)
+        require(own_spec, "IterativeImputer(RidgeCV(cv=KFold)): a copy of the plan shares the source's cv spec")
+        pb_fit(imp, _x(), N, D, List[Float32]())
+        var got = _transform(imp)
+        var by_hand: List[Float64] = [1.0, 7.0 - 2.5 * 10.0 / 5.1, 2.0, 4.0, 3.0, 6.0, 4.0, 8.0, 5.0, 10.0]
+        require(len(got) == N * D, "IterativeImputer(RidgeCV(cv=KFold)): " + String(len(got)) + " words")
+        for k in range(N * D):  # small-loop(oracle: one 5 x 2 result)
+            if k == 1:
+                require(abs(got[k] - by_hand[k]) <= 1e-4, "IterativeImputer(RidgeCV(cv=KFold)): x1[0] imputed "
+                    + String(got[k]) + ", by hand 7 - 2.5 x 10 / 5.1 (alpha 0.1 on the exact line)")
+            else:
+                require(got[k] == by_hand[k], "IterativeImputer(RidgeCV(cv=KFold)): observed word " + String(k)
+                    + " is " + String(got[k]) + ", given " + String(by_hand[k]))
+    finally:
+        pb_free(imp)
+
+
 def meta_case(unit: Int) raises:
-    var imp = _imputer()
+    if unit == 6:
+        _cv_case()
+        return
+    var search = unit >= 3
+    var imp = _search_imputer() if search else _imputer()
+    var label = String("IterativeImputer(GridSearchCV)") if search else String("IterativeImputer(Pipeline)")
+    var which = unit % 3
     var other = 0
     try:
         pb_fit(imp, _x(), N, D, List[Float32]())
         var got = _transform(imp)
-        if unit == 0:
+        if which == 0:
             var by_hand: List[Float64] = [1.0, 2.0, 2.0, 4.0, 3.0, 6.0, 4.0, 8.0, 5.0, 10.0]
-            require(len(got) == N * D, "IterativeImputer(Pipeline): " + String(len(got)) + " words")
+            require(len(got) == N * D, label + ": " + String(len(got)) + " words")
             for k in range(N * D):  # small-loop(oracle: one 5 x 2 result)
                 if k == 1:
-                    require(abs(got[k] - by_hand[k]) <= 1e-4, "IterativeImputer(Pipeline): x1[0] imputed "
+                    require(abs(got[k] - by_hand[k]) <= 1e-4, label + ": x1[0] imputed "
                         + String(got[k]) + ", by hand 2 (the line y = 2 x0 at x0 = 1; the initial mean was 7)")
                 else:
-                    require(got[k] == by_hand[k], "IterativeImputer(Pipeline): observed word " + String(k) + " is "
+                    require(got[k] == by_hand[k], label + ": observed word " + String(k) + " is "
                         + String(got[k]) + ", given " + String(by_hand[k]))
-        elif unit == 1:
+        elif which == 1:
             other = pb_clone(imp)
             require(member_host_class(member_state_find(other)[].record) == "IterativeImputer", "clone: the class")
             pb_fit(other, _x(), N, D, List[Float32]())
-            _same("IterativeImputer(Pipeline) clone", got, _transform(other))
+            _same(label + " clone", got, _transform(other))
         else:
             var bytes = pb_state_save(imp)
             other = pb_state_load(bytes)
             require(member_state_find(other)[].record.fitted, "state blob: the loaded IterativeImputer is fitted")
-            _same("IterativeImputer(Pipeline) state blob", got, _transform(other))
+            _same(label + " state blob", got, _transform(other))
     finally:
         if other != 0:
             pb_free(other)
@@ -115,7 +219,7 @@ def meta_case(unit: Int) raises:
 
 
 def test_iterimp_meta() raises:
-    check_cases("iterimp_meta", 3, meta_case)
+    check_cases("iterimp_meta", 7, meta_case)
 
 
 def main() raises:
