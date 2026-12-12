@@ -161,6 +161,14 @@ static int verify_one(int64_t lane, int64_t flags, int64_t *outcome, char *diges
     return got;
 }
 
+/* lane w6-core: THE STRICT WORD. MOJOLEARN_VERIFY_STRICT=1 (set by the release run, tools/ops/capi_release_build_job.sh,
+   and the verify smoke, tools/ops/wheel_verify_smoke.sh) makes a lane that DIFFERS from its reference a FAIL; without
+   it (a development round) such a lane is RECORD OWED. Read once per call of a verify part. */
+static int verify_strict(void) {
+    const char *word = getenv("MOJOLEARN_VERIFY_STRICT");
+    return word != NULL && word[0] == '1' && word[1] == '\0';
+}
+
 static void verify_every_lane(void) {
     int64_t count = mojolearn_verify_count();
     CHECK(count > 0, "mojolearn_verify_count answered %lld lanes", (long long)count);
@@ -233,8 +241,14 @@ static void verify_every_lane(void) {
             printf("capi_smoke: verify lane %s kind %lld outcome %s digest %s expected %s\n", lane, (long long)r.kind[i],
                    verify_outcome_word(outcome), digest[0] ? digest : "-", expected[0] ? expected : "-");
         }
-        CHECK(outcome != MOJOLEARN_VERIFY_OUTCOME_DIFFERS, "verify lane %s DIFFERS: digest %s, reference %s", lane,
-              digest, expected);
+        /* lane w6-core (AGENTS.md "RELEASE-ONLY WORK": a stale reference in a round is RECORD OWED, never a red): a lane
+           that DIFFERS fails the part only under MOJOLEARN_VERIFY_STRICT=1 (the release run and the verify smoke set it;
+           the Lean "verify and coverage" test reads the same word); otherwise it is counted and named as record owed
+           below. The verify can still fail in every mode: verify_tamper's digest move, the twice-run and the
+           alone-vs-whole checks are not relaxed. Was: every DIFFERS a FAIL, 221 stale lanes red in every round. */
+        if (verify_strict())
+            CHECK(outcome != MOJOLEARN_VERIFY_OUTCOME_DIFFERS, "verify lane %s DIFFERS: digest %s, reference %s", lane,
+                  digest, expected);
         CHECK(outcome != MOJOLEARN_VERIFY_OUTCOME_REFUSED, "verify lane %s was refused: %s", lane, text);
         if (outcome == MOJOLEARN_VERIFY_OUTCOME_MATCHED || outcome == MOJOLEARN_VERIFY_OUTCOME_OWED)
             CHECK(is_hex64(digest, (int64_t)strlen(digest)), "verify lane %s: digest '%s' is not 64 hex digits", lane,
@@ -262,6 +276,10 @@ static void verify_every_lane(void) {
     if (tally[2] > 0)
         printf("capi_smoke: verify NOT VERIFIED: %lld of %lld lanes OWED (no reference recorded; "
                "tools/ops/gen_verify_table.py --record): only matched is a pass\n", (long long)tally[2], (long long)r.n);
+    if (tally[1] > 0 && !verify_strict())
+        printf("capi_smoke: verify RECORD OWED: %lld of %lld lanes DIFFER from a stale reference (not a pass; "
+               "MOJOLEARN_VERIFY_STRICT=1, the release run's and the verify smoke's word, fails on them)\n",
+               (long long)tally[1], (long long)r.n);
     /* the same bits alone: the first estimator lane and the last lane, each run by itself */
     int64_t probes[2] = {0, r.n - 1};
     for (int p = 0; p < 2 && r.n > 0; p++) {
@@ -302,6 +320,11 @@ static void verify_tamper(void) {
     if (verify_one(lane, MOJOLEARN_VERIFY_FLAG_TAMPER, &outcome, tampered, text, sizeof text)) {
         CHECK(strcmp(tampered, digest) != 0, "MinMaxScaler's lane with its X[0] one ULP away gave the untampered digest "
               "%s (%s): the verify cannot fail", tampered, text);
+        /* (w6-core) under the strict word a stale reference is no excuse: the untampered run must MATCH, so the
+           MATCHED -> DIFFERS half is always exercised by the release run and the verify smoke */
+        if (verify_strict())
+            CHECK(plain == MOJOLEARN_VERIFY_OUTCOME_MATCHED, "MinMaxScaler's lane under MOJOLEARN_VERIFY_STRICT=1: %s "
+                  "(digest %s): its reference is stale or missing", verify_outcome_word(plain), digest);
         if (plain == MOJOLEARN_VERIFY_OUTCOME_MATCHED)
             CHECK(outcome == MOJOLEARN_VERIFY_OUTCOME_DIFFERS, "MinMaxScaler's lane with its X[0] one ULP away: %s (%s): "
                   "the verify cannot fail", verify_outcome_word(outcome), text);

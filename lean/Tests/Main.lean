@@ -501,10 +501,23 @@ def testVerify : IO Unit := do
     return
   let rows ← Mojolearn.verify
   check (rows.size > 0) "the verify ran no lane"
-  let bad := rows.filter fun r => r.outcome == "differs" || r.outcome == "refused" || r.outcome == "unstable"
+  -- lane w6-core (AGENTS.md "RELEASE-ONLY WORK": a stale reference in a round is RECORD OWED, never a red): a lane that
+  -- DIFFERS from its reference fails only under MOJOLEARN_VERIFY_STRICT=1 (the release run and the verify smoke set
+  -- it; capi/tests/smoke_verify.h reads the same word); otherwise it is counted and printed as record owed
+  let strict := (← IO.getEnv "MOJOLEARN_VERIFY_STRICT") == some "1"
+  let bad := rows.filter fun r =>
+    (strict && r.outcome == "differs") || r.outcome == "refused" || r.outcome == "unstable"
   check bad.isEmpty s!"{bad.size} lanes failed, the first {repr (bad[0]?.map (·.lane))}"
+  let stale := rows.filter fun r => r.outcome == "differs"
+  unless strict || stale.isEmpty do
+    IO.println s!"verify RECORD OWED: {stale.size} of {rows.size} lanes differ from a stale reference, the first {repr (stale[0]?.map (·.lane))} (MOJOLEARN_VERIFY_STRICT=1 fails on them)"
+  -- the verify can still fail in every mode: the tamper moves a digest of the same lanes run again (a stale reference
+  -- does not hide it), and under the strict word it is a DIFFERS
   let tampered ← Mojolearn.verify (tamper := true)
-  check (tampered.any fun r => r.outcome == "differs") "the tampered verify found nothing: it cannot fail"
+  check ((tampered.zip rows).any fun p => p.1.digest != "" && p.1.digest != p.2.digest)
+    "the tampered verify moved no digest: it cannot fail"
+  if strict then
+    check (tampered.any fun r => r.outcome == "differs") "the tampered verify found nothing: it cannot fail"
   let cov ← Mojolearn.verifyCoverage
   check (cov.size > 0) "the coverage listing is empty"
 
