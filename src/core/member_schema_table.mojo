@@ -44972,6 +44972,8 @@ def _estimator_214() -> SchemaEstimator:
     m0.out_dtypes.append(0)
     m0.out_ranks.append(1)
     m0.out_blocks.append(80)
+    m0.shape_output = 0
+    m0.shape_block = 82
     m0.out_roles.append(0)
     m0.size_rule = -1
     e.methods.append(m0^)
@@ -44981,6 +44983,8 @@ def _estimator_214() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(1)
     m1.out_blocks.append(81)
+    m1.shape_output = 0
+    m1.shape_block = 82
     m1.out_roles.append(0)
     m1.size_rule = -1
     e.methods.append(m1^)
