@@ -451,6 +451,27 @@ def test_compile_runs_every_unit_longest_first_and_reports_busy_cores(tmp_path):
     assert [ln for ln in out2.splitlines() if ln.startswith("unit ")] == ["unit single z", "unit single x"]
 
 
+def test_a_failed_groups_files_compile_alone_in_the_same_pass(tmp_path):
+    # w34-tools (job cpc1-0101: the second pass after the whole first one held the box at 25 falling to 1 busy core of
+    # 32 for an hour): group a_0 fails, so x and y are queued at once as singles, longest first, in the same pass
+    gen = tmp_path / "gen"
+    gen.mkdir()
+    (gen / "plan.txt").write_text("group a_0 x y\ngroup b z\ncost a_0 900 1000 2/2\ncost b 100 1000 1/1\n"
+                                  "est x 50 500\nest y 70 500\nest z 100 1000\n")
+    tool = ROOT / "tools/ops/native_testsuite_groups.py"
+    stub = ('compile_unit() { echo "unit $1 $2"; [ "$2" = a_0 ] && rc=1 || rc=0; '
+            'echo "testsuite build $1 $2 rc=$rc 1s"; }; export -f compile_unit; ')
+    state = tmp_path / "state.txt"
+    run = f'"{sys.executable}" "{tool}" compile --gen "{gen}" --cores 4 --workers 1 --report-seconds 60 --state "{state}"'
+    out = subprocess.run(["bash", "-c", stub + run], check=True, capture_output=True, text=True).stdout
+    assert [ln for ln in out.splitlines() if ln.startswith("unit ")] == [
+        "unit group a_0", "unit group b", "unit single y", "unit single x"]
+    assert "testsuite: group a_0 did not compile (logs/build-ts-group-a_0.log); its 2 files one at a time" in out
+    assert state.read_text() == "running 0 done 4 of 4\n"
+    off = subprocess.run(["bash", "-c", stub + run + " --no-regroup"], check=True, capture_output=True, text=True).stdout
+    assert [ln for ln in off.splitlines() if ln.startswith("unit ")] == ["unit group a_0", "unit group b"]
+
+
 def test_the_build_records_compiles_and_runs_them_through_the_runner():
     text = (ROOT / "tools/ops/native_testsuite.sh").read_text()
     unit = text[text.index("compile_unit() {"):text.index("export -f compile_unit")]
@@ -459,7 +480,8 @@ def test_the_build_records_compiles_and_runs_them_through_the_runner():
     assert "TS_COSTS=${NC_TS_COSTS-${NC_TS_CACHE:+$NC_TS_CACHE/compile-costs.tsv}}" in text
     build = "\n".join(ln for ln in text[text.index("\nbuild)"):text.index("\nlink)")].splitlines()
                       if not ln.lstrip().startswith("#"))  # the code, not the notes naming what was removed
-    assert build.count("native_testsuite_groups.py compile") == 2 and "xargs" not in build
+    # one pass: a failed group's files compile alone inside it (cmd_compile), never in a second pass after it
+    assert build.count("native_testsuite_groups.py compile") == 1 and "xargs" not in build
     assert '--costs "$TS_COSTS" --cores "$cores"' in build and "--select" not in build
     for gone in ("compile_slots", "NC_TS_GROUP_PEAK_MB", "NC_TS_PEAK_MB:-", "testsuite-all-", "'^idle '"):
         assert gone not in build, gone
