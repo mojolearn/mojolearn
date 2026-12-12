@@ -537,8 +537,10 @@ static const int64_t ML_DTYPE_CODE[] = {MOJOLEARN_DTYPE_F32, MOJOLEARN_DTYPE_F64
                                         MOJOLEARN_DTYPE_F16, MOJOLEARN_DTYPE_BF16, MOJOLEARN_DTYPE_U32,
                                         MOJOLEARN_DTYPE_I8, MOJOLEARN_DTYPE_C64, MOJOLEARN_DTYPE_C128,
                                         MOJOLEARN_DTYPE_BOOL, MOJOLEARN_DTYPE_I16, MOJOLEARN_DTYPE_U16,
-                                        MOJOLEARN_DTYPE_U64, MOJOLEARN_DTYPE_DATETIME_NS};
-static const int64_t ML_DTYPE_SIZE[] = {4, 8, 4, 8, 1, 1, 2, 2, 4, 1, 8, 16, 1, 2, 2, 8, 8};
+                                        MOJOLEARN_DTYPE_U64, MOJOLEARN_DTYPE_DATETIME_NS,
+                                        /* lane w20-forms: int64 ticks of a unit (a resample's fields) */
+                                        MOJOLEARN_DTYPE_DATETIME, MOJOLEARN_DTYPE_TIMEDELTA};
+static const int64_t ML_DTYPE_SIZE[] = {4, 8, 4, 8, 1, 1, 2, 2, 4, 1, 8, 16, 1, 2, 2, 8, 8, 8, 8};
 #define ML_NDTYPES ((int)(sizeof ML_DTYPE_CODE / sizeof ML_DTYPE_CODE[0]))
 
 static int ml_tag_of_code(int64_t code) {
@@ -1093,6 +1095,12 @@ static lean_object *ml_scalar_value(int64_t code, const void *p) {
         case MOJOLEARN_DTYPE_I64: return ml_v_int(*(const int64_t *)p);
         case MOJOLEARN_DTYPE_U32: return ml_v_int(*(const uint32_t *)p);
         case MOJOLEARN_DTYPE_I8: return ml_v_int(*(const int8_t *)p);
+        /* (lane w20-forms: the narrow and tick integers, as Int64; a uint64 above 2^63 wraps, as ml_lean_nd_int) */
+        case MOJOLEARN_DTYPE_I16: return ml_v_int(*(const int16_t *)p);
+        case MOJOLEARN_DTYPE_U16: return ml_v_int(*(const uint16_t *)p);
+        case MOJOLEARN_DTYPE_U64:
+        case MOJOLEARN_DTYPE_DATETIME:
+        case MOJOLEARN_DTYPE_TIMEDELTA: return ml_v_int(*(const int64_t *)p);
         case MOJOLEARN_DTYPE_U8:
         case MOJOLEARN_DTYPE_BOOL: return ml_v_bool(*(const uint8_t *)p != 0);
         default: return NULL;
@@ -4882,6 +4890,8 @@ LEAN_EXPORT double ml_lean_nd_float(b_lean_obj_arg nd, size_t i) {
         case MOJOLEARN_DTYPE_F64: return *(const double *)p;
         case MOJOLEARN_DTYPE_I32: return (double)*(const int32_t *)p;
         case MOJOLEARN_DTYPE_I64:
+        case MOJOLEARN_DTYPE_DATETIME:
+        case MOJOLEARN_DTYPE_TIMEDELTA:
         case MOJOLEARN_DTYPE_DATETIME_NS: return (double)*(const int64_t *)p;
         case MOJOLEARN_DTYPE_U8:
         case MOJOLEARN_DTYPE_BOOL: return (double)*(const uint8_t *)p;
@@ -4903,6 +4913,8 @@ LEAN_EXPORT uint64_t ml_lean_nd_int(b_lean_obj_arg nd, size_t i) {
         case MOJOLEARN_DTYPE_I32: return (uint64_t)(int64_t)*(const int32_t *)p;
         case MOJOLEARN_DTYPE_I64:
         case MOJOLEARN_DTYPE_DATETIME_NS:
+        case MOJOLEARN_DTYPE_DATETIME:
+        case MOJOLEARN_DTYPE_TIMEDELTA:
         case MOJOLEARN_DTYPE_U64: return *(const uint64_t *)p;
         case MOJOLEARN_DTYPE_U8:
         case MOJOLEARN_DTYPE_BOOL: return *(const uint8_t *)p;

@@ -16,6 +16,9 @@ namespace Mojolearn
 /-- The element type of an `NDArray`, in the order the C file maps to the core's dtype codes (do not reorder). -/
 inductive DType where
   | f32 | f64 | i32 | i64 | u8 | text | f16 | bf16 | u32 | i8 | c64 | c128 | bool | i16 | u16 | u64 | datetimeNs
+  -- (lane w20-forms, found by the light tier: int64 ticks of a unit, MOJOLEARN_DTYPE_DATETIME 20 / _TIMEDELTA 23, a
+  -- resample's fields; an answer holding one failed the whole call)
+  | datetime | timedelta
   deriving Repr, BEq, DecidableEq, Inhabited
 
 namespace DType
@@ -24,12 +27,14 @@ namespace DType
 def size : DType → Nat
   | .f32 => 4 | .f64 => 8 | .i32 => 4 | .i64 => 8 | .u8 => 1 | .text => 1 | .f16 => 2 | .bf16 => 2 | .u32 => 4
   | .i8 => 1 | .c64 => 8 | .c128 => 16 | .bool => 1 | .i16 => 2 | .u16 => 2 | .u64 => 8 | .datetimeNs => 8
+  | .datetime => 8 | .timedelta => 8
 
 /-- The dtype's name in the manifest's words ("F32", "I64", ...). -/
 def name : DType → String
   | .f32 => "F32" | .f64 => "F64" | .i32 => "I32" | .i64 => "I64" | .u8 => "U8" | .text => "TEXT" | .f16 => "F16"
   | .bf16 => "BF16" | .u32 => "U32" | .i8 => "I8" | .c64 => "C64" | .c128 => "C128" | .bool => "BOOL"
-  | .i16 => "I16" | .u16 => "U16" | .u64 => "U64" | .datetimeNs => "DATETIME_NS"
+  | .i16 => "I16" | .u16 => "U16" | .u64 => "U64" | .datetimeNs => "DATETIME_NS" | .datetime => "DATETIME"
+  | .timedelta => "TIMEDELTA"
 
 end DType
 
@@ -699,7 +704,7 @@ def items (v : Value) : Array Value :=
     match a.dtype with
     | .text => (a.strings?.getD #[]).map Value.text
     | .bool => (Array.range a.size).map fun i => Value.bool (a.getInt i.toUSize != 0)
-    | .i32 | .i64 | .u8 | .u32 | .i8 | .i16 | .u16 | .u64 =>
+    | .i32 | .i64 | .u8 | .u32 | .i8 | .i16 | .u16 | .u64 | .datetime | .timedelta =>
       (Array.range a.size).map fun i => Value.int (a.getInt i.toUSize)
     | _ => (Array.range a.size).map fun i => Value.float (a.getFloat i.toUSize)
   | .list xs => xs
