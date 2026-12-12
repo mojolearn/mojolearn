@@ -1924,13 +1924,23 @@ def _admit_view(plan: FunctionPlan, i: Int, v: FunctionView, mut held: _Held) ra
                     if spec.finite_text.byte_length() > 0:
                         finite = host_all_finite_f64(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst),
                                                      v.count())
-                elif column_major:
-                    # an integer matrix in column order: read as the row-major transpose and written column-major, which
-                    # is the caller's matrix row-major (core/member_convert.mojo; refuses a value that does not fit,
-                    # never wraps)
-                    member_convert(v.data, base, v.rows, dst, target, cols, v.rows, not spec.column_major)
                 else:
-                    member_convert(v.data, base, cols, dst, target, v.rows, cols, spec.column_major)
+                    # an integer target (int32 / int64 / int8 codes): core/member_convert.mojo refuses a value that does
+                    # not fit, never wraps; an integer matrix in column order is read as the row-major transpose and
+                    # written column-major, which is the caller's matrix row-major. (lane w3-audit: the refusal names
+                    # this input and its range, not member_convert's output words "the dtype the caller asked for ...
+                    # ask int64 or float64", which told R's int8 codes to ask a wider dtype; refusal path only)
+                    try:
+                        if column_major:
+                            member_convert(v.data, base, v.rows, dst, target, cols, v.rows, not spec.column_major)
+                        else:
+                            member_convert(v.data, base, cols, dst, target, v.rows, cols, spec.column_major)
+                    except e:
+                        var said = String(e)
+                        if not said.startswith("OverflowError"):
+                            raise e^
+                        raise Error("OverflowError: mojolearn core C API: " + lay.name + "(): " + spec.name
+                            + " holds a value outside the " + _dtype_name(target) + " range (refused, never wrapped)")
         address = dst
         dtype = target
         held.buffers.append(buffer^)
