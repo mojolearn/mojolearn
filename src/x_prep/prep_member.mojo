@@ -366,6 +366,7 @@ from core.member_abi import (
     member_publish, member_call_from_spans, member_unsupported, MEMBER_FIT_OPTIONS,
     MEMBER_SEEDS_LENT, MEMBER_OP_PREDICT, MEMBER_SPLITS_GIVEN,
 )
+from core.member_abi import MEMBER_IGNORES_Y  # lane w35-core: the y-free kinds say so (CAPABILITIES)
 from core.member_families import MEMBER_FAMILY_PREP
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -7667,6 +7668,12 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             mask |= MEMBER_GIL_FREE
         if _invertible(held[].kind()):
             mask |= MEMBER_CAN_INVERSE_TRANSFORM
+        if held[].kind() >= PREP_KIND_ROBUST and held[].kind() <= PREP_KIND_ONEHOT:
+            # MEMBER_IGNORES_Y (lane w35-core; wave34-core-causes): RobustScaler .. OneHotEncoder (kinds 0 .. 11) read
+            # no target (scikit-learn's fit(X, y=None)), so a classifier Pipeline neither renews label values for them
+            # nor copies its labels into such a step per fit; TargetEncoder, the single-cell kinds, LabelEncoder and
+            # Scrublet are not claimed here
+            mask |= MEMBER_IGNORES_Y
         if held[].kind() == PREP_KIND_KBINS or held[].kind() == PREP_KIND_SPLINE:
             mask |= MEMBER_CAN_SAMPLE_WEIGHT
         if _encoder(held[].kind()):
