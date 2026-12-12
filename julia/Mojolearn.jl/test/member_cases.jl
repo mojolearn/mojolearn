@@ -659,10 +659,15 @@ function mc_result(c::McCase, on::McState, name::String)
     # states as before. Was `_state_attribute` for every attribute, which read no field `name` from such a RESULT
     h = Mojolearn._live(on.model)
     form = zeros(Int64, 6)
-    Mojolearn._serially(on.model) do
-        Mojolearn._check("attribute_form", ccall(Mojolearn._fp_estimator_attribute_form[], Int64,
-                                                 (Cstring, Int64, Cstring, Ptr{Int64}), on.cls, h, name, form))
+    # (wave 2, box job cpc1-0080: a VotingClassifier's multi-output classes_ is no presented form: the form ask refuses
+    # it, "classes_ is a RESULT: read it with mojolearn_estimator_result", and the case failed before its read. Such an
+    # attribute is a RESULT read whole, as the C runner reads every `result` call; only a state form takes the states
+    # path.)
+    rc = Mojolearn._serially(on.model) do
+        ccall(Mojolearn._fp_estimator_attribute_form[], Int64, (Cstring, Int64, Cstring, Ptr{Int64}), on.cls, h, name,
+              form)
     end
+    rc == 0 || (form[1] = -1; Mojolearn._core_error("attribute_form", rc))  # (the calling thread's refusal read once)
     if form[1] != Mojolearn._PRESENT_STATE && form[1] != Mojolearn._PRESENT_STATES
         return McAnswer(Mojolearn._serially(on.model) do
             r = Ref{Int64}(0)
