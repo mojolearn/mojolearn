@@ -317,6 +317,7 @@ from core.member_store import MemberStore
 # lane w19-core: the state walk's common part (index names, block views, imported block copies)
 from core.member_walk import (
     walk_name, walk_view_f32, walk_view_i32, walk_row_f32, walk_take_f32, walk_take_f64, walk_take_i32,
+    walk_take_scalars,
 )
 
 comptime _CHUNK = 256
@@ -2318,10 +2319,7 @@ def _new_kind_import(slot: _Slot, call: _Call) raises:
     var flowsom = kind == _KIND_FLOWSOM
     var scalar_count = 3 if harmony else 2
     if block == MEMBER_BLOCK_SCALARS:
-        var words = walk_take_f64(call[].x, owner, "scalars", scalar_count)
-        if len(words) != scalar_count:
-            raise Error("member ABI: the " + owner + " state's scalars block is " + String(scalar_count)
-                + " dense host float64 values")
+        var words = walk_take_scalars(call[].x, owner, scalar_count)
         slot[].clear()
         slot[].scalars = words^
     elif len(slot[].scalars) != scalar_count:

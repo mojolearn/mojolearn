@@ -86,6 +86,18 @@ def walk_take_f64(x: MemberMatrix, owner: String, what: String, count: Int = -1)
     return _take[DType.float64](x, MEMBER_F64, count, owner, what, "float64")
 
 
+def walk_take_scalars(x: MemberMatrix, owner: String, count: Int) raises -> List[Float64]:
+    """The SCALARS block of a walk: exactly `count` float64 words (never empty: a state's scalars always hold their
+    words), refused in words otherwise. lane w21-audit (fold): the take and its exact-count refusal were written out
+    in x_cluster/xcluster_member.mojo, mixedmodels/mixedmodels_member.mojo, statespace/statespace_member.mojo and
+    tsa/prophet_member_form.mojo. One copy."""
+    var words = walk_take_f64(x, owner, "scalars", count)
+    if len(words) != count:
+        raise Error("member ABI: the " + owner + " state's scalars block is " + String(count)
+            + " dense host float64 values")
+    return words^
+
+
 def walk_take_i32(x: MemberMatrix, owner: String, what: String, count: Int = -1) raises -> List[Int32]:
     return _take[DType.int32](x, MEMBER_I32, count, owner, what, "int32")
 

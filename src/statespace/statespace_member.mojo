@@ -70,7 +70,7 @@ from core.member_abi import (
 )
 # lane w19-core: UnobservedComponents' state walk (export by index, import) through the walk's common part
 from core.member_abi import MEMBER_OP_IMPORT, MEMBER_CAN_IMPORT, MEMBER_IMPORT_DONE, MEMBER_BLOCK_BY_INDEX
-from core.member_walk import walk_name, walk_take_f32, walk_take_f64
+from core.member_walk import walk_name, walk_take_f32, walk_take_f64, walk_take_scalars
 from core.entry_table import entry_ref_call
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -1064,10 +1064,7 @@ def _uc_import(slot: _SlotPtr, call: _CallPtr) raises:
     var rows = x.rows if x.rows > 0 else 0
     var cols = x.cols if x.cols > 0 else 0
     if block == MEMBER_BLOCK_SCALARS:
-        var words = walk_take_f64(x, _UC, "scalars", SS_SCALAR_COUNT)
-        if len(words) != SS_SCALAR_COUNT:
-            raise Error("member ABI: the " + _UC + " state's scalars block is " + String(SS_SCALAR_COUNT)
-                + " dense host float64 values")
+        var words = walk_take_scalars(x, _UC, SS_SCALAR_COUNT)
         slot[].has_result = False
         slot[].scalars = words^
     elif len(slot[].scalars) != SS_SCALAR_COUNT:

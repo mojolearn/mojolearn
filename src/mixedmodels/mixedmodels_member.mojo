@@ -75,7 +75,7 @@ from core.member_abi import (
 )
 # lane w19-core: THE STATE WALK read back (`_import`) through the walk's common part
 from core.member_abi import MEMBER_OP_IMPORT, MEMBER_CAN_IMPORT, MEMBER_IMPORT_DONE, MEMBER_DTYPE_MASK
-from core.member_walk import walk_take_f64, walk_take_words
+from core.member_walk import walk_take_scalars, walk_take_words
 from core.member_families import MEMBER_FAMILY_MIXEDMODELS
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -1062,10 +1062,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
     var name = _kind_name(kind)
     var block = call[].block
     if block == MEMBER_BLOCK_SCALARS:
-        var words = walk_take_f64(call[].x, name, "scalars", MM_SCALAR_COUNT)
-        if len(words) != MM_SCALAR_COUNT:
-            raise Error("member ABI: the " + name + " state's scalars block is " + String(MM_SCALAR_COUNT)
-                + " dense host float64 values")
+        var words = walk_take_scalars(call[].x, name, MM_SCALAR_COUNT)
         slot[].fitted = False
         _empty_blocks(slot[])
         slot[].scalars = words^
