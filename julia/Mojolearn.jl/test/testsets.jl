@@ -6,10 +6,10 @@
 # cases (handle release, error text, the copy rule, attributes, parameters, save / restore, nested estimators).
 # Needs the core library: MOJOLEARN_LIB_DIR and MOJOLEARN_RUNTIME_LIB_DIR (see the README).
 #
-# Serial by nature: the Test stdlib records results per task and is not safe to drive from several threads, and the
-# C library runs every family without MOJOLEARN_GIL_FREE one operation at a time per process anyway. Each case is a
-# fit of a 12-row fixture (seconds for the whole table); the parallel unit, where one is wanted, is one Julia
-# process per library column (CPU, a GPU column, fast), each its own `Pkg.test()`.
+# Parallel by process: the Test stdlib records results per task and is not safe to drive from several threads, and the
+# C library runs every family without MOJOLEARN_GIL_FREE one operation at a time per process, so the parallel unit is
+# a Julia PROCESS: runtests.jl runs this file once per shard at once (SHARD / NSHARDS below; box job cpc1-0084 took
+# 1414 s in one process, every case serial).
 
 using Test
 using Mojolearn
@@ -83,6 +83,16 @@ end
 const CASES_PATH = get(ENV, "MOJOLEARN_CASES",
                        normpath(joinpath(@__DIR__, "..", "..", "..", "src", "capi", "tests", "conformance.cases")))
 const _RECORDS, _COUNTS, CONFORMANCE_SCHEMA_HASH = _read_cases(CASES_PATH)
+
+# THE PARALLEL PLAN (hard rule, wave 5: box job cpc1-0084 ran this file in one process for 1414 s, every other adapter
+# far less). runtests.jl runs this file in NSHARDS processes at once, MOJOLEARN_JL_SHARD = "<shard>/<NSHARDS>": the
+# independent units (each conformance case, each public function, each member record) are dealt round-robin, `mine`,
+# and every other testset (seconds in all) runs in shard 0 alone, `LIGHT`. One process ("0/1") runs everything.
+const SHARD, NSHARDS = let s = split(get(ENV, "MOJOLEARN_JL_SHARD", "0/1"), '/')
+    (parse(Int, s[1]), parse(Int, s[2]))
+end
+mine(k::Integer) = (k - 1) % NSHARDS == SHARD
+const LIGHT = SHARD == 0
 
 # THIS RUNNER'S SKIP RULES (each was a rule of julia_template.py's conformance emitters): the skip kinds of
 # gen_member_schema.py whose estimator has no case (WHOLE_SKIPS: c_pending / unrouted the core refuses by name, spec,
@@ -331,7 +341,7 @@ for f in _RECORDS["X"]
                            refusal = refusal, cases = cases))
 end
 
-@testset "the case file: every record read, the counts as its header states" begin
+LIGHT && @testset "the case file: every record read, the counts as its header states" begin
     for k in ("F", "E", "S", "V", "X", "M")
         println("cases $k $(length(_RECORDS[k]))")
         @test length(_RECORDS[k]) == get(_COUNTS, k, -1)
@@ -475,12 +485,13 @@ end
 
 # ---- the conformance cases
 
-@testset "the cases are of the package's schema" begin
+LIGHT && @testset "the cases are of the package's schema" begin
     @test CONFORMANCE_SCHEMA_HASH == Mojolearn.SCHEMA_HASH
 end
 
 @testset "every estimator constructs with its defaults and refuses as the core does" begin
-    for case in CASES
+    for (unit, case) in enumerate(CASES)
+        mine(unit) || continue  # (the parallel plan: this shard's cases)
         fx = fixture(case)
         X = case_input_x(case, fx)
         est = case.estimator
@@ -503,7 +514,7 @@ end
     end
 end
 
-@testset "an estimator the C path does not serve is refused by name" begin
+LIGHT && @testset "an estimator the C path does not serve is refused by name" begin
     for (est, why) in SKIPPED
         why in ("c_pending", "unrouted") || continue
         @test_throws MojolearnError Mojolearn._construct(Estimator{Symbol(est)}, NamedTuple(), ())
@@ -511,7 +522,8 @@ end
 end
 
 @testset "an unknown fit keyword, numeric labels in the core, a target axis" begin
-    for case in CASES
+    for (unit, case) in enumerate(CASES)
+        mine(unit) || continue  # (the parallel plan: this shard's cases)
         fx = fixture(case)
         X = case_input_x(case, fx)
         est = case.estimator
@@ -563,7 +575,8 @@ end
 
 @testset "text labels: one packed buffer to the core, which sorts them; predict maps indices through classes_" begin
     labelled = 0
-    for case in CASES
+    for (unit, case) in enumerate(CASES)
+        mine(unit) || continue  # (the parallel plan: this shard's cases)
         (case.labels && !gpu_only_here(case) && get(case, :fit_form, "xy") == "xy") || continue
         labelled += 1
         fx = fixture(case)
@@ -625,7 +638,8 @@ end
     # name (lifelines' 'durations', Harmony's 'batch'), never "$est.fit()" and 'y' rebuilt here; the test asks for
     # Python's TypeError of a missing positional argument of fit, whole
     missing_y = r"^TypeError: [A-Za-z_][A-Za-z0-9_]*\.fit\(\) missing 1 required positional argument: '[A-Za-z_][A-Za-z0-9_]*'$"
-    for case in CASES
+    for (unit, case) in enumerate(CASES)
+        mine(unit) || continue  # (the parallel plan: this shard's cases)
         est = case.estimator
         (has_input(est, Mojolearn._INPUT.y) && !has_input(est, y_optional)) || continue
         X = case_input_x(case)
@@ -645,7 +659,8 @@ end
 
 @testset "query methods are sized by the core (the two-call protocol), never by a guessed width" begin
     asked = 0
-    for case in CASES
+    for (unit, case) in enumerate(CASES)
+        mine(unit) || continue  # (the parallel plan: this shard's cases)
         fx = fixture(case)
         X = case_input_x(case, fx)
         est = case.estimator
@@ -703,7 +718,8 @@ end
 @testset "the column, device and numeric_mode by the library's rule, the fitted digest" begin
     @test COLUMN.device in (:cpu, :gpu)
     @test COLUMN.numeric_mode in (:identical, :fast)
-    for case in CASES
+    for (unit, case) in enumerate(CASES)
+        mine(unit) || continue  # (the parallel plan: this shard's cases)
         fx = fixture(case)
         X = case_input_x(case, fx)
         est = case.estimator
@@ -764,7 +780,7 @@ end
 
 const XS = case_x(FIXTURES["shared"])
 
-@testset "handle release: close is idempotent, a closed model refuses, the collector frees" begin
+LIGHT && @testset "handle release: close is idempotent, a closed model refuses, the collector frees" begin
     X = XS
     m = KMeans(n_clusters = 2, random_state = 7)
     @test m.handle != 0
@@ -795,7 +811,7 @@ const XS = case_x(FIXTURES["shared"])
     @test_throws ArgumentError deepcopy(KMeans(n_clusters = 2))
 end
 
-@testset "errors: the core's text and its class word" begin
+LIGHT && @testset "errors: the core's text and its class word" begin
     # (lane adopt-jl-lean, behind-c B8: the refusal's kind, message, field lines and "@problem" lines are the core's
     # parse, mojolearn_core_last_error_result, read by `_core_error`; the text constructor and its parse are deleted)
     e = MojolearnError(:ValueError, "ValueError: n_clusters=0 should be >= 1")
@@ -820,7 +836,7 @@ end
     @test err.kind === :TypeError && occursin("bogus_name", err.text)
 end
 
-@testset "arrays: described as they are (ABI 14: never copied)" begin
+LIGHT && @testset "arrays: described as they are (ABI 14: never copied)" begin
     X = XS
     m = fit!(KMeans(n_clusters = 2, random_state = 7), X)
     p = predict(m, X)
@@ -886,7 +902,7 @@ end
     @test v isa Vector{Int32} && length(v) == 5
 end
 
-@testset "attributes by name" begin
+LIGHT && @testset "attributes by name" begin
     X = XS
     m = fit!(KMeans(n_clusters = 2, random_state = 7), X)
     @test size(m.cluster_centers_) == (2, size(X, 2))
@@ -898,7 +914,7 @@ end
     @test_throws MojolearnError attribute(m, :no_such_attribute_)
 end
 
-@testset "parameters: set_params! before and after the fit, get_params" begin
+LIGHT && @testset "parameters: set_params! before and after the fit, get_params" begin
     X = XS
     m = KMeans(n_clusters = 2, random_state = 7)
     @test get_params(m, :n_clusters) == 2
@@ -932,7 +948,7 @@ end
     @test get_params(KMeans(init_centroids = nothing), :init_centroids) === nothing
 end
 
-@testset "the text buffer protocol: a short buffer is refused with the length, then the right length is read" begin
+LIGHT && @testset "the text buffer protocol: a short buffer is refused with the length, then the right length is read" begin
     m = KMeans(n_clusters = 2)
     kind, number, integer, handle = Ref{Int64}(-1), Ref{Float64}(0.0), Ref{Int64}(0), Ref{Int64}(0)
     len = Ref{Int64}(-1)
@@ -960,7 +976,7 @@ end
     @test any(f -> f.refused === nothing && !isempty(f.out_names), Mojolearn._FUNCTIONS)
 end
 
-@testset "save_state / restore_state" begin
+LIGHT && @testset "save_state / restore_state" begin
     X = XS
     m = fit!(KMeans(n_clusters = 2, random_state = 7), X)
     saved = save_state(m)
@@ -970,7 +986,7 @@ end
     COLUMN.numeric_mode === :identical && @test fitted_digest(r) == fitted_digest(m)
 end
 
-@testset "nested estimators are state handles; the core clones them" begin
+LIGHT && @testset "nested estimators are state handles; the core clones them" begin
     if isempty(NESTED_PARAMS)
         @info "no offered estimator takes a nested estimator at this schema"
         @test_skip false
@@ -1002,7 +1018,7 @@ end
     end
 end
 
-@testset "clone_model: an unfitted model with the same parameters" begin
+LIGHT && @testset "clone_model: an unfitted model with the same parameters" begin
     X = XS
     m = fit!(KMeans(n_clusters = 3, random_state = 7), X)
     c = clone_model(m)
@@ -1016,7 +1032,7 @@ end
     COLUMN.numeric_mode === :identical && @test fitted_digest(c) == fitted_digest(m)
 end
 
-@testset "the training digest, the version" begin
+LIGHT && @testset "the training digest, the version" begin
     X = XS
     m = fit!(KMeans(n_clusters = 2, random_state = 7), X)
     if COLUMN.numeric_mode === :identical
@@ -1032,7 +1048,7 @@ end
     @test v isa String && !isempty(v)
 end
 
-@testset "model files: save_model / load_model / model_format (the Python package's files)" begin
+LIGHT && @testset "model files: save_model / load_model / model_format (the Python package's files)" begin
     X = XS
     m = fit!(KMeans(n_clusters = 2, random_state = 7), X)
     bytes = save_model(m)
@@ -1057,7 +1073,7 @@ end
     @test_throws MojolearnError save_model(KMeans(n_clusters = 2))     # unfitted: the Python save's refusal
 end
 
-@testset "values: INTEGERS, TEXTS; arrays: rank 3, sparse; functions: text labels" begin
+LIGHT && @testset "values: INTEGERS, TEXTS; arrays: rank 3, sparse; functions: text labels" begin
     v = Mojolearn._Named()
     Mojolearn._pack!(v, "classes", Int64[3, 2^60 + 1])
     Mojolearn._pack!(v, "names", ["a", "bc"])
@@ -1103,7 +1119,7 @@ end
 
 using SparseArrays, LinearAlgebra
 
-@testset "sparse X through the descriptor (SparseArrays extension)" begin
+LIGHT && @testset "sparse X through the descriptor (SparseArrays extension)" begin
     S = sparse([1, 3, 2], [1, 1, 2], [1.0, 2.0, 3.0], 3, 2)
     s = Mojolearn._Method("Probe", "fit", :none)
     s.inputs = Mojolearn._INPUT.X | Mojolearn._INPUT.sparse
@@ -1147,7 +1163,7 @@ using SparseArrays, LinearAlgebra
     @test (dense.data.ref[].flags & Mojolearn._SPARSE_COUNTED) != 0 && dense.data.ref[].data_count == 3
 end
 
-@testset "methods without X, a y for transform, RESULT outputs, protocols, shaped attributes" begin
+LIGHT && @testset "methods without X, a y for transform, RESULT outputs, protocols, shaped attributes" begin
     X = XS
     offers(T, name) = isdefined(Mojolearn, T) && name in Mojolearn._methods(getfield(Mojolearn, T))
     if offers(:LabelEncoder, "transform")
@@ -1269,7 +1285,7 @@ const EXPECT_TYPES = Dict("F32" => Float32, "F64" => Float64, "I32" => Int32, "I
 same_bits(a::Float64, b::Float64) = reinterpret(UInt64, a) == reinterpret(UInt64, b)
 
 # lane adapt2: one light case per second-wave form
-@testset "the second wave's forms: tuple texts, lent, digest, held arrays, class constant" begin
+LIGHT && @testset "the second wave's forms: tuple texts, lent, digest, held arrays, class constant" begin
     # (lane thin8-g2: a list of tuples is ONE TREE value; tuple_texts is deleted)
     t = Mojolearn._Named()
     Mojolearn._pack!(t, "named", [("w", 1), ("b", 2)])
@@ -1316,7 +1332,8 @@ end
     # naming a repository file or output directory ("src/..." or "build/...": lm_corpus.prepare's corpus, rank file and
     # cache in capi/tests/conformance.cases) is relative to the root, and Pkg.test runs elsewhere
     cd(normpath(joinpath(@__DIR__, "..", "..", ".."))) do
-    for entry in FUNCTION_CASES
+    for (unit, entry) in enumerate(FUNCTION_CASES)
+        mine(unit) || continue  # (the parallel plan: this shard's functions)
         if entry.skip !== nothing
             @info "function not replayed" entry.path entry.skip
             continue
@@ -1425,7 +1442,8 @@ include("member_cases.jl")
     skipped = String[]
     # replayed at the repository root, as the C runner (a case's {case_dir} and repository paths are relative to it)
     cd(normpath(joinpath(@__DIR__, "..", "..", ".."))) do
-        for r in _RECORDS["M"]
+        for (unit, r) in enumerate(_RECORDS["M"])
+            mine(unit) || continue  # (the parallel plan: this shard's records)
             if !(r isa AbstractDict)
                 @error "member cases: an M record is not an object" r
                 @test false
@@ -1449,7 +1467,7 @@ include("member_cases.jl")
     foreach(s -> println("  SKIPPED ", s), skipped)
 end
 
-@testset "explicit folds: (train, test) pairs travel as ONE TREE, rows as given, unmarked" begin
+LIGHT && @testset "explicit folds: (train, test) pairs travel as ONE TREE, rows as given, unmarked" begin
     # lane adapters-thin K7 rows 7, 8: the core recognises explicit folds in a TREE (no folds detection or words here)
     # and shifts their rows once by the call's base (lane core12; lane del-g2 deleted the MOJOLEARN_VALUE_BASE1 mark
     # and `_VALUE_BASE1` itself, as R's test-folds.R: audit r8-jrlo, this testset never ran and named the deleted const)
@@ -1464,7 +1482,7 @@ end
     @test v.integers[end] == 15
 end
 
-@testset "a described float32 array of a construction is lent and pinned with its descriptor" begin
+LIGHT && @testset "a described float32 array of a construction is lent and pinned with its descriptor" begin
     v = Mojolearn._Named()
     x = rand(Float32, 8)
     Mojolearn._push_described!(v, "state", Mojolearn._VALUE.array, x)
@@ -1488,7 +1506,7 @@ Base.size(c::_TableTestCat) = size(c.refs)
 Base.getindex(c::_TableTestCat, i::Int) = c.levels[c.refs[i]]
 Mojolearn._codes_of(c::_TableTestCat) = (c.refs, c.levels)
 
-@testset "the table X: numbers by descriptor, text as CELLS, categoricals as CODES from 1 (lane forms-c)" begin
+LIGHT && @testset "the table X: numbers by descriptor, text as CELLS, categoricals as CODES from 1 (lane forms-c)" begin
     # (an address as the descriptor holds it: an Int64 word, or the runtime's Ptr)
     addr(p) = p isa Ptr ? UInt(p) : reinterpret(UInt64, Int64(p))
     words(p, n::Integer) = unsafe_wrap(Array, Ptr{Int64}(addr(p)), n)
@@ -1556,7 +1574,7 @@ Mojolearn._codes_of(c::_TableTestCat) = (c.refs, c.levels)
 end
 
 # lane forms-c item 2 (ABI 15): every notice category the header names has its Python class (1 .. 8)
-@testset "notice categories 1 .. 8 (DataConversionWarning, DeprecationWarning, ComplexWarning, NumericProfileSpeedWarning, FitFailedWarning)" begin
+LIGHT && @testset "notice categories 1 .. 8 (DataConversionWarning, DeprecationWarning, ComplexWarning, NumericProfileSpeedWarning, FitFailedWarning)" begin
     @test Mojolearn._NOTICE_CATEGORIES == (:UserWarning, :RuntimeWarning, :UndefinedMetricWarning,
                                            :DataConversionWarning, :DeprecationWarning, :ComplexWarning,
                                            :NumericProfileSpeedWarning, :FitFailedWarning)
@@ -1564,7 +1582,7 @@ end
 
 # lane adapter-split-key: a fit on rows x outputs labels answers a split method (split_by_attribute) as one (n, k_j)
 # view per output, k_j the core's counts; one output answers the whole (n, k) matrix
-@testset "split outputs: one (n, k_j) array per output (split_by_attribute)" begin
+LIGHT && @testset "split outputs: one (n, k_j) array per output (split_by_attribute)" begin
     for case in SPLIT_CASES
         X = permutedims(reshape(case.x, case.cols, case.rows))
         Y = permutedims(reshape(case.y, case.outputs, case.rows))
