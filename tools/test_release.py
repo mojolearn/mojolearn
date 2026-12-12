@@ -133,7 +133,7 @@ def fake_build(tmp_path, monkeypatch, verify_doc):
     """A Release of VERSION frozen at COMMIT whose build-linux job is green on the CPU box, its results (one wheel, its
     SHA256SUMS and, when VERIFY_DOC is given, the CPU column's core-verify/cpu/core-verify.json) fetched by a fake run."""
     monkeypatch.setattr(RC, "EVIDENCE", tmp_path / "evidence")
-    wheel_src = tmp_path / "box" / "mojolearn_core-%s-py3-none-manylinux_2_28_x86_64.whl" % VERSION
+    wheel_src = tmp_path / "box" / ("mojolearn_core-%s-py3-none-manylinux_2_28_x86_64.whl" % VERSION)
     wheel_src.parent.mkdir(parents=True)
     with zipfile.ZipFile(wheel_src, "w") as z:
         z.writestr("mojolearn/__init__.py", "")
