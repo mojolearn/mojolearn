@@ -14,6 +14,8 @@
 #                     column is tools/ops/core_verify_column.sh over the shipped bytes, CHANGED ONLY (lane changed-only):
 #                     units unchanged against this box's record or the last recorded release's are taken
 #       CAPI_RECORD_ALL  1: the CPU column takes no unit from a prior record (tools/release_capi.py --record-all)
+#       CAPI_VERIFY_STRICT  1: the release's strict verify word (MOJOLEARN_VERIFY_STRICT=1: a lane that differs from its
+#                     reference fails); unset (the default) a lenient build, where such a lane is record owed
 #       CAPI_FORM     split (default) or single: the library form built and shipped. THE LINUX RELEASE SHIPS THE SPLIT
 #                     LIBRARY (lane reuse-probe, 2026-12-11; Andrew decided 2026-12-11; changed-only AUDIT D2): a front
 #                     libmojolearn_core<suffix> and its family units libmojolearn_unit_<unit><suffix> beside it, as the
@@ -76,8 +78,16 @@ case "$FORM" in split|single) ;; *) echo "CAPI_FORM is split or single, got '$FO
 export PATH="/root/.pixi/bin:$PATH"
 # lane w6-core: THE STRICT WORD (src/capi/tests/smoke_verify.h `verify_strict`, lean/Tests/Main.lean testVerify): every
 # smoke or test this release run starts fails on a lane that DIFFERS from its reference (core_verify_column.sh fails on
-# a MISMATCH in every mode); a development round counts such a lane as record owed
-export MOJOLEARN_VERIFY_STRICT=1
+# a MISMATCH in every mode); a development round counts such a lane as record owed.
+# lane w19-core: the RELEASE's word only. CAPI_VERIFY_STRICT=1 (tools/cpu_central.sh build --strict, which
+# tools/release_capi.py's release build passes) sets it; every other build (a measurement build, a light development
+# build) is lenient: a stale verify reference is RECORD OWED there, never a failure (AGENTS.md RELEASE-ONLY WORK). It was
+# exported for every build, so the light build reported the stale references as failures
+if [ "${CAPI_VERIFY_STRICT:-0}" = 1 ]; then
+    export MOJOLEARN_VERIFY_STRICT=1
+else
+    unset MOJOLEARN_VERIFY_STRICT
+fi
 
 . "$TOOLS/tools/ops/box_cores_lib.sh"
 RES=${MOJOLEARN_RESULTS_DIR:?capi_release_build_job.sh needs MOJOLEARN_RESULTS_DIR (set by tools/box_persist_run.sh)}
