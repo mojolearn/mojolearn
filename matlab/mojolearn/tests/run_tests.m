@@ -3277,6 +3277,12 @@ for k = 1:numel(names)
 end
 % every class the generator wrote (a classdef of the package other than Model): the coverage check's list
 pkg = fileparts(which('mojolearn.Model'));
+if isempty(pkg)
+    % (wave 10, box job cpc1-0089: Octave's which() does not resolve a package-qualified class name and answers '',
+    % so dir() listed this tests folder, no classdef was found, every one of the 225 estimator records was SKIPPED
+    % "not offered" and no class file's parse error was read: the package folder beside this file instead)
+    pkg = fullfile(fileparts(fileparts(mfilename('fullpath'))), '+mojolearn');
+end
 files = dir(fullfile(pkg, '*.m'));
 offered = {};
 unloadable = cell(0, 2);
