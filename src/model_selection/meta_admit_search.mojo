@@ -1015,7 +1015,7 @@ def _fit_labels(y: MemberMatrix, classes: Int, name: String, mut fit: MetaAdmitF
     return out^
 
 
-def _label_set(mut out: _Labels, labels: MemberLabels, one_output: Bool):
+def _label_set(mut out: _Labels, labels: MemberLabels, one_output: Bool) raises:
     """One output's labels appended to `out` (lane w27-core: ONE BODY of the one-output fit's labels and of each output
     of a multi-output fit; was the one-output body only): each label's word, its float32 value and the value's kind;
     for the one-output set (`one_output`) also its count, the labels' kind, the code of label 1 and the brier marks.
