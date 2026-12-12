@@ -606,6 +606,13 @@ end
         est = case.estimator
         y = case_y(est, fx)
         gpu_only_here(case) && continue
+        if isempty(methods(fit!, Tuple{Estimator{Symbol(est)},Vararg{Any}}))
+            # (wave 17: a class whose constructor takes the data and fits, WaveletPacket(data), offers no fit! in Julia,
+            # as Python offers no fit (python_capi/tests/test_conformance.py _UNREPLAYED_RULES, the template's rule):
+            # the C fit's unknown keyword has no Julia call to go with; it was Julia's MethodError, not a refusal)
+            @info "no fit! of this class: its constructor takes the data (the unknown fit keyword is not replayed)" est
+            continue
+        end
         @test refuses(() -> case_fit!(case, model_of(est, params_of(case)); bogus = true), case.unknown_keyword)
         (get(case, :fit_form, "xy") == "xy" && !no_x_at_all(est)) || continue
         if case.labels
@@ -1370,7 +1377,7 @@ end
 # an expectation's dtype name as the Julia eltype the runtime answers it in
 const EXPECT_TYPES = Dict("F32" => Float32, "F64" => Float64, "I32" => Int32, "I64" => Int64, "U8" => UInt8,
                           "U32" => UInt32, "I8" => Int8, "C64" => ComplexF32, "C128" => ComplexF64, "TEXT" => String,
-                          "DATETIME_NS" => Int64,  # (lane arrow-y: a datetime output is its Int64 nanoseconds)
+                          "DATETIME_NS" => Int64,  # (a datetime output is its Int64 ticks in the input's unit)
                           # lane r8-cpp-rust: a BOOL output is a Bool array, a BF16 output its raw UInt16 bits
                           # (runtime.jl _io_type)
                           "BOOL" => Bool, "BF16" => UInt16,
@@ -1489,8 +1496,13 @@ end
                 end
                 a = rowmajor(out)
                 @test length(a) == length(x.values)
+                # (wave 17, julia.log resample x5: a DATETIME_NS case array reaches the core as Julia's DateTime, in
+                # milliseconds (`case_array`: Julia has no finer DateTime), and the core keeps an input's unit, so a
+                # datetime output is in milliseconds: the case's nanoseconds are expected as milliseconds, the same
+                # conversion as the input's; got 1.5778368e12 for want 1.5778368e18 compared ms to ns)
+                scale = hasproperty(x, :dtype) && x.dtype == "DATETIME_NS" ? 1.0e6 : 1.0
                 for i in 1:min(length(a), length(x.values))
-                    want = x.values[i]
+                    want = x.values[i] / scale
                     # a NaN is expected as a NaN (its payload is the platform's, not the case's literal)
                     good = isnan(want) ? isnan(a[i]) : x.tolerance == 0 ? same_bits(a[i], want) :
                            isinf(want) ? a[i] == want : abs(a[i] - want) <= x.tolerance
@@ -1662,7 +1674,8 @@ LIGHT && @testset "the table X: numbers by descriptor, text as CELLS, categorica
     m =Mojolearn._x_arg(rand(Float32, 3, 2), s)
     @test m.dtype != Mojolearn._X_TABLE
     # a fit's eval_set X through the array block: rank 2, rows x cols, MOJOLEARN_X_TABLE
-    data, rank, shape, dtype = Mojolearn._rich_array(X, String[], "eval_set")
+    # (wave 17: `_rich_array(a, key)`, its dtypes argument gone from the runtime; the call kept the old three)
+    data, rank, shape, dtype = Mojolearn._rich_array(X, "eval_set")
     @test data isa Mojolearn._TableHold && rank == 2 && shape == Int64[3, 3] && dtype == Mojolearn._X_TABLE
 end
 

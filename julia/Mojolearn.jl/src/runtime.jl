@@ -2895,7 +2895,11 @@ function _present(@nospecialize(m::Estimator),h::Int64, name::String, dicts::Boo
                 end
                 return (handles, families, keys)
             end
-            value = dicts ? _result_tree(rd; dicts = true) : _result_value(rd)
+            # (wave 17, julia.log `opt.momentum`: a construction value's plain VALUE answer, not nested, is the value
+            # itself, as `_result_value` reads it; the dict form read it as Dict("momentum" => 0.0). Only a nested
+            # answer, a dict-valued param, keeps its dicts as Dicts)
+            plain = form[1] == _RESULT_FORM_VALUE && form[3] != 1
+            value = dicts && !plain ? _result_tree(rd; dicts = true) : _result_value(rd)
             return (value,)
         finally
             ccall(_fp_result_free[], Int64, (Int64,), r[])
@@ -3806,11 +3810,15 @@ function _function_call(f::_Function, @nospecialize(arrays::NamedTuple), @nospec
     # output's dst (`_out_dst`), and the call returns it
     given_dst = Dict{String,Any}()
     if !isempty(f.dst_of)
+        # (wave 17, julia.log matmul / matmul_bf16 / matmul_int8 / matmul_int15: an out= that is no array is the named
+        # value it is, which the core refuses in its words ("out is the dst of the output 'product' ..., not a value");
+        # it was this adapter's ArgumentError from `_out_dst`)
+        dst_given(k, x) = haskey(f.dst_of, String(k)) && (x === nothing || x isa _Unset || x isa AbstractArray)
         for (k, x) in pairs(values)
             (x === nothing || x isa _Unset) && continue
-            haskey(f.dst_of, String(k)) && (given_dst[f.dst_of[String(k)]] = x)
+            dst_given(k, x) && (given_dst[f.dst_of[String(k)]] = x)
         end
-        values = NamedTuple{Tuple(k for k in keys(values) if !haskey(f.dst_of, String(k)))}(values)
+        values = NamedTuple{Tuple(k for k in keys(values) if !dst_given(k, values[k]))}(values)
     end
     # (lane thin9-g2, core10 "FOR THE LANGUAGE LANES": the position VALUES go as given, unmarked: the core takes the
     # function's position params from 1 by "__index_base__" below; the per-value MOJOLEARN_VALUE_BASE1 mark shifted them

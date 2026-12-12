@@ -1174,7 +1174,9 @@ function mc_expect(c::McCase, s, x)
         end
     end
     if haskey(x, "range")
-        lo, hi = mc_num(x["range"][1]), mc_num(x["range"][2])
+        # (wave 17: a positions output's range is from 1 too, as its values and sets: fn444 resample_indices' [0, 4999]
+        # and scrublet's [0, 119] failed on the last position, 5000 / 120)
+        lo, hi = want_of(x["range"][1]), want_of(x["range"][2])
         i = findfirst(e -> !(e >= lo && e <= hi), v)
         i === nothing || mc_fail(c, "$what[$(i - 1)] = $(v[i]) is outside [$lo, $hi]")
     end
