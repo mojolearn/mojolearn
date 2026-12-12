@@ -2253,15 +2253,13 @@ func newWithBlock(cname *C.char, p *packed, akeys []string, arrays []Array, x Ar
 	if xv.ptr != nil {
 		pin.Pin(xv.ptr)
 	}
-	var ckeys []*C.char
+	// the keys are the caller's (a model's parameter names: not interned, freed after the call)
+	var b arrayBlock
 	defer func() {
-		for _, k := range ckeys {
+		for _, k := range b.keys {
 			C.free(unsafe.Pointer(k))
 		}
 	}()
-	var aptrs []unsafe.Pointer
-	var aranks, adtypes []C.int64_t
-	var ashapes []*C.int64_t
 	named := false
 	// driver-loop: over the construction's arrays (a block's weights, an optimizer's params: once per construction)
 	for i, a := range arrays {
@@ -2269,38 +2267,24 @@ func newWithBlock(cname *C.char, p *packed, akeys []string, arrays []Array, x Ar
 		if err != nil {
 			return err
 		}
-		pinViews(&pin, v)
-		ext := v.extents
-		if len(ext) == 0 {
-			ext = []C.int64_t{C.int64_t(v.rows), C.int64_t(v.cols)}
-			if v.cols <= 1 {
-				ext = ext[:1]
-			}
-		}
-		if v.ptr != nil {
-			pin.Pin(v.ptr)
-		}
-		pin.Pin(&ext[0])
 		key := ""
 		if i < len(akeys) {
 			key = akeys[i]
 		}
 		named = named || key != ""
-		ckeys = append(ckeys, C.CString(key))
-		aptrs = append(aptrs, v.ptr)
-		aranks = append(aranks, C.int64_t(len(ext)))
-		adtypes = append(adtypes, C.int64_t(v.dtype))
-		ashapes = append(ashapes, &ext[0])
+		// (memberExtents, the keyword arrays' rule: an n x 1 Matrix is rank 2, a Table rank 2; was "one column is a
+		// vector" here alone, so a construction's n x 1 Matrix went as rank 1)
+		b.push(C.CString(key), v, memberExtents(v), &pin)
 	}
-	na := C.int64_t(len(aptrs))
+	na := C.int64_t(len(b.ptrs))
 	var kPtr **C.char
 	var aPtr *unsafe.Pointer
 	var rPtr, dPtr *C.int64_t
 	var sPtr **C.int64_t
 	if na > 0 {
-		aPtr, rPtr, dPtr, sPtr = &aptrs[0], &aranks[0], &adtypes[0], &ashapes[0]
+		aPtr, rPtr, dPtr, sPtr = &b.ptrs[0], &b.ranks[0], &b.dtypes[0], &b.shapes[0]
 		if named {
-			kPtr = &ckeys[0]
+			kPtr = &b.keys[0]
 		}
 	}
 	return ccall("estimator_new", func() C.int64_t {
@@ -3188,6 +3172,9 @@ func callRagged[T uint8 | int64](m *Model, md *methodInfo, items [][]T, opts []C
 		if len(it) > 0 {
 			b.ptrs[i] = unsafe.Pointer(unsafe.SliceData(it))
 			pin.Pin(b.ptrs[i])
+		} else {
+			// an empty item is GIVEN and empty (givenViewOf's rule): non-NULL, never an absent array (was NULL)
+			b.ptrs[i] = unsafe.Pointer(&emptyGiven[0])
 		}
 		lengths[i] = C.int64_t(len(it))
 		b.ranks[i] = 1
@@ -5851,10 +5838,8 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 		return nil, err
 	}
 	defer p.free()
-	var akeys []*C.char
-	var adata []unsafe.Pointer
-	var aranks, adtypes []C.int64_t
-	var ashapes []*C.int64_t
+	var b arrayBlock
+	// driver-loop: over the function's arrays (a few)
 	for _, a := range arrays {
 		v, err := givenViewOf(a.array)
 		if err != nil {
@@ -5874,20 +5859,7 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 				extents = []C.int64_t{C.int64_t(v.rows), C.int64_t(v.cols)}
 			}
 		}
-		var shape *C.int64_t
-		if len(extents) > 0 {
-			p.pin.Pin(&extents[0])
-			shape = &extents[0]
-		}
-		if v.ptr != nil {
-			p.pin.Pin(v.ptr)
-		}
-		v.pinTo(&p.pin)
-		akeys = append(akeys, p.cstring(a.name))
-		adata = append(adata, v.ptr)
-		aranks = append(aranks, C.int64_t(len(extents)))
-		ashapes = append(ashapes, shape)
-		adtypes = append(adtypes, C.int64_t(v.dtype))
+		b.push(p.cstring(a.name), v, extents, &p.pin)
 	}
 	nOut := len(f.names)
 	width := int(C.MOJOLEARN_FUNCTION_RANK_MAX)
@@ -5899,11 +5871,11 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 	var adataPtr *unsafe.Pointer
 	var aranksPtr, adtypesPtr *C.int64_t
 	var ashapesPtr **C.int64_t
-	if len(akeys) > 0 {
-		akeysPtr, adataPtr, aranksPtr, adtypesPtr, ashapesPtr = &akeys[0], &adata[0], &aranks[0], &adtypes[0],
-			&ashapes[0]
+	if len(b.keys) > 0 {
+		akeysPtr, adataPtr, aranksPtr, adtypesPtr, ashapesPtr = &b.keys[0], &b.ptrs[0], &b.ranks[0], &b.dtypes[0],
+			&b.shapes[0]
 	}
-	nArrays := C.int64_t(len(akeys))
+	nArrays := C.int64_t(len(b.keys))
 	// lane behind-c-a (E4): ONE sizing call, each output's rank, extents, dtype (one that follows an input array's in it)
 	// and CALL FORM from the core (deleted: the second call mojolearn_function_output_dtypes for a generated `follows`
 	// function, and this runtime's allocation rule on the output's kind, rank, extents, dtype and nested / sizes forms)
