@@ -138,32 +138,45 @@ def _prefixed(record: MemberSchemaRecord, names: List[String], parts: List[List[
             for i in range(len(parts[p])):  # small-loop(one entry's names)
                 out.append(names[p] + "__" + parts[p][i])
         return out^
-    var repeated = List[String]()
+    # Counter(names): each distinct name in first-seen order with its count
+    var seen = List[String]()
+    var counts = List[Int]()
+    var repeats = False
     for p in range(len(parts)):  # small-loop(the entries)
         for i in range(len(parts[p])):  # small-loop(one entry's names)
             var name = parts[p][i]
-            var seen = False
-            for o in range(len(out)):  # small-loop(the names so far: metadata)
-                seen = seen or out[o] == name
-            if seen:
-                var listed = False
-                for r in range(len(repeated)):  # small-loop(the repeats so far)
-                    listed = listed or repeated[r] == name
-                if not listed:
-                    repeated.append(name)
+            var at = -1
+            for o in range(len(seen)):  # small-loop(the distinct names so far: metadata)
+                if seen[o] == name:
+                    at = o
+                    break
+            if at < 0:
+                seen.append(name)
+                counts.append(1)
+            else:
+                counts[at] += 1
+                repeats = True
             out.append(name)
-    if len(repeated) > 0:
-        # Counter.most_common(6) of the repeats, sorted: the first six repeats (ties of the count keep first-seen
-        # order), then sorted
-        var count = min(len(repeated), 6)
-        var top = List[String](capacity=count)
-        for r in range(count):  # small-loop(at most six)
+    if repeats:
+        # `[name for name, count in Counter(...).most_common(6) if count > 1]`, sorted: the six highest counts (ties
+        # in first-seen order), those seen more than once (was: the first six names to repeat, whatever their counts)
+        var used = List[Bool](length=len(seen), fill=False)
+        var top = List[String](capacity=6)
+        for _ in range(min(6, len(seen))):  # small-loop(at most six)
+            var best = -1
+            for o in range(len(seen)):  # small-loop(the distinct names: the first of the highest count left)
+                if not used[o] and (best < 0 or counts[o] > counts[best]):
+                    best = o
+            used[best] = True
+            if counts[best] < 2:
+                continue
             var at = len(top)
-            top.append(repeated[r])
-            while at > 0 and top[at - 1] > repeated[r]:  # small-loop(insertion into sorted order)
+            top.append(seen[best])
+            while at > 0 and top[at - 1] > seen[best]:  # small-loop(insertion into sorted order)
                 top[at] = top[at - 1]
                 at -= 1
-            top[at] = repeated[r]
+            top[at] = seen[best]
+        var count = len(top)
         var shown = String("[")
         var upto = 5 if count == 6 else count
         for r in range(upto):  # small-loop(the shown names)
