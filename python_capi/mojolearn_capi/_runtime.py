@@ -2785,6 +2785,12 @@ def _pack(named, key, x, vtype):
             named.push(key, _VALUE["estimator_list"], integer=len(items),
                        text=names.encode("utf-8") if names is not None else None,
                        handles_addr=ctypes.addressof(handles))
+        elif seq and x and all(type(e) is tuple or type(e) is list for e in x) and any(
+                issubclass(type(i), _Estimator) for e in x for i in e):
+            # lane w28-compose: (name, transformer, columns) / (transformer, columns) entries (ColumnTransformer,
+            # make_column_transformer) as ONE TREE as given, its estimators included; the core makes it the estimator
+            # list with its column runs (core/meta_make_names.mojo `meta_columns_value`). Layout only
+            _pack_tree(named, key, list(x))
         elif _nested_sequences(x):
             # lane adapters-thin (rows 7, 8): a sequence of sequences of sequences (explicit (train, test) folds among
             # them) travels as ONE TREE of its numbers (arrays as their lists); the core reads explicit folds from it
@@ -3165,6 +3171,13 @@ def _tree_layout(value, key, arrays, digest):
                 node(x)
         elif digest:
             kind, texts[j] = _TREE_OTHER, type(v).__name__.encode("utf-8")
+        elif t is slice:
+            # lane w28-compose: a slice (a ColumnTransformer entry's columns) as the dict of its three bounds, the
+            # core's slice form (core/meta_make_names.mojo `_columns_run`); layout only
+            kind, count = _W["TREE_DICT"], 3
+            for k, x in (("start", v.start), ("stop", v.stop), ("step", v.step)):
+                node(k)
+                node(x)
         else:
             raise TypeError("%s: a %s is not a value the core takes inside a nested value" % (key.decode(),
                                                                                            _TYPE_NAME(t)))

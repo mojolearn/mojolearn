@@ -39,13 +39,17 @@ from ensemble.meta_admit_pipeline import meta_names_refusal  # ONE BODY: _BaseCo
 from model_selection.msel_split_spec_run import MselSplitSpec
 from ensemble.meta_union_run import (
     UNION_DROP, UNION_PASSTHROUGH, UNION_SEL_ALL, UNION_SEL_INDICES, UNION_SEL_SLICE, UNION_SEL_MASK,
-    UNION_SEL_REMAINDER,
+    UNION_SEL_REMAINDER, UNION_SEL_NAMES, UNION_HEAD, UNION_ENTRY_WORDS,
 )
+# lane w28-compose: columns by name, resolved at each fit (`meta_columns_renew`)
+from core.meta_words import META_PARAM_COUNT, META_PARAM_SERVING, META_PARAM_RENEW_COLUMNS, MetaAdmitFit
+from core.member_state_table import MemberStatePtr
+from ensemble.ensemble_member import meta_state_words, meta_state_words_set
 
 comptime _COLUMNS_BY_NAME = (
-    "NotImplementedError: mojolearn core C API: a ColumnTransformer entry's columns are given as numbers (indices, a "
-    "slice or a boolean mask) in the transformers value's column runs; columns by name (the fit's feature names) are "
-    "not served yet: "
+    "ValueError: mojolearn core C API: a ColumnTransformer entry's columns are an index, a list of indices, a slice, "
+    "a boolean mask or column names (the transformers value's column runs, written by the core from (name, "
+    "transformer, columns) entries): "
 )
 
 
@@ -107,6 +111,7 @@ def meta_admit_union(e: SchemaEstimator, keys: List[String], values: List[Schema
     var words = List[Float64]()
     words.append(0.0)  # the entry count, written below
     var entries = 0
+    var by_name = False
     for s in range(count):  # small-loop(the entries: one clone each, once per construction)
         var h = Int(listed.handles[s])
         var code = UNION_DROP if h == SCHEMA_HANDLE_DROP else (UNION_PASSTHROUGH if h == SCHEMA_HANDLE_PASSTHROUGH
@@ -119,12 +124,15 @@ def meta_admit_union(e: SchemaEstimator, keys: List[String], values: List[Schema
                                 made, nested)
             sel = Int(runs[at])
             var k = Int(runs[at + 1])
-            if (sel != UNION_SEL_INDICES and sel != UNION_SEL_SLICE and sel != UNION_SEL_MASK) or k < 0 or (
-                    at + 2 + k > len(runs)):
+            if (sel != UNION_SEL_INDICES and sel != UNION_SEL_SLICE and sel != UNION_SEL_MASK
+                    and sel != UNION_SEL_NAMES) or k < 0 or (at + 2 + k > len(runs)):
                 return _refused(kind, cap, String(_COLUMNS_BY_NAME) + "entry " + names[s], made, nested)
             for j in range(k):  # small-loop(one entry's column words)
                 payload.append(runs[at + 2 + j])
             at += 2 + k
+            if sel == UNION_SEL_NAMES:
+                # lane w28-compose: columns by name, resolved at each fit from its feature names (`meta_columns_renew`)
+                by_name = True
         if code == -100:
             _clone(h, made)
             code = len(made) - 1
@@ -164,4 +172,48 @@ def meta_admit_union(e: SchemaEstimator, keys: List[String], values: List[Schema
             words.append(0.0)
             entries += 1
     words[0] = Float64(entries)
-    return _admitted(kind, 0.0, 0, cap, made, List[Float64](), List[Int](), words^, String(""), nested, MselSplitSpec())
+    var plan = _admitted(kind, 0.0, 0, cap, made, List[Float64](), List[Int](), words^, String(""), nested,
+                         MselSplitSpec())
+    if by_name and len(plan.params) == META_PARAM_COUNT:
+        plan.params[META_PARAM_SERVING] = META_PARAM_RENEW_COLUMNS  # lane w28-compose: `meta_columns_renew` at each fit
+    return plan^
+
+
+def meta_columns_renew(entry: MemberStatePtr) raises -> MetaAdmitFit:
+    """THE FIT-TIME ADMISSION OF A ColumnTransformer WITH COLUMNS BY NAME (lane w28-compose; scikit-learn's
+    `_get_column_indices` over a DataFrame's columns): each named column found among THIS fit's feature names (the C
+    entry keeps them in the record before a META fit: capi/mojolearn_core_capi.mojo `_feature_names_before_fit`) and its
+    index written into the entry's run in the state's kind words (ensemble/meta_union_run.mojo UNION_SEL_NAMES), so the
+    fit and every later call take those columns. A name the fit's columns do not hold: scikit-learn's words; a fit with
+    no feature names leaves them unresolved (-1), which the fit refuses in scikit-learn's words ("Specifying the
+    columns using strings is only supported for dataframes."). Once per fit: a scan of the names per named column."""
+    ref record = entry[].record
+    var texts = List[String]()
+    for k in range(len(record.keys)):  # small-loop(the state's named values)
+        if record.keys[k] == "transformers":
+            texts = record.values[k].texts.copy()
+    var words = meta_state_words(entry[].state)
+    if len(words) < UNION_HEAD:
+        raise Error("member ABI: a ColumnTransformer member's entry words are malformed")
+    var at = UNION_HEAD
+    for _ in range(Int(words[0])):  # small-loop(the entries)
+        if at + UNION_ENTRY_WORDS > len(words):
+            raise Error("member ABI: a ColumnTransformer member's entry words are malformed")
+        var sel = Int(words[at + 2])
+        var k = Int(words[at + 3])
+        if sel == UNION_SEL_NAMES and k >= 2:
+            var first = Int(words[at + UNION_ENTRY_WORDS])
+            var n = Int(words[at + UNION_ENTRY_WORDS + 1])
+            for j in range(n):  # small-loop(the entry's named columns)
+                var found = -1
+                if first + j < len(texts):
+                    for c in range(len(record.feature_names)):  # small-loop(the fit's columns)
+                        if record.feature_names[c] == texts[first + j]:
+                            found = c
+                            break
+                if found < 0 and len(record.feature_names) > 0:
+                    raise Error("ValueError: A given column is not a column of the dataframe")
+                words[at + UNION_ENTRY_WORDS + 2 + j] = Float64(found)
+        at += UNION_ENTRY_WORDS + k
+    meta_state_words_set(entry[].state, words)
+    return MetaAdmitFit()

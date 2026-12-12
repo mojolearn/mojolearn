@@ -45,6 +45,10 @@ comptime UNION_SEL_INDICES = 1
 comptime UNION_SEL_SLICE = 2
 comptime UNION_SEL_MASK = 3
 comptime UNION_SEL_REMAINDER = 4
+#: lane w28-compose: columns by NAME (a DataFrame's): payload [first, count, then count resolved column indices], `first`
+#: / `count` the names' place in the transformers value's names table (its `texts`), the indices written by the fit's
+#: admission from the fit's feature names (ensemble/meta_admit_union.mojo `meta_columns_renew`; -1: not resolved)
+comptime UNION_SEL_NAMES = 5
 #: a slice bound given as None
 comptime UNION_NONE = -9.0e18
 
@@ -170,6 +174,19 @@ def _own_columns(u: UnionPlan, e: Int, d: Int) raises -> List[Int32]:
             while j > stop:  # small-loop(the slice's columns)
                 out.append(Int32(j))
                 j += step
+        return out^
+    if sel == UNION_SEL_NAMES:
+        # lane w28-compose: the columns the fit's feature names gave these names (written before the fit)
+        var count = Int(p[1]) if len(p) >= 2 else -1
+        if count < 0 or len(p) != 2 + count:
+            raise Error("member ABI: a columns-by-name selection holds its names' place and their resolved columns")
+        for j in range(count):  # small-loop(the entry's named columns)
+            var c = Int(p[2 + j])
+            if c < 0:
+                raise Error("ValueError: Specifying the columns using strings is only supported for dataframes.")
+            if c >= d:
+                raise Error("IndexError: index " + String(c) + " is out of bounds for axis 1 with size " + String(d))
+            out.append(Int32(c))
         return out^
     if sel == UNION_SEL_MASK:
         if len(p) != d:
