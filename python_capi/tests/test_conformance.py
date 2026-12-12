@@ -836,20 +836,23 @@ def case_array(a):
     return arr.reshape(a["rows"], a["cols"]) if a.get("cols", 0) else arr
 
 
-def case_arrays(case, path):
-    """The case's arrays as the function's arguments: a key given once its array; a key REPEATED, the items of an
-    ARRAY LIST in order (a list); "<list>.<name>" an item of a named ARRAY LIST (a dict {name: array})."""
+def case_arrays(case, path, read=None):
+    """The case's arrays as the function's arguments (`read` makes each, `case_array` by default): a key given once its
+    array; a key REPEATED, the items of an ARRAY LIST in order (a list); "<list>.<name>" an item of a named ARRAY LIST
+    or of a "per_key" dict (a dict {name: array}). A "per_key" array given under its own key is that one array, as the
+    C passes it (w5-python: bayes.rhat's data was sent as a list of one array, "got shape (1, 2, ...)")."""
+    read = read or case_array
     lists = slot_of(path).lists
     out = {}
-    for a in case.get("arrays", []):
+    for a in case.get("arrays") or ():
         key = a["key"]
         head, dot, name = key.partition(".")
-        if dot and lists.get(head) == "named":
-            out.setdefault(head, {})[name] = case_array(a)
-        elif lists.get(key) is not None:
-            out.setdefault(key, []).append(case_array(a))
+        if dot and lists.get(head) in ("named", "per_key"):
+            out.setdefault(head, {})[name] = read(a)
+        elif lists.get(key) not in (None, "per_key"):
+            out.setdefault(key, []).append(read(a))
         else:
-            out[key] = case_array(a)
+            out[key] = read(a)
     return out
 
 
@@ -2398,17 +2401,7 @@ class _MemberCase:
         fn = function_of(path)
         if fn is None:
             raise AttributeError("mojolearn_capi offers no function %s" % path)
-        kwargs = {}
-        lists = slot_of(path).lists
-        for a in call.get("arrays") or ():
-            key = a["key"]
-            head, dot, item = key.partition(".")
-            if dot and lists.get(head) == "named":
-                kwargs.setdefault(head, {})[item] = self.array(a)
-            elif lists.get(key) is not None:
-                kwargs.setdefault(key, []).append(self.array(a))
-            else:
-                kwargs[key] = self.array(a)
+        kwargs = case_arrays(call, path, self.array)  # (w5-python: the function cases' one rule; was a copy of it here)
         kwargs.update(self.values(call.get("values") or ()))
         # lane fix-py-conf: the Python function's form of the C arguments, absent required ones None (`function_kwargs`'
         # rules); a case giving the C parts of a value Python takes whole is SKIPPED with that reason
@@ -2659,7 +2652,7 @@ def _dict_argument(fn, kwargs):
         return kwargs
     # (only the call's ARRAYS: an unknown keyword a case gives as a value stays a keyword, refused as Python refuses it)
     loose = [k for k in kwargs if k not in params and isinstance(kwargs[k], np.ndarray)]
-    free =[n for n, p in params.items() if n not in kwargs and p.default is p.empty
+    free = [n for n, p in params.items() if n not in kwargs and p.default is p.empty
             and p.kind in (p.POSITIONAL_OR_KEYWORD, p.KEYWORD_ONLY)]
     if not loose or len(free) != 1:
         return kwargs
