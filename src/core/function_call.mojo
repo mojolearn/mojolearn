@@ -1260,6 +1260,21 @@ def function_admit_keys(plan: FunctionPlan, keys: List[String], array_keys: List
     return view_of^
 
 
+def function_absent_views(plan: FunctionPlan, arrays: List[FunctionView], mut view_of: List[Int]):
+    """THE C HEADER'S ABSENT OPTIONAL ARRAY (lane core-owed-d): an optional, non-list array given with NULL data at
+    rank 0 is "not given" (`view_of` -1), as capi/mojolearn_core.h says: the call's view of it (`FunctionView.none`,
+    capi `_c_views`) and a sizing's (which reads no data: rank 0 with no data, the same form). Both were read as a
+    present array ("r2_score: sample_weight must be 1-D, got shape ()" for every adapter that sizes before it calls;
+    the call lent an empty array). The one rule for the call and the sizing; one pass over the function's arrays."""
+    ref lay = plan.layout
+    for i in range(len(lay.arrays)):  # small-loop(the function's arrays, once per call)
+        var at = view_of[i]
+        if at < 0 or not lay.arrays[i].optional or lay.arrays[i].list:
+            continue
+        if arrays[at].none or (arrays[at].rank == 0 and arrays[at].data == 0):
+            view_of[i] = -1
+
+
 def function_list_owner(plan: FunctionPlan, key: String) -> Int:
     """The array spec an array KEY names (-1 none): the spec of that name, or a NAMED list "<list>.<item name>" (the
     item's name is the rest of the key, UTF-8, may be empty; audit-p3-f3a L1). Once per array key per call."""
@@ -2761,6 +2776,7 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
     # 1. the keys, in Python's words (and each param's value index, read below with no second scan)
     var given_at = List[Int]()
     var view_of = function_admit_keys(plan, keys, array_keys, given_at)
+    function_absent_views(plan, arrays, view_of)  # an optional array given as the C header's NULL: not given
     # THE ARRAY LISTs' items (empty lists for a function without one: one pass over its arrays)
     var items = function_admit_lists(plan, array_keys)
     function_list_none_items(plan, items, arrays)  # lane core11 (R7): a None item, in the list's words
