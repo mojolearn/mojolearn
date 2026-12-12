@@ -5168,7 +5168,10 @@ impl Estimator {
     pub(crate) fn attribute_labels(&self, attribute: &CStr) -> Result<Labels> {
         let form = self.attr_form(attribute)?;
         let (rows, cols, _) = self.attr_size(attribute)?;
-        if form[0] == sys::MOJOLEARN_PRESENT_TEXTS {
+        // a CONTAINER attribute's form is PRESENT_RESULT with the TEXT dtype (ExtraTreesClassifier / GPC classes_ of a fit
+        // on text, core/member_container_result.mojo), read as every TEXT attribute is, as Go's Model.attribute (was
+        // copied as float64: "a TEXT attribute ... is copied as stored: pass dst_dtype -1 or MOJOLEARN_DTYPE_TEXT, not 1")
+        if form[0] == sys::MOJOLEARN_PRESENT_TEXTS || form[5] == sys::MOJOLEARN_DTYPE_TEXT {
             return Ok(Labels::Text(TextLabels { labels: texts_of(&self.attr_bytes(attribute, rows, cols)?) }));
         }
         match form[5] {
