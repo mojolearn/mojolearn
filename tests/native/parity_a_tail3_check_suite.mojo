@@ -702,11 +702,15 @@ def _krr_refusals() raises:
     var short = List[Float32](length=5, fill=1.0)
     var other = plain(String("KernelRidge"))
     var length = String("")
+    # was f32_matrix(line_x(), ...): the temporary list was freed once f32_matrix returned, before the fit read X
+    # (AGENTS.md part 6); a named list, named after the fit
+    var lx = line_x()
     try:
-        other.fit(f32_matrix(line_x(), 8, 2, "X"), MemberMatrix(Int(t.unsafe_ptr()), 8, 1, MEMBER_F64),
+        other.fit(f32_matrix(lx, 8, 2, "X"), MemberMatrix(Int(t.unsafe_ptr()), 8, 1, MEMBER_F64),
                   MemberMatrix(Int(short.unsafe_ptr()), 5, 1, MEMBER_F32), MEMBER_CLASSES_GIVEN)
     except e:
         length = String(e)
+    _ = len(lx)
     _ = len(t)
     _ = len(short)
     require(length.byte_length() > 0, "KernelRidge admitted a sample_weight of another length")
