@@ -13,8 +13,8 @@ order below (bits change). The steps and their order:
   init, n_init 10, max_iter 25, seeded from random_state), unit rows; dist = ||Zc_i - Y_j||^2 (= 2 (1 - Y_j . Zc_i)
   for unit rows, `ClusterOps.sqdist`); R = softmax(-dist / sigma) per cell; E, O; objective (times 2000 / n). Then
   up to max_iter_harmony rounds of: (after the first) dist, R, E, O again from Y and Zc; up to max_iter_kmeans
-  clustering iterations with Y fixed (R updated block by block with the diversity penalty sum over the cell's
-  levels of ((2 E + 1) / (O + E + 1))^theta; the objective, converged when its 3-iteration window moves less than
+  clustering iterations with Y fixed (R updated block by block with the diversity penalty, the product over the
+  cell's levels of ((2 E + 1) / (O + E + 1))^theta, harmony.cpp:323-325; the objective, converged when its 3-iteration window moves less than
   epsilon_cluster); then the mixture of experts ridge correction (per cluster j: W_j = (Phi diag(R_j) Phi^T +
   diag(0, lamb_j))^-1 Phi diag(R_j) Z, lamb_j fixed or alpha E[j, :]; Y_j = W_j's intercept row, unit rows;
   W_j's intercept row zeroed, Z_corr = Z - sum_j W_j^T Phi diag(R_j)), Zc = Z_corr with unit rows; converged when

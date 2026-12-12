@@ -280,19 +280,19 @@ def hm_block_r_cell(
     sd: FPtr, e: FPtr, o: FPtr, codes: IPtr, theta: FPtr, n: Int, k: Int, c: Int, nb: Int, a: Int, c0: Int,
     lo: Int, r: FPtr, t: Int,
 ):
-    """The block's cell at position lo + t: R[i, j] = S[i, j] * sum over its levels b of ((2 E[j, b] + 1) /
-    (O[j, b] + E[j, b] + 1))^theta[b], then the row over its L1 norm (j ascending). The ratio is R harmony 1.x's
-    and harmonypy 2.x's (harmony src/harmony.cpp:322 `harmony_pow(((2*E) + 1) / (O + E + 1), theta)`; final pass
-    final-sc 2026-11-29: harmonypy 0.0.10's (E + 1) / (O + 1) was here, bits change)."""
+    """The block's cell at position lo + t: R[i, j] = S[i, j] * PRODUCT over its levels b of ((2 E[j, b] + 1) /
+    (O[j, b] + E[j, b] + 1))^theta[b] (harmony.cpp:323-325 multiplies R by each factor's row; lane w16-rest: was a
+    sum, the same for one covariate; bits change with two or more), then the row over its L1 norm (j ascending).
+    The ratio is R harmony 1.x's (src/harmony.cpp:322; final-sc 2026-11-29: harmonypy 0.0.10's was here)."""
     var i = hm_cell(lo + t, a, c0, n)
     var tot = Float32(0)
     for j in range(k):
-        var pen = Float32(0)
+        var pen = Float32(1)
         for cc in range(c):
             var b = Int(codes[i * c + cc])
             var ev = e[j * nb + b]
             var ratio = _q(_a(_a(ev, ev), Float32(1)), _a(_a(o[j * nb + b], ev), Float32(1)))
-            pen = _a(pen, ftz(identical_pow(ratio, theta[b])))
+            pen = _m(pen, ftz(identical_pow(ratio, theta[b])))
         var v = _m(sd[i * k + j], pen)
         r[i * k + j] = v
         tot = _a(tot, v)
