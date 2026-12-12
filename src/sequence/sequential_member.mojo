@@ -965,7 +965,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         raise Error("ValueError: X has a different feature count from the fitted model")
     _dims_into(x, slot[].s_dims)
     var sample = List[Int]()
-    var ranked = seq_sample_shape(slot[].desc, slot[].s_dims, sample)
+    var ranked = _fit_sample(slot, resume, slot[].s_dims, sample)
     if resume and (ranked != slot[].ranked or sample != slot[].sample):
         raise Error("ValueError: resume=True takes inputs of the shape the model was fitted on")
     var warm = not resume and slot[].imported
@@ -1328,6 +1328,21 @@ def _cast_read(c: CastIn, r: Int, j: Int) -> Float32:
     if c.itemsize == 2:
         return Float32(MutPointer[UInt16, MutUntrackedOrigin](unsafe_from_address=at)[0])
     return Float32(_U8P(unsafe_from_address=at)[0])
+
+
+def _fit_sample(slot: _SlotP, resume: Bool, dims: List[Int], mut sample: List[Int]) raises -> Bool:
+    """The sample shape of a fit's X (`seq_sample_shape`), with one rule for a resumed fit: a model with no
+    input_shape and a fitted sample shape (a loaded checkpoint: "the file's sample shape", `_load_checkpoint_into`)
+    given a MATRIX X of its fitted feature count takes that sample shape, as a model built with input_shape takes its
+    own (Sequential.from_checkpoint(...).fit(X_flat, y, resume=True) was refused 'takes inputs of the shape the model
+    was fitted on'). Once per fit: a few compares and the sample's copy."""
+    if (resume and slot[].ranked and not slot[].desc.has_shape and len(dims) == 2 and len(slot[].sample) > 0
+            and dims[1] == slot[].n_features):
+        sample.clear()
+        for k in range(len(slot[].sample)):  # small-loop(the sample's rank)
+            sample.append(slot[].sample[k])
+        return True
+    return seq_sample_shape(slot[].desc, dims, sample)
 
 
 def _fitted(slot: _SlotP, var params: List[Float32], var moment: List[Float32], var variance: List[Float32],
@@ -3937,7 +3952,7 @@ def _wide_fit(slot: _SlotP, call: _CallP) raises:
         raise Error("ValueError: X has a different feature count from the fitted model")
     _dims_into(x, slot[].s_dims)
     var sample = List[Int]()
-    var ranked = seq_sample_shape(slot[].desc, slot[].s_dims, sample)
+    var ranked = _fit_sample(slot, resume, slot[].s_dims, sample)
     if resume and (ranked != slot[].ranked or sample != slot[].sample):
         raise Error("ValueError: resume=True takes inputs of the shape the model was fitted on")
     # load_state_dict's weights (a wide model's w_params, in its dtype): the fit starts from them
