@@ -920,8 +920,17 @@ def _held_hex(handle: Int) raises -> String:
         return String("")
     if entry[].record.fitted:
         return _child_hex(entry[].plan, entry[].record, entry[].state, ce)
+    return member_settings_digest_hex(entry[].plan, entry[].record, entry[].state)
+
+
+def member_settings_digest_hex(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> String:
+    """An UNFITTED named state's 64 hex digits by its settings alone (`_settings`; the unfitted half of `_held_hex`).
+    w7-audit: also the verify's digest of a handle-valued function output that is no fitted model (check_cv's cv,
+    get_scorer's scorer: core/verify_run.mojo `_function_digest_with`), which `member_digest_hex` refuses unfitted.
+    Once per such state per digest."""
+    ref ce = schema_estimator_ref(record.index)[]
     var settings = List[NativeArchiveMember]()
-    _settings(entry[].plan, entry[].state, ce, entry[].record, settings)
+    _settings(plan, state, ce, record, settings)
     var hex = fitted_digest_hex(ce.name, settings)
     return hex^
 

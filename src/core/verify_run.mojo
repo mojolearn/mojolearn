@@ -113,7 +113,7 @@ from core.member_schema_types import (
 from core.member_host_door import member_host_named_refusal, member_host_grid, member_host_call_result
 from core.member_state_ops import member_state_fit, member_state_free, member_state_new_named, member_state_nested_of
 from core.member_state_table import MemberStatePtr, member_state_at, member_state_find
-from core.member_digest import member_digest_hex, result_digest_hex
+from core.member_digest import member_digest_hex, result_digest_hex, member_settings_digest_hex
 from core.member_digest import member_file_digest, MemberFileDigest  # lane verify-parts: `_roundtrip_check`
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_VENDOR
 from core.device_route import DEVICE_CPU, VENDOR_METAL
@@ -3663,15 +3663,32 @@ def _function_digest_with(lane: VerifyLane, keys_in: List[String], values_in: Li
                     var given_hex = String("none")
                     if given != 0:
                         var given_entry = member_state_find(given)
-                        given_hex = member_digest_hex(given_entry[].plan, given_entry[].record, given_entry[].state)
                         var lent = False
                         for q in range(len(held)):  # small-loop(the made states: a few)
                             if held[q] == given:
                                 lent = True
-                        if not lent:
-                            # a state the call made for the caller (p_model None): the lane owns it, freed here
-                            var given_family = given_entry[].family
-                            member_state_free(given_family, given)
+                        # w7-audit: an unfitted or unnamed state (check_cv's cv, get_scorer's scorer, a tokenizer) is
+                        # hashed by its settings (`member_settings_digest_hex`; `member_digest_hex` refuses it
+                        # unfitted), and a state the call made is freed on every path (it leaked when the digest raised)
+                        try:
+                            if not given_entry[].record.named():
+                                given_hex = String("unnamed state")
+                            elif given_entry[].record.fitted:
+                                given_hex = member_digest_hex(given_entry[].plan, given_entry[].record,
+                                                              given_entry[].state)
+                            else:
+                                try:
+                                    # a state fitted at NEW answers the whole digest (its probe export holds)
+                                    given_hex = member_digest_hex(given_entry[].plan, given_entry[].record,
+                                                                  given_entry[].state)
+                                except:
+                                    given_hex = member_settings_digest_hex(given_entry[].plan, given_entry[].record,
+                                                                           given_entry[].state)
+                        finally:
+                            if not lent:
+                                # a state the call made for the caller (p_model None): the lane owns it, freed here
+                                var given_family = given_entry[].family
+                                member_state_free(given_family, given)
                     var given_raw = given_hex.as_bytes()
                     var given_bytes = List[UInt8](capacity=max(len(given_raw), 1))
                     for i in range(len(given_raw)):  # small-loop(the 64 hex digits of one digest)
@@ -3685,9 +3702,12 @@ def _function_digest_with(lane: VerifyLane, keys_in: List[String], values_in: Li
                     var made = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(
                         field.data.unsafe_ptr()))[len(field.data) // 8 - 1])
                     var entry = member_state_find(made)
-                    var hex = member_digest_hex(entry[].plan, entry[].record, entry[].state)
-                    var family = entry[].family
-                    member_state_free(family, made)
+                    var hex = String("")
+                    try:
+                        hex = member_digest_hex(entry[].plan, entry[].record, entry[].state)
+                    finally:
+                        var family = entry[].family  # (w7-audit: freed when the digest raises too)
+                        member_state_free(family, made)
                     var raw = hex.as_bytes()
                     var bytes = List[UInt8](capacity=max(len(raw), 1))
                     for i in range(len(raw)):  # small-loop(the 64 hex digits of one digest)

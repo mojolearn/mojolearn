@@ -176,6 +176,34 @@ def _convert[S: DType, D: DType, TRUTH: Bool = False](src: Int, src_stride: Int,
     _ = len(verdicts)  # written through `bad` above
 
 
+def member_reorder_words(src: Int, src_stride: Int, dst: Int, rows: Int, cols: Int, words: Int):
+    """w7-audit: the same-dtype copy of `member_convert`'s layout rule for an element of `words` uint64 words (a
+    complex128 pair: 2), which no scalar dtype holds: dst element (r + c * rows, column-major) <- src element
+    (r * src_stride + c), each copied word by word (no bit changes). The same row tasks as `_convert`. Once per
+    reordered input (core/member_host_door.mojo `_reorder_once`)."""
+    if rows <= 0 or cols <= 0 or words <= 0:
+        return
+    var tasks = host_predict_task_count_work(rows, rows * cols * words)
+    var chunk = host_predict_chunk(rows, tasks)
+
+    def _rows(t: Int) {imm src, imm src_stride, imm dst, imm rows, imm cols, imm words, imm chunk}:
+        var s = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=src)
+        var d = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=dst)
+        var lo = t * chunk
+        var hi = min(lo + chunk, rows)
+        for r in range(lo, hi):  # native output marshaling: this task's rows
+            for c in range(cols):  # native output marshaling: one element a cell
+                var at = (r + c * rows) * words
+                var from_at = (r * src_stride + c) * words
+                for w in range(words):  # small-loop(the words of one element: two)
+                    d[at + w] = s[from_at + w]
+
+    if tasks <= 1:
+        _rows(0)
+    else:
+        host_parallelize(_rows, tasks)
+
+
 @always_inline
 def _member_code[S: DType]() -> Int:
     """The MEMBER_ dtype word of a narrow source dtype S that `_to` reaches only through its last branch (-1 for any
