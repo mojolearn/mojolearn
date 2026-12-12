@@ -3434,7 +3434,11 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
     var unused = List[ResultArray]()
     member_host_call(plan, record, operation, call, keys, values, second, unused)
     var name0 = method.out_names[0].copy() if len(method.out_names) > 0 else method.name.copy()
-    var rank0 = method.out_ranks[0] if len(method.out_ranks) > 0 else (1 if cols == 1 else 2)
+    # lane w22-core (C2 of wave23-core-causes-w23-python): a keyword-sized method's one column is a vector only when the
+    # member asked for it (ask.dst.steps -1: ImportedTreeModel.predict without strict_shape), else (strict_shape=True)
+    # XGBoost's (n, 1); was decided from the column count alone, so the member's ask never decided. One compare per call
+    var rank0 = method.out_ranks[0] if len(method.out_ranks) > 0 else (
+        (1 if ask.dst.steps == -1 else 2) if method.keyword_sized else (1 if cols == 1 else 2))
     var first_at = len(kept)  # lane adapters-thin: output 0's field, cut below for a list-form fit
     if text_coded and _outlier_decoded(plan, record, operation):
         # lane doors-meta D4: TEXT labels with a given outlier_label that is no class (core/outlier_label_decode.mojo)
