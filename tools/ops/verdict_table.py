@@ -420,6 +420,10 @@ def ran_rows(keys: dict, run: Path, table: Path, sha: str, job: str, units: str)
         name = r["task"]
         if r.get("reused") or keys.get(("native", name), NO_KEY) == NO_KEY:
             continue
+        if ncr.disk_full(r):
+            # the machine's full disk stopped it (native_checks_report.disk_full): no verdict of the check, no row; its
+            # stored row (or none) stays as it was, so the next job runs it
+            continue
         log = next((p for p in (native / "logs" / f"{name}.log", native / "logs" / f"build-ts-{name}.log")
                     if p.is_file()), None)
         _copy_log(native / "results" / f"{name}.txt", table, f"logs/native/{name}.txt")

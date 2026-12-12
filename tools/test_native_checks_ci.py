@@ -171,6 +171,30 @@ def test_summary_counts_failures_and_missing(tmp_path):
     assert rows[-2].startswith("| check-native-ok-cpu") and rows[-1].startswith("| check-native-gone-cpu")
 
 
+def test_a_full_disk_is_a_named_not_run_row_never_a_check_failure(tmp_path):
+    """Job cpc1-0101: ten checks stopped on the box's full disk (the compiler's filesystem cache). Such a row is DISK:
+    counted not run (with the missing), named in a note, never failed, and never written to the evidence table, so the
+    next job runs it again; the summary stays non-zero (it is not green)."""
+    res = tmp_path / "results"
+    _write(res, "ok", 0)
+    _write(res, "full", 1, "/x/.pixi/envs/default/bin/mojo: error: cannot write to file to filesystem cache since "
+                           "available space(271814656) is not enough to write 464238908 bytes\n")
+    _write(res, "bad", 1, "x.mojo:3:5: error: use of unknown declaration 'foo'\n")
+    rows = {r["task"]: r for r in ncr.read_results(tmp_path)}
+    assert ncr.disk_full(rows["full"]) and not ncr.failed(rows["full"])
+    assert ncr.failed(rows["bad"]) and not ncr.disk_full(rows["bad"]) and not ncr.disk_full(rows["ok"])
+    text, n_bad = ncr.summarize(list(rows.values()), ["ok", "full", "bad"])
+    assert n_bad == 2 and "checks: 3  passed: 1  failed: 1  missing: 1  reused: 0" in text
+    assert "- DISK: 1 checks stopped on the machine's full disk" in text and "| full | 1 |" in text
+    assert "DISK FULL (not run)" in text
+    report = ncr.report(list(rows.values()))
+    assert report.startswith("DISK: 1 checks") and "1 of 3 checks failed" in report
+    vt = (ROOT / "tools/ops/verdict_table.py").read_text()
+    assert "if ncr.disk_full(r):" in vt
+    job = (ROOT / "tools/ops/cpu_box_checks_job.sh").read_text()
+    assert "share/max/cache" in job and "grep -m 1 '^- DISK: '" in job
+
+
 def test_a_linked_check_without_a_library_is_red(tmp_path):
     """Every runner of the checks has or builds the column's library, so a linked check with none to link is a red
     row (native_testsuite.sh no_library_row), never a NOT RUN row (that kind went with the GitHub workflow)."""
