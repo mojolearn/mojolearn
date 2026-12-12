@@ -121,6 +121,10 @@ CALL_CHECK_DST = _W.get("CALL_CHECK_DST", 1 << 60)
 CALL_KEEP_FORM = 1 << 59
 NOTICED = _W["NOTICED"]
 FORM_STALE = _W.get("FORM_STALE", 4)
+#: lane w14-core item 1 (capi MOJOLEARN_TEXT_OBJECTS / _TEXT_FIXED): a fit's TEXT y given as objects (the y word flag);
+#: a label answer's TEXT form word (a RESULT field's unit word, a PRESENT_TEXTS form's word 3): a fixed-width text array
+TEXT_OBJECTS = _W.get("TEXT_OBJECTS", 32768)
+TEXT_FIXED = _W.get("TEXT_FIXED", 1)
 #: adapters3 (wire6 W6-1, audit-move-a W1): the reserved TEXTS keyword of the caller's column names (old
 #: `_sk_validate._column_names`); the core keeps them at fit, compares them at every later call and raises the old
 #: package's ValueError / warnings (core/admission_feature_names.mojo)
@@ -6268,7 +6272,14 @@ class _Estimator:
         labels one TEXT buffer). (Deleted: `_score_y`'s int32 codes copy and float targets copy.)"""
         if y is None or not slot.takes_y:
             return _NO_IN
-        return _y_in(y)
+        found = _y_in(y)
+        if (found.dtype == DTYPE_TEXT and slot.op in (OP_FIT, OP_PARTIAL_FIT)
+                and getattr(getattr(y, "dtype", None), "kind", None) == "O"):
+            # lane w14-core item 1: a fit's text labels held as OBJECTS (an object array, a pandas object column) say so
+            # (MOJOLEARN_TEXT_OBJECTS, the array's layout); the core keeps the form and answers classes_ and predict in
+            # it. A list or a '<U' / '<S' array is a fixed-width text array, as np.asarray lays it out. Fits only
+            found.dtype |= TEXT_OBJECTS
+        return found
 
     def _call_x(self, slot, X):
         """X of a call: absent for a method without X (or an optional X not given), else by the copy rule."""
@@ -6952,6 +6963,9 @@ class _Estimator:
             if kind in (_W["PRESENT_LIST"], _W["PRESENT_OPTIONAL"]):
                 n = form[2]
                 return [self._read_item(h, key, i, kind == _W["PRESENT_OPTIONAL"]) for i in range(n)]
+            if kind == _W["PRESENT_TEXTS"] and form[3] != TEXT_FIXED and _np is not None:
+                # lane w14-core item 1: the core's TEXT form word (word 3): classes_ of a fit on object labels is objects
+                return _np.asarray(self._read_present(h, key, -1, kind, ext, code), dtype=object)
             return self._read_present(h, key, -1, kind, ext, code)
 
     # (Deleted, lane adapters-thin row 1: `_split_outputs`, the read of the counts attribute after the call and its cut;
@@ -8250,7 +8264,11 @@ def _field_of(entry, given=None):
         values = _texts_of(ctypes.string_at(addr, nbytes)) if (addr and nbytes) else []
         if rank == 0:
             return values[0] if values else ""
-        return _np.asarray(values, dtype=object) if _np is not None else values
+        if _np is None:
+            return values
+        # lane w14-core item 1: the field's TEXT form word (its unit word): labels of a fit on a fixed-width text y are a
+        # '<U' array (scikit-learn's predict in the dtype of classes_); every other TEXT field objects, as before
+        return _np.asarray(values, dtype=str if unit == TEXT_FIXED else object)
     if dtype not in _DST_CODES and dtype != DTYPE_DATETIME_NS:
         return _BY_NAME  # (a dtype read as float64: the core converts it, mojolearn_result_get)
     shape = ext if rank else (1,)
