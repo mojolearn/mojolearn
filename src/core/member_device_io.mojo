@@ -33,7 +33,7 @@ Cost: per hand-off one slot create and one free (two store calls), per public ca
 in the carrier. Serial by nature: each call is one store operation on one context.
 """
 from core.member_abi import (
-    MemberMatrix, MEMBER_F32, MEMBER_HOME_HANDOFF, MEMBER_BORROWS_FIT,
+    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_HOME_HANDOFF, MEMBER_BORROWS_FIT,
     MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_SCORE,
     MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_TRANSFORM,
     MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM,
@@ -98,6 +98,20 @@ def member_x_word(view: MemberMatrix) -> Int:
 @always_inline
 def member_is_handoff(view: MemberMatrix) -> Bool:
     return view.home == MEMBER_HOME_HANDOFF
+
+
+def member_handoff_enter(call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String) raises -> MemberMatrix:
+    """THE DEVICE HAND-OFF's X for a member whose entries read THE FOLD X WORD (the families whose `_fold_op` hands
+    their plain operation `MemberMatrix(fold.word(), rows, cols)`): `call.x`, a whole float32 hand-off view, becomes
+    that word's view, and the caller's view is returned for the member to restore after its operation (returned or
+    raised). The rows never visit the host: the entry's upload copies the slot device to device (`fold_x_fill`)."""
+    var x = call[].x
+    if call[].row_index.rows > 0 or call[].column_index.rows > 0:
+        raise Error("TypeError: a " + estimator + " member reads a hand-off X whole (no row or column index)")
+    if x.dtype != MEMBER_F32 or x.stride != x.cols or x.offset != 0 or x.rows <= 0:
+        raise Error("TypeError: a " + estimator + " member reads a hand-off X as float32 rows")
+    call[].x = MemberMatrix(member_x_word(x), x.rows, x.cols)
+    return x
 
 
 def member_handoff_route(route: DeviceRoute) -> Bool:

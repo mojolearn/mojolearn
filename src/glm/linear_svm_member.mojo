@@ -65,6 +65,8 @@ from glm.logistic_native_api import QnFitRequest, QnQueryRequest, QN_NATIVE_DECI
 from glm.qn_single_fit import QnSingleFitPlan
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_view, member_fold_store_ready
+from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
+from core.member_device_io import member_is_handoff, member_handoff_enter
 from core.member_abi import (
     MEMBER_GIL_FREE,
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_DTYPE_UNSAID,
@@ -541,7 +543,9 @@ def _fold_bits(call: _CallP) -> Int:
     one-vs-rest fit and its QN operations upload X through THE FOLD X WORD
     (glm/estimator.mojo `fold_x_fill`); `_fold_op`. Every kind."""
     if call[].route.device == DEVICE_GPU and member_fold_store_ready(call):
-        return MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
+        # THE DEVICE HAND-OFF (lane w29-device-io): the same entries read a hand-off X at FIT, PREDICT, DECISION and
+        # SCORE (`_rest`: core/member_device_io.mojo `member_handoff_enter`)
+        return MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT
     return 0
 
 
@@ -609,6 +613,15 @@ def _rest(operation: Int, call: _CallP) raises -> Int:
                 call[].out_cols = max(1, 1 if classes == 2 else classes)
         return 0
     var slot = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
+    if member_is_handoff(call[].x) and (operation == MEMBER_OP_FIT or operation == MEMBER_OP_PREDICT
+                                        or operation == MEMBER_OP_DECISION or operation == MEMBER_OP_SCORE):
+        # THE DEVICE HAND-OFF (lane w29-device-io): the slot's fold word, read by the entries `_fold_op` feeds
+        var saved = member_handoff_enter(call, _name(slot))
+        try:
+            _op(slot, call, operation)
+        finally:
+            call[].x = saved
+        return 0
     if (call[].row_index.rows > 0 and call[].column_index.rows == 0 and call[].route.device == DEVICE_GPU
             and (operation == MEMBER_OP_FIT or operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_DECISION
                  or operation == MEMBER_OP_SCORE)):
