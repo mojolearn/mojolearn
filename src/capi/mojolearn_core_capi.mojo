@@ -198,13 +198,15 @@ from core.seam_capi_results import seam_conformal_held_result, seam_causal_block
 from core.seam_front_words import conformal_held_names, CAUSAL_BLOCKS_NAME
 from core.member_schema import schema_find
 from core.member_schema import _tree_dict  # lane core-audit3: a flat dict TREE decoded as the DICT value
+# lane w3-core: a dict TREE holding a bool value stays a TREE (the schema reader refuses it for class_weight)
+from core.member_schema import tree_dict_value_kind
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SchemaNested, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_INT, SCHEMA_VALUE_NUMBERS,
     SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST,
     SCHEMA_HANDLE_DROP, SCHEMA_HANDLE_PASSTHROUGH, SCHEMA_DTYPE_TEXT, SCHEMA_OUTPUT_SELF,
     SCHEMA_OUTPUT_SCALAR, SCHEMA_ATTR_STATE, SCHEMA_OP_NAMES,
     # ABI 11 (W2-CORE): the datetimes and callable kinds, the None attribute
-    SCHEMA_VALUE_DATETIMES, SCHEMA_VALUE_CALLABLE, SCHEMA_ATTR_NONE,
+    SCHEMA_VALUE_DATETIMES, SCHEMA_VALUE_CALLABLE, SCHEMA_ATTR_NONE, SCHEMA_VALUE_BOOL,
 )
 from core.member_schema_types import SCHEMA_ATTR_LABELS  # lane r8-core: a multi-output classes_ as one RESULT
 from core.member_present import member_present_label_list  # lane r8-core
@@ -4884,7 +4886,7 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                 # marked and read by the parameter's stated type (core/member_untyped.mojo `_untyped_python_forms`);
                 # never read as folds here. A flat dict is the DICT value, marked, as every dict TREE is decoded below.
                 # One Bool test for every other TREE
-                if (Int(tree.exact[0]) & 255) == TREE_DICT:
+                if (Int(tree.exact[0]) & 255) == TREE_DICT and not tree_dict_value_kind(tree, SCHEMA_VALUE_BOOL):
                     var u_dict = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
                     if (_tree_dict(tree, named[i], u_dict).byte_length() == 0 and len(u_dict.texts) == 0):
                         u_dict.integer = UNTYPED_MARK
@@ -4917,7 +4919,8 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                 # values stays a TREE (the schema reader converts or refuses it where a param takes a DICT:
                 # core/member_schema.mojo `_kind_phase`). One compare for every other TREE; the entries once
                 var as_dict = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-                if (_tree_dict(tree, named[i], as_dict).byte_length() == 0 and len(as_dict.texts) == 0):
+                if (not tree_dict_value_kind(tree, SCHEMA_VALUE_BOOL)
+                        and _tree_dict(tree, named[i], as_dict).byte_length() == 0 and len(as_dict.texts) == 0):
                     values.append(as_dict^)
                     continue
             var tree_folds = List[Float64]()
