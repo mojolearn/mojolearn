@@ -3702,9 +3702,12 @@ def _function_digest_with(lane: VerifyLane, keys_in: List[String], values_in: Li
                     var made = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(
                         field.data.unsafe_ptr()))[len(field.data) // 8 - 1])
                     var entry = member_state_find(made)
-                    var hex = member_digest_hex(entry[].plan, entry[].record, entry[].state)
-                    var family = entry[].family
-                    member_state_free(family, made)
+                    var hex = String("")
+                    try:
+                        hex = member_digest_hex(entry[].plan, entry[].record, entry[].state)
+                    finally:
+                        var family = entry[].family  # (w7-audit: freed when the digest raises too)
+                        member_state_free(family, made)
                     var raw = hex.as_bytes()
                     var bytes = List[UInt8](capacity=max(len(raw), 1))
                     for i in range(len(raw)):  # small-loop(the 64 hex digits of one digest)
