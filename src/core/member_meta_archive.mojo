@@ -1497,7 +1497,13 @@ def _iterimp_step_plan(held: MemberPlan, child: _Head) raises -> MemberPlan:
         raise Error("ValueError: mojolearn: the model bytes hold an imputation step of member family "
             + String(child.family) + " kind " + String(child.kind) + " where this IterativeImputer's estimator is "
             + "family " + String(p.family) + " kind " + String(p.kind))
-    p.params = child.words.copy()
+    if p.family != MEMBER_FAMILY_ENSEMBLE:
+        p.params = child.words.copy()
+    elif len(child.words) < 1 or len(p.params) < 1 or child.words[0] != p.params[0]:
+        # (wave33-core-causes C) a meta-estimator step keeps the HELD words: the saved ones name the saving process's
+        # plan store copy (stale here), as the META branch of `_load_member` keeps its own; only the kind word is checked
+        raise Error("ValueError: mojolearn: the model bytes hold an imputation step of another meta-estimator kind "
+            + "than this IterativeImputer's estimator")
     p.classes = child.classes
     return p^
 
