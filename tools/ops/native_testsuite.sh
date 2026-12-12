@@ -43,11 +43,30 @@
 #                                      a test that crashes alone is reported `CRASHED <test> rc=<rc>` (the result's first
 #                                      error). When the file never compiled (its build result exists, no binary) the
 #                                      build's result stands.
+#   link <column> <bindir> <outdir>    build only the LINKED check files of the column (below), each its own program
+#                                      <bindir>/ts/<name>; `build` runs the same step after its groups unless
+#                                      NC_LINK_IN_BUILD=0 (the CPU box runs it as its own unit, outside the build lock)
 #   is <name>                          exit 0 when <name> is a TestSuite check file
 #
+# THE LINKED CHECKS (lane parity-link, 2026-12-11). A check file that imports mojo_api (the Mojo adapter) reaches the
+# product through the BUILT C library, as every language does (src/mojo_api/LINKING.md): it is compiled WITHOUT the
+# core (no column or mode define, an include root holding only checks/ and mojo_api/, so a core import fails the
+# build instead of compiling a second core into the program: two copies of the core's process state in one process)
+# and linked against the job's library: MOJOLEARN_LIB_DIR (default ./build/capi), MOJOLEARN_LIB_NAME (default
+# mojolearn_core on the cpu column, mojolearn_core_<NC_LIB_TARGET, default sm_89>_identical on the gpu column: the
+# GPU column's library) and MOJOLEARN_RUNTIME_LIB_DIR (default ./.pixi/envs/default/lib), the variables
+# tools/ops/adapter_tests_job.sh exports to its mojo unit, with -rpath to both directories (--disable-new-dtags on
+# Linux, so the loader applies them to the library's own Mojo runtime dependencies too) and LD_LIBRARY_PATH naming
+# both at run time. Such a file is never put in a group program (a group holds core-compiled checks). When the library
+# is missing, NC_LINK_BUILD_LIB=1 builds it first (tools/ops/capi_build.sh --split, the column's target; serial by
+# nature, one library), under the lock file NC_LINK_LOCK when one is named; otherwise every linked check gets a red
+# result naming the missing library, so a planned check that was not built still reads red.
+#
 # Parallel plan (AGENTS.md hard rules): stable groups are compiled concurrently up to the allocation's core and memory limits.
-# Each group is a one-thread `mojo build` (`-j 1`, Andrew 2026-12-06); the runs are
-# one process per file, dealt across the cores by the caller (cpu_box_checks_job.sh slices, native-checks.yml shards,
+# Each group is a one-thread `mojo build` (`-j 1`, Andrew 2026-12-06); the linked checks are one-thread compiles of
+# the adapter and one file each (about a minute, no core), all at once up to min(cores, memory x 0.8 /
+# NC_TS_LINK_PEAK_MB, default 3000: an ESTIMATE until a job records the first measured peak in the unit lines). The
+# runs are one process per file, dealt across the cores by the caller (cpu_box_checks_job.sh slices, native-checks.yml shards,
 # native_checks_gpu_job.sh xargs). Inside a file TestSuite runs its tests in order (the library's loop); a case table
 # inside one test runs across the cores (checks/native_tests/testsuite_cases.mojo check_cases).
 set -u
@@ -84,6 +103,130 @@ column_flags() {
         *) t="" ;;
     esac
     TS_DEFINES=${NC_DEFINES-$d}; TS_TARGET=${NC_TARGET-$t}
+}
+
+# ---- the linked checks (header: THE LINKED CHECKS)
+
+# A check file that imports the Mojo adapter.
+is_linked() { grep -qE '^[[:space:]]*(from|import)[[:space:]]+mojo_api([.[:space:]]|$)' "$1"; }
+
+# link_env <column>: LNK_DIR, LNK_NAME, LNK_RT (the library a linked check links and the Mojo runtime beside it) and
+# LNK_LIB (the library file, empty when absent).
+link_env() {
+    local def=mojolearn_core
+    [ "$1" = cpu ] || def="mojolearn_core_${NC_LIB_TARGET:-sm_89}_identical"
+    LNK_DIR=${MOJOLEARN_LIB_DIR:-$PWD/build/capi}
+    LNK_NAME=${MOJOLEARN_LIB_NAME:-$def}
+    LNK_RT=${MOJOLEARN_RUNTIME_LIB_DIR:-$PWD/.pixi/envs/default/lib}
+    LNK_LIB=""
+    for f in "$LNK_DIR/lib$LNK_NAME.so" "$LNK_DIR/lib$LNK_NAME.dylib"; do [ -f "$f" ] && LNK_LIB=$f && break; done
+}
+
+# link_prepare <column> <bindir>: the include root (only checks/ and mojo_api/, symlinked) and TS_LINK_FLAGS (one
+# compiler thread, the target, the LINKING.md linker words), exported for link_unit; builds the library first when
+# NC_LINK_BUILD_LIB=1 and it is missing. Returns 1 when there is no library to link.
+link_prepare() {
+    link_env "$1"
+    if [ -z "$LNK_LIB" ] && [ "${NC_LINK_BUILD_LIB:-0}" = 1 ]; then
+        local target=host
+        [ "$1" = cpu ] || target=${NC_LIB_TARGET:-sm_89}
+        echo "testsuite link: no lib$LNK_NAME in $LNK_DIR: building it (tools/ops/capi_build.sh --target $target --split)"
+        local build=(env MOJOLEARN_COMPILE_JOBS=1 bash tools/ops/capi_build.sh --target "$target" --mode identical --split
+                     --out-dir "$LNK_DIR")
+        if [ -n "${NC_LINK_LOCK:-}" ]; then
+            build=(flock -w "${BUILD_LOCK_WAIT:-21600}" -E 75 "$NC_LINK_LOCK" "${build[@]}")
+        fi
+        "${build[@]}" > "$TS_OUT/logs/link-library-$1.log" 2>&1 \
+            || echo "testsuite link: the library build failed (rc $?, logs/link-library-$1.log)"
+        link_env "$1"
+    fi
+    [ -n "$LNK_LIB" ] || return 1
+    TS_LINK_INC="$2/tslink-inc"
+    mkdir -p "$TS_LINK_INC"
+    ln -sfn "$PWD/src/checks" "$TS_LINK_INC/checks"
+    ln -sfn "$PWD/src/mojo_api" "$TS_LINK_INC/mojo_api"
+    local dtags=""
+    [ "$(uname -s)" = Linux ] && dtags="-Xlinker --disable-new-dtags"
+    TS_LINK_FLAGS="-j ${MOJOLEARN_COMPILE_JOBS:-1} $TS_TARGET -Xlinker -L$LNK_DIR -Xlinker -l$LNK_NAME $dtags -Xlinker -rpath -Xlinker $LNK_DIR -Xlinker -rpath -Xlinker $LNK_RT"
+    export TS_LINK_INC TS_LINK_FLAGS
+}
+
+# link_compile <src> <dst> <log>: one linked check program (the file through the include root, so its imports resolve
+# to checks/ and mojo_api/ only). A file that names core/ or capi/ is refused before the compile.
+link_compile() {
+    local src=$1 dst=$2 log=$3 staged
+    local hits
+    hits=$(grep -nE '^[[:space:]]*(from|import)[[:space:]]+(core|capi)([.[:space:]]|$)' "$src" | head -n 3)
+    if [ -n "$hits" ]; then
+        echo "error: refused: $src links the core library and imports the core (two copies of its process state): $hits" > "$log"
+        return 2
+    fi
+    staged="$TS_LINK_INC/${src#src/}"
+    [ "$staged" = "$TS_LINK_INC/$src" ] && staged="$PWD/$src"   # (a file outside src/: tests/native)
+    pixi run mojo build $TS_LINK_FLAGS -I "$TS_LINK_INC" -o "$dst" "$staged" > "$log" 2>&1
+}
+
+# link_unit <name> <src>: compile one linked check into TS_BIN/ts/<name>; a failure writes its result row now. Run by
+# xargs, so exported.
+link_unit() {
+    local name=$1 src=$2 log="$TS_OUT/logs/build-ts-$1.log" t0 rc
+    t0=$(date +%s)
+    if [ -x /usr/bin/time ]; then
+        /usr/bin/time -v -o "$log.time" bash -c 'link_compile "$0" "$1" "$2"' "$src" "$TS_BIN/ts/$name" "$log"
+    else
+        link_compile "$src" "$TS_BIN/ts/$name" "$log"
+    fi
+    rc=$?
+    if [ $rc -ne 0 ]; then
+        rm -f "$TS_BIN/ts/$name"
+        $TS_PY tools/ops/native_checks_report.py result "$name" --log "$log" --rc "$rc" \
+            --seconds "$(( $(date +%s) - t0 ))" --out-dir "$TS_OUT/results"
+    fi
+    echo "testsuite link $name rc=$rc $(( $(date +%s) - t0 ))s $(awk -F': *' '/Maximum resident/ {printf "peak %d MB", $2/1024}' "$log.time" 2> /dev/null)"
+}
+export -f link_compile link_unit
+
+# do_link <column> <bindir> <outdir> <list>: every linked check of <list> (`<name> <path>` lines) built at once up to
+# the cores and memory; without a library each gets its red result row.
+do_link() {
+    local column=$1 bindir=$2 out=$3 list=$4 n jobs start
+    n=$(grep -c . "$list")
+    [ "$n" -gt 0 ] || { echo "testsuite link: no linked check on the $column column"; return 0; }
+    export TS_BIN="$bindir" TS_OUT="$out" TS_PY="$PY"
+    if ! link_prepare "$column" "$bindir"; then
+        echo "testsuite link: no lib$LNK_NAME in $LNK_DIR (MOJOLEARN_LIB_DIR / MOJOLEARN_LIB_NAME; build it with tools/ops/capi_build.sh, or NC_LINK_BUILD_LIB=1): the $n linked checks are red"
+        while read -r name _; do
+            echo "testsuite link: no lib$LNK_NAME in $LNK_DIR to link $name against (src/mojo_api/LINKING.md)" > "$out/logs/build-ts-$name.log"
+            $PY tools/ops/native_checks_report.py result "$name" --log "$out/logs/build-ts-$name.log" --rc 2 --seconds 0 \
+                --out-dir "$out/results"
+        done < "$list"
+        return 0
+    fi
+    . "$(dirname "$0")/box_cores_lib.sh"
+    local cores avail_kb peak
+    cores=$(alloc_cores)
+    avail_kb=$(alloc_mem_kb)
+    peak=${NC_TS_LINK_PEAK_MB:-3000}
+    jobs=${NC_LINK_JOBS:-$(( ${avail_kb:-16777216} * 8 / 10 / (peak * 1024) ))}
+    (( jobs > cores )) && jobs=$cores
+    (( jobs < 1 )) && jobs=1
+    echo "testsuite link: $n linked checks against $LNK_LIB, $jobs compiles at once ($cores cores; $peak MB budget each), no core compiled in"
+    start=$(date +%s)
+    xargs -P "$jobs" -n 2 bash -c 'link_unit "$0" "$1"' < "$list" | tee "$out/logs/testsuite-link-$column.txt"
+    local failed
+    failed=$(awk '{print $1}' "$list" | while read -r x; do [ -x "$bindir/ts/$x" ] || printf '%s ' "$x"; done)
+    echo "testsuite link: $n linked checks built in $(( $(date +%s) - start ))s; failed to compile: ${failed:-none}"
+}
+
+# split_linked <list> <linked>: move the linked check files of <list> into <linked> (both `<name> <path>` lines).
+split_linked() {
+    local name path
+    : > "$2"; : > "$1.core"
+    while read -r name path; do
+        [ -n "$name" ] || continue
+        if is_linked "$path"; then echo "$name $path" >> "$2"; else echo "$name $path" >> "$1.core"; fi
+    done < "$1"
+    mv "$1.core" "$1"
 }
 
 # One compile of the build: `group <k>` (the generated driver of group k) or `single <name>` (the file alone). A
@@ -145,8 +288,12 @@ build)
     column_flags "$column"
     list="$out/logs/testsuite-$column.txt"
     $PY tools/ops/native_checks_report.py testsuite --column "$column" --filter "${IN_FILTER:-*}" > "$list" || exit 2
+    # the linked checks (header) leave the group plan; they are built by do_link below (or by `link`, NC_LINK_IN_BUILD=0)
+    linked="$out/logs/testsuite-linked-$column.txt"
+    split_linked "$list" "$linked"
+    link_after() { [ "${NC_LINK_IN_BUILD:-1}" = 0 ] || do_link "$column" "$bindir" "$out" "$linked"; }
     n=$(grep -c . "$list")
-    [ "$n" -gt 0 ] || { echo "testsuite: no TestSuite file on the $column column"; exit 0; }
+    [ "$n" -gt 0 ] || { echo "testsuite: no core-compiled TestSuite file on the $column column"; link_after; exit 0; }
     # Cores are the ALLOCATION (cgroup quota), never the host's visible CPUs: on the L40S nproc says 128 on a 14-core
     # pod, 44 compiles started at once, forks failed ("Resource temporarily unavailable") and every pixi hung
     # (nvc1-0003, 2026-11-22). Same helper the other box jobs use.
@@ -215,6 +362,7 @@ build)
             chmod +x "$bindir/ts/$m"
         done
     done < <(grep '^group ' "$gen/plan.txt")
+    link_after
     failed=$(awk '{print $1}' "$list" | while read -r x; do [ -x "$bindir/ts/$x" ] || printf '%s ' "$x"; done)
     regrouped=$(awk '{print $2}' "$out/logs/testsuite-regroup-$column.txt" | wc -l)
     echo "testsuite: $n files built in $(( $(date +%s) - start ))s ($ng groups, $ns planned singles, $regrouped files of failed groups rebuilt alone, $(grep -c ' reused ' "$out/logs/testsuite-units-$column.txt") units reused from the cache); failed to compile: ${failed:-none}"
@@ -227,6 +375,17 @@ build)
     compiles=$(cat "$units_f" "$regroup_f" | grep -c ' rc=')
     uploads=$(cat "$out"/logs/build-ts-*.log 2> /dev/null | grep -c '^native_testsuite_cache: R2 uploaded')
     echo "testsuite cache: column=$column units=$(( ng + ns )) keyed=$keyed hits=$(( hl + hr )) local=$hl r2=$hr misses=$(( keyed - hl - hr )) compiles=$compiles uploads=$uploads"
+    exit 0 ;;
+link)
+    column=${2:?link <column> <bindir> <outdir>}; bindir=${3:?}; out=${4:?}
+    mkdir -p "$bindir/ts" "$out/results" "$out/logs"
+    case "$bindir" in /*) ;; *) bindir="$PWD/$bindir" ;; esac
+    column_flags "$column"
+    list="$out/logs/testsuite-link-all-$column.txt"
+    $PY tools/ops/native_checks_report.py testsuite --column "$column" --filter "${IN_FILTER:-*}" > "$list" || exit 2
+    linked="$out/logs/testsuite-linked-$column.txt"
+    split_linked "$list" "$linked"
+    do_link "$column" "$bindir" "$out" "$linked"
     exit 0 ;;
 one)
     column=${2:?one <column> [-D DEFINE ...] <name> [<name> ...]}; shift 2
@@ -243,6 +402,17 @@ one)
         src=""
         for f in "src/checks/native_tests/$name.mojo" "src/checks/$name.mojo" "tests/native/$name.mojo"; do [ -f "$f" ] && src=$f && break; done
         [ -n "$src" ] || { echo "no TestSuite file named $name"; worst=2; continue; }
+        if is_linked "$src"; then
+            # a linked check (header): no core define, the job's library linked
+            export TS_OUT="$work"; mkdir -p "$work/logs"
+            case "$work" in /*) wabs=$work ;; *) wabs="$PWD/$work" ;; esac
+            link_prepare "$column" "$wabs" || { echo "$name: no lib$LNK_NAME in $LNK_DIR to link against"; worst=2; continue; }
+            if ! link_compile "$src" "$work/$name" "$work/build-$name.log"; then
+                echo "$name: compile failed ($work/build-$name.log)"; grep -m 5 -A 6 'error' "$work/build-$name.log"; worst=1; continue
+            fi
+            LD_LIBRARY_PATH="$LNK_DIR:$LNK_RT${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" pixi run "$work/$name" || worst=1
+            continue
+        fi
         if ! pixi run mojo build -j "${MOJOLEARN_COMPILE_JOBS:-1}" $TS_DEFINES $extra $TS_TARGET -I src -I . -o "$work/$name" "$src" > "$work/build-$name.log" 2>&1; then
             echo "$name: compile failed ($work/build-$name.log)"; grep -m 5 -A 6 'error' "$work/build-$name.log"; worst=1; continue
         fi
@@ -271,19 +441,25 @@ run)
     # a program reused from NC_TS_CACHE was linked in another checkout and its runpath names that checkout's
     # toolchain: this checkout's comes first (the same toolchain, it is in the key; no effect on a fresh build)
     [ -d "$PWD/.pixi/envs/default/lib" ] && export LD_LIBRARY_PATH="$PWD/.pixi/envs/default/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+    # a linked check (header) loads the job's library and the Mojo runtime beside it: both named first, as the
+    # adapters' runs name them (src/mojo_api/LINKING.md); its two rpaths are those directories (allowed below)
+    link_env "$column"
+    export LD_LIBRARY_PATH="$LNK_DIR:$LNK_RT:$LD_LIBRARY_PATH"
     # THAT HOLDS ONLY FOR DT_RUNPATH (rel-fix-1, review of 3423ae229e..8f0d9a9642 item 6): the loader searches a
     # DT_RPATH BEFORE LD_LIBRARY_PATH, so a program linked with an RPATH would load the libraries of the checkout that
     # built it. `mojo build` writes a RUNPATH (measured for the bindings, tools/development_build.py group_fields), and
-    # the program's link flags are only TS_FLAGS (defines and target): nothing asks for old dtags. Still, a program
-    # (a member's wrapper is resolved to its group program) with an RPATH outside this checkout is refused here
-    # rather than run against another checkout's libraries.
+    # a core-compiled program's link flags are only TS_FLAGS (defines and target): nothing asks for old dtags. A linked
+    # check asks for them (--disable-new-dtags, header) and its two rpaths are the job's library and runtime
+    # directories, allowed by name. Any other RPATH outside this checkout (a member's wrapper is resolved to its group
+    # program) is refused here rather than run against another checkout's libraries.
     prog=$bin
     if head -c 2 "$prog" 2> /dev/null | grep -q '^#!'; then
         g=$(grep -o 'tsg/group_[0-9]*' "$prog" | head -n 1); [ -n "$g" ] && prog="$(dirname "$bin")/../$g"
     fi
     if command -v readelf > /dev/null 2>&1; then
         rpath=$(readelf -d "$prog" 2> /dev/null | sed -n 's/.*(RPATH).*\[\(.*\)\]/\1/p')
-        outside=$(tr ':' '\n' <<< "$rpath" | grep -v '^$' | grep -v -e "^$PWD/" -e '^\$ORIGIN' | head -n 1)
+        outside=$(tr ':' '\n' <<< "$rpath" | grep -v '^$' | grep -v -e "^$PWD/" -e '^\$ORIGIN' \
+            | grep -v -x -F -e "$LNK_DIR" -e "$LNK_RT" | head -n 1)
         if [ -n "$outside" ]; then
             echo "$name: refused: $prog has a DT_RPATH outside this checkout ($outside); LD_LIBRARY_PATH cannot override it" > "$log"
             $PY tools/ops/native_checks_report.py result "$name" --log "$log" --rc 2 --seconds 0 --out-dir "$out/results"
