@@ -464,32 +464,18 @@ def _predict_on(mut fo: _DeviceForest, x_addr: Int, dst_addr: Int, n: Int, d: In
             var batch = cb.features.project(ctx, x_addr, n, d, keys_addr, info_addr, keyed)
             var width = cb.width
             if batch.hashes:
-                # lane cxd-catboost (was, lane cxc-catboost: the result went to a pinned host buffer allocated per
-                # call and was memcpy'd into dst after the status read, an extra host copy of the whole result and
-                # a pinned allocation per predict; lane cxb-catboost before it: a full ctx.synchronize() between the
-                # hash stage and the scoring launches). The hash stage enqueues the copy of its per-column status
-                # words before anything else of the batch (xtrees/catboost_hash_device.mojo); an event recorded
-                # after the projection marks it. The scoring launches are enqueued, the host waits on that event
-                # only (the GPU keeps scoring meanwhile; the stream is not drained), reads the status, and only then
-                # issues the one copy into dst and the one synchronize, exactly as a batch with no categories.
-                # Valid batch: one event, no extra copy, no extra synchronize. Refused batch: the queued scoring is
-                # drained (one synchronize) so its buffers outlive it, and dst is never written.
-                var status_ready = ctx.create_event()
-                ctx.stream().record_event(status_ready)
-                var scores = _catboost_enqueue_scores(ctx, fo, batch.x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
-                                                      n, width, kind, t0, t1)
-                status_ready.synchronize()
-                try:
-                    batch.check_categories(cb.features.categories, n)
-                except e:
-                    ctx.synchronize()
-                    _ = scores^
-                    _ = batch^
-                    raise e^
-                _catboost_copy_out(ctx, scores^, dst_addr)
-            else:
-                _catboost_copy_out(ctx, _catboost_enqueue_scores(
-                    ctx, fo, batch.x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, width, kind, t0, t1), dst_addr)
+                # Cost per kind of batch (lane cxe-catboost removed the stream event of lane cxd: Mojo's
+                # DeviceContext has no create_event, and stream() raises on Metal, gbdt/gpu_lib/gpu_base.mojo:134).
+                # A batch that HASHES categories: the hash and projection stage and the small status copy are
+                # already enqueued (xtrees/catboost_hash_device.mojo); one synchronize, read the status; invalid
+                # raises with dst untouched and nothing else enqueued; valid enqueues scoring, the ONE copy into dst
+                # and the final synchronize. Old cost (lane cxd): one event wait + one copy + one synchronize; new
+                # cost: two synchronizes + one copy (no pinned staging, no second copy of the result). Batches
+                # without category hashes, and XGBoost / LightGBM models: one copy and one synchronize, unchanged.
+                ctx.synchronize()
+                batch.check_categories(cb.features.categories, n)
+            _catboost_copy_out(ctx, _catboost_enqueue_scores(
+                ctx, fo, batch.x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, width, kind, t0, t1), dst_addr)
             _ = batch^
         else:
             var raw = ctx.enqueue_create_buffer[DType.float32](n * d)

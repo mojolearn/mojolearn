@@ -29,7 +29,7 @@ THE REGISTRY LOCK (lane lock-device, 2026-12-09; core/registry_lock.mojo): as `_
 own lock for ONE registry step; the prepare and the runs launch on leases (ArcPointer copies of the explainer and of its
 model, `import_device_lease`) outside every lock. The two registry locks are never held together."""
 from max.gpu import block_idx, block_dim, thread_idx
-from max.gpu.host import DeviceBuffer, DeviceContext, DeviceEvent, HostBuffer
+from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from core.device_zero import enqueue_fill
 from core.shared_slot import SharedSlot
 from core.registry_lock import RegistryLock, RegistryHold
@@ -431,11 +431,9 @@ def _run_on(ctx: DeviceContext, mut fo: _DeviceForest, mut e: _ImpShapDevice, x:
     `_run_on`), written by the layout's fold kernels on the device and downloaded once; chosen once per call.
     Lane cxc-catboost: under SHAP_IMP_RULE_CB_SPLIT the walks read the prepared matrix (the predict's projection
     kernels, keys as predict takes them), the class values fold into a device phic (n x classes x k) and one spread
-    launch writes the input columns. Lane cxd-catboost (was, lane cxc-catboost: the result staged in a pinned host
-    buffer allocated per call, then a host memcpy of the whole result into dst): an event recorded after the
-    projection marks the status copy; every launch is enqueued, the host waits on that event only (the GPU keeps
-    working), reads the status, and only a valid batch's result is copied into dst, by the one copy and the one
-    synchronize every rule pays. A refused batch drains the queue once and leaves dst untouched."""
+    launch writes the input columns. A batch that hashes categories synchronizes once after the projection and
+    reads its status before any walk is enqueued: a refused batch raises with dst untouched; a valid one pays the
+    one copy into dst and the one final synchronize every rule pays (no pinned staging, no second copy)."""
     var nt = e.n_trees
     var d = e.d
     var k = e.k
@@ -451,17 +449,19 @@ def _run_on(ctx: DeviceContext, mut fo: _DeviceForest, mut e: _ImpShapDevice, x:
     if not split:
         ctx.enqueue_copy(dst_buf=dx, src_ptr=F32P(unsafe_from_address=x))
     var batch = Optional[CatBoostProjectedBatch]()
-    var status_ready = Optional[DeviceEvent]()
     var walk = dx.unsafe_ptr()
     if split:
         ref cb = fo.catboost.value()
         batch = cb.features.project(ctx, x, n, d, keys_addr, info_addr, keyed)
         walk = batch.value().x.unsafe_ptr()
         if batch.value().hashes:
-            # the category status copy is enqueued by the projection; this event marks it
-            var ev = ctx.create_event()
-            ctx.stream().record_event(ev)
-            status_ready = Optional[DeviceEvent](ev^)
+            # A batch that HASHES categories: the projection has enqueued the hash stage and the small status copy;
+            # one synchronize, read the status; invalid raises with dst untouched and nothing else enqueued.
+            # Old cost (lane cxd, a stream event: no create_event in Mojo's DeviceContext, stream() raises on Metal,
+            # gbdt/gpu_lib/gpu_base.mojo:134): one event wait + one copy + one synchronize; new cost: two
+            # synchronizes + one copy. Every other batch and rule: one copy and one synchronize, unchanged.
+            ctx.synchronize()
+            batch.value().check_categories(fo.catboost.value().features.categories, n)
     var sfeat = fo.shap_feat.unsafe_ptr() if split else fo.feat.unsafe_ptr()
     var dphic = ctx.enqueue_create_buffer[DType.float32](max(n * sd * k, 1) if split else 1)
     var nanflag = List[DeviceBuffer[DType.int32]]()
@@ -548,21 +548,6 @@ def _run_on(ctx: DeviceContext, mut fo: _DeviceForest, mut e: _ImpShapDevice, x:
             fo.shap_feat_cls.unsafe_ptr(), fo.shap_cls_off.unsafe_ptr(), dphic.unsafe_ptr(), spread_dst,
             grid_dim=_grid(pu), block_dim=TPB)
     var dres = _launch_tail(ctx, e, dphi, dout, n, d, k, inter, own)
-    if status_ready:
-        # the host waits for the hash stage only; the launches above keep running
-        status_ready.value().synchronize()
-        try:
-            batch.value().check_categories(fo.catboost.value().features.categories, n)
-        except err:
-            ctx.synchronize()  # refused: the queued launches finish before their buffers are freed
-            _ = vbuf^
-            _ = ibuf^
-            _ = dphi^
-            _ = dphic^
-            _ = dout^
-            _ = dx^
-            _ = batch^
-            raise err^
     if dres:
         ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=dst), src_buf=dout)
     else:
@@ -579,7 +564,6 @@ def _run_on(ctx: DeviceContext, mut fo: _DeviceForest, mut e: _ImpShapDevice, x:
     _ = dout^
     _ = dx^
     _ = batch^  # the prepared matrix the walks read
-    _ = status_ready^
 
 
 def _launch_tail(ctx: DeviceContext, mut e: _ImpShapDevice, mut dphi: DeviceBuffer[DType.float32],
