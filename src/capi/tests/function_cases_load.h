@@ -55,13 +55,42 @@ static int64_t fcl_column(const char *column) {
 }
 
 /* a case dtype word -> (MOJOLEARN_DTYPE_*, element bytes): gen_function_schema.py CASE_C_TYPES */
+/* lane w17-core (cpc1-0092 c.log: "case file line 3685, models.safetensors.widen_f16 case 1: a value kind, dtype or
+   column this runner does not know", so function_smoke loaded no case): an F16 case value (a number, or "inf" /
+   "-inf" / "nan") as its IEEE half bits, round half to even, as the C++ runner's f16_bits (cpp/tests/conformance.cpp)
+   and numpy's float16 encode it */
+static uint16_t fcl_f16_round(uint64_t m, unsigned shift) {
+    uint64_t q = m >> shift, rem = m & (((uint64_t)1 << shift) - 1), half = (uint64_t)1 << (shift - 1);
+    if (rem > half || (rem == half && (q & 1) == 1)) ++q;
+    return (uint16_t)q;
+}
+
+static uint16_t fcl_f16_bits(double v) {
+    uint64_t b = 0;
+    memcpy(&b, &v, sizeof b);
+    uint16_t sign = (uint16_t)((b >> 48) & 0x8000u);
+    int exp = (int)((b >> 52) & 0x7ffu);
+    uint64_t man = b & 0x000fffffffffffffull;
+    if (exp == 0x7ff) return (uint16_t)(sign | (man != 0 ? 0x7e00u : 0x7c00u));
+    int e = exp - 1023 + 15;
+    if (e >= 0x1f) return (uint16_t)(sign | 0x7c00u);
+    if (e <= 0) {
+        if (e < -10) return sign;
+        /* a subnormal half: the 53-bit significand in units of 2^-24 (a carry to 0x400 is the smallest normal) */
+        return (uint16_t)(sign | fcl_f16_round(man | ((uint64_t)1 << 52), (unsigned)(43 - e)));
+    }
+    /* a normal half: exponent and the top 10 fraction bits (a carry into the exponent is right, up to inf) */
+    return (uint16_t)(sign | fcl_f16_round(((uint64_t)e << 52) | man, 42));
+}
+
 static int64_t fcl_dtype(const char *word, size_t *bytes) {
     static const struct { const char *word; int64_t code; size_t bytes; } table[] = {
         {"F32", MOJOLEARN_DTYPE_F32, 4}, {"F64", MOJOLEARN_DTYPE_F64, 8}, {"I32", MOJOLEARN_DTYPE_I32, 4},
         {"I64", MOJOLEARN_DTYPE_I64, 8}, {"U8", MOJOLEARN_DTYPE_U8, 1}, {"BF16", MOJOLEARN_DTYPE_BF16, 2},
         {"U32", MOJOLEARN_DTYPE_U32, 4}, {"I8", MOJOLEARN_DTYPE_I8, 1}, {"C64", MOJOLEARN_DTYPE_C64, 4},
         {"C128", MOJOLEARN_DTYPE_C128, 8}, {"TEXT", MOJOLEARN_DTYPE_TEXT, 1}, {"BOOL", MOJOLEARN_DTYPE_BOOL, 1},
-        {"DATETIME_NS", MOJOLEARN_DTYPE_DATETIME_NS, 8}};  /* lane caps2-core: resample of a datetime column */
+        {"DATETIME_NS", MOJOLEARN_DTYPE_DATETIME_NS, 8},  /* lane caps2-core: resample of a datetime column */
+        {"F16", MOJOLEARN_DTYPE_F16, 2}};  /* lane w17-core: its values encoded to half bits (`fcl_f16_bits`) */
     for (size_t k = 0; word && k < sizeof table / sizeof table[0]; k++)
         if (!strcmp(word, table[k].word)) {
             *bytes = table[k].bytes;
@@ -205,6 +234,8 @@ static int fcl_array_list(const cr_record *r, int64_t list, fcl_arrays *a) {
                     ((int64_t *)out)[i] = cr_integer(r, e);
                 else if (dtype == MOJOLEARN_DTYPE_BF16)
                     ((uint16_t *)out)[i] = (uint16_t)cr_integer(r, e); /* the raw 16 bits */
+                else if (dtype == MOJOLEARN_DTYPE_F16)
+                    ((uint16_t *)out)[i] = fcl_f16_bits(cr_number(r, e)); /* the value, as its half bits */
                 else if (dtype == MOJOLEARN_DTYPE_U32)
                     ((uint32_t *)out)[i] = (uint32_t)cr_integer(r, e);
                 else if (dtype == MOJOLEARN_DTYPE_I8)
