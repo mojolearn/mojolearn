@@ -48,8 +48,21 @@ def _same_outputs(a: List[List[Float64]], b: List[List[Float64]]) -> Int:
     return -1
 
 
+def _prep_x() -> List[Float32]:
+    """120 x 4 `det` values whose columns step through the hash at different rates (column j at row i takes index
+    i * (2j + 1) + j). det_x(120, 4, 7) steps every column by the same 4 * 7919 per row, so column j is column 0 minus
+    a constant (mod the hash's wrap): within one class the columns were affine copies of each other and QDA refused
+    the class's singular covariance ("not full rank", scikit-learn's own refusal; box job cpc1-0098). The pass-to-pass
+    comparison does not depend on the values."""
+    var x = List[Float32](capacity=480)
+    for i in range(120):  # small-loop(120 rows)
+        for j in range(4):  # small-loop(four columns)
+            x.append(Float32(det(i * (2 * j + 1) + j, 7)))
+    return x^
+
+
 def _run_prep() raises -> List[List[Float64]]:
-    var x = det_x(120, 4, 7)
+    var x = _prep_x()
     var y = List[Float32](capacity=120)
     var c = List[Float32](capacity=480)
     var xn = x.copy()
