@@ -157,6 +157,10 @@ from std.memory import bitcast
 from std.math import nan
 from std.memory import unsafe_memcpy  # lane doors-data P9: copy=False's write-back
 from core.admitted_input import admitted_cast_f32, admitted_f64_overflow_refuse
+from core.admitted_refusals import meta_nonfinite_member  # lane w4-core-owed: a META fit's nested finite proof
+from core.member_admit_words import member_value_error_finite
+from core.member_abi import MEMBER_X_UNTESTED, MEMBER_Y_UNTESTED
+from core.meta_words import META_ITERIMP
 from core.cast_in import CAST_KIND_SIGNED, CAST_KIND_FLOAT
 from core.cast_in import CAST_KIND_BOOL  # lane thin4-core: a regressor's BOOL targets
 from core.member_abi import MEMBER_BOOL32  # lane thin4-core (D2): R's 4-byte logical
@@ -917,6 +921,20 @@ def _nested_stage(record: MemberSchemaRecord, stage: Int, at: SchemaAt) raises:
         schema_check_at(nested_e[], record.nested_keys[n], record.nested_values[n], stage, True, at)
 
 
+def _meta_nonfinite_refuse(error: Error, record: MemberSchemaRecord) raises:
+    """A META fit's NESTED FINITE PROOF refusal (core/admitted_refusals.mojo `META_NONFINITE`: the nested member's
+    index and "X" / "y") in scikit-learn's words in THAT nested estimator's name, as the standalone estimator's fit
+    refuses it (`member_value_error_finite`, the one text); the META's own name for a nested estimator not made by name.
+    Returns for any other error (the caller re-raises it). Failure path only."""
+    var found = meta_nonfinite_member(String(error))
+    if found[0] < 0:
+        return
+    var est = record.name.copy()
+    if found[0] < len(record.nested_index) and record.nested_index[found[0]] >= 0:
+        est = schema_estimator_ref(record.nested_index[found[0]])[].name.copy()
+    raise Error(member_value_error_finite(est, found[1]))
+
+
 def _stage_checks(record: MemberSchemaRecord, e: SchemaEstimator, named_read: SchemaGiven, fit_e: SchemaEstimator,
                   fit_read: SchemaGiven, keywords: Bool, stage: Int, at: SchemaAt) raises:
     """ONE FIT STAGE'S PARAMETER CHECKS (lane audit-wire: the one body of `_fit_steps` and `member_host_fit_checks`):
@@ -1604,6 +1622,16 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     var fingerprint = kernel_svm_fingerprint(plan.family, settings)
     var deferred = member_host_x_deferred(plan, MEMBER_OP_FIT) or fingerprint
     call.flags |= member_host_x_flags(plan.family, deferred)
+    # THE NESTED FINITE PROOF of a META fit (ensemble/ensemble_member.mojo `_prove_nested_finite`, the old public meta
+    # door's rule; lane w4-core-owed, parity_a meta2 row 6 / refusals row 1): X (and a float y) handed untested, so the
+    # META proves them once for the first nested estimator that does not test its own rows, before any nested fit, and
+    # a nested entry's own non-finite refusal names its member; the refusal is raised in scikit-learn's words in that
+    # nested estimator's name (`_meta_nonfinite_refuse`). Was: no flag on the C path, so a VotingRegressor of trees fitted
+    # an X holding inf and a Bagging forest refused NaN in its builder's words. Not for IterativeImputer (takes NaN).
+    # Two compares for every other fit; the scan is the META's one parallel host pass, as the old door's
+    var meta_proof = plan.family == MEMBER_FAMILY_ENSEMBLE and operation == MEMBER_OP_FIT and kind != META_ITERIMP
+    if meta_proof:
+        call.flags |= MEMBER_X_UNTESTED | MEMBER_Y_UNTESTED
     # X's shape (the family's own empty-X words), then the FIT_X stage, which knows X's rows and columns (C11)
     if fingerprint:
         call.flags |= seam_ksvm_fp_admit_fit(plan, settings, call.x, est)
@@ -1962,6 +1990,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             resident_withdraw(call)
         if deferred:
             member_host_entry_refuse(error, est, plan.family)  # the deferred test's refusal in the door's words
+        if meta_proof:
+            _meta_nonfinite_refuse(error, record)
         raise error^
     if offered:
         resident_withdraw(call)  # the call names no scope past this fit (a reused call is offered afresh)

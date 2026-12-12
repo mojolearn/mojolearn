@@ -239,7 +239,7 @@ from x_prep.seam_select_run import seam_rfe_fit_run
 from model_selection.msel_search_run import MselSearchPlan, MselSearchResult, msel_search_run, MselOtherTier, msel_search_run_targets
 from model_selection.msel_search_run import SEARCH_SCORE_MEMBER  # lane parity-large-c (G17): `_search_scored`
 from core.msel_scorer_words import MselScorerOptions, msel_scorer_group_read, msel_multi_output_type  # lane seams
-from core.admitted_refusals import admitted_entry_nonfinite
+from core.admitted_refusals import admitted_entry_nonfinite, META_NONFINITE, meta_nonfinite_member
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_free, member_own, member_new,
     member_pins_offered,
@@ -6411,12 +6411,8 @@ def _cal_reads_index(slot: _SlotPtr, call: _CallPtr) -> Bool:
             and _index_ok(call[].row_index))
 
 
-#: THE NESTED FINITE PROOF (lane typed-core-L7, wave 4h): the error text of a
-#: META fit under MEMBER_X_UNTESTED whose X (or float y) holds a NaN or an
-#: infinity: this prefix, the nested member's index, one space, "X" or "y".
-#: The boundary maps it (`meta_nonfinite_member`) to scikit-learn's words in
-#: THAT nested estimator's name, as the public door refused it.
-comptime META_NONFINITE = "mojolearn META nonfinite member "
+#: THE NESTED FINITE PROOF's error text `META_NONFINITE` and its reader `meta_nonfinite_member` live in
+#: core/admitted_refusals.mojo (lane w4-core-owed: the C door maps it there, core/member_host_door.mojo).
 
 
 def _nested_tester_masks(slot: _SlotPtr) -> List[Int]:
@@ -6473,23 +6469,6 @@ def _prove_nested_finite(slot: _SlotPtr, call: _CallPtr) raises:
     if (call[].flags & MEMBER_Y_UNTESTED) != 0 and y.dense_host(MEMBER_F32) and not host_all_finite_f32(
             MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=y.data), y.rows * y.cols):
         raise Error(String(META_NONFINITE) + String(first) + " y")
-
-
-def meta_nonfinite_member(text: String) -> Tuple[Int, String]:
-    """The nested member index and the refused name ("X" / "y") of a `META_NONFINITE` error text;
-    (-1, "") for any other text (the caller re-raises it)."""
-    var at = text.find(META_NONFINITE)
-    if at < 0:
-        return (-1, String(""))
-    var rest = String(text[byte=at + String(META_NONFINITE).byte_length():])
-    var space = rest.find(" ")
-    if space <= 0:
-        return (-1, String(""))
-    try:
-        var index = Int(String(rest[byte=:space]))
-        return (index, String(rest[byte=space + 1:]))
-    except:
-        return (-1, String(""))
 
 
 def _fit(slot: _SlotPtr, call: _CallPtr) raises:

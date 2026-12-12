@@ -10,6 +10,30 @@ from bindings/admitted_finite_wording.mojo to core/ (lane doorsplit-linear,
 bindings/device_rows_door.mojo re-export these names."""
 
 
+#: THE NESTED FINITE PROOF (lane typed-core-L7, wave 4h; moved here from ensemble/ensemble_member.mojo, lane
+#: w4-core-owed, so the C door maps it without importing the META member): the error text of a META fit under
+#: MEMBER_X_UNTESTED whose X (or float y) holds a NaN or an infinity: this prefix, the nested member's index, one space,
+#: "X" or "y". The boundary maps it (`meta_nonfinite_member`) to scikit-learn's words in THAT nested estimator's name.
+comptime META_NONFINITE = "mojolearn META nonfinite member "
+
+
+def meta_nonfinite_member(text: String) -> Tuple[Int, String]:
+    """The nested member index and the refused name ("X" / "y") of a `META_NONFINITE` error text;
+    (-1, "") for any other text (the caller re-raises it)."""
+    var at = text.find(META_NONFINITE)
+    if at < 0:
+        return (-1, String(""))
+    var rest = String(text[byte=at + String(META_NONFINITE).byte_length():])
+    var space = rest.find(" ")
+    if space <= 0:
+        return (-1, String(""))
+    try:
+        var index = Int(String(rest[byte=:space]))
+        return (index, String(rest[byte=space + 1:]))
+    except:
+        return (-1, String(""))
+
+
 def admitted_rows_range_refusal(base_rows: Int) -> String:
     """The ONE refusal text of a row index outside its base: a DeviceRows fold, a fold's row index or a resident
     scope's rows, at the admission's gather (core/admitted_rows_plan.mojo), a device fold's status word
