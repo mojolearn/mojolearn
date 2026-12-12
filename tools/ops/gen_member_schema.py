@@ -6716,7 +6716,11 @@ def manifest_method(m):
                 # audit doors-meta H: an answer every adapter iterates a window at a time
                 "iterated",
                 # lane thin2-core: the window's answer is the list of (first, second) pairs (THE PAIRS FORM)
-                "pairs"):
+                "pairs",
+                # lane w14-core item 6 (csmoke_b.p3nn2b_generator: Generator.dropout read its outputs by name, "no field
+                # 'values'"): the core answers (first, {name: value}) nested (member_result_pair_dict); the adapters
+                # read the nesting (python_template.py `slot_lines` flat=True), which needs the word in the manifest
+                "answer_pair"):
         if key in m:
             out[key] = copy.deepcopy(m[key])
     for key in ("python_no_y", "dict_keywords"):
