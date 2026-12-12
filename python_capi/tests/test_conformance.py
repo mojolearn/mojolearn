@@ -1133,7 +1133,9 @@ def by_name(path, out, wanted=()):
         return _with_words(slot, {answered[0]: out}, wanted)
     if isinstance(out, tuple) and hasattr(out, "_fields"):
         # a named tuple (a tuple-bunch's other outputs are its attributes too: scipy's KstestResult)
-        d = {f: getattr(out, f) for f in out._fields}
+        # (w2-python: its items by position under `_fields`; lu_factor's kept LUPair (lu, piv) names its items so but
+        # holds them as a tuple only: getattr raised "'LUPair' object has no attribute 'lu'")
+        d = dict(zip(out._fields, out))
         d.update((k, v) for k, v in getattr(out, "__dict__", {}).items() if not k.startswith("_"))
         for n, v in zip(names, out):
             d.setdefault(n, v)
@@ -1412,6 +1414,14 @@ class _Broken(Exception):
 
 class _Skipped(Exception):
     """A word this runner cannot run: the call is SKIPPED with its reason (the case reports it by name)."""
+
+
+class _Held:
+    """A make held until the fit that gives a construct_input class its data (w2-python, `_MemberCase.make`): the
+    C's make then fit is Python's one constructor call with that data (`remake`). It answers nothing else."""
+
+    def __init__(self, name):
+        self._NAME = name
 
 
 def _member_column_matches(word):
@@ -2222,7 +2232,21 @@ class _MemberCase:
             # manifest's "delivered_by" values) are data too, None when the case gives none (the C's make by name sends
             # no array block; the arrays come by the "construct_with" call), never the not-given object)
             data |= set(getattr(cls, "_DELIVERED", ())) | set(_delivered_params(cls_name))
-            return cls(**params, **absent_as_none(cls, params, data))
+            given = dict(params, **absent_as_none(cls, params, data))
+            ci = (_api()["estimators"].get(cls_name) or {}).get("construct_input")
+            if ci and given.get(ci) is None:
+                # w2-python (BatchFeed(batches), p1c_p1c_feed): a class whose constructor takes the fit's data
+                # ("construct_input") and is refused without it ("BatchFeed.fit() missing 1 required positional
+                # argument: 'batches'", the core's construction) is made in ONE call with the later fit's array, as a
+                # Python user makes it: the make is held (`_Held`) and the C's fit makes it (`remake`), its refusal
+                # checked there (p1c_p1c_feed_rank3). A class the core makes without its data is made now, as before
+                try:
+                    return cls(**given)
+                except TypeError as e:
+                    if "missing 1 required positional argument: '%s'" % ci not in str(e):
+                        raise
+                    return _Held(cls_name)
+            return cls(**given)
         if callable(cls) and cls_name in getattr(gen, "PUBLIC_DEFS", ()):
             # lane fix-convc-audit (the C runner's rule, src/capi/tests/member_cases_run.h `mc_make`): a module-level
             # maker of another class (LanguageModel makes a Sequential, C56) answers a state of the class the core
@@ -2316,8 +2340,8 @@ class _MemberCase:
         "construct_input") and offers no such method."""
         cls_name = getattr(obj, "_NAME", type(obj).__name__)
         e = _api()["estimators"].get(cls_name) or {}
-        return (bool(e.get("construct_input")) and call.get("name") == "fit" and not hasattr(obj, "fit")
-                and id(obj) in self.made)
+        return (bool(e.get("construct_input")) and call.get("name") == "fit"
+                and (isinstance(obj, _Held) or not hasattr(obj, "fit")) and id(obj) in self.made)
 
     def remake(self, obj, call):
         """The state made again by its class with the construct values it was made with and the fit's one array as the

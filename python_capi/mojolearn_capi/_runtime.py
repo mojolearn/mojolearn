@@ -8037,15 +8037,16 @@ def _function_call_body(f, arrays, values, outs=()):
         # (lane wiring-core, parity-main G14 W6: an item given as a Python list / tuple comes back a list, as
         # origin/main's resample returned it: `out.tolist()`; layout only)
         given_items = next((a for key, a in arrays if key == f.star), None) or ()
-        as_list = [isinstance(x, (list, tuple)) and not hasattr(x, "__array_interface__") for x in given_items]
+        # (w2-python: by type, `_is_seq`: isinstance() read a caller's `__class__` hook)
+        as_list = [_is_seq(x) and not hasattr(x, "__array_interface__") for x in given_items]
         if not per:
             return None  # no array given: the core answers no output (resample())
         if len(per) == 1 and not isinstance(per[0], list):
             # the core answered ONE item as itself (the manifest's "one_item_itself": resample(X) is X's rows; lane
             # last-py, core11 item 3: was this adapter's "one output of one array" rule)
-            one = per[0]
-            return one.tolist() if as_list[:1] == [True] and hasattr(one, "tolist") else one
-        return [(o[i].tolist() if i < len(as_list) and as_list[i] and hasattr(o[i], "tolist") else o[i])
+            return _given_form(per[0], given_items[0] if given_items else None, as_list[:1] == [True])
+        return [_given_form(o[i], given_items[i] if i < len(given_items) else None,
+                            i < len(as_list) and as_list[i])
                 for i in range(min(len(o) for o in per)) for o in per]
     if no == 1:
         return outputs[0]
@@ -8054,6 +8055,19 @@ def _function_call_body(f, arrays, values, outs=()):
     present = tuple(o for k, o in enumerate(outputs)
                     if not (o is None and gone_at[k] and not f.forms.get(names[k], {}).get("optional")))
     return present[0] if len(present) == 1 else present
+
+
+def _given_form(out, given, as_list):
+    """A *arrays item's answer in the container the caller gave it (layout only, once per item per call): a Python
+    list / tuple a list (`tolist`, as origin/main's resample); a numpy str / bytes array its own str dtype, where the
+    core's TEXT field reads as numpy's object array (w2-python, test_resample_keeps_the_rows_and_dtype_of_every_layout
+    [text]: the same values, the caller's dtype '<U4' kept). Any other answer as the core gave it."""
+    if as_list:
+        return out.tolist() if hasattr(out, "tolist") else out
+    if (_np is not None and type(given) is _np.ndarray and given.dtype.kind in "US" and type(out) is _np.ndarray
+            and out.dtype.kind == "O"):
+        return out.astype(given.dtype)
+    return out
 
 
 def _ints_of(v, cast=int):
