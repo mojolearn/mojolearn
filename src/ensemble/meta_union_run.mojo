@@ -16,7 +16,9 @@ are resolved against X's column count once per fit or call (`union_columns`), ne
 
 FIT: the entries are INDEPENDENT UNITS: fitted as ONE member set over the caller's X (core/member_set_run.mojo
 `member_set_fit`: the GIL-free kinds on host workers, every core), each entry drawing its columns (the set's column
-draw; ensemble/ensemble_member.mojo `_fit_union`). TRANSFORM (`union_transform`): each entry's columns (X itself for
+draw; ensemble/ensemble_member.mojo `_fit_union`). AN EMPTY SELECTION (lane w35-core; `_entry_empty`): an entry that
+selects no column is left unfitted (nested state 0) and gives no column to transform or OUTPUTS, as scikit-learn's
+`_iter(skip_empty_columns=True)`. TRANSFORM (`union_transform`): each entry's columns (X itself for
 every column), its transform in its own dtype (a passthrough entry: the selected columns as float32), multiplied by
 its weight in that dtype (scikit-learn's `_transform_one`: `res * weight`), then placed side by side in the caller's
 dst in its dtype (scikit-learn's hstack: float32 when every block is float32, else float64; `union_out_dtype`). The
@@ -349,6 +351,29 @@ def _gather_columns(x: MemberMatrix, cols: List[Int32]) -> List[Float32]:
     return block^
 
 
+#: `UnionBlocks.failed`'s mark of AN EMPTY SELECTION (lane w35-core): the entry is skipped by the run and the placement
+comptime _EMPTY = UInt8(2)
+
+
+def _entry_empty(u: UnionPlan, e: Int, cols: List[Int32], states: List[Int]) raises -> Bool:
+    """AN EMPTY SELECTION (lane w35-core; ensemble/ensemble_member.mojo `_fit_union`, scikit-learn's
+    `_iter(skip_empty_columns=True)`): entry `e` selects none of X's columns (`cols`), so it gives no output column and,
+    as an estimator, was left unfitted (its nested state 0). An estimator entry whose fit and call disagree (fitted but
+    selecting nothing now, or unfitted but selecting columns now: X has another column count than the fit's) is refused
+    in words. An every-column entry (FeatureUnion's, `UNION_SEL_ALL`) is never empty: the fit always fits it. Two
+    compares per entry, once per call."""
+    if u.sels[e] == UNION_SEL_ALL:
+        return False
+    var code = u.codes[e]
+    var empty = len(cols) == 0
+    if code >= 0 and code < len(states) and (states[code] == 0) != empty:
+        raise Error("ValueError: entry " + String(e) + " of this FeatureUnion / ColumnTransformer selects "
+            + String(len(cols)) + " columns of X, and it was " + ("fitted on columns" if states[code] != 0
+                                                               else "left unfitted (it selected no column)")
+            + " at fit: X has another number of features than during fit")
+    return empty
+
+
 struct UnionBlocks(Movable):
     """One call's entry blocks: each entry's output words (8-byte storage, any dtype), its width and dtype, its input
     block (a gathered selection; empty: X itself) and whether its run failed (run again to raise its words)."""
@@ -406,10 +431,14 @@ def _union_device(plans: List[MemberPlan], masks: List[Int], states: List[Int], 
             raise Error("TypeError: a FeatureUnion / ColumnTransformer member's entry " + String(c)
                         + " has no device transform; a hand-off view is handed to a union whose entries all have one")
     var widths = List[Int](length=count, fill=0)
+    var empty = List[Bool](length=count, fill=False)  # lane w35-core: AN EMPTY SELECTION, placed as nothing
     var total = 0
     for e in range(count):  # small-loop(the entries' widths, once per call)
         var code = u.codes[e]
         if code == UNION_DROP:
+            continue
+        if _entry_empty(u, e, union_columns(u, e, d), states):
+            empty[e] = True
             continue
         if code == UNION_PASSTHROUGH:
             widths[e] = len(union_columns(u, e, d))
@@ -441,7 +470,7 @@ def _union_device(plans: List[MemberPlan], masks: List[Int], states: List[Int], 
         var offset = 0
         for e in range(count):  # driver-loop: over the entries (one gather, transform and placement each)
             var code = u.codes[e]
-            if code == UNION_DROP:
+            if code == UNION_DROP or empty[e]:
                 continue
             var k = widths[e]
             var cols = union_columns(u, e, d)
@@ -496,6 +525,11 @@ def union_transform(plans: List[MemberPlan], masks: List[Int], states: List[Int]
         if code == UNION_DROP:
             continue
         var cols = union_columns(u, e, d)
+        if _entry_empty(u, e, cols, states):
+            # AN EMPTY SELECTION (lane w35-core; ensemble/ensemble_member.mojo `_fit_union`): no column, an estimator
+            # entry left unfitted; nothing gathered, run or placed (width 0, the dropped mark)
+            blocks.failed[e] = _EMPTY
+            continue
         if u.sels[e] != UNION_SEL_ALL:
             blocks.inputs[e] = _gather_columns(call.x, cols)
         if code == UNION_PASSTHROUGH:
@@ -520,6 +554,8 @@ def union_transform(plans: List[MemberPlan], masks: List[Int], states: List[Int]
         if code < 0:
             return
         var b = MutPointer[UnionBlocks, MutUntrackedOrigin](unsafe_from_address=blocks_at)
+        if b[].failed[e] == _EMPTY:
+            return  # AN EMPTY SELECTION: unfitted, nothing to run (lane w35-core)
         var ps = MutPointer[List[MemberPlan], MutUntrackedOrigin](unsafe_from_address=plans_at)
         var st = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=states_at)
         var whole = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=sels_at)[e] == UNION_SEL_ALL
@@ -537,7 +573,7 @@ def union_transform(plans: List[MemberPlan], masks: List[Int], states: List[Int]
             _one(e)
     for e in range(count):  # driver-loop: over the entries (a failed one run again here to raise its words)
         var code = u.codes[e]
-        if blocks.failed[e] != UInt8(0) and code >= 0:
+        if blocks.failed[e] == UInt8(1) and code >= 0:
             var whole = u.sels[e] == UNION_SEL_ALL
             var src = x_at if whole else Int(blocks.inputs[e].unsafe_ptr())
             var k_in = d if whole else len(blocks.inputs[e]) // max(n, 1)
@@ -556,8 +592,8 @@ def union_transform(plans: List[MemberPlan], masks: List[Int], states: List[Int]
     var offset = 0
     for e in range(count):  # driver-loop: over the entries (one weighting and one placement each)
         var code = u.codes[e]
-        if code == UNION_DROP:
-            continue
+        if code == UNION_DROP or blocks.failed[e] == _EMPTY:
+            continue  # (lane w35-core: AN EMPTY SELECTION places nothing)
         var k = blocks.widths[e]
         var src = 0
         var src_dtype = blocks.dtypes[e]
@@ -595,8 +631,11 @@ def union_outputs_fitted(plans: List[MemberPlan], states: List[Int], words: List
         var code = u.codes[e]
         if code == UNION_DROP:
             continue
+        var cols = union_columns(u, e, d)
+        if _entry_empty(u, e, cols, states):
+            continue  # lane w35-core: AN EMPTY SELECTION gives no column and no block dtype (scikit-learn's hstack)
         if code == UNION_PASSTHROUGH:
-            total += len(union_columns(u, e, d))
+            total += len(cols)
             dtypes.append(MEMBER_F32)
             continue
         var asked = member_call_of(plans[code], states[code])
@@ -621,6 +660,8 @@ def union_outputs_plan(plans: List[MemberPlan], words: List[Float64], mut call: 
         if code == UNION_DROP:
             continue
         var k = len(union_columns(u, e, d))
+        if k == 0 and u.sels[e] != UNION_SEL_ALL:
+            continue  # lane w35-core: AN EMPTY SELECTION gives no column (its estimator is left unfitted by the fit)
         if code == UNION_PASSTHROUGH:
             total += k
             dtypes.append(MEMBER_F32)

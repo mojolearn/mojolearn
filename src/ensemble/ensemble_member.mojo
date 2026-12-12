@@ -6891,7 +6891,14 @@ def _fit_union(slot: _SlotPtr, call: _CallPtr) raises:
     independent units, fitted as ONE member set over the caller's X (the GIL-free kinds on host workers, every core),
     each drawing its own columns (the set's column draw; none for an entry over every column), y as the fit's float32
     targets (address 0 without y). An entry fitted on a drawn block owns its rows before the drawn blocks go (THE
-    LIFETIME RULE, `_own_drawn`)."""
+    LIFETIME RULE, `_own_drawn`).
+    AN EMPTY SELECTION (an empty list or mask, a slice over no column, a remainder estimator with no column left; lane
+    w35-core, was refused in words by lane w33-compose-audit, and before that fitted on EVERY column: the set reads
+    column count 0 as all of X): scikit-learn's `_iter(skip_empty_columns=True)` leaves that entry UNFITTED and gives
+    it no output column. So here: it never enters the set, its nested state stays 0 (unfitted), transform and OUTPUTS
+    give it width 0 (ensemble/meta_union_run.mojo), get_feature_names_out skips it (ensemble/meta_names_run.mojo),
+    named_transformers_ hands out its unfitted clone (ensemble/meta_admit_result.mojo), and the save walk writes it as
+    a nested member with no state (core/member_meta_archive.mojo, as a search fitted with refit=False)."""
     var u = union_parse(slot[].words)
     var d = call[].x.cols
     var m = len(slot[].plans)
@@ -6899,32 +6906,31 @@ def _fit_union(slot: _SlotPtr, call: _CallPtr) raises:
     var run = _set_of_call(slot, call, MEMBER_F32)
     var columns = List[List[Int32]](capacity=m)  # each entry's drawn columns, alive past the set's fits
     var drawn = List[Bool](length=max(m, 1), fill=False)
+    var units = List[Int](capacity=m)  # the set's units' nested indices, in set order (an empty entry has none)
     for e in range(u.count()):  # driver-loop: over the entries (admission into the set, once each)
         var code = u.codes[e]
         if code < 0:
             continue
         if u.sels[e] == UNION_SEL_ALL:
             columns.append(List[Int32]())
+            units.append(code)
             _add_drawn(slot, run, code, 0, y, 0, _draw(call), _draw_count(call), 0, 0)
         else:
-            columns.append(union_columns(u, e, d))
-            if len(columns[len(columns) - 1]) == 0:
-                # an EMPTY selection (an empty list or mask, a slice over no column, a remainder estimator with no
-                # column left): the set reads column count 0 as EVERY column, so the entry was fitted on all of X and
-                # its transform then read 0 or 1 column. scikit-learn leaves such an entry unfitted and gives it no
-                # output column; a fitted state here holds every estimator entry fitted (exact gap: an unfitted entry
-                # in META_BLOCK_NESTED, the save of core/member_meta_archive.mojo and named_transformers_). Refused in
-                # words before any fit, never fitted on other columns.
-                raise Error("NotImplementedError: mojolearn core: " + _name(slot[].kind) + " entry " + String(e)
-                    + " selects no column of X's " + String(d) + " (scikit-learn leaves it unfitted with no output "
-                    + "column; this state holds every estimator entry fitted): select at least one column or give "
-                    + "'drop'")
+            var cols = union_columns(u, e, d)
+            if len(cols) == 0:
+                continue  # AN EMPTY SELECTION (doc above): unfitted, no column
+            columns.append(cols^)
             drawn[code] = True
-            ref cols = columns[len(columns) - 1]
-            _add_drawn(slot, run, code, 0, y, 0, _draw(call), _draw_count(call), Int(cols.unsafe_ptr()), len(cols))
-    _fit_offered(slot, run, call, m)
+            units.append(code)
+            ref kept = columns[len(columns) - 1]
+            _add_drawn(slot, run, code, 0, y, 0, _draw(call), _draw_count(call), Int(kept.unsafe_ptr()), len(kept))
+    if len(units) > 0:
+        _fit_offered(slot, run, call, m)
     slot[].states = List[Int](length=m, fill=0)
-    _keep_states(slot, run, 0)
+    for v in range(len(run.states)):  # driver-loop: over the set's units (their states change owner, by nested index)
+        slot[].states[units[v]] = run.states[v]
+        _take_notices(slot, units[v], run.plans[v], run.states[v])
+        run.states[v] = 0
     _own_drawn(slot, drawn)
     _ = len(columns)  # read by the set's column draws above
     slot[].classes = 0

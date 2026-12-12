@@ -49,7 +49,8 @@ EXPECTED VALUES ARE DERIVED INDEPENDENTLY, never read from the class under test:
               c0 c1 c2: the nested by-name renew (word 3) beside the nested search's (word 5); predict equals by hand.
       case 11 a Pipeline inside cross_val_score (each fold's score by hand), StackingRegressor (meta features over
               KFold(2) by hand) and BaggingRegressor (n_estimators=1, bootstrap=False: equals its one fitted unit).
-      case 12 (lane w33-compose-audit) an empty ColumnTransformer selection refused before any fit; FeatureUnion with
+      case 12 (lane w33-compose-audit; lane w35-core) an empty ColumnTransformer selection left unfitted with no output
+              column (transform = the passthrough entry alone, names, state blob); FeatureUnion with
               verbose_feature_names_out=False over two scalers refused naming ['x0', 'x1', 'x2'] (Counter.most_common);
               HalvingGridSearchCV with factor=0.5 refused at admission (n_iterations_ = -1, worked by hand).
       case 13 an IterativeImputer(Pipeline) plan taken as a nested plan (a search candidate's) owns its own copy of the
@@ -956,9 +957,13 @@ def _case_round_trips() raises -> Bool:
 
 def _case_audit_refusals() raises -> Bool:
     """Case 12 (lane w33-compose-audit), each expected value worked by hand:
-    (a) ColumnTransformer([("a", StandardScaler(), []), ("b", "passthrough", [0, 1, 2])]): entry 0 selects no column,
-        so its fit is refused in words ("selects no column") instead of fitting StandardScaler on every column (the
-        member set reads column count 0 as all).
+    (a) ColumnTransformer([("a", StandardScaler(), []), ("b", "passthrough", [0, 1, 2])]): entry 0 selects no column.
+        Lane w35-core (was refused "selects no column"; before that StandardScaler was fitted on EVERY column, the
+        member set reading column count 0 as all): scikit-learn leaves entry "a" unfitted and gives it no output
+        column, so transform(X) is entry "b" alone, X itself: 12 x 3, every word X's (bit for bit, float32 widened);
+        get_feature_names_out is ['b__x0', 'b__x1', 'b__x2'] (verbose prefixes; "a" is skipped); the state blob of the
+        fitted ColumnTransformer (its unfitted entry saved as a nested member with no state) loads back to the same
+        transform word for word.
     (b) FeatureUnion([("a", StandardScaler()), ("b", MinMaxScaler())], verbose_feature_names_out=False): both name
         x0 x1 x2, each twice; Counter.most_common(6) keeps the three (count 2), sorted: "Output feature names:
         ['x0', 'x1', 'x2'] are not unique."
@@ -986,7 +991,19 @@ def _case_audit_refusals() raises -> Bool:
         ckw.keys.append(String("transformers"))
         ckw.values.append(listed^)
         ct = pb_new(String("ColumnTransformer"), ckw)
-        ok = pb_fit_refusal(ct, x, _ROWS, _COLS, List[Float32]()).find("selects no column") >= 0
+        pb_fit(ct, x, _ROWS, _COLS, List[Float32]())
+        var out = f64s(pb_call(ct, String("transform"), x, _ROWS, _COLS)[0])
+        ok = len(out) == _ROWS * _COLS
+        for i in range(min(len(out), _ROWS * _COLS)):  # small-loop(oracle: X itself, 12 x 3)
+            ok = ok and out[i] == Float64(x[i])
+        var ct_names = _names(ct)
+        ok = (ok and len(ct_names) == 3 and ct_names[0] == "b__x0" and ct_names[1] == "b__x1"
+              and ct_names[2] == "b__x2")
+        var loaded = pb_state_load(pb_state_save(ct))
+        try:
+            ok = ok and _same(out, f64s(pb_call(loaded, String("transform"), x, _ROWS, _COLS)[0]))
+        finally:
+            pb_free(loaded)
         var ukw = Kw()
         var handles: List[Int] = [std, mm]
         ukw.put_estimators(String("transformer_list"), [String("a"), String("b")], handles)
@@ -1138,9 +1155,9 @@ def test_compose_cases() raises:
             + "answers as the steps by hand (verdict " + String(Int(failed[10])) + ")")
     require(failed[11] == UInt8(0), "a Pipeline inside cross_val_score, StackingRegressor and BaggingRegressor answers "
             + "as by hand (verdict " + String(Int(failed[11])) + ")")
-    require(failed[12] == UInt8(0), "an empty ColumnTransformer selection, repeated names without prefixes and a "
-            + "halving schedule with no iteration are refused with their causes (verdict " + String(Int(failed[12]))
-            + ")")
+    require(failed[12] == UInt8(0), "an empty ColumnTransformer selection is left unfitted with no column (transform, "
+            + "names, state blob by hand), repeated names without prefixes and a halving schedule with no iteration "
+            + "are refused with their causes (verdict " + String(Int(failed[12])) + ")")
     require(failed[13] == UInt8(0), "an IterativeImputer plan over a Pipeline is taken as a nested plan with its own "
             + "copy of the Pipeline's entry (verdict " + String(Int(failed[13])) + ")")
     _ = len(failed)
