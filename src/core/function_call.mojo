@@ -343,6 +343,8 @@ comptime FUNCTION_SCRATCH_WORDS = 64
 comptime _NOT_ARRAY_TEXT = "TypeError: mojolearn core C API: {fn}(): '{name}' is a value argument; pass it among the named values, not the arrays"
 comptime _NOT_VALUE_TEXT = "TypeError: mojolearn core C API: {fn}(): '{name}' is an array argument; pass it among the arrays, not the named values"
 comptime _DTYPE_TEXT = "TypeError: {fn}(): {name} of dtype code {dtype} is not accepted (float32, float64, int32 and int64 arrays are)"
+#: lane w17-core: an array that takes TEXT only (read_smiles' smiles), given a number or a numeric array
+comptime _TEXT_ONLY_TEXT = "TypeError: {fn}(): {name} takes text (a str or a list of str), got {dtype_name}"
 comptime _RANK_TEXT = "ValueError: {fn}(): {name} must be {expected}-dimensional, got {got} dimensions"
 comptime _MISMATCH_TEXT = "ValueError: {fn}(): {name} has {got} along '{dim}', expected {expected} (as the arguments before it)"
 
@@ -1489,6 +1491,15 @@ def function_bind_dims(plan: FunctionPlan, view_of: List[Int], arrays: List[Func
         # audit-p3-f3b SN1) and an any_rank array (audit-p3-f3a N9: the door's own rank / emptiness words, in its
         # order) are refused by the entry, never here; an any_rank array binds its symbols only at its declared rank
         var free_rank = spec.rank == FUNCTION_RANK_ANY or spec.any_rank
+        if spec.dtypes == FUNCTION_DTYPE_TEXT and (v.dtype & (FUNCTION_LAYOUT_COLUMN_MAJOR - 1)) != _FUNCTION_DTYPE_TEXT:
+            # lane w17-core (w17-python C7, conv_c.py28 call 2: read_smiles(42) answered "smiles must be 2-dimensional,
+            # got 0 dimensions"; the old package raised TypeError): an array that takes TEXT only, given a number or a
+            # numeric array, is refused for its dtype BEFORE its rank, in its own dtype_text or `_TEXT_ONLY_TEXT`. One
+            # compare for every array that takes another dtype
+            var dt = v.dtype & (FUNCTION_LAYOUT_COLUMN_MAJOR - 1)
+            var why = spec.dtype_text.copy() if spec.dtype_text.byte_length() > 0 else String(_TEXT_ONLY_TEXT)
+            raise Error(_fill(why, lay.name, spec.name).replace("{dtype}", String(dt))
+                .replace("{dtype_name}", _dtype_name(dt)))
         var wrong: Bool
         if free_rank:
             wrong = False
