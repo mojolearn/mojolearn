@@ -1686,6 +1686,29 @@ def _host_folds(grid: _GridIndex, candidates: List[_Candidate]) -> Bool:
 
 def meta_search_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: Int, cols: Int,
                       fit_keys: List[String], fit_values: List[SchemaValue]) raises -> MetaAdmitFit:
+    """THE FIT'S ADMISSION of a search state (`_search_admit`), its plan swapped into the entry (`meta_renew_state`)."""
+    var minted = MemberPlan()
+    return _search_admit(entry, y, classes, rows, cols, fit_keys, fit_values, True, minted)
+
+
+def meta_search_nested_plan(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: Int, cols: Int,
+                            fit_keys: List[String], fit_values: List[SchemaValue],
+                            mut fit: MetaAdmitFit) raises -> MemberPlan:
+    """THE NESTED SEARCH (lane w4-core-owed; parity_a meta2 rows 11, 13): the fit's admission of the search state
+    `entry` given to an RFE, for THAT RFE's fit (its y, classes, X's shape and fit keywords), as scikit-learn's RFE
+    fits its clone of the search on each fit: the same admission as the search's own fit (`_search_admit`), its plan
+    MINTED (`_mint_plan`) and returned, never swapped into the search's entry (the search keeps its own state and
+    plan). `fit` takes the labels it encoded (the RFE's fit takes those codes). The caller owns the plan (its plan
+    store entry: core/meta_admit_select.mojo `meta_rfe_renew` hands it to the RFE's admission, which adopts it). Once
+    per RFE fit."""
+    var minted = MemberPlan()
+    fit = _search_admit(entry, y, classes, rows, cols, fit_keys, fit_values, False, minted)
+    return minted^
+
+
+def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: Int, cols: Int,
+                  fit_keys: List[String], fit_values: List[SchemaValue], swap: Bool,
+                  mut minted: MemberPlan) raises -> MetaAdmitFit:
     """THE FIT'S ADMISSION (module note), called by the C owner once per fit of a search state, BEFORE the member fit
     (`meta_search_renews(entry.plan)`): `y` and `classes` as the caller gives them to the fit (class codes with
     their count, MEMBER_CLASSES_LABELS numeric or TEXT labels, or a regressor's targets), `rows` x `cols` X's shape
@@ -1909,7 +1932,11 @@ def meta_search_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows
                 scoring.codes.append(SCORER_ACCURACY if scoring.own_score == _OWN_ACCURACY
                                      else msel_scorer_code(String("r2"), False))
                 scoring.own_row = True
-        _renew_with(entry, slots, scoring, settings, classifier, labels, folds, fold_train^, fold_test^, spec^)
+        var plan = _mint_plan(slots, scoring, settings, classifier, labels, folds, fold_train^, fold_test^, spec^)
+        if swap:
+            meta_renew_state(entry, plan)
+        else:
+            minted = plan^
     except error:
         # the clones this admission made: each is held by its `nested` entry until the slots take it, then by its
         # slot until `meta_admit_plan` adopts it (which clears the slots' lists); a release of an emptied list is a
@@ -1925,13 +1952,13 @@ def meta_search_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows
     return fit^
 
 
-def _renew_with(entry: MemberStatePtr, mut slots: List[MetaNested], scoring: _Scoring, settings: _Settings,
-                classifier: Bool, labels: _Labels, folds: Int, var fold_train: List[List[Int32]],
-                var fold_test: List[List[Int32]], var spec: MselSplitSpec) raises:
-    """The settings words (:5164-5175), the plan (`meta_admit_plan`), its store fields (the splitter, the labels
-    and cluster entry, the metric route, the default-option kernels: :5266-5355, from this column's route row), the
-    NEW state, then THE SWAP: the entry holds the new plan and state, the old state is freed and its entry
-    released. On a refusal before the swap the new plan and state go and the entry is as it was."""
+def _mint_plan(mut slots: List[MetaNested], scoring: _Scoring, settings: _Settings, classifier: Bool,
+               labels: _Labels, folds: Int, var fold_train: List[List[Int32]], var fold_test: List[List[Int32]],
+               var spec: MselSplitSpec) raises -> MemberPlan:
+    """The settings words (:5164-5175), the plan (`meta_admit_plan`) and its store fields (the splitter, the labels
+    and cluster entry, the metric route, the default-option kernels: :5266-5355, from this column's route row): the
+    fit's search plan, which the caller swaps into the search's entry (`meta_renew_state`) or hands to the RFE it is
+    nested in (`meta_search_nested_plan`; lane w4-core-owed split this from the swap). On a refusal the plan goes."""
     var many = settings.many
     var one = scoring.codes[0] if len(scoring.codes) == 1 and not many else 0
     var count = len(scoring.codes) if many else 0
@@ -1946,7 +1973,6 @@ def _renew_with(entry: MemberStatePtr, mut slots: List[MetaNested], scoring: _Sc
     var flag = 0.0 if settings.host_folds else 1.0
     var plan = meta_admit_plan(kind, flag, folds, settings.cap, False, slots, List[Float64](), List[Int](), words^,
                                fold_train^, fold_test^)
-    var state = 0
     try:
         var handle = meta_admit_handle(plan)
         var entries = meta_route_entries()
@@ -1981,6 +2007,19 @@ def _renew_with(entry: MemberStatePtr, mut slots: List[MetaNested], scoring: _Sc
                         kernels.append(r2_device)
                 kernel_ok.append(UInt8(1))
             meta_plan_metric_kernels(handle, kernels^, kernel_ok^, scoring.own_row)
+    except error:
+        meta_admit_release(plan)
+        raise error^
+    return plan^
+
+
+def meta_renew_state(entry: MemberStatePtr, plan: MemberPlan) raises:
+    """THE SWAP of a fit-time admission (a search's, an RFE over a search's: core/meta_admit_select.mojo
+    `meta_rfe_renew`): a NEW state of `plan` (its kind-exact mask into the record), then the entry holds the new plan
+    and state, the old state is freed and its plan store entry released. On a refusal before the swap the new state and
+    `plan` go and the entry is as it was. Once per fit (moved unchanged out of the search's `_renew_with`)."""
+    var state = 0
+    try:
         var call = MemberCall(plan.route)
         call.params = Int(plan.params.unsafe_ptr())
         call.param_count = len(plan.params)

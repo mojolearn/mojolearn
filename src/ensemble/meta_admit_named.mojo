@@ -48,6 +48,14 @@ from core.member_state_table import MemberStatePtr
 from ensemble.meta_admit import MetaAdmitFit
 from ensemble.meta_admit_causal import meta_admit_causal_serves, meta_admit_causal  # lane causal (W3)
 from core.meta_words import meta_admit_renews  # lane split-seams-a (moved unchanged)
+# lane w4-core-owed: THE FIT-TIME ADMISSION OF AN RFE OVER A SEARCH
+from core.meta_words import meta_rfe_renews, meta_admit_handle
+from core.member_abi import member_kind_capabilities
+from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR
+from core.member_state_table import member_state_find
+from ensemble.meta_admit import meta_admit_release
+from model_selection.meta_admit_search import meta_search_nested_plan, meta_renew_state
+from model_selection.meta_admit_select import meta_admit_rfe_over
 
 #: The META classes the kind lanes wired here serve, for the refusal's words (W1 / W2 keep it current).
 comptime META_ADMIT_SERVED = ("VotingClassifier, VotingRegressor, StackingClassifier, StackingRegressor, "
@@ -101,7 +109,55 @@ def meta_admit_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows:
     `meta_admit_encode`, `meta_admit_encode_outputs`, `meta_admit_folds`, `meta_admit_groups`."""
     if meta_search_renews(entry[].plan):
         return meta_search_renew(entry, y, classes, rows, cols, fit_keys, fit_values)
+    if meta_rfe_renews(entry[].plan):
+        return meta_rfe_renew(entry, y, classes, rows, cols, fit_keys, fit_values)
     return meta_vote_renew(entry, y, classes, rows, cols, fit_keys, fit_values)
+
+
+def meta_rfe_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: Int, cols: Int,
+                   fit_keys: List[String], fit_values: List[SchemaValue]) raises -> MetaAdmitFit:
+    """THE FIT-TIME ADMISSION OF AN RFE OVER A SEARCH (lane w4-core-owed; parity_a meta2 rows 11, 13; scikit-learn's
+    RFE fits a clone of its estimator at each fit, and a search reads its grid, cv and labels at its fit): the search
+    state the RFE was made with (its "estimator" value: the search's settings are its state's, read at this fit, so it
+    must still be live) admitted again for THIS fit (model_selection/meta_admit_search.mojo `meta_search_nested_plan`:
+    the search's own admission, its plan minted, the search's state untouched; its labels encoded once into the
+    answer, the codes the RFE's fit takes), the RFE admitted again over that plan (model_selection/meta_admit_select
+    .mojo `meta_admit_rfe_over`: the same words, a dotted getter's leaf importance word set in the new plan), then THE
+    SWAP (`meta_renew_state`: a NEW RFE state, the old one freed with its plan store entry). Once per RFE fit: one
+    search admission (its candidates' metadata), one RFE admission, one NEW and one FREE; nothing per round or row."""
+    ref record = entry[].record
+    ref e = schema_estimator_ref(record.index)[]
+    var handle = 0
+    for i in range(len(record.keys)):  # small-loop(the RFE's named values)
+        if record.keys[i] == "estimator" and record.values[i].kind == SCHEMA_VALUE_ESTIMATOR:
+            handle = Int(record.values[i].integer)
+    if handle == 0:
+        raise Error("RuntimeError: mojolearn core C API: the RFE holds no search estimator to admit at its fit")
+    var search: MemberStatePtr
+    try:
+        search = member_state_find(handle)
+    except:
+        raise Error("ValueError: mojolearn core C API: the search given to this RFE was freed; RFE admits its search "
+                    + "again at each fit (scikit-learn fits a clone of it), so keep the search's handle alive while "
+                    + "the RFE fits")
+    var fit = MetaAdmitFit()
+    var minted = meta_search_nested_plan(search, y, classes, rows, cols, fit_keys, fit_values, fit)
+    var mask = 0
+    try:
+        mask = member_kind_capabilities(minted)
+    except error:
+        meta_admit_release(minted)
+        raise error^
+    var clone = MetaNested(minted.copy(), mask)
+    clone.index = search[].record.index
+    clone.name = search[].record.name.copy()
+    clone.keys = search[].record.keys.copy()
+    clone.values = search[].record.values.copy()
+    clone.owned.append(meta_admit_handle(minted))  # the RFE's plan store entry adopts it (`meta_admit_plan`)
+    var nested = List[MetaNested]()
+    var plan = meta_admit_rfe_over(e, record.keys, record.values, clone^, nested)
+    meta_renew_state(entry, plan)
+    return fit^
 
 
 # ------------------------------------------------------------ THE RESULT ATTRIBUTES (lane p3-e0b)

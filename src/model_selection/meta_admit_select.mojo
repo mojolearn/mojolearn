@@ -461,6 +461,17 @@ def _admit_rfe(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]
             meta_admit_release(placeholder)
             raise error^
         return placeholder^  # its device-work address: `meta_admit_plan`'s (lane p3-e0b)
+    # a nested search is taken (`search_ok`): its plan here is a placeholder, admitted again at each RFE fit
+    # (ensemble/meta_admit_named.mojo `meta_rfe_renew`)
+    var clone = meta_nested_of_handle(Int(estimator.integer), 0, True)
+    return meta_admit_rfe_over(e, keys, values, clone^, nested)
+
+
+def meta_admit_rfe_over(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], var clone: MetaNested,
+                        mut nested: List[MetaNested]) raises -> MemberPlan:
+    """THE RFE KIND's admission over its estimator's clone `clone` (split out of `_admit_rfe` by lane w4-core-owed, so
+    the fit-time admission of an RFE over a search, ensemble/meta_admit_named.mojo `meta_rfe_renew`, admits it again
+    over the search's fit plan): its counts' words, the getter, then the tail (`_admit_rfe_with`)."""
     var g = _given(e, keys, values, String("importance_getter"))
     # a getter that is not a str is refused by its fit stage (core/schema/ensemble_select.json), in the door's words
     var getter = g.text.copy() if g.kind == SCHEMA_VALUE_TEXT else String("auto")
@@ -472,7 +483,15 @@ def _admit_rfe(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]
     except error:
         door = String(error)  # int()'s words, raised by FIT after X, before n_features_to_select is resolved
         door_at = META_RFE_DOOR_COUNTS
-    var clone = meta_nested_of_handle(Int(estimator.integer))
+    return _admit_rfe_with(clone^, getter, door^, door_at, words^, nested)
+
+
+def _admit_rfe_with(var clone: MetaNested, getter: String, var door: String, var door_at: Int,
+                    var words: List[Float64], mut nested: List[MetaNested]) raises -> MemberPlan:
+    """THE RFE KIND's admission tail over its estimator's clone (unchanged but for the search mark): a search clone
+    marks the plan's flag word (NEW word 2, read by no RFE path; core/meta_words.mojo `meta_rfe_renews`)."""
+    var search = clone.plan.family == MEMBER_FAMILY_ENSEMBLE and (clone.plan.kind == META_SEARCH_CLASSIFIER
+                                                                   or clone.plan.kind == META_SEARCH_REGRESSOR)
     var base = _RfeBase()
     base.classifier = clone.classifier()
     try:
@@ -497,7 +516,7 @@ def _admit_rfe(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]
     var kind = META_RFE_CLASSIFIER if base.classifier else META_RFE_REGRESSOR
     nested.append(clone^)
     # the plan store entry adopts the clone's own clones (a nested META's); on a raise everything is released
-    var plan = meta_admit_plan(kind, 0.0, 0, 0, False, nested, List[Float64](), List[Int](), words^,
+    var plan = meta_admit_plan(kind, 1.0 if search else 0.0, 0, 0, False, nested, List[Float64](), List[Int](), words^,
                                List[List[Int32]](), List[List[Int32]]())
     try:
         meta_plan_rfe(meta_admit_handle(plan), run, base.refusal.copy(), base.hops.copy())
