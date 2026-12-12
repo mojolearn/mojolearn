@@ -1420,6 +1420,8 @@ mojolearn::AnyArray copy_of(const mojolearn::AnyArray &a) {
     return out;
 }
 
+bool flat_numbers_of(const mojolearn::NestedValue &t, const std::string &name, mojolearn::Outputs::Entry &part);
+
 /// The output an expectation names, as the C runner reads the RESULT field of that name: the output itself, else
 /// "<output>.<segment>..." walked through the output's nested value (a list's item "total.0", a mapping's key, a
 /// sparse matrix's part "graph.indptr" / "indices" / "data"). nullptr when nothing answers it (the case fails and the
@@ -1467,17 +1469,26 @@ const mojolearn::Outputs::Entry *named_output(const mojolearn::Outputs &out, con
             return nullptr;
         }
     }
-    if (v->form() != mojolearn::NestedValue::Form::value) return nullptr;
+    if (v->form() != mojolearn::NestedValue::Form::value) {
+        // an item that is itself a tuple / list of numbers (butina_clustering's cluster "members.0"): its numbers as one
+        // flat field, as the C runner reads the RESULT's field of that name (was "no output members.0")
+        return flat_numbers_of(*v, name, part) ? &part : nullptr;
+    }
     return &v->entry();
 }
 
 /// A tuple / list output of numbers (trim_propensity's band (0.1, 0.9)) as the C runner reads its one flat RESULT
 /// field: its items' numbers in order, a float64 vector, in `part`. false when an item is not one number.
 bool flat_numbers(const mojolearn::Outputs::Entry &e, mojolearn::Outputs::Entry &part) {
+    return e.tree && flat_numbers_of(*e.tree, e.name, part);
+}
+
+/// The same of a nested value (an output's item: butina_clustering's cluster "members.0", a tuple of row indices).
+bool flat_numbers_of(const mojolearn::NestedValue &t, const std::string &name, mojolearn::Outputs::Entry &part) {
     using Form = mojolearn::NestedValue::Form;
-    if (!e.tree || (e.tree->form() != Form::list && e.tree->form() != Form::tuple)) return false;
+    if (t.form() != Form::list && t.form() != Form::tuple) return false;
     std::vector<double> v;
-    for (const mojolearn::NestedValue &item : *e.tree) {  // small-loop(the container's few items)
+    for (const mojolearn::NestedValue &item : t) {  // small-loop(the container's few items)
         if (item.form() != Form::value) return false;
         const mojolearn::Outputs::Entry &leaf = item.entry();
         if (leaf.kind == MOJOLEARN_OUTPUT_KIND_SCALAR) {
@@ -1492,7 +1503,7 @@ bool flat_numbers(const mojolearn::Outputs::Entry &e, mojolearn::Outputs::Entry 
     }
     const std::int64_t n = static_cast<std::int64_t>(v.size());
     part = mojolearn::Outputs::Entry{};
-    part.name = e.name;
+    part.name = name;
     part.kind = MOJOLEARN_OUTPUT_KIND_ARRAY;
     part.present = true;
     part.array = mojolearn::AnyArray(MOJOLEARN_DTYPE_F64, 1, &n);
