@@ -14,30 +14,41 @@
 The member-level two-thread runs of the freed kinds' own work (two Sequential fits, two Generator draws at once, each
 equal to its single-thread run) are the lock_device_threads.mojo harness's form; RUN OWED with a Sequential case
 (its layers made through `add`) when the harness takes a method query (see core10-RESULT.md "Item 5").
-Light: no fit, no device: a few states made and freed.
+Light: no fit, no device: a few states minted and released.
+
+THE STATES HERE (lane w40-heavy-import, 2026-12-12): table entries minted with the freed kinds' mask
+(MEMBER_GIL_FREE | MEMBER_STATE_LOCKED) and no member state (core/member_state_table.mojo `member_state_mint` /
+`member_state_release`, the table's own steps; every hold and lock below reads the entry's mask and its lock words,
+nothing of the member). Was: Generator and Sequential made by name (core/member_state_ops.mojo
+`member_state_new_named`), which made this program compile the whole member route (job 0101: core10_lock_check 2,960 s
+and 21.7 GB alone, for a check of the lock table). That the two kinds DO carry both bits is read from the kinds
+themselves by the linked tests/native/core10_lock_kinds_check.mojo (their capability mask through the C entry); that a
+minted state has its own lock is asserted here (`test_minted_state_has_its_own_lock`: the slot's lock is made at mint
+for every state, whatever its kind).
 """
 from std.testing import TestSuite
 from std.atomic import Atomic, Ordering
 from checks.native_tests.testsuite_cases import check_cases, require
-from core.member_abi import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED
-from core.member_schema import schema_find
-from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT
-from core.member_state_ops import member_state_new_named, member_state_free
-from core.member_state_table import member_state_find, member_state_locks_add
+from core.member_abi import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED, MemberPlan
+from core.member_schema_state import MemberSchemaRecord
+from core.member_state_table import member_state_find, member_state_locks_add, member_state_mint, member_state_release
 from core.process_lock import (ProcessLockHold, process_lock_at, process_lock_owned, PROCESS_LOCK_STATE_LOCKED,
                                PROCESS_LOCK_GIL_FREE)
 
 
 def _made(name: String) raises -> Int:
-    """`name` made by name with its required construction values: a Generator's `seed` (0; core/schema/nn_generator.json
-    "required": true, Python's Generator(seed); lane nf-rest, 2026-12-12: was made with no values, refused in Python's
-    words "missing 1 required positional argument: 'seed'"); a Sequential takes none."""
-    var keys = List[String]()
-    var values = List[SchemaValue]()
-    if name == "Generator":
-        keys.append(String("seed"))
-        values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(0), String("")))
-    return member_state_new_named(schema_find(name), keys, values)
+    """A table state with the mask of the freed kind `name` (Generator and Sequential both carry MEMBER_GIL_FREE |
+    MEMBER_STATE_LOCKED: tests/native/core10_lock_kinds_check.mojo), minted with no member state (module note)."""
+    var record = MemberSchemaRecord()
+    record.name = name.copy()
+    record.mask = MEMBER_GIL_FREE | MEMBER_STATE_LOCKED
+    return member_state_mint(MemberPlan(), 0, record^)
+
+
+def member_state_free(_family: Int, handle: Int):
+    """The minted entry released (`member_state_release`: no member state to free). `_family` keeps the call sites'
+    form (the in-place check freed through core/member_state_ops.mojo)."""
+    member_state_release(handle)
 
 
 def test_the_bits_mirror() raises:
@@ -45,17 +56,14 @@ def test_the_bits_mirror() raises:
     require(PROCESS_LOCK_GIL_FREE == MEMBER_GIL_FREE, "process_lock's mirror of MEMBER_GIL_FREE")
 
 
-def test_freed_kinds_carry_the_bits() raises:
+def test_minted_state_has_its_own_lock() raises:
     var names: List[String] = ["Generator", "Sequential"]
-    for k in range(len(names)):  # small-loop(the freed kinds)
+    for k in range(len(names)):  # small-loop(the freed kinds' masks)
         var h = _made(names[k])
         var entry = member_state_find(h)
-        var mask = entry[].record.mask
         var lock_at = entry[].state_lock
         var family = entry[].family
         member_state_free(family, h)
-        require((mask & MEMBER_GIL_FREE) != 0 and (mask & MEMBER_STATE_LOCKED) != 0,
-                names[k] + " carries MEMBER_GIL_FREE | MEMBER_STATE_LOCKED")
         require(lock_at != 0, names[k] + "'s state has its own lock")
 
 
