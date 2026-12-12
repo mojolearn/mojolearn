@@ -29,6 +29,18 @@ def fake_planner():
     return m
 
 
+def committed_owed(case):
+    """The committed owed record, bench/results/paper_compare/owed-pre0867.json. A sparse checkout without
+    bench/results (the integration worktree, `!/bench/results/`) does not hold it: the test skips and says so; the
+    full checkouts (the box, the GitHub runners) check it."""
+    path = os.path.join(PC.OUT_DIR, "owed-pre0867.json")
+    if not os.path.isfile(path):
+        case.skipTest("bench/results/paper_compare/owed-pre0867.json is not in this checkout (sparse); the committed "
+                      "owed record cannot be checked here")
+    with open(path) as fh:
+        return json.load(fh)
+
+
 OWED = {"schema": MO.SCHEMA, "b_arms": {"b1": {"define": "X=1"}}, "rows": [
     {"id": "r-board", "kind": "board", "lane": ["kmeans", "rfe"], "dataset": "taxi", "rows": "full"},
     {"id": "r-ab", "kind": "ab", "lane": "gmm", "dataset": "*", "rows": "full", "b_arms": ["b1", "b2"]},
@@ -459,7 +471,7 @@ class InJobBaseCap(unittest.TestCase):
             self.assertIn("b1:B-NOT-RUN", r["flags"])
 
     def test_committed_dbscan_rows(self):
-        doc = json.load(open(os.path.join(PC.OUT_DIR, "owed-pre0867.json")))
+        doc = committed_owed(self)
         by = {r["id"]: r for r in doc["rows"]}
         for rid in ("dbscan-brute-edge-free-taxi", "dbscan-brute-edge-free-istella"):
             self.assertTrue(by[rid].get("cap_base"))
@@ -509,7 +521,7 @@ class CommittedOwed(unittest.TestCase):
         # (SMALL_MLP_TRAINER, e8d019abd5) and samba-infer (Samba, bfa2349717); the record stays history
         gone = {"mlp-infer", "samba-infer"}
         self.assertFalse(gone & set(NEURAL.LANES))
-        doc = json.load(open(os.path.join(PC.OUT_DIR, "owed-pre0867.json")))
+        doc = committed_owed(self)
         for r in doc["rows"]:
             self.assertFalse(host & set(MO.as_list(r.get("lane") or [])), r["id"])
             for l, why in (r.get("retired_lanes") or {}).items():
@@ -517,7 +529,7 @@ class CommittedOwed(unittest.TestCase):
                 self.assertIn("never timed", why, r["id"])
 
     def test_owed_file_shape(self):
-        doc = json.load(open(os.path.join(PC.OUT_DIR, "owed-pre0867.json")))
+        doc = committed_owed(self)
         self.assertEqual(doc["schema"], MO.SCHEMA)
         ids = [r["id"] for r in doc["rows"]]
         self.assertEqual(len(ids), len(set(ids)))
@@ -531,7 +543,7 @@ class CommittedOwed(unittest.TestCase):
         # lane fb8-owed-arms, 2026-11-17: RUN / DECIDED / PAUSED / NO-ROW; lane fb15-ab-verdicts, 2026-11-18: HELD (A/B
         # done, the flip waits on a decision) and INVALID (the run measured nothing; a RUN arm replaces it); a non-RUN
         # arm cites its evidence; an env arm names VAR=VALUE and no define; every RUN arm has a row
-        doc = json.load(open(os.path.join(PC.OUT_DIR, "owed-pre0867.json")))
+        doc = committed_owed(self)
         used = {b for r in doc["rows"] for b in r.get("b_arms") or []}
         for name, arm in doc["b_arms"].items():
             self.assertIn(arm.get("owed"), ("RUN", "DECIDED", "PAUSED", "NO-ROW", "HELD", "INVALID"), name)
@@ -582,7 +594,7 @@ class CommittedOwed(unittest.TestCase):
         self.assertIn('case "$d" in *[!A-Za-z0-9_=.-]*) echo "capi_build: --define', build)
         arms = open(os.path.join(HERE, "ops", "capi_arms.sh")).read()
         self.assertIn("for d in $(printf '%s' \"$csv\" | tr ',' ' '); do", arms)
-        doc = json.load(open(os.path.join(PC.OUT_DIR, "owed-pre0867.json")))
+        doc = committed_owed(self)
         # lane fx-verdicts6, 2026-11-20: the matrix-units route is the default of the fast set. Its old path
         # (MOJOLEARN_GEMM_FAST_MATRIX_UNITS_OFF), the one family name that meant something only in a fast set, was
         # deleted 2026-11-25 (lane fable-followups, docs/TOMBSTONES.md); only the row defines are left here.
