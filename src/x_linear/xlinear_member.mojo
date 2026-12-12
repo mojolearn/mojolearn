@@ -750,7 +750,7 @@ def _ridge_cv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, 
             raise Error("member ABI: RidgeCV's split path needs the route's helper table (fourth) and R^2 entry "
                 + "(fifth)")
         var sides = _kfold_sides(n, folds)
-        _ridge_cv_words(slot, call, _split_words_of(sides), alphas^, intercept, n, d, y, has_sw)
+        _ridge_cv_words(slot, call, _split_words_of(sides), call[].route.fourth, alphas^, intercept, n, d, y, has_sw)
         _ = len(sides.train)  # the RUN read every side through its address
         return
     if spec.int_cv and not (2 <= folds and folds <= n):
@@ -764,70 +764,29 @@ def _ridge_cv_splits(slot: _SlotP, call: _CallP, spec: MselSplitSpec, var alphas
     cv over this fit's rows (`msel_spec_sides`, the splitter door's plans; an
     integer cv: KFold's unshuffled folds, which the door makes by the same
     plan, bindings/x_linear_cv_unpack.mojo `_xl_default_folds`), then the
-    door's ONE RUN `xl_ridge_cv_splits_run` (a fit, a prediction and an R^2
-    per split and alpha), its choice and refit `xl_ridge_cv_choose_run`. A
-    split with fewer than two test rows is scikit-learn's undefined R^2: one
-    fit notice each (MEMBER_NOTICE_R2_FEW, raised by the caller's PACK in the
-    door's words), every mean NaN, the first alpha. A stop is refused in the
-    door's words. NUMERICALLY this is the door's split path, not its k-fold
-    path: per split R^2 means (the k-fold path scores every fold on the
-    binding in one call); the door takes the split path for any cv but an
-    unweighted integer one with two rows a fold, and so does this member."""
-    var estimator = _name(slot)
+    ONE BODY `_ridge_cv_words` over the spec's base helper table (the door's
+    ONE RUN `xl_ridge_cv_splits_run`, its choice and refit). NUMERICALLY this
+    is the door's split path, not its k-fold path: per split R^2 means (the
+    k-fold path scores every fold on the binding in one call); the door takes
+    the split path for any cv but an unweighted integer one with two rows a
+    fold, and so does this member.
+    FOLD (lane w33-iterimp, 2026-12-12): this held a second copy of
+    `_ridge_cv_words`'s request, RUN, stop refusals, choice, refit and scalars
+    (only the helper table and the notice placement differed); it is now that
+    one body. Its notices are the body's: one per undefined split R^2 with the
+    split index, written before a stop is refused (the PACK raises the
+    warnings in split order, then the refusal; the notice text reads no index
+    word). The fold X word moved into the body, for every caller."""
     if not call[].route.has_fifth:
         raise Error("ImportError: mojolearn RidgeCV: the split path scores each split with the metrics image's "
             + "R^2 entry, which is not loaded")
     # a regressor's targets: a stratified splitter stratifies on their values, as the door's split (lane mf-del5)
     # (lane mf-tail5: with THE GIVEN y, its values; core/member_abi.mojo `MemberCall.y_given`)
     var sides = msel_spec_sides_targets(spec, n, call[].y.data, _given_at(call), call[].y_given.dtype, MselGroupCodes())
-    var k = sides.splits()
-    if k == 0:
+    if sides.splits() == 0:
         raise Error("mojolearn: cv produced no (train, test) split")
-    var words = _split_words_of(sides)
-    var grid = len(alphas)
-    var table = List[Float64](length=max(grid * k, 1), fill=0.0)
-    var means = List[Float64](length=max(grid, 1), fill=0.0)
-    var result = List[Float32](length=xl_ridge_out(d, 1), fill=0.0)
-    var fit_words = List[Float32](length=xl_ridge_out(d, 1), fill=0.0)
-    var status_word = List[Int32](length=1, fill=Int32(0))
-    var chosen = alphas.copy()
-    var request = XlRidgeCvRequest(call[].route.entry.call, call[].x.data, n, d, y, has_sw == 1, intercept == 1,
-        alphas^, Int(result.unsafe_ptr()), 0, Int(table.unsafe_ptr()), Int(means.unsafe_ptr()), k,
-        call[].route.fifth.call, spec.rows_helpers)
-    if call[].x.data < 0:
-        # THE FOLD X WORD (lane vdf-scope-linear3): the split path takes each
-        # split's rows from the fold slot on the device (x_linear/door_run.mojo
-        # `_xl_split_take`) on the same x_prep store.
-        request.fold_store = member_fold_store(call)
-    var ran = xl_ridge_cv_splits_run(request, words, Int(fit_words.unsafe_ptr()), Int(status_word.unsafe_ptr()),
-        estimator)
-    var undefined = False
-    for s in range(len(ran.undefined)):  # driver-loop: over the cv splits reached (the undefined flag)
-        if ran.undefined[s]:
-            undefined = True
-    if ran.stop_kind == XL_RIDGE_SPLITS_EMPTY:
-        raise Error("mojolearn RidgeCV: every cv split needs training and test rows")
-    if ran.stop_kind == XL_RIDGE_SPLITS_SINGULAR:
-        raise Error("mojolearn RidgeCV: X'X + alpha I is singular even in float-float (alpha="
-            + String(Float64(fit_words[d + 1])) + "); rescale X or use a larger alpha")
-    if ran.stop_kind == XL_RIDGE_SPLITS_ERROR:
-        raise Error(ran.error)
-    var best = xl_ridge_cv_choose_run(request, undefined)
+    _ridge_cv_words(slot, call, _split_words_of(sides), spec.rows_helpers, alphas^, intercept, n, d, y, has_sw)
     _ = len(sides.train)  # the RUN read every side through its address
-    _ = len(table)
-    _ = len(status_word)
-    if xl_ridge_singular(Int(result.unsafe_ptr()), d, 1):
-        raise Error("mojolearn RidgeCV: X'X + alpha I is singular even in float-float (alpha="
-            + String(Float64(result[d + 1])) + "); rescale X or use a larger alpha")
-    _keep_block(slot, result, d)
-    var nan = Float64(0.0) / Float64(0.0)
-    slot[].scalars = [Float64(result[d]), chosen[best], nan if undefined else means[best]]
-    for s in range(len(ran.undefined)):  # driver-loop: over the cv splits reached (one notice per undefined R^2)
-        if ran.undefined[s]:
-            member_notice_add(slot[].notices, MEMBER_NOTICE_R2_FEW)
-    slot[].cv_folds = k
-    slot[].trained = True
-    slot[].fitted = True
 
 
 def _ridge_cv_given(slot: _SlotP, call: _CallP, var alphas: List[Float64], intercept: Int, n: Int, d: Int,
@@ -847,7 +806,7 @@ def _ridge_cv_given(slot: _SlotP, call: _CallP, var alphas: List[Float64], inter
     `xl_ridge_cv_splits_finish` did."""
     if not call[].route.has_fifth:
         raise Error("member ABI: MEMBER_SPLITS_GIVEN on RidgeCV needs the route's R^2 entry (fifth)")
-    _ridge_cv_words(slot, call, _given_words(call), alphas^, intercept, n, d, y, has_sw)
+    _ridge_cv_words(slot, call, _given_words(call), call[].route.fourth, alphas^, intercept, n, d, y, has_sw)
 
 
 def _kfold_sides(n: Int, k: Int) -> MselSides:
@@ -906,10 +865,15 @@ def _kfold_sides(n: Int, k: Int) -> MselSides:
     return sides^
 
 
-def _ridge_cv_words(slot: _SlotP, call: _CallP, var words: XlSplitWords, var alphas: List[Float64], intercept: Int,
-    n: Int, d: Int, y: Int, has_sw: Int) raises:
-    """The body of `_ridge_cv_given` over split words (THE CALLER'S SPLITS, or an integer cv's KFold splits,
-    `_kfold_sides`; lane doors-meta P4): the same request, ONE RUN, the choice and refit."""
+def _ridge_cv_words(slot: _SlotP, call: _CallP, var words: XlSplitWords, helpers: EntryRef, var alphas: List[Float64],
+    intercept: Int, n: Int, d: Int, y: Int, has_sw: Int) raises:
+    """RidgeCV's ONE split body over split words (THE CALLER'S SPLITS, an integer cv's KFold splits `_kfold_sides`,
+    lane doors-meta P4; a cv spec's splits, `_ridge_cv_splits`, folded in by lane w33-iterimp) and the base helper table
+    `helpers` the RUN gathers rows with (the route's fourth, or the spec's `rows_helpers`): the door's request, ONE RUN
+    `xl_ridge_cv_splits_run` (a fit, a prediction and an R^2 per split and alpha), its choice and refit
+    `xl_ridge_cv_choose_run`. A split with fewer than two test rows is scikit-learn's undefined R^2: one fit notice
+    each (MEMBER_NOTICE_R2_FEW, word a the split index), written BEFORE a stop is refused, every mean NaN, the first
+    alpha. A stop is refused in the door's words. Once per fit; the caller keeps the split sides alive."""
     var estimator = _name(slot)
     var k = len(words.train)
     var grid = len(alphas)
@@ -921,7 +885,12 @@ def _ridge_cv_words(slot: _SlotP, call: _CallP, var words: XlSplitWords, var alp
     var chosen = alphas.copy()
     var request = XlRidgeCvRequest(call[].route.entry.call, call[].x.data, n, d, y, has_sw == 1, intercept == 1,
         alphas^, Int(result.unsafe_ptr()), 0, Int(table.unsafe_ptr()), Int(means.unsafe_ptr()), k,
-        call[].route.fifth.call, call[].route.fourth)
+        call[].route.fifth.call, helpers)
+    if call[].x.data < 0:
+        # THE FOLD X WORD (lane vdf-scope-linear3): the split path takes each
+        # split's rows from the fold slot on the device (x_linear/door_run.mojo
+        # `_xl_split_take`) on the same x_prep store.
+        request.fold_store = member_fold_store(call)
     var ran = xl_ridge_cv_splits_run(request, words, Int(fit_words.unsafe_ptr()), Int(status_word.unsafe_ptr()),
         estimator)
     var undefined = False
