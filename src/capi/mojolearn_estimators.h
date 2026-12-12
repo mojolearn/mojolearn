@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 435
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 29728605370874949LL
+#define MOJOLEARN_SCHEMA_HASH 526501162868768655LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -1831,7 +1831,7 @@
  *   importance_getter          ignored                fit       default "auto"
  *   device                     device                 construct default null
  * RFE methods:
- *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], sample_weight:F32[n]?, *, feature_importances=false) -> self
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n]?, sample_weight:F32[n]?, *, feature_importances=false) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F32[n,c]
  *   decision_function  MOJOLEARN_OP_DECISION (X:F32[n,d]) -> F32[n,k]

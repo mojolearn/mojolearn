@@ -960,7 +960,7 @@ signal.multitaper_ftest	function	1	1	signal.multitaper_ftest[]		-
 adapters.single_cell.single_cell_plan	function	0	7	identity.extras-single-cell-plan.pca[]; identity.extras-single-cell-plan.umap-inherit[]; identity.extras-single-cell-plan.spatial-neighbors[]; identity.extras-single-cell-plan.rank-genes[]; identity.extras-single-cell-plan.mudata-joint[]; identity.extras-single-cell-plan.sce-umap[]; identity.extras-single-cell-plan.sce-pca[]		no succeeding conformance case (owes a case)
 adapters.single_cell.name_positions	function	0	1	identity.extras-name-positions.mask[]		no succeeding conformance case (owes a case)
 adapters.single_cell.intersect_names	function	0	1	identity.extras-intersect-names.three[]		no succeeding conformance case (owes a case)
-adapters.single_cell.long_frame	function	0	1	identity.extras-long-frame.ripley[]		no succeeding conformance case (owes a case)
+adapters.single_cell.long_frame	function	0	1	identity.extras-long-frame.ripley[]		every conformance case is a refusal
 mannwhitneyu	function	1	3	mannwhitneyu[]; identity.fn-stats-rank[]; identity.cover2.mannwhitneyu.permutation[]		-
 ranksums	function	1	1	ranksums[]		-
 wilcoxon	function	1	2	wilcoxon[]; identity.cover2.wilcoxon.permutation[]		-

@@ -32,7 +32,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 29728605370874949;
+pub const SCHEMA_HASH: i64 = 526501162868768655;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -3374,8 +3374,8 @@ static M_RFE__GET_SUPPORT_INDICES: MethodCell = MethodCell::new(c"RFE", c"get_su
 
 impl RFE {
     crate::runtime::members! {
-        #[doc = " [`Options::keyword`] passes a fit keyword of the estimator given as `estimator` (Python's **fit_params): the core forwards it and refuses an unknown name in that estimator's words.\n `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> () = fit_spec(M_RFE__FIT.get()?, x.into(), Some(y.into()), None);
-        #[doc = " [`Self::fit`] with [`Options`]: the sample weights, the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `feature_importances` (bool, default `False`): A forest estimator's request to compute ``feature_importances_`` in the final fit."] rw fit_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_RFE__FIT.get()?, x.into(), Some(y.into()), Some(options));
+        #[doc = " [`Options::keyword`] passes a fit keyword of the estimator given as `estimator` (Python's **fit_params): the core forwards it and refuses an unknown name in that estimator's words.\n `fit` of the Python class: `X`, `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_RFE__FIT.get()?, x.into(), y, None);
+        #[doc = " [`Self::fit`] with [`Options`]: the sample weights, the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `feature_importances` (bool, default `False`): A forest estimator's request to compute ``feature_importances_`` in the final fit."] rw fit_with['a](x: impl Into<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_RFE__FIT.get()?, x.into(), y, Some(options));
         #[doc = " `predict` of the Python class: `X` -> `F32[n]`."] ro predict['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_RFE__PREDICT.get()?, x.into(), None);
         #[doc = " [`Self::predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_RFE__PREDICT.get()?, x.into(), dst, None);
         #[doc = " `predict_proba` of the Python class: `X` -> `F32[n,c]`."] ro predict_proba['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_RFE__PREDICT_PROBA.get()?, x.into(), None);

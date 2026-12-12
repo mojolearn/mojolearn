@@ -214,7 +214,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 29728605370874949LL;
+inline constexpr std::int64_t schema_hash = 526501162868768655LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -2547,7 +2547,7 @@ public:
     explicit RFE(const Params &params) : Model("RFE", params.pack()) {}  ///< A new unfitted model (its required parameters must be set).
     static constexpr const char *python_class = "RFE"; static constexpr bool has_model_file = true; static constexpr const char *file_format = "mojolearn-meta-1";
     explicit RFE(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
-    RFE &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords); return *this; }  ///< `keywords` may hold fit keywords of the estimator given as estimator (Python's **fit_params): the core forwards them and refuses an unknown name in that estimator's words. fit(X, y, sample_weight): fits the model in place and returns it. Keywords (by name): feature_importances (bool, default False): A forest estimator's request to compute ``feature_importances_`` in the final fit..
+    RFE &fit(const Input &X, const Input &y = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords); return *this; }  ///< `keywords` may hold fit keywords of the estimator given as estimator (Python's **fit_params): the core forwards them and refuses an unknown name in that estimator's words. fit(X, y, sample_weight): fits the model in place and returns it. Keywords (by name): feature_importances (bool, default False): A forest estimator's request to compute ``feature_importances_`` in the final fit..
     template <class T = float> Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     template <class T = float> Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< predict_proba(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.

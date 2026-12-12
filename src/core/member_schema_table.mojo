@@ -48,7 +48,7 @@ from core.member_schema_hooks import schema_hooks_dispatch
 
 comptime SCHEMA_ESTIMATOR_COUNT = 435
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 29728605370874949
+comptime SCHEMA_HASH = 526501162868768655
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
 # files the JSON names.
 comptime SCHEMA_FIT_FLAG_FM_FIT_FLAGS_C = 1048576
@@ -15274,7 +15274,7 @@ def _estimator_62() -> SchemaEstimator:
     p5.untyped_parts = 64
     p5.enum_text = String(_T8)
     e.params.append(p5^)
-    var m0 = SchemaMethod("fit", 3, 0, 32779, 0, -1, 0)
+    var m0 = SchemaMethod("fit", 3, 0, 34827, 0, -1, 0)
     m0.options = 1
     # fit.feature_importances
     var m0_p0 = SchemaParam("feature_importances", SCHEMA_TRUTHY, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
