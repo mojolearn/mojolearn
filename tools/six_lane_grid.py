@@ -247,6 +247,13 @@ def load_controls(directory=CONTROLS_DIR):
         removed[name] = len(rem)
         for item in doc.get('owed_removal_ab', []):
             owed.append(dict(item, file=name))
+    # an algorithm naming a control no file defines is a stale record (a deleted define left in its algorithm's
+    # list: neural-seq-train-dedupe's train_live_status, job 0101): refused by name, never a KeyError mid-plan
+    unknown = sorted({(a['file'], wid, key) for wid, items in algorithms.items() for a in items
+                      for key in a.get('controls', []) if key not in controls})
+    if unknown:
+        raise ValueError('grid controls: an algorithm lists an undefined control (remove it with its define): '
+                         + '; '.join('%s.json %s: %s' % u for u in unknown))
     return controls, algorithms, removed, owed, files
 
 
