@@ -961,7 +961,7 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
 # V3 (audit XC, wave 6): XNeighborsMemberSlot gained the graph kinds' fields (`ld_*`, `lp_*`, `lv_*`, ...) this
 # wave (THE RULE, core/shared_slot.mojo).
 # V4 (wave 7 round 3, lane R3-NEI): `sc_scratch` removed (SkewedChi2Sampler's log scratch is per call).
-comptime _STORE = MemberStore[XNeighborsMemberSlot, "MojolearnXNeighborsMemberStoreV5", 5, "XNeighbors", _CHUNK, _INDEX_SPAN]
+comptime _STORE = MemberStore[XNeighborsMemberSlot, "MojolearnXNeighborsMemberStoreV6", 6, "XNeighbors", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[XNeighborsMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 

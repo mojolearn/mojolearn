@@ -267,7 +267,7 @@ struct MethodRow {
     mojolearn::detail::Method words;
 };
 
-inline constexpr std::array<MethodRow, 1988> methods = {{
+inline constexpr std::array<MethodRow, 1989> methods = {{
     MethodRow{"IVFPQIndex", "fit", mojolearn::detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}},
     MethodRow{"IVFPQIndex", "search", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 5, MOJOLEARN_ROLE_VALUES, 2}},
     MethodRow{"IVFSQIndex", "fit", mojolearn::detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}},
@@ -2231,6 +2231,7 @@ inline constexpr std::array<MethodRow, 1988> methods = {{
     MethodRow{"KernelPCA", "fit", mojolearn::detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_SPARSE, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}},
     MethodRow{"KernelPCA", "fit_transform", mojolearn::detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_SPARSE, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}},
     MethodRow{"KernelPCA", "transform", mojolearn::detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_SPARSE, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}},
+    MethodRow{"KernelPCA", "inverse_transform", mojolearn::detail::Method{MOJOLEARN_OP_INVERSE_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_SPARSE, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}},
     MethodRow{"PolynomialCountSketch", "fit", mojolearn::detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_SPARSE, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}},
     MethodRow{"PolynomialCountSketch", "fit_transform", mojolearn::detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_SPARSE, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}},
     MethodRow{"PolynomialCountSketch", "transform", mojolearn::detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_SPARSE, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}},

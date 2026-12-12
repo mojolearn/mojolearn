@@ -6948,7 +6948,7 @@ Per-class precision, recall, F1 and support: the formatted text report (Python's
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
-Returns its output, or a NamedTuple of its outputs by name (report, precision, recall, f1_score, support, row_names, accuracy, micro_avg, macro_avg, weighted_avg, support_total).
+Returns its output, or a NamedTuple of its outputs by name (report).
 """
 classification_report(y_true, y_pred; labels = nothing, target_names = nothing, sample_weight = nothing, digits = Mojolearn._UNSET, output_dict = Mojolearn._UNSET, zero_division = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_classification_report, (y_true = y_true, y_pred = y_pred, labels = labels, target_names = target_names, sample_weight = sample_weight), (digits = digits, output_dict = output_dict, zero_division = zero_division, numeric_mode = numeric_mode, device = device), kwargs)
 

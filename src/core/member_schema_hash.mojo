@@ -5,4 +5,4 @@ table. The package version is not here: core/package_version.mojo (the C root on
 core/package_version_read.mojo `package_version()` (every other reader, at run time)."""
 
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 331267030008082909
+comptime SCHEMA_HASH = 21567960498085135

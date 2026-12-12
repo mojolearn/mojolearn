@@ -473,6 +473,7 @@ def _lane_50() raises -> VerifyLane:
     _kb(lane.keys, lane.values, String("output_dict"), True)
     lane.arrays.append(VerifyArray(String("y_true"), 3, _shape([Int64(5)]), verify_hex_bytes(String("00000000000000000100000000000000020000000000000002000000000000000200000000000000"))))
     lane.arrays.append(VerifyArray(String("y_pred"), 3, _shape([Int64(5)]), verify_hex_bytes(String("00000000000000000000000000000000020000000000000002000000000000000100000000000000"))))
+    lane.arrays.append(VerifyArray(String("target_names"), 5, _shape([Int64(3), Int64(24)]), verify_hex_bytes(String("636c617373203000636c617373203100636c617373203200"))))
     return lane^
 
 

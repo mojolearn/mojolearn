@@ -7869,7 +7869,7 @@ def class_likelihood_ratios(y_true, y_pred, *, labels=None, sample_weight=None, 
     """
     return _function_call(_F_metrics_class_likelihood_ratios, (('y_true', y_true), ('y_pred', y_pred), ('labels', labels), ('sample_weight', sample_weight)), (('replace_undefined_by', replace_undefined_by, _FD_F_metrics_class_likelihood_ratios[0]), ('numeric_mode', numeric_mode, _FD_F_metrics_class_likelihood_ratios[1]), ('device', device, _FD_F_metrics_class_likelihood_ratios[2])))
 
-_F_metrics_classification_report = _Function('metrics.classification_report', {}, omits=('report', 'precision', 'recall', 'f1_score', 'support', 'row_names', 'accuracy', 'micro_avg', 'macro_avg', 'weighted_avg', 'support_total'))
+_F_metrics_classification_report = _Function('metrics.classification_report', {}, omits=('report',), nested_outputs=('report',))
 _FD_F_metrics_classification_report = (2, False, 'warn', None, None)
 
 
@@ -7898,7 +7898,7 @@ def classification_report(y_true, y_pred, *, labels=None, target_names=None, sam
 
     Returns
     -------
-    a tuple of its outputs (report, precision, recall, f1_score, support, row_names, accuracy, micro_avg, macro_avg, weighted_avg, support_total); an output given only for some arguments is left out otherwise
+    its output
     """
     return _function_call(_F_metrics_classification_report, (('y_true', y_true), ('y_pred', y_pred), ('labels', labels), ('target_names', target_names), ('sample_weight', sample_weight)), (('digits', digits, _FD_F_metrics_classification_report[0]), ('output_dict', output_dict, _FD_F_metrics_classification_report[1]), ('zero_division', zero_division, _FD_F_metrics_classification_report[2]), ('numeric_mode', numeric_mode, _FD_F_metrics_classification_report[3]), ('device', device, _FD_F_metrics_classification_report[4])))
 

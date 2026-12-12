@@ -31,7 +31,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(331267030008082909LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(21567960498085135LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -6857,9 +6857,9 @@ struct classification_report_params {
 };
 
 /// Per-class precision, recall, F1 and support: the formatted text report (Python's default) or, with output_dict=True, the dict's values as named fields (scikit-learn's classification_report).
-/// Python: classification_report(y_true, y_pred, *, labels=None, target_names=None, sample_weight=None, digits=2, output_dict=False, zero_division='warn', numeric_mode=None, device=None). Returns the outputs by name: report (data, when given), precision (data, when given), recall (data, when given), f1_score (data, when given), support (data, when given), row_names (data, when given), accuracy (data, when given), micro_avg (data, when given), macro_avg (data, when given), weighted_avg (data, when given), support_total (data, when given).
+/// Python: classification_report(y_true, y_pred, *, labels=None, target_names=None, sample_weight=None, digits=2, output_dict=False, zero_division='warn', numeric_mode=None, device=None). Returns the outputs by name: report (data, when given, nested: Outputs::nested).
 inline Outputs classification_report(const Input &y_true, const Input &y_pred, const Input &labels = Input(), const Input &target_names = Input(), const Input &sample_weight = Input(), const classification_report_params &params = classification_report_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("metrics.classification_report");  // found once per process
+    static const detail::FunctionTable table("metrics.classification_report", {}, {{"report", false, false, 0, "", true, false}});  // found once per process
     static const char *const names[] = {"y_true", "y_pred", "labels", "target_names", "sample_weight"};
     const Input arrays[] = {y_true, y_pred, labels, target_names, sample_weight};
     detail::Pack values = params.pack();

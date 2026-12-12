@@ -8080,12 +8080,12 @@ func MetricsClassLikelihoodRatiosDevice(v string) Option { return With("device",
 // MetricsClassLikelihoodRatiosDeviceNone sets device to None.
 func MetricsClassLikelihoodRatiosDeviceNone() Option { return With("device", None()) }
 
-var fnMetricsClassificationReport = &function{path: "metrics.classification_report"}
+var fnMetricsClassificationReport = &function{path: "metrics.classification_report", forms: []outputForm{{name: "report", nested: true}}}
 
 // MetricsClassificationReport is metrics.classification_report: Per-class precision, recall, F1 and support: the formatted text report (Python's default) or, with output_dict=True, the dict's values as named fields (scikit-learn's classification_report).
 // Its arrays: yTrue (labels); yPred (labels); labels (labels, nil: not given); targetNames (labels, nil: not given); sampleWeight (F32, nil: not given).
 // Its options: MetricsClassificationReportDigits, MetricsClassificationReportOutputDict, MetricsClassificationReportZeroDivision, MetricsClassificationReportNumericMode, MetricsClassificationReportDevice.
-// It returns the function's outputs by name: report (data), precision (data), recall (data), f1_score (data), support (data), row_names (data), accuracy (data), micro_avg (data), macro_avg (data), weighted_avg (data), support_total (data).
+// It returns the function's outputs by name: report (data).
 func MetricsClassificationReport(yTrue Array, yPred Array, labels Array, targetNames Array, sampleWeight Array, opts ...Option) (Outputs, error) {
 	return fnMetricsClassificationReport.call([]fnArray{{"y_true", yTrue, rank1or2}, {"y_pred", yPred, rank1or2}, {"labels", labels, rank1or2}, {"target_names", targetNames, rank1or2}, {"sample_weight", sampleWeight, 1}}, opts)
 }

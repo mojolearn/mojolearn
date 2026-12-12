@@ -214,7 +214,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 331267030008082909LL;
+inline constexpr std::int64_t schema_hash = 21567960498085135LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -17752,7 +17752,7 @@ public:
 ///
 /// Role: transformer. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 ///
-/// The X of fit, fit_transform, transform may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
+/// The X of fit, fit_transform, transform, inverse_transform may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
 class KernelPCA : public Model {
 public:
     struct Params {
@@ -17762,8 +17762,8 @@ public:
         std::optional<Value> degree;  ///< int, default 3: Degree of the 'poly' kernel.
         std::optional<Value> coef0;  ///< float, default 1: Independent term of the 'poly' and 'sigmoid' kernels.
         std::optional<Value> kernel_params;  ///< dict or None, default None: Must be None (or empty).
-        std::optional<Value> alpha;  ///< float, default 1.0: Ridge of the pre-image map; not read (fit_inverse_transform is refused).
-        std::optional<Value> fit_inverse_transform;  ///< bool, default False: Must be False.
+        std::optional<Value> alpha;  ///< float, default 1.0: Ridge of the pre-image map that fit_inverse_transform learns.
+        std::optional<Value> fit_inverse_transform;  ///< bool, default False: Learn the pre-image map (kernel ridge from the transformed training rows back to X) that inverse_transform applies.
         std::optional<Value> eigen_solver;  ///< str, default 'auto': 'auto' picks the solver; any other name runs the dense one.
         std::optional<Value> tol;  ///< float, default 0: Accepted for scikit-learn compatibility; ignored.
         std::optional<Value> max_iter;  ///< int or None, default None: Accepted for scikit-learn compatibility; ignored.
@@ -17785,12 +17785,16 @@ public:
     template <class T = float> Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) { return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_SPARSE, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords); }  ///< fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,c], sized by the core before the fit; T: the element type wanted). Keywords (by name): params (dict or None, default None): Ignored (scikit-learn's KernelPCA.fit_transform(X, y=None, **params): a pipeline's fit parameters)..
     template <class T = float> Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_SPARSE, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< transform(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     void transform(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_SPARSE, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
+    template <class T = float> Matrix<T> inverse_transform(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_INVERSE_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_SPARSE, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< inverse_transform(X): F32 [n,d] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    void inverse_transform(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_INVERSE_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_SPARSE, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     std::vector<std::string> get_feature_names_out(const Value &input_features = Value(), const Keywords &keywords = Keywords()) { return call_names(input_features, keywords); }  ///< get_feature_names_out(input_features): the output feature names (the core answers them; input_features: Value::texts, a text, or None).
     template <class T = float> Matrix<T> eigenvalues_() { return attribute<T>("eigenvalues_"); }  ///< eigenvalues_: Eigenvalues of the centered kernel matrix, in decreasing order.
     template <class T = float> Matrix<T> eigenvectors_() { return attribute<T>("eigenvectors_"); }  ///< eigenvectors_: Eigenvectors of the centered kernel matrix.
     template <class T = float> Matrix<T> X_fit_() { return attribute<T>("X_fit_"); }  ///< X_fit_: The training rows transform computes the kernel against.
     template <class T = float> Matrix<T> K_fit_rows_() { return attribute<T>("K_fit_rows_"); }  ///< K_fit_rows_: Column means of the training kernel (the kernel centerer's).
     double K_fit_all_() { return scalar_attribute("K_fit_all_"); }  ///< K_fit_all_: Mean of the training kernel.
+    template <class T = float> Matrix<T> dual_coef_() { return attribute<T>("dual_coef_"); }  ///< dual_coef_: Dual coefficients of the pre-image map (only with fit_inverse_transform=True).
+    template <class T = float> Matrix<T> X_transformed_fit_() { return attribute<T>("X_transformed_fit_"); }  ///< X_transformed_fit_: The transformed training rows the pre-image map was fitted on (only with fit_inverse_transform=True).
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen at `fit`.
 };
 

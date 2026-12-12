@@ -3137,7 +3137,7 @@ end OneClassSVM
 
 /-- Kernel principal component analysis.
 
-Make it with `KernelPCA.new`. Methods: `fit`, `fitTransform`, `transform`, `getFeatureNamesOut`. Fitted attributes: `eigenvalues_`, `eigenvectors_`, `XFit_`, `KFitRows_`, `KFitAll_`, `nFeaturesIn_`. -/
+Make it with `KernelPCA.new`. Methods: `fit`, `fitTransform`, `transform`, `inverseTransform`, `getFeatureNamesOut`. Fitted attributes: `eigenvalues_`, `eigenvectors_`, `XFit_`, `KFitRows_`, `KFitAll_`, `dualCoef_`, `XTransformedFit_`, `nFeaturesIn_`. -/
 mojolearn_model KernelPCA
 
 namespace KernelPCA
@@ -3156,9 +3156,9 @@ structure Params where
   coef0 : Arg := .unset
   /-- Must be None (or empty). Default: `none`. -/
   kernelParams : Arg := .unset
-  /-- Ridge of the pre-image map; not read (fit_inverse_transform is refused). Default: `1.0`. -/
+  /-- Ridge of the pre-image map that fit_inverse_transform learns. Default: `1.0`. -/
   alpha : Arg := .unset
-  /-- Must be False. Default: `false`. -/
+  /-- Learn the pre-image map (kernel ridge from the transformed training rows back to X) that inverse_transform applies. Default: `false`. -/
   fitInverseTransform : Arg := .unset
   /-- 'auto' picks the solver; any other name runs the dense one. One of: "auto". Default: `"auto"`. -/
   eigenSolver : Arg := .unset
@@ -3199,9 +3199,13 @@ def fitTransform (m : KernelPCA) (X : NDArray) (params : Arg := .unset) (kwargs 
 def transform (m : KernelPCA) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 1963 "transform" (Option.some X) Option.none Option.none kwargs
 
+/-- Map transformed rows back to the original space. -/
+def inverseTransform (m : KernelPCA) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 1964 "inverse_transform" (Option.some X) Option.none Option.none kwargs
+
 /-- Python's `KernelPCA.get_feature_names_out`: the core runs it and returns its output. -/
 def getFeatureNamesOut (m : KernelPCA) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1964 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 1965 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- Eigenvalues of the centered kernel matrix, in decreasing order. (Python's `eigenvalues_`, shape [c].) -/
 def eigenvalues_ (m : KernelPCA) : IO Value := Runtime.attrDense m.model "eigenvalues_" 0
@@ -3217,6 +3221,12 @@ def KFitRows_ (m : KernelPCA) : IO Value := Runtime.attrDense m.model "K_fit_row
 
 /-- Mean of the training kernel. (Python's `K_fit_all_`, shape scalar.) -/
 def KFitAll_ (m : KernelPCA) : IO Value := Runtime.attr m.model "K_fit_all_"
+
+/-- Dual coefficients of the pre-image map (only with fit_inverse_transform=True). (Python's `dual_coef_`, shape [n,d].) -/
+def dualCoef_ (m : KernelPCA) : IO Value := Runtime.attrDense m.model "dual_coef_" 0
+
+/-- The transformed training rows the pre-image map was fitted on (only with fit_inverse_transform=True). (Python's `X_transformed_fit_`, shape [n,c].) -/
+def XTransformedFit_ (m : KernelPCA) : IO Value := Runtime.attrDense m.model "X_transformed_fit_" 0
 
 /-- Number of features seen at `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : KernelPCA) : IO Value := Runtime.attr m.model "n_features_in_"

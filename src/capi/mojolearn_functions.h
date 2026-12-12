@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 563
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 331267030008082909LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 21567960498085135LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -3845,16 +3845,6 @@
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
  *   output report               data   TEXT [...]
- *   output precision            data   F64 [...]
- *   output recall               data   F64 [...]
- *   output f1_score             data   F64 [...]
- *   output support              data   entry [...]
- *   output row_names            data   TEXT [...]
- *   output accuracy             data   F64 [...]
- *   output micro_avg            data   F64 [...]
- *   output macro_avg            data   F64 [...]
- *   output weighted_avg         data   F64 [...]
- *   output support_total        data   entry [...]
  */
 
 #define MOJOLEARN_FN_METRICS_COHEN_KAPPA_SCORE "metrics.cohen_kappa_score"

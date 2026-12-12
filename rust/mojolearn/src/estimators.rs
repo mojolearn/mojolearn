@@ -32,7 +32,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 331267030008082909;
+pub const SCHEMA_HASH: i64 = 21567960498085135;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -27851,7 +27851,7 @@ impl OneClassSVM {
 crate::runtime::estimator_type! {
     /// Kernel principal component analysis.
     ///
-    /// The X of `fit`, `fit_transform`, `transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    /// The X of `fit`, `fit_transform`, `transform`, `inverse_transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     KernelPCA,
     /// The builder of [`KernelPCA`]: one setter per parameter of the Python class `KernelPCA`.
     KernelPCABuilder, c"KernelPCA", plain
@@ -27865,8 +27865,8 @@ impl KernelPCABuilder {
         #[doc = " Degree of the 'poly' kernel. Python default: `3`."] degree(i64) c"degree" => |value| Value::Int(value);
         #[doc = " Independent term of the 'poly' and 'sigmoid' kernels. Python default: `1`."] coef0(f64) c"coef0" => |value| Value::Float(value);
         #[doc = " Must be None (or empty). Python default: `None`."] kernel_params(impl Into<Value>) c"kernel_params" => |value| value.into();
-        #[doc = " Ridge of the pre-image map; not read (fit_inverse_transform is refused). Python default: `1.0`."] alpha(f64) c"alpha" => |value| Value::Float(value);
-        #[doc = " Must be False. Python default: `False`."] fit_inverse_transform(bool) c"fit_inverse_transform" => |value| Value::Bool(value);
+        #[doc = " Ridge of the pre-image map that fit_inverse_transform learns. Python default: `1.0`."] alpha(f64) c"alpha" => |value| Value::Float(value);
+        #[doc = " Learn the pre-image map (kernel ridge from the transformed training rows back to X) that inverse_transform applies. Python default: `False`."] fit_inverse_transform(bool) c"fit_inverse_transform" => |value| Value::Bool(value);
         #[doc = " 'auto' picks the solver; any other name runs the dense one. Python default: `'auto'`."] eigen_solver(&str) c"eigen_solver" => |value| Value::Text(value.to_owned());
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `0`."] tol(f64) c"tol" => |value| Value::Float(value);
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `None`."] max_iter(Option<i64>) c"max_iter" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
@@ -27884,6 +27884,7 @@ impl KernelPCABuilder {
 static M_KERNELPCA__FIT: MethodCell = MethodCell::new(c"KernelPCA", c"fit");
 static M_KERNELPCA__FIT_TRANSFORM: MethodCell = MethodCell::new(c"KernelPCA", c"fit_transform");
 static M_KERNELPCA__TRANSFORM: MethodCell = MethodCell::new(c"KernelPCA", c"transform");
+static M_KERNELPCA__INVERSE_TRANSFORM: MethodCell = MethodCell::new(c"KernelPCA", c"inverse_transform");
 
 impl KernelPCA {
     crate::runtime::members! {
@@ -27892,12 +27893,16 @@ impl KernelPCA {
         #[doc = " [`Self::fit_transform`] with [`Options`]: the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `params` (dict|None, default `None`): Ignored (scikit-learn's KernelPCA.fit_transform(X, y=None, **params): a pipeline's fit parameters)."] rw fit_transform_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Matrix<f32> = fit_rows(M_KERNELPCA__FIT_TRANSFORM.get()?, x.into(), None, Some(options));
         #[doc = " `transform` of the Python class: `X` -> `F32[n,c]`."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_KERNELPCA__TRANSFORM.get()?, x.into(), None);
         #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_KERNELPCA__TRANSFORM.get()?, x.into(), dst, None);
+        #[doc = " `inverse_transform` of the Python class: `X` -> `F32[n,d]`."] ro inverse_transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_KERNELPCA__INVERSE_TRANSFORM.get()?, x.into(), None);
+        #[doc = " [`Self::inverse_transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro inverse_transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_KERNELPCA__INVERSE_TRANSFORM.get()?, x.into(), dst, None);
         #[doc = " `get_feature_names_out(input_features)` of the Python class: the output feature names (the core answers them)."] ro get_feature_names_out(input_features: Option<&[&str]>) -> Vec<String> = get_feature_names_out(input_features);
         #[doc = " Eigenvalues of the centered kernel matrix, in decreasing order (`[c]`, F32)."] ro eigenvalues_() -> Matrix<f32> = attribute_matrix(c"eigenvalues_");
         #[doc = " Eigenvectors of the centered kernel matrix (`[n,c]`, F32)."] ro eigenvectors_() -> Matrix<f32> = attribute_matrix(c"eigenvectors_");
         #[doc = " The training rows transform computes the kernel against (`[n,d]`, F32)."] ro x_fit_() -> Matrix<f32> = attribute_matrix(c"X_fit_");
         #[doc = " Column means of the training kernel (the kernel centerer's) (`[n]`, F32)."] ro k_fit_rows_() -> Matrix<f32> = attribute_matrix(c"K_fit_rows_");
         #[doc = " Mean of the training kernel (`scalar`, F32)."] ro k_fit_all_() -> f64 = attribute_f64(c"K_fit_all_");
+        #[doc = " Dual coefficients of the pre-image map (only with fit_inverse_transform=True) (`[n,d]`, F32)."] ro dual_coef_() -> Matrix<f32> = attribute_matrix(c"dual_coef_");
+        #[doc = " The transformed training rows the pre-image map was fitted on (only with fit_inverse_transform=True) (`[n,c]`, F32)."] ro x_transformed_fit_() -> Matrix<f32> = attribute_matrix(c"X_transformed_fit_");
         #[doc = " Number of features seen at `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
     }
 

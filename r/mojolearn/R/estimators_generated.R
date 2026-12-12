@@ -750,7 +750,7 @@
 # LEFT: KNNImputer.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "331267030008082909"
+.ml_schema_hash <- "21567960498085135"
 .ml_abi_version <- 15L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L)
@@ -2201,8 +2201,8 @@
     methods = list(fit = list(output = "self", shape = NULL), fit_predict = list(output = "rows", shape = "[n]"), predict = list(output = "rows", shape = "[n]"), decision_function = list(output = "rows", shape = "[n]"), score_samples = list(output = "rows", shape = "[n]")),
     attributes = c("support_", "support_vectors_", "dual_coef_", "intercept_", "offset_", "_gamma", "n_iter_", "fit_status_", "n_features_in_")),
   KernelPCA = list(r_class = "mojolearn_kernel_pca", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XNEIGHBORS",
-    methods = list(fit = list(output = "self", shape = NULL), fit_transform = list(output = "rows", shape = "[n,c]"), transform = list(output = "rows", shape = "[n,c]"), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
-    attributes = c("eigenvalues_", "eigenvectors_", "X_fit_", "K_fit_rows_", "K_fit_all_", "n_features_in_")),
+    methods = list(fit = list(output = "self", shape = NULL), fit_transform = list(output = "rows", shape = "[n,c]"), transform = list(output = "rows", shape = "[n,c]"), inverse_transform = list(output = "rows", shape = "[n,d]"), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
+    attributes = c("eigenvalues_", "eigenvectors_", "X_fit_", "K_fit_rows_", "K_fit_all_", "dual_coef_", "X_transformed_fit_", "n_features_in_")),
   PolynomialCountSketch = list(r_class = "mojolearn_polynomial_count_sketch", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XNEIGHBORS",
     methods = list(fit = list(output = "self", shape = NULL), fit_transform = list(output = "rows", shape = "[n,c]"), transform = list(output = "rows", shape = "[n,c]"), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
     attributes = c("indexHash_", "bitHash_", "n_features_in_")),
@@ -7325,7 +7325,7 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "metrics.v_measure_score" = list(arrays = c("labels_true", "labels_pred"), outputs = c(score = "scalar")),
   "metrics.balanced_accuracy_score" = list(arrays = c("y_true", "y_pred", "sample_weight"), outputs = c(score = "data")),
   "metrics.class_likelihood_ratios" = list(arrays = c("y_true", "y_pred", "labels", "sample_weight"), outputs = c(positive_likelihood_ratio = "data", negative_likelihood_ratio = "data")),
-  "metrics.classification_report" = list(arrays = c("y_true", "y_pred", "labels", "target_names", "sample_weight"), outputs = c(report = "data", precision = "data", recall = "data", f1_score = "data", support = "data", row_names = "data", accuracy = "data", micro_avg = "data", macro_avg = "data", weighted_avg = "data", support_total = "data")),
+  "metrics.classification_report" = list(arrays = c("y_true", "y_pred", "labels", "target_names", "sample_weight"), outputs = c(report = "data"), nested = c("report")),
   "metrics.cohen_kappa_score" = list(arrays = c("y1", "y2", "labels", "sample_weight"), outputs = c(score = "data")),
   "metrics.fbeta_score" = list(arrays = c("y_true", "y_pred", "labels", "sample_weight"), outputs = c(score = "data")),
   "metrics.hamming_loss" = list(arrays = c("y_true", "y_pred", "sample_weight"), outputs = c(loss = "scalar")),

@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 435
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 331267030008082909LL
+#define MOJOLEARN_SCHEMA_HASH 21567960498085135LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -13266,7 +13266,7 @@
 #define MOJOLEARN_EST_KERNELPCA_MODES 3
 /* KernelPCA parameters:
  *   kernel                     enum                   fit       default "linear"
- *   fit_inverse_transform      refuse_unless_default  fit       default false
+ *   fit_inverse_transform      truthy                 fit       default false
  *   kernel_params              refuse_unless_default  fit       default null
  *   gamma                      number                 fit_xy    default null
  *   n_components               number                 fit_xy    default null
@@ -13274,7 +13274,7 @@
  *   degree                     number                 fit_xy    default 3
  *   coef0                      number                 fit_xy    default 1
  *   remove_zero_eig            truthy                 fit_xy    default false
- *   alpha                      ignored                fit       default 1.0
+ *   alpha                      number                 fit       default 1.0
  *   tol                        ignored                fit       default 0
  *   max_iter                   ignored                fit       default null
  *   iterated_power             ignored                fit       default "auto"
@@ -13287,6 +13287,7 @@
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
  *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d], *, params=null) -> F32[n,c]
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,c]
+ *   inverse_transform  MOJOLEARN_OP_INVERSE_TRANSFORM (X:F32[n,c]) -> F32[n,d]
  *   get_feature_names_out names of eigenvalues_ axis 0 (*, input_features=null) -> RESULT text "names"
  * KernelPCA attributes:
  *   eigenvalues_           MOJOLEARN_BLOCK_FAMILY+1 [c] F32
@@ -13294,6 +13295,8 @@
  *   X_fit_                 MOJOLEARN_BLOCK_FAMILY [n,d] F32
  *   K_fit_rows_            MOJOLEARN_BLOCK_FAMILY+3 [n] F32
  *   K_fit_all_             MOJOLEARN_BLOCK_FAMILY+4 scalar F32
+ *   dual_coef_             MOJOLEARN_BLOCK_FAMILY+6 [n,d] F32
+ *   X_transformed_fit_     MOJOLEARN_BLOCK_FAMILY+7 [n,c] F32
  *   n_features_in_         mojolearn_member_shape features scalar I64
  */
 

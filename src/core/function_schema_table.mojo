@@ -53,7 +53,7 @@ from core.function_call import (
 
 comptime FUNCTION_SCHEMA_COUNT = 563
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`: the manifest covers the functions).
-comptime FUNCTION_SCHEMA_HASH = 331267030008082909
+comptime FUNCTION_SCHEMA_HASH = 21567960498085135
 # The table index of each function (by its public path).
 comptime FUNCTION_INDEX_REFINE = 0
 comptime FUNCTION_INDEX_KNN_GRAPH = 1
@@ -32444,46 +32444,7 @@ def _layout_292() -> FunctionLayout:
     o0.by_entry = True
     o0.entry_may_omit = True
     lay.outputs.append(o0^)
-    var o1 = FunctionOutputSpec(String("precision"), 2, 1, FUNCTION_RANK_ANY, -1)
-    o1.by_entry = True
-    o1.entry_may_omit = True
-    lay.outputs.append(o1^)
-    var o2 = FunctionOutputSpec(String("recall"), 2, 1, FUNCTION_RANK_ANY, -1)
-    o2.by_entry = True
-    o2.entry_may_omit = True
-    lay.outputs.append(o2^)
-    var o3 = FunctionOutputSpec(String("f1_score"), 2, 1, FUNCTION_RANK_ANY, -1)
-    o3.by_entry = True
-    o3.entry_may_omit = True
-    lay.outputs.append(o3^)
-    var o4 = FunctionOutputSpec(String("support"), 2, -1, FUNCTION_RANK_ANY, -1)
-    o4.by_entry = True
-    o4.entry_may_omit = True
-    lay.outputs.append(o4^)
-    var o5 = FunctionOutputSpec(String("row_names"), 2, 5, FUNCTION_RANK_ANY, -1)
-    o5.by_entry = True
-    o5.entry_may_omit = True
-    lay.outputs.append(o5^)
-    var o6 = FunctionOutputSpec(String("accuracy"), 2, 1, FUNCTION_RANK_ANY, -1)
-    o6.by_entry = True
-    o6.entry_may_omit = True
-    lay.outputs.append(o6^)
-    var o7 = FunctionOutputSpec(String("micro_avg"), 2, 1, FUNCTION_RANK_ANY, -1)
-    o7.by_entry = True
-    o7.entry_may_omit = True
-    lay.outputs.append(o7^)
-    var o8 = FunctionOutputSpec(String("macro_avg"), 2, 1, FUNCTION_RANK_ANY, -1)
-    o8.by_entry = True
-    o8.entry_may_omit = True
-    lay.outputs.append(o8^)
-    var o9 = FunctionOutputSpec(String("weighted_avg"), 2, 1, FUNCTION_RANK_ANY, -1)
-    o9.by_entry = True
-    o9.entry_may_omit = True
-    lay.outputs.append(o9^)
-    var o10 = FunctionOutputSpec(String("support_total"), 2, -1, FUNCTION_RANK_ANY, -1)
-    o10.by_entry = True
-    o10.entry_may_omit = True
-    lay.outputs.append(o10^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.mismatch_text = String(_T741)

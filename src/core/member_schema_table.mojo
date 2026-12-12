@@ -48,7 +48,7 @@ from core.member_schema_hooks import schema_hooks_dispatch
 
 comptime SCHEMA_ESTIMATOR_COUNT = 435
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 331267030008082909
+comptime SCHEMA_HASH = 21567960498085135
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
 # files the JSON names.
 comptime SCHEMA_FIT_FLAG_FM_FIT_FLAGS_C = 1048576
@@ -2567,8 +2567,8 @@ comptime _T2066: StaticString = "NotImplementedError: {@E}: {@P}={repr} is not i
 comptime _T2067: StaticString = "NotImplementedError: OneClassSVM: kernel={repr} is not implemented"
 comptime _T2068: StaticString = "nu must be in (0, 1]"
 comptime _T2069: StaticString = "NotImplementedError: KernelPCA: kernel={repr} is not implemented"
-comptime _T2070: StaticString = "NotImplementedError: KernelPCA: fit_inverse_transform=True is not implemented (the learned pre-image map that inverse_transform needs); construct KernelPCA with fit_inverse_transform=False"
-comptime _T2071: StaticString = "NotImplementedError: KernelPCA: kernel_params is not implemented"
+comptime _T2070: StaticString = "NotImplementedError: KernelPCA: kernel_params is not implemented"
+comptime _T2071: StaticString = "ValueError: The 'alpha' parameter of KernelPCA must be a float in the range [0, inf). Got {repr} instead."
 comptime _T2072: StaticString = "TypeError: {@E} {@P} requires an exact int, native numpy.random.RandomState, or None; Python RNG callbacks are not supported"
 comptime _T2073: StaticString = "{repr} cannot be used to seed a numpy.random.RandomState instance"
 comptime _T2074: StaticString = "NotImplementedError: {estimator}: {@P}={repr} is not implemented ('rbf' or 'knn')"
@@ -106304,7 +106304,7 @@ def _estimator_426() -> SchemaEstimator:
 
 def _estimator_427() -> SchemaEstimator:
     """KernelPCA (core/schema/xneighbors.json; MEMBER_FAMILY_XNEIGHBORS, kind 3)."""
-    var e = SchemaEstimator("KernelPCA", 12, 3, 11)
+    var e = SchemaEstimator("KernelPCA", 12, 3, 12)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
@@ -106342,11 +106342,11 @@ def _estimator_427() -> SchemaEstimator:
     p0.enum_text = String(_T2069)
     e.params.append(p0^)
     # fit_inverse_transform
-    var p1 = SchemaParam("fit_inverse_transform", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
+    var p1 = SchemaParam("fit_inverse_transform", SCHEMA_TRUTHY, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
+    p1.pack = SCHEMA_PACK_WORD
+    p1.index = 10
     p1.untyped_rule = 0
-    p1.refuse_truthy = True
-    p1.refuse_text = String(_T2070)
     e.params.append(p1^)
     # kernel_params
     var p2 = SchemaParam("kernel_params", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -106354,7 +106354,7 @@ def _estimator_427() -> SchemaEstimator:
     p2.untyped_rule = 0
     p2.untyped_parts = 1024
     p2.refuse_truthy = True
-    p2.refuse_text = String(_T2071)
+    p2.refuse_text = String(_T2070)
     e.params.append(p2^)
     # gamma
     var p3 = SchemaParam("gamma", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_XY)
@@ -106423,10 +106423,17 @@ def _estimator_427() -> SchemaEstimator:
     p8.untyped_rule = 0
     e.params.append(p8^)
     # alpha
-    var p9 = SchemaParam("alpha", SCHEMA_IGNORED, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
+    var p9 = SchemaParam("alpha", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p9.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String(""))
-    schema_kind_texts(p9, e.name, "", "", "", "", "", _T122, _T76, _T77, "", "")
+    schema_kind_texts(p9, e.name, "", "", "", _T117, _T36, _T122, _T76, _T77, "", "")
+    p9.pack = SCHEMA_PACK_WORD
+    p9.index = 11
     p9.untyped_rule = 0
+    p9.has_low = True
+    p9.low = 0.0
+    p9.low_inclusive = True
+    p9.low_text = String(_T2071)
+    p9.text_read = 2
     e.params.append(p9^)
     # tol
     var p10 = SchemaParam("tol", SCHEMA_IGNORED, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -106499,18 +106506,22 @@ def _estimator_427() -> SchemaEstimator:
     m2.shape_form = 2
     m2.sparse_rule = 3
     e.methods.append(m2^)
-    var m3 = SchemaMethod("get_feature_names_out", 64, 0, 256, 3, 5, 0)
-    m3.options = 0
-    # get_feature_names_out.input_features
-    var m3_p0 = SchemaParam("input_features", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
-    m3_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m3_p0, e.name, "", "", "", "", "", "", _T278, _T279, "", "")
-    m3_p0.untyped_rule = 0
-    m3_p0.untyped_parts = 2
-    m3.params.append(m3_p0^)
-    m3.names_ignores_input = True
-    m3.names_attribute = 0
+    var m3 = SchemaMethod("inverse_transform", 10, 0, 4097, 1, 0, 0)
+    m3.shape_form = 2
+    m3.sparse_rule = 3
     e.methods.append(m3^)
+    var m4 = SchemaMethod("get_feature_names_out", 64, 0, 256, 3, 5, 0)
+    m4.options = 0
+    # get_feature_names_out.input_features
+    var m4_p0 = SchemaParam("input_features", SCHEMA_IGNORED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
+    m4_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    schema_kind_texts(m4_p0, e.name, "", "", "", "", "", "", _T278, _T279, "", "")
+    m4_p0.untyped_rule = 0
+    m4_p0.untyped_parts = 2
+    m4.params.append(m4_p0^)
+    m4.names_ignores_input = True
+    m4.names_attribute = 0
+    e.methods.append(m4^)
     var a0 = SchemaAttribute("eigenvalues_", 0, 65, 0, 1, 0)
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("eigenvectors_", 0, 66, 0, 2, 0)
@@ -106522,8 +106533,12 @@ def _estimator_427() -> SchemaEstimator:
     e.attributes.append(a3^)
     var a4 = SchemaAttribute("K_fit_all_", 0, 68, 0, 0, 0)
     e.attributes.append(a4^)
-    var a5 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    var a5 = SchemaAttribute("dual_coef_", 0, 70, 0, 2, 0)
     e.attributes.append(a5^)
+    var a6 = SchemaAttribute("X_transformed_fit_", 0, 71, 0, 2, 0)
+    e.attributes.append(a6^)
+    var a7 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    e.attributes.append(a7^)
     return e^
 
 

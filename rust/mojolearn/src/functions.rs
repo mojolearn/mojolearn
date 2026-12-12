@@ -22246,7 +22246,7 @@ pub mod metrics {
 
     /// Per-class precision, recall, F1 and support: the formatted text report (Python's default) or, with output_dict=True, the dict's values as named fields (scikit-learn's classification_report).
     ///
-    /// Its outputs: `report` (data), `precision` (data), `recall` (data), `f1_score` (data), `support` (data), `row_names` (data), `accuracy` (data), `micro_avg` (data), `macro_avg` (data), `weighted_avg` (data), `support_total` (data). Optional arguments through [`ClassificationReport`].
+    /// Its outputs: `report` (data). Optional arguments through [`ClassificationReport`].
     pub fn classification_report<'a>(y_true: impl Into<ArrayRef<'a>>, y_pred: impl Into<ArrayRef<'a>>) -> ClassificationReport<'a> {
         let mut call = FunctionCall::new();
         call.array(c"y_true", y_true.into());
@@ -22329,7 +22329,7 @@ pub mod metrics {
         }
     }
 
-    static F_CLASSIFICATION_REPORT: FunctionCell = FunctionCell::new(c"metrics.classification_report");
+    static F_CLASSIFICATION_REPORT: FunctionCell = FunctionCell::formed(c"metrics.classification_report", &[], &[OutputForm { name: "report", nested: true, ..OutputForm::BASE }]);
 
     /// Cohen's kappa of two annotators (scikit-learn's cohen_kappa_score).
     ///

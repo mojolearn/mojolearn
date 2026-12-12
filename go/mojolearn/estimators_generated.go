@@ -20,7 +20,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 331267030008082909
+const schemaHash int64 = 21567960498085135
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -43029,12 +43029,13 @@ var oneClassSVMInfo = &estimatorInfo{name: "OneClassSVM", params: paramsOf[OneCl
 //
 // Make it with NewKernelPCA; its parameters are the fields of KernelPCAParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewKernelPCA checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreKernelPCA makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve KernelPCA (no LoadKernelPCA): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): FitTransform's KernelPCAFitTransformArgs; GetFeatureNamesOut's KernelPCAGetFeatureNamesOutArgs.
 //
-// The X of Fit, FitTransform, Transform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Fit, FitTransform, Transform, InverseTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type KernelPCA struct {
 	*Model
 	cloner[KernelPCA]
 	fitTransformerX[*Matrix[float32]]
 	transformer[*Matrix[float32]]
+	inverseTransformer[*Matrix[float32]]
 	namer
 	nFeaturesInScalar[int64]
 }
@@ -43045,8 +43046,8 @@ type KernelPCAParams struct {
 	Degree              Opt[int]     `ml:"degree"`                // Degree of the 'poly' kernel. Default: 3.
 	Coef0               Opt[float64] `ml:"coef0"`                 // Independent term of the 'poly' and 'sigmoid' kernels. Default: 1.
 	KernelParams        Opt[Value]   `ml:"kernel_params"`         // Must be None (or empty). Default: None.
-	Alpha               Opt[float64] `ml:"alpha"`                 // Ridge of the pre-image map; not read (fit_inverse_transform is refused). Default: 1.0.
-	FitInverseTransform Opt[bool]    `ml:"fit_inverse_transform"` // Must be False. Default: False.
+	Alpha               Opt[float64] `ml:"alpha"`                 // Ridge of the pre-image map that fit_inverse_transform learns. Default: 1.0.
+	FitInverseTransform Opt[bool]    `ml:"fit_inverse_transform"` // Learn the pre-image map (kernel ridge from the transformed training rows back to X) that inverse_transform applies. Default: False.
 	EigenSolver         Opt[string]  `ml:"eigen_solver"`          // 'auto' picks the solver; any other name runs the dense one. One of 'auto'. Default: 'auto'.
 	Tol                 Opt[float64] `ml:"tol"`                   // Accepted for scikit-learn compatibility; ignored. Default: 0.
 	MaxIter             Opt[int]     `ml:"max_iter"`              // Accepted for scikit-learn compatibility; ignored. Default: None.
@@ -43066,7 +43067,7 @@ type KernelPCAGetFeatureNamesOutArgs struct {
 }
 
 func (e *KernelPCA) bind(m *Model) {
-	*e = KernelPCA{m, cloner[KernelPCA]{m}, fitTransformerX[*Matrix[float32]]{m, kernelPCAFitTransformMethod}, transformer[*Matrix[float32]]{m, kernelPCATransformMethod}, namer{m, kernelPCAGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+	*e = KernelPCA{m, cloner[KernelPCA]{m}, fitTransformerX[*Matrix[float32]]{m, kernelPCAFitTransformMethod}, transformer[*Matrix[float32]]{m, kernelPCATransformMethod}, inverseTransformer[*Matrix[float32]]{m, kernelPCAInverseTransformMethod}, namer{m, kernelPCAGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewKernelPCA = newOf[KernelPCA, KernelPCAParams](kernelPCAInfo)
@@ -43105,11 +43106,22 @@ func (e *KernelPCA) KFitAll() (float32, error) {
 	return attributeScalar[float32](modelOf(e), "K_fit_all_")
 }
 
+// DualCoef returns the fitted attribute dual_coef_: Dual coefficients of the pre-image map (only with fit_inverse_transform=True).
+func (e *KernelPCA) DualCoef() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "dual_coef_")
+}
+
+// XTransformedFit returns the fitted attribute X_transformed_fit_: The transformed training rows the pre-image map was fitted on (only with fit_inverse_transform=True).
+func (e *KernelPCA) XTransformedFit() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "X_transformed_fit_")
+}
+
 var kernelPCAFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false, args: argsOf[KernelPCAFitTransformArgs]}
 var kernelPCATransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var kernelPCAInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var kernelPCAGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[KernelPCAGetFeatureNamesOutArgs]}
 
-var kernelPCAInfo = &estimatorInfo{name: "KernelPCA", params: paramsOf[KernelPCAParams], wrap: wrapAs[KernelPCA], fit: kernelPCAFitMethod, methods: []*methodInfo{kernelPCAFitMethod, kernelPCAFitTransformMethod, kernelPCATransformMethod, kernelPCAGetFeatureNamesOutMethod}, attributes: []string{"eigenvalues_", "eigenvectors_", "X_fit_", "K_fit_rows_", "K_fit_all_", "n_features_in_"}}
+var kernelPCAInfo = &estimatorInfo{name: "KernelPCA", params: paramsOf[KernelPCAParams], wrap: wrapAs[KernelPCA], fit: kernelPCAFitMethod, methods: []*methodInfo{kernelPCAFitMethod, kernelPCAFitTransformMethod, kernelPCATransformMethod, kernelPCAInverseTransformMethod, kernelPCAGetFeatureNamesOutMethod}, attributes: []string{"eigenvalues_", "eigenvectors_", "X_fit_", "K_fit_rows_", "K_fit_all_", "dual_coef_", "X_transformed_fit_", "n_features_in_"}}
 
 // PolynomialCountSketch is Polynomial kernel approximation by Tensor Sketch.
 //
