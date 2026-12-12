@@ -20,17 +20,17 @@
           "default": null,
           "default_estimator": {"name": "DecisionTreeClassifier", "params": {}},
           "kind_texts": [
-            "NotImplementedError: {estimator}: estimator={repr} is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator; the native ensemble fits only those members. Refused by name rather than accepted and ignored.",
-            "NotImplementedError: {estimator}: estimator={repr} is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator; the native ensemble fits only those members. Refused by name rather than accepted and ignored.",
-            "NotImplementedError: {estimator}: estimator={repr} is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator; the native ensemble fits only those members. Refused by name rather than accepted and ignored.",
-            "NotImplementedError: {estimator}: estimator={repr} is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator; the native ensemble fits only those members. Refused by name rather than accepted and ignored.",
+            "InvalidParameterError: The 'estimator' parameter of {estimator} must be an object implementing 'fit' and 'predict' or None. Got {repr} instead.",
+            "InvalidParameterError: The 'estimator' parameter of {estimator} must be an object implementing 'fit' and 'predict' or None. Got {repr} instead.",
+            "InvalidParameterError: The 'estimator' parameter of {estimator} must be an object implementing 'fit' and 'predict' or None. Got {repr} instead.",
+            "InvalidParameterError: The 'estimator' parameter of {estimator} must be an object implementing 'fit' and 'predict' or None. Got {repr} instead.",
             ""
           ],
-          "enum_text": "NotImplementedError: {estimator}: estimator={repr} is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator; the native ensemble fits only those members. Refused by name rather than accepted and ignored.",
+          "enum_text": "InvalidParameterError: The 'estimator' parameter of {estimator} must be an object implementing 'fit' and 'predict' or None. Got {repr} instead.",
           "stage": "fit",
           "value": "estimator|None",
-          "note": "old door trees_meta_validate_unpack `meta_require_tree` words for a value that is no estimator; an estimator of another family is refused in the same words by ensemble/meta_admit_boost.mojo `_require_tree` (the class repr: its changed parameters); no roles: the admission decides what it serves (a base the C path does not serve is refused at construction in the C library's words, ensemble/meta_admit_boost.mojo C_PENDING)",
-          "doc": "The member to clone. None uses DecisionTreeClassifier(). Must be a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator."
+          "note": "lane w22-meta (THE GENERAL BAGGING ROUTE): any estimator that fits and predicts as a classifier is bagged (ensemble/meta_admit_boost.mojo `_admit_bagging`; was refused unless a tree, forest or extra-trees estimator); a value that is no estimator is refused in scikit-learn 1.9's parameter-validation words; a classifier without predict_proba votes with its predictions",
+          "doc": "The member to clone; any classifier. None uses DecisionTreeClassifier()."
         },
         {"name": "n_estimators", "type": "ignored", "default": 10, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int", "doc": "Number of members; must be at least 1."},
         {"name": "max_samples", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|float|None", "doc": "Rows drawn for each member: None draws as many rows as X has; an int is a count; a float in (0, 1] is a fraction of the rows, or of the sum of sample_weight when it is given."},
@@ -92,6 +92,7 @@
         {"name": "oob_decision_function_", "block": "FAMILY+10", "shape": "[n,c]", "dtype": "F64", "note": "META_BLOCK_OOB_OUT (lane p3-e1b SHARED NEED 2: the n x classes view of META_BLOCK_OOB without its score word)", "doc": "Out-of-bag class scores, normalized per row; present when oob_score=True. A row that no member left out gets the uniform 1 / n_classes."},
         {"name": "estimators_", "result": true, "note": "estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (ensemble/meta_admit_result.mojo; THE BATCHED ROUTE's one forest is refused in words there)", "shape": "[k]", "dtype": "I64", "doc": "The fitted members."},
         {"name": "estimators_features_", "block": "FAMILY+4096", "list": {"count_at": 5}, "shape": "[f]", "dtype": "I32", "note": "lane p3-e0b: ensemble/ensemble_member.mojo META_BLOCK_BAG_FEATURES + u, item u the member's drawn columns or every column (the Python PACK's list); the count is MEMBER_BLOCK_SCALARS word 5 (META_SCALAR_BAG_UNITS)", "doc": "The feature indices each member was fitted on."},
+        {"name": "estimators_samples_", "block": "FAMILY+1048576", "list": {"count_at": 5}, "shape": "[s]", "dtype": "I32", "note": "lane w22-meta: ensemble/ensemble_member.mojo META_BLOCK_BAG_SAMPLES + u, item u the member's in-bag rows in draw order (a bootstrap's repeats kept) or every row; the count is MEMBER_BLOCK_SCALARS word 5 (META_SCALAR_BAG_UNITS); a bag fitted as one forest refuses it in words", "doc": "The row indices each member was fitted on (its in-bag samples, repeats included)."},
         {"name": "fit_loop_", "container": "tuple", "item_types": ["int", "float"], "block": "FAMILY+19", "shape": "[2]", "dtype": "F64", "note": "lane p3-e0b: ensemble/ensemble_member.mojo META_BLOCK_FIT_LOOP, [members fitted, the member loop's milliseconds] kept by the fit (`_fit_bag`); absent after an import", "doc": "The number of members the last fit built and the time in milliseconds its member loop took."}
       ]
     },
@@ -111,17 +112,17 @@
           "default": null,
           "default_estimator": {"name": "DecisionTreeRegressor", "params": {}},
           "kind_texts": [
-            "NotImplementedError: {estimator}: estimator={repr} is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator; the native ensemble fits only those members. Refused by name rather than accepted and ignored.",
-            "NotImplementedError: {estimator}: estimator={repr} is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator; the native ensemble fits only those members. Refused by name rather than accepted and ignored.",
-            "NotImplementedError: {estimator}: estimator={repr} is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator; the native ensemble fits only those members. Refused by name rather than accepted and ignored.",
-            "NotImplementedError: {estimator}: estimator={repr} is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator; the native ensemble fits only those members. Refused by name rather than accepted and ignored.",
+            "InvalidParameterError: The 'estimator' parameter of {estimator} must be an object implementing 'fit' and 'predict' or None. Got {repr} instead.",
+            "InvalidParameterError: The 'estimator' parameter of {estimator} must be an object implementing 'fit' and 'predict' or None. Got {repr} instead.",
+            "InvalidParameterError: The 'estimator' parameter of {estimator} must be an object implementing 'fit' and 'predict' or None. Got {repr} instead.",
+            "InvalidParameterError: The 'estimator' parameter of {estimator} must be an object implementing 'fit' and 'predict' or None. Got {repr} instead.",
             ""
           ],
-          "enum_text": "NotImplementedError: {estimator}: estimator={repr} is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator; the native ensemble fits only those members. Refused by name rather than accepted and ignored.",
+          "enum_text": "InvalidParameterError: The 'estimator' parameter of {estimator} must be an object implementing 'fit' and 'predict' or None. Got {repr} instead.",
           "stage": "fit",
           "value": "estimator|None",
-          "note": "as BaggingClassifier's estimator",
-          "doc": "The member to clone. None uses DecisionTreeRegressor(). Must be a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator."
+          "note": "as BaggingClassifier's estimator (lane w22-meta: any regressor)",
+          "doc": "The member to clone; any regressor. None uses DecisionTreeRegressor()."
         },
         {"name": "n_estimators", "type": "ignored", "default": 10, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int", "doc": "Number of members; must be at least 1."},
         {"name": "max_samples", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|float|None", "doc": "Rows drawn for each member: None draws as many rows as X has; an int is a count; a float in (0, 1] is a fraction of the rows, or of the sum of sample_weight when it is given."},
@@ -180,6 +181,7 @@
         {"name": "oob_prediction_", "block": "FAMILY+10", "shape": "[n]", "dtype": "F64", "note": "META_BLOCK_OOB_OUT (lane p3-e1b SHARED NEED 2: the n x 1 view of META_BLOCK_OOB without its score word)", "doc": "Out-of-bag prediction of each row; present when oob_score=True."},
         {"name": "estimators_", "result": true, "note": "estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (ensemble/meta_admit_result.mojo; THE BATCHED ROUTE's one forest is refused in words there)", "shape": "[k]", "dtype": "I64", "doc": "The fitted members."},
         {"name": "estimators_features_", "block": "FAMILY+4096", "list": {"count_at": 5}, "shape": "[f]", "dtype": "I32", "note": "lane p3-e0b: ensemble/ensemble_member.mojo META_BLOCK_BAG_FEATURES + u, item u the member's drawn columns or every column (the Python PACK's list); the count is MEMBER_BLOCK_SCALARS word 5 (META_SCALAR_BAG_UNITS)", "doc": "The feature indices each member was fitted on."},
+        {"name": "estimators_samples_", "block": "FAMILY+1048576", "list": {"count_at": 5}, "shape": "[s]", "dtype": "I32", "note": "lane w22-meta: ensemble/ensemble_member.mojo META_BLOCK_BAG_SAMPLES + u, item u the member's in-bag rows in draw order (a bootstrap's repeats kept) or every row; the count is MEMBER_BLOCK_SCALARS word 5 (META_SCALAR_BAG_UNITS); a bag fitted as one forest refuses it in words", "doc": "The row indices each member was fitted on (its in-bag samples, repeats included)."},
         {"name": "fit_loop_", "container": "tuple", "item_types": ["int", "float"], "block": "FAMILY+19", "shape": "[2]", "dtype": "F64", "note": "lane p3-e0b: ensemble/ensemble_member.mojo META_BLOCK_FIT_LOOP, [members fitted, the member loop's milliseconds] kept by the fit (`_fit_bag`); absent after an import", "doc": "The number of members the last fit built and the time in milliseconds its member loop took."}
       ]
     },

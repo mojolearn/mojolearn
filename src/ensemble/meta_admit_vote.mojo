@@ -96,6 +96,7 @@ from ensemble.meta_admit import (
     MetaAdmitFit, meta_admit_encode, meta_admit_encode_outputs, meta_admit_folds,
 )
 from core.meta_words import meta_vote_renews  # lane split-seams-a (moved unchanged)
+from core.meta_words import META_SEARCH_CLASSIFIER, META_SEARCH_REGRESSOR  # lane w22-meta: a search base
 from ensemble.ensemble_member import (
     META_VOTE_CLASSIFIER, META_VOTE_REGRESSOR, META_STACK_CLASSIFIER, META_STACK_REGRESSOR, META_OVR, META_CALIBRATED,
     META_MULTI_CLASSIFIER, META_MULTI_REGRESSOR, META_PARAM_COUNT, META_CAL_BINARY_MARKER_WORDS, meta_plan_refuse,
@@ -356,7 +357,10 @@ def _admit_multi(e: SchemaEstimator, given: SchemaGiven, kind: Int, cap: Int,
     # `_cw_dict_refusal`): `_nested_cw_renew`
     var needs = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT
     if classifier:
-        if made[0].plan.family == MEMBER_FAMILY_ENSEMBLE:
+        # a SEARCH base is served (lane w22-meta, THE NESTED SEARCH RENEW): the carrier's fit-time admission admits it
+        # once per output over that output's labels (ensemble/meta_admit_named.mojo `meta_carrier_renew`, THE OUTPUT
+        # PLANS); another nested meta-estimator stays c_pending
+        if made[0].plan.family == MEMBER_FAMILY_ENSEMBLE and not _search_base(made[0]):
             return _refused(kind, cap, String(_MULTI_META_PENDING) + made[0].name, made, nested)
         needs = MEMBER_CAN_FIT | MEMBER_CAN_CLASSIFIER
     else:
@@ -379,6 +383,14 @@ def _admit_multi(e: SchemaEstimator, given: SchemaGiven, kind: Int, cap: Int,
     var flag = META_MULTI_HOST_DECODE if classifier else 0.0
     return _admitted(kind, flag, 0, cap, made, List[Float64](), List[Int](), words^, String(""), nested,
                      MselSplitSpec())
+
+
+def _search_base(n: MetaNested) -> Bool:
+    """Nested clone `n` is a search cloned from a state (lane w22-meta): its carrier renews it at each fit."""
+    if n.source == 0 or n.plan.family != MEMBER_FAMILY_ENSEMBLE or len(n.plan.params) < 1:
+        return False
+    var k = Int(n.plan.params[0])
+    return k == META_SEARCH_CLASSIFIER or k == META_SEARCH_REGRESSOR
 
 
 # ------------------------------------------------------------------ the plan: admitted, or the door's refusal first
@@ -440,7 +452,8 @@ def _clone(handle: Int, mut made: List[MetaNested]) raises:
     """Nested state `handle` cloned (core/meta_admit.mojo `meta_nested_of_handle`) onto `made`; on its refusal the
     clones made before it are released and its words raised (at construction: the C library's words)."""
     try:
-        made.append(meta_nested_of_handle(handle))
+        # search_ok (lane w22-meta): a nested search is renewed at each fit of this carrier (`meta_carrier_renew`)
+        made.append(meta_nested_of_handle(handle, 0, True))
     except error:
         _release(made)
         raise error^

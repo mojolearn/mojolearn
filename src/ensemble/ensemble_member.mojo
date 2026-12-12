@@ -298,6 +298,7 @@ from xtrees.trees_entry_table import TreesEntryKey
 from xtrees.glue_calls import (
     xt_ref, xt_device_folds, xt_gather_f32, xt_scatter, xt_indicator_codes, xt_binary_proba, xt_argmax_rows,
     xt_unseen_rows, xt_transpose_f32, xt_exact_sum, xt_iota_i32,
+    xt_gather_i32, xt_accumulate_onehot, xt_scale_to_f32,  # lane w22-meta: THE VOTE OF A MEMBER WITHOUT predict_proba
 )
 from xtrees.trees_meta_ridge_run import RidgeMultiFit, ridge_multi_fit_run
 from core.arena_cache_run import arena_scope_store_hold, arena_cache_unhold, arena_store_take_rows, arena_cache_free
@@ -336,6 +337,7 @@ from xtrees.trees_meta_vote_run import (
     ovr_assemble_run, bag_predict_run, bag_oob_run, bag_oob_classifier_finish, bag_oob_r2_run,
     calibrated_proba_run, CalPair, CalFit, ada_classifier_run, ada_regressor_run, ADA_DECISION, ADA_PROBA, ADA_CODES,
     VOTE_ALL_ANSWERED, STACK_PREDICT, STACK_PROBA, STACK_DECISION, vote_rows_point, vote_rows_call,
+    multioutput_codes_run,  # lane w22-meta: a Bagging member's codes (THE VOTE OF A MEMBER WITHOUT predict_proba)
 )
 
 # lane split-seams-a: the ENSEMBLE kinds and NEW words (META_VOTE_CLASSIFIER .. META_EXPORT_RELEASE) and
@@ -446,6 +448,12 @@ comptime META_BLOCK_FIT_LOOP = MEMBER_BLOCK_FAMILY + 19
 #: or every column 0 .. d-1 (a unit over every feature, every tree of THE BATCHED ROUTE). The item count is the
 #: SCALARS word META_SCALAR_BAG_UNITS. The next free META block after these is FAMILY + 21 (FAMILY + 20 below).
 comptime META_BLOCK_BAG_FEATURES = MEMBER_BLOCK_FAMILY + 4096
+#: A Bagging's `estimators_samples_` (lane w22-meta; scikit-learn's `_BaggingBase.estimators_samples_`): item u is
+#: block META_BLOCK_BAG_SAMPLES + u, int32 1 x its drawn rows (the in-bag row numbers in draw order, a bootstrap's
+#: repeats kept), or every row 0 .. n-1 for a unit fitted on every row without bootstrap. The item count is the
+#: SCALARS word META_SCALAR_BAG_UNITS, as for `estimators_features_`. Set 2^20 blocks past the features' items so a
+#: bag of more than 4096 members never reads one list's item as the other's.
+comptime META_BLOCK_BAG_SAMPLES = MEMBER_BLOCK_FAMILY + 1048576
 #: Lane META-SAVE (THE RESTORE WALK, `_walk_blocks`): a MultiOutputClassifier's per-output class counts, int64 1 x
 #: outputs (`out_classes`), exported and imported by the walk so that its MEMBER_IMPORT_DONE needs no
 #: `call.class_counts` (the C import and a byte archive carry none); a caller that passes class_counts still wins.
@@ -680,6 +688,16 @@ struct MetaPlanSlot(Copyable, Movable, Defaultable):
     # forest door's `_target_check` of each member's targets; `meta_plan_bag_targets`, the C admission
     # core/meta_admit_boost.mojo); empty: none read (every Python admission's entry: its door checks them)
     var bag_targets: List[Int]
+    # Lane w22-meta (THE GENERAL BAGGING ROUTE): a Bagging over an estimator that is not a tree, forest or extra-trees
+    # member and whose schema packs a random_state: member u's NEW words with random_state = `_sub_seed(seed, u)`
+    # (scikit-learn's `_set_random_states` on each clone; the C admission core/meta_admit_boost.mojo packs them from
+    # the base's named values, `meta_plan_bag_params`); empty: the tree seed slot (`_seed_words`) or no seed to set
+    var bag_params: List[List[Float64]]
+    # Lane w22-meta (THE NESTED SEARCH RENEW): per nested plan, the C state handle of the SEARCH it was cloned from
+    # (core/meta_admit.mojo `meta_admit_plan`; 0: not a search, or a plan built in core). A carrier's fit-time
+    # admission admits each such search again from that state (ensemble/meta_admit_named.mojo `meta_carrier_renew`).
+    # Empty for every entry without a nested search (no allocation).
+    var sources: List[Int]
     # Lane p3-e0 (THE OWNED CLONES): the handles of the plan entries this entry OWNS and releases with itself
     # (`meta_plan_release`): the nested META plans a C admission cloned for it (core/meta_admit.mojo
     # `meta_nested_of_state`), so the caller may free its nested handle at once. Empty for every entry the Python
@@ -730,6 +748,8 @@ struct MetaPlanSlot(Copyable, Movable, Defaultable):
         self.rfe_door_at = 0
         self.rfe_weights = String("")
         self.bag_targets = List[Int]()
+        self.bag_params = List[List[Float64]]()
+        self.sources = List[Int]()
 
 
 struct MetaPlanStore(Defaultable, Movable):
@@ -751,7 +771,9 @@ struct MetaPlanStore(Defaultable, Movable):
 # V3 (lane p3-e0b, audit-p3-e1d SHARED NEED 7): MetaPlanSlot gained `rfe_door`, `rfe_door_at`, `rfe_weights`, and
 # (lane p3-e0b) `bag_targets`.
 # V6 (lane meta-cross, wave 6): MetaPlanSlot gained `library` and `foreign` (THE NESTED META OF THE OTHER LIBRARY).
-comptime _PLANS = SharedSlot[MetaPlanStore, "MojolearnEnsembleMemberPlanStoreV7", 7]  # V7: MemberPlan.cw_given became MemberCwGiven (lane core-owed-f: a float64 table for the float64 readers); V5: MemberPlan's call_options / cw_given / lent words and MetaPlanSlot.lent (lane nested-meta, 2026-12-09); V4: the nested fit options (audit doors-meta G)
+# V8 (lane w22-meta): MetaPlanSlot gained `bag_params` (THE GENERAL BAGGING ROUTE's per-member seeded words) and
+# `sources` (THE NESTED SEARCH RENEW's search handles).
+comptime _PLANS = SharedSlot[MetaPlanStore, "MojolearnEnsembleMemberPlanStoreV8", 8]  # V7: MemberPlan.cw_given became MemberCwGiven (lane core-owed-f: a float64 table for the float64 readers); V5: MemberPlan's call_options / cw_given / lent words and MetaPlanSlot.lent (lane nested-meta, 2026-12-09); V4: the nested fit options (audit doors-meta G)
 comptime _PlanSlotPtr = MutPointer[MetaPlanSlot, MutUntrackedOrigin]
 
 
@@ -1039,6 +1061,76 @@ def _plan_own_nested(handle: Int, u: Int, copy: Int) raises:
         shared_slot_unlock(lock)
 
 
+def meta_plan_sources(handle: Int, var sources: List[Int]) raises:
+    """THE NESTED SEARCH RENEW (lane w22-meta; core/meta_admit.mojo `meta_admit_plan`): per nested plan of entry
+    `handle`, the state handle of the search it was cloned from (0: none). Copied with the entry by `meta_plan_clone`.
+    Once per construction of a meta-estimator with a nested search."""
+    var store = _PLANS.get_or_create_ptr()
+    var address = _plan_lookup(handle)
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        _PlanSlotPtr(unsafe_from_address=address)[].sources = sources^
+    finally:
+        shared_slot_unlock(lock)
+
+
+def meta_plan_search_sources(handle: Int) raises -> List[Int]:
+    """THE NESTED SEARCH RENEW (lane w22-meta): pairs (nested index u, search state handle) of entry `handle`'s nested
+    plans that are searches cloned from a state (`meta_plan_sources`), in nested order; empty for none. One locked read
+    per carrier fit."""
+    var store = _PLANS.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    var pairs = List[Int]()
+    shared_slot_lock(lock)
+    try:
+        var entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle, store[].count))
+        for u in range(min(len(entry[].sources), len(entry[].plans))):  # small-loop(the entry's nested plans)
+            if entry[].sources[u] == 0 or entry[].plans[u].family != MEMBER_FAMILY_ENSEMBLE:
+                continue
+            if len(entry[].plans[u].params) < 1:
+                continue
+            var kind = Int(entry[].plans[u].params[0])
+            if kind == META_SEARCH_CLASSIFIER or kind == META_SEARCH_REGRESSOR:
+                pairs.append(u)
+                pairs.append(entry[].sources[u])
+    finally:
+        shared_slot_unlock(lock)
+    return pairs^
+
+
+def meta_plan_nested_renew(handle: Int, u: Int, plan: MemberPlan, mask: Int) raises:
+    """THE NESTED SEARCH RENEW (lane w22-meta; ensemble/meta_admit_named.mojo `meta_carrier_renew`): entry `handle`'s
+    nested plan `u` (a nested search's clone, in the copy of the carrier's entry: the search's plan at construction) becomes
+    `plan`, the search admitted again for this fit (its own plan store entry, which `handle` now owns), with its kind
+    mask `mask`; the stale clone's entry is released (it was owned by `handle`). Raises the store's words, or when
+    plan `u` is no nested META clone this entry owns; on a raise nothing changed. Once per nested search per carrier
+    fit."""
+    var store = _PLANS.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    var fresh = Int(plan.params[1]) if len(plan.params) >= 2 else 0
+    var stale = 0
+    shared_slot_lock(lock)
+    try:
+        var entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle, store[].count))
+        if (u < 0 or u >= len(entry[].plans) or entry[].plans[u].family != MEMBER_FAMILY_ENSEMBLE
+                or len(entry[].plans[u].params) < 2 or fresh == 0):
+            raise Error("member ABI: a renewed nested search names no nested meta plan " + String(u) + " of its carrier")
+        stale = Int(entry[].plans[u].params[1])
+        var at = -1
+        for i in range(len(entry[].owned)):  # small-loop(the entries this carrier owns: its nested METAs)
+            if entry[].owned[i] == stale:
+                at = i
+        if at < 0:
+            raise Error("member ABI: a renewed nested search's stale clone is not owned by its carrier")
+        entry[].owned[at] = fresh
+        entry[].plans[u] = plan.copy()
+        entry[].masks[u] = mask
+    finally:
+        shared_slot_unlock(lock)
+    meta_plan_release(stale)  # off the store's lock: the release takes it
+
+
 def meta_plan_adopt(handle: Int, owned: List[Int]) raises:
     """THE OWNED CLONES (lane p3-e0): entry `handle` owns the entries `owned` (core/meta_admit.mojo: the nested
     META clones its admission made before minting it), released with it by `meta_plan_release`. Once per
@@ -1183,6 +1275,21 @@ def meta_plan_bag_targets(handle: Int, var codes: List[Int]) raises:
     shared_slot_lock(lock)
     try:
         _PlanSlotPtr(unsafe_from_address=address)[].bag_targets = codes^
+    finally:
+        shared_slot_unlock(lock)
+
+
+def meta_plan_bag_params(handle: Int, var params: List[List[Float64]]) raises:
+    """UNPACK (lane w22-meta, THE GENERAL BAGGING ROUTE; the C admission core/meta_admit_boost.mojo `_unit_params`):
+    member u's NEW words with random_state = `_sub_seed(seed, u)`, one list per member, copied into every state NEW
+    makes from the entry; the FIT gives unit u's plan these words (`_fit_bag`), as scikit-learn's Bagging sets each
+    clone's random_state before its fit. Once per construction."""
+    var store = _PLANS.get_or_create_ptr()
+    var address = _plan_lookup(handle)
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        _PlanSlotPtr(unsafe_from_address=address)[].bag_params = params^
     finally:
         shared_slot_unlock(lock)
 
@@ -1545,6 +1652,14 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     var unit_rows: List[List[Int32]]
     var unit_cols: List[List[Int32]]
     var unit_oob: List[List[Int32]]
+    # Lane w22-meta, a Bagging's `estimators_samples_` (META_BLOCK_BAG_SAMPLES): `unit_rows` is KEPT after the fit (it
+    # was dropped once the out-of-bag rows were taken) and travels in META_BLOCK_DRAWS; `sample_rows` the fit's row
+    # count n and `row_iota` the list 0 .. n-1 an every-row unit's item views (built once per fit or import, only when
+    # some unit has no draw of its own).
+    var sample_rows: Int
+    var row_iota: List[Int32]
+    # Lane w22-meta: the plan entry's per-member seeded words (`MetaPlanSlot.bag_params`), copied by NEW
+    var bag_params: List[List[Float64]]
     # OneVsRest: the class indicators its units were fitted on.
     var targets: List[List[Int32]]
     # Calibrated: the calibrators (CalFitOut's lists) and each pair's first and count.
@@ -1712,6 +1827,9 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.unit_rows = List[List[Int32]]()
         self.unit_cols = List[List[Int32]]()
         self.unit_oob = List[List[Int32]]()
+        self.sample_rows = 0
+        self.row_iota = List[Int32]()
+        self.bag_params = List[List[Float64]]()
         self.targets = List[List[Int32]]()
         self.cal_iso = List[Bool]()
         self.cal_a = List[Float64]()
@@ -1798,7 +1916,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
 # V10 (lane meta-cross, wave 6): EnsembleMemberSlot gained `library` (the minting library's word, checked by `_lookup`).
 # V12 (audit store-rollout merge, 2026-12-10): both V11s at once -- the store became MemberStoreTable[EnsembleMemberSlot]
 # (lane store-rollout) and EnsembleMemberSlot.ii_words was deleted (lane seams); name and version move together.
-comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV14", 14, "meta", _CHUNK, _INDEX_SPAN]  # V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
+comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV15", 15, "meta", _CHUNK, _INDEX_SPAN]  # V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
 comptime _SlotPtr = MutPointer[EnsembleMemberSlot, MutUntrackedOrigin]
 
 
@@ -1901,6 +2019,8 @@ def _drop_states(slot: _SlotPtr):
     slot[].unit_rows = List[List[Int32]]()
     slot[].unit_cols = List[List[Int32]]()
     slot[].unit_oob = List[List[Int32]]()
+    slot[].sample_rows = 0
+    slot[].row_iota = List[Int32]()
     slot[].targets = List[List[Int32]]()
     slot[].cal_iso = List[Bool]()
     slot[].cal_a = List[Float64]()
@@ -2212,6 +2332,7 @@ def _new(call: _CallPtr) raises:
         slot[].rfe_door_at = entry[].rfe_door_at
         slot[].rfe_weights = entry[].rfe_weights.copy()
         slot[].bag_targets = entry[].bag_targets.copy()
+        slot[].bag_params = entry[].bag_params.copy()  # lane w22-meta: empty for every entry but a general Bagging's
     finally:
         shared_slot_unlock(lock)
     try:
@@ -3933,6 +4054,12 @@ def _bag_count(is_int: Bool, value: Float64, total: Int, name: String) raises ->
     return boost_count_check(name, k, total)
 
 
+@always_inline
+def _tree_plan_family(family: Int) -> Bool:
+    """A tree, forest or extra-trees member (the families whose plan words hold the forest seed slot)."""
+    return family == MEMBER_FAMILY_TREE or family == MEMBER_FAMILY_FOREST or family == MEMBER_FAMILY_EXTRA_TREES
+
+
 def _seed_words(mut plan: MemberPlan, seed: Int) raises:
     """A Bagging unit's member seed in its forest seed slot words (an exact
     nonnegative int: both readings, no flag; the door's `_clone_from`)."""
@@ -4071,10 +4198,22 @@ def _fit_bag(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].unit_cols = List[List[Int32]](capacity=count)
     var draw_at = List[Int](capacity=count)
     var draw_n = List[Int](capacity=count)
+    # THE MEMBER SEEDS (lane w22-meta, THE GENERAL BAGGING ROUTE): a tree, forest or extra-trees base takes
+    # `_sub_seed(seed, u)` in its seed slot; any other base whose schema has a random_state takes the words its
+    # admission packed with that seed (`bag_params`, scikit-learn's `_set_random_states`); a base with no random_state
+    # draws nothing and keeps its words. Once per member per fit (a word copy), before any member fit.
+    var tree_base = _tree_plan_family(slot[].base_plans[0].family)
+    var seeded = len(slot[].bag_params) == count
+    if not tree_base and len(slot[].bag_params) > 0 and not seeded:
+        raise Error("member ABI: a Bagging member's seeded words are " + String(len(slot[].bag_params))
+                    + " lists for " + String(count) + " members")
     for u in range(count):  # driver-loop: over the member estimators (their draw words and seeds, the door's order)
         slot[].unit_rows.append(List[Int32](length=max(n_rows, 1), fill=Int32(0)) if not all_rows else List[Int32]())
         slot[].unit_cols.append(List[Int32](length=max(n_feat, 1), fill=Int32(0)) if not all_cols else List[Int32]())
-        _seed_words(slot[].plans[u], _sub_seed(seed, u))
+        if tree_base:
+            _seed_words(slot[].plans[u], _sub_seed(seed, u))
+        elif seeded:
+            slot[].plans[u].params = slot[].bag_params[u].copy()
     var cols_at = List[Int](capacity=count)
     for u in range(count):  # driver-loop: over the member estimators (their draws' addresses, now final)
         draw_at.append(0 if all_rows else Int(slot[].unit_rows[u].unsafe_ptr()))
@@ -4135,13 +4274,14 @@ def _fit_bag(slot: _SlotPtr, call: _CallPtr) raises:
     _ = len(cw_rows)  # the class rows are read through the counts, the fits and the ownership above
     slot[].unit_held = held^
     slot[].classes = k
+    slot[].sample_rows = n
     _nested_outputs(slot)
     if slot[].words[META_BAG_OOB] != 0.0:
         _bag_oob(slot, call, draw_at, draw_n, n_rows)
     _ = len(draw_at)
-    # Each unit owns its rows now and the out-of-bag rows are taken: the row
-    # draws are not kept (the door keeps none).
-    slot[].unit_rows = List[List[Int32]]()
+    # The row draws are KEPT (lane w22-meta): they are `estimators_samples_` (scikit-learn's in-bag rows of each
+    # member), exported with the draws (META_BLOCK_DRAWS) and as META_BLOCK_BAG_SAMPLES + u. The lists are the ones
+    # the fit drew into (no copy); an every-row unit keeps none and its item views `row_iota` (`_unit_views`).
 
 
 def _slot_words_float(mut plan: MemberPlan, index: Int, value: Float64) raises:
@@ -4220,6 +4360,8 @@ def _fit_bag_batched(slot: _SlotPtr, call: _CallPtr, k: Int, n_rows: Int, bootst
     slot[].unit_held = [List[Int32]()]
     slot[].unit_cols = [List[Int32]()]
     slot[].unit_oob = [List[Int32]()]
+    slot[].unit_rows = [List[Int32]()]  # lane w22-meta: the forest draws its trees' rows itself (none kept here)
+    slot[].sample_rows = n
     slot[].classes = k
     _nested_outputs(slot)
 
@@ -4306,6 +4448,12 @@ def _bag_oob(slot: _SlotPtr, call: _CallPtr, draw_at: List[Int], draw_n: List[In
     for u in range(count):  # driver-loop: over the member estimators (their blocks' addresses, now final)
         xs.append(Int(blocks[u].unsafe_ptr()))
         oobs.append(Int(slot[].unit_oob[u].unsafe_ptr()))
+    # THE VOTE OF A MEMBER WITHOUT predict_proba (lane w22-meta): its one-hot votes on its out-of-bag rows, as
+    # scikit-learn's `_oob_outputs` reads `_parallel_predict_proba` of each member
+    var votes = List[List[Float32]]()
+    for u in range(count):  # driver-loop: over the member estimators (the voters' one-hot blocks)
+        if ns[u] > 0 and _bag_voter(slot, u):
+            members[u] = _bag_votes(slot, u, VoteRows(xs[u], ns[u], ds[u]), k, votes)
     var acc = List[Float64](length=max(n * k, 1), fill=0.0)
     var counts = List[Int32](length=max(n, 1), fill=Int32(0))
     var refused = bag_oob_run(glue, members, xs, ns, ds, oobs, n, k, classifier, Int(acc.unsafe_ptr()),
@@ -4313,6 +4461,7 @@ def _bag_oob(slot: _SlotPtr, call: _CallPtr, draw_at: List[Int], draw_n: List[In
     if refused != VOTE_ALL_ANSWERED:
         _raise_member(members[refused], VoteRows(xs[refused], ns[refused], ds[refused]))
     _ = len(blocks)  # read through the RUN above
+    _ = len(votes)  # the voters' blocks, read through the RUN above
     _ = len(every)
     if classifier:
         var pred = List[Int32](length=max(n, 1), fill=Int32(0))
@@ -4896,6 +5045,10 @@ def _unit_views(slot: _SlotPtr):
         var w = List[Int32]()
         var units = len(slot[].states)
         w.append(Int32(units))
+        # lane w22-meta: the fit's row count (an every-row unit's `estimators_samples_` item is 0 .. n-1), then per
+        # unit a fourth run, its in-bag rows (`unit_rows`; empty: every row)
+        w.append(Int32(slot[].sample_rows))
+        var every_row = False
         for u in range(units):  # driver-loop: over the member estimators
             var cols = slot[].unit_cols[u].copy() if u < len(slot[].unit_cols) else List[Int32]()
             w.append(Int32(len(cols)))
@@ -4909,7 +5062,19 @@ def _unit_views(slot: _SlotPtr):
             w.append(Int32(len(oob)))
             for i in range(len(oob)):  # small-loop(a member's out-of-bag rows, once per fit)
                 w.append(oob[i])
+            var drawn = len(slot[].unit_rows[u]) if u < len(slot[].unit_rows) else 0
+            w.append(Int32(drawn))
+            for i in range(drawn):  # small-loop(a member's in-bag rows, once per fit or import)
+                w.append(slot[].unit_rows[u][i])
+            if drawn == 0:
+                every_row = True
         slot[].draw_words = w^
+        # the every-row list an every-row unit's item views (once per fit or import; none when every unit drew)
+        slot[].row_iota = List[Int32]()
+        if every_row and slot[].sample_rows > 0 and not slot[].batched:
+            slot[].row_iota = List[Int32](length=slot[].sample_rows, fill=Int32(0))
+            for i in range(slot[].sample_rows):  # small-loop(the row numbers 0 .. n-1, once per fit or import)
+                slot[].row_iota[i] = Int32(i)
     elif slot[].kind == META_MULTI_CLASSIFIER:
         # THE UNIT CLASSES (lane L7d, wave 6; `META_BLOCK_DRAWS`): units, then per unit its held count and codes
         # (0: every class of its output), which the PACK labels the unit's member with.
@@ -7086,6 +7251,47 @@ def _predict_cal(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     _ = len(scratch)
 
 
+@always_inline
+def _bag_voter(slot: _SlotPtr, u: Int) -> Bool:
+    """Bagging classifier member u answers no predict_proba (an SVC without probability, a LinearSVC, a
+    RidgeClassifier): it votes with its predictions (`_bag_votes`)."""
+    return slot[].kind == META_BAG_CLASSIFIER and (slot[].masks[u] & MEMBER_CAN_PREDICT_PROBA) == 0
+
+
+def _bag_votes(slot: _SlotPtr, u: Int, rows: VoteRows, k: Int, mut keep: List[List[Float32]]) raises -> VoteMember:
+    """THE VOTE OF A MEMBER WITHOUT predict_proba (lane w22-meta; scikit-learn 1.9.1 sklearn/ensemble/_bagging.py
+    `_parallel_predict_proba`'s else-branch, `proba[i, predictions[i]] += 1`): member u's predicted class codes over
+    `rows` (its own codes mapped to the ensemble's through its held classes) as a float32 rows.n x k one-hot block
+    kept in `keep`, handed to the bag's sums as an answered member over every class column (weight 1), so the mean
+    over the members is the vote fraction where a member votes and its probabilities where it has them. The
+    member's predict, then the trees glue's gather and one-hot ops (each parallel over the rows on its column; no
+    host loop over rows). Once per such member per predict or out-of-bag score."""
+    var n = rows.n
+    var glue = slot[].glue
+    var codes = List[Int32](length=max(n, 1), fill=Int32(0))
+    var m = _member_of(slot, u, slot[].states[u], MEMBER_OP_PREDICT, 1.0)
+    var one: List[VoteMember] = [m]
+    var dst: List[Int] = [Int(codes.unsafe_ptr())]
+    if multioutput_codes_run(VoteRows(rows.x, n, rows.d), one, dst, 0) != VOTE_ALL_ANSWERED:
+        _raise_member(m, VoteRows(rows.x, n, rows.d))
+    var at = Int(codes.unsafe_ptr())
+    var mapped = List[Int32]()
+    var held = len(slot[].unit_held[u]) if u < len(slot[].unit_held) else 0
+    if held > 0:
+        mapped = List[Int32](length=max(n, 1), fill=Int32(0))
+        _ = xt_gather_i32(glue, Int(slot[].unit_held[u].unsafe_ptr()), at, Int(mapped.unsafe_ptr()), held, n)
+        at = Int(mapped.unsafe_ptr())
+    var acc = List[Float64](length=max(n * k, 1), fill=0.0)
+    _ = xt_accumulate_onehot(glue, Int(acc.unsafe_ptr()), at, n, k, 1.0, 0.0)
+    var block = List[Float32](length=max(n * k, 1), fill=0.0)
+    _ = xt_scale_to_f32(glue, Int(acc.unsafe_ptr()), Int(block.unsafe_ptr()), n * k, 1.0)
+    _ = len(codes)  # read through the gather and the one-hot above
+    _ = len(mapped)
+    _ = len(acc)
+    keep.append(block^)
+    return VoteMember(Int(keep[len(keep) - 1].unsafe_ptr()), k, Int(slot[].iota.unsafe_ptr()), 1.0)
+
+
 def _predict_bag(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     """`_bagging_proba` / `bagging_predict`: each unit over its feature
     subset of X (`_sub_x`), `bag_predict_run`, then the row argmax for a
@@ -7137,6 +7343,12 @@ def _predict_bag(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         else:
             xs.append(rows.x)
             ds.append(d)
+    # THE VOTE OF A MEMBER WITHOUT predict_proba (lane w22-meta): such a member's one-hot votes, answered before the
+    # sums (`_bag_votes`); none for a regressor or a bag whose members all answer probabilities
+    var votes = List[List[Float32]]()
+    for u in range(count):  # driver-loop: over the member estimators (the voters' one-hot blocks)
+        if _bag_voter(slot, u):
+            members[u] = _bag_votes(slot, u, VoteRows(xs[u], n, ds[u]), k, votes)
     var scratch = List[Float64]()
     var acc = call[].dst.data
     if classifier and operation == MEMBER_OP_PREDICT:
@@ -7159,6 +7371,7 @@ def _predict_bag(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         if staged:
             xf_unstage_input(entry_ref_gil_free(slot[].base_plans[0].route.entry))
     _ = len(blocks)  # read through the RUN above
+    _ = len(votes)  # the voters' blocks, read through the RUN above
     _ = len(order)
     if refused != VOTE_ALL_ANSWERED:
         _raise_member(members[refused], VoteRows(xs[refused], n, ds[refused]))
@@ -7601,6 +7814,21 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
             # the Python doors remove `fit_loop_` when the fit recorded no loop (an imported state has none)
             raise Error("AttributeError: '" + _name(slot[].kind) + "' object has no attribute 'fit_loop_'")
         call[].dst = MemberMatrix(Int(slot[].loop_words.unsafe_ptr()), 1, 2, MEMBER_F64)
+    elif block >= META_BLOCK_BAG_SAMPLES and _bag_kind(slot[].kind):
+        # `estimators_samples_` item u (lane w22-meta): the unit's in-bag rows in draw order, or every row
+        var u = block - META_BLOCK_BAG_SAMPLES
+        var units = Int(slot[].scalar_words[META_SCALAR_BAG_UNITS]) if len(slot[].scalar_words) > META_SCALAR_BAG_UNITS else 0
+        if u >= units:
+            raise Error("IndexError: list index out of range (estimators_samples_ has " + String(units) + " items)")
+        if slot[].batched:
+            # THE BATCHED ROUTE's one forest draws each tree's rows inside its fit and keeps no row list
+            raise Error("NotImplementedError: mojolearn: estimators_samples_ of a Bagging whose decision trees were "
+                        + "fitted as one forest (every feature, no sample weights) is not kept by that forest")
+        if u < len(slot[].unit_rows) and len(slot[].unit_rows[u]) > 0:
+            call[].dst = MemberMatrix(Int(slot[].unit_rows[u].unsafe_ptr()), 1, len(slot[].unit_rows[u]), MEMBER_I32)
+        else:
+            call[].dst = MemberMatrix(Int(slot[].row_iota.unsafe_ptr()), 1 if slot[].sample_rows > 0 else 0,
+                                      slot[].sample_rows, MEMBER_I32)
     elif block >= META_BLOCK_BAG_FEATURES and _bag_kind(slot[].kind):
         # `estimators_features_` item u (lane p3-e0b): the unit's drawn columns, or every column
         var u = block - META_BLOCK_BAG_FEATURES
@@ -7750,14 +7978,19 @@ def _import_draws(slot: _SlotPtr, words: _I32P, count: Int) raises:
     if count < 1:
         raise Error(bad)
     var units = Int(words[0])
-    if units < 0 or units > count:
-        raise Error(bad)  # lane META-SAVE: a hostile count never sizes a list (each unit takes three words)
-    var at = 1
+    if units < 0 or units > count or count < 2:
+        raise Error(bad)  # lane META-SAVE: a hostile count never sizes a list (each unit takes four words)
+    var rows = Int(words[1])  # lane w22-meta: the fit's row count (`estimators_samples_` of an every-row unit)
+    if rows < 0:
+        raise Error(bad)
+    slot[].sample_rows = rows
+    var at = 2
     slot[].unit_cols = List[List[Int32]](capacity=units)
     slot[].unit_held = List[List[Int32]](capacity=units)
     slot[].unit_oob = List[List[Int32]](capacity=units)
+    slot[].unit_rows = List[List[Int32]](capacity=units)
     for _ in range(units):  # driver-loop: over the member estimators
-        for part in range(3):  # small-loop(a member's three runs: columns, held classes, out-of-bag rows)
+        for part in range(4):  # small-loop(a member's four runs: columns, held classes, out-of-bag rows, in-bag rows)
             if at >= count:
                 raise Error(bad)
             var c = Int(words[at])
@@ -7772,8 +8005,10 @@ def _import_draws(slot: _SlotPtr, words: _I32P, count: Int) raises:
                 slot[].unit_cols.append(run^)
             elif part == 1:
                 slot[].unit_held.append(run^)
-            else:
+            elif part == 2:
                 slot[].unit_oob.append(run^)
+            else:
+                slot[].unit_rows.append(run^)
 
 
 def _import_unit_classes(slot: _SlotPtr, words: _I32P, count: Int) raises:
@@ -7923,6 +8158,15 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
                                     + String(n_features))
                     if column < 0:
                         raise Error("ValueError: mojolearn: a Bagging member's feature subset holds a negative column")
+        if _bag_kind(kind):
+            # lane w22-meta: each imported in-bag row list (`estimators_samples_`) within the fit's rows; once per
+            # restore over the lists' words
+            for u in range(len(slot[].unit_rows)):  # driver-loop: over the member estimators (once per restore)
+                for i in range(len(slot[].unit_rows[u])):  # small-loop(a member's in-bag rows)
+                    var row = Int(slot[].unit_rows[u][i])
+                    if row < 0 or row >= slot[].sample_rows:
+                        raise Error("member ABI: a Bagging member's in-bag row " + String(row) + " is outside its "
+                                    + String(slot[].sample_rows) + " fitted rows")
         if kind == META_OVR and len(slot[].states) != (1 if call[].classes == 2 else call[].classes):
             raise Error("member ABI: a OneVsRestClassifier member import needs one member per class (one for two)")
         # AdaBoost's predicts read one weight per member (the door's `IndexError` otherwise).
@@ -8116,6 +8360,19 @@ def meta_state_nested_cw(state: Int, var specs: List[List[Float64]], var names: 
         plan.cw_names = names[j].copy()
         plans.append(plan^)
         masks.append(mask)
+    slot[].base_plans = plans^
+    slot[].base_masks = masks^
+
+
+def meta_state_output_plans(state: Int, var plans: List[MemberPlan], var masks: List[Int]) raises:
+    """THE NESTED SEARCH RENEW of a MultiOutputClassifier (lane w22-meta; ensemble/meta_admit_named.mojo
+    `meta_carrier_renew`): its base, a search, admitted once per OUTPUT over that output's labels (scikit-learn fits
+    one clone of the search per output), so the state's base plans become one plan per output (THE OUTPUT PLANS:
+    `_expand` takes unit u's own plan when the base plans are one per unit); their plan store entries are owned by the
+    state's plan entry (the caller adopted them). Once per fit of such a state."""
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
+    if slot[].kind != META_MULTI_CLASSIFIER or len(plans) == 0 or len(plans) != len(masks):
+        raise Error("member ABI: a MultiOutputClassifier member takes one renewed base plan and mask per output")
     slot[].base_plans = plans^
     slot[].base_masks = masks^
 
@@ -8481,7 +8738,7 @@ def _operate(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
 # `ensemble_member_v2`, and a nested META cloned in such a unit runs that unit's copy. That is safe because every piece
 # of process state this member and its callees touch is a NAMED SharedSlot (core/shared_slot.mojo: one value per name
 # per process, whichever image asks; a layout mismatch aborts, never reinterprets): the state store `_STORE`
-# (MojolearnEnsembleMemberStoreV14) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV7) here, the member state
+# (MojolearnEnsembleMemberStoreV15) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV8) here, the member state
 # table (MojolearnMemberStateTableV20), the split spec store (MojolearnMselSplitSpecStoreV2), the arena stores, the entry
 # tables, the label-weights API, the trees glue's per-section address (MojolearnSplitTreesGlueV1). The tree holds no
 # `_Global` outside core/shared_slot.mojo and no other global mechanism; nothing compares a state's entry with this

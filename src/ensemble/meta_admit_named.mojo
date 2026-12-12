@@ -57,6 +57,18 @@ from core.process_lock import ProcessLockScope  # w7-audit: the search's entry r
 from ensemble.meta_admit import meta_admit_release
 from model_selection.meta_admit_search import meta_search_nested_plan, meta_renew_state
 from model_selection.meta_admit_select import meta_admit_rfe_over
+# lane w22-meta: THE NESTED SEARCH RENEW of every carrier
+from model_selection.meta_admit_search import meta_search_fresh_plan
+from core.meta_words import (
+    meta_carrier_renews, meta_vote_renews, META_PARAM_RENEW_NESTED, META_PARAM_COUNT, META_PARAM_SERVING,
+)
+from ensemble.ensemble_member import (
+    meta_plan_clone, meta_plan_release, meta_plan_search_sources, meta_plan_nested_renew, meta_plan_adopt,
+    meta_state_output_plans, META_MULTI_CLASSIFIER, META_OVR, META_VOTE_CLASSIFIER, META_STACK_CLASSIFIER, META_BAG_CLASSIFIER, META_RFE_CLASSIFIER, META_RFE_REGRESSOR,
+)
+from ensemble.meta_admit import meta_admit_encode
+from core.member_labels import MEMBER_CLASSES_LABELS
+from core.member_state_table import MEMBER_STATE_LIBRARY
 
 #: The META classes the kind lanes wired here serve, for the refusal's words (W1 / W2 keep it current).
 comptime META_ADMIT_SERVED = ("VotingClassifier, VotingRegressor, StackingClassifier, StackingRegressor, "
@@ -74,19 +86,47 @@ def meta_admit_named(e: SchemaEstimator, keys: List[String], values: List[Schema
     #     if meta_admit_<x>_serves(e):
     #         return meta_admit_<x>(e, keys, values, nested)
     if meta_admit_vote_serves(e):
-        return meta_admit_vote(e, keys, values, nested)
+        return _carrier_marked(meta_admit_vote(e, keys, values, nested), nested)
     if meta_admit_boost_serves(e):
-        return meta_admit_boost(e, keys, values, nested)
+        return _carrier_marked(meta_admit_boost(e, keys, values, nested), nested)
     if meta_admit_search_serves(e):
         return meta_admit_search(e, keys, values, nested)
     if meta_admit_select_serves(e):
-        return meta_admit_select(e, keys, values, nested)
+        return _carrier_marked(meta_admit_select(e, keys, values, nested), nested)
     # lane causal (W3; applied by lane wire-core): the seven causal classes (family CAUSAL 54)
     if meta_admit_causal_serves(e):
-        return meta_admit_causal(e, keys, values, nested)
+        return _carrier_marked(meta_admit_causal(e, keys, values, nested), nested)
     raise Error("NotImplementedError: mojolearn core C API: " + e.name + " is a meta-estimator whose admission the C "
         + "path does not serve yet (its kind's core/meta_admit_<kind>.mojo, lanes E1a-E1d; served: "
         + META_ADMIT_SERVED + ")")
+
+
+@always_inline
+def _search_clone(n: MetaNested) -> Bool:
+    """Nested clone `n` is a search of this library made from a state (`source`), not a serving plan: a carrier admits
+    it again at each of its fits (`meta_carrier_renew`)."""
+    if n.settings_only or n.source == 0 or n.plan.family != MEMBER_FAMILY_ENSEMBLE or len(n.plan.params) != META_PARAM_COUNT:
+        return False
+    var kind = Int(n.plan.params[0])
+    return (kind == META_SEARCH_CLASSIFIER or kind == META_SEARCH_REGRESSOR) and n.plan.params[META_PARAM_SERVING] == 0.0
+
+
+def _carrier_marked(var plan: MemberPlan, nested: List[MetaNested]) -> MemberPlan:
+    """THE NESTED SEARCH RENEW's mark (lane w22-meta): a carrier whose nested estimators include a search (`_search_clone`)
+    carries META_PARAM_RENEW_NESTED in its NEW word 5 (core/meta_words.mojo `meta_carrier_renews`), so the C owner's fit
+    admits it again (`meta_carrier_renew`). An RFE keeps its own renew (`meta_rfe_renews`: its admission over the
+    search clone). A plan refused first holds no member (its clones are settings only): unmarked. One compare per
+    nested estimator, once per construction."""
+    if plan.family != MEMBER_FAMILY_ENSEMBLE or len(plan.params) != META_PARAM_COUNT or meta_rfe_renews(plan):
+        return plan^
+    var kind = Int(plan.params[0])
+    if kind == META_RFE_CLASSIFIER or kind == META_RFE_REGRESSOR:
+        return plan^
+    for u in range(len(nested)):  # small-loop(the nested estimators of one META)
+        if _search_clone(nested[u]):
+            plan.params[META_PARAM_SERVING] = META_PARAM_RENEW_NESTED
+            break
+    return plan^
 
 
 # ------------------------------------------------------------ THE FIT-TIME ADMISSION (lane p3-e0b)
@@ -112,7 +152,121 @@ def meta_admit_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows:
         return meta_search_renew(entry, y, classes, rows, cols, fit_keys, fit_values)
     if meta_rfe_renews(entry[].plan):
         return meta_rfe_renew(entry, y, classes, rows, cols, fit_keys, fit_values)
+    if meta_carrier_renews(entry[].plan):
+        return meta_carrier_renew(entry, y, classes, rows, cols, fit_keys, fit_values)
     return meta_vote_renew(entry, y, classes, rows, cols, fit_keys, fit_values)
+
+
+def _nested_y(kind: Int, y: MemberMatrix, classes: Int, name: String, mut fit: MetaAdmitFit) raises -> Tuple[Bool, Int]:
+    """What a carrier of kind `kind` hands its nested estimator as y, as scikit-learn's carriers do: a OneVsRest unit
+    its 0 / 1 indicator (2 codes); a Voting, Stacking or Bagging classifier the label encoder's codes (k codes: the
+    fit's labels ENCODED ONCE into `fit` when it was given labels, which the C owner's fit then takes); every other
+    carrier (a regressor, CalibratedClassifierCV, MultiOutput, a selector, a causal learner) y as given. Answers
+    (codes, their count): True with the code count, or False to hand y and `classes` as given."""
+    if kind == META_OVR:
+        return (True, 2)
+    if kind == META_VOTE_CLASSIFIER or kind == META_STACK_CLASSIFIER or kind == META_BAG_CLASSIFIER:
+        if classes > 0:
+            return (True, classes)
+        if classes == MEMBER_CLASSES_LABELS and y.given():
+            meta_admit_encode(y, name, fit)
+            return (True, fit.labels[0].count())
+    return (False, 0)
+
+
+def meta_carrier_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: Int, cols: Int,
+                       fit_keys: List[String], fit_values: List[SchemaValue]) raises -> MetaAdmitFit:
+    """THE NESTED SEARCH RENEW OF A CARRIER (lane w22-meta; was refused at construction: "this meta-estimator admits
+    nothing at its fit, so it would fit the search's last candidates"): a Voting, Stacking, Bagging, OneVsRest,
+    MultiOutput, CalibratedClassifierCV, selector or causal learner one of whose nested estimators is a search
+    (`meta_carrier_renews`). At each of its fits, BEFORE the member fit: a deep copy of the carrier's own plan entry
+    (core/ensemble_member.mojo `meta_plan_clone`: every nested clone as its construction made it, so no nested handle
+    need still be live), each nested search plan in it replaced by the search admitted again for THIS fit from the state
+    it was cloned from (`meta_plan_search_sources`; model_selection/meta_admit_search.mojo `meta_search_fresh_plan`, the
+    one body an RFE's renew and a search over a search use) with the y the carrier hands it (`_nested_y`), as
+    scikit-learn fits a clone of the search inside the carrier (`meta_plan_nested_renew`), then THE SWAP
+    (model_selection/meta_admit_search.mojo `meta_renew_state`: a NEW state of the copy, the old state and entry go),
+    then the carrier's own fit-time admission when it has one (a Stacking's or Calibrated's folds, a
+    MultiOutputClassifier's labels: `meta_vote_renew`). The carrier HOLDS its searches (core/member_state_ops.mojo
+    `member_state_hold_callers`). Once per carrier fit: one plan copy and one search admission per nested search
+    (metadata), one NEW and one FREE; nothing per round or row. A search the other library made keeps its clone (its
+    plan store entry is that library's: open doubt)."""
+    ref record = entry[].record
+    var kind = Int(entry[].plan.params[0])
+    var fit = MetaAdmitFit()
+    var given_codes = _nested_y(kind, y, classes, record.name, fit)
+    var copy = meta_plan_clone(meta_admit_handle(entry[].plan))
+    var multi = kind == META_MULTI_CLASSIFIER
+    var multi_source = 0
+    try:
+        var pairs = meta_plan_search_sources(copy)
+        if multi:
+            # a MultiOutputClassifier's base search is admitted once per OUTPUT after the outputs' labels are read
+            # (below); the copy keeps its clone, which the output plans replace in the new state
+            if len(pairs) >= 2 and member_state_find_held(pairs[1])[].library == MEMBER_STATE_LIBRARY:
+                multi_source = pairs[1]
+            pairs = List[Int]()
+        for p in range(len(pairs) // 2):  # small-loop(the carrier's nested searches, once per fit)
+            var u = pairs[2 * p]
+            var source = pairs[2 * p + 1]
+            if member_state_find_held(source)[].library != MEMBER_STATE_LIBRARY:
+                continue
+            var inner = MetaAdmitFit()
+            var minted = MemberPlan()
+            if given_codes[0]:
+                minted = meta_search_fresh_plan(source, MemberMatrix(), given_codes[1], rows, cols, fit_keys,
+                                                fit_values, inner, record.name)
+            else:
+                minted = meta_search_fresh_plan(source, y, classes, rows, cols, fit_keys, fit_values, inner,
+                                                record.name)
+                if len(fit.labels) == 0 and len(inner.labels) > 0:
+                    fit = inner^  # the labels the search encoded are the carrier fit's (y as given)
+            try:
+                meta_plan_nested_renew(copy, u, minted, member_kind_capabilities(minted))
+            except error:
+                meta_admit_release(minted)
+                raise error^
+    except error:
+        meta_plan_release(copy)  # the copied entry and every clone it owns (the renewed searches' entries included)
+        raise error^
+    var plan = entry[].plan.copy()
+    plan.params[1] = Float64(copy)
+    meta_renew_state(entry, plan)
+    if multi and multi_source != 0:
+        # THE OUTPUT PLANS: each output's labels read once (`meta_vote_renew`: rows x outputs codes, each output's
+        # count), then the search admitted once per output over that output's codes, its plan store entry adopted by
+        # the state's entry (freed with it), the state's base plans one per output (core/ensemble_member.mojo
+        # `meta_state_output_plans`)
+        var own = meta_vote_renew(entry, y, classes, rows, cols, fit_keys, fit_values)
+        var outputs = len(own.counts) if len(own.counts) > 0 else 1
+        var plans = List[MemberPlan](capacity=outputs)
+        var masks = List[Int](capacity=outputs)
+        var minted_handles = List[Int]()
+        try:
+            for j in range(outputs):  # small-loop(the outputs: one search admission each, once per fit)
+                var count = own.counts[j] if len(own.counts) > 0 else (classes if classes > 0
+                                                                        else (own.labels[0].count() if len(own.labels) > 0
+                                                                              else 0))
+                var inner = MetaAdmitFit()
+                var minted = meta_search_fresh_plan(multi_source, MemberMatrix(), count, rows, cols, fit_keys,
+                                                    fit_values, inner, record.name)
+                minted_handles.append(meta_admit_handle(minted))
+                masks.append(member_kind_capabilities(minted))
+                plans.append(minted^)
+            meta_plan_adopt(meta_admit_handle(entry[].plan), minted_handles)
+        except error:
+            for h in range(len(minted_handles)):  # small-loop(the outputs' plans minted before the refusal)
+                meta_plan_release(minted_handles[h])
+            raise error^
+        meta_state_output_plans(entry[].state, plans^, masks^)
+        return own^
+    if meta_vote_renews(entry[].plan):
+        # the carrier's own fit-time admission on the new state (folds, a SPLIT cv, a LabelPropagation base's marker,
+        # a MultiOutputClassifier's per-output labels); its labels win when it encoded any
+        var own = meta_vote_renew(entry, y, classes, rows, cols, fit_keys, fit_values)
+        if len(own.labels) > 0:
+            return own^
+    return fit^
 
 
 def meta_rfe_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: Int, cols: Int,
@@ -135,36 +289,27 @@ def meta_rfe_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: I
     if handle == 0:
         raise Error("RuntimeError: mojolearn core C API: the RFE holds no search estimator to admit at its fit")
     # w7-audit: the RFE HOLDS its search (core/member_state_ops.mojo `member_state_hold_callers`), so a C free of the
-    # search handle (a garbage-collected adapter's finalizer, in any order) is deferred and the entry is read here
-    # free-pending (`member_state_find_held`; was `member_state_find`, which refused it). Refused only when no holder
-    # kept it (a state made before the hold, or a handle that never named a live search)
-    var search: MemberStatePtr
-    try:
-        search = member_state_find_held(handle)
-    except:
-        raise Error("ValueError: mojolearn core C API: the search given to this RFE was freed; RFE admits its search "
-                    + "again at each fit (scikit-learn fits a clone of it), so keep the search's handle alive while "
-                    + "the RFE fits")
+    # search handle (a garbage-collected adapter's finalizer, in any order) is deferred and the entry is read
+    # free-pending; read under its own lock for the admission only. ONE BODY (lane w22-meta): the read and the
+    # admission are model_selection/meta_admit_search.mojo `meta_search_fresh_plan`, which every carrier's renew and a
+    # search over a search share (was inline here); the RFE's own words for a freed search are that body's, with
+    # "RFE" as its owner
     var fit = MetaAdmitFit()
-    var minted = MemberPlan()
+    var minted = meta_search_fresh_plan(handle, y, classes, rows, cols, fit_keys, fit_values, fit, String("RFE"))
     var index = 0
     var name = String("")
     var keys = List[String]()
     var values = List[SchemaValue]()
-    # w7-audit: the search's entry is READ under its own lock, taken as the search's own fit takes it
-    # (capi/mojolearn_core_capi.mojo: ProcessLockScope(process_lock, record.mask, state_lock)), held for the read only
-    # (its admission and its record's values), never across the RFE's admission or fit; a concurrent fit of the search
-    # swaps its plan and record under the same lock
-    with ProcessLockScope(search[].process_lock, search[].record.mask, search[].state_lock):
-        if search[].plan.family != MEMBER_FAMILY_ENSEMBLE or (search[].plan.kind != META_SEARCH_CLASSIFIER
-                                                              and search[].plan.kind != META_SEARCH_REGRESSOR):
-            raise Error("RuntimeError: mojolearn core C API: the RFE's estimator " + search[].record.name
-                        + " is no longer a search")
-        minted = meta_search_nested_plan(search, y, classes, rows, cols, fit_keys, fit_values, fit)
-        index = search[].record.index
-        name = search[].record.name.copy()
-        keys = search[].record.keys.copy()
-        values = search[].record.values.copy()
+    try:
+        var search = member_state_find_held(handle)
+        with ProcessLockScope(search[].process_lock, search[].record.mask, search[].state_lock):
+            index = search[].record.index
+            name = search[].record.name.copy()
+            keys = search[].record.keys.copy()
+            values = search[].record.values.copy()
+    except error:
+        meta_admit_release(minted)
+        raise error^
     var mask = 0
     try:
         mask = member_kind_capabilities(minted)

@@ -14626,11 +14626,16 @@ def _estimator_56() -> SchemaEstimator:
     a6.list_count_at = 5
     a6.list_step = 1
     e.attributes.append(a6^)
-    var a7 = SchemaAttribute("fit_loop_", 0, 83, 0, 1, 1)
-    a7.container = 1
-    a7.item_types.append(0)
-    a7.item_types.append(1)
+    var a7 = SchemaAttribute("estimators_samples_", 15, 1048640, 0, 1, 2)
+    a7.list_count = 0
+    a7.list_count_at = 5
+    a7.list_step = 1
     e.attributes.append(a7^)
+    var a8 = SchemaAttribute("fit_loop_", 0, 83, 0, 1, 1)
+    a8.container = 1
+    a8.item_types.append(0)
+    a8.item_types.append(1)
+    e.attributes.append(a8^)
     return e^
 
 
@@ -14771,11 +14776,16 @@ def _estimator_57() -> SchemaEstimator:
     a4.list_count_at = 5
     a4.list_step = 1
     e.attributes.append(a4^)
-    var a5 = SchemaAttribute("fit_loop_", 0, 83, 0, 1, 1)
-    a5.container = 1
-    a5.item_types.append(0)
-    a5.item_types.append(1)
+    var a5 = SchemaAttribute("estimators_samples_", 15, 1048640, 0, 1, 2)
+    a5.list_count = 0
+    a5.list_count_at = 5
+    a5.list_step = 1
     e.attributes.append(a5^)
+    var a6 = SchemaAttribute("fit_loop_", 0, 83, 0, 1, 1)
+    a6.container = 1
+    a6.item_types.append(0)
+    a6.item_types.append(1)
+    e.attributes.append(a6^)
     return e^
 
 
@@ -15056,7 +15066,7 @@ def _estimator_60() -> SchemaEstimator:
     p10.untyped_parts = 64
     p10.enum_text = String(_T10)
     e.params.append(p10^)
-    var m0 = SchemaMethod("fit", 3, 0, 34839, 0, -1, 0)
+    var m0 = SchemaMethod("fit", 3, 0, 2071, 0, -1, 0)
     m0.options = 0
     # fit.groups
     var m0_p0 = SchemaParam("groups", SCHEMA_IGNORED, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
@@ -15215,7 +15225,7 @@ def _estimator_61() -> SchemaEstimator:
     p12.untyped_parts = 64
     p12.enum_text = String(_T10)
     e.params.append(p12^)
-    var m0 = SchemaMethod("fit", 3, 0, 34839, 0, -1, 0)
+    var m0 = SchemaMethod("fit", 3, 0, 2071, 0, -1, 0)
     m0.options = 0
     # fit.groups
     var m0_p0 = SchemaParam("groups", SCHEMA_IGNORED, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)

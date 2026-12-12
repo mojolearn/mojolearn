@@ -2879,7 +2879,6 @@ def _lane_148() raises -> VerifyLane:
     lane.call_method = String("predict_proba")
     lane.call_input = 1
     lane.batch = True
-    lane.expect_refusal = String("is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator")
     return lane^
 
 

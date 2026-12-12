@@ -54,7 +54,9 @@ THE REQUEST (descriptor; every word borrowed for the call):
     (cross_val_predict: 0 predict, 1 predict_proba, 2 decision_function, 3 predict_log_proba), 15 param_name's bytes,
     16 param_range's count, 17 train_sizes' count, 18 n_permutations, 19 random_state, 20 random_state given,
     21 shuffle, 22 return_times, 23 error_score: 1 'raise', 0 a number (its value at float 0), 2 not given (the tool's nan),
-    24 param_range given as INTEGERS (`aux_exact`) (the union words 9, 19, 23 are read with `fn_word_int`, flags 10, 20 with `fn_given`)
+    24 param_range given as INTEGERS (`aux_exact`), 25 y's columns t (lane w22-meta: a MULTI-OUTPUT y of cross_val_score,
+    cross_validate and cross_val_predict, "[n] or [n,t]"; 1 for a vector; 0 for the tools that lay out a vector y) (the
+    union words 9, 19, 23 are read with `fn_word_int`, flags 10, 20 with `fn_given`)
   floats (MSEL_CV_FLOATS): 0 error_score's number, 1 unused
 THE RESULT WORD: the RESULT handle the entry minted.
 
@@ -63,7 +65,11 @@ multi-metric list), a make_scorer specification handle, or None; param_range and
 kinds (lane misc-a2, D-MSEL-1 settled): an INTEGERS value (MOJOLEARN_VALUE_INTEGERS) is lent as its exact int64 words
 with its flag int 1 (the generic call's `aux_exact`), so `train_sizes=[1]` is one row and `[1.0]` is every row, and a
 param_range of ints sets int values; a NUMBERS value is floats (fractions, float candidates); groups are numeric group ids; explicit (train, test) index lists are not a cv value of the C
-library (as split_descriptor). A multi-output y is refused in cross_val_predict (owed: the per-output buffers).
+library (as split_descriptor). A MULTI-OUTPUT y (lane w22-meta; scikit-learn's tools hand the estimator its 2-D y)
+is taken by cross_val_score, cross_validate and cross_val_predict(method='predict') (every output's predictions, a
+classifier's decoded with each output's labels: core/member_labels.mojo `member_labels_decode_columns`); a
+multi-output cross_val_predict of predict_proba / decision_function / predict_log_proba (scikit-learn's list of
+per-output arrays) is refused in words.
 
 CARE: once per call: one carrier construction, one fit (its RUN parallel inside), one export of its words, the
 outputs' bytes allocated once; the per-call reads below run over the units or folds (a few) and, for
@@ -84,7 +90,9 @@ from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_OP_PREDICT,
     MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, member_outputs,
 )
+from core.member_abi import MemberPlan, member_output_dtype  # lane w22-meta: the width and dtype of an unfitted plan
 from core.member_labels import MEMBER_CLASSES_LABELS, MemberLabels, member_labels_decode_rows
+from core.member_labels import member_labels_decode_columns  # lane w22-meta: a multi-output cross_val_predict
 from core.member_schema import schema_find
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_state import MemberFitKept
@@ -145,7 +153,7 @@ comptime MSEL_CV_LEARNING = 4
 comptime MSEL_CV_PERMUTATION = 5
 comptime MSEL_CV_OPERATION_COUNT = 6
 comptime MSEL_CV_ADDRESSES = 8
-comptime MSEL_CV_INTS = 25
+comptime MSEL_CV_INTS = 26  # lane w22-meta: int 25, y's columns (the symbol t; 1 for a vector, 0 when not laid out)
 comptime MSEL_CV_FLOATS = 2
 #: The operation list a later tool reads (code, public name, the float words' parameter).
 comptime MSEL_CV_OPERATIONS = "0 cross_val_score -;1 cross_validate -;2 cross_val_predict -;3 validation_curve -;4 learning_curve -;5 permutation_test_score -"
@@ -172,6 +180,7 @@ struct _Request(Movable):
     var d: Int
     var y: Int
     var y_dtype: Int
+    var y_cols: Int  # lane w22-meta: y's columns (int 25; a vector, or a tool that lays out none: 1)
     var groups: Int
     var groups_dtype: Int
     var estimator: Int
@@ -188,6 +197,7 @@ struct _Request(Movable):
         self.d = q[1]
         self.y = a[1]
         self.y_dtype = q[3]
+        self.y_cols = max(q[25], 1)
         self.groups = a[2]
         self.groups_dtype = q[4]
         self.estimator = q[5]
@@ -404,7 +414,9 @@ def _carrier_fit_sized(handle: Int, r: _Request, mut tool: List[Float64], target
     if len(groups) > 0:
         keys.append(String("groups"))
         values.append(SchemaValue(groups^))
-    var y_view = MemberMatrix(r.y, r.n, 1, r.y_dtype) if r.y != 0 else MemberMatrix()
+    # lane w22-meta: a multi-output y as given (rows x outputs, row-major): the carrier's admission encodes each output's
+    # labels once (model_selection/meta_admit_search.mojo `_fit_labels`) and its RUN fits and scores every output
+    var y_view = MemberMatrix(r.y, r.n, r.y_cols, r.y_dtype) if r.y != 0 else MemberMatrix()
     var classes = MEMBER_CLASSES_LABELS if r.classifier and r.y != 0 else 0
     var meta_fit = meta_admit_renew(entry, y_view, classes, r.n, r.d, keys, values)
     if sized:
@@ -707,15 +719,37 @@ def _cross_val_predict(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     var width = 1
     var two_d = False
     var integral = False
+    var outputs = r.y_cols if r.y != 0 else 1
+    if outputs > 1 and respond != MEMBER_OP_PREDICT:
+        # lane w22-meta: scikit-learn answers a LIST of per-output arrays for these methods of a multi-output
+        # estimator; the C result has no such list field for this tool yet
+        raise Error("NotImplementedError: mojolearn core C API: cross_val_predict of a multi-output y answers "
+                    + "method='predict' (every output's column); method='predict_proba', 'decision_function' and "
+                    + "'predict_log_proba' (scikit-learn's list of per-output arrays) are not served for several outputs")
     # a classifier's response other than predict: its width is the class count, which the carrier's fit-time
     # admission counts in its one encode of y (`_carrier_fit_sized`; audit-misc: no second encode here)
     var sized = r.classifier and respond != MEMBER_OP_PREDICT
     if respond == MEMBER_OP_PREDICT:
         integral = r.classifier
+        if outputs > 1:
+            # lane w22-meta: every output's prediction at each row (rows x outputs, row-major), as the RUN writes a
+            # multi-output unit's response (core/msel_search_run.mojo `_map_multi_codes`)
+            width = outputs
+            two_d = True
     elif not r.classifier:
-        width = max(member_outputs(member_state_find(r.estimator)[].plan, respond, 1, 1), 1)
+        # lane w22-meta (GaussianMixture / BayesianGaussianMixture predict_proba: "a cv tool response of 2 columns for 1
+        # placed"): the width is asked of the estimator's plan WITH its construction words (the record's: what its
+        # NEW read; the table entry's plan need not carry them), so a member that sizes an unfitted response from its
+        # words (a mixture's n_components columns) answers it, over X's columns
+        width = max(member_outputs(_asked_plan(r.estimator), respond, r.d, outputs), 1)
         two_d = width > 1 or respond == MEMBER_OP_PREDICT_PROBA
-    var dtype = MEMBER_I64 if integral else MEMBER_F64
+    var answers_ids = False
+    if respond == MEMBER_OP_PREDICT and not r.classifier and outputs == 1:
+        # lane w22-meta: a clusterer's predict (a mixture's component ids, int32) placed as int64 words, as
+        # scikit-learn's cross_val_predict answers its labels (was float64)
+        var plan_dtype = member_output_dtype(_asked_plan(r.estimator), respond, r.d, 1, MEMBER_F32)
+        answers_ids = plan_dtype == MEMBER_I32 or plan_dtype == MEMBER_I64
+    var dtype = MEMBER_I64 if integral or answers_ids else MEMBER_F64
     var buffer = List[UInt8]()
     if not sized:
         buffer = List[UInt8](length=max(8 * n * width, 8), fill=UInt8(0))
@@ -737,7 +771,23 @@ def _cross_val_predict(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
             ref labels = entry[].record.labels
             if len(labels) == 0:
                 raise Error("RuntimeError: cross_val_predict invariant: a classifier carrier kept no fit labels")
-            if labels[0].is_text():
+            if outputs > 1:
+                # lane w22-meta: each output's column decoded with that output's labels, in one pass
+                # (core/member_labels.mojo `member_labels_decode_columns`, the MultiOutputClassifier predict's body)
+                if len(labels) != outputs:
+                    raise Error("RuntimeError: cross_val_predict invariant: a multi-output classifier carrier kept "
+                                + String(len(labels)) + " label lists for " + String(outputs) + " outputs")
+                var out_dtype = MEMBER_F64
+                var every_int = True
+                for j in range(outputs):  # small-loop(the outputs: their labels' dtype)
+                    every_int = every_int and labels[j].dtype == MEMBER_I64
+                if every_int:
+                    out_dtype = MEMBER_I64
+                var data = field_bytes(n * outputs, out_dtype)
+                member_labels_decode_columns(labels, Int(buffer.unsafe_ptr()), Int(data.unsafe_ptr()), out_dtype, n,
+                                             outputs, False, MEMBER_I64)
+                fields.append(field_matrix(String("predictions"), out_dtype, n, outputs, data^))
+            elif labels[0].is_text():
                 var names = List[String](capacity=n)
                 var codes = _I64P(unsafe_from_address=Int(buffer.unsafe_ptr()))
                 for i in range(n):  # driver-loop: over the rows (each one's label text, PACK)
@@ -763,6 +813,16 @@ def _cross_val_predict(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     _free(handle)
     _ = len(buffer)  # written by the RUN through `dst`: alive past the fit
     return _mint(fields^, notices, categories)
+
+
+def _asked_plan(handle: Int) raises -> MemberPlan:
+    """The estimator state's plan with its construction words (the record's `words`: what its NEW read), for a width
+    or dtype asked before any fit (core/member_abi.mojo `member_outputs`); once per call (lane w22-meta)."""
+    var entry = member_state_find(handle)
+    var plan = entry[].plan.copy()
+    if len(entry[].record.words) > 0:
+        plan.params = entry[].record.words.copy()
+    return plan^
 
 
 def _label_text(labels: MemberLabels, c: Int) -> String:
