@@ -1074,28 +1074,31 @@ def _parked_sweep(var handle: Int, var pins: List[ArcPointer[List[Float32]]]):
     helper): a failure keeps the pins parked, never drops them early. Under the slot's lock (cxa-mojo-link: the lists
     were appended and popped with none, while two Members of different states may be destroyed on two threads at once,
     which the C rules allow)."""
-    var parked = _PARKED.get_or_create_ptr()
-    var word = slot_word(parked[].lock)
-    slot_lock(word)
     try:
-        if len(pins) > 0:
-            parked[].handles.append(handle)
-            parked[].pins.append(pins^)
-        var k = 0
-        while k < len(parked[].handles):  # small-loop(the parked states: those still held by another state, a few)
-            # released by its last holder's free (answered 0): its lent buffers are free to go; a refused question
-            # (nonzero status) keeps them parked
-            var held = Array[Int64, 1](fill=Int64(1))
-            var status = mojolearn_member_held(parked[].handles[k], Int(held.unsafe_ptr()))
-            var gone = status == 0 and held[0] == 0
-            if gone:
-                _ = parked[].handles.pop(k)
-                _ = parked[].pins.pop(k)  # the ArcPointers dropped here (a clone sharing them keeps its own)
-            else:
-                k += 1
+        var parked = _PARKED.get_or_create_ptr()
+        var word = slot_word(parked[].lock)
+        slot_lock(word)
+        try:
+            if len(pins) > 0:
+                parked[].handles.append(handle)
+                parked[].pins.append(pins^)
+            var k = 0
+            while k < len(parked[].handles):  # small-loop(the parked states: those still held by another state, a few)
+                # released by its last holder's free (answered 0): its lent buffers are free to go; a refused question
+                # (nonzero status) keeps them parked
+                var held = Array[Int64, 1](fill=Int64(1))
+                var status = mojolearn_member_held(parked[].handles[k], Int(held.unsafe_ptr()))
+                var gone = status == 0 and held[0] == 0
+                if gone:
+                    _ = parked[].handles.pop(k)
+                    _ = parked[].pins.pop(k)  # the ArcPointers dropped here (a clone sharing them keeps its own)
+                else:
+                    k += 1
+        except:
+            pass
+        slot_unlock(word)
     except:
         pass
-    slot_unlock(word)
 
 
 # ---- the C words of one call (lane mojo-over-c)
