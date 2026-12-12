@@ -111,19 +111,7 @@ function mc_fail(c::McCase, msg::AbstractString)
     return nothing
 end
 
-# [mc_column_matches]: true / false, nothing for a word this runner does not know (the case fails, never skipped)
-function mc_column(word)
-    gpu, fast = COLUMN.device === :gpu, COLUMN.numeric_mode === :fast
-    (word === nothing || word == "any") && return true
-    word == "cpu" && return !gpu
-    word == "gpu" && return gpu
-    word == "identical" && return !fast
-    word == "fast" && return fast
-    word == "gpu_identical" && return gpu && !fast
-    word == "gpu_fast" && return gpu && fast
-    word == "gpu_fast_cuda_hip" && return gpu && fast && COLUMN.vendor in (:cuda, :hip)
-    return nothing
-end
+# ([mc_column_matches] is `mc_column` in testsets.jl, beside COLUMN: the function cases read it too, before this file)
 
 # [mc_case_dir, mc_text]: {case_dir} is $MOJOLEARN_CASE_DIR, else build/capi (relative to the repository root, where
 # the cases are replayed)
@@ -131,7 +119,7 @@ mc_case_dir() = (d = get(ENV, "MOJOLEARN_CASE_DIR", ""); isempty(d) ? "build/cap
 mc_text(s) = s isa AbstractString ? replace(String(s), "{case_dir}" => mc_case_dir()) : s
 
 # a number of the record (an integer, a float, or the words "inf" / "-inf" / "nan") as Float64
-mc_num(x) = x isa AbstractString ? _NUMBER_WORDS[lowercase(x)] : Float64(x)
+mc_num(x) = _case_num(x)  # (wave 2: the one number reader of testsets.jl, inf / -inf / nan words included)
 
 # a position value sent from 1 (Julia's base): +1 on each value >= 0, -1 (the core's none) as it is
 mc_base1(v::Integer) = v >= 0 ? v + 1 : v
@@ -645,8 +633,10 @@ function mc_public_function(c::McCase, path::String, call)
     end
     arrays = (; (Symbol(k) => (length(items[k]) == 1 ? items[k][1] : items[k]) for k in order)...)
     got = Mojolearn._function_call(f, arrays, (; values...), ())
-    length(f.out_names) == 1 && return NamedTuple{(Symbol(f.out_names[1]),)}((got,))
-    return got isa NamedTuple ? got : NamedTuple{(Symbol(f.out_names[1]),)}((got,))
+    # (wave 2: one output answered beside the RESULT's fields of their own names is already a NamedTuple holding it)
+    one = Symbol(f.out_names[1])
+    got isa NamedTuple && (length(f.out_names) != 1 || hasproperty(got, one)) && return got
+    return NamedTuple{(one,)}((got,))
 end
 
 # version 2 `result`: a handle attribute's RESULT (mojolearn_estimator_result) through `_state_attribute`, the reader
@@ -659,10 +649,15 @@ function mc_result(c::McCase, on::McState, name::String)
     # states as before. Was `_state_attribute` for every attribute, which read no field `name` from such a RESULT
     h = Mojolearn._live(on.model)
     form = zeros(Int64, 6)
-    Mojolearn._serially(on.model) do
-        Mojolearn._check("attribute_form", ccall(Mojolearn._fp_estimator_attribute_form[], Int64,
-                                                 (Cstring, Int64, Cstring, Ptr{Int64}), on.cls, h, name, form))
+    # (wave 2, box job cpc1-0080: a VotingClassifier's multi-output classes_ is no presented form: the form ask refuses
+    # it, "classes_ is a RESULT: read it with mojolearn_estimator_result", and the case failed before its read. Such an
+    # attribute is a RESULT read whole, as the C runner reads every `result` call; only a state form takes the states
+    # path.)
+    rc = Mojolearn._serially(on.model) do
+        ccall(Mojolearn._fp_estimator_attribute_form[], Int64, (Cstring, Int64, Cstring, Ptr{Int64}), on.cls, h, name,
+              form)
     end
+    rc == 0 || (form[1] = -1; Mojolearn._core_error("attribute_form", rc))  # (the calling thread's refusal read once)
     if form[1] != Mojolearn._PRESENT_STATE && form[1] != Mojolearn._PRESENT_STATES
         return McAnswer(Mojolearn._serially(on.model) do
             r = Ref{Int64}(0)

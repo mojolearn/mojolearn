@@ -2119,7 +2119,12 @@ function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs, r::_Rich = s.
                 push_array!(name, item, describe)
             end
         elseif variadic
-            items = a === nothing ? extra : vcat(collect(Any, a), extra)
+            # (wave 2, box job cpc1-0080: one array of numbers given for the list, DistributedProgram.fit's arrays = X,
+            # is ONE item; `collect(Any, a)` took its elements and vcat with `extra` was a DimensionMismatch "number of
+            # columns of each array must match": load_control, distributed_part member cases)
+            items = a === nothing ? extra :
+                    a isa AbstractArray && !(a isa AbstractVector && !(eltype(a) <: Number)) ?
+                    Any[a, extra...] : Any[collect(Any, a)..., extra...]
             for item in items
                 push_array!(name, item, describe)
             end
@@ -2414,8 +2419,21 @@ _forget_forms!(m::Estimator) = (empty!(m.kept_forms); m.kept_next = 0; nothing)
 # tensors and byte lists among them) and the dst of the fit output. (Deleted: the mojolearn_member_fit call, its classes
 # word, the "given handles" route to call_named and `_fit_result!`, the RESULT fit's own path: three entries chosen
 # here by the arguments, now one.)
+# (wave 2, box job cpc1-0080) Python's KEYWORD-ONLY X (econml's fit(Y, T, *, X), a forecaster's exogenous X): the
+# method's inputs (the core's description, `s.inputs`) read an X and Julia's signature has no positional one, so an `X`
+# keyword is the call's X, sent as X and not as a value (it was a value: "_MetaLearner.fit() got an unexpected keyword
+# argument 'X'", TLearner / XLearner / DRLearner). A method whose inputs read no X keeps the keyword for the core to
+# refuse. Once per call, outside every loop; a NamedTuple without X is built only when X was given so.
+function _keyword_x(s::_Method, X, kwargs)
+    (X === nothing && (s.inputs & _INPUT.X) != 0) || return X, kwargs
+    xk = get(kwargs, :X, nothing)
+    (xk === nothing || xk isa _Unset) && return X, kwargs
+    return xk, (; (k => v for (k, v) in pairs(kwargs) if k !== :X)...)
+end
+
 function _fit!(m::Estimator, s::_Method, X, y, w, kwargs)
     _usable(s)
+    X, kwargs = _keyword_x(s, X, kwargs)
     if s.rich_kw !== nothing && any(k -> (v = get(kwargs, Symbol(k), nothing); v !== nothing && !(v isa _Unset)),
                                     s.array_kw)
         # lane wire-gen2 (lack-a2 W10): a fit GIVEN keyword arrays sends them in the array block (the rich form)
@@ -2533,6 +2551,7 @@ end
 # method whose outputs are a RESULT (a grid's candidates: `_candidates`). (Deleted: `_call_y`'s routing.)
 function _apply(m::Estimator, s::_Method, X, y, w, kwargs; reader = _result_value)
     _usable(s)
+    X, kwargs = _keyword_x(s, X, kwargs)
     h = _live(m)
     xa = _inout(_x_arg(X, s), s.op)
     flags = s.query >= 0 ? s.query + 1 : Int64(0)
@@ -3810,6 +3829,7 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
     values_out = Vector{Float64}(undef, max(no, 1))
     result = Ref{Int64}(0)
     outputs = Vector{Any}(nothing, no)
+    extra_names, extra_vals = String[], Any[]  # (wave 2: the RESULT's fields no output names, by their own names)
     notes = Tuple{String,Int64}[]      # the RESULT's warnings (ABI 11), raised after the call
     # (one call of a function at a time per process unless it is MOJOLEARN_GIL_FREE: the core's process lock, taken in
     # function_run; the sizing call reads no data and takes none)
@@ -3923,13 +3943,30 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
                 haskey(f.handles, f.out_names[k]) && outputs[k] !== nothing &&
                     (outputs[k] = _answered_model(f, f.out_names[k], outputs[k], values, rd))
             end
+            # (wave 2, the reader rule of the Go, Rust, Lean and Mojo adapters' every_field) every public RESULT field no
+            # output names, and no dotted part of a nested one, is one more output of its own name (lowbit.pack /
+            # unpack's w and b beside 'weights', deeponet_backward's branch_weights_0): they were dropped and the call
+            # answered `nothing` for 'weights'. A by-key output already answers them. One pass over the RESULT's public
+            # names, once per call.
+            if isempty(f.by_key)
+                for x in fields  # driver-loop: over the RESULT's public fields (a handful)
+                    (x in f.out_names || occursin('.', x)) && continue
+                    push!(extra_names, x)
+                    push!(extra_vals, _read_field(rd, x))
+                end
+            end
         finally
             result[] != 0 && ccall(_fp_result_free[], Int64, (Int64,), result[])
         end
     end
     isempty(notes) || _emit_notices(notes)
-    no == 1 && return outputs[1]
+    no == 1 && isempty(extra_names) && return outputs[1]
     shown, outs = _shown_outputs(f, String[x for x in f.out_names], Any[x for x in outputs])
+    if !isempty(extra_names)
+        # (the outputs and the fields of their own names together, a NamedTuple read by name)
+        shown = vcat(shown, extra_names)
+        outs = vcat(outs, extra_vals)
+    end
     length(outs) == 1 && return outs[1]
     return NamedTuple{Tuple(Symbol.(shown))}(Tuple(outs))
 end

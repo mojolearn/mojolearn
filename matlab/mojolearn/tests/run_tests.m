@@ -587,6 +587,11 @@ check(~isempty(C.cases), 'the replay has no estimator case');
 covered = [cellfun(@(c) c.estimator, C.cases, 'UniformOutput', false), reshape(C.skipped(:, 1), 1, [])];
 missing = setdiff(C.offered, covered);
 check(isempty(missing), '%d generated classes have no case and no reason: %s', numel(missing), strjoin(missing, ', '));
+% (wave 2) a generated classdef that does not load (C.unloadable, Octave's lookup) fails here with its own words
+if isfield(C, 'unloadable') && ~isempty(C.unloadable)
+    lines = strcat(C.unloadable(:, 1), {': '}, C.unloadable(:, 2));
+    check(false, '%d generated classes do not load as classes: %s', size(C.unloadable, 1), strjoin(lines.', ' | '));
+end
 % (each case makes its model through mojolearn.<Estimator> itself, make_case: a class missing from the path fails there)
 end
 
@@ -870,6 +875,7 @@ feval(f.matlab_name, args{:});
 end
 
 function function_case(f, k)
+check(isempty(k.fail), '%s', k.fail);
 if ~isempty(k.refusal)
     expect_error(@() fcall(f, k.arrays, k.values, {}), k.refusal);
     return;
@@ -877,9 +883,8 @@ end
 [names, outs] = fcall(f, k.arrays, k.values, {});
 for e = 1:numel(k.expect)
     x = k.expect{e};
-    j = find(strcmp(names, x.name), 1);
-    check(~isempty(j), 'no output named %s (outputs: %s)', x.name, strjoin(names, ', '));
-    o = outs{j};
+    [o, found] = output_named(names, outs, x.name);
+    check(found, 'no output named %s (outputs: %s)', x.name, strjoin(names, ', '));
     if x.has_text
         check(iscell(o) || ischar(o), '%s is no text', x.name);
         if iscell(o)
@@ -909,7 +914,7 @@ for e = 1:numel(k.expect)
     if ~isempty(x.shape)
         check(same_shape(o, x.shape), '%s is %s, not of shape %s', x.name, mat2str(size(o)), mat2str(x.shape));
     end
-    got = row_major(o);
+    got = row_major(o, x.dtype, numel(x.values));
     check(numel(got) == numel(x.values), '%s has %d values, not %d', x.name, numel(got), numel(x.values));
     check(close_to(got, x.values, x.tolerance), '%s differs from its expectation (tolerance %g)', x.name, x.tolerance);
 end
@@ -954,17 +959,83 @@ else
 end
 end
 
-function v = row_major(o)
-% an output's values in the expectations' order: row-major, complex as its (re, im) parts interleaved
+function [o, found] = output_named(names, outs, name)
+% (wave 2, the reader rules of the C, Go, Rust, C++ and Lean runners) the output an expectation names: by its own name;
+% else a DOTTED name ("train.0", "distances.indptr", "coeffs.0") walked from the output its first segment names, an
+% index into a list (a cell, from 0), a field of a struct or a key of a map, and a sparse matrix's CSR part (indptr,
+% indices, data, shape: the core's four fields, 0-based) read off the sparse matrix MATLAB holds
+o = [];
+j = find(strcmp(names, name), 1);
+found = ~isempty(j);
+if found
+    o = outs{j};
+    return;
+end
+parts = strsplit(name, '.');
+j = find(strcmp(names, parts{1}), 1);
+if numel(parts) < 2 || isempty(j)
+    return;
+end
+o = outs{j};
+for p = parts(2:end)  % the name's segments (a handful)
+    s = p{1};
+    i = str2double(s);
+    if iscell(o) && ~isnan(i) && i >= 0 && i < numel(o)
+        o = o{i + 1};
+    elseif isstruct(o) && isscalar(o) && isfield(o, s)
+        o = o.(s);
+    elseif isa(o, 'containers.Map') && isKey(o, s)
+        o = o(s);
+    elseif issparse(o) && ismatrix(o) && any(strcmp(s, {'indptr', 'indices', 'data', 'shape'}))
+        [cj, ci, cv] = find(o.');  % (row-major: the transpose's column-major order, each row's columns ascending)
+        switch s
+            case 'indptr'
+                o = [0; cumsum(accumarray(ci(:), ones(numel(ci), 1), [size(o, 1), 1]))];
+            case 'indices'
+                o = cj(:) - 1;
+            case 'data'
+                o = full(cv(:));
+            otherwise
+                o = size(o);
+        end
+    else
+        o = [];
+        return;
+    end
+end
+found = true;
+end
+
+function v = row_major(o, dtype, n_want)
+% an output's values in the expectations' order: row-major, complex as its (re, im) parts interleaved. (wave 2, box job
+% cpc1-0080: a complex output whose imaginary parts are all zero, the fft of a unit impulse, is narrowed to real by GNU
+% Octave as the MEX returns it (Octave's complex-matrix narrowing); an output expected as C64 / C128, or, under Octave,
+% a real one whose expectation holds exactly two values per element (the cases state complex values as (re, im) pairs
+% and name no dtype), is read as complex, its imaginary parts the zeros the core wrote: 9 fft cases had "4 values,
+% not 8". MATLAB keeps the complex array as the MEX made it.)
+if nargin < 2
+    dtype = '';
+end
+if nargin < 3
+    n_want = -1;
+end
+pairs = any(strcmp(dtype, {'C64', 'C128'})) || ...
+        (exist('OCTAVE_VERSION', 'builtin') > 0 && isnumeric(o) && isreal(o) && ~isempty(o) && n_want == 2 * numel(o));
 if iscell(o)
-    v = zeros(1, 0);
+    % (wave 2, the C runner's flat field and the C++ runner's rule) a tuple / list output of numbers (trim_propensity's
+    % band, a cell of one-element arrays) is its items' values in order; any other cell holds no numbers
+    if ~isempty(o) && all(cellfun(@(e) (isnumeric(e) || islogical(e)) && ~issparse(e), o(:)))
+        v = cell2mat(cellfun(@(e) row_major(e, dtype), reshape(o, 1, []), 'UniformOutput', false));
+    else
+        v = zeros(1, 0);
+    end
     return;
 end
 if ndims(o) > 2 || size(o, 1) > 1 && size(o, 2) > 1
     o = permute(o, ndims(o):-1:1);
 end
 o = o(:).';
-if ~isreal(o)
+if ~isreal(o) || pairs
     v = reshape([double(real(o)); double(imag(o))], 1, []);
 else
     v = double(o);
@@ -1651,7 +1722,22 @@ elseif strcmp(dtype, 'BOOL')
 else
     x = cast(x, cls);
 end
-a = mc_shaped_array(x, shape, direct);
+a = keep_complex(mc_shaped_array(x, shape, direct), any(strcmp(dtype, {'C64', 'C128'})));
+end
+
+function a = keep_complex(a, cplx)
+% (wave 2, box job cpc1-0080) a complex array made complex again as the LAST step: GNU Octave narrows a complex value
+% whose imaginary parts are all zero to real when it is indexed, reshaped or transposed (complex() alone is kept), so
+% a C64 'out' of zeros reached the gateway as float32 ("out has buffer format '<f4'") and a complex input as real
+% (rfft's "a is complex" refusal never met). complex(real(.), imag(.)) is the identity in MATLAB.
+if ~cplx
+    return;
+end
+if isstruct(a) && isfield(a, 'mojolearn_shaped')
+    a.data = complex(real(a.data), imag(a.data));
+else
+    a = complex(real(a), imag(a));
+end
 end
 
 function a = mc_shaped_array(x, shape, direct)
@@ -3125,13 +3211,36 @@ end
 pkg = fileparts(which('mojolearn.Model'));
 files = dir(fullfile(pkg, '*.m'));
 offered = {};
+unloadable = cell(0, 2);
+octave = exist('OCTAVE_VERSION', 'builtin') > 0;
 for k = 1:numel(files)
     n = files(k).name(1:end - 2);
-    if ~strcmp(n, 'Model') && exist(['mojolearn.' n], 'class') == 8
-        offered{end + 1} = n; %#ok<AGROW>
+    if strcmp(n, 'Model')
+        continue;
+    end
+    if ~octave
+        if exist(['mojolearn.' n], 'class') == 8
+            offered{end + 1} = n; %#ok<AGROW>
+        end
+        continue;
+    end
+    % (wave 2, box job cpc1-0080: every one of the 225 estimator records was SKIPPED "not offered" under GNU Octave,
+    % whose exist(name, 'class') accepts the option and does not implement it: 0 for every class.) Under Octave the
+    % class is loaded by meta.class.fromName; a generated file that does not load as a class is a FAILURE named with
+    % Octave's words (estimator_coverage), never a skip (GaussianProcessRegressor: "class not found")
+    try
+        mc = meta.class.fromName(['mojolearn.' n]);
+        if ~isempty(mc)
+            offered{end + 1} = n; %#ok<AGROW>
+        end
+    catch err
+        if strncmp(fileread(fullfile(pkg, files(k).name)), 'classdef', 8)
+            unloadable(end + 1, :) = {n, err.message}; %#ok<AGROW>
+        end
     end
 end
 C.offered = sort(offered);
+C.unloadable = unloadable;
 skipped = cell(0, 2);
 dropped = 0;
 for k = 1:numel(R.E)  % driver-loop: over the estimator records (once per session)
@@ -3273,6 +3382,7 @@ elseif numel(shape) == 2
 else
     x = permute(reshape(x, fliplr(shape)), numel(shape):-1:1);
 end
+x = keep_complex(x, any(strcmp(dtype, {'C64', 'C128'})));
 if strcmp(dtype, 'DATETIME_NS')
     % lane arrow-y: int64 nanoseconds since 1970 as the datetimes Model.m hands the gateway (array_value's form,
     % MOJOLEARN_DTYPE_DATETIME_NS, 8 bytes each)
@@ -3316,6 +3426,7 @@ end
 [R, ~, hash] = read_cases();
 F = struct('schema_hash', hash, 'offered', {mojolearn.internal.ml_function_spec()}, 'functions', {{}});
 dropped = 0;
+column = mojolearn.Model.column();  % (the loaded library's column, once: the cases' column words)
 for i = 1:numel(R.X)  % driver-loop: over the function records (once per session)
     x = R.X{i};
     path = g(x, 'function', '');
@@ -3355,8 +3466,22 @@ for i = 1:numel(R.X)  % driver-loop: over the function records (once per session
     for j = 1:numel(cases)
         c = cases{j};
         k = struct('source', g(c, 'source', ''), 'skip', '', 'values', {cell(0, 2)}, 'arrays', {cell(0, 2)}, ...
-                   'expect', {{}}, 'refusal', '');
+                   'expect', {{}}, 'refusal', '', 'fail', '');
         if isempty(k.source), k.source = ''; end
+        % (wave 2, as the C, Go, Rust, C++ and Lean runners' case_skip) a case of another column is not replayed: a fast
+        % library's set_numeric_mode / set_numeric_profile case on an identical one answered 'identical' /
+        % 'fp32_v1'; a column word this runner does not know FAILS the case, never skips it
+        word = g(c, 'column', 'any');
+        if isempty(word), word = 'any'; end
+        here = mc_column(column, word);
+        if isempty(here)
+            k.fail = sprintf('a column word this runner does not know: %s', word);
+        elseif ~here
+            k.skip = sprintf('a case of column %s, not this library''s', word);
+            dropped = dropped + 1;
+            f.cases{end + 1} = k;
+            continue;
+        end
         vals = g(c, 'values', {});
         for q = 1:numel(vals)
             [v, why] = case_value(vals{q});

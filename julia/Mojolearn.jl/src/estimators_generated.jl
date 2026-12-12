@@ -6744,7 +6744,7 @@ export from_checkpoint
 
 Restore from a checkpoint file written by checkpoint() onto devices with schedule; any schedule replays any checkpoint.
 """
-from_checkpoint(::Type{Estimator{:ParallelByteLanguageModelTrainer}}; checkpoint, devices = _UNSET, pool_optimizer = _UNSET, schedule = _UNSET, kwargs...) = _construct(Estimator{:ParallelByteLanguageModelTrainer}, (checkpoint = checkpoint, devices = devices, pool_optimizer = pool_optimizer, schedule = schedule), kwargs; entry = "ParallelByteLanguageModelTrainer.from_checkpoint")
+from_checkpoint(::Type{Estimator{:ParallelByteLanguageModelTrainer}}; checkpoint = _UNSET, devices = _UNSET, pool_optimizer = _UNSET, schedule = _UNSET, kwargs...) = _construct(Estimator{:ParallelByteLanguageModelTrainer}, (checkpoint = checkpoint, devices = devices, pool_optimizer = pool_optimizer, schedule = schedule), kwargs; entry = "ParallelByteLanguageModelTrainer.from_checkpoint")
 
 _answers(::Type{Estimator{:Worker}}) = Dict{String,Tuple}("shards" => (:dense, _DTYPE_I64), "_parameters" => (:dense, _DTYPE_F32), "_m" => (:dense, _DTYPE_F32), "_v" => (:dense, _DTYPE_F32), "_flags" => (:dense, _DTYPE_I32))
 _readings(::Type{Estimator{:Worker}}) = Dict{String,String}("state" => "estimator", "batches" => "estimator", "trainer" => "estimator", "lr_for_step" => "estimator")
@@ -7240,7 +7240,7 @@ export from_file
 
 Load a model from a file written by GradientBoosting.save; a file saved by another class, or a corrupt one, raises ValueError.
 """
-from_file(::Type{Estimator{:HostGBDT}}; path, kwargs...) = _construct(Estimator{:HostGBDT}, (path = path,), kwargs; entry = "HostGBDT.from_file")
+from_file(::Type{Estimator{:HostGBDT}}; path = _UNSET, kwargs...) = _construct(Estimator{:HostGBDT}, (path = path,), kwargs; entry = "HostGBDT.from_file")
 
 _answers(::Type{Estimator{:VariogramModel}}) = Dict{String,Tuple}("variogram_model_parameters_" => (:dense, _DTYPE_F32))
 const _M_VariogramModel_fit = _Method("VariogramModel", "fit", :none)
@@ -7449,7 +7449,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `data_schedule` (scalar): A copy of the data_schedule descriptor (a dict), as checkpoints keep it.
 """
 const SmallByteLanguageModelTrainer = Estimator{:SmallByteLanguageModelTrainer}
-(::Type{Estimator{:SmallByteLanguageModelTrainer}})(; parameters, data_schedule, lr = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, shape = _UNSET, resident = _UNSET, step_result = _UNSET, device = _UNSET, kwargs...) = (d_ = _delivered(parameters, "parameters"); _construct(Estimator{:SmallByteLanguageModelTrainer}, (parameters = d_[1], data_schedule = data_schedule, lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, shape = shape, resident = resident, step_result = step_result, device = device), kwargs; block = d_[2]))
+(::Type{Estimator{:SmallByteLanguageModelTrainer}})(; parameters = _UNSET, data_schedule = _UNSET, lr = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, shape = _UNSET, resident = _UNSET, step_result = _UNSET, device = _UNSET, kwargs...) = (d_ = _delivered(parameters, "parameters"); _construct(Estimator{:SmallByteLanguageModelTrainer}, (parameters = d_[1], data_schedule = data_schedule, lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, shape = shape, resident = resident, step_result = step_result, device = device), kwargs; block = d_[2]))
 _answers(::Type{Estimator{:SmallByteLanguageModelTrainer}}) = Dict{String,Tuple}("parameters_" => (:dense, _DTYPE_F32))
 _param_names(::Type{Estimator{:SmallByteLanguageModelTrainer}}) = ("parameters", "data_schedule", "lr", "betas", "eps", "weight_decay", "shape", "resident", "step_result", "device")
 _attribute_names(::Type{Estimator{:SmallByteLanguageModelTrainer}}) = (Symbol("step_"), Symbol("parameters_"), Symbol("data_schedule"))
@@ -7516,7 +7516,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `data_schedule` (scalar): A copy of the data_schedule descriptor (a dict), as checkpoints keep it.
 """
 const LanguageModelTrainer = Estimator{:LanguageModelTrainer}
-(::Type{Estimator{:LanguageModelTrainer}})(; parameters, data_schedule, lr = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, shape = _UNSET, resident = _UNSET, step_result = _UNSET, device = _UNSET, kwargs...) = (d_ = _delivered(parameters, "parameters"); _construct(Estimator{:LanguageModelTrainer}, (parameters = d_[1], data_schedule = data_schedule, lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, shape = shape, resident = resident, step_result = step_result, device = device), kwargs; block = d_[2]))
+(::Type{Estimator{:LanguageModelTrainer}})(; parameters = _UNSET, data_schedule = _UNSET, lr = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, shape = _UNSET, resident = _UNSET, step_result = _UNSET, device = _UNSET, kwargs...) = (d_ = _delivered(parameters, "parameters"); _construct(Estimator{:LanguageModelTrainer}, (parameters = d_[1], data_schedule = data_schedule, lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, shape = shape, resident = resident, step_result = step_result, device = device), kwargs; block = d_[2]))
 _answers(::Type{Estimator{:LanguageModelTrainer}}) = Dict{String,Tuple}("parameters_" => (:dense, _DTYPE_F32))
 _param_names(::Type{Estimator{:LanguageModelTrainer}}) = ("parameters", "data_schedule", "lr", "betas", "eps", "weight_decay", "shape", "resident", "step_result", "device")
 _attribute_names(::Type{Estimator{:LanguageModelTrainer}}) = (Symbol("step_"), Symbol("parameters_"), Symbol("data_schedule"))
@@ -7558,7 +7558,7 @@ export LanguageModelTrainer
 
 Restore a trainer from a JSON checkpoint written by export_checkpoint.
 """
-from_checkpoint(::Type{Estimator{:SmallByteLanguageModelTrainer}}; path, resident = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:SmallByteLanguageModelTrainer}, (path = path, resident = resident, device = device), kwargs; entry = "SmallByteLanguageModelTrainer.from_checkpoint")
+from_checkpoint(::Type{Estimator{:SmallByteLanguageModelTrainer}}; path = _UNSET, resident = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:SmallByteLanguageModelTrainer}, (path = path, resident = resident, device = device), kwargs; entry = "SmallByteLanguageModelTrainer.from_checkpoint")
 
 """
     from_checkpoint_binary(::Type{<:AbstractEstimator}; kwargs...)
@@ -7573,7 +7573,7 @@ export from_checkpoint_binary
 
 Restore a trainer from export_checkpoint_binary's file (verified whole before anything is allocated).
 """
-from_checkpoint_binary(::Type{Estimator{:SmallByteLanguageModelTrainer}}; path, resident = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:SmallByteLanguageModelTrainer}, (path = path, resident = resident, device = device), kwargs; entry = "SmallByteLanguageModelTrainer.from_checkpoint_binary")
+from_checkpoint_binary(::Type{Estimator{:SmallByteLanguageModelTrainer}}; path = _UNSET, resident = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:SmallByteLanguageModelTrainer}, (path = path, resident = resident, device = device), kwargs; entry = "SmallByteLanguageModelTrainer.from_checkpoint_binary")
 
 """
     from_checkpoint_bytes(::Type{<:AbstractEstimator}; kwargs...)
@@ -7588,7 +7588,7 @@ export from_checkpoint_bytes
 
 Restore a trainer from the bytes of a JSON checkpoint.
 """
-from_checkpoint_bytes(::Type{Estimator{:SmallByteLanguageModelTrainer}}; encoded, resident = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:SmallByteLanguageModelTrainer}, (encoded = encoded, resident = resident, device = device), kwargs; entry = "SmallByteLanguageModelTrainer.from_checkpoint_bytes")
+from_checkpoint_bytes(::Type{Estimator{:SmallByteLanguageModelTrainer}}; encoded = _UNSET, resident = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:SmallByteLanguageModelTrainer}, (encoded = encoded, resident = resident, device = device), kwargs; entry = "SmallByteLanguageModelTrainer.from_checkpoint_bytes")
 
 """
     LanguageModelInference(; parameters, shape, threaded, threads)
@@ -7614,7 +7614,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `shape` (scalar): The model dimensions, a ByteLanguageModelConfig (a new state the caller owns).
 """
 const LanguageModelInference = Estimator{:LanguageModelInference}
-(::Type{Estimator{:LanguageModelInference}})(; parameters, shape = _UNSET, threaded = _UNSET, threads = _UNSET, kwargs...) = (d_ = _delivered(parameters, "parameters"); _construct(Estimator{:LanguageModelInference}, (parameters = d_[1], shape = shape, threaded = threaded, threads = threads), kwargs; block = d_[2]))
+(::Type{Estimator{:LanguageModelInference}})(; parameters = _UNSET, shape = _UNSET, threaded = _UNSET, threads = _UNSET, kwargs...) = (d_ = _delivered(parameters, "parameters"); _construct(Estimator{:LanguageModelInference}, (parameters = d_[1], shape = shape, threaded = threaded, threads = threads), kwargs; block = d_[2]))
 _param_names(::Type{Estimator{:LanguageModelInference}}) = ("parameters", "shape", "threaded", "threads")
 _attribute_names(::Type{Estimator{:LanguageModelInference}}) = (Symbol("profile"), Symbol("weight_format"), Symbol("shape"))
 _methods(::Type{Estimator{:LanguageModelInference}}) = ("logits", "loss_bits", "loss", "next_bytes", "parameters_sha256", "load_parameters")
@@ -7637,7 +7637,7 @@ export LanguageModelInference
 
 Load the parameters of a JSON checkpoint written by the trainer, with the trainer's own integrity checks.
 """
-from_checkpoint(::Type{Estimator{:LanguageModelInference}}; path, threaded = _UNSET, threads = _UNSET, kwargs...) = _construct(Estimator{:LanguageModelInference}, (path = path, threaded = threaded, threads = threads), kwargs; entry = "LanguageModelInference.from_checkpoint")
+from_checkpoint(::Type{Estimator{:LanguageModelInference}}; path = _UNSET, threaded = _UNSET, threads = _UNSET, kwargs...) = _construct(Estimator{:LanguageModelInference}, (path = path, threaded = threaded, threads = threads), kwargs; entry = "LanguageModelInference.from_checkpoint")
 
 """
     CausalLM(; plan, weights, weight_format, max_positions, device, numeric_profile)
@@ -7674,7 +7674,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `config` (scalar): The configuration (JSON).
 """
 const CausalLM = Estimator{:CausalLM}
-(::Type{Estimator{:CausalLM}})(; weights, plan, weight_format = _UNSET, max_positions = _UNSET, device = _UNSET, numeric_profile = _UNSET, kwargs...) = _construct(Estimator{:CausalLM}, (plan = plan, weight_format = weight_format, max_positions = max_positions, device = device, numeric_profile = numeric_profile), kwargs; block = _named_block(weights))
+(::Type{Estimator{:CausalLM}})(; weights = _UNSET, plan = _UNSET, weight_format = _UNSET, max_positions = _UNSET, device = _UNSET, numeric_profile = _UNSET, kwargs...) = _construct(Estimator{:CausalLM}, (plan = plan, weight_format = weight_format, max_positions = max_positions, device = device, numeric_profile = numeric_profile), kwargs; block = _named_block(weights))
 _readings(::Type{Estimator{:CausalLM}}) = Dict{String,String}("plan" => "estimator", "weights" => "named_arrays")
 _param_names(::Type{Estimator{:CausalLM}}) = ("plan", "weights", "weight_format", "max_positions", "device", "numeric_profile")
 _attribute_names(::Type{Estimator{:CausalLM}}) = (Symbol("kind"), Symbol("model_type"), Symbol("numeric_profile"), Symbol("device"), Symbol("weight_format"), Symbol("digest_"), Symbol("plan"), Symbol("d_model"), Symbol("vocab_size"), Symbol("n_layers"), Symbol("max_positions"), Symbol("norm_eps"), Symbol("unused_names"), Symbol("config"))
@@ -7724,7 +7724,7 @@ export load
 
 Load a CausalLM from a checkpoint directory (config.json plus model.safetensors, or model.safetensors.index.json and its shards).
 """
-load(::Type{Estimator{:CausalLM}}; path, weight_format = _UNSET, max_positions = _UNSET, device = _UNSET, numeric_profile = _UNSET, kwargs...) = _construct(Estimator{:CausalLM}, (path = path, weight_format = weight_format, max_positions = max_positions, device = device, numeric_profile = numeric_profile), kwargs; entry = "CausalLM.load")
+load(::Type{Estimator{:CausalLM}}; path = _UNSET, weight_format = _UNSET, max_positions = _UNSET, device = _UNSET, numeric_profile = _UNSET, kwargs...) = _construct(Estimator{:CausalLM}, (path = path, weight_format = weight_format, max_positions = max_positions, device = device, numeric_profile = numeric_profile), kwargs; entry = "CausalLM.load")
 
 """
     ParallelCausalLM(; plan, weights, layer_devices, weight_format, max_positions, numeric_profile)
@@ -7761,7 +7761,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `config` (scalar): The configuration (JSON).
 """
 const ParallelCausalLM = Estimator{:ParallelCausalLM}
-(::Type{Estimator{:ParallelCausalLM}})(; weights, plan, layer_devices, weight_format = _UNSET, max_positions = _UNSET, numeric_profile = _UNSET, kwargs...) = _construct(Estimator{:ParallelCausalLM}, (plan = plan, layer_devices = layer_devices, weight_format = weight_format, max_positions = max_positions, numeric_profile = numeric_profile), kwargs; block = _named_block(weights))
+(::Type{Estimator{:ParallelCausalLM}})(; weights = _UNSET, plan = _UNSET, layer_devices = _UNSET, weight_format = _UNSET, max_positions = _UNSET, numeric_profile = _UNSET, kwargs...) = _construct(Estimator{:ParallelCausalLM}, (plan = plan, layer_devices = layer_devices, weight_format = weight_format, max_positions = max_positions, numeric_profile = numeric_profile), kwargs; block = _named_block(weights))
 _readings(::Type{Estimator{:ParallelCausalLM}}) = Dict{String,String}("plan" => "estimator", "weights" => "named_arrays")
 _param_names(::Type{Estimator{:ParallelCausalLM}}) = ("plan", "weights", "layer_devices", "weight_format", "max_positions", "numeric_profile")
 _attribute_names(::Type{Estimator{:ParallelCausalLM}}) = (Symbol("kind"), Symbol("model_type"), Symbol("numeric_profile"), Symbol("device"), Symbol("weight_format"), Symbol("digest_"), Symbol("plan"), Symbol("d_model"), Symbol("vocab_size"), Symbol("n_layers"), Symbol("max_positions"), Symbol("norm_eps"), Symbol("unused_names"), Symbol("config"))
@@ -7803,7 +7803,7 @@ export ParallelCausalLM
 
 Load a checkpoint directory with one device index per layer.
 """
-load(::Type{Estimator{:ParallelCausalLM}}; path, layer_devices, weight_format = _UNSET, max_positions = _UNSET, numeric_profile = _UNSET, kwargs...) = _construct(Estimator{:ParallelCausalLM}, (path = path, layer_devices = layer_devices, weight_format = weight_format, max_positions = max_positions, numeric_profile = numeric_profile), kwargs; entry = "ParallelCausalLM.load")
+load(::Type{Estimator{:ParallelCausalLM}}; path = _UNSET, layer_devices = _UNSET, weight_format = _UNSET, max_positions = _UNSET, numeric_profile = _UNSET, kwargs...) = _construct(Estimator{:ParallelCausalLM}, (path = path, layer_devices = layer_devices, weight_format = weight_format, max_positions = max_positions, numeric_profile = numeric_profile), kwargs; entry = "ParallelCausalLM.load")
 
 """
     CausalLMState(; batch_size, max_tokens, layers, owner)
@@ -7828,7 +7828,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `n_layers` (scalar): len(layers).
 """
 const CausalLMState = Estimator{:CausalLMState}
-(::Type{Estimator{:CausalLMState}})(; layers, batch_size, max_tokens, owner = _UNSET, kwargs...) = _construct(Estimator{:CausalLMState}, (batch_size = batch_size, max_tokens = max_tokens, owner = owner), kwargs; block = _named_block(layers))
+(::Type{Estimator{:CausalLMState}})(; layers = _UNSET, batch_size = _UNSET, max_tokens = _UNSET, owner = _UNSET, kwargs...) = _construct(Estimator{:CausalLMState}, (batch_size = batch_size, max_tokens = max_tokens, owner = owner), kwargs; block = _named_block(layers))
 _readings(::Type{Estimator{:CausalLMState}}) = Dict{String,String}("layers" => "named_arrays", "owner" => "estimator")
 _param_names(::Type{Estimator{:CausalLMState}}) = ("batch_size", "max_tokens", "layers", "owner")
 _attribute_names(::Type{Estimator{:CausalLMState}}) = (Symbol("batch_size"), Symbol("max_tokens"), Symbol("positions"), Symbol("n_layers"))
@@ -7888,7 +7888,7 @@ export from_pretrained
 
 Load a tokenizer from a directory holding tokenizer.json (and optionally tokenizer_config.json), or from tokenizer.json itself.
 """
-from_pretrained(::Type{Estimator{:Tokenizer}}; path, device = _UNSET, kwargs...) = _construct(Estimator{:Tokenizer}, (path = path, device = device), kwargs; entry = "Tokenizer.from_pretrained")
+from_pretrained(::Type{Estimator{:Tokenizer}}; path = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Tokenizer}, (path = path, device = device), kwargs; entry = "Tokenizer.from_pretrained")
 
 const _M_HFConfig_get = _Method("HFConfig", "get", :none; rich = _Rich(String["key", "default"], Tuple{String,Bool,Bool,Bool}[], false, Tuple{String,Symbol,String,Bool}[("value", :data, "", false)], :core, false, Dict{String,String}()))
 Base.get(model::HFConfig, args...; kwargs...) = _call_rich(model, _M_HFConfig_get, args, kwargs)
@@ -7912,7 +7912,7 @@ export from_json
 
 Read an HFConfig from config.json, or from the directory holding it.
 """
-from_json(::Type{Estimator{:HFConfig}}; path, kwargs...) = _construct(Estimator{:HFConfig}, (path = path,), kwargs; entry = "HFConfig.from_json")
+from_json(::Type{Estimator{:HFConfig}}; path = _UNSET, kwargs...) = _construct(Estimator{:HFConfig}, (path = path,), kwargs; entry = "HFConfig.from_json")
 
 const _M_ModelPlan_layer_weights = _Method("ModelPlan", "layer_weights", :none; rich = _Rich(String["i"], Tuple{String,Bool,Bool,Bool}[], false, Tuple{String,Symbol,String,Bool}[("value", :data, "", false)], :core, false, Dict{String,String}()))
 layer_weights(model::ModelPlan, args...; kwargs...) = _call_rich(model, _M_ModelPlan_layer_weights, args, kwargs)
@@ -7964,7 +7964,7 @@ export from_ranks_file
 
 Load a rank file: one rank<TAB>hex_of_token_bytes line per rank, ascending from 0, with all 256 single bytes present.
 """
-from_ranks_file(::Type{Estimator{:BpeTokenizer}}; path, device = _UNSET, kwargs...) = _construct(Estimator{:BpeTokenizer}, (path = path, device = device), kwargs; entry = "BpeTokenizer.from_ranks_file")
+from_ranks_file(::Type{Estimator{:BpeTokenizer}}; path = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:BpeTokenizer}, (path = path, device = device), kwargs; entry = "BpeTokenizer.from_ranks_file")
 
 """
     from_files(::Type{<:AbstractEstimator}; kwargs...)
@@ -7979,7 +7979,7 @@ export from_files
 
 Load the two files of the GPT-2 format: encoder.json (token spelling to id) and vocab.bpe (the merge list).
 """
-from_files(::Type{Estimator{:BpeTokenizer}}; encoder_json, vocab_bpe, device = _UNSET, kwargs...) = _construct(Estimator{:BpeTokenizer}, (encoder_json = encoder_json, vocab_bpe = vocab_bpe, device = device), kwargs; entry = "BpeTokenizer.from_files")
+from_files(::Type{Estimator{:BpeTokenizer}}; encoder_json = _UNSET, vocab_bpe = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:BpeTokenizer}, (encoder_json = encoder_json, vocab_bpe = vocab_bpe, device = device), kwargs; entry = "BpeTokenizer.from_files")
 
 """
     from_token_bytes(::Type{<:AbstractEstimator}; kwargs...)
@@ -7994,7 +7994,7 @@ export from_token_bytes
 
 Build a tokenizer from a list of token byte strings; a token's rank (and id) is its index.
 """
-from_token_bytes(::Type{Estimator{:BpeTokenizer}}; tokens, device = _UNSET, kwargs...) = _construct(Estimator{:BpeTokenizer}, (tokens = tokens, device = device), kwargs; entry = "BpeTokenizer.from_token_bytes")
+from_token_bytes(::Type{Estimator{:BpeTokenizer}}; tokens = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:BpeTokenizer}, (tokens = tokens, device = device), kwargs; entry = "BpeTokenizer.from_token_bytes")
 
 const _M_BpeVocabularyTrainer_train = _Method("BpeVocabularyTrainer", "train", :none; call = :result, rich = _Rich(String["X", "y"], Tuple{String,Bool,Bool,Bool}[], false, Tuple{String,Symbol,String,Bool}[("vocabulary", :state, "TrainedBpeVocabulary", false)], :U8, true, Dict{String,String}("documents" => "X")))
 train(model::BpeVocabularyTrainer, args...; kwargs...) = _call_rich(model, _M_BpeVocabularyTrainer_train, args, kwargs)
@@ -8240,7 +8240,7 @@ export from_nmtran
 
 Build the estimator from a NONMEM control stream: the model, the estimation method and every initial estimate it sets; the keywords set any other constructor parameter.
 """
-from_nmtran(::Type{Estimator{:NonlinearMixedEffects}}; control_stream, device = _UNSET, method = _UNSET, max_iter = _UNSET, tol = _UNSET, max_inner_iter = _UNSET, covariance = _UNSET, covariance_matrix = _UNSET, n_burn = _UNSET, n_exploratory = _UNSET, n_smoothing = _UNSET, exploratory_alpha = _UNSET, smoothing_alpha = _UNSET, simulated_annealing = _UNSET, n_annealing = _UNSET, annealing_factor = _UNSET, n_chains = _UNSET, n_kernel_iter = _UNSET, target_acceptance = _UNSET, rw_step = _UNSET, rw_init = _UNSET, optimization_iter = _UNSET, optimization_tol = _UNSET, n_fim_iter = _UNSET, n_is_samples = _UNSET, is_df = _UNSET, seed = _UNSET, model = _UNSET, theta = _UNSET, omega = _UNSET, sigma = _UNSET, eta = _UNSET, eta_model = _UNSET, error = _UNSET, covariates = _UNSET, theta_bounds = _UNSET, theta_fixed = _UNSET, covariate_bounds = _UNSET, covariate_fixed = _UNSET, omega_fixed = _UNSET, sigma_fixed = _UNSET, parameterization = _UNSET, dose_parameters = _UNSET, kwargs...) = _construct(Estimator{:NonlinearMixedEffects}, (control_stream = control_stream, device = device, method = method, max_iter = max_iter, tol = tol, max_inner_iter = max_inner_iter, covariance = covariance, covariance_matrix = covariance_matrix, n_burn = n_burn, n_exploratory = n_exploratory, n_smoothing = n_smoothing, exploratory_alpha = exploratory_alpha, smoothing_alpha = smoothing_alpha, simulated_annealing = simulated_annealing, n_annealing = n_annealing, annealing_factor = annealing_factor, n_chains = n_chains, n_kernel_iter = n_kernel_iter, target_acceptance = target_acceptance, rw_step = rw_step, rw_init = rw_init, optimization_iter = optimization_iter, optimization_tol = optimization_tol, n_fim_iter = n_fim_iter, n_is_samples = n_is_samples, is_df = is_df, seed = seed, model = model, theta = theta, omega = omega, sigma = sigma, eta = eta, eta_model = eta_model, error = error, covariates = covariates, theta_bounds = theta_bounds, theta_fixed = theta_fixed, covariate_bounds = covariate_bounds, covariate_fixed = covariate_fixed, omega_fixed = omega_fixed, sigma_fixed = sigma_fixed, parameterization = parameterization, dose_parameters = dose_parameters), kwargs; entry = "NonlinearMixedEffects.from_nmtran")
+from_nmtran(::Type{Estimator{:NonlinearMixedEffects}}; control_stream = _UNSET, device = _UNSET, method = _UNSET, max_iter = _UNSET, tol = _UNSET, max_inner_iter = _UNSET, covariance = _UNSET, covariance_matrix = _UNSET, n_burn = _UNSET, n_exploratory = _UNSET, n_smoothing = _UNSET, exploratory_alpha = _UNSET, smoothing_alpha = _UNSET, simulated_annealing = _UNSET, n_annealing = _UNSET, annealing_factor = _UNSET, n_chains = _UNSET, n_kernel_iter = _UNSET, target_acceptance = _UNSET, rw_step = _UNSET, rw_init = _UNSET, optimization_iter = _UNSET, optimization_tol = _UNSET, n_fim_iter = _UNSET, n_is_samples = _UNSET, is_df = _UNSET, seed = _UNSET, model = _UNSET, theta = _UNSET, omega = _UNSET, sigma = _UNSET, eta = _UNSET, eta_model = _UNSET, error = _UNSET, covariates = _UNSET, theta_bounds = _UNSET, theta_fixed = _UNSET, covariate_bounds = _UNSET, covariate_fixed = _UNSET, omega_fixed = _UNSET, sigma_fixed = _UNSET, parameterization = _UNSET, dose_parameters = _UNSET, kwargs...) = _construct(Estimator{:NonlinearMixedEffects}, (control_stream = control_stream, device = device, method = method, max_iter = max_iter, tol = tol, max_inner_iter = max_inner_iter, covariance = covariance, covariance_matrix = covariance_matrix, n_burn = n_burn, n_exploratory = n_exploratory, n_smoothing = n_smoothing, exploratory_alpha = exploratory_alpha, smoothing_alpha = smoothing_alpha, simulated_annealing = simulated_annealing, n_annealing = n_annealing, annealing_factor = annealing_factor, n_chains = n_chains, n_kernel_iter = n_kernel_iter, target_acceptance = target_acceptance, rw_step = rw_step, rw_init = rw_init, optimization_iter = optimization_iter, optimization_tol = optimization_tol, n_fim_iter = n_fim_iter, n_is_samples = n_is_samples, is_df = is_df, seed = seed, model = model, theta = theta, omega = omega, sigma = sigma, eta = eta, eta_model = eta_model, error = error, covariates = covariates, theta_bounds = theta_bounds, theta_fixed = theta_fixed, covariate_bounds = covariate_bounds, covariate_fixed = covariate_fixed, omega_fixed = omega_fixed, sigma_fixed = sigma_fixed, parameterization = parameterization, dose_parameters = dose_parameters), kwargs; entry = "NonlinearMixedEffects.from_nmtran")
 
 """
     Mamba1Block(; weights, numeric_mode, device)
@@ -8267,7 +8267,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `weight_format` (scalar): The weights' format, given as float32 arrays.
 """
 const Mamba1Block = Estimator{:Mamba1Block}
-(::Type{Estimator{:Mamba1Block}})(; weights, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Mamba1Block}, (numeric_mode = numeric_mode, device = device), kwargs; block = _named_block(weights))
+(::Type{Estimator{:Mamba1Block}})(; weights = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Mamba1Block}, (numeric_mode = numeric_mode, device = device), kwargs; block = _named_block(weights))
 _readings(::Type{Estimator{:Mamba1Block}}) = Dict{String,String}("weights" => "named_arrays")
 _param_names(::Type{Estimator{:Mamba1Block}}) = ("weights", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:Mamba1Block}}) = (Symbol("d_model"), Symbol("d_inner"), Symbol("weights_"), Symbol("dt_rank"), Symbol("weight_format"))
@@ -8319,7 +8319,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `weight_format` (scalar): The weights' format.
 """
 const Mamba2Block = Estimator{:Mamba2Block}
-(::Type{Estimator{:Mamba2Block}})(; weights, dt_limit = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Mamba2Block}, (dt_limit = dt_limit, numeric_mode = numeric_mode, device = device), kwargs; block = _named_block(weights))
+(::Type{Estimator{:Mamba2Block}})(; weights = _UNSET, dt_limit = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Mamba2Block}, (dt_limit = dt_limit, numeric_mode = numeric_mode, device = device), kwargs; block = _named_block(weights))
 _answers(::Type{Estimator{:Mamba2Block}}) = Dict{String,Tuple}("h_last_" => (:dense, _DTYPE_F32))
 _readings(::Type{Estimator{:Mamba2Block}}) = Dict{String,String}("weights" => "named_arrays")
 _param_names(::Type{Estimator{:Mamba2Block}}) = ("weights", "dt_limit", "numeric_mode", "device")
@@ -8374,7 +8374,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `weight_format` (scalar): The weights' format.
 """
 const Mamba3Block = Estimator{:Mamba3Block}
-(::Type{Estimator{:Mamba3Block}})(; weights, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Mamba3Block}, (numeric_mode = numeric_mode, device = device), kwargs; block = _named_block(weights))
+(::Type{Estimator{:Mamba3Block}})(; weights = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Mamba3Block}, (numeric_mode = numeric_mode, device = device), kwargs; block = _named_block(weights))
 _answers(::Type{Estimator{:Mamba3Block}}) = Dict{String,Tuple}("h_last_" => (:dense, _DTYPE_F32), "k_last_" => (:dense, _DTYPE_F32), "v_last_" => (:dense, _DTYPE_F32), "theta_last_" => (:dense, _DTYPE_F32))
 _readings(::Type{Estimator{:Mamba3Block}}) = Dict{String,String}("weights" => "named_arrays")
 _param_names(::Type{Estimator{:Mamba3Block}}) = ("weights", "numeric_mode", "device")
@@ -8447,7 +8447,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `intermediate` (scalar): MLP intermediate size, read from gate_proj.weight (up_proj.weight when ungated).
 """
 const TransformerBlock = Estimator{:TransformerBlock}
-(::Type{Estimator{:TransformerBlock}})(; weights, n_heads, n_kv_heads = _UNSET, head_dim = _UNSET, window = _UNSET, rope_theta = _UNSET, rope_scaling = _UNSET, rope_dim = _UNSET, max_positions = _UNSET, qkv_bias = _UNSET, o_bias = _UNSET, norm = _UNSET, norm_eps = _UNSET, norm_bias = _UNSET, mlp = _UNSET, mlp_bias = _UNSET, qk_norm = _UNSET, attn_softcap = _UNSET, numeric_profile = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:TransformerBlock}, (n_heads = n_heads, n_kv_heads = n_kv_heads, head_dim = head_dim, window = window, rope_theta = rope_theta, rope_scaling = rope_scaling, rope_dim = rope_dim, max_positions = max_positions, qkv_bias = qkv_bias, o_bias = o_bias, norm = norm, norm_eps = norm_eps, norm_bias = norm_bias, mlp = mlp, mlp_bias = mlp_bias, qk_norm = qk_norm, attn_softcap = attn_softcap, numeric_profile = numeric_profile, numeric_mode = numeric_mode, device = device), kwargs; block = _named_block(weights))
+(::Type{Estimator{:TransformerBlock}})(; weights = _UNSET, n_heads = _UNSET, n_kv_heads = _UNSET, head_dim = _UNSET, window = _UNSET, rope_theta = _UNSET, rope_scaling = _UNSET, rope_dim = _UNSET, max_positions = _UNSET, qkv_bias = _UNSET, o_bias = _UNSET, norm = _UNSET, norm_eps = _UNSET, norm_bias = _UNSET, mlp = _UNSET, mlp_bias = _UNSET, qk_norm = _UNSET, attn_softcap = _UNSET, numeric_profile = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:TransformerBlock}, (n_heads = n_heads, n_kv_heads = n_kv_heads, head_dim = head_dim, window = window, rope_theta = rope_theta, rope_scaling = rope_scaling, rope_dim = rope_dim, max_positions = max_positions, qkv_bias = qkv_bias, o_bias = o_bias, norm = norm, norm_eps = norm_eps, norm_bias = norm_bias, mlp = mlp, mlp_bias = mlp_bias, qk_norm = qk_norm, attn_softcap = attn_softcap, numeric_profile = numeric_profile, numeric_mode = numeric_mode, device = device), kwargs; block = _named_block(weights))
 _readings(::Type{Estimator{:TransformerBlock}}) = Dict{String,String}("weights" => "named_arrays")
 _param_names(::Type{Estimator{:TransformerBlock}}) = ("weights", "n_heads", "n_kv_heads", "head_dim", "window", "rope_theta", "rope_scaling", "rope_dim", "max_positions", "qkv_bias", "o_bias", "norm", "norm_eps", "norm_bias", "mlp", "mlp_bias", "qk_norm", "attn_softcap", "numeric_profile", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:TransformerBlock}}) = (Symbol("d_model"), Symbol("n_kv_heads_"), Symbol("head_dim_"), Symbol("weights_"), Symbol("intermediate"))
@@ -8838,7 +8838,7 @@ to_device(model::Embedding, args...; kwargs...) = _call_rich(model, _M_Embedding
 
 Build an Embedding from an existing (V, d) table, as torch's Embedding.from_pretrained.
 """
-from_pretrained(::Type{Estimator{:Embedding}}; embeddings, padding_idx = _UNSET, max_norm = _UNSET, norm_type = _UNSET, scale_grad_by_freq = _UNSET, sparse = _UNSET, numeric_mode = _UNSET, plan = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Embedding}, (embeddings = embeddings, padding_idx = padding_idx, max_norm = max_norm, norm_type = norm_type, scale_grad_by_freq = scale_grad_by_freq, sparse = sparse, numeric_mode = numeric_mode, plan = plan, device = device), kwargs; entry = "Embedding.from_pretrained")
+from_pretrained(::Type{Estimator{:Embedding}}; embeddings = _UNSET, padding_idx = _UNSET, max_norm = _UNSET, norm_type = _UNSET, scale_grad_by_freq = _UNSET, sparse = _UNSET, numeric_mode = _UNSET, plan = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Embedding}, (embeddings = embeddings, padding_idx = padding_idx, max_norm = max_norm, norm_type = norm_type, scale_grad_by_freq = scale_grad_by_freq, sparse = sparse, numeric_mode = numeric_mode, plan = plan, device = device), kwargs; entry = "Embedding.from_pretrained")
 
 _answers(::Type{Estimator{:LayerNorm}}) = Dict{String,Tuple}("weight" => (:dense, _DTYPE_F32), "bias" => (:dense, _DTYPE_F32), "weight_grad" => (:dense, _DTYPE_F32), "bias_grad" => (:dense, _DTYPE_F32))
 const _M_LayerNorm_forward = _Method("LayerNorm", "forward", :d)
@@ -8900,7 +8900,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (scalar): As constructed.
 """
 const SGD = Estimator{:SGD}
-(::Type{Estimator{:SGD}})(; params, lr = _UNSET, momentum = _UNSET, dampening = _UNSET, weight_decay = _UNSET, nesterov = _UNSET, lr_schedule = _UNSET, accumulation_steps = _UNSET, maximize = _UNSET, resident = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:SGD}, (lr = lr, momentum = momentum, dampening = dampening, weight_decay = weight_decay, nesterov = nesterov, lr_schedule = lr_schedule, accumulation_steps = accumulation_steps, maximize = maximize, resident = resident, numeric_mode = numeric_mode, device = device), kwargs; held = params, held_name = "params", lift = nothing)
+(::Type{Estimator{:SGD}})(; params = _UNSET, lr = _UNSET, momentum = _UNSET, dampening = _UNSET, weight_decay = _UNSET, nesterov = _UNSET, lr_schedule = _UNSET, accumulation_steps = _UNSET, maximize = _UNSET, resident = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:SGD}, (lr = lr, momentum = momentum, dampening = dampening, weight_decay = weight_decay, nesterov = nesterov, lr_schedule = lr_schedule, accumulation_steps = accumulation_steps, maximize = maximize, resident = resident, numeric_mode = numeric_mode, device = device), kwargs; held = params, held_name = "params", lift = nothing)
 (::Type{Estimator{:SGD}})(params; lr = _UNSET, momentum = _UNSET, dampening = _UNSET, weight_decay = _UNSET, nesterov = _UNSET, lr_schedule = _UNSET, accumulation_steps = _UNSET, maximize = _UNSET, resident = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = SGD(; params = params, lr = lr, momentum = momentum, dampening = dampening, weight_decay = weight_decay, nesterov = nesterov, lr_schedule = lr_schedule, accumulation_steps = accumulation_steps, maximize = maximize, resident = resident, numeric_mode = numeric_mode, device = device, kwargs...)
 _answers(::Type{Estimator{:SGD}}) = Dict{String,Tuple}("step_state_" => (:dense, _DTYPE_F32), "exp_avg" => (:dense, _DTYPE_F32), "exp_avg_sq" => (:dense, _DTYPE_F32), "buf_initialized" => (:dense, _DTYPE_I32), "momentum" => (:param,), "dampening" => (:param,), "weight_decay" => (:param,), "nesterov" => (:param,), "maximize" => (:param,), "accumulation_steps" => (:param,), "numeric_mode" => (:param,), "device" => (:param,))
 _readings(::Type{Estimator{:SGD}}) = Dict{String,String}("params" => "held_arrays", "lr_schedule" => "estimator")
@@ -8996,7 +8996,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (scalar): As constructed.
 """
 const Adam = Estimator{:Adam}
-(::Type{Estimator{:Adam}})(; params, lr = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, lr_schedule = _UNSET, accumulation_steps = _UNSET, maximize = _UNSET, resident = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Adam}, (lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, lr_schedule = lr_schedule, accumulation_steps = accumulation_steps, maximize = maximize, resident = resident, numeric_mode = numeric_mode, device = device), kwargs; held = params, held_name = "params", lift = nothing)
+(::Type{Estimator{:Adam}})(; params = _UNSET, lr = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, lr_schedule = _UNSET, accumulation_steps = _UNSET, maximize = _UNSET, resident = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Adam}, (lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, lr_schedule = lr_schedule, accumulation_steps = accumulation_steps, maximize = maximize, resident = resident, numeric_mode = numeric_mode, device = device), kwargs; held = params, held_name = "params", lift = nothing)
 (::Type{Estimator{:Adam}})(params; lr = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, lr_schedule = _UNSET, accumulation_steps = _UNSET, maximize = _UNSET, resident = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = Adam(; params = params, lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, lr_schedule = lr_schedule, accumulation_steps = accumulation_steps, maximize = maximize, resident = resident, numeric_mode = numeric_mode, device = device, kwargs...)
 _answers(::Type{Estimator{:Adam}}) = Dict{String,Tuple}("step_state_" => (:dense, _DTYPE_F32), "exp_avg" => (:dense, _DTYPE_F32), "exp_avg_sq" => (:dense, _DTYPE_F32), "buf_initialized" => (:dense, _DTYPE_I32), "betas" => (:param,), "eps" => (:param,), "weight_decay" => (:param,), "maximize" => (:param,), "accumulation_steps" => (:param,), "numeric_mode" => (:param,), "device" => (:param,))
 _readings(::Type{Estimator{:Adam}}) = Dict{String,String}("params" => "held_arrays", "lr_schedule" => "estimator")
@@ -9092,7 +9092,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (scalar): As constructed.
 """
 const AdamW = Estimator{:AdamW}
-(::Type{Estimator{:AdamW}})(; params, lr = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, lr_schedule = _UNSET, accumulation_steps = _UNSET, maximize = _UNSET, resident = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:AdamW}, (lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, lr_schedule = lr_schedule, accumulation_steps = accumulation_steps, maximize = maximize, resident = resident, numeric_mode = numeric_mode, device = device), kwargs; held = params, held_name = "params", lift = nothing)
+(::Type{Estimator{:AdamW}})(; params = _UNSET, lr = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, lr_schedule = _UNSET, accumulation_steps = _UNSET, maximize = _UNSET, resident = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:AdamW}, (lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, lr_schedule = lr_schedule, accumulation_steps = accumulation_steps, maximize = maximize, resident = resident, numeric_mode = numeric_mode, device = device), kwargs; held = params, held_name = "params", lift = nothing)
 (::Type{Estimator{:AdamW}})(params; lr = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, lr_schedule = _UNSET, accumulation_steps = _UNSET, maximize = _UNSET, resident = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = AdamW(; params = params, lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, lr_schedule = lr_schedule, accumulation_steps = accumulation_steps, maximize = maximize, resident = resident, numeric_mode = numeric_mode, device = device, kwargs...)
 _answers(::Type{Estimator{:AdamW}}) = Dict{String,Tuple}("step_state_" => (:dense, _DTYPE_F32), "exp_avg" => (:dense, _DTYPE_F32), "exp_avg_sq" => (:dense, _DTYPE_F32), "buf_initialized" => (:dense, _DTYPE_I32), "betas" => (:param,), "eps" => (:param,), "weight_decay" => (:param,), "maximize" => (:param,), "accumulation_steps" => (:param,), "numeric_mode" => (:param,), "device" => (:param,))
 _readings(::Type{Estimator{:AdamW}}) = Dict{String,String}("params" => "held_arrays", "lr_schedule" => "estimator")
@@ -9174,7 +9174,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `n_total` (scalar): Floats over all parameters.
 """
 const RMSprop = Estimator{:RMSprop}
-(::Type{Estimator{:RMSprop}})(; params, lr = _UNSET, alpha = _UNSET, eps = _UNSET, weight_decay = _UNSET, momentum = _UNSET, centered = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:RMSprop}, (lr = lr, alpha = alpha, eps = eps, weight_decay = weight_decay, momentum = momentum, centered = centered, numeric_mode = numeric_mode, device = device), kwargs; held = params, held_name = "params", lift = nothing)
+(::Type{Estimator{:RMSprop}})(; params = _UNSET, lr = _UNSET, alpha = _UNSET, eps = _UNSET, weight_decay = _UNSET, momentum = _UNSET, centered = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:RMSprop}, (lr = lr, alpha = alpha, eps = eps, weight_decay = weight_decay, momentum = momentum, centered = centered, numeric_mode = numeric_mode, device = device), kwargs; held = params, held_name = "params", lift = nothing)
 (::Type{Estimator{:RMSprop}})(params; lr = _UNSET, alpha = _UNSET, eps = _UNSET, weight_decay = _UNSET, momentum = _UNSET, centered = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = RMSprop(; params = params, lr = lr, alpha = alpha, eps = eps, weight_decay = weight_decay, momentum = momentum, centered = centered, numeric_mode = numeric_mode, device = device, kwargs...)
 _answers(::Type{Estimator{:RMSprop}}) = Dict{String,Tuple}("step_state_" => (:dense, _DTYPE_F32), "square_avg" => (:dense, _DTYPE_F32))
 _readings(::Type{Estimator{:RMSprop}}) = Dict{String,String}("params" => "held_arrays")
@@ -9234,7 +9234,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `lr_schedule` (scalar): The schedule set, or None.
 """
 const Adagrad = Estimator{:Adagrad}
-(::Type{Estimator{:Adagrad}})(; params, lr = _UNSET, lr_decay = _UNSET, weight_decay = _UNSET, initial_accumulator_value = _UNSET, eps = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Adagrad}, (lr = lr, lr_decay = lr_decay, weight_decay = weight_decay, initial_accumulator_value = initial_accumulator_value, eps = eps, numeric_mode = numeric_mode, device = device), kwargs; held = params, held_name = "params", lift = nothing)
+(::Type{Estimator{:Adagrad}})(; params = _UNSET, lr = _UNSET, lr_decay = _UNSET, weight_decay = _UNSET, initial_accumulator_value = _UNSET, eps = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Adagrad}, (lr = lr, lr_decay = lr_decay, weight_decay = weight_decay, initial_accumulator_value = initial_accumulator_value, eps = eps, numeric_mode = numeric_mode, device = device), kwargs; held = params, held_name = "params", lift = nothing)
 (::Type{Estimator{:Adagrad}})(params; lr = _UNSET, lr_decay = _UNSET, weight_decay = _UNSET, initial_accumulator_value = _UNSET, eps = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = Adagrad(; params = params, lr = lr, lr_decay = lr_decay, weight_decay = weight_decay, initial_accumulator_value = initial_accumulator_value, eps = eps, numeric_mode = numeric_mode, device = device, kwargs...)
 _answers(::Type{Estimator{:Adagrad}}) = Dict{String,Tuple}("step_state_" => (:dense, _DTYPE_F32), "sum" => (:dense, _DTYPE_F32))
 _readings(::Type{Estimator{:Adagrad}}) = Dict{String,String}("params" => "held_arrays")
@@ -9292,7 +9292,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `lr_schedule` (scalar): The schedule set, or None.
 """
 const Lion = Estimator{:Lion}
-(::Type{Estimator{:Lion}})(; params, lr = _UNSET, betas = _UNSET, weight_decay = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Lion}, (lr = lr, betas = betas, weight_decay = weight_decay, numeric_mode = numeric_mode, device = device), kwargs; held = params, held_name = "params", lift = nothing)
+(::Type{Estimator{:Lion}})(; params = _UNSET, lr = _UNSET, betas = _UNSET, weight_decay = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Lion}, (lr = lr, betas = betas, weight_decay = weight_decay, numeric_mode = numeric_mode, device = device), kwargs; held = params, held_name = "params", lift = nothing)
 (::Type{Estimator{:Lion}})(params; lr = _UNSET, betas = _UNSET, weight_decay = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = Lion(; params = params, lr = lr, betas = betas, weight_decay = weight_decay, numeric_mode = numeric_mode, device = device, kwargs...)
 _answers(::Type{Estimator{:Lion}}) = Dict{String,Tuple}("step_state_" => (:dense, _DTYPE_F32), "exp_avg" => (:dense, _DTYPE_F32))
 _readings(::Type{Estimator{:Lion}}) = Dict{String,String}("params" => "held_arrays")
@@ -9352,7 +9352,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `lr_schedule` (scalar): The schedule set, or None.
 """
 const Adafactor = Estimator{:Adafactor}
-(::Type{Estimator{:Adafactor}})(; params, lr = _UNSET, beta2_decay = _UNSET, eps = _UNSET, d = _UNSET, weight_decay = _UNSET, maximize = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Adafactor}, (lr = lr, beta2_decay = beta2_decay, eps = eps, d = d, weight_decay = weight_decay, maximize = maximize, numeric_mode = numeric_mode, device = device), kwargs; held = params, held_name = "params", lift = nothing)
+(::Type{Estimator{:Adafactor}})(; params = _UNSET, lr = _UNSET, beta2_decay = _UNSET, eps = _UNSET, d = _UNSET, weight_decay = _UNSET, maximize = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Adafactor}, (lr = lr, beta2_decay = beta2_decay, eps = eps, d = d, weight_decay = weight_decay, maximize = maximize, numeric_mode = numeric_mode, device = device), kwargs; held = params, held_name = "params", lift = nothing)
 (::Type{Estimator{:Adafactor}})(params; lr = _UNSET, beta2_decay = _UNSET, eps = _UNSET, d = _UNSET, weight_decay = _UNSET, maximize = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = Adafactor(; params = params, lr = lr, beta2_decay = beta2_decay, eps = eps, d = d, weight_decay = weight_decay, maximize = maximize, numeric_mode = numeric_mode, device = device, kwargs...)
 _answers(::Type{Estimator{:Adafactor}}) = Dict{String,Tuple}("step_state_" => (:dense, _DTYPE_F32))
 _readings(::Type{Estimator{:Adafactor}}) = Dict{String,String}("params" => "held_arrays")
@@ -9415,7 +9415,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `lr_schedule` (scalar): The schedule set, or None.
 """
 const LAMB = Estimator{:LAMB}
-(::Type{Estimator{:LAMB}})(; params, lr = _UNSET, bias_correction = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, grad_averaging = _UNSET, max_grad_norm = _UNSET, trust_clip = _UNSET, always_adapt = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:LAMB}, (lr = lr, bias_correction = bias_correction, betas = betas, eps = eps, weight_decay = weight_decay, grad_averaging = grad_averaging, max_grad_norm = max_grad_norm, trust_clip = trust_clip, always_adapt = always_adapt, numeric_mode = numeric_mode, device = device), kwargs; held = params, held_name = "params", lift = nothing)
+(::Type{Estimator{:LAMB}})(; params = _UNSET, lr = _UNSET, bias_correction = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, grad_averaging = _UNSET, max_grad_norm = _UNSET, trust_clip = _UNSET, always_adapt = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:LAMB}, (lr = lr, bias_correction = bias_correction, betas = betas, eps = eps, weight_decay = weight_decay, grad_averaging = grad_averaging, max_grad_norm = max_grad_norm, trust_clip = trust_clip, always_adapt = always_adapt, numeric_mode = numeric_mode, device = device), kwargs; held = params, held_name = "params", lift = nothing)
 (::Type{Estimator{:LAMB}})(params; lr = _UNSET, bias_correction = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, grad_averaging = _UNSET, max_grad_norm = _UNSET, trust_clip = _UNSET, always_adapt = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = LAMB(; params = params, lr = lr, bias_correction = bias_correction, betas = betas, eps = eps, weight_decay = weight_decay, grad_averaging = grad_averaging, max_grad_norm = max_grad_norm, trust_clip = trust_clip, always_adapt = always_adapt, numeric_mode = numeric_mode, device = device, kwargs...)
 _answers(::Type{Estimator{:LAMB}}) = Dict{String,Tuple}("step_state_" => (:dense, _DTYPE_F32))
 _readings(::Type{Estimator{:LAMB}}) = Dict{String,String}("params" => "held_arrays")
@@ -9475,7 +9475,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `lr_schedule` (scalar): The schedule set, or None.
 """
 const Adamax = Estimator{:Adamax}
-(::Type{Estimator{:Adamax}})(; params, lr = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Adamax}, (lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, numeric_mode = numeric_mode, device = device), kwargs; held = params, held_name = "params", lift = nothing)
+(::Type{Estimator{:Adamax}})(; params = _UNSET, lr = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Adamax}, (lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, numeric_mode = numeric_mode, device = device), kwargs; held = params, held_name = "params", lift = nothing)
 (::Type{Estimator{:Adamax}})(params; lr = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = Adamax(; params = params, lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, numeric_mode = numeric_mode, device = device, kwargs...)
 _answers(::Type{Estimator{:Adamax}}) = Dict{String,Tuple}("step_state_" => (:dense, _DTYPE_F32))
 _readings(::Type{Estimator{:Adamax}}) = Dict{String,String}("params" => "held_arrays")
@@ -9535,7 +9535,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `lr_schedule` (scalar): The schedule set, or None.
 """
 const NAdam = Estimator{:NAdam}
-(::Type{Estimator{:NAdam}})(; params, lr = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, momentum_decay = _UNSET, decoupled_weight_decay = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:NAdam}, (lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, momentum_decay = momentum_decay, decoupled_weight_decay = decoupled_weight_decay, numeric_mode = numeric_mode, device = device), kwargs; held = params, held_name = "params", lift = nothing)
+(::Type{Estimator{:NAdam}})(; params = _UNSET, lr = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, momentum_decay = _UNSET, decoupled_weight_decay = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:NAdam}, (lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, momentum_decay = momentum_decay, decoupled_weight_decay = decoupled_weight_decay, numeric_mode = numeric_mode, device = device), kwargs; held = params, held_name = "params", lift = nothing)
 (::Type{Estimator{:NAdam}})(params; lr = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, momentum_decay = _UNSET, decoupled_weight_decay = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = NAdam(; params = params, lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, momentum_decay = momentum_decay, decoupled_weight_decay = decoupled_weight_decay, numeric_mode = numeric_mode, device = device, kwargs...)
 _answers(::Type{Estimator{:NAdam}}) = Dict{String,Tuple}("step_state_" => (:dense, _DTYPE_F32))
 _readings(::Type{Estimator{:NAdam}}) = Dict{String,String}("params" => "held_arrays")
@@ -9664,21 +9664,21 @@ export from_config
 
 The schedule config() describes: the class its 'kind' names ('constant', 'linear' or 'cosine'), as Python's staticmethod makes it whichever class it is called on.
 """
-from_config(::Type{Estimator{:ConstantLR}}; cfg, kwargs...) = _construct(Estimator{:ConstantLR}, (cfg = cfg,), kwargs; entry = "ConstantLR.from_config")
+from_config(::Type{Estimator{:ConstantLR}}; cfg = _UNSET, kwargs...) = _construct(Estimator{:ConstantLR}, (cfg = cfg,), kwargs; entry = "ConstantLR.from_config")
 
 """
     from_config(WarmupLinearLR; cfg)
 
 The schedule config() describes (the class its 'kind' names).
 """
-from_config(::Type{Estimator{:WarmupLinearLR}}; cfg, kwargs...) = _construct(Estimator{:WarmupLinearLR}, (cfg = cfg,), kwargs; entry = "WarmupLinearLR.from_config")
+from_config(::Type{Estimator{:WarmupLinearLR}}; cfg = _UNSET, kwargs...) = _construct(Estimator{:WarmupLinearLR}, (cfg = cfg,), kwargs; entry = "WarmupLinearLR.from_config")
 
 """
     from_config(WarmupCosineLR; cfg)
 
 The schedule config() describes (the class its 'kind' names).
 """
-from_config(::Type{Estimator{:WarmupCosineLR}}; cfg, kwargs...) = _construct(Estimator{:WarmupCosineLR}, (cfg = cfg,), kwargs; entry = "WarmupCosineLR.from_config")
+from_config(::Type{Estimator{:WarmupCosineLR}}; cfg = _UNSET, kwargs...) = _construct(Estimator{:WarmupCosineLR}, (cfg = cfg,), kwargs; entry = "WarmupCosineLR.from_config")
 
 _answers(::Type{Estimator{:SCVI}}) = Dict{String,Tuple}("params_" => (:dense, _DTYPE_F32), "loss_curve_" => (:dense, _DTYPE_F32), "validation_curve_" => (:dense, _DTYPE_F32))
 const _M_SCVI_fit = _Method("SCVI", "fit", :none; rich = _Rich(String["X", "batch", "labels"], Tuple{String,Bool,Bool,Bool}[("batch", false, true, false), ("labels", false, true, false)], false, Tuple{String,Symbol,String,Bool}[("fit", :self, "", false)], :core, false, Dict{String,String}()))
@@ -9709,7 +9709,7 @@ save(model::SCVI, args...; kwargs...) = _call_rich(model, _M_SCVI_save, args, kw
 
 Load a model written by SCVI.save, as scvi-tools' SCVI.load.
 """
-load(::Type{Estimator{:SCVI}}; dir_path, adata = _UNSET, prefix = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:SCVI}, (dir_path = dir_path, adata = adata, prefix = prefix, device = device), kwargs; entry = "SCVI.load")
+load(::Type{Estimator{:SCVI}}; dir_path = _UNSET, adata = _UNSET, prefix = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:SCVI}, (dir_path = dir_path, adata = adata, prefix = prefix, device = device), kwargs; entry = "SCVI.load")
 
 _answers(::Type{Estimator{:Sequential}}) = Dict{String,Tuple}("optimizer_w_" => (:dense, _DTYPE_F32), "validation_loss_curve_" => (:dense, _DTYPE_F32), "grad_scaler_state_" => (:dense, _DTYPE_F64), "layers_" => (:dense, _DTYPE_F64), "fit_form_" => (:dense, _DTYPE_F64))
 const _M_Sequential_linear = _Method("Sequential", "linear", :none; call = :self)
@@ -9960,14 +9960,14 @@ sliding_window_inference(model::Sequential, args...; kwargs...) = _call_rich(mod
 
 Load a model saved with save_checkpoint or export.
 """
-from_checkpoint(::Type{Estimator{:Sequential}}; path, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Sequential}, (path = path, numeric_mode = numeric_mode, device = device), kwargs; entry = "Sequential.from_checkpoint")
+from_checkpoint(::Type{Estimator{:Sequential}}; path = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Sequential}, (path = path, numeric_mode = numeric_mode, device = device), kwargs; entry = "Sequential.from_checkpoint")
 
 """
     load(Sequential; path, numeric_mode, device)
 
 Load a model saved with export (or save_checkpoint); the same as from_checkpoint.
 """
-load(::Type{Estimator{:Sequential}}; path, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Sequential}, (path = path, numeric_mode = numeric_mode, device = device), kwargs; entry = "Sequential.load")
+load(::Type{Estimator{:Sequential}}; path = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Sequential}, (path = path, numeric_mode = numeric_mode, device = device), kwargs; entry = "Sequential.load")
 
 """
     UNet(::Type{<:AbstractEstimator}; kwargs...)
@@ -9982,7 +9982,7 @@ export UNet
 
 Build a U-Net segmentation model (Ronneberger, Fischer and Brox, 2015) as a Sequential.
 """
-UNet(::Type{Estimator{:Sequential}}; in_channels, out_channels, size, depth = _UNSET, base_channels = _UNSET, upsampling = _UNSET, norm = _UNSET, num_groups = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Sequential}, (in_channels = in_channels, out_channels = out_channels, size = size, depth = depth, base_channels = base_channels, upsampling = upsampling, norm = norm, num_groups = num_groups, numeric_mode = numeric_mode, device = device), kwargs; entry = "UNet")
+UNet(::Type{Estimator{:Sequential}}; in_channels = _UNSET, out_channels = _UNSET, size = _UNSET, depth = _UNSET, base_channels = _UNSET, upsampling = _UNSET, norm = _UNSET, num_groups = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Sequential}, (in_channels = in_channels, out_channels = out_channels, size = size, depth = depth, base_channels = base_channels, upsampling = upsampling, norm = norm, num_groups = num_groups, numeric_mode = numeric_mode, device = device), kwargs; entry = "UNet")
 
 """
     LanguageModel(::Type{<:AbstractEstimator}; kwargs...)
@@ -10635,7 +10635,7 @@ export from_index
 
 Make a DistributedIVFIndex from a fitted IVFIndex: its coarse quantizer and probes are kept, so the answers are the index's own; queries are spread over `devices`.
 """
-from_index(::Type{Estimator{:DistributedIVFIndex}}; index, devices = _UNSET, kwargs...) = _construct(Estimator{:DistributedIVFIndex}, (index = index, devices = devices), kwargs; entry = "DistributedIVFIndex.from_index")
+from_index(::Type{Estimator{:DistributedIVFIndex}}; index = _UNSET, devices = _UNSET, kwargs...) = _construct(Estimator{:DistributedIVFIndex}, (index = index, devices = devices), kwargs; entry = "DistributedIVFIndex.from_index")
 
 _answers(::Type{Estimator{:PLSRegression}}) = Dict{String,Tuple}("coef_" => (:dense, _DTYPE_F32), "intercept_" => (:dense, _DTYPE_F32), "x_weights_" => (:dense, _DTYPE_F32), "y_weights_" => (:dense, _DTYPE_F32), "x_loadings_" => (:dense, _DTYPE_F32), "y_loadings_" => (:dense, _DTYPE_F32), "x_rotations_" => (:dense, _DTYPE_F32), "_x_mean" => (:dense, _DTYPE_F32), "_x_std" => (:dense, _DTYPE_F32), "_y_std" => (:dense, _DTYPE_F32), "y_rotations_" => (:dense, _DTYPE_F32), "x_scores_" => (:dense, _DTYPE_F32), "y_scores_" => (:dense, _DTYPE_F32), "n_iter_" => (:dense, _DTYPE_I64))
 const _M_PLSRegression_fit = _Method("PLSRegression", "fit", :none)
@@ -11134,8 +11134,8 @@ The model is made from `data` (a matrix, or a Vector for one signal) at construc
 - `_coeffs` ([m]): Every node's coefficients of levels 1 to maxlevel, level by level in natural order (float32).
 """
 const WaveletPacket = Estimator{:WaveletPacket}
-(::Type{Estimator{:WaveletPacket}})(; wavelet, mode = _UNSET, maxlevel = _UNSET, axis = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:WaveletPacket}, (wavelet = wavelet, mode = mode, maxlevel = maxlevel, axis = axis, device = device), kwargs)
-(::Type{Estimator{:WaveletPacket}})(data; wavelet, mode = _UNSET, maxlevel = _UNSET, axis = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:WaveletPacket}, (wavelet = wavelet, mode = mode, maxlevel = maxlevel, axis = axis, device = device), kwargs; x = data, fits = true)
+(::Type{Estimator{:WaveletPacket}})(; wavelet = _UNSET, mode = _UNSET, maxlevel = _UNSET, axis = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:WaveletPacket}, (wavelet = wavelet, mode = mode, maxlevel = maxlevel, axis = axis, device = device), kwargs)
+(::Type{Estimator{:WaveletPacket}})(data; wavelet = _UNSET, mode = _UNSET, maxlevel = _UNSET, axis = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:WaveletPacket}, (wavelet = wavelet, mode = mode, maxlevel = maxlevel, axis = axis, device = device), kwargs; x = data, fits = true)
 _answers(::Type{Estimator{:WaveletPacket}}) = Dict{String,Tuple}("data" => (:dense, _DTYPE_F32), "_coeffs" => (:dense, _DTYPE_F32))
 _param_names(::Type{Estimator{:WaveletPacket}}) = ("wavelet", "mode", "maxlevel", "axis", "device")
 _attribute_names(::Type{Estimator{:WaveletPacket}}) = (Symbol("maxlevel"), Symbol("data"), Symbol("_coeffs"))
@@ -11432,7 +11432,7 @@ const _M_HostForest_predict_proba = _Method("HostForest", "predict_proba", :k)
 
 Load a forest from a file written by a random forest or extra-trees save. A model saved with inference_engine='parallel_groves' must have been saved under numeric_mode='identical'; otherwise this raises ValueError.
 """
-from_file(::Type{Estimator{:HostForest}}; path, kwargs...) = _construct(Estimator{:HostForest}, (path = path,), kwargs; entry = "HostForest.from_file")
+from_file(::Type{Estimator{:HostForest}}; path = _UNSET, kwargs...) = _construct(Estimator{:HostForest}, (path = path,), kwargs; entry = "HostForest.from_file")
 
 _answers(::Type{Estimator{:TSNE}}) = Dict{String,Tuple}("embedding_" => (:dense, _DTYPE_F32))
 const _M_TSNE_fit = _Method("TSNE", "fit", :none)

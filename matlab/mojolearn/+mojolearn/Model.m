@@ -657,13 +657,24 @@ classdef Model < handle
                 [onames, outs, nt, nc, formed] = mojolearn.internal.mojolearn_mex('function_call', id, vkeys, vvals, ...
                                                                     vtypes, akeys, arrays, ranks);
             end
-            if isfield(spec, 'nested_names') && isstruct(formed)
+            % (wave 2, the reader rule of the Go, Rust, C++ and Lean adapters) an output the RESULT keeps only as dotted
+            % fields and no field of its own name (a CSR output's .indptr / .indices / .data / .shape: neighbors_graph's
+            % distances, shared_neighbors_graph's graph) is nested too, whether or not the manifest lists it: it was
+            % answered [] ('no output named distances.indptr'). Decided from the names the gateway answered, once per
+            % call, no core call.
+            nested = {};
+            if isfield(spec, 'nested_names'), nested = spec.nested_names; end
+            if isstruct(formed) && isfield(formed, 'names') && ~isempty(formed.names)
+                heads = strtok(formed.names, '.');
+                nested = [nested, onames(cellfun(@isempty, outs) & ismember(onames, heads))];
+            end
+            if ~isempty(nested) && isstruct(formed)
                 % the outputs the core answers NESTED (a cut "<out>.<j>", a list "<out>.<i>"), each by its name from the
                 % one nested reading of the RESULT; nothing is cut or parsed here
                 % (thin-g2 audit: read_result, not formed_value: a RESULT whose one top-level field is the nested
                 % output, the others in their dsts, would be unwrapped to that list by list_or_value and lost here)
                 tree = mojolearn.Model.read_result(formed.names, formed.values, formed);
-                for k = find(ismember(onames, spec.nested_names))
+                for k = find(ismember(onames, nested))
                     if isstruct(tree) && isfield(tree, onames{k})
                         outs{k} = tree.(onames{k});
                         if iscell(outs{k})

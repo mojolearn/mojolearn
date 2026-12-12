@@ -278,7 +278,10 @@ mlc_array <- function(a) {
   }
   shape <- if (is.null(a$shape)) NULL else as.integer(unlist(a$shape))
   if (!is.null(shape) && !(length(shape) %in% c(1L, 2L))) {
+    # (wave 2) a RANK-0 array (a stated shape of no extents: one angle as a scalar array) as R's one element tagged
+    # mojolearn_rank = 0 (R/model.R `.ml_vector_shape`): the core reads it with no extents, as the C runner sends it
     if (length(shape) > 0L) v <- aperm(array(v, dim = rev(shape)), rev(seq_along(shape)))
+    else if (length(v) == 1L) v <- structure(v, mojolearn_rank = 0L)
   } else if ((!is.null(a$cols) && a$cols != 0) || length(shape) == 2L) {
     rc <- if (length(shape) == 2L) shape else c(a$rows, a$cols)
     v <- matrix(v, nrow = rc[[1L]], ncol = rc[[2L]], byrow = TRUE)
@@ -308,13 +311,15 @@ mlc_case_value <- function(v, positions = FALSE) {
   s
 }
 
-# (wave 2, box job cpc1-0080: 8 R failures) a refusal stated for a WHOLE float (cv=5.0, connectivity=1.0, n=10.0): an R
-# double is untyped (MOJOLEARN_VALUE_UNTYPED), so the core reads a whole one as the int the parameter takes and serves
-# the call; R cannot pass that value as a float, and the refusal is LEFT with this reason, never a failure
+# (wave 2, box job cpc1-0080) a refusal stated for a WHOLE float (cv=5.0, connectivity=1.0, n=10.0) is replayed: R
+# sends its double UNTYPED (MOJOLEARN_VALUE_UNTYPED) and the CORE decides by the parameter's value type. Only when the
+# core SERVES the call (it read the whole double as the int the parameter takes, the rule for a language with no int
+# literal) is the refusal LEFT with this reason; a refusal the core gives is compared as always. Nothing is decided
+# here before the call.
 mlc_whole_float_why <- function(kind, value, key) {
   v <- if (is.character(value)) suppressWarnings(as.numeric(trimws(value))) else value
   if (identical(kind, "float") && is.numeric(v) && length(v) == 1L && is.finite(v) && v == round(v)) {
-    return(sprintf("R cannot pass the whole float %s = %s as a float (an R double is untyped: the core reads it as an int where the parameter takes one), so its refusal is not replayed", key, format(v)))
+    return(sprintf("the core read R's untyped whole double %s = %s as the int the parameter takes and served it (R has no float literal distinct from an int), so the refusal stated for the float is not reached", key, format(v)))
   }
   NULL
 }
@@ -323,23 +328,17 @@ mlc_function_case <- function(c, positions, position_params = character(0)) {
   values <- list()
   arrays <- list()
   why <- NULL
+  whole_float <- NULL
   if (!is.null(c$refusal)) for (v in c$values) {
-    why <- mlc_whole_float_why(v$kind, v$number, v$key)
-    if (!is.null(why)) break
+    whole_float <- mlc_whole_float_why(v$kind, v$number, v$key)
+    if (!is.null(whole_float)) break
   }
-  if (is.null(why)) for (v in c$values) {
+  for (v in c$values) {
     s <- mlc_case_value(v, positions = v$key %in% position_params)
     if (!is.null(s$why)) { why <- s$why; break }
     values[v$key] <- list(s$value)
   }
   if (is.null(why)) for (a in c$arrays) {
-    # (wave 2: a RANK-0 array, a stated shape of no extents (one angle as a scalar array), has no R form: one R element
-    # is a vector of rank 1, whose answer is a row (1 x 4 for the scalar's 4). Its values still replay; a case that
-    # states an output's shape is LEFT with this reason)
-    if (!is.null(a$shape) && length(a$shape) == 0L && any(vapply(c$expect, function(x) !is.null(x$shape), logical(1)))) {
-      why <- sprintf("R cannot pass the rank-0 array %s (one R element is a vector of rank 1) for the stated output shape", a$key)
-      break
-    }
     s <- mlc_array(a)
     if (!is.null(s$why)) { why <- s$why; break }
     arrays[[length(arrays) + 1L]] <- s$value
@@ -360,7 +359,7 @@ mlc_function_case <- function(c, positions, position_params = character(0)) {
   })
   if (!is.null(why)) mlc_skipped <<- mlc_skipped + 1L
   list(source = if (is.null(c$source)) "" else c$source, skip = why, values = values, arrays = arrays,
-       expect = expect, refusal = c$refusal)
+       expect = expect, refusal = c$refusal, whole_float = whole_float, column = c$column)
 }
 
 mlc_build_functions <- function(file) {
@@ -376,10 +375,12 @@ mlc_build_functions <- function(file) {
     refusal_left <- NULL
     if (!is.null(fc$refusal)) {
       s <- mlc_stated(fc$refusal$kind, fc$refusal$value)
-      if (is.null(s$why)) s$why <- mlc_whole_float_why(fc$refusal$kind, fc$refusal$value, fc$refusal$param)
-      if (is.null(s$why)) refusal <- list(param = fc$refusal$param, value = s$value, text = fc$refusal$text) else {
+      if (is.null(s$why)) {
+        refusal <- list(param = fc$refusal$param, value = s$value, text = fc$refusal$text,
+                        whole_float = mlc_whole_float_why(fc$refusal$kind, fc$refusal$value, fc$refusal$param))
+      } else {
         mlc_skipped <<- mlc_skipped + 1L
-        refusal_left <- sprintf("%s: %s", path, s$why)
+        refusal_left <- sprintf("%s: its stated refusal: %s", path, s$why)
       }
     }
     rows[[length(rows) + 1L]] <- list(
