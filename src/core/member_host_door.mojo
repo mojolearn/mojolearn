@@ -4186,7 +4186,13 @@ def member_host_set_params_refusal(record: MemberSchemaRecord) -> String:
     var name = record.name
     if (name == "KalmanFilter" or name == "ExtendedKalmanFilter" or name == "UnscentedKalmanFilter"
             or name == "LinearGauss" or name == "MVLinearGauss" or name == "StochVol" or name == "BearingsOnly"
-            or name == "UserStateSpace" or name == "ParticleFilter"):
+            or name == "UserStateSpace" or name == "ParticleFilter"
+            # lane nf-pa: the learning-rate schedules' parameters are plain attributes the old package let a caller
+            # edit (bindings/mojolearn/_training_impl.py class _Schedule :893, read again at each lr_at through
+            # `_lr_spec`); set_params is that edit on the C path (box run 0083, parity_a tail4 row 19). A schedule an
+            # optimizer copied is refused above (`lent_to`)
+            or name == "StepLR" or name == "ExponentialLR" or name == "OneCycleLR" or name == "ConstantLR"
+            or name == "WarmupLinearLR" or name == "WarmupCosineLR"):
         # lane AUDIT-W2-CORE (SN2 as Python has it, class by class): only these specification classes HAVE set_params in
         # the old package (bindings/mojolearn/statespace.py ParamsMixin; _seqmc_pf.py class _Model :25 and
         # ParticleFilter :302). Every other one has none and Python raises AttributeError: the GP kernels (_gp_impl.py
