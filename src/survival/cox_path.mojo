@@ -31,8 +31,9 @@ CoxPHFitter's own fit is unchanged: it keeps lifelines' smoothed absolute value 
 COST: the shared step forms the full p x p Hessian (O(n p^2) per evaluation); a path over p >> n features wants the
 diagonal (IRLS) form of the same step: PROPOSED NEXT in the lane RESULT.
 
-THE GRID (coxnet.h `fit`): alpha_max = max_k |g_k(0)| / (n l1_ratio f_k) over the penalized covariates (the smallest
-alpha at which every penalized coefficient is 0), then alpha_{i+1} = alpha_i * factor, factor =
+THE GRID (coxnet.h `fit`): alpha_max = max_k |g_k(b_u)| / (n l1_ratio f_k) over the penalized covariates (the smallest
+alpha at which every penalized coefficient is 0; b_u the fit of the unpenalized covariates alone, 0 when there are
+none: `cox_path_steps`, glmnet's first lambda), then alpha_{i+1} = alpha_i * factor, factor =
 alpha_min_ratio^(1 / (n_alphas - 1)); alpha_min_ratio None ('auto'): 1e-4 when n > p, else 0.01 (coxnet.py
 `_check_alpha_min_ratio`). Given alphas are used as given, in the caller's order.
 
@@ -186,7 +187,8 @@ def cox_null_loglik_positions(t: F64P, e: F64P, n: Int) -> Float64:
 
 
 def cox_path_grid(grad0: List[Float64], n: Int, p: Int, factor: List[Float64], spec: CoxPathSpec) raises -> List[Float64]:
-    """scikit-survival's alpha grid (module note, THE GRID) from the gradient at zero (scaled units)."""
+    """scikit-survival's alpha grid (module note, THE GRID) from the gradient at the unpenalized covariates' fit
+    (zero when every covariate is penalized; `cox_path_steps`), in scaled units."""
     if not (spec.l1_ratio > 0.0 and spec.l1_ratio <= 1.0):
         raise Error("ValueError: l1_ratio must be in interval ]0;1], got " + String(spec.l1_ratio)
             + " (the grid's largest alpha divides by it; give alphas for a ridge path)")
@@ -300,17 +302,56 @@ def cox_prox_newton[S: CoxSteps](mut steps: S, mut beta: List[Float64], mut step
     return (passes, converged)
 
 
+#: glmnet's `big` (the first lambda of a path with unpenalized covariates): an alpha whose L1 thresholds alpha l1 f_k
+#: keep every penalized coefficient at exactly 0 while the unpenalized ones (f_k = 0: threshold and ridge term 0) are
+#: fitted; finite, so alpha x 0 stays 0 in the penalty and the coordinate denominators
+comptime COXNET_BIG = 9.9e35
+
+
+def cox_path_steps[S: CoxSteps](mut steps: S, n: Int, p: Int, scale: List[Float64], factor: List[Float64],
+                                given: List[Float64], spec: CoxPathSpec, ll_null_given: Float64,
+                                use_given_null: Bool) raises -> CoxPath:
+    """The path on a column's prepared steps, ONE body for the host and every device (wave34 fold: cox_path_host and
+    survival/cox_path_device.mojo each held this tail). The step at beta = 0; then THE GRID (unless `given` holds
+    the alphas) and the path. wave34 (biomed_check "at alpha_max only the unpenalized covariate is in the model"):
+    with an UNPENALIZED covariate (f_k = 0) the grid read the gradient at beta = 0, but the penalized coefficients
+    are all 0 at alpha only while |g_k| / n <= alpha l1 f_k holds at the optimum of the unpenalized covariates alone,
+    where g_k has moved; so alpha_max was too small and a penalized coefficient entered at the first alpha. Now (as
+    glmnet's first lambda, alm = big) the unpenalized covariates are fitted first (`cox_prox_newton` at COXNET_BIG:
+    the penalized thresholds hold them at 0), alpha_max is read from the gradient there (the smallest alpha at which
+    every penalized coefficient is 0, the module note's definition), and the path starts from that fit (its first
+    alpha's model optimum is that point: no move). Only a path with an unpenalized covariate and no given alphas pays
+    the extra solve; every other path is unchanged."""
+    var zero = List[Float64](length=max(p, 1), fill=0.0)
+    var step = steps.evaluate(zero, spec.ties)
+    var ll_null = ll_null_given if use_given_null else step.loglik
+    var eps = mul(spec.tol, mul(-ll_null, 1.0 / Float64(n)))
+    var used = 0
+    var alphas = given.copy()
+    if len(alphas) == 0:
+        var free = False
+        for k in range(p):  # small-loop(p: is any covariate unpenalized?)
+            if not (factor[k] > 0.0):
+                free = True
+        if free:
+            var fitted = cox_prox_newton(steps, zero, step, COXNET_BIG, factor, n, p, spec, eps, max(spec.max_iter, 1))
+            used = fitted[0]
+        alphas = cox_path_grid(step.grad, n, p, factor, spec)
+    return cox_path_run(steps, n, p, scale, factor, alphas, spec, ll_null, zero^, step^, used)
+
+
 def cox_path_run[S: CoxSteps](mut steps: S, n: Int, p: Int, scale: List[Float64], factor: List[Float64],
-                              alphas: List[Float64], spec: CoxPathSpec, ll_null_given: Float64,
-                              use_given_null: Bool, var step: CoxStep) raises -> CoxPath:
-    """The path on a column's prepared steps (module note): each alpha warm-started from the previous solution; the
-    early stop shortens it. `step` is the step at beta = 0 (the caller's, which also gave the grid's gradient)."""
+                              alphas: List[Float64], spec: CoxPathSpec, ll_null: Float64, var beta: List[Float64],
+                              var step: CoxStep, used_before: Int) raises -> CoxPath:
+    """The path on a column's prepared steps (module note): each alpha warm-started from the previous solution, the
+    first from `beta` (whose step `step` is: beta = 0, or the unpenalized covariates' fit, `cox_path_steps`); the
+    early stop shortens it. `ll_null` the null log-likelihood the deviance ratio and the tolerance read;
+    `used_before` the coordinate passes already spent of max_iter."""
     var r = len(alphas)
     var path = CoxPath(r, p)
-    var beta = List[Float64](length=max(p, 1), fill=0.0)
-    path.ll_null = ll_null_given if use_given_null else step.loglik
+    path.ll_null = ll_null
     var eps = mul(spec.tol, mul(-path.ll_null, 1.0 / Float64(n)))
-    var used = 0
+    var used = used_before
     var kept = r
     for i in range(r):  # driver-loop: over the path's alphas (serial by nature: each starts from the previous one)
         var fit = cox_prox_newton(steps, beta, step, alphas[i], factor, n, p, spec, eps,
@@ -348,10 +389,5 @@ def cox_path_host(x: F64P, t: F64P, e: F64P, w: F64P, codes: I32P, has_strata: B
     var scale = cox_path_scale(std, n, p, spec.normalize)
     var d = cox_prepare(x, t, e, w, codes, has_strata, entry, has_entry, n, p, k, mean^, scale.copy())
     var steps = HostCoxSteps(d^)
-    var zero = List[Float64](length=max(p, 1), fill=0.0)
-    var step0 = steps.evaluate(zero, spec.ties)
-    var alphas = given.copy()
-    if len(alphas) == 0:
-        alphas = cox_path_grid(step0.grad, n, p, factor, spec)
     var ll_null = cox_null_loglik_positions(t, e, n) if plain else 0.0
-    return cox_path_run(steps, n, p, scale, factor, alphas, spec, ll_null, plain, step0^)
+    return cox_path_steps(steps, n, p, scale, factor, given, spec, ll_null, plain)
