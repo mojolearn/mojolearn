@@ -3031,13 +3031,22 @@ def _assigned(slot: _Slot, call: _Call) raises -> Bool:
         raise Error("AttributeError: " + estimator + ": this fitted block (" + String(call[].block) + ") is not "
             + "assignable")
     var size = call[].x.rows * call[].x.cols
-    if size != len(slot[].blocks[at]):
+    # lane w17-core (w17-python C4: IncrementalPCA `components_ = components_` refused "the assigned block has 18
+    # values, the fitted one 36"): the fitted size is the block's PRESENTED one (`_export`), not its room: an
+    # IncrementalPCA keeps rooms for its partial fits (components cols x cols, every vector cols) and presents count x
+    # features / 1 x features / 1 x count. The values go into the room's first words, so the room stays for the next
+    # partial_fit; every other kind's block is exactly its presented size, as before
+    var fitted = len(slot[].blocks[at])
+    if slot[].kind() == XDECOMP_KIND_IPCA:
+        var block = call[].block
+        fitted = slot[].count * slot[].features if block == XDECOMP_BLOCK_COMPONENTS else (
+            slot[].features if (block == XDECOMP_BLOCK_MEAN or block == XDECOMP_BLOCK_VAR) else slot[].count)
+    if size != fitted or size > len(slot[].blocks[at]):
         raise Error("ValueError: " + estimator + ": the assigned block has " + String(size) + " values, the fitted "
-            + "one " + String(len(slot[].blocks[at])))
-    var words = List[Float32](length=size, fill=0.0)
+            + "one " + String(fitted))
     _dense(call[].x, "a fitted block", estimator)
-    unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=size)
-    slot[].blocks[at] = words^
+    if call[].x.data != Int(slot[].blocks[at].unsafe_ptr()):  # (its own view given back: nothing to copy)
+        unsafe_memcpy(dest=slot[].blocks[at].unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=size)
     return True
 
 
