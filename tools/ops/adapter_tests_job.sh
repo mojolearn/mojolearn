@@ -22,6 +22,11 @@
 #                           orchestrator sets AT_BLOCKING=1 where the job is called (tools/ops/capi_release_build_job.sh
 #                           passes CAPI_ADAPTER_BLOCKING through, and .github/workflows/adapter-tests.yml its input
 #                           `blocking`), and later flips this default to 1 in the same commit that says so.
+#       MOJOLEARN_VERIFY_UNITS  THE VERIFY'S SCOPE in the adapters that run it (the C smoke, src/capi/tests/smoke_verify.h;
+#                           Lean, lean/Tests/Main.lean testVerify): unset or `all` every lane (the release, with
+#                           MOJOLEARN_VERIFY_STRICT=1); a comma list of library units (tools/ops/capi_units.json) only
+#                           their lanes; `none` no lane; the tamper check runs in every scope (lane w9-test-tiers: the
+#                           affected tier passes the units it rebuilt, tools/ops/cpu_box_checks_job.sh)
 #       MOJOLEARN_RESULTS_DIR  results: SUMMARY.md (line 3 `adapters: N green: N red: N skipped: N`, line 4 `result:`),
 #                           logs/<adapter>.log, rc/<adapter>, seconds/<adapter>, toolchains.log, busy_cores.txt
 #
