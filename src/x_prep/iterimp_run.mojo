@@ -84,11 +84,11 @@ from x_prep.prep_encode_imputer_run import (
     ImputerFit, ImputerApply, imputer_fit_stage, imputer_transform_stage, imputer_transform_stage_kept)
 from core.prep_kinds import IMP_CONSTANT  # audit layer-ens: moved from x_prep/prep_encode_imputer_run.mojo
 from core.meta_iterimp_words import IterImpHeldStep  # audit layer-ens: moved there unchanged
-# lane w35-core (THE PER-STEP RENEW): the search admission's entry by its code address (word II_OWNER_RENEW), so the
-# prep stack calls it without importing it (an import cycle through the owner)
-from core.meta_iterimp_words import II_RENEW_STEP, II_RENEW_RELEASE
+# lane w35-core (THE PER-STEP RENEW): the search admission's renew entry, called without importing the admission; lane
+# w42-compile-fix: from the late-bound slot (II_RENEW_LATE_KEY), no longer a code address the plan carried
+from core.meta_iterimp_words import II_RENEW_STEP, II_RENEW_RELEASE, II_RENEW_LATE_KEY
 from core.entry_table import EntryRef, entry_ref_call
-from core.native_descriptor_abi import NativeDescriptorCall
+from core.member_late_entry import member_late_entry
 from core.meta_words import meta_admit_handle
 from core.normal_dist_helpers_run import truncnorm_draws
 from core.member_class_weight import member_cw_from_values, member_cw_values_refusal
@@ -1026,8 +1026,8 @@ struct IterImpMember(Copyable, Movable):
     [13]) was never set by the core owner, and the schema form does not read
     word [13] (cluster/xneighbors_member.mojo LP_UNLABELED_CODES), so -1 was
     fitted as one more class. `renew` (lane w35-core, THE PER-STEP RENEW): 0,
-    or the code address of the search admission's entry (word II_OWNER_RENEW)
-    that admits a search, or a carrier of a search, again for each step
+    or 1 (word II_OWNER_RENEW, a flag since lane w42-compile-fix): the search
+    admission's renew entry admits a search, or a carrier of a search, again for each step
     (`iterimp_renew_step`) from the imputer's own plan store entry `store`
     (word II_OWNER_STORE). `foreign` (lane w37-audit, THE FOREIGN STEP): 0,
     or the C state H another Mojolearn library made of a search or a carrier
@@ -1161,13 +1161,12 @@ def iterimp_steps_free(plan: MemberPlan, mut states: List[Int], renew: Int, mut 
 
 
 @always_inline
-def _renew_entry(renew: Int) -> EntryRef:
-    """The search admission's entry at code address `renew` (word II_OWNER_RENEW: the code stays loaded for the
-    process, as every member entry a plan names)."""
-    var word = renew
-    var call = UnsafePointer(to=word).bitcast[NativeDescriptorCall]()[]
-    _ = word
-    return EntryRef(call, 0)
+def _renew_entry() raises -> EntryRef:
+    """The search admission's renew entry (model_selection/meta_admit_search.mojo `meta_iterimp_renew_v1`) from the
+    late-bound slot (core/meta_iterimp_words.mojo II_RENEW_LATE_KEY; lane w42-compile-fix: was the code address the plan
+    carried in word II_OWNER_RENEW, taken inside the admission's own call cycle). One lock and a scan of the few late
+    entries, once per renewed step or per release of a fit's entries."""
+    return EntryRef(member_late_entry(II_RENEW_LATE_KEY, String("IterativeImputer per-step renew")), 0)
 
 
 def iterimp_renew_step(member: IterImpMember, y: MemberMatrix, classes: Int, rows: Int,
@@ -1181,7 +1180,7 @@ def iterimp_renew_step(member: IterImpMember, y: MemberMatrix, classes: Int, row
     var addresses: List[Int] = [Int(UnsafePointer(to=fresh)), Int(UnsafePointer(to=member.plan)),
                                 Int(UnsafePointer(to=y))]
     var ints: List[Int] = [member.store, classes, rows, cols]
-    _ = entry_ref_call(_renew_entry(member.renew), II_RENEW_STEP, addresses, ints, List[Float64]())
+    _ = entry_ref_call(_renew_entry(), II_RENEW_STEP, addresses, ints, List[Float64]())
     _ = y  # read through its address above
     _ = len(fresh.params)  # assigned through its address above
     return fresh^
@@ -1224,7 +1223,7 @@ def iterimp_renew_release(renew: Int, mut entries: List[Int]):
     w37-audit), freed in its library whatever `renew` is."""
     if len(entries) == 0:
         return
-    var entry = _renew_entry(renew)
+    var entry = Optional[EntryRef]()  # lane w42-compile-fix: the late-bound renew entry, resolved once, at first need
     for k in range(len(entries)):  # driver-loop: over the renewed imputation steps (one entry each)
         if entries[k] == 0:
             continue
@@ -1232,12 +1231,14 @@ def iterimp_renew_release(renew: Int, mut entries: List[Int]):
             _foreign_free(-entries[k])  # lane w37-audit: THE FOREIGN STEP's C state, in its library
             continue
         if renew == 0:
-            continue  # no release entry (never: an admitted entry always comes with its address)
+            continue  # not renewed (never: an admitted entry always comes with the renew flag)
         try:
+            if not entry:
+                entry = Optional(_renew_entry())
             var ints: List[Int] = [entries[k]]
-            _ = entry_ref_call(entry, II_RENEW_RELEASE, List[Int](), ints, List[Float64]())
+            _ = entry_ref_call(entry.value(), II_RENEW_RELEASE, List[Int](), ints, List[Float64]())
         except:
-            pass  # never raises: an entry already gone is the store's
+            pass  # never raises: an entry already gone is the store's (or no renew entry was published)
     entries = List[Int]()
 
 

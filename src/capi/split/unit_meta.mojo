@@ -60,6 +60,8 @@ from core.seam_ids_a import SEAM_META_ADMIT_CARRY  # lane w37-audit
 from ensemble.meta_admit_causal import meta_admit_causal_release
 from ensemble.meta_admit_result import meta_fitted_clone
 from model_selection.meta_admit_search import meta_search_notices_keep
+from model_selection.meta_admit_search import meta_iterimp_renew_v1  # lane w42-compile-fix: published at HELLO
+from core.meta_iterimp_words import II_RENEW_LATE_KEY  # lane w42-compile-fix
 from ensemble.ensemble_member import meta_state_view, meta_state_nested_plan, meta_state_nested_words
 from ensemble.ensemble_member import meta_plan_foreign  # lane meta-rest (core/seam_meta_foreign.mojo)
 from core.seam_ids_foreign import SEAM_META_PLAN_FOREIGN
@@ -224,6 +226,9 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         split_unit_hello(SPLIT_UNIT_META, aa, na)
         member_late_publish(MEMBER_FAMILY_PARALLEL, parallel_member_v1)
         member_late_publish(MEMBER_FAMILY_CONFORMAL, conformal_member_v1)
+        # lane w42-compile-fix: THE PER-STEP RENEW's entry, read by the prep unit's IterativeImputer (core/seam_meta_state.mojo
+        # `seam_meta_iterimp_publish` is the single library's publisher)
+        member_late_publish(II_RENEW_LATE_KEY, meta_iterimp_renew_v1)
     elif operation == SPLIT_OP_REFUSAL:
         split_put_text(split_int(aa, na, 0), _refusal(split_int(pp, np, 0), split_int(pp, np, 2),
             split_int(pp, np, 3), split_int(pp, np, 4)))

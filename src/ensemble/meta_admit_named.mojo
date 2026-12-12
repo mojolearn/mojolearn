@@ -65,8 +65,8 @@ from model_selection.meta_admit_search import meta_search_nested_plan, meta_rene
 from model_selection.meta_admit_select import meta_admit_rfe_over
 # lane w22-meta: THE NESTED SEARCH RENEW of every carrier
 from model_selection.meta_admit_search import meta_search_fresh_plan
-# lane w35-core: a carrier's copy and renew (one body with an IterativeImputer's per-step renew), and that renew's entry
-from model_selection.meta_admit_search import meta_carrier_copy_renewed, meta_iterimp_renew_address
+# lane w35-core: a carrier's copy and renew (one body with an IterativeImputer's per-step renew)
+from model_selection.meta_admit_search import meta_carrier_copy_renewed
 from core.meta_words import (
     meta_carrier_renews, meta_vote_renews, META_PARAM_RENEW_NESTED, META_PARAM_COUNT, META_PARAM_SERVING,
 )
@@ -101,8 +101,7 @@ def meta_admit_named(e: SchemaEstimator, keys: List[String], values: List[Schema
     if meta_admit_search_serves(e):
         return meta_admit_search(e, keys, values, nested)
     if meta_admit_select_serves(e):
-        # lane w35-core: the per-step renew's entry for an IterativeImputer over a search (II_OWNER_RENEW)
-        return _carrier_marked(meta_admit_select(e, keys, values, nested, meta_iterimp_renew_address()), nested)
+        return _carrier_marked(meta_admit_select(e, keys, values, nested), nested)
     # lane causal (W3; applied by lane wire-core): the seven causal classes (family CAUSAL 54)
     if meta_admit_causal_serves(e):
         return _carrier_marked(meta_admit_causal(e, keys, values, nested), nested)

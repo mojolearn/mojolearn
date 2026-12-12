@@ -73,6 +73,7 @@ from core.seam_state import seam_nmtran_values
 from core.member_abi import MemberPlan
 from core.member_families import MEMBER_FAMILY_LM_TOKENIZER, MEMBER_FAMILY_PARALLEL
 from core.seam_meta_state import seam_parallel_member_attach, seam_par_twin_release_handle, seam_meta_publish_late
+from core.seam_meta_state import seam_meta_iterimp_publish  # lane w42-compile-fix: THE PER-STEP RENEW's entry
 # lane wire-core2: the late-bound member entries (core/member_late_entry.mojo) are published from here
 from core.member_late_entry import member_late_publish
 from core.member_families import MEMBER_FAMILY_NN_SCVI
@@ -117,6 +118,7 @@ from core.member_notice_text import (
 )
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.meta_words import META_MULTI_CLASSIFIER, META_MULTI_REGRESSOR, META_PARAM_COUNT, MetaAdmitFit, meta_admit_renews
+from core.meta_words import META_ITERIMP  # lane w42-compile-fix: `member_state_new_named`'s renew publication
 from core.seam_meta import seam_meta_admit_release, seam_meta_admit_renew
 from core.fit_refusal_words import fit_refusal_family, fit_refusal_reworded  # lane doors-meta D8 (a leaf)
 
@@ -374,6 +376,10 @@ def member_state_new_named(index: Int, keys: List[String], values: List[SchemaVa
     if (e.family == MEMBER_FAMILY_PARALLEL or e.family == MEMBER_FAMILY_NN_SCVI or e.family == MEMBER_FAMILY_CONFORMAL
             or e.family == MEMBER_FAMILY_EXPLAIN):
         member_state_publish_late(e.family)  # lane wire-core2 / integ2: four compares for every other construction
+    elif e.family == MEMBER_FAMILY_ENSEMBLE and e.kind == META_ITERIMP:
+        # lane w42-compile-fix: an IterativeImputer (any wrapper of it is made after it, by its handle) may renew a
+        # search per step through the late-bound entry: published before its admission (one more compare otherwise)
+        seam_meta_iterimp_publish()
     # lane core-params W7 (applied by lane wire5-core, row 12): torch's param groups given as a TREE become states of
     # the param's "dict_lift" class, held and owned by the new state (freed with it). CARE: an estimator without a
     # structured param (`tree_params` False, the generator's flag) pays one Bool test
@@ -836,6 +842,12 @@ def member_state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int
         call.route = entry[].plan.route
         member_state_hold_callers(entry)  # lane wire6: the replacement's caller estimators (two compares otherwise)
     ref plan = entry[].plan
+    if plan.family == MEMBER_FAMILY_ENSEMBLE:
+        # lane w42-compile-fix: a meta-estimator's fit may reach an IterativeImputer that renews a search per step (it,
+        # or a step of a loaded or cloned composite never made by name in this process): the renew entry published
+        # first (core/seam_meta_state.mojo `seam_meta_iterimp_publish`). CARE: one compare for every other fit; a
+        # meta-estimator's fit adds one lock and a scan of the few late entries (a no-op once published)
+        seam_meta_iterimp_publish()
     # lane core-labels-out (NOT_IN_CORE rows 4, 7): y's RANK (MEMBER_Y_MATRIX taken off its dtype word before anything
     # reads it) and y's ROLE (MOJOLEARN_CLASSES_GIVEN routed by the fit method's schema inputs: labels, targets, as
     # given, or the codes-only refusal), decided here once per fit, before the META admission reads `call.classes`.

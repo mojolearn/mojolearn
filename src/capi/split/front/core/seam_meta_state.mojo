@@ -37,3 +37,9 @@ def seam_meta_publish_late(family: Int) raises:
     """Nothing here: the meta unit publishes Parallel's and Conformal's member entries at its HELLO, before any route
     or load of them."""
     pass
+
+
+def seam_meta_iterimp_publish() raises:
+    """Nothing here (lane w42-compile-fix): the meta unit publishes the IterativeImputer per-step renew's entry
+    (II_RENEW_LATE_KEY) at its HELLO, which an IterativeImputer's admission (made in that unit) always ran first."""
+    pass

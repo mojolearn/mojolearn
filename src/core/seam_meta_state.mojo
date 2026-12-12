@@ -17,6 +17,8 @@ from core.member_late_entry import member_late_publish
 from parallel.parallel_member import parallel_member_attach, parallel_member_v1
 from parallel.parallel_drive import par_twin_release_handle
 from conformal.conformal_member import conformal_member_v1
+from core.meta_iterimp_words import II_RENEW_LATE_KEY  # lane w42-compile-fix
+from model_selection.meta_admit_search import meta_iterimp_renew_v1  # lane w42-compile-fix
 
 
 @always_inline
@@ -42,3 +44,14 @@ def seam_meta_publish_late(family: Int) raises:
         member_late_publish(MEMBER_FAMILY_PARALLEL, parallel_member_v1)
     elif family == MEMBER_FAMILY_CONFORMAL:
         member_late_publish(MEMBER_FAMILY_CONFORMAL, conformal_member_v1)
+
+
+@always_inline
+def seam_meta_iterimp_publish() raises:
+    """(lane w42-compile-fix) THE PER-STEP RENEW's entry (model_selection/meta_admit_search.mojo
+    `meta_iterimp_renew_v1`) published under core/meta_iterimp_words.mojo II_RENEW_LATE_KEY, which the prep stack's
+    IterativeImputer reads (x_prep/iterimp_run.mojo `_renew_entry`). Its address is taken HERE, by
+    core/member_state_ops.mojo, which no member body reaches, never inside the admission the entry calls (the address
+    taken there closed a call cycle the compiler refused). A split build publishes it at the meta unit's HELLO
+    (capi/split/unit_meta.mojo). One lock and a scan of the few late entries; a repeat is a no-op."""
+    member_late_publish(II_RENEW_LATE_KEY, meta_iterimp_renew_v1)

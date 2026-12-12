@@ -106,19 +106,27 @@ comptime II_OWNER_QSELECT = 20      # the initial imputer's median by radix sele
 comptime II_OWNER_STATS = 21        # the image's blocked column statistics (`_fam & IDN_STATS_BLOCKED`, word 5)
 comptime II_OWNER_WORK = 22         # the R3 work region (`xprep_r3("work")`, word 9)
 comptime II_OWNER_REGION = 23       # the image's output region (`caps.has_out`: PREP_ROUTE_OUT of the route)
-#: THE PER-STEP RENEW (lane w35-core, 2026-12-12): 0, or the code address of model_selection/meta_admit_search.mojo
-#: `meta_iterimp_renew_v1` when the supplied estimator is a search or a carrier of a search of this library: every
-#: imputation step admits it again for that step's rows, targets and classes (scikit-learn clones the estimator per
-#: step), x_prep/iterimp_run.mojo `_member_step`. Written by the admission's callers (they compile the search admission;
-#: the prep stack and this admission cannot import it: an import cycle through the owner). Process-local, as the plan
-#: store handles beside it: a save and a clone make the imputer again by name.
+#: THE PER-STEP RENEW (lane w35-core, 2026-12-12): 1 when the supplied estimator is a search or a carrier of a search
+#: (this library's or another's), else 0: every imputation step admits it again for that step's rows, targets and
+#: classes (scikit-learn clones the estimator per step), x_prep/iterimp_run.mojo `_member_step`. A flag only (lane
+#: w42-compile-fix: was the code address of the renew entry, taken inside the admission's own call cycle, which the
+#: compiler refused: "function instantiation in parameter domain that recursively requires itself"); the prep stack
+#: reaches the entry through the late-bound slot under II_RENEW_LATE_KEY.
 comptime II_OWNER_RENEW = 24
-#: The operations of that entry (x_prep/iterimp_run.mojo `iterimp_renew_step` / `iterimp_renew_release` call them):
+#: The operations of the renew entry, model_selection/meta_admit_search.mojo `meta_iterimp_renew_v1` (x_prep/iterimp_run.mojo
+#: `iterimp_renew_step` / `iterimp_renew_release` call them):
 #: STEP: addresses [the caller's MemberPlan (assigned the step's admitted plan), the held estimator plan, the step's y
 #: MemberMatrix]; ints [the imputer's own entry (II_OWNER_STORE), the step's class count (0: a regressor's targets),
 #: rows, cols]. RELEASE: ints [the admitted plan's entry]. No answer word.
 comptime II_RENEW_STEP = 0
 comptime II_RENEW_RELEASE = 1
+#: (lane w42-compile-fix) The renew entry's key in core/member_late_entry.mojo (the form of
+#: core/function_rows_verify_commands.mojo VERIFY_COMMANDS_LATE_KEY): published once by the code above every member,
+#: core/member_state_ops.mojo (`seam_meta_iterimp_publish`, core/seam_meta_state.mojo) in the single library and the meta
+#: unit's HELLO (capi/split/unit_meta.mojo) in a split build; read by the prep stack, which imports no admission, so no
+#: member body reaches the search admission by a static call (the admission resolves every member's entry: a static
+#: path back into it from a member closes a cycle through an address the compiler refuses).
+comptime II_RENEW_LATE_KEY = -1002
 comptime II_OWNER_HEAD = 25         # then: m, the supplied estimator's m NEW words; the lower bounds; the upper bounds
 
 #: The capabilities of every state of this entry (and the union): fit (fit_transform with fit_output TRANSFORM),
