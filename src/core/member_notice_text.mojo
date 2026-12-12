@@ -36,6 +36,11 @@ from core.member_notices import (
     MEMBER_NOTICE_METRIC_ROC_ONE, MEMBER_NOTICE_BAG_NO_BOOTSTRAP, MEMBER_NOTICE_SCORE_FAILED, MEMBER_NOTICE_UMAP_INIT,
     MEMBER_NOTICE_UMAP_NEIGHBORS, MEMBER_NOTICE_SAMPLER_SPACE, MEMBER_NOTICE_RADIUS_NAN, member_lacking_warning,
     member_bag_bootstrap_warning, member_notices_take, MEMBER_NOTICE_NUMERIC_SPEED, MEMBER_NOTICE_RADIUS_OUTLIER,
+    MEMBER_NOTICE_HOST_STEP,
+)
+from core.member_abi import (
+    MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_SCORE,
+    MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_TRANSFORM,
 )
 from core.member_schema_state import MemberSchemaRecord
 from core.outlier_label_decode import outlier_label_reprs  # lane doors-meta D4 (a leaf)
@@ -189,6 +194,25 @@ def _metric(mut found: MemberNoticeTexts, code: Int, a: Float64, b: Float64):
             + ") will result in a perfect score and is therefore meaningless.")
 
 
+def _host_step_operation(operation: Int) -> String:
+    """The public method name of a MEMBER_OP_* code in MEMBER_NOTICE_HOST_STEP's words."""
+    if operation == MEMBER_OP_FIT:
+        return String("fit")
+    if operation == MEMBER_OP_TRANSFORM:
+        return String("transform")
+    if operation == MEMBER_OP_PREDICT:
+        return String("predict")
+    if operation == MEMBER_OP_PREDICT_PROBA:
+        return String("predict_proba")
+    if operation == MEMBER_OP_DECISION:
+        return String("decision_function")
+    if operation == MEMBER_OP_SCORE:
+        return String("score")
+    if operation == MEMBER_OP_SCORE_SAMPLES:
+        return String("score_samples")
+    return "operation " + String(operation)
+
+
 def member_notice_texts(words: List[Float64]) raises -> MemberNoticeTexts:
     """The warnings of `words` (module note), in the order and number the Python PACK raises them
     (bindings/member_fit_notices_pack.mojo:93-177). An unknown code is refused in the PACK's words."""
@@ -273,6 +297,11 @@ def _notice_texts(words: List[Float64], outlier_reprs: List[String]) raises -> M
             var shown = outlier_reprs[j].copy() if j < len(outlier_reprs) else ("of output " + String(j))
             found.add(MEMBER_NOTICE_CATEGORY_USER, "Outlier label " + shown + " is not in training classes. All "
                 + "class probabilities of outliers will be assigned with 0.")
+        elif code == MEMBER_NOTICE_HOST_STEP:
+            # lane w29-device-io (THE DEVICE HAND-OFF): a step of a GPU chain kept on host views
+            found.add(MEMBER_NOTICE_CATEGORY_USER, "mojolearn: step " + String(Int(a)) + " runs its "
+                + _host_step_operation(Int(b)) + " on host views: its estimator has no device form of that "
+                + "operation, so its input and output cross the bus between the GPU steps")
         elif code == MEMBER_NOTICE_NUMERIC_SPEED:
             # lane old-python-core r2 F9: a CausalLM construction's NumericProfileSpeedWarning (core/numeric_profile_
             # table.mojo `np_speed_text`, the door's words)

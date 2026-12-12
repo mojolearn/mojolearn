@@ -36,6 +36,7 @@ from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 # TOMBSTONE: MOJOLEARN_XPREP_PINNED_UPLOAD_OFF (slower) deleted 2026-10-09 by fd7e86b46; code recoverable at fd7e86b46^.
 # Restore: git apply experiments/removed/MOJOLEARN_XPREP_PINNED_UPLOAD.patch; record in docs/TOMBSTONES.md.
 from max.gpu.host import DeviceBuffer, DeviceContext
+from std.memory import bitcast
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
 from core.device_zero import enqueue_fill
@@ -98,6 +99,28 @@ def _store_take_kernel(
             status.unsafe_store(0, Int32(1))
         else:
             dst.unsafe_store(t, src.unsafe_load(s * w + c))
+        t += step
+
+
+def _store_cols_kernel(
+    src: _StoreU32, d: Int64, cols: _StoreI32, k: Int64, n: Int64, dst: _StoreU32, total: Int64, offset: Int64,
+    weight: Float32, scale: Int32,
+):
+    """dst[r, offset + j] = src[r, cols[j]] over n rows of src (d words a row) into dst rows of `total` words: one
+    thread per output word (grid-stride). A word copy (no bit moves), or with `scale` the float32 product
+    `src * weight` (one rounded multiply: the host's `res * weight` of the union kind, ensemble/meta_union_run.mojo
+    `_weighted`, the same bits). THE DEVICE HAND-OFF's column gather and side-by-side placement (lane w29-device-io)."""
+    var kk = Int(k)
+    var count = Int(n) * kk
+    var step = Int(grid_dim.x) * Int(block_dim.x)
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    while t < count:
+        var r = t // kk
+        var j = t - r * kk
+        var word = src.unsafe_load(r * Int(d) + Int(cols.unsafe_load(j)))
+        if scale != 0:
+            word = bitcast[DType.uint32](bitcast[DType.float32](word) * weight)
+        dst.unsafe_store(r * Int(total) + Int(offset) + j, word)
         t += step
 
 
@@ -371,6 +394,34 @@ struct DeviceStore(Defaultable, Movable):
         if bad != 0:
             raise Error("device store: take_rows index out of range")
         return self._file(gathered^, total)
+
+    def columns(self, ctx: DeviceContext, src_id: Int, n: Int, d: Int, cols_addr: Int, k: Int, dst_id: Int,
+                total: Int, offset: Int, weight: Float32, scale: Bool) raises:
+        """Columns `cols` (the `k` host int32 words at `cols_addr`, each in [0, d)) of slot `src_id`'s n rows of d
+        words into columns [offset, offset + k) of slot `dst_id`'s n rows of `total` words, times `weight` in float32
+        when `scale` (lane w29-device-io, THE DEVICE HAND-OFF: a union's column gather and placement). Only the
+        column words cross the bus. Two distinct slots (one buffer is never passed twice to one launch). Waits."""
+        if n < 1 or k < 1:
+            return
+        if src_id == dst_id or d < 1 or offset < 0 or offset + k > total or cols_addr == 0:
+            raise Error("device store: columns needs two slots, a column list and a range inside the destination")
+        var cp = _StoreI32(unsafe_from_address=cols_addr)
+        for j in range(k):  # small-loop(the column list: a handful of words, checked once per call)
+            if Int(cp[j]) < 0 or Int(cp[j]) >= d:
+                raise Error("device store: columns index out of range")
+        var src = self._held(src_id, n * d)
+        var dst = self._held(dst_id, n * total)
+        var d_cols = ctx.enqueue_create_buffer[DType.int32](k)
+        ctx.enqueue_copy(dst_buf=d_cols, src_ptr=cp)
+        ctx.enqueue_function[_store_cols_kernel](
+            src.unsafe_ptr().bitcast[UInt32](), Int64(d), d_cols.unsafe_ptr(), Int64(k), Int64(n),
+            dst.unsafe_ptr().bitcast[UInt32](), Int64(total), Int64(offset), weight, Int32(1 if scale else 0),
+            grid_dim=_store_grid(n * k), block_dim=STORE_TPB,
+        )
+        ctx.synchronize()
+        _ = d_cols^
+        _ = src^  # both slots' buffers stay referenced past the launch
+        _ = dst^
 
     def write(self, ctx: DeviceContext, id: Int, src_addr: Int, n_words: Int) raises:
         """Overwrite the slot's first `n_words` words from the host; waits."""

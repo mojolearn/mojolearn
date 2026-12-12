@@ -75,6 +75,8 @@ from core.member_abi import (
 from core.member_abi import MEMBER_GIL_FREE
 from core.member_families import MEMBER_FAMILY_KERNEL_APPROX
 from core.device_route import DEVICE_GPU
+from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_TRANSFORM
+from core.member_device_io import member_is_handoff, member_handoff_enter
 from core.member_fold_x import (
     MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_store_ready,
 )
@@ -562,6 +564,8 @@ def _kernel_approx_member(operation: Int, address: Int) raises -> Int:
         # fit by address too, flags bit 2).
         if _route_fold(call):
             bits |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
+            # THE DEVICE HAND-OFF (lane w29-device-io): the same fit and transform read a hand-off X (below)
+            bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_TRANSFORM
         # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store
         # (lock word), the arena cache (lock), the device pools and download stages (core/device_pool.mojo,
         # core/staged_download.mojo: per context, locked), the API tables; RBFSampler's resident scan stage
@@ -615,6 +619,20 @@ def _kernel_approx_member(operation: Int, address: Int) raises -> Int:
         call[].classes = 0
         return 0
     var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
+    if member_is_handoff(call[].x) and (operation == MEMBER_OP_FIT or operation == MEMBER_OP_TRANSFORM):
+        # THE DEVICE HAND-OFF (lane w29-device-io): the slot's fold word, read by the provider `_fold_op` feeds
+        if not _route_fold(call):
+            raise Error("TypeError: a " + _name(slot) + " member reads a hand-off X only on a GPU route whose fit and "
+                        + "transforms read X by address")
+        var saved = member_handoff_enter(call, _name(slot), True)  # MEMBER_CAN_TEST_ROWS: its entries test X
+        try:
+            if operation == MEMBER_OP_FIT:
+                _fit(slot, call)
+            else:
+                _transform(slot, call)
+        finally:
+            saved.restore(call)
+        return 0
     if (call[].row_index.rows > 0 and call[].column_index.rows == 0 and call[].route.device == DEVICE_GPU
             and (operation == MEMBER_OP_FIT or operation == MEMBER_OP_TRANSFORM)):
         _fold_op(slot, call, operation)
