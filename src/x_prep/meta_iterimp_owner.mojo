@@ -26,7 +26,12 @@ iterimp_run.mojo), the same functions, programs and order the Python route runs:
 THE NEW WORDS (core/meta_admit_select.mojo `meta_admit_select` writes them from the schema's finals, core/schema/
 ensemble_select.json): II_OWNER_* below, then the supplied estimator's own NEW words (count first) and the two bounds
 (count first; -1: one number for every column). Word 0 is META_ITERIMP and word 1 is 0 (no plan store entry:
-core/meta_admit.mojo `meta_admit_handle` answers 0, so the C free releases nothing of the store for it).
+core/meta_admit.mojo `meta_admit_handle` answers 0, so the C free releases nothing of the store for it), except for
+THE NESTED META (lane w33-iterimp, 2026-12-12): a supplied meta-estimator's six plan words name a deep copy of its
+plan store entry, and word 1 names that same copy, which the IMPUTER PLAN owns (released with the plan by the C
+free, deep-copied with it: core/meta_admit_select.mojo `_admit_iterimp`, wave33-core-causes.md items A and B). This
+state only reads it: every imputation step's state is a META state made from it (`member_new`, as Bagging's units
+over a nested Pipeline), refitted on that step's rows and freed with the fit, exactly as a leaf estimator's steps.
 
 THE STATE: a slot of this file's own store (`_STORE`, process-wide by name; compiled into the C library only, so one
 copy). It holds the NEW words, its META_ITERIMP state of core/ensemble_member.mojo (`inner`, made at NEW, freed at
@@ -42,8 +47,8 @@ the supplied estimator's step states as its nested states; a loaded state transf
 
 C_PENDING (refused in words, never silently different; core/schema/ensemble_select.json): imputation_sequence_ and
 initial_imputer_ (fitted estimators as attributes: no ABI 9 value form hands out a state handle as an attribute,
-audit-p3-e1d SHARED NEED 8); a supplied estimator that is itself a meta-estimator (core/meta_admit_select.mojo: its
-plan store clone has no owner here); a LabelPropagation / LabelSpreading step's unlabeled marker (their C
+audit-p3-e1d SHARED NEED 8); a supplied meta-estimator made by another Mojolearn library (core/meta_admit_select.mojo
+ITERIMP_NESTED_FOREIGN); a LabelPropagation / LabelSpreading step's unlabeled marker (their C
 construction is c_pending, core/schema/xneighbors.json, so no such handle exists: `marker_word` stays -1). (Lane w6-core:
 a DecisionTree* with splitter='random' is served, its tree made by name runs its inner ExtraTrees forest; a class_weight
 dict was served by nested-meta AUDIT H.)
@@ -352,8 +357,15 @@ def _new(call: _CallPtr) raises:
     slot.words = words^
     var family = Int(slot.words[II_OWNER_FAMILY])
     if family >= 0:
-        if family == MEMBER_FAMILY_ENSEMBLE:
-            raise Error("member ABI: an IterativeImputer owner's estimator is a leaf member")
+        if family == MEMBER_FAMILY_ENSEMBLE and (
+                m != META_PARAM_COUNT or Int(slot.words[nested_at]) == META_ITERIMP
+                or Int(slot.words[II_OWNER_STORE]) != Int(slot.words[nested_at + 1])):
+            # THE NESTED META (lane w33-iterimp): a meta-estimator's six plan words, naming the plan store copy the
+            # imputer's plan owns (word II_OWNER_STORE, core/meta_admit_select.mojo `_admit_iterimp`); its states are
+            # made from that entry on this library's META route (`member_route` of ENSEMBLE: `meta_route`), as
+            # Bagging's units over a nested Pipeline. Anything else is not an admission's words
+            raise Error("member ABI: an IterativeImputer owner's meta-estimator words name the plan store copy its "
+                + "plan owns (core/meta_admit_select.mojo `_admit_iterimp`)")
         var nested = member_route(family, Int(slot.words[II_OWNER_NESTED_KIND]), MEMBER_ROUTE_DEVICE_DEFAULT,
                                   MEMBER_ROUTE_MODE_DEFAULT, -1)
         nested.kind = Int(slot.words[II_OWNER_NESTED_KIND])
