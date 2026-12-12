@@ -1238,13 +1238,27 @@ void mc_take_states(McCase &c, McSlot &answer, const std::string &sname, const N
                 } else if (!has_family && static_cast<std::size_t>(2 * at + 1) < f.values.size()) {
                     family = mc_word(f, static_cast<std::size_t>(2 * at));
                     state = mc_word(f, static_cast<std::size_t>(2 * at + 1));
+                } else if (!has_family && at == 0 && f.values.size() == 1) {
+                    // a function's scalar state handle (lm_corpus.prepare's corpus, check_cv's cv: the schema's
+                    // handle_of; the dynamic FunctionTable answers it as one word, its family not answered): the handle
+                    // alone, its family that of its class (below), as the C runner's mc_take_states
+                    state = mc_word(f, 0);
                 }
                 if (state == 0) {
                     c.fail("states: " + of + " holds no state at " + std::to_string(at));
                     continue;
                 }
+                const std::string cls = mojolearn::detail::state_class(state);
+                if (family < 0) {
+                    std::int64_t described = -1, kind = 0, n_params = 0;
+                    if (cls.empty() || mojolearn_estimator_describe(cls.c_str(), &described, &kind, &n_params) != 0) {
+                        c.fail("states: " + of + " = " + std::to_string(state) + " is not a live state handle (no class)");
+                        continue;
+                    }
+                    family = described;
+                }
                 mojolearn::detail::Adopted adopted(std::string(), family, state, has_family);  // owned now
-                adopted.estimator = mojolearn::detail::state_class(state);
+                adopted.estimator = cls;
                 made.model = std::make_unique<Estimator>(std::move(adopted));
             }
         } catch (const std::exception &ex) {
