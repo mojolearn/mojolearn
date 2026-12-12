@@ -7,8 +7,9 @@
 # (tools/ops/verify_smoke_dispatch.py uploads it: core_lib_url / core_lib_sha256), checked by its sha256. The body is
 # tools/ops/adapter_tests_job.sh, the same script the CPU box runs after a library build: ONE ADAPTER PER RUNNER (the
 # matrix), so the adapters run side by side and one adapter's hang never holds another. The box run covers the three
-# this matrix leaves out: python (the pixi test environment), mojo (it compiles the core) and the C smoke (it reads
-# build/capi of the checkout).
+# this matrix leaves out: python (the pixi test environment), mojo (its runner is linked against the library by the
+# pixi Mojo toolchain, which this workflow does not install; it compiles no core: src/mojo_api/LINKING.md) and the C
+# smoke (it reads build/capi of the checkout).
 #
 # It REPORTS: a red adapter is a red job and its logs artifact; nothing waits on it. `blocking: 1` passes AT_BLOCKING=1
 # (the script's header says when that becomes the default).
