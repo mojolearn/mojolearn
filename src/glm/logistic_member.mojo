@@ -89,6 +89,7 @@ from core.member_abi import (
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_families import MEMBER_FAMILY_LOGISTIC
+from core.member_convert import member_convert  # w31-pa: int32 codes narrowed from the int64 predict
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_view, member_fold_store_ready
 from core.member_class_weight import MEMBER_CW_HEAD, MEMBER_CW_NONE, member_cw_mode, member_cw_rows, member_cw_given_f64
@@ -396,10 +397,23 @@ def _codes(slot: _SlotP, call: _CallP, dst: Int) raises:
 
 def _predict(slot: _SlotP, call: _CallP) raises:
     _query_x(slot, call)
-    _dense(call[].dst, MEMBER_I64, "the prediction buffer")
+    # w31-pa (box run 0098, parity_a tail3 row 22, members row 19): the core's composed score (core/member_host_door.mojo
+    # `_score_composed`, a weighted score) and a META's nested predict hand int32 codes, as every other classifier
+    # member takes them (the forests: int32 or int64); int64 is written in place, int32 through one int64 scratch
+    # narrowed once over row tasks (member_convert). One compare for the int64 path
+    var narrow = call[].dst.dense_host(MEMBER_I32)
+    if not narrow:
+        _dense(call[].dst, MEMBER_I64, "the prediction buffer")
     if call[].dst.rows != _query_rows(call) or call[].dst.cols != 1:
         raise Error("ValueError: the prediction buffer holds one code per row of X")
-    _codes(slot, call, call[].dst.data)
+    if not narrow:
+        _codes(slot, call, call[].dst.data)
+        return
+    var rows = call[].dst.rows
+    var wide = List[Int64](unsafe_uninit_length=max(rows, 1))  # every code is written by `_codes`
+    _codes(slot, call, Int(wide.unsafe_ptr()))
+    member_convert(Int(wide.unsafe_ptr()), MEMBER_I64, 1, call[].dst.data, MEMBER_I32, rows, 1, False)
+    _ = len(wide)  # read by the convert above (AGENTS.md part 6)
 
 
 def _decision(slot: _SlotP, call: _CallP) raises:
