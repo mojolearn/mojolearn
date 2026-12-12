@@ -21,7 +21,7 @@ from std.atomic import Atomic, Ordering
 from checks.native_tests.testsuite_cases import check_cases, require
 from core.member_abi import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED
 from core.member_schema import schema_find
-from core.member_schema_types import SchemaValue
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT
 from core.member_state_ops import member_state_new_named, member_state_free
 from core.member_state_table import member_state_find, member_state_locks_add
 from core.process_lock import (ProcessLockHold, process_lock_at, process_lock_owned, PROCESS_LOCK_STATE_LOCKED,
@@ -29,7 +29,15 @@ from core.process_lock import (ProcessLockHold, process_lock_at, process_lock_ow
 
 
 def _made(name: String) raises -> Int:
-    return member_state_new_named(schema_find(name), List[String](), List[SchemaValue]())
+    """`name` made by name with its required construction values: a Generator's `seed` (0; core/schema/nn_generator.json
+    "required": true, Python's Generator(seed); lane nf-rest, 2026-12-12: was made with no values, refused in Python's
+    words "missing 1 required positional argument: 'seed'"); a Sequential takes none."""
+    var keys = List[String]()
+    var values = List[SchemaValue]()
+    if name == "Generator":
+        keys.append(String("seed"))
+        values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(0), String("")))
+    return member_state_new_named(schema_find(name), keys, values)
 
 
 def test_the_bits_mirror() raises:
