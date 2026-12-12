@@ -408,7 +408,9 @@ function case_fit!(case, m; kw...)
     elseif form == 4 || form == "y_pairs"
         return cfit!(case, m, case_input_x(case, fx), hcat(Float64.(fx.y_codes), fx.y); kw...)
     elseif form == "y_only" || no_x_at_all(est)
-        return cfit!(case, m, y; kw...)
+        # (wave 2: a fit that takes no data at all, ExponentialSmoothing's endog given at construction, has the
+        # signature fit!(model; ...): no positional `nothing`)
+        return y === nothing && !has_input(est, Mojolearn._INPUT.y) ? cfit!(case, m; kw...) : cfit!(case, m, y; kw...)
     elseif form == "label_counts"
         return cfit!(case, m, ones(fx.rows, 1), y; kw...)
     end
@@ -575,8 +577,11 @@ end
         # Symbols and Chars are text too; a NUL inside a label and a non-text label are refused in words
         @test predict(cfit!(case, model_of(est, params_of(case)), X, Symbol.(text)), X) == p
         @test_throws ArgumentError cfit!(case, model_of(est, params_of(case)), X, [c == 0 ? "a\0b" : "c" for c in fx.y_codes])
-        @test_throws ArgumentError cfit!(case, model_of(est, params_of(case)), X,
-                                        Union{Missing,String}[c == 0 ? missing : "c" for c in fx.y_codes])
+        # a missing label is None to the core, which refuses it in Python's words (np.unique over None and str); the
+        # adapter checks nothing of its own (wave 2: was an ArgumentError here, 31 failures once the core decided)
+        @test refuses(() -> cfit!(case, model_of(est, params_of(case)), X,
+                                  Union{Missing,String}[c == 0 ? missing : "c" for c in fx.y_codes]),
+                      "TypeError: '<' not supported between instances of 'NoneType' and 'str'"; exact = true)
         # digest_ of a fit on text labels is SERVED (capi/mojolearn_core.h THE LABELS RULE, lane M-DIGEST: classes_ is
         # hashed as its text): 64 hex digits, the same for the same fit (round two expected the old refusal)
         if case.digest && COLUMN.numeric_mode === :identical
@@ -590,19 +595,23 @@ end
 
 @testset "a missing y is refused by the core in Python's words; a y Python ignores is taken" begin
     y_optional = hasproperty(Mojolearn._INPUT, :y_optional) ? Mojolearn._INPUT.y_optional : 0
+    # wave 2 (box job cpc1-0080, 36 failures): the words are the core's, Python's own: the function's qualified name
+    # (`_DiscreteNB.fit()` for MultinomialNB, `ElasticNet.fit()` for Lasso, `_AFTFitter.fit()`) and the argument's
+    # name (lifelines' 'durations', Harmony's 'batch'), never "$est.fit()" and 'y' rebuilt here; the test asks for
+    # Python's TypeError of a missing positional argument of fit, whole
+    missing = r"^TypeError: [A-Za-z_][A-Za-z0-9_]*\.fit\(\) missing 1 required positional argument: '[A-Za-z_][A-Za-z0-9_]*'$"
     for case in CASES
         est = case.estimator
         (has_input(est, Mojolearn._INPUT.y) && !has_input(est, y_optional)) || continue
         X = case_input_x(case)
         if no_x_at_all(est)
-            # a fit of y alone (a label transformer, a forecaster): no y at all
-            @test refuses(() -> cfit!(case, model_of(est, params_of(case))),
-                          "TypeError: $est.fit() missing 1 required positional argument: 'y'"; exact = true)
+            # a fit of y alone (a label transformer, a forecaster): y given as `nothing` (Python's None: Julia's
+            # signature takes y positionally, so leaving it out is Julia's MethodError, before the core)
+            @test refuses(() -> cfit!(case, model_of(est, params_of(case)), nothing), missing)
             continue
         end
         get(case, :fit_form, "xy") == "label_counts" && (X = ones(size(X, 1), 1))
-        @test refuses(() -> cfit!(case, model_of(est, params_of(case)), X),
-                      "TypeError: $est.fit() missing 1 required positional argument: 'y'"; exact = true)
+        @test refuses(() -> cfit!(case, model_of(est, params_of(case)), X), missing)
     end
     # KMeans.fit(X, y=None): Python ignores y; the wrapper takes it and sends none
     X = case_x(FIXTURES["shared"])
