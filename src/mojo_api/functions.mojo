@@ -34,7 +34,7 @@ from mojo_api.capi_extern import (
     mojolearn_function_find, mojolearn_function_describe, mojolearn_function_output, mojolearn_function_call,
     mojolearn_member_free,
 )
-from mojo_api.values import SchemaValue, slot_lock, slot_unlock
+from mojo_api.values import SchemaValue, slot_lock, slot_unlock, slot_word
 from mojo_api.capi_pack import (
     c_named, c_text, text_of, capi_check, CKeys, result_has, result_size, result_f64, result_i64, result_text_bytes,
     result_names, notices_into, result_free, TextBuffer,
@@ -505,26 +505,31 @@ def _function_meta(id: Int) raises -> ArcPointer[_OutputsMeta]:
     so far (a few) and one count increment. (Was the core's plan read in place: core/function_route.mojo
     `function_plan_at`.)"""
     var slot = _FUNCTION_META.get_or_create_ptr()
-    var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].lock.unsafe_ptr())
-    slot_lock(word)
-    for k in range(len(slot[].ids)):  # small-loop(the function ids this process called: a few)
-        if slot[].ids[k] == id:
-            var known = slot[].metas[k].copy()
-            slot_unlock(word)
-            return known^
-    slot_unlock(word)
+    var word = slot_word(slot[].lock)
+    var known = _meta_kept(slot[], word, id, None)
+    if known:
+        return known.take()  # (moved out: no second count increment)
     var read_names = List[String]()
     var read_kinds = List[Int]()
     _read_meta(id, read_names, read_kinds)  # (outside the lock: the entries take their own; a second reader repeats it)
     var made = ArcPointer[_OutputsMeta](_OutputsMeta(read_names^, read_kinds^))
+    var kept = _meta_kept(slot[], word, id, made^)
+    return kept.take()
+
+
+def _meta_kept(mut meta: _FunctionMeta, word: MutPointer[Int64, MutUntrackedOrigin], id: Int,
+               var made: Optional[ArcPointer[_OutputsMeta]]) -> Optional[ArcPointer[_OutputsMeta]]:
+    """Under the slot's lock: id's kept outputs; when none is kept and `made` is given, `made` kept and answered (the
+    first keep wins). The one scan of the ids asked so far (cxa-mojo-link: was written twice in `_function_meta`)."""
     slot_lock(word)
-    for k in range(len(slot[].ids)):  # small-loop(the function ids this process called)
-        if slot[].ids[k] == id:
-            var known = slot[].metas[k].copy()
+    for k in range(len(meta.ids)):  # small-loop(the function ids this process called: a few)
+        if meta.ids[k] == id:
+            var known = meta.metas[k].copy()
             slot_unlock(word)
             return known^
-    slot[].ids.append(id)
-    slot[].metas.append(made.copy())
+    if made:
+        meta.ids.append(id)
+        meta.metas.append(made.value().copy())
     slot_unlock(word)
     return made^
 

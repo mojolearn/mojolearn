@@ -32,7 +32,7 @@ without them (predict, transform, score: mojolearn_member_call) builds nothing h
 from std.memory import unsafe_memcpy
 from std.atomic import Atomic, Ordering
 from std.ffi import _Global
-from mojo_api.values import MemberMatrix, SchemaValue, SCHEMA_INTEGERS_BOOLS
+from mojo_api.values import MemberMatrix, SchemaValue, SCHEMA_INTEGERS_BOOLS, slot_word
 # lane mojo-link-c: the header's words and the library's entries (mojo_api/capi_extern.mojo, generated from the headers;
 # were core/member_abi.mojo, core/member_schema_types.mojo, core/member_param_tree.mojo, core/admission_array.mojo,
 # capi/capi_abi.mojo and the C root itself, and five words copied here by hand: MOJOLEARN_DTYPE_TEXT, _DTYPE_NONE,
@@ -81,7 +81,7 @@ def capi_handshake() raises:
     acquire load. A refusal is not kept (each construction against a wrong library is refused again). The first call
     still runs mojolearn_core_abi_version, which is the core's once-per-process setup before any device context."""
     var slot = _HANDSHAKE.get_or_create_ptr()
-    var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].passed.unsafe_ptr())
+    var word = slot_word(slot[].passed)
     if Atomic.load[ordering=Ordering.ACQUIRE](word) == Int64(1):
         return
     var abi = mojolearn_core_abi_version()

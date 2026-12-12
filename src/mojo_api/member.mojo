@@ -54,7 +54,7 @@ from std.sys.info import size_of  # fix-csmoke audit: `fit_output_list`'s byte c
 # core/member_schema_types.mojo, core/member_lent.mojo, core/member_notice_text.mojo, core/shared_slot.mojo)
 from mojo_api.values import (
     MemberMatrix, SchemaValue, SCHEMA_INTEGERS_BOOLS, lent_view_f32, member_notice_category_name, dtype_bytes,
-    slot_lock, slot_unlock,
+    slot_lock, slot_unlock, slot_word,
 )
 # lane mojo-link-c: the header's words and the library's entries (mojo_api/capi_extern.mojo, generated from the
 # headers; were the core's modules and the C root itself, called in process)
@@ -1050,10 +1050,13 @@ struct _ParkedPins(Defaultable, Movable):
     (the C entry mojolearn_member_held answers 0: lane mojo-fix, over core/member_state_table.mojo
     `member_state_find_held`)."""
 
+    var lock: List[Int64]  # the lock word (mojo_api/values.mojo `slot_lock`): Members die on any thread
     var handles: List[Int]
     var pins: List[List[ArcPointer[List[Float32]]]]
 
     def __init__(out self):
+        # side-effect free besides building the value (a std `_Global`'s first creation may run it twice)
+        self.lock = List[Int64](length=1, fill=Int64(0))
         self.handles = List[Int]()
         self.pins = List[List[ArcPointer[List[Float32]]]]()
 
@@ -1067,9 +1070,13 @@ def _parked_sweep(var handle: Int, var pins: List[ArcPointer[List[Float32]]]):
     """Park `pins` under `handle` (none when `pins` is empty) and drop the parked pins of every handle whose free has
     run since (this one's too, when its free was not deferred). Once per `Member` destruction: one slot fetch and one
     length test when nothing is parked; a parked handle pays one mojolearn_member_held. Never raises (a destructor's
-    helper): a failure keeps the pins parked, never drops them early."""
+    helper): a failure keeps the pins parked, never drops them early. Under the slot's lock (cxa-mojo-link: the lists
+    were appended and popped with none, while two Members of different states may be destroyed on two threads at once,
+    which the C rules allow)."""
+    var parked = _PARKED.get_or_create_ptr()
+    var word = slot_word(parked[].lock)
+    slot_lock(word)
     try:
-        var parked = _PARKED.get_or_create_ptr()
         if len(pins) > 0:
             parked[].handles.append(handle)
             parked[].pins.append(pins^)
@@ -1087,6 +1094,7 @@ def _parked_sweep(var handle: Int, var pins: List[ArcPointer[List[Float32]]]):
                 k += 1
     except:
         pass
+    slot_unlock(word)
 
 
 # ---- the C words of one call (lane mojo-over-c)

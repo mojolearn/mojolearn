@@ -256,6 +256,13 @@ def member_notice_category_name(category: Int) -> String:
 
 
 @always_inline
+def slot_word(words: List[Int64]) -> MutPointer[Int64, MutUntrackedOrigin]:
+    """The lock word of a process slot (its `List[Int64]` of one word, allocated once with the slot, never moved) as
+    the pointer `slot_lock`, `slot_unlock` and the atomics take."""
+    return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr()))
+
+
+@always_inline
 def slot_lock(word: MutPointer[Int64, MutUntrackedOrigin]):
     """Spin until this thread holds the lock word of a process slot (0 free, 1 held). Held for a few list reads."""
     while True:  # driver-loop: spin on a slot's lock word
