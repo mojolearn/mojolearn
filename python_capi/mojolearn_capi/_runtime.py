@@ -125,6 +125,8 @@ FORM_STALE = _W.get("FORM_STALE", 4)
 #: a label answer's TEXT form word (a RESULT field's unit word, a PRESENT_TEXTS form's word 3): a fixed-width text array
 TEXT_OBJECTS = _W.get("TEXT_OBJECTS", 32768)
 TEXT_FIXED = _W.get("TEXT_FIXED", 1)
+#: lane w14-core item 3 (capi MOJOLEARN_FIELD_BYTES): a U8 RESULT field's unit word: one byte string (bytes)
+FIELD_BYTES = _W.get("FIELD_BYTES", 2)
 #: adapters3 (wire6 W6-1, audit-move-a W1): the reserved TEXTS keyword of the caller's column names (old
 #: `_sk_validate._column_names`); the core keeps them at fit, compares them at every later call and raises the old
 #: package's ValueError / warnings (core/admission_feature_names.mojo)
@@ -5322,8 +5324,9 @@ class _RaggedAttribute(_Attribute):
         # lane fields-form: the core's ANSWER (mojolearn_estimator_present: a LIST of U8 rank-1 fields) read by the one
         # reader: present 1 + read 1 (2 for more than 16 items: the sizes, then the whole directory), each item copied
         # once from its stored bytes; was the presented form's call and two calls per item
-        items = obj._read_result(self.key, present=True)
-        return self._kept(obj, [bytes(it.tobytes() if hasattr(it, "tobytes") else it) for it in items])
+        # (lane w14-core item 3: each item is the core's byte string field, MOJOLEARN_FIELD_BYTES, read as bytes by
+        # `_field_of`; the per-item conversion here went)
+        return self._kept(obj, list(obj._read_result(self.key, present=True)))
 
 
 class _Compose:
@@ -8241,6 +8244,9 @@ def _field_of(entry, given=None):
     dtype, rank, ext, nbytes, addr, unit = entry
     if dtype == DTYPE_NONE:
         return None
+    if unit == FIELD_BYTES and dtype == DTYPE_U8:
+        # lane w14-core item 3: ONE BYTE STRING (capi MOJOLEARN_FIELD_BYTES): Python's bytes from its pointer and length
+        return ctypes.string_at(addr, nbytes) if (addr and nbytes) else b""
     if dtype in _TICK_CODES:
         # lane w8-core: int64 ticks of the field's unit word, laid out as numpy's datetime64 / timedelta64 of that unit
         shape = ext if rank else (1,)
