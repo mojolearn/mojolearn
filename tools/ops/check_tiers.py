@@ -40,6 +40,9 @@ kept in every scope where any unit changed (a miss would skip a case the change 
     select --sha S [--since S] [--tier affected|release] --out DIR [--column cpu]
         DIR/native.txt (check names), DIR/adapters.txt (one comma line), DIR/tools.txt (tool test files),
         DIR/selection.txt (what was selected and skipped, and why); the same lines on stdout
+    tools --sha S [--since S] [--all] --out FILE
+        the tool test files alone, by the same selection (select_tools; .github/workflows/tool-tests.yml): FILE one a
+        line, empty when none; --all or no --since: every file
     lib --store DIR --out-dir DIR [--target host] [--mode identical] [--all]
         the column's split library with only its changed units rebuilt (a lock unit's body: the caller holds the box's
         build lock); OUT/changed-units.txt the units rebuilt ("all" / "none" / a comma list)
@@ -281,6 +284,26 @@ def cmd_select(a) -> int:
     lines += [f"  SELECT {t}: {w}" for t, w in sorted(tools.items())]
     (out / "selection.txt").write_text("\n".join(lines) + "\n")
     print("\n".join(lines))
+    return 0
+
+
+def cmd_tools(a) -> int:
+    """THE TOOL TESTS of a change alone (.github/workflows/tool-tests.yml; lane w13-ci, 2026-12-12): select_tools over
+    the files changed since --since, the same selection the box's affected tier makes (no second selector, and no
+    native import graph parsed); --all, or no --since, every tool test file. One file a line in --out (empty when none
+    is selected); the reasons on stdout."""
+    repo = Path(a.repo).resolve()
+    if a.all or not a.since:
+        tools = select_tools(repo, ["tools/run_tool_tests.sh"])
+        head = "every tool test file (" + ("--all" if a.all else "no --since") + ")"
+    else:
+        changed = changed_files(repo, a.since, a.sha)
+        tools = select_tools(repo, changed)
+        head = f"{len(changed)} files changed since {a.since[:10]}"
+    Path(a.out).write_text("".join(t + "\n" for t in sorted(tools)))
+    print(f"check_tiers tools at {a.sha[:10]}: {head}: {len(tools)} tool test files selected")
+    for t, w in sorted(tools.items()):
+        print(f"  SELECT {t}: {w}")
     return 0
 
 
@@ -819,6 +842,11 @@ def main(argv=None) -> int:
     s.add_argument("--tier", default="affected", choices=("affected", "release"))
     s.add_argument("--column", default="cpu", choices=("cpu", "gpu"))
     s.add_argument("--out", required=True)
+    s = sub.add_parser("tools")
+    s.add_argument("--sha", required=True)
+    s.add_argument("--since", default="")
+    s.add_argument("--all", action="store_true", help="every tool test file")
+    s.add_argument("--out", required=True, help="the selected tool test files, one a line")
     s = sub.add_parser("lib")
     s.add_argument("--store", required=True)
     s.add_argument("--out-dir", required=True)
@@ -852,7 +880,7 @@ def main(argv=None) -> int:
     s.add_argument("--sha", required=True)
     s.add_argument("--columns", default="cpu", help="the device columns whose strict verify must have passed")
     a = p.parse_args(argv)
-    return {"select": cmd_select, "lib": cmd_lib, "ran": cmd_ran, "last": cmd_last, "since": cmd_since,
+    return {"select": cmd_select, "tools": cmd_tools, "lib": cmd_lib, "ran": cmd_ran, "last": cmd_last, "since": cmd_since,
             "cases": cmd_cases, "latest": cmd_latest, "gate": cmd_gate}[a.cmd](a)
 
 
