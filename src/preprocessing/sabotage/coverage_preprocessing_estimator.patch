@@ -18,22 +18,22 @@ index 0970651e7c..757cb5b080 100644
      return 1
  
  
-@@ -328,6 +330,7 @@ def minmax_transform_on(
-     else:
-         ctx.enqueue_copy(dst_ptr=output,src_buf=dout)
-         ctx.synchronize()
+@@ -327,6 +329,7 @@ def minmax_transform_on(
+         # THE DEVICE HAND-OFF (lane w29-device-io): a host `output` gets the download as before; a negative word (a
+         # hand-off slot, core/fold_x_word.mojo) one device copy into the slot (core/fold_x_device.mojo `fold_x_emit`)
+         fold_x_emit(ctx, dout, Int(output), n*d)
 +        output[0] = output[0] + Float32(0.0078125)  # SABOTAGE: the first transformed word moved
      _ = dout^; _ = dm^; _ = ds^
      return ok
- 
-@@ -370,6 +373,7 @@ def standard_transform_on(
+
+@@ -369,6 +372,7 @@ def standard_transform_on(
      else:
-         ctx.enqueue_copy(dst_ptr=output,src_buf=dout)
-         ctx.synchronize()
+         # THE DEVICE HAND-OFF (lane w29-device-io): the download, or one device copy into a hand-off slot
+         fold_x_emit(ctx, dout, Int(output), n*d)
 +        output[0] = output[0] + Float32(0.0078125)  # SABOTAGE: the first transformed word moved
      _ = dout^; _ = ds^; _ = dm^
      return ok
- 
+
 @@ -430,6 +434,7 @@ def standard_fit_transform_direct(
      else:
          ctx.enqueue_copy(dst_ptr=output,src_buf=dout)
