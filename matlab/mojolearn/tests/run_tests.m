@@ -943,6 +943,13 @@ for q = 1:numel(lead)
     pos{end + 1} = args{2 * j}; %#ok<AGROW>
     args(2 * j - 1:2 * j) = [];
 end
+if numel(pos) < numel(lead)
+    % (wave 17, matlab.log digest: the file's leading argument, digest(value, ...), is a MATLAB value the case does not
+    % hold: the case states the C form, the structure and its items, which the file builds from that value; the file's
+    % call cannot be made from it (the C form itself is replayed by function_case))
+    skip('%s: its file takes %s by position, which the case (the C form) does not give', f.matlab_name, ...
+         strjoin(lead(numel(pos) + 1:end), ', '));
+end
 feval(f.matlab_name, pos{:}, args{:});
 end
 
@@ -1623,12 +1630,16 @@ for k = 1:numel(keys_)
         d(k, :) = {key, nums(numbers(k))};
     end
 end
-if any_text
-    if numeric
-        d = containers.Map(cell2mat(d(:, 1)).', d(:, 2).', 'UniformValues', false);
-    else
-        d = containers.Map(d(:, 1).', d(:, 2).', 'UniformValues', false);
-    end
+% (wave 17, matlab.log class_weight x5: a dict of numbers given as {key, number} rows reached a parameter whose type
+% takes a dict OR a list (class_weight) as a list of pairs, scikit-learn's multi-output form, "For multi-output,
+% class_weight should be a list of dicts": every dict is a containers.Map, the gateway's dict node by node, whatever
+% its values; an empty dict too)
+if isempty(keys_)
+    d = containers.Map();
+elseif numeric
+    d = containers.Map(cell2mat(d(:, 1)).', d(:, 2).', 'UniformValues', false);
+else
+    d = containers.Map(d(:, 1).', d(:, 2).', 'UniformValues', false);
 end
 end
 

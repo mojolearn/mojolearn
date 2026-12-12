@@ -93,12 +93,13 @@ classdef Model < handle
             mojolearn.Model.ready();
             s = mojolearn.Model.schema_of(estimator);
             data = [];
-            if strcmp(s.construct_input, 'data')
+            if strcmp(s.construct_input, 'data') && mod(numel(varargin), 2) == 1
                 % (the manifest's "construct_input": "data": WaveletPacket(data, ...) decomposes at once; the C form
-                % takes the data as fit's X, a vector as one row)
-                if isempty(varargin)
-                    error('mojolearn:TypeError', '%s() missing 1 required positional argument: ''data''', estimator);
-                end
+                % takes the data as fit's X, a vector as one row. Wave 17, matlab.log WaveletPacket x9: the data is the
+                % one argument before the name-value pairs (an odd count); without it the model is made unfitted, as
+                % Julia's WaveletPacket(; ...) and the C construction are, and its later fit takes the data. Was: the
+                % first argument always, so WaveletPacket('wavelet', 'db20') took 'wavelet' as the data and refused
+                % 'db20' as no name-value pair.)
                 data = varargin{1};
                 varargin = varargin(2:end);
             end
@@ -593,6 +594,19 @@ classdef Model < handle
                         akeys{end + 1} = names{k}; %#ok<AGROW>
                         arrays{end + 1} = mojolearn.Model.array_value(values{k}); %#ok<AGROW>
                         ranks(end + 1) = spec.array_ranks(j); %#ok<AGROW>
+                        continue;
+                    end
+                end
+                if isempty(j) && isfield(spec, 'part_names')
+                    % (wave 17, matlab.log simulate's term_shapes x3, matmul_int15's a_lo: a C-only PART of a whole
+                    % argument ("part_of") given by its own name is that array, in its part's rank, as the record form
+                    % gives it; it went among the named values and the core refused it, "an array argument; pass it
+                    % among the arrays")
+                    p = find(strcmp(spec.part_names, names{k}), 1);
+                    if ~isempty(p)
+                        akeys{end + 1} = names{k}; %#ok<AGROW>
+                        arrays{end + 1} = mojolearn.Model.array_value(values{k}); %#ok<AGROW>
+                        ranks(end + 1) = spec.part_ranks(p); %#ok<AGROW>
                         continue;
                     end
                 end
