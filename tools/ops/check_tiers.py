@@ -31,9 +31,12 @@ through all ten adapters and ran every one of the ~3,600 verify lanes twice (C s
     last --ledger FILE --names FILE --sha S       per check named: the sha it last really ran at (or never)
     since --store DIR [--set SHA --tier T]        the last recorded release run on this box (one small file)
     latest --run DIR --tier T [--repo R] [--tag TAG]
-        THE ONE FIXED PLACE: docs/tests/latest/<tier>/ written from a fetched run (SUMMARY.md, verdicts.tsv, failing/),
-        overwritten whole each time: idempotent, never a new dated or sha-named file (the orchestrator runs it and
-        commits; the complete logs stay outside the repo: R2 and ~/mojolearn-evidence/, named in SUMMARY.md)
+        THE ONE FIXED PLACE (beside docs/verification/latest and docs/measurements/latest): docs/tests/latest/<tier>/
+        holds the FULL logs of the latest run of that tier (every check's result and log, every adapter's log, the
+        build logs, the summary) plus verdicts.tsv and SOURCE.txt, and docs/tests/latest/README.md; the tier's
+        directory is deleted and written fresh each time: idempotent, never a dated or sha-named path; credential
+        lines dropped, box paths made repository-relative, a file over 20 MB refused (the orchestrator runs it and
+        commits; the run history stays outside the repo: R2 and ~/mojolearn-evidence/)
 
 Parallel: the selection is one pass over a parsed import graph (check_sources.SourceGraph parses its frontier across
 worker processes and hashes across threads, workers from the allocation's cores); `lib` hands the units to
@@ -45,6 +48,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -367,37 +371,109 @@ def cmd_since(a) -> int:
 # ---- THE ONE FIXED PLACE in the repo for the latest run of a tier --------------------------------------------------
 
 LATEST = Path("docs") / "tests" / "latest"
+#: the largest single file the repo copy takes (Andrew, 2026-12-12: a whole run is ~11 MB in ~970 files)
+LATEST_MAX_BYTES = 20 * 1024 * 1024
+#: run directories that hold binaries or build trees, never logs: not copied
+LATEST_SKIP_DIRS = {"libs", "dist", "adapters.work", "ts-uploads", "bin", "check-keys", "verdicts", "plan"}
+#: a line naming a credential is dropped whole (an environment dump, a token, an R2 or cloud key, a presigned URL)
+#: (an environment variable naming a secret in an env dump, `NAME=`; an HTTP credential header; a presigned URL's
+#: signature or credential; an AWS-style key id; a private key block; a JSON credential field. Narrow on purpose: a
+#: log line about a tokenizer or a "key" of a table is not a credential and stays)
+_SECRET = re.compile(
+    r"\b[A-Z0-9_]*(TOKEN|SECRET|PASSWORD|PASSWD|API_KEY|ACCESS_KEY|PRIVATE_KEY|R2_KEY)[A-Z0-9_]*="
+    r"|(?i:authorization:\s|bearer\s+[A-Za-z0-9._~+/-]{12,}|x-amz-(credential|signature|security-token)"
+    r"|[?&](signature|x-amz-signature|sig)=|\"(access_key_id|secret_access_key|session_token|token)\"\s*:)"
+    r"|AKIA[0-9A-Z]{16}|BEGIN [A-Z ]*PRIVATE KEY")
+#: a box's worktree path of the run (`/root/cpu-checks/wt/<tag>/`): replaced by the repository-relative path
+_BOX_PATH = re.compile(r"/root/cpu-checks/wt/[^/\s'\"]+/")
+
+
+def clean_text(text: str) -> tuple[str, int]:
+    """(the text with every credential line dropped and box worktree paths made repository-relative, lines dropped)."""
+    out, dropped = [], 0
+    for line in text.splitlines():
+        if _SECRET.search(line):
+            dropped += 1
+            continue
+        out.append(_BOX_PATH.sub("", line))
+    return "\n".join(out) + ("\n" if text.endswith("\n") else ""), dropped
+
+
+def _is_text(path: Path) -> bool:
+    with open(path, "rb") as fh:
+        return b"\0" not in fh.read(8192)
 
 
 def cmd_latest(a) -> int:
-    """docs/tests/latest/<tier>/ from a fetched run directory (its SUMMARY.md, native/results, adapters/SUMMARY.md),
-    REPLACED WHOLE: the same run written twice gives the same bytes; nothing dated or sha-named is ever added."""
+    """docs/tests/latest/<tier>/ from a fetched run directory: THE FULL LOGS of that run (every native check's result
+    and log, every adapter's log, the build logs, the summary) plus verdicts.tsv (each check, its rc, the sha it really
+    ran at), and docs/tests/latest/README.md. The tier's directory is DELETED and written fresh, so no file of an older
+    run survives; the same run written twice gives the same bytes (idempotent); nothing dated or sha-named is ever
+    added. A credential line is dropped, box worktree paths become repository-relative, a binary is skipped and a single
+    file over 20 MB is refused in words (the run is not written). The complete history stays outside the repo: R2 and
+    ~/mojolearn-evidence/."""
     import native_checks_report as ncr
-    run, repo = Path(a.run), Path(a.repo).resolve()
+    run, repo = Path(a.run).resolve(), Path(a.repo).resolve()
+    files = []
+    for path in sorted(run.rglob("*")):
+        rel = path.relative_to(run)
+        if not path.is_file() or path.is_symlink() or any(p in LATEST_SKIP_DIRS for p in rel.parts[:-1]):
+            continue
+        if path.stat().st_size > LATEST_MAX_BYTES:
+            print(f"check_tiers latest: REFUSED: {rel} is {path.stat().st_size} bytes, over {LATEST_MAX_BYTES} "
+                  "(20 MB): nothing written")
+            return 1
+        if _is_text(path):
+            files.append((rel, path))
     dest = repo / LATEST / a.tier
     shutil.rmtree(dest, ignore_errors=True)
-    (dest / "failing").mkdir(parents=True)
-    head = (run / "SUMMARY.md").read_text(errors="replace").splitlines() if (run / "SUMMARY.md").is_file() else []
+    dest.mkdir(parents=True)
+    dropped = 0
+    for rel, path in files:
+        text, n = clean_text(path.read_text(errors="replace"))
+        dropped += n
+        (dest / rel).parent.mkdir(parents=True, exist_ok=True)
+        (dest / rel).write_text(text)
     results = ncr.read_results(run / "native") if (run / "native").is_dir() else []
     rows = ["check\trc\tran_at\treused"]
     for r in results:
         rows.append(f"{r['task']}\t{r['rc']}\t{(r.get('reused') or '').split(' ')[0] or 'this run'}\t"
                     f"{'yes' if r.get('reused') else 'no'}")
-        if ncr.failed(r):
-            src = (run / "native" / "results" / f"{r['task']}.txt")
-            if src.is_file():
-                shutil.copyfile(src, dest / "failing" / f"{r['task']}.txt")
     (dest / "verdicts.tsv").write_text("\n".join(rows) + "\n")
-    adapters = (run / "adapters" / "SUMMARY.md").read_text(errors="replace") if (run / "adapters" / "SUMMARY.md").is_file() else ""
-    lines = [f"# Tests, tier {a.tier} (overwritten by every run of this tier: tools/ops/check_tiers.py latest)", ""]
-    lines += [ln for ln in head if ln.startswith(("# CPU box checks", "checks:", "result:", "verdict ", "- busy", "- source"))]
-    lines += ["", f"- complete logs: R2 tag {a.tag or run.name} (tools/box_persist.py fetch --tag {a.tag or run.name})", ""]
-    if adapters:
-        lines += ["## adapters", ""] + [ln for ln in adapters.splitlines() if ln.startswith(("adapters:", "result:", "- "))]
-    (dest / "SUMMARY.md").write_text("\n".join(lines) + "\n")
-    print(f"check_tiers latest: {dest.relative_to(repo)} rewritten from {run} ({len(results)} checks, "
-          f"{sum(1 for r in results if ncr.failed(r))} failing)")
+    tag = a.tag or run.name
+    stamp = run / "SUMMARY.md"
+    when = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(stamp.stat().st_mtime)) if stamp.is_file() else "date unknown"
+    (dest / "SOURCE.txt").write_text(f"run {tag} ({when})\nfetch: tools/box_persist.py fetch --tag {tag}\n"
+                                     f"files: {len(files)}; credential lines dropped: {dropped}\n")
+    write_latest_readme(repo)
+    print(f"check_tiers latest: {(dest).relative_to(repo)} rewritten from {run} ({len(files)} files, {len(results)} "
+          f"checks, {sum(1 for r in results if ncr.failed(r))} failing, {dropped} credential lines dropped)")
     return 0
+
+
+def write_latest_readme(repo: Path) -> None:
+    """docs/tests/latest/README.md (user voice): what each tier is, the run each directory shows, how to reproduce."""
+    lines = ["# Latest test runs", "",
+             "Each directory here holds the complete logs of the most recent run of one test tier. A new run of a tier",
+             "replaces its directory whole. Older runs are not kept here.", "",
+             "- `affected`: the tests a change can reach. The native checks whose sources or data changed, the library",
+             "  units whose sources changed, the language adapters whose own files changed (a core change is replayed",
+             "  through the C runner once), and the verify lanes of the changed units with the tamper check. A check",
+             "  whose inputs did not change keeps its earlier verdict, shown with the commit it really ran at.",
+             "- `release`: every native check, every language adapter replaying every case, and the strict verify of",
+             "  every lane. It runs once, on the frozen source of a release.", ""]
+    for tier in ("affected", "release"):
+        summary = repo / LATEST / tier / "SUMMARY.md"
+        if not summary.is_file():
+            continue
+        text = summary.read_text(errors="replace").splitlines()
+        head = next((ln for ln in text if ln.startswith("# CPU box checks")), "")
+        result = next((ln for ln in text if ln.startswith("result:")), "")
+        sha = head.split()[4] if len(head.split()) > 4 else "?"
+        source = (repo / LATEST / tier / "SOURCE.txt").read_text().splitlines()[0] if (repo / LATEST / tier / "SOURCE.txt").is_file() else ""
+        lines += [f"## {tier}", "", f"- commit {sha}; {source}; {result}",
+                  f"- reproduce: `tools/cpu_central.sh check {sha} {tier}`", ""]
+    (repo / LATEST / "README.md").write_text("\n".join(lines) + "\n")
 
 
 def main(argv=None) -> int:
