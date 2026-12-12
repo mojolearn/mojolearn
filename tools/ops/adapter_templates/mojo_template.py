@@ -2667,6 +2667,8 @@ EXTERN_WORDS = (
     ("CAPI_GIL_FREE", "MOJOLEARN_GIL_FREE"), ("CAPI_BLOCK_BY_INDEX", "MOJOLEARN_BLOCK_BY_INDEX"),
     # lane w41-audit: the two-state-calls capability bit (the linked core10_lock_kinds_check reads it in the mask)
     ("CAPI_STATE_LOCKED", "MOJOLEARN_STATE_LOCKED"),
+    # lane w41-audit: the None NaN a schedule's config() answers (the linked parity_c_optim reads it)
+    ("CAPI_NONE_NAN_BITS", "MOJOLEARN_NONE_NAN_BITS"),
 )
 #: the header parameter types (rust_template.c_param's) as Mojo words: an int64_t and every pointer is an Int (a
 #: pointer passed as its address), a double a Float64
@@ -2712,9 +2714,10 @@ def extern_text():
         while form == "alias" and value not in seen:
             seen.add(value)
             form, value = defines.get(value, (None, None))
-        if form != "int":
+        # lane w41-audit: an unsigned hex word (MOJOLEARN_NONE_NAN_BITS) is taken when it fits an Int (below 2^63)
+        if form not in ("int", "u64") or (form == "u64" and value >= 1 << 63):
             raise rust_template.TemplateError("mojo_template: %s (the adapter's %s) is no integer #define of the "
-                                              "headers" % (define, word))
+                                              "headers that fits an Int" % (define, word))
         out.append("comptime %s = %d  # %s" % (word, value, define))
     for name in EXTERN_CALLS:
         if name not in functions:

@@ -1,13 +1,20 @@
 # SPDX-License-Identifier: Apache-2.0
+# LINKED (lane w41-audit, 2026-12-12): was checks/native_tests/parity_c_optim_suite.mojo over the in-place
+# checks/native_tests/parity_b_common.mojo / parity_c_common*.mojo, which compiled the whole member route in (job 0101:
+# parity_c_optim_check 1,790 s alone); every step is now native.parity_b_common's / native.parity_c_common*'s over the
+# built C library (the same helpers by name and signature), the column and numeric mode read once from
+# mojolearn_core_column (were MEMBER_ROUTE_COLUMN_HOST and GLOBAL_NUMERIC_MODE at compile time), the None NaN the
+# header's MOJOLEARN_NONE_NAN_BITS. Same cases, assertions and words; row 189 (the signature, read from the schema
+# tables: no C entry lists a method's parameters) is checks/native_tests/parity_c_optim_signature_check.mojo.
 """OPTIMIZERS BOUND TO PARAMETER ARRAYS, PARAMETER GROUPS AND SCHEDULES AT THE CORE'S BOUNDARY (lane checks-c,
 2026-12-09, second run), from old tests with no successor check (parity-audit-E, verdict MISSING; the old tests are
 at 216b2387dc: bindings/mojolearn/tests/<file>.py, copies in ~/mojolearn-evidence/briefs-20261209/checks-c-work/old).
-Driven by name through checks/native_tests/parity_c_common2.mojo (module note 4: a training optimizer holds the
+Driven by name through tests/native/parity_c_common2.mojo (module note 4: a training optimizer holds the
 caller's float32 arrays, `step` writes them in place; a ParamGroup is the lifted param_groups dict; a state dict is
 handed back as Python's flattened dict). Each reference is beside its check: a hand-computed dyadic step (the old
 test's written-out answer), a closed form, a refusal's `match=` words.
 
-  check_session_groups     test_nn_pg_boundary: param_group_optimizer's parameter names (189); the group refusals
+  check_session_groups     test_nn_pg_boundary (189, the parameter names: parity_c_optim_signature_check); the group refusals
                            (188); optimizer_state_dict's form (190); a state of other groups refused (186); Program.fit
                            with a parameter outside every group refused (187)
   check_session_optimizer  test_ops_optimizer: step refusals and the optimizer kinds (232); optimizer_state's buffers
@@ -39,37 +46,44 @@ Light: arrays of at most 32 x 5; serial.
 """
 from std.math import log, inf, nan
 from std.memory import bitcast
-from checks.native_tests.testsuite_cases import require
-from checks.native_tests.parity_b_common import (
+from checks.native_tests.testsuite_base import require
+from native.parity_b_common import (
     Kw, Failures, pb_new, pb_free, pb_new_refusal, pb_attr, pb_set_params_refusal, f64s, has_words, fl,
 )
-from core.member_abi import MEMBER_F16, MEMBER_F64
-from core.schedule_words import SCHEMA_NONE_NAN_BITS
-from checks.native_tests.parity_c_common import (
+from mojo_api.capi_extern import MEMBER_F16, MEMBER_F64, CAPI_NONE_NAN_BITS, VENDOR_CPU, MODE_IDENTICAL
+from mojo_api.capi_pack import core_column
+from native.parity_c_common import (
     Block, pc_call, pc_fit, call0, call0_refusal, field_at, field_values, field_text, data_names, put_ints,
     put_floats, put_handle, put_handles, kw_int, kw_float, kw_text, kw_bool, ints1, ints2, int_tuple, refused_with,
     accepted, attr_or_empty, seq_new, add_ok, add0, compile_refusal, save_checkpoint, from_checkpoint, scratch_path,
     drop_file, grid, same64,
 )
-from checks.native_tests.parity_c_common2 import (
+from native.parity_c_common2 import (
     same_bytes, f32_words, bytes_of_f32, ses_new, first_int, ids_named, t32, t32g, t_fill, op, op_fields, op_refusal,
     kx, kab, numpy_bytes, grad_bytes, backward, t_sum, prog_capture, free_all, OptArrays, opt_new, opt_bind,
     opt_bind_refusal, opt_step, opt_step_refusal, group_new, group_params, state_fields, dict_value, flat_dict,
     opt_load_state_refusal, JsonText, fn_call, fn_call_refusal,
 )
-from core.result_store import ResultArray
-from core.member_schema import schema_find
-from core.member_schema_cache import schema_estimator_ref
-from core.member_schema_run import schema_method_find
-from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from native.parity_b_common import ResultArray
 
 comptime _GPU_ABSENT = "needs a GPU build of mojolearn"
 comptime _MISMATCH = "was constructed with device='cpu'; give both the same device, or leave one of them None"
 
 
-def _side() -> String:
-    return String("cpu") if MEMBER_ROUTE_COLUMN_HOST else String("gpu")
+def _column_host() raises -> Bool:
+    """The LINKED library is the CPU column (mojolearn_core_column's vendor): was the compile-time
+    MEMBER_ROUTE_COLUMN_HOST of the in-place suite (tests/native/parity_c_lm.mojo's form)."""
+    return core_column()[1] == VENDOR_CPU
+
+
+def _identical() raises -> Bool:
+    """The linked library's numeric mode is identical (mojolearn_core_column's mode): was the compile-time
+    GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL of the in-place suite."""
+    return core_column()[2] == MODE_IDENTICAL
+
+
+def _side() raises -> String:
+    return String("cpu") if _column_host() else String("gpu")
 
 
 def _f2(a: Float32, b: Float32) -> List[Float32]:
@@ -132,21 +146,8 @@ def _one(a: Kw) -> List[Kw]:
     return out^
 
 
-def _check_signature() raises:
-    """189: Session.param_group_optimizer's parameters start param_groups, kind, lr and end clip_grad_norm,
-    clip_grad_value; learning_rates, optimizer_state_dict and load_optimizer_state_dict exist."""
-    ref e = schema_estimator_ref(schema_find(String("Session")))[]
-    var m = schema_method_find(e, String("param_group_optimizer"))
-    require(m >= 0, "Session has no param_group_optimizer")
-    var n = len(e.methods[m].params)
-    require(n >= 5, "param_group_optimizer has fewer than five parameters")
-    require(e.methods[m].params[0].name == "param_groups" and e.methods[m].params[1].name == "kind"
-            and e.methods[m].params[2].name == "lr", "param_group_optimizer does not start (param_groups, kind, lr)")
-    require(e.methods[m].params[n - 2].name == "clip_grad_norm" and e.methods[m].params[n - 1].name == "clip_grad_value",
-            "param_group_optimizer does not end (clip_grad_norm, clip_grad_value)")
-    var three: List[String] = ["learning_rates", "optimizer_state_dict", "load_optimizer_state_dict"]
-    for i in range(3):  # small-loop(3 methods)
-        require(schema_method_find(e, three[i]) >= 0, "Session has no " + three[i])
+# (189, Session.param_group_optimizer's signature: checks/native_tests/parity_c_optim_signature_check.mojo, which reads
+# the schema tables in place; no C entry lists a method's parameters. Lane w41-audit, 2026-12-12)
 
 
 def _p_values() -> List[Float32]:
@@ -162,8 +163,7 @@ def _q_values() -> List[Float32]:
 
 
 def check_session_groups() raises:
-    """test_nn_pg_boundary (rows 189 188 190 186 187)."""
-    _check_signature()
+    """test_nn_pg_boundary (rows 188 190 186 187; 189 is parity_c_optim_signature_check.mojo)."""
     var s = ses_new(True)
     try:
         var p = t32g(s, _p_values(), ints2(2, 2))
@@ -1011,7 +1011,7 @@ def check_refusals() raises:
     nd.put_bool("nesterov", True)
     refused_with(_made_refusal(String("SGD"), nd, p), "nesterov=True needs momentum", "SGD nesterov with dampening")
     var ams = _made_refusal(String("Adam"), kw_bool("amsgrad", True), p)
-    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
+    if _identical():
         refused_with(ams, "amsgrad", "Adam(amsgrad=True) in identical")
     else:
         if ams.byte_length() > 0:
@@ -1206,7 +1206,7 @@ def check_schedules() raises:
                 var texts = List[String]()
                 # None travels as the NONE NaN (training/schedule_schema.mojo module note); config() answers
                 # total_steps None as -1 or leaves it out (none_negative)
-                var none_nan = bitcast[DType.float64](SCHEMA_NONE_NAN_BITS)
+                var none_nan = bitcast[DType.float64](UInt64(CAPI_NONE_NAN_BITS))
                 var saw_total = False
                 for f in range(len(cfg)):  # small-loop(a config's six entries)
                     if cfg[f].name == "device" or cfg[f].name.startswith("@"):
@@ -1246,14 +1246,15 @@ def check_schedules() raises:
 def check_schedule_devices() raises:
     """test_vdf_sched_device (977 978 980) and test_vdf_tail_d_device (991 992)."""
     var one = _arr(List[Float32](length=4, fill=Float32(1.0)))
-    var side = _side()
+    var host = _column_host()  # (one question: was the compile-time MEMBER_ROUTE_COLUMN_HOST)
+    var side = String("cpu") if host else String("gpu")
     # 977: a 'cpu' schedule beside a 'gpu' SGD
     var cpu_sched = 0
-    if not MEMBER_ROUTE_COLUMN_HOST:
+    if not host:
         cpu_sched = _sched(String("WarmupCosineLR"), String("cpu"))
     try:
         var kw = kw_text("device", "gpu")
-        if MEMBER_ROUTE_COLUMN_HOST:
+        if host:
             refused_with(pb_new_refusal(String("SGD"), kw), _GPU_ABSENT, "SGD(device='gpu') on the CPU library")
         else:
             put_handle(kw, "lr_schedule", cpu_sched)
@@ -1280,7 +1281,7 @@ def check_schedule_devices() raises:
     # 980: set_params(lr_schedule=<'cpu' StepLR>) on a 'gpu' SGD / Adam / AdamW
     var classes: List[String] = ["SGD", "Adam", "AdamW"]
     for i in range(3):  # small-loop(3 classes)
-        if MEMBER_ROUTE_COLUMN_HOST:
+        if host:
             refused_with(pb_new_refusal(classes[i], kw_text("device", "gpu")), _GPU_ABSENT,
                          classes[i] + "(device='gpu') on the CPU library")
             continue
@@ -1298,7 +1299,7 @@ def check_schedule_devices() raises:
     var seq: List[String] = ["RMSprop", "Adagrad", "Lion", "Adamax", "NAdam", "LAMB", "Adafactor"]
     var w8 = _arr(_zeros(8))
     for i in range(len(seq)):  # small-loop(7 optimizers)
-        if MEMBER_ROUTE_COLUMN_HOST:
+        if host:
             refused_with(pb_new_refusal(seq[i], kw_text("device", "gpu")), _GPU_ABSENT,
                          seq[i] + "(device='gpu') on the CPU library")
         else:

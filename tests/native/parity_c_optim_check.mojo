@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
 """Optimizers bound to parameter arrays, parameter groups, the Session optimizers and the schedules at the core's
-boundary (lane checks-c): the standalone wrapper of checks/native_tests/parity_c_optim_suite.mojo (its module note
-names each check, its reference, the old tests and the product gaps)."""
+boundary (lane checks-c): the standalone wrapper of tests/native/parity_c_optim.mojo (its module note names each
+check, its reference, the old tests and the product gaps). LINKED since lane w41-audit (2026-12-12)."""
 from std.testing import TestSuite
-from checks.native_tests.parity_c_optim_suite import (
+from mojo_api.capi_extern import MEMBER_F32  # a LINKED check: tools/ops/native_testsuite.sh `is_linked`
+from native.parity_c_optim import (
     check_session_groups, check_session_optimizer, check_training_groups, check_sequential_groups, check_adam_sgd,
     check_clip_loss, check_refusals, check_schedules, check_schedule_devices,
 )
