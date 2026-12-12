@@ -6954,12 +6954,14 @@ struct GridSearchCV(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, estimator: Optional[Value] = None, *, scoring: Optional[Value] = None, n_jobs: Optional[Int] = None, refit: Optional[Value] = None, cv: Optional[Value] = None, verbose: Int = 0, pre_dispatch: Optional[Value] = None, error_score: Optional[Value] = None, return_train_score: Bool = False, device: Optional[String] = None) raises:
-        """Exhaustive search over a parameter grid by cross-validation (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: estimator=None, scoring=None, refit=True, cv=None, pre_dispatch='2*n_jobs', error_score=None; `Value.none()` is Python's None)."""
+    def __init__(out self, estimator: Optional[Value] = None, param_grid: Optional[Value] = None, *, scoring: Optional[Value] = None, n_jobs: Optional[Int] = None, refit: Optional[Value] = None, cv: Optional[Value] = None, verbose: Int = 0, pre_dispatch: Optional[Value] = None, error_score: Optional[Value] = None, return_train_score: Bool = False, device: Optional[String] = None) raises:
+        """Exhaustive search over a parameter grid by cross-validation (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: estimator=None, param_grid=None, scoring=None, refit=True, cv=None, pre_dispatch='2*n_jobs', error_score=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if estimator:
             put(keys, values, "estimator", estimator.value().named())
+        if param_grid:
+            put(keys, values, "param_grid", param_grid.value().named())
         if scoring:
             put(keys, values, "scoring", scoring.value().named())
         put(keys, values, "n_jobs", named_opt_int(n_jobs))
@@ -7068,12 +7070,14 @@ struct RandomizedSearchCV(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, estimator: Optional[Value] = None, *, n_iter: Int = 10, scoring: Optional[Value] = None, n_jobs: Optional[Int] = None, refit: Optional[Value] = None, cv: Optional[Value] = None, verbose: Int = 0, pre_dispatch: Optional[Value] = None, random_state: Optional[Int] = None, error_score: Optional[Value] = None, return_train_score: Bool = False, device: Optional[String] = None) raises:
-        """Randomized search over parameter lists by cross-validation (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: estimator=None, scoring=None, refit=True, cv=None, pre_dispatch='2*n_jobs', error_score=None; `Value.none()` is Python's None)."""
+    def __init__(out self, estimator: Optional[Value] = None, param_distributions: Optional[Value] = None, *, n_iter: Int = 10, scoring: Optional[Value] = None, n_jobs: Optional[Int] = None, refit: Optional[Value] = None, cv: Optional[Value] = None, verbose: Int = 0, pre_dispatch: Optional[Value] = None, random_state: Optional[Int] = None, error_score: Optional[Value] = None, return_train_score: Bool = False, device: Optional[String] = None) raises:
+        """Randomized search over parameter lists by cross-validation (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: estimator=None, param_distributions=None, scoring=None, refit=True, cv=None, pre_dispatch='2*n_jobs', error_score=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if estimator:
             put(keys, values, "estimator", estimator.value().named())
+        if param_distributions:
+            put(keys, values, "param_distributions", param_distributions.value().named())
         put(keys, values, "n_iter", named_int(n_iter))
         if scoring:
             put(keys, values, "scoring", scoring.value().named())
@@ -7184,12 +7188,14 @@ struct HalvingGridSearchCV(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, estimator: Optional[Value] = None, *, factor: Optional[Value] = None, resource: String = "n_samples", max_resources: Optional[Value] = None, min_resources: Optional[Value] = None, aggressive_elimination: Bool = False, cv: Optional[Value] = None, scoring: Optional[Value] = None, refit: Optional[Value] = None, error_score: Optional[Value] = None, return_train_score: Bool = True, random_state: Optional[Int] = None, n_jobs: Optional[Int] = None, verbose: Int = 0, device: Optional[String] = None) raises:
-        """Search over a parameter grid by successive halving: every candidate is scored on a small resource, the best fraction goes on to more (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: estimator=None, factor=3, max_resources='auto', min_resources='exhaust', cv=5, scoring=None, refit=True, error_score=None; `Value.none()` is Python's None)."""
+    def __init__(out self, estimator: Optional[Value] = None, param_grid: Optional[Value] = None, *, factor: Optional[Value] = None, resource: String = "n_samples", max_resources: Optional[Value] = None, min_resources: Optional[Value] = None, aggressive_elimination: Bool = False, cv: Optional[Value] = None, scoring: Optional[Value] = None, refit: Optional[Value] = None, error_score: Optional[Value] = None, return_train_score: Bool = True, random_state: Optional[Int] = None, n_jobs: Optional[Int] = None, verbose: Int = 0, device: Optional[String] = None) raises:
+        """Search over a parameter grid by successive halving: every candidate is scored on a small resource, the best fraction goes on to more (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: estimator=None, param_grid=None, factor=3, max_resources='auto', min_resources='exhaust', cv=5, scoring=None, refit=True, error_score=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if estimator:
             put(keys, values, "estimator", estimator.value().named())
+        if param_grid:
+            put(keys, values, "param_grid", param_grid.value().named())
         if factor:
             put(keys, values, "factor", factor.value().named())
         put(keys, values, "resource", named_text(resource))
@@ -7305,12 +7311,14 @@ struct HalvingRandomSearchCV(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, estimator: Optional[Value] = None, *, n_candidates: Optional[Value] = None, factor: Optional[Value] = None, resource: String = "n_samples", max_resources: Optional[Value] = None, min_resources: Optional[Value] = None, aggressive_elimination: Bool = False, cv: Optional[Value] = None, scoring: Optional[Value] = None, refit: Optional[Value] = None, error_score: Optional[Value] = None, return_train_score: Bool = True, random_state: Optional[Int] = None, n_jobs: Optional[Int] = None, verbose: Int = 0, device: Optional[String] = None) raises:
-        """Search over parameter lists by successive halving of randomly drawn candidates (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: estimator=None, n_candidates='exhaust', factor=3, max_resources='auto', min_resources='smallest', cv=5, scoring=None, refit=True, error_score=None; `Value.none()` is Python's None)."""
+    def __init__(out self, estimator: Optional[Value] = None, param_distributions: Optional[Value] = None, *, n_candidates: Optional[Value] = None, factor: Optional[Value] = None, resource: String = "n_samples", max_resources: Optional[Value] = None, min_resources: Optional[Value] = None, aggressive_elimination: Bool = False, cv: Optional[Value] = None, scoring: Optional[Value] = None, refit: Optional[Value] = None, error_score: Optional[Value] = None, return_train_score: Bool = True, random_state: Optional[Int] = None, n_jobs: Optional[Int] = None, verbose: Int = 0, device: Optional[String] = None) raises:
+        """Search over parameter lists by successive halving of randomly drawn candidates (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: estimator=None, param_distributions=None, n_candidates='exhaust', factor=3, max_resources='auto', min_resources='smallest', cv=5, scoring=None, refit=True, error_score=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if estimator:
             put(keys, values, "estimator", estimator.value().named())
+        if param_distributions:
+            put(keys, values, "param_distributions", param_distributions.value().named())
         if n_candidates:
             put(keys, values, "n_candidates", n_candidates.value().named())
         if factor:
@@ -43398,10 +43406,12 @@ struct ParameterGrid(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self) raises:
-        """Grid of parameter combinations, iterated as dicts (the Python class's parameters, names, order and defaults)."""
+    def __init__(out self, param_grid: Optional[Value] = None) raises:
+        """Grid of parameter combinations, iterated as dicts (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: param_grid=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
+        if param_grid:
+            put(keys, values, "param_grid", param_grid.value().named())
         self.member = Member(String("ParameterGrid"), keys^, values^)
 
     def __init__(out self, *, var wrapped: Member):
@@ -43449,10 +43459,12 @@ struct ParameterSampler(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, n_iter: Optional[Value] = None, *, random_state: Optional[Int] = None) raises:
-        """Random sample of parameter combinations, iterated as dicts (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: n_iter=None; `Value.none()` is Python's None)."""
+    def __init__(out self, param_distributions: Optional[Value] = None, n_iter: Optional[Value] = None, *, random_state: Optional[Int] = None) raises:
+        """Random sample of parameter combinations, iterated as dicts (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: param_distributions=None, n_iter=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
+        if param_distributions:
+            put(keys, values, "param_distributions", param_distributions.value().named())
         if n_iter:
             put(keys, values, "n_iter", n_iter.value().named())
         put(keys, values, "random_state", named_opt_int(random_state))

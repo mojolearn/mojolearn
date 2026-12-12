@@ -145,6 +145,7 @@ arms are the point of. Nothing here waits unbounded on anything.
 import argparse
 import contextlib
 import hashlib
+import json                           # (the FSPEED-OPERATION line; was used there with no import: a NameError)
 import os
 import platform
 import subprocess

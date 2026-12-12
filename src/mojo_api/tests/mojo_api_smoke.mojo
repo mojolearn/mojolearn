@@ -33,6 +33,8 @@ from mojo_api.member import FoldPairs, Value, lend_f32
 from mojo_api.member import Table, notice_category_name
 # wave 32: the estimator-valued parameter form (a Pipeline of steps)
 from mojo_api.member import EstimatorList
+# wave 33: an estimator leaf in a tree value (ColumnTransformer) and a search's grid
+from mojo_api.member import TreeValue
 from std.memory import ArcPointer
 # lane mojo-link-c: the header's words (mojo_api/capi_extern.mojo), the adapter's values and the linked library's column
 # and schema (were core/member_families.mojo, core/admission_table.mojo, core/member_abi.mojo,
@@ -52,6 +54,7 @@ from mojo_api.estimators_generated import (
     ARIMA, STL, DecomposeResult,  # lane mojo-fit-result: a fit that returns Python's result object
     LabelEncoder,  # audit mojo-fit-result: a fit whose one array is y
     Pipeline,  # wave 32: steps given as an EstimatorList
+    ColumnTransformer, GridSearchCV,  # wave 33: a TreeValue's estimator leaf; a search over a Pipeline
 )
 # lane adapters-thin Layer 3: THE ONE CASE FILE (src/capi/tests/conformance.cases), its function and split cases
 # replayed by mojo_api/tests/conformance_runner.mojo (the generated function_conformance_generated.mojo and
@@ -230,6 +233,73 @@ def pipeline_case() raises:
     _ = scale.core_words()
     _ = lr.core_words()
     _require(refused, "a Pipeline naming some steps but not all was not refused")
+
+
+def column_transformer_case() raises:
+    """(wave 33) AN ESTIMATOR LEAF IN A TREE VALUE: ColumnTransformer([("s", StandardScaler(), [0]),
+    ("p", "passthrough", [1])]) made from Mojo (TreeValue.estimator, Value.tree) over X = (1, 10), (2, 20), (3, 30).
+    By hand: column 0 has mean 2 and population variance 2/3, so it becomes -sqrt(1.5), 0, sqrt(1.5); column 1 passes
+    through as 10, 20, 30; the output is 3 x 2, row-major."""
+    var scale = StandardScaler()
+    var t = TreeValue()
+    t.list(2)
+    t.tuple(3)
+    t.text_value(String("s"))
+    t.estimator(scale.core_words())
+    t.list(1)
+    t.integer(0)
+    t.tuple(3)
+    t.text_value(String("p"))
+    t.text_value(String("passthrough"))
+    t.list(1)
+    t.integer(1)
+    var ct = ColumnTransformer(Value.tree(t))
+    var x: List[Float32] = [1.0, 10.0, 2.0, 20.0, 3.0, 30.0]
+    var y: List[Float32] = [0.0, 0.0, 0.0]
+    ct.fit(x, y, 3, 2)
+    var got = ct.transform(x, 3, 2)
+    var r = sqrt(1.5)
+    var want: List[Float64] = [-r, 10.0, 0.0, 20.0, r, 30.0]
+    _require(len(got) == 6, "ColumnTransformer transform size " + String(len(got)) + " (expected 6)")
+    for k in range(6):  # small-loop(the 3 x 2 answer)
+        _require(abs(got[k] - want[k]) <= 1e-5 + 1e-5 * abs(want[k]),
+                 "ColumnTransformer transform [" + String(k // 2) + "," + String(k % 2) + "] " + String(got[k])
+                 + " expected " + String(want[k]))
+    # (the tree holds the scaler's handle only: the scaler stays alive past the construction and the fit, AGENTS.md
+    # part 6)
+    _ = scale.core_words()
+
+
+def nested_search_case() raises:
+    """(wave 33) A SEARCH OVER A NESTED ESTIMATOR: GridSearchCV(Pipeline([("scale", StandardScaler()),
+    ("lr", LinearRegression())]), {"lr__fit_intercept": [True, False]}, cv=3) on y = 2 x + 1 at x = 0 .. 5. By hand:
+    with an intercept every fold is fitted exactly (score 1); without one the scaled x has mean 0 on the training rows,
+    so the fit misses the offset of 1 + 2 * mean(x) and scores below 1. The best candidate is fit_intercept=True, refit on
+    all rows, and predicts 9 at x = 4."""
+    var scale = StandardScaler()
+    var lr = LinearRegression()
+    var steps = EstimatorList()
+    steps.add_named(String("scale"), scale.core_words())
+    steps.add_named(String("lr"), lr.core_words())
+    var pipe = Pipeline(Value.estimators(steps))
+    var grid = TreeValue()
+    grid.dict(1)
+    grid.text_value(String("lr__fit_intercept"))
+    grid.list(2)
+    grid.boolean(True)
+    grid.boolean(False)
+    var search = GridSearchCV(Value.estimator(pipe.core_words()), Value.tree(grid), cv=Value.integer(3))
+    var x: List[Float32] = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0]
+    var y: List[Float64] = [1.0, 3.0, 5.0, 7.0, 9.0, 11.0]
+    search.fit(x, y, 6, 1)
+    var query: List[Float32] = [4.0]
+    var got = search.predict(query, 1, 1)
+    _require(len(got) == 1 and abs(Float64(got[0]) - 9.0) <= 1e-4,
+             "GridSearchCV(Pipeline) predict at 4: " + String(got[0]) + " (expected 9)")
+    # (the search and the pipeline hold handles only: every model stays alive past the fit and the predict)
+    _ = pipe.core_words()
+    _ = scale.core_words()
+    _ = lr.core_words()
 
 
 # ---- RandomForestClassifier (capi_smoke `forest_case`)
@@ -1004,6 +1074,10 @@ def _run_case(which: Int) raises:
         verify_case()
     elif which == 20:
         pipeline_case()
+    elif which == 21:
+        column_transformer_case()
+    elif which == 22:
+        nested_search_case()
     else:
         # the core's size rule for a query of another op's shape (core/schema "size_as": predict_log_proba as
         # predict_proba): this case is expected to pass
@@ -1022,7 +1096,7 @@ def main() raises:
         "forms_c_case", "forms_b_case", "second_wave_case", "named_case", "abi10_case", "digest_case", "minmax_case",
         "scaler_case", "kmeans_case", "linear_case", "forest_case", "core_admit_case", "text_labels_case", "stl_case",
         "y_only_fit_case", "arima_forecast_case", "function_case", "unrouted_case", "sizing_case", "verify_case",
-        "pipeline_case",
+        "pipeline_case", "column_transformer_case", "nested_search_case",
     ]
     var failed = 0
     for k in range(len(names)):  # driver-loop: over the smoke's cases
