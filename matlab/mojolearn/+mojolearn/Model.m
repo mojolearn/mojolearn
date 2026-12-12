@@ -1378,6 +1378,16 @@ classdef Model < handle
             values = cellfun(@(v) mojolearn.Model.adopt_field(v), values, 'UniformOutput', false);
             out = cell(1, n);
             if numel(mi.outputs) > 1
+                % (wave 32: a RESULT whose every field path starts at an item segment, "0" / "0.1", is THE LIST FORM's
+                % root: a split's (train, test) pairs, MultiLabelBinarizer.inverse_transform's label sets cut by the
+                % core, Generator.dropout's (y, key) pair. It is ONE answer, the list Python returns, whatever the
+                % manifest's flat outputs (train / train_ends / ..., labels / counts): out{1} by the one nested reader,
+                % the other outputs absent. Was field k placed as output k, so out{1} was the field "0.0" alone: box job
+                % cpc1-0097 py265, lack_b2_mlb, p3nn2b_generator "the call holds no output 0")
+                if ~isempty(names) && all(cellfun(@(p) ischar(p) && ~isempty(regexp(p, '^\d+(\.|$)', 'once')), names))
+                    out{1} = mojolearn.Model.read_result(names, values, meta);
+                    return;
+                end
                 % (lane thin8-g2, core8 g2b J6: the fields arrive in Python's tuple order, the core's
                 % `_result_in_output_order`, an output absent for these keywords left out as Python leaves it out;
                 % deleted: the reorder by the manifest's outputs)

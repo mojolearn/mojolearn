@@ -1612,7 +1612,10 @@ if strcmp(s.kind, 'answer') || strcmp(s.kind, 'fields')
             f = mc_field(w);
             return;
         end
-    elseif numel(s.values) == 1 && (numel(parts) > 1 || mc_is_index(parts{1}))
+    elseif ~isempty(s.values) && (mc_is_index(parts{1}) || (numel(s.values) == 1 && numel(parts) > 1))
+        % (wave 32: a name that starts at an item segment walks the answer's root, which Model.result_value answers
+        % as the first output for a list root even when the manifest names several flat outputs: py265's "0.0",
+        % lack_b2_mlb's "0", p3nn2b_generator's "0")
         if mc_is_index(parts{1})
             rest = parts;
         else
