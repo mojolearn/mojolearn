@@ -43,9 +43,13 @@ KIND 1, WaveletPacket (pywt's WaveletPacket). NEW words (5): [0] 1, [1] the wave
                                 tree's and its root node's `data`)
     WP_SET_NODE (FAMILY + 19)   tree[path] = data (lane doors-data D3): the node's coefficients written in place (the
                                 root '' the data), so a reconstruct reads the edited leaves; FAMILY + 4 the node after
-  EXPORT       FAMILY (data), SCALARS [maxlevel], FAMILY + 8 (`coeffs`, 1 x total float32, a view, by name only: the
-               digest's `_coeffs`, rt4r2-rest), and the query blocks above. BY INDEX (the state walk): 0 data,
-               1 SCALARS, 2 FAMILY + 8; IMPORT reads them back (lane w19-core, `_wp_import`)
+  EXPORT       FAMILY (data), SCALARS [maxlevel, axis (0 / 1 for rank 2), wavelet order] (lane w22-core: the tree's
+               layout words; a state walk of [maxlevel] alone, written before, still imports), FAMILY + 8 (`coeffs`,
+               1 x total float32, a view, by name only: the digest's `_coeffs`, rt4r2-rest), and the query blocks
+               above. BY INDEX (the state walk): 0 data, 1 SCALARS, 2 FAMILY + 8; IMPORT reads them back (lane
+               w19-core, `_wp_import`) and refuses a tree laid out for another axis, wavelet or maxlevel than the
+               importing state's (set_params of a fitted state: the new parameters then wait for the next fit, the old
+               state keeps its fit, core/member_host_params.mojo; mode and device carry the tree)
 
 ONE STORE, its own process slot `MojolearnSignalMemberStoreV4` (core/member_store.mojo; fixed chunks; a slot never moves once minted, so an
 operation runs on its slot without the store's lock, which covers mint, free and the handle lookup). SECOND BINARY:
@@ -503,7 +507,9 @@ def _wp_geometry(slot: _Slot, rows: Int, cols: Int, flen: Int, saved_maxlevel: I
         total += (1 << level) * words_here
         slot[].lengths.append(length)
     slot[].maxlevel = maxlevel
-    var scalars: List[Float64] = [Float64(maxlevel)]
+    # the tree's layout words (module note: maxlevel, the axis the lines run along, the wavelet whose taps sized the
+    # levels), so an import can tell a tree laid out for other settings (lane w22-core)
+    var scalars: List[Float64] = [Float64(maxlevel), Float64(axis_at), Float64(slot[].order)]
     slot[].scalars = scalars^
     return total
 
@@ -525,18 +531,34 @@ def _wp_import(slot: _Slot, call: _Call) raises:
     elif slot[].data_rows < 1:
         raise Error("member ABI: the WaveletPacket state imports its data block first")
     elif block == MEMBER_BLOCK_SCALARS:
-        slot[].scalars = walk_take_f64(call[].x, _WP, "scalars", 1)
+        slot[].scalars = walk_take_f64(call[].x, _WP, "scalars")  # [maxlevel] (older walks) or the 3 layout words
     elif block == WP_BLOCK_COEFFS:
         slot[].coeffs = walk_take_f32(call[].x, _WP, "coefficients")
     else:
         raise Error("member ABI: a WaveletPacket member imports no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
-    var maxlevel = Int(slot[].scalars[0]) if len(slot[].scalars) == 1 else -1
+    var words = len(slot[].scalars)
+    var maxlevel = Int(slot[].scalars[0]) if words == 1 or words == 3 else -1
     if maxlevel < 0:
-        raise Error("member ABI: a loaded WaveletPacket state needs its scalars block [maxlevel]")
-    var total = _wp_geometry(slot, slot[].data_rows, slot[].data_cols, len(WaveletFilters(slot[].order).dec_lo),
-                             maxlevel)
+        raise Error("member ABI: a loaded WaveletPacket state needs its scalars block [maxlevel] or [maxlevel, axis, "
+            + "wavelet order]")
+    var saved_axis = Int(slot[].scalars[1]) if words == 3 else -1
+    var saved_order = Int(slot[].scalars[2]) if words == 3 else slot[].order
+    var flen = len(WaveletFilters(slot[].order).dec_lo)
+    var total = _wp_geometry(slot, slot[].data_rows, slot[].data_cols, flen, maxlevel)
+    # lane w22-core (was signal_member.mojo:538): a tree laid out for another axis, wavelet or maxlevel than this
+    # state's settings is refused, never read under this state's layout (set_params of a fitted state carried the
+    # coefficients whenever the word counts matched: axis 0 <-> 1 of a square X, two wavelets of equal taps). scikit-learn's
+    # rule: a changed parameter that changes what the fit means needs a new fit; the carry's refusal makes the new
+    # parameters wait for it (core/member_host_params.mojo). The maxlevel this state's settings ask for: its given one,
+    # else the largest useful for the data (`_wp_geometry`'s rule). Metadata, once per import
+    var n = slot[].data_cols if slot[].axis_at == 1 else slot[].data_rows
+    var asked = slot[].maxlevel_given if slot[].maxlevel_given >= 0 else dwt_max_level(n, flen)
+    if (saved_axis >= 0 and saved_axis != slot[].axis_at) or saved_order != slot[].order or asked != maxlevel:
+        slot[].clear()
+        raise Error("ValueError: WaveletPacket: the fitted tree was laid out for another axis, wavelet or maxlevel than "
+            + "these parameters; a changed axis, wavelet or maxlevel needs a new fit")
     if len(slot[].coeffs) != total:
         raise Error("member ABI: a loaded WaveletPacket state's coefficients block holds " + String(len(slot[].coeffs))
             + " words; its tree has " + String(total))

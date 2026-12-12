@@ -3434,7 +3434,11 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
     var unused = List[ResultArray]()
     member_host_call(plan, record, operation, call, keys, values, second, unused)
     var name0 = method.out_names[0].copy() if len(method.out_names) > 0 else method.name.copy()
-    var rank0 = method.out_ranks[0] if len(method.out_ranks) > 0 else (1 if cols == 1 else 2)
+    # lane w22-core (C2 of wave23-core-causes-w23-python): a keyword-sized method's one column is a vector only when the
+    # member asked for it (ask.dst.steps -1: ImportedTreeModel.predict without strict_shape), else (strict_shape=True)
+    # XGBoost's (n, 1); was decided from the column count alone, so the member's ask never decided. One compare per call
+    var rank0 = method.out_ranks[0] if len(method.out_ranks) > 0 else (
+        (1 if ask.dst.steps == -1 else 2) if method.keyword_sized else (1 if cols == 1 else 2))
     var first_at = len(kept)  # lane adapters-thin: output 0's field, cut below for a list-form fit
     if text_coded and _outlier_decoded(plan, record, operation):
         # lane doors-meta D4: TEXT labels with a given outlier_label that is no class (core/outlier_label_decode.mojo)
@@ -4650,6 +4654,46 @@ def _made_values(e: SchemaEstimator, made_e: SchemaEstimator, keys: List[String]
             record.keys.append(p.name.copy())
             record.values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(Int(number)), number, String("")))
             break
+    _made_table_extents(made_e, record)
+
+
+def _made_table_extents(made_e: SchemaEstimator, mut record: MemberSchemaRecord):
+    """3. (lane w22-core, C5 of wave23-core-causes-w23-python: Embedding.from_pretrained through pickle still refused
+    "missing 1 required positional argument: 'num_embeddings'", so step 2's attribute read answers nothing on the state
+    as made here) THE TABLE'S EXTENTS: when the constructed class still lacks exactly two REQUIRED parameters and the
+    constructor gave it exactly one 2-D ARRAY value (step 1b: from_pretrained's `embeddings` as Embedding's `weight`),
+    those two are the table's rows and columns, in the class's parameter order (torch's (num_embeddings,
+    embedding_dim) of a (V, d) table). Any other shape of the record is left as it was. Once per such construction."""
+    var missing = List[Int]()
+    for j in range(len(made_e.params)):  # small-loop(the constructed class's parameters)
+        if not made_e.params[j].required:
+            continue
+        var seen = False
+        for q in range(len(record.keys)):  # small-loop(the made record's few keys)
+            seen = seen or record.keys[q] == made_e.params[j].name
+        if not seen:
+            missing.append(j)
+    if len(missing) != 2:
+        return
+    var table = -1
+    for q in range(len(record.values)):  # small-loop(the made record's few values)
+        if record.values[q].kind == SCHEMA_VALUE_ARRAY and record.values[q].cols > 0:
+            if table >= 0:
+                return  # two tables: no rule names which
+            table = q
+    if table < 0:
+        return
+    var cols = record.values[table].cols
+    # a LENT array (the caller's words, numbers empty) counts its elements in lent_count
+    var count = record.values[table].lent_count if record.values[table].lent_data != 0 else (
+        len(record.values[table].numbers))
+    var rows = count // cols
+    if rows < 1:
+        return
+    var extents: List[Int] = [rows, cols]
+    for k in range(2):  # small-loop(the two extents)
+        record.keys.append(made_e.params[missing[k]].name.copy())
+        record.values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(extents[k]), Int64(extents[k]), String("")))
 
 
 def _imported_labels(plan: MemberPlan, state: Int, mut record: MemberSchemaRecord) raises:

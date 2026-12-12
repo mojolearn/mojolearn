@@ -4,7 +4,8 @@
 standalone wrapper of checks/native_tests/parity_c_blocks_suite.mojo (its module note names each check, its reference
 and the old tests)."""
 from std.testing import TestSuite
-from checks.native_tests.parity_c_blocks_suite import (
+from mojo_api.capi_extern import MEMBER_F32  # a LINKED check (lane w22-core): tools/ops/native_testsuite.sh `is_linked`
+from native.parity_c_blocks import (
     check_one_d_and_containers, check_batch_norm_lengths, check_selective_scan, check_attention_describe,
     check_attention_refusals, check_attention_state, check_block_kinds, check_moe, check_recurrent,
 )

@@ -21,18 +21,14 @@ orders and refusals:
 
 Light: one small construction per row; serial (each body is a handful of calls on one state).
 """
-from checks.native_tests.testsuite_cases import require
-from checks.native_tests.parity_b_common import (
+from checks.native_tests.testsuite_base import require
+from native.parity_b_common import (
     Kw, Failures, pb_new, pb_free, pb_new_refusal, pb_fit, pb_call_kw, pb_field, pb_attr, texts_of, has_words,
-    shown, shown_texts, same_texts,
+    shown, shown_texts, same_texts, ResultArray,
 )
-from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32, MEMBER_FAMILY_QUERY
-from core.member_schema_types import SchemaValue
-from core.member_schema_cache import schema_estimator_ref
-from core.member_schema_run import schema_method_find
-from core.member_state_table import member_state_find
-from core.member_host_door import member_host_call_result
-from core.result_store import ResultArray
+from native.parity_c_common import Block, _block_call
+from mojo_api.values import MemberMatrix, SchemaValue
+from mojo_api.capi_extern import MEMBER_F32
 
 
 def _texts(results: List[ResultArray], name: String) raises -> List[String]:
@@ -46,25 +42,11 @@ def _texts(results: List[ResultArray], name: String) raises -> List[String]:
 def _transform(handle: Int, words: List[Float32], rows: Int, cols: Int, dtype: Int) raises -> List[ResultArray]:
     """`__call__` of a spherical transform state on X of `dtype` (MEMBER_F32 rows x cols, or MEMBER_C64 rows x cols
     complex elements: 2 cols float32 words each), as the C library hands X."""
-    var entry = member_state_find(handle)
-    ref e = schema_estimator_ref(entry[].record.index)[]
-    var which = schema_method_find(e, String("__call__"))
-    require(which >= 0, e.name + " has no __call__ in the core schema")
-    var op = e.methods[which].op
-    var query = e.methods[which].query
-    var call = MemberCall(entry[].plan.route, entry[].state)
-    call.x = MemberMatrix(Int(words.unsafe_ptr()), rows, cols, dtype)
-    call.y = MemberMatrix()
-    call.weights = MemberMatrix()
-    call.flags = 0
-    if query >= 0:
-        call.flags = MEMBER_FAMILY_QUERY
-        call.block = query
-    var kept = List[ResultArray]()
-    var keys = List[String]()
-    var values = List[SchemaValue]()
-    member_host_call_result(entry[].plan, entry[].record, op, call, keys, values, kept)
-    _ = len(words)  # read through call.x above (AGENTS.md part 6)
+    var no_block = Block()
+    # one mojolearn_member_call_named of the method found by name (native.parity_c_common's one call)
+    var kept = _block_call(handle, String("__call__"), MemberMatrix(Int(words.unsafe_ptr()), rows, cols, dtype),
+                           MemberMatrix(), Kw(), no_block, False)
+    _ = len(words)  # read through X's view above (AGENTS.md part 6)
     return kept^
 
 

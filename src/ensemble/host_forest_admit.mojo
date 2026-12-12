@@ -306,12 +306,13 @@ def host_gbdt_from_file(e: SchemaEstimator, keys: List[String], values: List[Sch
     var classes = plan.ints[0]
     load.put(String("n_classes"), archive_value_none() if classes < 0 else archive_value_int(classes))
     # the file's numeric_mode as the door keeps it (its text, or None); a HostGBDT predicts on the CPU engine either
-    # way, so the load is made in the library's own mode (mode 1: no fast-file refusal, as the door refused none)
+    # way, so the load is made in the library's own mode (MEMBER_ROUTE_MODE_DEFAULT: no mode refusal, as the door
+    # refused none, and the shared tail adds no second numeric_mode: a file without one loads with None, as the door)
     if (plan.flags & ARCHIVE_MODE_FAST) != 0:
         load.put(String("numeric_mode"), archive_value_text(String("fast")))
     elif (plan.flags & ARCHIVE_MODE_IDENTICAL) != 0:
         load.put(String("numeric_mode"), archive_value_text(String("identical")))
-    load.mode = 1
+    load.mode = -1  # core/member_route_rule.mojo MEMBER_ROUTE_MODE_DEFAULT
     load.put(String("bias"), archive_value_float(archive_f64(members[plan.blocks[ARCHIVE_GBDT_BIAS]], 0)))
     var category = plan.blocks[ARCHIVE_GBDT_CATEGORY_MAP]
     if category >= 0:

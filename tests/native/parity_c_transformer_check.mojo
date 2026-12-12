@@ -1,4 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: cpu gpu
+# LINKED (lane w22-core, 2026-12-12): was checks/native_tests/parity_c_transformer_suite.mojo and its wrapper, which
+# compiled the core in; the steps are native.parity_c_common's and native.parity_c_nnblock's over the built C library,
+# same cases, same assertions and words.
 """THE TRANSFORMER BLOCK'S STATE, DECODE SESSION AND REFUSALS AT THE CORE'S BOUNDARY (lane checks-c, 2026-12-09), from
 old tests with no successor check (parity-audit-E, verdict MISSING): test_transformer_surface (the REFUSALS, MOJO
 REFUSALS, DECODE, RESUMPTION and STATE arms), test_transformer_public_boundary (the rows that are not Python hooks),
@@ -22,19 +26,19 @@ allocate_state / decode_session make (core/member_state_ops.mojo `member_state_o
 Light: d_model 32, two heads, eight tokens; serial.
 """
 from std.math import nan
-from checks.native_tests.testsuite_cases import require
-from checks.native_tests.parity_b_common import (
-    Kw, Failures, pb_new, pb_free, pb_attr, pb_set_params_refusal, has_words, shown, f64s,
+from std.testing import TestSuite
+from checks.native_tests.testsuite_base import require
+from native.parity_b_common import (
+    Kw, Failures, pb_new, pb_free, pb_attr, pb_set_params_refusal, has_words, shown, f64s, ResultArray,
 )
-from checks.native_tests.parity_c_common import (
+from native.parity_c_common import (
     Block, pc_call, pc_call_raw, call0, call_state, put_handle, kw_int, kw_float, kw_text, kw_bool, ints1, ints2,
     ints3, ints4, refused_with, accepted, all_finite, same64, same_ints, shown_ints, field_values, shape_of,
 )
-from checks.native_tests.parity_c_nnblock_suite import (
+from native.parity_c_nnblock import (
     TbWeights, _tb_weights, _tb_kw, _tb_build, _tb_refusal, _x, _forward, _load_block, _Q, _K, _O, _UP,
 )
-from core.member_abi import MEMBER_F32, MEMBER_F64
-from core.result_store import ResultArray
+from mojo_api.capi_extern import MEMBER_F32, MEMBER_F64
 
 comptime _DM = 32
 
@@ -342,3 +346,19 @@ def run_checks() raises:
     for k in range(len(names)):  # small-loop(3 checks)
         _run(failures, names[k], k)
     failures.raise_if_any(String("parity_c transformer"))
+
+
+def test_surface_refusals() raises:
+    check_surface_refusals()
+
+
+def test_state_and_session() raises:
+    check_state_and_session()
+
+
+def test_state_refusals() raises:
+    check_state_refusals()
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

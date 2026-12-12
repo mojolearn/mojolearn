@@ -5,7 +5,8 @@ the windowed ring, the TransformerBlock against its float64 reference with windo
 at the core's boundary (lane checks-c): the standalone wrapper of checks/native_tests/parity_c_blocks2_suite.mojo (its
 module note names each check, its reference, the old tests and the product gap)."""
 from std.testing import TestSuite
-from checks.native_tests.parity_c_blocks2_suite import (
+from mojo_api.capi_extern import MEMBER_F32  # a LINKED check (lane w22-core): tools/ops/native_testsuite.sh `is_linked`
+from native.parity_c_blocks2 import (
     check_mamba23, check_mamba2_step, check_dropout_backward, check_recurrent_options, check_moe, check_ring_keys,
     check_reference, check_window, check_backward, check_autoarima,
 )

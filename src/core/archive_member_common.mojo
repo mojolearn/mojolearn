@@ -48,6 +48,7 @@ from core.native_archive_write import (
     archive_append, archive_uint, archive_owned, archive_unicode,
 )
 from core.member_labels import MEMBER_LABELS_TEXT, MemberLabels
+from core.member_present import MEMBER_TEXT_OBJECTS  # lane w22-core: the label form's mark (as core/member_meta_archive.mojo)
 from core.member_lent import lent_owned  # lane LENT: the save reads a lent view into owned bytes
 from core.member_host_surface import member_host_shape
 from core.member_abi import (
@@ -578,6 +579,8 @@ struct ArchiveLoad(Movable):
     # kept one table per output. Empty (no heap) for every other load
     var class_counts: List[Int]
     var labels_dtype: Int
+    # lane w22-core: TEXT classes of a fit on object labels (the file's `ARCHIVE_TEXT_OBJECTS` mark); False otherwise
+    var text_objects: Bool
     var labels_count: Int
     var labels: List[UInt8]
     var shape: List[Int]
@@ -634,6 +637,7 @@ struct ArchiveLoad(Movable):
         self.classes = 0
         self.class_counts = List[Int]()
         self.labels_dtype = -1
+        self.text_objects = False
         self.labels_count = 0
         self.labels = List[UInt8]()
         self.shape = List[Int]()
@@ -643,6 +647,13 @@ struct ArchiveLoad(Movable):
         """A named value (a saved hyperparameter)."""
         self.keys.append(name.copy())
         self.values.append(value^)
+
+    def holds(self, name: String) -> Bool:
+        """The loader already named `name` (a scan of the few saved keys, once per load)."""
+        for key in self.keys:  # small-loop(the saved hyperparameter names, once per load)
+            if key == name:
+                return True
+        return False
 
     def block(mut self, var item: ArchiveBlock):
         self.blocks.append(item^)
@@ -768,12 +779,26 @@ def archive_load_classes(mut load: ArchiveLoad, member: NativeArchiveDecoded) ra
 comptime ARCHIVE_CLASS_CODES = "class_codes"
 
 
+#: lane w22-core: the member a model file of a classifier FITTED ON TEXT LABELS GIVEN AS OBJECTS holds beside its class
+#: table (`<i8` [1]). The class table stores text classes as a list of str whatever form the fit's labels had, so a load
+#: answered classes_ and predict as fixed-width text where the fitted state answered objects (the label form is the
+#: record's y word, MEMBER_LABELS_TEXT | MEMBER_TEXT_OBJECTS, core/member_present.mojo `member_present_text_form`). The
+#: mark is the form's one word; a file without it (every fixed-width fit, every older or Python-saved file) loads as
+#: before, fixed-width. A meta's model file and a state blob already carry the form (core/member_meta_archive.mojo).
+comptime ARCHIVE_TEXT_OBJECTS = "classes_objects"
+
+
 def archive_mark_class_codes(record: MemberSchemaRecord, mut members: List[NativeArchiveMember]) raises:
-    """A classifier fitted on class codes (its record holds no labels) whose file holds a class table (`classes`):
-    the mark `ARCHIVE_CLASS_CODES` put at its name's place (`archive_add_named`, the members in name order). Once per
-    save: one length test and one mask test for every other state, a scan of the file's member names (a few tens) for
-    a codes fit."""
-    if len(record.labels) > 0 or (record.mask & MEMBER_CAN_CLASSIFIER) == 0:
+    """The class table's marks, the one step every save takes after its format's members (`archive_model_save`): a
+    classifier fitted on class codes (its record holds no labels) whose file holds a class table (`classes`) gets
+    `ARCHIVE_CLASS_CODES`; a fit on text labels given as objects gets `ARCHIVE_TEXT_OBJECTS`; each put at its name's
+    place (`archive_add_named`, the members in name order). Once per save: one length test and one AND for a fit on
+    labels, one mask test for every other state, a scan of the file's member names (a few tens) for a codes fit."""
+    if len(record.labels) > 0:
+        if record.y_dtype >= 0 and (record.y_dtype & MEMBER_TEXT_OBJECTS) != 0 and record.labels[0].is_text():
+            archive_add_named(members, archive_i64_vector(String(ARCHIVE_TEXT_OBJECTS), List[Int](length=1, fill=1)))
+        return
+    if (record.mask & MEMBER_CAN_CLASSIFIER) == 0:
         return
     var holds_table = False
     for i in range(len(members)):  # small-loop(the file's members, once per save)
@@ -790,7 +815,16 @@ def archive_load_class_codes(mut load: ArchiveLoad, members: List[NativeArchiveD
     int64 codes 0 .. k-1, which the load then does NOT restore as labels (the loaded state stays on codes, as the fitted
     one was); any other table is refused in words, never read as codes. Every loader that restores a saved class table
     calls it after its format's body (core/archive_member_entry.mojo `_made_of`, ensemble/host_forest_admit.mojo
-    `host_forest_from_file`). Once per load: one scan of the member names, a few words for a marked file."""
+    `host_forest_from_file`). Once per load: one scan of the member names, a few words for a marked file.
+
+    Lane w22-core: a file marked `ARCHIVE_TEXT_OBJECTS` must hold text classes (refused in words otherwise); the load
+    then keeps the objects form (`load.text_objects`, set on the record by `archive_load_state`)."""
+    if native_archive_field_index(members, String(ARCHIVE_TEXT_OBJECTS)) >= 0:
+        if load.labels_dtype != MEMBER_LABELS_TEXT:
+            raise Error("ValueError: mojolearn: the model bytes of a " + saved + " mark their classes as text given "
+                + "as objects ('" + String(ARCHIVE_TEXT_OBJECTS) + "'), but the saved class table is not text")
+        load.text_objects = True
+        return
     if native_archive_field_index(members, String(ARCHIVE_CLASS_CODES)) < 0:
         return
     if load.labels_count == 0:
@@ -909,10 +943,12 @@ def archive_load_state(var load: ArchiveLoad, device: Int) raises -> MemberNamed
             raise Error("ValueError: mojolearn core C API: " + load.estimator + " takes no device; load it with "
                 + "MOJOLEARN_DEVICE_DEFAULT")
         load.put("device", archive_value_text(String("gpu") if device == ARCHIVE_DEVICE_GPU else String("cpu")))
-    if load.mode >= 0 and _schema_has_param(index, "numeric_mode"):
+    if load.mode >= 0 and _schema_has_param(index, "numeric_mode") and not load.holds("numeric_mode"):
         # the saved mode is the loaded state's numeric_mode, both modes (was 'fast' only: an identical file loaded
         # with numeric_mode None, so GradientBoosting(numeric_mode='identical') came back as None; box run 0090,
-        # parity_a tail2 row 2)
+        # parity_a tail2 row 2). Once only: a loader that names the mode itself (HostGBDT.from_file, the file's text
+        # or None) keeps it; a second value was refused at the construction ("got multiple values for keyword
+        # argument 'numeric_mode'", box job cpc1-0095, verify lane identity.cover2.host-gbdt.from-file)
         load.put("numeric_mode", archive_value_text(String("fast") if load.mode == 0 else String("identical")))
     var spec_handle = 0
     if load.spec_index >= 0:
@@ -990,6 +1026,10 @@ def archive_load_state(var load: ArchiveLoad, device: Int) raises -> MemberNamed
             var restored = member_host_labels_restore(made.plan, made.record, made.state, load.labels_dtype,
                                                       Int(load.labels.unsafe_ptr()), load.labels_count)
             made.record.keep_labels(restored^)
+            if load.text_objects and load.labels_dtype == MEMBER_LABELS_TEXT:
+                # lane w22-core: the fit's y word as a fit on object labels keeps it (as core/member_meta_archive.mojo's
+                # load does), so classes_ and predict answer objects after a model-file load, its pickle and its clone
+                made.record.y_dtype = MEMBER_LABELS_TEXT | MEMBER_TEXT_OBJECTS
         _ = load.labels
         # the attributes the file does not hold (lane AUDIT-P3-S1): refused in Python's words, never a placeholder
         # word (core/member_schema_state.mojo `absent_attributes`, read by core/member_schema_run.mojo

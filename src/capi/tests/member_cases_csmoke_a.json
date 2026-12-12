@@ -1215,6 +1215,30 @@
      "estimator": "KernelPCA", "construct": [{"param": "kernel", "kind": "str", "value": "bogus"}],
      "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
                 "refusal": {"text": "NotImplementedError: KernelPCA: kernel='bogus' is not implemented"}}]},
+    {"name": "w22_kernelpca_precomputed", "fixture": "lane w22-core: KernelPCA(n_components 2, kernel 'precomputed') on K = X X^T of X = [[0,0],[2,0],[0,2],[2,2]] (computed by hand): the centered K is Xc Xc^T with Xc = X - (1, 1), whose nonzero eigenvalues are those of Xc^T Xc = 4 I, so eigenvalues_ = [4, 4]; transform of the rectangular K(X[:2], X) (2 x 4) is 2 x 2. Was refused with 'x_neighbors: a negative size was passed' (the schema's -1 for precomputed read as a kernel code)",
+     "estimator": "KernelPCA", "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "kernel", "kind": "str", "value": "precomputed"}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 4, "data": [0, 0, 0, 0, 0, 4, 0, 4, 0, 0, 4, 4, 0, 4, 4, 8]}]},
+       {"attribute": "eigenvalues_", "expect": [{"shape": [2], "tolerance": 1e-4, "rtol": 1e-4, "values": [4.0, 4.0]}]},
+       {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 4, "data": [0, 0, 0, 0, 0, 4, 0, 4]}],
+        "expect": [{"shape": [2, 2], "finite": true}]}
+     ]},
+    {"name": "w22_wavelet_packet_set_params_axis_needs_a_new_fit", "fixture": "lane w22-core (signal/signal_member.mojo `_wp_import`): WaveletPacket('haar', maxlevel 1) on the square X 0 .. 15 (4 x 4): set_params(axis=0) of the fitted state does not carry the rows' tree (8 coefficients either way) under the columns' layout: the fit is kept until the next fit (the 'a' node is the fitted one), the next fit decomposes the columns: 'a' = (row 2k + row 2k+1) / sqrt 2 = [[4, 6, 8, 10], [20, 22, 24, 26]] / sqrt 2 (computed by hand). set_params(mode='zero') carries the fit (no layout change)",
+     "estimator": "WaveletPacket", "construct": [{"param": "wavelet", "kind": "str", "value": "haar"}, {"param": "maxlevel", "kind": "int", "value": 1}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 4, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]}]},
+       {"method": "__getitem__", "as": "$a0", "values": [{"key": "path", "kind": "str", "text": "a"}], "expect": [{"of": "data", "shape": [4, 2]}]},
+       {"set_params": [{"key": "mode", "kind": "str", "text": "zero"}]},
+       {"method": "__getitem__", "values": [{"key": "path", "kind": "str", "text": "a"}], "expect": [{"of": "data", "same_as": "$a0.data"}]},
+       {"set_params": [{"key": "axis", "kind": "int", "integer": 0}]},
+       {"method": "__getitem__", "values": [{"key": "path", "kind": "str", "text": "a"}], "expect": [{"of": "data", "same_as": "$a0.data"}]},
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 4, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]}]},
+       {"method": "__getitem__", "values": [{"key": "path", "kind": "str", "text": "a"}], "expect": [{"of": "data", "shape": [2, 4], "tolerance": 1e-5, "rtol": 1e-5, "values": [2.8284271247461903, 4.242640687119285, 5.656854249492381, 7.0710678118654755, 14.142135623730951, 15.556349186104045, 16.970562748477143, 18.384776310850235]}]}
+     ]},
+    {"name": "w22_kernelpca_precomputed_inverse_refused", "fixture": "lane w22-core: KernelPCA(kernel 'precomputed', fit_inverse_transform True) is refused at the fit in scikit-learn's words (KernelPCA.fit, before X's check)",
+     "estimator": "KernelPCA", "construct": [{"param": "kernel", "kind": "str", "value": "precomputed"}, {"param": "fit_inverse_transform", "kind": "bool", "value": true}],
+     "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 4, "data": [0, 0, 0, 0, 0, 4, 0, 4, 0, 0, 4, 4, 0, 4, 4, 8]}],
+                "refusal": {"text": "ValueError: Cannot fit_inverse_transform with a precomputed kernel."}}]},
     {"name": "fam2d_kmeans_explicit_centres", "fixture": "capi/tests/smoke_fam2d.h:503-524 smoke_fam2d_kmeans: KMeans(n_clusters 2, init 'array', init_centroids [[0,0,0],[10,10,10]]) keeps the centres' order: cluster_centers_ are the two group means, within 0.5 (the C's bound was strict)",
      "estimator": "KMeans", "construct": [{"param": "n_clusters", "kind": "int", "value": 2}, {"param": "init", "kind": "str", "value": "array"}, {"param": "init_centroids", "kind": "array", "cols": 3, "value": [[0, 0, 0], [10, 10, 10]]}],
      "calls": [

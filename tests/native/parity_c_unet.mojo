@@ -22,15 +22,15 @@ medimage helper. Driven by name through checks/native_tests/parity_c_common.mojo
 
 Light: fixtures of at most 16 rows of 8 x 8 images; serial.
 """
-from checks.native_tests.testsuite_cases import require
-from checks.native_tests.parity_b_common import Kw, Failures, pb_new, pb_free, pb_attr, has_words, shown, f64s
-from checks.native_tests.parity_c_common import (
+from checks.native_tests.testsuite_base import require
+from native.parity_b_common import Kw, Failures, pb_new, pb_free, pb_attr, has_words, shown, f64s
+from native.parity_c_common import (
     Block, seq_new, add_ok, add0, compile_ok, compile_refusal, layers_of, names_are, state_dict, load_state,
     params_of, predict, fit_y, pc_fit, pc_fit_refusal, pc_call, pc_call_refusal, kw_int, kw_float, kw_text,
     kw_bool, put_ints, ints1, ints2, ints3, ints4, refused_with, accepted, all_finite, same64, scratch_path, drop_file,
     save_checkpoint, export_model, from_checkpoint, load_model, grid, field_values, predict_field,
 )
-from core.result_store import ResultArray
+from native.parity_b_common import ResultArray
 
 
 def _images(n: Int, size: Int, seed: Int) -> List[Float32]:

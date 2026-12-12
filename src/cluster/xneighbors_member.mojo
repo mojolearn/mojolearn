@@ -994,7 +994,13 @@ def _mint(words: _F64P, count: Int) raises -> Int:
         state.oc_weighted = words[12] != 0.0
         state.oc_precomputed = words[13] != 0.0
     elif state.kind == XNEIGHBORS_KIND_KERNEL_PCA:
-        state.kp_kernel = Int(words[1])
+        # The schema packs kernel='precomputed' as -1 (core/schema/xneighbors.json KernelPCA `kernel` spellings); the
+        # member, its kernels and the x_neighbors ops name it KPCA_PRECOMPUTED (100). Read as -1 it was taken for a
+        # computed kernel: fit ran the kernel op with code -1 ("x_neighbors: a negative size was passed") before the
+        # precomputed square check and the fit_inverse_transform refusal (wave 16 parity_a tail4 rows 11, 30). Once
+        # per construction.
+        var kernel_word = Int(words[1])
+        state.kp_kernel = KPCA_PRECOMPUTED if kernel_word < 0 else kernel_word
         state.kp_requested = Int(words[2])
         state.kp_auto = words[3] != 0.0
         state.kp_resident = words[4] != 0.0

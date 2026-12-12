@@ -31,9 +31,9 @@ Light: fixtures of at most 12 volumes of 4 x 4 x 4 and one or two epochs; serial
 """
 from std.math import sqrt
 from std.memory import bitcast
-from checks.native_tests.testsuite_cases import require
-from checks.native_tests.parity_b_common import Kw, Failures, pb_new, pb_free, has_words, shown, same_texts
-from checks.native_tests.parity_c_common import (
+from checks.native_tests.testsuite_base import require
+from native.parity_b_common import Kw, Failures, pb_new, pb_free, has_words, shown, same_texts
+from native.parity_c_common import (
     Block, seq_new, add_ok, add0, add_refusal, compile_ok, layers_of, Layers, names_are, same_layers,
     same_model_layers, spec_new, add_spec_refusal, state_dict, state_names, state_shape, load_state, params_of,
     predict, fit_y, fit_y_refusal, pc_fit_refusal, pc_call_refusal, kw_int, kw_float, kw_text, kw_bool, kw_ints,

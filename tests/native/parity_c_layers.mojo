@@ -43,9 +43,9 @@ Light: fixtures of at most 32 rows and one or two epochs; serial (each check bui
 """
 from std.memory import bitcast
 from std.math import nan, inf
-from checks.native_tests.testsuite_cases import require
-from checks.native_tests.parity_b_common import Kw, Failures, pb_free, has_words, shown, same_texts
-from checks.native_tests.parity_c_common import (
+from checks.native_tests.testsuite_base import require
+from native.parity_b_common import Kw, Failures, pb_free, has_words, shown, same_texts
+from native.parity_c_common import (
     Block, seq_new, add_ok, add0, add_refusal, compile_ok, compile_refusal, layers_of, Layers, names_are, state_dict,
     state_names, state_shape, params_of, predict, fit_y, fit_codes, fit_y_refusal, pc_fit_refusal, kw_int,
     kw_float, kw_text, kw_bool, kw_ints, put_ints, ints1, ints2, ints3, ints4, refused_with, accepted, all_finite,

@@ -24,21 +24,19 @@ between two fits word for word (the old `np.array_equal`), counts written out, r
 The `BatchSource._owner` cache asserts of 728 are GONE (the old Python source's opened-handle cache); the steps=1 loop
 equality is kept. Light: 14 records, hidden sizes 3 / 4, at most 3 epochs; serial.
 """
-from checks.native_tests.testsuite_cases import require
-from checks.native_tests.parity_b_common import Kw, Failures, pb_new, pb_free, pb_attr, f64s
-from checks.native_tests.parity_c_common import (
+from checks.native_tests.testsuite_base import require
+from native.parity_b_common import Kw, Failures, pb_new, pb_free, pb_attr, f64s, _adopt, _give_back
+from native.parity_c_common import (
     Block, pc_call, field_at, put_handle, kw_int, kw_float, kw_text, kw_bool, ints1, ints2, ints3, refused_with,
     accepted, attr_or_empty, all_finite, same64, seq_new, add_ok, add0, compile_refusal, save_checkpoint,
-    from_checkpoint, scratch_path, drop_file, predict_lengths,
+    from_checkpoint, scratch_path, drop_file, predict_lengths, pc_fit_refusal,
 )
-from checks.native_tests.parity_c_common2 import (
+from native.parity_c_common2 import (
     scratch_dir, drop_dir, shards_write, source_kw, source_new, source_state, shard_lengths, SHARD_F, SHARD_LONGEST,
-    write_bytes, write_text, npy_f32, npy_i64, dict_value, JsonText, free_all,
+    write_bytes, write_text, npy_f32, npy_i64, dict_value, JsonText, free_all, batch_source_seal,
 )
-from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32, MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT
-from core.member_state_ops import member_state_fit
-from core.member_state_table import member_state_find
-from autograd.batch_source import batch_source_seal
+from mojo_api.values import MemberMatrix
+from mojo_api.capi_extern import MEMBER_F32, MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT
 
 
 # ---------------------------------------------------------------------------------------------------------- fits
@@ -48,17 +46,17 @@ def _src_fit_op(handle: Int, operation: Int, kw: Kw, mut block: Block, w: List[F
                 w_cols: Int) raises:
     """A fit / partial_fit with no X and no y (the source gives them), the method's keywords (source= among them),
     its array block (empty: none) and a sample_weight view (w_rows 0: none)."""
-    var entry = member_state_find(handle)
-    var call = MemberCall(entry[].plan.route, entry[].state)
-    call.x = MemberMatrix()
-    call.y = MemberMatrix()
-    call.weights = MemberMatrix(Int(w.unsafe_ptr()), w_rows, w_cols, MEMBER_F32) if w_rows > 0 else MemberMatrix()
-    call.classes = 0
-    call.flags = 0
-    call.fit_output = 0
-    if block.count() > 0:
-        block.seal(call)
-    member_state_fit(entry, call, operation, 0, 0, kw.keys, kw.values)
+    var weights = MemberMatrix(Int(w.unsafe_ptr()), w_rows, w_cols, MEMBER_F32) if w_rows > 0 else MemberMatrix()
+    var m = _adopt(handle)
+    try:
+        var numbers = List[Int64]()
+        var made = List[Int]()
+        # one mojolearn_member_call_named of the fit op (the adapter's whole admit call: weights and the block)
+        var answer = m._admit(operation, -1, MemberMatrix(), MemberMatrix(), weights, kw.keys, kw.values,
+                              block.carrays(), List[Bool](), List[String](), False, numbers, made)
+        _ = answer.value
+    finally:
+        _give_back(m)
     _ = len(w)
     block.keep()
 
@@ -337,25 +335,12 @@ def check_sequential_refusals() raises:
         held.append(m)
         var src = source_new(root)
         held.append(src)
-        var entry = member_state_find(m)
-        var call = MemberCall(entry[].plan.route, entry[].state)
         var x = List[Float32](length=7 * 8, fill=Float32(0.0))
         var y = List[Float32](length=7, fill=Float32(0.0))
-        call.x = MemberMatrix(Int(x.unsafe_ptr()), 7, 8, MEMBER_F32)
-        call.x.steps = 4
-        call.y = MemberMatrix(Int(y.unsafe_ptr()), 7, 1, MEMBER_F32)
-        call.weights = MemberMatrix()
-        call.classes = 0
-        call.flags = 0
-        call.fit_output = 0
         var kx = _with_source(Kw(), src)
-        var said = String("")
-        try:
-            member_state_fit(entry, call, MEMBER_OP_FIT, 7, 8, kx.keys, kx.values)
-        except error:
-            said = String(error)
-        _ = len(x)
-        _ = len(y)
+        var no_block = Block()
+        # X (7, 4, 2) and y (7,) beside source=: one fit call (native.parity_c_common `pc_fit`)
+        var said = pc_fit_refusal(m, x, 7, 8, 4, y, 1, List[Int32](), kx, no_block)
         refused_with(said, "no X or y", "fit(X, y, source=)")
         var two_kw = source_kw(root)
         var two: List[String] = ["steps", "lengths"]

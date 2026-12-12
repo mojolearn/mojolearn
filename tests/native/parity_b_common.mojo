@@ -44,7 +44,7 @@ from mojo_api.capi_extern import (
     MEMBER_LAYOUT_SPARSE, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT,
     SCHEMA_VALUE_NONE, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST,
     SCHEMA_INPUT_X, CAPI_DEVICE_DEFAULT, DEVICE_CPU,
-    mojolearn_estimator_method, mojolearn_model_load_as,
+    mojolearn_estimator_method, mojolearn_model_load_as, mojolearn_estimator_attribute_form,
 )
 from mojo_api.capi_pack import capi_check, capi_handshake, c_text, text_of
 
@@ -828,6 +828,31 @@ def pb_fit_text_labels(handle: Int, x: List[Float32], rows: Int, cols: Int, labe
     _fit_call(handle, x, rows, cols, text_matrix(packed, rows), MEMBER_CLASSES_LABELS, MemberMatrix(), MEMBER_OP_FIT,
               Kw())
     _ = len(packed)
+
+
+def pb_fit_text_objects(handle: Int, x: List[Float32], rows: Int, cols: Int, labels: List[String]) raises:
+    """`pb_fit_text_labels` with the labels given as OBJECTS (MOJOLEARN_TEXT_OBJECTS or-ed into y's TEXT dtype word:
+    Python's object array; capi/mojolearn_core.h THE FORM OF TEXT LABELS)."""
+    var packed = text_labels(labels)
+    var ym = text_matrix(packed, rows)
+    ym.dtype = ym.dtype | 32768  # MOJOLEARN_TEXT_OBJECTS
+    _fit_call(handle, x, rows, cols, ym, MEMBER_CLASSES_LABELS, MemberMatrix(), MEMBER_OP_FIT, Kw())
+    _ = len(packed)
+
+
+def pb_classes_text_form(handle: Int) raises -> Int:
+    """Word 3 of classes_' presented form (mojolearn_estimator_attribute_form): MOJOLEARN_TEXT_FIXED (1) for a fit on a
+    fixed-width text array, the objects word (core/member_present.mojo `member_present_text_form`) otherwise."""
+    var m = _adopt(handle)
+    var form = Array[Int64, 6](fill=Int64(0))
+    var key = c_text(String("classes_"))
+    try:
+        capi_check(mojolearn_estimator_attribute_form(m._named(String("classes_")), handle, Int(key.unsafe_ptr()),
+                                                      Int(form.unsafe_ptr())))
+    finally:
+        _give_back(m)
+    _ = len(key)
+    return Int(form[3])
 
 
 def pb_fit_labels(handle: Int, x: List[Float32], rows: Int, cols: Int, y: List[Float32], targets: Int) raises:

@@ -32,9 +32,9 @@ to the containers by handle (sequence/sequential_member.mojo ADMIT METHODS 29, 3
 Light: fixtures of at most 24 rows and one or two epochs; serial.
 """
 from std.memory import bitcast
-from checks.native_tests.testsuite_cases import require
-from checks.native_tests.parity_b_common import Kw, Failures, pb_new, pb_free, has_words, shown, same_texts
-from checks.native_tests.parity_c_common import (
+from checks.native_tests.testsuite_base import require
+from native.parity_b_common import Kw, Failures, pb_new, pb_free, has_words, shown, same_texts
+from native.parity_c_common import (
     Block, seq_new, add_ok, add0, add_refusal, compile_ok, layers_of, Layers, names_are, same_layers,
     same_model_layers, state_dict, state_names, state_shape, load_state, params_of, predict, predict_lengths,
     fit_y, fit_codes, fit_lengths, fit_y_refusal, pc_fit, pc_fit_refusal, kw_int, kw_float, kw_text, kw_bool,

@@ -353,7 +353,11 @@ def _transform(slot: _Slot, call: _Call) raises:
         # Python returns complex64 coefficients without pairs (the door's `_output`: '<c8')
         raise Error("TypeError: mojolearn.fft." + name + ": the coefficients are complex64: dst is a dense host "
                     + "complex64 (MOJOLEARN_DTYPE_C64) " + String(batch) + " x " + String(words_out // 2)
-                    + " view, or with pairs=True float32 (re, im) pairs, " + String(batch) + " x " + String(words_out))
+                    + " view, or with pairs=True float32 (re, im) pairs, " + String(batch) + " x " + String(words_out)
+                    # lane w22-core (JM5 of wave23-core-causes-w23-jm, not settled by reading: a two-plane strided dst
+                    # is refused by capi `_dst_described` before this member, so the dst MATLAB gives is named here)
+                    + " (given: dtype word " + String(call[].dst.dtype) + ", " + String(call[].dst.rows) + " x "
+                    + String(call[].dst.cols) + ")")
     var scale = fft_sht_scale(inverse, slot[].nlon)
     var words: List[Int64] = [
         Int64(fft_sht_op(inverse, vector)), Int64(x_data), Int64(call[].dst.data),

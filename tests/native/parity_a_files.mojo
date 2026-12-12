@@ -89,6 +89,56 @@ def set_f32_le(mut dst: List[UInt8], at: Int, value: Float64):
     set_le(dst, at, Int(bitcast[DType.uint32](Float32(value))), 4)
 
 
+# ---- the protobuf wire writers (an ONNX fixture's fields; moved here from parity_a_graphs.mojo by lane w22-core so
+# parity_c_common2.mojo writes its ONNX files with the same bodies; the buffer parameter is `dst`, never `out`)
+
+
+def pb_varint_put(mut dst: List[UInt8], v: Int):
+    var u = UInt64(v)
+    while u >= UInt64(0x80):  # small-loop(a varint's bytes: at most ten)
+        dst.append(UInt8(Int(u & UInt64(0x7F))) | UInt8(0x80))
+        u = u >> 7
+    dst.append(UInt8(Int(u)))
+
+
+def pb_key(mut dst: List[UInt8], num: Int, wire: Int):
+    pb_varint_put(dst, num * 8 + wire)
+
+
+def pb_int(mut dst: List[UInt8], num: Int, v: Int):
+    pb_key(dst, num, 0)
+    pb_varint_put(dst, v)
+
+
+def pb_bytes(mut dst: List[UInt8], num: Int, b: List[UInt8]):
+    pb_key(dst, num, 2)
+    pb_varint_put(dst, len(b))
+    dst.extend(b.copy())
+
+
+def pb_str(mut dst: List[UInt8], num: Int, s: String):
+    pb_bytes(dst, num, text_bytes(s))
+
+
+def pb_float(mut dst: List[UInt8], num: Int, x: Float32):
+    pb_key(dst, num, 5)
+    put_le(dst, UInt64(bitcast[DType.uint32](x)), 4)
+
+
+def pb_packed(mut dst: List[UInt8], num: Int, values: List[Int]):
+    var inner = List[UInt8]()
+    for i in range(len(values)):  # small-loop(a few ints)
+        pb_varint_put(inner, values[i])
+    pb_bytes(dst, num, inner)
+
+
+def pb_packed_floats(mut dst: List[UInt8], num: Int, values: List[Float32]):
+    var inner = List[UInt8](capacity=4 * len(values))
+    for i in range(len(values)):  # small-loop(a few floats)
+        put_le(inner, UInt64(bitcast[DType.uint32](values[i])), 4)
+    pb_bytes(dst, num, inner)
+
+
 def get_le(src: List[UInt8], at: Int, width: Int) raises -> Int:
     """The little-endian word of `width` bytes at `at` (the extent checked)."""
     if at < 0 or at + width > len(src):

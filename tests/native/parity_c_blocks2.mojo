@@ -33,25 +33,24 @@ weights and series come from NumPy's generator; these use fixed integer walks an
 references are definitions, never recorded outputs). Light: d_model 32, L at most 16; serial.
 """
 from std.math import exp, sqrt, cos, sin, log, nan, inf
-from checks.native_tests.testsuite_cases import require
-from checks.native_tests.parity_b_common import (
-    Kw, Failures, pb_new, pb_free, pb_new_refusal, pb_attr, f64s, has_words, fl,
+from checks.native_tests.testsuite_base import require
+from native.parity_b_common import (
+    Kw, Failures, pb_new, pb_free, pb_new_refusal, pb_attr, f64s, has_words, fl, pb_fit_kw, pb_partial_fit_kw,
 )
-from core.result_store import ResultArray
-from checks.native_tests.parity_c_common import (
+from native.parity_b_common import ResultArray
+from native.parity_c_common import (
     Block, pc_call, pc_call_raw, call0, call_state, field_at, put_ints, put_floats, put_handle, kw_int, kw_float,
     kw_text, kw_bool, ints1, ints2, ints3, refused_with, accepted, all_finite, same64,
 )
-from checks.native_tests.parity_c_common2 import (
+from native.parity_c_common2 import (
     ses_new, t32, t_fill, op_fields, op_refusal, t_shape, ids_named, dict_value, f32_words, same_bytes, bytes_of_f32,
 )
-from checks.native_tests.parity_c_nnblock_suite import (
+from native.parity_c_nnblock import (
     _ramp, _x, _forward, _ragged_ok, _step_without_state, TbWeights, _tb_weights, _tb_build, _load_block, _tb_kw,
     _DM, _NH, _NKV, _HD, _IT, _B, _L, _IN_LN, _POST_LN, _Q, _K, _V, _O, _GATE, _UP, _DOWN,
 )
-from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT
-from core.member_state_ops import member_state_fit
-from core.member_state_table import member_state_find
+from mojo_api.values import MemberMatrix
+from mojo_api.capi_extern import MEMBER_F32, MEMBER_F64, MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT
 
 
 # ---------------------------------------------------------------------------------------------------------- Mamba
@@ -926,16 +925,12 @@ def check_autoarima() raises:
 
 
 def _fit_op(handle: Int, operation: Int, kw: Kw) raises:
-    """A fit-stage method with no inputs (AutoARIMA.search is its PARTIAL_FIT, fit its FIT)."""
-    var entry = member_state_find(handle)
-    var call = MemberCall(entry[].plan.route, entry[].state)
-    call.x = MemberMatrix()
-    call.y = MemberMatrix()
-    call.weights = MemberMatrix()
-    call.classes = 0
-    call.flags = 0
-    call.fit_output = 0
-    member_state_fit(entry, call, operation, 0, 0, kw.keys, kw.values)
+    """A fit-stage method with no inputs (AutoARIMA.search is its PARTIAL_FIT, fit its FIT): one
+    mojolearn_member_call_named of that op (native.parity_b_common)."""
+    if operation == MEMBER_OP_PARTIAL_FIT:
+        pb_partial_fit_kw(handle, kw)
+    else:
+        pb_fit_kw(handle, List[Float32](), 0, 0, List[Float32](), kw)
 
 
 def _run(mut failures: Failures, name: String, which: Int):

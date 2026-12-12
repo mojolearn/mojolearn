@@ -23,6 +23,7 @@ Cost: one compare per given value (`untyped_marked`); the rule only for a marked
 """
 from core.member_schema_types import SchemaValue, SchemaParam, SchemaEstimator, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT
 from core.member_schema_types import SCHEMA_VALUE_NUMBERS  # lane core10 (J2: an untyped scalar as a list of one)
+from core.member_schema_types import SCHEMA_HOOK  # lane w22-core (JM4: a hook's untyped numeric array)
 # lane core-forms (B5): an untyped CONTAINER (a numeric array, a text) read by the parameter's stated value type
 from core.member_schema_types import (
     SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_OBJECT, SCHEMA_INTEGERS_BOOLS, SCHEMA_UNTYPED_ARRAY,
@@ -143,6 +144,17 @@ def _untyped_container(p: SchemaParam, value: SchemaValue) -> SchemaValue:
             whole.append(Int64(x))
         out.exact = whole^
         return out^
+    var vector = value.cols == 0 or value.cols == len(value.numbers)
+    if vector and (parts & (SCHEMA_UNTYPED_TUPLE | SCHEMA_UNTYPED_LIST)) != 0 and (parts & SCHEMA_UNTYPED_ARRAY) != 0 and (
+            value.kind == SCHEMA_VALUE_ARRAY):
+        # lane w22-core (JM3 of wave23-core-causes-w23-jm: causal.trim_propensity's bounds, "tuple|list|array|str|None",
+        # from R / MATLAB came back (None, None), where Julia's NUMBERS tuple was read): a numeric VECTOR given untyped
+        # to a parameter that takes a tuple / list as well as an array is the tuple of its numbers, the form Python's
+        # (lower, upper) and Julia's Tuple send; a 2-D array stays the ARRAY below. Once per marked value
+        out.kind = SCHEMA_VALUE_NUMBERS
+        out.cols = 0
+        out.exact = List[Int64]()
+        return out^
     if (parts & SCHEMA_UNTYPED_ARRAY) != 0:
         out.kind = SCHEMA_VALUE_ARRAY
         out.exact = List[Int64]()
@@ -163,6 +175,14 @@ def _untyped_container(p: SchemaParam, value: SchemaValue) -> SchemaValue:
         out.exact = List[Int64]()
         return out^
     if len(p.kind_texts) > SCHEMA_VALUE_ARRAY and p.kind_texts[SCHEMA_VALUE_ARRAY].byte_length() > 0:
+        out.kind = SCHEMA_VALUE_ARRAY
+        out.exact = List[Int64]()
+        return out^
+    if len(p.kind_texts) > SCHEMA_VALUE_ARRAY and p.reads == SCHEMA_HOOK:
+        # lane w22-core (JM4 of wave23-core-causes-w23-jm; wave 17 item 1): a parameter read by its own hook, whose kind
+        # texts refuse no kind (FastICA's fun_args: the hook reads a dict and fails `.get` on anything else, in Python's
+        # words), takes the numeric array as the ARRAY it is, so its hook answers as for Python's ndarray ("'numpy.
+        # ndarray' object has no attribute 'get'"); was the generic object refusal. Refusal path only
         out.kind = SCHEMA_VALUE_ARRAY
         out.exact = List[Int64]()
         return out^

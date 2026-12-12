@@ -31,7 +31,7 @@ an invariant it asserted (equal bytes, a shape, a refusal's words) or a definiti
        chi2 (gamma None = 1.0, alpha 1) and additive_chi2 (alpha 400) predict the definition (K + alpha I)^-1 y
        solved in float64 here, rtol 2e-3 atol 2e-3 (the old tolerance)
    11  oR278 test_parity_kpca `test_kpca_public_method_shapes`: linear / rbf / precomputed: fit_transform (6, 2),
-       transform of two rows (2, 2), refit fits
+       transform of two rows (2, 2), refit fits; precomputed on K = X X^T matches linear on X by magnitude (w22-core)
    12  oR299 test_parity_linear_e3 `test_predict_is_float32_words_and_score_a_float`: Ridge and LinearRegression
        predict 5 values and score one finite number
    13  oR315 test_parity_verifier_gap_methods `test_theta_variant_public_batch_and_single_shapes`: DynamicTheta and
@@ -464,7 +464,8 @@ def _kpca_rows() -> List[Float32]:
     return x^
 
 
-def _kpca_one(kernel: String) raises:
+def _kpca_one(kernel: String) raises -> List[Float32]:
+    """fit_transform (6, 2) then transform of two rows (2, 2), appended in that order (16 values)."""
     var x = _kpca_rows()
     var source = x.copy()
     var width = 3
@@ -478,18 +479,32 @@ def _kpca_one(kernel: String) raises:
                 source[i * 6 + j] = s
         width = 6
     var m = KernelPCA(Optional[Int](2), kernel=kernel, numeric_mode=Optional[String](String("identical")))
-    require(len(m.fit_transform(source, 6, width)) == 12, kernel + ": fit_transform is not (6, 2)")
+    var result = m.fit_transform(source, 6, width)
+    require(len(result) == 12, kernel + ": fit_transform is not (6, 2)")
     var two = List[Float32](capacity=2 * width)
     for i in range(2 * width):  # small-loop(two rows)
         two.append(source[i])
-    require(len(m.transform(two, 2, width)) == 4, kernel + ": transform of two rows is not (2, 2)")
+    var projected = m.transform(two, 2, width)
+    require(len(projected) == 4, kernel + ": transform of two rows is not (2, 2)")
+    for v in projected:  # small-loop(four values)
+        result.append(v)
     m.fit(source, 6, width)
+    return result^
 
 
 def _kpca_shapes() raises:
-    _kpca_one(String("linear"))
-    _kpca_one(String("rbf"))
-    _kpca_one(String("precomputed"))
+    """Lane w22-core: beyond the shapes, kernel='precomputed' on K = X X^T (computed in this file, a square K at fit
+    and the rectangular K(X[:2], X) at transform) is by definition KernelPCA(linear) on X: the same centered kernel,
+    so the same eigenpairs and projections up to each component's sign (scikit-learn's svd_flip-free eigh). Compared
+    per value by magnitude, atol 1e-3 + rtol 1e-3 (float32 kernels summed in different orders)."""
+    var linear = _kpca_one(String("linear"))
+    _ = _kpca_one(String("rbf"))
+    var pre = _kpca_one(String("precomputed"))
+    for i in range(16):  # small-loop(sixteen values)
+        var a = abs(Float64(linear[i]))
+        var b = abs(Float64(pre[i]))
+        require(abs(a - b) <= 1e-3 + 1e-3 * a, "KernelPCA(precomputed) on X X^T differs from KernelPCA(linear) at "
+            + String(i) + ": " + String(pre[i]) + " vs " + String(linear[i]))
 
 
 # ---- 30 KernelPCA fit_inverse_transform (lane w7-core)

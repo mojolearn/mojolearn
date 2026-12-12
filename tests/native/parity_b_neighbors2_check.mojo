@@ -36,6 +36,9 @@ with no successor check (ids of checks-b-work/missing.tsv in brackets), driven b
                                  classes_), an outlier label 'z' answered without refusal
   check_radius_fingerprint       [419] metric 'tanimoto' on 60 packed fingerprints (16 bytes each, uint8 rows
                                  as numpy.packbits gives them): predict_proba rows sum to 1 (1e-6)
+  check_text_form_after_load     (w22-core) LogisticRegression on text labels given as objects / as a fixed-width
+                                 array: classes_' form word and predict's texts kept after a model-file load and after
+                                 the loaded state's state blob is loaded
 
 Moved to the function conformance owner (item 2 of the RESULT): [92] estimator.check is the function `check`
 (core/schema/functions/check.json), not an estimator method.
@@ -49,7 +52,8 @@ from native.parity_b_common import (
     Kw, Failures, Sparse, pb_new, pb_new0, pb_free, pb_fit, pb_fit_codes, pb_fit_labels, pb_fit_labels_u8,
     pb_call_u8, pb_fit_predict,
     pb_fit_text_labels, pb_fit_sparse, pb_call, pb_call_kw, pb_call_sparse, pb_call_rows0_refusal, pb_attr,
-    pb_attr_texts, pb_param, pb_save, pb_load, pb_used, pb_score, pb_field, f64s, det, det_x, fl, same_values,
+    pb_attr_texts, pb_param, pb_save, pb_load, pb_used, pb_fit_text_objects, pb_classes_text_form, pb_state_save,
+    pb_state_load, pb_score, pb_field, f64s, det, det_x, fl, same_values,
     same_texts, shown_texts, texts_of, all_close, has_words, shown,
 )
 from native.parity_b_common import ResultArray
@@ -436,6 +440,48 @@ def check_radius_text_labels() raises:
         pb_free(h)
 
 
+def _text_form_round(objects: Bool) raises:
+    """One fit of LogisticRegression on text labels 'a', 'a', 'b', 'b' (objects or a fixed-width text array), then its
+    model file loaded, then the loaded state's state blob (Python's pickle) loaded: classes_' form (word 3) and
+    predict's texts are the fit's at every step."""
+    var want_form = -1 if objects else 1  # core/member_present.mojo `member_present_text_form`: -1 objects, else fixed
+    var shown_form = String("objects") if objects else String("fixed-width")
+    var labels: List[String] = ["a", "a", "b", "b"]
+    var h = pb_new0(String("LogisticRegression"))
+    var loaded = 0
+    var pickled = 0
+    try:
+        if objects:
+            pb_fit_text_objects(h, _x4(), 4, 1, labels)
+        else:
+            pb_fit_text_labels(h, _x4(), 4, 1, labels)
+        require(pb_classes_text_form(h) == want_form, shown_form + " fit: classes_ form " + String(pb_classes_text_form(h)))
+        var q: List[Float32] = [0.0, 3.0]
+        var fitted = texts_of(pb_call(h, String("predict"), q, 2, 1)[0])
+        loaded = pb_load(pb_save(h))
+        require(pb_classes_text_form(loaded) == want_form, shown_form + " fit, model file loaded: classes_ form "
+            + String(pb_classes_text_form(loaded)))
+        var back = texts_of(pb_call(loaded, String("predict"), q, 2, 1)[0])
+        require(same_texts(back, fitted), "model file loaded: predict " + shown_texts(back) + " vs " + shown_texts(fitted))
+        pickled = pb_state_load(pb_state_save(loaded))
+        require(pb_classes_text_form(pickled) == want_form, shown_form + " fit, loaded then pickled: classes_ form "
+            + String(pb_classes_text_form(pickled)))
+    finally:
+        if pickled != 0:
+            pb_free(pickled)
+        if loaded != 0:
+            pb_free(loaded)
+        pb_free(h)
+
+
+def check_text_form_after_load() raises:
+    # lane w22-core: a model file stores text classes as a list of str whatever their form; the label form is now the
+    # file's `classes_objects` mark (core/archive_member_common.mojo ARCHIVE_TEXT_OBJECTS). Was: objects came back as
+    # fixed-width text after a model-file load. A fixed-width fit stays fixed-width (no mark, as every older file)
+    _text_form_round(True)
+    _text_form_round(False)
+
+
 def check_radius_fingerprint() raises:
     # numpy.packbits' uint8 rows, as the old test passed them (the core refuses a float array of fingerprints in the
     # old door's words: they are integer words of bits, never numbers it casts)
@@ -475,7 +521,7 @@ def check_radius_fingerprint() raises:
 
 def run_checks() raises:
     var failures = Failures()
-    failures.ran = 10
+    failures.ran = 11
     try:
         check_leiden_fit_predict()
     except error:
@@ -516,6 +562,10 @@ def run_checks() raises:
         check_radius_fingerprint()
     except error:
         failures.note(String("radius_fingerprint"), error)
+    try:
+        check_text_form_after_load()
+    except error:
+        failures.note(String("text_form_after_load"), error)
     failures.raise_if_any(String("parity_b neighbors2"))
 
 
@@ -557,6 +607,10 @@ def test_radius_text_labels() raises:
 
 def test_radius_fingerprint() raises:
     check_radius_fingerprint()
+
+
+def test_text_form_after_load() raises:
+    check_text_form_after_load()
 
 
 def main() raises:
