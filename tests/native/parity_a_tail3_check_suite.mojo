@@ -166,7 +166,7 @@ def _centroid_refusals() raises:
     values.append(named_float(-1.0))
     var problem = String("")
     try:
-        var ms = Member(String("MeanShift"), keys, values)
+        var ms = Member(String("MeanShift"), keys^, values^)
         fit_y(ms, x, 12, 2, List[Float64](), 0, 1)
     except e:
         problem = String(e)
@@ -253,7 +253,7 @@ def _fit_loops() raises:
     bv.append(lr.estimator_value())
     bv.append(named_int(3))
     bv.append(named_int(0))
-    var waves = BaggingClassifier(wrapped=Member(String("BaggingClassifier"), bk, bv))
+    var waves = BaggingClassifier(wrapped=Member(String("BaggingClassifier"), bk^, bv^))
     waves.fit(x, codes, 12, 2, 2)
     require(waves.fit_loop_()[0] == meta_count(waves.member, String("estimators_")),
             "BaggingClassifier(LogisticRegression) fit_loop_[0] is not len(estimators_)")
@@ -279,7 +279,7 @@ def _kmeans_order() raises:
     values.append(named_int(0))
     var problem = String("")
     try:
-        var km = Member(String("KMeans"), keys, values)
+        var km = Member(String("KMeans"), keys^, values^)
         fit_y(km, blobs_x(), 12, 2, List[Float64](), 0, 1)
     except e:
         problem = String(e)
@@ -407,7 +407,7 @@ def _geostat() raises:
     values.append(named_array(xs, 0))
     values.append(named_array(ys, 0))
     values.append(named_array(zs, 0))
-    var ok = Member(String("OrdinaryKriging"), keys, values)
+    var ok = Member(String("OrdinaryKriging"), keys^, values^)
     var d1 = ok.digest()
     var d2 = ok.digest()
     require(d1.byte_length() == 64 and d1 == d2, "OrdinaryKriging's digest is not 64 hex digits kept between reads")
@@ -528,9 +528,9 @@ def _neighbors_reload() raises:
     var back = IVFIndex.load(ivf.save())
     var a = ivf.search(x, 12, 2)
     var b = back.search(x, 12, 2)
-    var names = a.names()
-    for k in range(len(names)):  # small-loop(the search's fields)
-        require(same_f64(a.f64(names[k]), b.f64(names[k])), "a reloaded IVFIndex searches other bits")
+    var fields = a.names()
+    for k in range(len(fields)):  # small-loop(the search's fields)
+        require(same_f64(a.f64(fields[k]), b.f64(fields[k])), "a reloaded IVFIndex searches other bits")
 
 
 def _iforest_outputs() raises:
@@ -691,13 +691,13 @@ def _oversampling() raises:
         if which == 2:
             var problem = String("")
             try:
-                var bad = KMeans(wrapped=Member(String("KMeans"), keys, values))
+                var bad = KMeans(wrapped=Member(String("KMeans"), keys.copy(), values^))
                 bad.fit(x, 12, 2)
             except e:
                 problem = String(e)
             require(problem.byte_length() > 0, "KMeans(oversampling_factor=-1.0) was admitted")
         else:
-            var km = KMeans(wrapped=Member(String("KMeans"), keys, values))
+            var km = KMeans(wrapped=Member(String("KMeans"), keys.copy(), values^))
             km.fit(x, 12, 2)
             if which == 0:
                 require(same_f32(km.cluster_centers_(), plain_km.cluster_centers_()),
@@ -899,7 +899,7 @@ def _mixture_reload() raises:
     kv.append(named_int(0))
     kv.append(named_int(1))
     kv.append(named_float(0.0))
-    var km = KMeans(wrapped=Member(String("KMeans"), kk, kv))
+    var km = KMeans(wrapped=Member(String("KMeans"), kk^, kv^))
     km.fit(x, 12, 2)
     var means = gm.attribute_as_f64(String("means_"))
     var centres = km.cluster_centers_()
@@ -916,14 +916,14 @@ def _unfitted_and_selectors() raises:
     var rk: List[String] = ["estimator"]
     var rv = List[SchemaValue]()
     rv.append(ridge.estimator_value())
-    var rfe = Member(String("RFE"), rk, rv)
+    var rfe = made(String("RFE"), rk, rv)
     var a = String("")
     try:
         _ = apply_float64(rfe, MEMBER_OP_TRANSFORM, blobs_x(), 12, 2)
     except e:
         a = String(e)
     expect_words(a, "not fitted", "RFE.transform before fit")
-    var imp = Member(String("IterativeImputer"), rk, rv)
+    var imp = Member(String("IterativeImputer"), rk^, rv^)
     var b = String("")
     try:
         _ = apply_float64(imp, MEMBER_OP_TRANSFORM, blobs_x(), 12, 2)
