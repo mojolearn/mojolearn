@@ -1,0 +1,51 @@
+# Linking a Mojo program with the core library
+
+The Mojo API (`src/mojo_api/`) is an adapter over the built C library, like every other language. It calls the
+exported C functions of `libmojolearn_core` through `external_call` (`capi_extern.mojo`, generated from
+`src/capi/mojolearn_core.h` and `mojolearn_estimators.h` by `tools/ops/adapter_templates/mojo_template.py`) and
+imports nothing from `src/core/`, `src/capi/` or any family directory. Compiling a Mojo program that uses it compiles
+that program and `src/mojo_api/` only; the core is the library built once by `tools/ops/capi_build.sh`.
+
+## Build
+
+From the repository root, with the variables every adapter reads (`tools/ops/adapter_tests_job.sh` exports them):
+
+| Variable | What it names |
+|---|---|
+| `MOJOLEARN_LIB_DIR` | the directory holding `libmojolearn_core*.so` (Linux) or `.dylib` (macOS) |
+| `MOJOLEARN_LIB_NAME` | `mojolearn_core` (the CPU column) or `mojolearn_core_<target>_<identical or fast>` |
+| `MOJOLEARN_RUNTIME_LIB_DIR` | the Mojo runtime libraries the core links (`libKGENCompilerRTShared`, `libAsyncRTMojoBindings`) |
+
+```sh
+pixi run mojo build -j 1 -I src -o build/mojo_api_smoke \
+    -Xlinker -L"$MOJOLEARN_LIB_DIR" -Xlinker -l"$MOJOLEARN_LIB_NAME" \
+    -Xlinker -rpath -Xlinker "$MOJOLEARN_LIB_DIR" -Xlinker -rpath -Xlinker "$MOJOLEARN_RUNTIME_LIB_DIR" \
+    src/mojo_api/tests/mojo_api_smoke.mojo
+build/mojo_api_smoke
+```
+
+- `-j 1`: one compiler thread per unit (AGENTS.md "One compiler thread per unit").
+- No `-D` define of the core (`MOJOLEARN_COLUMN_CPU`, `MOJOLEARN_NUMERIC_IDENTICAL`, a GPU target): the column and the
+  mode are the linked library's, read at run time (`capi_pack.mojo` `core_column`, mojolearn_core_column).
+- The `-rpath` entries let the program find the library and the Mojo runtime at run time; `LD_LIBRARY_PATH`
+  (Linux) or `DYLD_LIBRARY_PATH` (macOS) naming the same two directories does the same.
+- A GPU column: `MOJOLEARN_LIB_NAME=mojolearn_core_sm_89_identical` (or another target and mode). For device='cpu' and
+  for `identical` asked of a fast library, the library opens its sibling from its own directory: install the
+  libraries side by side (capi/mojolearn_core.h "DEVICE AND NUMERIC MODE"); the program links only one.
+- Expected compile time: seconds to a few minutes (the adapter, the generated estimator structs and the program);
+  before this the same build compiled the whole core in one compiler process (about 56 GB and 90 minutes on a
+  32-core box).
+
+## Binding cost
+
+Each entry is an `@always_inline` wrapper of one `external_call` of the exported symbol. The dynamic linker binds
+the symbol once, at load; a call is one direct call through the library's entry, with no lookup, allocation or copy
+added per call. The handshake (`capi_pack.mojo` `capi_handshake`: the library's C interface version and schema hash
+against the headers the adapter was generated from) runs once per construction, load and verify run, as the C
+handshake call did before.
+
+## Regenerating
+
+`python3 tools/ops/gen_adapters.py --lang mojo` writes `capi_extern.mojo` with the other generated files. An entry
+the adapter starts calling is added to `EXTERN_CALLS` in the template; a header word it starts naming to
+`EXTERN_WORDS`. Generation stops when either is not in the headers.

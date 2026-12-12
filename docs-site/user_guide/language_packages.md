@@ -35,7 +35,7 @@ Each library file serves one device and one numeric mode:
 | `libmojolearn_core_<target>_identical` | the GPU of `<target>`: `metal`, `sm_80`, `sm_89` or `gfx942` | `identical` |
 | `libmojolearn_core_<target>_fast` | the same GPU | `fast` |
 
-The C++, R, Rust, Go, Julia, MATLAB and Python-over-C packages find the library through three environment
+The C++, R, Rust, Go, Julia, Mojo, MATLAB and Python-over-C packages find the library through three environment
 variables:
 
 | Variable | What it names |
@@ -136,6 +136,16 @@ from mojo_api.estimators_generated import KMeans
 var model = KMeans(n_clusters=2, random_state=7)
 var labels = model.fit_predict(x, rows, 3)
 var centers = model.cluster_centers_()
+```
+
+A Mojo program links the library like any other C library, so building it compiles only your program and
+`src/mojo_api/`:
+
+```sh
+mojo build -I src -o kmeans_example \
+    -Xlinker -L$MOJOLEARN_LIB_DIR -Xlinker -l${MOJOLEARN_LIB_NAME:-mojolearn_core} \
+    -Xlinker -rpath -Xlinker $MOJOLEARN_LIB_DIR -Xlinker -rpath -Xlinker $MOJOLEARN_RUNTIME_LIB_DIR \
+    kmeans_example.mojo
 ```
 
 **MATLAB and Octave**
