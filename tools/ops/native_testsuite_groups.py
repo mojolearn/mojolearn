@@ -23,10 +23,15 @@ and `plan.txt`:
     group <id> <name> <name> ...     (one compile; `bin/ts/<name>` is a wrapper running `ts_group_<id>` for <name>)
     single <name> <reason>           (compiled alone from its own file, as before)
     why <id> <unit> <what>           (per built group: the product unit it exercises and why it is core-compiled)
-    cost <id> <seconds> <peak kB> <m>/<n>  (per built group: its estimated compile seconds and peak, m of its n members
-                                     measured on this box; PROGRAMS SIZED FOR WALL TIME)
-    est <name> <seconds> <peak kB>   (per planned check: its share, for a failed group's files rebuilt alone)
+    cost <id> <seconds> <peak kB> <m>/<n>  (per built group: its estimated compile seconds and the peak it is ADMITTED
+                                     with, the margin included, m of its n members measured on this box; PROGRAMS SIZED
+                                     FOR WALL TIME, MEMORY-BOUND CHECKS)
+    est <name> <seconds> <peak kB>   (per planned check: its own estimate, the margin included, for a failed group's
+                                     files rebuilt alone)
     slow <name> <seconds> <how>      (a check over the target alone: `measured-alone` or `share`)
+    memory <budget kB> <bound kB> <checks> <programs> <seconds>  (MEMORY-BOUND CHECKS: the memory the plan fits, a
+                                     check's peak from which memory and not cores bounds it, how many such checks, the
+                                     programs they were dealt into, the plan's simulated compile wall time)
 (Removed 2026-12-12, lane w30-groups: `idle <id> <n>`, a group with no selected member; only selected checks are planned.)
 
 GROUPS BY PRODUCT UNIT (lane w9-test-tiers, 2026-12-12). Before, the files were dealt by compile cost into G groups,
@@ -77,12 +82,54 @@ plan converges over runs: a slow check shared with two fast ones makes all three
 alone, and the one after knows each one's own time. A check that compiles ALONE in over the target (measured alone,
 or its share already over the target) is named in the plan (`slow` line): it is the wall-time floor no split removes.
 Program ids: the unit's name when it is one program, else `<unit>_<i>`.
+
+MEMORY-BOUND CHECKS (lane w38-tools, 2026-12-12). Box job cpc1-0102 (32 cores, budget 202.7 GiB) ran build-cpu at 13
+busy cores of 32: 10 compiles, every one a single check of the `trees` unit reserving about 19.5 GiB. Those
+reservations were right: job cpc1-0101 measured the same checks compiled ALONE at 19.6 to 25.4 GB peak and 1,580 to
+3,840 s (native/logs/testsuite-units-regroup-cpu.txt: thin5_core_check 3,836 s 25,383 MB, lock_device_cluster_check
+2,999 s 21,714 MB, ...; a reading of 10 to 12 GB at 30 minutes is the middle of such a compile, not its peak). About
+thirty checks import the same large closure; compiled one per program, each recompiles it, and memory (not cores)
+caps them at 9 or 10 at once: four waves of about 2,900 s. What the record shows instead:
+- A program's peak is its largest member's, not the sum: cpc1-0101's trees_4 (three of those checks, 19.7 to 21.7 GB
+  each alone, and one light one) had reached 21,558 MB when it was killed at 4,785 s; trees_22 compiled at 25,239 MB
+  (its thin6_core_check is of thin5_core_check's kind, 25,383 MB alone); job cpc1-0090's programs of about 32 checks at 20.8 to 26.1 GB.
+- Their compile time is shared, not added: cpc1-0090's programs of about 32 checks, about two of these each, took
+  4,090 to 5,571 s against about 2,900 s for one alone; so a further member of such a program costs about BIG_SHARE
+  (0.35) of its time alone (the constant says how rough that is). A light check's time adds in full (cpc1-0090: a
+  group of about 10 light checks in 1,000 s, the same files alone 87 s each).
+So a check whose peak is above the memory per core (the budget over the cores: memory, not cores, bounds how many
+compile at once) is MEMORY-BOUND: its unit's memory-bound checks are dealt into the number of programs that makes the
+whole plan's simulated wall time shortest (`simulate`: the gate of cmd_compile, longest first, up to the cores, within
+the budget), trying every count ceil(N / k), and the fewer programs on a tie. 36 such checks of 2,900 s at 21 GB in
+202.7 GiB on 32 cores: 9 programs of 4 (about 5,950 s, one wave) against 36 programs of one (four waves, 11,600 s); a
+change reaching 5 of them: 5 programs of one (one wave). The light checks keep the split above. The plan says it in
+its `memory` line, and native_testsuite.sh build prints it.
+
+THE ESTIMATES (same lane). Every row of the record is one compiled program: its seconds, its peak and its members. A
+check measured alone takes the largest of its last RECENT_RUNS runs alone. Otherwise its share of the programs it was
+measured in (the last RECENT_RUNS): of a memory-bound program the program's own peak (no member peaked above it) and
+its seconds over 1 + BIG_SHARE x (members - 1); of a light program its seconds and peak over its members, as before.
+A program compiled before with exactly these members is estimated from its own last RECENT_RUNS runs (the largest);
+any other from its members: memory-bound, the largest peak and the shared seconds; light, the sums (never below one
+check alone). Every program and check is ADMITTED with its estimated peak plus PEAK_MARGIN. (Removed with this:
+SHARE_TRUST_MEMBERS, which floored a share of a large program at the defaults; a memory-bound program now gives each
+member its whole peak, so a share is never taken from one.)
+
+LIBRARY FIRST (same lane). cmd_compile admits each compile as it starts within the box's ledger, and so does the
+library's build (tools/ops/capi_split.py, unit lib-cpu): whoever asked first took the memory, and in cpc1-0102 the
+checks' compiles held 195.7 GiB while the library, which the linked checks and the adapters wait on, ran 3 units. The
+library's build (tools/ops/check_tiers.py lib) now writes a CLAIM, $SCHED_HOME/claim/<its ledger entry's name>: `<pid>
+<kB> <its ledger entry>`, the measured peaks of its units not yet compiled, lowered as each ends. The checks'
+compiles see the box's room less every live claim beyond the claimant's own ledger entry (LibraryFirst), so a library
+unit waiting for memory is never passed by a check compile; the library's own gate does not read claims.
 """
 from __future__ import annotations
 
 import argparse
+import heapq
 import json
 import math
+import os
 import re
 import sys
 from pathlib import Path
@@ -110,26 +157,42 @@ DEFAULT_CHECK_SECONDS = 90
 DEFAULT_CHECK_PEAK_MB = {"cpu": 1200, "gpu": 2300}
 #: the record is rewritten without superseded rows once it passes this size (one row per compiled program)
 COSTS_COMPACT_BYTES = 4 << 20
-#: A SHARE IS TRUSTED ONLY FROM A SMALL PROGRAM (lane w32-tools-audit, 2026-12-12). A check's share of a program of more
-#: members than this is never taken below the defaults: compile cost is not linear in the members, so a share of a large
-#: program says little about the check alone (box job cpc1-0101: the programs planned at 5 minutes and about 2 GB each
-#: compiled for 30 minutes and more at 10 to 12 GB each, the box at 11 busy cores of 32). The plan's programs hold about
-#: three checks at the defaults, so after one run every check's share comes from a program this small.
-SHARE_TRUST_MEMBERS = 4
+#: an estimate is the largest of the last this many measurements (module note THE ESTIMATES; the box jobs' peaks.tsv
+#: classes are read the same way, tools/ops/cpu_box_checks_job.sh peak_of)
+RECENT_RUNS = 3
+#: THE RESERVATION MARGIN (module note THE ESTIMATES): a program is admitted with its estimated peak plus 5 percent. A
+#: program's peak repeats within 1 percent run to run (cpc1-0101: the trees programs 21,642 to 21,697 MB); 5 percent
+#: covers members never measured together. The box budget is itself 85 percent of the allocation (cpu_box_checks_job.sh
+#: BUDGET_KB), so a peak above both is still inside the cgroup. 10 percent would admit 8 of the 21 GB programs in 202.7
+#: GiB instead of 9.
+PEAK_MARGIN = 0.05
+#: WHAT MEMORY-BOUND MEMBERS SHARE (module note MEMORY-BOUND CHECKS): each member of such a program after its longest
+#: adds this fraction of its time alone. Readings: cpc1-0101 trees_4 was still compiling at 4,785 s (then killed, rc
+#: 137) against 2,970 s for its longest member alone and 5,032 s for the other three alone (at least 0.36);
+#: cpc1-0090's programs of about 32 checks, about two such checks each, took 4,090 to 5,571 s against about 2,900 s for
+#: one alone (about 0.4). Both are under memory pressure, so the value is rough; at any value up to 1, programs that
+#: fill the memory in one wave are never slower than one check a program, and `simulate` picks the count with it.
+BIG_SHARE = 0.35
 
 
-def read_costs(path: str, column: str) -> dict[str, tuple[float, float, int]]:
-    """{check: (seconds share, peak share kB, members of the program it was measured in)} from the box's record of
-    compiles (module note PROGRAMS SIZED FOR WALL TIME): the NEWEST row holding the check. Rows are
-    `column<TAB>kind<TAB>id<TAB>seconds<TAB>peak kB<TAB>member,member,...`; a malformed row is skipped. A record past
-    COSTS_COMPACT_BYTES is rewritten with only the rows still newest for some check (a row another job appends in
-    that instant may be lost: one estimate, never a result)."""
+def _keep_recent(seen: list, item) -> None:
+    seen.append(item)
+    if len(seen) > RECENT_RUNS:
+        del seen[0]
+
+
+def read_costs(path: str, column: str) -> list[tuple[tuple[str, ...], float, float]]:
+    """[(members, seconds, peak kB)] of this column's compiled programs, oldest first, from the box's record of compiles
+    (module note THE ESTIMATES). Rows are `column<TAB>kind<TAB>id<TAB>seconds<TAB>peak kB<TAB>member,member,...`; a
+    malformed row is skipped. A record past COSTS_COMPACT_BYTES is rewritten with only the rows among the last
+    RECENT_RUNS holding some check of their column (a row another job appends in that instant may be lost: one
+    estimate, never a result)."""
     p = Path(path) if path else None
     if p is None or not p.is_file():
-        return {}
+        return []
     rows = p.read_text(errors="replace").splitlines()
-    newest: dict[tuple[str, str], int] = {}
-    out: dict[str, tuple[float, float, int]] = {}
+    recent: dict[tuple[str, str], list[int]] = {}
+    out: list[tuple[tuple[str, ...], float, float]] = []
     for i, line in enumerate(rows):
         f = line.split("\t")
         if len(f) != 6:
@@ -138,54 +201,185 @@ def read_costs(path: str, column: str) -> dict[str, tuple[float, float, int]]:
             secs, peak = float(f[3]), float(f[4])
         except ValueError:
             continue
-        members = [m for m in f[5].split(",") if m]
+        members = tuple(sorted({m for m in f[5].split(",") if m}))
+        if not members:
+            continue
         for m in members:
-            newest[(f[0], m)] = i
-            if f[0] == column:
-                out[m] = (secs / len(members), peak / len(members), len(members))
+            _keep_recent(recent.setdefault((f[0], m), []), i)
+        if f[0] == column:
+            out.append((members, secs, peak))
     if p.stat().st_size > COSTS_COMPACT_BYTES:
-        keep = sorted(set(newest.values()))
+        keep = sorted({i for kept in recent.values() for i in kept})
         tmp = p.with_name(p.name + ".tmp")
         tmp.write_text("".join(rows[i] + "\n" for i in keep))
         tmp.replace(p)
     return out
 
 
-def estimators(costs: dict[str, tuple[float, float, int]], peak_default: float):
-    """(seconds(check), peak kB(check)): its share from the record (read_costs), never below the defaults when the
-    program it was measured in had more than SHARE_TRUST_MEMBERS members; DEFAULT_CHECK_SECONDS and peak_default for a
-    check never compiled here."""
-    def pick(m: str, i: int, default: float) -> float:
-        if m not in costs:
-            return default
-        share = costs[m][i]
-        return share if costs[m][2] <= SHARE_TRUST_MEMBERS else max(share, default)
-    return (lambda m: pick(m, 0, DEFAULT_CHECK_SECONDS)), (lambda m: pick(m, 1, peak_default))
+def with_margin(est: tuple[float, float]) -> tuple[float, float]:
+    """(seconds, the peak a program or check is admitted with: its estimate plus PEAK_MARGIN)."""
+    return est[0], est[1] * (1.0 + PEAK_MARGIN)
 
 
-def split_programs(units: dict[str, list[str]], seconds, cores: int, target: float = TARGET_SECONDS) -> dict[str, list[str]]:
-    """{program id: its members, sorted} (module note PROGRAMS SIZED FOR WALL TIME): each unit's checks in
-    ceil(estimated seconds / target) programs (at most one a check), one more for the unit with the longest programs
-    until there are min(cores, checks) programs, members dealt longest first (ties by name) into the least loaded
-    program (ties by index). `seconds(name)` is a check's estimate. Deterministic from the names and the estimates."""
+class Estimates:
+    """A check's and a program's estimated compile (seconds, peak kB) (module notes THE ESTIMATES and MEMORY-BOUND
+    CHECKS) from the record's rows (read_costs). `bound_kb`: the peak from which a check is memory-bound (the budget
+    over the cores; math.inf when the memory is unknown: every check light, the split of PROGRAMS SIZED FOR WALL
+    TIME). DEFAULT_CHECK_SECONDS and `peak_default` for a check never compiled here."""
+
+    def __init__(self, rows, peak_default: float, bound_kb: float = math.inf):
+        self.peak_default, self.bound_kb = float(peak_default), bound_kb
+        self.program: dict[tuple[str, ...], list[tuple[float, float]]] = {}
+        self.alone: dict[str, list[tuple[float, float]]] = {}
+        self.shared: dict[str, list[tuple[float, float]]] = {}
+        for members, secs, peak in rows:
+            _keep_recent(self.program.setdefault(members, []), (secs, peak))
+            if len(members) == 1:
+                _keep_recent(self.alone.setdefault(members[0], []), (secs, peak))
+                continue
+            k = len(members)
+            # memory-bound: no member peaked above the program, and the members share their large closure; light:
+            # additive (module note THE ESTIMATES)
+            share = (secs / (1.0 + BIG_SHARE * (k - 1)), peak) if peak >= bound_kb else (secs / k, peak / k)
+            for m in members:
+                _keep_recent(self.shared.setdefault(m, []), share)
+
+    def check(self, m: str) -> tuple[float, float]:
+        got = self.alone.get(m) or self.shared.get(m)
+        if not got:
+            return float(DEFAULT_CHECK_SECONDS), self.peak_default
+        return max(s for s, _ in got), max(p for _, p in got)
+
+    def measured(self, m: str) -> bool:
+        return m in self.alone or m in self.shared
+
+    def bound(self, m: str) -> bool:
+        """True when memory, not cores, bounds how many of this check compile at once."""
+        return self.check(m)[1] >= self.bound_kb
+
+    def program_estimate(self, members) -> tuple[float, float]:
+        """(seconds, peak kB) of one program before the margin: the largest of its own last RECENT_RUNS runs when a
+        program of exactly these members was compiled here, else from its members' estimates (program_model)."""
+        got = self.program.get(tuple(sorted(members)))
+        if got:
+            return max(s for s, _ in got), max(p for _, p in got)
+        return program_model([self.check(m) for m in members], self.bound_kb, self.peak_default)
+
+
+def program_model(est: list[tuple[float, float]], bound_kb: float, peak_default: float) -> tuple[float, float]:
+    """(seconds, peak kB) of a program from its members' (seconds, peak kB) (module note MEMORY-BOUND CHECKS): with a
+    memory-bound member, the largest peak and the longest member plus BIG_SHARE of the others; else the sums, the peak
+    never below one check alone."""
+    secs, peaks = [s for s, _ in est], [p for _, p in est]
+    if max(peaks) >= bound_kb:
+        return max(secs) + BIG_SHARE * (sum(secs) - max(secs)), max(peaks)
+    return sum(secs), max(peak_default, sum(peaks))
+
+
+def deal(members: list[str], seconds: dict[str, float], k: int) -> list[list[str]]:
+    """`members` into k programs, longest first (ties by name) into the least loaded (ties by index), each sorted."""
+    load = [0.0] * k
+    bins: list[list[str]] = [[] for _ in range(k)]
+    for m in sorted(members, key=lambda m: (-seconds[m], m)):
+        i = min(range(k), key=lambda j: (load[j], j))
+        load[i] += seconds[m]
+        bins[i].append(m)
+    return [sorted(b) for b in bins]
+
+
+def name_programs(per_unit: dict[str, list[list[str]]]) -> dict[str, list[str]]:
+    """{program id: members}: the unit's name when it is one program, else `<unit>_<i>`, units in name order."""
+    out: dict[str, list[str]] = {}
+    for u in sorted(per_unit):
+        bins = [b for b in per_unit[u] if b]
+        for i, members in enumerate(bins):
+            out[u if len(bins) == 1 else f"{u}_{i}"] = members
+    return out
+
+
+def split_bins(units: dict[str, list[str]], seconds, cores: int, target: float = TARGET_SECONDS) -> dict[str, list[list[str]]]:
+    """{unit: its programs} (module note PROGRAMS SIZED FOR WALL TIME): each unit's checks in ceil(estimated seconds /
+    target) programs (at most one a check), one more for the unit with the longest programs until there are
+    min(cores, checks) programs, dealt by `deal`. `seconds(name)` is a check's estimate. Deterministic from the names
+    and the estimates."""
+    units = {u: ms for u, ms in units.items() if ms}
     est = {m: float(seconds(m)) for ms in units.values() for m in ms}
     total = {u: sum(est[m] for m in ms) for u, ms in units.items()}
-    k = {u: max(1, min(len(ms), math.ceil(total[u] / target))) for u, ms in units.items() if ms}
+    k = {u: max(1, min(len(ms), math.ceil(total[u] / target))) for u, ms in units.items()}
     want = min(max(1, cores), sum(len(ms) for ms in units.values()))
     while sum(k.values()) < want:
         u = max((u for u in k if k[u] < len(units[u])), key=lambda u: (total[u] / k[u], u))
         k[u] += 1
-    out: dict[str, list[str]] = {}
-    for u in sorted(k):
-        load = [0.0] * k[u]
-        bins: list[list[str]] = [[] for _ in range(k[u])]
-        for m in sorted(units[u], key=lambda m: (-est[m], m)):
-            i = min(range(k[u]), key=lambda j: (load[j], j))
-            load[i] += est[m]
-            bins[i].append(m)
-        for i, members in enumerate(bins):
-            out[u if k[u] == 1 else f"{u}_{i}"] = sorted(members)
-    return out
+    return {u: deal(units[u], est, k[u]) for u in sorted(k)}
+
+
+def split_programs(units: dict[str, list[str]], seconds, cores: int, target: float = TARGET_SECONDS) -> dict[str, list[str]]:
+    """{program id: its members, sorted}: split_bins named by name_programs."""
+    return name_programs(split_bins(units, seconds, cores, target))
+
+
+def simulate(programs: list[tuple[float, float]], cores: int, budget_kb: float) -> float:
+    """The wall time of compiling `programs` [(seconds, peak kB)] the way cmd_compile does: longest first, up to
+    `cores` at once, at every start and end the first waiting program that fits (its peak plus the running ones' within
+    `budget_kb`; no budget when it is not above 0), one alone always admitted."""
+    pending = sorted(programs, key=lambda p: -p[0])
+    running: list[tuple[float, float]] = []   # heap of (end, peak)
+    used = now = 0.0
+    while pending or running:
+        i = 0
+        while i < len(pending) and len(running) < max(1, cores):
+            secs, peak = pending[i]
+            if running and budget_kb > 0 and used + peak > budget_kb:
+                i += 1
+                continue
+            heapq.heappush(running, (now + secs, peak))
+            used += peak
+            del pending[i]
+        now, peak = heapq.heappop(running)
+        used -= peak
+    return now
+
+
+def memory_programs(units: dict[str, list[str]], est: Estimates, others: list[tuple[float, float]], cores: int,
+                    budget_kb: float) -> tuple[dict[str, list[list[str]]], float]:
+    """({unit: its memory-bound checks' programs}, the simulated wall time) (module note MEMORY-BOUND CHECKS): for each
+    total count n = ceil(N / k), k = 1..N (never fewer than the units holding such checks), one program per unit and
+    then one more for the unit whose programs are longest until there are n, each unit's checks dealt by `deal`; the
+    count whose programs, beside `others` (the light programs, admitted (seconds, peak kB)), simulate shortest wins,
+    the fewer compile seconds on a tie. Serial by nature: at most 2 x sqrt(N) candidates, each one list-scheduling pass
+    over the plan's programs, well under a second in all, less than starting a worker process."""
+    units = {u: ms for u, ms in units.items() if ms}
+    if not units:
+        return {}, simulate(others, cores, budget_kb)
+    secs = {m: est.check(m)[0] for ms in units.values() for m in ms}
+    load = {u: sum(secs[m] for m in ms) for u, ms in units.items()}
+    n_all = len(secs)
+    best: tuple[float, float, dict[str, list[list[str]]]] | None = None
+    for n in sorted({max(len(units), math.ceil(n_all / k)) for k in range(1, n_all + 1)}):
+        k = {u: 1 for u in units}
+        while sum(k.values()) < n:
+            u = max((u for u in k if k[u] < len(units[u])), key=lambda u: (load[u] / k[u], u))
+            k[u] += 1
+        bins = {u: deal(units[u], secs, k[u]) for u in sorted(units)}
+        progs = [with_margin(est.program_estimate(b)) for u in sorted(bins) for b in bins[u]]
+        wall, work = simulate(progs + others, cores, budget_kb), sum(s for s, _ in progs)
+        if best is None or (wall, work) < best[:2]:
+            best = (wall, work, bins)
+    return best[2], best[0]
+
+
+def budget_kb(given_gib: float) -> float:
+    """The memory the plan fits its compiles in, kB: --budget-gib, else the box's budget when the build is a box job's
+    unit (SCHED_BUDGET_KB, tools/ops/box_mem_sched.sh), else the allocation's available memory
+    (tools/ops/allocation.py); 0 when none is known (then memory bounds nothing in the plan)."""
+    if given_gib > 0:
+        return given_gib * 1048576.0
+    env = os.environ.get("SCHED_BUDGET_KB", "")
+    if env.isdigit():
+        return float(env)
+    import allocation
+    got = allocation.mem_available_bytes()
+    return got / 1024.0 if got else 0.0
 
 _MAIN = re.compile(r"^def main\(\) raises:\n((?:[ \t]+[^\n]*\n|[ \t]*\n)*)", re.M)
 _DISCOVER = re.compile(r"^\s*TestSuite\.discover_tests\[__functions_in_module\(\)\]\(\)\.run\(\)\s*$")
@@ -339,16 +533,24 @@ def cmd_plan(a) -> int:
         copies[name] = text
         grouped.append(name)
     unit_of, dirs = check_units(repo, [(n, p) for n, p in entries if n in copies]) if grouped else ({}, {})
-    # the estimates (module note PROGRAMS SIZED FOR WALL TIME): the box's record, else the defaults
-    costs = read_costs(a.costs, a.column)
-    peak_default = DEFAULT_CHECK_PEAK_MB[a.column] * 1024
-    secs, peak = estimators(costs, peak_default)
-    programs = split_programs(unit_groups(grouped, unit_of), secs, a.cores, a.target_seconds) if grouped else {}
+    # the estimates (module note THE ESTIMATES): the box's record, else the defaults; a check whose peak is above the
+    # memory per core is memory-bound (module note MEMORY-BOUND CHECKS)
+    budget = budget_kb(a.budget_gib)
+    bound = budget / max(1, a.cores) if budget > 0 else math.inf
+    ests = Estimates(read_costs(a.costs, a.column), DEFAULT_CHECK_PEAK_MB[a.column] * 1024, bound)
+    units = unit_groups(grouped, unit_of)
+    light = split_bins({u: [m for m in ms if not ests.bound(m)] for u, ms in units.items()},
+                       lambda m: ests.check(m)[0], a.cores, a.target_seconds)
+    light_progs = [with_margin(ests.program_estimate(b)) for bins in light.values() for b in bins]
+    heavy, wall = memory_programs({u: [m for m in ms if ests.bound(m)] for u, ms in units.items()}, ests, light_progs,
+                                  a.cores, budget)
+    programs = name_programs({u: light.get(u, []) + heavy.get(u, []) for u in set(light) | set(heavy)})
     plan, est = [], []
     for gid, members in programs.items():
         for m in members:
             (gen / f"ts_{m}.mojo").write_text(copies[m])
-            est.append(f"est {m} {round(secs(m))} {round(peak(m))}")
+            secs, peak = with_margin(ests.check(m))
+            est.append(f"est {m} {round(secs)} {round(peak)}")
         (gen / f"ts_group_{gid}.mojo").write_text(driver(members))
         plan.append(f"group {gid} " + " ".join(members))
         reach: dict[str, int] = {}
@@ -358,14 +560,16 @@ def cmd_plan(a) -> int:
         top = ",".join(sorted(reach, key=lambda d: (-reach[d], d))[:4]) or "-"
         plan.append(f"why {gid} {unit_of.get(members[0], 'shared')} core-compiled:_its_members_import_the_core's_own"
                     f"_modules_({top}),_not_only_the_C_library's_public_surface")
-        # the peak of a program: its members' shares, never below one check alone (the code they share)
-        plan.append(f"cost {gid} {round(sum(secs(m) for m in members))} "
-                    f"{round(max(peak_default, sum(peak(m) for m in members)))} "
-                    f"{sum(m in costs for m in members)}/{len(members)}")
+        # the program's estimate and the peak it is admitted with (module note THE ESTIMATES)
+        secs, peak = with_margin(ests.program_estimate(members))
+        plan.append(f"cost {gid} {round(secs)} {round(peak)} {sum(ests.measured(m) for m in members)}/{len(members)}")
     # a check over the target alone: measured in a program of its own, or its share already over the target
-    slow = [f"slow {m} {round(costs[m][0])} {'measured-alone' if costs[m][2] == 1 else 'share'}"
-            for m in sorted(costs) if m in copies and costs[m][0] > a.target_seconds]
+    slow = [f"slow {m} {round(ests.check(m)[0])} {'measured-alone' if m in ests.alone else 'share'}"
+            for m in sorted(copies) if ests.measured(m) and ests.check(m)[0] > a.target_seconds]
     plan += [f"single {n} {why.replace(' ', '_')}" for n, why in singles]
+    n_bound = sum(len(ms) for bins in heavy.values() for ms in bins)
+    plan.append(f"memory {round(budget)} {round(bound) if bound != math.inf else 0} {n_bound} "
+                f"{sum(len(bins) for bins in heavy.values())} {round(wall)}")
     plan += slow + est
     (gen / "plan.txt").write_text("\n".join(plan) + "\n")
     print("\n".join(plan))
@@ -405,6 +609,73 @@ def compile_units(gen: Path, units_file: str = "") -> list[tuple[str, str, float
 #: compile_unit's own line for a group (tools/ops/native_testsuite.sh): `testsuite build group <k> rc=<rc> ...`
 _GROUP_RC = re.compile(r"^testsuite build group (\S+) rc=(\d+)", re.M)
 
+GIB_KB = 1048576
+
+
+class LibraryClaim:
+    """What a library build on this box still wants (module note LIBRARY FIRST), kept in $SCHED_HOME/claim/<its ledger
+    entry's name> as `<pid> <kB> <ledger entry>` by the library's build (tools/ops/check_tiers.py lib): `need_kb`, every
+    unit not yet compiled by its peak. `line(text)` reads the build's output and drops a unit at its
+    `capi_split: <unit> rc=` line (tools/ops/capi_split.py prints one per unit); `close()` removes the claim."""
+
+    _DONE = re.compile(r"^capi_split: (\S+)\s+rc=-?\d")
+
+    def __init__(self, entry: str, need_kb: dict[str, int]):
+        self.entry = Path(entry)
+        self.need = dict(need_kb)
+        self.path = self.entry.parent.parent / "claim" / self.entry.name
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._write()
+
+    def _write(self) -> None:
+        tmp = self.path.with_name(self.path.name + ".tmp")
+        tmp.write_text(f"{os.getpid()} {sum(self.need.values())} {self.entry}\n")
+        os.replace(tmp, self.path)
+
+    def line(self, text: str) -> None:
+        m = self._DONE.match(text)
+        if m and self.need.pop(m.group(1), None) is not None:
+            self._write()
+
+    def close(self) -> None:
+        self.path.unlink(missing_ok=True)
+
+
+def claimed_gib(home: Path) -> float:
+    """GiB the live claims under `home` (the box's SCHED_HOME) want beyond their claimants' own ledger entries
+    (module note LIBRARY FIRST). A claim whose process is gone counts nothing."""
+    import capi_split as bmg
+    d = Path(home) / "claim"
+    total = 0
+    for path in (d.iterdir() if d.is_dir() else ()):
+        if path.name.endswith(".tmp") or bmg.BoxLedger._live(path) is None:
+            continue
+        try:
+            _pid, kb, entry = path.read_text().split()[:3]
+        except (OSError, ValueError):
+            continue
+        held = bmg.BoxLedger._live(Path(entry))
+        total += max(0, int(kb) - (held[1] if held else 0))
+    return total / float(GIB_KB)
+
+
+class LibraryFirst:
+    """The box ledger (tools/ops/capi_split.py BoxLedger) as the check compiles see it (module note LIBRARY FIRST): its
+    room less what the library builds on the box still claim beyond their own entries. Read once per admission, as
+    the ledger itself is."""
+
+    def __init__(self, ledger):
+        self.ledger = ledger
+
+    def locked(self):
+        return self.ledger.locked()
+
+    def publish(self, gib):
+        self.ledger.publish(gib)
+
+    def room_gib(self):
+        return self.ledger.room_gib() - claimed_gib(self.ledger.home)
+
 
 def cmd_compile(a) -> int:
     """THE COMPILES SIDE BY SIDE (lane w30-groups, 2026-12-12; AGENTS.md hard rules: 100 percent of rented CPU, parallel
@@ -427,11 +698,18 @@ def cmd_compile(a) -> int:
     are queued at once as singles (longest first) beside the compiles still running, so each failing file gets its own
     red row without a second pass. Job cpc1-0101 rebuilt them in a second pass after the whole first one: 60 minutes
     of the first pass's straggler tail (25 falling to 1 busy core of 32) and then the second pass's own tail (18 to 1)
-    ran with nothing else to start; the run averaged 17.7 of 32. --no-regroup keeps a failed group's files unbuilt."""
+    ran with nothing else to start; the run averaged 17.7 of 32. --no-regroup keeps a failed group's files unbuilt.
+
+    THE FIRST UNIT THAT FITS (w38-tools, 2026-12-12). At every start and end a worker takes the first waiting unit, in
+    longest-first order, whose peak fits now: a smaller one passes a larger one that does not fit, and a larger one is
+    asked first again at the next decision. Before, a pool of --workers threads each took the next unit in order and
+    waited for ITS memory: in cpc1-0102 the first 32 units were 21 GB compiles, 10 fitted, 22 threads held the next 22
+    and waited, and none of the 286 light units behind them could start (13 busy cores of 32, "running 10 done 3 of
+    296"). A pass asks the gate once per distinct smaller need (a unit needing at least what just did not fit is
+    skipped), so a decision reads the memory a few times, never once per waiting unit. The library build on the box goes
+    first (module note LIBRARY FIRST: the ledger is seen through LibraryFirst)."""
     import subprocess
     import threading
-    import time
-    from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
     import allocation
     import capi_split as bmg  # the gate (docstring); tools/ops/ is on the path (module top)
     _plan, cost, groups = plan_estimates(Path(a.gen))
@@ -439,7 +717,9 @@ def cmd_compile(a) -> int:
     if not units:
         return 0
     workers = max(1, a.workers or a.cores)
-    gate = bmg.MemoryGate(a.reserve_gib, ledger=bmg.BoxLedger.from_env())
+    box = bmg.BoxLedger.from_env()
+    gate = bmg.MemoryGate(a.reserve_gib, ledger=LibraryFirst(box) if box is not None else None)
+    pending = list(units)   # longest first (compile_units)
     cond = threading.Condition()
     out_lock = threading.Lock()
     state = {"running": 0, "done": 0, "total": len(units)}
@@ -469,49 +749,67 @@ def cmd_compile(a) -> int:
             with out_lock:
                 print(line, flush=True)
 
-    def run(unit):
-        kind, ident, _, kb = unit
-        need = kb / 1048576.0
-        with cond:
-            while gate.n >= workers or not gate.admit(need):
-                cond.wait(timeout=30.0)  # woken when a compile ends; the timeout re-reads memory other jobs freed
-            state["running"] += 1
-            publish()
-        try:
-            r = subprocess.run(["bash", "-c", 'compile_unit "$0" "$1"', kind, ident], stdin=subprocess.DEVNULL,
-                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-            text = r.stdout.decode(errors="replace")
-        finally:
+    def take():  # under cond: the first waiting unit that fits now (docstring THE FIRST UNIT THAT FITS), or None
+        refused_kb = math.inf
+        for i, unit in enumerate(pending):
+            if gate.n >= workers:
+                return None
+            if unit[3] >= refused_kb:
+                continue
+            if gate.admit(unit[3] / 1048576.0):
+                return pending.pop(i)
+            refused_kb = unit[3]
+        return None
+
+    def worker():
+        while True:
             with cond:
-                gate.finish(need)
-                state["running"] -= 1
-                state["done"] += 1
+                unit = take()
+                while unit is None:
+                    if not pending and state["running"] == 0:
+                        cond.notify_all()
+                        return
+                    cond.wait(timeout=30.0)  # woken when a compile ends; the timeout re-reads memory other jobs freed
+                    unit = take()
+                state["running"] += 1
                 publish()
-                cond.notify_all()
-        failed = kind == "group" and any(g == ident and rc != "0" for g, rc in _GROUP_RC.findall(text))
-        if failed and not a.no_regroup and groups.get(ident):
-            text += (f"testsuite: group {ident} did not compile (logs/build-ts-group-{ident}.log); its "
-                     f"{len(groups[ident])} files one at a time, queued now\n")
-        with out_lock:
-            sys.stdout.write(text if text.endswith("\n") or not text else text + "\n")
-            sys.stdout.flush()
-        return longest_first([("single", n) for n in groups.get(ident, [])], cost) \
-            if failed and not a.no_regroup else []
+            kind, ident, _, kb = unit
+            text = ""
+            try:
+                r = subprocess.run(["bash", "-c", 'compile_unit "$0" "$1"', kind, ident], stdin=subprocess.DEVNULL,
+                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                text = r.stdout.decode(errors="replace")
+            finally:
+                failed = (kind == "group" and not a.no_regroup and bool(groups.get(ident))
+                          and any(g == ident and rc != "0" for g, rc in _GROUP_RC.findall(text)))
+                # a failed group's files, beside the compiles still running (docstring), queued in the same decision
+                # as this unit's end so no worker sees an empty queue in between
+                extra = longest_first([("single", n) for n in groups.get(ident, [])], cost) if failed else []
+                with cond:
+                    gate.finish(kb / 1048576.0)
+                    state["running"] -= 1
+                    state["done"] += 1
+                    if extra:
+                        state["total"] += len(extra)
+                        pending.extend(extra)
+                        pending.sort(key=lambda u: (-u[2], u[1]))
+                    publish()
+                    cond.notify_all()
+            if failed:
+                text += (f"testsuite: group {ident} did not compile (logs/build-ts-group-{ident}.log); its "
+                         f"{len(groups[ident])} files one at a time, queued now\n")
+            with out_lock:
+                sys.stdout.write(text if text.endswith("\n") or not text else text + "\n")
+                sys.stdout.flush()
 
     reporter = threading.Thread(target=report, daemon=True)
     reporter.start()
+    threads = [threading.Thread(target=worker) for _ in range(workers)]
     try:
-        with ThreadPoolExecutor(max_workers=workers) as pool:
-            pending = {pool.submit(run, u) for u in units}
-            while pending:
-                finished, pending = wait(pending, return_when=FIRST_COMPLETED)
-                for f in finished:
-                    extra = f.result()
-                    if extra:   # a failed group's files, beside the compiles still running (docstring)
-                        with cond:
-                            state["total"] += len(extra)
-                            publish()
-                        pending |= {pool.submit(run, u) for u in extra}
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
     finally:
         stop.set()
     return 0
@@ -539,6 +837,8 @@ def main() -> int:
     pl.add_argument("--costs", default="", help="the box's record of compiles (NC_TS_COSTS; absent: the defaults)")
     pl.add_argument("--cores", type=int, default=1, help="the allocation's cores: never fewer programs while there are checks")
     pl.add_argument("--target-seconds", type=float, default=TARGET_SECONDS)
+    pl.add_argument("--budget-gib", type=float, default=0.0,
+                    help="memory the compiles fit in (default: SCHED_BUDGET_KB, else the allocation's available memory)")
     a = p.parse_args()
     return cmd_compile(a) if a.cmd == "compile" else cmd_plan(a)
 

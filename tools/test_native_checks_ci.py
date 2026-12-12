@@ -7,10 +7,13 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 _spec = importlib.util.spec_from_file_location("native_checks_report", ROOT / "tools/ops/native_checks_report.py")
@@ -353,8 +356,9 @@ def _unit_repo(root: Path) -> Path:
 
 
 def _plan(repo: Path, gen: Path, select: str = "", env=None, extra=()) -> list[str]:
+    # a fixed memory (1 TiB: no check memory-bound) unless the test gives one: never this machine's or a box job's
     args = [sys.executable, str(ROOT / "tools/ops/native_testsuite_groups.py"), "plan", "--column", "cpu",
-            "--list", str(repo / "all.txt"), "--repo", str(repo), "--gen", str(gen), *extra]
+            "--list", str(repo / "all.txt"), "--repo", str(repo), "--gen", str(gen), "--budget-gib", "1024", *extra]
     if select:
         args += ["--select", select]
     subprocess.run(args, check=True, capture_output=True, env=env)
@@ -401,8 +405,30 @@ def test_group_plan_sizes_programs_from_the_box_record_and_names_slow_checks(tmp
     plan = _plan(repo, tmp_path / "gen", extra=("--cores", "1", "--costs", str(costs)))
     assert _groups(plan) == {"a_0": ["alpha_one"], "a_1": ["alpha_two"], "b": ["beta_one"], "shared": ["plain_one"]}
     assert "slow alpha_one 4500 share" in plan and not any(ln.startswith("slow alpha_two") for ln in plan)
-    assert "cost a_0 4500 4000000 1/1" in plan and "cost a_1 200 1228800 1/1" in plan  # peak floor: one check alone
-    assert "cost b 90 1228800 0/1" in plan and "est alpha_two 200 900000" in plan     # the defaults: 90 s, 1200 MB
+    # admitted with the margin (w38-tools): a_0 from alpha_one's light share; a_1 is a program measured before with
+    # exactly these members, so its own run decides (no floor); b the defaults, 90 s and 1200 MB
+    assert "cost a_0 4500 4200000 1/1" in plan and "cost a_1 200 945000 1/1" in plan
+    assert "cost b 90 1290240 0/1" in plan and "est alpha_two 200 945000" in plan
+    # nothing memory-bound here; one core: the four programs one after the other, 4,500 + 200 + 90 + 90 s
+    assert f"memory {1024 * 1048576} {1024 * 1048576} 0 0 4880" in plan
+
+
+def test_memory_bound_checks_share_a_program_when_memory_is_short(tmp_path):
+    # w38-tools (cpc1-0102: one 21 GB check per program, 10 at once in 202.7 GiB, four waves): in 11 GiB only one of
+    # alpha's 10 GiB checks fits at a time, so they share one program (1,000 s + 0.35 x 1,000) and b and shared follow
+    # it (1,440 s); split, they would run one after the other (2,090 s). With 1 TiB nothing is memory-bound and alpha's
+    # two 1,000 s checks are split by the target as before.
+    repo = _unit_repo(tmp_path / "repo")
+    gib = 1048576
+    costs = tmp_path / "compile-costs.tsv"
+    costs.write_text(f"cpu\tsingle\talpha_one\t1000\t{10 * gib}\talpha_one\n"
+                     f"cpu\tsingle\talpha_two\t1000\t{10 * gib}\talpha_two\n")
+    short = _plan(repo, tmp_path / "short", extra=("--cores", "32", "--costs", str(costs), "--budget-gib", "11"))
+    assert _groups(short) == {"a": ["alpha_one", "alpha_two"], "b": ["beta_one"], "shared": ["plain_one"]}
+    assert f"memory {11 * gib} {11 * gib // 32} 4 3 1440" in short
+    assert f"cost a 1350 {round(10 * gib * 1.05)} 2/2" in short
+    roomy = _plan(repo, tmp_path / "roomy", extra=("--cores", "32", "--costs", str(costs)))
+    assert _groups(roomy) == {"a_0": ["alpha_one"], "a_1": ["alpha_two"], "b": ["beta_one"], "shared": ["plain_one"]}
 
 
 def test_split_programs_is_lpt_deterministic_and_bounded():
@@ -418,16 +444,69 @@ def test_split_programs_is_lpt_deterministic_and_bounded():
     assert g.split_programs({"u": ["p"]}, secs.get, cores=64, target=1) == {"u": ["p"]}
 
 
-def test_costs_record_newest_row_wins_and_is_compacted(tmp_path, monkeypatch):
+def test_costs_record_keeps_the_last_runs_of_each_check_and_is_compacted(tmp_path, monkeypatch):
     g = _groups_module()
     rec = tmp_path / "c.tsv"
-    rec.write_text("cpu\tgroup\tx\t300\t3000\ta,b,c\nbad row\ncpu\tsingle\ta\t50\t700\ta\n")
-    assert g.read_costs(str(rec), "cpu") == {"a": (50.0, 700.0, 1), "b": (100.0, 1000.0, 3), "c": (100.0, 1000.0, 3)}
-    assert g.read_costs("", "cpu") == {} and g.read_costs(str(tmp_path / "none"), "cpu") == {}
+    rec.write_text("cpu\tgroup\tx\t300\t3000\tc,b,a\nbad row\ncpu\tsingle\ta\t50\t700\ta\ngpu\tsingle\ta\t9\t9\ta\n")
+    rows = g.read_costs(str(rec), "cpu")
+    assert rows == [(("a", "b", "c"), 300.0, 3000.0), (("a",), 50.0, 700.0)]
+    assert g.read_costs("", "cpu") == [] and g.read_costs(str(tmp_path / "none"), "cpu") == []
+    light = g.Estimates(rows, 1228800.0)                      # no memory bound: a light program's shares add up
+    assert light.check("a") == (50.0, 700.0) and light.check("b") == (100.0, 1000.0)
+    bound = g.Estimates(rows, 1228800.0, 2000.0)              # 3000 kB is memory-bound: each member its whole peak
+    assert bound.check("b") == pytest.approx((300.0 / (1 + 2 * g.BIG_SHARE), 3000.0))
     monkeypatch.setattr(g, "COSTS_COMPACT_BYTES", 10)
-    rec.write_text("cpu\tsingle\ta\t1\t1\ta\ncpu\tsingle\ta\t2\t2\ta\n")
-    assert g.read_costs(str(rec), "cpu") == {"a": (2.0, 2.0, 1)}
-    assert rec.read_text() == "cpu\tsingle\ta\t2\t2\ta\n"  # the superseded row dropped
+    rec.write_text("".join(f"cpu\tsingle\ta\t{i}\t{i}\ta\n" for i in range(1, 6)))
+    assert g.Estimates(g.read_costs(str(rec), "cpu"), 1.0).check("a") == (5.0, 5.0)
+    assert rec.read_text() == "".join(f"cpu\tsingle\ta\t{i}\t{i}\ta\n" for i in (3, 4, 5))  # the last RECENT_RUNS
+
+
+def test_estimates_take_the_largest_of_the_last_runs_and_model_programs():
+    # w38-tools: a check measured alone takes the largest of its last three runs; a memory-bound program's members
+    # each its whole peak and a shared part of its seconds; a program measured before with exactly these members its
+    # own runs; any other from its members (memory-bound: the largest peak, the longest plus BIG_SHARE of the rest)
+    g = _groups_module()
+    big = 22_000_000.0
+    rows = [(("big1", "big2", "lite"), 4785.0, big)] + [(("solo",), s, p) for s, p in
+                                                        ((100.0, 300_000.0), (120.0, 250_000.0), (90.0, 280_000.0),
+                                                         (80.0, 200_000.0))]
+    est = g.Estimates(rows, 1228800.0, 6_000_000.0)
+    assert est.check("solo") == (120.0, 280_000.0)                         # the first run is older than the last 3
+    assert est.check("big1") == pytest.approx((4785.0 / 1.7, big)) and est.bound("big1") and not est.bound("solo")
+    assert est.check("never") == (float(g.DEFAULT_CHECK_SECONDS), 1228800.0) and not est.measured("never")
+    assert est.program_estimate(["lite", "big2", "big1"]) == (4785.0, big)  # measured with exactly these members
+    assert est.program_estimate(["big1", "solo"]) == pytest.approx((4785.0 / 1.7 + g.BIG_SHARE * 120.0, big))
+    assert est.program_estimate(["solo", "never"]) == (210.0, 280_000.0 + 1228800.0)   # light: the sums
+    assert g.with_margin((1.0, 1000.0)) == pytest.approx((1.0, 1000.0 * (1 + g.PEAK_MARGIN)))
+
+
+def test_simulate_takes_the_first_waiting_program_that_fits():
+    g = _groups_module()
+    progs = [(100.0, 6.0), (100.0, 6.0), (10.0, 1.0)]
+    assert g.simulate(progs, 2, 10.0) == 200.0   # the second 6 waits for memory; the small one passes it at once
+    assert g.simulate(progs, 2, 0.0) == 110.0    # no budget: the cores alone
+    assert g.simulate(progs, 1, 10.0) == 210.0
+    assert g.simulate([], 4, 10.0) == 0.0
+    assert g.simulate([(5.0, 50.0)], 4, 10.0) == 5.0  # one alone always starts
+
+
+def test_memory_bound_checks_fill_the_memory_in_one_wave():
+    # w38-tools: twelve 1,000 s checks at 10 GiB, 43 GiB: four fit at once (10.5 GiB each with the margin). One a
+    # program is three waves (3,000 s); four programs of three are one wave of 1,700 s
+    g = _groups_module()
+    gib = 1048576.0
+    names = [f"c{i:02d}" for i in range(12)]
+    est = g.Estimates([((n,), 1000.0, 10 * gib) for n in names], 1228800.0, 43 * gib / 32)
+    bins, wall = g.memory_programs({"u": names}, est, [], 32, 43 * gib)
+    assert [len(b) for b in bins["u"]] == [3, 3, 3, 3] and wall == pytest.approx(1700.0)
+    assert sorted(m for b in bins["u"] for m in b) == names
+    # a change reaching three of them: one program each, one wave
+    bins, wall = g.memory_programs({"u": names[:3]}, est, [], 32, 43 * gib)
+    assert bins["u"] == [[n] for n in names[:3]] and wall == 1000.0
+    # no memory bound and enough cores: one each; four cores: four programs of three (one wave against three)
+    assert g.memory_programs({"u": names}, est, [], 32, 0.0)[0]["u"] == [[n] for n in names]
+    assert [len(b) for b in g.memory_programs({"u": names}, est, [], 4, 0.0)[0]["u"]] == [3, 3, 3, 3]
+    assert g.memory_programs({"u": []}, est, [(7.0, 1.0)], 4, 0.0) == ({}, 7.0)
 
 
 def test_compile_runs_every_unit_longest_first_and_reports_busy_cores(tmp_path):
@@ -555,16 +634,60 @@ def _shell_functions(rel: str, *names: str) -> str:
     return "\n".join(out)
 
 
-def test_a_share_of_a_large_program_is_never_taken_below_the_defaults():
+def test_a_large_programs_members_are_never_taken_at_a_small_share():
+    # w32-tools-audit's case (cpc1-0101: shares of cpc1-0090's 32-check programs planned at about 2 GB compiled at 10 to
+    # 12 GB), now without SHARE_TRUST_MEMBERS (w38-tools): a memory-bound program gives each member its whole peak
     g = _groups_module()
-    costs = {"big": (24.0, 175.0, 157), "small": (40.0, 600.0, 3), "alone": (20.0, 100.0, 1)}
-    secs, peak = g.estimators(costs, 1228800.0)
-    assert secs("big") == g.DEFAULT_CHECK_SECONDS and peak("big") == 1228800.0   # 157 members: floored
-    assert (secs("small"), peak("small")) == (40.0, 600.0)                      # at most SHARE_TRUST_MEMBERS: trusted
-    assert (secs("alone"), peak("alone")) == (20.0, 100.0)
-    assert (secs("never"), peak("never")) == (g.DEFAULT_CHECK_SECONDS, 1228800.0)
-    assert secs("big") == max(24.0, g.DEFAULT_CHECK_SECONDS)
-    assert g.estimators({"slow": (900.0, 9e6, 50)}, 1.0)[0]("slow") == 900.0       # a larger share stands
+    est = g.Estimates([(tuple(f"m{i:02d}" for i in range(32)), 5000.0, 21_000_000.0)], 1228800.0, 6_000_000.0)
+    assert est.check("m05")[1] == 21_000_000.0 and est.bound("m05")
+    assert not hasattr(g, "SHARE_TRUST_MEMBERS") and not hasattr(g, "estimators")
+
+
+def test_compile_passes_a_unit_that_does_not_fit_with_one_that_does(tmp_path):
+    # w38-tools (cpc1-0102: 22 of 32 threads each waited for a 21 GB unit's memory, so no light unit started; 13 busy
+    # cores of 32): big2 cannot fit beside big1, so the small unit behind it starts while big1 runs
+    gen = tmp_path / "gen"
+    gen.mkdir()
+    # 0 kB fits whatever this machine's memory reads (even unreadable, 0 GiB); 10^12 kB never fits beside another unit
+    (gen / "plan.txt").write_text("group big1 a\ngroup big2 b\ngroup small c\ncost big1 900 0 1/1\n"
+                                  "cost big2 800 1000000000000 1/1\ncost small 10 0 1/1\n")
+    log, mark = tmp_path / "log.txt", tmp_path / "small.done"
+    stub = ('compile_unit() { echo "start $1 $2" >> "$LOG"; if [ "$2" = big1 ]; then for i in $(seq 100); do '
+            '[ -f "$MARK" ] && break; sleep 0.1; done; fi; [ "$2" = small ] && touch "$MARK"; echo "end $2" >> "$LOG"; }; '
+            'export -f compile_unit; ')
+    tool = ROOT / "tools/ops/native_testsuite_groups.py"
+    run = f'"{sys.executable}" "{tool}" compile --gen "{gen}" --cores 2 --workers 2 --reserve-gib 0 --report-seconds 60'
+    subprocess.run(["bash", "-c", stub + run], check=True, capture_output=True, text=True,
+                   env={"PATH": "/usr/bin:/bin", "LOG": str(log), "MARK": str(mark)})
+    lines = log.read_text().splitlines()
+    assert sorted(lines) == sorted(["start group big1", "start group small", "end small", "end big1",
+                                    "start group big2", "end big2"])
+    # before: small waited behind big2, which waited for big1 to end (big1 then gave up waiting after 10 s)
+    assert lines.index("end small") < lines.index("end big1") < lines.index("start group big2")
+
+
+def test_check_compiles_leave_the_memory_a_library_build_still_claims(tmp_path):
+    # w38-tools (cpc1-0102: the checks' compiles held 195.7 GiB while lib-cpu ran 3 units): the library's claim, less its
+    # own ledger entry, is out of the room the check compiles see; it falls as each unit's line is read
+    g = _groups_module()
+    import capi_split as cs  # tools/ops is on the path once the module is loaded
+    gib = 1048576
+    home = tmp_path / "sched"
+    (home / "ledger").mkdir(parents=True)
+    lib, me = home / "ledger" / "job-lib-cpu", home / "ledger" / "job-build-cpu"
+    lib.write_text(f"{os.getpid()} {4 * gib}\n")
+    me.write_text(f"{os.getpid()} {1 * gib}\n")
+    claim = g.LibraryClaim(str(lib), {"front": 6 * gib, "unit_a": 3 * gib})
+    assert (home / "claim" / "job-lib-cpu").read_text() == f"{os.getpid()} {9 * gib} {lib}\n"
+    assert g.claimed_gib(home) == 5.0                                   # 9 claimed, 4 already in its entry
+    view = g.LibraryFirst(cs.BoxLedger.from_env({"SCHED_LEDGER_ENTRY": str(me), "SCHED_BUDGET_KB": str(100 * gib)}))
+    assert view.room_gib() == 100 - 4 - 5
+    claim.line("capi_split: REFUSING: front rc=9 is not a unit line\n")
+    claim.line("capi_split: front          rc=0   312s peak=5.90 GiB (est 6.0)\n")
+    assert (home / "claim" / "job-lib-cpu").read_text().split()[1] == str(3 * gib)
+    assert g.claimed_gib(home) == 0.0 and view.room_gib() == 96          # 3 claimed, 4 in its entry: nothing beyond
+    claim.close()
+    assert not (home / "claim" / "job-lib-cpu").exists() and g.claimed_gib(home) == 0.0
 
 
 def test_compile_publishes_its_running_count_for_the_box_job(tmp_path):
