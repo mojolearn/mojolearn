@@ -1046,10 +1046,12 @@ field, its "@nesting" a TUPLE / LIST, which the adapter presents as Lean's tuple
 that field (src/capi/tests/member_cases_run.h mc_result_field / mc_attribute_field): its items' elements in order, shape
 [items] then the items' common shape (else the element count), the dtype and stored words only when every item shares
 one stored dtype. Was: every tuple / list answer failed "reads no elements of" (fit_loop_, band, estimators' lists). -/
-def mcField (v : Value) : Except String MField :=
+partial def mcField (v : Value) : Except String MField :=
   match v with
+  -- (an item that is itself a tuple / list, optimizer_runs_' rows of (iterations, evaluations, stop, lml), is read the
+  -- same way, its elements in order, as the C runner's one flat field; was "reads no elements of: (NDArray(I64 ...")
   | .tuple items | .list items => do
-    let fs ← items.mapM mcLeaf
+    let fs ← items.mapM mcField
     let dt := ((fs[0]?).map (·.dtype)).getD ""
     let oneDtype := fs.all (·.dtype == dt)
     let first := ((fs[0]?).map (·.shape)).getD #[]
@@ -1064,6 +1066,7 @@ def mcField (v : Value) : Except String MField :=
              values := fs.foldl (fun a f => a ++ f.values) #[], texts := texts,
              raw := if words then fs.foldl (fun b f => b ++ f.raw) ByteArray.empty else ByteArray.empty,
              part := if words then part else 0 }
+  | .tree x => mcField x
   | other => mcLeaf other
 
 /-- mc_close: NaN matches NaN; tolerance = rtol = 0: the same float64 bits; an infinite want exactly; else
