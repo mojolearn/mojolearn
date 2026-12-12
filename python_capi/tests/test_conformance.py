@@ -2418,10 +2418,9 @@ class _MemberCase:
             raise _Skipped(why)
         star = slot_of(path).star
         kwargs.update({k: v for k, v in absent_as_none(fn, kwargs, function_data(path)).items() if k != star})
-        # (w2-python: the call's expectation names, so an answer of the outputs present for these values is named by
-        # them, as the function cases name it: fn673's zpk (z, p, k) tuple, fn680's sos alone)
-        wanted = tuple(x["name"] for x in call.get("expect") or () if x.get("name"))
-        return _function_fields(path, call_function(fn, path, kwargs), wanted)
+        # (w2-python: the outputs the case reads of this call, so an answer of the outputs present for these values is
+        # named by them, as the function cases name it: fn673's zpk (z, p, k) tuple, fn680's sos alone)
+        return _function_fields(path, call_function(fn, path, kwargs), _wanted_outputs(self.r, call))
 
     def run_call(self, k, call):
         """mc_call: one call, then the refusal that applies here or else every expectation that applies."""
@@ -2667,6 +2666,30 @@ def _dict_argument(fn, kwargs):
     out = {k: v for k, v in kwargs.items() if k in params}
     out[free[0]] = {k: kwargs[k] for k in loose}
     return out
+
+
+def _output_head(path):
+    """An output path's first name: "graph" of "graph.indptr", "path" of "path[0]"."""
+    return path.split(".", 1)[0].split("[", 1)[0]
+
+
+def _wanted_outputs(record, call):
+    """The outputs a member case reads of one function call: its expectations' "of" (a member expectation names its
+    output by "of", never "name": w5-python, the w2-python reading of "name" found none, so fn680's sos alone was named
+    b, qr's R named Q), and every later "<as>.<output>" reference to its answer ($b.sos)."""
+    heads = [_output_head(x.get("of") or "") for x in call.get("expect") or ()]
+    alias = call.get("as")
+    if alias:
+        prefix, stack = alias + ".", [record.get("calls") or ()]
+        while stack:  # driver-loop: over the case's JSON values
+            v = stack.pop()
+            if isinstance(v, dict):
+                stack.extend(v.values())
+            elif isinstance(v, list):
+                stack.extend(v)
+            elif isinstance(v, str) and v.startswith(prefix):
+                heads.append(_output_head(v[len(prefix):]))
+    return tuple(h for h in heads if h)
 
 
 def _function_fields(path, returned, wanted=()):
