@@ -239,6 +239,26 @@ fn word(f: &Field, i: usize) -> i64 {
     f.values.get(i).map_or(0, |&v| v as i64)
 }
 
+/// The family of a live state's class [mc_class + mojolearn_estimator_describe]: a handle answered without its family
+/// (a function's scalar handle_of output) is adopted with the family of the class the core keeps for it; None when the
+/// core answers no class (not a live state).
+fn family_of_state(state: i64) -> Option<i64> {
+    let mut length = 0i64;
+    // SAFETY: buf NULL with cap 0 asks the length (text buffer protocol); length a live local.
+    if unsafe { sys::mojolearn_estimator_class(state, std::ptr::null_mut(), 0, &mut length) } != 0 || length <= 0 {
+        return None;
+    }
+    let mut buf = vec![0u8; length as usize + 1];
+    // SAFETY: buf holds length + 1 writable bytes (the class and its NUL); length a live local.
+    if unsafe { sys::mojolearn_estimator_class(state, buf.as_mut_ptr().cast(), length + 1, &mut length) } != 0 {
+        return None;
+    }
+    let (mut family, mut kind, mut n_params) = (-1i64, 0i64, 0i64);
+    // SAFETY: buf is NUL-terminated (written by the core within its length + 1 bytes); the three words live locals.
+    let rc = unsafe { sys::mojolearn_estimator_describe(buf.as_ptr().cast(), &mut family, &mut kind, &mut n_params) };
+    (rc == 0 && family >= 0).then_some(family)
+}
+
 /// The bytes the crate holds an array in (its ArrayData, in the stored dtype's layout).
 fn bytes_of(a: &NdArray) -> Vec<u8> {
     match a.data() {
@@ -1726,6 +1746,19 @@ fn take_states(c: &mut Case<'_>, sname: &str, list: &Node) {
                 let (family, state) = match &fam {
                     Some(fam) if at < f.values.len() && at < fam.values.len() => (word(fam, at), word(&f, at)),
                     None if 2 * at + 1 < f.values.len() => (word(&f, 2 * at), word(&f, 2 * at + 1)),
+                    // a function's scalar state handle (lm_corpus.prepare's corpus, check_cv's cv: the schema's
+                    // handle_of; the dynamic call_function has no forms and answers it as one word, its family not
+                    // answered): the handle alone, its family that of its class, as the C runner's mc_take_states
+                    None if at == 0 && f.values.len() == 1 && word(&f, 0) != 0 => {
+                        let state = word(&f, 0);
+                        match family_of_state(state) {
+                            Some(family) => (family, state),
+                            None => {
+                                c.fail(format!("states: {of} = {state} is not a live state handle (no class)"));
+                                continue;
+                            }
+                        }
+                    }
                     _ => (-1, 0),
                 };
                 if state == 0 {
