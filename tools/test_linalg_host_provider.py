@@ -23,6 +23,18 @@ def test_host_transport_keeps_numerical_calls():
 
 
 def test_host_and_device_have_identical_transport_contract():
+    # The host-address operations (0-15) and the C entry are one transport on both images. Past them the images
+    # differ by design: the device serves the training device arrays (16-29, refused by name on the host,
+    # lane vdf-linalg4) and the host serves Cholesky (32-34, lane typed-core-L8 wave 4f) and its own two-phase copies.
     device=(ROOT/'src/gemm/linalg_dispatch.mojo').read_text()
     host=(ROOT/'src/gemm/host/linalg_dispatch.mojo').read_text()
-    assert host==device.replace('from gemm.linalg_native import','from gemm.host.linalg_native import').replace('from gemm.linalg_fused_run import','from gemm.host.linalg_fused_run import').replace('MojolearnLinalgNativeTable','MojolearnLinalgHostNativeTable')
+
+    def shared_ops(source):
+        return re.split(r'^    if op (?:== (?:1[6-9]|2\d|3\d)|>= )', body(source, 'linalg_native_operation'), maxsplit=1,
+                        flags=re.M)[0]
+    assert 'if op == 15' in shared_ops(device) and shared_ops(host) == shared_ops(device)
+    v1 = lambda source: source[source.index('def linalg_native_v1('):]  # noqa: E731  (the C entry and its table)
+    assert v1(host) == v1(device).replace('MojolearnLinalgNativeTable', 'MojolearnLinalgHostNativeTable')
+    assert 'training device arrays need a GPU installation' in host
+    imports = lambda source, module: source.split(f'from {module} import ')[1].split('\n')[0]  # noqa: E731
+    assert imports(host, 'gemm.host.linalg_native') == imports(device, 'gemm.linalg_native')
