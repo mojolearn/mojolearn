@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 435
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 253352007646789641LL
+#define MOJOLEARN_SCHEMA_HASH 539848125348056589LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -1642,6 +1642,7 @@
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F64[n,c]
+ *   decision_function  MOJOLEARN_OP_DECISION (X:F32[n,d]) -> F64[n,t]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> F64
  *   set_estimators     MOJOLEARN_OP_PREDICT query 40 admit (, *, value=null) -> (none none)
  * BaggingClassifier attributes:
@@ -2242,7 +2243,7 @@
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> F64
  *   apply              MOJOLEARN_OP_PREDICT query 76 (X:F32[n,d]) -> I32[n,k]
  *   staged_predict     MOJOLEARN_OP_PREDICT query 77 (X:F32[n,d]) -> (staged F32[n,t*o])
- *   predict_with_leaves MOJOLEARN_OP_PREDICT query 78 (X:F32[n,d]) -> (prediction F32[n,o], leaves I32[n,t])
+ *   predict_with_leaves MOJOLEARN_OP_PREDICT query 78 (X:F32[n,d]) -> (prediction F32[n,o], leaves I32[n,k])
  * ExtraTreesClassifier attributes:
  *   _offsets               MOJOLEARN_BLOCK_FAMILY [t] I32
  *   _colid                 MOJOLEARN_BLOCK_FAMILY+1 [m] I32
@@ -2291,7 +2292,7 @@
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> F64
  *   apply              MOJOLEARN_OP_PREDICT query 76 (X:F32[n,d]) -> I32[n,k]
  *   staged_predict     MOJOLEARN_OP_PREDICT query 77 (X:F32[n,d]) -> (staged F32[n,t*o])
- *   predict_with_leaves MOJOLEARN_OP_PREDICT query 78 (X:F32[n,d]) -> (prediction F32[n,o], leaves I32[n,t])
+ *   predict_with_leaves MOJOLEARN_OP_PREDICT query 78 (X:F32[n,d]) -> (prediction F32[n,o], leaves I32[n,k])
  * ExtraTreesRegressor attributes:
  *   _offsets               MOJOLEARN_BLOCK_FAMILY [t] I32
  *   _colid                 MOJOLEARN_BLOCK_FAMILY+1 [m] I32
@@ -2907,7 +2908,7 @@
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> F64
  *   apply              MOJOLEARN_OP_PREDICT query 76 (X:F32[n,d]) -> I32[n,k]
  *   staged_predict     MOJOLEARN_OP_PREDICT query 77 (X:F32[n,d]) -> (staged F32[n,t*o])
- *   predict_with_leaves MOJOLEARN_OP_PREDICT query 78 (X:F32[n,d]) -> (prediction F32[n,o], leaves I32[n,t])
+ *   predict_with_leaves MOJOLEARN_OP_PREDICT query 78 (X:F32[n,d]) -> (prediction F32[n,o], leaves I32[n,k])
  * RandomForestClassifier attributes:
  *   _offsets               MOJOLEARN_BLOCK_FAMILY [t] I32
  *   _colid                 MOJOLEARN_BLOCK_FAMILY+1 [m] I32
@@ -2963,7 +2964,7 @@
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> F64
  *   apply              MOJOLEARN_OP_PREDICT query 76 (X:F32[n,d]) -> I32[n,k]
  *   staged_predict     MOJOLEARN_OP_PREDICT query 77 (X:F32[n,d]) -> (staged F32[n,t*o])
- *   predict_with_leaves MOJOLEARN_OP_PREDICT query 78 (X:F32[n,d]) -> (prediction F32[n,o], leaves I32[n,t])
+ *   predict_with_leaves MOJOLEARN_OP_PREDICT query 78 (X:F32[n,d]) -> (prediction F32[n,o], leaves I32[n,k])
  * RandomForestRegressor attributes:
  *   _offsets               MOJOLEARN_BLOCK_FAMILY [t] I32
  *   _colid                 MOJOLEARN_BLOCK_FAMILY+1 [m] I32
@@ -10536,7 +10537,7 @@
  * WaveletPacket methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
  *   get_level          MOJOLEARN_OP_PREDICT query 80 (, *, level=null, *, order="natural", *, decompose=true) -> (data F32[n,k], natural_index I64, path TEXT)
- *   __getitem__        MOJOLEARN_OP_PREDICT query 81 (, *, path=null) -> (data F32, path TEXT)
+ *   __getitem__        MOJOLEARN_OP_PREDICT query 81 (, *, path=null) -> (data F32member, path TEXT)
  *   reconstruct        MOJOLEARN_OP_PREDICT query 82 (, *, update=true) -> (data F32)
  *   __setitem__        MOJOLEARN_OP_PREDICT query 83 (, *, path=null, *, data=null) -> (data F32)
  * WaveletPacket attributes:

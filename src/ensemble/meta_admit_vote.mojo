@@ -453,7 +453,8 @@ def _clone(handle: Int, mut made: List[MetaNested]) raises:
     clones made before it are released and its words raised (at construction: the C library's words)."""
     try:
         # search_ok (lane w22-meta): a nested search is renewed at each fit of this carrier (`meta_carrier_renew`)
-        made.append(meta_nested_of_handle(handle, 0, True))
+        # carrier_ok (lane w24-audit): a nested carrier of a search is renewed down the chain by the same walk
+        made.append(meta_nested_of_handle(handle, 0, True, True))
     except error:
         _release(made)
         raise error^

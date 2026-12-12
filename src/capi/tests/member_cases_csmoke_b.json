@@ -2149,12 +2149,21 @@
        {"attribute": "fit_loop_", "on": "$bag", "expect": [{"at": [0], "values": [8]}]}
      ]},
     {"name": "cases2_p3boost_scaler_base",
-     "fixture": "capi/tests/smoke_p3boost.h:229-248 (7346f9a9e9) bst_refusal_cases: BaggingClassifier(estimator = a StandardScaler state) is made, and its fit refuses the base in meta_require_tree's words (bindings/trees_meta_validate_unpack.mojo:272-278) (lane cases2, version 2 construct ref)",
+     "fixture": "capi/tests/smoke_p3boost.h:229-248 (7346f9a9e9) bst_refusal_cases: BaggingClassifier(estimator = a StandardScaler state) is made, and its fit refuses the base in scikit-learn 1.9's InvalidParameterError words (a StandardScaler has no predict: HasMethods(['fit', 'predict']); lane w24-audit, was meta_require_tree's tree-only words before Bagging took any estimator) (lane cases2, version 2 construct ref)",
      "calls": [
        {"make": {"estimator": "StandardScaler"}, "as": "$scaler"},
        {"make": {"estimator": "BaggingClassifier", "construct": [{"param": "estimator", "ref": "$scaler"}]}, "as": "$bag"},
        {"method": "fit", "on": "$bag", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 3, "data": [0, 1, 2, 0.25, 1.5, 2.5, 0.5, 0, 1, 0.75, 2, 0.5, 1, 0.5, 1.5, 1.25, 2.5, 0, 1.5, 1, 2.5, 1.75, 0, 0.5, 10, 11, 12, 10.25, 11.5, 12.5, 10.5, 10, 11, 10.75, 12, 10.5, 11, 10.5, 11.5, 11.25, 12.5, 10, 11.5, 11, 12.5, 11.75, 10, 10.5]}, {"key": "y", "dtype": "I32", "rows": 16, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]}],
-        "refusal": {"contains": "is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator"}}
+        "refusal": {"contains": "The 'estimator' parameter of BaggingClassifier must be an object implementing 'fit' and 'predict' or None"}}
+     ]},
+    {"name": "w22_bagging_general_ridge_votes",
+     "fixture": "lane w22-meta (added by lane w24-audit): BaggingClassifier over a RidgeClassifier (no predict_proba: each member votes with its predictions, ensemble/ensemble_member.mojo `_bag_votes`), n_estimators=3, bootstrap=False, random_state=0, on two groups 10 apart (the cases2_p3boost fixture): every member fits every row and predicts the group, so predict_proba is the one-hot of the group (a vote fraction of 3 / 3) and predict is the group (derived by hand)",
+     "calls": [
+       {"make": {"estimator": "RidgeClassifier"}, "as": "$r"},
+       {"make": {"estimator": "BaggingClassifier", "construct": [{"param": "estimator", "ref": "$r"}, {"param": "n_estimators", "kind": "int", "value": 3}, {"param": "bootstrap", "kind": "bool", "value": false}, {"param": "random_state", "kind": "int", "value": 0}]}, "as": "$bag"},
+       {"method": "fit", "on": "$bag", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 3, "data": [0, 1, 2, 0.25, 1.5, 2.5, 0.5, 0, 1, 0.75, 2, 0.5, 1, 0.5, 1.5, 1.25, 2.5, 0, 1.5, 1, 2.5, 1.75, 0, 0.5, 10, 11, 12, 10.25, 11.5, 12.5, 10.5, 10, 11, 10.75, 12, 10.5, 11, 10.5, 11.5, 11.25, 12.5, 10, 11.5, 11, 12.5, 11.75, 10, 10.5]}, {"key": "y", "dtype": "I32", "rows": 16, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]}]},
+       {"method": "predict_proba", "on": "$bag", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 3, "data": [0, 1, 2, 0.25, 1.5, 2.5, 0.5, 0, 1, 0.75, 2, 0.5, 1, 0.5, 1.5, 1.25, 2.5, 0, 1.5, 1, 2.5, 1.75, 0, 0.5, 10, 11, 12, 10.25, 11.5, 12.5, 10.5, 10, 11, 10.75, 12, 10.5, 11, 10.5, 11.5, 11.25, 12.5, 10, 11.5, 11, 12.5, 11.75, 10, 10.5]}],
+        "expect": [{"values": [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1]}]}
      ]},
     {"name": "cases2_p3boost_unserved_and_poisson",
      "fixture": "capi/tests/smoke_p3boost.h:253-303 (7346f9a9e9) bst_bag_unserved_cases: a DecisionTreeRegressor under BaggingClassifier is refused at construction in the C library's words (core/meta_admit_boost.mojo C_PENDING); a DecisionTreeRegressor(criterion='poisson') under BaggingRegressor fits y = 1 + codes, and a negative target is refused by the members' target check in the forest door's words (core/forest_config_run.mojo forest_target_check) (lane cases2, version 2 construct ref)",

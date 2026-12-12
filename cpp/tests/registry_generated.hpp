@@ -255,7 +255,7 @@ struct MethodRow {
     mojolearn::detail::Method words;
 };
 
-inline constexpr std::array<MethodRow, 1967> methods = {{
+inline constexpr std::array<MethodRow, 1968> methods = {{
     MethodRow{"IVFPQIndex", "fit", mojolearn::detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}},
     MethodRow{"IVFPQIndex", "search", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 5, MOJOLEARN_ROLE_VALUES, 2}},
     MethodRow{"IVFSQIndex", "fit", mojolearn::detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}},
@@ -446,6 +446,7 @@ inline constexpr std::array<MethodRow, 1967> methods = {{
     MethodRow{"BaggingClassifier", "fit", mojolearn::detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}},
     MethodRow{"BaggingClassifier", "predict", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}},
     MethodRow{"BaggingClassifier", "predict_proba", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}},
+    MethodRow{"BaggingClassifier", "decision_function", mojolearn::detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}},
     MethodRow{"BaggingClassifier", "score", mojolearn::detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}},
     MethodRow{"BaggingClassifier", "set_estimators", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 40, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"BaggingRegressor", "fit", mojolearn::detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}},
@@ -1879,7 +1880,7 @@ inline constexpr std::array<MethodRow, 1967> methods = {{
     MethodRow{"Pelt", "fit_predict", mojolearn::detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_PREDICT, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"WaveletPacket", "fit", mojolearn::detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}},
     MethodRow{"WaveletPacket", "get_level", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 80, MOJOLEARN_ROLE_VALUES, 2}},
-    MethodRow{"WaveletPacket", "__getitem__", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 81, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"WaveletPacket", "__getitem__", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 81, MOJOLEARN_ROLE_VALUES, -2}},
     MethodRow{"WaveletPacket", "reconstruct", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 82, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"WaveletPacket", "__setitem__", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 83, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"SpectralClustering", "fit", mojolearn::detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_SPARSE, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}},

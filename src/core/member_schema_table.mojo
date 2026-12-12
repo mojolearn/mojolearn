@@ -48,7 +48,7 @@ from core.member_schema_hooks import schema_hooks_dispatch
 
 comptime SCHEMA_ESTIMATOR_COUNT = 435
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 253352007646789641
+comptime SCHEMA_HASH = 539848125348056589
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
 # files the JSON names.
 comptime SCHEMA_FIT_FLAG_FM_FIT_FLAGS_C = 1048576
@@ -14582,34 +14582,38 @@ def _estimator_56() -> SchemaEstimator:
     m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
-    var m3 = SchemaMethod("score", 7, 0, 32799, 2, 1, 0)
-    m3.score = SCHEMA_SCORE_ACCURACY
+    var m3 = SchemaMethod("decision_function", 6, 0, 1, 1, 1, 0)
+    m3.shape_form = 3
     m3.sparse_rule = 0
     e.methods.append(m3^)
-    var m4 = SchemaMethod("set_estimators", 4, 0, 256, 3, 0, 0)
-    m4.query = 40
-    m4.options = 0
-    # set_estimators.value
-    var m4_p0 = SchemaParam("value", SCHEMA_ESTIMATOR_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
-    m4_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    schema_kind_texts(m4_p0, e.name, _T365, _T365, _T365, _T365, _T365, _T365, _T365, _T365, "", "")
-    m4_p0.required = True
-    m4.params.append(m4_p0^)
-    m4.out_names.append("none")
-    m4.out_dtypes.append(-1)
-    m4.out_ranks.append(0)
-    m4.out_blocks.append(-1)
-    m4.x_table = False
-    m4.out_roles.append(0)
-    m4.admit = True
-    m4.out_kinds.append(8)
-    m4.out_state_index.append(-1)
-    m4.out_state_family.append(-1)
-    m4.out_holds.append(0)
-    m4.out_hold_params.append("")
-    m4.out_when.append(-1)
-    m4.size_rule = -1
+    var m4 = SchemaMethod("score", 7, 0, 32799, 2, 1, 0)
+    m4.score = SCHEMA_SCORE_ACCURACY
+    m4.sparse_rule = 0
     e.methods.append(m4^)
+    var m5 = SchemaMethod("set_estimators", 4, 0, 256, 3, 0, 0)
+    m5.query = 40
+    m5.options = 0
+    # set_estimators.value
+    var m5_p0 = SchemaParam("value", SCHEMA_ESTIMATOR_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
+    m5_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    schema_kind_texts(m5_p0, e.name, _T365, _T365, _T365, _T365, _T365, _T365, _T365, _T365, "", "")
+    m5_p0.required = True
+    m5.params.append(m5_p0^)
+    m5.out_names.append("none")
+    m5.out_dtypes.append(-1)
+    m5.out_ranks.append(0)
+    m5.out_blocks.append(-1)
+    m5.x_table = False
+    m5.out_roles.append(0)
+    m5.admit = True
+    m5.out_kinds.append(8)
+    m5.out_state_index.append(-1)
+    m5.out_state_family.append(-1)
+    m5.out_holds.append(0)
+    m5.out_hold_params.append("")
+    m5.out_when.append(-1)
+    m5.size_rule = -1
+    e.methods.append(m5^)
     var a0 = SchemaAttribute("classes_", 5, 0, 0, 1, -1)
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("n_classes_", 3, 0, 2, 0, 3)
@@ -88793,7 +88797,7 @@ def _estimator_337() -> SchemaEstimator:
     m2.params.append(m2_p0^)
     m2.out_names.append("data")
     m2.out_dtypes.append(0)
-    m2.out_ranks.append(1)
+    m2.out_ranks.append(-2)
     m2.out_blocks.append(68)
     m2.out_names.append("path")
     m2.out_dtypes.append(5)

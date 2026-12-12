@@ -32,7 +32,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 253352007646789641;
+pub const SCHEMA_HASH: i64 = 539848125348056589;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -2980,7 +2980,7 @@ impl QuadraticDiscriminantAnalysis {
 crate::runtime::estimator_type! {
     /// A bagging ensemble of classifiers.
     ///
-    /// The X of `fit`, `predict`, `predict_proba`, `score` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    /// The X of `fit`, `predict`, `predict_proba`, `decision_function`, `score` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     BaggingClassifier,
     /// The builder of [`BaggingClassifier`]: one setter per parameter of the Python class `BaggingClassifier`.
     BaggingClassifierBuilder, c"BaggingClassifier", plain
@@ -3008,6 +3008,7 @@ impl BaggingClassifierBuilder {
 static M_BAGGINGCLASSIFIER__FIT: MethodCell = MethodCell::new(c"BaggingClassifier", c"fit");
 static M_BAGGINGCLASSIFIER__PREDICT: MethodCell = MethodCell::new(c"BaggingClassifier", c"predict");
 static M_BAGGINGCLASSIFIER__PREDICT_PROBA: MethodCell = MethodCell::new(c"BaggingClassifier", c"predict_proba");
+static M_BAGGINGCLASSIFIER__DECISION_FUNCTION: MethodCell = MethodCell::new(c"BaggingClassifier", c"decision_function");
 static M_BAGGINGCLASSIFIER__SCORE: MethodCell = MethodCell::new(c"BaggingClassifier", c"score");
 static M_BAGGINGCLASSIFIER__SET_ESTIMATORS: MethodCell = MethodCell::new(c"BaggingClassifier", c"set_estimators");
 
@@ -3018,6 +3019,8 @@ impl BaggingClassifier {
         #[doc = " `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`])."] ro predict['a](x: impl Into<View<'a>>) -> Labels = call_labels(M_BAGGINGCLASSIFIER__PREDICT.get()?, x.into(), None);
         #[doc = " `predict_proba` of the Python class: `X` -> `F64[n,c]`."] ro predict_proba['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_BAGGINGCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None);
         #[doc = " [`Self::predict_proba`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_proba_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_BAGGINGCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None);
+        #[doc = " `decision_function` of the Python class: `X` -> `F64[n,t]`."] ro decision_function['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_BAGGINGCLASSIFIER__DECISION_FUNCTION.get()?, x.into(), None);
+        #[doc = " [`Self::decision_function`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro decision_function_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_BAGGINGCLASSIFIER__DECISION_FUNCTION.get()?, x.into(), dst, None);
         #[doc = " `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_BAGGINGCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), None);
         #[doc = " [`Self::score`] with [`Options`]: the sample weights."] ro score_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> f64 = call_scalar(M_BAGGINGCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), Some(options));
     }

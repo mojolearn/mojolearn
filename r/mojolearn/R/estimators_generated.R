@@ -751,7 +751,7 @@
 # LEFT: KNNImputer.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "253352007646789641"
+.ml_schema_hash <- "539848125348056589"
 .ml_abi_version <- 15L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L)
@@ -960,7 +960,7 @@
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,k]"), predict_log_proba = list(output = "rows", shape = "[n,k]", query = 1L), predict_joint_log_proba = list(output = "rows", shape = "[n,k]", query = 2L), decision_function = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL)),
     attributes = c("classes_", "means_", "priors_", "rotations_", "scalings_", "covariance_", "n_features_in_", "numeric_mode_", "_rot", "_logc")),
   BaggingClassifier = list(r_class = "mojolearn_bagging_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "ENSEMBLE",
-    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL), set_estimators = list(output = "result", shape = NULL, query = 40L, rich = list(order = c("value"), outputs = list(list(name = "none", kind = "none"))))),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), decision_function = list(output = "rows", shape = "[n,t]"), score = list(output = "scalar", shape = NULL), set_estimators = list(output = "result", shape = NULL, query = 40L, rich = list(order = c("value"), outputs = list(list(name = "none", kind = "none"))))),
     attributes = c("classes_", "n_classes_", "n_features_in_", "oob_score_", "oob_decision_function_", "estimators_", "estimators_features_", "estimators_samples_", "fit_loop_"),
     readings = c(estimator = "estimator"),
     results = c("estimators_")),
@@ -1921,7 +1921,7 @@
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "result", shape = NULL, call = "result"), fit_predict = list(output = "result", shape = NULL, call = "result")),
     attributes = c("_signal")),
   WaveletPacket = list(r_class = "mojolearn_wavelet_packet", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SIGNAL",
-    methods = list(fit = list(output = "self", shape = NULL, xform = TRUE), get_level = list(output = "result", shape = "[n,k]", query = 80L, call = "result"), "__getitem__" = list(output = "result", shape = NULL, query = 81L, call = "result"), reconstruct = list(output = "result", shape = NULL, query = 82L, call = "result"), "__setitem__" = list(output = "result", shape = NULL, query = 83L, call = "result")),
+    methods = list(fit = list(output = "self", shape = NULL, xform = TRUE), get_level = list(output = "result", shape = "[n,k]", query = 80L, call = "result"), "__getitem__" = list(output = "result", shape = "member", query = 81L, call = "result"), reconstruct = list(output = "result", shape = NULL, query = 82L, call = "result"), "__setitem__" = list(output = "result", shape = NULL, query = 83L, call = "result")),
     attributes = c("maxlevel", "data", "_coeffs")),
   SpectralClustering = list(r_class = "mojolearn_spectral_clustering", role = "clusterer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SPECTRAL",
     methods = list(fit = list(output = "self", shape = NULL), fit_predict = list(output = "rows", shape = "[n]"), predict = list(output = "rows", shape = "[n]")),

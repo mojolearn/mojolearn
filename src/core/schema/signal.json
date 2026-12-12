@@ -206,7 +206,7 @@
             }
           ],
           "outputs": [
-            {"name": "data", "kind": "data", "dtype": "F32", "block": "FAMILY+4", "doc": "The node's coefficients (the root: the data)."},
+            {"name": "data", "kind": "data", "dtype": "F32", "shape": "member", "block": "FAMILY+4", "doc": "The node's coefficients (the root: the data), shaped as the data with the node's length on the transformed axis.", "note": "lane w24-audit (cpc1-0096, csmoke_a w22_wavelet_packet_set_params_axis_needs_a_new_fit): the member's export is rows x cols (signal_member.mojo `_wp_export` WP_BLOCK_NODE, `_shape_with`); without a shape the output was rank 1 and every adapter answered a flat [8] for a (4, 2) node. A 1-D signal (fit as one row) answers (1, k)."},
             {"name": "path", "kind": "data", "dtype": "TEXT", "block": "FAMILY+7", "doc": "The node's path ('' the root); lane wiring-rows (parity-main G12 W8): Python answers the node object (path, node_name, level, data)."}
           ],
           "python_answer": {"form": "node", "values": "data"}

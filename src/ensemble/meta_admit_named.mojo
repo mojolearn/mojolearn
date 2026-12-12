@@ -67,6 +67,7 @@ from core.meta_words import (
 )
 from ensemble.ensemble_member import (
     meta_plan_clone, meta_plan_release, meta_plan_search_sources, meta_plan_nested_renew, meta_plan_adopt,
+    meta_plan_nested_carriers,  # lane w24-audit: THE NESTED SEARCH RENEW, carriers deep
     meta_state_output_plans, META_MULTI_CLASSIFIER, META_OVR, META_VOTE_CLASSIFIER, META_STACK_CLASSIFIER, META_BAG_CLASSIFIER, META_RFE_CLASSIFIER, META_RFE_REGRESSOR,
 )
 from ensemble.meta_admit import meta_admit_encode
@@ -132,7 +133,9 @@ def _carrier_marked(var plan: MemberPlan, nested: List[MetaNested]) -> MemberPla
     if kind == META_RFE_CLASSIFIER or kind == META_RFE_REGRESSOR:
         return plan^
     for u in range(len(nested)):  # small-loop(the nested estimators of one META)
-        if _search_clone(nested[u]):
+        # lane w24-audit: a nested CARRIER of a search marks this one too (its renew walks down the chain); such a
+        # clone was admitted only by a carrier kind (core/meta_admit.mojo `meta_nested_of_state`'s `carrier_ok`)
+        if _search_clone(nested[u]) or (not nested[u].settings_only and meta_carrier_renews(nested[u].plan)):
             plan.params[META_PARAM_SERVING] = META_PARAM_RENEW_NESTED
             break
     return plan^
@@ -181,6 +184,73 @@ def _nested_y(kind: Int, y: MemberMatrix, classes: Int, name: String, mut fit: M
             meta_admit_encode(y, name, fit)
             return (True, fit.labels[0].count())
     return (False, 0)
+
+
+#: How many carriers deep the renew walks (lane w24-audit): a bound on the walk, far above any composition a user
+#: writes (scikit-learn sets none; each level is one plan entry of metadata).
+comptime _CARRIER_DEPTH = 16
+
+
+def _renew_carriers_deep(copy: Int, coded: Bool, count: Int, y: MemberMatrix, classes: Int, rows: Int, cols: Int,
+                         fit_keys: List[String], fit_values: List[SchemaValue], owner: String) raises:
+    """THE NESTED SEARCH RENEW, CARRIERS DEEP (lane w24-audit; lane w22-meta refused a carrier of a search nested in
+    another carrier): in `copy` (the carrier's entry deep-copied by `meta_carrier_renew`), every nested carrier's
+    entry (`meta_plan_nested_carriers`: the copy's own) has each of ITS nested searches admitted again for this fit
+    (`meta_search_fresh_plan` from the state it was cloned from, the one body), level by level down the chain, with the
+    y each carrier hands its nested estimator (`_nested_y` over what the level above handed it: codes and their count,
+    or y as given). `coded` / `count`: what the top carrier hands its nested estimators. A walk over a work list, not a
+    recursion (AGENTS.md part 6: no recursion across admission helpers), bounded by `_CARRIER_DEPTH`. The searches are
+    held: the top carrier holds the nested carriers it names (core/member_state_ops.mojo `member_state_hold_callers`),
+    each of which holds its own search. On a raise the caller releases `copy` with every renewed entry it owns. Once
+    per carrier fit: one plan read per nested carrier, one search admission per nested search; nothing per row."""
+    # the work list: per entry four words (entry handle, its kind, codes handed to it 1 / 0, their count)
+    var level = List[Int]()
+    var top = meta_plan_nested_carriers(copy)
+    for i in range(len(top) // 2):  # small-loop(the top carrier's nested carriers)
+        level.append(top[2 * i])
+        level.append(top[2 * i + 1])
+        level.append(1 if coded else 0)
+        level.append(count)
+    var depth = 0
+    while len(level) > 0:  # driver-loop: over the levels of the carrier chain (bounded)
+        depth += 1
+        if depth > _CARRIER_DEPTH:
+            raise Error("ValueError: mojolearn core C API: " + owner + " nests carriers of a search more than "
+                        + String(_CARRIER_DEPTH) + " deep")
+        var below = List[Int]()
+        for i in range(len(level) // 4):  # small-loop(the nested carriers of one level)
+            var handle = level[4 * i]
+            var kind = level[4 * i + 1]
+            var given = level[4 * i + 2] != 0
+            var y_in = MemberMatrix() if given else y
+            var classes_in = level[4 * i + 3] if given else classes
+            var encoded = MetaAdmitFit()  # an encoding `_nested_y` makes for this level only (its own codes count)
+            var hands = _nested_y(kind, y_in, classes_in, owner, encoded)
+            var pairs = meta_plan_search_sources(handle)
+            for p in range(len(pairs) // 2):  # small-loop(this carrier's nested searches)
+                var source = pairs[2 * p + 1]
+                if member_state_find_held(source)[].library != MEMBER_STATE_LIBRARY:
+                    continue  # a search the other library made keeps its clone (as at the top level)
+                var inner = MetaAdmitFit()
+                var minted = MemberPlan()
+                if hands[0]:
+                    minted = meta_search_fresh_plan(source, MemberMatrix(), hands[1], rows, cols, fit_keys,
+                                                    fit_values, inner, owner)
+                else:
+                    minted = meta_search_fresh_plan(source, y_in, classes_in, rows, cols, fit_keys, fit_values,
+                                                    inner, owner)
+                try:
+                    meta_plan_nested_renew(handle, pairs[2 * p], minted, member_kind_capabilities(minted))
+                except error:
+                    meta_admit_release(minted)
+                    raise error^
+            var kids = meta_plan_nested_carriers(handle)
+            for j in range(len(kids) // 2):  # small-loop(this carrier's nested carriers)
+                below.append(kids[2 * j])
+                below.append(kids[2 * j + 1])
+                below.append(1 if (hands[0] or given) else 0)
+                below.append(hands[1] if hands[0] else level[4 * i + 3])
+        level = below^
 
 
 def meta_carrier_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: Int, cols: Int,
@@ -235,6 +305,8 @@ def meta_carrier_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, row
             except error:
                 meta_admit_release(minted)
                 raise error^
+        _renew_carriers_deep(copy, given_codes[0], given_codes[1], y, classes, rows, cols, fit_keys, fit_values,
+                             record.name)
     except error:
         meta_plan_release(copy)  # the copied entry and every clone it owns (the renewed searches' entries included)
         raise error^

@@ -827,8 +827,13 @@ end
                 # fitted settings (HDBSCAN without prediction_data, predict_classes of an RMSE fit, SVC without
                 # probability: "has no attribute 'predict_log_proba'"): the core's refusal of THIS query, named in its
                 # words; its sizing is not replayed by this case, said so. Any other refusal still fails, printed.)
-                named = out.kind in (:TypeError, :ValueError, :AttributeError) &&
-                        occursin(Regex("\\b" * s.name * "\\b"), out.text)
+                # (lane w24-audit: only the two refusals a query's schema can give it are accepted, each in its exact
+                # form: a required argument of THIS query the replay does not give ("<Class>.<query>() missing N
+                # required positional argument") and the fitted settings' AttributeError for THIS query ("has no
+                # attribute '<query>'"); a refusal that merely mentions the query's name was accepted before and now fails)
+                named = (out.kind === :TypeError &&
+                         occursin(Regex("\\." * s.name * "\\(\\) missing \\d+ required positional argument"), out.text)) ||
+                        (out.kind === :AttributeError && occursin("has no attribute '" * s.name * "'", out.text))
                 named && @info "the case's call of this query is refused by the core: its sizing is not replayed here" q out.text
                 @test (q, out.kind === :NotImplementedError || named ? "" : "$(out.kind): $(out.text)") == (q, "")
                 continue

@@ -338,6 +338,8 @@ from xtrees.trees_meta_vote_run import (
     VOTE_ALL_ANSWERED, STACK_PREDICT, STACK_PROBA, STACK_DECISION, vote_rows_point, vote_rows_call,
     multioutput_codes_run,  # lane w22-meta: a Bagging member's codes (THE VOTE OF A MEMBER WITHOUT predict_proba)
 )
+# lane w24-audit: THE BATCHED ROUTE's `estimators_samples_`, the forest's own row draw (`_bag_samples_view`)
+from ensemble.host.rf_oracle import host_sampled_rows, host_weight_qcdf, n_sampled_rows_host
 
 # lane split-seams-a: the ENSEMBLE kinds and NEW words (META_VOTE_CLASSIFIER .. META_EXPORT_RELEASE) and
 # `MetaStateView` moved unchanged to core/meta_words.mojo (the shared code names them without this member)
@@ -364,6 +366,7 @@ from ensemble.meta_pipeline_run import (
     PipeFit, pipe_fit, pipe_fit_check, pipe_call, pipe_inverse, pipe_mask, pipe_outputs_fitted, pipe_outputs_plan,
     pipe_words_ok, pipe_first_step, pipe_plan_at, meta_score_composed,
 )
+from core.meta_words import meta_carrier_renews  # lane w24-audit: `meta_plan_nested_carriers`
 # lane fault-arms (2026-12-09; property row 26): Bagging's estimators_ setter (`_set_bag_estimators`) reads the given
 # handles' states and copies each fitted state into its unit by the one walk
 from core.member_state_table import member_state_find
@@ -1130,6 +1133,28 @@ def meta_plan_search_sources(handle: Int) raises -> List[Int]:
     return pairs^
 
 
+def meta_plan_nested_carriers(handle: Int) raises -> List[Int]:
+    """THE NESTED SEARCH RENEW, CARRIERS DEEP (lane w24-audit; ensemble/meta_admit_named.mojo `meta_carrier_renew`):
+    pairs (the plan store entry its params[1] names, its kind word) of entry `handle`'s nested plans that are
+    themselves carriers of a nested search (NEW word 5 META_PARAM_RENEW_NESTED, never a search or an RFE; another
+    library's nested META is not walked). In a copy made by `meta_plan_clone` each named entry is the copy's own, so
+    renewing its nested searches touches nothing of the source's. One locked read per nested carrier per carrier fit."""
+    var store = _PLANS.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    var pairs = List[Int]()
+    shared_slot_lock(lock)
+    try:
+        var entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle, store[].count))
+        for u in range(len(entry[].plans)):  # small-loop(the entry's nested plans)
+            if _plan_is_foreign(entry[].foreign, u) or not meta_carrier_renews(entry[].plans[u]):
+                continue
+            pairs.append(Int(entry[].plans[u].params[1]))
+            pairs.append(Int(entry[].plans[u].params[0]))
+    finally:
+        shared_slot_unlock(lock)
+    return pairs^
+
+
 def meta_plan_nested_renew(handle: Int, u: Int, plan: MemberPlan, mask: Int) raises:
     """THE NESTED SEARCH RENEW (lane w22-meta; ensemble/meta_admit_named.mojo `meta_carrier_renew`): entry `handle`'s
     nested plan `u` (a nested search's clone, in the copy of the carrier's entry: the search's plan at construction) becomes
@@ -1700,10 +1725,14 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     var unit_oob: List[List[Int32]]
     # Lane w22-meta, a Bagging's `estimators_samples_` (META_BLOCK_BAG_SAMPLES): `unit_rows` is KEPT after the fit (it
     # was dropped once the out-of-bag rows were taken) and travels in META_BLOCK_DRAWS; `sample_rows` the fit's row
-    # count n and `row_iota` the list 0 .. n-1 an every-row unit's item views (built once per fit or import, only when
-    # some unit has no draw of its own).
+    # count n and `row_iota` the item an `estimators_samples_` read built when the unit keeps no draw list (0 .. n-1,
+    # or THE BATCHED ROUTE's replayed forest draw; lane w24-audit: built per read, `_bag_samples_view`).
     var sample_rows: Int
     var row_iota: List[Int32]
+    # Lane w24-audit (THE BATCHED ROUTE's `estimators_samples_`): the float32 row weights the one forest drew its
+    # bootstrap rows by (the tree's class_weight rows over y, `_tree_class_rows`), kept only when there were some and
+    # the bag bootstraps, exported as the draws' trailing run; empty otherwise (the forest drew unweighted).
+    var batch_weights: List[Float32]
     # Lane w22-meta: the plan entry's per-member seeded words (`MetaPlanSlot.bag_params`), copied by NEW
     var bag_params: List[List[Float64]]
     # OneVsRest: the class indicators its units were fitted on.
@@ -1878,6 +1907,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.unit_oob = List[List[Int32]]()
         self.sample_rows = 0
         self.row_iota = List[Int32]()
+        self.batch_weights = List[Float32]()
         self.bag_params = List[List[Float64]]()
         self.targets = List[List[Int32]]()
         self.cal_iso = List[Bool]()
@@ -1966,7 +1996,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
 # V10 (lane meta-cross, wave 6): EnsembleMemberSlot gained `library` (the minting library's word, checked by `_lookup`).
 # V12 (audit store-rollout merge, 2026-12-10): both V11s at once -- the store became MemberStoreTable[EnsembleMemberSlot]
 # (lane store-rollout) and EnsembleMemberSlot.ii_words was deleted (lane seams); name and version move together.
-comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV16", 16, "meta", _CHUNK, _INDEX_SPAN]  # V16: lane w25-pipeline (EnsembleMemberSlot.pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
+comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV17", 17, "meta", _CHUNK, _INDEX_SPAN]  # V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
 comptime _SlotPtr = MutPointer[EnsembleMemberSlot, MutUntrackedOrigin]
 
 
@@ -2079,6 +2109,7 @@ def _drop_states(slot: _SlotPtr):
     slot[].unit_oob = List[List[Int32]]()
     slot[].sample_rows = 0
     slot[].row_iota = List[Int32]()
+    slot[].batch_weights = List[Float32]()
     slot[].targets = List[List[Int32]]()
     slot[].cal_iso = List[Bool]()
     slot[].cal_a = List[Float64]()
@@ -2170,7 +2201,7 @@ def _kind_mask(kind: Int, flag: Bool, masks: List[Int]) -> Int:
     answer: OneVsRest predict_proba when its base has it, Calibrated and a
     Bagging classifier predict_proba always (their admission requires the
     base's scores), sample weights for Bagging only (the OneVsRest and
-    Calibrated fits take none), no decision_function."""
+    Calibrated fits take none), decision_function for AdaBoost and for a Bagging classifier whose base has one."""
     var mask = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_BORROWS_FIT
     if _classifier_kind(kind):
         mask |= MEMBER_CAN_CLASSIFIER
@@ -2233,6 +2264,10 @@ def _kind_mask(kind: Int, flag: Bool, masks: List[Int]) -> Int:
             mask |= MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_DECISION
         elif kind == META_OVR and (base & MEMBER_CAN_PREDICT_PROBA) != 0:
             mask |= MEMBER_CAN_PREDICT_PROBA
+        elif kind == META_BAG_CLASSIFIER and (base & MEMBER_CAN_DECISION) != 0:
+            # lane w24-audit: BaggingClassifier.decision_function when its base has one (scikit-learn's
+            # `available_if(_estimator_has("decision_function"))`; `_predict_bag`)
+            mask |= MEMBER_CAN_DECISION
         if kind == META_OVR and ((base & MEMBER_CAN_PREDICT) == 0
                                  or (base & (MEMBER_CAN_DECISION | MEMBER_CAN_PREDICT_PROBA)) == 0):
             # THE FIT ROUTE IS THE MEMBER'S (wave 4i): a fit admission takes a base with a native fit
@@ -4355,7 +4390,7 @@ def _fit_bag(slot: _SlotPtr, call: _CallPtr) raises:
     _ = len(draw_at)
     # The row draws are KEPT (lane w22-meta): they are `estimators_samples_` (scikit-learn's in-bag rows of each
     # member), exported with the draws (META_BLOCK_DRAWS) and as META_BLOCK_BAG_SAMPLES + u. The lists are the ones
-    # the fit drew into (no copy); an every-row unit keeps none and its item views `row_iota` (`_unit_views`).
+    # the fit drew into (no copy); an every-row unit keeps none and a read builds its item (`_bag_samples_view`).
 
 
 def _slot_words_float(mut plan: MemberPlan, index: Int, value: Float64) raises:
@@ -4428,6 +4463,11 @@ def _fit_bag_batched(slot: _SlotPtr, call: _CallPtr, k: Int, n_rows: Int, bootst
     _keep_states(slot, run, 0)
     member_set_run_release(run)
     _ = len(cw_rows)  # the fit (and a borrowing state, until its release above) read the rows through `cw`
+    # THE BATCHED ROUTE's `estimators_samples_` (lane w24-audit): the forest drew its bootstrap rows by these weights
+    # (its weighted arm); kept (swapped in, no copy) only then, so `_batched_samples` replays the same draws
+    slot[].batch_weights = List[Float32]()
+    if cw != 0 and bootstrap:
+        swap(slot[].batch_weights, cw_rows)
     slot[].batched = True
     slot[].batch_fraction = fraction
     slot[].batch_bins = bins
@@ -5122,7 +5162,6 @@ def _unit_views(slot: _SlotPtr):
         # lane w22-meta: the fit's row count (an every-row unit's `estimators_samples_` item is 0 .. n-1), then per
         # unit a fourth run, its in-bag rows (`unit_rows`; empty: every row)
         w.append(Int32(slot[].sample_rows))
-        var every_row = False
         for u in range(units):  # driver-loop: over the member estimators
             var cols = slot[].unit_cols[u].copy() if u < len(slot[].unit_cols) else List[Int32]()
             w.append(Int32(len(cols)))
@@ -5140,15 +5179,16 @@ def _unit_views(slot: _SlotPtr):
             w.append(Int32(drawn))
             for i in range(drawn):  # small-loop(a member's in-bag rows, once per fit or import)
                 w.append(slot[].unit_rows[u][i])
-            if drawn == 0:
-                every_row = True
+        # lane w24-audit: THE BATCHED ROUTE's row weights (`batch_weights`) as a trailing run of float32 bit words, so
+        # a restored batched bag replays its forest's weighted draws (`_batched_samples`); absent when it has none
+        if slot[].batched and len(slot[].batch_weights) > 0:
+            w.append(Int32(len(slot[].batch_weights)))
+            for i in range(len(slot[].batch_weights)):  # small-loop(the forest's row weights, once per fit or import)
+                w.append(bitcast[DType.int32](slot[].batch_weights[i]))
         slot[].draw_words = w^
-        # the every-row list an every-row unit's item views (once per fit or import; none when every unit drew)
+        # lane w24-audit: no every-row list is built here any more (it was n words per fit for every caller): an
+        # `estimators_samples_` read builds the item it answers (`_bag_samples_view`)
         slot[].row_iota = List[Int32]()
-        if every_row and slot[].sample_rows > 0 and not slot[].batched:
-            slot[].row_iota = List[Int32](length=slot[].sample_rows, fill=Int32(0))
-            for i in range(slot[].sample_rows):  # small-loop(the row numbers 0 .. n-1, once per fit or import)
-                slot[].row_iota[i] = Int32(i)
     elif slot[].kind == META_MULTI_CLASSIFIER:
         # THE UNIT CLASSES (lane L7d, wave 6; `META_BLOCK_DRAWS`): units, then per unit its held count and codes
         # (0: every class of its output), which the PACK labels the unit's member with.
@@ -7462,6 +7502,43 @@ def _predict_cal(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     _ = len(scratch)
 
 
+def _bag_samples_view(slot: _SlotPtr, u: Int) raises:
+    """`estimators_samples_` item u of a unit that keeps no draw list, built into `row_iota` (lane w24-audit; once
+    per read, only for the caller who asks; was: every row built at each fit, and THE BATCHED ROUTE refused).
+    A unit fitted on every row: 0 .. n-1. THE BATCHED ROUTE: tree u's rows as its one forest drew them inside the
+    fit, replayed by the host column's own draw (ensemble/host/rf_oracle.mojo `host_sampled_rows`, the body every
+    column of the forest draws the same rows by): the forest's seed (its plan's slot 13, the bag's random_state
+    `_batched_forest` handed it), tree id u, its max_samples (`batch_fraction`, narrowed to float32 as the forest's
+    fit reads it) and, for a class-weighted bootstrap, the integer CDF of the row weights it drew by
+    (`batch_weights`). Without bootstrap the forest takes every row in order (i mod n)."""
+    var n = slot[].sample_rows
+    if n < 1:
+        raise Error("AttributeError: '" + _name(slot[].kind) + "' object has no attribute 'estimators_samples_' "
+                    + "(this state does not carry its fitted row count)")
+    var bootstrap = slot[].words[META_BAG_BOOTSTRAP] != 0.0
+    if not slot[].batched or not bootstrap:
+        slot[].row_iota = List[Int32](length=n, fill=Int32(0))
+        for i in range(n):  # small-loop(the row numbers 0 .. n-1, once per estimators_samples_ read)
+            slot[].row_iota[i] = Int32(i)
+        return
+    if len(slot[].base_plans) < 2 or len(slot[].base_plans[1].params) < ADA_MEMBER_SEED_WORD + 3:
+        raise Error("member ABI: a batched Bagging member's forest has no seed slot")
+    var seed = UInt64(Int(bitcast[DType.int64](slot[].base_plans[1].params[ADA_MEMBER_SEED_WORD])))
+    var sampled = n_sampled_rows_host(True, Float32(slot[].batch_fraction), n)
+    var qcdf = List[UInt64]()
+    if len(slot[].batch_weights) > 0:
+        if len(slot[].batch_weights) != n:
+            raise Error("member ABI: a batched Bagging member's row weights are " + String(len(slot[].batch_weights))
+                        + " words for " + String(n) + " rows")
+        qcdf = host_weight_qcdf(slot[].batch_weights, n)
+    slot[].row_iota = host_sampled_rows(seed, u, True, n, sampled, weight_qcdf=qcdf)
+
+
+def _bag_no_decision(kind: Int) -> String:
+    """scikit-learn's `available_if` words for a Bagging whose base has no decision_function (lane w24-audit)."""
+    return "AttributeError: This '" + _name(kind) + "' has no attribute 'decision_function'"
+
+
 @always_inline
 def _bag_voter(slot: _SlotPtr, u: Int) -> Bool:
     """Bagging classifier member u answers no predict_proba (an SVC without probability, a LinearSVC, a
@@ -7521,6 +7598,24 @@ def _predict_bag(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
             raise Error("TypeError: a BaggingRegressor member writes predict as one dense host float64 column")
     elif operation == MEMBER_OP_PREDICT_PROBA and classifier:
         _proba_dst(call, n, k, name)
+    elif operation == MEMBER_OP_DECISION and classifier:
+        # lane w24-audit: BaggingClassifier.decision_function (scikit-learn 1.9.1 sklearn/ensemble/_bagging.py
+        # `decision_function` -> `_parallel_decision_function`): the members' decision_function over their feature
+        # subsets, summed and divided by the member count. Only when every member has one (THE BATCHED ROUTE's forest
+        # and a base without one: scikit-learn's AttributeError words)
+        if slot[].batched or len(slot[].dec_cols) < len(slot[].states):
+            raise Error(_bag_no_decision(slot[].kind))
+        for u in range(len(slot[].states)):  # driver-loop: over the member estimators (one mask word each)
+            if (slot[].masks[u] & MEMBER_CAN_DECISION) == 0:
+                raise Error(_bag_no_decision(slot[].kind))
+        var width = slot[].dec_cols[0] if len(slot[].dec_cols) > 0 else 0
+        for u in range(len(slot[].states)):  # driver-loop: over the member estimators (their decision widths)
+            if slot[].dec_cols[u] != width:
+                raise Error("ValueError: mojolearn: the members of this " + name + " answer decision_function with "
+                            + String(slot[].dec_cols[u]) + " and " + String(width) + " columns")
+        if not call[].dst.dense_host(MEMBER_F64) or call[].dst.rows != n or call[].dst.cols != width:
+            raise Error("TypeError: a " + name + " member writes decision_function as dense host float64 rows")
+        k = width
     else:
         member_unsupported(name, operation)
     if slot[].batched:
@@ -7534,7 +7629,14 @@ def _predict_bag(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     var xs = List[Int](capacity=count)
     var ds = List[Int](capacity=count)
     var members = List[VoteMember](capacity=count)
+    var decision = operation == MEMBER_OP_DECISION
     var unit_op = MEMBER_OP_PREDICT_PROBA if classifier else MEMBER_OP_PREDICT
+    var dec_iota = List[Int32]()
+    if decision:
+        unit_op = MEMBER_OP_DECISION
+        dec_iota = List[Int32](length=max(k, 1), fill=Int32(0))
+        for c in range(k):  # small-loop(the decision's columns, once per call)
+            dec_iota[c] = Int32(c)
     for u in range(count):  # driver-loop: over the member estimators (their feature subsets, `_sub_x`)
         var c = len(slot[].unit_cols[u])
         var block = List[Float32]()
@@ -7544,7 +7646,9 @@ def _predict_bag(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
                               Int(block.unsafe_ptr()), n, d, n, c)
         blocks.append(block^)
         var m = _member_of(slot, u, slot[].states[u], unit_op, 1.0)
-        if classifier and len(slot[].unit_held[u]) > 0:
+        if decision:
+            m.class_cols = Int(dec_iota.unsafe_ptr())  # the decision's own columns, in place
+        elif classifier and len(slot[].unit_held[u]) > 0:
             m.class_cols = Int(slot[].unit_held[u].unsafe_ptr())
         members.append(m)
     for u in range(count):  # driver-loop: over the member estimators (their rows' addresses, now final)
@@ -7555,10 +7659,10 @@ def _predict_bag(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
             xs.append(rows.x)
             ds.append(d)
     # THE VOTE OF A MEMBER WITHOUT predict_proba (lane w22-meta): such a member's one-hot votes, answered before the
-    # sums (`_bag_votes`); none for a regressor or a bag whose members all answer probabilities
+    # sums (`_bag_votes`); none for a regressor, a decision_function or a bag whose members all answer probabilities
     var votes = List[List[Float32]]()
     for u in range(count):  # driver-loop: over the member estimators (the voters' one-hot blocks)
-        if _bag_voter(slot, u):
+        if not decision and _bag_voter(slot, u):
             members[u] = _bag_votes(slot, u, VoteRows(xs[u], n, ds[u]), k, votes)
     var scratch = List[Float64]()
     var acc = call[].dst.data
@@ -7584,6 +7688,7 @@ def _predict_bag(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     _ = len(blocks)  # read through the RUN above
     _ = len(votes)  # the voters' blocks, read through the RUN above
     _ = len(order)
+    _ = len(dec_iota)  # the decision members' column map, read through the RUN above
     if refused != VOTE_ALL_ANSWERED:
         _raise_member(members[refused], VoteRows(xs[refused], n, ds[refused]))
     if classifier and operation == MEMBER_OP_PREDICT:
@@ -7817,6 +7922,16 @@ def _outputs(call: _CallPtr) raises:
             call[].classes = 0
             return
         if _unit_kind(kind):
+            if kind == META_BAG_CLASSIFIER and call[].flags == MEMBER_OP_DECISION:
+                # lane w24-audit: BaggingClassifier.decision_function is its base's width (one column for two
+                # classes, k for 'ovr', k (k - 1) / 2 for 'ovo'), float64 (`_predict_bag`)
+                var base = _plan_first(Int(words[1]))
+                if not base.member.can(MEMBER_CAN_DECISION):
+                    raise Error(_bag_no_decision(kind))
+                base.classes = call[].classes
+                call[].out_cols = member_outputs(base, MEMBER_OP_DECISION, max(call[].x.cols, 1), 1)
+                call[].out_dtype = MEMBER_F64
+                return
             _outputs_unit(call, kind, call[].classes)
             return
         if not _stack_kind_code(kind):
@@ -7905,6 +8020,19 @@ def _outputs(call: _CallPtr) raises:
         call[].classes = 0
         return
     if _unit_kind(slot[].kind):
+        if slot[].kind == META_BAG_CLASSIFIER and call[].flags == MEMBER_OP_DECISION:
+            # lane w24-audit: the base's decision width (a fitted bag: its first member's, `_nested_outputs`)
+            if slot[].batched or len(slot[].base_masks) < 1 or (slot[].base_masks[0] & MEMBER_CAN_DECISION) == 0:
+                raise Error(_bag_no_decision(slot[].kind))
+            if slot[].fitted and len(slot[].dec_cols) > 0:
+                call[].out_cols = slot[].dec_cols[0]
+            else:
+                var base = slot[].base_plans[0].copy()
+                base.classes = call[].classes
+                call[].out_cols = member_outputs(base, MEMBER_OP_DECISION, max(call[].x.cols, 1), 1)
+            call[].out_dtype = MEMBER_F64
+            call[].classes = slot[].classes if slot[].fitted else call[].classes
+            return
         _outputs_unit(call, slot[].kind, slot[].classes if slot[].fitted else call[].classes)
         return
     if call[].flags == MEMBER_OP_TRANSFORM and _transforms(slot[].kind):
@@ -8078,17 +8206,14 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         # `estimators_samples_` item u (lane w22-meta): the unit's in-bag rows in draw order, or every row
         var u = block - META_BLOCK_BAG_SAMPLES
         var units = Int(slot[].scalar_words[META_SCALAR_BAG_UNITS]) if len(slot[].scalar_words) > META_SCALAR_BAG_UNITS else 0
-        if u >= units:
+        if u < 0 or u >= units:
             raise Error("IndexError: list index out of range (estimators_samples_ has " + String(units) + " items)")
-        if slot[].batched:
-            # THE BATCHED ROUTE's one forest draws each tree's rows inside its fit and keeps no row list
-            raise Error("NotImplementedError: mojolearn: estimators_samples_ of a Bagging whose decision trees were "
-                        + "fitted as one forest (every feature, no sample weights) is not kept by that forest")
-        if u < len(slot[].unit_rows) and len(slot[].unit_rows[u]) > 0:
+        if not slot[].batched and u < len(slot[].unit_rows) and len(slot[].unit_rows[u]) > 0:
             call[].dst = MemberMatrix(Int(slot[].unit_rows[u].unsafe_ptr()), 1, len(slot[].unit_rows[u]), MEMBER_I32)
         else:
-            call[].dst = MemberMatrix(Int(slot[].row_iota.unsafe_ptr()), 1 if slot[].sample_rows > 0 else 0,
-                                      slot[].sample_rows, MEMBER_I32)
+            _bag_samples_view(slot, u)
+            call[].dst = MemberMatrix(Int(slot[].row_iota.unsafe_ptr()), 1 if len(slot[].row_iota) > 0 else 0,
+                                      len(slot[].row_iota), MEMBER_I32)
     elif block >= META_BLOCK_BAG_FEATURES and _bag_kind(slot[].kind):
         # `estimators_features_` item u (lane p3-e0b): the unit's drawn columns, or every column
         var u = block - META_BLOCK_BAG_FEATURES
@@ -8269,6 +8394,16 @@ def _import_draws(slot: _SlotPtr, words: _I32P, count: Int) raises:
                 slot[].unit_oob.append(run^)
             else:
                 slot[].unit_rows.append(run^)
+    # lane w24-audit: THE BATCHED ROUTE's row weights, the trailing run `_unit_views` writes only when it has some
+    slot[].batch_weights = List[Float32]()
+    if at < count:
+        var c = Int(words[at])
+        at += 1
+        if c < 0 or at + c != count:
+            raise Error(bad)
+        slot[].batch_weights = List[Float32](capacity=c)
+        for j in range(c):  # small-loop(the forest's row weights, once per restore)
+            slot[].batch_weights.append(bitcast[DType.float32](words[at + j]))
 
 
 def _import_unit_classes(slot: _SlotPtr, words: _I32P, count: Int) raises:
@@ -9022,7 +9157,7 @@ def _operate(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
 # `ensemble_member_v2`, and a nested META cloned in such a unit runs that unit's copy. That is safe because every piece
 # of process state this member and its callees touch is a NAMED SharedSlot (core/shared_slot.mojo: one value per name
 # per process, whichever image asks; a layout mismatch aborts, never reinterprets): the state store `_STORE`
-# (MojolearnEnsembleMemberStoreV16) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV8) here, the member state
+# (MojolearnEnsembleMemberStoreV17) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV8) here, the member state
 # table (MojolearnMemberStateTableV20), the split spec store (MojolearnMselSplitSpecStoreV2), the arena stores, the entry
 # tables, the label-weights API, the trees glue's per-section address (MojolearnSplitTreesGlueV1). The tree holds no
 # `_Global` outside core/shared_slot.mojo and no other global mechanism; nothing compares a state's entry with this
