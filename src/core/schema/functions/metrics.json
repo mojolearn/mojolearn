@@ -680,12 +680,12 @@
       "outputs": [
         {"name": "roc_auc", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The ROC AUC (a float). The RESULT's notices: 'Only one class is present in y_true. ROC AUC score is not defined in that case.' (UndefinedMetricWarning), 'No positive class found in y_true, recall is set to one for all thresholds.' (UserWarning)."},
         {"name": "average_precision", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The average precision (a float)."},
-        {"name": "roc_fpr", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "python_in": ["roc_curve", 0], "doc": "With include_curves: the ROC curve's false positive rates (absent otherwise)."},
-        {"name": "roc_tpr", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "python_in": ["roc_curve", 1], "doc": "With include_curves: the ROC curve's true positive rates."},
-        {"name": "roc_thresholds", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "python_in": ["roc_curve", 2], "doc": "With include_curves: the ROC curve's decreasing thresholds."},
-        {"name": "pr_precision", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "python_in": ["precision_recall_curve", 0], "doc": "With include_curves: the precision-recall curve's precision."},
-        {"name": "pr_recall", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "python_in": ["precision_recall_curve", 1], "doc": "With include_curves: the precision-recall curve's recall."},
-        {"name": "pr_thresholds", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "python_in": ["precision_recall_curve", 2], "doc": "With include_curves: the precision-recall curve's thresholds (one fewer than its points)."}
+        {"name": "roc_fpr", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F64", "shape": "[...]", "python_in": ["roc_curve", 0], "doc": "With include_curves: the ROC curve's false positive rates (absent otherwise)."},
+        {"name": "roc_tpr", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F64", "shape": "[...]", "python_in": ["roc_curve", 1], "doc": "With include_curves: the ROC curve's true positive rates."},
+        {"name": "roc_thresholds", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F64", "shape": "[...]", "python_in": ["roc_curve", 2], "doc": "With include_curves: the ROC curve's decreasing thresholds."},
+        {"name": "pr_precision", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F64", "shape": "[...]", "python_in": ["precision_recall_curve", 0], "doc": "With include_curves: the precision-recall curve's precision."},
+        {"name": "pr_recall", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F64", "shape": "[...]", "python_in": ["precision_recall_curve", 1], "doc": "With include_curves: the precision-recall curve's recall."},
+        {"name": "pr_thresholds", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F64", "shape": "[...]", "python_in": ["precision_recall_curve", 2], "doc": "With include_curves: the precision-recall curve's thresholds (one fewer than its points)."}
       ],
       "conformance": {"refusal": {"param": "numeric_mode", "kind": "str", "value": "fast", "text": "ValueError: ranking_report requires numeric_mode='identical'"}}
     },

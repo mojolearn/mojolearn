@@ -22,6 +22,7 @@ from core.member_abi import (
     MEMBER_BOOL, MEMBER_I16, MEMBER_U16, MEMBER_U64,
 )
 from core.member_abi import MEMBER_BOOL32  # lane thin4-core (D2): R's 4-byte logical
+from core.member_abi import MEMBER_DATETIME_NS  # w2-core: a datetime field read as its int64 nanoseconds
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 
@@ -286,6 +287,12 @@ def member_convert(src: Int, src_dtype: Int, src_stride: Int, dst: Int, dst_dtyp
         _to[DType.float16](src, src_stride, dst, dst_dtype, rows, cols, column_major)
     elif src_dtype == MEMBER_BOOL32:
         _to[DType.int32](src, src_stride, dst, dst_dtype, rows, cols, column_major)  # lane thin4-core: R's logical
+    elif src_dtype == MEMBER_DATETIME_NS:
+        # w2-core (wave 2; r.log resample.resample datetime cases, the Mojo runner): a datetime field (resample's
+        # rows of a datetime64[ns] array) read as its stored int64 nanoseconds; asked as a datetime it is those same
+        # words (was refused "not dtype 15" whatever the caller asked). Same row tasks, one compare per output
+        _to[DType.int64](src, src_stride, dst, MEMBER_I64 if dst_dtype == MEMBER_DATETIME_NS else dst_dtype, rows,
+                         cols, column_major)
     else:
         raise Error("TypeError: mojolearn core: the core converts float32, float64, int32, int64, uint8, uint32, "
             + "int8, uint16 (bfloat16 bits), bool, int16, uint16, uint64 and float16 words, not dtype "

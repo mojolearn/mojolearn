@@ -424,7 +424,7 @@
         {"name": "value_at_risk", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "The value at risk (Python's float)."},
         {"name": "expected_shortfall", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "The expected shortfall (Python's float)."},
         {"name": "k", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "The tail's scenario count."},
-        {"name": "pnl", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The simulated P&L, (n_scenarios,): a field of the RESULT only with return_pnl (Python's namespace has no pnl otherwise)."}
+        {"name": "pnl", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "The simulated P&L, (n_scenarios,): a field of the RESULT only with return_pnl (Python's namespace has no pnl otherwise)."}
       ],
       "conformance": {"refusal": {"param": "distribution", "kind": "float", "value": 2.0, "text": "TypeError: monte_carlo_var: distribution must be a string"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, two risk factors (weights [0.6, 0.4], a correlated covariance), 512 seeded normal scenarios, confidence 0.95", "values": [{"key": "confidence", "kind": "float", "number": 0.95}, {"key": "n_scenarios", "kind": "int", "integer": 512}, {"key": "random_state", "kind": "int", "integer": 7}], "arrays": [{"key": "weights", "dtype": "F64", "shape": [2], "rows": 2, "cols": 0, "data": [0.6, 0.4]}, {"key": "mean", "dtype": "F64", "shape": [2], "rows": 2, "cols": 0, "data": [0.01, 0.005]}, {"key": "cov", "dtype": "F64", "shape": [2, 2], "rows": 2, "cols": 2, "data": [0.04, 0.01, 0.01, 0.09]}]}}
     },

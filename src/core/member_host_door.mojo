@@ -913,6 +913,15 @@ def member_host_pending_fit_refuse(record: MemberSchemaRecord, fit_output: Int) 
     _pending_fit_refuse(record, MEMBER_OP_FIT, fit_output)
 
 
+def member_host_pending_refuse(record: MemberSchemaRecord, operation: Int, query: Int) raises:
+    """`_pending_refuse` for a caller that SIZES a method's output before the call (w2-core-b, w2-adapters-b item 9:
+    capi mojolearn_member_output_form, which every adapter but C asks first): VotingClassifier(voting='hard')
+    .predict_proba and SVC(probability=False).predict_log_proba answered the member's "a ... member has no
+    predict_proba" from the sizing, never the method's available_when words the call gives. One length test for a
+    state with no pending method."""
+    _pending_refuse(record, operation, query)
+
+
 def member_host_fit_checks(record: MemberSchemaRecord, operation: Int) raises:
     """THE FIT'S PARAMETER CHECKS ONLY (lane audit-wire, for lane audit-par's item 12: a series fit split over devices,
     core/parallel_classical_fn_entry.mojo `_fit_es_split`, runs each range's member FIT itself): what the plain fit of

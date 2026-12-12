@@ -190,12 +190,13 @@ static void p3f_arima_case(void) {
     EXPECT_TEXT("AttributeError: mojolearn ARIMA: there is no beta_ because this model was fit without exogenous "
                 "regressors; pass exog to fit");
     /* input_copied_ is served since lane lack-a (SCHEMA_ATTR_FIT_COPIED: whether the core's cast copied the series), one
-       byte read as stored (rt-classical: this asserted the stale "not served yet" refusal) */
+       byte read as stored (rt-classical: this asserted the stale "not served yet" refusal); w2-core-b: a uint8 flag's
+       raw read answers MOJOLEARN_DTYPE_BOOL, as its presented read */
     {
         uint8_t copied = 2;
         OK(mojolearn_estimator_attribute("ARIMA", state, "input_copied_", &copied, (int64_t)sizeof copied, -1, &r, &c,
                                          &t));
-        CHECK(r * c == 1 && t == MOJOLEARN_DTYPE_U8 && (copied == 0 || copied == 1),
+        CHECK(r * c == 1 && t == MOJOLEARN_DTYPE_BOOL && (copied == 0 || copied == 1),
               "ARIMA.input_copied_ %lld x %lld dtype %lld = %d, want one byte 0 / 1", (long long)r, (long long)c,
               (long long)t, (int)copied);
     }

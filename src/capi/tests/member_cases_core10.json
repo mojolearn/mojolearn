@@ -49,9 +49,12 @@
         "refusal": {"contains": "X, element 1, is not a whole number; ids are whole numbers"}}
      ]},
     {"name": "cohen_kappa_replace_undefined_by_text",
-     "fixture": "core10-RESULT.md M5 (SchemaParam.undefined_any; a str / None / bool / list replace_undefined_by is read as NaN by the core): cohen_kappa_score of two constant raters (y1 = y2 = [1, 1, 1]: observed and chance agreement both 1, kappa 0 / 0, undefined) with replace_undefined_by='x' answers NaN (the Python adapter returns the caller's 'x' in its place)",
+     "fixture": "core10-RESULT.md M5, w2-core-b: cohen_kappa_score of two constant raters (y1 = y2 = [1, 1, 1]: observed and chance agreement both 1, kappa 0 / 0, undefined): replace_undefined_by='x' is refused in scikit-learn's validation words (a real in [-1, 1] or nan), and the default answers NaN",
      "calls": [
        {"function": "metrics.cohen_kappa_score", "values": [{"key": "replace_undefined_by", "kind": "str", "text": "x"}],
+        "arrays": [{"key": "y1", "dtype": "I64", "rows": 3, "cols": 0, "data": [1, 1, 1]}, {"key": "y2", "dtype": "I64", "rows": 3, "cols": 0, "data": [1, 1, 1]}],
+        "refusal": {"text": "ValueError: The 'replace_undefined_by' parameter of cohen_kappa_score must be a float in the range [-1.0, 1.0] or nan. Got 'x' instead."}},
+       {"function": "metrics.cohen_kappa_score",
         "arrays": [{"key": "y1", "dtype": "I64", "rows": 3, "cols": 0, "data": [1, 1, 1]}, {"key": "y2", "dtype": "I64", "rows": 3, "cols": 0, "data": [1, 1, 1]}],
         "expect": [{"of": "score", "nan": true}]}
      ]}

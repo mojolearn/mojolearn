@@ -1091,11 +1091,19 @@ def _kind_phase(e: SchemaEstimator, j: Int, value_in: SchemaValue, finals: List[
             return _Read(False, True, value_in.copy())
         return _Read(True, True, p.default_value.copy())
     var value = value_in.copy()
-    if p.undefined_any and (value.kind != SCHEMA_VALUE_INT and value.kind != SCHEMA_VALUE_FLOAT):
-        # lane core10 (core-audit mechanism 5; was python_capi `_number_or`): a function's "undefined_returns" param
-        # (cohen_kappa_score's replace_undefined_by) takes any value; one that is no number (a str, None, a bool, a list)
-        # is not read: the default, NaN, as the old wrapper sent nothing. One Bool for every other param
-        return _Read(True, False, p.default_value.copy())
+    if p.undefined_any and (
+            (value.kind != SCHEMA_VALUE_INT and value.kind != SCHEMA_VALUE_FLOAT)
+            or (value.kind == SCHEMA_VALUE_FLOAT and value.number == value.number
+                and (value.number < -1.0 or value.number > 1.0))
+            or (value.kind == SCHEMA_VALUE_INT and (value.integer < -1 or value.integer > 1))):
+        # w2-core-b (core10.cohen_kappa_replace_undefined_by_text: Go read 0, Rust and Julia no score, Python returned
+        # the caller's 'x' itself): a function's "undefined_returns" param (cohen_kappa_score's replace_undefined_by)
+        # takes what scikit-learn's validation takes, a real in [-1, 1] or nan, and refuses anything else in its words
+        # (InvalidParameterError, a ValueError). Was core10's "any value, a non-number read as NaN and the adapter
+        # returns its caller's object", an answer only an adapter could make. One Bool for every other param
+        _ = _refuse(validate, schema_format_at(String("ValueError: The '") + p.name + "' parameter of " + e.name
+            + " must be a float in the range [-1.0, 1.0] or nan. Got {repr} instead.", value, e, finals, at))
+        return _Read(False, False, value^)
     if p.falsy_as != 0 and value.kind != SCHEMA_VALUE_NONE and not _truthy(value):
         if p.falsy_as == 1:
             value = p.default_value.copy()

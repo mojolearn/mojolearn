@@ -165,6 +165,7 @@ from core.member_abi import (
     MEMBER_U8, MEMBER_ENTRY_TESTS, MEMBER_FAMILY_QUERY, MEMBER_HOME_HOST, MEMBER_HOME_DEVICE,
     member_publish, member_call_from_spans, member_unsupported,
 )
+from core.member_abi import MEMBER_X_FP_WORDS  # w2-core-b: a tanimoto state takes fingerprint words by pointer
 from core.admitted_refusals import admitted_finite_refuse, door_rows_refuse
 from core.host_finite_scan import host_all_finite_f32_strided
 from core.host_helpers_impl import argmax_rows_f64
@@ -1921,6 +1922,11 @@ def _kernel_svm_member_whole(operation: Int, address: Int) raises -> Int:
                 var named = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
                 if Int(named[1]) == _KERNEL_LINEAR:
                     common |= MEMBER_CAN_COEF
+                if Int(named[1]) == KSVM_KERNEL_TANIMOTO:
+                    # w2-core-b (csmoke_c.p3svm_tanimoto_case_width, 5 languages): kernel='tanimoto' takes X as
+                    # fingerprint WORDS (MEMBER_X_FP_WORDS), by pointer, as the k-NN and GP fingerprint states do; a
+                    # described uint8 X was converted to float32 by the C entry's admission and refused by `_fp_view`
+                    common |= MEMBER_X_FP_WORDS
                 if named[0] != 0.0:
                     return common
                 return common | svc if named[12] != 0.0 else (common | svc) & ~MEMBER_CAN_PREDICT_PROBA
@@ -1928,6 +1934,8 @@ def _kernel_svm_member_whole(operation: Int, address: Int) raises -> Int:
         var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
         if Int(slot[].params[1]) == _KERNEL_LINEAR:
             common |= MEMBER_CAN_COEF
+        if slot[].fp_kernel == FP_TANIMOTO:
+            common |= MEMBER_X_FP_WORDS  # (w2-core-b: as the NEW words' answer above)
         if not _svc(slot):
             return common
         # A fitted state answers from what it holds (an imported one may

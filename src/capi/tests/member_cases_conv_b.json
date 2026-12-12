@@ -1414,7 +1414,7 @@
        {"attribute": "n_iter_", "on": "$mds", "expect": [{"range": [1, "inf"]}]},
        {"make": {"estimator": "PCA", "construct": [{"param": "n_components", "kind": "int", "value": 2}]}, "as": "$pca"},
        {"method": "fit", "on": "$pca", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
-       {"attribute": "input_copied_", "on": "$pca", "expect": [{"dtype": "U8", "count": 1, "values": [0]}]}
+       {"attribute": "input_copied_", "on": "$pca", "expect": [{"dtype": "BOOL", "count": 1, "range": [0, 1]}]}
      ]},
     {"name": "p3xnb_label_propagation",
      "fixture": "capi/tests/smoke_p3xnb.h:39-171 (5962180d95) xnb_semi_case: LabelPropagation(kernel 'knn', n_neighbors 6, max_iter 200, tol 1e-4) fitted on the shared X with the labels 3 (rows 0, 1), 7 (rows 6, 7) and -1 elsewhere (classes encoded by the core): classes_ [3, 7] float64 (-1 left out); transduction_ and predict each group's label; predict_proba rows sum to 1 within 1e-5, the group's column the larger; label_distributions_ 12 x 2 float32, rows summing to 1; n_iter_ >= 1 and fit_loop_ (n_iter_, ms >= 0); X_ is X; n_features_in_ 3; score on the group labels 1.0, on the fit's y with -1 4 / 12; two equal fits one digest (identical; a refused digest allowed); an all-unlabeled y refused (IndexError) (lane conv-b, version 2 at, apply argmax_rows, or_served)",

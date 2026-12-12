@@ -1738,12 +1738,12 @@
         "refusal": {"contains": ["ValueError: Sequential(dtype='float16').fit: eps=", "rounds to 0 in float16", "call .to(dtype='float32') first"]}}
      ]},
     {"name": "cases2_p3split_leave_p_out_float_p",
-     "fixture": "capi/tests/smoke_p3split.h:598-608 (7346f9a9e9) p3s_stored_values: LeavePOut(p=2.0): split reads int(p); of 5 rows it answers C(5, 2) = 10 splits in the pairs form (fields 0.0 .. 9.1, each test side p = 2 rows; no field 10.0) (lane cases2, version 2 pairs fields, count, absent)",
+     "fixture": "capi/tests/smoke_p3split.h:598-608 (7346f9a9e9) p3s_stored_values: LeavePOut(p=2.0).split of 5 rows is refused in scikit-learn's words (its split yields itertools.combinations(range(n_samples), self.p), which takes no float; the old door read int(p)) (lane w2-core-b)",
      "estimator": "LeavePOut",
      "construct": [{"param": "p", "kind": "float", "value": 2.0}],
      "calls": [
        {"method": "split", "arrays": [{"key": "X", "dtype": "F32", "rows": 5, "cols": 0, "data": [0, 1, 2, 3, 4]}],
-        "expect": [{"of": "9.1", "count": 2}, {"of": "10.0", "absent": true}]}
+        "refusal": {"text": "TypeError: 'float' object cannot be interpreted as an integer"}}
      ]},
     {"name": "cases2_p3split_leave_p_out_exact_count",
      "fixture": "capi/tests/smoke_p3split.h:609-613 (7346f9a9e9) p3s_stored_values: LeavePOut(33).get_n_splits of 66 rows is C(66, 33) = 7219428434016265740 exactly (> 2**53; math.comb): the RESULT's int64 n_splits word 0x64308fe91ae4e60c (lane cases2, version 2 bits, fill arange)",
