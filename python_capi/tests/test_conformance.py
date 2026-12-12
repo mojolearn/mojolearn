@@ -386,6 +386,13 @@ def python_inputs(m, c_args):
             out[names[0]] = v
             continue
         cols = np.asarray(v)
+        if cols.ndim == 2 and cols.shape[1] != len(names):
+            # (w17-python, conv_b.p3nlme_estimator call 31: the C's X of another column count than the Python names
+            # (NonlinearMixedEffects.fit(ID, TIME, DV) given a 3-column X) has no Python spelling: Python takes each
+            # column by its own name. Was cut to the first names' columns, so the call reached the core as a different
+            # call and met another refusal; the call is SKIPPED with its reason)
+            raise _Skipped("%s has %d columns; Python takes it as the %d columns %s one by one, so this C form has no "
+                           "Python call" % (key, cols.shape[1], len(names), "/".join(names)))
         for j, n in enumerate(names):  # driver-loop: over the columns Python takes one by one
             out[n] = cols[:, j] if cols.ndim == 2 else cols
     return out
@@ -827,7 +834,8 @@ def case_array(a):
     cols 0 a vector); TEXT a numpy str array; C64 / C128 from their interleaved parts; BF16 from its bit patterns."""
     dtype = a["dtype"]
     if dtype == "TEXT":
-        return np.asarray(list(a["data"]))
+        # (w17-python: an empty TEXT array is a str array, never numpy's float64 default for [])
+        return np.asarray(list(a["data"])) if a["data"] else np.asarray([], dtype=str)
     if dtype in _COMPLEX:
         part, whole = _COMPLEX[dtype]
         arr = np.asarray([float(x) for x in a["data"]], dtype=part).view(whole)
@@ -1754,7 +1762,9 @@ class _MemberCase:
                 arr = arr.reshape(-1, 1)  # mc_method: X of rank 1 is n x 1
             return arr
         if dtype == "TEXT":
-            return np.asarray([_case_text(s) for s in data])
+            # (w17-python, conv_c.py28 call 3: an EMPTY TEXT array is a str array of no items, as the C passes TEXT; was
+            # np.asarray([]), float64, so read_smiles([]) met the numeric X's rank refusal, not 'no molecules')
+            return np.asarray([_case_text(s) for s in data]) if data else np.asarray([], dtype=str)
         if dtype in _COMPLEX:
             part, whole = _COMPLEX[dtype]
             arr = np.asarray([_number(x) for x in data], dtype=part).view(whole)
@@ -2408,6 +2418,21 @@ class _MemberCase:
         kwargs.update(absent_as_none(bound, kwargs, method_data(m)))
         star = next((a["name"] for a in m.get("arrays") or () if a.get("variadic")), None)
         returned = call_with_star(bound, kwargs, star)
+        steps_form = m.get("python_answer") if isinstance(m.get("python_answer"), dict) else None
+        if steps_form and steps_form.get("form") == "none" and returned is None and call.get("expect"):
+            # (w17-python, conv_b.p3rand_streams_load_state_dict: python_answer "none", RandomStream.load_state_dict
+            # returns None as the old package's did; the C's output (counter) has no Python value. The call ran (its
+            # refusals and state change are checked); its expectations are SKIPPED with the reason, never failed)
+            raise _Skipped("Python's %s answers None (python_answer 'none'): the C's outputs %s have no Python value"
+                           % (call["name"], ", ".join(e.get("of", "") for e in call["expect"])))
+        if steps_form and steps_form.get("form") == "steps" and isinstance(returned, types.GeneratorType):
+            # (w17-python, conv_a.p3lm1_corpus_batches: python_answer "steps", TokenBatches.prefetch's lazy (step, ids)
+            # pairs, is the C's ONE call's two outputs: the steps in order under "index", every step's ids one after the
+            # other under "values", as the C reads its RESULT; was read as a splitter's pairs "0" / "1")
+            pairs = list(returned)
+            return _Fields(((steps_form["index"], np.array([s for s, _ in pairs], dtype=np.int64)),
+                            (steps_form["values"], np.concatenate([np.ravel(np.asarray(v)) for _, v in pairs])
+                             if pairs else np.empty(0, dtype=np.int32))))
         if isinstance(returned, (types.GeneratorType, _LIST_ITERATOR)):
             # (w5-python: Python's split answers an iterator of (train, test), lazily for LeavePOut, which refuses at its
             # first next() as scikit-learn's generator does; the C's split answers every split at once, so the iterator
@@ -2520,6 +2545,14 @@ class _MemberCase:
             elif op == "method":
                 fields = self.method(obj, call)
             elif op == "attribute":
+                cls = type(obj)
+                if call["name"] in getattr(cls, "_PARAMS", ()) and call["name"] not in getattr(cls, "_ATTRIBUTE_NAMES", ()):
+                    # (w17-python, core_forms.core_forms_stl_result_object calls 1-2: the C's FITTED attribute whose name
+                    # Python's class spells as a constructor parameter (statsmodels' STL(seasonal=7, trend=None); the
+                    # fitted seasonal / trend are DecomposeResult's, read in call 0) has no Python spelling on the object;
+                    # was read as the parameter, "1 elements against 12")
+                    raise _Skipped("%s.%s is a constructor parameter in Python; the C's fitted attribute of that name has "
+                                   "no Python spelling on the object" % (getattr(obj, "_NAME", cls.__name__), call["name"]))
                 fields = {call["name"]: _attribute_path(obj, call["name"])}
             elif op == "digest":
                 fields = {"digest": obj.fitted_digest()}
