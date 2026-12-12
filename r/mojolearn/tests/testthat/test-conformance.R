@@ -91,7 +91,19 @@ case_before_method <- function(case) {
 case_fit <- function(case, model, X, y, ...) {
   before <- case_before_method(case)
   if (!is.null(before)) model <- mojolearn:::.ml_fit(model, before, NULL, NULL, NULL, .partial = TRUE)$model
-  do.call(fit, c(list(model, X, y), case$fit_keywords, list(...)))
+  fitted <- do.call(fit, c(list(model, X, y), case$fit_keywords, list(...)))
+  # (wave 27, box job cpc1-0097, test-conformance.R:153 and :269: a fit whose manifest entry has a result_object, STL's
+  # fit returning Python's DecomposeResult, returns that result (R/model.R `.ml_fitted`), its fitted model as the
+  # attribute "model"; the replay reads the MODEL, so it takes that attribute, which must be a fitted model)
+  if (inherits(fitted, "mojolearn_result")) {
+    model <- attr(fitted, "model")
+    if (!inherits(model, "mojolearn_model")) {
+      stop(sprintf("%s: its fit returned a %s whose attribute 'model' is a %s, not the fitted model", case$estimator,
+                   class(fitted)[1L], paste(class(model), collapse = "/")))
+    }
+    return(model)
+  }
+  fitted
 }
 
 # A fit and the warnings it raised (the core's notices, as R/model.R `.ml_warn_notices` raises them), collected

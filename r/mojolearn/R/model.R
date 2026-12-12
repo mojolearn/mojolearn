@@ -1117,7 +1117,9 @@ is_live <- function(model) {
     fn <- model$feature_names
     cn <- colnames(X)
     if (!is.null(fn) && !is.null(cn) && length(fn) == length(cn)) cn <- fn
-    dimnames(out) <- list(rn, cn)
+    # (wave 27, box job cpc1-0097, test-frames.R:223: an unnamed X got dimnames list(NULL, NULL), which R keeps as an
+    # attribute, so the answer was not identical to the plain matrix; set only when X names its rows or columns)
+    if (!is.null(rn) || !is.null(cn)) dimnames(out) <- list(rn, cn)
   } else {
     rownames(out) <- rn
   }

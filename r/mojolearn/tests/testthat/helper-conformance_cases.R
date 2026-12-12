@@ -139,7 +139,11 @@ mlc_stated <- function(kind, value, positions = FALSE) {
     if (length(value) == 1L) return(no("R cannot pass a tuple of one number (`.ml_values` reads it as one number)"))
     return(list(value = plus(mlc_num(value))))
   }
-  if (kind == "texts") return(list(value = if (length(value) == 0L) character(0) else vapply(value, as.character, "")))
+  # (wave 27, box job cpc1-0097, pharmacometrics.simulate terms = ["michaelis_menten"]: a list of ONE text went as a
+  # plain text, Python's str, whose 16 characters the core counted as 16 terms, "at most 8 terms are supported"; the
+  # list is marked as the runtime marks its own lists of texts (R/model.R `.ml_texts`), sent as TEXTS even of one)
+  if (kind == "texts") return(list(value = if (length(value) == 0L) character(0)
+                                           else mojolearn:::.ml_texts(vapply(value, as.character, ""))))
   if (kind == "integers") {
     if (length(value) == 1L) return(no("R cannot pass a list of one integer (`.ml_values` reads it as one int)"))
     v <- plus(mlc_num(value))
