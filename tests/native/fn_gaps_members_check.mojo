@@ -3,7 +3,8 @@
 """The spherical transforms', Pelt's and WaveletPacket's member rows (lane fn-gaps): the standalone wrapper of
 checks/native_tests/fn_gaps_members_suite.mojo (its module note lists each row and the old tests)."""
 from std.testing import TestSuite
-from checks.native_tests.fn_gaps_members_suite import (
+from mojo_api.capi_extern import MEMBER_F32  # a LINKED check (lane w22-core): tools/ops/native_testsuite.sh `is_linked`
+from native.fn_gaps_members import (
     check_sht_defaults_and_shapes, check_sht_refusals, check_pelt, check_wavelet_packet,
 )
 
