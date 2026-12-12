@@ -1,0 +1,302 @@
+# SPDX-License-Identifier: Apache-2.0
+# native-check: cpu
+"""THE HALVING SEARCHES AND THE COMPOSITIONS (lane w28-compose, 2026-12-12), driven through the core's C steps as a C
+caller drives them (parity_b_common: made by name, fitted, asked, read). The cases run in parallel (one per host task),
+each on its own states.
+
+EXPECTED VALUES ARE DERIVED INDEPENDENTLY, never read from the class under test:
+- a halving search over a PARAMETER resource is, iteration by iteration, a GridSearchCV over the same candidates with the
+  resource set to that iteration's value and the same int cv folds; the candidates of the next iteration are chosen by
+  hand from those means (ascending, the NaN means first, the last ceil(n / factor)), and the schedule is scikit-learn's
+  formula worked by hand in the case's comment. The refitted best is the best candidate made alone with the last
+  resource, fitted on every row.
+- a composition's answer is its members made alone by name and run by hand through the same C steps (a float64 RESULT
+  rounded to float32 where the next estimator's C admission rounds it), compared BIT FOR BIT.
+
+    test_compose_cases
+      case 0  HalvingGridSearchCV(Lasso(), {"alpha": [0.01, 0.1, 1.0, 10.0]}, resource="max_iter", max_resources=4,
+              factor=2, cv=2) on a plane: scikit-learn's schedule by hand (n_required = 1 + floor(log2 4) = 3;
+              min_resources 'exhaust' = max(1, 4 // 2**2) = 1; n_possible = 1 + floor(log2(4 // 1)) = 3; 3 iterations,
+              n_resources [1, 2, 4], n_candidates [4, 2, 1]); every row's mean_test_score equals GridSearchCV(Lasso(
+              max_iter=r)) over the same alphas at that row's candidate; each iteration's candidates are the previous
+              one's best half in ascending order; predict equals Lasso(alpha=best, max_iter=4) fitted alone.
+      case 1  HalvingGridSearchCV(Ridge(), {"alpha": [0.1, 1.0, 10.0, 100.0]}, factor=2, cv=2) on 12 rows (resource
+              n_samples): min_resources 'exhaust' = max(2 * 2, 12 // 2**2) = 4, n_possible = 1 + floor(log2 3) = 2,
+              n_iterations_ 2, n_resources_ [4, 8], n_candidates_ [4, 2], n_remaining_candidates_ 1, cv_results_ iter
+              [0, 0, 0, 0, 1, 1] and n_resources [4, 4, 4, 4, 8, 8], best_index_ in the last iteration.
+      case 2  the halving refusals in scikit-learn's words: a resource among the searched keys, max_resources='auto'
+              with a parameter resource, factor=0 (its parameter validation).
+    Fail-proof: in model_selection/msel_halving_run.mojo `_top_k`, keep the FIRST candidates instead of the last: case 0's
+    iteration 1 rows differ.
+"""
+from std.testing import TestSuite
+from checks.native_tests.testsuite_cases import require
+from checks.native_tests.parity_b_common import (
+    Kw, pb_new, pb_new0, pb_free, pb_grid, pb_fit, pb_call, f64s, pb_fit_refusal, pb_result, pb_field,
+)
+from core.host_parallel import host_parallelize
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_FLOAT
+
+comptime _ROWS = 12
+comptime _COLS = 3
+
+
+def _x() -> List[Float32]:
+    """Two groups of six rows (around 0 and around 10), columns spread by quarters: exact float32 values."""
+    var x = List[Float32](capacity=_ROWS * _COLS)
+    for g in range(2):  # small-loop(the two groups)
+        for i in range(6):  # small-loop(six rows a group)
+            for j in range(_COLS):  # small-loop(three columns)
+                x.append(Float32(Float64(g * 10) + Float64(((i * (j + 1) + j) % 5) - 2) * 0.25))
+    return x^
+
+
+def _plane(x: List[Float32]) -> List[Float32]:
+    var y = List[Float32](capacity=_ROWS)
+    for r in range(_ROWS):  # small-loop(the rows: one exact plane)
+        y.append(Float32(1.0 + 2.0 * Float64(x[3 * r]) - Float64(x[3 * r + 1]) + 0.5 * Float64(x[3 * r + 2])))
+    return y^
+
+
+def _floats(values: List[Float64]) -> List[SchemaValue]:
+    var out = List[SchemaValue](capacity=len(values))
+    for i in range(len(values)):  # small-loop(a grid's values)
+        out.append(SchemaValue(SCHEMA_VALUE_FLOAT, values[i], String("")))
+    return out^
+
+
+def _same(a: List[Float64], b: List[Float64]) -> Bool:
+    if len(a) != len(b) or len(a) == 0:
+        return False
+    for i in range(len(a)):  # small-loop(a check's values)
+        if a[i] != b[i]:
+            return False
+    return True
+
+
+def _ints(values: List[Float64], expected: List[Int]) -> Bool:
+    if len(values) != len(expected):
+        return False
+    for i in range(len(values)):  # small-loop(a check's values)
+        if values[i] != Float64(expected[i]):
+            return False
+    return True
+
+
+def _grid_means(base: String, resource: String, value: Int, alphas: List[Float64], x: List[Float32],
+                y: List[Float32]) raises -> List[Float64]:
+    """GridSearchCV(base(resource=value), {"alpha": alphas}, cv=2): every candidate's mean_test_score (by hand)."""
+    var kw = Kw()
+    kw.put_int(resource, value)
+    var est = pb_new(base, kw)
+    var gs = 0
+    var out = List[Float64]()
+    try:
+        var gs_kw = Kw()
+        gs_kw.put_estimator(String("estimator"), est)
+        gs_kw.put_int(String("cv"), 2)
+        gs = pb_new(String("GridSearchCV"), gs_kw)
+        pb_grid(gs, 0, String("alpha"), _floats(alphas))
+        pb_fit(gs, x, _ROWS, _COLS, y)
+        out = pb_field(pb_result(gs, String("cv_results_")), String("mean_test_score"))
+    finally:
+        if gs != 0:
+            pb_free(gs)
+        pb_free(est)
+    return out^
+
+
+def _keep_best(means: List[Float64], survivors: List[Int], keep: Int) -> List[Int]:
+    """By hand: the survivors in ascending order of their means (NaN first, ties in order), the last `keep`."""
+    var nan = List[Int]()
+    var num = List[Int]()
+    for i in range(len(survivors)):  # small-loop(the iteration's candidates)
+        if means[i] != means[i]:
+            nan.append(i)
+        else:
+            var at = len(num)
+            num.append(i)
+            while at > 0 and means[num[at - 1]] > means[i]:  # small-loop(selection by insertion)
+                num[at] = num[at - 1]
+                at -= 1
+            num[at] = i
+    var order = nan.copy()
+    for i in range(len(num)):  # small-loop(the numbers after the NaN)
+        order.append(num[i])
+    var out = List[Int]()
+    for j in range(max(len(order) - keep, 0), len(order)):  # small-loop(the kept candidates)
+        out.append(survivors[order[j]])
+    return out^
+
+
+def _case_halving_param() raises -> Bool:
+    var x = _x()
+    var y = _plane(x)
+    var alphas: List[Float64] = [0.01, 0.1, 1.0, 10.0]
+    var resources: List[Int] = [1, 2, 4]
+    var kept: List[Int] = [4, 2, 1]
+    # by hand: each iteration's GridSearchCV means at its resource, the survivors chosen from them
+    var expected_means = List[Float64]()
+    var expected_alpha = List[Float64]()
+    var survivors: List[Int] = [0, 1, 2, 3]
+    for it in range(3):  # small-loop(the three iterations)
+        var all_means = _grid_means(String("Lasso"), String("max_iter"), resources[it], alphas, x, y)
+        var means_it = List[Float64]()
+        for s in range(len(survivors)):  # small-loop(the iteration's candidates)
+            means_it.append(all_means[survivors[s]])
+            expected_means.append(all_means[survivors[s]])
+            expected_alpha.append(alphas[survivors[s]])
+        if it < 2:
+            survivors = _keep_best(means_it, survivors, kept[it + 1])
+    var best_alpha = expected_alpha[len(expected_alpha) - 1]
+    var lasso_kw = Kw()
+    lasso_kw.put_float(String("alpha"), best_alpha)
+    lasso_kw.put_int(String("max_iter"), 4)
+    var alone = pb_new(String("Lasso"), lasso_kw)
+    var expected_pred = List[Float64]()
+    try:
+        pb_fit(alone, x, _ROWS, _COLS, y)
+        expected_pred = f64s(pb_call(alone, String("predict"), x, _ROWS, _COLS)[0])
+    finally:
+        pb_free(alone)
+    var base = pb_new0(String("Lasso"))
+    var hs = 0
+    var ok = False
+    try:
+        var kw = Kw()
+        kw.put_estimator(String("estimator"), base)
+        kw.put_text(String("resource"), String("max_iter"))
+        kw.put_int(String("max_resources"), 4)
+        kw.put_int(String("factor"), 2)
+        kw.put_int(String("cv"), 2)
+        hs = pb_new(String("HalvingGridSearchCV"), kw)
+        pb_grid(hs, 0, String("alpha"), _floats(alphas))
+        pb_fit(hs, x, _ROWS, _COLS, y)
+        var cv = pb_result(hs, String("cv_results_"))
+        ok = _same(pb_field(cv, String("mean_test_score")), expected_means)
+        ok = ok and _same(pb_field(cv, String("param_alpha")), expected_alpha)
+        ok = ok and _ints(pb_field(cv, String("iter")), [0, 0, 0, 0, 1, 1, 2])
+        ok = ok and _ints(pb_field(cv, String("n_resources")), [1, 1, 1, 1, 2, 2, 4])
+        ok = ok and _ints(pb_field(cv, String("param_max_iter")), [1, 1, 1, 1, 2, 2, 4])
+        ok = ok and _ints(pb_field(pb_result(hs, String("n_resources_")), String("n_resources_")), resources)
+        ok = ok and _ints(pb_field(pb_result(hs, String("n_candidates_")), String("n_candidates_")), kept)
+        ok = ok and _ints(pb_field(pb_result(hs, String("best_index_")), String("best_index_")), [6])
+        ok = ok and _same(f64s(pb_call(hs, String("predict"), x, _ROWS, _COLS)[0]), expected_pred)
+    finally:
+        if hs != 0:
+            pb_free(hs)
+        pb_free(base)
+    return ok
+
+
+def _case_halving_samples() raises -> Bool:
+    var x = _x()
+    var y = _plane(x)
+    var base = pb_new0(String("Ridge"))
+    var hs = 0
+    var ok = False
+    try:
+        var kw = Kw()
+        kw.put_estimator(String("estimator"), base)
+        kw.put_int(String("factor"), 2)
+        kw.put_int(String("cv"), 2)
+        hs = pb_new(String("HalvingGridSearchCV"), kw)
+        var alphas: List[Float64] = [0.1, 1.0, 10.0, 100.0]
+        pb_grid(hs, 0, String("alpha"), _floats(alphas))
+        pb_fit(hs, x, _ROWS, _COLS, y)
+        var cv = pb_result(hs, String("cv_results_"))
+        ok = _ints(pb_field(cv, String("iter")), [0, 0, 0, 0, 1, 1])
+        ok = ok and _ints(pb_field(cv, String("n_resources")), [4, 4, 4, 4, 8, 8])
+        ok = ok and _ints(pb_field(pb_result(hs, String("n_resources_")), String("n_resources_")), [4, 8])
+        ok = ok and _ints(pb_field(pb_result(hs, String("n_candidates_")), String("n_candidates_")), [4, 2])
+        ok = ok and _ints(pb_field(pb_result(hs, String("n_iterations_")), String("n_iterations_")), [2])
+        ok = ok and _ints(pb_field(pb_result(hs, String("n_possible_iterations_")), String("n_possible_iterations_")),
+                          [2])
+        ok = ok and _ints(pb_field(pb_result(hs, String("n_required_iterations_")), String("n_required_iterations_")),
+                          [3])
+        ok = ok and _ints(pb_field(pb_result(hs, String("min_resources_")), String("min_resources_")), [4])
+        ok = ok and _ints(pb_field(pb_result(hs, String("max_resources_")), String("max_resources_")), [12])
+        ok = ok and _ints(pb_field(pb_result(hs, String("n_remaining_candidates_")),
+                                   String("n_remaining_candidates_")), [1])
+        var best = pb_field(pb_result(hs, String("best_index_")), String("best_index_"))
+        ok = ok and len(best) == 1 and best[0] >= 4.0 and best[0] <= 5.0
+    finally:
+        if hs != 0:
+            pb_free(hs)
+        pb_free(base)
+    return ok
+
+
+def _halving_refusal(kw: Kw, base: Int, grid_key: String, words: String) raises -> Bool:
+    var x = _x()
+    var y = _plane(x)
+    var hs = 0
+    var ok = False
+    try:
+        var made = kw.copy()
+        made.put_estimator(String("estimator"), base)
+        hs = pb_new(String("HalvingGridSearchCV"), made)
+        var alphas: List[Float64] = [0.1, 1.0]
+        pb_grid(hs, 0, grid_key, _floats(alphas))
+        ok = pb_fit_refusal(hs, x, _ROWS, _COLS, y).find(words) >= 0
+    finally:
+        if hs != 0:
+            pb_free(hs)
+    return ok
+
+
+def _case_halving_refusals() raises -> Bool:
+    var base = pb_new0(String("Lasso"))
+    var ok = False
+    try:
+        var in_grid = Kw()
+        in_grid.put_text(String("resource"), String("alpha"))
+        in_grid.put_int(String("max_resources"), 4)
+        ok = _halving_refusal(in_grid, base, String("alpha"), String("ValueError: Cannot use parameter alpha as the "
+                              + "resource since it is part of the searched parameters."))
+        var auto = Kw()
+        auto.put_text(String("resource"), String("max_iter"))
+        ok = ok and _halving_refusal(auto, base, String("alpha"), String("ValueError: resource can only be "
+                                     + "'n_samples' when max_resources='auto'"))
+        var zero = Kw()
+        zero.put_int(String("factor"), 0)
+        ok = ok and _halving_refusal(zero, base, String("alpha"), String("ValueError: The 'factor' parameter of "
+                                     + "HalvingGridSearchCV must be a float in the range (0, inf). Got 0 instead."))
+    finally:
+        pb_free(base)
+    return ok
+
+
+def test_compose_cases() raises:
+    comptime cases = 3
+    var failed = List[UInt8](length=cases, fill=UInt8(0))
+    var failed_at = Int(failed.unsafe_ptr())
+
+    def one_case(c: Int) {imm failed_at}:
+        var verdict = UInt8(0)
+        try:
+            var ok = False
+            if c == 0:
+                ok = _case_halving_param()
+            elif c == 1:
+                ok = _case_halving_samples()
+            else:
+                ok = _case_halving_refusals()
+            if not ok:
+                verdict = UInt8(1)
+        except:
+            verdict = UInt8(2)
+        MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=failed_at)[c] = verdict
+
+    host_parallelize(one_case, cases)
+    require(failed[0] == UInt8(0), "HalvingGridSearchCV over a parameter resource equals GridSearchCV per iteration "
+            + "with the best half kept by hand (verdict " + String(Int(failed[0])) + ")")
+    require(failed[1] == UInt8(0), "HalvingGridSearchCV over n_samples: scikit-learn's schedule and cv_results_ iter "
+            + "/ n_resources (verdict " + String(Int(failed[1])) + ")")
+    require(failed[2] == UInt8(0), "the halving refusals in scikit-learn's words (verdict " + String(Int(failed[2]))
+            + ")")
+    _ = len(failed)
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

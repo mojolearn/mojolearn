@@ -161,6 +161,21 @@ from model_selection.msel_scorer_spec import msel_named_scorer, msel_scorer_spec
 from model_selection.msel_search_run import (
     SEARCH_REFUSED_SHIFT, msel_all_fits_failed_words, msel_score_failed_words, msel_some_fits_failed_words,
 )
+# lane w28-compose: HalvingGridSearchCV / HalvingRandomSearchCV (their settings, schedule and fitted tail)
+from model_selection.meta_halving import (
+    HalvingSettings, halving_serves, halving_read, halving_scoring_words, halving_resources, halving_first_count,
+    halving_schedule, halving_tail,
+)
+from model_selection.msel_halving_run import (
+    msel_halving_fitted_at, msel_halving_rows_at, HALVING_BY_SAMPLES, HALVING_SEED, HALVING_CANDIDATES,
+    HALVING_ITERATIONS, HALVING_REQUIRED, HALVING_POSSIBLE, HALVING_REMAINING, HALVING_MAX, HALVING_MIN,
+    HALVING_MIN_FLOAT, HALVING_HEAD,
+)
+from model_selection.split_member import split_seed_fresh
+from core.msel_split_words import (
+    MSEL_SPEC_REPEATED_KFOLD, MSEL_SPEC_REPEATED_STRATIFIED_KFOLD, MSEL_SPEC_LOO, MSEL_SPEC_LPO, MSEL_SPEC_PREDEFINED,
+    MSEL_SPEC_LISTED, MSEL_SPEC_LOGO, MSEL_SPEC_LPGO,
+)
 from model_selection.msel_refusal_words import MSEL_NO_FITS_WORDS, MSEL_REFIT_CALLBACK_WORDS, msel_empty_scoring_words, msel_kfold_words
 from model_selection.msel_split_spec_run import MselSplitSpec, MSEL_SPEC_NONE, msel_spec_grouped
 from model_selection.msel_split_plan_run import msel_seed_refusal
@@ -397,9 +412,11 @@ struct _Settings(Movable):
     var seed: Int                # the sampler's seed word (-1: a grid)
     var host_folds: Bool         # the fold rows stay on the host (`msel_member_host_folds`, `_host_folds`)
     var refit_callback: Bool     # refit is no bool or str: refused after the candidates (`_refit_callback_refusal`)
+    var halving: HalvingSettings  # lane w28-compose: a halving search's settings and schedule (`on` False: none)
 
     def __init__(out self):
         self.refit_callback = False
+        self.halving = HalvingSettings()
         self.names = List[String]()
         self.spec_opts = List[MselScorerOptions]()
         self.spec_decision = List[Int]()
@@ -559,8 +576,18 @@ def _settings(e: SchemaEstimator, record: MemberSchemaRecord) raises -> _Setting
     ref keys = record.keys
     ref values = record.values
     var out = _Settings()
-    out.randomized = e.name == "RandomizedSearchCV"
-    _scorer_names(e, _value(e, keys, values, "scoring"), out)
+    out.randomized = e.name == "RandomizedSearchCV" or e.name == "HalvingRandomSearchCV"
+    if halving_serves(e.name):
+        # lane w28-compose: the halving parameters' validation first (scikit-learn validates every parameter at the
+        # top of fit; theirs sort before 'scoring'), the schedule after the candidates (`_search_admit`)
+        out.halving = halving_read(e.name, _value(e, keys, values, "aggressive_elimination"),
+                                   _value(e, keys, values, "factor"), _value(e, keys, values, "max_resources"),
+                                   _value(e, keys, values, "min_resources"), _value(e, keys, values, "n_candidates"),
+                                   _value(e, keys, values, "random_state"), _value(e, keys, values, "resource"))
+    var scoring_value = _value(e, keys, values, "scoring")
+    _scorer_names(e, scoring_value, out)
+    if out.halving.on and out.many:
+        raise Error(halving_scoring_words(e.name, scoring_value))
     var refit = _value(e, keys, values, "refit")
     if refit.kind != SCHEMA_VALUE_BOOL and refit.kind != SCHEMA_VALUE_TEXT:
         # THE DOOR'S REFUSAL of a refit callback (:4149-4161), in its order: the base, the candidates (none: the
@@ -627,7 +654,11 @@ def _settings(e: SchemaEstimator, record: MemberSchemaRecord) raises -> _Setting
 def _sampler_settings(e: SchemaEstimator, record: MemberSchemaRecord, mut settings: _Settings) raises:
     """RandomizedSearchCV's sampler settings where the door reads them (`_search_prepare` :3084-3089 then
     `msel_sampler_list` :129-130): n_iter's words, then a refused random_state's (None: 52 fresh bits). A grid:
-    nothing."""
+    nothing. A halving search (lane w28-compose): its random_state only (both classes subsample with it; the random
+    one's sampler count is `halving_first_count`, read with the schedule)."""
+    if settings.halving.on:
+        settings.seed = _seed_word(_value(e, record.keys, record.values, "random_state"))
+        return
     if not settings.randomized:
         return
     var n_iter = _value(e, record.keys, record.values, "n_iter")
@@ -1713,6 +1744,109 @@ def _host_folds(grid: _GridIndex, candidates: List[_Candidate]) -> Bool:
     return False
 
 
+# ------------------------------------------------------------ THE HALVING SEARCHES (lane w28-compose)
+
+
+def _comb(n: Int, k: Int) -> Int:
+    """C(n, k), exact (scipy's comb(exact=True) as LeavePOut / LeavePGroupsOut count their splits)."""
+    if k < 0 or k > n:
+        return 0
+    var r = 1
+    for i in range(min(k, n - k)):  # small-loop(the combination's factors)
+        r = r * (n - i) // (i + 1)
+    return r
+
+
+def _distinct(values: List[Int64]) -> Int:
+    """The number of distinct group ids (np.unique(groups).size)."""
+    var seen = List[Int64]()
+    for i in range(len(values)):  # driver-loop: over the rows' group ids (once per halving fit)
+        var v = values[i]
+        var known = False
+        for j in range(len(seen)):  # small-loop(the distinct groups so far)
+            if seen[j] == v:
+                known = True
+                break
+        if not known:
+            seen.append(v)
+    return len(seen)
+
+
+def _halving_splits(settings: _Settings, entry: MemberStatePtr, fit_keys: List[String], fit_values: List[SchemaValue],
+                    rows: Int) raises -> Int:
+    """`self._checked_cv_orig.get_n_splits(X, y, groups)` for min_resources 'smallest' / 'exhaust': an int cv's folds,
+    the given folds' count, or the splitter's (the KFold family, TimeSeriesSplit and the shuffle family: n_splits; a
+    repeated splitter: n_splits * n_repeats; LeaveOneOut: the rows; LeavePOut: C(rows, p); LeaveOneGroupOut /
+    LeavePGroupsOut: over the fit's groups; PredefinedSplit: its fold values; a listed cv: its pairs). Once per fit."""
+    if settings.explicit:
+        return len(entry[].record.fold_test_ends)
+    if settings.splitter == 0:
+        return settings.folds
+    var spec = MselSplitSpec()
+    try:
+        spec = split_spec_of_handle(settings.splitter)
+    except:
+        spec = meta_state_split_spec(entry[].state)
+    var kind = spec.kind
+    if kind == MSEL_SPEC_REPEATED_KFOLD or kind == MSEL_SPEC_REPEATED_STRATIFIED_KFOLD:
+        return spec.k * spec.repeats
+    if kind == MSEL_SPEC_LOO:
+        return rows
+    if kind == MSEL_SPEC_LPO:
+        return _comb(rows, spec.k)
+    if kind == MSEL_SPEC_PREDEFINED:
+        return len(spec.wants)
+    if kind == MSEL_SPEC_LISTED:
+        return len(spec.listed_test)
+    if kind == MSEL_SPEC_LOGO or kind == MSEL_SPEC_LPGO:
+        var scratch = MetaAdmitFit()
+        meta_admit_groups(fit_keys, fit_values, spec, rows, scratch)
+        var groups = _distinct(scratch.groups)
+        return groups if kind == MSEL_SPEC_LOGO else _comb(groups, spec.k)
+    return spec.k
+
+
+def _halving_constant(settings: _Settings) -> Bool:
+    """`_yields_constant_splits(cv)`: False only for a live splitter that draws with random_state=None
+    (model_selection/split_member.mojo `split_seed_fresh`); an int cv, given folds and a freed splitter's kept spec
+    give the same folds at every split."""
+    if settings.splitter == 0:
+        return True
+    try:
+        var found = member_state_find(settings.splitter)
+        return not split_seed_fresh(found[].record.words)
+    except:
+        return True
+
+
+def _halving_grid(record: MemberSchemaRecord, resource: String, n_resources: List[Int]) -> MemberSchemaRecord:
+    """A grid-only record (only the grid fields: what the candidates' values, cv_results_ and best_params_ read) of
+    `record`'s grid and one more entry: the parameter resource, its values the iterations' n_resources (ints)."""
+    var g = MemberSchemaRecord()
+    g.grid_dicts = record.grid_dicts.copy()
+    g.grid_keys = record.grid_keys.copy()
+    g.grid_counts = record.grid_counts.copy()
+    g.grid_values = record.grid_values.copy()
+    g.grid_dicts.append(-1)
+    g.grid_keys.append(resource.copy())
+    g.grid_counts.append(len(n_resources))
+    for i in range(len(n_resources)):  # small-loop(the halving iterations)
+        g.grid_values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(n_resources[i]), String("")))
+    return g^
+
+
+def _halving_slots(candidates: List[_Candidate], iterations: Int) -> List[_Candidate]:
+    """The (iteration, candidate) slots of a parameter resource, iteration-major: each candidate with the resource
+    entry (`_halving_grid`'s last) picked at its iteration's value."""
+    var out = List[_Candidate](capacity=max(len(candidates) * iterations, 1))
+    for it in range(iterations):  # small-loop(the halving iterations)
+        for c in range(len(candidates)):  # driver-loop: over the candidates (one slot each per iteration)
+            var picks = candidates[c].picks.copy()
+            picks.append(it)
+            out.append(_Candidate(candidates[c].grid, picks^))
+    return out^
+
+
 # THE FIT'S `groups`: core/meta_admit.mojo `meta_admit_groups` (lane p3-e0b: this file's `_fit_groups`, moved there
 # as one body, audit p3-e1c's text unchanged).
 
@@ -1810,7 +1944,28 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
         raise Error(_estimator_words(e.name, base_value))
     _sampler_settings(e, record, settings)
     var candidates = _grid_candidates(record)
-    if settings.randomized:
+    if settings.halving.on:
+        # lane w28-compose: `_check_input_parameters` (min_resources_ / max_resources_ over this fit's rows, folds and
+        # classes), the random search's sampler count, the resource among the searched keys, then the schedule
+        ref hne = schema_estimator_ref(record.nested_index[0])[]
+        var known = settings.halving.by_samples or _is_param(hne, settings.halving.resource)
+        if not known and settings.halving.resource.find("__") > 0:
+            known = _nested_target(record.nested_keys[0], record.nested_values[0], settings.halving.resource)[0] >= 0
+        var n_classes = labels.count if labels.count > 0 else classes
+        halving_resources(settings.halving, rows, _halving_splits(settings, entry, fit_keys, fit_values, rows),
+                          n_classes, classifier, known, hne.name, _halving_constant(settings))
+        if settings.randomized:
+            candidates = _sampled(candidates^, halving_first_count(settings.halving), settings.seed)
+        if not settings.halving.by_samples:
+            for k in range(len(record.grid_keys)):  # small-loop(the grid entries)
+                if record.grid_keys[k] != settings.halving.resource:
+                    continue
+                for c in range(len(candidates)):  # driver-loop: over the candidates (one pick each)
+                    if candidates[c].picks[k] >= 0:
+                        raise Error("ValueError: Cannot use parameter " + settings.halving.resource + " as the "
+                                    + "resource since it is part of the searched parameters.")
+        halving_schedule(settings.halving, len(candidates))
+    elif settings.randomized:
         candidates = _sampled(candidates^, settings.n_iter, settings.seed)
     if len(candidates) == 0:
         raise Error(MSEL_NO_FITS_WORDS)
@@ -1819,6 +1974,17 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
             for j in range(len(settings.names)):  # small-loop(the scorer names: the door's admission of each)
                 _scorer_known(settings.names[j])
         raise Error(MSEL_REFIT_CALLBACK_WORDS)
+    # lane w28-compose: A PARAMETER RESOURCE (HalvingGridSearchCV(resource='<param>')): one slot per (iteration,
+    # candidate), iteration-major, each the candidate with the resource set to that iteration's n_resources (scikit-
+    # learn's `candidate[self.resource] = n_resources`): the resource is one more grid entry of a grid-only record
+    # (`_halving_grid`; its values the iterations' n_resources), each slot's pick of it its iteration. The RUN takes
+    # the slots of each iteration (model_selection/msel_halving_run.mojo). Once per fit; nothing for any other search
+    var c0 = len(candidates)
+    var halving_param = settings.halving.on and not settings.halving.by_samples
+    var grec = MemberSchemaRecord()
+    if halving_param:
+        grec = _halving_grid(record, settings.halving.resource, settings.halving.n_resources)
+        candidates = _halving_slots(candidates, settings.halving.n_iterations)
     ref ne = schema_estimator_ref(record.nested_index[0])[]
     ref base_keys = record.nested_keys[0]
     ref base_values = record.nested_values[0]
@@ -1833,7 +1999,7 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
     # base's named values below (the door's `msel_native_set_params(clone, candidate)` words for a key the class does
     # not have), then, in the candidate loop, the META admitted again from those values (`_meta_candidate`), as the
     # Python search admits each candidate's clone. A nested `a__b` key stays refused in words.
-    var meta_grid = meta_base and len(record.grid_dicts) > 0
+    var meta_grid = meta_base and (len(record.grid_dicts) > 0 or halving_param)
     # A BASE THE OTHER LIBRARY MADE (lane meta-rest item 1; AGENTS.md part 4 "No release without CPU and GPU working":
     # the old package searched a meta-estimator made with device='cpu' on the CPU image): the search's plan store entry
     # holds a foreign pair for it (lane meta-cross: its construction cloned the base THERE), so every candidate is made
@@ -1841,7 +2007,7 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
     # each candidate's own copy is that library's state, owned by its slot (its -H word), freed there with the plan.
     # One plan store read per fit of a META base; nothing for any other base
     var foreign_base = _foreign_base(entry[].plan) if meta_base else 0
-    var grid = _GridIndex(ne, record)  # the entries' answers, once per fit (lane care-members)
+    var grid = _GridIndex(ne, grec) if halving_param else _GridIndex(ne, record)  # once per fit (lane care-members)
     # THE NESTED SEARCH RENEW (lane w22-meta): a SEARCH base (GridSearchCV(GridSearchCV(...)), the cross-validation
     # tools' carrier search over a search) admitted again for THIS fit from its own state, with the y as given (a
     # search hands its estimator y as given); its minted plan is every candidate's base, released after their clones
@@ -1862,7 +2028,12 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
             if meta_grid:
                 # lane parity-large-c (G17): a META base's own keys set, its nested `a__b` keys checked (`_meta_values`;
                 # their nested estimators are made at the candidate's admission, `_nested_apply`)
-                _meta_values(ne, record, grid, candidates[c], base_keys, base_values, keys, values)
+                if halving_param:
+                    _meta_values(ne, grec, grid, candidates[c], base_keys, base_values, keys, values)
+                else:
+                    _meta_values(ne, record, grid, candidates[c], base_keys, base_values, keys, values)
+            elif halving_param:
+                _candidate_values(ne, grec, grid, candidates[c], base_keys, base_values, keys, values)
             else:
                 _candidate_values(ne, record, grid, candidates[c], base_keys, base_values, keys, values)
             schema_check_on(ne, keys, values, SCHEMA_STAGE_CONSTRUCT, True)
@@ -1940,7 +2111,10 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
                     var mkeys = cand_keys[c].copy()
                     var mvalues = cand_values[c].copy()
                     try:
-                        _nested_apply(record, grid, candidates[c], mkeys, mvalues, made)
+                        if halving_param:
+                            _nested_apply(grec, grid, candidates[c], mkeys, mvalues, made)
+                        else:
+                            _nested_apply(record, grid, candidates[c], mkeys, mvalues, made)
                         if foreign_base != 0:
                             # lane meta-rest: made by the library that made the base, from the candidate's settings
                             nested.append(_meta_candidate_foreign(ne, record.nested_index[0], mkeys, mvalues,
@@ -2029,7 +2203,7 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
                 scoring.codes.append(SCORER_ACCURACY if scoring.own_score == _OWN_ACCURACY
                                      else msel_scorer_code(String("r2"), False))
                 scoring.own_row = True
-        var plan = _mint_plan(slots, scoring, settings, classifier, labels, folds, fold_train^, fold_test^, spec^)
+        var plan = _mint_plan(slots, scoring, settings, classifier, labels, folds, fold_train^, fold_test^, spec^, c0)
         if swap:
             meta_renew_state(entry, plan)
         else:
@@ -2053,11 +2227,13 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
 
 def _mint_plan(mut slots: List[MetaNested], scoring: _Scoring, settings: _Settings, classifier: Bool,
                labels: _Labels, folds: Int, var fold_train: List[List[Int32]], var fold_test: List[List[Int32]],
-               var spec: MselSplitSpec) raises -> MemberPlan:
+               var spec: MselSplitSpec, candidates: Int) raises -> MemberPlan:
     """The settings words (:5164-5175), the plan (`meta_admit_plan`) and its store fields (the splitter, the labels
     and cluster entry, the metric route, the default-option kernels: :5266-5355, from this column's route row): the
     fit's search plan, which the caller swaps into the search's entry (`meta_renew_state`) or hands to the RFE it is
-    nested in (`meta_search_nested_plan`; lane w4-core-owed split this from the swap). On a refusal the plan goes."""
+    nested in (`meta_search_nested_plan`; lane w4-core-owed split this from the swap). On a refusal the plan goes.
+    A halving search (lane w28-compose): the halving tail after the scorer groups (`halving_tail`, its iteration 0
+    `candidates`), and a split route pinned even without a splitter (its subsamples draw on it)."""
     var many = settings.many
     var one = scoring.codes[0] if len(scoring.codes) == 1 and not many else 0
     var count = len(scoring.codes) if many else 0
@@ -2068,6 +2244,8 @@ def _mint_plan(mut slots: List[MetaNested], scoring: _Scoring, settings: _Settin
         var code_j = scoring.codes[j] if j < len(scoring.codes) else one
         var opts_j = scoring.options[j] if j < len(scoring.options) else MselScorerOptions()
         msel_scorer_group_words(words, code_j, scoring.positives[j], opts_j, scoring.sels)
+    if settings.halving.on:
+        halving_tail(settings.halving, settings.seed, candidates, words)
     var kind = META_SEARCH_CLASSIFIER if classifier else META_SEARCH_REGRESSOR
     var flag = 0.0 if settings.host_folds else 1.0
     var plan = meta_admit_plan(kind, flag, folds, settings.cap, False, slots, List[Float64](), List[Int](), words^,
@@ -2077,6 +2255,12 @@ def _mint_plan(mut slots: List[MetaNested], scoring: _Scoring, settings: _Settin
         var entries = meta_route_entries()
         if spec.kind != MSEL_SPEC_NONE:
             meta_plan_split(handle, spec)
+        elif settings.halving.on and settings.halving.by_samples:
+            # lane w28-compose: no splitter, but the subsample draws need this column's split entries: a spec of no
+            # splitter holding only the route (the member reads `split.kind` NONE as no splitter)
+            var route_only = MselSplitSpec()
+            route_only.route = entries.split
+            meta_plan_split(handle, route_only)
         var label_words = labels.words.copy() if classifier else List[String]()
         for j in range(len(scoring.extra)):  # small-loop(the extra label words, after the fit's labels)
             label_words.append(scoring.extra[j])
@@ -2241,6 +2425,32 @@ def _drawn(entry: MemberStatePtr, e: SchemaEstimator, fitted: _Fitted) raises ->
     word, META_BLOCK_SEARCH word 5): the grid, or the sampler's permutation of it with the same seed."""
     ref record = entry[].record
     var candidates = _grid_candidates(record)
+    var ht = msel_halving_fitted_at(fitted.words)
+    if ht >= 0:
+        # lane w28-compose: a halving search's ROWS (iteration, candidate) in evaluation order, each its candidate
+        # (the grid, or the sampler's first c of it with the fit's seed) and, for a parameter resource, its pick of the
+        # resource entry (`_halving_grid`): its iteration
+        var c = Int(fitted.words[ht + HALVING_CANDIDATES])
+        if e.name == "HalvingRandomSearchCV":
+            candidates = _sampled(candidates^, c, Int(fitted.words[ht + HALVING_SEED]))
+        var rows_at = msel_halving_rows_at(fitted.words, ht)
+        if len(candidates) != c or len(fitted.words) <= rows_at:
+            raise Error("RuntimeError: mojolearn: the search's candidates changed since its fit (a grid given after "
+                + "the fit); fit it again")
+        var count = Int(fitted.words[rows_at])
+        if count != fitted.m() or len(fitted.words) < rows_at + 1 + 2 * count:
+            raise Error("RuntimeError: mojolearn: the search member state's tables are malformed")
+        var by_samples = fitted.words[ht + HALVING_BY_SAMPLES] != 0.0
+        var rows = List[_Candidate](capacity=max(count, 1))
+        for r in range(count):  # driver-loop: over the halving rows (once per read)
+            var cand = Int(fitted.words[rows_at + 1 + 2 * r])
+            if cand < 0 or cand >= c:
+                raise Error("RuntimeError: mojolearn: the search member state's tables are malformed")
+            var picks = candidates[cand].picks.copy()
+            if not by_samples:
+                picks.append(Int(fitted.words[rows_at + 2 + 2 * r]))
+            rows.append(_Candidate(candidates[cand].grid, picks^))
+        return rows^
     if e.name == "RandomizedSearchCV":
         var n_iter = _value(e, record.keys, record.values, "n_iter")
         candidates = _sampled(candidates^, Int(n_iter.integer), fitted.seed())
@@ -2248,6 +2458,64 @@ def _drawn(entry: MemberStatePtr, e: SchemaEstimator, fitted: _Fitted) raises ->
         raise Error("RuntimeError: mojolearn: the search's candidates changed since its fit (a grid given after "
             + "the fit); fit it again")
     return candidates^
+
+
+def _halving_param(fitted: _Fitted) -> Bool:
+    """A fitted halving search with a parameter resource (its rows' values carry the resource: `_pack_grid`)."""
+    var ht = msel_halving_fitted_at(fitted.words)
+    return ht >= 0 and fitted.words[ht + HALVING_BY_SAMPLES] == 0.0
+
+
+def _pack_grid(entry: MemberStatePtr, e: SchemaEstimator, fitted: _Fitted) raises -> MemberSchemaRecord:
+    """A parameter-resource halving search's grid-only record for its PACK (`_halving_grid` with the fitted
+    iterations' n_resources and the `resource` it was fitted with). Once per read of such a search only."""
+    ref record = entry[].record
+    var ht = msel_halving_fitted_at(fitted.words)
+    var n_resources = List[Int]()
+    for i in range(Int(fitted.words[ht + HALVING_ITERATIONS])):  # small-loop(the halving iterations)
+        n_resources.append(Int(fitted.words[ht + HALVING_HEAD + 2 * i]))
+    var resource = _value(e, record.keys, record.values, "resource")
+    return _halving_grid(record, resource.text, n_resources)
+
+
+def _halving_attribute(e: SchemaEstimator, fitted: _Fitted, name: String, mut out: List[ResultArray]) raises -> Bool:
+    """A fitted halving search's own attributes (BaseSuccessiveHalving's fitted attributes, from its tail):
+    n_resources_ and n_candidates_ (int64 [iterations]), n_remaining_candidates_, max_resources_,
+    n_possible_iterations_, n_required_iterations_, n_iterations_ (int64 scalars) and min_resources_ (int64, or float64
+    when a float factor's 'exhaust' made it a float). False: `name` is none of them (or the search is no halving one)."""
+    var ht = msel_halving_fitted_at(fitted.words)
+    if ht < 0:
+        return False
+    ref w = fitted.words
+    var iterations = Int(w[ht + HALVING_ITERATIONS])
+    if name == "n_resources_" or name == "n_candidates_":
+        var column = List[Int](capacity=max(iterations, 1))
+        var which = 0 if name == "n_resources_" else 1
+        for i in range(iterations):  # small-loop(the halving iterations)
+            column.append(Int(w[ht + HALVING_HEAD + 2 * i + which]))
+        out.append(_i64_array(name.copy(), column, 1))
+        return True
+    var word = -1
+    if name == "n_remaining_candidates_":
+        word = HALVING_REMAINING
+    elif name == "max_resources_":
+        word = HALVING_MAX
+    elif name == "n_possible_iterations_":
+        word = HALVING_POSSIBLE
+    elif name == "n_required_iterations_":
+        word = HALVING_REQUIRED
+    elif name == "n_iterations_":
+        word = HALVING_ITERATIONS
+    elif name == "min_resources_":
+        if w[ht + HALVING_MIN_FLOAT] != 0.0:
+            out.append(_f64_array(String("min_resources_"), [w[ht + HALVING_MIN]]))
+            out[len(out) - 1].rank = 0
+            return True
+        word = HALVING_MIN
+    if word < 0:
+        return False
+    out.append(_i64_array(name.copy(), [Int(w[ht + word])], 0))
+    return True
 
 
 def meta_search_attribute(entry: MemberStatePtr, name: String) raises -> List[ResultArray]:
@@ -2283,6 +2551,9 @@ def meta_search_attribute(entry: MemberStatePtr, name: String) raises -> List[Re
         return _best_estimator(entry, e, fitted)
     if name == "scorer_":
         return _scorer_states(e, _value(e, record.keys, record.values, "scoring"), settings_names, fitted)
+    if _halving_attribute(e, fitted, name, out):  # lane w28-compose: n_resources_, n_candidates_, ...
+        return out^
+    var halving_param = _halving_param(fitted)
     var has_best = fitted.refitted() or not many
     if name == "best_index_" or name == "best_score_" or name == "best_params_":
         if not has_best:
@@ -2298,12 +2569,20 @@ def meta_search_attribute(entry: MemberStatePtr, name: String) raises -> List[Re
             out.append(best^)
             return out^
         var candidates = _drawn(entry, e, fitted)
-        _best_values(record, candidates[fitted.best()], _sorted_keys(record, candidates), out)
+        if halving_param:
+            var grec = _pack_grid(entry, e, fitted)
+            _best_values(grec, candidates[fitted.best()], _sorted_keys(grec, candidates), out)
+        else:
+            _best_values(record, candidates[fitted.best()], _sorted_keys(record, candidates), out)
         return out^
     if name != "cv_results_":
+        var halving_names = String("")
+        if halving_serves(e.name):
+            halving_names = (", n_resources_, n_candidates_, n_remaining_candidates_, max_resources_, min_resources_, "
+                + "n_possible_iterations_, n_required_iterations_, n_iterations_")
         raise Error("AttributeError: mojolearn core C API: " + e.name + " has no result attribute "
             + schema_repr_text(name) + " (cv_results_, best_params_, best_index_, best_score_, best_estimator_, "
-            + "n_splits_, multimetric_, scorer_)")
+            + "n_splits_, multimetric_, scorer_" + halving_names + ")")
     var candidates = _drawn(entry, e, fitted)
     var m = fitted.m()
     var folds = fitted.folds()
@@ -2317,7 +2596,23 @@ def meta_search_attribute(entry: MemberStatePtr, name: String) raises -> List[Re
     for c in range(m):  # driver-loop: over the candidates (their dicts)
         grids.append(candidates[c].grid)
     out.append(_i64_array(String("params_grid"), grids, 1))
-    _cv_candidate_fields(record, candidates, _sorted_keys(record, candidates), out)
+    if halving_param:
+        var grec = _pack_grid(entry, e, fitted)
+        _cv_candidate_fields(grec, candidates, _sorted_keys(grec, candidates), out)
+    else:
+        _cv_candidate_fields(record, candidates, _sorted_keys(record, candidates), out)
+    var ht = msel_halving_fitted_at(fitted.words)
+    if ht >= 0:
+        # lane w28-compose: cv_results_'s `iter` and `n_resources` (scikit-learn's more_results), one per row
+        var rows_at = msel_halving_rows_at(fitted.words, ht)
+        var iters = List[Int](capacity=m)
+        var resources = List[Int](capacity=m)
+        for r in range(m):  # driver-loop: over the halving rows
+            var it = Int(fitted.words[rows_at + 2 + 2 * r])
+            iters.append(it)
+            resources.append(Int(fitted.words[ht + HALVING_HEAD + 2 * it]))
+        out.append(_i64_array(String("iter"), iters, 1))
+        out.append(_i64_array(String("n_resources"), resources, 1))
     ref w = fitted.words
     for j in range(tables):  # small-loop(the scorers' tables, in their order)
         var suffix = String("")
@@ -2483,7 +2778,11 @@ def _best_estimator(entry: MemberStatePtr, e: SchemaEstimator, fitted: _Fitted) 
     var candidates = _drawn(entry, e, fitted)
     var keys = List[String]()
     var values = List[SchemaValue]()
-    var grid = _GridIndex(ne, record)
+    # lane w28-compose: a parameter-resource halving search's best is made with its row's resource value too (the grid
+    # record with the resource entry: `_pack_grid`); every other search reads its own record's grid
+    var halving_param = _halving_param(fitted)
+    var grec = _pack_grid(entry, e, fitted) if halving_param else MemberSchemaRecord()
+    var grid = _GridIndex(ne, grec) if halving_param else _GridIndex(ne, record)
     var labels = List[MemberLabels]()
     if len(record.labels) > 0:
         # lane owed-core: every output's classes of a search fitted on a 2-D y (one table per output; the member
@@ -2498,15 +2797,22 @@ def _best_estimator(entry: MemberStatePtr, e: SchemaEstimator, fitted: _Fitted) 
         # candidate's values (its nested `a__b` keys as nested estimators made by name, held through the clone, then
         # freed) and its fitted walk carried by the model file's one save / load body
         # (core/member_meta_archive.mojo `meta_fitted_meta_clone`); the caller owns it, as every other base's
-        _meta_values(ne, record, grid, candidates[fitted.best()], record.nested_keys[0], record.nested_values[0],
-                     keys, values)
+        if halving_param:
+            _meta_values(ne, grec, grid, candidates[fitted.best()], record.nested_keys[0], record.nested_values[0],
+                         keys, values)
+        else:
+            _meta_values(ne, record, grid, candidates[fitted.best()], record.nested_keys[0], record.nested_values[0],
+                         keys, values)
         var made = List[Int]()
         # lane meta-rest (item 1): a base the other library made: its refitted best is that library's state (it
         # writes its own fitted walk and loads it back: core/member_meta_archive.mojo `meta_foreign_fitted_handle`);
         # its free goes there through the C entry's forward. One plan store read per read
         var foreign_base = _foreign_base(entry[].plan)
         try:
-            _nested_apply(record, grid, candidates[fitted.best()], keys, values, made)
+            if halving_param:
+                _nested_apply(grec, grid, candidates[fitted.best()], keys, values, made)
+            else:
+                _nested_apply(record, grid, candidates[fitted.best()], keys, values, made)
             if foreign_base != 0:
                 handle = meta_foreign_fitted_handle(foreign_base, plans[0], source, keys, values, labels,
                                                     record.fitted_shape, record.y_dtype)
@@ -2518,8 +2824,12 @@ def _best_estimator(entry: MemberStatePtr, e: SchemaEstimator, fitted: _Fitted) 
             raise error^
         _nested_free(made)
     else:
-        _candidate_values(ne, record, grid, candidates[fitted.best()], record.nested_keys[0], record.nested_values[0],
-                          keys, values)
+        if halving_param:
+            _candidate_values(ne, grec, grid, candidates[fitted.best()], record.nested_keys[0],
+                              record.nested_values[0], keys, values)
+        else:
+            _candidate_values(ne, record, grid, candidates[fitted.best()], record.nested_keys[0],
+                              record.nested_values[0], keys, values)
         # the one clone body (core/meta_admit_result.mojo; lane p3-e0b): made by name with the best candidate's
         # values, the refitted member's blocks copied in, the fit's labels kept, minted; the caller owns it
         handle = meta_fitted_clone(record.nested_index[0], keys, values, plans[0], source, labels, record.y_dtype)
@@ -2773,6 +3083,21 @@ def _sampler_warning(mut found: MemberNoticeTexts, e: SchemaEstimator, record: M
     "The total space of parameters <N> is smaller than n_iter=<n_iter>. Running <N> iterations. For exhaustive
     searches, use GridSearchCV." The fit drew min(n_iter, N) = m candidates (META_BLOCK_SEARCH word 3), so the
     warning was due exactly when m < n_iter (then N = m). Audit p3-e1c: the C path was silent here (c_pending 6)."""
+    if e.name == "HalvingRandomSearchCV":
+        # lane w28-compose: its sampler count (n_candidates, or 'exhaust': max_resources_ // min_resources_, whose
+        # min_resources_ 'exhaust' cannot then be) against the c candidates drawn (the halving tail)
+        var ht = msel_halving_fitted_at(fitted.words)
+        if ht < 0:
+            return
+        var given = _value(e, record.keys, record.values, "n_candidates")
+        var asked = Int(given.integer) if given.kind == SCHEMA_VALUE_INT else (
+            Int(fitted.words[ht + HALVING_MAX]) // max(Int(fitted.words[ht + HALVING_MIN]), 1))
+        var drawn = Int(fitted.words[ht + HALVING_CANDIDATES])
+        if drawn < asked:
+            found.add(MEMBER_NOTICE_CATEGORY_USER, "The total space of parameters " + String(drawn)
+                + " is smaller than n_iter=" + String(asked) + ". Running " + String(drawn) + " iterations. For "
+                + "exhaustive searches, use GridSearchCV.")
+        return
     if e.name != "RandomizedSearchCV":
         return
     var n_iter = _value(e, record.keys, record.values, "n_iter")

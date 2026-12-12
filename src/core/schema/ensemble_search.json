@@ -431,6 +431,486 @@
         {"name": "best_estimator_", "shape": "scalar", "dtype": "I64", "doc": "The best candidate refit on the whole data.", "result": true, "note": "best_estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_estimator_'): its field best_estimator_ is a NEW state handle of the base's class holding the refit (yours: free it with mojolearn_member_free(family, handle), its field family) (model_selection/meta_admit_search.mojo `_best_estimator`; a meta-estimator base: its whole fitted state, core/member_meta_archive.mojo `meta_fitted_meta_clone`, lane parity-large-c)"},
         {"name": "scorer_", "shape": "scalar", "dtype": "I64", "doc": "The scorer(s) used.", "result": true, "note": "lane lack-a3 (was c_pending): a RESULT read with mojolearn_estimator_result(state, 'scorer_'): its field scorer_ holds one NEW make_scorer state handle per scorer (rank 0 for one, rank 1 in get_param('scoring')'s name order for a multi-metric scoring: Python's dict), yours to free with mojolearn_member_free(family, handle); handle 0 with family -1 is Python's None (scoring=None); refit=False has no such attribute (model_selection/meta_admit_search.mojo `_scorer_states`)"}
       ]
+    },
+    {
+      "name": "HalvingGridSearchCV",
+      "modules": ["model_selection"],
+      "conformance_verify": {"make": [{"estimator": "LogisticRegression"}], "construct": {"cv": 3, "factor": 2}, "refs": {"estimator": 0}, "grid": [{"key": "C", "values": [0.1, 1.0, 10.0, 100.0]}], "call": {"method": "predict"}},
+      "kind": 10,
+      "role": "regressor",
+      "doc": "Search over a parameter grid by successive halving: every candidate is scored on a small resource, the best fraction goes on to more.",
+      "note": "lane w28-compose: the search kind (10 / 11, as GridSearchCV) with the halving settings read at fit (model_selection/meta_halving.mojo: scikit-learn 1.7's parameter validation, `_check_input_parameters` and the head of `_run_search`, the schedule decided before any fit) and handed to the member as the halving tail of its settings words; each iteration is one search RUN of its candidates over its folds (model_selection/msel_halving_run.mojo: the candidates x folds units over the host's workers), resource='n_samples' subsampling every fold's train and test rows with random_state. cv_results_ holds one row per (iteration, candidate) with `iter` and `n_resources`; the best is among the last iteration's candidates. The grid is given after construction with mojolearn_estimator_grid, explicit folds with mojolearn_estimator_folds.",
+      "signature": ["estimator", "param_grid", "*", "factor", "resource", "max_resources", "min_resources", "aggressive_elimination", "cv", "scoring", "refit", "error_score", "return_train_score", "random_state", "n_jobs", "verbose", "device"],
+      "words": 6,
+      "fixed": {},
+      "params": [
+        {
+          "name": "estimator",
+          "type": "estimator",
+          "required": true,
+          "default": null,
+          "roles": ["transformer", "clusterer", "regressor", "classifier", "outlier_detector", "forecaster"],
+          "role_text": "ValueError: The 'estimator' parameter of {estimator} must be an object implementing 'fit'. Got {nested} instead.",
+          "needs": ["fit"],
+          "need_texts": {"fit": "ValueError: The 'estimator' parameter of {estimator} must be an object implementing 'fit'. Got {nested} instead."},
+          "fitted": "clone",
+          "kind_texts": [
+            "ValueError: The 'estimator' parameter of {estimator} must be an object implementing 'fit'. Got {repr} instead.",
+            "ValueError: The 'estimator' parameter of {estimator} must be an object implementing 'fit'. Got {repr} instead.",
+            "ValueError: The 'estimator' parameter of {estimator} must be an object implementing 'fit'. Got {repr} instead.",
+            "ValueError: The 'estimator' parameter of {estimator} must be an object implementing 'fit'. Got {repr} instead.",
+            ""
+          ],
+          "stage": "construct",
+          "value": "estimator|None",
+          "doc": "The estimator whose parameters are searched: a state made by name (its handle). Each candidate is a clone of it with the candidate's parameters."
+        },
+        {
+          "name": "param_grid",
+          "type": "param_grid",
+          "distributions": false,
+          "default": null,
+          "required": true,
+          "stage": "fit",
+          "value": "dict|list",
+          "doc": "Parameter names mapped to lists of values, or a list of such dicts. C: one mojolearn_estimator_grid call per (dict index, key) with the key's values."
+        },
+        {
+          "name": "factor",
+          "type": "ignored",
+          "default": 3,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "int|float",
+          "doc": "The halving parameter: each iteration keeps 1 / factor of the candidates and gives them factor times the resource.",
+          "note": "Read at fit by model_selection/meta_halving.mojo `halving_read` (scikit-learn's parameter validation words for a value that is no positive number)."
+        },
+        {
+          "name": "resource",
+          "type": "ignored",
+          "default": "n_samples",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "str",
+          "doc": "What grows from iteration to iteration: 'n_samples' (the rows each candidate is fitted and scored on) or the name of an integer parameter of the estimator (for example the number of trees or iterations)."
+        },
+        {
+          "name": "max_resources",
+          "type": "ignored",
+          "default": "auto",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "int|str",
+          "doc": "The most resource any candidate gets: 'auto' the number of rows (resource='n_samples' only), or an int."
+        },
+        {
+          "name": "min_resources",
+          "type": "ignored",
+          "default": "exhaust",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "int|str",
+          "doc": "The resource of the first iteration: an int, 'smallest' (2 x the folds, times the classes for a classifier, with resource='n_samples'; else 1), or 'exhaust' (as large as lets the last iteration use max_resources)."
+        },
+        {
+          "name": "aggressive_elimination",
+          "type": "ignored",
+          "default": false,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "bool",
+          "doc": "Run as many iterations as it takes to end with at most factor candidates, repeating the first resource when needed."
+        },
+        {
+          "name": "cv",
+          "type": "cv",
+          "default": 5,
+          "kind_texts": [
+            "",
+            "TypeError: Python fold iterator callbacks are not accepted; provide native splitters or explicit list/tuple index pairs",
+            "",
+            "TypeError: Python fold iterator callbacks are not accepted; provide native splitters or explicit list/tuple index pairs",
+            ""
+          ],
+          "stage": "fit",
+          "value": "int|None|estimator",
+          "doc": "An int fold count (stratified for a classifier), None for five, or a splitter made by name; a splitter must give the same folds at every split (an int random_state, or no shuffling). Explicit (train, test) folds are given with mojolearn_estimator_folds, with cv=None."
+        },
+        {
+          "name": "scoring",
+          "type": "scorer",
+          "multi": true,
+          "default": null,
+          "kind_texts": [
+            "TypeError: mojolearn core C API: {estimator}'s scoring is a scorer name, several names joined by chr(31), or None, got {repr}",
+            "TypeError: mojolearn core C API: {estimator}'s scoring is a scorer name, several names joined by chr(31), or None, got {repr}",
+            "TypeError: mojolearn core C API: {estimator}'s scoring is a scorer name, several names joined by chr(31), or None, got {repr}",
+            "",
+            ""
+          ],
+          "stage": "fit",
+          "value": "str|None|estimator",
+          "doc": "One scorer name from get_scorer_names, a make_scorer specification, or None for the estimator's own score (one metric only)."
+        },
+        {
+          "name": "refit",
+          "type": "ignored",
+          "default": true,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "bool|str",
+          "doc": "True refits the best candidate of the last iteration on all the data; False does not."
+        },
+        {
+          "name": "error_score",
+          "type": "ignored",
+          "default": null,
+          "default_number": "nan",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "str|float",
+          "doc": "'raise' propagates a fit or scoring error; a number is recorded as the fold's score instead."
+        },
+        {
+          "name": "return_train_score",
+          "type": "ignored",
+          "default": true,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "bool",
+          "doc": "Also record training scores (`mean_train_score`)."
+        },
+        {
+          "name": "random_state",
+          "type": "ignored",
+          "default": null,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "int|None",
+          "doc": "Seed for the subsamples of resource='n_samples' (Mojolearn's counter-based generator); None uses a fixed seed, so an unseeded search gives the same result every run."
+        },
+        {
+          "name": "n_jobs",
+          "type": "ignored",
+          "default": null,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "int|None",
+          "doc": "The most fits that run at once: None or -1 every core. The results do not depend on it."
+        },
+        {
+          "name": "verbose",
+          "type": "ignored",
+          "default": 0,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "int",
+          "doc": "Accepted for compatibility; nothing is printed."
+        },
+        {
+          "name": "device",
+          "type": "device",
+          "default": null,
+          "kind_texts": [
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "",
+            ""
+          ],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the search keeps its fold rows: None this installation's device, 'cpu' the host. Each estimator keeps its own device."
+        }
+      ],
+      "methods": [
+        {
+          "name": "fit",
+          "op": "FIT",
+          "inputs": ["X:F32[n,d]", "y:labels[n,t]?"],
+          "output": "self",
+          "params": [
+            {
+              "name": "groups",
+              "type": "ignored",
+              "default": null,
+              "kind_texts": ["", "", "", "", ""],
+              "stage": "fit",
+              "value": "array|list|None",
+              "doc": "Group labels for a splitter that reads them (GroupKFold, LeaveOneGroupOut, ...); ignored by any other cv. C: integer group ids, one per row (MOJOLEARN_VALUE_NUMBERS or _ARRAY)."
+            }
+          ]
+        },
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]"},
+        {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]?"], "output": "F64", "score": "member"}
+      ],
+      "attributes": [
+        {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "The class labels of best_estimator_ (a fit on labels)."},
+        {"name": "cv_results_", "shape": "scalar", "dtype": "F64", "doc": "The scores, ranks and parameters of every candidate of every iteration, with its iteration (`iter`) and resource (`n_resources`).", "result": true},
+        {"name": "best_params_", "shape": "scalar", "dtype": "I64", "doc": "The best candidate's parameters.", "result": true},
+        {"name": "best_index_", "shape": "scalar", "dtype": "I64", "doc": "Index of the best candidate in cv_results_.", "result": true},
+        {"name": "best_score_", "shape": "scalar", "dtype": "F64", "doc": "Mean cross-validated score of the best candidate.", "result": true},
+        {"name": "best_estimator_", "shape": "scalar", "dtype": "I64", "doc": "The best candidate refit on the whole data.", "result": true},
+        {"name": "n_splits_", "shape": "scalar", "dtype": "I64", "doc": "Number of cross-validation splits.", "result": true},
+        {"name": "multimetric_", "shape": "scalar", "dtype": "I64", "doc": "Whether several metrics were scored.", "result": true},
+        {"name": "scorer_", "shape": "scalar", "dtype": "I64", "doc": "The scorer used.", "result": true},
+        {"name": "n_resources_", "shape": "scalar", "dtype": "I64", "doc": "The resource of each iteration.", "result": true},
+        {"name": "n_candidates_", "shape": "scalar", "dtype": "I64", "doc": "The number of candidates of each iteration.", "result": true},
+        {"name": "n_remaining_candidates_", "shape": "scalar", "dtype": "I64", "doc": "The number of candidates left after the last iteration.", "result": true},
+        {"name": "max_resources_", "shape": "scalar", "dtype": "I64", "doc": "The most resource any candidate was allowed.", "result": true},
+        {"name": "min_resources_", "shape": "scalar", "dtype": "I64", "doc": "The resource of the first iteration.", "result": true},
+        {"name": "n_possible_iterations_", "shape": "scalar", "dtype": "I64", "doc": "The iterations the resources allow.", "result": true},
+        {"name": "n_required_iterations_", "shape": "scalar", "dtype": "I64", "doc": "The iterations needed to end with at most factor candidates.", "result": true},
+        {"name": "n_iterations_", "shape": "scalar", "dtype": "I64", "doc": "The iterations run.", "result": true}
+      ]
+    },
+    {
+      "name": "HalvingRandomSearchCV",
+      "modules": ["model_selection"],
+      "conformance_verify": {"make": [{"estimator": "LogisticRegression"}], "construct": {"cv": 3, "factor": 2, "n_candidates": 4, "random_state": 0}, "refs": {"estimator": 0}, "grid": [{"key": "C", "values": [0.1, 1.0, 10.0, 100.0]}], "call": {"method": "predict"}},
+      "kind": 10,
+      "role": "regressor",
+      "doc": "Search over parameter lists by successive halving of randomly drawn candidates.",
+      "note": "lane w28-compose: as HalvingGridSearchCV; the candidates are ParameterSampler's (the sampler's permutation of the grid with random_state, its first n_candidates; 'exhaust': max_resources_ // min_resources_ of them).",
+      "signature": ["estimator", "param_distributions", "*", "n_candidates", "factor", "resource", "max_resources", "min_resources", "aggressive_elimination", "cv", "scoring", "refit", "error_score", "return_train_score", "random_state", "n_jobs", "verbose", "device"],
+      "words": 6,
+      "fixed": {},
+      "params": [
+        {
+          "name": "estimator",
+          "type": "estimator",
+          "required": true,
+          "default": null,
+          "roles": ["transformer", "clusterer", "regressor", "classifier", "outlier_detector", "forecaster"],
+          "role_text": "ValueError: The 'estimator' parameter of {estimator} must be an object implementing 'fit'. Got {nested} instead.",
+          "needs": ["fit"],
+          "need_texts": {"fit": "ValueError: The 'estimator' parameter of {estimator} must be an object implementing 'fit'. Got {nested} instead."},
+          "fitted": "clone",
+          "kind_texts": [
+            "ValueError: The 'estimator' parameter of {estimator} must be an object implementing 'fit'. Got {repr} instead.",
+            "ValueError: The 'estimator' parameter of {estimator} must be an object implementing 'fit'. Got {repr} instead.",
+            "ValueError: The 'estimator' parameter of {estimator} must be an object implementing 'fit'. Got {repr} instead.",
+            "ValueError: The 'estimator' parameter of {estimator} must be an object implementing 'fit'. Got {repr} instead.",
+            ""
+          ],
+          "stage": "construct",
+          "value": "estimator|None",
+          "doc": "The estimator whose parameters are searched: a state made by name (its handle)."
+        },
+        {
+          "name": "param_distributions",
+          "type": "param_grid",
+          "distributions": true,
+          "default": null,
+          "required": true,
+          "stage": "fit",
+          "value": "dict|list",
+          "doc": "Parameter names mapped to lists of values, or a list of such dicts (scipy.stats distributions are not accepted). C: one mojolearn_estimator_grid call per (dict index, key) with the key's values."
+        },
+        {
+          "name": "n_candidates",
+          "type": "ignored",
+          "default": "exhaust",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "int|str",
+          "doc": "The candidates drawn for the first iteration: an int, or 'exhaust' (as many as lets the last iteration use max_resources)."
+        },
+        {
+          "name": "factor",
+          "type": "ignored",
+          "default": 3,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "int|float",
+          "doc": "As in HalvingGridSearchCV."
+        },
+        {
+          "name": "resource",
+          "type": "ignored",
+          "default": "n_samples",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "str",
+          "doc": "As in HalvingGridSearchCV."
+        },
+        {
+          "name": "max_resources",
+          "type": "ignored",
+          "default": "auto",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "int|str",
+          "doc": "As in HalvingGridSearchCV."
+        },
+        {
+          "name": "min_resources",
+          "type": "ignored",
+          "default": "smallest",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "int|str",
+          "doc": "As in HalvingGridSearchCV (default 'smallest')."
+        },
+        {
+          "name": "aggressive_elimination",
+          "type": "ignored",
+          "default": false,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "bool",
+          "doc": "As in HalvingGridSearchCV."
+        },
+        {
+          "name": "cv",
+          "type": "cv",
+          "default": 5,
+          "kind_texts": [
+            "",
+            "TypeError: Python fold iterator callbacks are not accepted; provide native splitters or explicit list/tuple index pairs",
+            "",
+            "TypeError: Python fold iterator callbacks are not accepted; provide native splitters or explicit list/tuple index pairs",
+            ""
+          ],
+          "stage": "fit",
+          "value": "int|None|estimator",
+          "doc": "As in HalvingGridSearchCV."
+        },
+        {
+          "name": "scoring",
+          "type": "scorer",
+          "multi": true,
+          "default": null,
+          "kind_texts": [
+            "TypeError: mojolearn core C API: {estimator}'s scoring is a scorer name, several names joined by chr(31), or None, got {repr}",
+            "TypeError: mojolearn core C API: {estimator}'s scoring is a scorer name, several names joined by chr(31), or None, got {repr}",
+            "TypeError: mojolearn core C API: {estimator}'s scoring is a scorer name, several names joined by chr(31), or None, got {repr}",
+            "",
+            ""
+          ],
+          "stage": "fit",
+          "value": "str|None|estimator",
+          "doc": "As in HalvingGridSearchCV."
+        },
+        {
+          "name": "refit",
+          "type": "ignored",
+          "default": true,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "bool|str",
+          "doc": "As in HalvingGridSearchCV."
+        },
+        {
+          "name": "error_score",
+          "type": "ignored",
+          "default": null,
+          "default_number": "nan",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "str|float",
+          "doc": "As in HalvingGridSearchCV."
+        },
+        {
+          "name": "return_train_score",
+          "type": "ignored",
+          "default": true,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "bool",
+          "doc": "As in HalvingGridSearchCV."
+        },
+        {
+          "name": "random_state",
+          "type": "ignored",
+          "default": null,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "int|None",
+          "doc": "Seed for the candidates' draw and the subsamples (Mojolearn's counter-based generator); None uses a fixed seed."
+        },
+        {
+          "name": "n_jobs",
+          "type": "ignored",
+          "default": null,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "int|None",
+          "doc": "As in HalvingGridSearchCV."
+        },
+        {
+          "name": "verbose",
+          "type": "ignored",
+          "default": 0,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "int",
+          "doc": "Accepted for compatibility; nothing is printed."
+        },
+        {
+          "name": "device",
+          "type": "device",
+          "default": null,
+          "kind_texts": [
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "",
+            ""
+          ],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "As in HalvingGridSearchCV."
+        }
+      ],
+      "methods": [
+        {
+          "name": "fit",
+          "op": "FIT",
+          "inputs": ["X:F32[n,d]", "y:labels[n,t]?"],
+          "output": "self",
+          "params": [
+            {
+              "name": "groups",
+              "type": "ignored",
+              "default": null,
+              "kind_texts": ["", "", "", "", ""],
+              "stage": "fit",
+              "value": "array|list|None",
+              "doc": "Group labels for a splitter that reads them; ignored by any other cv. C: integer group ids, one per row."
+            }
+          ]
+        },
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]"},
+        {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]?"], "output": "F64", "score": "member"}
+      ],
+      "attributes": [
+        {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "The class labels of best_estimator_ (a fit on labels)."},
+        {"name": "cv_results_", "shape": "scalar", "dtype": "F64", "doc": "The scores, ranks and parameters of every candidate of every iteration, with its iteration (`iter`) and resource (`n_resources`).", "result": true},
+        {"name": "best_params_", "shape": "scalar", "dtype": "I64", "doc": "The best candidate's parameters.", "result": true},
+        {"name": "best_index_", "shape": "scalar", "dtype": "I64", "doc": "Index of the best candidate in cv_results_.", "result": true},
+        {"name": "best_score_", "shape": "scalar", "dtype": "F64", "doc": "Mean cross-validated score of the best candidate.", "result": true},
+        {"name": "best_estimator_", "shape": "scalar", "dtype": "I64", "doc": "The best candidate refit on the whole data.", "result": true},
+        {"name": "n_splits_", "shape": "scalar", "dtype": "I64", "doc": "Number of cross-validation splits.", "result": true},
+        {"name": "multimetric_", "shape": "scalar", "dtype": "I64", "doc": "Whether several metrics were scored.", "result": true},
+        {"name": "scorer_", "shape": "scalar", "dtype": "I64", "doc": "The scorer used.", "result": true},
+        {"name": "n_resources_", "shape": "scalar", "dtype": "I64", "doc": "The resource of each iteration.", "result": true},
+        {"name": "n_candidates_", "shape": "scalar", "dtype": "I64", "doc": "The number of candidates of each iteration.", "result": true},
+        {"name": "n_remaining_candidates_", "shape": "scalar", "dtype": "I64", "doc": "The number of candidates left after the last iteration.", "result": true},
+        {"name": "max_resources_", "shape": "scalar", "dtype": "I64", "doc": "The most resource any candidate was allowed.", "result": true},
+        {"name": "min_resources_", "shape": "scalar", "dtype": "I64", "doc": "The resource of the first iteration.", "result": true},
+        {"name": "n_possible_iterations_", "shape": "scalar", "dtype": "I64", "doc": "The iterations the resources allow.", "result": true},
+        {"name": "n_required_iterations_", "shape": "scalar", "dtype": "I64", "doc": "The iterations needed to end with at most factor candidates.", "result": true},
+        {"name": "n_iterations_", "shape": "scalar", "dtype": "I64", "doc": "The iterations run.", "result": true}
+      ]
     }
   ],
   "stages": "estimator and device: construct (the nested handle is resolved and cloned there: spec 3.3). Every other setting is read at fit, before any candidate is fitted, in the Python admission's order (bindings/member_ensemble_boundary_door.mojo `_admit_search` :4116-4285): scoring, refit, cv, error_score, return_train_score, the estimator (None), the candidates (the grid, the sampler's n_iter and random_state), then the scorers' rows and each candidate's own construct and fit stages (model_selection/meta_admit_search.mojo `meta_search_renew`). The base estimator's fit-stage checks kept at construction are switched off by the fit's admission: each candidate is checked with its own values (a grid may replace a base value its fit refuses)."
