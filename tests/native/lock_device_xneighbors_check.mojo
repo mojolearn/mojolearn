@@ -1,9 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# LINKED (lane w40-heavy-import, 2026-12-12): was checks/native_tests/lock_device_xneighbors_check.mojo, which compiled
+# the whole member route in; the cases are native.lock_device_threads' over the built C library, same cases and
+# assertions.
 """The x_neighbors member kinds and the graph family run on several threads at once with no process lock (lane
 lock-audit-c, 2026-12-10; the kinds carry MEMBER_GIL_FREE since lane lock-device, 2026-12-09, cluster/xneighbors_member.mojo
 and cluster/graph_member.mojo `word |= MEMBER_GIL_FREE`). lock_device_cluster2_check.mojo covers KernelPCA only; this
-file adds the other kinds whose input the harness builds (checks/native_tests/lock_device_threads.mojo: 40 rows of 3
+file adds the other kinds whose input the harness builds (tests/native/lock_device_threads.mojo: 40 rows of 3
 float32 features in [0, 4), class codes 0..2): PolynomialCountSketch, AdditiveChi2Sampler, SkewedChi2Sampler and
 KNNImputer fit + transform (their map into a dst the case sizes), NearestCentroid, LocalOutlierFactor and PhenoGraph
 fit (their centroids / scores / labels are fitted attributes: the fitted model's digest is the comparison). 8 units
@@ -20,8 +23,8 @@ on the GPU leg).
 Run risk (nothing here was compiled or run): a kind that refuses this light input fails as a refusal, not a race; fix
 the case's keywords."""
 from std.testing import TestSuite
-from core.member_abi import MEMBER_OP_TRANSFORM, MEMBER_F32
-from checks.native_tests.lock_device_threads import (
+from mojo_api.capi_extern import MEMBER_OP_TRANSFORM, MEMBER_F32
+from native.lock_device_threads import (
     LockDeviceCase, lock_device_family_case, Y_NONE, Y_CLASSES, LOCK_DEVICE_FIT_ONLY, LOCK_DEVICE_FEATURES,
 )
 

@@ -1,8 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
-"""THE FAMILY THREAD CASE (lane lock-device, 2026-12-09): a family whose kinds carry MEMBER_GIL_FREE takes no process
-lock at its C calls (core/process_lock.mojo), so two states of it must run at once and give what one thread gives.
-Suite module (no `main`; AGENTS.md part 6): each `lock_device_*_check.mojo` names one family's case and calls
-`lock_device_family_case`.
+"""THE FAMILY THREAD CASE IN PLACE, FOR THE ROOT-0 CASE ONLY (lane lock-device, 2026-12-09): a family whose kinds carry
+MEMBER_GIL_FREE takes no process lock at its C calls (core/process_lock.mojo), so two states of it must run at once and
+give what one thread gives. Suite module (no `main`; AGENTS.md part 6).
+
+Lane w40-heavy-import (2026-12-12): every family case (lock_device_*_check.mojo) now runs LINKED, through
+tests/native/lock_device_threads.mojo over the built C library: driving the member code in place made each such program
+compile the whole member route (about 50 minutes and 21 GB alone, job 0101). Only lock_device_root0_check.mojo calls
+this module: its units bind plan roots in the in-process device-work table (`lock_roots`, `device_work_plan_bind`),
+which no C entry offers. checks/native_tests/lock_device_explicit.mojo (the explicit-input case) went with the family
+cases (its one body is the linked harness's).
 
 What one case does: two seeds' inputs (light: 40 rows, 3 features); each seed is made, fitted, asked (PREDICT or
 TRANSFORM into a dst the case sizes) and freed ONCE on the calling thread first (the single-thread reference: the dst
@@ -59,8 +65,8 @@ struct LockDeviceCase(Copyable, Movable):
     var fit: Bool
     # (lane nf-rest, 2026-12-12) the forecast form (`horizon`: y 40 x 1, read series-major by
     # every forecaster made by name as 40 series of one observation, and an ask with no option words) is gone; the
-    # forecasters run checks/native_tests/lock_device_explicit.mojo's case (y 1 x 40, predict(h) in option words), as
-    # the forecast_x kinds already did
+    # forecasters run the explicit case (y 1 x 40, predict(h)), now tests/native/lock_device_threads.mojo
+    # `lock_device_explicit_case`, as the forecast_x kinds already did
     #: > 1 (lane pin-rest, THE ROOT-0 CASE): unit u binds plan root u % lock_roots in the device-work table
     #: (core/device_work_lock.mojo `device_work_plan_bind`, the lock's view of a multi-GPU driver's thread; no
     #: device plan, so every context stays where it is). Only for a family whose contexts are fixed at device 0:
@@ -130,13 +136,12 @@ def lock_state_digest(entry: MemberStatePtr) raises -> String:
     """The fitted state's digest the thread cases compare: the SHA-256 of its hand-over bytes
     (core/member_meta_archive.mojo `meta_handover_bytes`: the class's model file, else the "mojolearn-meta-1" walk of
     the state). Lane nf-rest, 2026-12-12: was model_sha256, which every class whose Python `save` refuses (NMF,
-    MLPRegressor, the forecasters, the scalers but two, ...) refuses too, so its case never reached its threads.
-    Shared with checks/native_tests/lock_device_explicit.mojo."""
+    MLPRegressor, the forecasters, the scalers but two, ...) refuses too, so its case never reached its threads."""
     return sha256_hex(meta_handover_bytes(entry[].plan, entry[].record, entry[].state))
 
 
 def lock_same_words(a: List[Float32], b: List[Float32]) -> Bool:
-    """The two answers' words are equal bit for bit (shared with checks/native_tests/lock_device_explicit.mojo)."""
+    """The two answers' words are equal bit for bit."""
     if len(a) != len(b):
         return False
     for i in range(len(a)):  # small-loop: the answer's words (a few hundred at most)
