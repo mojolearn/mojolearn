@@ -287,6 +287,44 @@ func TestStubFormsConstructionWithABlock(t *testing.T) {
 	}
 }
 
+// TestStubFormsAMatrixSampleWeightKeepsItsShape (lane w39-owners): a MATRIX SampleWeight (a sequence estimator's one
+// weight a step) goes DESCRIBED, a rank-2 strided array with its shape (weightStrided), so the core reads the shape and
+// refuses it for a per-row estimator naming it; was rows * cols elements of a plain vector. A Vector stays a vector.
+// The fit's record is the stub's stub.last (the last estimator call).
+func TestStubFormsAMatrixSampleWeightKeepsItsShape(t *testing.T) {
+	m, err := newModel("StubWeights", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Release()
+	fit := &methodInfo{name: "fit", op: opFit}
+	w := NewMatrix[float32](2, 3)
+	copy(w.Data, []float32{1, 2, 3, 4, 5, 6})
+	if _, err := m.fit(fit, nil, nil, []CallOption{SampleWeight(w)}); err != nil {
+		t.Fatalf("fit with a matrix weight: %v", err)
+	}
+	mustHave(t, recordLine(t, stubLast(t), "array sample_weight"), "dtype=F32 layout=strided", "rank=2 shape=2x3",
+		"strides=12,4", "sum=21", "row0=1,2,3")
+	if _, err := m.fit(fit, nil, nil, []CallOption{SampleWeight(Vector([]float64{0.5, 1.5}))}); err != nil {
+		t.Fatalf("fit with a vector weight: %v", err)
+	}
+	mustHave(t, recordLine(t, stubLast(t), "array sample_weight"), "dtype=F64 layout=C", "rank=1 shape=2", "sum=2")
+}
+
+// stubLast is the stub's record of the last estimator call (stub.last).
+func stubLast(t *testing.T) string {
+	t.Helper()
+	o, ok := stubCall(t, "stub.last", nil).Get("call")
+	if !ok {
+		t.Fatal("stub.last answered no output 'call'")
+	}
+	text, ok := o.Array.(TextValue)
+	if !ok {
+		t.Fatalf("stub.last's output is %T, not one text", o.Array)
+	}
+	return string(text)
+}
+
 func TestStubFormsARefusedSetParamsLeavesTheState(t *testing.T) {
 	m, err := newModel("KMeans", []Option{With("n_clusters", Int(3))})
 	if err != nil {

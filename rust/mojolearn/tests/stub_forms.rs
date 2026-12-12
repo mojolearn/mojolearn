@@ -182,6 +182,32 @@ fn stub_forms_warnings_and_error_words() {
     assert_eq!(e.field("stub_field"), Some("forty-two"));
 }
 
+/// lane w39-owners: a MATRIX sample_weight (a sequence estimator's one weight a step) goes DESCRIBED, a rank-2
+/// strided array with its shape, so the core reads the shape (and refuses it for a per-row estimator naming it); was
+/// rows * cols elements of a plain vector. A vector of weights stays a plain vector.
+#[test]
+fn stub_forms_a_matrix_sample_weight_keeps_its_shape() {
+    use mojolearn::{MatrixView, Options};
+    let mut est = Estimator::new("StubWeights", &Params::new()).unwrap();
+    let w = [1.0f32, 2.0, 3.0, 4.0, 5.0, 6.0];
+    est.fit_method("fit", None, None, &Options::new().sample_weight(MatrixView::new(&w, 2, 3).unwrap())).unwrap();
+    let rec = record_last();
+    has(&line(&rec, "array sample_weight"), &["dtype=F32 layout=strided", "rank=2 shape=2x3", "strides=12,4", "sum=21",
+                                               "row0=1,2,3"]);
+    let v = [0.5f64, 1.5];
+    est.fit_method("fit", None, None, &Options::new().sample_weight(&v[..])).unwrap();
+    has(&line(&record_last(), "array sample_weight"), &["dtype=F64 layout=C", "rank=1 shape=2", "sum=2"]);
+    est.release().unwrap();
+}
+
+/// The stub's record of the last estimator call (stub.last: a fit's X, y and sample_weight).
+fn record_last() -> String {
+    match call("stub.last", &[], &[]).get("call") {
+        Some(FunctionOutput::Text(t)) => t.clone(),
+        other => panic!("stub.last answered {other:?}"),
+    }
+}
+
 #[test]
 fn stub_forms_a_refused_set_params_leaves_the_state() {
     let mut est = Estimator::new("KMeans", &Params::new().with("n_clusters", Value::Int(3))).unwrap();
