@@ -15,7 +15,8 @@ def test_tape_consumption_and_original_numerical_owners_are_preserved():
     assert 'tape[].consumed = True' in mamba
     assert 'requires a reserved owner' in mamba
     assert mamba.index('if op == 4:') < mamba.index('if tape[].consumed:')
-    assert '_m3_prefill_run(tape[].owner' in mamba and 'force_retain=True' in mamba
+    # stage retention is the only path since MOJOLEARN_MAMBA3_RETAIN_STAGES_OFF went (53e7d5f787): no force_retain
+    assert '_m3_prefill_run(tape[].owner' in mamba and 'force_retain' not in mamba
     assert '_m3_backward_tape_run(tape[].owner, a)' in mamba
     backward = mamba.split('if op != 3')[1]
     assert backward.index('tape[].consumed = True') < backward.index('_m3_backward_tape_run')
