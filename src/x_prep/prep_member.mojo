@@ -1882,12 +1882,12 @@ def _fit_stateless(slot: _Slot, call: _Call) raises:
 
 def _transform_stateless(slot: _Slot, call: _Call) raises:
     var estimator = _name(slot)
-    if not slot[].fitted:
-        raise Error(_prep_not_fitted(estimator))
+    # lane w17-core (FOLLOWUPS 12:40: scikit-learn's Normalizer / Binarizer need no fit, requires_fit False in
+    # core/schema/prep.json): an unfitted state transforms X at its own width; a fitted one keeps its width check
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
     var n = _rows(call)
-    var d = slot[].features
+    var d = slot[].features if slot[].fitted else call[].x.cols
     if call[].x.cols != d:
         raise Error("ValueError: mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
                     + String(d))
@@ -7491,6 +7491,10 @@ def _outputs(call: _Call) raises:
                                                         slot[].kind() == PREP_KIND_SC_POINTWISE
                                                         and slot[].words[1] == Float64(PREP_SC_ASINH)))):
         member_unsupported(_name(slot), call[].flags)
+    if not slot[].fitted and (slot[].kind() == PREP_KIND_BINARIZER or slot[].kind() == PREP_KIND_NORMALIZER):
+        # lane w17-core: a stateless kind needs no fit (requires_fit False): X's own width, as its transform reads it
+        call[].out_cols = call[].x.cols
+        return
     if not slot[].fitted:
         raise Error("NotFittedError: this " + _name(slot) + " member's output width is known after its fit")
     if slot[].kind() == PREP_KIND_POLYNOMIAL and call[].flags == MEMBER_OP_TRANSFORM:

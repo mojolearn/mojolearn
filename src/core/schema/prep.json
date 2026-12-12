@@ -124,7 +124,7 @@
       ]
     },
     {
-      "name": "Binarizer",
+      "name": "Binarizer", "sklearn_tags": {"requires_fit": false},
       "kind": 2,
       "role": "transformer",
       "doc": "Set feature values to 0 or 1 by a threshold.",
@@ -165,7 +165,7 @@
       ]
     },
     {
-      "name": "Normalizer",
+      "name": "Normalizer", "sklearn_tags": {"requires_fit": false},
       "kind": 3,
       "role": "transformer",
       "doc": "Scale each row to unit norm.",

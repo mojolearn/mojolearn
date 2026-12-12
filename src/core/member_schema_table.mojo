@@ -76810,6 +76810,7 @@ def _estimator_285() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
+    e.requires_fit = False
     e.drops_values = False
     e.tree_params = False
     # device
@@ -76879,6 +76880,7 @@ def _estimator_286() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(3.0)
+    e.requires_fit = False
     e.drops_values = False
     e.tree_params = False
     # device
