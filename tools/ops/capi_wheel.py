@@ -402,8 +402,8 @@ def closure(platform, roots, runtime_dir, already=()):
 
 def relocate(platform, src, dst, tools):
     """Copy `src` to `dst` and point its library search at its own directory: RUNPATH $ORIGIN (Linux) or LC_RPATH
-    @loader_path in place of every absolute one (macOS, then an ad-hoc re-sign: arm64 refuses an image whose
-    signature no longer matches)."""
+    @loader_path in place of every absolute one (macOS, then `strip -x` and an ad-hoc re-sign: arm64 refuses an image
+    whose signature no longer matches)."""
     shutil.copyfile(src, dst)
     data = dst.read_bytes()
     if platform == "linux":
@@ -415,16 +415,18 @@ def relocate(platform, src, dst, tools):
             subprocess.run([tools["patchelf"], "--set-rpath", "$ORIGIN", str(dst)], check=True)
         return
     _dylibs, rpaths = macho_dynamic(data)
-    changed = False
     for rp in rpaths:
         if rp.startswith("/"):
             subprocess.run(["install_name_tool", "-delete_rpath", rp, str(dst)], check=True)
-            changed = True
     if "@loader_path" not in rpaths:
         subprocess.run(["install_name_tool", "-add_rpath", "@loader_path", str(dst)], check=True)
-        changed = True
-    if changed:
-        subprocess.run(["codesign", "--force", "--sign", "-", str(dst)], check=True)
+    # THE LOCAL SYMBOLS GO (w34-tools, 2026-12-12: the Apple wheel was 262,291,365 bytes, over PyPI's 262,144,000; the
+    # per-unit Metal dylibs are most of its 900 MB unpacked): `strip -x` drops the non-exported local symbols only, so
+    # every exported entry (the C interface, the kernels a loader resolves by name) and every section stays. It runs
+    # on every shipped library, after the load-command edits and BEFORE the ad-hoc re-sign (a strip invalidates the
+    # signature; arm64 refuses an image whose signature does not match). Linux libraries are not stripped here.
+    subprocess.run(["strip", "-x", str(dst)], check=True)
+    subprocess.run(["codesign", "--force", "--sign", "-", str(dst)], check=True)
 
 
 #: the owned host math library (tools/ops/host_math.py HELPER), shipped in the package's wheel beside the libraries
@@ -508,7 +510,9 @@ def write_wheel(out, project, version, tag, files, meta_text, entry_points):
             executable = name.endswith((".so", ".dylib")) or ".so." in name
             zi.external_attr = ((0o100755 if executable else 0o100644) << 16)
             zi.compress_type = zipfile.ZIP_DEFLATED
-            z.writestr(zi, entries[name])
+            # the level is given per entry: writestr with a ZipInfo takes the ZipInfo's level, never the ZipFile's
+            # compresslevel=9 above, so every entry was written at zlib's default (6) (w34-tools, 2026-12-12)
+            z.writestr(zi, entries[name], compresslevel=9)
     return path
 
 
