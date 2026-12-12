@@ -2121,7 +2121,12 @@ classdef Model < handle
             end
             [kk, kv, kt] = mojolearn.Model.keywords(kw, mi);
             flags = 0;
-            if core(7) >= 0
+            if (core(1) == mojolearn.Model.OP_FIT || core(1) == mojolearn.Model.OP_PARTIAL_FIT) && core(2) ~= 0
+                % (wave 23, box job cpc1-0095: a FIT of the rich form with a fit output, AgglomerativeClustering's
+                % fit_predict with its connectivity block, asks its output as the plain fit does, op FIT with the fit
+                % output in the flags' query field; it went with flags 0, a plain fit, and answered no labels)
+                flags = core(2);
+            elseif core(7) >= 0
                 flags = core(7) + 1;
             end
             nout = numel(r.out_names);
