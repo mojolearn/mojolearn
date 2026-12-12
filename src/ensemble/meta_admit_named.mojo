@@ -50,7 +50,8 @@ from ensemble.meta_admit_causal import meta_admit_causal_serves, meta_admit_caus
 from ensemble.meta_admit_pipeline import meta_admit_pipeline_serves, meta_admit_pipeline  # lane w25-pipeline
 from ensemble.meta_admit_union import meta_admit_union_serves, meta_admit_union  # lane w25-pipeline
 from ensemble.meta_admit_union import meta_columns_renew  # lane w28-compose
-from core.meta_words import meta_columns_renews
+from core.meta_words import meta_columns_renews, meta_pipe_renews
+from ensemble.meta_admit_pipeline import meta_pipe_renew  # lane w28-compose
 from ensemble.meta_admit_ttr import meta_admit_ttr_serves, meta_admit_ttr  # lane w25-pipeline
 from core.meta_words import meta_admit_renews  # lane split-seams-a (moved unchanged)
 # lane w4-core-owed: THE FIT-TIME ADMISSION OF AN RFE OVER A SEARCH
@@ -170,6 +171,8 @@ def meta_admit_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows:
         return meta_carrier_renew(entry, y, classes, rows, cols, fit_keys, fit_values)
     if meta_columns_renews(entry[].plan):
         return meta_columns_renew(entry)  # lane w28-compose: columns by name from the fit's feature names
+    if meta_pipe_renews(entry[].plan):
+        return meta_pipe_renew(entry, y, classes)  # lane w28-compose: a step that reads y as numbers
     return meta_vote_renew(entry, y, classes, rows, cols, fit_keys, fit_values)
 
 

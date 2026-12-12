@@ -323,12 +323,26 @@ def meta_columns_renews(plan: MemberPlan) -> Bool:
     return Int(plan.params[0]) == META_COLUMNS and plan.params[META_PARAM_SERVING] == META_PARAM_RENEW_COLUMNS
 
 
+#: NEW parameter [5] of a classifier Pipeline plan one of whose steps reads y as numbers (lane w28-compose): its
+#: fit-time admission encodes the fit's labels and writes their values into the state (ensemble/meta_admit_pipeline.mojo
+#: `meta_pipe_renew`). Written by ensemble/meta_admit_pipeline.mojo `meta_admit_pipeline`; NEW does not read word 5.
+comptime META_PARAM_RENEW_LABELS = 4.0
+
+
+def meta_pipe_renews(plan: MemberPlan) -> Bool:
+    """Whether a state on `plan` is a classifier Pipeline with a step that reads y as numbers
+    (`META_PARAM_RENEW_LABELS`). Three compares."""
+    if plan.family != MEMBER_FAMILY_ENSEMBLE or len(plan.params) != META_PARAM_COUNT:
+        return False
+    return Int(plan.params[0]) == META_PIPE_CLASSIFIER and plan.params[META_PARAM_SERVING] == META_PARAM_RENEW_LABELS
+
+
 def meta_admit_renews(plan: MemberPlan) -> Bool:
     """Whether a META state on `plan` is admitted again at each fit (core/meta_admit_named.mojo `meta_admit_renew`): a
     search (`meta_search_renews`), a Stacking, a CalibratedClassifierCV or a MultiOutputClassifier
     (`meta_vote_renews`), an RFE over a search (`meta_rfe_renews`), a carrier of a nested search
     (`meta_carrier_renews`, lane w22-meta), a ColumnTransformer with columns by name (`meta_columns_renews`, lane
-    w28-compose). The C owner's fit asks it once per fit: a state of any other family pays one family compare (inside
+    w28-compose), a classifier Pipeline with a step that reads y as numbers (`meta_pipe_renews`, lane w28-compose). The C owner's fit asks it once per fit: a state of any other family pays one family compare (inside
     each test). ONE question for every kind."""
     return (meta_search_renews(plan) or meta_vote_renews(plan) or meta_rfe_renews(plan) or meta_carrier_renews(plan)
-            or meta_columns_renews(plan))
+            or meta_columns_renews(plan) or meta_pipe_renews(plan))
