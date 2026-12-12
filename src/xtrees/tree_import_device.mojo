@@ -224,6 +224,20 @@ struct _DeviceForest(Movable):
     #: imported model); TreeExplainer's prepare uploads them once per explainer
     var nan_refuse: List[Int32]
     var catboost: Optional[_CatBoostDevice]
+    #: lane cxb-catboost: the stored class labels and their text flag, kept on the host (xtrees/tree_import.mojo
+    #: `ImportedForest.class_labels`)
+    var class_labels: List[Int64]
+    var class_labels_text: Bool
+    var class_label_texts: List[String]
+    #: lane cxc-catboost: TreeSHAP's split identities and combination-class tables of a CatBoost model with one-hot
+    #: or CTR splits (xtrees/tree_import.mojo `ImportedForest.shap_feat`; one-word buffers for every other model),
+    #: uploaded with the forest; the class count and the refusal kept on the host
+    var shap_feat: DeviceBuffer[DType.int32]
+    var shap_cls_off: DeviceBuffer[DType.int32]
+    var shap_feat_off: DeviceBuffer[DType.int32]
+    var shap_feat_cls: DeviceBuffer[DType.int32]
+    var shap_classes: Int
+    var shap_refusal: String
 
     def __init__(out self, ctx: DeviceContext, id: Int, f: ImportedForest) raises:
         """Uploads every array of `f` (enqueued; the caller synchronizes
@@ -266,6 +280,15 @@ struct _DeviceForest(Movable):
         self.lin_lo = _up_f32(ctx, f.lin_lo)
         self.feature_names = f.feature_names.copy()
         self.nan_refuse = f.nan_refuse.copy()
+        self.class_labels = f.class_labels.copy()
+        self.class_labels_text = f.class_labels_text
+        self.class_label_texts = f.class_label_texts.copy()
+        self.shap_feat = _up_i32(ctx, f.shap_feat)
+        self.shap_cls_off = _up_i32(ctx, f.shap_cls_off)
+        self.shap_feat_off = _up_i32(ctx, f.shap_feat_off)
+        self.shap_feat_cls = _up_i32(ctx, f.shap_feat_cls)
+        self.shap_classes = f.shap_classes
+        self.shap_refusal = f.shap_refusal
 
 
 struct _ImportDeviceRegistry(Defaultable, Movable):
@@ -279,8 +302,11 @@ struct _ImportDeviceRegistry(Defaultable, Movable):
         self.next_id = 1
 
 
-# V2 (lane lock-device): the lock and the ArcPointer entries; name and version move together.
-comptime _IMPORT_DEVICE = SharedSlot[_ImportDeviceRegistry, "MojolearnTreesImportDeviceV2", 2]
+# V3 adds the CatBoost device tables (`_DeviceForest.catboost`) and the stored class labels (lane cxb-catboost) to
+# each entry; V4 (lane cxc-catboost) TreeSHAP's split identities and class tables. Name and version move together.
+# Recorded as V2 in tools/ops/hand_numbers_slots.tsv until `check_hand_numbers.py --record-slots` rewrites the row
+# from this layout.
+comptime _IMPORT_DEVICE = SharedSlot[_ImportDeviceRegistry, "MojolearnTreesImportDeviceV4", 4]
 
 
 def import_device_lease(handle: Int) raises -> ArcPointer[_DeviceForest]:
@@ -337,6 +363,23 @@ def import_feature_names(handle: Int) raises -> List[String]:
     return names^
 
 
+def import_class_labels(handle: Int, mut text: Bool) raises -> List[Int64]:
+    """xtrees/tree_import_host.mojo `import_class_labels` (lane cxb-catboost)."""
+    var lease = import_device_lease(handle)
+    var labels = lease[].class_labels.copy()
+    text = lease[].class_labels_text
+    _ = lease^
+    return labels^
+
+
+def import_class_label_texts(handle: Int) raises -> List[String]:
+    """xtrees/tree_import_host.mojo `import_class_label_texts` (lane cxc-catboost)."""
+    var lease = import_device_lease(handle)
+    var texts = lease[].class_label_texts.copy()
+    _ = lease^
+    return texts^
+
+
 def import_release(handle: Int) raises:
     var state = _IMPORT_DEVICE.get_or_create_ptr()
     var hold = RegistryHold(state[].lock.at())
@@ -350,39 +393,54 @@ def import_release(handle: Int) raises:
     _ = released^
 
 
-def _catboost_predict_device(ctx: DeviceContext, mut fo: _DeviceForest, x: F32P,
-                             dst_addr: Int, n: Int, d: Int, kind: Int, t0: Int, t1: Int) raises:
+struct _CatBoostScores(Movable):
+    """The device buffers of one enqueued CatBoost scoring: `res` holds the result's 4-byte words (int32 leaf ids
+    for IMP_KIND_LEAF, else margins or outputs); `margin` keeps the transform's input alive until the copy-out's
+    synchronize (Mojo part 6: a buffer a queued launch reads is named after it)."""
+    var res: DeviceBuffer[DType.float32]
+    var margin: Optional[DeviceBuffer[DType.float32]]
+
+    def __init__(out self, var res: DeviceBuffer[DType.float32], var margin: Optional[DeviceBuffer[DType.float32]]):
+        self.res = res^
+        self.margin = margin^
+
+
+def _catboost_enqueue_scores(ctx: DeviceContext, mut fo: _DeviceForest, x: F32P, n: Int, d: Int, kind: Int,
+                             t0: Int, t1: Int) raises -> _CatBoostScores:
+    """Enqueues the CatBoost scoring launches. Nothing is copied or synchronized here: the caller issues the one
+    copy-out (`_catboost_copy_out`), so a category batch can read its status before the caller's output is
+    written. The launches, buffers and arithmetic are those of the former single function."""
     ref cb = fo.catboost.value()
     var k = fo.n_groups
     if kind == IMP_KIND_LEAF:
         var count = (t1 - t0) // k
-        var dl = ctx.enqueue_create_buffer[DType.int32](n * count)
+        var dl = ctx.enqueue_create_buffer[DType.float32](n * count)  # int32 leaf ids, copied out as 4-byte words
+        var dl_ptr = dl.unsafe_ptr().bitcast[Int32]()
         ctx.enqueue_function[_catboost_leaf_kernel](
             Int32(n * count), Int32(d), Int32(count), Int32(t0), Int32(k), x, fo.off.unsafe_ptr(),
             fo.feat.unsafe_ptr(), fo.thr.unsafe_ptr(), fo.left.unsafe_ptr(), fo.right.unsafe_ptr(),
-            fo.flags.unsafe_ptr(), fo.leaf_id.unsafe_ptr(), dl.unsafe_ptr(), grid_dim=_grid(n * count), block_dim=TPB)
-        ctx.enqueue_copy(dst_ptr=I32P(unsafe_from_address=dst_addr), src_buf=dl)
-        ctx.synchronize()
-        _ = dl^
-        return
+            fo.flags.unsafe_ptr(), fo.leaf_id.unsafe_ptr(), dl_ptr, grid_dim=_grid(n * count), block_dim=TPB)
+        return _CatBoostScores(dl^, Optional[DeviceBuffer[DType.float32]]())
     var dm = ctx.enqueue_create_buffer[DType.float32](n * k)
     ctx.enqueue_function[_catboost_margin_kernel](
         Int32(n * k), Int32(d), Int32(k), Int32(t0), Int32(t1), x, fo.off.unsafe_ptr(), fo.feat.unsafe_ptr(),
         fo.thr.unsafe_ptr(), fo.left.unsafe_ptr(), fo.right.unsafe_ptr(), fo.flags.unsafe_ptr(),
         cb.leaves.unsafe_ptr(), cb.scale, cb.bias.unsafe_ptr(), dm.unsafe_ptr(), grid_dim=_grid(n * k), block_dim=TPB)
     if kind == IMP_KIND_MARGIN or fo.objective == IMP_OBJ_IDENTITY:
-        ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=dst_addr), src_buf=dm)
-        ctx.synchronize()
-    else:
-        var width = 1 if fo.objective == IMP_OBJ_ARGMAX else k
-        var output = ctx.enqueue_create_buffer[DType.float32](n * width)
-        ctx.enqueue_function[transform_kernel](
-            Int32(n), Int32(k), Int32(fo.objective), fo.scale, dm.unsafe_ptr(), output.unsafe_ptr(),
-            grid_dim=_grid(n), block_dim=TPB)
-        ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=dst_addr), src_buf=output)
-        ctx.synchronize()
-        _ = output^
-    _ = dm^
+        return _CatBoostScores(dm^, Optional[DeviceBuffer[DType.float32]]())
+    var width = 1 if fo.objective == IMP_OBJ_ARGMAX else k
+    var output = ctx.enqueue_create_buffer[DType.float32](n * width)
+    ctx.enqueue_function[transform_kernel](
+        Int32(n), Int32(k), Int32(fo.objective), fo.scale, dm.unsafe_ptr(), output.unsafe_ptr(),
+        grid_dim=_grid(n), block_dim=TPB)
+    return _CatBoostScores(output^, Optional[DeviceBuffer[DType.float32]](dm^))
+
+
+def _catboost_copy_out(ctx: DeviceContext, var scores: _CatBoostScores, dst_addr: Int) raises:
+    """The one copy of a CatBoost result into the caller's output and the one synchronize of the call."""
+    ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=dst_addr), src_buf=scores.res)
+    ctx.synchronize()
+    _ = scores^
 
 
 def import_predict(handle: Int, x_addr: Int, dst_addr: Int, n: Int, d: Int, kind: Int, t0: Int, t1: Int,
@@ -405,13 +463,25 @@ def _predict_on(mut fo: _DeviceForest, x_addr: Int, dst_addr: Int, n: Int, d: In
         if cb.width != fo.n_features or keyed:
             var batch = cb.features.project(ctx, x_addr, n, d, keys_addr, info_addr, keyed)
             var width = cb.width
-            _catboost_predict_device(ctx, fo, batch.x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), dst_addr, n, width, kind, t0, t1)
-            batch.check_categories(cb.features.categories, n)
+            if batch.hashes:
+                # Cost per kind of batch (lane cxe-catboost removed the stream event of lane cxd: Mojo's
+                # DeviceContext has no create_event, and stream() raises on Metal, gbdt/gpu_lib/gpu_base.mojo:134).
+                # A batch that HASHES categories: the hash and projection stage and the small status copy are
+                # already enqueued (xtrees/catboost_hash_device.mojo); one synchronize, read the status; invalid
+                # raises with dst untouched and nothing else enqueued; valid enqueues scoring, the ONE copy into dst
+                # and the final synchronize. Old cost (lane cxd): one event wait + one copy + one synchronize; new
+                # cost: two synchronizes + one copy (no pinned staging, no second copy of the result). Batches
+                # without category hashes, and XGBoost / LightGBM models: one copy and one synchronize, unchanged.
+                ctx.synchronize()
+                batch.check_categories(cb.features.categories, n)
+            _catboost_copy_out(ctx, _catboost_enqueue_scores(
+                ctx, fo, batch.x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, width, kind, t0, t1), dst_addr)
             _ = batch^
         else:
             var raw = ctx.enqueue_create_buffer[DType.float32](n * d)
             ctx.enqueue_copy(dst_buf=raw, src_ptr=F32P(unsafe_from_address=x_addr))
-            _catboost_predict_device(ctx, fo, raw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), dst_addr, n, d, kind, t0, t1)
+            _catboost_copy_out(ctx, _catboost_enqueue_scores(
+                ctx, fo, raw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, d, kind, t0, t1), dst_addr)
             _ = raw^
         return
     var dx = ctx.enqueue_create_buffer[DType.float32](n * d)

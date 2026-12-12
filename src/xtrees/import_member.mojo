@@ -28,7 +28,8 @@ EXPORT by name only (lane parity-classic2: the door's `_construct` :140-186 fiel
 XT_IMPORT_TEXTS and the meta words): IMPORT_BLOCK_OBJECTIVE `objective_` (one NUL-ended UTF-8 value, MEMBER_U8),
 IMPORT_BLOCK_FORMAT `format_` ('xgboost', 'lightgbm' or 'catboost', one value), IMPORT_BLOCK_FEATURE_NAMES `feature_names` (the
 stored names, each NUL-ended; 0 x 0 when the file stores none: Python's None), IMPORT_BLOCK_CLASSES `classes_`
-(int64 0 .. n_classes_ - 1; a regressor objective refuses it as Python's missing attribute).
+(int64: the integer labels a CatBoost classifier stores, else 0 .. n_classes_ - 1; a regressor objective refuses it
+as Python's missing attribute, a CatBoost classifier with string labels by name).
 
 The state is owned here, in a process-wide store of fixed chunks (core/covariance_member.mojo's form); the model in
 the glue entry's registry under its handle, released at FREE. Serial by nature: bookkeeping; the kernels split the
@@ -48,6 +49,7 @@ from core.member_store import MemberStore
 from xtrees.tree_import import (
     IMP_FORMAT_AUTO, IMP_FORMAT_CATBOOST, IMP_FORMAT_LIGHTGBM, IMP_FORMAT_XGBOOST, IMP_META_WORDS, IMP_META_FEATURES, IMP_META_GROUPS, IMP_META_TREES,
     IMP_META_PER_ITER, IMP_META_OBJECTIVE, IMP_META_FORMAT, IMP_OBJ_ARGMAX, IMP_META_CLASSES,
+    IMP_META_CATEGORICAL, IMP_CATBOOST_CATEGORICAL_SHAP,
 )
 from xtrees.tree_import_kinds import IMP_KIND_MARGIN, IMP_KIND_OUTPUT, IMP_KIND_LEAF
 from xtrees.glue_calls import (
@@ -68,6 +70,10 @@ comptime IMPORT_BLOCK_CLASSES = MEMBER_BLOCK_FAMILY + 4
 #: n_classes_ by name (parity-main G12): SCALARS[4] as 1 x 1 float64, absent (AttributeError) for a regressor
 #: objective, as origin/main's door popped it (bindings/trees_import_door.mojo:156-158)
 comptime IMPORT_BLOCK_N_CLASSES = MEMBER_BLOCK_FAMILY + 5
+#: lane cxc-catboost: a CatBoost classifier's string (or non-integral) labels by name, each NUL-ended UTF-8 value
+#: (the form of IMPORT_BLOCK_FEATURE_NAMES), in score order; refused for every other model. The schema row that
+#: presents it as classes_ is core's (core/schema/explain.json; owed by the core lane, see `_export`).
+comptime IMPORT_BLOCK_CLASS_TEXTS = MEMBER_BLOCK_FAMILY + 6
 
 comptime _O_MARGIN = 0
 comptime _O_LEAF = 1
@@ -104,12 +110,16 @@ struct ImportMemberSlot(Copyable, Movable, Defaultable):
     var scalars: List[Float64]
     #: (lane parity-classic2) made once at NEW: the objective's and the format's names, each one NUL-ended UTF-8 value;
     #: the stored feature names, each NUL-ended (`names_count` of them; -1: the file stores none); the class labels
-    #: 0 .. n_classes_ - 1 (empty: a regressor objective)
+    #: (the stored integer labels, else 0 .. n_classes_ - 1; empty: a regressor objective, or labels int64 cannot
+    #: carry when scalars[4] > 0)
     var objective: List[UInt8]
     var format_name: List[UInt8]
     var names: List[UInt8]
     var names_count: Int
     var classes: List[Int64]
+    #: lane cxc-catboost: a CatBoost classifier's labels as text, each NUL-ended, when they are strings or
+    #: non-integral numbers (classes empty then); empty otherwise
+    var label_texts: List[UInt8]
 
     def __init__(out self):
         self.glue = entry_ref_unresolved()
@@ -121,6 +131,7 @@ struct ImportMemberSlot(Copyable, Movable, Defaultable):
         self.names = List[UInt8]()
         self.names_count = -1
         self.classes = List[Int64]()
+        self.label_texts = List[UInt8]()
 
     def features(self) -> Int:
         return Int(self.meta[IMP_META_FEATURES])
@@ -245,8 +256,11 @@ def _ask(slot: _Slot, call: _Call, d: Int) raises -> _Ask:
     var strict = _flag(call, _O_STRICT, False)
     var catboost = Int(slot[].meta[IMP_META_FORMAT]) == IMP_FORMAT_CATBOOST
     if out.contribs or out.interactions or out.lgb:
-        if catboost:
-            raise Error("NotImplementedError: TreeSHAP for imported CatBoost models is unavailable")
+        if catboost and Int(slot[].meta[IMP_META_CATEGORICAL]) != 0 and out.interactions:
+            # lane cxc-catboost (was, lane cxb-catboost: every contribution of a model with one-hot / CTR splits
+            # refused): the contributions are served through the combination classes; only the interaction values
+            # are refused (xtrees/tree_import.mojo IMP_CATBOOST_CATEGORICAL_SHAP), here before any sizing
+            raise Error(IMP_CATBOOST_CATEGORICAL_SHAP)
         if (Int(out.contribs) + Int(out.interactions) + Int(out.lgb) + Int(margin) + Int(leaf)) > 1:
             raise Error("ValueError: One type of prediction at a time.")
         if _flag(call, _O_TRAINING, False):
@@ -335,7 +349,9 @@ def _predict(slot: _Slot, call: _Call) raises:
             if width > 256:
                 raise Error("NotImplementedError: " + _NAME + ".predict(pred_contribs) supports paths with at most"
                             + " 255 distinct split features")
-            _ = xt_import_shap_contribs(glue, handle, call[].x.data, call[].dst.data, n, slots, width, a.interactions)
+            # the category keys as predict passes them (lane cxc-catboost; keyed is 0 for every other format)
+            _ = xt_import_shap_contribs(glue, handle, call[].x.data, call[].dst.data, n, slots, width, a.interactions,
+                                        call[].x_text.data, call[].x_text_info.data, keyed)
         except error:
             xt_import_shap_release(glue, handle)
             raise error^
@@ -390,8 +406,23 @@ def _export(slot: _Slot, call: _Call) raises:
         # classes_ (lane parity-classic2): the labels 0 .. n_classes_ - 1 of a classifier objective; a regressor
         # objective has no such attribute (the door pops it), refused in Python's words
         if len(slot[].classes) == 0:
+            if slot[].scalars[4] > 0:
+                # lane cxb-catboost: a classifier whose stored labels are strings or non-integral numbers (CatBoost
+                # class_names); the int64 block cannot carry them. Lane cxc-catboost: they are held as text and
+                # exported by IMPORT_BLOCK_CLASS_TEXTS; presenting that block as classes_ needs core's schema row
+                # (core/schema/explain.json ImportedTreeModel `classes_`: a text answer from FAMILY+6 when the member
+                # holds text labels), which this lane may not edit. Until then the int64 block refuses by name.
+                raise Error("NotImplementedError: " + _NAME + ".classes_: this CatBoost model's class labels are"
+                            + " strings or non-integral numbers; classes_ returns integer labels only")
             raise Error("AttributeError: '" + _NAME + "' object has no attribute 'classes_'")
         call[].dst = MemberMatrix(Int(slot[].classes.unsafe_ptr()), 1, len(slot[].classes), MEMBER_I64)
+        call[].out_cols = 1
+        return
+    if by_name and call[].block == IMPORT_BLOCK_CLASS_TEXTS:
+        # lane cxc-catboost: the text labels, each NUL-ended, as feature_names answers its names
+        if len(slot[].label_texts) == 0:
+            raise Error("AttributeError: '" + _NAME + "' object stores no text class labels")
+        call[].dst = MemberMatrix(Int(slot[].label_texts.unsafe_ptr()), 1, len(slot[].label_texts), MEMBER_U8)
         call[].out_cols = 1
         return
     if by_name and call[].block == IMPORT_BLOCK_N_CLASSES:
@@ -412,9 +443,22 @@ def import_member_model(state: Int) raises -> Int:
     model, core/explain_member.mojo, prepares its SHAP over this handle as the door's `_construct_imported` does);
     "this ImportedTreeModel has been closed" for a freed state. Once per explainer construction."""
     var slot = _Slot(unsafe_from_address=_STORE.lookup(state))
-    if Int(slot[].meta[IMP_META_FORMAT]) == IMP_FORMAT_CATBOOST:
-        raise Error("NotImplementedError: TreeSHAP for imported CatBoost models is unavailable")
+    # lane cxc-catboost: a CatBoost model with one-hot / CTR splits is explained (was refused here); the SHAP
+    # runners refuse only its interaction values
     return slot[].handle
+
+
+def _nul_ended(packed: List[UInt8], lens: List[Int], count: Int, total: Int) -> List[UInt8]:
+    """`count` texts packed back to back in `packed` (byte lengths `lens`) as NUL-ended values (lane cxd-catboost:
+    the one body of the feature names' and the text class labels' packing, which were two). Once per load."""
+    var ended = List[UInt8](capacity=total + count)
+    var at = 0
+    for i in range(count):  # small-loop(a model's names or labels, once per load)
+        for b in range(lens[i]):  # small-loop(one text's bytes)
+            ended.append(packed[at + b])
+        ended.append(UInt8(0))
+        at += lens[i]
+    return ended^
 
 
 def _new(call: _Call) raises:
@@ -426,6 +470,9 @@ def _new(call: _Call) raises:
     if Int(w[0]) != IMPORT_KIND:
         raise Error("member ABI: Explain member kind " + String(w[0]) + " is not published by this entry")
     var code = Int(w[1])
+    # The schema's spellings; IMP_FORMAT_GBDT (3) is TreeExplainer's own text, never an ImportedTreeModel.
+    if code != IMP_FORMAT_AUTO and code != IMP_FORMAT_XGBOOST and code != IMP_FORMAT_LIGHTGBM and code != IMP_FORMAT_CATBOOST:
+        raise Error("ValueError: ImportedTreeModel format must be 'auto', 'xgboost', 'lightgbm' or 'catboost'")
     var is_path = w[2] != 0.0
     var nbytes = Int(w[3])
     if nbytes < 0 or IMPORT_HEAD + (nbytes + 7) // 8 > call[].param_count:
@@ -445,30 +492,39 @@ def _new(call: _Call) raises:
     var n_classes = Int(meta[IMP_META_CLASSES])
     # (lane parity-classic2) the stored texts as the door reads them (`_construct` :140-149: XT_IMPORT_TEXTS, sizes
     # first, then the copies into exact buffers; once per load), kept as NUL-ended values for the by-name exports
-    var sizes = List[Int](length=3, fill=0)
+    # sizes[3] (lane cxb-catboost): the stored class labels' count (0: none stored, the labels 0 .. n - 1; -1:
+    # strings or non-integral numbers), read with the texts in the same two calls
+    # sizes[4] (lane cxc-catboost): the bytes of the labels as text when sizes[3] is -1, copied in the same calls
+    var sizes = List[Int](length=5, fill=0)
     var objective = List[UInt8]()
     var names = List[UInt8]()
     var names_count = -1
+    var stored_labels = List[Int64](length=max(n_classes, 1), fill=0)
+    var label_texts = List[UInt8]()
     try:
-        xt_import_texts(glue, handle, Int(sizes.unsafe_ptr()), 0, 0, 0, 0, 0, 0)
+        xt_import_texts(glue, handle, Int(sizes.unsafe_ptr()), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
         var obj_bytes = List[UInt8](length=max(sizes[0], 1), fill=0)
         var name_bytes = List[UInt8](length=max(sizes[2], 1), fill=0)
         var name_lens = List[Int](length=max(sizes[1], 1), fill=0)
+        var label_bytes = List[UInt8](length=max(sizes[4], 1), fill=0)
+        var label_lens = List[Int](length=max(n_classes, 1), fill=0)
         xt_import_texts(glue, handle, Int(sizes.unsafe_ptr()), Int(obj_bytes.unsafe_ptr()), sizes[0],
-                        Int(name_bytes.unsafe_ptr()), Int(name_lens.unsafe_ptr()), sizes[2], sizes[1])
+                        Int(name_bytes.unsafe_ptr()), Int(name_lens.unsafe_ptr()), sizes[2], sizes[1],
+                        Int(stored_labels.unsafe_ptr()), max(n_classes, 0), Int(label_bytes.unsafe_ptr()),
+                        Int(label_lens.unsafe_ptr()), sizes[4])
+        if sizes[3] > 0 and sizes[3] != n_classes:
+            raise Error("ValueError: an imported model stores " + String(sizes[3]) + " class labels for "
+                        + String(n_classes) + " classes")
+        if sizes[3] < 0:
+            # the labels as text, each NUL-ended (the form of feature_names), for IMPORT_BLOCK_CLASS_TEXTS
+            label_texts = _nul_ended(label_bytes, label_lens, n_classes, sizes[4])
         objective = List[UInt8](capacity=sizes[0] + 1)
         for b in range(sizes[0]):  # small-loop(the objective name's bytes, once per load)
             objective.append(obj_bytes[b])
         objective.append(UInt8(0))
         if sizes[1] > 0:
             names_count = sizes[1]
-            names = List[UInt8](capacity=sizes[2] + sizes[1])
-            var at = 0
-            for i in range(sizes[1]):  # small-loop(the stored feature names, once per load)
-                for b in range(name_lens[i]):  # small-loop(one name's bytes)
-                    names.append(name_bytes[at + b])
-                names.append(UInt8(0))
-                at += name_lens[i]
+            names = _nul_ended(name_bytes, name_lens, sizes[1], sizes[2])
     except error:
         xt_handle_release(glue, XT_IMPORT_RELEASE, handle)
         raise error^
@@ -481,9 +537,17 @@ def _new(call: _Call) raises:
         format_name.append(format_bytes[b])
     format_name.append(UInt8(0))
     _ = format_text.byte_length()  # the bytes above are a view of it: kept alive past the copy
+    # classes_ (lane cxb-catboost): the labels the file stores (CatBoost's class_names), else 0 .. n - 1 as
+    # XGBClassifier and LGBMClassifier set them; labels int64 cannot carry leave the list empty for a classifier,
+    # which `_export` refuses by name (a regressor's empty list is the missing attribute)
     var classes = List[Int64](capacity=max(n_classes, 0))
-    for c in range(n_classes):  # small-loop(the class labels 0 .. n - 1, once per load)
-        classes.append(Int64(c))
+    if sizes[3] > 0:
+        for c in range(n_classes):  # small-loop(the stored class labels, once per load)
+            classes.append(stored_labels[c])
+    elif sizes[3] == 0:
+        for c in range(n_classes):  # small-loop(the class labels 0 .. n - 1, once per load)
+            classes.append(Int64(c))
+    _ = len(stored_labels)  # written by the texts call through its address
     # the whole state, built here outside the store's lock, then minted (core/member_store.mojo)
     var state = ImportMemberSlot()
     state.glue = glue
@@ -495,6 +559,7 @@ def _new(call: _Call) raises:
     state.names = names^
     state.names_count = names_count
     state.classes = classes^
+    state.label_texts = label_texts^
     try:
         call[].state = _STORE.mint(state^)
     except error:
@@ -507,8 +572,8 @@ def _import_member(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_CAPABILITIES:
         # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was MEMBER_GIL_DOOR):
         # every process-wide state its operations reach has its own lock: the store (lock word), the four glue
-        # registries (xtrees/tree_import_{host,device,shap_host,shap_device}.mojo: RegistryLock + ArcPointer leases,
-        # V2), the import context (published once; used only under the device-work lock on a GPU route). So its C
+        # registries (xtrees/tree_import_{host,device,shap_host,shap_device}.mojo: RegistryLock + ArcPointer leases;
+        # the slot versions are in those files), the import context (published once; used only under the device-work lock on a GPU route). So its C
         # calls take no process lock.
         return MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_GIL_FREE
     if operation == MEMBER_OP_NEW:

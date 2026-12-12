@@ -533,10 +533,15 @@ def xt_import_shap_prepare(glue: EntryRef, ev: Int, meta: Int, model: Int, bg: I
 
 
 def xt_import_shap_contribs(glue: EntryRef, handle: Int, x: Int, dst: Int, n: Int, slots: Int, width: Int,
-                            interactions: Bool) raises -> Int:
-    """The contributions of an imported model into `dst`, in the model's own layout: returns n."""
+                            interactions: Bool, keys: Int = 0, info: Int = 0, keyed: Int = 0) raises -> Int:
+    """The contributions of an imported model into `dst`, in the model's own layout: returns n. keyed > 0 (lane
+    cxc-catboost): a CatBoost model's category keys and their table info, as xt_import_predict passes them."""
     var addrs: List[Int] = [x, dst]
     var params: List[Int] = [handle, n, slots, width, 1 if interactions else 0]
+    if keyed > 0:
+        addrs.append(keys)
+        addrs.append(info)
+        params.append(keyed)
     return _xt_ints(glue, XT_IMPORT_SHAP_CONTRIBS, addrs, params)
 
 
@@ -557,11 +562,23 @@ def xt_import_load_utf8(glue: EntryRef, text: Int, nbytes: Int, is_path: Bool, f
 
 
 def xt_import_texts(glue: EntryRef, handle: Int, sizes: Int, objective: Int, objective_cap: Int, names: Int,
-                    lens: Int, names_cap: Int, count_cap: Int) raises:
+                    lens: Int, names_cap: Int, count_cap: Int, labels: Int = 0, labels_cap: Int = -1,
+                    label_bytes: Int = 0, label_lens: Int = 0, label_bytes_cap: Int = -1) raises:
     """An imported model's objective name and stored feature names: sizes (Int 3) always written (objective bytes,
-    names count, names bytes); each text copied when its destination is given and holds it."""
+    names count, names bytes); each text copied when its destination is given and holds it. labels_cap >= 0 (lane
+    cxb-catboost): sizes is Int 4, sizes[3] the stored class label count (0: none stored, -1: not integers), and the
+    labels go to `labels` (Int64, or 0) when it holds them (xtrees/glue_runs.mojo `import_texts_run`)."""
     var addrs: List[Int] = [sizes, objective, names, lens]
     var params: List[Int] = [handle, objective_cap, names_cap, count_cap]
+    if labels_cap >= 0:
+        addrs.append(labels)
+        params.append(labels_cap)
+        if label_bytes_cap >= 0:
+            # lane cxc-catboost: the labels as text too (sizes Int 5, sizes[4] their bytes; glue_runs
+            # `import_texts_run`)
+            addrs.append(label_bytes)
+            addrs.append(label_lens)
+            params.append(label_bytes_cap)
     _ = _xt_ints(glue, XT_IMPORT_TEXTS, addrs, params)
 
 

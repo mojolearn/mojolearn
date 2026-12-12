@@ -45,10 +45,13 @@ from xtrees.shap_imported import (
     shap_imp_parent_unit, shap_imp_cover_unit, shap_imp_cover_f32_unit, shap_imp_scale_unit, shap_imp_ev_part_unit,
     shap_imp_ev_fold_unit, shap_imp_tree_unit, shap_imp_inter_tree_unit, shap_imp_contrib_fold_unit,
     shap_imp_inter_contrib_fold_unit, shap_imp_inter_contrib_diag_unit, shap_imp_contrib_bias_unit,
+    shap_imp_class_spread_unit, SHAP_IMP_RULE_SOURCE, SHAP_IMP_RULE_CATBOOST, SHAP_IMP_RULE_CB_SPLIT,
 )
 # lane shap-gbdt-1: the NaN refusal of a GradientBoosting forest, and the release of a forest the explainer loaded
 from xtrees.shap_imported import SHAP_IMP_NAN_NONE, shap_imp_nan_unit, shap_imp_nan_refusal
 from xtrees.tree_import_device import _up_i32, import_release
+from xtrees.tree_import import IMP_CATBOOST_CATEGORICAL_SHAP
+from xtrees.catboost_features_device import CatBoostProjectedBatch
 
 comptime TPB = 128
 
@@ -69,13 +72,13 @@ def imp_parent_kernel(units: Int32, off: I32P, n_trees: Int32, feat: I32P, left:
         shap_imp_parent_unit(u, off, Int(n_trees), feat, left, right, Int(d), parent, mark, meta)
 
 
-def imp_cover_kernel(units: Int32, nb: Int32, off: I32P, feat: I32P, thr: F32P, left: I32P, right: I32P,
-                     flags: I32P, cat_off: I32P, cat_len: I32P, cats: U32P, bg: F32P, d: Int32, count: I32P,
-                     meta: I32P):
+def imp_cover_kernel[CB: Int](units: Int32, nb: Int32, off: I32P, feat: I32P, thr: F32P, left: I32P, right: I32P,
+                              flags: I32P, cat_off: I32P, cat_len: I32P, cats: U32P, bg: F32P, d: Int32, count: I32P,
+                              meta: I32P):
     var u = _uid()
     if u < Int(units):
-        shap_imp_cover_unit(u, Int(nb), off, feat, thr, left, right, flags, cat_off, cat_len, cats, bg, Int(d),
-                            count, meta)
+        shap_imp_cover_unit[CB](u, Int(nb), off, feat, thr, left, right, flags, cat_off, cat_len, cats, bg, Int(d),
+                                count, meta)
 
 
 def imp_cover_f32_kernel(units: Int32, count: I32P, cover: F32P):
@@ -103,26 +106,37 @@ def imp_ev_fold_kernel(units: Int32, n_trees: Int32, tgroup: I32P, base: F32P, a
         shap_imp_ev_fold_unit(j, Int(n_trees), tgroup, base, avg, part, ev)
 
 
-def imp_tree_kernel[W: Int](units: Int32, rows: Int32, d: Int32, slots: Int32, off: I32P, feat: I32P, thr: F32P,
-                            left: I32P, right: I32P, flags: I32P, cat_off: I32P, cat_len: I32P, cats: U32P,
-                            value: F32P, parent: I32P, cover: F32P, tscale: F32P, slot: I32P, x: F32P, r0: Int32,
-                            buf: F32P, meta: I32P):
+def imp_tree_kernel[W: Int, CB: Int](units: Int32, rows: Int32, d: Int32, xd: Int32, slots: Int32, off: I32P,
+                                     feat: I32P, sfeat: I32P, thr: F32P, left: I32P, right: I32P, flags: I32P,
+                                     cat_off: I32P, cat_len: I32P, cats: U32P, value: F32P, parent: I32P, cover: F32P,
+                                     tscale: F32P, slot: I32P, x: F32P, r0: Int32, buf: F32P, meta: I32P):
+    """d: the slot table's width; xd: x's row stride (lane cxc-catboost: the prepared width under
+    SHAP_IMP_RULE_CB_SPLIT, else d)."""
     var u = _uid()
     if u < Int(units):
-        shap_imp_tree_unit[W](u, Int(rows), Int(d), Int(slots), off, feat, thr, left, right, flags, cat_off,
-                              cat_len, cats, value, parent, cover, tscale, slot, x.unsafe_offset(Int(r0) * Int(d)),
-                              buf, meta)
+        shap_imp_tree_unit[W, CB](u, Int(rows), Int(d), Int(xd), Int(slots), off, feat, sfeat, thr, left, right,
+                                  flags, cat_off, cat_len, cats, value, parent, cover, tscale, slot,
+                                  x.unsafe_offset(Int(r0) * Int(xd)), buf, meta)
 
 
-def imp_inter_tree_kernel[W: Int](units: Int32, rows: Int32, d: Int32, slots: Int32, off: I32P, feat: I32P,
-                                  thr: F32P, left: I32P, right: I32P, flags: I32P, cat_off: I32P, cat_len: I32P,
-                                  cats: U32P, value: F32P, parent: I32P, cover: F32P, tscale: F32P, slot: I32P,
-                                  x: F32P, r0: Int32, vbuf: F32P, ibuf: F32P, meta: I32P):
+def imp_inter_tree_kernel[W: Int, CB: Int](units: Int32, rows: Int32, d: Int32, slots: Int32, off: I32P, feat: I32P,
+                                           thr: F32P, left: I32P, right: I32P, flags: I32P, cat_off: I32P,
+                                           cat_len: I32P, cats: U32P, value: F32P, parent: I32P, cover: F32P,
+                                           tscale: F32P, slot: I32P, x: F32P, r0: Int32, vbuf: F32P, ibuf: F32P,
+                                           meta: I32P):
     var u = _uid()
     if u < Int(units):
-        shap_imp_inter_tree_unit[W](u, Int(rows), Int(d), Int(slots), off, feat, thr, left, right, flags, cat_off,
-                                    cat_len, cats, value, parent, cover, tscale, slot,
-                                    x.unsafe_offset(Int(r0) * Int(d)), vbuf, ibuf, meta)
+        shap_imp_inter_tree_unit[W, CB](u, Int(rows), Int(d), Int(slots), off, feat, thr, left, right, flags,
+                                        cat_off, cat_len, cats, value, parent, cover, tscale, slot,
+                                        x.unsafe_offset(Int(r0) * Int(d)), vbuf, ibuf, meta)
+
+
+def imp_class_spread_kernel(units: Int32, d: Int32, k: Int32, nc: Int32, own: Int32, feat_off: I32P,
+                            feat_cls: I32P, cls_off: I32P, phic: F32P, dst: F32P):
+    """Lane cxc-catboost: one thread per (row, input column, output), `shap_imp_class_spread_unit`."""
+    var u = _uid()
+    if u < Int(units):
+        shap_imp_class_spread_unit(u, Int(d), Int(k), Int(nc), own != 0, feat_off, feat_cls, cls_off, phic, dst)
 
 
 def imp_group_fold_kernel(units: Int32, r0: Int32, rows: Int32, n_trees: Int32, d: Int32, k: Int32, slots: Int32,
@@ -186,16 +200,24 @@ struct _ImpShapDevice(Movable):
     var nref: Int
     var refuse: List[DeviceBuffer[DType.int32]]
     var ev: DeviceBuffer[DType.float32]  # the expected value per output (the own layout's bias cells)
+    #: lane cxc-catboost: xtrees/tree_import_shap_host.mojo `_ImpShap.rule`, `.sd`, `.xd`
+    var rule: Int
+    var sd: Int
+    var xd: Int
 
-    def __init__(out self, ctx: DeviceContext, model: Int, d: Int, k: Int, n_trees: Int, n_nodes: Int) raises:
+    def __init__(out self, ctx: DeviceContext, model: Int, d: Int, k: Int, n_trees: Int, n_nodes: Int, rule: Int,
+                 sd: Int, xd: Int) raises:
         self.id = 0
         self.model = model
         self.d = d
         self.k = k
         self.n_trees = n_trees
         self.n_nodes = n_nodes
+        self.rule = rule
+        self.sd = sd
+        self.xd = xd
         self.parent = ctx.enqueue_create_buffer[DType.int32](n_nodes)
-        self.slot = ctx.enqueue_create_buffer[DType.int32](n_trees * d)
+        self.slot = ctx.enqueue_create_buffer[DType.int32](max(n_trees * sd, 1))
         self.cover = ctx.enqueue_create_buffer[DType.float32](n_nodes)
         self.tscale = ctx.enqueue_create_buffer[DType.float32](n_trees)
         self.meta = ctx.enqueue_create_buffer[DType.int32](SHAP_META_WORDS)
@@ -218,8 +240,9 @@ struct _ImpShapDeviceRegistry(Defaultable, Movable):
         self.next_id = 1
 
 
-# V2 (lane lock-device): the lock and the ArcPointer entries; name and version move together.
-comptime _IMPORT_SHAP_DEVICE = SharedSlot[_ImpShapDeviceRegistry, "MojolearnTreesImportShapDeviceV2", 2]
+# V2 (lane lock-device): the lock and the ArcPointer entries; V3 (lane cxc-catboost): the rule, slot width and row
+# stride in each entry. Name and version move together.
+comptime _IMPORT_SHAP_DEVICE = SharedSlot[_ImpShapDeviceRegistry, "MojolearnTreesImportShapDeviceV3", 3]
 
 
 def _shap_lease(handle: Int) raises -> ArcPointer[_ImpShapDevice]:
@@ -302,6 +325,17 @@ def _prepare_nodes(ctx: DeviceContext, mut fo: _DeviceForest, model: Int, bg: In
     if d != fo.n_features:
         raise Error("ValueError: TreeExplainer: the data has " + String(d) + " features; the model reads "
                     + String(fo.n_features))
+    # lane cxc-catboost: xtrees/tree_import_shap_host.mojo `_prepare_on`, the same rule choice and refusals (was,
+    # lane cxb-catboost: one-hot and CTR splits refused)
+    var rule = SHAP_IMP_RULE_SOURCE
+    var split = False
+    if fo.catboost:
+        # the host's test exactly (`ImportedForest.has_cat` = prediction width > input width; was `!=` here, which
+        # would take the class rule with no class tables built for a model whose prediction width is the narrower)
+        split = fo.catboost.value().width > fo.n_features
+        rule = SHAP_IMP_RULE_CB_SPLIT if split else SHAP_IMP_RULE_CATBOOST
+    if fo.shap_refusal.byte_length() > 0:
+        raise Error(fo.shap_refusal)
     if fo.linear:
         # lane gbdt-gaps-1: a linear leaf is a function of the row, not one value: TreeSHAP does not apply
         raise Error("NotImplementedError: TreeExplainer: a LightGBM model with linear trees (linear_tree=True) is"
@@ -309,22 +343,28 @@ def _prepare_nodes(ctx: DeviceContext, mut fo: _DeviceForest, model: Int, bg: In
     var nt = fo.n_trees
     var nn = fo.n_nodes
     var k = fo.n_groups
-    var e = _ImpShapDevice(ctx, model, d, k, nt, nn)
+    var sd = fo.shap_classes if split else d
+    var xd = fo.catboost.value().width if split else d
+    var e = _ImpShapDevice(ctx, model, d, k, nt, nn, rule, sd, xd)
     if len(fo.nan_refuse) > 0:
         # lane shap-gbdt-1: a GradientBoosting forest's refused features, uploaded once per explainer
         e.nref = len(fo.nan_refuse)
         e.refuse.append(_up_i32(ctx, fo.nan_refuse))
+    # the marks and slots over the split identities (the combination classes under SHAP_IMP_RULE_CB_SPLIT)
+    var sfeat = fo.shap_feat.unsafe_ptr() if split else fo.feat.unsafe_ptr()
     ctx.enqueue_function[imp_parent_kernel](
-        Int32(nn), fo.off.unsafe_ptr(), Int32(nt), fo.feat.unsafe_ptr(), fo.left.unsafe_ptr(), fo.right.unsafe_ptr(),
-        Int32(d), e.parent.unsafe_ptr(), e.slot.unsafe_ptr(), e.meta.unsafe_ptr(), grid_dim=_grid(nn), block_dim=TPB)
+        Int32(nn), fo.off.unsafe_ptr(), Int32(nt), sfeat, fo.left.unsafe_ptr(), fo.right.unsafe_ptr(),
+        Int32(sd), e.parent.unsafe_ptr(), e.slot.unsafe_ptr(), e.meta.unsafe_ptr(), grid_dim=_grid(nn), block_dim=TPB)
     ctx.enqueue_function[slot_kernel](
-        Int32(nt), Int32(d), e.slot.unsafe_ptr(), e.meta.unsafe_ptr(), grid_dim=_grid(nt), block_dim=TPB)
+        Int32(nt), Int32(sd), e.slot.unsafe_ptr(), e.meta.unsafe_ptr(), grid_dim=_grid(nt), block_dim=TPB)
     ctx.enqueue_function[depth_kernel](
         Int32(nn), fo.off.unsafe_ptr(), Int32(nt), e.parent.unsafe_ptr(), e.meta.unsafe_ptr(), grid_dim=_grid(nn),
         block_dim=TPB)
     if nb > 0:
-        var dbg = ctx.enqueue_create_buffer[DType.float32](nb * d)
-        ctx.enqueue_copy(dst_buf=dbg, src_ptr=F32P(unsafe_from_address=bg))
+        # under SHAP_IMP_RULE_CB_SPLIT the projection uploads the background itself (was: a second, unread upload)
+        var dbg = ctx.enqueue_create_buffer[DType.float32](1 if split else nb * d)
+        if not split:
+            ctx.enqueue_copy(dst_buf=dbg, src_ptr=F32P(unsafe_from_address=bg))
         var nanflag = List[DeviceBuffer[DType.int32]]()
         var nanhost = List[HostBuffer[DType.int32]]()
         if e.nref > 0:
@@ -333,25 +373,38 @@ def _prepare_nodes(ctx: DeviceContext, mut fo: _DeviceForest, model: Int, bg: In
         var counts = ctx.enqueue_create_buffer[DType.int32](nn)
         enqueue_fill(ctx, counts, Int32(0))
         var cu = nt * nb
-        ctx.enqueue_function[imp_cover_kernel](
-            Int32(cu), Int32(nb), fo.off.unsafe_ptr(), fo.feat.unsafe_ptr(), fo.thr.unsafe_ptr(), fo.left.unsafe_ptr(),
-            fo.right.unsafe_ptr(), fo.flags.unsafe_ptr(), fo.cat_off.unsafe_ptr(), fo.cat_len.unsafe_ptr(),
-            fo.cats.unsafe_ptr(), dbg.unsafe_ptr(), Int32(d), counts.unsafe_ptr(), e.meta.unsafe_ptr(),
-            grid_dim=_grid(cu), block_dim=TPB)
+        var batches = Optional[CatBoostProjectedBatch]()
+        var walk = dbg.unsafe_ptr()
+        if split:
+            # the background's prepared matrix on the device (its categories as float32 codes), read by the walks;
+            # an invalid category's status arrives with the synchronize below
+            ref cb = fo.catboost.value()
+            batches = cb.features.project(ctx, bg, nb, d, 0, 0, 0)
+            walk = batches.value().x.unsafe_ptr()
+        comptime for CB in range(3):  # SHAP_IMP_RULE_SOURCE, _CATBOOST, _CB_SPLIT; xd is d but under _CB_SPLIT
+            if rule == CB:
+                ctx.enqueue_function[imp_cover_kernel[CB]](
+                    Int32(cu), Int32(nb), fo.off.unsafe_ptr(), fo.feat.unsafe_ptr(), fo.thr.unsafe_ptr(),
+                    fo.left.unsafe_ptr(), fo.right.unsafe_ptr(), fo.flags.unsafe_ptr(), fo.cat_off.unsafe_ptr(),
+                    fo.cat_len.unsafe_ptr(), fo.cats.unsafe_ptr(), walk, Int32(xd), counts.unsafe_ptr(),
+                    e.meta.unsafe_ptr(), grid_dim=_grid(cu), block_dim=TPB)
         ctx.enqueue_function[imp_cover_f32_kernel](
             Int32(nn), counts.unsafe_ptr(), e.cover.unsafe_ptr(), grid_dim=_grid(nn), block_dim=TPB)
-        # the copy and the kernels read dbg and counts: finish before they are freed
+        # the copy and the kernels read dbg, counts and the prepared background: finish before they are freed
         ctx.synchronize()
         if e.nref > 0:
             shap_imp_nan_refusal(Int(nanhost[0].unsafe_ptr()[0]))
+        if split:
+            batches.value().check_categories(fo.catboost.value().features.categories, nb)
         _ = nanflag^
         _ = nanhost^
+        _ = batches^
         _ = dbg^
         _ = counts^
     else:
         if len(fo.cover) != nn:
             raise Error("NotImplementedError: TreeExplainer: this model's file stores no node covers (XGBoost"
-                        " sum_hessian, LightGBM internal_count and leaf_count); pass background data")
+                        " sum_hessian, LightGBM internal_count and leaf_count, CatBoost leaf_weights); pass background data")
         ctx.enqueue_copy(dst_buf=e.cover, src_ptr=F32P(unsafe_from_address=Int(fo.cover.unsafe_ptr())))
     var avg = Float32(nt // fo.per_iter) if fo.average else Float32(0.0)
     ctx.enqueue_function[imp_scale_kernel](
@@ -372,15 +425,45 @@ def _prepare_nodes(ctx: DeviceContext, mut fo: _DeviceForest, model: Int, bg: In
 
 
 def _run_on(ctx: DeviceContext, mut fo: _DeviceForest, mut e: _ImpShapDevice, x: Int, dst: Int, n: Int,
-            slots: Int, width: Int, inter: Bool, own: Bool = False) raises:
+            slots: Int, width: Int, inter: Bool, own: Bool = False, keys_addr: Int = 0, info_addr: Int = 0,
+            keyed: Int = 0) raises:
     """`own` (lane api-gaps-tab): the result in the model's own layout (xtrees/tree_import_shap_host.mojo
-    `_run_on`), written by the layout's fold kernels on the device and downloaded once; chosen once per call."""
+    `_run_on`), written by the layout's fold kernels on the device and downloaded once; chosen once per call.
+    Lane cxc-catboost: under SHAP_IMP_RULE_CB_SPLIT the walks read the prepared matrix (the predict's projection
+    kernels, keys as predict takes them), the class values fold into a device phic (n x classes x k) and one spread
+    launch writes the input columns. A batch that hashes categories synchronizes once after the projection and
+    reads its status before any walk is enqueued: a refused batch raises with dst untouched; a valid one pays the
+    one copy into dst and the one final synchronize every rule pays (no pinned staging, no second copy)."""
     var nt = e.n_trees
     var d = e.d
     var k = e.k
+    var rule = e.rule
+    var split = rule == SHAP_IMP_RULE_CB_SPLIT
+    if split and inter:
+        raise Error(IMP_CATBOOST_CATEGORICAL_SHAP)
+    var sd = e.sd
+    var xd = e.xd
     var sl = max(slots, 1)
-    var dx = ctx.enqueue_create_buffer[DType.float32](n * d)
-    ctx.enqueue_copy(dst_buf=dx, src_ptr=F32P(unsafe_from_address=x))
+    # under SHAP_IMP_RULE_CB_SPLIT the projection uploads the rows itself (no second copy of X)
+    var dx = ctx.enqueue_create_buffer[DType.float32](1 if split else n * d)
+    if not split:
+        ctx.enqueue_copy(dst_buf=dx, src_ptr=F32P(unsafe_from_address=x))
+    var batch = Optional[CatBoostProjectedBatch]()
+    var walk = dx.unsafe_ptr()
+    if split:
+        ref cb = fo.catboost.value()
+        batch = cb.features.project(ctx, x, n, d, keys_addr, info_addr, keyed)
+        walk = batch.value().x.unsafe_ptr()
+        if batch.value().hashes:
+            # A batch that HASHES categories: the projection has enqueued the hash stage and the small status copy;
+            # one synchronize, read the status; invalid raises with dst untouched and nothing else enqueued.
+            # Old cost (lane cxd, a stream event: no create_event in Mojo's DeviceContext, stream() raises on Metal,
+            # gbdt/gpu_lib/gpu_base.mojo:134): one event wait + one copy + one synchronize; new cost: two
+            # synchronizes + one copy. Every other batch and rule: one copy and one synchronize, unchanged.
+            ctx.synchronize()
+            batch.value().check_categories(fo.catboost.value().features.categories, n)
+    var sfeat = fo.shap_feat.unsafe_ptr() if split else fo.feat.unsafe_ptr()
+    var dphic = ctx.enqueue_create_buffer[DType.float32](max(n * sd * k, 1) if split else 1)
     var nanflag = List[DeviceBuffer[DType.int32]]()
     var nanhost = List[HostBuffer[DType.int32]]()
     if e.nref > 0:
@@ -404,23 +487,39 @@ def _run_on(ctx: DeviceContext, mut fo: _DeviceForest, mut e: _ImpShapDevice, x:
             comptime W = 8 << wi
             if width == W:
                 if inter:
-                    ctx.enqueue_function[imp_inter_tree_kernel[W]](
-                        Int32(tu), Int32(rc), Int32(d), Int32(sl), fo.off.unsafe_ptr(), fo.feat.unsafe_ptr(),
-                        fo.thr.unsafe_ptr(), fo.left.unsafe_ptr(), fo.right.unsafe_ptr(), fo.flags.unsafe_ptr(),
-                        fo.cat_off.unsafe_ptr(), fo.cat_len.unsafe_ptr(), fo.cats.unsafe_ptr(), fo.value.unsafe_ptr(),
-                        e.parent.unsafe_ptr(), e.cover.unsafe_ptr(), e.tscale.unsafe_ptr(), e.slot.unsafe_ptr(),
-                        dx.unsafe_ptr(), Int32(r0), vbuf.unsafe_ptr(), ibuf.unsafe_ptr(), e.meta.unsafe_ptr(),
-                        grid_dim=_grid(tu), block_dim=TPB)
+                    # SHAP_IMP_RULE_SOURCE or _CATBOOST (interactions under _CB_SPLIT are refused above)
+                    comptime for CB in range(2):
+                        if rule == CB:
+                            ctx.enqueue_function[imp_inter_tree_kernel[W, CB]](
+                                Int32(tu), Int32(rc), Int32(d), Int32(sl), fo.off.unsafe_ptr(), fo.feat.unsafe_ptr(),
+                                fo.thr.unsafe_ptr(), fo.left.unsafe_ptr(), fo.right.unsafe_ptr(),
+                                fo.flags.unsafe_ptr(), fo.cat_off.unsafe_ptr(), fo.cat_len.unsafe_ptr(),
+                                fo.cats.unsafe_ptr(), fo.value.unsafe_ptr(), e.parent.unsafe_ptr(),
+                                e.cover.unsafe_ptr(), e.tscale.unsafe_ptr(), e.slot.unsafe_ptr(), walk, Int32(r0),
+                                vbuf.unsafe_ptr(), ibuf.unsafe_ptr(), e.meta.unsafe_ptr(), grid_dim=_grid(tu),
+                                block_dim=TPB)
                 else:
-                    ctx.enqueue_function[imp_tree_kernel[W]](
-                        Int32(tu), Int32(rc), Int32(d), Int32(sl), fo.off.unsafe_ptr(), fo.feat.unsafe_ptr(),
-                        fo.thr.unsafe_ptr(), fo.left.unsafe_ptr(), fo.right.unsafe_ptr(), fo.flags.unsafe_ptr(),
-                        fo.cat_off.unsafe_ptr(), fo.cat_len.unsafe_ptr(), fo.cats.unsafe_ptr(), fo.value.unsafe_ptr(),
-                        e.parent.unsafe_ptr(), e.cover.unsafe_ptr(), e.tscale.unsafe_ptr(), e.slot.unsafe_ptr(),
-                        dx.unsafe_ptr(), Int32(r0), vbuf.unsafe_ptr(), e.meta.unsafe_ptr(), grid_dim=_grid(tu),
-                        block_dim=TPB)
+                    # sd and xd are d except under SHAP_IMP_RULE_CB_SPLIT (the class slots, the prepared width)
+                    comptime for CB in range(3):
+                        if rule == CB:
+                            ctx.enqueue_function[imp_tree_kernel[W, CB]](
+                                Int32(tu), Int32(rc), Int32(sd), Int32(xd), Int32(sl), fo.off.unsafe_ptr(),
+                                fo.feat.unsafe_ptr(), sfeat, fo.thr.unsafe_ptr(), fo.left.unsafe_ptr(),
+                                fo.right.unsafe_ptr(), fo.flags.unsafe_ptr(), fo.cat_off.unsafe_ptr(),
+                                fo.cat_len.unsafe_ptr(), fo.cats.unsafe_ptr(), fo.value.unsafe_ptr(),
+                                e.parent.unsafe_ptr(), e.cover.unsafe_ptr(), e.tscale.unsafe_ptr(),
+                                e.slot.unsafe_ptr(), walk, Int32(r0), vbuf.unsafe_ptr(), e.meta.unsafe_ptr(),
+                                grid_dim=_grid(tu), block_dim=TPB)
         var fu = d * k * rc
-        if own and not inter:
+        if split:
+            # the class values of this chunk into dphic (the group fold over the class slots, width sd)
+            var su = sd * k * rc
+            if su > 0:  # no class (every tree a single leaf): phic stays empty
+                ctx.enqueue_function[imp_group_fold_kernel](
+                    Int32(su), Int32(r0), Int32(rc), Int32(nt), Int32(sd), Int32(k), Int32(sl), e.slot.unsafe_ptr(),
+                    fo.tgroup.unsafe_ptr(), vbuf.unsafe_ptr(), dphic.unsafe_ptr(), grid_dim=_grid(su),
+                    block_dim=TPB)
+        elif own and not inter:
             ctx.enqueue_function[imp_contrib_fold_kernel](
                 Int32(fu), Int32(r0), Int32(rc), Int32(nt), Int32(d), Int32(k), Int32(sl), e.slot.unsafe_ptr(),
                 fo.tgroup.unsafe_ptr(), vbuf.unsafe_ptr(), dout.unsafe_ptr(), grid_dim=_grid(fu), block_dim=TPB)
@@ -440,21 +539,16 @@ def _run_on(ctx: DeviceContext, mut fo: _DeviceForest, mut e: _ImpShapDevice, x:
                 Int32(1), fo.tgroup.unsafe_ptr(), ibuf.unsafe_ptr(), dout.unsafe_ptr(), grid_dim=_grid(iu),
                 block_dim=TPB)
         r0 += rc
-    if own:
-        if inter:
-            var cdu = n * d * k
-            ctx.enqueue_function[imp_inter_contrib_diag_kernel](
-                Int32(cdu), Int32(d), Int32(k), dphi.unsafe_ptr(), dout.unsafe_ptr(), grid_dim=_grid(cdu),
-                block_dim=TPB)
-        var bu = n * k
-        ctx.enqueue_function[imp_contrib_bias_kernel](
-            Int32(bu), Int32(d), Int32(k), Int32(1) if inter else Int32(0), e.ev.unsafe_ptr(), dout.unsafe_ptr(),
-            grid_dim=_grid(bu), block_dim=TPB)
-        ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=dst), src_buf=dout)
-    elif inter:
-        var du = n * d * k
-        ctx.enqueue_function[inter_diag_kernel](
-            Int32(du), Int32(d), Int32(k), dphi.unsafe_ptr(), dout.unsafe_ptr(), grid_dim=_grid(du), block_dim=TPB)
+    if split:
+        # the classes to the input columns (CatBoost's equal split), in the requested layout
+        var pu = n * d * k
+        var spread_dst = dout.unsafe_ptr() if own else dphi.unsafe_ptr()
+        ctx.enqueue_function[imp_class_spread_kernel](
+            Int32(pu), Int32(d), Int32(k), Int32(sd), Int32(1) if own else Int32(0), fo.shap_feat_off.unsafe_ptr(),
+            fo.shap_feat_cls.unsafe_ptr(), fo.shap_cls_off.unsafe_ptr(), dphic.unsafe_ptr(), spread_dst,
+            grid_dim=_grid(pu), block_dim=TPB)
+    var dres = _launch_tail(ctx, e, dphi, dout, n, d, k, inter, own)
+    if dres:
         ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=dst), src_buf=dout)
     else:
         ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=dst), src_buf=dphi)
@@ -466,23 +560,50 @@ def _run_on(ctx: DeviceContext, mut fo: _DeviceForest, mut e: _ImpShapDevice, x:
     _ = vbuf^
     _ = ibuf^
     _ = dphi^
+    _ = dphic^
     _ = dout^
     _ = dx^
+    _ = batch^  # the prepared matrix the walks read
 
 
-def _run(handle: Int, x: Int, dst: Int, n: Int, slots: Int, width: Int, inter: Bool, own: Bool = False) raises:
+def _launch_tail(ctx: DeviceContext, mut e: _ImpShapDevice, mut dphi: DeviceBuffer[DType.float32],
+                 mut dout: DeviceBuffer[DType.float32], n: Int, d: Int, k: Int, inter: Bool, own: Bool) raises -> Bool:
+    """The layout's last launches (diagonal, bias cells); True when the result is in dout, False in dphi."""
+    if own:
+        if inter:
+            var cdu = n * d * k
+            ctx.enqueue_function[imp_inter_contrib_diag_kernel](
+                Int32(cdu), Int32(d), Int32(k), dphi.unsafe_ptr(), dout.unsafe_ptr(), grid_dim=_grid(cdu),
+                block_dim=TPB)
+        var bu = n * k
+        ctx.enqueue_function[imp_contrib_bias_kernel](
+            Int32(bu), Int32(d), Int32(k), Int32(1) if inter else Int32(0), e.ev.unsafe_ptr(), dout.unsafe_ptr(),
+            grid_dim=_grid(bu), block_dim=TPB)
+        return True
+    if inter:
+        var du = n * d * k
+        ctx.enqueue_function[inter_diag_kernel](
+            Int32(du), Int32(d), Int32(k), dphi.unsafe_ptr(), dout.unsafe_ptr(), grid_dim=_grid(du), block_dim=TPB)
+        return True
+    return False
+
+
+def _run(handle: Int, x: Int, dst: Int, n: Int, slots: Int, width: Int, inter: Bool, own: Bool = False,
+         keys_addr: Int = 0, info_addr: Int = 0, keyed: Int = 0) raises:
     var lease = _shap_lease(handle)
     var model_lease = import_device_lease(lease[].model)
     if n == 0:
         return
-    _run_on(_ctx(), model_lease[], lease[], x, dst, n, slots, width, inter, own)
+    _run_on(_ctx(), model_lease[], lease[], x, dst, n, slots, width, inter, own, keys_addr, info_addr, keyed)
     _ = model_lease^  # the buffers live through the launches and the result's copy
     _ = lease^
 
 
-def import_shap_contribs(handle: Int, x: Int, dst: Int, n: Int, slots: Int, width: Int, inter: Bool) raises:
-    """xtrees/tree_import_shap_host.mojo `import_shap_contribs` on the device (lane api-gaps-tab)."""
-    _run(handle, x, dst, n, slots, width, inter, True)
+def import_shap_contribs(handle: Int, x: Int, dst: Int, n: Int, slots: Int, width: Int, inter: Bool,
+                         keys_addr: Int = 0, info_addr: Int = 0, keyed: Int = 0) raises:
+    """xtrees/tree_import_shap_host.mojo `import_shap_contribs` on the device (lane api-gaps-tab; the category keys:
+    lane cxc-catboost)."""
+    _run(handle, x, dst, n, slots, width, inter, True, keys_addr, info_addr, keyed)
 
 
 def import_shap_values(handle: Int, x: Int, phi: Int, n: Int, slots: Int, width: Int) raises:

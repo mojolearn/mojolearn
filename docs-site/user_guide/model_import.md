@@ -42,7 +42,9 @@ LightGBM sums its leaves in double precision; the imported model carries each le
 returns the float32 nearest to LightGBM's margin in all but near-tie cases. LightGBM linear trees are
 supported.
 
-`mojolearn.TreeExplainer(model)` explains supported imported XGBoost and LightGBM models with SHAP values.
+`mojolearn.TreeExplainer(model)` explains supported imported XGBoost, LightGBM and CatBoost models with SHAP
+values; `predict(X, pred_contribs=True)` returns the same values in the source library's layout, one column per
+input feature followed by the expected value.
 
 ## CatBoost models
 
@@ -70,7 +72,17 @@ can carry category strings directly. Mojolearn evaluates one-hot splits and look
 category statistics, including combinations and the saved model's rule for previously unseen
 values. Symmetric and nonsymmetric trees both return one leaf ID per tree. Binary classifiers
 return the positive-class probability, and multiclass classifiers return one score per class.
-The classifier importer accepts integer class labels in order from zero.
+`classes_` gives the integer class labels the model stores, in score order, or `0 .. n - 1` when it
+stores none.
+
+```python
+contribs = model.predict(rows, pred_contribs=True)   # SHAP values, the expected value last
+```
+
+SHAP contributions take the same branch at every split as the prediction. A split on a one-hot
+feature or on saved category statistics is credited to the categorical columns it reads, shared
+equally among them, as CatBoost's `get_feature_importance(type="ShapValues")` does, so each row's
+contributions add up to its raw score.
 
 ## Reproducibility
 

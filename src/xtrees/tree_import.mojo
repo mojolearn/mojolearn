@@ -68,7 +68,7 @@ read (lane gbdt-gaps-1, `_lgb_linear_leaves`).
 from std.math import isnan, isinf, nan, inf
 from std.memory import bitcast
 from checks.numerics import identical_log, identical_div, identical_mul, ftz
-from xtrees.catboost_features import CatBoostFeatures, build_catboost_features
+from xtrees.catboost_features import CatBoostFeatures, build_catboost_features, cb_column_combination
 from xtrees.tree_import_json import (
     JsonDoc, J_OBJ, J_ARR, J_STR, J_NUM, J_NULL, json_parse, _substr, imp_parse_int, imp_parse_f64,
 )
@@ -83,6 +83,14 @@ comptime IMP_FORMAT_LIGHTGBM = 2
 #: by `format="auto"`, and ImportedTreeModel's door admits no such code)
 comptime IMP_FORMAT_GBDT = 3
 comptime IMP_FORMAT_CATBOOST = 4
+#: lane cxc-catboost (was lane cxb-catboost's refusal of all TreeSHAP over one-hot / CTR splits): the SHAP values of
+#: such a model are served (combination classes, `ImportedForest.shap_feat`); only the interaction values are
+#: refused, because how CatBoost's ShapInteractionValues credits a combination class to pairs of input columns is not
+#: established here. The host and device SHAP runners raise it.
+comptime IMP_CATBOOST_CATEGORICAL_SHAP = (
+    "NotImplementedError: SHAP interaction values over an imported CatBoost model with categorical (one-hot or CTR)"
+    " splits are not supported; its SHAP values (pred_contribs, TreeExplainer.shap_values) are"
+)
 
 #: output transforms (xtrees/tree_import_units.mojo `imp_transform_unit`)
 comptime IMP_OBJ_IDENTITY = 0
@@ -176,6 +184,15 @@ struct ImportedForest(Movable):
     #: `feature_names`, LightGBM `feature_names=`), empty when it stores none
     var n_classes: Int
     var feature_names: List[String]
+    #: lane cxb-catboost: the class labels a CatBoost classifier stores (class_params class_names, else
+    #: class_to_label), one per class in score order, when every one is an exact integer; empty means the labels
+    #: 0 .. n_classes - 1 (XGBoost and LightGBM store none). class_labels_text: the stored labels are strings or
+    #: non-integral numbers, which the int64 `classes_` cannot carry (the model still loads and predicts).
+    var class_labels: List[Int64]
+    var class_labels_text: Bool
+    #: lane cxc-catboost: the stored labels as text, one per class in score order, when class_labels_text (a string
+    #: as stored, a number in its JSON spelling), empty otherwise: what CatBoostClassifier.classes_ shows for them
+    var class_label_texts: List[String]
     #: lane gbdt-gaps-1: LightGBM linear trees (`linear_tree=True`). Every
     #: leaf g of such a model holds entries lin_off[g] .. lin_off[g] +
     #: lin_len[g] of (lin_feat, lin_hi, lin_lo): first the constant (feature
@@ -192,6 +209,21 @@ struct ImportedForest(Movable):
     #: predict refuses a NaN there, "no NaNs in the learn dataset"); empty for
     #: every XGBoost and LightGBM model
     var nan_refuse: List[Int32]
+    #: lane cxc-catboost: TreeSHAP over a CatBoost model with one-hot or CTR splits. A split's DECISION column is
+    #: `feat` (a column of the prepared matrix, xtrees/catboost_features.mojo); its IDENTITY on the SHAP path is
+    #: shap_feat[node], a combination class (CatBoost's MapBinFeaturesToClasses: the set of input columns the split
+    #: is credited to, `cb_column_combination`; equal sets share one class), -1 for a leaf. Class c credits input
+    #: columns shap_cls_feat[shap_cls_off[c] .. shap_cls_off[c + 1]) equally (CatBoost's UnpackInternalShaps);
+    #: input column f receives classes shap_feat_cls[shap_feat_off[f] .. shap_feat_off[f + 1]), ascending.
+    #: shap_refusal: the reason TreeSHAP refuses this model (a CTR credited to no categorical column), else empty.
+    #: All empty (shap_classes 0) for every other model, whose SHAP identity is `feat` itself.
+    var shap_feat: List[Int32]
+    var shap_classes: Int
+    var shap_cls_off: List[Int32]
+    var shap_cls_feat: List[Int32]
+    var shap_feat_off: List[Int32]
+    var shap_feat_cls: List[Int32]
+    var shap_refusal: String
 
     def __init__(out self):
         self.n_features = 0
@@ -228,6 +260,9 @@ struct ImportedForest(Movable):
         self.value_lo = List[Float32]()
         self.n_classes = 0
         self.feature_names = List[String]()
+        self.class_labels = List[Int64]()
+        self.class_labels_text = False
+        self.class_label_texts = List[String]()
         self.linear = False
         self.lin_off = List[Int32]()
         self.lin_len = List[Int32]()
@@ -235,6 +270,13 @@ struct ImportedForest(Movable):
         self.lin_hi = List[Float32]()
         self.lin_lo = List[Float32]()
         self.nan_refuse = List[Int32]()
+        self.shap_feat = List[Int32]()
+        self.shap_classes = 0
+        self.shap_cls_off = List[Int32]()
+        self.shap_cls_feat = List[Int32]()
+        self.shap_feat_off = List[Int32]()
+        self.shap_feat_cls = List[Int32]()
+        self.shap_refusal = String("")
 
     def n_trees(self) -> Int:
         return len(self.tree_off) - 1
@@ -1013,7 +1055,8 @@ def imported_forest_load(text: String, format: Int) raises -> ImportedForest:
             fmt = IMP_FORMAT_LIGHTGBM
         else:
             raise Error("ValueError: the model is neither an XGBoost JSON model nor a LightGBM text model"
-                        " and has no CatBoost JSON signature (binary models are not read)")
+                        " and has no CatBoost JSON signature (save XGBoost and CatBoost models as JSON; UBJSON and"
+                        " binary models are not read)")
     if fmt == IMP_FORMAT_XGBOOST:
         return xgboost_load(json_parse(text))
     if fmt == IMP_FORMAT_CATBOOST:
@@ -1043,7 +1086,11 @@ struct _CatBoostTree(Movable):
 def _cb_split(mut shape: _GbdtShape, features: CatBoostFeatures, doc: JsonDoc, split: Int) raises -> Int:
     var rule = features.split(doc, split)
     var flags = IMP_F_LGB | (IMP_MT_NAN << IMP_F_MT_SHIFT)
-    if not rule[2]:
+    # xtrees/catboost_split.mojo `catboost_gt`: a NaN goes right only for a nan_right split whose border is not
+    # +inf. Marking a +inf border default-left changes nothing for the scorers (they send that NaN left either
+    # way). Lane cxc-catboost: TreeSHAP no longer walks these nodes by the LightGBM rule; it calls the scorers' own
+    # body (xtrees/catboost_predict.mojo `catboost_node_right`), so the flag is only the scorers' nan_right word.
+    if not rule[2] or (isinf(rule[1]) and rule[1] > 0):
         flags |= IMP_F_DEFAULT_LEFT
     return shape.add_threshold(rule[0], rule[1], flags)
 
@@ -1132,41 +1179,65 @@ def _cb_asymmetric(doc: JsonDoc, root: Int, features: CatBoostFeatures) raises -
     return tree^
 
 
-def _cb_canonical_labels(doc: JsonDoc, arr: Int, count: Int) raises -> Bool:
+def _cb_labels(doc: JsonDoc, arr: Int, count: Int, mut f: ImportedForest) raises -> Bool:
+    """The stored labels at `arr` into f.class_labels (or f.class_labels_text); False when absent or empty."""
     if arr < 0 or Int(doc.kind[arr]) == J_NULL:
         return False
     if Int(doc.kind[arr]) != J_ARR or (doc.count[arr] != 0 and doc.count[arr] != count):
         raise Error("ValueError: CatBoost JSON model: invalid class label count")
-    var j = 0
+    if doc.count[arr] == 0:
+        return False
+    var labels = List[Int64](capacity=count)
+    var texts = List[String](capacity=count)
+    var text = False
     var child = doc.first[arr]
     while child >= 0:  # driver-loop: over the exported classifier's labels, at import
-        if Int(doc.kind[child]) != J_NUM or doc.number(child) != Float64(j):
-            raise Error("NotImplementedError: CatBoost JSON model: ImportedTreeModel requires integer class labels 0..n_classes-1")
-        j += 1
+        var kind = Int(doc.kind[child])
+        if kind == J_NUM:
+            var v = doc.number(child)
+            # the label as the model file spells it (its own token bytes, never reprinted from the double)
+            texts.append(_substr(doc.text, doc.a[child], doc.b[child]))
+            # an exact integer in int64's range (2^63 is the first double past it)
+            if v == v and v >= -9223372036854775808.0 and v < 9223372036854775808.0 and Float64(Int64(v)) == v:
+                labels.append(Int64(v))
+            else:
+                text = True
+        elif kind == J_STR:
+            text = True
+            texts.append(doc.decoded_string(child))
+        else:
+            raise Error("ValueError: CatBoost JSON model: a class label must be a number or a string")
         child = doc.next[child]
-    return j != 0
+    if text:
+        # lane cxc-catboost: the labels kept as text (they reach the member through XT_IMPORT_TEXTS)
+        f.class_labels = List[Int64]()
+        f.class_labels_text = True
+        f.class_label_texts = texts^
+    else:
+        f.class_labels = labels^
+    return True
 
 
-def _cb_class_labels(doc: JsonDoc, info: Int, count: Int) raises:
-    # ImportedTreeModel exposes classes_ as 0..n_classes_-1. Do not
-    # silently give that mapping for a model trained under different labels.
+def _cb_class_labels(doc: JsonDoc, info: Int, count: Int, mut f: ImportedForest) raises:
+    # The labels CatBoost's classifier stores, in score order, as CatBoostClassifier.classes_ gives them
+    # (class_names, else class_to_label); none stored: 0 .. n_classes - 1.
     var labels = doc.get(info, "class_params")
     if labels < 0:
         labels = doc.get(info, "multiclass_params")
     if labels >= 0:
         if Int(doc.kind[labels]) != J_OBJ:
             raise Error("ValueError: CatBoost JSON model: invalid class_params")
-        if _cb_canonical_labels(doc, doc.get(labels, "class_names"), count):
+        if _cb_labels(doc, doc.get(labels, "class_names"), count, f):
             return
         var declared = doc.get(labels, "classes_count")
         if declared >= 0 and doc.integer(declared) > 0:
             if doc.integer(declared) != count:
                 raise Error("ValueError: CatBoost JSON model: classes_count differs from the score dimensions")
             return
-        if _cb_canonical_labels(doc, doc.get(labels, "class_to_label"), count):
+        if _cb_labels(doc, doc.get(labels, "class_to_label"), count, f):
             return
     var processing = doc.get(doc.get(info, "params"), "data_processing_options")
-    _ = _cb_canonical_labels(doc, doc.get(processing, "class_names"), count)
+    _ = _cb_labels(doc, doc.get(processing, "class_names"), count, f)
 
 
 def _cb_objective(mut f: ImportedForest, doc: JsonDoc) raises:
@@ -1205,7 +1276,8 @@ def _cb_objective(mut f: ImportedForest, doc: JsonDoc) raises:
     else:
         raise Error("NotImplementedError: CatBoost JSON model: unsupported loss function " + name)
     if f.n_classes > 0:
-        _cb_class_labels(doc, info, f.n_classes)
+        var classes = f.n_classes  # a copy: f is passed mutably beside it
+        _cb_class_labels(doc, info, classes, f)
 
 
 def catboost_load(doc: JsonDoc) raises -> ImportedForest:
@@ -1270,7 +1342,9 @@ def catboost_load(doc: JsonDoc) raises -> ImportedForest:
             raise Error("ValueError: CatBoost JSON model: scale must be finite")
         var bias = doc.next[scale]
         if Int(doc.kind[bias]) != J_NULL:
-            f.catboost_bias = _cb_values(doc, bias, False)
+            # Exports before vector biases wrote one number; CatBoost's JSON
+            # reader still accepts it (one output: the count check below).
+            f.catboost_bias = _cb_values(doc, bias, True)
     if len(f.catboost_bias) == 0:
         f.catboost_bias = List[Float64](length=f.n_groups, fill=0.0)
     if len(f.catboost_bias) != f.n_groups:
@@ -1278,8 +1352,86 @@ def catboost_load(doc: JsonDoc) raises -> ImportedForest:
     for bias in f.catboost_bias:  # small-loop: TModelTrees::SetScaleAndBias checks each output at load
         if isnan(bias) or isinf(bias):
             raise Error("ValueError: CatBoost JSON model: bias must be finite")
-    f.base = List[Float32](length=f.n_groups, fill=0.0)
+    # TreeSHAP's float32 form of the model: margin_j = scale * sum of tree leaves + bias_j. Lane cxc-catboost (was,
+    # lane cxb-catboost: the binary64 leaf rounded to float32 and multiplied by the scale rounded to float32 as each
+    # tree's weight, two roundings and a rounded product per leaf): each leaf's value is its binary64 value times
+    # the binary64 scale, rounded ONCE to float32 here, every tree weight 1 (a rounded product by 1 is exact), and
+    # output j's base the bias rounded once. The SHAP units (xtrees/shap_imported.mojo) take them as they take an
+    # XGBoost model's leaves and base margin, the same statements on the host and every device. The contributions
+    # sum to the scorer's margin only to float32 rounding (TreeSHAP's terms are products of path fractions, and the
+    # scorer sums binary64 leaves and rounds once: xtrees/catboost_predict.mojo); no column claims more. The scorers
+    # never read value, tree_weight or base for CatBoost.
+    var scale = f.catboost_scale
+    for g in range(f.n_nodes()):  # driver-loop: over the model's nodes, once per load
+        if f.feat[g] < 0:
+            f.value[g] = Float32(bitcast[DType.float64](f.catboost_leaf_bits[g]) * scale)
+    f.base = List[Float32](capacity=f.n_groups)
+    for j in range(f.n_groups):  # small-loop: one base per output, once per load
+        f.base.append(Float32(f.catboost_bias[j]))
+    if f.has_cat:
+        _cb_shap_classes(f)
     return f^
+
+
+def _cb_shap_classes(mut f: ImportedForest) raises:
+    """Lane cxc-catboost: the SHAP identity of every split of a CatBoost model with one-hot or CTR splits
+    (`ImportedForest.shap_feat`) and the class tables, once per load. A class is numbered at the first split (node
+    order) whose credited column set is new; the numbering only names slots, and every column folds its classes in
+    ascending class order on every column."""
+    var width = f.prediction_width()
+    var class_of_col = List[Int32](length=max(width, 1), fill=Int32(-1))
+    var keys = Dict[String, Int]()
+    var combos = List[List[Int]]()
+    var nn = f.n_nodes()
+    f.shap_feat = List[Int32](capacity=nn)
+    for g in range(nn):  # driver-loop: over the model's nodes, once per load
+        var col = Int(f.feat[g])
+        if col < 0:
+            f.shap_feat.append(Int32(-1))
+            continue
+        if col >= width:
+            raise Error("ValueError: CatBoost JSON model: a split reads a column past the prepared input")
+        if class_of_col[col] < 0:
+            var combo = cb_column_combination(f.catboost_features, col)
+            if len(combo) == 0 and f.shap_refusal.byte_length() == 0:
+                f.shap_refusal = String(
+                    "NotImplementedError: TreeExplainer: this CatBoost model has a CTR split whose projection holds"
+                    " no categorical feature value (only exact values or float borders); CatBoost's ShapValues"
+                    " credits such a split to no input column, so its SHAP values are not defined"
+                )
+            var key = String("")
+            for i in range(len(combo)):  # small-loop(a class's few columns)
+                key += String(combo[i]) + ","
+            if key not in keys:
+                keys[key] = len(combos)
+                combos.append(combo.copy())
+            class_of_col[col] = Int32(keys[key])
+        f.shap_feat.append(class_of_col[col])
+    var nc = len(combos)
+    f.shap_classes = nc
+    f.shap_cls_off = List[Int32](capacity=nc + 1)
+    f.shap_cls_off.append(0)
+    var d = f.n_features
+    var per_feature = List[Int](length=max(d, 1), fill=0)
+    for c in range(nc):  # driver-loop: over the classes, once per load
+        for i in range(len(combos[c])):  # small-loop(a class's few columns)
+            var col = combos[c][i]
+            if col < 0 or col >= d:
+                raise Error("ValueError: CatBoost JSON model: a split is credited to a column past the input")
+            f.shap_cls_feat.append(Int32(col))
+            per_feature[col] += 1
+        f.shap_cls_off.append(Int32(len(f.shap_cls_feat)))
+    f.shap_feat_off = List[Int32](capacity=d + 1)
+    f.shap_feat_off.append(0)
+    for col in range(d):  # driver-loop: over the input columns, once per load
+        f.shap_feat_off.append(f.shap_feat_off[col] + Int32(per_feature[col]))
+    f.shap_feat_cls = List[Int32](length=max(len(f.shap_cls_feat), 1), fill=Int32(0))
+    var fill = List[Int](length=max(d, 1), fill=0)
+    for c in range(nc):  # driver-loop: classes ascending, so each column's classes are ascending
+        for i in range(len(combos[c])):  # small-loop(a class's few columns)
+            var col = combos[c][i]
+            f.shap_feat_cls[Int(f.shap_feat_off[col]) + fill[col]] = Int32(c)
+            fill[col] += 1
 
 
 def imported_forest_read(source: String, is_path: Bool, format: Int) raises -> ImportedForest:

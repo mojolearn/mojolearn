@@ -78,10 +78,12 @@ from xtrees.tree_import_shap_host import (
 from xtrees.tree_import_device import (
     import_load as imp_dev_load, import_release as imp_dev_release, import_objective as imp_dev_objective,
     import_feature_names as imp_dev_feature_names, import_predict as imp_dev_predict,
+    import_class_labels as imp_dev_class_labels, import_class_label_texts as imp_dev_class_label_texts,
 )
 from xtrees.tree_import_host import (
     import_load as imp_host_load, import_release as imp_host_release, import_objective as imp_host_objective,
     import_feature_names as imp_host_feature_names, import_predict as imp_host_predict,
+    import_class_labels as imp_host_class_labels, import_class_label_texts as imp_host_class_label_texts,
 )
 from xtrees.glue_device import spread_leaves_device
 from xtrees.ops import spread_leaves
@@ -1522,18 +1524,26 @@ def import_shap_prepare_run(c: XtCall) raises -> Int:
 def import_shap_contribs_run(c: XtCall) raises -> Int:
     """The contributions of an imported model (the body of the former x_trees_import_shap_contribs):
     addresses = [x Float32 n x d, dst Float32 in the model's own layout]; params = [explainer handle, n, slots,
-    width, interactions 0 or 1] (the export's checks of n, slots and the path width, in its words). Returns n."""
-    _addrs(c, 2, "x_trees_import_shap_contribs")
-    var p = _agn_ints(c, 5, "x_trees_import_shap_contribs")
+    width, interactions 0 or 1] (the export's checks of n, slots and the path width, in its words). Returns n.
+    Lane cxc-catboost: two more addresses (a CatBoost model's category keys and their table info, as
+    x_trees_import_predict takes them) and a sixth param (the keyed column count) when the rows carry keys."""
+    var has_keys = c.n_addrs == 4
+    _addrs(c, 4 if has_keys else 2, "x_trees_import_shap_contribs")
+    var p = _agn_ints(c, 6 if has_keys else 5, "x_trees_import_shap_contribs")
+    var keys = _a(c, 2) if has_keys else 0
+    var info = _a(c, 3) if has_keys else 0
+    var keyed = p[5] if has_keys else 0
+    if has_keys and (keys == 0 or info == 0 or keyed <= 0):
+        raise Error("x_trees_import_shap_contribs: invalid category key buffers")
     var n = _api_count(p[1], "x_trees_tree_shap_cache_values")
     var slots = _api_count(p[2], "x_trees_tree_shap_cache_values")
     var width = p[3]
     if width < 8 or width > 256 or (width & (width - 1)) != 0:
         raise Error("TreeSHAP cache path width must be 8, 16, ..., 256")
     comptime if XTREES_DEVICE_OPS:
-        imp_shap_dev_contribs(p[0], _a(c, 0), _a(c, 1), n, slots, width, p[4] != 0)
+        imp_shap_dev_contribs(p[0], _a(c, 0), _a(c, 1), n, slots, width, p[4] != 0, keys, info, keyed)
     else:
-        imp_shap_host_contribs(p[0], _a(c, 0), _a(c, 1), n, slots, width, p[4] != 0)
+        imp_shap_host_contribs(p[0], _a(c, 0), _a(c, 1), n, slots, width, p[4] != 0, keys, info, keyed)
     return n
 
 
@@ -1557,40 +1567,77 @@ def import_texts_run(c: XtCall) raises -> Int:
     x_trees_import_feature_names): addresses = [sizes Int 3 (out: objective bytes, names count, names bytes),
     objective UTF-8 (out, or 0), names UTF-8 back to back (out, or 0), names' byte lengths Int (out, or 0)];
     params = [handle, objective capacity, names byte capacity, names count capacity]. The sizes are always written;
-    each text is copied only when its destination is given and holds it (a caller sizes from a first call)."""
-    _addrs(c, 4, "x_trees_import_texts")
-    var p = _agn_ints(c, 4, "x_trees_import_texts")
+    each text is copied only when its destination is given and holds it (a caller sizes from a first call).
+    Lane cxb-catboost: a fifth address, when given, is the stored class labels' Int64 buffer (out, or 0) and a fifth
+    param its capacity; then sizes is Int 4 and sizes[3] = the stored label count (0: the labels 0 .. n_classes - 1;
+    -1: strings or non-integral numbers, which int64 cannot carry), the labels copied when the buffer is given and
+    holds them."""
+    # lane cxc-catboost: seven addresses (and six params) add the labels as text: [5] their UTF-8 bytes back to back
+    # (out, or 0), [6] their byte lengths Int (out, or 0), params[5] the bytes' capacity; then sizes is Int 5 and
+    # sizes[4] the text bytes (0 unless sizes[3] is -1), the texts copied when both buffers are given and hold them
+    var with_texts = c.n_addrs == 7
+    var with_labels = c.n_addrs == 5 or with_texts
+    var n_addrs = 7 if with_texts else (5 if with_labels else 4)
+    _addrs(c, n_addrs, "x_trees_import_texts")
+    var p = _agn_ints(c, 6 if with_texts else (5 if with_labels else 4), "x_trees_import_texts")
     var objective = String("")
     var names = List[String]()
+    var labels = List[Int64]()
+    var label_texts = List[String]()
+    var labels_text = False
     comptime if XTREES_DEVICE_OPS:
         objective = imp_dev_objective(p[0])
         names = imp_dev_feature_names(p[0])
+        if with_labels:
+            labels = imp_dev_class_labels(p[0], labels_text)
+        if with_texts:
+            label_texts = imp_dev_class_label_texts(p[0])
     else:
         objective = imp_host_objective(p[0])
         names = imp_host_feature_names(p[0])
-    var total = 0
-    for i in range(len(names)):  # small-loop(feature names: once per load)
-        total += names[i].byte_length()
+        if with_labels:
+            labels = imp_host_class_labels(p[0], labels_text)
+        if with_texts:
+            label_texts = imp_host_class_label_texts(p[0])
     var sizes = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=_a(c, 0))
     sizes[0] = objective.byte_length()
     sizes[1] = len(names)
-    sizes[2] = total
+    sizes[2] = _copy_texts(names, _a(c, 2), _a(c, 3), p[2], p[3])
     if _a(c, 1) != 0 and objective.byte_length() <= p[1]:
         var dst = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=_a(c, 1))
         var src = objective.as_bytes()
         for j in range(len(src)):  # small-loop(the objective's bytes: once per load)
             dst[j] = src[j]
-    if _a(c, 2) != 0 and _a(c, 3) != 0 and total <= p[2] and len(names) <= p[3]:
-        var dst = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=_a(c, 2))
-        var lens = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=_a(c, 3))
-        var at = 0
-        for i in range(len(names)):  # small-loop(feature names: once per load)
-            var src = names[i].as_bytes()
-            lens[i] = len(src)
-            for j in range(len(src)):  # small-loop(one name's bytes)
-                dst[at + j] = src[j]
-            at += len(src)
+    if with_labels:
+        sizes[3] = -1 if labels_text else len(labels)
+        if _a(c, 4) != 0 and len(labels) <= p[4]:
+            var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=_a(c, 4))
+            for i in range(len(labels)):  # small-loop(the stored class labels: once per load)
+                dst[i] = labels[i]
+    if with_texts:
+        sizes[4] = _copy_texts(label_texts, _a(c, 5), _a(c, 6), p[5], p[4])
     return 0
+
+
+def _copy_texts(texts: List[String], bytes_addr: Int, lens_addr: Int, bytes_cap: Int, count_cap: Int) -> Int:
+    """The total UTF-8 bytes of `texts`; the texts copied back to back into bytes_addr with their byte lengths into
+    lens_addr (Int) when both are given and hold them (lane cxd-catboost: the one body of the feature names' and the
+    text class labels' copies, which were two)."""
+    var total = 0
+    for i in range(len(texts)):  # small-loop(a model's names or labels: once per load)
+        total += texts[i].byte_length()
+    if bytes_addr == 0 or lens_addr == 0 or total > bytes_cap or len(texts) > count_cap:
+        return total
+    var dst = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=bytes_addr)
+    var lens = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=lens_addr)
+    var at = 0
+    for i in range(len(texts)):  # small-loop(a model's names or labels: once per load)
+        var src = texts[i].as_bytes()
+        lens[i] = len(src)
+        for j in range(len(src)):  # small-loop(one text's bytes)
+            dst[at + j] = src[j]
+        at += len(src)
+    return total
 
 
 def import_predict_run(c: XtCall) raises -> Int:
