@@ -4024,7 +4024,11 @@ function _result_value(rd::_ResultRead)
     return form[1] == _RESULT_FORM_CSR ? _csr_items(value) : value
 end
 
-# The RESULT's top-level values by name (a function's nested outputs, a rich call's outputs): one nested read.
+# The RESULT's top-level values by name (a function's nested outputs, a rich call's outputs): one nested read. A RESULT
+# handle is read once first: `_member_call` hands its reader the handle (`_call_rich`'s reader; wave 2: the missing
+# Int64 method was a MethodError on every rich call that kept a RESULT, 15 Julia member cases)
+_result_by_name(r::Int64) = _result_by_name(_result_read(r))
+
 function _result_by_name(rd::_ResultRead, names::Vector{String} = _public_names(rd))
     value = _result_tree(rd, names)
     value isa NamedTuple && return Dict{String,Any}(String(k) => v for (k, v) in pairs(value))
