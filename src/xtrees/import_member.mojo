@@ -29,7 +29,9 @@ XT_IMPORT_TEXTS and the meta words): IMPORT_BLOCK_OBJECTIVE `objective_` (one NU
 IMPORT_BLOCK_FORMAT `format_` ('xgboost', 'lightgbm' or 'catboost', one value), IMPORT_BLOCK_FEATURE_NAMES `feature_names` (the
 stored names, each NUL-ended; 0 x 0 when the file stores none: Python's None), IMPORT_BLOCK_CLASSES `classes_`
 (int64: the integer labels a CatBoost classifier stores, else 0 .. n_classes_ - 1; a regressor objective refuses it
-as Python's missing attribute, a CatBoost classifier with string labels by name).
+as Python's missing attribute, a CatBoost classifier with string labels by name). SETTINGS_IMPORT_CONTENT_BLOCK
+(core/settings_path_words.mojo, FAMILY + 7; w7-audit): a model_file's SHA-256, 64 hex bytes taken once at NEW, for
+the fitted digest (0 x 0 for a model_str).
 
 The state is owned here, in a process-wide store of fixed chunks (core/covariance_member.mojo's form); the model in
 the glue entry's registry under its handle, released at FREE. Serial by nature: bookkeeping; the kernels split the
@@ -57,6 +59,9 @@ from xtrees.glue_calls import (
     xt_handle_release,
 )
 from xtrees.glue_abi import XT_IMPORT_RELEASE
+from core.sha256_file import sha256_file  # w7-audit: the model_file's content digest, once per load
+from core.cluster_member_words import member_words_take_text
+from core.settings_path_words import SETTINGS_IMPORT_CONTENT_BLOCK
 
 comptime IMPORT_KIND = 3
 comptime IMPORT_HEAD = 4
@@ -120,6 +125,10 @@ struct ImportMemberSlot(Copyable, Movable, Defaultable):
     #: lane cxc-catboost: a CatBoost classifier's labels as text, each NUL-ended, when they are strings or
     #: non-integral numbers (classes empty then); empty otherwise
     var label_texts: List[UInt8]
+    #: w7-audit: a model_file's content digest, the SHA-256 of the file's bytes as 64 lowercase hex digits, taken ONCE
+    #: at NEW (core/sha256_file.mojo); the fitted digest's stand-in for the path it does not hash (core/
+    #: settings_path_words.mojo SETTINGS_IMPORT_CONTENT_BLOCK). Empty for a model_str (its text is hashed as packed)
+    var content: List[UInt8]
 
     def __init__(out self):
         self.glue = entry_ref_unresolved()
@@ -132,6 +141,7 @@ struct ImportMemberSlot(Copyable, Movable, Defaultable):
         self.names_count = -1
         self.classes = List[Int64]()
         self.label_texts = List[UInt8]()
+        self.content = List[UInt8]()
 
     def features(self) -> Int:
         return Int(self.meta[IMP_META_FEATURES])
@@ -157,7 +167,8 @@ comptime _CLOSED = "RuntimeError: this ImportedTreeModel has been closed"
 # from the release and its model handle is released from it after the unlock. V3 / 3: the slot moved (generation /
 # live from the slot to the store's cell; the store became MemberStoreTable[ImportMemberSlot]); V2 / 2: lane
 # concurrency.
-comptime _STORE = MemberStore[ImportMemberSlot, "MojolearnImportedTreeMemberStoreV4", 4, "ImportedTreeModel", _CHUNK, _INDEX_SPAN, _CLOSED]
+# V5 (w7-audit): the slot holds the model_file's content digest (`content`)
+comptime _STORE = MemberStore[ImportMemberSlot, "MojolearnImportedTreeMemberStoreV5", 5, "ImportedTreeModel", _CHUNK, _INDEX_SPAN, _CLOSED]
 comptime _Slot = MutPointer[ImportMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -425,6 +436,13 @@ def _export(slot: _Slot, call: _Call) raises:
         call[].dst = MemberMatrix(Int(slot[].label_texts.unsafe_ptr()), 1, len(slot[].label_texts), MEMBER_U8)
         call[].out_cols = 1
         return
+    if by_name and call[].block == SETTINGS_IMPORT_CONTENT_BLOCK:
+        # w7-audit: the model_file's content digest taken at NEW (64 hex bytes; 0 x 0 for a model_str), read by the
+        # fitted digest (core/member_digest.mojo `_settings`); by name only
+        call[].dst = MemberMatrix(Int(slot[].content.unsafe_ptr()), 1 if len(slot[].content) > 0 else 0,
+                                  len(slot[].content), MEMBER_U8)
+        call[].out_cols = 1
+        return
     if by_name and call[].block == IMPORT_BLOCK_N_CLASSES:
         if len(slot[].classes) == 0:
             raise Error("AttributeError: '" + _NAME + "' object has no attribute 'n_classes_'")
@@ -548,6 +566,20 @@ def _new(call: _Call) raises:
         for c in range(n_classes):  # small-loop(the class labels 0 .. n - 1, once per load)
             classes.append(Int64(c))
     _ = len(stored_labels)  # written by the texts call through its address
+    # w7-audit: a model_file's content digest, once per load (the fitted digest reads it instead of reading the file
+    # again at every digest)
+    var content = List[UInt8]()
+    if is_path:
+        try:
+            var hex = sha256_file(member_words_take_text(call[].params, IMPORT_HEAD, nbytes))
+            var raw = hex.as_bytes()
+            content = List[UInt8](capacity=len(raw))
+            for b in range(len(raw)):  # small-loop(64 hex digits, once per load)
+                content.append(raw[b])
+            _ = hex.byte_length()  # `raw` is a view of it: alive past the copy
+        except error:
+            xt_handle_release(glue, XT_IMPORT_RELEASE, handle)
+            raise error^
     # the whole state, built here outside the store's lock, then minted (core/member_store.mojo)
     var state = ImportMemberSlot()
     state.glue = glue
@@ -560,6 +592,7 @@ def _new(call: _Call) raises:
     state.names_count = names_count
     state.classes = classes^
     state.label_texts = label_texts^
+    state.content = content^
     try:
         call[].state = _STORE.mint(state^)
     except error:

@@ -17,45 +17,49 @@ without compiling the families in; each layout names the hook that packs it.
   ImportedTreeModel           word 2 is 1 for model_file (0 for model_str: the text IS the content, hashed as packed),
                               word 3 the byte count, the bytes from word 4 (xtrees/import_schema.mojo
                               `import_source_hook`); no fitted attribute holds the trees, so the path's words are
-                              replaced by the SHA-256 of the file's bytes (core/sha256_file.mojo), read once per digest.
-                              A file no longer readable refuses the digest in the reader's words (never a digest that
-                              skips what it should hold).
-Once per digest: a name compare and at most three word reads (plus the one file read of an imported model)."""
-from core.cluster_member_words import member_words_byte_slots, member_words_take_text
+                              replaced by the SHA-256 of the file's bytes AS LOADED: the member hashes the file once at
+                              NEW (core/sha256_file.mojo) and keeps it, exported by name as SETTINGS_IMPORT_CONTENT_BLOCK
+                              (xtrees/import_member.mojo); the digest reads that block. w7-audit: was the file read
+                              again at every digest (a cost per call, and a file changed or moved after the load gave
+                              another digest or a refusal for the same loaded model).
+Once per digest: a name compare and at most three word reads."""
+from core.cluster_member_words import member_words_byte_slots
 from core.seqmc_pf_words import seqmc_pf_settings_end
-from core.sha256_file import sha256_file
+from core.member_abi import MEMBER_BLOCK_FAMILY
 
 comptime _SCVI_SOURCE_WORD = 32         # scvi/scvi_schema.mojo SCVI_W_SOURCE
 comptime _SEQ_CHECKPOINT_FORM = 3       # autograd/sequential_admit.mojo SEQ_CHECKPOINT_FORM
 comptime _IMPORT_HEAD = 4               # xtrees/import_schema.mojo _HEAD (xtrees/import_member.mojo IMPORT_HEAD)
+#: an ImportedTreeModel's model_file content digest, 64 lowercase hex digits as MEMBER_U8 (by name only; empty for a
+#: model_str): written once at NEW by xtrees/import_member.mojo, read by the digest (core/member_digest.mojo `_settings`)
+comptime SETTINGS_IMPORT_CONTENT_BLOCK = MEMBER_BLOCK_FAMILY + 7
 
 
-def settings_path_span(name: String, words: List[Float64], mut start: Int, mut end: Int) raises -> String:
+def settings_path_span(name: String, words: List[Float64], mut start: Int, mut end: Int) raises -> Bool:
     """The words [start, end) of the packed settings `words` of estimator `name` that hold a file path (start = end =
-    len(words) when none do), and the content digest that stands for them ("" when the path is cut: module note)."""
+    len(words) when none do); True when the state's SETTINGS_IMPORT_CONTENT_BLOCK stands for them (False when the
+    path is cut: module note)."""
     var n = len(words)
     start = n
     end = n
     if name == "ParticleFilter":
         start = seqmc_pf_settings_end(words)
-        return String("")
+        return False
     if name == "SCVI.load":
         if n > _SCVI_SOURCE_WORD:
             start = _SCVI_SOURCE_WORD
-        return String("")
+        return False
     if name == "Sequential.from_checkpoint" or name == "Sequential.load":
         if n > 1 and Int(words[0]) == _SEQ_CHECKPOINT_FORM:
             start = 1
             end = min(n, 2 + member_words_byte_slots(Int(words[1])))
-        return String("")
+        return False
     if name == "ImportedTreeModel":
         if n > 3 and Int(words[2]) == 1:
             var count = Int(words[3])
-            start = 3
-            end = min(n, _IMPORT_HEAD + member_words_byte_slots(count))
             if _IMPORT_HEAD + member_words_byte_slots(count) > n:
                 raise Error("ValueError: ImportedTreeModel: the packed model_file path is shorter than its byte count")
-            var path = member_words_take_text(Int(words.unsafe_ptr()), _IMPORT_HEAD, count)
-            _ = len(words)  # read in place above: alive past it
-            return sha256_file(path)
-    return String("")
+            start = 3
+            end = _IMPORT_HEAD + member_words_byte_slots(count)
+            return True
+    return False

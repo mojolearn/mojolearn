@@ -117,8 +117,8 @@ from core.seam_verify import seam_meta_iterimp_steps
 from core.seam_language import seam_byte_lm_member_digest  # lane split-build round 2 (training/byte_lm_member.mojo)
 # lane w5-verify / w6-core: the settings words that hold a file path (ParticleFilter, SCVI.load, Sequential checkpoint
 # forms, ImportedTreeModel's model_file)
-from core.settings_path_words import settings_path_span
-from core.cluster_member_words import member_words_append_text
+from core.settings_path_words import settings_path_span, SETTINGS_IMPORT_CONTENT_BLOCK
+from core.cluster_member_words import member_words_append_text, member_words_take_text
 from core.native_archive_write import NativeArchiveMember, archive_owned, archive_uint
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import (
@@ -351,7 +351,8 @@ def _handle_words(e: SchemaEstimator, record: MemberSchemaRecord, count: Int) ->
     return flags^
 
 
-def _settings(e: SchemaEstimator, record: MemberSchemaRecord, mut members: List[NativeArchiveMember]) raises:
+def _settings(plan: MemberPlan, state: Int, e: SchemaEstimator, record: MemberSchemaRecord,
+              mut members: List[NativeArchiveMember]) raises:
     """Rule 2 (module note): the state's settings as the SCHEMA packs them from its named values
     (core/member_schema.mojo `schema_words_staged_on`, the construction's own packing, run again here once per
     digest), less the mode word. Never `record.words`: those are the words NEW got AFTER the route wrote its image
@@ -369,10 +370,18 @@ def _settings(e: SchemaEstimator, record: MemberSchemaRecord, mut members: List[
     # identity.fn-seqmc-user three digests in three runs (its programs are saved in the scratch directory, named by the
     # process id) and would differ between hosts. Lane w6-core: the same for every hook that packs a file path
     # (SCVI.load, Sequential.from_checkpoint / .load, ImportedTreeModel's model_file: core/settings_path_words.mojo, one
-    # table for all four): the path's words are not hashed; an imported model's file is hashed by its content instead
+    # table for all four): the path's words are not hashed; an imported model's file is hashed by its content instead,
+    # the SHA-256 its member took once at NEW (w7-audit: was the file read again here, once per digest)
     var cut_start = 0
     var cut_end = 0
-    var content = settings_path_span(e.name, packed.words, cut_start, cut_end)
+    var content = String("")
+    if settings_path_span(e.name, packed.words, cut_start, cut_end):
+        var got = MemberCall(plan.route, state)
+        got.block = SETTINGS_IMPORT_CONTENT_BLOCK
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, got)
+        if got.dst.data == 0 or got.dst.rows * got.dst.cols != 64:
+            raise Error("RuntimeError: mojolearn core: " + e.name + " holds no content digest of its model_file")
+        content = member_words_take_text(got.dst.data, 0, 64)  # the member's 64 hex bytes (a view of its slot)
     for k in range(len(packed.words)):  # small-loop(the NEW words of one state, once per digest)
         if k >= cut_start and k < cut_end:
             continue
@@ -679,7 +688,7 @@ def member_digest_hex(plan: MemberPlan, record: MemberSchemaRecord, state: Int) 
     ref e = schema_estimator_ref(record.index)[]  # read in place (lane LOOP-SPINE)
     var members = List[NativeArchiveMember]()
     _attributes(plan, record, state, e, _ANSWER, members)
-    _settings(e, record, members)
+    _settings(plan, state, e, record, members)
     _answer_rest(plan, e, record, state, members)
     var digest = fitted_digest_hex(e.name, members)
     return digest^
@@ -851,7 +860,7 @@ def _child_hex(plan: MemberPlan, record: MemberSchemaRecord, state: Int, ce: Sch
     _admit(plan, record, state)
     var child = List[NativeArchiveMember]()
     _attributes(plan, record, state, ce, _ANSWER, child)
-    _settings(ce, record, child)
+    _settings(plan, state, ce, record, child)
     var hex = fitted_digest_hex(ce.name, child)
     return hex^
 
@@ -912,7 +921,7 @@ def _held_hex(handle: Int) raises -> String:
     if entry[].record.fitted:
         return _child_hex(entry[].plan, entry[].record, entry[].state, ce)
     var settings = List[NativeArchiveMember]()
-    _settings(ce, entry[].record, settings)
+    _settings(entry[].plan, entry[].state, ce, entry[].record, settings)
     var hex = fitted_digest_hex(ce.name, settings)
     return hex^
 
