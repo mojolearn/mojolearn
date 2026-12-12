@@ -2168,11 +2168,15 @@ print.mojolearn_model <- function(x, ...) {
   .ml_warn_result(out)
   tree <- attr(out, "ml_tree")
   attributes(out) <- list(names = names(out))  # (the outputs alone: the glue's tree and notice attributes are read)
-  if (!is.null(tree) && length(info$nested) > 0L) {
+  # (wave 2, the reader rule of the Go, Rust, C++ and Lean adapters: an output the RESULT keeps only as dotted fields and
+  # no field of its own name, a CSR output's .indptr / .indices / .data / .shape, neighbors_graph's distances, is nested
+  # too whether or not the manifest lists it; it was answered NULL, 'no output named distances.indptr')
+  want <- union(info$nested, names(out)[vapply(out, is.null, logical(1))])
+  if (!is.null(tree) && length(want) > 0L) {
     # ABI 15 (lane adapters-thin K3): the outputs the core answers NESTED (a cut output, a list output's items), each
     # read by its name from the one nested reading of the RESULT (the glue's attr "ml_tree"); nothing is cut or parsed
     nested <- .ml_result_value(tree)
-    for (k in intersect(info$nested, names(nested))) out[k] <- list(nested[[k]])
+    for (k in intersect(want, names(nested))) out[k] <- list(nested[[k]])
   }
   # (the sizes outputs the core cut by and left out of the RESULT: never offered, plan "sizes_outputs")
   if (length(info$sizes) > 0L) out <- out[setdiff(names(out), info$sizes)]

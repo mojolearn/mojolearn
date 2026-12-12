@@ -13,6 +13,11 @@ test_that("the function conformance cases are of the package's schema", {
 # an output read row-major (the order of the expectations): a vector as it is; a matrix or an R array with its last
 # axis varying fastest
 fc_row_major <- function(v) {
+  # (wave 2, the C runner's flat field and the C++ runner's rule) a tuple / list output of numbers (trim_propensity's
+  # band, a list of one-element arrays) is its items' values in order
+  if (is.list(v) && length(v) > 0L && all(vapply(v, function(e) is.numeric(e) || is.logical(e), logical(1)))) {
+    return(unlist(lapply(v, fc_row_major), use.names = FALSE))
+  }
   d <- dim(v)
   flat <- if (is.null(d)) as.vector(v) else as.vector(aperm(v, rev(seq_along(d))))
   # a complex output (C64 / C128: R complex) as its (re, im) parts, interleaved, the expectations' form (lane
@@ -57,6 +62,30 @@ fc_repository_values <- function(values) {
   })
 }
 
+# (wave 2, the reader rules of the C, Go, Rust, C++ and Lean runners) the output an expectation names: by its own name;
+# else a DOTTED name ("train.0", "distances.indptr", "coeffs.0") walked from the output its first segment names: a named
+# item of a list, an index of a list (from 0), and a sparse Matrix's CSR part (indptr, indices, data, shape: the core's
+# four fields, 0-based) read off its row-compressed form
+fc_output <- function(out, name) {
+  if (name %in% names(out)) return(list(found = TRUE, value = out[[name]]))
+  parts <- strsplit(name, ".", fixed = TRUE)[[1L]]
+  if (length(parts) < 2L || !(parts[[1L]] %in% names(out))) return(list(found = FALSE))
+  v <- out[[parts[[1L]]]]
+  for (p in parts[-1L]) {
+    if (is.list(v) && !is.null(names(v)) && p %in% names(v)) {
+      v <- v[[p]]
+    } else if (is.list(v) && grepl("^[0-9]+$", p) && as.integer(p) < length(v)) {
+      v <- v[[as.integer(p) + 1L]]
+    } else if (p %in% c("indptr", "indices", "data", "shape") && methods::is(v, "Matrix")) {
+      r <- methods::as(v, "RsparseMatrix")
+      v <- switch(p, indptr = r@p, indices = r@j, data = methods::slot(methods::as(r, "dMatrix"), "x"), shape = r@Dim)
+    } else {
+      return(list(found = FALSE))
+    }
+  }
+  list(found = TRUE, value = v)
+}
+
 # one call of the function: its outputs as a named list
 fc_call <- function(path, arrays, values, extra = list()) {
   mojolearn:::.ml_function_outputs(path, arrays, fc_repository_values(values), extra)
@@ -81,6 +110,15 @@ for (fc in function_conformance$functions) local({
   test_that(sprintf("function %s replays its conformance cases", fc$path), {
     if (!is.null(fc$skip)) skip(sprintf("%s: %s", fc$path, fc$skip))
     left <- if (is.null(fc$refusal_left)) character(0) else fc$refusal_left
+    # (wave 2, as the C, Go, Rust, C++ and Lean runners' case_skip) a case of another column is not replayed (a fast
+    # library's set_numeric_mode case on an identical one answered 'identical'); a column word this runner does not
+    # know fails the case
+    for (c in fc$cases) {
+      here <- mc_column(c$column)
+      expect_false(is.na(here), info = sprintf("%s (%s): a column word this runner does not know: %s", fc$path,
+                                               c$source, format(c$column)))
+    }
+    fc$cases <- Filter(function(c) isTRUE(mc_column(c$column)), fc$cases)
     runnable <- Filter(function(c) is.null(c$skip), fc$cases)
     left <- c(left, vapply(Filter(function(c) !is.null(c$skip), fc$cases), function(c) c$skip, character(1)))
     # the arrays and values of the first case that succeeds: the call the keyword checks are made on (a refusal of a
@@ -128,8 +166,10 @@ for (fc in function_conformance$functions) local({
       }
       out <- fc_call(fc$path, case$arrays, case$values)
       for (x in case$expect) {
-        expect_true(x$name %in% names(out), info = sprintf("%s (%s): no output named %s", fc$path, case$source, x$name))
-        o <- out[[x$name]]
+        got_o <- fc_output(out, x$name)
+        expect_true(got_o$found, info = sprintf("%s (%s): no output named %s", fc$path, case$source, x$name))
+        if (!got_o$found) next
+        o <- got_o$value
         # ABI 11 (THE ONE LIST row 5; lane audit-w2-gen, as capi/tests/function_smoke.c replays them): an exact TEXT
         # expectation compares the field's first value (its bytes up to the first NUL); the expected dtype as R's type;
         # the expected shape as R's extents

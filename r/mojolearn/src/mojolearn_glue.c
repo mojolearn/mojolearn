@@ -1775,6 +1775,7 @@ static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP 
         }
     }
     int64_t scalar = 0;
+    int any_keyed = 0, n_protect = 3;
     for (int64_t k = 0; k < n_out; k++) {
         if (sforms[k] == MOJOLEARN_CALL_FORM_NONE || (present != NULL && present[k] == 0)) {
             if (okind[k] == MOJOLEARN_OUTPUT_KIND_SCALAR) scalar++;
@@ -1792,6 +1793,7 @@ static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP 
         }
         int keyed = 0;
         for (R_xlen_t j = 0; j < XLENGTH(by_key); j++) keyed |= !strcmp(CHAR(STRING_ELT(by_key, j)), oname[k]);
+        any_keyed |= keyed;
         if (keyed && result != 0) {
             /* adapters4 (genfix4 G4-1): one field per key, named by the key, each in its own dtype and rank: every
              * RESULT field no output of the function names, as a named list in the RESULT's order (audit adopt-r-matlab:
@@ -1833,6 +1835,36 @@ static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP 
         for (R_xlen_t j = 0; j < XLENGTH(raw_fields); j++) raw |= !strcmp(CHAR(STRING_ELT(raw_fields, j)), oname[k]);
         SET_VECTOR_ELT(out, (R_xlen_t)k, raw ? ml_result_raw_at(result, &d, at) : ml_result_field_at(result, &d, at, 0));
     }
+    if (result != 0 && !any_keyed) {
+        /* (wave 2, the reader rule of the Go, Rust, Lean and Mojo adapters' every_field) every public RESULT field no
+         * output names, and no dotted part of a nested one, is one more output of its own name (lowbit.pack / unpack's
+         * w and b beside 'weights', deeponet_backward's branch_weights_0: 'no output named w'). From the directory read
+         * once per call; a fields-by-key output already answers those fields, so none is added then. */
+        int64_t n_extra = 0;
+        int64_t *extra = (int64_t *)ml_alloc(d.count > 0 ? d.count : 1, sizeof(int64_t));
+        for (int64_t i = 0; i < d.count; i++) {  /* (the RESULT's few names) */
+            const char *name = ml_dir_name(&d, i);
+            if (strchr(name, '.') != NULL) continue;
+            int named = 0;
+            for (int64_t q = 0; q < n_out && !named; q++) named = !strcmp(name, oname[q]);
+            if (!named) extra[n_extra++] = i;
+        }
+        if (n_extra > 0) {
+            SEXP out2 = PROTECT(Rf_allocVector(VECSXP, (R_xlen_t)(n_out + n_extra)));
+            SEXP names2 = PROTECT(Rf_allocVector(STRSXP, (R_xlen_t)(n_out + n_extra)));
+            n_protect += 2;
+            for (int64_t k = 0; k < n_out; k++) {
+                SET_VECTOR_ELT(out2, (R_xlen_t)k, VECTOR_ELT(out, (R_xlen_t)k));
+                SET_STRING_ELT(names2, (R_xlen_t)k, STRING_ELT(out_names, (R_xlen_t)k));
+            }
+            for (int64_t e = 0; e < n_extra; e++) {
+                SET_STRING_ELT(names2, (R_xlen_t)(n_out + e), Rf_mkCharCE(ml_dir_name(&d, extra[e]), CE_UTF8));
+                SET_VECTOR_ELT(out2, (R_xlen_t)(n_out + e), ml_result_field_at(result, &d, extra[e], 0));
+            }
+            out = out2;
+            out_names = names2;
+        }
+    }
     if (result != 0) {
         /* ABI 15 (lane adapters-thin K3): a NESTED result (a cut output's "<out>.<j>", a list output's "<out>.<i>")
          * rides whole on attr "ml_tree" (ml_result_list: its fields and form); R/model.R reads each nested output by
@@ -1846,7 +1878,7 @@ static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP 
     }
     ml_result_release(held);
     Rf_setAttrib(out, R_NamesSymbol, out_names);
-    UNPROTECT(3);
+    UNPROTECT(n_protect);
     return out;
 }
 

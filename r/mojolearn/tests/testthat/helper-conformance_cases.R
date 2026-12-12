@@ -359,7 +359,7 @@ mlc_function_case <- function(c, positions, position_params = character(0)) {
   })
   if (!is.null(why)) mlc_skipped <<- mlc_skipped + 1L
   list(source = if (is.null(c$source)) "" else c$source, skip = why, values = values, arrays = arrays,
-       expect = expect, refusal = c$refusal, whole_float = whole_float)
+       expect = expect, refusal = c$refusal, whole_float = whole_float, column = c$column)
 }
 
 mlc_build_functions <- function(file) {
