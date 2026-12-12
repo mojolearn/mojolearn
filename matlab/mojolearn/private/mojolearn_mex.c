@@ -1387,16 +1387,24 @@ static const void *ml_y_of(const mxArray *y, int64_t *rows, int64_t *cols, int64
         /* (wave 23, box job cpc1-0095) mojolearn.Model.shaped(y, shape): a y whose rank MATLAB's own array does not say
          * (a (1, n) row or an (n, 1) column of rank 2, a vector of rank 1), as X's stated shape is read: DESCRIBED with
          * the stated rank and extents over its data in MATLAB's order, the core taking it as given (KaplanMeierFitter's
-         * (1, 6) durations met no "one-dimensional" refusal as a MATLAB row). mxMalloc'd scratch of the command. */
+         * (1, 6) durations met no "one-dimensional" refusal as a MATLAB row). mxMalloc'd scratch of the command.
+         * (wave 27, matlab.log of box job cpc1-0097: any rank 1 .. 8, as the descriptor holds; a layer's backward takes a
+         * (batch, steps, features) gradient y, as Python and the C runner pass it, and the mex refused it before the
+         * core: "of rank 1 or 2", the case's core refusal never met) */
         const mxArray *shape = mxGetField(y, 0, "shape"), *data = mxGetField(y, 0, "data");
         size_t rank = shape != NULL ? mxGetNumberOfElements(shape) : 0;
-        if (data == NULL || rank < 1 || rank > 2 || mxIsComplex(data) || mxIsSparse(data) ||
+        if (data == NULL || rank < 1 || rank > 8 || mxIsComplex(data) || mxIsSparse(data) ||
             (!mxIsNumeric(data) && !mxIsLogical(data))) {
-            ml_fail("y: a stated shape is {mojolearn_shaped, data, shape} of rank 1 or 2 over numbers");
+            ml_fail("y: a stated shape is {mojolearn_shaped, data, shape} of rank 1 to 8 over numbers");
         }
         const double *sv = ml_as_double(shape);
-        int64_t ext[2] = {(int64_t)sv[0], rank == 2 ? (int64_t)sv[1] : 1};
-        if (ext[0] < 0 || ext[1] < 0 || ext[0] * ext[1] != (int64_t)mxGetNumberOfElements(data)) {
+        int64_t ext[8] = {0, 1, 0, 0, 0, 0, 0, 0};
+        uint64_t count = 1;
+        for (size_t a = 0; a < rank; a++) {  /* driver-loop: over the stated axes (at most 8) */
+            if (!ml_whole(sv[a], &ext[a]) || ext[a] < 0) ml_fail("y: a stated shape is whole extents");
+            count *= (uint64_t)ext[a];
+        }
+        if (count != (uint64_t)mxGetNumberOfElements(data)) {
             ml_fail("y: the stated shape does not hold its data's %llu elements",
                     (unsigned long long)mxGetNumberOfElements(data));
         }
