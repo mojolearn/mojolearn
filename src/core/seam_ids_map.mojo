@@ -34,3 +34,10 @@ comptime SEAM_CLUSTER_KMEANS_PREDICT = 504
 #: 505 the device fixed-point scale (cluster/estimator.mojo `plan_sum_scale`). Layout: addresses [ctx, x, the caller's
 #: Float64 the answer is written into] | ints [n_samples, n_features].
 comptime SEAM_CLUSTER_PLAN_SUM_SCALE = 505
+
+# ---- kernel_methods/seam_km.mojo (lane w8-core, 2026-12-12): the kernel methods provider table of this column, named by
+#: KernelRidge's row (kernel unit) and KernelPCA's fourth slot (cluster unit: the pre-image map of
+#: fit_inverse_transform=True), once per route; the split form keeps the answer per section for the process. Layout:
+#: addresses [the caller's Int the unit writes the entry's code address into] | ints []. Answered by the kernel unit
+#: (kernel_methods/seam_km_answer.mojo).
+comptime SEAM_KERNEL_KM_ENTRY = 506

@@ -148,6 +148,17 @@ def _entry_of(address: Int) -> NativeDescriptorCall:
     return entry
 
 
+@always_inline
+def split_code_of(entry: NativeDescriptorCall) -> Int:
+    """The code address of a thin C entry (`_entry_of` reversed): what a unit answers when the front asks for one of
+    its tables (lane w8-core folded the six copies of capi/split/unit_nbr / unit_prob / unit_trees.mojo,
+    pkpd/seam_pkpd_answer.mojo, decomposition/pca_ops_unit.mojo and kernel_methods/seam_km_answer.mojo into this)."""
+    var held = entry
+    var code = UnsafePointer(to=held).bitcast[Int]()[]
+    _ = held
+    return code
+
+
 def _c_text(address: Int) -> String:
     """A NUL-ended C text at `address` (a path, a dlerror text), at most 4096 bytes."""
     var out = List[UInt8]()

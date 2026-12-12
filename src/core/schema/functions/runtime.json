@@ -59,7 +59,7 @@
          "spellings": {"inference": 0, "training": 1},
          "enum_text": "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}",
          "kind_texts": ["ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}", "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}", "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}", "", "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}", "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}", "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}", "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}"],
-         "stage": "construct", "value": "str",
+         "stage": "construct", "value": "str", "one_text": true,
          "doc": "Which default to return: 'inference' or 'training'.",
          "note": "old door numeric_profile_native_door `_use`: every value not in USES is refused with these words (`_passive` admits any plain value first)."}
       ],
@@ -78,12 +78,12 @@
          "spellings": {"inference": 0, "training": 1},
          "enum_text": "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}",
          "kind_texts": ["ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}", "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}", "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}", "", "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}", "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}", "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}", "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}"],
-         "stage": "construct", "value": "str",
+         "stage": "construct", "value": "str", "one_text": true,
          "doc": "Which default to set: 'inference' or 'training'.",
          "note": "Listed first: Python reads the previous default (`_default(use)`, which checks use) before the name (numeric_profile_operation 'set_default')."},
         {"name": "name", "type": "ignored", "required": true,
          "kind_texts": ["TypeError: mojolearn: set_numeric_profile must be a profile name (an ordinary str)", "TypeError: mojolearn: set_numeric_profile must be a profile name (an ordinary str)", "TypeError: mojolearn: set_numeric_profile must be a profile name (an ordinary str)", "", "TypeError: mojolearn: set_numeric_profile must be a profile name (an ordinary str)", "TypeError: mojolearn: set_numeric_profile must be a profile name (an ordinary str)", "TypeError: mojolearn: set_numeric_profile must be a profile name (an ordinary str)", "TypeError: mojolearn: set_numeric_profile must be a profile name (an ordinary str)"],
-         "stage": "construct", "value": "str",
+         "stage": "construct", "value": "str", "one_text": true,
          "doc": "A registered profile name, such as 'fp32_v1' or 'fixed15_v1' (see numeric_profiles).",
          "note": "Lent to the entry as text (texts); its registry check and refusal texts are core/numeric_profile_table.mojo `np_canonical` / `np_available`."}
       ],
@@ -110,7 +110,7 @@
       "params": [
         {"name": "profile", "type": "ignored", "required": true,
          "kind_texts": ["TypeError: mojolearn: numeric_profile must be a profile name (an ordinary str)", "TypeError: mojolearn: numeric_profile must be a profile name (an ordinary str)", "TypeError: mojolearn: numeric_profile must be a profile name (an ordinary str)", "", "TypeError: mojolearn: numeric_profile must be a profile name (an ordinary str)", "TypeError: mojolearn: numeric_profile must be a profile name (an ordinary str)", "TypeError: mojolearn: numeric_profile must be a profile name (an ordinary str)", "TypeError: mojolearn: numeric_profile must be a profile name (an ordinary str)"],
-         "stage": "construct", "value": "str",
+         "stage": "construct", "value": "str", "one_text": true,
          "doc": "A registered profile name (see numeric_profiles)."},
         {"name": "vendor", "type": "ignored", "default": null,
          "kind_texts": ["TypeError: mojolearn core C API: numeric_profile_measured(): vendor is a str or None (a vendor of another type has no measured row)", "TypeError: mojolearn core C API: numeric_profile_measured(): vendor is a str or None (a vendor of another type has no measured row)", "TypeError: mojolearn core C API: numeric_profile_measured(): vendor is a str or None (a vendor of another type has no measured row)", "", "", "TypeError: mojolearn core C API: numeric_profile_measured(): vendor is a str or None (a vendor of another type has no measured row)", "TypeError: mojolearn core C API: numeric_profile_measured(): vendor is a str or None (a vendor of another type has no measured row)", "TypeError: mojolearn core C API: numeric_profile_measured(): vendor is a str or None (a vendor of another type has no measured row)"],

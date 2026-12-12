@@ -49,6 +49,7 @@ Parameters are sent at construction (mojolearn_estimator_new_with_handles) and b
 the header keeps them with the state.
 """
 
+import array as _array_mod
 import builtins
 import collections
 import collections.abc
@@ -929,6 +930,8 @@ _STRIDED_CODES = {("f", 4): DTYPE_F32, ("f", 8): DTYPE_F64, ("i", 4): DTYPE_I32,
                   ("c", 16): DTYPE_C128, ("f", 2): _W["DTYPE_F16"], ("b", 1): _W["DTYPE_BOOL"],
                   ("i", 2): _W["DTYPE_I16"], ("u", 2): _W["DTYPE_U16"], ("u", 8): _W["DTYPE_U64"],
                   ("M", 8): _W["DTYPE_DATETIME"],
+                  # lane w8-core: timedelta64 of any unit (MOJOLEARN_DTYPE_TIMEDELTA): its ticks and unit as given
+                  ("m", 8): _W.get("DTYPE_TIMEDELTA", 23),
                   # core12 (last-py N3): bfloat16, ml_dtypes' 2-byte void typestr (`_strided_in` admits the void kind
                   # only for a dtype named bfloat16) and this package's own Array of bfloat16 words
                   ("V", 2): DTYPE_BF16}
@@ -948,13 +951,13 @@ def _describe(holder, addr, typestr, shape, strides, arg):
     order). An element type the core has no word for (an object array) is refused here: the core sees only bytes."""
     order, kind, rest = typestr[0], typestr[1], typestr[2:]
     unit, count = -1, 0
-    found = _DATETIME_RE.match(rest) if kind == "M" else None
+    found = _DATETIME_RE.match(rest) if kind in "Mm" else None
     if found is not None:
         rest = found.group(1)
         count = int(found.group(2) or 1)
         unit = _DATETIME_UNITS.get(found.group(3), -1)
     code = _STRIDED_CODES.get((kind, int(rest) if rest.isdigit() else 0))
-    if code is None or (kind == "M" and unit < 0):
+    if code is None or (kind in "Mm" and unit < 0):
         raise TypeError("%s holds elements of type %s, which the core does not read (numbers, bools or datetimes)"
                         % (arg, typestr))
     rank = len(shape)
@@ -2542,13 +2545,15 @@ def _doubles(named, values):
 
 def _estimator_list(x):
     """(items, names or None) when x is a list / tuple of estimators (plain, or (name, estimator) pairs; 'drop' /
-    'passthrough' where the parameter takes them), else None. It counts as estimators only when one item IS one."""
+    'passthrough' where the parameter takes them), else None. A plain list counts as estimators only when one item IS
+    one; (name, item) pairs count whenever every item is an estimator or one of those words, all 'drop' included
+    (scikit-learn's Voting / Stacking answer their own "All estimators are dropped" words for that, the core's too)."""
     # (lane fix-py: every test by type(), EXACT-TYPE ADMISSION: an item's `__class__` / `__eq__` never runs)
     if not _is_seq(x) or not x:
         return None
     named = all(type(e) is tuple and len(e) == 2 and type(e[0]) is str for e in x)
     items = [e[1] for e in x] if named else list(x)
-    if not any(issubclass(type(e), _Estimator) for e in items):
+    if not named and not any(issubclass(type(e), _Estimator) for e in items):
         return None
     if not all(issubclass(type(e), _Estimator) or (type(e) is str and e in ("drop", "passthrough")) for e in items):
         return None
@@ -7677,6 +7682,13 @@ def _function_call_body(f, arrays, values, outs=()):
             items = tuple((key, item) for item in a)
         listed = form is not None and form != "per_key"
         for item_key, item in items:
+            if key == f.star and _is_seq(item) and not hasattr(item, "__array_interface__"):
+                # lane w8-core: a Python list / tuple item of *arrays (resample, train_test_split) goes as its ROW
+                # POSITIONS (int64 0 .. n-1), the form the core takes the caller's objects in elsewhere (an ESTIMATOR
+                # field's handles the caller gave): the core draws and moves the positions as any int64 rows, and
+                # `_given_form` answers the caller's own objects at them, as scikit-learn's _safe_indexing of a list
+                # does (the same objects, any element type). No value of the list is read here
+                item = _positions(len(_plain_seq(item)))
             if item is None and listed:
                 # lane last-py (core11 R7; was `_no_none_items`, a refusal before the call): an ARRAY LIST's None item
                 # is an entry with NULL data; the core refuses it in the list's words (`function_list_none_items`)
@@ -8064,13 +8076,24 @@ def _function_call_body(f, arrays, values, outs=()):
     return present[0] if len(present) == 1 else present
 
 
+def _positions(n):
+    """Lane w8-core: the row positions 0 .. n-1 of a Python list item as int64 (numpy's arange, else array.array): the
+    core moves them as rows and `_given_form` answers the caller's objects at the positions it drew. Layout only."""
+    if _np is not None:
+        return _np.arange(n, dtype=_np.int64)
+    return _array_mod.array("q", range(n))
+
+
 def _given_form(out, given, as_list):
     """A *arrays item's answer in the container the caller gave it (layout only, once per item per call): a Python
-    list / tuple a list (`tolist`, as origin/main's resample); a numpy str / bytes array its own str dtype, where the
-    core's TEXT field reads as numpy's object array (w2-python, test_resample_keeps_the_rows_and_dtype_of_every_layout
-    [text]: the same values, the caller's dtype '<U4' kept). Any other answer as the core gave it."""
+    list / tuple, sent as its row positions (`_positions`), the list of the caller's OWN objects at the positions the
+    core drew (scikit-learn's _safe_indexing of a list: the same objects); a numpy str / bytes array its own str dtype,
+    where the core's TEXT field reads as numpy's object array (w2-python,
+    test_resample_keeps_the_rows_and_dtype_of_every_layout [text]: the same values, the caller's dtype '<U4' kept). Any
+    other answer as the core gave it."""
     if as_list:
-        return out.tolist() if hasattr(out, "tolist") else out
+        items = _plain_seq(given)  # (a list / tuple subclass read through the base type's own slots)
+        return [items[k] for k in _ints_of(out)] if out is not None else []  # driver-loop: over the drawn rows
     if (_np is not None and type(given) is _np.ndarray and given.dtype.kind in "US" and type(out) is _np.ndarray
             and out.dtype.kind == "O"):
         return out.astype(given.dtype)
@@ -8125,7 +8148,7 @@ def _present_of(read, n):
 
 
 #: capi/mojolearn_core.h MOJOLEARN_RESULT_FIELD_WORDS (audit adopt-py): the words of one field in a RESULT's directory
-_FIELD_WORDS = _W.get("RESULT_FIELD_WORDS", 14)
+_FIELD_WORDS = _W.get("RESULT_FIELD_WORDS", 15)
 #: capi/mojolearn_core.h MOJOLEARN_RESULT_READ_WORDS (lane fields-form): the form words of mojolearn_result_read
 _READ_WORDS = _W.get("RESULT_READ_WORDS", 8)
 #: lane fields-form: the capacity of the first read (fields, name bytes): a RESULT that fits is read in ONE call, a
@@ -8151,9 +8174,19 @@ def _field_of(entry, given=None):
     language array (ctypes.memmove: no core call), shaped as `_result_field` shapes it. `_BY_NAME` for a field whose
     stored dtype this language reads converted (float64) or whose bytes the directory does not match: the caller reads
     it by name (`_result_field`), as before. Layout only."""
-    dtype, rank, ext, nbytes, addr = entry
+    dtype, rank, ext, nbytes, addr, unit = entry
     if dtype == DTYPE_NONE:
         return None
+    if dtype in _TICK_CODES:
+        # lane w8-core: int64 ticks of the field's unit word, laid out as numpy's datetime64 / timedelta64 of that unit
+        shape = ext if rank else (1,)
+        out, dst = _empty(DTYPE_I64, shape)
+        n = 8 * math.prod(shape)
+        if n:
+            if not addr or nbytes != n:
+                return _BY_NAME
+            ctypes.memmove(dst, addr, n)
+        return _ticks_shaped(out, dtype, unit, rank)
     if dtype == DTYPE_ESTIMATOR:
         n = max(math.prod(ext) if rank else 1, 1)
         cells = (c_int64 * n)()
@@ -8180,6 +8213,23 @@ def _field_of(entry, given=None):
     return _field_shaped(out, dtype, dtype, rank)
 
 
+#: lane w8-core: the dtypes of int64 TICKS of a unit (MOJOLEARN_DTYPE_DATETIME 20, _TIMEDELTA 23) and numpy's unit texts
+#: by NPY_DATETIMEUNIT number (`_DATETIME_UNITS` reversed)
+_TICK_CODES = {_W["DTYPE_DATETIME"]: "datetime64", _W.get("DTYPE_TIMEDELTA", 23): "timedelta64"}
+_UNIT_TEXTS = {v: k for k, v in _DATETIME_UNITS.items()}
+
+
+def _ticks_shaped(out, code, unit, r):
+    """A tick field's int64 copy as numpy's datetime64 / timedelta64 of its unit word (low 8 bits numpy's unit number,
+    the multiplier above): a view, no conversion; rank 0 one numpy scalar. Without numpy (or an unknown unit word) the
+    int64 ticks as copied. Layout only."""
+    text = _UNIT_TEXTS.get(unit & 255) if unit >= 0 else None
+    if _np is not None and text is not None:
+        count = unit >> 8
+        out = out.view("%s[%s%s]" % (_TICK_CODES[code], str(count) if count > 1 else "", text))
+    return out[0] if r == 0 else out
+
+
 def _field_shaped(out, code, stored, r):
     """A field's copied array in its Python form (`_result_field`, `_field_of`): a DATETIME_NS one as datetime64[ns];
     rank 0 a Python number (a complex, a bool for a BOOL field, an int for the integer dtypes). Layout only."""
@@ -8196,7 +8246,8 @@ def _field_shaped(out, code, stored, r):
             return v
         if stored == _W["DTYPE_BOOL"]:
             return bool(v)
-        return int(v) if code in (DTYPE_I32, DTYPE_I64, DTYPE_U8, DTYPE_U32, DTYPE_I8, DTYPE_BF16) else float(v)
+        return int(v) if code in (DTYPE_I32, DTYPE_I64, DTYPE_U8, DTYPE_U32, DTYPE_I8, DTYPE_BF16, _W["DTYPE_I16"],
+                                  _W["DTYPE_U16"], _W["DTYPE_U64"]) else float(v)
     return out
 
 
@@ -8244,6 +8295,12 @@ def _result_field(result, name, given=None, directory=None):
         return _np.asarray(values, dtype=object) if _np is not None else values
     if dtype.value == DTYPE_NONE:
         return None  # ABI 11: a field whose value is Python's None
+    if dtype.value in _TICK_CODES and directory is None:
+        # lane w8-core: a tick field's unit word is a directory word: read the RESULT's directory once (one call)
+        entry = _result_directory(result).get(name)
+        got = _field_of(entry, given) if entry is not None else _BY_NAME
+        if got is not _BY_NAME:
+            return got
     rank = c_int64(0)
     shape = (c_int64 * RANK_MAX)()
     rc = _result_shape(result, key, byref(rank), shape)
@@ -8274,7 +8331,10 @@ _DST_CODES = frozenset((DTYPE_F32, DTYPE_F64, DTYPE_I32, DTYPE_I64, DTYPE_U8, DT
                         DTYPE_F16,
                         # lane thin6-core (item 7): a BOOL field (a "bool" output, a flag) as numpy's bool, as stored;
                         # was read as float64 (only a rank-0 one became Python's bool)
-                        _W["DTYPE_BOOL"]))
+                        _W["DTYPE_BOOL"],
+                        # lane w8-core: int16 / uint16 / uint64 fields as stored (resample of an int16 array answers
+                        # int16, a labels dtype its own); they were read as float64
+                        _W["DTYPE_I16"], _W["DTYPE_U16"], _W["DTYPE_U64"]))
 # (lane adapters-thin: `_RESERVED_FIELDS` deleted: mojolearn_result_count / _name list the public fields only)
 #: capi/mojolearn_core.h MOJOLEARN_CALL_FORM_LIST / MOJOLEARN_RESULT_FORM_CSR (lane adapters-thin)
 CALL_FORM_LIST = 2
@@ -8327,8 +8387,10 @@ def _result_parse(result, form, words, names):
         b = _FIELD_WORDS * i
         end = words[b]
         rank = words[b + 2]
+        # (lane w8-core: word 14, the time unit word of a DATETIME / TIMEDELTA field, -1 for any other)
         (public if i < count else held)[raw[start:end - 1].decode("utf-8")] = (
-            words[b + 1], rank, tuple(words[b + 3:b + 3 + rank]), words[b + 11], words[b + 12])
+            words[b + 1], rank, tuple(words[b + 3:b + 3 + rank]), words[b + 11], words[b + 12],
+            words[b + 14] if _FIELD_WORDS > 14 else -1)
         start = end
     return form[0], count, bool(form[2]), public, held
 

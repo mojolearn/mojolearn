@@ -807,6 +807,9 @@ struct SchemaParam(Copyable, Movable):
     var est_fitted: Int        # C53: SCHEMA_FITTED_CLONE 0 (default), _PREFIT 1, _BORROW 2, _KEEP 3
     var path: Int              # C58: SCHEMA_PATH_NONE 0, _READ 1, _WRITE 2, _DIR 3 (a TEXT the core opens)
     var takes_bytes: Bool      # the param reads a BYTES value (SCHEMA_VALUE_BYTES: lm1's token bytes)
+    # lane w8-core (schema "one_text": true): ONE str only; a TEXTS value (a list / tuple of str, decoded as a TEXT whose
+    # `texts` holds the items) is refused in the param's tuple kind words (core/member_schema.mojo `_kind_phase`)
+    var one_text: Bool
     # lane w4-core-owed (THE SETTABLE ATTRIBUTE, schema "settable": true): set_params of only such params sets the
     # attribute of the same name on the LIVE state (core/member_host_params.mojo `_set_live`: its block exported, the
     # word written, imported back with MEMBER_IMPORT_SET; the member checks it in its words), never a state made again:
@@ -1011,6 +1014,7 @@ struct SchemaParam(Copyable, Movable):
         self.est_fitted = SCHEMA_FITTED_CLONE
         self.path = SCHEMA_PATH_NONE
         self.takes_bytes = False
+        self.one_text = False
         self.settable = False
         self.state_word = -1
         self.handle_option = -1

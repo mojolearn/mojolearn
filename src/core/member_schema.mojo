@@ -321,6 +321,12 @@ def _truthy(value: SchemaValue) -> Bool:
         # (NumPy's bool(np.array([0])) is False; the old package read these params by Python's truth). A LENT view is
         # never one element (lent from MOJOLEARN_LENT_MIN_ELEMENTS up)
         return value.numbers[0] != 0.0
+    if value.kind == SCHEMA_VALUE_NUMBERS and len(value.exact) == 1 and len(value.numbers) == 1:
+        # lane w8-core: an INTEGERS value (`exact` set) is an integer ARRAY of the caller's language (NumPy's int64 1-D
+        # array, a Julia / MATLAB vector, an R integer vector: never Python's list, which travels as NUMBERS without
+        # `exact`), so one element's truth is its element's, as bool(np.array([0])) is False (KernelPCA
+        # kernel_params=np.array([0]) is no kernel_params); the list [0] stays truthy
+        return value.exact[0] != 0
     if value.kind == SCHEMA_VALUE_NUMBERS or value.kind == SCHEMA_VALUE_ARRAY or value.kind == SCHEMA_VALUE_DICT:
         return lent_len(value) > 0 or len(value.keys) > 0  # a LENT view's count (lane LENT)
     if value.kind == SCHEMA_VALUE_ESTIMATOR:
@@ -1232,6 +1238,15 @@ def _kind_phase(e: SchemaEstimator, j: Int, value_in: SchemaValue, finals: List[
         if b_text.byte_length() == 0:
             b_text = "TypeError: {estimator}: " + p.name + " takes no bytes values"
         _ = _refuse(validate, schema_format_at(b_text, value, e, finals, at))
+        return _Read(False, False, value^)
+    if p.one_text and value.kind == SCHEMA_VALUE_TEXT and len(value.texts) > 0:
+        # lane w8-core (schema "one_text"): a list / tuple of str (a TEXTS value) where ONE str is taken: refused in the
+        # param's tuple kind words (Python's isinstance(name, str) refuses ('fp32_v1',)), else in words; one Bool test
+        # for every other param
+        var one_text = p.kind_texts[SCHEMA_VALUE_NUMBERS].copy() if len(p.kind_texts) > SCHEMA_VALUE_NUMBERS else String("")
+        if one_text.byte_length() == 0:
+            one_text = "TypeError: {estimator}: " + p.name + "={repr} is a list of str; " + p.name + " takes one str"
+        _ = _refuse(validate, schema_format_at(one_text, value, e, finals, at))
         return _Read(False, False, value^)
     if p.path != SCHEMA_PATH_NONE and value.kind == SCHEMA_VALUE_TEXT and value.text.byte_length() == 0:
         # C58 (lane wire-core): a path the core opens; Python's os.fspath('') then open('') refuses it

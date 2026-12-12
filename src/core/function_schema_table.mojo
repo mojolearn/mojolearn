@@ -44,11 +44,11 @@ from core.member_schema_types import (
 from core.function_call import (
     FunctionLayout, FunctionArraySpec, FunctionOutputSpec, FunctionTextSpec,
     FUNCTION_DTYPE_BF16, FUNCTION_DTYPE_BOOL, FUNCTION_DTYPE_C128, FUNCTION_DTYPE_C64,
-    FUNCTION_DTYPE_DATETIME_NS, FUNCTION_DTYPE_F16, FUNCTION_DTYPE_F32, FUNCTION_DTYPE_F64,
-    FUNCTION_DTYPE_I16, FUNCTION_DTYPE_I32, FUNCTION_DTYPE_I64, FUNCTION_DTYPE_I8,
-    FUNCTION_DTYPE_LABELS, FUNCTION_DTYPE_TEXT, FUNCTION_DTYPE_U16, FUNCTION_DTYPE_U32,
-    FUNCTION_DTYPE_U64, FUNCTION_DTYPE_U8, FUNCTION_RANK_1_OR_2, FUNCTION_RANK_2_OR_3,
-    FUNCTION_RANK_ANY, FUNCTION_RANK_LEAD,
+    FUNCTION_DTYPE_DATETIME, FUNCTION_DTYPE_DATETIME_NS, FUNCTION_DTYPE_F16, FUNCTION_DTYPE_F32,
+    FUNCTION_DTYPE_F64, FUNCTION_DTYPE_I16, FUNCTION_DTYPE_I32, FUNCTION_DTYPE_I64,
+    FUNCTION_DTYPE_I8, FUNCTION_DTYPE_LABELS, FUNCTION_DTYPE_TEXT, FUNCTION_DTYPE_U16,
+    FUNCTION_DTYPE_U32, FUNCTION_DTYPE_U64, FUNCTION_DTYPE_U8, FUNCTION_RANK_1_OR_2,
+    FUNCTION_RANK_2_OR_3, FUNCTION_RANK_ANY, FUNCTION_RANK_LEAD,
 )
 
 comptime FUNCTION_SCHEMA_COUNT = 563
@@ -47764,7 +47764,7 @@ def _layout_449() -> FunctionLayout:
     lay.dim_fallback.append(-1)
     lay.dim_param_slots.append(15)
     lay.dim_fallback.append(0)
-    var a0 = FunctionArraySpec(String("arrays"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_U64 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_BF16 | FUNCTION_DTYPE_C64 | FUNCTION_DTYPE_C128 | FUNCTION_DTYPE_BOOL | FUNCTION_DTYPE_DATETIME_NS | FUNCTION_DTYPE_TEXT, -1, FUNCTION_RANK_LEAD, 0)
+    var a0 = FunctionArraySpec(String("arrays"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_U64 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_BF16 | FUNCTION_DTYPE_C64 | FUNCTION_DTYPE_C128 | FUNCTION_DTYPE_BOOL | FUNCTION_DTYPE_DATETIME_NS | FUNCTION_DTYPE_DATETIME | FUNCTION_DTYPE_TEXT, -1, FUNCTION_RANK_LEAD, 0)
     a0.role = String("data")
     a0.optional = True
     a0.dim0 = 0
@@ -47951,6 +47951,7 @@ def _params_455() -> SchemaEstimator:
     p0.spellings.append("training")
     p0.codes.append(1.0)
     p0.enum_text = String(_T1168)
+    p0.one_text = True
     e.params.append(p0^)
     return e^
 
@@ -47993,6 +47994,7 @@ def _params_456() -> SchemaEstimator:
     p0.spellings.append("training")
     p0.codes.append(1.0)
     p0.enum_text = String(_T1168)
+    p0.one_text = True
     e.params.append(p0^)
     # name
     var p1 = SchemaParam("name", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -48001,6 +48003,7 @@ def _params_456() -> SchemaEstimator:
     p1.untyped_parts = 64
     p1.required = True
     p1.positional = True
+    p1.one_text = True
     e.params.append(p1^)
     return e^
 
@@ -48067,6 +48070,7 @@ def _params_458() -> SchemaEstimator:
     p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
+    p0.one_text = True
     e.params.append(p0^)
     # vendor
     var p1 = SchemaParam("vendor", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)

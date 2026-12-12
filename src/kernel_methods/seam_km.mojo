@@ -6,10 +6,10 @@ pre-image map of fit_inverse_transform=True is KernelRidge's fit and predict run
 the provider's kernel matrix and solve instead of a second copy of either). In the single library this is the table
 itself, inlined (@always_inline: the value the rows took from the import before, no call added).
 
-SPLIT BUILD (open, for the split map's owner): the cluster unit now names this table through KernelPCA's row. Until a
-split overlay (capi/split/front/kernel_methods/seam_km.mojo asking the kernel unit for the address through
-core/split_unit.mojo SPLIT_OP_SEAM, the pattern of neighbors/seam_entries.mojo) is staged, the cluster unit compiles
-its own copy of the provider: correct, larger.
+SPLIT BUILD (lane w8-core): tools/ops/capi_units.json stages capi/split/front/kernel_methods/seam_km.mojo over this
+file: the same name, asking the kernel unit for the table's address through core/split_unit.mojo SPLIT_OP_SEAM (id
+core/seam_ids_map.mojo SEAM_KERNEL_KM_ENTRY, answered by kernel_methods/seam_km_answer.mojo), kept per section for
+the process, so the cluster unit compiles no copy of the provider.
 
 COST (Care): called once per route (a state's construction), never per call, row or iteration.
 """

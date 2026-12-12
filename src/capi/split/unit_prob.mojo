@@ -28,14 +28,7 @@ from naive_bayes.discriminant_member import discriminant_member_publish
 # 62, 63, 66) and the model file seams for Gp (core/seam_archive.mojo, ids 60, 61): this unit holds those families
 from naive_bayes.member_admit_prob import member_admit_prob_answer
 from gaussian_process.archive_unit_prob import archive_unit_prob_answer
-
-
-def _code_of(entry: NativeDescriptorCall) -> Int:
-    """The code address of a thin C entry (core/split_unit.mojo `_split_locate`'s form, as capi/split/unit_nbr.mojo)."""
-    var held = entry
-    var code = UnsafePointer(to=held).bitcast[Int]()[]
-    _ = held
-    return code
+from core.split_unit import split_code_of
 
 
 def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
@@ -55,7 +48,7 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             raise split_not_here("prob", "the GP device table on the CPU column")
         else:
-            split_put_result(result, _code_of(gp_native_v1[GPDeviceKernels]))
+            split_put_result(result, split_code_of(gp_native_v1[GPDeviceKernels]))
     elif seam == SEAM_PROB_NB_PUBLISH:
         # once per x_prep transport publication (naive_bayes/seam_nb_publish.mojo): a named shared slot
         naive_bayes_member_publish(split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3))

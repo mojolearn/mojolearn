@@ -204,6 +204,13 @@ comptime FUNCTION_DTYPE_BOOL = 131072
 #: "dtypes" lists "DATETIME_NS" (resample's frame columns: a datetime column's rows come back datetime); 1 << 18
 comptime FUNCTION_DTYPE_DATETIME_NS = 262144
 comptime _FUNCTION_DTYPE_DATETIME_NS_CODE = 15
+#: lane w8-core: int64 TICKS of a unit (MOJOLEARN_DTYPE_DATETIME 20: since 1970, NaT INT64_MIN; MOJOLEARN_DTYPE_TIMEDELTA
+#: 23: a duration) taken AS GIVEN with the descriptor's unit by an array whose "dtypes" lists "DATETIME" (resample keeps
+#: datetime64[s] / timedelta64[ms] columns in their unit); the unit travels as FunctionView.unit to the per-item output's
+#: ResultArray.unit (capi mojolearn_result_fields word 14). 1 << 19
+comptime FUNCTION_DTYPE_DATETIME = 524288
+comptime _FUNCTION_DTYPE_DATETIME_CODE = 20
+comptime _FUNCTION_DTYPE_TIMEDELTA_CODE = 23
 comptime _FUNCTION_DTYPE_BOOL_CODE = 16
 comptime _FUNCTION_DTYPE_F16_CODE = 6
 comptime _FUNCTION_DTYPE_I16_CODE = 17
@@ -245,6 +252,8 @@ def _mask_of(code: Int) -> Int:
         return FUNCTION_DTYPE_BOOL  # (audit doors-data I)
     if code == _FUNCTION_DTYPE_DATETIME_NS_CODE:
         return FUNCTION_DTYPE_DATETIME_NS  # (lane caps2-core)
+    if code == _FUNCTION_DTYPE_DATETIME_CODE or code == _FUNCTION_DTYPE_TIMEDELTA_CODE:
+        return FUNCTION_DTYPE_DATETIME  # (lane w8-core: ticks of their unit)
     if code < 0 or code > 12 or code == 8:
         return 0
     return 1 << code
@@ -299,6 +308,10 @@ def _dtype_name(code: Int) -> String:
         return String("bool")
     if code == _FUNCTION_DTYPE_DATETIME_NS_CODE:
         return String("datetime64[ns]")
+    if code == _FUNCTION_DTYPE_DATETIME_CODE:
+        return String("datetime64")
+    if code == _FUNCTION_DTYPE_TIMEDELTA_CODE:
+        return String("timedelta64")
     return "dtype code " + String(code)
 #: ABI 9's array words carry a RANK and a SHAPE (lane RECONCILE; decided for fftn / image volumes and the neural
 #: surface, docs/plans/C_LIBRARY_NN_SURFACE.md 6.2 D2): an array's or an output's rank is 0 .. FUNCTION_RANK_MAX.
@@ -868,6 +881,9 @@ struct FunctionView(ImplicitlyCopyable, Movable):
     # no shape: an optional array left out, or a None item of an ARRAY LIST). An EMPTY array (rank >= 1, an extent 0,
     # data may be NULL: the Mojo API's address of no elements) is given and never this. Set by capi `_c_views` only.
     var none: Bool
+    # lane w8-core: the TIME UNIT WORD of a DATETIME / TIMEDELTA array taken as given (`function_unit_word`: numpy's
+    # NPY_DATETIMEUNIT number | its multiplier << 8), read from the descriptor by `_strided_views`; -1 for every other
+    var unit: Int
 
     def __init__(out self, data: Int, rows: Int, cols: Int, dtype: Int):
         """The rank 1 (`cols` 0) or rank 2 form: what every caller before ABI 9's ranks passes (no shape read)."""
@@ -878,6 +894,7 @@ struct FunctionView(ImplicitlyCopyable, Movable):
         self.rank = 1 if cols == 0 else 2
         self.shape_at = 0
         self.none = False
+        self.unit = -1
 
     @staticmethod
     def no_array() -> Self:
@@ -1730,6 +1747,8 @@ struct _Held(Movable):
     var given: List[Int]
     var item_address: List[List[Int]]
     var item_dtype: List[List[Int]]
+    # lane w8-core: each item's time unit word (FunctionView.unit; -1 none), kept by its per-item output's field
+    var item_unit: List[List[Int]]
     var buffers: List[List[UInt8]]
     # lane w3-core (2026-12-12): an IN-PLACE array given in a dtype its spec casts from (R's doubles into
     # clip_grad_norm_'s float32 grads) is cast once into a held buffer and written back into the caller's own buffer
@@ -1743,6 +1762,7 @@ struct _Held(Movable):
         self.given = List[Int](length=n, fill=-1)
         self.item_address = List[List[Int]](length=n, fill=List[Int]())
         self.item_dtype = List[List[Int]](length=n, fill=List[Int]())
+        self.item_unit = List[List[Int]](length=n, fill=List[Int]())
         self.buffers = List[List[UInt8]]()
         self.back = List[Int]()
 
@@ -1773,6 +1793,7 @@ def _admit_contents(plan: FunctionPlan, view_of: List[Int], items: List[List[Int
                 var item = _admit_view(plan, i, arrays[items[i][j]], held)
                 held.item_address[i].append(item[0])
                 held.item_dtype[i].append(item[1])
+                held.item_unit[i].append(arrays[items[i][j]].unit)
             continue
         if view_of[i] < 0:
             continue
@@ -2666,6 +2687,9 @@ def _strided_views(plan: FunctionPlan, array_keys: List[String], arrays: List[Fu
                 accept |= 1 << _FUNCTION_DTYPE_U64_CODE
             if (spec.dtypes & FUNCTION_DTYPE_BOOL) != 0:
                 accept |= 1 << _FUNCTION_DTYPE_BOOL_CODE  # audit doors-data I: a bool column kept bool
+            if (spec.dtypes & FUNCTION_DTYPE_DATETIME) != 0:
+                # lane w8-core: int64 date-time / duration ticks kept in their unit (never converted to nanoseconds)
+                accept |= (1 << _FUNCTION_DTYPE_DATETIME_CODE) | (1 << _FUNCTION_DTYPE_TIMEDELTA_CODE)
             if spec.any_rank or spec.rank == FUNCTION_RANK_ANY:
                 ndims = 511
             elif spec.rank == FUNCTION_RANK_1_OR_2:
@@ -2692,8 +2716,19 @@ def _strided_views(plan: FunctionPlan, array_keys: List[String], arrays: List[Fu
                 extents.append(words[6 + axis])
             view = FunctionView.ranked(a.address, a.rank, Int(extents.unsafe_ptr()), a.dtype)
             shapes.append(extents^)
+        var code = a.dtype & 255
+        if code == _FUNCTION_DTYPE_DATETIME_CODE or code == _FUNCTION_DTYPE_TIMEDELTA_CODE:
+            view.unit = function_unit_word(Int(words[3]), Int(words[5]))  # lane w8-core: its ticks' unit, kept
         out[i] = view
     return out^
+
+
+@always_inline
+def function_unit_word(unit: Int, count: Int) -> Int:
+    """Lane w8-core: THE TIME UNIT WORD of a DATETIME / TIMEDELTA value kept in its ticks (a descriptor's words 3 and 5):
+    numpy's NPY_DATETIMEUNIT number in the low 8 bits, its multiplier (0 or 1: one unit) above them, so datetime64[10s]
+    is 7 | 10 << 8. A RESULT field answers it as capi mojolearn_result_fields word 14 (-1 for a field with no unit)."""
+    return (unit & 255) | (max(count, 1) << 8)
 
 
 def function_has_strided(arrays: List[FunctionView]) -> Bool:
@@ -3736,15 +3771,18 @@ def _per_item_fields(plan: FunctionPlan, which: Int, item_views: List[Int], arra
             moved.resize(used, UInt8(0))
             kept.append(ResultArray(name^, _FUNCTION_DTYPE_TEXT, 1, rows, 0, moved^))
             continue
+        var field = ResultArray(name^, dtype, 1, rows, 0, moved^)
         if v.rank > 2 and spec.rank == FUNCTION_RANK_LEAD:
             # audit doors-data I ("[n,...]" items, P6's ResampleRows of any rank): the field keeps the item's rank, its
             # first axis the drawn rows and every later extent the item's (its row-major flat view: cols the product)
-            var field = ResultArray(name^, dtype, v.rank, rows, v.cols, moved^)
+            field.rank = v.rank
+            field.cols = v.cols
             field.shape.append(rows)
             for axis in range(1, v.rank):  # small-loop(the item's axes: at most 8)
                 field.shape.append(v.extent(axis))
-            kept.append(field^)
         elif v.rank == 2:
-            kept.append(ResultArray(name^, dtype, 2, rows, v.cols, moved^))  # (n, 0): `is_zero_width()`, no element
-        else:
-            kept.append(ResultArray(name^, dtype, 1, rows, 0, moved^))
+            field.rank = 2  # (n, 0): `is_zero_width()`, no element
+            field.cols = v.cols
+        if o.dtype < 0:
+            field.unit = held.item_unit[o.per_item][j]  # lane w8-core: an "as_item" field keeps its item's time unit
+        kept.append(field^)

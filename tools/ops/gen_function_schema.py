@@ -248,7 +248,11 @@ ARRAY_DTYPE_MASK = {"F32": 1, "F64": 2, "I32": 4, "I64": 8, "U8": 16, "text": 32
                     "BOOL": 131072,
                     # lane caps2-core: core/function_call.mojo FUNCTION_DTYPE_DATETIME_NS (1 << 18): int64 nanoseconds
                     # (MOJOLEARN_DTYPE_DATETIME_NS 15) taken as given (resample's datetime column)
-                    "DATETIME_NS": 262144}
+                    "DATETIME_NS": 262144,
+                    # lane w8-core: core/function_call.mojo FUNCTION_DTYPE_DATETIME (1 << 19): int64 ticks of the
+                    # descriptor's unit, MOJOLEARN_DTYPE_DATETIME 20 and _TIMEDELTA 23, taken as given WITH their unit
+                    # (resample keeps datetime64[s] / timedelta64[ms] in their unit: the field's unit word)
+                    "DATETIME": 524288}
 #: the MEMBER dtype codes (core/member_abi.mojo) of a cast target and of an output
 MEMBER_DTYPES = ("F32", "F64", "I32", "I64")
 #: W2-GEN: a cast target may also be complex64 (a C128 array cast once to it: audit-p3-f3b SN4); a cast SOURCE may also
@@ -2323,7 +2327,8 @@ ARRAY_DTYPE_NAMES = {"F32": "FUNCTION_DTYPE_F32", "F64": "FUNCTION_DTYPE_F64", "
                      # lane wiring-rows (parity-main G08 W8): cast sources only (core/function_call.mojo declares them)
                      "I16": "FUNCTION_DTYPE_I16", "U16": "FUNCTION_DTYPE_U16", "U64": "FUNCTION_DTYPE_U64",
                      "BOOL": "FUNCTION_DTYPE_BOOL",  # (audit doors-data I)
-                     "DATETIME_NS": "FUNCTION_DTYPE_DATETIME_NS"}  # (lane caps2-core)
+                     "DATETIME_NS": "FUNCTION_DTYPE_DATETIME_NS",  # (lane caps2-core)
+                     "DATETIME": "FUNCTION_DTYPE_DATETIME"}  # (lane w8-core: any unit, kept)
 
 
 def function_imports(functions):

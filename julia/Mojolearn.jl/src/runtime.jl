@@ -52,6 +52,8 @@ const _DTYPE_C64 = Int64(11)
 const _DTYPE_C128 = Int64(12)
 const _DTYPE_NONE = Int64(14)              # an attribute that is Python's None (rows 0, cols 0)
 const _DTYPE_DATETIME_NS = Int64(15)       # int64 nanoseconds since the Unix epoch
+# lane w8-core: MOJOLEARN_DTYPE_DATETIME 20 / _TIMEDELTA 23 fields: Int64 ticks of the directory's unit word (word 14)
+const _TICK_DTYPES = (Int64(20), Int64(23))
 const _LAYOUT_COLUMN_MAJOR = Int64(256)
 const _LAYOUT_SPARSE = Int64(1024)          # ABI 10: x is a mojolearn_sparse descriptor
 # ABI 14 (lane adapters2; docs/plans/WIRE_MOVE_CONTRACT.md A2): the words of the move lanes this runtime lays out
@@ -90,7 +92,7 @@ const _NESTING_TUPLE = Int64(2)
 const _NESTING_MAPPING = Int64(3)           # audit core-forms: an EMPTY mapping at that path (count 0)
 # lane fields-form (capi/mojolearn_core.h): the words of one field in a RESULT's directory, the form words of
 # mojolearn_result_read
-const _RESULT_FIELD_WORDS = 14
+const _RESULT_FIELD_WORDS = 15  # (lane w8-core: word 14 the time unit word of a DATETIME / TIMEDELTA field)
 const _RESULT_READ_WORDS = 8
 const _DTYPE_ESTIMATOR = Int64(13)          # a handle the caller GAVE (B3 / B4 / B1 param answers): `_Given`
 # MOJOLEARN_ARRAY_INOUT (x_dtype): the caller's own float32 X, by pointer and writable (the core decides copy=False)
@@ -809,7 +811,9 @@ function _estimator_list(x)
     (x isa AbstractVector || x isa Tuple) && !isempty(x) && !(eltype(x) <: Real) || return nothing
     named(e) = e isa Pair && first(e) isa _TextLike
     items = Any[named(e) ? last(e) : e for e in x]
-    any(e -> e isa AbstractEstimator, items) || return nothing
+    # (name => item pairs count whenever every item is a model or a word, all "drop" included: the core answers
+    # scikit-learn's all-dropped words; a plain list counts only with one model in it)
+    all(named, x) || any(e -> e isa AbstractEstimator, items) || return nothing
     all(e -> e isa AbstractEstimator || _is_word(e), items) || return nothing
     return items, any(named, x) ? join((named(e) ? String(first(e)) : "" for e in x), '\x1f') : nothing
 end
@@ -4117,8 +4121,9 @@ function _read_field(rd::_ResultRead, name::String; times = nothing)
     end
     (times !== nothing && dtype == _DTYPE_DATETIME_NS) && return _result_field(rd.r, name; times = times)
     is_bool = dtype == _DTYPE_BOOL
-    code = is_bool ? _DTYPE_U8 : dtype
-    if rank <= 1 && w[14] == 0 && (is_bool || dtype in _IO_DTYPES || dtype == _DTYPE_DATETIME_NS)
+    # (lane w8-core: a DATETIME / TIMEDELTA field is its Int64 ticks, its unit word w[15] beside them)
+    code = is_bool ? _DTYPE_U8 : dtype in _TICK_DTYPES ? _DTYPE_I64 : dtype
+    if rank <= 1 && w[14] == 0 && (is_bool || code in _IO_DTYPES || dtype == _DTYPE_DATETIME_NS)
         n = rank == 0 ? 1 : Int(w[4])
         T = _io_type(code)
         A = Vector{T}(undef, n)
@@ -4388,7 +4393,8 @@ function _result_field(result::Int64, name::String; times = nothing)
     # thin3-g2 (thin2-core rows 29, 32): a BOOL field (a "bool" text output, a logical column) is Julia's Bool: its
     # bytes read as stored, then a BitArray (rank 0 a Bool), as `_text_value` made a "bool" output before
     is_bool = dtype[] == _DTYPE_BOOL
-    code = is_bool ? _DTYPE_U8 : dtype[] in _IO_DTYPES || dtype[] == _DTYPE_DATETIME_NS ? dtype[] : _DTYPE_F64
+    code = is_bool ? _DTYPE_U8 : dtype[] in _TICK_DTYPES ? _DTYPE_I64 :  # (lane w8-core: ticks as Int64)
+           dtype[] in _IO_DTYPES || dtype[] == _DTYPE_DATETIME_NS ? dtype[] : _DTYPE_F64
     r = rank[]
     # (parity-api: *cols MOJOLEARN_COLS_ZERO_WIDTH is a matrix of rows x 0, nothing to copy; cols 0 stays a vector)
     width = cols[] == _COLS_ZERO_WIDTH ? Int64(0) : max(cols[], 1)

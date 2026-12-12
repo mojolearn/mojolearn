@@ -50,14 +50,7 @@ from ensemble.rsf_release_entry import survx_rsf_release_v1
 from core.seam_ids_u3 import SEAM_META_ADA_FIT
 from xtrees.trees_ada_plan import AdaFitPlan, AdaFitResult
 from xtrees.trees_ada_fit_run import ada_fit_run
-
-
-def _code_of(entry: NativeDescriptorCall) -> Int:
-    """The code address of a thin C entry (core/split_unit.mojo `_split_locate`'s form, as capi/split/unit_prob.mojo)."""
-    var held = entry
-    var code = UnsafePointer(to=held).bitcast[Int]()[]
-    _ = held
-    return code
+from core.split_unit import split_code_of
 
 
 def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
@@ -95,7 +88,7 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
     if seam == SEAM_TREES_GLUE:
         # lane untangle2-meta (xtrees/seam_trees_glue.mojo, id 540): the glue's code address, asked once per process
         # and section by the META rows / model-selection store entries (SplitTreesGlue keeps it)
-        split_put_result(result, _code_of(x_trees_glue_v1))
+        split_put_result(result, split_code_of(x_trees_glue_v1))
         return
     if seam == SEAM_RSF_HOST_TABLE or seam == SEAM_RSF_DEVICE_TABLE or seam == SEAM_RSF_RELEASE:
         # lane untangle2-meta (ensemble/seam_rsf.mojo, ids 541-543): the RSF tables the Survx route row names, each on
@@ -103,14 +96,14 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             if seam != SEAM_RSF_HOST_TABLE:
                 raise split_not_here("trees", "the RSF device entries on the CPU column")
-            split_put_result(result, _code_of(rsf_host_native_v1))
+            split_put_result(result, split_code_of(rsf_host_native_v1))
         else:
             if seam == SEAM_RSF_HOST_TABLE:
                 raise split_not_here("trees", "the RSF host table on a GPU column")
             if seam == SEAM_RSF_DEVICE_TABLE:
-                split_put_result(result, _code_of(rsf_device_native_v1))
+                split_put_result(result, split_code_of(rsf_device_native_v1))
             else:
-                split_put_result(result, _code_of(survx_rsf_release_v1))
+                split_put_result(result, split_code_of(survx_rsf_release_v1))
         return
     raise split_not_here("trees", "seam " + String(seam))
 

@@ -18,6 +18,9 @@ from core.split_unit import SPLIT_OP_SEAM
 from kernel_methods.archive_unit_kernel import archive_unit_kernel_answer
 from kernel_methods.member_admit_kernel import member_admit_kernel_answer
 from kernel_methods.member_route_rows_fam2b import fam2b_route_serves, fam2b_route
+# lane w8-core: the kernel methods provider table for KernelPCA's fourth slot (cluster unit) and KernelRidge's own row
+# (kernel_methods/seam_km.mojo, id 506), once per route
+from kernel_methods.seam_km_answer import km_seam_answer
 
 
 def _route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) raises -> MemberPlan:
@@ -34,6 +37,8 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         if member_admit_kernel_answer(seam, aa, na, pp, np):
             return
         if archive_unit_kernel_answer(seam, aa, na, pp, np):
+            return
+        if km_seam_answer(seam, aa, na, pp, np):  # once per route (KernelRidge, KernelPCA's pre-image map)
             return
         raise split_not_here("kernel", "seam " + String(seam))
     if operation == SPLIT_OP_VERIFY:
