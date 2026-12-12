@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: cpu
 """SPLITTERS, CLASSICAL MDS AND THE SGD FIT LOOP AT THE CORE'S BOUNDARY (lane checks-b, 2026-12-09): old rows with no
-successor check (ids of checks-b-work/missing.tsv in brackets), driven by name:
+successor check (ids of checks-b-work/missing.tsv in brackets), driven by name. A LINKED check since lane
+w11-checks-capi (2026-12-12): was checks/native_tests/parity_b_misc_suite.mojo and its wrapper parity_b_misc_check.mojo,
+which compiled the core in; the steps are native.parity_b_common's over the built C library, same cases, same words:
 
   check_leave_p_out_order     [454] LeavePOut(2) on 10 rows: the test rows of each split in
                               itertools.combinations(range(10), 2) order, get_n_splits 45 (the module-owner half was
@@ -18,8 +21,9 @@ Moved to the function conformance owner (item 2 of the RESULT): [453] cross_val_
 Light: at most 64 rows; serial.
 """
 from std.math import isfinite
-from checks.native_tests.testsuite_cases import require
-from checks.native_tests.parity_b_common import (
+from std.testing import TestSuite
+from checks.native_tests.testsuite_base import require
+from native.parity_b_common import (
     Kw, Failures, pb_new, pb_new0, pb_free, pb_fit, pb_fit_labels, pb_fit_transform, pb_call, pb_call_kw,
     pb_call_refusal, pb_attr, pb_attr_refusal, pb_field, f64s, det, det_x, fl, has_words, shown,
 )
@@ -198,3 +202,27 @@ def run_checks() raises:
     except error:
         failures.note(String("sgd_fit_loop_before"), error)
     failures.raise_if_any(String("parity_b misc"))
+
+
+def test_leave_p_out_order() raises:
+    check_leave_p_out_order()
+
+
+def test_kfold_too_many_splits() raises:
+    check_kfold_too_many_splits()
+
+
+def test_classical_mds_refusal() raises:
+    check_classical_mds_refusal()
+
+
+def test_sgd_fit_loop_after() raises:
+    check_sgd_fit_loop_after()
+
+
+def test_sgd_fit_loop_before() raises:
+    check_sgd_fit_loop_before()
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()
