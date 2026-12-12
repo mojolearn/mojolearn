@@ -48,6 +48,7 @@ from core.member_state_table import MemberStatePtr
 from ensemble.meta_admit import MetaAdmitFit
 from ensemble.meta_admit_causal import meta_admit_causal_serves, meta_admit_causal  # lane causal (W3)
 from ensemble.meta_admit_pipeline import meta_admit_pipeline_serves, meta_admit_pipeline  # lane w25-pipeline
+from ensemble.meta_admit_union import meta_admit_union_serves, meta_admit_union  # lane w25-pipeline
 from core.meta_words import meta_admit_renews  # lane split-seams-a (moved unchanged)
 # lane w4-core-owed: THE FIT-TIME ADMISSION OF AN RFE OVER A SEARCH
 from core.meta_words import meta_rfe_renews, meta_admit_handle
@@ -76,7 +77,7 @@ comptime META_ADMIT_SERVED = ("VotingClassifier, VotingRegressor, StackingClassi
     + "OneVsRestClassifier, CalibratedClassifierCV, MultiOutputClassifier, MultiOutputRegressor, BaggingClassifier, "
     + "BaggingRegressor, AdaBoostClassifier, AdaBoostRegressor, GridSearchCV, RandomizedSearchCV, RFE, "
     + "IterativeImputer, LogisticRegressionPropensityModel, IPWEstimator, DRLearner, NearestNeighborMatch, SLearner, "
-    + "TLearner, XLearner, Pipeline")
+    + "TLearner, XLearner, Pipeline, FeatureUnion, ColumnTransformer")
 
 
 def meta_admit_named(e: SchemaEstimator, keys: List[String], values: List[SchemaValue],
@@ -99,6 +100,8 @@ def meta_admit_named(e: SchemaEstimator, keys: List[String], values: List[Schema
         return _carrier_marked(meta_admit_causal(e, keys, values, nested), nested)
     if meta_admit_pipeline_serves(e):  # lane w25-pipeline: a search step is renewed at each fit (`_carrier_marked`)
         return _carrier_marked(meta_admit_pipeline(e, keys, values, nested), nested)
+    if meta_admit_union_serves(e):  # lane w25-pipeline: FeatureUnion, ColumnTransformer
+        return _carrier_marked(meta_admit_union(e, keys, values, nested), nested)
     raise Error("NotImplementedError: mojolearn core C API: " + e.name + " is a meta-estimator whose admission the C "
         + "path does not serve yet (its kind's core/meta_admit_<kind>.mojo, lanes E1a-E1d; served: "
         + META_ADMIT_SERVED + ")")
