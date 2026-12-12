@@ -122,6 +122,31 @@ been told to own its rows, whichever the caller does last on it:
     adoption's OWN) for one it keeps. For a kind that owns its state it
     frees the buffer when the fit returns.
 
+THE DEVICE HAND-OFF (lane w29-device-io, 2026-12-12; the GPU path rule: no host step between two device steps of one
+fit, transform or predict). ONE device form for a member's X and dst, the one THE FOLD X WORD already gave X
+(core/fold_x_device.mojo): a MEMBER_HOME_HANDOFF view, `data` the id of a slot of the x_prep store of the route's
+image (the store every GPU image ships), float32 rows x cols row-major. The helper of every carrier and member is
+core/member_device_io.mojo (`member_handoff_new` / `_free`, `member_x_word`, `member_device_x` / `_dst`).
+  * WHO MAY BE HANDED ONE: only a kind whose live state answers the bit of that operation group on that route
+    (MEMBER_DEVICE_X_FIT, _X_PREDICT, _X_TRANSFORM for X; MEMBER_DEVICE_DST_TRANSFORM, _DST_PREDICT for dst). A kind
+    without the bit is handed host views as before; the carrier keeps that step on the host and NAMES it (a Pipeline
+    fit notice MEMBER_NOTICE_HOST_STEP, core/member_notices.mojo), so the remaining host steps are visible.
+  * READING X: the member passes `member_x_word(call.x)` (= fold_x_word(slot)) where it passes a fold word today; its
+    entry's own upload enqueues ONE device-to-device copy (`fold_x_fill`), or reads the slot in place. The slot's
+    words are complete when the member gets the id (whoever wrote it synchronized its context before returning).
+  * WRITING dst: the CALLER makes the slot (`member_handoff_new`, rows x cols, sized by MEMBER_OP_OUTPUTS) and hands
+    it as `call.dst`; the member's entry writes it where it downloaded a host dst (`fold_x_emit`: one device copy
+    into the slot, then the entry synchronizes, as every entry already does before it returns). No member allocates
+    or frees a hand-off slot.
+  * LIFETIME: the caller owns every hand-off slot it made, from `member_handoff_new` until its `member_handoff_free`,
+    across any number of calls (a view outlives the call that wrote it). It frees a slot only after every call that
+    reads it returned (the store's free synchronizes its context; AGENTS.md part 6: a buffer a view still reads is
+    kept alive). A FIT never keeps the slot id of a hand-off X: a kind with MEMBER_BORROWS_FIT is not handed one
+    (the carrier keeps its fit X on the host, THE LIFETIME RULE above), so a carrier frees its fit blocks when the
+    fit returns. The id carries a generation (core/device_store.mojo), so a slot read after its free is refused.
+  * BITS: a slot holds the bytes a host block would hold (a byte copy each way), so a chain run on hand-off views
+    gives the bits of the same steps run by hand on host blocks.
+
 SERIAL BY NATURE: publication and resolution are metadata operations with no
 independent units. The member operations themselves are the family's RUN and
 parallel inside as that family is; a caller runs independent members (folds,
@@ -308,6 +333,17 @@ comptime MEMBER_STATE_LOCKED = 137438953472  # 2^37
 #: The C root's fit output asked with no dst (capi/mojolearn_core_capi.mojo `_fit_output_result`) then fits ONCE. A
 #: kind without it whose width its fit decides is fitted once and its operation run on the fitted state
 comptime MEMBER_FIT_OUTPUT_HELD = 274877906944  # 2^38 (capability)
+#: THE DEVICE HAND-OFF (lane w29-device-io, 2026-12-12; module note "THE DEVICE HAND-OFF"). Capability bits, never call
+#: flags (the call word's 2^39 .. 2^43 are MEMBER_PREF_LENT, RFE / GBDT family flags, MEMBER_CW_GIVEN_BALANCED,
+#: MEMBER_X_FOLD_GIVEN and MEMBER_VALUES_GIVEN: another word). KIND-EXACT and ROUTE-EXACT: asked of a live state on
+#: the route its calls use (a family answers them only where its entries read and write THE FOLD X WORD, the x_prep
+#: store of its route's image). Each bit names an operation group whose view may be MEMBER_HOME_HANDOFF; a member
+#: without a bit is never handed one there (the carrier keeps that step on host views and reports it).
+comptime MEMBER_DEVICE_X_FIT = 549755813888            # 2^39: FIT reads a hand-off X
+comptime MEMBER_DEVICE_X_PREDICT = 1099511627776       # 2^40: PREDICT / PREDICT_PROBA / DECISION / SCORE / SCORE_SAMPLES read a hand-off X
+comptime MEMBER_DEVICE_X_TRANSFORM = 2199023255552     # 2^41: TRANSFORM reads a hand-off X
+comptime MEMBER_DEVICE_DST_TRANSFORM = 4398046511104   # 2^42: TRANSFORM (and a FIT's fit_output TRANSFORM) writes a hand-off dst
+comptime MEMBER_DEVICE_DST_PREDICT = 8796093022208     # 2^43: PREDICT / PREDICT_PROBA / DECISION write a hand-off dst
 
 #: `call.out_dtype` after MEMBER_OP_OUTPUTS: the member did not say.
 comptime MEMBER_DTYPE_UNSAID = -1
@@ -803,6 +839,11 @@ def member_dtype_bytes(dtype: Int) -> Int:
 #: member gathers on the device.
 comptime MEMBER_HOME_HOST = 0
 comptime MEMBER_HOME_DEVICE = 1
+#: THE DEVICE HAND-OFF (lane w29-device-io; module note): `data` is the id of a slot of THE HAND-OFF STORE (the x_prep
+#: store of the route's image, core/fold_x_device.mojo FOLD_X_STORE: the store THE FOLD X WORD names), holding `rows` x
+#: `cols` float32 words row-major (`stride == cols`, `offset == 0`, `dtype` MEMBER_F32). The word a kernel entry reads
+#: is `fold_x_word(data)` (core/member_device_io.mojo `member_x_word`).
+comptime MEMBER_HOME_HANDOFF = 2
 
 
 struct MemberMatrix(ImplicitlyCopyable, Movable):
