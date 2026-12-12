@@ -1446,7 +1446,11 @@ def _mc_column(word: String) -> Int:
     """mc_column_matches: 1 this library's column, 0 another, -1 a word this runner does not know (the case fails).
     The column is the linked library's (mojolearn_core_column, one call per case that names one; lane mojo-link-c: was
     the compiled-in core/member_route_rule.mojo MEMBER_ROUTE_*)."""
-    var column = core_column()
+    var column: List[Int]
+    try:
+        column = core_column()
+    except:
+        return -1  # (the library refused to say its column: the case fails)
     var gpu = column[0] == DEVICE_GPU
     var fast = column[2] == MODE_FAST
     var good = False

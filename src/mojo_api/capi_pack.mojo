@@ -94,12 +94,13 @@ def capi_handshake() raises:
     Atomic.store[ordering=Ordering.RELEASE](word, Int64(1))
 
 
-def core_column() -> List[Int]:
+def core_column() raises -> List[Int]:
     """[device, vendor, mode] of the linked library's column (mojolearn_core_column: MOJOLEARN_DEVICE_*,
-    MOJOLEARN_VENDOR_*, MOJOLEARN_MODE_*). One call."""
+    MOJOLEARN_VENDOR_*, MOJOLEARN_MODE_*). One call; a refusal raises the core's words (cxa-mojo-link: the return word
+    was dropped, so a refused call answered -1 words read as a column)."""
     var words = Array[Int64, 3](fill=Int64(-1))
     var at = Int(words.unsafe_ptr())
-    _ = mojolearn_core_column(at, at + 8, at + 16)
+    capi_check(mojolearn_core_column(at, at + 8, at + 16))
     var out: List[Int] = [Int(words[0]), Int(words[1]), Int(words[2])]
     return out^
 
