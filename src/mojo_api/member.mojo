@@ -1063,7 +1063,8 @@ struct _ParkedPins(Defaultable, Movable):
 
 # lane mojo-link-c: a std `_Global` of this adapter (was core/shared_slot.mojo's SharedSlot; V2: the value is no longer
 # behind the SharedSlot layout word, so a process holding the old V1 slot never reads it as this one)
-comptime _PARKED = _Global[StorageType=_ParkedPins, name="MojolearnMojoApiParkedPinsV2", init_fn=_ParkedPins.__init__]
+# (V3, cxa-mojo-link: the lock word added to the layout)
+comptime _PARKED = _Global[StorageType=_ParkedPins, name="MojolearnMojoApiParkedPinsV3", init_fn=_ParkedPins.__init__]
 
 
 def _parked_sweep(var handle: Int, var pins: List[ArcPointer[List[Float32]]]):
