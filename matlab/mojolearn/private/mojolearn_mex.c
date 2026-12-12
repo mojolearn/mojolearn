@@ -2522,28 +2522,19 @@ static mxArray *ml_result_field_w(int64_t result, const char *name, const int64_
         if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
         return out;
     }
-    if (dtype == MOJOLEARN_DTYPE_U8 || dtype == MOJOLEARN_DTYPE_BOOL) {  /* (BOOL: lane doors-data D1, bool labels) */
-        /* thin4-g2 (thin3-core, thin3-g2 NEEDS 3): the core writes a U8 / BOOL field of any rank in COLUMN-MAJOR order
-         * (result_store `_result_copy_column_major_nd` in its own dtype): a BOOL field straight into the logical array;
-         * a U8 one into its bytes, then each made 0 / 1. (Deleted: the row-major read and ml_reorder here.) */
+    if (dtype == MOJOLEARN_DTYPE_BOOL) {  /* (lane doors-data D1, bool labels) */
+        /* thin4-g2 (thin3-core, thin3-g2 NEEDS 3): the core writes a BOOL field of any rank in COLUMN-MAJOR order
+         * (result_store `_result_copy_column_major_nd` in its own dtype) straight into the logical array. (Deleted: the
+         * row-major read and ml_reorder here. Lane w20-forms, found by the light tier: a U8 field is RAW BYTES (ABI 11),
+         * a uint8 array by the numeric path below, as every other adapter reads it; it was made logical 0 / 1 here, so
+         * 255 came back 1.) */
         mxArray *out = mxCreateLogicalArray(nd, dims);
         mxLogical *dst = mxGetLogicals(out);
         /* (audit adopt-r-matlab: a flag or a vector, rank 0 / 1, as stored from the directory's address: the same order) */
-        int flat = stored != NULL && w[2] <= 1;
-        if (dtype == MOJOLEARN_DTYPE_BOOL) {
-            if (count > 0 && flat) memcpy(dst, stored, (size_t)count);
-            else if (count > 0) rc = ml_result_get(result, name, dst, count,
-                                                   MOJOLEARN_DTYPE_BOOL | MOJOLEARN_LAYOUT_COLUMN_MAJOR, &rows, &cols,
-                                                   &dtype);
-            if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
-            return out;
-        }
-        unsigned char *col = (unsigned char *)mxMalloc(count > 0 ? (size_t)count : 1);
-        if (count > 0 && flat) memcpy(col, stored, (size_t)count);
-        else if (count > 0) rc = ml_result_get(result, name, col, count, MOJOLEARN_DTYPE_U8 | MOJOLEARN_LAYOUT_COLUMN_MAJOR,
+        if (count > 0 && stored != NULL && w[2] <= 1) memcpy(dst, stored, (size_t)count);
+        else if (count > 0) rc = ml_result_get(result, name, dst, count, MOJOLEARN_DTYPE_BOOL | MOJOLEARN_LAYOUT_COLUMN_MAJOR,
                                                &rows, &cols, &dtype);
         if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
-        for (int64_t i = 0; i < count; i++) dst[i] = col[i] != 0;
         return out;
     }
     int64_t want = (dtype == MOJOLEARN_DTYPE_F16 || dtype == MOJOLEARN_DTYPE_BF16) ? MOJOLEARN_DTYPE_F32 : dtype;
