@@ -165,12 +165,10 @@ function t_state_warnings_errors()
 s = stub_call('stub.state');
 check(isscalar(s.model) && double(s.model) > 0, 'model');
 mojolearn.internal.mojolearn_mex('free', s.model, 0);
+% (wave 33, job 0101 forms "last warning " with no id: GNU Octave sets no lastwarn for a warning that is off, so the two
+% stub warnings are left on (they print) and read back with lastwarn)
 lastwarn('');
-saved = warning();
-warning('off', 'mojolearn:UserWarning');
-warning('off', 'mojolearn:RuntimeWarning');
 w = stub_call('stub.warn');
-warning(saved);
 [msg, id] = lastwarn();
 check(w.value == 1, 'warn value');
 check(strcmp(id, 'mojolearn:RuntimeWarning') && ~isempty(strfind(msg, 'stub warning two')), ['last warning ' id]);
