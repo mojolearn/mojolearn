@@ -2119,7 +2119,12 @@ function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs, r::_Rich = s.
                 push_array!(name, item, describe)
             end
         elseif variadic
-            items = a === nothing ? extra : vcat(collect(Any, a), extra)
+            # (wave 2, box job cpc1-0080: one array of numbers given for the list, DistributedProgram.fit's arrays = X,
+            # is ONE item; `collect(Any, a)` took its elements and vcat with `extra` was a DimensionMismatch "number of
+            # columns of each array must match": load_control, distributed_part member cases)
+            items = a === nothing ? extra :
+                    a isa AbstractArray && !(a isa AbstractVector && !(eltype(a) <: Number)) ?
+                    Any[a, extra...] : Any[collect(Any, a)..., extra...]
             for item in items
                 push_array!(name, item, describe)
             end
