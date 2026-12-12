@@ -3254,6 +3254,34 @@ def _delivered_block(value, key):
     return value, None
 
 
+def _new_state(name_b, named, block, x):
+    """A new state by name in ONE C call: mojolearn_estimator_new_with_block when the construction carries an array
+    block ((key, array) pairs, a None key: the delivering method's declared order) or data to fit on (`x`), else
+    mojolearn_estimator_new_with_handles. Answers (family, state); a refusal raised in the core's words. (w23-python:
+    the one body of `_Estimator._make` and `_construct_named`, which held two copies of the second call.)"""
+    family, state = c_int64(-1), c_int64(0)
+    n, keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
+    if block or x is not None:
+        block = block or ()
+        specs = tuple((k or "", 0, (), False, False) for k, _a in block)
+        na, _k, aaddr, aranks, ashapes, adtypes, akeep = _block_arrays(specs, tuple(a for _k2, a in block))
+        # (keys NULL: the declared order of the delivering method's block; else each array's name)
+        akeys = (c_char_p * na)(*[(k or "").encode("utf-8") for k, _a in block]) \
+            if na and any(k is not None for k, _a in block) else None
+        xa = _NO_IN if x is None else _x_in(x)
+        rc = _new_with_block(name_b, n, keys, kinds, numbers, integers, texts, tuples, handles, na, akeys, aaddr,
+                             aranks, ashapes, adtypes, xa.addr, xa.rows, xa.cols, xa.dtype, byref(family),
+                             byref(state))
+        del akeep, akeys, xa
+    else:
+        rc = _new_with_handles(name_b, n, keys, kinds, numbers, integers, texts, tuples, handles, byref(family),
+                               byref(state))
+    del keep
+    if rc:
+        _raise("estimator_new", rc)
+    return family.value, state.value
+
+
 #: capi/mojolearn_core.h MOJOLEARN_NESTING_MAPPING (ABI 15, audit core-forms): an empty mapping at a "@nesting" path
 _NESTING_MAPPING = _W.get("NESTING_MAPPING", 3)
 #: THE KEY SEGMENTS' whole-segment marks (capi/mojolearn_core.h beside MOJOLEARN_NESTING_MAPPING)
@@ -5680,26 +5708,9 @@ class _Estimator:
             for k, v in extra.items():
                 _pack_held(named, k.encode("utf-8"), v, "", held, k)
         named.lend()  # ABI 11: every ARRAY value is lent (held beside the handle); the core decides view or copy
-        family, state = c_int64(-1), c_int64(0)
-        n, keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
-        if block or x is not None:
-            specs = tuple((k or "", 0, (), False, False) for k, _a in block)
-            na, _k, aaddr, aranks, ashapes, adtypes, akeep = _block_arrays(specs, tuple(a for _k2, a in block))
-            # (keys NULL: the declared order of the delivering method's block; else each array's name)
-            akeys = (c_char_p * na)(*[(k or "").encode("utf-8") for k, _a in block]) \
-                if na and any(k is not None for k, _a in block) else None
-            xa = _NO_IN if x is None else _x_in(x)
-            rc = _new_with_block(cls._NAME_B, n, keys, kinds, numbers, integers, texts, tuples, handles, na, akeys,
-                                 aaddr, aranks, ashapes, adtypes, xa.addr, xa.rows, xa.cols, xa.dtype, byref(family),
-                                 byref(state))
-            del akeep, akeys, xa
-        else:
-            rc = _new_with_handles(cls._NAME_B, n, keys, kinds, numbers, integers, texts, tuples, handles,
-                                   byref(family), byref(state))
-        if rc:
-            _raise("estimator_new", rc)
+        family, state = _new_state(cls._NAME_B, named, block, x)
         # (a class that fits on its data at construction is fitted: the core ran that fit in the same call)
-        self._adopt(family.value, state.value, fitted=cls._CONSTRUCT_INPUT is not None and (x is not None or bool(block)),
+        self._adopt(family, state, fitted=cls._CONSTRUCT_INPUT is not None and (x is not None or bool(block)),
                     lent=held)
         if self.__dict__["_mask"] & CALL_NOTICES:
             # (lane old-python-core r2 F9: the construction left warnings, a CausalLM's NumericProfileSpeedWarning; the
@@ -6758,21 +6769,19 @@ class _Estimator:
         return self
 
     @classmethod
-    def _construct_named(cls, entry, values, defaults, specs):
+    def _construct_named(cls, entry, values, defaults, specs, arrays=None):
         """A named constructor (C56: the manifest's "constructs" entry "<Class>.<method>", or a module-level maker of
         another class: UNet makes a Sequential): the state made by the ENTRY's name from the values given (those that
-        are not their default object), wrapped as `cls`. The constructor's checks are the core's."""
+        are not their default object), wrapped as `cls`. The constructor's checks are the core's. `arrays` (w23-python,
+        conv_c.py153 call 3): a "delivered_by" value's array block (`_delivered_block`: LanguageModel(parameters=)), in
+        the same ONE call, which the core hands to the delivering method (load_registry) and whose refusal is the
+        construction's; was sent as a dict of arrays at NEW alone, so a registry of the wrong length was never read."""
         named = _Named()
         for (key, vtype, reading), v, dflt in zip(specs, values, defaults):
             if v is not dflt:
                 _pack_value(named, key, v, vtype, reading)
-        family, state = c_int64(-1), c_int64(0)
-        n, keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
-        rc = _new_with_handles(entry, n, keys, kinds, numbers, integers, texts, tuples, handles, byref(family),
-                               byref(state))
-        if rc:
-            _raise("estimator_new", rc)
-        obj = _wrap_state(family.value, state.value, cls, fitted=True)
+        family, state = _new_state(entry, named, arrays, None)
+        obj = _wrap_state(family, state, cls, fitted=True)
         if obj.__dict__["_mask"] & CALL_NOTICES:
             # (lane old-python-core r2 F9: CausalLM.load's NumericProfileSpeedWarning, read only when the construction
             # left one; the user's line: _construct_named <- the generated classmethod)

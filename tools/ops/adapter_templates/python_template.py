@@ -2667,9 +2667,16 @@ def named_ctor_lines(c, cls_name, indent, classmethod_=False):
     lines = ([indent + "@classmethod"] if classmethod_ else []) + [
         "%sdef %s(%s):" % (indent, c["ctor_name"], sig)]
     lines += ['%s    """%s' % (indent, doc_text(doc[0].strip()))] + [doc_text(x) for x in doc[1:]]
-    lines += ["", "%s    Returns a %s." % (indent, cls_name), '%s    """' % indent,
-              "%s    return %s._construct_named(%r, %s, %sD, %sS)" % (indent, target, c["name"].encode("utf-8"),
-                                                                       values, slot, slot)]
+    lines += ["", "%s    Returns a %s." % (indent, cls_name), '%s    """' % indent]
+    # w23-python (conv_c.py153 call 3): a "delivered_by" value of a dict / array form (LanguageModel(parameters=)) goes
+    # as the DICT naming what follows plus its array block, in the ONE construction call, as a class's __init__ sends it
+    delivered = [p["name"] for p in params
+                 if p.get("delivered_by") and p.get("reading") not in ("named_arrays", "held_arrays")]
+    for n in delivered:
+        lines.append("%s    %s, _block_%s = _delivered_block(%s, %r)" % (indent, n, n, n, "parameters"))
+    arrays = (", arrays=%s" % " + ".join("(_block_%s or [])" % n for n in delivered)) if delivered else ""
+    lines.append("%s    return %s._construct_named(%r, %s, %sD, %sS%s)" % (indent, target, c["name"].encode("utf-8"),
+                                                                         values, slot, slot, arrays))
     return lines
 
 
