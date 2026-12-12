@@ -385,6 +385,11 @@ build)
         --costs "$TS_COSTS" --cores "$cores" > "$out/logs/testsuite-plan-$column.txt" || { echo "testsuite: group plan failed"; exit 2; }
     ng=$(grep -c '^group ' "$gen/plan.txt"); ns=$(grep -c '^single ' "$gen/plan.txt")
     echo "testsuite: building $n selected files on the $column column as $ng group programs (by product unit, each under $(grep -m 1 -o 'TARGET_SECONDS = [0-9]*' tools/ops/native_testsuite_groups.py | grep -o '[0-9]*$') s estimated, selected checks only) and $ns single files, up to $jobs compiles at once ($cores cores), each admitted by its measured peak"
+    # the memory plan (native_testsuite_groups.py MEMORY-BOUND CHECKS): the checks whose peak is above the memory per core
+    # share programs so that as many compile at once as the memory holds
+    grep '^memory ' "$gen/plan.txt" | while read -r _ budget bound nb np wall; do
+        echo "testsuite: memory $(( budget / 1048576 )) GiB for $cores cores; $nb memory-bound checks (peak above $(( bound / 1024 )) MB) in $np programs; the plan's simulated compile wall time ${wall}s"
+    done
     grep '^slow ' "$gen/plan.txt" | while read -r _ s secs how; do
         echo "testsuite: $s compiles alone in about ${secs}s ($how), over the target: the wall time is at least that"
     done
