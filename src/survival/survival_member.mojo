@@ -649,7 +649,16 @@ def surv_cox_fit(inp: SurvCoxInputs, on_cpu: Bool, entry: EntryRef, events: Int)
     else the address of n float64 0 / 1 words (one cause)."""
     var run = SurvCoxRun(inp, events, 0)
     var words = run.req.write()
-    surv_run_words(on_cpu, entry, words)
+    try:
+        surv_run_words(on_cpu, entry, words)
+    except error:
+        # the kernels' refusals name CoxPHFitter (survival/run.mojo `check_moments`: a constant covariate); a fit of
+        # another class over the Cox body (FineGrayFitter's rows) is refused in its own name. Refusal path only
+        var text = String(error)
+        var cox = String("ValueError: CoxPHFitter: ")
+        if inp.who != "CoxPHFitter" and text.startswith(cox):
+            raise Error("ValueError: " + inp.who + ": " + String(text[byte=cox.byte_length():]))
+        raise error^
     _ = words^
     return surv_cox_pack(inp, run)
 
