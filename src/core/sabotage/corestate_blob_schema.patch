@@ -1,9 +1,9 @@
 diff --git a/core/member_meta_archive.mojo b/core/member_meta_archive.mojo
 --- a/core/member_meta_archive.mojo
 +++ b/core/member_meta_archive.mojo
-@@ -306,7 +306,7 @@
-     var total_at = len(w.bytes)
-     w.word(0)
+@@ -375,7 +375,7 @@
+     var w = _Writer()
+     var total_at = _open_file(w, String(STATE_BLOB_FORMAT), STATE_BLOB_VERSION)
      w.word(abi)
 -    w.word(SCHEMA_HASH)
 +    w.word(SCHEMA_HASH + 1)  # SABOTAGE faults-corestate-blob-schema (lane core-state, 2026-12-07): the blob names another schema; every restore is refused (both columns)
