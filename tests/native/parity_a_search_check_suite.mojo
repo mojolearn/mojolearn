@@ -662,9 +662,10 @@ def _check_cv() raises:
     for f in range(3):  # small-loop(the folds)
         require(len(folds[0][f]) + len(folds[1][f]) == 36, "fold " + String(f) + " does not cover every row")
         for i in range(len(folds[1][f])):  # small-loop(fold rows)
-            seen[folds[1][f][i]] += 1
+            var row = folds[1][f][i]  # one reference into the tuple at a time (two in one compare are refused)
+            seen[row] += 1
             for j in range(len(folds[0][f])):  # small-loop(fold rows)
-                require(folds[0][f][j] != folds[1][f][i], "fold " + String(f) + " trains on a test row")
+                require(folds[0][f][j] != row, "fold " + String(f) + " trains on a test row")
     for i in range(36):  # small-loop(fixture rows)
         require(seen[i] == 1, "row " + String(i) + " is tested " + String(seen[i]) + " times")
     var names_out = call(String("model_selection.get_scorer_names"), List[String](), List[SchemaValue](), List[String](),
