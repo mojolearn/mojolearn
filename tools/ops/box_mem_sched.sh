@@ -40,6 +40,11 @@
 # within the box's budget less every other entry and reservation, and rewrites its entry to what it runs (never below the
 # estimate it was admitted with), so the other jobs see its real reservation.
 #
+# LIBRARY FIRST (lane w38-tools, 2026-12-12; tools/ops/native_testsuite_groups.py module note). A library build that is a
+# unit (tools/ops/check_tiers.py lib) also writes $SCHED_HOME/claim/<its entry's name> ("<pid> <kB> <its entry>": the
+# peaks of its units not yet compiled). The check programs' compiles leave that memory, beyond the library's own entry,
+# so a waiting library unit is never passed by a check compile. Only those compiles read claims; this scheduler does not.
+#
 # The caller sets SCHED_HOME, SCHED_TAG (unique per job), RES, BUDGET_KB, TOTAL_KB, CORES, BUSY_FILE (the busy_sampler
 # file of tools/ops/box_cores_lib.sh) and QUEUE (array of "name<TAB>class<TAB>estimate kB[<TAB>lock]" in start order),
 # and defines

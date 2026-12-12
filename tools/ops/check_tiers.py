@@ -544,6 +544,45 @@ def plan_units(now: dict[str, str], before: dict[str, str]) -> str:
     return ",".join(moved)
 
 
+#: the peak of a library unit never measured in the store, GiB: box job cpc1-0101's largest library compile (lib-cpu,
+#: 12.6 GB)
+LIB_UNIT_DEFAULT_GIB = 12.0
+
+
+def library_need_kb(store: Path, plan: str, now: dict[str, str]) -> dict[str, int]:
+    """{library unit: its peak kB} of a build of `plan` ("all": the front and every unit of `now`; else the comma list),
+    from the store's own peaks.tsv (tools/ops/capi_split.py read_peaks); a unit never measured there takes the largest
+    measured, LIB_UNIT_DEFAULT_GIB when none is."""
+    import capi_split
+    table = store / "peaks.tsv"
+    peaks = capi_split.read_peaks(str(table)) if table.is_file() else {}
+    names = ["front", *sorted(now)] if plan == "all" else [u for u in plan.split(",") if u]
+    fallback = max(peaks.values(), default=LIB_UNIT_DEFAULT_GIB)
+    return {n: int((peaks.get(n) or fallback) * 1048576) for n in names}
+
+
+def run_claiming(cmd: list[str], repo: Path, env: dict[str, str], need_kb: dict[str, int]) -> int:
+    """Run the library's build, its output passed through line by line, holding THE LIBRARY'S CLAIM on the box while it
+    runs (tools/ops/native_testsuite_groups.py module note LIBRARY FIRST: the check compiles leave the memory of the units
+    not yet compiled, `need_kb`, beyond the library's own ledger entry), when this build is a box job's unit
+    (SCHED_LEDGER_ENTRY); the claim falls as each unit's line passes and is removed at the end."""
+    import native_testsuite_groups as ntg
+    entry = env.get("SCHED_LEDGER_ENTRY", "")
+    claim = ntg.LibraryClaim(entry, need_kb) if entry and Path(entry).parent.is_dir() else None
+    try:
+        proc = subprocess.Popen(cmd, cwd=repo, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                errors="replace")
+        for line in proc.stdout:
+            sys.stdout.write(line)
+            sys.stdout.flush()
+            if claim is not None:
+                claim.line(line)
+        return proc.wait()
+    finally:
+        if claim is not None:
+            claim.close()
+
+
 def cmd_lib(a) -> int:
     repo = Path(a.repo).resolve()
     store, out = Path(a.store), Path(a.out_dir)
@@ -565,7 +604,7 @@ def cmd_lib(a) -> int:
         if plan != "all":
             cmd += ["--split-args", "--units " + plan]
         env = dict(os.environ, MOJOLEARN_COMPILE_JOBS="1")
-        rc = subprocess.run(cmd, cwd=repo, env=env).returncode
+        rc = run_claiming(cmd, repo, env, library_need_kb(store, plan, now))
         if rc != 0:
             print(f"check_tiers lib: the build failed (rc {rc}) after {int(time.time() - t0)}s")
             return rc

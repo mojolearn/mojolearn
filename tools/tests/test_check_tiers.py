@@ -270,6 +270,33 @@ def test_only_the_changed_units_are_rebuilt():
     assert tiers.plan_units({"a": "8", "b": "9", "c": "7"}, before) == "all"  # the front's closure moved
 
 
+def test_the_library_build_claims_its_units_memory_while_it_runs(tmp_path, capsys):
+    # lane w38-tools (cpc1-0102: the checks' compiles held 195.7 GiB while lib-cpu ran 3 units): the library's build
+    # claims its units' measured peaks on the box while it runs (native_testsuite_groups.py LIBRARY FIRST)
+    gib = 1048576
+    store = tmp_path / "store"
+    store.mkdir()
+    (store / "peaks.tsv").write_text("unit\tseconds\tpeak_gib\test_gib\trc\nfront\t300\t6.00\t6.0\t0\n"
+                                     "unit_a\t100\t2.50\t3.0\t0\n")
+    now = {"unit_a": "k1", "unit_b": "k2"}
+    assert tiers.library_need_kb(store, "all", now) == {"front": 6 * gib, "unit_a": int(2.5 * gib), "unit_b": 6 * gib}
+    assert tiers.library_need_kb(store, "unit_b", now) == {"unit_b": 6 * gib}       # never measured: the largest
+    assert tiers.library_need_kb(tmp_path / "none", "unit_a", now) == {"unit_a": int(tiers.LIB_UNIT_DEFAULT_GIB * gib)}
+    home = tmp_path / "sched"
+    (home / "ledger").mkdir(parents=True)
+    entry = home / "ledger" / "job-lib-cpu"
+    child = ("import sys; print('claim', open(sys.argv[1]).read().split()[1], flush=True); "
+             "print('capi_split: unit_a         rc=0     1s peak=2.50 GiB (est 3.0)', flush=True)")
+    rc = tiers.run_claiming([sys.executable, "-c", child, str(home / "claim" / "job-lib-cpu")], tmp_path,
+                            dict(os.environ, SCHED_LEDGER_ENTRY=str(entry)), {"unit_a": 3 * gib, "unit_b": 2 * gib})
+    out = capsys.readouterr().out
+    assert rc == 0 and f"claim {5 * gib}" in out and "capi_split: unit_a" in out   # passed through, claim held
+    assert not (home / "claim" / "job-lib-cpu").exists()                          # removed at the end
+    # not a box job's unit: no claim, the build's own exit status
+    assert tiers.run_claiming([sys.executable, "-c", "raise SystemExit(3)"], tmp_path,
+                              {"PATH": os.environ.get("PATH", "")}, {}) == 3
+
+
 # ---- verdict reuse -----------------------------------------------------------------------------------------------
 
 def _check_keys(root: Path, names=("ta", "tb", "tl")) -> dict[str, str]:
