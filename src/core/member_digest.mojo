@@ -674,6 +674,14 @@ def _admit(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises:
     var probe = MemberCall(plan.route, state)
     probe.block = 0
     probe.flags = MEMBER_BLOCK_BY_INDEX
+    if plan.family == MEMBER_FAMILY_CONFORMAL:
+        # w31-pa (box run 0098, parity_a stats2 row 4: "SplitConformalRegressor has a digest before its fit"): a
+        # conformal state's walk answers block 0 unfitted too (its state blob walks an unfitted holder for its settings
+        # and held copies, member_meta_archive.mojo `_held_family`), so the probe read nothing. The probe is
+        # conformity_scores_ by name (conformal/conformal_member.mojo CONF_BLOCK_SCORES = MEMBER_BLOCK_FAMILY), which
+        # refuses a state no conformalize reached in the member's AttributeError words. One compare
+        probe.block = MEMBER_BLOCK_FAMILY
+        probe.flags = 0
     _ = member_call(plan.member, MEMBER_OP_EXPORT, probe)
 
 
