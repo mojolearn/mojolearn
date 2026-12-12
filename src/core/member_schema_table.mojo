@@ -50270,6 +50270,7 @@ def _estimator_233() -> SchemaEstimator:
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p0.untyped_parts = 70
     p0.required = True
+    p0.hook_default = True
     p0.hook = 7
     e.params.append(p0^)
     # out_channels
@@ -50332,6 +50333,7 @@ def _estimator_234() -> SchemaEstimator:
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p0.untyped_parts = 70
     p0.required = True
+    p0.hook_default = True
     p0.hook = 7
     e.params.append(p0^)
     # out_channels
@@ -50399,6 +50401,7 @@ def _estimator_235() -> SchemaEstimator:
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p0.untyped_parts = 70
     p0.required = True
+    p0.hook_default = True
     p0.hook = 7
     e.params.append(p0^)
     # out_channels
@@ -50465,6 +50468,7 @@ def _estimator_236() -> SchemaEstimator:
     var p0 = SchemaParam("size", SCHEMA_HOOK, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p0.untyped_parts = 70
+    p0.hook_default = True
     p0.hook = 7
     e.params.append(p0^)
     # scale_factor
@@ -50505,6 +50509,7 @@ def _estimator_237() -> SchemaEstimator:
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p0.untyped_parts = 70
     p0.required = True
+    p0.hook_default = True
     p0.hook = 7
     e.params.append(p0^)
     # num_blocks

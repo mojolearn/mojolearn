@@ -14,7 +14,7 @@
       "words": 26,
       "fixed": {"0": 17},
       "params": [
-        {"name": "in_channels", "type": "hook", "hook": "autograd/sequential_admit.mojo sequential_spec_hook", "required": true, "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "Channels of the input, checked against the layer's input when added."},
+        {"name": "in_channels", "type": "hook", "hook": "autograd/sequential_admit.mojo sequential_spec_hook", "hook_default": true, "required": true, "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "Channels of the input, checked against the layer's input when added."},
         {"name": "out_channels", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "Channels of the output."},
         {"name": "kernel_size", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "The window: an integer or (depth, height, width)."},
         {"name": "stride", "type": "ignored", "default": 1, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "The step between windows."},
@@ -37,7 +37,7 @@
       "words": 26,
       "fixed": {"0": 18},
       "params": [
-        {"name": "in_channels", "type": "hook", "hook": "autograd/sequential_admit.mojo sequential_spec_hook", "required": true, "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "Channels of the input, checked against the layer's input when added."},
+        {"name": "in_channels", "type": "hook", "hook": "autograd/sequential_admit.mojo sequential_spec_hook", "hook_default": true, "required": true, "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "Channels of the input, checked against the layer's input when added."},
         {"name": "out_channels", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "Channels of the output."},
         {"name": "kernel_size", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "The square window."},
         {"name": "stride", "type": "ignored", "default": 1, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "The step between the input positions in the output."},
@@ -61,7 +61,7 @@
       "words": 26,
       "fixed": {"0": 19},
       "params": [
-        {"name": "in_channels", "type": "hook", "hook": "autograd/sequential_admit.mojo sequential_spec_hook", "required": true, "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "Channels of the input, checked against the layer's input when added."},
+        {"name": "in_channels", "type": "hook", "hook": "autograd/sequential_admit.mojo sequential_spec_hook", "hook_default": true, "required": true, "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "Channels of the input, checked against the layer's input when added."},
         {"name": "out_channels", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "Channels of the output."},
         {"name": "kernel_size", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "The window: an integer or a triple."},
         {"name": "stride", "type": "ignored", "default": 1, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "The step between the input positions in the output."},
@@ -85,7 +85,7 @@
       "words": 26,
       "fixed": {"0": 20},
       "params": [
-        {"name": "size", "type": "hook", "hook": "autograd/sequential_admit.mojo sequential_spec_hook", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "The output size of each spatial axis."},
+        {"name": "size", "type": "hook", "hook": "autograd/sequential_admit.mojo sequential_spec_hook", "hook_default": true, "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "The output size of each spatial axis."},
         {"name": "scale_factor", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "The factor of every spatial axis; give either size or scale_factor."},
         {"name": "mode", "type": "ignored", "default": "nearest", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "'nearest', 'linear', 'bilinear' or 'trilinear'."},
         {"name": "align_corners", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "With a linear mode: align the corner positions."},
@@ -104,7 +104,7 @@
       "words": 26,
       "fixed": {"0": 21},
       "params": [
-        {"name": "hidden_size", "type": "hook", "hook": "autograd/sequential_admit.mojo sequential_spec_hook", "required": true, "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "Channels of the input (its last axis)."},
+        {"name": "hidden_size", "type": "hook", "hook": "autograd/sequential_admit.mojo sequential_spec_hook", "hook_default": true, "required": true, "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "Channels of the input (its last axis)."},
         {"name": "num_blocks", "type": "ignored", "default": 8, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "Diagonal blocks of the MLP; divides hidden_size."},
         {"name": "sparsity_threshold", "type": "ignored", "default": 0.01, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "The soft shrinkage threshold."},
         {"name": "hard_thresholding_fraction", "type": "ignored", "default": 1, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "The fraction of frequency modes kept, in [0, 1]."},
