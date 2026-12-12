@@ -39,6 +39,14 @@ echo built bindings/mojolearn/identical/_mojolearn_fake.so
 """
 
 
+def script_with(line):
+    """SCRIPT with `line` run before its build step. The anchor is asserted so a moved anchor fails here, never
+    turns the edit into a no-op (the packaging move renamed `mkdir -p python` and four tests silently built)."""
+    anchor = "mkdir -p bindings/mojolearn/identical"
+    assert anchor in SCRIPT
+    return SCRIPT.replace(anchor, line + "\n" + anchor)
+
+
 def make_repo(root):
     root = Path(root)
     (root / "bindings").mkdir(parents=True)
@@ -526,7 +534,7 @@ class BuildFlowTests(unittest.TestCase):
 
     def test_failed_build_keeps_its_exit_code_and_uploads_nothing(self):
         a = self.tree("a")
-        (a / "bindings/build_fake.sh").write_text(SCRIPT.replace("mkdir -p python", "exit 7\nmkdir -p python"))
+        (a / "bindings/build_fake.sh").write_text(script_with("exit 7"))
         out_a = self.base / "out-a"
         self.assertEqual(self.build(a, self.write_map("a"), out_a), 7)
         self.assertTrue(self.provenance(out_a)[0][2].endswith("+build-failed"))
@@ -749,7 +757,7 @@ class LocalCacheTests(unittest.TestCase):
         self.assertFalse(list(self.cache.glob("*.tar.gz")))
 
     def test_a_helper_the_script_runs_moves_the_key_and_a_comment_does_not(self):
-        helper = SCRIPT.replace("mkdir -p python", "sh tools/helper.sh\nmkdir -p python")
+        helper = script_with("sh tools/helper.sh")
         a = self.tree(helper)
         (a / "tools").mkdir()
         (a / "tools" / "helper.sh").write_text("true\n")
@@ -781,7 +789,7 @@ class LocalCacheTests(unittest.TestCase):
         self.assertTrue((c / "ran.txt").exists())
 
     def test_a_failed_build_keeps_its_exit_code_and_caches_nothing(self):
-        a = self.tree(SCRIPT.replace("mkdir -p python", "exit 7\nmkdir -p python"))
+        a = self.tree(script_with("exit 7"))
         self.assertEqual(self.build(a), 7)
         self.assertTrue(self.rows()[-1][2].endswith("+build-failed"))
         self.assertFalse(list(self.cache.glob("*.tar.gz")))
