@@ -1482,7 +1482,7 @@ checks/native_tests/batch_source.mojo	autograd/checks/sabotage/coverage_program_
 checks/native_tests/numeric_profile_default_check.mojo	transformer/sabotage/fa_profile_default_ignored.patch
 # ---- runtime-decisions (lane runtime-decisions, 2026-12-09): what python_capi/mojolearn_capi/_runtime.py decided after
 # the core answered, now decided in core for every adapter (checks/native_tests/runtime_decisions_check.mojo)
-# faults-runtime-decisions-stages: core/member_present_entry.mojo:70 `_stages_of` answers no stage count (both columns);
+# faults-runtime-decisions-stages: core/member_present_entry.mojo:90 `_stages_of` answers no stage count (both columns);
 # every staged_predict (trees, forests, extra trees) keeps the rows x (t * o) matrix rank. Caught by
 # test_staged_answer_is_rank3 and test_single_tree_stage_count_is_one. C smoke: none
 checks/native_tests/runtime_decisions_check.mojo	core/sabotage/runtime_decisions_stages.patch
