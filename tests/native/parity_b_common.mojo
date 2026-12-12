@@ -293,6 +293,15 @@ def pb_fit_labels_i64(handle: Int, x: List[Float32], rows: Int, cols: Int, y: Li
     _ = len(y)
 
 
+def pb_fit_y_i64(handle: Int, x: List[Float32], rows: Int, cols: Int, y: List[Int64]) raises:
+    """A fit on an int64 y AS GIVEN, not marked as labels (a y whose role the estimator's own parameter decides:
+    TargetEncoder's target_type='auto' reads it as targets and its integral test finds the classes), as an adapter
+    hands a NumPy int64 y to such a fit."""
+    var ym = MemberMatrix(Int(y.unsafe_ptr()), rows, 1, MEMBER_I64)
+    _fit_call(handle, x, rows, cols, ym, 0, MemberMatrix(), MEMBER_OP_FIT, Kw())
+    _ = len(y)
+
+
 def pb_fit_labels_u8(handle: Int, x: List[UInt8], rows: Int, cols: Int, y: List[Float32]) raises:
     """A classifier's fit on NUMERIC labels of a uint8 X (bit-packed fingerprint rows, numpy.packbits' form)."""
     var ym = MemberMatrix(Int(y.unsafe_ptr()), rows, 1, MEMBER_F32)
