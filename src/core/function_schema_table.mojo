@@ -1560,7 +1560,7 @@ comptime _T936: StaticString = "TypeError: cross_entropy logits require native f
 comptime _T937: StaticString = "TypeError: cross_entropy targets require integer class indices, not probabilities"
 comptime _T938: StaticString = "TypeError: cross_entropy weight requires float32 class weights"
 comptime _T939: StaticString = "TypeError: {@P} must be an int, a sequence of ints or None"
-comptime _T940: StaticString = "TypeError: sequence layer: float64 is refused; pass float32"
+comptime _T940: StaticString = "TypeError: sequence layer: {name} has dtype {dtype_name}; pass float32 (float64 is cast once)"
 comptime _T941: StaticString = "TypeError: mojolearn.optimize.{@E}: {@P} must be a real number, got bool"
 comptime _T942: StaticString = "TypeError: mojolearn.optimize.{@E}: {@P} must be a real number, got str"
 comptime _T943: StaticString = "TypeError: mojolearn.optimize.{@E}: {@P} must be a real number, got NoneType"
@@ -38100,8 +38100,9 @@ def _params_356() -> SchemaEstimator:
 def _layout_356() -> FunctionLayout:
     """training.accumulate_grads: its call layout (core/schema/functions/nn_training.json)."""
     var lay = FunctionLayout(String("accumulate_grads"), String("training.accumulate_grads"), String("mojolearn.training.functions.v1"), 8, 0, 10, 52, 5)
-    var a0 = FunctionArraySpec(String("microbatch_grads"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64, -1, FUNCTION_RANK_ANY, 8)
+    var a0 = FunctionArraySpec(String("microbatch_grads"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64, 0, FUNCTION_RANK_ANY, 8)
     a0.role = String("gradient")
+    a0.cast_from = FUNCTION_DTYPE_F64
     a0.any_rank = True
     a0.list = True
     a0.named = True
@@ -38224,8 +38225,9 @@ def _params_358() -> SchemaEstimator:
 def _layout_358() -> FunctionLayout:
     """training.mlp_inference_sessions: its call layout (core/schema/functions/nn_training.json)."""
     var lay = FunctionLayout(String("mlp_inference_sessions"), String("training.mlp_inference_sessions"), String("mojolearn.training.functions.v1"), 11, 0, 10, 52, 5)
-    var a0 = FunctionArraySpec(String("inputs"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64, -1, FUNCTION_RANK_ANY, 8)
+    var a0 = FunctionArraySpec(String("inputs"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64, 0, FUNCTION_RANK_ANY, 8)
     a0.role = String("features")
+    a0.cast_from = FUNCTION_DTYPE_F64
     a0.any_rank = True
     a0.list = True
     a0.min_text = String(_T916)
@@ -38542,8 +38544,9 @@ def _params_363() -> SchemaEstimator:
 def _layout_363() -> FunctionLayout:
     """clip_grad_norm_: its call layout (core/schema/functions/nn_training_top.json)."""
     var lay = FunctionLayout(String("clip_grad_norm_"), String("clip_grad_norm_"), String("mojolearn.training.functions.v1"), 9, 0, 10, 52, 5)
-    var a0 = FunctionArraySpec(String("grads"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64, -1, FUNCTION_RANK_ANY, 8)
+    var a0 = FunctionArraySpec(String("grads"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64, 0, FUNCTION_RANK_ANY, 8)
     a0.role = String("gradient")
+    a0.cast_from = FUNCTION_DTYPE_F64
     a0.inplace = True
     a0.any_rank = True
     a0.list = True
@@ -38763,23 +38766,26 @@ def _params_365() -> SchemaEstimator:
 def _layout_365() -> FunctionLayout:
     """layer_norm_forward: its call layout (core/schema/functions/nn_training_top.json)."""
     var lay = FunctionLayout(String("layer_norm_forward"), String("layer_norm_forward"), String("mojolearn.training.functions.v1"), 16, 0, 10, 52, 5)
-    var a0 = FunctionArraySpec(String("x"), FUNCTION_DTYPE_F32, -1, FUNCTION_RANK_ANY, 0)
+    var a0 = FunctionArraySpec(String("x"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("features")
     a0.dtype_text = String(_T940)
+    a0.cast_from = FUNCTION_DTYPE_F64
     a0.rank_slot = 0
     a0.extents_slot = 1
     lay.arrays.append(a0^)
-    var a1 = FunctionArraySpec(String("weight"), FUNCTION_DTYPE_F32, -1, FUNCTION_RANK_ANY, 1)
+    var a1 = FunctionArraySpec(String("weight"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("parameter")
     a1.optional = True
     a1.dtype_text = String(_T940)
+    a1.cast_from = FUNCTION_DTYPE_F64
     a1.rank_slot = 9
     a1.extents_slot = 10
     lay.arrays.append(a1^)
-    var a2 = FunctionArraySpec(String("bias"), FUNCTION_DTYPE_F32, -1, FUNCTION_RANK_ANY, 2)
+    var a2 = FunctionArraySpec(String("bias"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("parameter")
     a2.optional = True
     a2.dtype_text = String(_T940)
+    a2.cast_from = FUNCTION_DTYPE_F64
     a2.rank_slot = 18
     a2.extents_slot = 19
     lay.arrays.append(a2^)
@@ -38860,29 +38866,33 @@ def _params_366() -> SchemaEstimator:
 def _layout_366() -> FunctionLayout:
     """layer_norm_backward: its call layout (core/schema/functions/nn_training_top.json)."""
     var lay = FunctionLayout(String("layer_norm_backward"), String("layer_norm_backward"), String("mojolearn.training.functions.v1"), 17, 0, 10, 52, 5)
-    var a0 = FunctionArraySpec(String("dy"), FUNCTION_DTYPE_F32, -1, FUNCTION_RANK_ANY, 0)
+    var a0 = FunctionArraySpec(String("dy"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("gradient")
     a0.dtype_text = String(_T940)
+    a0.cast_from = FUNCTION_DTYPE_F64
     a0.rank_slot = 0
     a0.extents_slot = 1
     lay.arrays.append(a0^)
-    var a1 = FunctionArraySpec(String("x"), FUNCTION_DTYPE_F32, -1, FUNCTION_RANK_ANY, 1)
+    var a1 = FunctionArraySpec(String("x"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("features")
     a1.dtype_text = String(_T940)
+    a1.cast_from = FUNCTION_DTYPE_F64
     a1.rank_slot = 9
     a1.extents_slot = 10
     lay.arrays.append(a1^)
-    var a2 = FunctionArraySpec(String("weight"), FUNCTION_DTYPE_F32, -1, FUNCTION_RANK_ANY, 2)
+    var a2 = FunctionArraySpec(String("weight"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("parameter")
     a2.optional = True
     a2.dtype_text = String(_T940)
+    a2.cast_from = FUNCTION_DTYPE_F64
     a2.rank_slot = 18
     a2.extents_slot = 19
     lay.arrays.append(a2^)
-    var a3 = FunctionArraySpec(String("bias"), FUNCTION_DTYPE_F32, -1, FUNCTION_RANK_ANY, 3)
+    var a3 = FunctionArraySpec(String("bias"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 3)
     a3.role = String("parameter")
     a3.optional = True
     a3.dtype_text = String(_T940)
+    a3.cast_from = FUNCTION_DTYPE_F64
     a3.rank_slot = 27
     a3.extents_slot = 28
     lay.arrays.append(a3^)
