@@ -737,8 +737,12 @@ def _export(slot: _SlotP, call: _CallP) raises:
         if block >= 4:
             block = _BLOCK_PROGRESS if block == 4 else (_BLOCK_MOMENTS if block == 5 else _BLOCK_ORDER)
         else:
+            # (lane w3-audit: with its checkpoint, index 3 is `loss_curve_`'s whole history, which the checkpoint's
+            # counters count; the curve holds only the LAST call's losses after a continued partial_fit, so a state
+            # saved after two partial_fits and loaded was refused 'invalid MLP optimizer checkpoint counters')
             block = MEMBER_BLOCK_SCALARS if block == 0 else (
-                _BLOCK_PARAMS if block == 1 else (_BLOCK_SIZES if block == 2 else _BLOCK_CURVE))
+                _BLOCK_PARAMS if block == 1 else (_BLOCK_SIZES if block == 2 else (
+                    _BLOCK_HISTORY if owns_checkpoint else _BLOCK_CURVE)))
     if block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     elif block == _BLOCK_PARAMS:
@@ -819,7 +823,8 @@ def _import(slot: _SlotP, call: _CallP) raises:
     elif block == _BLOCK_HISTORY:
         # `loss_curve_` saved with the state (lane P3 M-MLPSEQ): a loaded state continues partial_fit with its
         # counters check against this history (import it after the parameter block, which clears it)
-        _dense(call[].x, MEMBER_F32, "the loss history block", estimator)
+        if call[].x.rows * call[].x.cols > 0:
+            _dense(call[].x, MEMBER_F32, "the loss history block", estimator)
         slot[].history = _f32_words(call[].x)
     elif block == MEMBER_BLOCK_SCALARS or block == _BLOCK_SIZES:
         _dense(call[].x, MEMBER_F64, "a fitted block", estimator)
