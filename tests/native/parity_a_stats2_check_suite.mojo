@@ -57,11 +57,11 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_base import check_cases_serial, require
 from native.parity_a_public import (
     expect_words, one_key, one_value, call, call_refusal, pseudo, fit_y, fit_refused, made, plain, predict64,
-    same_f64, near_f64, linked_mode_name,
+    same_f64, near_f64, linked_mode_name, head_f32,
 )
 from mojo_api.member import (
     Member, named_text, named_int, named_float, named_bool, named_none, named_array, named_texts, named_dict,
-    f32_matrix, apply_float64, NamedOutputs,
+    f32_matrix, f32_vector, apply_float64, NamedOutputs,
 )
 from mojo_api.functions import FunctionArray, FunctionOutputs
 from mojo_api.estimators_generated import (
@@ -219,8 +219,8 @@ def _cross_regressor() raises:
     var held = HeldCcr(levels)
     ref ccr = held.ccr
     # (audit matlab-mojo: the generated method names its declared arrays X / y itself; the empty list's names last)
-    _ = ccr.fit_conformalize(f32_matrix(head, 50, 2, "X"), f32_matrix(y50, 50, 1, "y"), List[MemberMatrix](),
-                             List[String]())
+    # y one-dimensional (the old YR_CV's (50,)): f32_matrix(y, 50, 1) is the (50, 1) the conformal method refuses
+    _ = ccr.fit_conformalize(f32_matrix(head, 50, 2, "X"), f32_vector(y50), List[MemberMatrix](), List[String]())
     require(len(ccr.folds_()) == 50 and len(ccr.conformity_scores_()) == 50, "folds_ / conformity_scores_ are not 50 long")
     var answer = ccr.predict_interval(f32_matrix(tail, 10, 2, "X"))
     var y_pred = answer.f64(answer.name_at(0))
@@ -235,8 +235,7 @@ def _cross_regressor() raises:
                                     _views1(f32_matrix(tail, 10, 2, "X")), _flags(2), med_words)
     require(same_f64(med.f64(med.name_at(1)), iv), "aggregate_predictions='median' moved the plus intervals")
     var again = HeldCcr(levels)
-    _ = again.ccr.fit_conformalize(f32_matrix(head, 50, 2, "X"), f32_matrix(y50, 50, 1, "y"), List[MemberMatrix](),
-                                   List[String]())
+    _ = again.ccr.fit_conformalize(f32_matrix(head, 50, 2, "X"), f32_vector(y50), List[MemberMatrix](), List[String]())
     require(same_f64(again.ccr.folds_(), ccr.folds_()), "a second fit draws other folds_")
     _ = len(head)
     _ = len(tail)
@@ -284,28 +283,34 @@ def _digests() raises:
     require(before.byte_length() == 0, "SplitConformalRegressor has a digest before its fit")
     # (audit matlab-mojo: the generated fit / conformalize name X_train / y_train / X_conformalize / y_conformalize
     # themselves; the params list's names last)
-    _ = scr.fit(f32_matrix(x, 10, 2, "X"), f32_matrix(y, 10, 1, "y"), List[MemberMatrix](), List[String]())
+    # w31-pa (box run 0098 row 4): f32_matrix views exactly rows x cols values, so the leading rows are their own lists
+    # (x10 / y10 / x3 / x4), and y is one-dimensional (f32_vector), as the old test's y[:10] was
+    var x10 = head_f32(x, 20)
+    var y10 = head_f32(y, 10)
+    var x3 = head_f32(x, 6)
+    var x4 = head_f32(x, 8)
+    _ = scr.fit(f32_matrix(x10, 10, 2, "X"), f32_vector(y10), List[MemberMatrix](), List[String]())
     var xc = List[Float32]()
     var yc = List[Float32]()
     for i in range(20, 40):  # small-loop(rows 10-19)
         xc.append(x[i])
     for i in range(10, 20):  # small-loop(rows 10-19)
         yc.append(y[i])
-    _ = scr.conformalize(f32_matrix(xc, 10, 2, "X"), f32_matrix(yc, 10, 1, "y"), List[MemberMatrix](), List[String]())
+    _ = scr.conformalize(f32_matrix(xc, 10, 2, "X"), f32_vector(yc), List[MemberMatrix](), List[String]())
     var first = scr.digest()
     require(first.byte_length() == 64, "the digest is not 64 hex digits")
-    _ = scr.predict_interval(f32_matrix(x, 3, 2, "X"))
-    _ = scr.predict(f32_matrix(x, 3, 2, "X"))
+    _ = scr.predict_interval(f32_matrix(x3, 3, 2, "X"))
+    _ = scr.predict(f32_matrix(x3, 3, 2, "X"))
     require(scr.digest() == first, "a read-only call moved the digest")
     var other = SplitConformalRegressor(wrapped=Member(String("SplitConformalRegressor"), keys^, values^))
-    _ = other.fit(f32_matrix(x, 10, 2, "X"), f32_matrix(y, 10, 1, "y"), List[MemberMatrix](), List[String]())
+    _ = other.fit(f32_matrix(x10, 10, 2, "X"), f32_vector(y10), List[MemberMatrix](), List[String]())
     var xo = List[Float32]()
     var yo = List[Float32]()
     for i in range(24, 40):  # small-loop(rows 12-19)
         xo.append(x[i])
     for i in range(12, 20):  # small-loop(rows 12-19)
         yo.append(y[i])
-    _ = other.conformalize(f32_matrix(xo, 8, 2, "X"), f32_matrix(yo, 8, 1, "y"), List[MemberMatrix](), List[String]())
+    _ = other.conformalize(f32_matrix(xo, 8, 2, "X"), f32_vector(yo), List[MemberMatrix](), List[String]())
     require(other.digest() != first, "another conformalize set gives the same digest")
     var lr2 = plain(String("LinearRegression"))
     var kk: List[String] = ["estimator", "confidence_level", "cv", "random_state"]
@@ -315,12 +320,16 @@ def _digests() raises:
     kv.append(named_int(3))
     kv.append(named_int(1))
     var ccr = CrossConformalRegressor(wrapped=Member(String("CrossConformalRegressor"), kk^, kv^))
-    _ = ccr.fit_conformalize(f32_matrix(x, 20, 2, "X"), f32_matrix(y, 20, 1, "y"), List[MemberMatrix](), List[String]())
+    _ = ccr.fit_conformalize(f32_matrix(x, 20, 2, "X"), f32_vector(y), List[MemberMatrix](), List[String]())
     var cd = ccr.digest()
-    _ = ccr.predict_interval(f32_matrix(x, 4, 2, "X"))
+    _ = ccr.predict_interval(f32_matrix(x4, 4, 2, "X"))
     require(cd.byte_length() == 64 and ccr.digest() == cd, "CrossConformalRegressor's digest moved with a read")
     _ = len(x)
     _ = len(y)
+    _ = len(x10)
+    _ = len(y10)
+    _ = len(x3)
+    _ = len(x4)
     _ = len(xc)
     _ = len(yc)
     _ = len(xo)
@@ -335,7 +344,8 @@ def _prefit() raises:
     for i in range(60):  # small-loop(fixture rows)
         y64.append(Float64(data[1][i]))
     var est = plain(String("LinearRegression"))
-    fit_y(est, data[0], 30, 2, y64, 30, 1)
+    var x30 = head_f32(data[0], 60)  # rows 0-29 (f32_matrix views exactly rows x cols values; box run 0098 row 5)
+    fit_y(est, x30, 30, 2, y64, 30, 1)
     var keys: List[String] = ["estimator", "confidence_level"]
     var values = List[SchemaValue]()
     values.append(est.estimator_value())
@@ -347,10 +357,10 @@ def _prefit() raises:
         xc.append(data[0][i])
     for i in range(30, 50):  # small-loop(rows 30-49)
         yc.append(data[1][i])
-    _ = scr.conformalize(f32_matrix(xc, 20, 2, "X"), f32_matrix(yc, 20, 1, "y"), List[MemberMatrix](), List[String]())
+    _ = scr.conformalize(f32_matrix(xc, 20, 2, "X"), f32_vector(yc), List[MemberMatrix](), List[String]())
     var problem = String("")
     try:
-        _ = scr.fit(f32_matrix(xc, 20, 2, "X"), f32_matrix(yc, 20, 1, "y"), List[MemberMatrix](), List[String]())
+        _ = scr.fit(f32_matrix(xc, 20, 2, "X"), f32_vector(yc), List[MemberMatrix](), List[String]())
     except e:
         problem = String(e)
     expect_words(problem, "prefit", "SplitConformalRegressor(prefit=True).fit")
@@ -390,10 +400,13 @@ def _classifier() raises:
     values.append(named_text("aps"))
     values.append(named_int(3))
     var scc = SplitConformalClassifier(wrapped=Member(String("SplitConformalClassifier"), keys^, values^))
-    _ = scc.fit(f32_matrix(even_x, 30, 2, "X"), f32_matrix(even_y, 30, 1, "y"), List[MemberMatrix](), List[String]())
-    _ = scc.conformalize(f32_matrix(odd_x, 30, 2, "X"), f32_matrix(odd_y, 30, 1, "y"), List[MemberMatrix](),
-                         List[String]())
-    var sets = scc.predict_set(f32_matrix(data[0], 5, 2, "X"))
+    # w31-pa (box run 0098 row 6): y one-dimensional (f32_vector; the (n, 1) of f32_matrix is refused "must be
+    # one-dimensional"), and the leading rows of X their own lists (f32_matrix views exactly rows x cols values)
+    var x5 = head_f32(data[0], 10)
+    var x4 = head_f32(data[0], 8)
+    _ = scc.fit(f32_matrix(even_x, 30, 2, "X"), f32_vector(even_y), List[MemberMatrix](), List[String]())
+    _ = scc.conformalize(f32_matrix(odd_x, 30, 2, "X"), f32_vector(odd_y), List[MemberMatrix](), List[String]())
+    var sets = scc.predict_set(f32_matrix(x5, 5, 2, "X"))
     require(len(sets.f64(sets.name_at(1))) == 10, "predict_set's sets are not (5, 2, 1)")
     var kd: List[String] = ["k"]
     var vd: List[Float64] = [1.0]
@@ -401,7 +414,7 @@ def _classifier() raises:
     try:
         var set_words = _words()  # (the `mut words` argument must be a variable)
         _ = scc.member.call_admit(MEMBER_OP_PREDICT, 3, one_key("conformity_score_params"), one_value(named_dict(kd, vd)),
-                                  _views1(f32_matrix(data[0], 5, 2, "X")), _flags(2), set_words)
+                                  _views1(f32_matrix(x5, 5, 2, "X")), _flags(2), set_words)
     except e:
         problem = String(e)
     expect_words(problem, "include_last_label", "predict_set(conformity_score_params={'k': 1})")
@@ -418,11 +431,12 @@ def _classifier() raises:
     var unknown: List[Float32] = [0.0, 1.0, 2.0, 0.0]
     var words = String("")
     try:
-        _ = pre.conformalize(f32_matrix(data[0], 4, 2, "X"), f32_matrix(unknown, 4, 1, "y"), List[MemberMatrix](),
-                             List[String]())
+        _ = pre.conformalize(f32_matrix(x4, 4, 2, "X"), f32_vector(unknown), List[MemberMatrix](), List[String]())
     except e:
         words = String(e)
     expect_words(words, "classes_", "conformalize with a label outside classes_")
+    _ = len(x5)
+    _ = len(x4)
     _ = len(even_x)
     _ = len(even_y)
     _ = len(odd_x)
@@ -720,7 +734,10 @@ def _causal_digests() raises:
     var pm = plain(String("LogisticRegressionPropensityModel"))
     fit_y(pm, x8, 8, 2, t8, 8, 1)
     var first = pm.digest()
-    _ = predict64(pm, x8, 8, 2)
+    # w31-pa (box run 0098 row 14): the propensity model's methods answer in the call's RESULT (the core refuses a
+    # caller-sized output for it: "read a RESULT"), so predict is read as named outputs, as TLearner's effect below
+    _ = pm.call_named(MEMBER_OP_PREDICT, -1, f32_matrix(x8, 8, 2, "X"), MemberMatrix(), MemberMatrix(), List[String](),
+                      List[SchemaValue](), MemberMatrix(), MemberMatrix())
     require(first.byte_length() == 64 and pm.digest() == first, "the propensity model's digest moved with predict")
     var pm2 = plain(String("LogisticRegressionPropensityModel"))
     fit_y(pm2, x8, 8, 2, t8, 8, 1)
