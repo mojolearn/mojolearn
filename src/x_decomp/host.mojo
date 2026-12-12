@@ -167,14 +167,14 @@ comptime LU_ROWS = 32
 def xd_parallel[FuncType: def(Int) -> None](ref func: FuncType, n: Int, work: Int = 0):
     """THE ONE THREAD SPLIT of the decomp host column: tasks 0..n-1, each
     writing only its own outputs, run in `host_predict_task_count_work(n, work)`
-    contiguous groups (MOJOLEARN_CPU_THREADS is the ceiling; 1 is serial).
-    Which thread runs a task never changes what it computes. The groups
-    run through core/host_parallel.mojo once it is on main (lane cpu:
-    `sync_parallelize` in the caller's floating-point environment,
-    DEVIATION 5900); until then they run on the calling thread."""
-    # lane nf-rest (2026-12-12): `work` (the whole call's scalar operations, 0 unknown) applies the grain floor
-    # (`host_predict_task_count_work`): a call too small to pay a pool dispatch runs on the calling thread. NMF's
-    # coordinate-descent sweep dispatched every row of a 40-row W to the pool twice per iteration (test_nmf_threads
+    contiguous groups (MOJOLEARN_CPU_THREADS is the ceiling; 1 is serial)
+    on the host pool (core/host_parallel.mojo). Which thread runs a task
+    never changes what it computes."""
+    # `work` (the whole call's scalar operations, 0 unknown) applies the grain floor (`host_predict_task_count_work`):
+    # the floor is HOST_MIN_TASK_WORK (core/host_predict_threads.mojo), the measured pool-dispatch cost every host
+    # split uses, so it is a cost rule over every shape (any n and k whose n * k * (k + 1) clears 2^20 operations
+    # splits, any that does not runs on the calling thread), never a size picked for one case. Found when NMF's
+    # coordinate-descent sweep dispatched each row of a 40-row W to the pool twice per iteration (test_nmf_threads
     # 1520 s on a loaded box, cpc1-0083). The split stays row-independent: the task count moves no bit.
     var groups = host_predict_task_count_work(n, work)
     var chunk = host_predict_chunk(n, groups)
