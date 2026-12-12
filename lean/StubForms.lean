@@ -19,7 +19,7 @@ open Mojolearn
 def dynamicSlot : UInt32 := 0xFFFFFFFF
 
 def stub (path : String) (arrays : Array (String × Option NDArray) := #[]) (values : Kwargs := #[]) : IO Value :=
-  Mojolearn.function dynamicSlot path arrays values
+  Runtime.function dynamicSlot path arrays values
 
 /-- Output `name` of an answer: a field of a `fields` answer, else the answer itself (a function of one output). -/
 def output (v : Value) (name : String) : Value :=
@@ -105,10 +105,10 @@ def main : IO UInt32 := do
     let text ← refusal (stub "stub.refuse" #[] #[("kind", .text word)])
     check s!"refusal {word}" (has text [word, s!"stub refusal of kind {word}"])
   -- a refused set_params leaves the state
-  let est ← construct "KMeans" #[("n_clusters", .int 3)] none
-  let refused ← (do setParams est #[("n_clusters", .text "refuse")]; return false) <|> pure true
+  let est ← Estimator.make "KMeans" #[("n_clusters", .int 3)]
+  let refused ← (do Estimator.setParams est #[("n_clusters", .text "refuse")]; return false) <|> pure true
   check "set_params refused" refused
-  let kept ← getParam est "n_clusters"
+  let kept ← Estimator.getParam est "n_clusters"
   check "state unchanged" (match kept with | .int k => k == 3 | _ => false)
   let failed ← failures.get
   IO.println s!"lean stub forms: {failed} failure(s)"
