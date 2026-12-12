@@ -195,22 +195,54 @@ def _text_table(address: Int, n: Int, mut table: StrTable, mut total: Int) raise
     var flagged = _text_scan(address, n, table, total)
     if flagged < 0:
         return
-    var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address)
-    if Int(src[flagged]) == MEMBER_LABELS_TEXT_NA:
-        raise Error(MEMBER_LABELS_TEXT_NA_TEXT)
-    # core-owed-b: the type name read as its UTF-8 bytes (was chr() per byte: a non-ASCII class name came out as one
-    # Latin-1 character per byte)
-    var bytes = List[UInt8]()
-    var at = flagged + 1
-    while src[at] != 0:  # small-loop(the type name of one refused value, once on the refusal path)
-        bytes.append(src[at])
-        at += 1
-    bytes.append(UInt8(0))
-    var name = unsafe_string_from_utf8_cstr(bytes.unsafe_ptr())
-    _ = bytes
-    if name.byte_length() == 0:
-        raise Error("TypeError: text labels hold a value that is not a str (labels are all str, or all numbers)")
-    raise Error(MEMBER_LABELS_TEXT_MIXED_HEAD + name + MEMBER_LABELS_TEXT_MIXED_TAIL)
+    # THE REFUSAL PATH ONLY (core-owed-d): the values read back from the scan's table (each value's bytes within its own
+    # length: no read past a value's NUL), so the words name the types actually seen. A str beside the flagged value:
+    # np.unique's words for it and 'str' (the missing label's NoneType, or the first non-str value's type name, read as
+    # UTF-8: core-owed-b). No str at all (an object array of numbers sent as text): the non-str types seen, never 'str'
+    # (was "'int' and 'str'" for labels holding no str)
+    var has_str = False
+    var names = List[String]()
+    var first = String("")
+    var have_first = False
+    for i in range(n):  # small-loop(the labels, once on the refusal path)
+        var s = table.starts[i]
+        var length = table.lengths[i]
+        var lead = Int(table.points[s]) if length > 0 else -1
+        var name = String("")
+        if lead == MEMBER_LABELS_TEXT_NA and length == 1:
+            name = String("NoneType")
+        elif lead == MEMBER_LABELS_TEXT_MIXED:
+            var bytes = List[UInt8](capacity=length)
+            for q in range(1, length):  # small-loop(the type name's bytes)
+                bytes.append(UInt8(table.points[s + q]))
+            bytes.append(UInt8(0))
+            name = unsafe_string_from_utf8_cstr(bytes.unsafe_ptr())
+            _ = len(bytes)
+        else:
+            has_str = True
+            continue
+        if not have_first:
+            first = name.copy()
+            have_first = True
+        var seen = False
+        for j in range(len(names)):  # small-loop(the distinct type names seen)
+            seen = seen or names[j] == name
+        if not seen:
+            names.append(name^)
+    if has_str:
+        if first == "NoneType":
+            raise Error(MEMBER_LABELS_TEXT_NA_TEXT)
+        if first.byte_length() == 0:
+            raise Error("TypeError: text labels hold a value that is not a str (labels are all str, or all numbers)")
+        raise Error(MEMBER_LABELS_TEXT_MIXED_HEAD + first + MEMBER_LABELS_TEXT_MIXED_TAIL)
+    var listed = String("")
+    for j in range(len(names)):  # small-loop(the distinct type names seen)
+        if names[j].byte_length() > 0:
+            listed += (", " if listed.byte_length() > 0 else "") + "'" + names[j] + "'"
+    if listed.byte_length() == 0:
+        listed = String("values that are not str")
+    raise Error("TypeError: text labels hold no str: every value is " + listed + " (labels are all str, or all "
+        + "numbers given as a numeric array)")
 
 
 def _text_scan(address: Int, n: Int, mut table: StrTable, mut total: Int) -> Int:
