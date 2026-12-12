@@ -25777,7 +25777,8 @@ def LanguageModel(config=_C_LanguageModelD[0], *, parameters=_C_LanguageModelD[1
 
     Returns a Sequential.
     """
-    return Sequential._construct_named(b'LanguageModel', (config, parameters, lr, betas, eps, weight_decay, numeric_mode, device, ignore_index), _C_LanguageModelD, _C_LanguageModelS)
+    parameters, _block_parameters = _delivered_block(parameters, 'parameters')
+    return Sequential._construct_named(b'LanguageModel', (config, parameters, lr, betas, eps, weight_decay, numeric_mode, device, ignore_index), _C_LanguageModelD, _C_LanguageModelS, arrays=(_block_parameters or []))
 
 
 
