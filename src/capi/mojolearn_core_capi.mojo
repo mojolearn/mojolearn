@@ -754,6 +754,27 @@ def _x_table_refuse(entry: MemberStatePtr, op: Int, method_query: Int, x: Int, x
         raise Error("TypeError: " + e.name + "." + e.methods[m].name + "() takes X as an array, not a table")
 
 
+def _x_complex_given(entry: MemberStatePtr, op: Int, method_query: Int, x: Int, x_dtype: Int) -> Bool:
+    """W2-core-b (the SHT complex cases; Python, Julia, Rust and Lean refused InverseRealSHT(c) of a complex64 c while C,
+    which hands the same values dense, passed): True when the strided X is complex (C64 / C128) and the called method
+    has a FIELD FORM (SchemaMethod.x_vector >= METHOD_X_FIELD2, the spherical transforms, of ANY rank of X): its
+    admission then takes the complex values as given (by pointer when C-dense, else one C-order copy) and the member
+    takes them or refuses them in its own words, as the dense C call hands them on (core/member_host_door.mojo
+    `member_host_cast` passes a complex view through). Every other method keeps scikit-learn's "Complex data not
+    supported" refusal. One bit test for a call without a strided X; one word read for a real strided X; one method
+    lookup only for a complex one."""
+    if x == 0 or (x_dtype & ADMIT_LAYOUT_STRIDED) == 0 or (x_dtype & TABLE_X) != 0:
+        return False
+    var code = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=x)[1]) & 255  # word 1: X's dtype
+    if (code != MEMBER_C64 and code != MEMBER_C128) or not entry[].record.named():
+        return False
+    try:
+        var m = _method_index(entry[].record, op, method_query)
+        return m >= 0 and schema_estimator_ref(entry[].record.index)[].methods[m].x_vector >= METHOD_X_FIELD2
+    except:
+        return False
+
+
 def _x_vector(entry: MemberStatePtr, op: Int, method_query: Int, x: Int, x_dtype: Int) -> Int:
     """Lane thin2-core (row 23): the form the called method gives a RANK-1 X (SchemaMethod.x_vector: 1 one row, 2 one
     column, 0 none), read only when X is a strided descriptor of rank 1 (word 2 of mojolearn_strided); 0 otherwise.
@@ -994,7 +1015,7 @@ def _x_admit_ranks(x_vector: Int, given: Bool) -> Int:
 
 
 def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _StridedHeld, x_vector: Int = 0,
-                ids: Bool = False, kind: Int = -1) raises:
+                ids: Bool = False, kind: Int = -1, x_complex: Bool = False) raises:
     """THE STRIDED X, y AND WEIGHTS of a call (interface version 14, lane core-admission W-ADM2, applied by lane
     wire5-core at the C boundary so no core cast changes its signature): each view whose dtype word carries
     MOJOLEARN_LAYOUT_STRIDED is admitted by core/admission_array.mojo `admission_array` in Python's words and replaced by
@@ -1032,6 +1053,10 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
             # lane doors-data D5: fingerprint words (uint8 / int8 / bool / int16 / uint16 / uint32 / uint64) by pointer,
             # their bytes read as packed bits by the k-NN member; one AND for every other state
             accept |= _ACCEPT_FP_WORDS
+        if x_complex:
+            # w2-core-b: a complex X of a field-form method (`_x_complex_given`) taken in its own dtype, as the dense C
+            # call hands it on; the member takes or refuses it in its own words. One Bool for every other call
+            accept |= (1 << MEMBER_C64) | (1 << MEMBER_C128)
         var x_ranks = _x_admit_ranks(x_vector, given)
         var desc = call.x.data
         # lane core12 (core11 / last-g2 doubt, the ids X): a method whose X is int64 ids (`ids`, SchemaMethod.x_ids)
@@ -2752,7 +2777,8 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         _x_table_refuse(entry, op, method_query, x, x_dtype)  # lane core12: one bit test without a table X
         # lane core12: the ids method's test read once, before the admission (it takes an ids X exactly) and after
         var ids = len(entry[].record.ids_ops) > 0 and entry[].record.takes_ids(op, method_query)
-        _strided_in(call, entry[].record.mask, family, strided, x_form, ids, plan.kind)
+        _strided_in(call, entry[].record.mask, family, strided, x_form, ids, plan.kind,
+                    _x_complex_given(entry, op, method_query, x, x_dtype & ~CAPI_ARRAY_INOUT))
         if len(strided.x) > 0:
             # lane core11 (py-thin FOR core 3): an X the core CONVERTED (a copy in `strided.x`) is never the caller's
             # words, so copy=False writes nothing back (numpy keeps a converted array a copy; the old dense path marked
@@ -3372,7 +3398,11 @@ def _member_output_form_x_locked(family: Int, state: Int, op: Int, flags: Int, x
             pass
         elif xr == 1 and x_vector == 0 and (entry[].record.mask & MEMBER_X_AS_GIVEN) != 0:
             pass  # lane core11 (py-thin R2): an X taken as given of rank 1 is one column, rows n, cols 1 (above)
-        elif xr != 2 and not _x_form_rows(x, x_vector, rows, cols):
+        elif xr != 2 and not _x_form_rows(x, x_vector, rows, cols) and x_vector < METHOD_X_FIELD2:
+            # (w2-core-b: a FIELD-FORM method given an X of fewer axes than one field keeps the plain rows x cols, as
+            # METHOD_X_FIELD2's note says (the member reads it, `batch_of`, or refuses it in its own TypeError words,
+            # as the dense C call meets it): was this entry's C-interface words, "takes no X of rank 3", for
+            # RealVectorSHT's refusal case)
             # lane core11 (py-thin's sizing item): every adapter call given X sizes here FIRST, so a refused rank answers
             # the ADMISSION's words (a 1-D X to predict: scikit-learn's reshape hint), the same text `_strided_in` would
             # raise for the call, never a C-interface message. One call, refusal path only
@@ -3397,10 +3427,14 @@ def _member_output_form_x_locked(family: Int, state: Int, op: Int, flags: Int, x
             # extents
             _x_answer_extents(x, x_vector, count, rank, f + 9)
         f[8] = Int64(rank)
-        if call_form == PRESENT_CALL_KEYWORDS and not fit_ask:
+        if (call_form <= 0 or call_form == PRESENT_CALL_KEYWORDS) and not fit_ask:
             # audit of lane fix-round2b: a field-form method's dst (the spherical transforms) laid out as the RESULT
             # call lays its answer out (`_x_field_answer`): X's leading axes, then one field's extents. Once per sizing
-            # call of such a method (one metadata read of the member's field block); nothing for any other method
+            # call of such a method (one metadata read of the member's field block); two compares for any other method
+            # (`_x_field_axes`). w2-core-b: every dst form, not only KEYWORDS: a KEPT form (MOJOLEARN_CALL_KEEP_FORM, its
+            # call_form the negative kept tag: the Python and Lean runtimes ask it) answered the plain rank-2 (2, 72) of
+            # RealSHT where the RESULT call answers (2, 8, 9); the laid-out form is then never kept (`_member_call_form`
+            # keeps a form only when its X terms equal its plain words), so the call checks no stale dst against it
             _x_field_form_extents(entry, op, query - 1 if query > 0 else -1, x, x_vector, f)
         return CAPI_OK
     except error:
