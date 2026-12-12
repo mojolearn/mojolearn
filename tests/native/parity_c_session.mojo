@@ -24,13 +24,13 @@ autograd/session_op_admit.mojo). Driven through checks/native_tests/parity_c_com
 Light: tensors of at most 2 x 8 x 6 x 6; serial (one Session per check).
 """
 from std.math import nan, inf
-from checks.native_tests.testsuite_cases import require
-from checks.native_tests.parity_b_common import Kw, Failures, pb_new, pb_free, has_words, shown, f64s
-from checks.native_tests.parity_c_common import (
+from checks.native_tests.testsuite_base import require
+from native.parity_b_common import Kw, Failures, pb_new, pb_free, has_words, shown, f64s
+from native.parity_c_common import (
     Block, pc_call, call0, call0_refusal, field_values, kw_int, kw_float, kw_text, kw_bool, put_ints, put_floats,
     ints1, ints2, ints3, ints4, refused_with, accepted, all_finite, same64, same_ints, shown_ints, container_ints,
 )
-from core.result_store import ResultArray
+from native.parity_b_common import ResultArray
 
 
 def s_new() raises -> Int:

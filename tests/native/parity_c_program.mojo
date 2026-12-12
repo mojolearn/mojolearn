@@ -43,21 +43,21 @@ adaptive_max_pool2d(y, (None, 3)) is written (5, 3) (H is 5: None keeps it; a No
 first run's open row 655, not this one). Light: tensors of at most 4 x 2 x 7; serial (one session set per check).
 """
 from std.math import tanh, inf, nan
-from checks.native_tests.testsuite_cases import require
-from checks.native_tests.parity_b_common import Kw, Failures, pb_free, f64s
-from checks.native_tests.parity_c_common import (
+from checks.native_tests.testsuite_base import require
+from native.parity_b_common import Kw, Failures, pb_free, f64s
+from native.parity_c_common import (
     Block, field_at, put_ints, put_floats, put_handle, kw_int, kw_text, kw_bool, ints1, ints2, ints3, ints4, grid,
     refused_with, accepted, all_finite,
 )
-from checks.native_tests.parity_c_common2 import (
+from native.parity_c_common2 import (
     same_bytes, f32_words, bytes_of_f32, slice_bytes, count_text, ses_new, first_int, ids_named, t32, t32g, t_ids,
     t_fill, t_full, filled, op, op_fields, op_refusal, kx, kab, numpy_bytes, numpy_f32, grad_bytes, t_shape, backward,
     backward_refusal, t_sum, t_scale, prog_capture, prog_run, prog_run_kw, prog_out, prog_save, prog_load,
     prog_inspect, free_all, scratch_dir, drop_dir, write_bytes, onnx_f32, onnx_i64, onnx_value_info, onnx_attr_int,
     onnx_attr_ints, onnx_attr_str, onnx_node, onnx_model, import_model, ONNX_F32, ONNX_I64,
 )
-from core.result_store import ResultArray
-from core.member_abi import MEMBER_I32
+from native.parity_b_common import ResultArray
+from mojo_api.capi_extern import MEMBER_I32
 
 
 def _ramp(n: Int, scale: Float32, offset: Float32) -> List[Float32]:

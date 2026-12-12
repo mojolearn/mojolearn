@@ -30,16 +30,16 @@ through checks/native_tests/parity_c_common.mojo.
 
 Light: fixtures of at most 96 rows and a few epochs; serial.
 """
-from checks.native_tests.testsuite_cases import require
-from checks.native_tests.parity_b_common import Kw, Failures, pb_free, pb_attr, pb_attr_refusal, has_words, shown
-from checks.native_tests.parity_c_common import (
+from checks.native_tests.testsuite_base import require
+from native.parity_b_common import Kw, Failures, pb_free, pb_attr, pb_attr_refusal, has_words, shown
+from native.parity_c_common import (
     Block, seq_new, add_ok, add0, add_refusal, compile_ok, compile_refusal, layers_of, names_are, state_dict,
     state_names, params_of, predict, predict_lengths, fit_y, fit_codes, fit_y_refusal, pc_fit, pc_fit_refusal,
     pc_call, kw_int, kw_float, kw_text, kw_bool, put_ints, put_floats, ints1, ints2, ints3, refused_with, accepted,
     all_finite, same64, same_ints, scratch_path, drop_file, save_checkpoint, export_model, from_checkpoint,
     load_model, grid, field_values, field_at, data_names, step_call, step_refusal, digest_of, attr_or_empty,
 )
-from core.result_store import ResultArray
+from native.parity_b_common import ResultArray
 
 
 def _x(n: Int, d: Int) -> List[Float32]:
