@@ -492,7 +492,7 @@ def _call_of(r: CaseRecord, which: Int, skip_key: String, root: String) raises -
             rows = r.integer(r.at(shape, 0))
             cols = r.integer(r.at(shape, 1))
         elif stated:
-            rows = r.size(data)
+            rows = r.size(data) // 2 if dtype == "C64" or dtype == "C128" else r.size(data)  # (complex: (re, im) parts)
             cols = 0
         else:
             rows = r.integer(r.get(a, "rows"))
@@ -560,6 +560,18 @@ def _call_of(r: CaseRecord, which: Int, skip_key: String, root: String) raises -
             for k in range(n):  # small-loop(the array's elements)
                 xs.append(UInt8(1) if r.integer(r.at(data, k)) != 0 else UInt8(0))
             made = FunctionArray.bools(xs^, rows, cols)
+        elif dtype == "C64":
+            # (wave2 w2-mojo) complex64 as the case lays it out and function_cases_load.h reads it: interleaved (re, im)
+            # float32 parts, rows / cols counting elements (FunctionArray.c64; was LEFT: fft's complex inputs)
+            var xs = List[Float32](capacity=n)
+            for k in range(n):  # small-loop(the array's parts)
+                xs.append(Float32(r.number(r.at(data, k))))
+            made = FunctionArray.c64(xs^, rows, cols)
+        elif dtype == "C128":
+            var xs = List[Float64](capacity=n)
+            for k in range(n):  # small-loop(the array's parts)
+                xs.append(r.number(r.at(data, k)))
+            made = FunctionArray.c128(xs^, rows, cols)
         else:
             raise Error("array of dtype " + dtype + ": FunctionArray has no such element type")
         if stated and (r.size(shape) == 0 or r.size(shape) > 2):
@@ -672,9 +684,16 @@ def _expect(r: CaseRecord, outs: FunctionOutputs, x: Int, what: String) raises:
                     + ", expected " + want[i])
         return
     var shape = r.get(x, "shape")
-    if r.size(shape) == 1 or r.size(shape) == 2:
+    if r.size(shape) >= 1:
+        # rank 1 [n] (cols 0), rank 2 [r, c], rank 3 .. 8 its first extent x the product of the rest, as the RESULT's
+        # sizing answers it (ResultDir.size; wave2 w2-mojo: rank > 2 was LEFT, "an expectation of rank > 2": astro's
+        # quaternion stacks, kepler_propagate, pde.heat, one_hot ...); its elements are compared row-major below
         var rows = r.integer(r.at(shape, 0))
-        var cols = r.integer(r.at(shape, 1)) if r.size(shape) == 2 else 0
+        var cols = 0
+        if r.size(shape) >= 2:
+            cols = 1
+            for e in range(1, r.size(shape)):  # small-loop(the expectation's axes: at most 8)
+                cols *= r.integer(r.at(shape, e))
         var k = outs.index(name)
         if k < 0 or not outs.present[k]:
             raise Error("function conformance: " + what + ": no output " + name)
@@ -734,8 +753,16 @@ def _twice(a: FunctionOutputs, b: FunctionOutputs, path: String, what: String) r
                     + String(i) + "]")
 
 
-def replay_function(r: CaseRecord, root: String) raises -> Int:
-    """One function record (kind X): the cases replayed (0 for a skipped function; a LEFT case printed)."""
+def _left(mut left: Int, text: String):
+    """A function case or check this runner cannot replay: shown (`function conformance: LEFT: <text>`) and counted in
+    `left`, the run's `left X` line; never a failure (wave2 w2-mojo: was printed and counted nowhere)."""
+    print("function conformance: LEFT: " + text)
+    left += 1
+
+
+def replay_function(r: CaseRecord, root: String, mut left: Int) raises -> Int:
+    """One function record (kind X): the cases replayed (0 for a skipped function; a LEFT case or check printed and
+    counted in `left`)."""
     var path = r.text(r.get(0, "function"))
     var skip = r.text(r.get(0, "skip"))
     if skip.byte_length() > 0:
@@ -751,6 +778,7 @@ def replay_function(r: CaseRecord, root: String) raises -> Int:
     var base = -1
     var good = List[Int]()
     var good_k = List[Int]()  # (each good case's own index, for its FAIL line)
+    var refused_cases = List[Int]()  # (the refused cases whose values this runner passes)
     var other_column = 0
     for k in range(r.size(cases)):  # driver-loop: over the function's cases (each checked once)
         var c = r.at(cases, k)
@@ -766,26 +794,31 @@ def replay_function(r: CaseRecord, root: String) raises -> Int:
             continue
         try:
             _ = _call_of(r, c, String(""), root)
+            # (wave2 w2-mojo) a case whose values this runner passes gives the unknown keyword and the stated refusal
+            # their values even when its expectation is LEFT below (rank > 2, a complex dtype): the Rust and C++
+            # runners' first succeeding case (was: only a fully checked case, so astro.quaternion_to_matrix,
+            # kepler_propagate, propagate_orbits, mcrisk.simulate_heston ... left their stated refusal unreached)
+            if r.tag(r.get(c, "refusal")) != ord("s"):
+                if base < 0:
+                    base = c
+            else:
+                refused_cases.append(c)
             var ok = True
             var expects = r.get(c, "expect")
             for j in range(r.size(expects)):  # small-loop(the case's expectations)
                 var x = r.at(expects, j)
                 var dt = r.text(r.get(x, "dtype"))
                 if dt.byte_length() > 0 and dt != "F32" and dt != "F64" and dt != "I32" and dt != "I64" and dt != "U8" \
-                        and dt != "U32" and dt != "I8" and dt != "TEXT" and dt != "DATETIME_NS":
-                    print("function conformance: LEFT: " + path + ": case " + String(k)
-                        + ": expectation of dtype " + dt + ": FunctionOutputs holds float64 values")
-                    ok = False
-                if r.size(r.get(x, "shape")) > 2:
-                    print("function conformance: LEFT: " + path + ": case " + String(k) + ": an expectation of rank > 2")
+                        and dt != "U32" and dt != "I8" and dt != "TEXT" and dt != "DATETIME_NS" and dt != "C64" \
+                        and dt != "C128":  # (a complex output: its float64 (re, im) parts, as the expectation lists them)
+                    _left(left, path + ": case " + String(k) + ": expectation of dtype " + dt
+                        + ": FunctionOutputs holds float64 values")
                     ok = False
             if ok:
                 good.append(c)
                 good_k.append(k)
-                if base < 0 and r.tag(r.get(c, "refusal")) != ord("s"):
-                    base = c
         except error:
-            print("function conformance: LEFT: " + path + ": case " + String(k) + ": " + String(error))
+            _left(left, path + ": case " + String(k) + ": " + String(error))
     if other_column > 0:
         print("function conformance: " + path + ": " + String(other_column) + " case(s) of another column, not "
             + "replayed on this library")
@@ -796,9 +829,9 @@ def replay_function(r: CaseRecord, root: String) raises -> Int:
     var stated = r.get(0, "refusal")
     var stated_text = r.text(r.get(stated, "text")) if r.tag(stated) == ord("o") else String("")
     if base < 0 and stated_text.byte_length() > 0:
-        for g in range(len(good)):  # small-loop(the function's cases)
-            if r.text(r.get(good[g], "refusal")) == stated_text:
-                base = good[g]
+        for g in range(len(refused_cases)):  # small-loop(the function's refused cases)
+            if r.text(r.get(refused_cases[g], "refusal")) == stated_text:
+                base = refused_cases[g]
                 break
     if base < 0:
         var v = r.get(0, "verify")
@@ -821,8 +854,8 @@ def replay_function(r: CaseRecord, root: String) raises -> Int:
     if base < 0 and _unreachable(kw_got, kw_text):
         # no values to give and a refusal before the keys' (a function this column does not run, parallel_classical on
         # a CPU library; or one that checks its required arguments first): neither check is reachable here
-        print("function conformance: LEFT: " + path + ": the unknown keyword and the stated refusal are not reachable "
-            + "without a succeeding case (" + kw_got + ")")
+        _left(left, path + ": the unknown keyword and the stated refusal are not reachable without a succeeding case ("
+            + kw_got + ")")
     else:
         _expect_text("function conformance: " + path + " unknown keyword", kw_got, kw_text)
         if stated_text.byte_length() > 0:
@@ -834,14 +867,13 @@ def replay_function(r: CaseRecord, root: String) raises -> Int:
                 var got = _refusal_text(fid, call)
                 if base < 0 and _unreachable(got, stated_text):
                     # no succeeding case gives the function's other values: a missing argument is refused first
-                    print("function conformance: LEFT: " + path + ": its stated refusal needs values no succeeding "
-                        + "case gives (" + got + ")")
+                    _left(left, path + ": its stated refusal needs values no succeeding case gives (" + got + ")")
                 else:
                     _expect_text("function conformance: " + path + " stated refusal", got, stated_text)
             except error:
                 if String(error).startswith("function conformance:"):
                     raise error^
-                print("function conformance: LEFT: " + path + ": its stated refusal: " + String(error))
+                _left(left, path + ": its stated refusal: " + String(error))
     var replayed = 0
     var twice = r.flag(r.get(0, "twice"), True)
     for g in range(len(good)):  # driver-loop: over the function's cases
@@ -3549,6 +3581,7 @@ def run_conformance_cases(schema_hash: Int) raises -> Int:
     var failed_m = 0
     var failed_xse = 0  # X, S and E records that failed (their FAIL lines printed)
     var skipped = 0
+    var left_x = 0  # the function cases and checks LEFT (`_left`): shown and counted, never failed
     # the linked library's column (mojolearn_core_column), for the device cases, and its mode, for the mode and digest
     # cases (lane mojo-link-c: the mode was the compiled-in MEMBER_ROUTE_MODE)
     var column = core_column()
@@ -3578,7 +3611,7 @@ def run_conformance_cases(schema_hash: Int) raises -> Int:
             # out of the whole run, hiding every later record); counted and raised once at the end, as the M records
             try:
                 if rec.kind == ord("X"):
-                    replayed_x += replay_function(rec, f.root)
+                    replayed_x += replay_function(rec, f.root, left_x)
                 elif rec.kind == ord("S"):
                     var done = replay_split(rec)
                     replayed_s += done
@@ -3605,6 +3638,7 @@ def run_conformance_cases(schema_hash: Int) raises -> Int:
             raise Error("conformance cases: a record of kind " + chr(rec.kind) + " this runner does not know (the case "
                 + "file is newer than the runner)")
     print("cases X " + String(replayed_x))
+    print("left X " + String(left_x) + " (function cases and checks this runner cannot replay: the LEFT lines above)")
     print("cases S " + String(replayed_s))
     print("cases E " + String(replayed_e) + " (every case of the estimator records, this column)")
     print("cases M " + String(replayed_m) + " (failed " + String(failed_m) + ")")
