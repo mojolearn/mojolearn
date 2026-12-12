@@ -9,7 +9,8 @@ with no successor check (ids of checks-b-work/missing.tsv in brackets), driven b
                                  graph's labels (the old (indptr, indices, n) tuple form is a Python container: none
                                  here)
   check_centroid_empty_query     [88] NearestCentroid on four points: predict, decision_function, predict_proba and
-                                 predict_log_proba of a supplied (0, 2) X refused "X is empty"
+                                 predict_log_proba of a supplied (0, 2) X refused in scikit-learn's words
+                                 ("ValueError: Found array with 0 sample(s) ...")
   check_saved_cluster_model      [91] GaussianMixture(3, device='cpu') and KMeans(3) on blobs: the loaded model's device
                                  is None, it runs on the library's vendor (the vendor a default construction uses),
                                  and answers one row per query
@@ -145,7 +146,10 @@ def check_centroid_empty_query() raises:
         var methods: List[String] = ["predict", "decision_function", "predict_proba", "predict_log_proba"]
         for m in range(4):  # small-loop(four methods)
             var said = pb_call_rows0_refusal(h, methods[m], 2)
-            require(has_words(said, "X is empty"), methods[m] + " of a (0, 2) X: '" + said + "'")
+            # scikit-learn's words for an empty X (check_array's ensure_min_samples, the core's admission); the old
+            # door's "X is empty" was its own text
+            require(has_words(said, "ValueError") and has_words(said, "0 sample(s)"),
+                    methods[m] + " of a (0, 2) X: '" + said + "'")
     finally:
         pb_free(h)
 
