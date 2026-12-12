@@ -60632,6 +60632,7 @@ def _estimator_262() -> SchemaEstimator:
     var m108_p0 = SchemaParam("loss", SCHEMA_HOOK, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m108_p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("mse"))
     m108_p0.untyped_parts = 70
+    m108_p0.hook_default = True
     m108_p0.hook = 9
     m108.params.append(m108_p0^)
     # compile.optimizer
