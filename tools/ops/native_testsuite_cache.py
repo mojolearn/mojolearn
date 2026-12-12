@@ -525,11 +525,22 @@ def entry(root: Path, key: str) -> Path:
     return root / key[:2] / key
 
 
+def _link_or_copy(src: Path, dst: Path) -> None:
+    """DST as a hard link to SRC on the same file system, else a copy (lane w32-tools-audit, 2026-12-12: the program
+    cache and the job's bin/ held two copies of every program, one reason box job cpc1-0101 ran its disk down to 260 MB;
+    nothing writes a program in place, and every read of the cache checks the bytes' sha256)."""
+    try:
+        os.link(src, dst)
+    except OSError:
+        shutil.copyfile(src, dst)
+
+
 def _copy_executable(src: Path, dst: Path) -> None:
     dst.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=dst.parent, prefix=dst.name + ".")
     os.close(fd)
-    shutil.copyfile(src, tmp)
+    os.unlink(tmp)
+    _link_or_copy(src, Path(tmp))
     os.chmod(tmp, 0o755)
     os.replace(tmp, dst)
 
@@ -571,7 +582,7 @@ def local_put(root: Path | None, key: str, src: Path, days: float = 14.0) -> Pat
     home.parent.mkdir(parents=True, exist_ok=True)
     tmp = Path(tempfile.mkdtemp(dir=home.parent, prefix=key[:8] + "."))
     try:
-        shutil.copyfile(src, tmp / "bin")
+        _link_or_copy(Path(src), tmp / "bin")
         (tmp / "meta.json").write_text(json.dumps({"schema": SCHEMA, "key": key, "sha256": sha256_file(tmp / "bin"),
                                                    "stored": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}))
         try:

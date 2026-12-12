@@ -117,9 +117,26 @@ def cores(root=CGROUP, environ=None):
     return n, "%s %d (%s)" % (src, n, qsrc)
 
 
+def _inactive_file(root, stat_path, field):
+    """Bytes of reclaimable page cache the cgroup's usage counts (memory.stat `inactive_file`, v1 `total_inactive_file`),
+    0 where unreadable."""
+    for line in _lines(os.path.join(root, stat_path)):
+        words = line.split()
+        if len(words) == 2 and words[0] == field:
+            try:
+                return int(words[1])
+            except ValueError:
+                return 0
+    return 0
+
+
 def mem_available_bytes(root=CGROUP):
     """MemAvailable, capped by the cgroup's remaining memory (v2 memory.max - memory.current, v1
-    memory/memory.limit_in_bytes - memory.usage_in_bytes), or None where unreadable."""
+    memory/memory.limit_in_bytes - memory.usage_in_bytes), or None where unreadable. The cgroup's usage counts its page
+    cache, so its reclaimable part (inactive_file) is not used memory (lane w32-tools-audit, 2026-12-12: on a box whose
+    compiles had filled the cache, limit - usage read near zero while the host had 200 GiB available, and the memory
+    gates admitted their compiles about one at a time; the working set is usage less inactive_file, as the kernel's own
+    OOM accounting and container runtimes read it)."""
     avail = None
     try:
         with open("/proc/meminfo", encoding="ascii") as stream:
@@ -134,9 +151,10 @@ def mem_available_bytes(root=CGROUP):
             avail = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_AVPHYS_PAGES")
         except (AttributeError, OSError, ValueError):
             return None
-    for limit_path, used_path, unlimited in (("memory.max", "memory.current", None),
-                                             ("memory/memory.limit_in_bytes", "memory/memory.usage_in_bytes",
-                                              V1_NO_LIMIT)):
+    for limit_path, used_path, stat_path, cache_field, unlimited in (
+            ("memory.max", "memory.current", "memory.stat", "inactive_file", None),
+            ("memory/memory.limit_in_bytes", "memory/memory.usage_in_bytes", "memory/memory.stat",
+             "total_inactive_file", V1_NO_LIMIT)):
         limit, used = _words(os.path.join(root, limit_path)), _words(os.path.join(root, used_path))
         if not limit or not used or limit[0] == "max":
             continue
@@ -145,7 +163,8 @@ def mem_available_bytes(root=CGROUP):
         except ValueError:
             continue
         if unlimited is None or li < unlimited:
-            avail = min(avail, max(0, li - ui))
+            working = max(0, ui - _inactive_file(root, stat_path, cache_field))
+            avail = min(avail, max(0, li - working))
         break
     return avail
 

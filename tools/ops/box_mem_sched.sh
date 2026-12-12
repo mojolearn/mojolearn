@@ -48,6 +48,8 @@
 #                              UNIT_PID (empty when it cannot start); the unit writes $RES/rc/<name> when it is over
 #   sched_on_done <name> <rc>  optional: called once per finished unit; may queue more units with sched_front
 #   sched_pending_note         optional: prints why more work is still to come (e.g. "check slices wait for the build")
+#   sched_on_tick              optional: called once per loop turn before admission; may queue more units with
+#                              sched_front (the box checks job deals the checks whose programs are already built)
 # Optional: SCHED_TICK (2 s), SCHED_REPORT_S (60 s), SCHED_RESERVE_S (300 s), SCHED_DEADLOCK_S (600 s).
 # Results: $RES/rc/<name> (by the units; 75 or 76 by the scheduler for a unit it ended unstarted), $RES/notrun/<name>
 # (the reason a unit never started). SCHED_DEADLOCK is 1 after the loop when this job ended units on a deadlock.
@@ -178,6 +180,7 @@ sched_loop() {
                 if declare -F sched_on_done > /dev/null; then sched_on_done "$name" "$rc"; fi
             fi
         done
+        if declare -F sched_on_tick > /dev/null; then sched_on_tick; fi
         # admit every queued unit that fits now (a smaller unit may pass a larger one, within the reservations); a lock
         # unit only with the build lock taken in the same decision (header: THE BUILD LOCK)
         rest=(); started_any=0; min_need=0; lockwait=0; now=$(date +%s)

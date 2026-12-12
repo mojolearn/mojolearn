@@ -494,3 +494,142 @@ def test_every_header_function_is_exported_by_the_core_source():
         exported |= set(re.findall(r"^@export[^\n]*\n(?:@[^\n]*\n)*def (mojolearn_\w+)\(", p.read_text(errors="replace"), re.M))
     assert len(declared) > 100
     assert sorted(declared - exported) == []
+
+
+# ---- lane w32-tools-audit (box job cpc1-0101: 11 busy cores of 32 at the end of build-cpu, 260 MB of disk free) -----
+
+def _shell_functions(rel: str, *names: str) -> str:
+    """The bodies of the named top-level shell functions of a script (from `name() {` to the next line `}`)."""
+    text = (ROOT / rel).read_text()
+    out = []
+    for name in names:
+        start = text.index(f"\n{name}() {{") + 1
+        out.append(text[start:text.index("\n}\n", start) + 3])
+    return "\n".join(out)
+
+
+def test_a_share_of_a_large_program_is_never_taken_below_the_defaults():
+    g = _groups_module()
+    costs = {"big": (24.0, 175.0, 157), "small": (40.0, 600.0, 3), "alone": (20.0, 100.0, 1)}
+    secs, peak = g.estimators(costs, 1228800.0)
+    assert secs("big") == g.DEFAULT_CHECK_SECONDS and peak("big") == 1228800.0   # 157 members: floored
+    assert (secs("small"), peak("small")) == (40.0, 600.0)                      # at most SHARE_TRUST_MEMBERS: trusted
+    assert (secs("alone"), peak("alone")) == (20.0, 100.0)
+    assert (secs("never"), peak("never")) == (g.DEFAULT_CHECK_SECONDS, 1228800.0)
+    assert secs("big") == max(24.0, g.DEFAULT_CHECK_SECONDS)
+    assert g.estimators({"slow": (900.0, 9e6, 50)}, 1.0)[0]("slow") == 900.0       # a larger share stands
+
+
+def test_compile_publishes_its_running_count_for_the_box_job(tmp_path):
+    gen = tmp_path / "gen"
+    gen.mkdir()
+    (gen / "plan.txt").write_text("group a x y\nsingle w no_main\ncost a 100 1000 2/2\n")
+    state = tmp_path / "state.txt"
+    tool = ROOT / "tools/ops/native_testsuite_groups.py"
+    script = ('compile_unit() { cat "$STATE" >> "$SEEN"; echo; }; export -f compile_unit; '
+              f'"{sys.executable}" "{tool}" compile --gen "{gen}" --cores 2 --workers 1 --report-seconds 5 --state "{state}"')
+    subprocess.run(["bash", "-c", script], check=True, capture_output=True, text=True,
+                   env={"PATH": "/usr/bin:/bin", "STATE": str(state), "SEEN": str(tmp_path / "seen.txt")})
+    assert (tmp_path / "seen.txt").read_text().splitlines() == ["running 1 done 0 of 2", "running 1 done 1 of 2"]
+    assert state.read_text() == "running 0 done 2 of 2\n"
+
+
+def test_a_built_program_is_runnable_at_once(tmp_path):
+    # tools/ops/native_testsuite.sh unit_ready: the members' wrappers now, and the names appended to TS_READY
+    gen, bindir = tmp_path / "gen", tmp_path / "bin"
+    gen.mkdir()
+    (bindir / "ts").mkdir(parents=True)
+    (gen / "plan.txt").write_text("group u_0 c1 c2\ngroup u_1 c3\nsingle s1 no_main\n")
+    body = _shell_functions("tools/ops/native_testsuite.sh", "unit_ready")
+    env = {"PATH": "/usr/bin:/bin", "TS_GEN": str(gen), "TS_BIN": str(bindir), "TS_READY": str(tmp_path / "ready")}
+    subprocess.run(["bash", "-c", body + "\nunit_ready group u_0; unit_ready single s1"], check=True, env=env)
+    assert (tmp_path / "ready").read_text().split("\n") == ["c1 c2 ", "s1", ""]
+    wrapper = (bindir / "ts/c2").read_text()
+    assert "MOJOLEARN_TS_FILE=c2" in wrapper and "tsg/group_u_0" in wrapper and not (bindir / "ts/c3").exists()
+    text = (ROOT / "tools/ops/native_testsuite.sh").read_text()
+    unit = text[text.index("compile_unit() {"):text.index("export -f compile_unit")]
+    assert unit.count('unit_ready "$kind" "$id"') == 2          # a reused program and a compiled one
+    assert "is a member of group" not in text[text.index("\nbuild)"):]   # no wrapper loop after the last compile
+
+
+def test_the_box_job_deals_built_checks_on_the_cores_the_compiles_leave(tmp_path):
+    body = _shell_functions("tools/ops/cpu_box_checks_job.sh", "deal_slices", "active_slices", "sched_on_tick")
+    (tmp_path / "plan").mkdir()
+    (tmp_path / "plan/run.txt").write_text("c1\nc2\nc3\nc4\nc5\nc6\nlinked1\n")
+    (tmp_path / "ready").write_text("c1 c2 \nc3\nc4 c5 c6 \n")
+    (tmp_path / "state").write_text("running 29 done 3 of 40\n")
+    script = f"""
+set -u
+declare -A SCHED_PID=([build-cpu]=1 [shard-9]=2)
+QUEUE=()
+RES={tmp_path}; READY={tmp_path}/ready; CSTATE={tmp_path}/state; DEALT={tmp_path}/plan/dealt.txt; : > "$DEALT"
+SHARD_N=0; READY_SEEN=0; CORES=32; GIB=1048576; DISK_RED=""
+say() {{ echo "SAY $*"; }}; peak_of() {{ echo "$2"; }}; disk_tick() {{ :; }}
+sched_front() {{ QUEUE=("$@" ${{QUEUE[@]+"${{QUEUE[@]}}"}}); }}
+{body}
+sched_on_tick
+echo "QUEUED ${{#QUEUE[@]}} SEEN $READY_SEEN"
+sched_on_tick
+echo "AGAIN ${{#QUEUE[@]}}"
+"""
+    out = subprocess.run(["bash", "-c", script], check=True, capture_output=True, text=True).stdout
+    # 32 cores - 29 compiles - 1 slice running = 2 slices for the 6 built checks; nothing new on the second turn
+    assert "QUEUED 2 SEEN 3" in out and "AGAIN 2" in out
+    assert (tmp_path / "plan/shard-0.tasks").read_text().split() == ["c1", "c3", "c5"]
+    assert (tmp_path / "plan/shard-1.tasks").read_text().split() == ["c2", "c4", "c6"]
+    assert (tmp_path / "plan/dealt.txt").read_text().split() == ["c1", "c2", "c3", "c4", "c5", "c6"]
+    job = (ROOT / "tools/ops/cpu_box_checks_job.sh").read_text()
+    done = job[job.index("sched_on_done() {"):job.index("\n}\n", job.index("sched_on_done() {"))]
+    assert 'grep -v -x -F -f "$DEALT" "$RES/plan/run.txt"' in done   # the build's end deals only what is left
+    sched = (ROOT / "tools/ops/box_mem_sched.sh").read_text()
+    assert "declare -F sched_on_tick > /dev/null; then sched_on_tick; fi" in sched
+
+
+def test_the_box_job_prunes_finished_jobs_and_stops_under_the_disk_floor(tmp_path):
+    body = _shell_functions("tools/ops/cpu_box_checks_job.sh", "disk_prune", "disk_guard", "disk_tick")
+    base, proot = tmp_path / "base", tmp_path / "persist"
+    for d in ("wt/old", "wt/live", "wt/me", "forms/old", "forms/rust-target", "lib/host-identical", "lib/sm_80-identical"):
+        (base / d).mkdir(parents=True)
+    (proot / "active").mkdir(parents=True)
+    (proot / "active/live.env").write_text("PID=1\n")
+    script = f"""
+set -u
+BASE={base}; PROOT={proot}; TAG=me; SRC={tmp_path}/nosrc; RES={tmp_path}/res; START=$(date +%s)
+mkdir -p "$RES/notrun"; DISK_RED=""; DISK_LAST=0; DISK_FLOOR_GIB=20; DISK_PRUNE_GIB=60
+QUEUE=($'shard-1\\tcheck\\t1' $'tools\\ttool-test-file\\t1')
+say() {{ echo "SAY $*"; }}
+{body}
+disk_free_gib() {{ cat {tmp_path}/free; }}
+echo 100 > {tmp_path}/free; disk_guard start && echo "OK1"
+echo 30 > {tmp_path}/free; disk_guard start && echo "OK2"
+echo 5 > {tmp_path}/free; disk_tick; echo "QUEUE ${{#QUEUE[@]}} RED $DISK_RED"
+"""
+    out = subprocess.run(["bash", "-c", script], check=True, capture_output=True, text=True).stdout
+    assert "OK1" in out and "OK2" in out
+    # 30 GiB is under the prune mark: the finished job's trees went, the live job's, this job's and the caches stayed
+    assert not (base / "wt/old").exists() and not (base / "forms/old").exists()
+    assert (base / "wt/live").is_dir() and (base / "wt/me").is_dir() and (base / "forms/rust-target").is_dir()
+    assert (base / "lib/host-identical").is_dir() and not (base / "lib/sm_80-identical").exists()
+    # under the floor: every queued unit ends NOT RUN naming the free space, and the job counts the red row
+    assert "QUEUE 0 RED disk: 5 GiB free" in out and "under the floor of 20 GiB" in out
+    assert (tmp_path / "res/notrun/shard-1").read_text().startswith("disk: 5 GiB free")
+    job = (ROOT / "tools/ops/cpu_box_checks_job.sh").read_text()
+    assert 'if [ -n "$DISK_RED" ]; then TOTAL=$(( TOTAL + 1 )); FAILED=$(( FAILED + 1 ))' in job
+    assert "disk_guard start" in job and job.index("disk_guard start") < job.index("pixi install --locked -e default")
+
+
+def test_the_memory_gates_count_page_cache_as_free(tmp_path, monkeypatch):
+    sys.path.insert(0, str(ROOT / "tools/ops"))
+    import allocation
+    import capi_fanout_check as fanout
+    gib = 1 << 30
+    (tmp_path / "memory.max").write_text(str(3 * gib))
+    (tmp_path / "memory.current").write_text(str(int(2.5 * gib)))
+    (tmp_path / "memory.stat").write_text(f"anon {gib}\ninactive_file {int(1.5 * gib)}\n")
+    monkeypatch.setattr(allocation.os, "sysconf", lambda k: 4096 if k == "SC_PAGE_SIZE" else 1 << 30)
+    assert allocation.mem_available_bytes(str(tmp_path)) == 2 * gib     # 3 GiB less the working set of 1 GiB
+    (tmp_path / "memory.stat").write_text("anon 1\n")
+    assert allocation.mem_available_bytes(str(tmp_path)) == int(0.5 * gib)
+    # one reader: the gates' fanout.mem_available_gib is allocation's
+    monkeypatch.setattr(allocation, "mem_available_bytes", lambda root=None: 7 * gib)
+    assert fanout.mem_available_gib() == 7.0

@@ -43,7 +43,8 @@
 # PARALLEL PLAN (AGENTS.md hard rules: 100 percent of rented CPU; parallel by default). The units are independent: the
 # checks build, the linked checks (link-cpu: the files importing mojo_api, linked against the C library, LINK_JOBS
 # one-thread compiles at once, no build lock; libcore-cpu when the library must be built first), the check slices
-# (dealt from the plan once the build and the link unit are done) and the tool tests. They
+# (each check dealt as soon as its program is built, on the cores the compiles leave: THE CHECKS RUN AS THEIR PROGRAMS
+# ARE BUILT below; the linked checks once the link unit is done) and the tool tests. They
 # run at once, admitted by MEMORY through tools/ops/box_mem_sched.sh: a unit starts when the box-wide reservations
 # (every concurrent check job on the box shares one ledger, $CPU_CHECKS_HOME/ledger) plus its estimate fit in 85 percent
 # of the allocation's memory; a unit that does not fit WAITS until memory frees (2026-11-20: six checks queued behind
@@ -64,8 +65,8 @@
 # last three of each class;
 # until a unit has a measurement: checks build 40 GiB (the GPU column's build peaked at 43 GB), a check 2 GiB (largest
 # 1.64 GB), a tool test file 0.5 GiB x cores.
-# Order: the checks build first (it gates every check), then the tool tests; the check slices
-# go to the front when the build passes. Busy cores of total are printed every minute and in SUMMARY.md.
+# Order: the checks build first, then the tool tests; the check slices go to the front as their programs are built.
+# Busy cores of total are printed every minute and in SUMMARY.md.
 # A TIER (THE TIERS above) adds lib-cpu beside build-cpu (both lock units, so the box's build lock runs them one
 # after the other: the library's changed units side by side inside capi_split.py, the unit groups side by side
 # inside native_testsuite.sh), then link-cpu and the adapters unit at once when the library is ready (the adapters run
@@ -115,6 +116,78 @@ TAG=$(basename "$RES")
 say() { echo "[$(date -u +%H:%M:%S) cpu-box-checks] $*"; }
 FILTER=${NC_FILTER:-*}; FILTER=${FILTER//%/*}
 CORES=$(alloc_cores)
+
+# ---- FREE DISK (lane w32-tools-audit, 2026-12-12) ----
+# Box job cpc1-0101 ran the box down to 260 MB free mid-run, and nothing looked. Before the job starts and between its
+# stages (each scheduler minute, disk_tick), free disk under DISK_PRUNE_GIB prunes what FINISHED jobs left whose results
+# are persisted: a job is finished and persisted when tools/box_persist_run.sh no longer holds its
+# <persist root>/active/<tag>.env (it is removed only after the job's final upload landed; a failed final keeps it,
+# and so keeps the job's trees). Pruned: their worktrees $BASE/wt/<tag> (the check programs, the pixi environments,
+# build/capi) and forms trees $BASE/forms/<tag>; of the library stores $BASE/lib/<store>, every one but the newest
+# host-* and the newest sm_89-* store, and only while no job holds the box's build lock (a store is written under it).
+# Never pruned: the caches (AGENTS.md "Keep caches": $BASE/ts-cache, the toolchains, the rust target), the results
+# directories (tools/cpu_central.sh summary reads them), a running job's trees. Under DISK_FLOOR_GIB after pruning:
+# before any unit, the job stops (rc 2) naming the free space; between stages every unit still queued ends NOT RUN
+# with that reason and the summary counts the red row `disk` (the running units finish).
+DISK_FLOOR_GIB=${CPU_CHECKS_DISK_FLOOR_GIB:-20}
+DISK_PRUNE_GIB=${CPU_CHECKS_DISK_PRUNE_GIB:-60}
+PROOT=${BOX_PERSIST_ROOT:-$(dirname "$(dirname "${MOJOLEARN_PERSIST_RUNNER:-/root/box-persist/bin/box_persist_run.sh}")")}
+DISK_RED=""; DISK_LAST=0
+disk_free_gib() { df -Pk "$BASE" 2> /dev/null | awk 'NR == 2 {printf "%d", $4 / 1048576}'; }
+disk_prune() {  # the trees of finished, persisted jobs; the library stores but the newest host and sm_89 ones
+    local d tag store kept_host='' kept_sm89='' n=0
+    for d in "$BASE"/wt/* "$BASE"/forms/*; do
+        [ -d "$d" ] || continue
+        tag=${d##*/}
+        [ "$tag" != "$TAG" ] && [ "$tag" != rust-target ] && [ ! -e "$PROOT/active/$tag.env" ] || continue
+        if [ "${d%/*}" = "$BASE/wt" ]; then
+            ( flock 9; git -C "$SRC" worktree remove --force "$d" > /dev/null 2>&1 || rm -rf "$d"; git -C "$SRC" worktree prune ) 9> "$BASE/src.lock"
+        else
+            rm -rf "$d"
+        fi
+        n=$(( n + 1 )); say "disk: removed $d (job $tag finished, its results persisted)"
+    done
+    if [ -d "$BASE/lib" ] && ( exec 6>> "$BASE/build.lock" && flock -n 6 ) 2> /dev/null; then
+        for store in $(ls -1td "$BASE"/lib/*/ 2> /dev/null); do
+            store=${store%/}
+            case "${store##*/}" in
+                host-*) [ -n "$kept_host" ] || { kept_host=$store; continue; } ;;
+                sm_89-*) [ -n "$kept_sm89" ] || { kept_sm89=$store; continue; } ;;
+            esac
+            rm -rf "$store"; n=$(( n + 1 )); say "disk: removed the library store $store (kept ${kept_host:-no host store} and ${kept_sm89:-no sm_89 store})"
+        done
+    fi
+    say "disk: $n trees pruned, $(disk_free_gib) GiB free now"
+}
+disk_guard() {  # <stage>: 0 when the free disk is at least the floor (pruning first when it is under DISK_PRUNE_GIB)
+    local free
+    free=$(disk_free_gib); [[ "$free" =~ ^[0-9]+$ ]] || return 0   # df unreadable: nothing to judge
+    [ "$free" -ge "$DISK_PRUNE_GIB" ] || { say "disk: $free GiB free at $1, under $DISK_PRUNE_GIB GiB: pruning"; disk_prune; free=$(disk_free_gib); }
+    [ "$free" -ge "$DISK_FLOOR_GIB" ] && return 0
+    DISK_RED="disk: $free GiB free at $1, under the floor of $DISK_FLOOR_GIB GiB (CPU_CHECKS_DISK_FLOOR_GIB) after pruning every finished job's trees"
+    say "$DISK_RED"
+    return 1
+}
+disk_tick() {  # between stages, once a minute (sched_on_tick): under the floor, every unit still queued ends NOT RUN
+    local now line name
+    now=$(date +%s); [ $(( now - DISK_LAST )) -ge 60 ] || return 0
+    DISK_LAST=$now
+    disk_guard "minute $(( (now - START) / 60 ))" && return 0
+    for line in ${QUEUE[@]+"${QUEUE[@]}"}; do
+        IFS=$'\t' read -r name _ <<< "$line"
+        echo "$DISK_RED" > "$RES/notrun/$name"
+    done
+    [ ${#QUEUE[@]} -eq 0 ] || say "disk: ${#QUEUE[@]} queued unit(s) end NOT RUN"
+    QUEUE=()
+}
+mkdir -p "$BASE/wt" "$BASE/forms"
+START=$(date +%s)
+if ! disk_guard start; then
+    printf '# CPU box checks %s suite %s tier %s\n\nchecks: 1  passed: 0  failed: 1  not run: 0\nresult: red: %s\n\n## first error per failed group\n- %s\n' \
+        "${SHA:0:10}" "$SUITE" "$TIER" "$DISK_RED" "$DISK_RED" > "$RES/SUMMARY.md"
+    cat "$RES/SUMMARY.md"
+    exit 2
+fi
 TOTAL_KB=$(alloc_mem_total_kb)
 BUDGET_KB=$(( TOTAL_KB * 85 / 100 ))
 START=$(date +%s)
@@ -394,24 +467,65 @@ sched_on_done() {  # <name> <rc>: the check slices are queued first once the bui
     [ -z "$LINK_UNIT" ] || [ -f "$RES/rc/$LINK_UNIT" ] || { say "$name done; the check slices wait for $LINK_UNIT"; return 0; }
     rc=0; [ "$NEED_BUILD" = 0 ] || rc=$(cat "$RES/rc/build-cpu")
     if [ "$rc" = 0 ]; then
-        # the checks dealt into one slice per core (each slice runs its checks one by one, like a shard); a tier deals
-        # its run list (the planned checks whose verdicts were not reused)
-        n=$(grep -c . "$RES/plan/run.txt")
-        s=$(( n < CORES ? n : CORES ))
-        est=$(peak_of check $(( 2 * GIB )))
-        lines=()
-        for i in $(seq 0 $(( s - 1 ))); do
-            awk -v s="$s" -v i="$i" 'NF && (NR - 1) % s == i' "$RES/plan/run.txt" | tr '\n' ' ' > "$RES/plan/shard-$i.tasks"
-            lines+=("shard-$i	check	$est")
-        done
-        [ ${#lines[@]} -eq 0 ] || sched_front "${lines[@]}"
-        say "build passed: $n checks in $s slices queued first (estimate $(sched_gib "$est") GiB each)"
+        # the checks not yet dealt (sched_on_tick dealt those built while the build ran) in one slice per core (each
+        # slice runs its checks one by one, like a shard); a tier deals its run list (the planned checks whose verdicts
+        # were not reused)
+        local rest=()
+        mapfile -t rest < <(grep -v -x -F -f "$DEALT" "$RES/plan/run.txt" | grep .)
+        deal_slices "$CORES" ${rest[@]+"${rest[@]}"}
+        say "build passed: ${#rest[@]} checks left in up to $CORES slices queued first ($(grep -c . "$DEALT") dealt in all, $SHARD_N slices)"
     else
-        say "build failed (rc $rc): the planned checks are not run; the summary names the build's first error"
+        say "build failed (rc $rc): the planned checks not yet run are not run; the summary names the build's first error"
     fi
 }
+# THE CHECKS RUN AS THEIR PROGRAMS ARE BUILT (lane w32-tools-audit, 2026-12-12). Box job cpc1-0101 sat at 11 busy cores of
+# 32 after the library units finished: the last check programs compiled one core each while every check already built
+# waited for build-cpu to end ("nothing left to start"). tools/ops/native_testsuite.sh unit_ready appends the names of
+# each program as it is built ($READY) and native_testsuite_groups.py compile keeps its running count ($CSTATE); each
+# scheduler turn deals the newly built checks of the run list into new slices, as many as the cores the compiles and
+# the slices already queued or running leave free (none free: they wait for the next turn). build-cpu's end deals the
+# rest (sched_on_done), the linked checks once their unit is done too.
+READY="$RES/native/logs/testsuite-ready-cpu.txt"; CSTATE="$RES/native/logs/testsuite-compile-state-cpu.txt"
+DEALT="$RES/plan/dealt.txt"; : > "$DEALT"; SHARD_N=0; READY_SEEN=0
+deal_slices() {  # <slices> <name>...: the names dealt round robin into up to <slices> new slices, queued first
+    local s=$1 i k n est t lines=(); shift
+    [ $# -gt 0 ] && [ -z "$DISK_RED" ] || return 0   # (under the disk floor nothing more starts: FREE DISK)
+    [ "$s" -le $# ] || s=$#
+    [ "$s" -ge 1 ] || s=1
+    est=$(peak_of check $(( 2 * GIB )))
+    for (( i = 0; i < s; i++ )); do
+        t=""; k=0
+        for n in "$@"; do [ $(( k % s )) -ne "$i" ] || t+="$n "; k=$(( k + 1 )); done
+        echo "$t" > "$RES/plan/shard-$SHARD_N.tasks"
+        lines+=("shard-$SHARD_N	check	$est"); SHARD_N=$(( SHARD_N + 1 ))
+    done
+    printf '%s\n' "$@" >> "$DEALT"
+    sched_front "${lines[@]}"
+}
+active_slices() {  # slices queued or running
+    local n=0 l
+    for l in ${QUEUE[@]+"${QUEUE[@]}"}; do case "$l" in shard-*) n=$(( n + 1 )) ;; esac; done
+    for l in "${!SCHED_PID[@]}"; do case "$l" in shard-*) n=$(( n + 1 )) ;; esac; done
+    echo "$n"
+}
+sched_on_tick() {
+    disk_tick
+    [ -n "${SCHED_PID[build-cpu]:-}" ] && [ -s "$READY" ] || return 0
+    local total running=0 free names=()
+    total=$(wc -l < "$READY")
+    [ "$total" -gt "$READY_SEEN" ] || return 0
+    [ -f "$CSTATE" ] && read -r _ running _ < "$CSTATE"
+    [[ "$running" =~ ^[0-9]+$ ]] || running=0
+    free=$(( CORES - running - $(active_slices) ))
+    [ "$free" -gt 0 ] || return 0
+    mapfile -t names < <(sed -n "$(( READY_SEEN + 1 )),${total}p" "$READY" | tr ' ' '\n' | grep . | grep -x -F -f "$RES/plan/run.txt")
+    READY_SEEN=$total
+    [ ${#names[@]} -gt 0 ] || return 0
+    deal_slices "$free" "${names[@]}"
+    say "${#names[@]} built checks dealt into $(( free < ${#names[@]} ? free : ${#names[@]} )) slices while $running compiles run"
+}
 sched_pending_note() {
-    if [ -n "${SCHED_PID[build-cpu]:-}" ]; then echo "the check slices are queued when build-cpu passes"; fi
+    if [ -n "${SCHED_PID[build-cpu]:-}" ]; then echo "build-cpu compiles $(cat "$CSTATE" 2> /dev/null || echo '?'); each check is dealt when its program is built ($(grep -c . "$DEALT") dealt)"; fi
     if [ -n "$LINK_UNIT" ] && [ -n "${SCHED_PID[$LINK_UNIT]:-}" ]; then echo "the check slices also wait for $LINK_UNIT"; fi
     if [ -n "${SCHED_PID[lib-cpu]:-}" ]; then echo "the linked checks and the adapters are queued when lib-cpu is done"; fi
 }
@@ -422,7 +536,7 @@ for line in ${QUEUE[@]+"${QUEUE[@]}"}; do
     IFS=$'\t' read -r name class est _lock <<< "$line"; sum=$(( sum + est ))
     say "plan unit $name: estimate $(sched_gib "$est") GiB ($(peak_src "$class"))"
 done
-say "PARALLEL PLAN: ${#QUEUE[@]} units now$([ "$DO_NATIVE" = 1 ] && echo " + up to $CORES check slices after the build"), estimates sum $(sched_gib "$sum") GiB;" \
+say "PARALLEL PLAN: ${#QUEUE[@]} units now$([ "$DO_NATIVE" = 1 ] && echo " + check slices as their programs are built, on the cores the compiles leave"), estimates sum $(sched_gib "$sum") GiB;" \
     "memory budget $(sched_gib "$BUDGET_KB") GiB of $(sched_gib "$TOTAL_KB") shared by every job on the box; $CORES cores." \
     "Units start as memory frees (waiting, never skipped); busy cores of total every minute with the reason when below 80%"
 sched_loop
@@ -611,6 +725,8 @@ fi
 grep -h '^TOOLS: ' "$RES/logs/tools.log" 2> /dev/null | head -n 1 | sed 's/^/- /' > "$RES/tool-notes.txt"
 # (Removed 2026-12-12, lane w32-tools-audit: the carried red rows, counted failed and never rerun. A failed row is never
 # carried now: it runs again in every job until it passes, tools/ops/verdict_table.py plan.)
+# the free disk fell under the floor between stages (FREE DISK above): one red row, its units' reasons under "not run"
+if [ -n "$DISK_RED" ]; then TOTAL=$(( TOTAL + 1 )); FAILED=$(( FAILED + 1 )); FIRST+=("- $DISK_RED"); fi
 if [ "$TIER" = affected ] && [ "$TOTAL" -eq 0 ]; then
     # the change reaches no check, no library unit, no adapter and no tool test (tiers/selection.txt says why)
     RESULT="green"; EXIT=0; PARTS+=("affected: the change reaches nothing this tier runs (tiers/selection.txt)")
