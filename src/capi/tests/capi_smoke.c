@@ -1088,7 +1088,8 @@ static int case_nested_only(const mojolearn_conformance_case *k) {
 /* the library's column (main reads it once, mojolearn_core_column; devices_case checks it) */
 static int64_t column_device = -1, column_vendor = -1, column_mode = -1;
 
-/* ABI 10: an estimator whose kernels exist on a GPU column only (IVFIndex; the case's `gpu_only`): on the CPU library
+/* ABI 10: an estimator whose kernels exist on a GPU column only (the case's `gpu_only`; IVFIndex was, until its CPU
+ * build was served, lane nf-pa): on the CPU library
  * the case constructs and its fit is refused in Python's ImportError words (core/neighbors_member.mojo), nothing after
  * (audit-p3-m-nbr SHARED NEED 3). */
 static int case_gpu_only_here(const mojolearn_conformance_case *k) {
