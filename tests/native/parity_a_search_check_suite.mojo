@@ -82,7 +82,8 @@ from native.parity_a_public import (
     est_list, adopt_answered,
 )
 from mojo_api.member import (
-    Member, FoldPairs, named_text, named_int, named_float, named_bool, named_none, f32_matrix, apply_float64,
+    Member, FoldPairs, NamedOutputs, named_text, named_int, named_float, named_bool, named_none, f32_matrix,
+    apply_float64,
 )
 from mojo_api.functions import FunctionArray, FunctionOutputs
 from mojo_api.estimators_generated import LogisticRegression, StandardScaler
@@ -140,6 +141,10 @@ def _own_score(estimator: String, keys: List[String], values: List[SchemaValue],
     var ys = take_f64(y, test)
     var s = m.score(MEMBER_OP_SCORE, f32_matrix(xs, len(test), cols, "X"),
                     MemberMatrix(Int(ys.unsafe_ptr()), len(test), 1, MEMBER_F64), MemberMatrix())
+    # w32-meta (search rows 3, 4, 5): `xs` was last NAMED inside f32_matrix, so Mojo freed it before the score read it
+    # (AGENTS.md part 6): the own score read freed rows (RandomForest / k-NN scores off by whole rows, EllipticEnvelope
+    # "input must be finite"). Both views' lists are named after the call.
+    _ = len(xs)
     _ = len(ys)
     return s
 
@@ -253,13 +258,6 @@ def _none_equals_own(estimator: String, keys: List[String], values: List[SchemaV
     var base = made(estimator, keys, values)
     var s = _search(base, grid, cv, named_none(), False, True)
     fit_y(s, x, n, 3, y, n, 1)
-    # w31-pa (box run 0098, search rows 3-4: split 0 candidate 0 differed by a whole row, not an ulp; the one-candidate
-    # 'accuracy' search over the same folds matches): the failure prints every split score beside every own score, its
-    # train-side score too, which settles a candidate / fold transposition or a score on the wrong side
-    var got = String("")
-    var want = String("")
-    var train_side = String("")
-    var same = True
     for c in range(len(candidates)):  # small-loop(the candidates)
         var k2 = keys.copy()
         var v2 = values.copy()
@@ -268,14 +266,8 @@ def _none_equals_own(estimator: String, keys: List[String], values: List[SchemaV
         for f in range(len(tests)):  # small-loop(the folds)
             var train = complement(n, tests[f])
             var own = _own_score(estimator, k2, v2, x, 3, y, train, tests[f])
-            var split = _split(s, f, c)
-            same = same and split == own
-            got += " c" + String(c) + "f" + String(f) + "=" + String(split)
-            want += " c" + String(c) + "f" + String(f) + "=" + String(own)
-            train_side += " c" + String(c) + "f" + String(f) + "=" + String(
-                _own_score(estimator, k2, v2, x, 3, y, train, train))
-    require(same, estimator + ": scoring=None splits differ from the own scores: splits" + got + "; own" + want
-            + "; own on the train side" + train_side)
+            require(_split(s, f, c) == own, estimator + ": scoring=None split " + String(f) + " candidate " + String(c)
+                    + " is " + String(_split(s, f, c)) + ", its own score " + String(own))
     _ = base.handle
 
 
@@ -629,31 +621,26 @@ def _gaps_data() -> Tuple[List[Float32], List[Float64]]:
     return (x^, y^)
 
 
+def _pairs(a: NamedOutputs) raises -> Tuple[List[List[Int]], List[List[Int]]]:
+    """A splitter's split answer, the core's LIST of (train, test) pairs (core/member_result.mojo THE PAIRS FORM: fields
+    "<j>.0" / "<j>.1"; every splitter's split has "pairs", so the four flat fields train / train_ends / test / test_ends
+    are not in the RESULT). w32-meta (search rows 12, 18: "no field named 'train'"): was a cut of the flat fields."""
+    var n = a.count(String(""))
+    require(n >= 0, "split answered no list of (train, test) pairs")
+    var trains = List[List[Int]]()
+    var tests = List[List[Int]]()
+    for j in range(n):  # small-loop(the folds)
+        trains.append(a.ints(String(j) + ".0"))
+        tests.append(a.ints(String(j) + ".1"))
+    return (trains^, tests^)
+
+
 def _split_member(mut m: Member, x: List[Float32], rows: Int, cols: Int) raises -> Tuple[List[List[Int]], List[List[Int]]]:
-    """A splitter's split(X): its folds cut by train_ends / test_ends."""
+    """A splitter's split(X): its (train, test) folds."""
     var a = m.call_named(MEMBER_OP_TRANSFORM, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(),
                          List[String](), List[SchemaValue](), MemberMatrix(), MemberMatrix())
     _ = len(x)
-    var train = a.ints(String("train"))
-    var train_ends = a.ints(String("train_ends"))
-    var test = a.ints(String("test"))
-    var test_ends = a.ints(String("test_ends"))
-    var trains = List[List[Int]]()
-    var tests = List[List[Int]]()
-    var t0 = 0
-    var s0 = 0
-    for k in range(len(train_ends)):  # small-loop(the folds)
-        var tr = List[Int]()
-        for i in range(t0, train_ends[k]):  # small-loop(fold rows)
-            tr.append(train[i])
-        var te = List[Int]()
-        for i in range(s0, test_ends[k]):  # small-loop(fold rows)
-            te.append(test[i])
-        t0 = train_ends[k]
-        s0 = test_ends[k]
-        trains.append(tr^)
-        tests.append(te^)
-    return (trains^, tests^)
+    return _pairs(a)
 
 
 def _check_cv() raises:
@@ -928,22 +915,15 @@ def _splits_of(mut m: Member, x: List[Float32], y: List[Float64], groups: List[F
     var n = m.call_named(MEMBER_OP_SCORE, -1, xv, yv, MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
     _ = len(x)
     _ = len(y)
-    if a.index(String("train")) < 0:
-        # w31-pa (box run 0098, search row 18: "no field named 'train'", the splitter unnamed): the failure names the
-        # splitter and the fields its split answered, which settles which splitter answers another form
-        var names = a.names()
-        var shown = String("")
-        for i in range(len(names)):  # small-loop(the RESULT's fields, for the failure's words)
-            shown += ("" if i == 0 else ", ") + names[i]
-        raise Error("split answered no 'train' field; its fields: [" + shown + "]")
-    var flat = a.ints(String("train"))
-    flat.append(-1)
-    var test = a.ints(String("test"))
-    for i in range(len(test)):  # small-loop(test rows)
-        flat.append(test[i])
-    var ends = a.ints(String("train_ends"))
-    for i in range(len(ends)):  # small-loop(the folds)
-        flat.append(ends[i])
+    var folds = _pairs(a)
+    var flat = List[Int]()
+    for f in range(len(folds[0])):  # small-loop(the folds): train rows, -1, test rows, -2
+        for i in range(len(folds[0][f])):  # small-loop(fold rows)
+            flat.append(folds[0][f][i])
+        flat.append(-1)
+        for i in range(len(folds[1][f])):  # small-loop(fold rows)
+            flat.append(folds[1][f][i])
+        flat.append(-2)
     var count = Int(n.value) if n.index(String("n_splits")) < 0 else n.int_at(String("n_splits"))
     return (flat^, count)
 
@@ -958,21 +938,17 @@ def _every_splitter() raises:
     for which in range(15):  # small-loop(the 15 splitters)
         var a = _splitter(which)
         var b = _splitter(which)
-        var first: Tuple[List[Int], Int]
-        var again: Tuple[List[Int], Int]
-        try:
-            first = _splits_of(a, x, y, groups)
-            again = _splits_of(b, x, y, groups)
-        except problem:
-            raise Error("splitter " + String(which) + " (the old test's order): " + String(problem))
+        var first = _splits_of(a, x, y, groups)
+        var again = _splits_of(b, x, y, groups)
         var keys: List[String] = ["groups"]
         var values = List[SchemaValue]()
         values.append(SchemaValue(groups.copy()))
         var split = a.call_named(MEMBER_OP_TRANSFORM, -1, f32_matrix(x, 12, 2, "X"),
                                  MemberMatrix(Int(y.unsafe_ptr()), 12, 1, MEMBER_F64), MemberMatrix(), keys, values,
                                  MemberMatrix(), MemberMatrix())
+        _ = len(x)  # viewed by the call above (AGENTS.md part 6: the last splitter's call was its last use)
         _ = len(y)
-        require(len(split.ints(String("train_ends"))) == first[1], "splitter " + String(which)
+        require(split.count(String("")) == first[1], "splitter " + String(which)
                 + ": the split count is not get_n_splits " + String(first[1]))
         require(len(first[0]) == len(again[0]), "splitter " + String(which) + ": a second splitter splits otherwise")
         for i in range(len(first[0])):  # small-loop(the split words)
