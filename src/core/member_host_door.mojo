@@ -110,6 +110,7 @@ from core.member_abi import MEMBER_SEEDS_LENT
 from core.member_abi import MEMBER_CW_GIVEN  # parity-main G19: an XLinear classifier's dict class_weight table
 from core.member_abi import MEMBER_U32  # lane wiring-core (G09 W2): a data output stated uint32
 from core.member_abi import MEMBER_U16  # lane w5-jrm: a column-major 2-byte matrix reordered as its words
+from core.member_abi import MEMBER_U64, MEMBER_X_FP_WORDS  # w31-pa: a fingerprint fit's width in bits
 from core.member_abi import MEMBER_NONE  # lane runtime-decisions: an output's "none_negative" field
 from core.member_families import MEMBER_FAMILY_XLINEAR
 from core.member_class_weight import member_cw_given_family, member_cw_given_wide  # lane core-owed-d: dicts lent
@@ -2117,6 +2118,16 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         var features = call.x.cols if call.x.cols > 0 else 0
         if call.x.steps > 0 and features % call.x.steps == 0:
             features = features // call.x.steps
+        if (mask & MEMBER_X_FP_WORDS) != 0:
+            # w31-pa (box run 0098, parity_a tail4 row 25: a GPR(TanimotoKernel) on (32, 8) packed uint8 rows answered
+            # n_features_in_ 8): a fingerprint state reads UNSIGNED words as packed bits, one feature per bit (the GP,
+            # SVM and k-NN fingerprint members' one rule, gaussian_process/gp_member.mojo `_fp_words_in`), so the
+            # fitted width is the bit count; signed words and bools are one feature a column. One compare otherwise
+            var word = call.x.dtype & 255
+            var item = 1 if word == MEMBER_U8 else (2 if word == MEMBER_U16 else (4 if word == MEMBER_U32 else (
+                8 if word == MEMBER_U64 else 0)))
+            if item > 0:
+                features = features * item * 8
         var outputs = call.y.cols if call.y.given() else 0
         var fitted: List[Int] = [features, outputs, call.classes if call.classes > 0 else 0]
         kept.shape_set = True
