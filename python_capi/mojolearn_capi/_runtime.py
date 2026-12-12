@@ -2744,7 +2744,11 @@ def _pack(named, key, x, vtype):
         # the nested estimator AND the buffers it lent its state NOW (ABI 11, decision (q)): the core's clone borrows
         # them for the clone's life, which a later set_params or close() of the nested estimator does not end
         named.keep.append((x, _lent_now(x)))
-        named.push(key, _VALUE["estimator"], integer=x._live())  # the core clones its settings at once
+        # w17-python: an object whose construction never ran (`cls.__new__(cls)`: no "_handle" at all) holds no state;
+        # it goes as handle 0, which the core refuses in the parameter's own words (Program.fit's "takes a
+        # mojolearn.ops.BatchSource"). Only a CLOSED object (close() set "_handle" to 0) is refused here in the closed
+        # words, by `_live`. One dict lookup, as `_live` makes
+        named.push(key, _VALUE["estimator"], integer=x._live() if "_handle" in x.__dict__ else 0)
     elif issubclass(t, (bool, int, float, str)):
         _push_object(named, key, t)  # a subclass of a scalar type: never read (its hooks); the core refuses it
     elif issubclass(t, dict):
