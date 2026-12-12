@@ -784,7 +784,17 @@ def member_labels_decode_rows(labels: MemberLabels, codes: Int, dst: Int, dst_dt
 
 def _code_at(table: Int, count: Int, int_classes: Bool, value: Float64, whole: Int64, is_int: Bool) -> Int32:
     """The code of one label (binary search over the `count` sorted classes at `table`: int64 values when
-    `int_classes`, else float64), -1 when the fit did not see it (NaN included)."""
+    `int_classes`, else float64), -1 when the fit did not see it (NaN included). A float label against int64 classes is
+    Python's exact `int == float`: a whole float within int64 is searched as that int, any other float sees no class
+    (w31-pa, box run 0098, parity_a tail4 row 17: the classes were widened to float64, so 2**53 + 3 rounded to the
+    label 2**53 + 4 and matched it; member_partial_classes.mojo `_int_float_equal` is the same rule)."""
+    var w = whole
+    if int_classes and not is_int:
+        if not (value == value and value >= -9223372036854775808.0 and value < 9223372036854775808.0):
+            return Int32(-1)  # NaN, infinity, or beyond every int64
+        if value != Float64(Int(value)):
+            return Int32(-1)  # not a whole number
+        w = Int64(Int(value))
     var lo = 0
     var hi = count - 1
     while lo <= hi:  # small-loop(a binary search over the classes)
@@ -793,12 +803,8 @@ def _code_at(table: Int, count: Int, int_classes: Bool, value: Float64, whole: I
         var less: Bool
         if int_classes:
             var cls = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=table)[mid]
-            if is_int:
-                same = cls == whole
-                less = cls < whole
-            else:
-                same = Float64(Int(cls)) == value
-                less = Float64(Int(cls)) < value
+            same = cls == w
+            less = cls < w
         else:
             var cls = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=table)[mid]
             var v = Float64(Int(whole)) if is_int else value
