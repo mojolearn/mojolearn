@@ -3304,12 +3304,16 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
                 for axis in range(1, full[0]):  # small-loop(the array's axes: at most 8)
                     c0 *= full[1 + axis]
             var shaped_field = ResultArray(o.name.copy(), _out_dtype(out_dtype, i, o.dtype), full[0], r0, c0, moved^)
+            # (lane core-owed-d) an input of zero trailing extents gives a field of no element: marked, never read as
+            # a vector of r0 (core/result_store.mojo `result_shaped`'s rule)
+            shaped_field.zero_width = full[0] >= 2 and c0 == 0
             if full[0] > 2:
                 for axis in range(full[0]):  # small-loop(the array's axes: at most 8)
                     shaped_field.shape.append(full[1 + axis])
             kept.append(shaped_field^)
             continue
         var field = ResultArray(o.name.copy(), _out_dtype(out_dtype, i, o.dtype), o.rank, rows, cols_out, moved^)
+        field.zero_width = o.rank >= 2 and cols_out == 0  # (lane core-owed-d) a (rows, 0) output holds no element
         if o.rank > 2:
             # lane RECONCILE (ABI 9 ranks): the field keeps every extent (rows: the reported count for a DATA output; the
             # counted axis its count: new-csp SN2); a rank 0-2 output allocates nothing here
@@ -3686,11 +3690,14 @@ def _per_item_fields(plan: FunctionPlan, which: Int, item_views: List[Int], arra
             # audit doors-data I ("[n,...]" items, P6's ResampleRows of any rank): the field keeps the item's rank, its
             # first axis the drawn rows and every later extent the item's (its row-major flat view: cols the product)
             var field = ResultArray(name^, dtype, v.rank, rows, v.cols, moved^)
+            field.zero_width = v.cols == 0  # (lane core-owed-d) an item of zero trailing extents: no element
             field.shape.append(rows)
             for axis in range(1, v.rank):  # small-loop(the item's axes: at most 8)
                 field.shape.append(v.extent(axis))
             kept.append(field^)
         elif v.rank == 2:
-            kept.append(ResultArray(name^, dtype, 2, rows, v.cols, moved^))
+            var matrix = ResultArray(name^, dtype, 2, rows, v.cols, moved^)
+            matrix.zero_width = v.cols == 0  # (lane core-owed-d) an (n, 0) item drawn: no element, never a vector
+            kept.append(matrix^)
         else:
             kept.append(ResultArray(name^, dtype, 1, rows, 0, moved^))

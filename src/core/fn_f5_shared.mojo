@@ -24,7 +24,7 @@ Cost: once per call each (a text of a few bytes, a shape of at most a few axes, 
 size, which the Python door allocates too). Nothing per element."""
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.member_abi import MEMBER_F64, MEMBER_I64, MEMBER_U8
-from core.result_store import ResultArray, result_mint
+from core.result_store import ResultArray, result_mint, result_shaped
 
 comptime F5IntPtr = MutPointer[Int, MutUntrackedOrigin]
 comptime F5FloatPtr = MutPointer[Float64, MutUntrackedOrigin]
@@ -107,26 +107,12 @@ def f5_field(var name: String, dtype: Int, shape: List[Int], zeroed: Bool) -> Re
     extent: core/result_store.mojo ResultArray). `zeroed`: filled with zeros (the doors' `admitted_zeros`); else left
     for the kernel, which writes every word (the doors' `admitted_unfilled`)."""
     var count = f5_count(shape)
-    var rank = len(shape)
-    var rows = shape[0] if rank > 0 else 1
-    var cols = 0
-    if rank == 2:
-        cols = shape[1]
-    elif rank > 2:
-        cols = 1
-        for k in range(1, rank):  # small-loop(the field's axes)
-            cols *= shape[k]
     var bytes = max(count * _item_bytes(dtype), 8)
     var data = List[UInt8](length=bytes, fill=UInt8(0)) if zeroed else List[UInt8](unsafe_uninit_length=bytes)
-    var field = ResultArray(name^, dtype, rank, rows, cols, data^)
-    if rank > 2:
-        field.shape = shape.copy()
     # core-owed-b (NONDETERMINISM, linprog case 10: con / eqlin_marginals of a batch with no equality rows, (B, 0)): a
-    # field of rank 2 or more with a zero trailing extent holds NO element and is marked so (core/result_store.mojo
-    # `zero_width`, as core/member_result.mojo marks its own); unmarked, `cols` 0 read as a vector of `rows`, so every
-    # read copied B elements from the 8-byte placeholder (uninitialised memory past it: other bits each call)
-    field.zero_width = rank >= 2 and cols == 0
-    return field^
+    # field of rank 2 or more with a zero trailing extent is marked zero_width (core/result_store.mojo `result_shaped`,
+    # the one body FnResult.alloc shares since core-owed-d)
+    return result_shaped(name^, dtype, shape, data^)
 
 
 def f5_text_field(var name: String, texts: List[String], rank: Int) -> ResultArray:
