@@ -1383,6 +1383,32 @@ static const void *ml_y_of(const mxArray *y, int64_t *rows, int64_t *cols, int64
     *cols = 0;
     *dtype = MOJOLEARN_DTYPE_F64;
     if (ml_is_none(y)) return NULL;
+    if (mxIsStruct(y) && mxGetField(y, 0, "mojolearn_shaped") != NULL) {
+        /* (wave 23, box job cpc1-0095) mojolearn.Model.shaped(y, shape): a y whose rank MATLAB's own array does not say
+         * (a (1, n) row or an (n, 1) column of rank 2, a vector of rank 1), as X's stated shape is read: DESCRIBED with
+         * the stated rank and extents over its data in MATLAB's order, the core taking it as given (KaplanMeierFitter's
+         * (1, 6) durations met no "one-dimensional" refusal as a MATLAB row). mxMalloc'd scratch of the command. */
+        const mxArray *shape = mxGetField(y, 0, "shape"), *data = mxGetField(y, 0, "data");
+        size_t rank = shape != NULL ? mxGetNumberOfElements(shape) : 0;
+        if (data == NULL || rank < 1 || rank > 2 || mxIsComplex(data) || mxIsSparse(data) ||
+            (!mxIsNumeric(data) && !mxIsLogical(data))) {
+            ml_fail("y: a stated shape is {mojolearn_shaped, data, shape} of rank 1 or 2 over numbers");
+        }
+        const double *sv = ml_as_double(shape);
+        int64_t ext[2] = {(int64_t)sv[0], rank == 2 ? (int64_t)sv[1] : 1};
+        if (ext[0] < 0 || ext[1] < 0 || ext[0] * ext[1] != (int64_t)mxGetNumberOfElements(data)) {
+            ml_fail("y: the stated shape does not hold its data's %llu elements",
+                    (unsigned long long)mxGetNumberOfElements(data));
+        }
+        int64_t cdt = ml_class_dtype(mxGetClassID(data));
+        if (cdt < 0) ml_fail("y of class %s is not read by the core", mxGetClassName(data));
+        mojolearn_strided *st = (mojolearn_strided *)mxMalloc(sizeof *st);
+        ml_strided_col(st, mxGetData(data), cdt, (int)rank, ext, mxGetElementSize(data));
+        *rows = ext[0];
+        *cols = ext[1];
+        *dtype = MOJOLEARN_LAYOUT_STRIDED;
+        return (const void *)st;
+    }
     if (mxIsCell(y)) {
         int64_t count = 0;
         const void *buf = ml_pack_texts(y, "y", &count, NULL, 1);

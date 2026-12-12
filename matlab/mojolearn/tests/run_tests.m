@@ -1854,6 +1854,7 @@ function a = mc_array(c, m)
 % (the earlier output as the adapter answered it)
 ref = g(m, 'ref', '');
 direct = any(strcmp(g(m, 'to', ''), {'x', 'y', 'weights'}));
+weights = strcmp(g(m, 'to', ''), 'weights');
 if ischar(ref) && ~isempty(ref)
     f = mc_read_ref(c, ref);
     if isempty(f)
@@ -1869,7 +1870,7 @@ if ischar(ref) && ~isempty(ref)
     if prod(shape) ~= numel(x)
         mc_broken('array %s: %s holds %d elements, the reshape asks %d', g(m, 'key', ''), ref, numel(x), prod(shape));
     end
-    a = mc_shaped_array(x, shape, direct);
+    a = mc_shaped_array(x, shape, direct, weights);
     return;
 end
 key = g(m, 'key', '');
@@ -1914,7 +1915,7 @@ elseif strcmp(dtype, 'BOOL')
 else
     x = cast(x, cls);
 end
-a = keep_complex(mc_shaped_array(x, shape, direct), any(strcmp(dtype, {'C64', 'C128'})));
+a = keep_complex(mc_shaped_array(x, shape, direct, weights), any(strcmp(dtype, {'C64', 'C128'})));
 end
 
 function a = keep_complex(a, cplx)
@@ -1932,7 +1933,10 @@ else
 end
 end
 
-function a = mc_shaped_array(x, shape, direct)
+function a = mc_shaped_array(x, shape, direct, weights)
+if nargin < 4
+    weights = false;  % (the weights are read as a vector by the gateway: their rank is never stated)
+end
 % row-major elements x under `shape`: X, y and sample_weight of rank 2 or less as MATLAB's own array (a rank-1 one a
 % column), any other with its shape stated (mojolearn.Model.shaped)
 if numel(shape) == 0
@@ -1949,8 +1953,8 @@ elseif numel(shape) == 2
     a = reshape(x, shape(2), shape(1)).';
     % (wave 23, box job cpc1-0095: a direct X / y of rank 2 with an extent of 1, KaplanMeierFitter's (1, 6) durations,
     % is a MATLAB vector the gateway reads as rank 1: the case's refusal "durations must be one-dimensional" was never
-    % met; its rank is stated, as for every other array)
-    if ~direct || any(shape == 1)
+    % met; its rank is stated, as for every other array (the gateway reads a stated X and, since this wave, a stated y)
+    if ~direct || (any(shape == 1) && ~weights)
         a = mojolearn.Model.shaped(a, shape);
     end
 else
