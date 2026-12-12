@@ -349,7 +349,10 @@ from core.meta_words import (
     MetaStateView,
 )
 # lane w25-pipeline: THE PIPELINE KIND (its body: ensemble/meta_pipeline_run.mojo; this member holds its state)
-from core.meta_words import META_PIPE_CLASSIFIER, META_PIPE_REGRESSOR, META_UNION, META_COLUMNS
+from core.meta_words import META_PIPE_CLASSIFIER, META_PIPE_REGRESSOR, META_UNION, META_COLUMNS, META_TTR
+from ensemble.meta_ttr_run import (
+    TtrFit, ttr_fit, ttr_fit_check, ttr_predict, ttr_score, ttr_mask, ttr_outputs, ttr_words_ok,
+)
 from ensemble.meta_union_run import (
     union_parse, union_columns, union_mask, union_words_ok, union_transform, union_outputs_fitted, union_outputs_plan,
     union_fit_check, UNION_SEL_ALL,
@@ -622,7 +625,7 @@ def _union_kind(kind: Int) -> Bool:
 
 def _named_kind(kind: Int) -> Bool:
     """The kinds NEW accepts by name outside META_VOTE_CLASSIFIER .. META_KIND_LAST (lane w25-pipeline)."""
-    return _pipe_kind(kind) or _union_kind(kind)
+    return _pipe_kind(kind) or _union_kind(kind) or kind == META_TTR
 
 
 def _search_kind(kind: Int) -> Bool:
@@ -2027,6 +2030,8 @@ def _name(kind: Int) -> String:
         return String("FeatureUnion")
     if kind == META_COLUMNS:
         return String("ColumnTransformer")
+    if kind == META_TTR:
+        return String("TransformedTargetRegressor")
     return String("StackingRegressor")
 
 
@@ -2432,6 +2437,10 @@ def _new(call: _CallPtr) raises:
             if len(slot[].masks) != len(slot[].plans) or not union_words_ok(slot[].words, len(slot[].plans)):
                 raise Error("member ABI: a " + _name(kind) + " member needs its entry words (each entry's plan, drop "
                             + "or passthrough, weight and columns) and one mask per estimator entry")
+        elif kind == META_TTR:
+            if len(slot[].masks) != len(slot[].plans) or not ttr_words_ok(slot[].words, len(slot[].plans)):
+                raise Error("member ABI: a TransformedTargetRegressor member needs its regressor (and transformer), "
+                            + "one mask each and its two words")
         elif _rfe_kind(kind):
             if len(slot[].plans) != 1 or len(slot[].masks) != 1 or len(slot[].words) != META_RFE_WORDS:
                 raise Error("member ABI: an RFE member needs its one estimator, its mask and its "
@@ -6697,6 +6706,42 @@ def _call_union(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     union_transform(slot[].plans, slot[].masks, slot[].states, slot[].words, call[])
 
 
+# ------------------------------------------------------------ THE TRANSFORMED-TARGET KIND (lane w25-pipeline)
+
+
+def _fit_ttr(slot: _SlotPtr, call: _CallPtr) raises:
+    """TransformedTargetRegressor.fit (ensemble/meta_ttr_run.mojo `ttr_fit`): the transformed float32 targets kept in
+    the state (`pipe_blocks`: its regressor may borrow them) until the next fit or FREE."""
+    var made = TtrFit(len(slot[].plans))
+    ttr_fit(slot[].plans, slot[].words, call[], made)
+    swap(slot[].states, made.states)
+    var targets = List[Float32]()
+    swap(targets, made.targets)
+    slot[].pipe_blocks = List[List[Float32]]()
+    slot[].pipe_blocks.append(targets^)
+    for i in range(len(made.owner)):  # small-loop(the two members' fit notices, in fit order)
+        slot[].notice_owner.append(made.owner[i])
+        slot[].notice_words.append(made.notices[i].copy())
+    slot[].classes = 0
+    slot[].widths = List[Int]()
+
+
+def _call_ttr(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
+    """TransformedTargetRegressor predict and score (ensemble/meta_ttr_run.mojo); every other call refused in the ABI's
+    words."""
+    _fitted(slot)
+    if call[].row_index.rows > 0 or call[].column_index.rows > 0:
+        raise Error("TypeError: a TransformedTargetRegressor member reads whole host views (no row or column index)")
+    if not call[].x.dense_host(MEMBER_F32):
+        raise Error("TypeError: a TransformedTargetRegressor member reads X as a dense host float32 view")
+    if operation == MEMBER_OP_PREDICT:
+        ttr_predict(slot[].plans, slot[].states, slot[].words, call[])
+    elif operation == MEMBER_OP_SCORE:
+        call[].value = ttr_score(slot[].plans, slot[].states, slot[].words, call[])
+    else:
+        member_unsupported(_name(slot[].kind), operation)
+
+
 def _gather_wanted(slot: _SlotPtr, call: _CallPtr) -> Bool:
     """THE GATHERED ROWS (lane vdf-meta2): a call with a host row index to a kind that hands none on
     (`_indexed_kind`), or an index type the indexed predict does not read (int64 rows: VoteRows reads
@@ -6746,6 +6791,11 @@ def _nested_tester_masks(slot: _SlotPtr) -> List[Int]:
         # THE PIPELINE KIND (lane w25-pipeline): only its first fitted step reads the caller's X (index 0 of the scan's
         # words names it: its plan index is 0)
         if pipe_first_step(slot[].words) >= 0 and len(slot[].masks) > 0:
+            out.append(slot[].masks[0])
+        return out^
+    if kind == META_TTR:
+        # a TransformedTargetRegressor's regressor (plan 0) reads X; its transformer reads y
+        if len(slot[].masks) > 0:
             out.append(slot[].masks[0])
         return out^
     if _unit_kind(kind):
@@ -6900,6 +6950,9 @@ def _fit_check(slot: _SlotPtr, call: _CallPtr) raises:
     if _union_kind(slot[].kind):
         union_fit_check(slot[].masks, call[], name)  # THE UNION KIND (lane w25-pipeline)
         return
+    if slot[].kind == META_TTR:
+        ttr_fit_check(call[], name)  # THE TRANSFORMED-TARGET KIND (lane w25-pipeline)
+        return
     var y_dtype = MEMBER_I32 if _classifier_kind(slot[].kind) else MEMBER_F32
     # THE 2-D y (lane mf-search4): a multi-output kind, or a search whose
     # every candidate is one, reads rows x outputs.
@@ -7028,6 +7081,8 @@ def _fit_run(slot: _SlotPtr, call: _CallPtr) raises:
             _fit_pipe(slot, call)  # lane w25-pipeline
         elif _union_kind(slot[].kind):
             _fit_union(slot, call)  # lane w25-pipeline
+        elif slot[].kind == META_TTR:
+            _fit_ttr(slot, call)  # lane w25-pipeline
         else:
             _fit_vote(slot, call)
         if slot[].refusal_late and slot[].refusal.byte_length() != 0 and not _rfe_kind(slot[].kind):
@@ -7723,6 +7778,12 @@ def _outputs(call: _CallPtr) raises:
             _plan_parts(Int(words[1]), union_plans, union_words)
             union_outputs_plan(union_plans, union_words, call[])
             return
+        if kind == META_TTR:
+            var ttr_plans = List[MemberPlan]()
+            var ttr_words = List[Float64]()
+            _plan_parts(Int(words[1]), ttr_plans, ttr_words)
+            ttr_outputs(ttr_plans, List[Int](), ttr_words, False, call[], _name(kind))
+            return
         if _rfe_kind(kind):
             var entry_words = _plan_words(Int(words[1]))
             if len(entry_words) != META_RFE_WORDS:
@@ -7801,6 +7862,12 @@ def _outputs(call: _CallPtr) raises:
             union_outputs_fitted(slot[].plans, slot[].states, slot[].words, call[])
         else:
             union_outputs_plan(slot[].plans, slot[].words, call[])
+        return
+    if slot[].kind == META_TTR:
+        if _refused_first(slot):
+            _outputs_refused(call, slot[].kind)
+        else:
+            ttr_outputs(slot[].plans, slot[].states, slot[].words, slot[].fitted, call[], _name(slot[].kind))
         return
     if _rfe_kind(slot[].kind):
         if slot[].fitted:
@@ -8771,6 +8838,8 @@ def _ensemble_member(operation: Int, address: Int) raises -> Int:
                 kind, kind[].masks)
         if _union_kind(kind[].kind):
             return union_mask(kind[].masks, kind[].words) | _reads_given(kind, kind[].masks)  # lane w25-pipeline
+        if kind[].kind == META_TTR:
+            return ttr_mask(kind[].masks)  # lane w25-pipeline (its regressor reads the transformed y, never the given)
         if _unit_kind(kind[].kind) or _search_kind(kind[].kind):
             return _kind_mask(kind[].kind, kind[].flag, kind[].base_masks) | _reads_given(kind, kind[].base_masks)
         return _kind_mask(kind[].kind, kind[].flag, kind[].masks) | _reads_given(kind, kind[].masks)
@@ -8924,6 +8993,9 @@ def _operate(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         return
     if _union_kind(slot[].kind):
         _call_union(slot, call, operation)  # THE UNION KIND (lane w25-pipeline)
+        return
+    if slot[].kind == META_TTR:
+        _call_ttr(slot, call, operation)  # THE TRANSFORMED-TARGET KIND (lane w25-pipeline)
         return
     if operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA or operation == MEMBER_OP_DECISION:
         _predict(slot, call, operation)
