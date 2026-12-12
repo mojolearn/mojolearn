@@ -1138,6 +1138,13 @@ def _fit_se_rows(slot: _Slot, call: _Call, store_slot: Int) raises:
     if n_out != k:
         raise Error("RuntimeError: mojolearn SpectralEmbedding: the kernel returned " + String(n_out) + " "
                     + "embedding columns where " + String(k) + " were expected")
+    if output == MEMBER_OP_TRANSFORM and not no_affinity:
+        # the class's fit_transform also keeps embedding_ (scikit-learn: fit_transform returns self.embedding_): one
+        # copy of the n x k answer into the state's block; the function form (_SE_NO_AFFINITY) keeps nothing. It
+        # answered the embedding of an earlier fit (or none) after a fit_transform
+        slot[].embedding = List[Float32](length=n * k, fill=0.0)
+        unsafe_memcpy(dest=slot[].embedding.unsafe_ptr(), src=_F32P(unsafe_from_address=embedding_address),
+                      count=n * k)
     # The 'rbf' affinity is published (affinity_matrix_), and the k-NN one when asked (_SE_KEEP_KNN: the class's
     # affinity_matrix_); the function form keeps none (_SE_NO_AFFINITY).
     if no_affinity or (affinity != _AFF_RBF and not (affinity == _AFF_PNN and keep_knn)):
