@@ -76,6 +76,7 @@ same requests and the same order as the door: a C fit and a Python fit of the sa
 """
 from std.memory import unsafe_memcpy
 from core.hostptr import read_f32
+from core.member_walk import walk_take_i32, walk_take_f32  # lane w19-core: the walk's one block copy
 from core.device_route import DEVICE_CPU, DEVICE_GPU, DEVICE_INSTALL, device_gpu_absent
 from core.function_device import FunctionDevice, function_device_member
 from core.function_device_fitted import function_device_fitted
@@ -953,25 +954,17 @@ def _prediction_owned(slot: _Slot, call: _Call) raises:
     slot[].exemplars = n_exemplars
 
 
+# lane w19-core (fold): the copy of an imported block with its size and dtype check is core/member_walk.mojo's, one
+# body for every member's walk (was this file's own pair). An empty block is taken (the walk's absent block); a
+# required block left empty is refused by MEMBER_IMPORT_DONE's completeness check below
+@always_inline
 def _take_i32(call: _Call, count: Int, what: String) raises -> List[Int32]:
-    var n = call[].x.rows * call[].x.cols
-    if n != count or (n > 0 and not call[].x.dense_host(MEMBER_I32)):
-        raise Error("member ABI: an HDBSCAN state's " + what + " block is " + String(count) + " dense host int32 values")
-    var words = List[Int32](unsafe_uninit_length=count)  # unfilled: every word is copied below
-    if count > 0:
-        unsafe_memcpy(dest=words.unsafe_ptr(), src=MutPointer[Int32, MutUntrackedOrigin](
-            unsafe_from_address=call[].x.data), count=count)
-    return words^
+    return walk_take_i32(call[].x, "HDBSCAN", what, count)
 
 
+@always_inline
 def _take_f32(call: _Call, count: Int, what: String) raises -> List[Float32]:
-    var n = call[].x.rows * call[].x.cols
-    if n != count or (n > 0 and not call[].x.dense_host(MEMBER_F32)):
-        raise Error("member ABI: an HDBSCAN state's " + what + " block is " + String(count)
-            + " dense host float32 values")
-    if count == 0:
-        return List[Float32]()
-    return read_f32(call[].x.data, count)
+    return walk_take_f32(call[].x, "HDBSCAN", what, count)
 
 
 @always_inline

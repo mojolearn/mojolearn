@@ -314,6 +314,10 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import shared_slot_lock, shared_slot_unlock
 from core.member_store import MemberStore
+# lane w19-core: the state walk's common part (index names, block views, imported block copies)
+from core.member_walk import (
+    walk_name, walk_view_f32, walk_view_i32, walk_row_f32, walk_take_f32, walk_take_f64, walk_take_i32,
+)
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -329,6 +333,9 @@ comptime _KIND_SOM = 7
 comptime _KIND_FLOWSOM = 8
 comptime _HM_WORDS = 20
 comptime _SOM_WORDS = 27
+#: lane w19-core: SelfOrganizingMap / FlowSOM's importance weights (float32 1 x features; empty: none given), a block of
+#: their state walk (`_new_kind_walk`)
+comptime _BLOCK_IMPORTANCE = MEMBER_BLOCK_FAMILY + 64
 comptime _BLOCK_EMBEDDING = MEMBER_BLOCK_FAMILY + 50
 comptime _BLOCK_SOFT = MEMBER_BLOCK_FAMILY + 51
 comptime _BLOCK_OBJECTIVE = MEMBER_BLOCK_FAMILY + 52
@@ -2273,10 +2280,97 @@ def _new_kind_export(slot: _Slot, call: _Call, block: Int) raises:
         call[].dst = _i32_view(slot[].edges, len(slot[].edges) // 2, 2)
     elif kind == _KIND_FLOWSOM and block == _BLOCK_MST_LENGTHS:
         call[].dst = _f32_view(slot[].lengths, 1, len(slot[].lengths))
+    elif kind != _KIND_HARMONY and block == _BLOCK_IMPORTANCE:
+        # lane w19-core: the importance weights a predict maps with (empty: none given), a block of the state walk
+        call[].dst = walk_row_f32(slot[].importance)
     else:
         raise Error("member ABI: a " + _name(kind) + " member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = 0
+
+
+def _new_kind_walk(kind: Int) -> List[Int]:
+    """THE STATE WALK of Harmony / SelfOrganizingMap / FlowSOM (lane w19-core; core/member_walk.mojo): SCALARS first
+    (Harmony [n_iter, converged, k], the maps [radius, n_clusters]; `_new_kind_import` starts the state there), the
+    centers (the codes) next, whose columns are the features, then every fitted block the state answers by name, and
+    for the maps the importance weights a predict maps with. Once per walk index of a save."""
+    if kind == _KIND_HARMONY:
+        var harmony: List[Int] = [MEMBER_BLOCK_SCALARS, _BLOCK_CENTERS, _BLOCK_EMBEDDING, _BLOCK_SOFT, _BLOCK_OBJECTIVE]
+        return harmony^
+    var names: List[Int] = [MEMBER_BLOCK_SCALARS, _BLOCK_CENTERS, _BLOCK_IMPORTANCE, _BLOCK_LABELS,
+                            _BLOCK_CODE_LABELS, _BLOCK_DISTANCES]
+    if kind == _KIND_FLOWSOM:
+        names.append(_BLOCK_METACLUSTERS)
+        names.append(_BLOCK_CONSENSUS)
+        names.append(_BLOCK_MST_EDGES)
+        names.append(_BLOCK_MST_LENGTHS)
+    return names^
+
+
+def _new_kind_import(slot: _Slot, call: _Call) raises:
+    """THE STATE WALK of Harmony / SelfOrganizingMap / FlowSOM read back (lane w19-core): each block by the name
+    `_new_kind_export` answered, SCALARS first (a new state: the earlier fit's blocks go); MEMBER_IMPORT_DONE checks the
+    state complete, as the fit leaves it, and marks it fitted. A read only: no kernel runs. One copy per block."""
+    var kind = slot[].kind
+    var owner = _name(kind)
+    var block = call[].block
+    var harmony = kind == _KIND_HARMONY
+    var flowsom = kind == _KIND_FLOWSOM
+    var scalar_count = 3 if harmony else 2
+    if block == MEMBER_BLOCK_SCALARS:
+        var words = walk_take_f64(call[].x, owner, "scalars", scalar_count)
+        if len(words) != scalar_count:
+            raise Error("member ABI: the " + owner + " state's scalars block is " + String(scalar_count)
+                + " dense host float64 values")
+        slot[].clear()
+        slot[].scalars = words^
+    elif len(slot[].scalars) != scalar_count:
+        raise Error("member ABI: the " + owner + " state imports its scalars block first")
+    elif block == _BLOCK_CENTERS:
+        slot[].centers = walk_take_f32(call[].x, owner, "centers")
+        slot[].features = call[].x.cols if len(slot[].centers) > 0 else 0
+    elif harmony and block == _BLOCK_EMBEDDING:
+        slot[].embedding = walk_take_f32(call[].x, owner, "embedding")
+    elif harmony and block == _BLOCK_SOFT:
+        slot[].soft = walk_take_f32(call[].x, owner, "soft assignment")
+    elif harmony and block == _BLOCK_OBJECTIVE:
+        slot[].objective = walk_take_f64(call[].x, owner, "objective")
+    elif not harmony and block == _BLOCK_IMPORTANCE:
+        slot[].importance = walk_take_f32(call[].x, owner, "importance")
+    elif not harmony and block == _BLOCK_LABELS:
+        slot[].labels = walk_take_i32(call[].x, owner, "labels")
+    elif not harmony and block == _BLOCK_CODE_LABELS:
+        slot[].code_labels = walk_take_i32(call[].x, owner, "cluster labels")
+    elif not harmony and block == _BLOCK_DISTANCES:
+        slot[].distances = walk_take_f32(call[].x, owner, "distances")
+    elif flowsom and block == _BLOCK_METACLUSTERS:
+        slot[].metaclusters = walk_take_i32(call[].x, owner, "metaclustering")
+    elif flowsom and block == _BLOCK_CONSENSUS:
+        slot[].consensus = walk_take_f32(call[].x, owner, "consensus")
+    elif flowsom and block == _BLOCK_MST_EDGES:
+        slot[].edges = walk_take_i32(call[].x, owner, "tree edges")
+    elif flowsom and block == _BLOCK_MST_LENGTHS:
+        slot[].lengths = walk_take_f32(call[].x, owner, "tree lengths")
+    else:
+        raise Error("member ABI: a " + owner + " member imports no fitted block " + String(block))
+    if (call[].flags & MEMBER_IMPORT_DONE) == 0:
+        return
+    var d = slot[].features
+    var m = len(slot[].centers) // d if d > 0 else 0
+    var whole = len(slot[].scalars) == scalar_count and d > 0 and m > 0 and len(slot[].centers) == m * d
+    if harmony:
+        var k = Int(slot[].scalars[2]) if whole else 0
+        whole = whole and len(slot[].embedding) % d == 0 and (k < 1 or len(slot[].soft) % k == 0)
+    else:
+        whole = (whole and (len(slot[].importance) == 0 or len(slot[].importance) == d)
+                 and len(slot[].code_labels) == len(slot[].distances))
+    if flowsom:
+        whole = (whole and len(slot[].metaclusters) == m and len(slot[].edges) == 2 * (m - 1)
+                 and len(slot[].lengths) == m - 1 and (len(slot[].consensus) == 0 or len(slot[].consensus) == m * m))
+    if not whole:
+        raise Error("member ABI: a loaded " + owner + " state needs its scalars and centers, and every fitted block of "
+            + "the walk in its fit's sizes")
+    slot[].fitted = True
 
 
 # ---------------------------------------------------------------- fitted blocks
@@ -2317,16 +2411,16 @@ def _block_at(kind: Int, index: Int) raises -> Int:
     return _BLOCK_TREE_NODES
 
 
+# lane w19-core (fold): a block's view and an imported block's copy are core/member_walk.mojo's, one body for every
+# member's walk (these four were this file's own copies)
+@always_inline
 def _f32_view(values: List[Float32], rows: Int, cols: Int) -> MemberMatrix:
-    if len(values) == 0:
-        return MemberMatrix(0, 0, cols)
-    return MemberMatrix(Int(values.unsafe_ptr()), rows, cols)
+    return walk_view_f32(values, rows, cols)
 
 
+@always_inline
 def _i32_view(values: List[Int32], rows: Int, cols: Int) -> MemberMatrix:
-    if len(values) == 0:
-        return MemberMatrix(0, 0, cols, MEMBER_I32)
-    return MemberMatrix(Int(values.unsafe_ptr()), rows, cols, MEMBER_I32)
+    return walk_view_i32(values, rows, cols)
 
 
 def _export(slot: _Slot, call: _Call) raises:
@@ -2346,8 +2440,13 @@ def _export(slot: _Slot, call: _Call) raises:
         return
     if kind == _KIND_HARMONY or kind == _KIND_SOM or kind == _KIND_FLOWSOM:
         if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-            raise Error("member ABI: a " + _name(kind) + " member exports its blocks by name only (the class has no "
-                + "save, so no index order)")
+            # lane w19-core: THE STATE WALK of these classes (`_new_kind_walk`), which have no model file of their own
+            # but are pickled, cloned fitted, nested and moved between columns through the core's state blob (it was
+            # refused "exports its blocks by name only": the C smoke's restore check skipped all three)
+            var names = _new_kind_walk(kind)
+            _new_kind_export(slot, call, walk_name(names, block, _name(kind)))
+            call[].out_cols = len(names)
+            return
         _new_kind_export(slot, call, block)
         return
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
@@ -2390,29 +2489,17 @@ def _export(slot: _Slot, call: _Call) raises:
     call[].out_cols = _block_count(kind)
 
 
+@always_inline
 def _take_f32(call: _Call, what: String) raises -> List[Float32]:
     # An empty block is what `_f32_view` / `_i32_view` export for one the state holds no words of (an
     # AffinityPropagation without exemplars, a 'dbscan' OPTICS hierarchy, a covariance form's unused mixture
     # block): the SAVE walk carries it empty and the completion decides (lane SFIX-RESTORE: refused before)
-    var count = call[].x.rows * call[].x.cols
-    if count > 0 and not call[].x.dense_host(MEMBER_F32):
-        raise Error("member ABI: the x_cluster " + what + " block is a dense host float32 matrix")
-    var values = List[Float32](length=count, fill=0.0)
-    if count > 0:
-        unsafe_memcpy(dest=values.unsafe_ptr(),
-            src=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call[].x.data), count=count)
-    return values^
+    return walk_take_f32(call[].x, "x_cluster", what)
 
 
+@always_inline
 def _take_i32(call: _Call, what: String) raises -> List[Int32]:
-    var count = call[].x.rows * call[].x.cols  # empty: as `_take_f32`
-    if count > 0 and not call[].x.dense_host(MEMBER_I32):
-        raise Error("member ABI: the x_cluster " + what + " block is a dense host int32 matrix")
-    var values = List[Int32](length=count, fill=0)
-    if count > 0:
-        unsafe_memcpy(dest=values.unsafe_ptr(),
-            src=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=call[].x.data), count=count)
-    return values^
+    return walk_take_i32(call[].x, "x_cluster", what)  # empty: as `_take_f32`
 
 
 def _import(slot: _Slot, call: _Call) raises:
@@ -2425,7 +2512,8 @@ def _import(slot: _Slot, call: _Call) raises:
         _optics_import(slot, call)
         return
     if kind == _KIND_HARMONY or kind == _KIND_SOM or kind == _KIND_FLOWSOM:
-        raise Error("member ABI: a " + _name(kind) + " member has no import (the class has no save / load)")
+        _new_kind_import(slot, call)  # lane w19-core: THE STATE WALK read back (was refused: no import)
+        return
     var block = call[].block
     if block == _BLOCK_CENTERS:
         _release_resident(slot, call)
@@ -2493,10 +2581,11 @@ def _capabilities(kind: Int) -> Int:
     if kind == _KIND_MEANSHIFT or kind == _KIND_AFFINITY:
         return MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
     if kind == _KIND_HARMONY:
-        # lane M-XCL: fit (fit_transform its fit output) and export by name; its y is the batch; no save, no import
-        return MEMBER_CAN_FIT | MEMBER_CAN_EXPORT
+        # lane M-XCL: fit (fit_transform its fit output) and export by name; its y is the batch. lane w19-core: and the
+        # state walk, exported by index and imported (`_new_kind_walk`), though the class has no model file
+        return MEMBER_CAN_FIT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
     if kind == _KIND_SOM or kind == _KIND_FLOWSOM:
-        return MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_IGNORES_Y
+        return MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_IGNORES_Y
     var bgmm = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_SCORE_SAMPLES
         | MEMBER_CAN_SCORE | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT)
     if kind == _KIND_BGMM:
