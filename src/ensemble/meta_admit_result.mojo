@@ -409,7 +409,7 @@ body (FM_FLAG_TREE_IMPORTANCE: the decision tree's own normalization, written on
             own_scalars.append(sc[k])
         own_scalars[1] = 1.0
         own_scalars[2] = Float64(nodes)
-        if Int(sc[5]) >= 1:
+        if Int(sc[5]) >= 1 and n_scalars > 6:  # (w7-audit: word 6 read only when the block holds it)
             own_scalars[6] = 1.0  # the RF metadata's tree count (ensemble/forest_member_run.mojo `_scalars`)
         var own_offsets: List[Int32] = [Int32(0), Int32(nodes)]
         var keys = List[String]()
