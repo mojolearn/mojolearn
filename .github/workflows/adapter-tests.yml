@@ -1,9 +1,16 @@
-# Adapter tests: each language adapter's own tests over one measurement build's CPU C library, on the free GitHub
-# runners (lane cicd-eval, 2026-12-10). Until this workflow no gate ran any adapter's tests; the first run by hand
-# (2026-12-10) found seven of nine failing on first contact.
+# Adapter tests: each language adapter's own tests over the RELEASE build's CPU C library, on the free GitHub runners
+# (lane cicd-eval, 2026-12-10).
+#
+# RELEASE-ONLY (lane w13-ci, 2026-12-12). It runs once per release, on the release's frozen sha: the release tool's
+# build-linux step (tools/release_capi.py Release.dispatch_release_workflows, through tools/ops/verify_smoke_dispatch.py
+# dispatch(), which refuses anything but a release version and a full sha) dispatches it with that sha (`ref`) and the
+# version (`release`), beside verify-smoke.yml, and nothing else does: no measurement build, no hand dispatch, no other
+# trigger (a change's adapter tests are the CPU box's `affected` tier: an adapter runs when its own files change,
+# tools/ops/check_tiers.py). workflow_dispatch is its only trigger, kept so the release tool can start it. The first
+# step refuses a `ref` that is not a 40-hex sha or a `release` that is not a version.
 #
 # The library is not built here (a full library needs ~90 GiB; a runner has 16 GB): the run takes the build's CPU
-# column as the verify smoke does, a presigned GET of a .tar.gz of build/capi with its Mojo runtime libraries
+# column as a presigned GET of a .tar.gz of its library with its Mojo runtime libraries
 # (tools/ops/verify_smoke_dispatch.py uploads it: core_lib_url / core_lib_sha256), checked by its sha256. The body is
 # tools/ops/adapter_tests_job.sh, the same script the CPU box runs after a library build: ONE ADAPTER PER RUNNER (the
 # matrix), so the adapters run side by side and one adapter's hang never holds another. The box run covers the three
@@ -20,7 +27,10 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: "the library's source commit (40 hex): its adapters and their tests run against the library"
+        description: "the release's frozen source commit (40 hex): its adapters and their tests run against the library"
+        required: true
+      release:
+        description: "the release version (tools/release_capi.py dispatches this workflow for a release only)"
         required: true
       core_lib_url:
         description: "a presigned GET of the CPU column's C library archive (.tar.gz of build/capi with its runtime libraries)"
@@ -41,7 +51,7 @@ on:
         required: false
         default: ""
 
-run-name: "adapter-tests ${{ inputs.ref }} ${{ inputs.token }}"
+run-name: "adapter-tests ${{ inputs.release }} ${{ inputs.ref }} ${{ inputs.token }}"
 
 permissions:
   contents: read
@@ -58,6 +68,14 @@ jobs:
       run:
         shell: bash
     steps:
+      # release-only (header): a release's sha and version, or nothing runs
+      - name: A release's sha and version
+        env:
+          REF: ${{ inputs.ref }}
+          RELEASE: ${{ inputs.release }}
+        run: |
+          [[ "$REF" =~ ^[0-9a-f]{40}$ ]] || { echo "ref must be the release's frozen 40-hex sha, not '$REF'"; exit 2; }
+          [[ "$RELEASE" =~ ^[0-9]+\.[0-9]+\.[0-9]+((a|b|rc)[0-9]+)?$ ]] || { echo "release must be a version, not '$RELEASE'"; exit 2; }
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           ref: ${{ inputs.ref }}

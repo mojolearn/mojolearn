@@ -153,8 +153,13 @@ def fake_build(tmp_path, monkeypatch, verify_doc):
                 put(dest / "res" / "core-verify" / "cpu" / "core-verify.json", verify_doc)
         return 0
     monkeypatch.setattr(RC, "run", run)
+    # the release-only workflows' dispatch (verify-smoke.yml, adapter-tests.yml) is recorded, never sent
+    import verify_smoke_dispatch as VS
+    sent = []
+    monkeypatch.setattr(VS, "dispatch", lambda wheel_dir, **kw: sent.append((Path(wheel_dir), kw)) or "tok123")
     r = RC.Release(argparse.Namespace(version=VERSION, modes="", macos_libs="", publish=None, only="", redo="",
                                       plan=False, refreeze=False))
+    r.sent = sent
     r.state["commit"] = COMMIT
     r.state["steps"]["build-linux"] = dict(status="owed", line="submitted", job="cpc1-1", tag="cpuchk-1")
     return r
@@ -164,6 +169,54 @@ def test_build_linux_takes_a_verified_cpu_column(tmp_path, monkeypatch):
     r = fake_build(tmp_path, monkeypatch, evidence("cpu"))
     line = r.step_build_linux()
     assert "green" in line and (r.rel / "reports" / "cpu.json").is_file()
+    # green: the release-only workflows are dispatched once, with the frozen sha and the version (lane w13-ci)
+    assert r.sent == [(r.dist("linux"), {"commit": COMMIT, "release": VERSION})] and "tok123" in line
+    assert "tok123" in r.step_build_linux() and len(r.sent) == 1   # the token kept: never a second dispatch
+
+
+def test_build_linux_dispatches_nothing_until_green(tmp_path, monkeypatch):
+    r = fake_build(tmp_path, monkeypatch, evidence("cpu", "OWED", 5))
+    with pytest.raises(RC.Owed):
+        r.step_build_linux()
+    assert r.sent == []
+
+
+def test_a_measurement_build_dispatches_no_workflow(tmp_path, monkeypatch):
+    # (before lane w13-ci every measurement build dispatched verify-smoke.yml and adapter-tests.yml: release-only now)
+    assert "step_build_linux" not in RC.Candidate.__dict__
+    r = fake_build(tmp_path, monkeypatch, None)
+    monkeypatch.setattr(RC, "read_versions", lambda: {"adapter": VERSION})
+    c = RC.Candidate(argparse.Namespace(commit=COMMIT, modes="", macos_libs="", publish=None, only="build-linux",
+                                        redo="", plan=False, refreeze=False, version="", record_all=False))
+    c.state["steps"]["build-linux"] = dict(status="owed", line="submitted", job="cpc1-1", tag="cpuchk-1")
+    assert "green" in c.step_build_linux() and r.sent == []
+
+
+def test_the_release_workflow_dispatch_refuses_anything_but_a_release():
+    import verify_smoke_dispatch as VS
+    for commit, release in (("c" * 40, ""), ("c" * 40, "main"), ("abc123", VERSION), ("", VERSION)):
+        with pytest.raises(SystemExit, match="release-only|40-hex"):
+            VS.dispatch("/nonexistent", commit=commit, release=release)
+    argv = VS.verify_smoke_argv("main", COMMIT, VERSION, "w.whl", "u", "d", "t")
+    assert "release=" + VERSION in argv and "ref=" + COMMIT in argv
+    assert "release=" + VERSION in VS.adapter_tests_argv("main", COMMIT, VERSION, "u", "d", "t")
+    with pytest.raises(SystemExit):
+        VS.main(["--wheel-dir", "/nonexistent"])   # the command line dispatches neither release-only workflow
+
+
+@pytest.mark.parametrize("name", ["verify-smoke.yml", "adapter-tests.yml"])
+def test_the_release_only_workflows_take_a_release_sha_and_version_and_no_other_trigger(name):
+    import yaml
+    text = (TOOLS.parent / ".github" / "workflows" / name).read_text()
+    wf = yaml.safe_load(text)
+    on = wf.get("on", wf.get(True))
+    assert set(on) == {"workflow_dispatch"}
+    inputs = on["workflow_dispatch"]["inputs"]
+    assert inputs["ref"]["required"] and inputs["release"]["required"]
+    assert "RELEASE-ONLY" in text and "tools/release_capi.py" in text.split("\nname:")[0]
+    job = next(iter(wf["jobs"].values()))
+    first = job["steps"][0]
+    assert "^[0-9a-f]{40}$" in first["run"] and first["env"]["RELEASE"] == "${{ inputs.release }}"
 
 
 def test_build_linux_stops_owed_until_the_cpu_columns_owed_lanes_are_recorded(tmp_path, monkeypatch):

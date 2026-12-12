@@ -1,19 +1,24 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Start .github/workflows/verify-smoke.yml on one measurement build's packed core wheel (and, on the same uploaded C
-library, .github/workflows/adapter-tests.yml: every language adapter's own tests, one per runner; lane cicd-eval).
+"""Start .github/workflows/verify-smoke.yml on the RELEASE's packed core wheel (and, on the same uploaded C library,
+.github/workflows/adapter-tests.yml: every language adapter's own tests, one per runner; lane cicd-eval).
 
-    python3 tools/ops/verify_smoke_dispatch.py --wheel-dir <wheel dir> [--core-lib-dir DIR] [--ref BRANCH] [--dry-run]
+    dispatch(wheel_dir, commit=<frozen sha>, release=<version>)   tools/release_capi.py build-linux, and nothing else
     python3 tools/ops/verify_smoke_dispatch.py --workflow fast-trial --wheel-dir ... [--families 0xfffffff]
         [--exact-families MASK] [--shards N]     (the per-estimator fast trial, .github/workflows/fast-trial.yml)
     python3 tools/ops/verify_smoke_dispatch.py --workflow cpu-coverage --wheel-dir ... [--shards 4]
         (the CPU coverage smoke of every public class: fast-trial.yml with mode=coverage)
 
-The wheels are packed off GitHub (tools/release_capi.py candidate on the CPU box; the old tools/release_candidate.py on
-this Mac), so the core wheel goes to R2 (credentials stay on this Mac) and the workflow gets a presigned GET, its name
-and its sha256. --ref is the pushed branch whose workflow file and smoke script run (default: this checkout's branch);
-the source tested is the wheel's commit (source_commit below). tools/release_candidate.py calls dispatch() after the
-pack, fail soft: the smoke reports and gates nothing. Prints `VERIFY-SMOKE dispatched ...` with the token its run-name carries.
+RELEASE-ONLY (lane w13-ci, 2026-12-12; Andrew: "yes retire if that is what you think is best"): verify-smoke.yml and
+adapter-tests.yml run once per release, on its frozen sha, dispatched by the release tool's build-linux step
+(tools/release_capi.py Release.dispatch_release_workflows); every per-change check is the box's `affected` tier. So
+dispatch() refuses without a release version and a full 40-hex commit, and the command line no longer dispatches them
+(before, every measurement build and any hand call did). The fast trial and the CPU coverage smoke are unchanged.
+
+The wheels are packed off GitHub (tools/release_capi.py build-linux on the CPU box), so the core wheel goes to R2
+(credentials stay on this Mac) and the workflow gets a presigned GET, its name and its sha256. --ref is the pushed
+branch whose workflow file and smoke script run (default: this checkout's branch); the source tested is the release's
+commit. The smoke reports and gates nothing. Prints `VERIFY-SMOKE dispatched ...` with the token its run-name carries.
 (lane verify-in-core, 2026-12-08: the census skip rule and --census / --no-census went with the frames census,
 tools/ops/python_frames_census.py, which ran the old package's verify fixtures.)
 
@@ -38,6 +43,7 @@ import gzip
 import hashlib
 import io
 import json
+import re
 import subprocess
 import sys
 import tarfile
@@ -214,24 +220,40 @@ def dispatch_fast_trial(wheel_dir, ref="", commit="", families="0xfffffff", exac
     return token
 
 
-def verify_smoke_argv(ref, commit, wheel_name, url, digest, token, python=None):
-    """The `gh workflow run verify-smoke.yml` command: the wheel. (lane reuse-probe, 2026-12-11: the C library
-    archive's inputs core_lib_url / core_lib_sha256 are gone from the workflow: its core verify runs on the INSTALLED
-    wheel's library; the archive is still made and uploaded for adapter-tests.yml.)"""
-    argv = ["gh", "workflow", "run", WORKFLOW, "--ref", ref, "-f", f"ref={commit}", "-f", f"wheel_url={url}",
-            "-f", f"wheel_name={wheel_name}", "-f", f"wheel_sha256={digest}", "-f", f"token={token}"]
+def verify_smoke_argv(ref, commit, release, wheel_name, url, digest, token, python=None):
+    """The `gh workflow run verify-smoke.yml` command: the release sha and version, the wheel. (lane reuse-probe,
+    2026-12-11: the C library archive's inputs core_lib_url / core_lib_sha256 are gone from the workflow: its core
+    verify runs on the INSTALLED wheel's library; the archive is still made and uploaded for adapter-tests.yml.)"""
+    argv = ["gh", "workflow", "run", WORKFLOW, "--ref", ref, "-f", f"ref={commit}", "-f", f"release={release}",
+            "-f", f"wheel_url={url}", "-f", f"wheel_name={wheel_name}", "-f", f"wheel_sha256={digest}",
+            "-f", f"token={token}"]
     if python:   # the workflow's own input (default: the release CPU column's)
         argv += ["-f", f"python={python}"]
     return argv
 
 
-def dispatch(wheel_dir, ref="", commit="", dry=False, days=2, python=None, core_lib_dir=None):
+#: a release version (tools/release_capi.py VERSION_RE) and a full commit: the two release-only workflows refuse others
+RELEASE_RE = re.compile(r"^\d+\.\d+\.\d+((a|b|rc)\d+)?$")
+COMMIT_RE = re.compile(r"^[0-9a-f]{40}$")
+
+
+def release_inputs(commit, release):
+    """Refuse in words, before anything is uploaded, a dispatch that is not a release's: no version, or a commit that is
+    not a full sha (the module note RELEASE-ONLY)."""
+    if not RELEASE_RE.match(release or ""):
+        raise SystemExit(f"verify smoke: verify-smoke.yml and adapter-tests.yml are release-only: dispatch() needs the "
+                         f"release version (got {release!r}); tools/release_capi.py build-linux dispatches them")
+    if not COMMIT_RE.match(commit or ""):
+        raise SystemExit(f"verify smoke: the release's frozen commit must be a full 40-hex sha (got {commit!r})")
+
+
+def dispatch(wheel_dir, ref="", commit="", dry=False, days=2, python=None, core_lib_dir=None, release=""):
     """Upload the core wheel and the build's C library archive (refused in words when the library is missing: the
-    module note), dispatch the workflow; returns the token its run-name carries. PARALLEL PLAN: the two sha256s and the
-    two uploads are independent units, run at once (two threads: there are two files)."""
+    module note), dispatch the workflows; returns the token their run-names carry. Release-only: `release` (the version)
+    and `commit` (the frozen sha) are required (release_inputs). PARALLEL PLAN: the two sha256s and the two uploads are
+    independent units, run at once (two threads: there are two files)."""
+    release_inputs(commit, release)
     wheel = core_wheel(wheel_dir)
-    if not commit:
-        commit = source_commit(wheel_dir)
     ref = ref or current_branch()
     # the library first: a refusal here dispatches nothing and uploads nothing
     members = core_lib_members(wheel=None if core_lib_dir else wheel, lib_dir=core_lib_dir)
@@ -244,35 +266,37 @@ def dispatch(wheel_dir, ref="", commit="", dry=False, days=2, python=None, core_
     libs = ", ".join(sorted(members))
     if dry:
         print(f"VERIFY-SMOKE would upload {wheel.name} to R2 {key} and {archive.name} ({libs}) to R2 {lib_key} and run: "
-              + " ".join(verify_smoke_argv(ref, commit, wheel.name, "<presigned>", digest, token, python)))
+              + " ".join(verify_smoke_argv(ref, commit, release, wheel.name, "<presigned>", digest, token, python)))
         return token
     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
         url, lib_url = pool.map(lambda item: upload_file(item[0], item[1], days), ((wheel, key), (archive, lib_key)))
-    p = subprocess.run(verify_smoke_argv(ref, commit, wheel.name, url, digest, token, python),
+    p = subprocess.run(verify_smoke_argv(ref, commit, release, wheel.name, url, digest, token, python),
                        cwd=ROOT, capture_output=True, text=True)
     if p.returncode != 0:
         raise SystemExit(f"verify smoke: gh workflow run failed: {(p.stderr or p.stdout).strip()[-400:]}")
-    print(f"VERIFY-SMOKE dispatched {WORKFLOW} on --ref {ref} for {commit[:12]} ({wheel.name}; C library {archive.name}: "
-          f"{libs}); run-name 'verify-smoke {commit} {token}'; find it: gh run list --workflow {WORKFLOW} -L 5")
+    print(f"VERIFY-SMOKE dispatched {WORKFLOW} on --ref {ref} for release {release} {commit[:12]} ({wheel.name}; C "
+          f"library {archive.name}: {libs}); run-name 'verify-smoke {release} {commit} {token}'; find it: gh run list "
+          f"--workflow {WORKFLOW} -L 5")
     # THE ADAPTERS' OWN TESTS on the same uploaded C library (lane cicd-eval, 2026-12-10: no gate ran them): one more
     # dispatch, .github/workflows/adapter-tests.yml, one adapter per runner. It reports; a failed dispatch (a --ref
     # older than the workflow) is said and does not fail the verify smoke's dispatch
-    q = subprocess.run(adapter_tests_argv(ref, commit, lib_url, lib_digest, token), cwd=ROOT, capture_output=True,
-                       text=True)
+    q = subprocess.run(adapter_tests_argv(ref, commit, release, lib_url, lib_digest, token), cwd=ROOT,
+                       capture_output=True, text=True)
     if q.returncode != 0:
         print(f"ADAPTER-TESTS not dispatched ({ADAPTER_WORKFLOW} on --ref {ref}): {(q.stderr or q.stdout).strip()[-300:]}")
     else:
-        print(f"ADAPTER-TESTS dispatched {ADAPTER_WORKFLOW} on --ref {ref} for {commit[:12]}; run-name "
-              f"'adapter-tests {commit} {token}'; find it: gh run list --workflow {ADAPTER_WORKFLOW} -L 5")
+        print(f"ADAPTER-TESTS dispatched {ADAPTER_WORKFLOW} on --ref {ref} for release {release} {commit[:12]}; run-name "
+              f"'adapter-tests {release} {commit} {token}'; find it: gh run list --workflow {ADAPTER_WORKFLOW} -L 5")
     return token
 
 
 ADAPTER_WORKFLOW = "adapter-tests.yml"
 
 
-def adapter_tests_argv(ref, commit, lib_url, lib_digest, token):
-    """The `gh workflow run adapter-tests.yml` command over the verify smoke's uploaded C library archive."""
-    return ["gh", "workflow", "run", ADAPTER_WORKFLOW, "--ref", ref, "-f", f"ref={commit}",
+def adapter_tests_argv(ref, commit, release, lib_url, lib_digest, token):
+    """The `gh workflow run adapter-tests.yml` command over the verify smoke's uploaded C library archive: the release
+    sha and version."""
+    return ["gh", "workflow", "run", ADAPTER_WORKFLOW, "--ref", ref, "-f", f"ref={commit}", "-f", f"release={release}",
             "-f", f"core_lib_url={lib_url}", "-f", f"core_lib_sha256={lib_digest}", "-f", f"token={token}"]
 
 
@@ -280,21 +304,18 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--wheel-dir", required=True, help="the measurement build's Linux wheels: <c12>/dist/linux of "
                     "tools/release_capi.py candidate (or the old candidate's <commit12>/linux/final)")
-    ap.add_argument("--core-lib-dir", default=None,
-                    help="the adapter tests' archive: take libmojolearn_core.so, its units and its Mojo runtime "
-                         "libraries from DIR, not from the core wheel's mojolearn/lib/ (the verify smoke itself runs "
-                         "on the installed wheel)")
     ap.add_argument("--ref", default="", help="pushed branch holding the workflow (default: this checkout's branch)")
     ap.add_argument("--commit", default="", help="the wheel's source commit (default: candidate.json)")
     ap.add_argument("--dry-run", action="store_true")
-    ap.add_argument("--workflow", choices=("verify-smoke", "fast-trial", "cpu-coverage"), default="verify-smoke",
-                    help="fast-trial: the per-estimator fast trial (.github/workflows/fast-trial.yml) on the same wheel; "
+    # (verify-smoke, the default before, its --python and --core-lib-dir: the two release-only workflows are dispatched
+    # by tools/release_capi.py build-linux alone, the module note RELEASE-ONLY; lane w13-ci, 2026-12-12)
+    ap.add_argument("--workflow", choices=("fast-trial", "cpu-coverage"), required=True,
+                    help="fast-trial: the per-estimator fast trial (.github/workflows/fast-trial.yml) on the wheel; "
                          "cpu-coverage: the CPU coverage smoke of every public class (fast-trial.yml mode=coverage)")
     ap.add_argument("--families", default="0xfffffff", help="fast-trial: trial mask of door families")
     ap.add_argument("--exact-families", default="", help="fast-trial: a second trial with exactly this set")
     ap.add_argument("--shards", type=int, default=None,
                     help="fast-trial / cpu-coverage: matrix runners (default 1 for the trial, COVERAGE_SHARDS for coverage)")
-    ap.add_argument("--python", default=None, help="verify-smoke only: the Python version to install the wheel under (e.g. 3.10)")
     ap.add_argument("--tests-from", choices=("source", "tooling"), default="source",
                     help="fast-trial: run the wheel commit's test file (source) or --ref's copy (tooling)")
     a = ap.parse_args(argv)
@@ -302,11 +323,8 @@ def main(argv=None):
         dispatch_fast_trial(a.wheel_dir, a.ref, a.commit, a.families, a.exact_families, a.shards or 1, a.dry_run,
                             tests_from=a.tests_from)
         return 0
-    if a.workflow == "cpu-coverage":
-        dispatch_fast_trial(a.wheel_dir, a.ref, a.commit, shards=a.shards or COVERAGE_SHARDS, dry=a.dry_run,
-                            mode="coverage")
-        return 0
-    dispatch(a.wheel_dir, a.ref, a.commit, a.dry_run, python=a.python, core_lib_dir=a.core_lib_dir)
+    dispatch_fast_trial(a.wheel_dir, a.ref, a.commit, shards=a.shards or COVERAGE_SHARDS, dry=a.dry_run,
+                        mode="coverage")
     return 0
 
 

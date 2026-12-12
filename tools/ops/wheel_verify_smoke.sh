@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # tools/ops/wheel_verify_smoke.sh WHEEL_DIR OUT
 #
-# DOES VERIFY STILL RUN, AND DO THE PYTHON BOUNDARIES STILL WORK, from a BUILT Linux CPU wheel. Runs after every
-# integration build on GitHub's free CPU runners (.github/workflows/verify-smoke.yml). It is NOT the identity
+# DOES VERIFY STILL RUN, AND DO THE PYTHON BOUNDARIES STILL WORK, from a BUILT Linux CPU wheel. Runs on the release's
+# built wheel on GitHub's free CPU runners (.github/workflows/verify-smoke.yml, release-only since 2026-12-12: the
+# release tool's build-linux dispatches it on the frozen sha), and wherever else it is called. It is NOT the identity
 # verification: it compares nothing across vendors, records nothing, writes no reference and never replaces the
 # release's one verification (AGENTS.md "Verify once, before the release"). The verify command is protected
 # (AGENTS.md): this is how a wave learns it broke verify before the release does.
