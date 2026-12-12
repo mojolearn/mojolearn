@@ -193,6 +193,15 @@ def _to[S: DType](src: Int, src_stride: Int, dst: Int, dst_dtype: Int, rows: Int
         # every other source keeps the old refusal. One compare more only for a dst that was refused before.
         comptime if S == DType.int64 or S == DType.float64:
             _to_label[S](src, src_stride, dst, dst_dtype, rows, cols, column_major)
+        elif S == DType.int32:
+            # lane w3-core (2026-12-12): int32 words holding int8 codes (R's integers: linalg.dequantize_int8 codes,
+            # dequantize_int15 hi / lo) into an int8 input, converted once at admission with the range refusal
+            # (`member_fits`, never wrapped); every other dtype keeps the refusal below
+            if dst_dtype == MEMBER_I8:
+                _convert[S, DType.int8](src, src_stride, dst, rows, cols, column_major)
+            else:
+                raise Error("TypeError: mojolearn core: an output is written as float32, float64, int32, int64 or "
+                    + "int8, not dtype " + String(dst_dtype))
         elif S == DType.uint8:
             # lane core-audit (thin7-core's bool attributes): one-byte flags (a U8 / BOOL source) written as booleans,
             # v != 0, by the same row tasks (was a serial loop of its own in member_schema_run `_copy_converted`)

@@ -1023,14 +1023,13 @@ comptime _T398: StaticString = "TypeError: mojolearn core C API: matmul(): out i
 comptime _T399: StaticString = "TypeError: mojolearn.linalg: {name} has dtype {dtype_name}, and only float32 is in this profile (mojolearn.identical.gemm.fp32.v1; contract section 1 makes FP32 a hard requirement, and section 0.5 excludes FP16, BF16 and TF32). A float64 array is cast to float32 once; convert any other dtype yourself with np.asarray({name}, dtype=np.float32) if that is what you want."
 comptime _T400: StaticString = "TypeError: mojolearn core C API: to_bf16(): x of dtype {dtype_name} is not converted to float32 here (float32, float64, int32 and int64 are)"
 comptime _T401: StaticString = "TypeError: mojolearn core C API: from_bf16(): bits are bfloat16 bits (MOJOLEARN_DTYPE_BF16: Python's uint16 buffer), not {dtype_name}"
-comptime _T402: StaticString = "TypeError: mojolearn.linalg: {name} has dtype {dtype_name}, and only float32 is in this profile (mojolearn.identical.gemm.fp32.v1; contract section 1 makes FP32 a hard requirement, and section 0.5 excludes FP16, BF16, TF32 and float64). Refused rather than cast, because a cast from float64 drops mantissa bits you may care about. Convert it yourself with np.asarray({name}, dtype=np.float32) if that is what you want."
-comptime _T403: StaticString = "TypeError: mojolearn core C API: dequantize_int8(): codes are int8 (MOJOLEARN_DTYPE_I8), not {dtype_name}"
+comptime _T403: StaticString = "TypeError: mojolearn core C API: dequantize_int8(): codes are int8 (MOJOLEARN_DTYPE_I8; int32 and int64 codes are converted once), not {dtype_name}"
 comptime _T404: StaticString = "TypeError: mojolearn core C API: dequantize_int8(): exponents are int32 (int64 is converted), not {dtype_name}"
 comptime _T405: StaticString = "TypeError: mojolearn core C API: matmul_bf16(): out is the dst of the output 'product' (pass it among the dsts of mojolearn_function_call), not a value"
 comptime _T406: StaticString = "TypeError: mojolearn.linalg: {name} has dtype {dtype_name}; the bf16 profile takes bf16 BITS in a uint16 buffer, which to_bf16() produces. Refused rather than reinterpreted."
 comptime _T407: StaticString = "TypeError: mojolearn core C API: matmul_int8(): out is the dst of the output 'product' (pass it among the dsts of mojolearn_function_call), not a value"
-comptime _T408: StaticString = "TypeError: mojolearn core C API: dequantize_int15(): hi is int8 (MOJOLEARN_DTYPE_I8), not {dtype_name}"
-comptime _T409: StaticString = "TypeError: mojolearn core C API: dequantize_int15(): lo is int8 (MOJOLEARN_DTYPE_I8), not {dtype_name}"
+comptime _T408: StaticString = "TypeError: mojolearn core C API: dequantize_int15(): hi is int8 (MOJOLEARN_DTYPE_I8; int32 and int64 codes are converted once), not {dtype_name}"
+comptime _T409: StaticString = "TypeError: mojolearn core C API: dequantize_int15(): lo is int8 (MOJOLEARN_DTYPE_I8; int32 and int64 codes are converted once), not {dtype_name}"
 comptime _T410: StaticString = "TypeError: mojolearn core C API: dequantize_int15(): exponents are int32 (int64 is converted), not {dtype_name}"
 comptime _T411: StaticString = "TypeError: mojolearn core C API: matmul_int15(): out is the dst of the output 'product' (pass it among the dsts of mojolearn_function_call), not a value"
 comptime _T412: StaticString = "ValueError: mojolearn.linalg.{@E}: unrecognized {@P} {repr}; numpy's modes are 'reduced', 'complete', 'r' and 'raw'"
@@ -20129,12 +20128,13 @@ def _layout_152() -> FunctionLayout:
     lay.dim_slots.append(-1)
     lay.dims.append(String("c"))
     lay.dim_slots.append(-1)
-    var a0 = FunctionArraySpec(String("x"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_BF16 | FUNCTION_DTYPE_I8, -1, 2, 3)
+    var a0 = FunctionArraySpec(String("x"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_BF16 | FUNCTION_DTYPE_I8, 0, 2, 3)
     a0.role = String("x")
     a0.dim0 = 0
     a0.dim1 = 1
     a0.dtype_slot = 8
-    a0.dtype_text = String(_T402)
+    a0.dtype_text = String(_T399)
+    a0.cast_from = FUNCTION_DTYPE_F64
     a0.rank_slot = 16
     a0.extents_slot = 17
     a0.any_rank = True
@@ -20177,11 +20177,12 @@ def _layout_153() -> FunctionLayout:
     lay.dim_slots.append(-1)
     lay.dims.append(String("re"))
     lay.dim_slots.append(-1)
-    var a0 = FunctionArraySpec(String("codes"), FUNCTION_DTYPE_I8, -1, 2, 3)
+    var a0 = FunctionArraySpec(String("codes"), FUNCTION_DTYPE_I8, 10, 2, 3)
     a0.role = String("codes")
     a0.dim0 = 0
     a0.dim1 = 1
     a0.dtype_text = String(_T403)
+    a0.cast_from = FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
     a0.rank_slot = 16
     a0.extents_slot = 17
     a0.any_rank = True
@@ -20278,12 +20279,13 @@ def _layout_154() -> FunctionLayout:
     lay.dim_select_slot.append(1)
     lay.dim_select_first.append(3)
     lay.dim_select_second.append(2)
-    var a0 = FunctionArraySpec(String("a"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_BF16 | FUNCTION_DTYPE_I8, -1, 2, 3)
+    var a0 = FunctionArraySpec(String("a"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_BF16 | FUNCTION_DTYPE_I8, 0, 2, 3)
     a0.role = String("x")
     a0.dim0 = 0
     a0.dim1 = 1
     a0.dtype_slot = 8
-    a0.dtype_text = String(_T402)
+    a0.dtype_text = String(_T399)
+    a0.cast_from = FUNCTION_DTYPE_F64
     a0.rank_slot = 16
     a0.extents_slot = 17
     a0.any_rank = True
@@ -20347,12 +20349,13 @@ def _layout_155() -> FunctionLayout:
     lay.dim_slots.append(-1)
     lay.dims.append(String("mbe"))
     lay.dim_slots.append(-1)
-    var a0 = FunctionArraySpec(String("a"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_BF16 | FUNCTION_DTYPE_I8, -1, 2, 3)
+    var a0 = FunctionArraySpec(String("a"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_BF16 | FUNCTION_DTYPE_I8, 0, 2, 3)
     a0.role = String("x")
     a0.dim0 = 0
     a0.dim1 = 1
     a0.dtype_slot = 8
-    a0.dtype_text = String(_T402)
+    a0.dtype_text = String(_T399)
+    a0.cast_from = FUNCTION_DTYPE_F64
     a0.rank_slot = 16
     a0.extents_slot = 17
     a0.any_rank = True
@@ -20366,12 +20369,13 @@ def _layout_155() -> FunctionLayout:
     a1.extents_slot = 26
     a1.any_rank = True
     lay.arrays.append(a1^)
-    var a2 = FunctionArraySpec(String("b"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_BF16 | FUNCTION_DTYPE_I8, -1, 2, 5)
+    var a2 = FunctionArraySpec(String("b"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_BF16 | FUNCTION_DTYPE_I8, 0, 2, 5)
     a2.role = String("x")
     a2.dim0 = 3
     a2.dim1 = 4
     a2.dtype_slot = 10
-    a2.dtype_text = String(_T402)
+    a2.dtype_text = String(_T399)
+    a2.cast_from = FUNCTION_DTYPE_F64
     a2.rank_slot = 34
     a2.extents_slot = 35
     a2.any_rank = True
@@ -20418,12 +20422,13 @@ def _layout_156() -> FunctionLayout:
     lay.dim_slots.append(-1)
     lay.dims.append(String("c"))
     lay.dim_slots.append(-1)
-    var a0 = FunctionArraySpec(String("x"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_BF16 | FUNCTION_DTYPE_I8, -1, 2, 3)
+    var a0 = FunctionArraySpec(String("x"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_BF16 | FUNCTION_DTYPE_I8, 0, 2, 3)
     a0.role = String("x")
     a0.dim0 = 0
     a0.dim1 = 1
     a0.dtype_slot = 8
-    a0.dtype_text = String(_T402)
+    a0.dtype_text = String(_T399)
+    a0.cast_from = FUNCTION_DTYPE_F64
     a0.rank_slot = 16
     a0.extents_slot = 17
     a0.any_rank = True
@@ -20474,20 +20479,22 @@ def _layout_157() -> FunctionLayout:
     lay.dim_slots.append(-1)
     lay.dims.append(String("re"))
     lay.dim_slots.append(-1)
-    var a0 = FunctionArraySpec(String("hi"), FUNCTION_DTYPE_I8, -1, 2, 3)
+    var a0 = FunctionArraySpec(String("hi"), FUNCTION_DTYPE_I8, 10, 2, 3)
     a0.role = String("codes")
     a0.dim0 = 0
     a0.dim1 = 1
     a0.dtype_text = String(_T408)
+    a0.cast_from = FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
     a0.rank_slot = 16
     a0.extents_slot = 17
     a0.any_rank = True
     lay.arrays.append(a0^)
-    var a1 = FunctionArraySpec(String("lo"), FUNCTION_DTYPE_I8, -1, 2, 4)
+    var a1 = FunctionArraySpec(String("lo"), FUNCTION_DTYPE_I8, 10, 2, 4)
     a1.role = String("codes")
     a1.dim0 = 2
     a1.dim1 = 3
     a1.dtype_text = String(_T409)
+    a1.cast_from = FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
     a1.rank_slot = 25
     a1.extents_slot = 26
     a1.any_rank = True
@@ -20558,12 +20565,13 @@ def _layout_158() -> FunctionLayout:
     lay.dim_slots.append(-1)
     lay.dims.append(String("mbe"))
     lay.dim_slots.append(-1)
-    var a0 = FunctionArraySpec(String("a"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_BF16 | FUNCTION_DTYPE_I8, -1, 2, 3)
+    var a0 = FunctionArraySpec(String("a"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_BF16 | FUNCTION_DTYPE_I8, 0, 2, 3)
     a0.role = String("x")
     a0.dim0 = 0
     a0.dim1 = 1
     a0.dtype_slot = 8
-    a0.dtype_text = String(_T402)
+    a0.dtype_text = String(_T399)
+    a0.cast_from = FUNCTION_DTYPE_F64
     a0.rank_slot = 16
     a0.extents_slot = 17
     a0.any_rank = True
@@ -20586,12 +20594,13 @@ def _layout_158() -> FunctionLayout:
     a2.extents_slot = 35
     a2.any_rank = True
     lay.arrays.append(a2^)
-    var a3 = FunctionArraySpec(String("b"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_BF16 | FUNCTION_DTYPE_I8, -1, 2, 6)
+    var a3 = FunctionArraySpec(String("b"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_BF16 | FUNCTION_DTYPE_I8, 0, 2, 6)
     a3.role = String("x")
     a3.dim0 = 5
     a3.dim1 = 6
     a3.dtype_slot = 11
-    a3.dtype_text = String(_T402)
+    a3.dtype_text = String(_T399)
+    a3.cast_from = FUNCTION_DTYPE_F64
     a3.rank_slot = 43
     a3.extents_slot = 44
     a3.any_rank = True
@@ -20675,12 +20684,13 @@ def _layout_159() -> FunctionLayout:
     lay.dim_slots.append(-1)
     lay.dims.append(String("c"))
     lay.dim_slots.append(-1)
-    var a0 = FunctionArraySpec(String("a"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_BF16 | FUNCTION_DTYPE_I8, -1, 2, 3)
+    var a0 = FunctionArraySpec(String("a"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_BF16 | FUNCTION_DTYPE_I8, 0, 2, 3)
     a0.role = String("x")
     a0.dim0 = 0
     a0.dim1 = 1
     a0.dtype_slot = 8
-    a0.dtype_text = String(_T402)
+    a0.dtype_text = String(_T399)
+    a0.cast_from = FUNCTION_DTYPE_F64
     a0.rank_slot = 16
     a0.extents_slot = 17
     a0.any_rank = True
@@ -20750,12 +20760,13 @@ def _layout_160() -> FunctionLayout:
     lay.dim_slots.append(-1)
     lay.dims.append(String("c"))
     lay.dim_slots.append(-1)
-    var a0 = FunctionArraySpec(String("a"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_BF16 | FUNCTION_DTYPE_I8, -1, 2, 3)
+    var a0 = FunctionArraySpec(String("a"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_BF16 | FUNCTION_DTYPE_I8, 0, 2, 3)
     a0.role = String("x")
     a0.dim0 = 0
     a0.dim1 = 1
     a0.dtype_slot = 8
-    a0.dtype_text = String(_T402)
+    a0.dtype_text = String(_T399)
+    a0.cast_from = FUNCTION_DTYPE_F64
     a0.rank_slot = 16
     a0.extents_slot = 17
     a0.any_rank = True
@@ -20796,12 +20807,13 @@ def _layout_161() -> FunctionLayout:
     lay.dim_slots.append(-1)
     lay.dims.append(String("c"))
     lay.dim_slots.append(-1)
-    var a0 = FunctionArraySpec(String("a"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_BF16 | FUNCTION_DTYPE_I8, -1, 2, 3)
+    var a0 = FunctionArraySpec(String("a"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_BF16 | FUNCTION_DTYPE_I8, 0, 2, 3)
     a0.role = String("x")
     a0.dim0 = 0
     a0.dim1 = 1
     a0.dtype_slot = 8
-    a0.dtype_text = String(_T402)
+    a0.dtype_text = String(_T399)
+    a0.cast_from = FUNCTION_DTYPE_F64
     a0.rank_slot = 16
     a0.extents_slot = 17
     a0.any_rank = True
@@ -20866,12 +20878,13 @@ def _layout_162() -> FunctionLayout:
     lay.dim_slots.append(-1)
     lay.dims.append(String("c"))
     lay.dim_slots.append(-1)
-    var a0 = FunctionArraySpec(String("a"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_BF16 | FUNCTION_DTYPE_I8, -1, 2, 3)
+    var a0 = FunctionArraySpec(String("a"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_BF16 | FUNCTION_DTYPE_I8, 0, 2, 3)
     a0.role = String("x")
     a0.dim0 = 0
     a0.dim1 = 1
     a0.dtype_slot = 8
-    a0.dtype_text = String(_T402)
+    a0.dtype_text = String(_T399)
+    a0.cast_from = FUNCTION_DTYPE_F64
     a0.rank_slot = 16
     a0.extents_slot = 17
     a0.any_rank = True
@@ -21255,41 +21268,45 @@ def _layout_165() -> FunctionLayout:
     lay.dim_select_slot.append(1)
     lay.dim_select_first.append(3)
     lay.dim_select_second.append(2)
-    var a0 = FunctionArraySpec(String("a"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_BF16 | FUNCTION_DTYPE_I8, -1, 2, 3)
+    var a0 = FunctionArraySpec(String("a"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_BF16 | FUNCTION_DTYPE_I8, 0, 2, 3)
     a0.role = String("x")
     a0.dim0 = 0
     a0.dim1 = 1
     a0.dtype_slot = 8
-    a0.dtype_text = String(_T402)
+    a0.dtype_text = String(_T399)
+    a0.cast_from = FUNCTION_DTYPE_F64
     a0.rank_slot = 16
     a0.extents_slot = 17
     a0.any_rank = True
     lay.arrays.append(a0^)
-    var a1 = FunctionArraySpec(String("b"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_BF16 | FUNCTION_DTYPE_I8, -1, 2, 4)
+    var a1 = FunctionArraySpec(String("b"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_BF16 | FUNCTION_DTYPE_I8, 0, 2, 4)
     a1.role = String("x")
     a1.dim0 = 2
     a1.dim1 = 3
     a1.dtype_slot = 9
-    a1.dtype_text = String(_T402)
+    a1.dtype_text = String(_T399)
+    a1.cast_from = FUNCTION_DTYPE_F64
     a1.rank_slot = 25
     a1.extents_slot = 26
     a1.any_rank = True
     lay.arrays.append(a1^)
-    var a2 = FunctionArraySpec(String("bias"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_BF16 | FUNCTION_DTYPE_I8, -1, 1, 5)
+    var a2 = FunctionArraySpec(String("bias"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_BF16 | FUNCTION_DTYPE_I8, 0, 1, 5)
     a2.role = String("weights")
     a2.optional = True
     a2.dim0 = 4
     a2.dtype_slot = 10
+    a2.cast_from = FUNCTION_DTYPE_F64
     a2.rank_slot = 34
     a2.extents_slot = 35
     a2.any_rank = True
     lay.arrays.append(a2^)
-    var a3 = FunctionArraySpec(String("residual"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_BF16 | FUNCTION_DTYPE_I8, -1, 2, 6)
+    var a3 = FunctionArraySpec(String("residual"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_BF16 | FUNCTION_DTYPE_I8, 0, 2, 6)
     a3.role = String("x")
     a3.optional = True
     a3.dim0 = 5
     a3.dim1 = 6
     a3.dtype_slot = 11
+    a3.cast_from = FUNCTION_DTYPE_F64
     a3.rank_slot = 43
     a3.extents_slot = 44
     a3.any_rank = True

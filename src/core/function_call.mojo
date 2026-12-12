@@ -1833,7 +1833,8 @@ def _admit_view(plan: FunctionPlan, i: Int, v: FunctionView, mut buffers: List[L
     # audit P3-F0-AUDIT: only the dtypes of `cast_from` are cast (Python's door refuses the rest: r2_score casts float64
     # and refuses an int64 array, bindings/metrics_reg_door.mojo:147-161); a matrix the entry takes in its dtype but
     # given column-major is copied once in the SAME dtype (no rounding); an in-place array is never copied (the entry
-    # must write the caller's own buffer). BF16 / I8 are taken as given ONLY (audit-p3-f3a N1: no cast to or from them);
+    # must write the caller's own buffer). BF16 is taken as given ONLY (audit-p3-f3a N1); an I8 spec casts only the
+    # integer dtypes its cast_from lists, range-checked (lane w3-core: R's int32 codes), never a float source;
     # a C128 array is cast once to C64 for a spec taking C64 and casting C128 (audit-p3-f3b SN4)
     var complex_cast = (base == MEMBER_C128 and (spec.dtypes & FUNCTION_DTYPE_C64) != 0
                         and (spec.cast_from & FUNCTION_DTYPE_C128) != 0)

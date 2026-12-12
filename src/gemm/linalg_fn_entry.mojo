@@ -325,17 +325,22 @@ def linalg_fn_admit_rank(name: String, shape: List[Int], ndim: Int) raises:
         linalg_fn_empty_refuse(name, shape)
 
 
-def _operand(name: String, dtype: Int, shape: List[Int]) raises:
-    """`lin_operand(x, name)` (bindings/linalg_ops_lowbit_door.mojo:313-347): float32 only (refused, never cast),
-    2-D, not empty; in its words and order. The generic call took the array as given (its schema casts nothing)."""
+def _profile_dtype_refuse(name: String, dtype: Int) raises:
+    """A float32-profile operand of another dtype, in the profile's words. Float64 never reaches here: the schema
+    casts it to float32 once at admission (core/function_call.mojo, "cast": "F32", "cast_from": ["F64"]; lane w3-core,
+    2026-12-12: R's doubles reach every float32-profile function as they reach matmul)."""
     if dtype != MEMBER_F32:
         raise Error("TypeError: mojolearn.linalg: " + name + " has dtype " + linalg_fn_dtype_name(dtype) + ", and "
             + "only float32 is in this profile (" + String(LINALG_FN_PROFILE) + "; contract section 1 "
-            + "makes FP32 a hard requirement, and section 0.5 excludes FP16, "
-            + "BF16, TF32 and float64). Refused rather than cast, because a "
-            + "cast from float64 drops mantissa bits you may care about. "
-            + "Convert it yourself with np.asarray(" + name + ", dtype=np.float32) "
-            + "if that is what you want.")
+            + "makes FP32 a hard requirement, and section 0.5 excludes FP16, BF16 and TF32). A float64 array is "
+            + "cast to float32 once; convert any other dtype yourself with np.asarray(" + name
+            + ", dtype=np.float32) if that is what you want.")
+
+
+def _operand(name: String, dtype: Int, shape: List[Int]) raises:
+    """`lin_operand(x, name)` (bindings/linalg_ops_lowbit_door.mojo:313-347): float32 (float64 cast once at
+    admission), 2-D, not empty; in its words and order."""
+    _profile_dtype_refuse(name, dtype)
     if len(shape) != 2:
         raise Error("mojolearn.linalg: " + name + " must be 2-D, got " + String(len(shape)) + "-D shape "
             + shape_text(shape) + ". A vector product is OP_NT at n == 1 (contract 0.1); "
@@ -1007,15 +1012,7 @@ def _matmul_fused(a: _IntP, q: _IntP) raises:
     var residual = 0
     if epi != 0:
         # `_lin_fused_bias` (:478-497): float32 (the profile's words with 'bias'), exactly n values, any rank
-        var dtype = q[LINALG_FN_DTYPE0 + 2]
-        if dtype != MEMBER_F32:
-            raise Error("TypeError: mojolearn.linalg: bias has dtype " + linalg_fn_dtype_name(dtype) + ", and "
-                + "only float32 is in this profile (" + String(LINALG_FN_PROFILE) + "; contract section 1 "
-                + "makes FP32 a hard requirement, and section 0.5 excludes FP16, "
-                + "BF16, TF32 and float64). Refused rather than cast, because a "
-                + "cast from float64 drops mantissa bits you may care about. "
-                + "Convert it yourself with np.asarray(bias, dtype=np.float32) "
-                + "if that is what you want.")
+        _profile_dtype_refuse(String("bias"), q[LINALG_FN_DTYPE0 + 2])
         if linalg_fn_count(linalg_fn_shape(a, 2)) != n:
             raise Error("mojolearn.linalg_fast.matmul_fused: bias must hold n=" + String(n) + " values")
         bias = a[LINALG_FN_IN0 + 2]
