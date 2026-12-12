@@ -1108,7 +1108,13 @@ is_live <- function(model) {
   # (a sparse X keeps its dimnames too: Matrix's dimnames(); none without X)
   # (a rank-3 X's dimnames name its steps: only its row names carry over)
   if (d_shaped && length(dim(X)) == 2L && isTRUE(ncol(out) == ncol(X))) {
-    dimnames(out) <- if (is.data.frame(X)) list(rn, colnames(X)) else dimnames(X)
+    # (wave 2, test-frames.R: the core matches a named X's columns BY NAME and answers them in the fit's order, so the
+    # columns are named as the fit's (`model$feature_names`, R's record of them), not X's order: a transform of
+    # df[, c("b", "a")] named its fit-ordered columns "b", "a". No core call: the names are the fit's record.)
+    fn <- model$feature_names
+    cn <- colnames(X)
+    if (!is.null(fn) && !is.null(cn) && length(fn) == length(cn)) cn <- fn
+    dimnames(out) <- list(rn, cn)
   } else {
     rownames(out) <- rn
   }
