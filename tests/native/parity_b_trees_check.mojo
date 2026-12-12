@@ -1,0 +1,1025 @@
+# SPDX-License-Identifier: Apache-2.0
+# native-check: cpu
+# LINKED (lane w11-checks-capi, 2026-12-12): was checks/native_tests/parity_b_trees_suite.mojo and its wrapper
+# parity_b_trees_check.mojo, which compiled the core in; the steps are native.parity_b_common's over the built C
+# library (tests/native/parity_b_common.mojo), same cases, same assertions and words.
+"""IMPORTED TREE MODELS AND TREE EXPLAINERS AT THE CORE'S BOUNDARY (lane checks-b, 2026-12-09): the old
+test_trees_import.py (ids 853-862), test_trees_shap_gbdt.py (868-874) and test_trees_shap_interactions.py (875-879)
+rows with no successor check, driven by name: ImportedTreeModel(model_str=...) and TreeExplainer(model=<a state
+handle>, data=<rows>) (core/schema/explain.json). The models are the old tests' hand-written XGBoost JSON and LightGBM
+text; the hand cases are checks/native_tests/xtrees_tree_import_check.mojo, xtrees_shap_gbdt_check.mojo and
+xtrees_shap_interactions_check.mojo. X = [[.25, -1], [.75, 1], [NaN, 0], [.5, NaN]].
+
+  check_xgboost_predict        [862] format_ xgboost, objective_ binary:logistic, n_features_in_ 2, n_outputs_ 1,
+                               n_trees_ 2, n_iterations_ 2; predict in (0, 1); margin [1.25, -1.25, .75, -1.25] ==
+                               raw_score; leaves [[1, 1], [2, 2], [1, 2], [2, 2]]; iteration_range (0, 1) margin
+                               [1, -1, 1, -1]; strict_shape 4 x 1; missing -1 on row 0 gives .75
+  check_lightgbm_multiclass    [860] format_ lightgbm, n_outputs_ 3, n_iterations_ 1; predict 4 x 3 rows summing to
+                               1; raw column 0 [.5, -.5, .5, .5]; start_iteration 0 / num_iteration 1 the same raw;
+                               leaves 4 x 3 (the old file path form: the text given as model_str)
+  check_device_cpu_matches     [857] device 'cpu' predicts the default's bits
+  check_construction_refusals  [855] nothing given; both model_str and model_file; format 'ubjson'; junk text;
+                               gblinear; a linear LightGBM tree marked twice; device 'tpu' (the bytes model_str is a
+                               Python type: no Mojo form)
+  check_contributions          [856] with covers: pred_contribs 4 x 3 [[1, .25, 0], [-1, -.25, 0], [1, -.25, 0],
+                               [-1, -.25, 0]] summing to the margin; strict_shape 4 x 1 x 3; pred_contrib the same;
+                               pred_interactions 4 x 3 x 3 summing to the contributions, the bias row and column 0
+  check_predict_refusals       [861] eleven predict refusals of the old test
+  check_feature_count          [858] one and four columns refused; validate_features False takes four; LightGBM's
+                               missing 0 refused
+  check_close                  [854] a freed model refuses a predict (the C form of close: the state freed)
+  check_classes_and_names      [853] feature_names None; classes_ 0, 1 and n_classes_ 2; LightGBM classes 0..2;
+                               the linear regressor has feature names a, b and no classes_; a named XGBoost u, v
+  check_lightgbm_linear        [859] the linear trees predict [4, -.5, 7]; TreeExplainer of it refused
+  check_gbdt_symmetric         [874] GradientBoosting(8, depth 4) with 100 background rows: shap 6 x 4, one
+                               expected_value, n_outputs_ 1, n_features_in_ 4; phi + ev = predict (1e-4);
+                               interactions 6 x 4 x 4 summing to phi, symmetric (1e-5)
+  check_gbdt_needs_data        [873] a SymmetricTree model without data refused
+  check_gbdt_depthwise         [869] Depthwise with and without data: additive to predict
+  check_gbdt_multiclass        [871] loss MultiClass on 3 classes: shap 5 x 3 x K, expected K, additive to the raw
+                               predict; interactions 5 x 3 x 3 x K summing to shap
+  check_gbdt_adapters          [868] GradientBoostingClassifier additive to decision_function, Regressor to predict
+  check_gbdt_missing           [870] a NaN-trained model, a NaN query on a clean model and in its background:
+                               additive; nan_mode 'Forbidden' refuses a NaN query and a NaN background
+  check_gbdt_refusals_close    [872] an unfitted model refused; 3-column background and query refused; after close
+                               shap_values and shap_interaction_values refused
+  check_forest_interactions    [876] RandomForestRegressor(4, depth 4): interactions 6 x 4 x 4 summing to shap and,
+                               with expected_value, to predict; symmetric
+  check_forest_classifier_axis [875] RandomForestClassifier on 3 classes: interactions 5 x 3 x 3 x 3 summing to shap
+  check_forest_refusals_close  [879] a 3-column query refused; after close refused; a forest without data refused
+  check_imported_background    [877] no covers and no data refused; with four background rows the hand matrix
+                               [[-1.25, -.125], [-.125, -.25]]; 3-column background and query refused; the model freed:
+                               the explainer refuses, a new explainer refuses
+  check_imported_lightgbm      [878] three classes with covers: expected_value 3; interactions 4 x 2 x 2 x 3 summing
+                               with ev to predict(raw_score)
+
+Moderate: 400-row fits of a few small trees; serial.
+"""
+from std.math import nan, isnan
+from std.testing import TestSuite
+from checks.native_tests.testsuite_base import require
+from mojo_api.capi_extern import SCHEMA_VALUE_NONE
+from native.parity_b_common import (
+    Kw, Failures, pb_new, pb_new0, pb_new_refusal, pb_free, pb_fit, pb_fit_labels, pb_call, pb_call_kw,
+    pb_call_refusal, pb_attr, pb_attr_texts, pb_attr_refusal, pb_param, f64s, det, fl, same_values, all_close,
+    same_texts, shown_texts, has_words, shown, count_of,
+)
+
+
+def _xgb() -> String:
+    return String(
+        '{"learner":{"learner_model_param":{"base_score":"5E-1","num_class":"0","num_feature":"2"},'
+        + '"objective":{"name":"binary:logistic"},"gradient_booster":{"name":"gbtree","model":{'
+        + '"gbtree_model_param":{"num_parallel_tree":"1","num_trees":"2"},"tree_info":[0,0],"trees":['
+        + '{"left_children":[1,-1,-1],"right_children":[2,-1,-1],"split_indices":[0,0,0],'
+        + '"split_conditions":[5E-1,1E0,-1E0],"default_left":[1,0,0],"split_type":[0,0,0]},'
+        + '{"left_children":[1,-1,-1],"right_children":[2,-1,-1],"split_indices":[1,0,0],'
+        + '"split_conditions":[0E0,2.5E-1,-2.5E-1],"default_left":[0,0,0],"split_type":[0,0,0]}]}}},'
+        + '"version":[2,0,3]}'
+    )
+
+
+def _xgb_covers() -> String:
+    return _xgb().replace('"split_type":[0,0,0]}', '"split_type":[0,0,0],"sum_hessian":[4E0,2E0,2E0]}')
+
+
+def _lgb() -> String:
+    return String(
+        "tree\nversion=v4\nnum_class=3\nnum_tree_per_iteration=3\nmax_feature_idx=1\nobjective=multiclass num_class:3\n"
+        + "Tree=0\nnum_leaves=2\nnum_cat=0\nsplit_feature=0\nthreshold=0.5\ndecision_type=2\nleft_child=-1\n"
+        + "right_child=-2\nleaf_value=0.5 -0.5\nis_linear=0\nshrinkage=1\n"
+        + "Tree=1\nnum_leaves=1\nnum_cat=0\nleaf_value=0.25\nis_linear=0\nshrinkage=1\n"
+        + "Tree=2\nnum_leaves=1\nnum_cat=0\nleaf_value=-0.25\nis_linear=0\nshrinkage=1\nend of trees\n"
+    )
+
+
+def _lgb_linear() -> String:
+    return String(
+        "tree\nversion=v4\nnum_class=1\nnum_tree_per_iteration=1\nmax_feature_idx=1\nobjective=regression\n"
+        + "feature_names=a b\nTree=0\nnum_leaves=2\nnum_cat=0\nsplit_feature=0\nthreshold=0.5\ndecision_type=2\n"
+        + "left_child=-1\nright_child=-2\nleaf_value=7 9\nis_linear=1\nleaf_const=1 -0.5\nnum_features=1 0\n"
+        + "leaf_features=1  \nleaf_coeff=2  \nshrinkage=1\nend of trees\n"
+    )
+
+
+def _xgb_covers5() -> String:
+    """The interactions test's one-tree regression model with covers (base score 0)."""
+    return String(
+        '{"learner":{"learner_model_param":{"base_score":"0E0","num_class":"0","num_feature":"2"},'
+        + '"objective":{"name":"reg:squarederror"},"gradient_booster":{"name":"gbtree","model":{'
+        + '"gbtree_model_param":{"num_parallel_tree":"1","num_trees":"1"},"tree_info":[0],"trees":['
+        + '{"default_left":[0,0,0,0,0],"left_children":[1,3,-1,-1,-1],"right_children":[2,4,-1,-1,-1],'
+        + '"split_indices":[0,1,0,0,0],"split_conditions":[5E-1,5E-1,4E0,1E0,2E0],"split_type":[0,0,0,0,0],'
+        + '"sum_hessian":[4E0,2E0,2E0,1E0,1E0]}]}}},"version":[2,0,3]}'
+    )
+
+
+def _lgb_covers() -> String:
+    return String(
+        "tree\nversion=v4\nnum_class=3\nnum_tree_per_iteration=3\nmax_feature_idx=1\nobjective=multiclass num_class:3\n"
+        + "Tree=0\nnum_leaves=2\nnum_cat=0\nsplit_feature=0\nthreshold=0.5\ndecision_type=2\nleft_child=-1\n"
+        + "right_child=-2\nleaf_value=0.5 -0.5\nleaf_count=3 5\ninternal_count=8\nis_linear=0\nshrinkage=1\n"
+        + "Tree=1\nnum_leaves=2\nnum_cat=0\nsplit_feature=1\nthreshold=0\ndecision_type=2\nleft_child=-1\n"
+        + "right_child=-2\nleaf_value=0.25 -0.75\nleaf_count=4 4\ninternal_count=8\nis_linear=0\nshrinkage=1\n"
+        + "Tree=2\nnum_leaves=1\nnum_cat=0\nleaf_value=-0.25\nleaf_count=8\nis_linear=0\nshrinkage=1\nend of trees\n"
+    )
+
+
+def _x() -> List[Float32]:
+    var x: List[Float32] = [0.25, -1.0, 0.75, 1.0, nan[DType.float32](), 0.0, 0.5, nan[DType.float32]()]
+    return x^
+
+
+def _x2() -> List[Float32]:
+    var x: List[Float32] = [0.0, 0.0, 1.0, 1.0, 0.25, 0.75, nan[DType.float32](), 0.0]
+    return x^
+
+
+def _imported(text: String) raises -> Int:
+    var kw = Kw()
+    kw.put_text(String("model_str"), text)
+    return pb_new(String("ImportedTreeModel"), kw)
+
+
+def _predict(h: Int, x: List[Float32], rows: Int, cols: Int, kw: Kw) raises -> List[Float64]:
+    return f64s(pb_call_kw(h, String("predict"), x, rows, cols, kw)[0])
+
+
+def _flag(key: String) -> Kw:
+    var kw = Kw()
+    kw.put_bool(key, True)
+    return kw^
+
+
+def _f32(values: List[Float64]) -> List[Float64]:
+    """The float32 rounding of each value (an expected float32 answer written in float64)."""
+    var out = List[Float64](capacity=len(values))
+    for i in range(len(values)):  # small-loop(a few values)
+        out.append(Float64(Float32(values[i])))
+    return out^
+
+
+# ---- ImportedTreeModel [853]-[862]
+
+def check_xgboost_predict() raises:
+    var m = _imported(_xgb())
+    try:
+        require(pb_attr_texts(m, String("format_"))[0] == "xgboost", "format_")
+        require(pb_attr_texts(m, String("objective_"))[0] == "binary:logistic", "objective_")
+        require(same_values(fl(pb_attr(m, String("n_features_in_"))[0], pb_attr(m, String("n_outputs_"))[0],
+                               pb_attr(m, String("n_trees_"))[0], pb_attr(m, String("n_iterations_"))[0]),
+                            fl(2.0, 1.0, 2.0, 2.0)), "counts")
+        var p = _predict(m, _x(), 4, 2, Kw())
+        require(len(p) == 4, "predict is not 4 long")
+        for i in range(4):  # small-loop(four rows)
+            require(p[i] > 0.0 and p[i] < 1.0, "a probability outside (0, 1)")
+        var margin = _predict(m, _x(), 4, 2, _flag(String("output_margin")))
+        require(same_values(margin, _f32(fl(1.25, -1.25, 0.75, -1.25))), "margin " + shown(margin))
+        require(same_values(_predict(m, _x(), 4, 2, _flag(String("raw_score"))), margin), "raw_score != margin")
+        var leaf = _predict(m, _x(), 4, 2, _flag(String("pred_leaf")))
+        require(same_values(leaf, fl(1.0, 1.0, 2.0, 2.0, 1.0, 2.0, 2.0, 2.0)), "leaves " + shown(leaf))
+        var ir = _flag(String("output_margin"))
+        ir.put_numbers(String("iteration_range"), fl(0.0, 1.0))
+        require(same_values(_predict(m, _x(), 4, 2, ir), _f32(fl(1.0, -1.0, 1.0, -1.0))), "iteration_range (0, 1)")
+        var strict = pb_call_kw(m, String("predict"), _x(), 4, 2, _flag(String("strict_shape")))
+        require(count_of(strict[0]) == 4, "strict_shape is not 4 x 1")
+        var miss = _flag(String("output_margin"))
+        miss.put_float(String("missing"), -1.0)
+        var row0: List[Float32] = [0.25, -1.0]
+        require(same_values(_predict(m, row0, 1, 2, miss), _f32(fl(0.75))), "missing -1 on row 0")
+    finally:
+        pb_free(m)
+
+
+def check_lightgbm_multiclass() raises:
+    var m = _imported(_lgb())
+    try:
+        require(pb_attr_texts(m, String("format_"))[0] == "lightgbm", "format_")
+        require(pb_attr(m, String("n_outputs_"))[0] == 3.0 and pb_attr(m, String("n_iterations_"))[0] == 1.0, "counts")
+        var p = _predict(m, _x(), 4, 2, Kw())
+        require(len(p) == 12, "predict is not 4 x 3")
+        for r in range(4):  # small-loop(four rows)
+            require(abs(p[r * 3] + p[r * 3 + 1] + p[r * 3 + 2] - 1.0) <= 1e-6, "a row does not sum to 1")
+        var raw = _predict(m, _x(), 4, 2, _flag(String("raw_score")))
+        require(same_values(fl(raw[0], raw[3], raw[6], raw[9]), fl(0.5, -0.5, 0.5, 0.5)), "raw column 0")
+        var it = _flag(String("raw_score"))
+        it.put_int(String("start_iteration"), 0)
+        it.put_int(String("num_iteration"), 1)
+        require(same_values(_predict(m, _x(), 4, 2, it), raw), "start_iteration 0, num_iteration 1")
+        require(len(_predict(m, _x(), 4, 2, _flag(String("pred_leaf")))) == 12, "leaves are not 4 x 3")
+    finally:
+        pb_free(m)
+
+
+def check_device_cpu_matches() raises:
+    var a = _imported(_xgb())
+    var kw = Kw()
+    kw.put_text(String("model_str"), _xgb())
+    kw.put_text(String("device"), String("cpu"))
+    var b = pb_new(String("ImportedTreeModel"), kw)
+    try:
+        require(same_values(_predict(b, _x(), 4, 2, Kw()), _predict(a, _x(), 4, 2, Kw())), "device 'cpu' differs")
+    finally:
+        pb_free(a)
+        pb_free(b)
+
+
+def check_construction_refusals() raises:
+    var failures = Failures()
+    failures.ran = 7
+    for which in range(7):  # small-loop(seven refusals)
+        var kw = Kw()
+        if which == 1:
+            kw.put_text(String("model_str"), _xgb())
+            kw.put_text(String("model_file"), String("x.json"))
+        elif which == 2:
+            kw.put_text(String("model_str"), _xgb())
+            kw.put_text(String("format"), String("ubjson"))
+        elif which == 3:
+            kw.put_text(String("model_str"), String("not a model"))
+        elif which == 4:
+            kw.put_text(String("model_str"), _xgb().replace('gbtree","model', 'gblinear","model'))
+        elif which == 5:
+            # every tree marked linear with no leaf coefficients (the old test marked the first)
+            kw.put_text(String("model_str"), _lgb().replace("is_linear=0", "is_linear=1"))
+        elif which == 6:
+            kw.put_text(String("model_str"), _xgb())
+            kw.put_text(String("device"), String("tpu"))
+        try:
+            require(pb_new_refusal(String("ImportedTreeModel"), kw).byte_length() > 0, "constructed")
+        except error:
+            failures.note(String("refusal ") + String(which), error)
+    failures.raise_if_any(String("ImportedTreeModel construction refusals"))
+
+
+def check_contributions() raises:
+    var m = _imported(_xgb_covers())
+    try:
+        var c = _predict(m, _x(), 4, 2, _flag(String("pred_contribs")))
+        require(same_values(c, _f32(fl(1.0, 0.25, 0.0, -1.0, -0.25, 0.0, 1.0, -0.25, 0.0, -1.0, -0.25, 0.0))),
+                "contributions " + shown(c))
+        var margin = _predict(m, _x(), 4, 2, _flag(String("output_margin")))
+        for r in range(4):  # small-loop(four rows)
+            require(Float32(c[r * 3] + c[r * 3 + 1] + c[r * 3 + 2]) == Float32(margin[r]), "contributions != margin")
+        var strict = _flag(String("pred_contribs"))
+        strict.put_bool(String("strict_shape"), True)
+        require(len(_predict(m, _x(), 4, 2, strict)) == 12, "strict_shape is not 4 x 1 x 3")
+        require(same_values(_predict(m, _x(), 4, 2, _flag(String("pred_contrib"))), c), "pred_contrib != pred_contribs")
+        var inter = _predict(m, _x(), 4, 2, _flag(String("pred_interactions")))
+        require(len(inter) == 36, "interactions are not 4 x 3 x 3")
+        for r in range(4):  # small-loop(four rows)
+            for i in range(3):
+                var s = 0.0
+                for j in range(3):
+                    s += inter[r * 9 + i * 3 + j]
+                    if i == 2 or j == 2:
+                        require(inter[r * 9 + i * 3 + j] == 0.0, "the bias row or column is not 0")
+                require(Float32(s) == Float32(c[r * 3 + i]), "an interaction row does not sum to its contribution")
+    finally:
+        pb_free(m)
+
+
+def check_predict_refusals() raises:
+    var m = _imported(_xgb())
+    var failures = Failures()
+    failures.ran = 11
+    try:
+        for which in range(11):  # small-loop(eleven refusals)
+            var kw = Kw()
+            if which == 0:
+                kw.put_bool(String("pred_contribs"), True)
+            elif which == 1:
+                kw.put_bool(String("pred_interactions"), True)
+            elif which == 2:
+                kw.put_bool(String("approx_contribs"), True)
+            elif which == 3:
+                kw.put_bool(String("pred_contribs"), True)
+                kw.put_bool(String("output_margin"), True)
+            elif which == 4:
+                kw.put_bool(String("pred_contribs"), True)
+                kw.put_bool(String("pred_contrib"), True)
+            elif which == 5:
+                kw.put_bool(String("training"), True)
+            elif which == 6:
+                kw.put_int(String("output_margin"), 1)
+            elif which == 7:
+                kw.put_bool(String("pred_leaf"), True)
+                kw.put_bool(String("output_margin"), True)
+            elif which == 8:
+                kw.put_numbers(String("iteration_range"), fl(0.0, 3.0))
+            elif which == 9:
+                kw.put_numbers(String("iteration_range"), fl(1.0, 2.0))
+                kw.put_int(String("num_iteration"), 1)
+            else:
+                kw.put_int(String("start_iteration"), 5)
+            try:
+                var said = String("")
+                try:
+                    _ = _predict(m, _x(), 4, 2, kw)
+                except error:
+                    said = String(error)
+                require(said.byte_length() > 0, "answered")
+            except error:
+                failures.note(String("refusal ") + String(which), error)
+    finally:
+        pb_free(m)
+    failures.raise_if_any(String("ImportedTreeModel predict refusals"))
+
+
+def check_feature_count() raises:
+    var m = _imported(_xgb())
+    var lgb = _imported(_lgb())
+    try:
+        var one: List[Float32] = [0.25, 0.75, 0.0, 0.5]
+        require(pb_call_refusal(m, String("predict"), one, 4, 1).byte_length() > 0, "one column answered")
+        var four = List[Float32](capacity=16)
+        var x = _x()
+        for r in range(4):  # small-loop(four rows)
+            for k in range(2):
+                four.append(x[r * 2])
+                four.append(x[r * 2 + 1])
+        require(pb_call_refusal(m, String("predict"), four, 4, 4).byte_length() > 0, "four columns answered")
+        var nv = Kw()
+        nv.put_bool(String("validate_features"), False)
+        require(len(_predict(m, four, 4, 4, nv)) == 4, "validate_features False did not take four columns")
+        var miss = Kw()
+        miss.put_float(String("missing"), 0.0)
+        var said = String("")
+        try:
+            _ = _predict(lgb, _x(), 4, 2, miss)
+        except error:
+            said = String(error)
+        require(said.byte_length() > 0, "LightGBM's missing 0 answered")
+    finally:
+        pb_free(m)
+        pb_free(lgb)
+
+
+def check_close() raises:
+    var m = _imported(_xgb())
+    pb_free(m)
+    var said = String("")
+    try:
+        _ = pb_call(m, String("predict"), _x(), 4, 2)
+    except error:
+        said = String(error)
+    require(said.byte_length() > 0, "a freed model answered")
+
+
+def check_classes_and_names() raises:
+    var m = _imported(_xgb())
+    var lgb = _imported(_lgb())
+    var reg = _imported(_lgb_linear())
+    var named = _imported(_xgb().replace('"num_feature":"2"}', '"num_feature":"2"},"feature_names":["u","v"]'))
+    try:
+        var no_names = pb_attr_refusal(m, String("feature_names"))
+        if no_names.byte_length() == 0:
+            require(len(pb_attr_texts(m, String("feature_names"))) == 0, "the XGBoost model has feature names")
+        require(same_values(pb_attr(m, String("classes_")), fl(0.0, 1.0)), "classes_ is not 0, 1")
+        require(pb_attr(m, String("n_classes_"))[0] == 2.0, "n_classes_ is not 2")
+        require(same_values(pb_attr(lgb, String("classes_")), fl(0.0, 1.0, 2.0)), "LightGBM classes_")
+        require(pb_attr(lgb, String("n_classes_"))[0] == 3.0, "LightGBM n_classes_")
+        var ab: List[String] = ["a", "b"]
+        require(same_texts(pb_attr_texts(reg, String("feature_names")), ab), "the linear model's feature names")
+        var unset = pb_attr_refusal(reg, String("classes_"))
+        if unset.byte_length() == 0:
+            require(len(pb_attr(reg, String("classes_"))) == 0, "a regressor has classes_")
+        var uv: List[String] = ["u", "v"]
+        require(same_texts(pb_attr_texts(named, String("feature_names")), uv), "a named XGBoost model's names")
+    finally:
+        pb_free(m)
+        pb_free(lgb)
+        pb_free(reg)
+        pb_free(named)
+
+
+def check_lightgbm_linear() raises:
+    var m = _imported(_lgb_linear())
+    try:
+        var x: List[Float32] = [0.25, 1.5, 0.75, 1.5, 0.25, nan[DType.float32]()]
+        require(same_values(_predict(m, x, 3, 2, Kw()), fl(4.0, -0.5, 7.0)), "linear trees predict")
+        var kw = Kw()
+        kw.put_estimator(String("model"), m)
+        var said = String("")
+        try:
+            var e = pb_new(String("TreeExplainer"), kw)
+            try:
+                _ = pb_call(e, String("shap_values"), x, 3, 2)
+            finally:
+                pb_free(e)
+        except error:
+            said = String(error)
+        require(said.byte_length() > 0, "an explainer of linear trees answered")
+    finally:
+        pb_free(m)
+
+
+# ---- TreeExplainer over GradientBoosting and forests [868]-[879]
+
+def _gx(rows: Int, cols: Int, seed: Int) -> List[Float32]:
+    var x = List[Float32](capacity=rows * cols)
+    for i in range(rows * cols):  # small-loop(fixture cells)
+        x.append(Float32((det(i, seed) + 1.0) / 2.0))
+    return x^
+
+
+def _gy(x: List[Float32], rows: Int, cols: Int) -> List[Float32]:
+    var y = List[Float32](capacity=rows)
+    for i in range(rows):  # small-loop(fixture rows)
+        y.append(x[i * cols] * x[i * cols + 1] + x[i * cols + 2])
+    return y^
+
+
+def _head(x: List[Float32], rows: Int, cols: Int) -> List[Float32]:
+    var h = List[Float32](capacity=rows * cols)
+    for i in range(rows * cols):  # small-loop(the first rows)
+        h.append(x[i])
+    return h^
+
+
+def _as_array(x: List[Float32]) -> List[Float64]:
+    var a = List[Float64](capacity=len(x))
+    for i in range(len(x)):  # small-loop(background cells)
+        a.append(Float64(x[i]))
+    return a^
+
+
+def _explainer(model: Int, data: List[Float32], cols: Int) raises -> Int:
+    var kw = Kw()
+    kw.put_estimator(String("model"), model)
+    if len(data) > 0:
+        kw.put_array(String("data"), _as_array(data), cols)
+    return pb_new(String("TreeExplainer"), kw)
+
+
+def _additive(e: Int, x: List[Float32], rows: Int, cols: Int, raw: List[Float64], outputs: Int) raises -> List[Float64]:
+    """phi summed over features plus the expected value is the raw score (1e-4); phi returned."""
+    var phi = f64s(pb_call(e, String("shap_values"), x, rows, cols)[0])
+    var ev = pb_attr(e, String("expected_value"))
+    require(len(phi) == rows * cols * outputs, "shap_values holds " + String(len(phi)))
+    for r in range(rows):  # small-loop(a few rows)
+        for o in range(outputs):
+            var s = ev[o]
+            for f in range(cols):
+                s += phi[(r * cols + f) * outputs + o]
+            require(abs(s - raw[r * outputs + o]) <= 1e-4, "row " + String(r) + " output " + String(o) + ": "
+                    + String(s) + " != " + String(raw[r * outputs + o]))
+    return phi^
+
+
+def _interactions_sum(e: Int, x: List[Float32], rows: Int, cols: Int, phi: List[Float64], outputs: Int,
+                      symmetric: Bool) raises:
+    var inter = f64s(pb_call(e, String("shap_interaction_values"), x, rows, cols)[0])
+    require(len(inter) == rows * cols * cols * outputs, "interactions hold " + String(len(inter)))
+    for r in range(rows):  # small-loop(a few rows)
+        for i in range(cols):
+            for o in range(outputs):
+                var s = 0.0
+                for j in range(cols):
+                    s += inter[((r * cols + i) * cols + j) * outputs + o]
+                    if symmetric:
+                        require(abs(inter[((r * cols + i) * cols + j) * outputs + o]
+                                    - inter[((r * cols + j) * cols + i) * outputs + o]) <= 1e-5, "not symmetric")
+                require(abs(s - phi[(r * cols + i) * outputs + o]) <= 1e-4, "an interaction row != its SHAP value")
+
+
+def _gb(kw: Kw, x: List[Float32], rows: Int, cols: Int, y: List[Float32]) raises -> Int:
+    var h = pb_new(String("GradientBoosting"), kw)
+    try:
+        pb_fit(h, x, rows, cols, y)
+    except error:
+        pb_free(h)
+        raise error^
+    return h
+
+
+def _gb_kw(n: Int, depth: Int) -> Kw:
+    var kw = Kw()
+    kw.put_int(String("n_estimators"), n)
+    kw.put_int(String("max_depth"), depth)
+    kw.put_int(String("random_state"), 0)
+    return kw^
+
+
+def check_gbdt_symmetric() raises:
+    var x = _gx(400, 4, 0)
+    var model = _gb(_gb_kw(8, 4), x, 400, 4, _gy(x, 400, 4))
+    var e = 0
+    try:
+        e = _explainer(model, _head(x, 100, 4), 4)
+        var q = _head(x, 6, 4)
+        require(len(pb_attr(e, String("expected_value"))) == 1, "expected_value is not one value")
+        require(pb_attr(e, String("n_outputs_"))[0] == 1.0 and pb_attr(e, String("n_features_in_"))[0] == 4.0, "counts")
+        var raw = f64s(pb_call(model, String("predict"), q, 6, 4)[0])
+        var phi = _additive(e, q, 6, 4, raw, 1)
+        _interactions_sum(e, q, 6, 4, phi, 1, True)
+    finally:
+        if e != 0:
+            pb_free(e)
+        pb_free(model)
+
+
+def check_gbdt_needs_data() raises:
+    var x = _gx(400, 4, 0)
+    var model = _gb(_gb_kw(4, 3), x, 400, 4, _gy(x, 400, 4))
+    try:
+        var said = String("")
+        try:
+            var e = _explainer(model, List[Float32](), 4)
+            pb_free(e)
+        except error:
+            said = String(error)
+        require(said.byte_length() > 0, "a SymmetricTree explainer without data was made")
+    finally:
+        pb_free(model)
+
+
+def check_gbdt_depthwise() raises:
+    var x = _gx(400, 4, 1)
+    var kw = _gb_kw(6, 4)
+    kw.put_text(String("grow_policy"), String("Depthwise"))
+    var model = _gb(kw, x, 400, 4, _gy(x, 400, 4))
+    try:
+        var q = _head(x, 8, 4)
+        var raw = f64s(pb_call(model, String("predict"), q, 8, 4)[0])
+        var bare = _explainer(model, List[Float32](), 4)
+        try:
+            _ = _additive(bare, q, 8, 4, raw, 1)
+        finally:
+            pb_free(bare)
+        var with_data = _explainer(model, _head(x, 100, 4), 4)
+        try:
+            _ = _additive(with_data, q, 8, 4, raw, 1)
+        finally:
+            pb_free(with_data)
+    finally:
+        pb_free(model)
+
+
+def check_gbdt_multiclass() raises:
+    var x = _gx(300, 3, 2)
+    var c = List[Float32](capacity=300)
+    for i in range(300):  # small-loop(300 rows)
+        c.append(Float32(min(Int(x[i * 3] * 3.0), 2)))
+    var kw = _gb_kw(4, 3)
+    kw.put_text(String("loss"), String("MultiClass"))
+    var model = pb_new(String("GradientBoosting"), kw)
+    var e = 0
+    try:
+        # GradientBoosting is ONE regressor-role class whose loss picks the task (core/schema/gbdt.json role
+        # "regressor"): its MultiClass y is the class values as float targets, as Python's fit(X, c) hands them, never
+        # labels the core encodes (refused 'not a classifier: its y is not class labels')
+        pb_fit(model, x, 300, 3, c)
+        e = _explainer(model, _head(x, 80, 3), 3)
+        var q = _head(x, 5, 3)
+        var raw = f64s(pb_call(model, String("predict"), q, 5, 3)[0])
+        var k = len(raw) // 5
+        require(len(pb_attr(e, String("expected_value"))) == k, "expected_value is not one per output")
+        var phi = _additive(e, q, 5, 3, raw, k)
+        _interactions_sum(e, q, 5, 3, phi, k, False)
+    finally:
+        if e != 0:
+            pb_free(e)
+        pb_free(model)
+
+
+def check_gbdt_adapters() raises:
+    var x = _gx(400, 4, 3)
+    var y = _gy(x, 400, 4)
+    var sorted_y = y.copy()
+    for i in range(len(sorted_y)):  # small-loop(insertion sort of 400 targets)
+        var j = i
+        while j > 0 and sorted_y[j - 1] > sorted_y[j]:
+            var t = sorted_y[j]
+            sorted_y[j] = sorted_y[j - 1]
+            sorted_y[j - 1] = t
+            j -= 1
+    var med = (sorted_y[199] + sorted_y[200]) / 2.0
+    var labels = List[Float32](capacity=400)
+    for i in range(400):  # small-loop(400 rows)
+        labels.append(Float32(1.0) if y[i] > med else Float32(0.0))
+    var kw = Kw()
+    kw.put_int(String("n_estimators"), 6)
+    kw.put_int(String("max_depth"), 3)
+    kw.put_int(String("random_state"), 0)
+    var clf = pb_new(String("GradientBoostingClassifier"), kw)
+    var reg = pb_new(String("GradientBoostingRegressor"), kw)
+    try:
+        pb_fit_labels(clf, x, 400, 4, labels, 1)
+        pb_fit(reg, x, 400, 4, y)
+        var q = _head(x, 6, 4)
+        var ec = _explainer(clf, _head(x, 100, 4), 4)
+        try:
+            _ = _additive(ec, q, 6, 4, f64s(pb_call(clf, String("decision_function"), q, 6, 4)[0]), 1)
+        finally:
+            pb_free(ec)
+        var er = _explainer(reg, _head(x, 100, 4), 4)
+        try:
+            _ = _additive(er, q, 6, 4, f64s(pb_call(reg, String("predict"), q, 6, 4)[0]), 1)
+        finally:
+            pb_free(er)
+    finally:
+        pb_free(clf)
+        pb_free(reg)
+
+
+def check_gbdt_missing() raises:
+    var x = _gx(400, 4, 4)
+    var y = _gy(x, 400, 4)
+    var xn = x.copy()
+    for i in range(0, 1600, 7):  # small-loop(every seventh cell)
+        xn[i] = nan[DType.float32]()
+    var model = _gb(_gb_kw(6, 4), xn, 400, 4, y)
+    try:
+        var e = _explainer(model, _head(xn, 100, 4), 4)
+        try:
+            var q = _head(xn, 10, 4)
+            _ = _additive(e, q, 10, 4, f64s(pb_call(model, String("predict"), q, 10, 4)[0]), 1)
+        finally:
+            pb_free(e)
+    finally:
+        pb_free(model)
+    var clean = _gb(_gb_kw(4, 3), x, 400, 4, y)
+    var bad = _head(x, 3, 4)
+    bad[1 * 4 + 2] = nan[DType.float32]()
+    try:
+        var raw = f64s(pb_call(clean, String("predict"), bad, 3, 4)[0])
+        var ce = _explainer(clean, _head(x, 100, 4), 4)
+        try:
+            _ = _additive(ce, bad, 3, 4, raw, 1)
+        finally:
+            pb_free(ce)
+        var bg = bad.copy()
+        for i in range(97 * 4):  # small-loop(97 background rows)
+            bg.append(x[i])
+        var be = _explainer(clean, bg, 4)
+        try:
+            _ = _additive(be, bad, 3, 4, raw, 1)
+        finally:
+            pb_free(be)
+    finally:
+        pb_free(clean)
+    var fkw = _gb_kw(4, 3)
+    fkw.put_text(String("nan_mode"), String("Forbidden"))
+    var forbidden = _gb(fkw, x, 400, 4, y)
+    try:
+        var fe = _explainer(forbidden, _head(x, 100, 4), 4)
+        try:
+            require(pb_call_refusal(fe, String("shap_values"), bad, 3, 4).byte_length() > 0, "a NaN query answered")
+        finally:
+            pb_free(fe)
+        var said = String("")
+        try:
+            var nb = _explainer(forbidden, bad, 4)
+            pb_free(nb)
+        except error:
+            said = String(error)
+        require(said.byte_length() > 0, "a NaN background was taken")
+    finally:
+        pb_free(forbidden)
+
+
+def check_gbdt_refusals_close() raises:
+    var x = _gx(400, 4, 5)
+    var unfitted = pb_new0(String("GradientBoosting"))
+    try:
+        var said = String("")
+        try:
+            var e0 = _explainer(unfitted, _head(x, 10, 4), 4)
+            pb_free(e0)
+        except error:
+            said = String(error)
+        require(said.byte_length() > 0, "an explainer of an unfitted model was made")
+    finally:
+        pb_free(unfitted)
+    var model = _gb(_gb_kw(4, 3), x, 400, 4, _gy(x, 400, 4))
+    try:
+        var narrow = List[Float32](capacity=30)
+        for i in range(10):  # small-loop(ten rows)
+            for j in range(3):
+                narrow.append(x[i * 4 + j])
+        var said = String("")
+        try:
+            var e1 = _explainer(model, narrow, 3)
+            pb_free(e1)
+        except error:
+            said = String(error)
+        require(said.byte_length() > 0, "a 3-column background was taken")
+        var e = _explainer(model, _head(x, 50, 4), 4)
+        try:
+            require(pb_call_refusal(e, String("shap_values"), _head(narrow, 3, 3), 3, 3).byte_length() > 0,
+                    "a 3-column query answered")
+            _ = pb_call(e, String("close"), List[Float32](), 0, 0)
+            require(pb_call_refusal(e, String("shap_values"), _head(x, 3, 4), 3, 4).byte_length() > 0,
+                    "shap_values after close answered")
+            require(pb_call_refusal(e, String("shap_interaction_values"), _head(x, 3, 4), 3, 4).byte_length() > 0,
+                    "shap_interaction_values after close answered")
+        finally:
+            pb_free(e)
+    finally:
+        pb_free(model)
+
+
+def _forest(classifier: Bool) raises -> Int:
+    var kw = Kw()
+    kw.put_int(String("n_estimators"), 3 if classifier else 4)
+    kw.put_int(String("max_depth"), 4)
+    kw.put_int(String("random_state"), 0)
+    if classifier:
+        var x = _gx(300, 3, 1)
+        var c = List[Float32](capacity=300)
+        for i in range(300):  # small-loop(300 rows)
+            c.append(Float32(min(Int(x[i * 3] * 3.0), 2)))
+        var h = pb_new(String("RandomForestClassifier"), kw)
+        pb_fit_labels(h, x, 300, 3, c, 1)
+        return h
+    var x = _gx(400, 4, 0)
+    var h = pb_new(String("RandomForestRegressor"), kw)
+    pb_fit(h, x, 400, 4, _gy(x, 400, 4))
+    return h
+
+
+def check_forest_interactions() raises:
+    var model = _forest(False)
+    var x = _gx(400, 4, 0)
+    var e = 0
+    try:
+        e = _explainer(model, _head(x, 100, 4), 4)
+        var q = _head(x, 6, 4)
+        var phi = f64s(pb_call(e, String("shap_values"), q, 6, 4)[0])
+        _interactions_sum(e, q, 6, 4, phi, 1, True)
+        var inter = f64s(pb_call(e, String("shap_interaction_values"), q, 6, 4)[0])
+        var pred = f64s(pb_call(model, String("predict"), q, 6, 4)[0])
+        var ev = pb_attr(e, String("expected_value"))[0]
+        for r in range(6):  # small-loop(six rows)
+            var s = ev
+            for k in range(16):
+                s += inter[r * 16 + k]
+            require(abs(s - pred[r]) <= 1e-4, "interactions + ev != predict at row " + String(r))
+    finally:
+        if e != 0:
+            pb_free(e)
+        pb_free(model)
+
+
+def check_forest_classifier_axis() raises:
+    var model = _forest(True)
+    var x = _gx(300, 3, 1)
+    var e = 0
+    try:
+        e = _explainer(model, _head(x, 80, 3), 3)
+        var q = _head(x, 5, 3)
+        var phi = f64s(pb_call(e, String("shap_values"), q, 5, 3)[0])
+        require(len(phi) == 45, "shap_values is not 5 x 3 x 3")
+        _interactions_sum(e, q, 5, 3, phi, 3, False)
+    finally:
+        if e != 0:
+            pb_free(e)
+        pb_free(model)
+
+
+def check_forest_refusals_close() raises:
+    var model = _forest(False)
+    var x = _gx(400, 4, 0)
+    try:
+        var e = _explainer(model, _head(x, 100, 4), 4)
+        try:
+            var narrow = List[Float32](length=9, fill=Float32(0.5))
+            require(pb_call_refusal(e, String("shap_interaction_values"), narrow, 3, 3).byte_length() > 0,
+                    "a 3-column query answered")
+            _ = pb_call(e, String("close"), List[Float32](), 0, 0)
+            require(pb_call_refusal(e, String("shap_interaction_values"), _head(x, 3, 4), 3, 4).byte_length() > 0,
+                    "after close answered")
+        finally:
+            pb_free(e)
+        var said = String("")
+        try:
+            var bare = _explainer(model, List[Float32](), 4)
+            pb_free(bare)
+        except error:
+            said = String(error)
+        require(said.byte_length() > 0, "a forest explainer without data was made")
+    finally:
+        pb_free(model)
+
+
+def check_imported_background() raises:
+    var bare_text = _xgb_covers5().replace(',"sum_hessian":[4E0,2E0,2E0,1E0,1E0]', "")
+    var m = _imported(bare_text)
+    var freed = False
+    try:
+        var said = String("")
+        try:
+            var e0 = _explainer(m, List[Float32](), 2)
+            pb_free(e0)
+        except error:
+            said = String(error)
+        require(said.byte_length() > 0, "no covers and no data: an explainer was made")
+        var bg: List[Float32] = [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0]
+        var e = _explainer(m, bg, 2)
+        try:
+            var row: List[Float32] = [0.0, 0.0]
+            var inter = f64s(pb_call(e, String("shap_interaction_values"), row, 1, 2)[0])
+            require(all_close(inter, fl(-1.25, -0.125, -0.125, -0.25), 1e-6), "the hand matrix " + shown(inter))
+            var wide = List[Float32](length=12, fill=Float32(0.0))
+            var said1 = String("")
+            try:
+                var e3 = _explainer(m, wide, 3)
+                pb_free(e3)
+            except error:
+                said1 = String(error)
+            require(said1.byte_length() > 0, "a 3-column background was taken")
+            var q3 = List[Float32](length=6, fill=Float32(0.0))
+            require(pb_call_refusal(e, String("shap_interaction_values"), q3, 2, 3).byte_length() > 0,
+                    "a 3-column query answered")
+            pb_free(m)
+            freed = True
+            require(pb_call_refusal(e, String("shap_values"), _x2(), 4, 2).byte_length() > 0,
+                    "the explainer of a freed model answered")
+        finally:
+            pb_free(e)
+        var said2 = String("")
+        try:
+            var again = _explainer(m, bg, 2)
+            pb_free(again)
+        except error:
+            said2 = String(error)
+        require(said2.byte_length() > 0, "an explainer of a freed model was made")
+    finally:
+        if not freed:
+            pb_free(m)
+
+
+def check_imported_lightgbm() raises:
+    var m = _imported(_lgb_covers())
+    var e = 0
+    try:
+        e = _explainer(m, List[Float32](), 2)
+        var ev = pb_attr(e, String("expected_value"))
+        require(len(ev) == 3, "expected_value is not 3 long")
+        var inter = f64s(pb_call(e, String("shap_interaction_values"), _x2(), 4, 2)[0])
+        require(len(inter) == 48, "interactions are not 4 x 2 x 2 x 3")
+        var raw = _predict(m, _x2(), 4, 2, _flag(String("raw_score")))
+        for r in range(4):  # small-loop(four rows)
+            for o in range(3):
+                var s = ev[o]
+                for k in range(4):
+                    s += inter[(r * 4 + k) * 3 + o]
+                require(abs(s - raw[r * 3 + o]) <= 1e-5, "interactions + ev != raw at row " + String(r))
+    finally:
+        if e != 0:
+            pb_free(e)
+        pb_free(m)
+
+
+def run_checks() raises:
+    var failures = Failures()
+    var names: List[String] = [
+        "xgboost_predict", "lightgbm_multiclass", "device_cpu_matches", "construction_refusals", "contributions",
+        "predict_refusals", "feature_count", "close", "classes_and_names", "lightgbm_linear", "gbdt_symmetric",
+        "gbdt_needs_data", "gbdt_depthwise", "gbdt_multiclass", "gbdt_adapters", "gbdt_missing",
+        "gbdt_refusals_close", "forest_interactions", "forest_classifier_axis", "forest_refusals_close",
+        "imported_background", "imported_lightgbm",
+    ]
+    failures.ran = len(names)
+    for k in range(len(names)):  # small-loop(22 checks)
+        try:
+            if k == 0:
+                check_xgboost_predict()
+            elif k == 1:
+                check_lightgbm_multiclass()
+            elif k == 2:
+                check_device_cpu_matches()
+            elif k == 3:
+                check_construction_refusals()
+            elif k == 4:
+                check_contributions()
+            elif k == 5:
+                check_predict_refusals()
+            elif k == 6:
+                check_feature_count()
+            elif k == 7:
+                check_close()
+            elif k == 8:
+                check_classes_and_names()
+            elif k == 9:
+                check_lightgbm_linear()
+            elif k == 10:
+                check_gbdt_symmetric()
+            elif k == 11:
+                check_gbdt_needs_data()
+            elif k == 12:
+                check_gbdt_depthwise()
+            elif k == 13:
+                check_gbdt_multiclass()
+            elif k == 14:
+                check_gbdt_adapters()
+            elif k == 15:
+                check_gbdt_missing()
+            elif k == 16:
+                check_gbdt_refusals_close()
+            elif k == 17:
+                check_forest_interactions()
+            elif k == 18:
+                check_forest_classifier_axis()
+            elif k == 19:
+                check_forest_refusals_close()
+            elif k == 20:
+                check_imported_background()
+            else:
+                check_imported_lightgbm()
+        except error:
+            failures.note(names[k], error)
+    failures.raise_if_any(String("parity_b trees"))
+
+
+def test_xgboost_predict() raises:
+    check_xgboost_predict()
+
+
+def test_lightgbm_multiclass() raises:
+    check_lightgbm_multiclass()
+
+
+def test_device_cpu_matches() raises:
+    check_device_cpu_matches()
+
+
+def test_construction_refusals() raises:
+    check_construction_refusals()
+
+
+def test_contributions() raises:
+    check_contributions()
+
+
+def test_predict_refusals() raises:
+    check_predict_refusals()
+
+
+def test_feature_count() raises:
+    check_feature_count()
+
+
+def test_close() raises:
+    check_close()
+
+
+def test_classes_and_names() raises:
+    check_classes_and_names()
+
+
+def test_lightgbm_linear() raises:
+    check_lightgbm_linear()
+
+
+def test_gbdt_symmetric() raises:
+    check_gbdt_symmetric()
+
+
+def test_gbdt_needs_data() raises:
+    check_gbdt_needs_data()
+
+
+def test_gbdt_depthwise() raises:
+    check_gbdt_depthwise()
+
+
+def test_gbdt_multiclass() raises:
+    check_gbdt_multiclass()
+
+
+def test_gbdt_adapters() raises:
+    check_gbdt_adapters()
+
+
+def test_gbdt_missing() raises:
+    check_gbdt_missing()
+
+
+def test_gbdt_refusals_close() raises:
+    check_gbdt_refusals_close()
+
+
+def test_forest_interactions() raises:
+    check_forest_interactions()
+
+
+def test_forest_classifier_axis() raises:
+    check_forest_classifier_axis()
+
+
+def test_forest_refusals_close() raises:
+    check_forest_refusals_close()
+
+
+def test_imported_background() raises:
+    check_imported_background()
+
+
+def test_imported_lightgbm() raises:
+    check_imported_lightgbm()
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()
