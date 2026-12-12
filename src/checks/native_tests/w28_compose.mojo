@@ -29,6 +29,9 @@ EXPECTED VALUES ARE DERIVED INDEPENDENTLY, never read from the class under test:
       case 3  make_pipeline(StandardScaler(), StandardScaler(), LinearRegression()) names its steps 'standardscaler-1',
               'standardscaler-2', 'linearregression' and predicts as the three steps by hand; make_union(StandardScaler(),
               MinMaxScaler()) names 'standardscaler', 'minmaxscaler' in FeatureUnion's transformer_list.
+      case 4  get_feature_names_out (scikit-learn's rules by hand, over x0 x1 x2): Pipeline(StandardScaler, PCA(2))
+              pca0 pca1; FeatureUnion std__x0 .. pca__pca1; ColumnTransformer([("a", StandardScaler, [0, 1]), ("b",
+              "passthrough", [2])]) a__x0 a__x1 b__x2.
     Fail-proof: in model_selection/msel_halving_run.mojo `_top_k`, keep the FIRST candidates instead of the last: case 0's
     iteration 1 rows differ.
 """
@@ -38,7 +41,13 @@ from checks.native_tests.parity_b_common import (
     Kw, pb_new, pb_new0, pb_free, pb_grid, pb_fit, pb_call, f64s, pb_fit_refusal, pb_result, pb_field, pb_param,
 )
 from core.host_parallel import host_parallelize
-from core.member_schema_types import SchemaValue, SCHEMA_VALUE_FLOAT
+from core.member_schema_types import (
+    SchemaValue, SchemaNested, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_HANDLE_PASSTHROUGH,
+)
+from checks.native_tests.parity_b_common import texts_of
+from core.member_state_table import member_state_find
+from core.member_host_door import member_host_nested
+from core.seam_meta import seam_meta_names_out
 
 comptime _ROWS = 12
 comptime _COLS = 3
@@ -351,8 +360,71 @@ def _case_makers() raises -> Bool:
     return ok
 
 
+def _names(handle: Int) raises -> List[String]:
+    """get_feature_names_out() of a composition, through the C entry's own dispatch (core/seam_meta.mojo)."""
+    var entry = member_state_find(handle)
+    return texts_of(seam_meta_names_out(entry[].plan, entry[].record, entry[].state, List[String](),
+                                        List[SchemaValue]()))
+
+
+def _case_names() raises -> Bool:
+    """get_feature_names_out, scikit-learn's rules worked by hand over X's three columns (no feature names: x0 x1 x2):
+    Pipeline(StandardScaler, PCA(n_components=2)): StandardScaler keeps x0 x1 x2, PCA names pca0 pca1;
+    FeatureUnion([("std", StandardScaler), ("pca", PCA(2))]): std__x0 std__x1 std__x2 pca__pca0 pca__pca1;
+    ColumnTransformer([("a", StandardScaler, [0, 1]), ("b", "passthrough", [2])]): a__x0 a__x1 b__x2."""
+    var x = _x()
+    var std = pb_new0(String("StandardScaler"))
+    var pkw = Kw()
+    pkw.put_int(String("n_components"), 2)
+    var pca = pb_new(String("PCA"), pkw)
+    var pipe = 0
+    var union = 0
+    var ct = 0
+    var ok = False
+    try:
+        var kw = Kw()
+        var handles: List[Int] = [std, pca]
+        kw.put_estimators(String("steps"), [String("std"), String("pca")], handles)
+        pipe = pb_new(String("Pipeline"), kw)
+        pb_fit(pipe, x, _ROWS, _COLS, List[Float32]())
+        var want_pipe: List[String] = [String("pca0"), String("pca1")]
+        ok = _same_texts(_names(pipe), want_pipe)
+        var ukw = Kw()
+        ukw.put_estimators(String("transformer_list"), [String("std"), String("pca")], handles)
+        union = pb_new(String("FeatureUnion"), ukw)
+        pb_fit(union, x, _ROWS, _COLS, List[Float32]())
+        var want_union: List[String] = [String("std__x0"), String("std__x1"), String("std__x2"), String("pca__pca0"),
+                                        String("pca__pca1")]
+        ok = ok and _same_texts(_names(union), want_union)
+        # ColumnTransformer's entries with their column runs (ensemble/meta_admit_union.mojo: [selection, count,
+        # payload...] per entry in the list value's numbers; selection 1 = indices)
+        var words: List[Int64] = [Int64(std), Int64(SCHEMA_HANDLE_PASSTHROUGH)]
+        var listed = SchemaValue(SCHEMA_VALUE_ESTIMATOR_LIST, words^, [String("a"), String("b")])
+        var std_entry = member_state_find(std)
+        listed.nested.append(member_host_nested(std_entry[].plan, std_entry[].state, std_entry[].record, std))
+        listed.nested.append(SchemaNested())
+        listed.numbers = [1.0, 2.0, 0.0, 1.0, 1.0, 1.0, 2.0]
+        var ckw = Kw()
+        ckw.keys.append(String("transformers"))
+        ckw.values.append(listed^)
+        ct = pb_new(String("ColumnTransformer"), ckw)
+        pb_fit(ct, x, _ROWS, _COLS, List[Float32]())
+        var want_ct: List[String] = [String("a__x0"), String("a__x1"), String("b__x2")]
+        ok = ok and _same_texts(_names(ct), want_ct)
+    finally:
+        if ct != 0:
+            pb_free(ct)
+        if union != 0:
+            pb_free(union)
+        if pipe != 0:
+            pb_free(pipe)
+        pb_free(pca)
+        pb_free(std)
+    return ok
+
+
 def test_compose_cases() raises:
-    comptime cases = 4
+    comptime cases = 5
     var failed = List[UInt8](length=cases, fill=UInt8(0))
     var failed_at = Int(failed.unsafe_ptr())
 
@@ -366,8 +438,10 @@ def test_compose_cases() raises:
                 ok = _case_halving_samples()
             elif c == 2:
                 ok = _case_halving_refusals()
-            else:
+            elif c == 3:
                 ok = _case_makers()
+            else:
+                ok = _case_names()
             if not ok:
                 verdict = UInt8(1)
         except:
@@ -383,6 +457,8 @@ def test_compose_cases() raises:
             + ")")
     require(failed[3] == UInt8(0), "make_pipeline / make_union name their entries as scikit-learn does and answer as "
             + "the steps by hand (verdict " + String(Int(failed[3])) + ")")
+    require(failed[4] == UInt8(0), "get_feature_names_out of Pipeline / FeatureUnion / ColumnTransformer as "
+            + "scikit-learn names them (verdict " + String(Int(failed[4])) + ")")
     _ = len(failed)
 
 

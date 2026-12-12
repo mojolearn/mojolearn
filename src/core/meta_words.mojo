@@ -236,6 +236,16 @@ def meta_admit_handle(plan: MemberPlan) -> Int:
     return Int(plan.params[1])
 
 
+def meta_names_serves(plan: MemberPlan) -> Bool:
+    """A Pipeline, FeatureUnion or ColumnTransformer state (its plan's kind word): its get_feature_names_out is the
+    composition's (ensemble/meta_names_run.mojo; lane w28-compose). Model-free, both forms of core/seam_meta.mojo ask it.
+    Two compares."""
+    if plan.family != MEMBER_FAMILY_ENSEMBLE or len(plan.params) == 0:
+        return False
+    var kind = Int(plan.params[0])
+    return kind == META_PIPE_CLASSIFIER or kind == META_PIPE_REGRESSOR or kind == META_UNION or kind == META_COLUMNS
+
+
 def meta_admit_search_serves(e: SchemaEstimator) -> Bool:
     """GridSearchCV and RandomizedSearchCV: the ENSEMBLE search kinds (META_SEARCH_CLASSIFIER /
     META_SEARCH_REGRESSOR; the schema names kind 10, the admission picks 10 or 11 from the base, as the Python

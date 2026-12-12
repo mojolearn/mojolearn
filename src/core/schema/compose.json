@@ -34,7 +34,10 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "self"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F64[n,k]",
          "note": "Each entry's transform (weighted in its own dtype) side by side; float32 when every block is float32, else float64 (the width and dtype from mojolearn_member_outputs)."},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "F64[n,k]"}
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "F64[n,k]"},
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "n_features_in_", "axis": 0, "kind": "composite"},
+         "note": "lane w28-compose: scikit-learn's FeatureUnion.get_feature_names_out: each entry that is not 'drop' asked with the input names ('passthrough': the input names), then '<name>__<feature>' (verbose_feature_names_out) or the names as they are, refused when not unique (ensemble/meta_names_run.mojo)",
+         "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "The input feature names; None: feature_names_in_, else x0 .. x{n-1}."}]}
       ],
       "attributes": [
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in fit."},
@@ -79,7 +82,10 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "self"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F64[n,k]",
          "note": "Each entry's transform of its columns (weighted in its own dtype) side by side, the remainder last; float32 when every block is float32, else float64."},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "F64[n,k]"}
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "F64[n,k]"},
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "n_features_in_", "axis": 0, "kind": "composite"},
+         "note": "lane w28-compose: scikit-learn's ColumnTransformer.get_feature_names_out: each fitted entry (the remainder last, named 'remainder') asked with the names of its own columns (an entry with no column skipped; 'passthrough': those names), then the prefix rule of FeatureUnion (ensemble/meta_names_run.mojo)",
+         "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "The input feature names; None: feature_names_in_, else x0 .. x{n-1}."}]}
       ],
       "attributes": [
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in fit."},

@@ -234,6 +234,9 @@ comptime SCHEMA_SCORE_MEMBER_OR_ACCURACY = 4
 comptime SCHEMA_NAMES_VOTING = 9
 comptime SCHEMA_NAMES_STACKING = 10  # lane lack-a2: StackingClassifier / Regressor (`_stacking_names`)
 comptime SCHEMA_NAMES_TREES_EMBEDDING = 11
+#: lane w28-compose: Pipeline / FeatureUnion / ColumnTransformer, answered by the C entry (core/seam_meta.mojo
+#: `seam_meta_names_out`, ensemble/meta_names_run.mojo), never by core/member_names.mojo
+comptime SCHEMA_NAMES_COMPOSITE = 14
 
 #: The role of an estimator (SchemaEstimator.role; C23).
 comptime SCHEMA_ESTIMATOR_TRANSFORMER = 0

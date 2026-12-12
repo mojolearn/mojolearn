@@ -213,7 +213,10 @@ NAMES_KINDS = {"one_to_one": 0, "prefixed": 1, "masked": 2, "onehot": 3, "polyno
                # lane wire-gen2 (lack-a2 W11, folded into the one rule): StackingClassifier / Regressor's names
                # (core/member_schema_types.mojo SCHEMA_NAMES_STACKING 10, core/member_names.mojo `_stacking_names`);
                # "keep_indicator" 7 is IterativeImputer's (`_keep_indicator_names`)
-               "stacking": 10}
+               "stacking": 10,
+               # lane w28-compose: Pipeline / FeatureUnion / ColumnTransformer, answered by the C entry through
+               # core/seam_meta.mojo `seam_meta_names_out` (ensemble/meta_names_run.mojo: each entry's own names)
+               "composite": 14}
 #: the names kinds that read the member's own blocks and so may name no attribute (lack-a2 W11)
 NAMES_KINDS_NO_ATTRIBUTE = ("stacking", "keep_indicator")
 INPUT_BITS = {"X": 1, "y": 2, "codes": 4, "sample_weight": 8, "labels": 16, "classes": 32, "exog": 64, "lengths": 128,

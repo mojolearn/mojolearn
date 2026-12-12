@@ -55,7 +55,10 @@
         {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]", "y:labels[n,t]?"], "output": "F32[n]",
          "note": "fit, the final step's own fit_predict on the transformed rows into the caller's dst."},
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "F64[n,d]",
-         "note": "Every fitted step's inverse_transform in reverse order (available only when every step has one)."}
+         "note": "Every fitted step's inverse_transform in reverse order (available only when every step has one)."},
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "n_features_in_", "axis": 0, "kind": "composite"},
+         "note": "lane w28-compose: scikit-learn's Pipeline.get_feature_names_out: the input names (input_features, else feature_names_in_, else x0 ..) through every step that is not 'passthrough' / None, each step's names the next step's input_features (ensemble/meta_names_run.mojo, reached from the C entry through core/seam_meta.mojo `seam_meta_names_out`); a step without get_feature_names_out refused in scikit-learn's words",
+         "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "The input feature names (checked against feature_names_in_ and n_features_in_); None: feature_names_in_, else x0 .. x{n-1}."}]}
       ],
       "attributes": [
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "The class labels of the final step (a classifier pipeline fitted on labels)."},
