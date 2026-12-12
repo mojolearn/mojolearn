@@ -66,7 +66,7 @@ def _shape_of(field: ResultArray) -> List[Int]:
         shape.append(field.rows)
     elif field.rank == 2:
         shape.append(field.rows)
-        shape.append(0 if field.zero_width else max(field.cols, 1))
+        shape.append(field.cols)  # (lane core-owed-e) rank 2: cols 0 is (rows, 0) (`is_zero_width`), never (rows, 1)
     else:
         for axis in range(field.rank):  # small-loop(the field's axes: at most 8)
             shape.append(field.extent(axis))

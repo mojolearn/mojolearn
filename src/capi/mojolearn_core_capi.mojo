@@ -8444,7 +8444,7 @@ def mojolearn_result_get(result: Int, name: Int, dst: Int, dst_bytes: Int, dst_d
             # ABI 10 (decision (a)): a TEXT field (MOJOLEARN_DTYPE_TEXT: *rows NUL-ended values back to back, the
             # names of get_feature_names_out) answers its BYTE count in *cols, the dst_bytes its copy needs
             _put(cols, field.byte_count() if field.dtype == SCHEMA_DTYPE_TEXT else (
-                MEMBER_COLS_ZERO_WIDTH if field.zero_width else field.cols))  # parity-api: (n, 0) is not a vector
+                MEMBER_COLS_ZERO_WIDTH if field.is_zero_width() else field.cols))  # parity-api: (n, 0) is not a vector
         if dtype != 0:
             _put(dtype, field.dtype)
         return CAPI_OK
@@ -8686,7 +8686,7 @@ def _result_field_words(kept: FunctionResultPtr, index: Int, storage: Int, words
         w[base + 3 + a] = Int64(field.extent(a)) if a < field.rank else Int64(0)
     w[base + 3 + FUNCTION_RANK_MAX] = Int64(field.byte_count())
     w[base + 4 + FUNCTION_RANK_MAX] = Int64(Int(field.data.unsafe_ptr()) if len(field.data) > 0 else 0)
-    w[base + 5 + FUNCTION_RANK_MAX] = Int64(1 if field.zero_width else 0)
+    w[base + 5 + FUNCTION_RANK_MAX] = Int64(1 if field.is_zero_width() else 0)
     return end
 
 
