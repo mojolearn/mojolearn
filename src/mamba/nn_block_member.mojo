@@ -110,7 +110,7 @@ without the copy (the doors' "drop").
   host copy of the weights or the pieces.
 
 SECOND BINARY: compiled into the C library only (it reads the C library's column constant); its state store is a
-process slot by name, `MojolearnNNBlockMemberStoreV5`: a second C library in the process shares it by name with the
+process slot by name, `MojolearnNNBlockMemberStoreV6`: a second C library in the process shares it by name with the
 same source and layout, and each state remembers nothing of its library but the entries this file names at compile
 time (a handle used through the other library runs that library's entries on the same words). The bodies it calls are
 the Python images' too; their process slots (the block program caches of mamba/impl/mamba_block_program.mojo, the
@@ -503,7 +503,7 @@ comptime _GENERATIONS = 268435456
 # returned silently); the state is dropped after the unlock (as before). V5 / 5: the slot moved (generation / live from
 # the slot to the store's cell; the store became MemberStoreFixedTable[NNBlockSlot, _CHUNKS]). V4:
 # NNBlockSlot.given_flat (lane leftovers-b).
-comptime _STORE = MemberStoreFixed[NNBlockSlot, "MojolearnNNBlockMemberStoreV5", 5, "NN_BLOCK", _CHUNKS, _CHUNK, _INDEX_SPAN, _GENERATIONS]
+comptime _STORE = MemberStoreFixed[NNBlockSlot, "MojolearnNNBlockMemberStoreV6", 6, "NN_BLOCK", _CHUNKS, _CHUNK, _INDEX_SPAN, _GENERATIONS]
 comptime _SlotPtr = MutPointer[NNBlockSlot, MutUntrackedOrigin]
 
 
