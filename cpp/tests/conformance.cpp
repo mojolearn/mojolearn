@@ -1573,11 +1573,19 @@ void expect_output(const mojolearn::Outputs &out, const FunctionExpect &x, const
 }
 
 /// Two calls' outputs: the same bits.
-bool same_bits(const mojolearn::Outputs &a, const mojolearn::Outputs &b) {
+bool same_bits(const mojolearn::Outputs &a, const mojolearn::Outputs &b, const std::string &path) {
     if (a.size() != b.size()) return false;
     for (std::size_t k = 0; k < a.size(); ++k) {
         const mojolearn::Outputs::Entry &x = a[k], &y = b[k];
         if (x.present != y.present) return false;
+        // a state-handle output of the function (registry::state_handle_outputs, the manifest's handle_family): the
+        // dynamic FunctionTable answers its handle as a plain word, a NEW state each call; present in both is the same
+        // answer (was compared: compute_propensity_score's p_model, lm_corpus.prepare's corpus "gave other bits")
+        bool handle = false;
+        for (const auto &h : registry::state_handle_outputs) {  // small-loop(seven pairs)
+            handle = handle || (path == h.first && x.name == h.second);
+        }
+        if (handle) continue;
         // NEW states (a state-handle output, the schema's handle_family: compute_propensity_score's p_model,
         // lm_corpus.prepare's corpus; or an ESTIMATOR field: audit r8-cpp-rust) are distinct objects each call by
         // design, as Python's two calls return two objects: present in both, the same count of them, is the same
@@ -1700,7 +1708,7 @@ void function_record(const Node &f, const mojolearn::Column &col) {
             check::expect_ok(
                 __LINE__,
                 [&] {
-                    if (same_bits(out, run(call, c.values))) {
+                    if (same_bits(out, run(call, c.values), path)) {
                         check::pass();
                     } else {
                         check::fail(__LINE__, what + ": the same call twice gave other bits");

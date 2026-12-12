@@ -2810,6 +2810,17 @@ inline constexpr std::array<const char *, 548> functions = {{
     "verify_show_paths"
 }};
 
+/// The functions' state-handle outputs, as (path, output): each call answers a new state there.
+inline constexpr std::array<std::pair<const char *, const char *>, 7> state_handle_outputs = {{
+    std::pair<const char *, const char *>{"causal.compute_propensity_score", "p_model"},
+    std::pair<const char *, const char *>{"compute_propensity_score", "p_model"},
+    std::pair<const char *, const char *>{"lm_corpus.prepare", "corpus"},
+    std::pair<const char *, const char *>{"lm_corpus.require_vocabulary", "tokenizer"},
+    std::pair<const char *, const char *>{"lm_corpus.tokenizer_for", "tokenizer"},
+    std::pair<const char *, const char *>{"model_selection.check_cv", "cv"},
+    std::pair<const char *, const char *>{"model_selection.get_scorer", "scorer"}
+}};
+
 /// A list-form method's per-output call (the generated `<method>_outputs`), by (class, method): the class made
 /// from `params`, fitted on (X, y), each part's (rows, cols); `refused` says whether the one-array form
 /// refused the same model.
