@@ -115,6 +115,10 @@ from core.member_state_table import member_state_release  # lane lack-a3 (scorer
 from ensemble.meta_admit_vote import meta_admit_vote_serves, meta_admit_vote
 from ensemble.meta_admit_boost import meta_admit_boost_serves, meta_admit_boost
 from model_selection.meta_admit_select import meta_admit_select_serves, meta_admit_select
+# lane w32-meta: a grid over a composition base (Pipeline, FeatureUnion / ColumnTransformer, TransformedTargetRegressor)
+from ensemble.meta_admit_pipeline import meta_admit_pipeline_serves, meta_admit_pipeline
+from ensemble.meta_admit_union import meta_admit_union_serves, meta_admit_union
+from ensemble.meta_admit_ttr import meta_admit_ttr_serves, meta_admit_ttr
 from core.member_labels import MEMBER_CLASSES_LABELS, MemberLabels, member_labels_encode
 from core.member_notices import MEMBER_NOTICE_WORDS, MEMBER_NOTICE_SCORE_FAILED
 from core.member_notice_text import (
@@ -1669,6 +1673,16 @@ def _meta_candidate(ne: SchemaEstimator, index: Int, keys: List[String], values:
         plan = meta_admit_boost(ne, keys, values, made)
     elif meta_admit_select_serves(ne):
         plan = meta_admit_select(ne, keys, values, made)
+    elif meta_admit_pipeline_serves(ne):
+        # lane w32-meta (brief item 6: a Pipeline nests in every carrier): a grid over a Pipeline base
+        # (GridSearchCV(Pipeline, {"clf__C": [...]}), scikit-learn's commonest search) re-admits the Pipeline per
+        # candidate from its steps (`_nested_apply` made the keyed step again), as the vote / boost kinds; was refused
+        # _META_GRID_PENDING. FeatureUnion / ColumnTransformer and TransformedTargetRegressor likewise
+        plan = meta_admit_pipeline(ne, keys, values, made)
+    elif meta_admit_union_serves(ne):
+        plan = meta_admit_union(ne, keys, values, made)
+    elif meta_admit_ttr_serves(ne):
+        plan = meta_admit_ttr(ne, keys, values, made)
     else:
         raise Error(_META_GRID_PENDING)
     var nested = MetaNested(MemberPlan(), 0)
