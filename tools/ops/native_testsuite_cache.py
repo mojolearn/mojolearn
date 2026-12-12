@@ -15,12 +15,9 @@ copied from the cache; one whose inputs changed compiles as before. Nothing is s
                                      on a hit, 1 on a miss
     put <key> <src> [--fields DIR]   keep a program that just compiled: in NC_TS_CACHE, and in R2's inbox through the
                                      URL map when there is one
-    check-keys --column C --names FILE --flags "..."   the VERDICT key of each named core-compiled check (`<name>
-                                     <key>`; linked checks get none and always run): VERDICT REUSE below
-    verdicts reuse --keys K --planned P --results DIR --remaining OUT   a planned check whose key has a stored verdict
-                                     gets that verdict as its result (marked `reused:`); OUT the names left to run
-    verdicts store --keys K --results DIR --sha S [--record DIR]   keep the verdict of every check really run
-    verdicts seed --from DIR...      take the verdicts/ records of fetched results into NC_TS_CACHE (a new box)
+(The verdict key of one check, check_fields, is THE EVIDENCE TABLE's native key: tools/ops/verdict_table.py keeps the
+verdicts. The first verdict store here, NC_TS_CACHE/verdicts/ with its `check-keys` and `verdicts reuse|store|seed`
+commands, went with it, lane w26-evidence 2026-12-12: two stores of one verdict.)
 
 TWO LEVELS. (1) NC_TS_CACHE, a plain directory on the box: <dir>/<key[:2]>/<key>/{bin,meta.json}; unset or empty
 means none. An entry not read for NC_TS_CACHE_DAYS (default 14) is deleted by `put`. (2) R2, shared by every box,
@@ -38,7 +35,8 @@ THE KEY is sha256 over the canonical JSON of every input that decides the progra
 key_of as the binding cache):
   the unit's members, in order; the generated driver and member copies (their bytes); the sha256 of every source
   file the members import, transitively (the import parser of tools/ops/check_sources.py, bincache's, the one the
-  binding cache used; an import it cannot resolve widens the key to every source file of the tree); the compile flags (`args`:
+  binding cache used; THE IMPORTS IT COULD NOT FOLLOW are resolved in Sources below; one it still cannot resolve widens
+  the key to every source file of the tree and is named in `unresolved`); the compile flags (`args`:
   defines and target); the compiler binary's sha256, its version line, the precompiled standard-library packages'
   sha256 and the locked and installed toolchain; the OS, glibc, linker and C compiler; the MOJO_/MODULAR_ environment
   the compiler reads (`ts_build_env`); on the GPU column the device architecture the build targets (sm_89, gfx942)
@@ -121,32 +119,121 @@ def read_plan(gen: Path) -> list[tuple[str, str, list[str]]]:
     return units
 
 
+#: THE IMPORTS THE WALKER COULD NOT FOLLOW (lane w26-evidence, 2026-12-12: the first `affected` run selected 880 of 880
+#: checks; a check with an unresolved import was keyed by the whole tree, so any change reran it). Two forms:
+#: (1) THE LINKED CHECKS' PACKAGE `native` (`from native.parity_a_public import ...`): tools/ops/native_testsuite.sh
+#:     link_prepare links tests/native in as `native` beside checks/ and mojo_api/; the walker's roots were src/ and the
+#:     repository root only. LINK_ROOTS adds tests/ as a root, so `native.x` is tests/native/x.mojo (resolve takes every
+#:     file an import could mean: a further root can only add files to a closure, never drop one).
+#: (2) THE GENERATED SOURCES (gitignored, written by native_testsuite.sh's prepare after the selection and the keys ran):
+#:     tokenizer.impl.unicode_table_generated, tokenizer.impl.unicode_nfc_generated, core.unicode_printable_generated,
+#:     core.archive_unicode_names_generated (imported by the archive core, which most checks reach) and
+#:     formats.framework_tables_data. Their bytes are a function of tracked inputs (tools/generated_sources.py GENERATED
+#:     and GENERATOR_DIRS, and the two below), so a key holds those inputs, present or not, and never the file: the
+#:     same commit keys the same before and after generation. A generated file tools/generated_sources.py does not list
+#:     is named here; a gitignored .mojo under src/ missing from GENERATED_INPUTS fails tools/tests/test_verdict_table.py.
+LINK_ROOTS = ("tests",)
+
+
+def generated_inputs() -> dict[str, tuple[str, ...]]:
+    """{generated file (repository-relative): the tracked files and directories that decide its bytes}."""
+    import generated_sources as gs
+    out = {rel: tuple(dict.fromkeys((gs.GENERATOR_DIRS[rel], gs.GENERATED[rel][0], gs.GENERATED[rel][1])))
+           for rel in gs.GENERATED}
+    # repr(str)'s non-printable ranges: tools/tokenizer/gen_unicode_printable.py, run by gen_unicode_table.sh with the
+    # tokenizer's pinned unicodedata version
+    out["src/core/unicode_printable_generated.mojo"] = ("tools/tokenizer", gs.UNICODE_PIN)
+    # the AnnData / MuData tables (tools/ops/embed_framework_tables.py SOURCES)
+    out["src/formats/framework_tables_data.mojo"] = (
+        "tools/ops/embed_framework_tables.py", "src/core/schema/adapters/anndata.json",
+        "src/core/schema/adapters/mudata.json", "src/core/schema/adapters/single_cell_containers.json")
+    return out
+
+
 class Sources:
-    """The transitive source closure of check files, hashed once per file (tools/ops/check_sources.py SourceGraph)."""
+    """The transitive source closure of check files, hashed once per file (tools/ops/check_sources.py SourceGraph).
+    `closure` is the Mojo files a root compiles (the group planner's); `key_closure` is what a key holds: a generated
+    file replaced by its tracked inputs. Both resolve the two forms above; what is left unresolved is named
+    (`<file>: import <module>`)."""
 
     def __init__(self, repo: Path, roots: list[Path]):
-        self.repo = repo
+        self.repo = Path(repo).resolve()   # the graph's paths are resolved: compared and made relative against these
+        repo = self.repo
         # the Mojo import root (2026-12-09, the move under src/): imports resolve under it, and a file is keyed by its
         # import-root-relative path, as before the move
         self.src = repo / "src"
-        self.graph = check_sources.SourceGraph(self.src, also=(repo,))  # bench/ at the repository root (-I .)
+        # bench/ at the repository root (-I .); tests/ for the linked checks' package `native` (LINK_ROOTS)
+        self.graph = check_sources.SourceGraph(self.src, also=(repo, *(repo / r for r in LINK_ROOTS)))
         self.graph.parse_all(roots)
-        self.memo: dict[Path, tuple[frozenset, tuple]] = {}
+        self.generated = generated_inputs()
+        self.gen_modules = {rel[len("src/"):-len(".mojo")].replace("/", "."): rel for rel in self.generated}
+        self.memo: dict[Path, tuple[frozenset, tuple, frozenset]] = {}
+        self.key_memo: dict[Path, tuple[frozenset, tuple]] = {}
 
-    def closure(self, root: Path) -> tuple[frozenset, tuple]:
+    def _generated_of(self, missing) -> str | None:
+        """The generated file an unresolved import names (absolute `a.b.c` or relative `.c` to its file), or None."""
+        if not isinstance(missing, dict):
+            return None
+        module = str(missing.get("import", ""))
+        if module.startswith("."):
+            dots = len(module) - len(module.lstrip("."))
+            base = (self.src / str(missing.get("file", ""))).parent
+            for _ in range(dots - 1):
+                base = base.parent
+            target = base.joinpath(*[p for p in module.lstrip(".").split(".") if p])
+            if not target.is_relative_to(self.src):
+                return None
+            module = ".".join(target.relative_to(self.src).parts)
+        return self.gen_modules.get(module)
+
+    def _walk(self, root: Path) -> tuple[frozenset, tuple, frozenset]:
         root = root.resolve()
         if root not in self.memo:
-            seen, unresolved, todo = set(), set(), [root]
+            seen, unresolved, generated, todo = set(), set(), set(), [root]
             while todo:
                 path = todo.pop()
                 if path in seen:
                     continue
                 seen.add(path)
                 dependencies, missing = self.graph.nodes.get(path, ((), ()))
-                unresolved.update(str(m) for m in missing)
+                for m in missing:
+                    gen = self._generated_of(m)
+                    if gen is not None:
+                        generated.add(gen)
+                    elif isinstance(m, dict):
+                        unresolved.add(f"{m.get('file')}: import {m.get('import')}")
+                    else:
+                        unresolved.add(str(m))
                 todo.extend(dependencies)
-            self.memo[root] = (frozenset(seen), tuple(sorted(unresolved)))
+            self.memo[root] = (frozenset(seen), tuple(sorted(unresolved)), frozenset(generated))
         return self.memo[root]
+
+    def closure(self, root: Path) -> tuple[frozenset, tuple]:
+        files, unresolved, _ = self._walk(root)
+        return files, unresolved
+
+    def key_closure(self, root: Path) -> tuple[frozenset, tuple]:
+        """(the files a key holds, the imports left unresolved): every generated file the closure reaches, present or
+        imported before it exists, replaced by its tracked inputs (a directory input: every file under it)."""
+        root = root.resolve()
+        if root not in self.key_memo:
+            files, unresolved, generated = self._walk(root)
+            out = set()
+            for path in files:
+                rel = str(path.relative_to(self.repo)) if path.is_relative_to(self.repo) else ""
+                if rel in self.generated:
+                    generated |= {rel}
+                else:
+                    out.add(path)
+            for rel in generated:
+                for item in self.generated[rel]:
+                    p = (self.repo / item).resolve()
+                    if p.is_dir():
+                        out |= {f for f in p.rglob("*") if f.is_file() and "__pycache__" not in f.parts}
+                    elif p.is_file():
+                        out.add(p)
+            self.key_memo[root] = (frozenset(out), unresolved)
+        return self.key_memo[root]
 
     def hashes(self, files) -> dict[str, str]:
         files = sorted(files)
@@ -210,7 +297,7 @@ def unit_fields(repo: Path, column: str, gen: Path, flags: list[str], environ=No
     for kind, ident, members in units:
         files, unresolved = set(), set()
         for member in members:
-            closure, missing_imports = sources.closure(paths[member])
+            closure, missing_imports = sources.key_closure(paths[member])
             files |= closure
             unresolved.update(missing_imports)
         generated = {}
@@ -226,19 +313,24 @@ def unit_fields(repo: Path, column: str, gen: Path, flags: list[str], environ=No
     return out
 
 
-# --- VERDICT REUSE (lane w9-test-tiers, 2026-12-12) ---------------------------------------------------------------
+# --- THE VERDICT KEY of one check (lane w9-test-tiers; lane w26-evidence, 2026-12-12) --------------------------------
 # Andrew, 2026-12-12: "we should mostly be using UNIT tests ... RENTING BOXES ... just to run tests we have already
-# run". A check whose VERDICT KEY equals a key with a stored verdict is neither compiled nor run: its stored result
-# (pass or fail, the sha it ran at) is written as its result, marked `reused:` (tools/ops/native_checks_report.py
-# shows it so). The verdict key is the program key's fields for ONE check: its own source closure (not its group's:
-# another member cannot change what this check runs), the flags, the toolchain, the compiler's environment, the
-# column and device, plus what the check READS at run time that no import names (`data`: every tracked file under
-# DATA_ROOTS that a string literal of its closure names, `data_refs`), the runner (`runner`: the sha256 of
-# tools/ops/native_testsuite.sh, which runs it) and the per-check timeout. A LINKED check (it imports mojo_api: its
-# answers are the built C library's, whose bytes are no part of this key) gets no verdict key: it always runs.
-# Stored beside the programs: <NC_TS_CACHE>/verdicts/<key[:2]>/<key>.json, and a copy of every verdict a job stores
-# goes into its results (verdicts/), which tools/box_persist_run.sh uploads to R2; `seed` takes such a copy back.
-VERDICT_SCHEMA = "mojolearn.native-check-verdict.v1"
+# run". A check whose VERDICT KEY equals the key of its row in THE EVIDENCE TABLE (tools/ops/verdict_table.py) is
+# neither compiled nor run: its stored result (pass or fail, the sha it ran at) is written as its result, marked
+# `reused:` (tools/ops/native_checks_report.py shows it so). The verdict key is the program key's fields for ONE check:
+# its own source closure (not its group's: another member cannot change what this check runs; a generated file by its
+# inputs, Sources.key_closure), the flags, the toolchain, the compiler's environment, the column and device, plus what
+# the check READS at run time that no import names (`data`: every tracked file under DATA_ROOTS that a string literal
+# of its Mojo closure names), THE RUNNER (`runner`: the sha256 of each of RUN_INPUTS, the files that build the program
+# it runs in and run it) and the per-check timeout. A LINKED check (it imports mojo_api: its answers are the built C
+# library's) also holds the LIBRARY KEY (`library`: verdict_table.library_key, over every unit's verify key); without
+# one it gets no key and always runs.
+# THE CHECK MACHINERY (item 6 of lane w26-evidence): a change to a file of RUN_INPUTS moves every key (it changes how
+# every check is built or run); the toolchain moves every key through `toolchain`; every other tier or cache file
+# (this module, the selection, the report reader, the import walker, the binary cache) changes no check's program
+# or run, so it is in no key and selects only the tool tests that name it (tools/ops/check_tiers.py MACHINERY).
+RUN_INPUTS = ("tools/ops/native_testsuite.sh", "tools/ops/native_checks_steps.sh", "tools/ops/native_testsuite_groups.py",
+              "tools/fixture_packs.py")
 #: where the checks' run-time data lives (fixtures, oracle values, packed cases): repository-relative
 DATA_ROOTS = ("src/checks", "tests/native", "fixtures", "bench")
 _LITERAL = re.compile(r'"([^"\n]{3,240})"')
@@ -318,153 +410,39 @@ class DataIndex:
 
 
 def check_fields(repo: Path, column: str, names: list[str], flags: list[str], timeout: str = "900",
-                 environ=None) -> list[tuple[str, dict]]:
-    """[(name, fields)] of the verdict key of every named core-compiled check (module note VERDICT REUSE); [] when
-    the build must not use the cache. Linked checks and names that are not checks are left out (they run)."""
+                 environ=None, library: str | None = None) -> list[tuple[str, dict]]:
+    """[(name, fields)] of the verdict key of every named check (module note THE VERDICT KEY); [] when the build
+    must not use the cache. A linked check is keyed only with LIBRARY (the library key); without it, and for a name
+    that is not a check, it is left out (it runs)."""
     ctx = key_context(repo, column, flags, environ)
     if ctx is None:
         return []
     common, paths = ctx
-    keyed = [n for n in names if n in paths and not is_linked(paths[n])]
+    keyed = [n for n in names if n in paths and (library is not None or not is_linked(paths[n]))]
     if not keyed:
         return []
     sources = Sources(repo, [paths[n] for n in keyed])
     data = DataIndex(repo, tracked_data(repo))
-    runner = repo / "tools" / "ops" / "native_testsuite.sh"
-    runner_sha = sha256_file(runner) if runner.is_file() else None
+    runner = {rel: sha256_file(repo / rel) if (repo / rel).is_file() else None for rel in RUN_INPUTS}
     data_sha: dict[str, str] = {}
+    tree = None
     out = []
     for name in keyed:
-        closure, unresolved = sources.closure(paths[name])
-        refs = sorted(data.named(closure))
+        closure, unresolved = sources.key_closure(paths[name])
+        refs = sorted(data.named(f for f in closure if f.suffix == ".mojo"))
         for rel in refs:
             if rel not in data_sha:
                 data_sha[rel] = sha256_file(repo / rel) if (repo / rel).is_file() else None
         fields = dict(common, kind="check", members=[name], source=sources.hashes(closure),
                       unresolved=sorted(unresolved), data={rel: data_sha[rel] for rel in refs},
-                      runner=runner_sha, timeout=str(timeout))
+                      runner=runner, timeout=str(timeout))
+        if is_linked(paths[name]):
+            fields.update(kind="linked-check", library=library)
         if unresolved:
-            fields["tree"] = sources.tree()
+            tree = tree or sources.tree()   # once per call, not once per check
+            fields["tree"] = tree
         out.append((name, fields))
     return out
-
-
-def verdict_entry(root: Path, key: str) -> Path:
-    if not bincache.KEY_RE.match(key or ""):
-        raise SystemExit(f"native_testsuite_cache: not a key: {key!r}")
-    return root / "verdicts" / key[:2] / f"{key}.json"
-
-
-def verdict_get(root: Path | None, key: str) -> dict | None:
-    """The stored verdict of `key` ({check, rc, sha, at, result}); None when there is none or it is damaged."""
-    if root is None:
-        return None
-    try:
-        v = json.loads(verdict_entry(root, key).read_text())
-    except (OSError, ValueError):
-        return None
-    if v.get("schema") != VERDICT_SCHEMA or v.get("key") != key or not isinstance(v.get("result"), str):
-        return None
-    return v
-
-
-def verdict_put(root: Path | None, key: str, check: str, result_text: str, sha: str) -> dict | None:
-    """Store a check's verdict (its result file's text) under `key`; the record, or None without a directory."""
-    rc = None
-    for line in result_text.splitlines():
-        if line.startswith("rc:"):
-            try:
-                rc = int(line[3:].strip())
-            except ValueError:
-                rc = None
-            break
-    record = {"schema": VERDICT_SCHEMA, "key": key, "check": check, "rc": rc, "sha": sha,
-              "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "result": result_text}
-    if root is None:
-        return record
-    path = verdict_entry(root, key)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(f".{key}.{os.getpid()}.part")
-    tmp.write_text(json.dumps(record, sort_keys=True))
-    os.replace(tmp, path)
-    return record
-
-
-def reused_result(record: dict) -> str:
-    """The result file of a reused verdict: the stored text with a `reused: <sha> <at>` header line after `check:`
-    (tools/ops/native_checks_report.py parse_result reads it; the rc and counts stay the stored ones)."""
-    lines = record["result"].splitlines()
-    mark = f"reused: {record.get('sha') or '?'} {record.get('at') or '?'}"
-    lines = [ln for ln in lines if not ln.startswith("reused:")]
-    at = 1 if lines and lines[0].startswith("check:") else 0
-    return "\n".join(lines[:at] + [mark] + lines[at:]) + "\n"
-
-
-def read_keys(path: Path) -> dict[str, str]:
-    """{check: key} from a check-keys file (`<name> <key>` lines)."""
-    out = {}
-    for line in path.read_text().splitlines():
-        parts = line.split()
-        if len(parts) == 2:
-            out[parts[0]] = parts[1]
-    return out
-
-
-def reuse(keys: dict[str, str], root: Path | None, planned: list[str], results: Path) -> tuple[list[str], list[str]]:
-    """Write the result of every planned check whose key has a stored verdict (module note VERDICT REUSE) into
-    `results`; (the reused names, the names still to compile and run), each in plan order."""
-    reused, remaining = [], []
-    results.mkdir(parents=True, exist_ok=True)
-    for name in planned:
-        record = verdict_get(root, keys[name]) if name in keys else None
-        if record is not None and record.get("check") == name:
-            (results / f"{name}.txt").write_text(reused_result(record))
-            reused.append(name)
-        else:
-            remaining.append(name)
-    return reused, remaining
-
-
-def store(keys: dict[str, str], root: Path | None, results: Path, sha: str, record_dir: Path | None) -> int:
-    """Store the verdict of every keyed check whose result in `results` was really run here (no `reused:` line); a copy into `record_dir` (the job's results, persisted to R2). The count stored."""
-    n = 0
-    for name, key in sorted(keys.items()):
-        path = results / f"{name}.txt"
-        if not path.is_file():
-            continue
-        text = path.read_text(errors="replace")
-        heads = text.partition("--- first error ---")[0].splitlines()
-        if any(h.startswith("reused:") for h in heads):
-            continue
-        record = verdict_put(root, key, name, text, sha)
-        if record_dir is not None and record is not None:
-            dst = record_dir / key[:2] / f"{key}.json"
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            dst.write_text(json.dumps(record, sort_keys=True))
-        n += 1
-    return n
-
-
-def seed(root: Path, sources: list[Path]) -> int:
-    """Take verdict records from fetched results (their verdicts/ directories) into the box's store; a record already
-    there is kept. The count taken."""
-    n = 0
-    for src in sources:
-        for path in sorted(Path(src).glob("??/*.json")):
-            try:
-                record = json.loads(path.read_text())
-            except (OSError, ValueError):
-                continue
-            key = record.get("key", "")
-            if record.get("schema") != VERDICT_SCHEMA or not bincache.KEY_RE.match(key) or path.stem != key:
-                continue
-            dst = verdict_entry(root, key)
-            if dst.is_file():
-                continue
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            dst.write_text(json.dumps(record, sort_keys=True))
-            n += 1
-    return n
 
 
 def unit_keys(repo: Path, column: str, gen: Path, flags: list[str], environ=None) -> list[tuple[str, str, str]]:
@@ -704,55 +682,7 @@ def main(argv=None) -> int:
         s.add_argument("key")
         s.add_argument("path")
         s.add_argument("--fields", help="the keys/ directory `keys` wrote (needed for R2)")
-    c = sub.add_parser("check-keys", help="the verdict key of each named core-compiled check (VERDICT REUSE)")
-    c.add_argument("--column", required=True, choices=("cpu", "gpu"))
-    c.add_argument("--names", required=True, help="file of check names, one a line")
-    c.add_argument("--flags", default="")
-    c.add_argument("--timeout", default="900")
-    c.add_argument("--repo", default=".")
-    c.add_argument("--fields-dir", help="write each key's fields here as <key>.json")
-    v = sub.add_parser("verdicts", help="reuse | store | seed the stored verdicts (VERDICT REUSE)")
-    v.add_argument("action", choices=("reuse", "store", "seed"))
-    v.add_argument("--keys", help="the check-keys output")
-    v.add_argument("--planned", help="reuse: file of planned check names")
-    v.add_argument("--results", help="the results/ directory")
-    v.add_argument("--remaining", help="reuse: write the names still to run here")
-    v.add_argument("--sha", default="", help="store: the commit the results ran at")
-    v.add_argument("--record", help="store: also write each stored verdict here (the job's results -> R2)")
-    v.add_argument("--from", dest="sources", nargs="*", default=[], help="seed: verdicts/ directories of fetched results")
     a = p.parse_args(argv)
-    if a.cmd == "check-keys":
-        names = [ln.strip() for ln in Path(a.names).read_text().splitlines() if ln.strip()]
-        rows = check_fields(Path(a.repo).resolve(), a.column, names, a.flags.split(), a.timeout)
-        fdir = Path(a.fields_dir) if a.fields_dir else None
-        if fdir is not None and rows:
-            fdir.mkdir(parents=True, exist_ok=True)
-        for name, fields in rows:
-            key = key_of(fields)
-            if fdir is not None:
-                (fdir / f"{key}.json").write_text(json.dumps(fields, sort_keys=True))
-            print(name, key)
-        return 0
-    if a.cmd == "verdicts":
-        root = cache_dir()
-        if a.action == "seed":
-            if root is None:
-                raise SystemExit("native_testsuite_cache: verdicts seed needs NC_TS_CACHE")
-            print(f"native_testsuite_cache: seeded {seed(root, [Path(s) for s in a.sources])} verdicts into {root}")
-            return 0
-        keys = read_keys(Path(a.keys)) if a.keys and Path(a.keys).is_file() else {}
-        if a.action == "reuse":
-            planned = [ln.strip() for ln in Path(a.planned).read_text().splitlines() if ln.strip()]
-            reused, remaining = reuse(keys, root, planned, Path(a.results))
-            Path(a.remaining).write_text("".join(n + "\n" for n in remaining))
-            print(f"native_testsuite_cache: verdicts reused {len(reused)} of {len(planned)} planned checks"
-                  f" ({len(keys)} keyed, {len(remaining)} to compile and run)")
-            for name in reused:
-                print(f"REUSED {name}")
-            return 0
-        n = store(keys, root, Path(a.results), a.sha, Path(a.record) if a.record else None)
-        print(f"native_testsuite_cache: verdicts stored {n} of {len(keys)} keyed checks")
-        return 0
     if a.cmd == "keys":
         gen = Path(a.gen).resolve()
         rows = unit_fields(Path(a.repo).resolve(), a.column, gen, a.flags.split())

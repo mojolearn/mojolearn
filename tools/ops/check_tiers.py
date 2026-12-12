@@ -10,19 +10,27 @@ through all ten adapters and ran every one of the ~3,600 verify lanes twice (C s
   affected  (per change; the default) what the change can reach, decided by code from `git diff --name-only
             <since>..<sha>` (since: the last `release` run recorded on this box, else --since): the native checks whose
             import closure (the program keys' walk, tools/ops/native_testsuite_cache.py Sources: ONE implementation)
-            holds a changed file or whose run-time data changed, then of those only the ones without a stored verdict
-            for their unchanged key (native_testsuite_cache.py VERDICT REUSE); the library units whose sources changed
+            holds a changed file or whose run-time data changed, then of those only the ones whose key has no row in
+            the evidence table (tools/ops/verdict_table.py plan); the library units whose sources changed
             (`lib`: tools/ops/capi_split.py keys against this box's last build, only those rebuilt); the adapters
             whose own files, generator template or shared value-form code changed, and the C runner alone for a core
             change (the core is tested once, not ten times); the verify lanes of the changed units only, plus the
             tamper check (MOJOLEARN_VERIFY_UNITS: src/capi/tests/smoke_verify.h, lean/Tests/Main.lean). Every check
-            it skips is printed with the sha it last really ran at (`last`), so staleness is visible. FIRST, for every
+            it skips is printed with the sha it last really ran at (verdict_table.py last), so staleness is visible.
+            An adapter replaying a scope is not its suite: only its failure joins the table. FIRST, for every
             selected adapter (every adapter when the stub or its tier changed): its FORMS test over the stub core
             library (tools/ops/adapter_forms.sh, lane w18-stub: no library build, no Mojo toolchain), DIR/forms.txt.
-  release   once, on the frozen source (Andrew says when): every native check, every adapter replaying every case,
-            the strict verify of every lane (MOJOLEARN_VERIFY_STRICT=1, MOJOLEARN_VERIFY_UNITS=all). Its record on the
-            box is the next `affected` run's <since>; its verdict table, committed under docs/tests/latest/release/, is
-            what the release tool's gate reads (`gate`).
+  main      THE GATE FOR MERGING TO MAIN (tools/cpu_central.sh check <sha> main, lane w26-evidence): every native check,
+            every adapter replaying every case and every unit's verify lanes are CONSIDERED, and THE EVIDENCE TABLE
+            (tools/ops/verdict_table.py) decides what really runs: only the rows whose key is stale or missing; every
+            other row is carried with the sha it was proven at. Green, `tools/cpu_central.sh evidence <id>` writes
+            docs/tests/latest/ for the orchestrator to commit with the merge.
+  release   once, on the frozen source (Andrew says when): `main` with the strict verify (MOJOLEARN_VERIFY_STRICT=1);
+            rows proven at an earlier sha with the same key are carried, not rerun (`check <sha> release --all` carries
+            nothing). Its record on the box is the next `affected` run's <since>; the evidence table it leaves,
+            committed under docs/tests/latest/, is what the release tool's gate reads (verdict_table.py gate).
+Every tier, `affected` included, keys what it considers, carries what the table holds at the same key and updates the
+table with what it really ran (tools/ops/verdict_table.py: the one store of verdicts).
 
 THE CASE SCOPE (affected only; `cases`). Every record of the case file names the estimators and functions it calls;
 THE ONE MAPPING of those names to library units is tools/ops/capi_split.py's (`_class_units`: the manifest's family ->
@@ -39,39 +47,27 @@ kept in every scope where any unit changed (a miss would skip a case the change 
                 template or a shared input: all. F, V and E (the construct and refusal entries the adapters' runtime
                 tests read: cpp/tests/runtime.cpp's KMeans refusal, python_capi/tests/test_runtime.py) are always kept
 
-    select --sha S [--since S] [--tier affected|release] --out DIR [--column cpu]
+    select --sha S [--since S] [--tier affected|main|release] --out DIR [--column cpu]
         DIR/native.txt (check names), DIR/adapters.txt (one comma line), DIR/forms.txt (one comma line: the forms
         tests to run first, tools/ops/adapter_forms.sh), DIR/tools.txt (tool test files),
-        DIR/selection.txt (what was selected and skipped, and why); the same lines on stdout
+        DIR/selection.txt (what was selected and skipped, and why, and the count of tree-hash fallbacks: checks with
+        an import the walker cannot resolve, each named); the same lines on stdout
     tools --sha S [--since S] [--all] --out FILE
         the tool test files alone, by the same selection (select_tools; .github/workflows/tool-tests.yml): FILE one a
         line, empty when none; --all or no --since: every file
-    lib --store DIR --out-dir DIR [--target host] [--mode identical] [--all]
+    lib --store DIR --out-dir DIR [--target host] [--mode identical] [--all] [--unit-keys FILE]
         the column's split library with only its changed units rebuilt (a lock unit's body: the caller holds the box's
-        build lock); OUT/changed-units.txt the units rebuilt ("all" / "none" / a comma list)
-    ran --ledger FILE --results DIR --sha S       append each check really run here (not reused)
-    last --ledger FILE --names FILE --sha S       per check named: the sha it last really ran at (or never)
+        build lock); OUT/changed-units.txt the units rebuilt ("all" / "none" / a comma list); --unit-keys: the unit
+        keys verdict_table.py keys already computed for this checkout (not computed twice)
     since --store DIR [--set SHA --tier T]        the last recorded release run on this box (one small file)
+(`ran` and `last`, a ledger of every check's runs on the box that only grew, and `latest` and `gate`, a table written
+from release runs only, went with THE EVIDENCE TABLE, lane w26-evidence 2026-12-12: tools/ops/verdict_table.py
+update / last / write / gate.)
     cases --sha S [--since S] [--tier T] --adapters a,b --units U --out-dir DIR
         THE CASE SCOPE of each selected adapter (the affected tier; module note below): DIR/<adapter>.cases, a copy of
         src/capi/tests/conformance.cases holding only the records that adapter replays (its MOJOLEARN_CASES, which
-        every runner reads), and DIR/scope.tsv (adapter, `all` or `N of M records: why`); release: every adapter all
-    latest --run DIR [--repo R] [--tag TAG] [--column-report COLUMN=FILE ...]
-        THE ONE FIXED PLACE (AGENTS.md "Test results in the repository: the latest release run only"):
-        docs/tests/latest/release/ holds the FULL logs of the latest RELEASE run (every check's result and log, every
-        adapter's log, the build logs, the summary) plus THE VERDICT TABLE verdicts.tsv (VERDICT_FORMAT) and SOURCE.txt,
-        and docs/tests/latest/README.md (the commit and date of the logs, how to reproduce them); docs/tests/latest/ is
-        deleted and written fresh each time: idempotent, never a dated or sha-named path, no pile-up; credential lines
-        dropped, box paths made repository-relative, a file over 20 MB refused. A run of any other tier is refused: an
-        `affected` run is never written into the repository (its logs stay in R2 and the fetch directory). The
-        release's device columns (--column-report: a column's core verify evidence document) join the table as
-        `verify` rows (tools/release_capi.py admit). The orchestrator runs it and commits; the run history stays
-        outside the repo (R2 and ~/mojolearn-evidence/)
-    gate --sha S [--columns cpu,metal,cuda,ptx,hip] [--repo R]
-        THE RELEASE GATE (tools/release_capi.py freeze-commit and publish): exit 0 only when the release run's verdict
-        table is of exactly S and shows every native check of the CPU column passed in that run (the linked suites of
-        tests/native included), all ten adapters green with every conformance case replayed, and the strict verify of
-        every column named passed; otherwise exit 1 and one line per thing missing or failed. No waiver.
+        every runner reads), and DIR/scope.tsv (adapter, `all` or `N of M records: why`); main and release: every
+        adapter all
 
 Parallel: the selection is one pass over a parsed import graph (check_sources.SourceGraph parses its frontier across
 worker processes and hashes across threads, workers from the allocation's cores); `lib` hands the units to
@@ -83,7 +79,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -93,6 +88,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent), str(HERE)]
 
+TIERS = ("affected", "main", "release")
 ADAPTERS = ("c", "python", "cpp", "go", "rust", "julia", "r", "lean", "matlab", "mojo")
 #: an adapter's own files (its tree, its tests, its runner)
 ADAPTER_PATHS = {
@@ -123,11 +119,18 @@ FORMS_ADAPTERS = ("python", "cpp", "go", "rust", "julia", "r", "lean", "matlab",
 FORMS_ALL = ("src/capi/tests/stub/", "tools/ops/adapter_forms.sh", "tools/ops/gen_capi_stub.py")
 #: the case values the core answers: a change here is a change of the core's expectations, replayed by the C runner
 CASES = ("src/capi/tests/conformance.cases",)
-#: the check machinery: a change here may change any check's program or run, so every native check is selected
-MACHINERY = ("tools/ops/native_testsuite.sh", "tools/ops/native_testsuite_groups.py", "tools/ops/native_testsuite_cache.py",
-             "tools/ops/native_checks_report.py", "tools/ops/native_checks_steps.sh", "tools/ops/check_sources.py",
-             "tools/bincache.py", "tools/generated_sources.py", "tools/ops/embed_framework_tables.py",
-             "tools/fixture_packs.py", "tools/ops/box_cores_lib.sh", "tools/ops/check_tiers.py", "pixi.toml", "pixi.lock")
+#: THE CHECK MACHINERY (lane w26-evidence, item 6: a change to any of the old list selected every check, 880 of 880).
+#: A file is now selected for what it can affect. RUN_MACHINERY builds the program every check runs in or runs it
+#: (native_testsuite_cache.RUN_INPUTS, in every verdict key) and the toolchain is in every key: a change there reaches
+#: every check. MACHINERY decides which checks run, how a verdict is kept or read, or where a program is cached, and
+#: changes no check's program or run: it selects no native check, only the tool tests that name it (select_tools). The
+#: generators of the generated sources are keyed by the checks that import what they write
+#: (native_testsuite_cache.generated_inputs), so they reach exactly those checks.
+RUN_MACHINERY = ("tools/ops/native_testsuite.sh", "tools/ops/native_checks_steps.sh",
+                 "tools/ops/native_testsuite_groups.py", "tools/fixture_packs.py", "pixi.toml", "pixi.lock")
+MACHINERY = ("tools/ops/native_testsuite_cache.py", "tools/ops/native_checks_report.py", "tools/ops/check_sources.py",
+             "tools/bincache.py", "tools/generated_sources.py", "tools/ops/box_cores_lib.sh", "tools/ops/check_tiers.py",
+             "tools/ops/verdict_table.py")
 #: the library's build inputs besides its Mojo sources
 LIBRARY_BUILD = ("tools/ops/capi_build.sh", "tools/ops/capi_split.py", "tools/ops/capi_units.json",
                  "tools/ops/host_math.py", "pixi.toml", "pixi.lock")
@@ -184,32 +187,37 @@ def select_adapters(changed: list[str], lib: list[str]) -> dict[str, str]:
     return why
 
 
-def select_native(repo: Path, column: str, changed: list[str], lib: list[str]) -> tuple[dict[str, str], list[str]]:
-    """({check: why selected}, [every check of the column]) (module note: affected)."""
+def select_native(repo: Path, column: str, changed: list[str], lib: list[str]) -> tuple[dict[str, str], list[str], dict]:
+    """({check: why selected}, [every check of the column], {check: its unresolved imports}: the tree-hash fallbacks)
+    (module note: affected). A changed file reaches a check through its key closure (generated sources by their
+    inputs), its named data, the library (a linked check) or RUN_MACHINERY (every check)."""
     import native_checks_report as ncr
     import native_testsuite_cache as ntc
     paths = {n: repo / rel for n, (rel, cols) in ncr.testsuite_paths(repo).items() if cols[ncr.COLUMNS.index(column)]}
     names = sorted(paths)
-    hit = [p for p in changed if _under(p, MACHINERY)]
-    if hit:
-        return {n: f"the check machinery changed ({hit[0]})" for n in names}, names
-    mojo = {(repo / p).resolve(): p for p in changed if p.endswith(".mojo")}
-    data_changed = [p for p in changed if not p.endswith(".mojo") and _under(p, [r + "/" for r in ntc.DATA_ROOTS])]
     sources = ntc.Sources(repo, list(paths.values()))
+    fallback = {n: u for n in names for u in [sources.key_closure(paths[n])[1]] if u}
+    hit = [p for p in changed if _under(p, RUN_MACHINERY)]
+    if hit:
+        return {n: f"the check runner or toolchain changed ({hit[0]}): in every check's key" for n in names}, names, \
+            fallback
+    files = {(repo / p).resolve(): p for p in changed}
+    mojo = [p for p in changed if p.endswith(".mojo")]
+    data_changed = [p for p in changed if not p.endswith(".mojo") and _under(p, [r + "/" for r in ntc.DATA_ROOTS])]
     index = ntc.DataIndex(repo, data_changed) if data_changed else None
     why: dict[str, str] = {}
     named_data: set[str] = set()
     for n in names:
-        closure, unresolved = sources.closure(paths[n])
-        touched = sorted(mojo[f] for f in closure if f in mojo)
+        closure, unresolved = sources.key_closure(paths[n])
+        touched = sorted(files[f] for f in closure if f in files)
         if touched:
             why[n] = f"imports {touched[0]}" + (f" and {len(touched) - 1} more changed" if len(touched) > 1 else "")
             continue
         if unresolved and mojo:
-            why[n] = "an import it cannot resolve, and a .mojo file changed"
+            why[n] = f"an import it cannot resolve ({unresolved[0]}), and a .mojo file changed"
             continue
         if index is not None:
-            refs = index.named(closure)
+            refs = index.named(f for f in closure if f.suffix == ".mojo")
             if refs:
                 named_data |= refs
                 why[n] = f"reads {sorted(refs)[0]}"
@@ -220,7 +228,7 @@ def select_native(repo: Path, column: str, changed: list[str], lib: list[str]) -
     if stray:
         for n in names:
             why.setdefault(n, f"checks' data {stray[0]} changed and no check names it: every check")
-    return why, names
+    return why, names, fallback
 
 
 def select_tools(repo: Path, changed: list[str]) -> dict[str, str]:
@@ -254,8 +262,11 @@ def cmd_select(a) -> int:
     out.mkdir(parents=True, exist_ok=True)
     lines: list[str] = []
     since = a.since or ""
-    if a.tier == "release":
-        lines.append(f"TIER release at {a.sha[:10]}: every native check, every adapter, every tool test, every verify lane")
+    fallback: dict = {}
+    if a.tier in ("release", "main"):
+        # every row is considered; the evidence table (tools/ops/verdict_table.py plan) decides which really run
+        lines.append(f"TIER {a.tier} at {a.sha[:10]}: every native check, every adapter, every verify unit considered "
+                     "(the evidence table carries the rows whose key is unchanged)")
         changed = None
     elif not since:
         lines.append(f"TIER affected at {a.sha[:10]}: no recorded release run on this box and no --since: everything is "
@@ -269,13 +280,20 @@ def cmd_select(a) -> int:
         names = sorted(n for n, (_, cols) in ncr.testsuite_paths(repo).items() if cols[ncr.COLUMNS.index(a.column)])
         native = {n: "every check" for n in names}
         adapters = {x: "every adapter" for x in ADAPTERS}
-        tools = select_tools(repo, ["tools/run_tool_tests.sh"])
+        # the merge gate runs the tool tests the change since <since> reaches (they are no row of the table); the
+        # release and a box with no record run them all
+        tools = select_tools(repo, changed_files(repo, since, a.sha) if a.tier == "main" and since
+                             else ["tools/run_tool_tests.sh"])
     else:
         lib = library_changed(changed)
-        native, names = select_native(repo, a.column, changed, lib)
+        native, names, fallback = select_native(repo, a.column, changed, lib)
         adapters = select_adapters(changed, lib)
         tools = select_tools(repo, changed)
         lines.append(f"library: {'changed (' + str(len(lib)) + ' files)' if lib else 'unchanged'}")
+        # THE TREE-HASH FALLBACKS (item 6): a check with an import the walker cannot resolve is keyed by the whole
+        # tree, so any .mojo change reaches it; each is named, never silent (the evidence plan prints the same count)
+        lines.append(f"tree-hash fallbacks: {len(fallback)}"
+                     + (f" ({'; '.join(f'{n}: {u[0]}' for n, u in sorted(fallback.items())[:5])})" if fallback else ""))
     # THE LIGHT FORMS TIER first (FORMS_ADAPTERS): every selected adapter's forms test over the stub library, and every
     # adapter's when the stub or its tier changed; the release runs them all
     forms = [x for x in FORMS_ADAPTERS
@@ -451,7 +469,7 @@ def cmd_cases(a) -> int:
     out.mkdir(parents=True)
     adapters = [x for x in a.adapters.split(",") if x]
     rows = []
-    if a.tier == "release" or not a.since:
+    if a.tier in ("release", "main") or not a.since:
         rows = [f"{x}\tall" for x in adapters]
         (out / "scope.tsv").write_text("".join(r + "\n" for r in rows))
         print(f"check_tiers cases: {a.tier}{'' if a.since else ' (no <since>)'}: every adapter replays every case")
@@ -525,7 +543,10 @@ def cmd_lib(a) -> int:
     store, out = Path(a.store), Path(a.out_dir)
     store.mkdir(parents=True, exist_ok=True)
     record = store / "build-keys.json"
-    now = unit_keys(repo, a.target, a.mode)
+    given = Path(a.unit_keys) if a.unit_keys else None
+    # the keys verdict_table.py keys computed for this checkout and this target (host identical), never walked twice
+    now = (json.loads(given.read_text()) if given is not None and given.is_file() and (a.target, a.mode) == ("host", "identical")
+           else unit_keys(repo, a.target, a.mode))
     before = {} if a.all or not record.is_file() else json.loads(record.read_text()).get("units", {})
     have = any(store.glob("libmojolearn_core*"))
     plan = "all" if not have else plan_units(now, before)
@@ -551,50 +572,7 @@ def cmd_lib(a) -> int:
     return 0
 
 
-# ---- the ledger: when each check last really ran -----------------------------------------------------------------
-
-def cmd_ran(a) -> int:
-    import native_checks_report as ncr
-    rows = []
-    now = int(time.time())
-    for r in ncr.read_results(Path(a.results)):
-        if r.get("reused"):
-            continue
-        rows.append(f"{r['task']}\t{a.sha}\t{now}\t{r['rc']}\n")
-    ledger = Path(a.ledger)
-    ledger.parent.mkdir(parents=True, exist_ok=True)
-    with open(ledger, "a") as fh:
-        fh.write("".join(rows))
-    print(f"check_tiers ran: {len(rows)} checks really ran at {a.sha[:10]}")
-    return 0
-
-
-def last_ran(ledger: Path) -> dict[str, tuple[str, int, str]]:
-    """{check: (sha, epoch, rc)} of its newest line."""
-    out = {}
-    if ledger.is_file():
-        for line in ledger.read_text().splitlines():
-            parts = line.split("\t")
-            if len(parts) == 4 and parts[2].isdigit():
-                if parts[0] not in out or int(parts[2]) >= out[parts[0]][1]:
-                    out[parts[0]] = (parts[1], int(parts[2]), parts[3])
-    return out
-
-
-def cmd_last(a) -> int:
-    seen = last_ran(Path(a.ledger))
-    names = [ln.strip() for ln in Path(a.names).read_text().splitlines() if ln.strip()] if Path(a.names).is_file() else []
-    never = 0
-    for n in names:
-        if n in seen:
-            sha, at, rc = seen[n]
-            print(f"LAST {n}: last really ran at {sha[:10]} ({time.strftime('%Y-%m-%d', time.gmtime(at))}, rc {rc})")
-        else:
-            never += 1
-            print(f"LAST {n}: never really ran on this box")
-    print(f"check_tiers last: {len(names)} checks not run in this job; {never} never really ran on this box")
-    return 0
-
+# ---- the box's last release run (the affected tier's <since>) -----------------------------------------------------
 
 def cmd_since(a) -> int:
     path = Path(a.store) / "last-release.json"
@@ -610,242 +588,6 @@ def cmd_since(a) -> int:
     return 0
 
 
-# ---- THE ONE FIXED PLACE in the repo for the latest run of a tier --------------------------------------------------
-
-LATEST = Path("docs") / "tests" / "latest"
-#: the largest single file the repo copy takes (Andrew, 2026-12-12: a whole run is ~11 MB in ~970 files)
-LATEST_MAX_BYTES = 20 * 1024 * 1024
-#: run directories that hold binaries or build trees, never logs: not copied
-LATEST_SKIP_DIRS = {"libs", "dist", "adapters.work", "ts-uploads", "bin", "check-keys", "verdicts", "plan"}
-#: a line naming a credential is dropped whole (an environment dump, a token, an R2 or cloud key, a presigned URL)
-#: (an environment variable naming a secret in an env dump, `NAME=`; an HTTP credential header; a presigned URL's
-#: signature or credential; an AWS-style key id; a private key block; a JSON credential field. Narrow on purpose: a
-#: log line about a tokenizer or a "key" of a table is not a credential and stays)
-_SECRET = re.compile(
-    r"\b[A-Z0-9_]*(TOKEN|SECRET|PASSWORD|PASSWD|API_KEY|ACCESS_KEY|PRIVATE_KEY|R2_KEY)[A-Z0-9_]*="
-    r"|(?i:authorization:\s|bearer\s+[A-Za-z0-9._~+/-]{12,}|x-amz-(credential|signature|security-token)"
-    r"|[?&](signature|x-amz-signature|sig)=|\"(access_key_id|secret_access_key|session_token|token)\"\s*:)"
-    r"|AKIA[0-9A-Z]{16}|BEGIN [A-Z ]*PRIVATE KEY")
-#: a box's worktree path of the run (`/root/cpu-checks/wt/<tag>/`): replaced by the repository-relative path
-_BOX_PATH = re.compile(r"/root/cpu-checks/wt/[^/\s'\"]+/")
-
-
-def clean_text(text: str) -> tuple[str, int]:
-    """(the text with every credential line dropped and box worktree paths made repository-relative, lines dropped)."""
-    out, dropped = [], 0
-    for line in text.splitlines():
-        if _SECRET.search(line):
-            dropped += 1
-            continue
-        out.append(_BOX_PATH.sub("", line))
-    return "\n".join(out) + ("\n" if text.endswith("\n") else ""), dropped
-
-
-def _is_text(path: Path) -> bool:
-    with open(path, "rb") as fh:
-        return b"\0" not in fh.read(8192)
-
-
-#: THE VERDICT TABLE (docs/tests/latest/release/verdicts.tsv; the one record format the release gate reads): line 1
-#: `# <VERDICT_FORMAT> tier <tier> sha <40 hex> run <tag>`, line 2 the column names, then one row per check:
-#: kind (native | adapter | verify), name (the check, the adapter, the device column), verdict (passed | failed |
-#: not-run | reused), ran_at (`this run` or the sha a reused verdict really ran at), detail (an adapter's `cases ...`
-#: scope and time, a verify column's counts, a failure's first line)
-VERDICT_FORMAT = "mojolearn.test-tier-verdicts.v1"
-VERDICT_COLUMNS = ("kind", "name", "verdict", "ran_at", "detail")
-#: the release's device columns (tools/release_capi.py COLUMNS): the strict verify of each must pass before publication
-DEVICE_COLUMNS = ("cpu", "metal", "cuda", "ptx", "hip")
-_SOURCE_LINE = re.compile(r"^- source ([0-9a-f]{40})\b", re.M)
-_TIER_LINE = re.compile(r"^# CPU box checks \S+ suite \S+ tier (\S+)", re.M)
-_ADAPTER_LINE = re.compile(r"^- ([a-z]+): (green|red|skipped)\b(.*)$", re.M)
-_C_VERIFY = re.compile(r"capi_smoke: verify (\d+) lanes: (\d+) matched, (\d+) differ, (\d+) owed, (\d+) refused")
-
-
-def _cell(text) -> str:
-    return " ".join(str(text).split())[:240]
-
-
-def verdict_rows(run: Path, column_reports: dict | None = None) -> list[tuple[str, str, str, str, str]]:
-    """The verdict table's rows of a fetched run directory (VERDICT_FORMAT): every native result, every adapter of the
-    adapters' SUMMARY.md with its case scope, the CPU column's strict verify from the C runner's log, and the strict
-    verify of each COLUMN_REPORTS column (its core verify evidence document) the run itself does not give."""
-    import native_checks_report as ncr
-    rows = []
-    for r in (ncr.read_results(run / "native") if (run / "native").is_dir() else []):
-        verdict = "reused" if r.get("reused") else "passed" if r["rc"] == 0 else "failed"
-        rows.append(("native", r["task"], verdict, (r.get("reused") or "").split(" ")[0] or "this run",
-                     _cell(r.get("first_error") or "")))
-    summary = run / "adapters" / "SUMMARY.md"
-    words = {"green": "passed", "red": "failed", "skipped": "not-run"}
-    for name, word, rest in _ADAPTER_LINE.findall(summary.read_text(errors="replace") if summary.is_file() else ""):
-        rows.append(("adapter", name, words[word], "this run", _cell(rest.strip(" :"))))
-    c_log = run / "adapters" / "logs" / "c.log"
-    m = _C_VERIFY.search(c_log.read_text(errors="replace")) if c_log.is_file() else None
-    if m:
-        lanes, matched, differ, owed, refused = (int(x) for x in m.groups())
-        c_green = any(r[:3] == ("adapter", "c", "passed") for r in rows)
-        ok = c_green and lanes > 0 and matched > 0 and differ == owed == refused == 0
-        rows.append(("verify", "cpu", "passed" if ok else "failed", "this run",
-                     f"{lanes} lanes: {matched} matched, {differ} differ, {owed} owed, {refused} refused"
-                     + ("" if c_green else "; the C runner is not green")))
-    given = {r[1] for r in rows if r[0] == "verify"}
-    for column, path in sorted((column_reports or {}).items()):
-        if column in given:
-            continue
-        try:
-            doc = json.loads(Path(path).read_text())
-        except (OSError, ValueError) as e:
-            rows.append(("verify", column, "not-run", "-", _cell(f"no evidence document ({e})")))
-            continue
-        cells = doc.get("cells") or []
-        bad = sorted({c.get("outcome") for c in cells} - {"MATCHED", "NOT_ON_COLUMN"})
-        ok = doc.get("exit") == 0 and bool(cells) and not bad
-        rows.append(("verify", column, "passed" if ok else "failed", "this release",
-                     _cell(f"{len(cells)} lanes, exit {doc.get('exit')}" + (f"; outcomes {', '.join(map(str, bad))}"
-                                                                           if bad else ""))))
-    return rows
-
-
-def run_identity(run: Path) -> tuple[str, str]:
-    """(tier, the full source sha) of a fetched run, from its SUMMARY.md ("" when unknown)."""
-    text = (run / "SUMMARY.md").read_text(errors="replace") if (run / "SUMMARY.md").is_file() else ""
-    tier, sha = _TIER_LINE.search(text), _SOURCE_LINE.search(text)
-    return (tier.group(1) if tier else ""), (sha.group(1) if sha else "")
-
-
-def write_latest(repo: Path, run: Path, tag: str = "", column_reports: dict | None = None) -> tuple[int, str]:
-    """docs/tests/latest/ from a fetched RELEASE run directory (module note `latest`): (0, what was written) or
-    (1, why nothing was written). docs/tests/latest/ is DELETED and written fresh, so no file of an older run (and no
-    tier other than release) survives; the same run written twice gives the same bytes; nothing dated or sha-named."""
-    repo, run = Path(repo).resolve(), Path(run).resolve()
-    latest = (repo / LATEST).resolve()
-    if run == latest / "release":
-        # the repository copy itself as the run (the release tool adding the admitted columns when it holds no fetched
-        # run): read from a copy, since the directory is rewritten whole (copy2 keeps SUMMARY.md's time)
-        import tempfile
-        with tempfile.TemporaryDirectory(prefix="check-tiers-latest-") as tmp:
-            shutil.copytree(run, Path(tmp) / "run")
-            return write_latest(repo, Path(tmp) / "run", tag or read_verdicts(repo)[0].get("run", ""), column_reports)
-    tier, sha = run_identity(run)
-    if tier != "release":
-        return 1, (f"REFUSED: {run} is a run of tier '{tier or '?'}': only the release run is written into the "
-                   "repository (an affected run's logs stay in R2 and the fetch directory)")
-    if not sha:
-        return 1, f"REFUSED: {run}/SUMMARY.md names no full source sha (its `- source <sha>` line)"
-    files = []
-    for path in sorted(run.rglob("*")):
-        rel = path.relative_to(run)
-        if not path.is_file() or path.is_symlink() or any(p in LATEST_SKIP_DIRS for p in rel.parts[:-1]):
-            continue
-        if path.stat().st_size > LATEST_MAX_BYTES:
-            return 1, f"REFUSED: {rel} is {path.stat().st_size} bytes, over {LATEST_MAX_BYTES} (20 MB): nothing written"
-        if _is_text(path):
-            files.append((rel, path))
-    rows = verdict_rows(run, column_reports)
-    shutil.rmtree(repo / LATEST, ignore_errors=True)
-    dest = repo / LATEST / "release"
-    dest.mkdir(parents=True)
-    dropped = 0
-    for rel, path in files:
-        text, n = clean_text(path.read_text(errors="replace"))
-        dropped += n
-        (dest / rel).parent.mkdir(parents=True, exist_ok=True)
-        (dest / rel).write_text(text)
-    tag = tag or run.name
-    table = [f"# {VERDICT_FORMAT} tier release sha {sha} run {tag}", "\t".join(VERDICT_COLUMNS)]
-    table += ["\t".join(r) for r in rows]
-    (dest / "verdicts.tsv").write_text("\n".join(table) + "\n")
-    stamp = run / "SUMMARY.md"
-    when = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(stamp.stat().st_mtime))
-    (dest / "SOURCE.txt").write_text(f"run {tag} ({when}) of commit {sha}\nfetch: tools/box_persist.py fetch --tag {tag}\n"
-                                     f"files: {len(files)}; credential lines dropped: {dropped}\n")
-    result = next((ln for ln in stamp.read_text(errors="replace").splitlines() if ln.startswith("result:")), "")
-    failing = [f"{k} {n}" for k, n, v, _, _ in rows if v != "passed"]
-    (repo / LATEST / "README.md").write_text("\n".join([
-        "# Latest release test run", "",
-        f"The complete logs of the test run of the latest release: commit `{sha}`, run on {when} (run `{tag}`).",
-        "A new release run replaces this directory whole; older runs are not kept here.", "",
-        "The run is the release tier: every native check (the linked suites of `tests/native` included), every",
-        "language adapter replaying every conformance case, and the strict verify of every lane; the device columns",
-        "of the release's verification join it when the release admits them.", "",
-        f"- {result or 'result: see release/SUMMARY.md'}",
-        f"- verdicts: `release/verdicts.tsv`, {len(rows)} rows, {len(failing)} not passed"
-        + (f" ({', '.join(failing[:10])}{' and more' if len(failing) > 10 else ''})" if failing else ""),
-        "- the summary: `release/SUMMARY.md`; every check's log under `release/native/`, every adapter's under "
-        "`release/adapters/logs/`",
-        f"- reproduce: check out `{sha}` and run `MOJOLEARN_ORCHESTRATOR=1 tools/cpu_central.sh check {sha} release` "
-        "(the project's CPU box; it writes these same files)", ""]) + "\n")
-    return 0, (f"{dest.relative_to(repo)} rewritten from {run} ({len(files)} files, {len(rows)} verdict rows, "
-               f"{len(failing)} not passed, {dropped} credential lines dropped)")
-
-
-def cmd_latest(a) -> int:
-    reports = dict(x.split("=", 1) for x in a.column_report)
-    rc, line = write_latest(Path(a.repo), Path(a.run), a.tag, reports)
-    print(f"check_tiers latest: {line}")
-    return rc
-
-
-# ---- THE RELEASE GATE: the release tool reads the verdict table, nothing else ----------------------------------------
-
-def read_verdicts(repo: Path) -> tuple[dict, list[tuple[str, ...]]]:
-    """({format, tier, sha, run} of line 1, the rows) of docs/tests/latest/release/verdicts.tsv; ({}, []) when absent."""
-    path = Path(repo) / LATEST / "release" / "verdicts.tsv"
-    if not path.is_file():
-        return {}, []
-    lines = path.read_text(errors="replace").splitlines()
-    words = lines[0].lstrip("# ").split() if lines else []
-    head = {"format": words[0] if words else ""}
-    head.update(dict(zip(words[1::2], words[2::2])))
-    rows = [tuple(ln.split("\t")) for ln in lines[2:] if ln.strip()]
-    return head, [r for r in rows if len(r) == len(VERDICT_COLUMNS)]
-
-
-def release_gate(repo: Path, sha: str, columns=("cpu",)) -> tuple[bool, list[str]]:
-    """(ok, what is missing or failed) of the release run's verdict table for EXACTLY `sha` (module note `gate`). The
-    native checks expected are every check of the CPU column at the checkout (native_checks_report.testsuite_paths:
-    src/checks/native_tests, src/checks and the linked suites of tests/native); a reused or not-run verdict is not a
-    pass; an adapter passes only with `cases all`. No waiver: a missing or older record is a refusal naming it."""
-    import native_checks_report as ncr
-    head, rows = read_verdicts(repo)
-    rerun = f"MOJOLEARN_ORCHESTRATOR=1 tools/cpu_central.sh check {sha} release, then tools/ops/check_tiers.py latest"
-    if not head:
-        return False, [f"no release run record ({LATEST}/release/verdicts.tsv): {rerun}"]
-    if head.get("format") != VERDICT_FORMAT or head.get("tier") != "release":
-        return False, [f"{LATEST}/release/verdicts.tsv is not a release verdict table ({head}): {rerun}"]
-    if head.get("sha") != sha:
-        return False, [f"the release run record is of {head.get('sha', '?')[:12]}, not {sha[:12]}: {rerun}"]
-    got = {(r[0], r[1]): r for r in rows}
-    problems = []
-
-    def need(kind, name, extra=None):
-        r = got.get((kind, name))
-        if r is None:
-            problems.append(f"{kind} {name}: no verdict in the release run")
-        elif r[2] != "passed" or r[3] not in ("this run", "this release"):
-            problems.append(f"{kind} {name}: {r[2]} ({r[4] or r[3]})")
-        elif extra and not extra(r):
-            problems.append(f"{kind} {name}: passed without every conformance case replayed ({r[4]})")
-    expected = sorted(n for n, (_, cols) in ncr.testsuite_paths(Path(repo)).items() if cols[ncr.COLUMNS.index("cpu")])
-    for n in expected:
-        need("native", n)
-    for x in ADAPTERS:
-        need("adapter", x, lambda r: re.search(r"\bcases all\b", r[4]) is not None)
-    for c in columns:
-        need("verify", c)
-    return not problems, problems
-
-
-def cmd_gate(a) -> int:
-    columns = tuple(c for c in a.columns.split(",") if c)
-    ok, problems = release_gate(Path(a.repo).resolve(), a.sha, columns)
-    for line in problems:
-        print(f"GATE {line}")
-    print(f"check_tiers gate: {a.sha[:12]} {'PASSED' if ok else 'REFUSED (%d)' % len(problems)}: native checks, the "
-          f"ten adapters, verify {','.join(columns)}")
-    return 0 if ok else 1
-
-
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("--repo", default=".")
@@ -853,7 +595,7 @@ def main(argv=None) -> int:
     s = sub.add_parser("select")
     s.add_argument("--sha", required=True)
     s.add_argument("--since", default="")
-    s.add_argument("--tier", default="affected", choices=("affected", "release"))
+    s.add_argument("--tier", default="affected", choices=TIERS)
     s.add_argument("--column", default="cpu", choices=("cpu", "gpu"))
     s.add_argument("--out", required=True)
     s = sub.add_parser("tools")
@@ -866,14 +608,8 @@ def main(argv=None) -> int:
     s.add_argument("--out-dir", required=True)
     s.add_argument("--target", default="host")
     s.add_argument("--mode", default="identical")
-    s.add_argument("--all", action="store_true", help="rebuild every unit (the release)")
-    s = sub.add_parser("ran")
-    s.add_argument("--ledger", required=True)
-    s.add_argument("--results", required=True)
-    s.add_argument("--sha", required=True)
-    s = sub.add_parser("last")
-    s.add_argument("--ledger", required=True)
-    s.add_argument("--names", required=True)
+    s.add_argument("--all", action="store_true", help="rebuild every unit (check <sha> release --all)")
+    s.add_argument("--unit-keys", default="", help="the unit keys verdict_table.py keys wrote (host identical)")
     s = sub.add_parser("since")
     s.add_argument("--store", required=True)
     s.add_argument("--set", default="")
@@ -881,21 +617,13 @@ def main(argv=None) -> int:
     s = sub.add_parser("cases")
     s.add_argument("--sha", required=True)
     s.add_argument("--since", default="")
-    s.add_argument("--tier", default="affected", choices=("affected", "release"))
+    s.add_argument("--tier", default="affected", choices=TIERS)
     s.add_argument("--adapters", required=True)
     s.add_argument("--units", default="none", help="the units the library rebuilt (lib's changed-units.txt)")
     s.add_argument("--out-dir", required=True)
-    s = sub.add_parser("latest")
-    s.add_argument("--run", required=True)
-    s.add_argument("--tag", default="")
-    s.add_argument("--column-report", action="append", default=[], metavar="COLUMN=FILE",
-                   help="a device column's core verify evidence document (the release's admit)")
-    s = sub.add_parser("gate")
-    s.add_argument("--sha", required=True)
-    s.add_argument("--columns", default="cpu", help="the device columns whose strict verify must have passed")
     a = p.parse_args(argv)
-    return {"select": cmd_select, "tools": cmd_tools, "lib": cmd_lib, "ran": cmd_ran, "last": cmd_last, "since": cmd_since,
-            "cases": cmd_cases, "latest": cmd_latest, "gate": cmd_gate}[a.cmd](a)
+    return {"select": cmd_select, "tools": cmd_tools, "lib": cmd_lib, "since": cmd_since,
+            "cases": cmd_cases}[a.cmd](a)
 
 
 if __name__ == "__main__":
