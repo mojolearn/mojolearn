@@ -2421,8 +2421,13 @@ class _MemberCase:
         steps_form = m.get("python_answer") if isinstance(m.get("python_answer"), dict) else None
         if steps_form and steps_form.get("form") == "none" and returned is None and call.get("expect"):
             # (w17-python, conv_b.p3rand_streams_load_state_dict: python_answer "none", RandomStream.load_state_dict
-            # returns None as the old package's did; the C's output (counter) has no Python value. The call ran (its
-            # refusals and state change are checked); its expectations are SKIPPED with the reason, never failed)
+            # returns None as the old package's did.) lane w21-audit: the C's outputs are the state the call left
+            # ("the counter now held"), which Python spells as the object's state_dict() fields of those names: read
+            # there and checked. Only an output state_dict does not hold is SKIPPED with the reason, never failed
+            wanted = [e.get("of", "") for e in call["expect"]]
+            held = obj.state_dict() if callable(getattr(obj, "state_dict", None)) else None
+            if isinstance(held, dict) and all(w in held for w in wanted):
+                return _Fields(tuple((w, np.asarray(held[w])) for w in wanted))
             raise _Skipped("Python's %s answers None (python_answer 'none'): the C's outputs %s have no Python value"
                            % (call["name"], ", ".join(e.get("of", "") for e in call["expect"])))
         if steps_form and steps_form.get("form") == "steps" and isinstance(returned, types.GeneratorType):
