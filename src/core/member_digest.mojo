@@ -99,6 +99,7 @@ from core.member_state_table import member_state_find
 # the existing seam (core/seam_meta.mojo; once per digest of a META state, never per member): no family import
 from core.meta_words import (
     META_VOTE_CLASSIFIER, META_VOTE_REGRESSOR, META_STACK_CLASSIFIER, META_STACK_REGRESSOR, META_ITERIMP,
+    META_PIPE_CLASSIFIER, META_PIPE_REGRESSOR,
 )
 from core.seam_meta import seam_meta_state_view
 from core.member_host_door import member_host_new_named
@@ -828,7 +829,8 @@ def _meta_nested(record: MemberSchemaRecord, state: Int, mut members: List[Nativ
         _ = len(view.states)  # the nested plans and states read above
         return
     var by_entry = (view.kind == META_VOTE_CLASSIFIER or view.kind == META_VOTE_REGRESSOR
-                    or view.kind == META_STACK_CLASSIFIER or view.kind == META_STACK_REGRESSOR)
+                    or view.kind == META_STACK_CLASSIFIER or view.kind == META_STACK_REGRESSOR
+                    or view.kind == META_PIPE_CLASSIFIER or view.kind == META_PIPE_REGRESSOR)  # lane w25-pipeline
     if not by_entry:
         # audit2-core (2026-12-09): every unit of a OneVsRest / MultiOutput / Bagging / AdaBoost / calibrated / RFE /
         # search META reads the SAME kept class and values (`_nested_of`: entry 0), so its record is made by name ONCE
