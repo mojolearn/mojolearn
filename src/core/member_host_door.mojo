@@ -112,6 +112,7 @@ from core.member_abi import MEMBER_U32  # lane wiring-core (G09 W2): a data outp
 from core.member_abi import MEMBER_NONE  # lane runtime-decisions: an output's "none_negative" field
 from core.member_families import MEMBER_FAMILY_XLINEAR
 from core.member_class_weight import member_cw_given_family, member_cw_given_wide  # lane core-owed-d: dicts lent
+from core.member_plan_cw import member_plan_cw_option_table  # core-owed-d: the one dict table write
 from core.member_schema_types import SCHEMA_UNION, SCHEMA_PACK_WORD
 from core.member_result import member_result_array, member_result_labels, member_result_text_labels
 from core.member_result import member_result_shaped_by  # lane runtime-decisions (an output's "shape_block")
@@ -1012,13 +1013,9 @@ def _class_weight_table(e: SchemaEstimator, readv: SchemaGiven, fit_classes: Lis
         var all_one = True
         for c in range(count):  # small-loop(the fit's classes)
             all_one = all_one and weights[c] == 1.0
-        var at = p.index + 1
-        while len(options) < at + 2 + count:  # small-loop(the table's option words, once per fit)
-            options.append(0.0)
-        options[at] = Float64(count)
-        options[at + 1] = 1.0 if all_one else 0.0
-        for c in range(count):  # small-loop(the fit's classes)
-            options[at + 2 + c] = weights[c]
+        # the table's writes: core/member_plan_cw.mojo `member_plan_cw_option_table`, the nested fit's same body
+        # (core-owed-d: was a second copy here)
+        member_plan_cw_option_table(options, p.index, weights, all_one)
         return
 
 
