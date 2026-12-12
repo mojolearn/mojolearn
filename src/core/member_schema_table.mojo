@@ -16990,7 +16990,7 @@ def _estimator_75() -> SchemaEstimator:
     e.attributes.append(a6^)
     var a7 = SchemaAttribute("feature_names", 0, 67, 0, 1, 5)
     e.attributes.append(a7^)
-    var a8 = SchemaAttribute("classes_", 0, 68, 0, 1, 3)
+    var a8 = SchemaAttribute("classes_", 5, 0, 0, 1, -1)
     e.attributes.append(a8^)
     return e^
 

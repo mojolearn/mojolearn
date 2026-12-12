@@ -258,6 +258,7 @@ from core.seam_sequence import seam_sequence_state_dict, seam_sequence_load_stat
 # through core/seam_door_family.mojo, imported above)
 from core.member_families import MEMBER_FAMILY_NN_SEQUENTIAL
 from core.member_families import MEMBER_FAMILY_NN_OPTIM  # old-python-core r2 F13 (`_optim_device_word`)
+from core.member_families import MEMBER_FAMILY_EXPLAIN  # core-owed-b: an imported tree model's own labels
 from core.member_families import MEMBER_FAMILY_NN_SCHEDULE  # lane nn-gaps2 / core9 (from_config's device)
 from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR
 # lane split-build round 2: through core/seam_nn_optim.mojo (the inlined direct call in the single library; the neural
@@ -4292,9 +4293,46 @@ def _new_made(index: Int, e: SchemaEstimator, keys: List[String], values: List[S
             seam_schedule_config_device_put(keys, values, record.keys, record.values)
     else:
         record = _made_record(index, e, keys, values, plan, call.state, words, packed)
+    if e.family == MEMBER_FAMILY_EXPLAIN and e.name == "ImportedTreeModel":
+        _imported_labels(plan, call.state, record)  # one compare for every other construction
     swap(record.aux, aux)  # the lent words (lane R1 READER-3): moved in, no copy
     swap(record.aux_parts, aux_parts)
     return MemberNamed(plan^, call.state, record^)
+
+
+def _imported_labels(plan: MemberPlan, state: Int, mut record: MemberSchemaRecord) raises:
+    """core-owed-b (2026-12-11; core/schema/explain.json classes_): an ImportedTreeModel's classes_ is label-typed as a
+    native classifier's: the model's OWN labels (xtrees/import_member.mojo IMPORT_BLOCK_CLASSES, MEMBER_BLOCK_FAMILY + 4,
+    read by name: int64 words, or NUL-ended UTF-8 values as a U8 row once the import carries text labels) kept on the
+    record as its labels, so classes_ answers them in their type through the one labels reader. A regressor objective
+    answers no such block (the member's AttributeError): no labels, and classes_ stays absent. Once per construction
+    (NEW read the model); one export and one copy of the few classes."""
+    var ask = MemberCall(plan.route, state)
+    ask.block = MEMBER_BLOCK_FAMILY + 4
+    ask.flags = 0  # by name
+    try:
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, ask)
+    except:
+        return  # a regressor objective (no classes_), as the door popped it
+    var n = ask.dst.rows * ask.dst.cols
+    if ask.dst.dtype == MEMBER_I64:
+        var src = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=ask.dst.data)
+        var words = List[UInt64](capacity=n)
+        for c in range(n):  # small-loop(the model's classes, once per construction)
+            words.append(src[c])
+        record.keep_labels(MemberLabels(MEMBER_I64, words^))
+    elif ask.dst.dtype == MEMBER_U8 and n > 0:
+        # text labels: NUL-ended values back to back, in the model's class order
+        var src8 = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=ask.dst.data)
+        var offsets = List[UInt64]()
+        var text = List[UInt8](capacity=n)
+        var start = True
+        for b in range(n):  # small-loop(the bytes of the model's class names, once per construction)
+            if start:
+                offsets.append(UInt64(len(text)))
+            text.append(src8[b])
+            start = src8[b] == 0
+        record.keep_labels(MemberLabels(offsets^, text^))
 
 
 def member_host_record_settings(mut record: MemberSchemaRecord, keys: List[String], values: List[SchemaValue]) raises:
