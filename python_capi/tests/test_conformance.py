@@ -879,6 +879,12 @@ def python_function_args(path, kwargs):
                 cut.append(list(flat[start:start + c]))
                 start += c
             kwargs[listed] = cut
+    kw_to = f.get("python_kwargs_to")
+    if kw_to and hasattr(kwargs.get(kw_to["param"]), "get_params"):
+        # (w5-python: the C's state param that Python spells as its class's keywords, rank_genes_groups' estimator ->
+        # Scanpy's **kwds: the state's own parameters as those keywords; was passed as estimator= and refused by
+        # LogisticRegression's constructor, "unexpected keyword argument 'estimator'")
+        kwargs.update(kwargs.pop(kw_to["param"]).get_params(deep=False))
     tuples = {}
     for a in f.get("arrays", ()):  # driver-loop: over the function's arrays (a few)
         pt = a.get("python_tuple")
@@ -1363,6 +1369,11 @@ def test_function_cases(entry):
         unknown = entry["unknown_keyword"]
         if held != entry["function"]:
             unknown = unknown.replace(entry["function"] + "(", held + "(", 1)
+        kw_to = (_api()["functions"].get(held) or {}).get("python_kwargs_to")
+        if kw_to:
+            # (w5-python: Python's **kwds of such a def are its target class's keywords (Scanpy's rank_genes_groups
+            # **kwds, LogisticRegression's), so an unknown one is refused by that class's constructor in Python's words)
+            unknown = "TypeError: %s.__init__() got an unexpected keyword argument 'bogus'" % kw_to["class"]
         refuses(lambda: call_function(fn, held, kwargs), unknown)
     if left:
         pytest.skip("LEFT: " + "; ".join(left))
