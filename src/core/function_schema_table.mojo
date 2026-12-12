@@ -35098,7 +35098,7 @@ def _layout_319() -> FunctionLayout:
 
 def _params_320() -> SchemaEstimator:
     """model_selection.cross_validate: its params (core/schema/functions/model_selection_cv.json)."""
-    var e = SchemaEstimator("cross_validate", -1, 0, 27)
+    var e = SchemaEstimator("cross_validate", -1, 0, 28)
     e.function = String("")
     e.devices = 3
     e.modes = 3
@@ -35196,7 +35196,7 @@ def _params_320() -> SchemaEstimator:
     p7_f2.word_index.append(23)
     p7_f2.word_what.append(4)
     p7_f2.word_const.append(0.0)
-    p7_f2.word_index.append(25)
+    p7_f2.word_index.append(26)
     p7_f2.word_what.append(0)
     p7_f2.word_const.append(0.0)
     p7.forms.append(p7_f2^)
@@ -35288,7 +35288,7 @@ def _layout_320() -> FunctionLayout:
 
 def _params_321() -> SchemaEstimator:
     """model_selection.cross_val_predict: its params (core/schema/functions/model_selection_cv.json)."""
-    var e = SchemaEstimator("cross_val_predict", -1, 0, 27)
+    var e = SchemaEstimator("cross_val_predict", -1, 0, 28)
     e.function = String("")
     e.devices = 3
     e.modes = 3
@@ -35400,7 +35400,7 @@ def _layout_321() -> FunctionLayout:
 
 def _params_322() -> SchemaEstimator:
     """model_selection.validation_curve: its params (core/schema/functions/model_selection_cv.json)."""
-    var e = SchemaEstimator("validation_curve", -1, 0, 27)
+    var e = SchemaEstimator("validation_curve", -1, 0, 28)
     e.function = String("")
     e.devices = 3
     e.modes = 3
@@ -35491,7 +35491,7 @@ def _params_322() -> SchemaEstimator:
     p6_f2.word_index.append(23)
     p6_f2.word_what.append(4)
     p6_f2.word_const.append(0.0)
-    p6_f2.word_index.append(25)
+    p6_f2.word_index.append(26)
     p6_f2.word_what.append(0)
     p6_f2.word_const.append(0.0)
     p6.forms.append(p6_f2^)
@@ -35554,7 +35554,7 @@ def _layout_322() -> FunctionLayout:
 
 def _params_323() -> SchemaEstimator:
     """model_selection.learning_curve: its params (core/schema/functions/model_selection_cv.json)."""
-    var e = SchemaEstimator("learning_curve", -1, 0, 27)
+    var e = SchemaEstimator("learning_curve", -1, 0, 28)
     e.function = String("")
     e.devices = 3
     e.modes = 3
@@ -35664,7 +35664,7 @@ def _params_323() -> SchemaEstimator:
     p7_f2.word_index.append(23)
     p7_f2.word_what.append(4)
     p7_f2.word_const.append(0.0)
-    p7_f2.word_index.append(25)
+    p7_f2.word_index.append(26)
     p7_f2.word_what.append(0)
     p7_f2.word_const.append(0.0)
     p7.forms.append(p7_f2^)
@@ -35742,7 +35742,7 @@ def _layout_323() -> FunctionLayout:
 
 def _params_324() -> SchemaEstimator:
     """model_selection.permutation_test_score: its params (core/schema/functions/model_selection_cv.json)."""
-    var e = SchemaEstimator("permutation_test_score", -1, 0, 27)
+    var e = SchemaEstimator("permutation_test_score", -1, 0, 28)
     e.function = String("")
     e.devices = 3
     e.modes = 3
@@ -35893,7 +35893,7 @@ def _layout_324() -> FunctionLayout:
 
 def _params_325() -> SchemaEstimator:
     """cross_val_score: its params (core/schema/functions/model_selection_cv_top.json)."""
-    var e = SchemaEstimator("cross_val_score", -1, 0, 27)
+    var e = SchemaEstimator("cross_val_score", -1, 0, 28)
     e.function = String("")
     e.devices = 3
     e.modes = 3
@@ -35962,7 +35962,7 @@ def _params_325() -> SchemaEstimator:
     p4_f1.word_index.append(23)
     p4_f1.word_what.append(4)
     p4_f1.word_const.append(0.0)
-    p4_f1.word_index.append(25)
+    p4_f1.word_index.append(26)
     p4_f1.word_what.append(0)
     p4_f1.word_const.append(0.0)
     p4.forms.append(p4_f1^)
