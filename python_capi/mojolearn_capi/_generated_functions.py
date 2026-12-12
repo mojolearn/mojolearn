@@ -12362,7 +12362,7 @@ def resample(*arrays, replace=_FD_F_resample_resample[0], n_samples=_FD_F_resamp
 
     Parameters
     ----------
-    *arrays : arrays, each a positional argument (F32/F64/I32/I64/U8/I8/I16/U16/U32/U64/F16/BF16/C64/C128/BOOL/DATETIME_NS/text), optional
+    *arrays : arrays, each a positional argument (F32/F64/I32/I64/U8/I8/I16/U16/U32/U64/F16/BF16/C64/C128/BOOL/DATETIME_NS/DATETIME/text), optional
     replace : bool, default=True
         Draw with replacement (Python's truthiness).
     n_samples : int or None, default=None

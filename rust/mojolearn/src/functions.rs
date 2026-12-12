@@ -31493,7 +31493,7 @@ pub mod resample {
     }
 
     impl<'a> Resample<'a> {
-        /// the named arrays `arrays` (F32/F64/I32/I64/U8/I8/I16/U16/U32/U64/F16/BF16/C64/C128/BOOL/DATETIME_NS/text), one per item (a name "": an unnamed item).
+        /// the named arrays `arrays` (F32/F64/I32/I64/U8/I8/I16/U16/U32/U64/F16/BF16/C64/C128/BOOL/DATETIME_NS/DATETIME/text), one per item (a name "": an unnamed item).
         pub fn arrays(mut self, arrays: impl IntoIterator<Item = (&'a str, ArrayRef<'a>)>) -> Self {
             let call = &mut self.call;
             for (item, array) in arrays { call.array_named("arrays", item, array); }

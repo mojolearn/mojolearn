@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 563
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 21567960498085135LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 39506211297061496LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -6136,7 +6136,7 @@
 #define MOJOLEARN_FN_RESAMPLE_RESAMPLE "resample.resample"
 /* resample.resample: Resample an array along its first axis (sklearn.utils.resample's parameters; one array a call: the same random_state gives every array the same rows).
  *   devices cpu, gpu, modes identical, fast
- *   array  arrays               data       F32/F64/I32/I64/U8/I8/I16/U16/U32/U64/F16/BF16/C64/C128/BOOL/DATETIME_NS/text [n,...] (optional)
+ *   array  arrays               data       F32/F64/I32/I64/U8/I8/I16/U16/U32/U64/F16/BF16/C64/C128/BOOL/DATETIME_NS/DATETIME/text [n,...] (optional)
  *   value  replace              truthy                 fit_data  default true
  *   value  n_samples            number                 fit_data  default null
  *   value  random_state         number                 fit_data  default 0
