@@ -1037,6 +1037,10 @@ struct PrepMemberSlot(Copyable, Movable, Defaultable):
     var extra: List[Float32]
     var anchor: List[Float32]
     var anchor_kind: List[Float32]
+    # lane w35-core (wave34-core-causes, parity_b_names2 test_target_encoder_names): TargetEncoder's one-call fit kept
+    # its classes as int64 words in `anchor_kind` (an 'auto' fit on an integer y: classes_ are ints, scikit-learn's
+    # names read "x0_0"); False: float64 words (codes, a float y)
+    var target_i64: Bool
     # The encoders' fitted infrequent grouping (lane mf-enc6): the export
     # words (`_lists_words`; empty: no grouping, the door's None) and the
     # parsed per-column lists the transforms read; OneHotEncoder's drop_idx_
@@ -1096,6 +1100,7 @@ struct PrepMemberSlot(Copyable, Movable, Defaultable):
         self.extra = List[Float32]()
         self.anchor = List[Float32]()
         self.anchor_kind = List[Float32]()
+        self.target_i64 = False
         self.groups_words = List[Float32]()
         self.groups = List[List[Int]]()
         self.inf_words = List[Float32]()
@@ -1132,6 +1137,7 @@ struct PrepMemberSlot(Copyable, Movable, Defaultable):
         self.extra = List[Float32]()
         self.anchor = List[Float32]()
         self.anchor_kind = List[Float32]()
+        self.target_i64 = False
         self.groups_words = List[Float32]()
         self.groups = List[List[Int]]()
         self.inf_words = List[Float32]()
@@ -1157,7 +1163,8 @@ struct PrepMemberSlot(Copyable, Movable, Defaultable):
 # V5 (audit lane L6f): PrepMemberSlot gained `dev_epoch`, `dev_epoch_at`, `dev_memo_route`.
 # V6 (lane M-PREP): PrepMemberSlot gained `label_table`, `label_lookup` (kind 18's TEXT classes, built once per fit).
 # V7 (hand-numbers, 2026-12-08): PrepMemberSlot gained `derived`, `mlb_codes`, `mlb_counts`, which moved neither.
-comptime _STORE = MemberStore[PrepMemberSlot, "MojolearnPrepMemberStoreV8", 8, "Prep", _CHUNK, _INDEX_SPAN]
+# V9 (lane w35-core): PrepMemberSlot gained `target_i64` (TargetEncoder's int64 classes).
+comptime _STORE = MemberStore[PrepMemberSlot, "MojolearnPrepMemberStoreV9", 9, "Prep", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[PrepMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -1567,7 +1574,7 @@ def _block_dtype(slot: _Slot, block: Int) -> Int:
     if block == PREP_BLOCK_GROUPS and (kind == PREP_KIND_TARGET or kind == PREP_KIND_SCRUBLET):
         return MEMBER_I32
     if block == PREP_BLOCK_ANCHOR_KIND and kind == PREP_KIND_TARGET:
-        return MEMBER_F64
+        return MEMBER_I64 if slot[].target_i64 else MEMBER_F64  # lane w35-core: an integer y's classes
     return MEMBER_F32
 
 
@@ -4393,6 +4400,7 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
     var K = 0
     var target = y
     var class_words = List[Float64]()
+    var class_ints = List[Int64]()  # lane w35-core: an integer y's classes, kept as int64 words (`target_i64`)
     var auto_codes = List[Int32]()
     if labelled:
         K = call[].classes
@@ -4408,9 +4416,11 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
         kind = PREP_TARGET_C_BINARY if K <= 2 else PREP_TARGET_C_MULTICLASS
         T = 1 if kind == PREP_TARGET_C_BINARY else K
         if labels.dtype == MEMBER_I64:
+            # lane w35-core: kept as int64 words (scikit-learn's classes_ of an integer y are ints: "x0_0", not
+            # "x0_0.0"; was widened to float64 here)
             var whole = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=labels.address())
             for c in range(K):  # small-loop(the fit's classes, once per fit)
-                class_words.append(Float64(whole[c]))
+                class_ints.append(whole[c])
         else:
             var values = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=labels.address())
             for c in range(K):  # small-loop(the fit's classes, once per fit)
@@ -4462,10 +4472,15 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
         call[].fit_output = MEMBER_OP_TRANSFORM if project else 0
     var applied = Int(call[].value)
     # the C form's kept classes and target kind (section note)
-    slot[].anchor_kind = List[Float32](length=2 * len(class_words), fill=Float32(0))
+    # (8-byte words either way: int64 for an integer y's classes, `target_i64`; float64 otherwise)
+    slot[].target_i64 = len(class_ints) > 0
+    slot[].anchor_kind = List[Float32](length=2 * (len(class_words) + len(class_ints)), fill=Float32(0))
     var kept = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].anchor_kind.unsafe_ptr()))
     for c in range(len(class_words)):  # small-loop(the fit's classes, once per fit)
         kept[c] = class_words[c]
+    var kept_ints = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].anchor_kind.unsafe_ptr()))
+    for c in range(len(class_ints)):  # small-loop(an integer y's classes, once per fit)
+        kept_ints[c] = class_ints[c]
     slot[].groups_words = List[Float32](length=1, fill=Float32(0))
     MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(slot[].groups_words.unsafe_ptr()))[0] = Int32(kind)
     if project and not saved_dst.given() and call[].result_sink != 0:
@@ -7009,8 +7024,10 @@ def _block_view(slot: _Slot, block: Int) raises -> MemberMatrix:
     if block == PREP_BLOCK_DROP_IDX:
         return MemberMatrix(Int(slot[].drop_idx.unsafe_ptr()), 1, len(slot[].drop_idx))
     if slot[].kind() == PREP_KIND_TARGET:
-        # TargetEncoder's one-call fit: the K classes as float64 words (two float32 words each; lane M-PREP)
-        return MemberMatrix(Int(slot[].anchor_kind.unsafe_ptr()), 1, len(slot[].anchor_kind) // 2, MEMBER_F64)
+        # TargetEncoder's one-call fit: the K classes as float64 words (two float32 words each; lane M-PREP), int64
+        # words for an integer y's classes (lane w35-core, `target_i64`)
+        return MemberMatrix(Int(slot[].anchor_kind.unsafe_ptr()), 1, len(slot[].anchor_kind) // 2,
+                            MEMBER_I64 if slot[].target_i64 else MEMBER_F64)
     return MemberMatrix(Int(slot[].anchor_kind.unsafe_ptr()), 1, len(slot[].anchor_kind))
 
 
@@ -7188,12 +7205,18 @@ def _import(slot: _Slot, call: _Call) raises:
             # kind, `_block_dtype`), its bytes kept as they are (no conversion); float32 words of the same bytes as
             # before (an int32 block's slots) stay accepted.
             var dtype = _block_dtype(slot, block)
+            if block == PREP_BLOCK_ANCHOR_KIND and kind == PREP_KIND_TARGET:
+                # lane w35-core: TargetEncoder's classes come as int64 words (an integer y's) or float64 words, each
+                # kept as it is, so a loaded model names its classes as the saved one did
+                slot[].target_i64 = call[].x.dense_host(MEMBER_I64)
+                dtype = MEMBER_I64 if slot[].target_i64 else MEMBER_F64
             if dtype != MEMBER_F32 and call[].x.dense_host(dtype):
-                if dtype == MEMBER_F64:
-                    words = List[Float32](length=2 * size, fill=Float32(0))  # two float32 slots per float64 word
+                if dtype == MEMBER_F64 or dtype == MEMBER_I64:
+                    words = List[Float32](length=2 * size, fill=Float32(0))  # two float32 slots per 8-byte word
             elif dtype != MEMBER_F32 and not call[].x.dense_host(MEMBER_F32):
                 raise Error("TypeError: a " + estimator + " member reads fitted block " + String(block)
-                            + " as a dense host " + (String("float64") if dtype == MEMBER_F64 else String("int32")) + " view")
+                            + " as a dense host " + (String("float64") if dtype == MEMBER_F64 else (
+                                String("int64") if dtype == MEMBER_I64 else String("int32"))) + " view")
             else:
                 _dense(call[].x, "a fitted block", estimator)
             unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=len(words))
