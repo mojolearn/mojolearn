@@ -1995,6 +1995,10 @@ class _MemberCase:
                 phrase = _case_text(phrase)  # (version 2 `case_dir_expect`)
                 text = f.joined
                 has = text is not None and phrase in text
+                if not has and text is not None and f.json is not None:
+                    # (w10-python, round2b.onnx_read_value_dtypes: a JSON output the adapter decoded holds no layout of
+                    # the core's indented text, '"a",\n    "f32"'; the phrase is matched outside the whitespace of either)
+                    has = "".join(phrase.split()) in "".join(text.split())
                 if has == negated:
                     self.fail('%s: the text %s "%s": %.600s' % (what, "holds" if negated else "lacks", phrase,
                                                                 text if text is not None else "(no text)"))
