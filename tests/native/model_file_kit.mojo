@@ -109,11 +109,14 @@ def report_file_sha(report: String) raises -> String:
 
 
 def integrity_passes(path: String, sha256: String) raises -> Bool:
-    """Step 1 passed for `sha256`: the report is no TAMPERED one, or the command went on to step 2 and refused there
-    for the missing --inputs (nothing else may refuse it)."""
+    """Step 1 passed for `sha256`: the command went on to step 2 and refused there for the missing --inputs (nothing
+    else may refuse it). Any report means it stopped before step 2: with no --inputs the only report the command
+    answers is step 1's TAMPERED one (recipe/check_model_entry.mojo `_check_model`), so a report is a failure here, as
+    the in-place check's `report.byte_length() == 0` required (lane w41-audit: was "no TAMPERED in the report", which
+    passed any other report)."""
     try:
-        var report = check_model_report(path, sha256)
-        return not ("\"verdict\": \"TAMPERED\"" in report)
+        _ = check_model_report(path, sha256)
+        return False
     except error:
         return String(error).find("needs --inputs FILE") >= 0
 
