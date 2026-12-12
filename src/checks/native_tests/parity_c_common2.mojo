@@ -39,7 +39,7 @@ from checks.native_tests.testsuite_cases import require
 from checks.native_tests.parity_b_common import Kw, pb_new, pb_free, f64s, texts_of
 from checks.native_tests.parity_c_common import (
     Block, pc_call, call0, call0_refusal, call_state, field_at, put_ints, put_handle, put_handles, kw_int, kw_text,
-    kw_bool, int_tuple,
+    kw_bool, int_tuple, container_ints,
 )
 from core.result_store import ResultArray, result_at, result_release
 from core.function_route import function_find, function_run, function_plan_at, function_sizes
@@ -234,14 +234,8 @@ def grad_bytes(s: Int, h: Int) raises -> List[UInt8]:
 
 
 def t_shape(s: Int, h: Int) raises -> List[Int]:
-    var fields = call0(s, String("shape"), kw_int("h", h))
-    var at = field_at(fields, String("shape"))
-    require(at >= 0, "shape answered no shape")
-    var v = f64s(fields[at])
-    var out = List[Int](capacity=len(v))
-    for i in range(len(v)):  # small-loop(a tensor's rank)
-        out.append(Int(v[i]))
-    return out^
+    """Session.shape(h): the core answers it as a TUPLE of ints (fields "shape.<i>", `container_ints`)."""
+    return container_ints(call0(s, String("shape"), kw_int("h", h)), String("shape"))
 
 
 def backward(s: Int, loss: Int, create_graph: Bool) raises:

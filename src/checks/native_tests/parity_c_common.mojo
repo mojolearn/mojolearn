@@ -53,6 +53,7 @@ from core.member_host_door import member_host_call_result, member_host_call
 from core.result_store import ResultArray
 from core.member_digest import member_digest_hex
 from core.member_used import MemberUsed, member_used
+from checks.native_tests.result_fields_kit import nested_of
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
@@ -580,6 +581,20 @@ def field_text(fields: List[ResultArray], name: String) raises -> String:
     if len(texts) == 0:
         return String("")
     return texts[0].copy()
+
+
+def container_ints(fields: List[ResultArray], name: String) raises -> List[Int]:
+    """A method output the core answers as a CONTAINER (core/member_host_door.mojo `_method_container`,
+    core/member_container_result.mojo `member_result_container`: Session.shape a tuple of ints): the items
+    "<name>.<i>" in order, their count the "@nesting" declaration of `name`."""
+    var n = nested_of(fields, name)[1]
+    require(n >= 0, "no container " + name)
+    var out = List[Int](capacity=n)
+    for i in range(n):  # small-loop(a container's items: a tensor's rank)
+        var at = field_at(fields, name + "." + String(i))
+        require(at >= 0, "container " + name + " has no item " + String(i))
+        out.append(Int(f64s(fields[at])[0]))
+    return out^
 
 
 def data_names(fields: List[ResultArray]) -> List[String]:

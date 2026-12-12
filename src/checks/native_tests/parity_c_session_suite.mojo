@@ -28,7 +28,7 @@ from checks.native_tests.testsuite_cases import require
 from checks.native_tests.parity_b_common import Kw, Failures, pb_new, pb_free, has_words, shown, f64s
 from checks.native_tests.parity_c_common import (
     Block, pc_call, call0, call0_refusal, field_values, kw_int, kw_float, kw_text, kw_bool, put_ints, put_floats,
-    ints1, ints2, ints3, ints4, refused_with, accepted, all_finite, same64, same_ints, shown_ints,
+    ints1, ints2, ints3, ints4, refused_with, accepted, all_finite, same64, same_ints, shown_ints, container_ints,
 )
 from core.result_store import ResultArray
 
@@ -93,11 +93,7 @@ def s_refusal(s: Int, method: String, kw: Kw) raises -> String:
 
 
 def s_shape(s: Int, h: Int) raises -> List[Int]:
-    var f = field_values(call0(s, String("shape"), kw_int("h", h)), String("shape"))
-    var out = List[Int](capacity=len(f))
-    for i in range(len(f)):  # small-loop(a tensor's rank)
-        out.append(Int(f[i]))
-    return out^
+    return container_ints(call0(s, String("shape"), kw_int("h", h)), String("shape"))
 
 
 def s_numpy(s: Int, h: Int) raises -> List[Float64]:
