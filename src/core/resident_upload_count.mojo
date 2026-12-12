@@ -43,7 +43,10 @@ comptime RUC_DECOMP_KIT = 6
 #: device steps" (checks/native_tests/w25_pipeline.mojo, GPU build) reads it around a call. The struct's two lists
 #: only grew (their length is this count), so the slot keeps its name and layout word.
 comptime RUC_HANDOFF = 7
-comptime RUC_FAMILIES = 8
+#: The hand-off slots a carrier made for a step's device output (`member_handoff_new`): the same check reads it to
+#: know the device route was taken (a chain whose every block stayed on the host also crosses nothing).
+comptime RUC_HANDOFF_SLOTS = 8
+comptime RUC_FAMILIES = 9
 
 
 struct _ResidentUploadCounts(Defaultable, Movable):

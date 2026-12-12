@@ -33,10 +33,15 @@ classifier, R^2 for a regressor, weighted when weights are given), as the core s
 INVERSE_TRANSFORM (`pipe_inverse`): the fitted steps in reverse, the first fitted step writing the caller's dst.
 
 DATA STAYS WHERE IT IS: on the host column the only copy between steps is a non-float32 output's one rounding (the
-next estimator's own admission). OPEN (exact gap, reported by lane w25-pipeline): on the device column each step
-still reads and writes host views (the member ABI's host blocks), so a GPU step's output comes back to the host
-before the next GPU step uploads it; the device route between steps (MEMBER_CAN_DEVICE_VIEWS blocks held in the
-caller's resident scope) is not written.
+next estimator's own admission). On a GPU route (lane w29-device-io, THE DEVICE HAND-OFF: core/member_abi.mojo,
+core/member_device_io.mojo) a block between two steps is a HAND-OFF SLOT when the producing step writes its TRANSFORM
+dst on the device (MEMBER_DEVICE_DST_TRANSFORM) and the consuming step reads its X there for every call the chain
+makes of it (FIT and its TRANSFORM of the training rows; at a call its TRANSFORM, or the final's operation): the
+block never visits the host. Otherwise the block is a host block, as on the host column, and every step that keeps
+the chain on host views is NAMED at fit (`_host_step_notices`: one MEMBER_NOTICE_HOST_STEP fit notice per step and
+operation, raised in that step's context), so the remaining host steps are visible, never silent. The slots of one
+fit or call are the carrier's and are freed when it returns (a hand-off X is never kept by a FIT: a borrowing kind
+is handed a host block). A slot holds the bytes the host block holds: the same bits as the steps run by hand.
 
 PARALLEL: the steps are serial by nature (each reads its predecessor's output); each step's member runs its own work
 on every core. Cost (AGENTS.md "Care"): per fit and per call, one OUTPUTS question and one block per transforming step
@@ -56,7 +61,11 @@ from core.member_abi import (
     MEMBER_GIL_FREE, MEMBER_GIL_DOOR, MEMBER_IGNORES_Y,
 )
 from core.member_convert import member_convert
-from core.member_notices import member_notices_take
+from core.member_notices import member_notices_take, member_notice_add, MEMBER_NOTICE_HOST_STEP
+from core.member_device_io import (
+    MemberHandoff, member_device_x, member_device_dst, member_is_handoff, member_handoff_new, member_handoff_route,
+    member_handoff_routes_match, member_handoff_read_view, member_handoffs_free,
+)
 from core.host_parallel import host_parallelize
 from core.native_unit_os_threads_run import native_unit_cores
 from core.seam_metrics import seam_score_accuracy, seam_score_accuracy_weighted, seam_score_r2, seam_score_r2_weighted
@@ -277,16 +286,32 @@ def _take_notices(plan: MemberPlan, state: Int, u: Int, mut out: PipeFit):
         pass
 
 
-def _through(plan: MemberPlan, state: Int, operation: Int, x: Int, n: Int, d: Int,
-             mut blocks: List[List[Float32]]) raises -> Int:
-    """`x` (n x d float32) through the fitted step's TRANSFORM or INVERSE_TRANSFORM into a new float32 block appended
-    to `blocks`; answers its width. A float32 output is written into the block itself; another dtype is written in its
-    own type and rounded once (`member_convert`), as the next estimator's C admission rounds it."""
+def _through(plan: MemberPlan, state: Int, mask: Int, operation: Int, x: MemberMatrix, device_out: Bool,
+             mut blocks: List[List[Float32]], mut slots: List[MemberHandoff]) raises -> MemberMatrix:
+    """`x` (a host float32 block, or a hand-off slot the step reads on the device) through the fitted step's
+    TRANSFORM or INVERSE_TRANSFORM; answers the output as a view. With `device_out` (the caller planned the next step
+    to read it on the device) and a step that writes this operation's float32 dst there, a hand-off slot appended to
+    `slots` (the carrier's until it returns). Otherwise a new float32 block appended to `blocks`: a float32 output is
+    written into the block itself; another dtype is written in its own type and rounded once (`member_convert`), as
+    the next estimator's C admission rounds it. `mask` is the step's kind-exact mask."""
     var asked = member_call_of(plan, state)  # OUTPUTS reads NEW-word params (never the call-stage words)
     var k = member_outputs_of(plan, asked, operation)
     var dtype = asked.out_dtype if asked.out_dtype != MEMBER_DTYPE_UNSAID else MEMBER_F32
+    var n = x.rows
     var t = member_call_staged(plan, state)
-    t.x = MemberMatrix(x, n, d)
+    t.x = x
+    var back = List[Float32]()
+    if member_is_handoff(x) and not member_device_x(mask, operation):
+        # THE FALLBACK (no plan makes it: a slot is handed only to a step that reads it on the device), counted
+        back = List[Float32](length=max(n * x.cols, 1), fill=Float32(0.0))
+        member_handoff_read_view(plan.route, x, Int(back.unsafe_ptr()))
+        t.x = MemberMatrix(Int(back.unsafe_ptr()), n, x.cols)
+    if device_out and dtype == MEMBER_F32 and member_device_dst(mask, operation):
+        slots.append(member_handoff_new(plan.route, n, k))  # owned by the carrier before the call: freed on a raise
+        t.dst = slots[len(slots) - 1].view()
+        _ = member_call(plan.member, operation, t)
+        _ = len(back)  # read by the call above
+        return slots[len(slots) - 1].view()
     var block = List[Float32](length=max(n * k, 1), fill=Float32(0.0))
     if dtype == MEMBER_F32:
         t.dst = MemberMatrix(Int(block.unsafe_ptr()), n, k, MEMBER_F32)
@@ -297,8 +322,74 @@ def _through(plan: MemberPlan, state: Int, operation: Int, x: Int, n: Int, d: In
         _ = member_call(plan.member, operation, t)
         member_convert(Int(wide.unsafe_ptr()), dtype, k, Int(block.unsafe_ptr()), MEMBER_F32, n, k, False)
         _ = len(wide)  # written by the step and read by the rounding above
-    blocks.append(block^)
-    return k
+    _ = len(back)  # read by the call above
+    var view = MemberMatrix(Int(block.unsafe_ptr()), n, k)
+    blocks.append(block^)  # the List's words do not move with it
+    return view
+
+
+def _next_step(words: List[Float64], s: Int) -> Int:
+    """The next fitted step after step `s` (-1: none)."""
+    for t in range(s + 1, pipe_steps(words)):  # small-loop(the steps)
+        if pipe_plan_at(words, t) >= 0:
+            return t
+    return -1
+
+
+def _pipe_on_device(plans: List[MemberPlan], words: List[Float64]) -> Bool:
+    """Whether the chain may hand blocks on the device (THE DEVICE HAND-OFF): at least two fitted steps, every one on
+    a GPU route of one image whose x_prep store is published. One store question (the first step's route) and two
+    compares a step, once per fit or call."""
+    var first = pipe_first_step(words)
+    var last = pipe_last_step(words)
+    if first < 0 or first == last:
+        return False
+    var route = plans[pipe_plan_at(words, first)].route
+    if not member_handoff_route(route):
+        return False
+    for s in range(first + 1, last + 1):  # small-loop(the steps)
+        var u = pipe_plan_at(words, s)
+        if u >= 0 and not member_handoff_routes_match(route, plans[u].route):
+            return False
+    return True
+
+
+def _final_operation(mask: Int, operation: Int) -> Int:
+    """The operation the last fitted step runs on its input block for a Pipeline call `operation`: a SCORE of a step
+    with no member SCORE is its PREDICT (`meta_score_composed`)."""
+    if operation == MEMBER_OP_SCORE and (mask & MEMBER_CAN_SCORE) == 0:
+        return MEMBER_OP_PREDICT
+    return operation
+
+
+def _host_step_notices(masks: List[Int], words: List[Float64], mut out: PipeFit):
+    """THE HOST STEPS of a chain on a GPU route (module note): for every fitted step that is handed a block or hands
+    one on and lacks the device form of that operation, one MEMBER_NOTICE_HOST_STEP notice [step, operation], owned by
+    the step (raised in its context). The last fitted step is named for its predict (a predictor) or its transform (a
+    transformer final) when it lacks the device X of it. Once per fit; nothing for a chain of one fitted step."""
+    var first = pipe_first_step(words)
+    var last = pipe_last_step(words)
+    if first < 0 or first == last:
+        return
+    for s in range(first, last + 1):  # driver-loop: over the fitted steps (once per fit)
+        var u = pipe_plan_at(words, s)
+        if u < 0:
+            continue
+        var m = masks[u]
+        var found = List[Float64]()
+        if s > first and not member_device_x(m, MEMBER_OP_FIT):
+            member_notice_add(found, MEMBER_NOTICE_HOST_STEP, Float64(s), Float64(MEMBER_OP_FIT))
+        if s < last:
+            if not member_device_dst(m, MEMBER_OP_TRANSFORM) or (s > first and not member_device_x(m, MEMBER_OP_TRANSFORM)):
+                member_notice_add(found, MEMBER_NOTICE_HOST_STEP, Float64(s), Float64(MEMBER_OP_TRANSFORM))
+        elif (m & MEMBER_CAN_PREDICT) != 0:
+            if not member_device_x(m, MEMBER_OP_PREDICT):
+                member_notice_add(found, MEMBER_NOTICE_HOST_STEP, Float64(s), Float64(MEMBER_OP_PREDICT))
+        elif (m & MEMBER_CAN_TRANSFORM) != 0 and not member_device_x(m, MEMBER_OP_TRANSFORM):
+            member_notice_add(found, MEMBER_NOTICE_HOST_STEP, Float64(s), Float64(MEMBER_OP_TRANSFORM))
+        if len(found) > 0:
+            out.owner.append(u)
+            out.notices.append(found^)
 
 
 def pipe_x_into(x: MemberMatrix, mut dst: MemberMatrix) raises:
@@ -316,9 +407,10 @@ def pipe_fit(plans: List[MemberPlan], masks: List[Int], words: List[Float64], mu
     it. `out.states` holds each fitted step's state; on a raise every state made is freed and nothing is kept."""
     var count = pipe_steps(words)
     var last = pipe_last_step(words)
-    var n = call.x.rows
-    var cur = call.x.data
-    var width = call.x.cols
+    var cur = MemberMatrix(call.x.data, call.x.rows, call.x.cols)
+    # THE DEVICE HAND-OFF (module note): the training blocks between GPU steps are slots, freed when the fit returns
+    var device = _pipe_on_device(plans, words)
+    var slots = List[MemberHandoff]()
     try:
         for s in range(count):  # driver-loop: over the steps in order (serial by nature: each reads its predecessor)
             var u = pipe_plan_at(words, s)
@@ -327,7 +419,7 @@ def pipe_fit(plans: List[MemberPlan], masks: List[Int], words: List[Float64], mu
             ref plan = plans[u]
             var fit = member_new(plan)
             out.states[u] = fit.state
-            fit.x = MemberMatrix(cur, n, width)
+            fit.x = cur
             _step_y(masks[u], classifier, call, fit, s)
             member_fit_own(plan, fit)
             var tail = s == last
@@ -341,15 +433,27 @@ def pipe_fit(plans: List[MemberPlan], masks: List[Int], words: List[Float64], mu
                 if fit.fit_output != 0:
                     call.out_cols = fit.out_cols
                 break
-            width = _through(plan, fit.state, MEMBER_OP_TRANSFORM, cur, n, width, out.blocks)
-            cur = Int(out.blocks[len(out.blocks) - 1].unsafe_ptr())
+            # the next fitted step reads this block at its FIT and (unless it is the last) its TRANSFORM
+            var v = pipe_plan_at(words, _next_step(words, s))
+            var to_device = device and member_device_x(masks[v], MEMBER_OP_FIT) and (
+                _next_step(words, s) == last or member_device_x(masks[v], MEMBER_OP_TRANSFORM))
+            cur = _through(plan, fit.state, masks[u], MEMBER_OP_TRANSFORM, cur, to_device, out.blocks, slots)
         if last < 0 and call.fit_output == MEMBER_OP_TRANSFORM:
             pipe_x_into(call.x, call.dst)
             call.out_cols = call.x.cols
+        if device:
+            _host_step_notices(masks, words, out)
     except error:
+        _ = member_handoffs_free(slots)
         pipe_free_states(plans, out.states)
         out.blocks = List[List[Float32]]()
         raise error^
+    # every step that read a slot has returned (no FIT keeps a hand-off X: `member_device_x`)
+    var failure = member_handoffs_free(slots)
+    if failure.byte_length() > 0:
+        pipe_free_states(plans, out.states)
+        out.blocks = List[List[Float32]]()
+        raise Error("RuntimeError: a Pipeline member's device hand-off slot was not freed: " + failure)
 
 
 # ------------------------------------------------------------------ the calls
@@ -362,6 +466,14 @@ def meta_score_composed(plan: MemberPlan, state: Int, x: Int, n: Int, k: Int, cl
     regressor), weighted when the call gives sample_weight, as the core scores the class itself
     (core/member_host_door.mojo `_score_composed`). ONE BODY: THE RFE KIND (its kept columns) and THE PIPELINE KIND
     (its transformed rows) call it. One predict and one metric pass per call."""
+    return meta_score_composed(plan, state, MemberMatrix(x, n, k), classifier, classes, call, name)
+
+
+def meta_score_composed(plan: MemberPlan, state: Int, x: MemberMatrix, classifier: Bool, classes: Int,
+                        call: MemberCall, name: String) raises -> Float64:
+    """`meta_score_composed` over the rows of the view `x` (a host block, or a hand-off slot the estimator reads on
+    the device: THE DEVICE HAND-OFF, the Pipeline's last block)."""
+    var n = x.rows
     var y = call.y
     if not y.dense_host(MEMBER_I32 if classifier else MEMBER_F32) or y.rows != n:
         raise Error("TypeError: " + name + " member scores y as one dense host column of " + (
@@ -370,7 +482,7 @@ def meta_score_composed(plan: MemberPlan, state: Int, x: Int, n: Int, k: Int, cl
     if weighted and not call.weights.dense_host(MEMBER_F32):
         raise Error("TypeError: " + name + " member reads sample_weight as one dense host float32 column")
     var predict = member_call_staged(plan, state)  # its call-stage option words (lane nested-meta)
-    predict.x = MemberMatrix(x, n, k)
+    predict.x = x
     if classifier:
         var codes = List[Int32](length=max(n, 1), fill=Int32(0))
         predict.dst = MemberMatrix(Int(codes.unsafe_ptr()), n, 1, MEMBER_I32)
@@ -436,39 +548,50 @@ def pipe_call(plans: List[MemberPlan], masks: List[Int], states: List[Int], word
         raise Error("TypeError: a Pipeline member reads whole host views (no row or column index)")
     if not call.x.dense_host(MEMBER_F32):
         raise Error("TypeError: a Pipeline member reads X as a dense host float32 view")
-    var n = call.x.rows
-    var cur = call.x.data
-    var width = call.x.cols
-    var blocks = List[List[Float32]]()
-    for s in range(max(last, 0)):  # driver-loop: over the steps before the last fitted one (serial by nature)
-        var u = pipe_plan_at(words, s)
-        if u < 0:
-            continue
-        width = _through(plans[u], states[u], MEMBER_OP_TRANSFORM, cur, n, width, blocks)
-        cur = Int(blocks[len(blocks) - 1].unsafe_ptr())
+    var cur = MemberMatrix(call.x.data, call.x.rows, call.x.cols)
     if last < 0:
         pipe_x_into(call.x, call.dst)  # every step passthrough: transform(X) is X
         call.out_cols = call.x.cols
         return
+    var blocks = List[List[Float32]]()
+    # THE DEVICE HAND-OFF (module note): the blocks between GPU steps are slots, freed when the call returns
+    var device = _pipe_on_device(plans, words)
+    var slots = List[MemberHandoff]()
     var u = pipe_plan_at(words, last)
-    ref plan = plans[u]
-    if operation == MEMBER_OP_SCORE and (masks[u] & MEMBER_CAN_SCORE) == 0:
-        call.value = meta_score_composed(plan, states[u], cur, n, width, classifier, classes, call, "a Pipeline")
-        _ = len(blocks)  # read by the final's predict above
-        return
+    var final_op = _final_operation(masks[u], operation)
     var log_proba = (operation == MEMBER_OP_PREDICT_PROBA and (call.flags & MEMBER_FAMILY_QUERY) != 0
                      and call.block == PIPE_QUERY_LOG_PROBA)
-    var inner = member_call_of(plan, states[u])
-    inner.x = MemberMatrix(cur, n, width)
-    inner.y = call.y
-    inner.weights = call.weights
-    inner.dst = call.dst
-    inner.flags = (call.flags & ~MEMBER_FAMILY_QUERY) if log_proba else call.flags
-    member_call_options(plan, inner)  # the step's call-stage option words, after the flags (lane nested-meta)
-    _ = member_call(plan.member, operation, inner)
-    _ = len(blocks)  # read through the last call above
-    call.value = inner.value
-    call.out_cols = inner.out_cols
+    try:
+        for s in range(last):  # driver-loop: over the steps before the last fitted one (serial by nature)
+            var w = pipe_plan_at(words, s)
+            if w < 0:
+                continue
+            # the next fitted step reads this block at its TRANSFORM, or (the last) at the call's operation
+            var t = _next_step(words, s)
+            var to_device = device and member_device_x(masks[pipe_plan_at(words, t)],
+                                                       MEMBER_OP_TRANSFORM if t < last else final_op)
+            cur = _through(plans[w], states[w], masks[w], MEMBER_OP_TRANSFORM, cur, to_device, blocks, slots)
+        ref plan = plans[u]
+        if final_op != operation:
+            call.value = meta_score_composed(plan, states[u], cur, classifier, classes, call, "a Pipeline")
+        else:
+            var inner = member_call_of(plan, states[u])
+            inner.x = cur
+            inner.y = call.y
+            inner.weights = call.weights
+            inner.dst = call.dst
+            inner.flags = (call.flags & ~MEMBER_FAMILY_QUERY) if log_proba else call.flags
+            member_call_options(plan, inner)  # the step's call-stage option words, after the flags (lane nested-meta)
+            _ = member_call(plan.member, operation, inner)
+            call.value = inner.value
+            call.out_cols = inner.out_cols
+    except error:
+        _ = member_handoffs_free(slots)
+        raise error^
+    _ = len(blocks)  # read through the calls above
+    var failure = member_handoffs_free(slots)  # every call that read a slot has returned
+    if failure.byte_length() > 0:
+        raise Error("RuntimeError: a Pipeline member's device hand-off slot was not freed: " + failure)
     if log_proba:
         _log_in_place(call.dst)
 
@@ -484,20 +607,19 @@ def pipe_inverse(plans: List[MemberPlan], states: List[Int], words: List[Float64
         pipe_x_into(call.x, call.dst)
         call.out_cols = call.x.cols
         return
-    var n = call.x.rows
-    var cur = call.x.data
-    var width = call.x.cols
+    var cur = MemberMatrix(call.x.data, call.x.rows, call.x.cols)
     var blocks = List[List[Float32]]()
+    # inverse_transform has no device form in the member interface (no MEMBER_DEVICE_* bit): host blocks only
+    var slots = List[MemberHandoff]()
     var s = pipe_steps(words) - 1
     while s > first:  # driver-loop: over the fitted steps after the first, in reverse (serial by nature)
         var u = pipe_plan_at(words, s)
         if u >= 0:
-            width = _through(plans[u], states[u], MEMBER_OP_INVERSE_TRANSFORM, cur, n, width, blocks)
-            cur = Int(blocks[len(blocks) - 1].unsafe_ptr())
+            cur = _through(plans[u], states[u], 0, MEMBER_OP_INVERSE_TRANSFORM, cur, False, blocks, slots)
         s -= 1
     var u = pipe_plan_at(words, first)
     var inner = member_call_staged(plans[u], states[u])
-    inner.x = MemberMatrix(cur, n, width)
+    inner.x = cur
     inner.dst = call.dst
     _ = member_call(plans[u].member, MEMBER_OP_INVERSE_TRANSFORM, inner)
     _ = len(blocks)  # read through the call above

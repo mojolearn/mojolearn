@@ -45,7 +45,7 @@ from core.store_entry_table import xp_store_ref
 from core.prep_entry_table import xp_transport_call
 from core.transport_abi import XP_DEV_CREATE, XP_DEV_PUT, XP_DEV_READ, XP_DEV_FREE
 from core.fold_x_word import fold_x_word
-from core.resident_upload_count import resident_upload_note, RUC_HANDOFF
+from core.resident_upload_count import resident_upload_note, RUC_HANDOFF, RUC_HANDOFF_SLOTS
 
 
 @always_inline
@@ -144,6 +144,7 @@ def member_handoff_new(route: DeviceRoute, rows: Int, cols: Int) raises -> Membe
     h.rows = rows
     h.cols = cols
     h.slot = xp_transport_call(h.store, XP_DEV_CREATE, List[Int](), [max(rows * cols, 1)])
+    resident_upload_note(RUC_HANDOFF_SLOTS, rows * cols)
     return h^
 
 
@@ -169,6 +170,23 @@ def member_handoff_read(h: MemberHandoff, address: Int) raises:
     var dst: List[Int] = [address]
     _ = xp_transport_call(h.store, XP_DEV_READ, dst, [h.slot, h.rows * h.cols])
     resident_upload_note(RUC_HANDOFF, h.rows * h.cols)
+
+
+def member_handoff_read_view(route: DeviceRoute, view: MemberMatrix, address: Int) raises:
+    """`member_handoff_read` of a hand-off VIEW on `route`'s image (a slot another owner keeps; nothing is freed)."""
+    var h = MemberHandoff()
+    h.store = xp_store_ref(route.mode, route.vendor)
+    h.slot = view.data
+    h.rows = view.rows
+    h.cols = view.cols
+    member_handoff_read(h, address)
+    h.slot = -1  # not this value's to free
+
+
+def member_handoff_routes_match(a: DeviceRoute, b: DeviceRoute) -> Bool:
+    """Two members' routes reach one hand-off store (both on a GPU, one image: the same mode and vendor words), so
+    a slot one writes the other reads. Two compares; the store itself is asked once (`member_handoff_route`)."""
+    return a.device != DEVICE_CPU and b.device != DEVICE_CPU and a.mode == b.mode and a.vendor == b.vendor
 
 
 def member_handoff_free(mut h: MemberHandoff) raises:
