@@ -508,7 +508,8 @@ def _theta_one(name: String) raises:
         y[t] = Float32(20.0) + Float32(t) * Float32(0.1)
         y[48 + t] = Float32(30.0) + Float32(t) * Float32(0.2)
     var batch = made(name, _keys(String("season_length"), String("alpha")), _vals(named_int(1), named_float(0.3)))
-    batch.fit(f32_matrix(y, 2, 48, "y"), MemberMatrix(), MemberMatrix(), 0)
+    # the series as y (the schema's forecaster fit "y:F32[s,o]", no X; it was passed as X, refused as a missing y)
+    batch.fit(MemberMatrix(), f32_matrix(y, 2, 48, "y"), MemberMatrix(), 0)
     var h_keys = one_key(String("h"))
     var r = batch.call_result(MEMBER_OP_PREDICT, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), h_keys,
                               one_value(named_int(7)))
@@ -521,7 +522,7 @@ def _theta_one(name: String) raises:
     var first = List[Float32](capacity=48)
     for t in range(48):  # small-loop(observations)
         first.append(y[t])
-    single.fit(f32_matrix(first, 1, 48, "y"), MemberMatrix(), MemberMatrix(), 0)
+    single.fit(MemberMatrix(), f32_matrix(first, 1, 48, "y"), MemberMatrix(), 0)
     var s = single.call_result(MEMBER_OP_PREDICT, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), h_keys,
                                one_value(named_int(7)))
     var j = s.index(String("mean"))
