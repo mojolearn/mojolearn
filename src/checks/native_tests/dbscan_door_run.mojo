@@ -86,7 +86,7 @@ def fixture(unit: Int) raises:
             dbscan_check_x(Int(x.unsafe_ptr()), 2, 2, False, 0)
             raise Error("accepted")
         except e:
-            require(refused(String(e), "mojolearn DBSCAN: X contains a NaN or an infinity"), "finite refusal")
+            require(refused(String(e), "ValueError: Input X contains NaN or infinity (DBSCAN)."), "finite refusal")
         _ = x
     elif unit == 9:
         # an X the public door already admitted is not scanned again
