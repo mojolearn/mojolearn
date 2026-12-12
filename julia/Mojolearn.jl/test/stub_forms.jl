@@ -116,9 +116,14 @@ end
 
     @testset "a state handle returned by a function, warnings, error words" begin
         before = live_states()
+        # the core's form of a function's NEW state (lane w22-tools): a scalar int64 handle word (the generated function
+        # adopts it by its handle_family), owned by the caller and freed once
         model = stubcall("stub.state")
-        @test model !== nothing
+        h = Int64(model isa NamedTuple ? first(values(model)) : model)
+        @test h > 0
         @test live_states() == before + 1
+        @test ccall(ML.Libdl.dlsym(ML._LIB[], :mojolearn_member_free), Int64, (Int64, Int64), 0, h) == 0
+        @test live_states() == before
         @test_logs (:warn, "stub warning one") (:warn, "stub warning two") match_mode = :any stubcall("stub.warn")
         for word in ("ValueError", "TypeError", "KeyError", "IndexError", "AttributeError", "NotImplementedError",
                      "RuntimeError", "NotFittedError", "MemoryError", "UnsupportedModel")

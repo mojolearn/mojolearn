@@ -223,9 +223,20 @@ func TestStubFormsNestedSparseBytesLabels(t *testing.T) {
 }
 
 func TestStubFormsStateWarningsErrors(t *testing.T) {
-	model := get(t, stubCall(t, "stub.state", nil), "model")
-	if refs, ok := model.Array.(EstimatorRefs); !ok || len(refs) != 1 || refs[0].Handle <= 0 {
-		t.Errorf("model %+v", model)
+	// the core's form of a function's NEW state (lane w22-tools): a SCALAR int64 output, its handle the word, adopted by
+	// the output's handle_family form (the generated functions' outputForm{handle: true}) as a model the caller owns
+	stateFn := &function{path: "stub.state", forms: []outputForm{{name: "model", handle: true}}}
+	out, err := stateFn.call(nil, nil)
+	if err != nil {
+		t.Fatalf("stub.state: %v", err)
+	}
+	model := get(t, out, "model")
+	owned, ok := model.Container.(Estimator)
+	if !ok || owned == nil || owned.base().state.Load() <= 0 {
+		t.Fatalf("model %+v", model)
+	}
+	if err := owned.base().Release(); err != nil || owned.base().state.Load() != 0 {
+		t.Errorf("the new state was not freed once: %v", err)
 	}
 	w := stubCall(t, "stub.warn", nil).Warnings()
 	if len(w) != 2 || w[0].Category != "UserWarning" || w[0].Text != "stub warning one" ||

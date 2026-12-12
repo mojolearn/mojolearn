@@ -144,7 +144,10 @@ test_that("nested, sparse, byte strings, label forms", {
 })
 
 test_that("a state handle, warnings, every error class word", {
-  expect_false(is.null(stub_call("stub.state")$model))
+  # the core's form of a function's NEW state (lane w22-tools): a scalar int64 handle word, which the generated function
+  # adopts by its handle_family (the dynamic call answers the word; this test frees nothing: R exposes no free by word)
+  model <- stub_call("stub.state")$model
+  expect_true(is.numeric(model) && length(model) == 1L && model > 0)
   seen <- list()
   value <- withCallingHandlers(stub_call("stub.warn")$value, warning = function(w) {
     seen[[length(seen) + 1L]] <<- list(class = class(w)[[1L]], text = conditionMessage(w))

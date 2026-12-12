@@ -155,8 +155,11 @@ check(isequal(cellstr(l.fixed(:))', {'cat', 'dog'}) || isequal(l.fixed(:)', {'ca
 end
 
 function t_state_warnings_errors()
+% the core's form of a function's NEW state (lane w22-tools): a scalar int64 handle word (the generated function adopts
+% it by its handle_family), owned by the caller and freed once (command 'free', as Model.m's destructor)
 s = stub_call('stub.state');
-check(~isempty(s.model), 'model');
+check(isscalar(s.model) && double(s.model) > 0, 'model');
+mojolearn.internal.mojolearn_mex('free', s.model, 0);
 lastwarn('');
 saved = warning();
 warning('off', 'mojolearn:UserWarning');
