@@ -9,8 +9,8 @@ test_native_prep_select_door.py `test_rfe_matches_former` (n_features_to_select=
                      RFE.fit: n_features_to_select None -> n // 2, a float in (0, 1) -> int(n * value), at least 1;
                      step a float in (0, 1) -> int(max(1, step * n)), else int(step); step <= 0 refused):
                      None 4, 0.4 -> 3, 0.05 -> 1, 3 -> 3; step 0.25 -> 2, 0.1 -> 1, 2 -> 2, 0 refused
-                     "mojolearn: step must be > 0"
-    mi masks         `mi_mask_of_bools` / `mi_mask_of_indices` on 8 features: a 3-entry mask refused "mojolearn:
+                     "ValueError: mojolearn: step must be > 0"
+    mi masks         `mi_mask_of_bools` / `mi_mask_of_indices` on 8 features: a 3-entry mask refused "ValueError: mojolearn:
                      discrete_features mask has 3 entries; X has 8 features"; index 8 refused "IndexError: mojolearn:
                      discrete_features index 8 is out of bounds for 8 features"; [-1] marks column 7 only; [0, 3]
                      marks columns 0 and 3 only; an 8-entry mask is kept as given
@@ -45,7 +45,7 @@ def rfe_step_case(unit: Int) raises:
             _ = rfe_step_count(D, False, 0.0, 0)
         except problem:
             raised = String(problem)
-        require(raised == "mojolearn: step must be > 0", label + ": raised '" + raised + "'")
+        require(raised == "ValueError: mojolearn: step must be > 0", label + ": raised '" + raised + "'")
         return
     var fraction: List[Bool] = [True, True, False]
     var values: List[Float64] = [0.25, 0.1, 0.0]
@@ -74,7 +74,7 @@ def mi_mask_case(unit: Int) raises:
             _ = mi_mask_of_bools(three, D)
         except problem:
             raised = String(problem)
-        require(raised == "mojolearn: discrete_features mask has 3 entries; X has 8 features",
+        require(raised == "ValueError: mojolearn: discrete_features mask has 3 entries; X has 8 features",
             label + ": raised '" + raised + "'")
     elif unit == 1:
         var raised = String("")

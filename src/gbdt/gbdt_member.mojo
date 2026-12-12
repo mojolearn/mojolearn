@@ -1891,6 +1891,10 @@ def _fit[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
         if call[].weights.rows * call[].weights.cols != rows:
             raise Error("ValueError: sample_weight has " + String(call[].weights.rows * call[].weights.cols)
                         + " values for " + String(rows) + " rows")
+        # lane nf-pa (wave 4): THE ONE weights body every Gbdt fit takes (the OrderedRMSE / FeatureFreq fits below
+        # already did): finite, non-negative, a positive sum. The plain fit refused NaN, inf and a negative weight
+        # deeper in, but fitted all-zero weights (box run 0083, parity_a inputs row 1). One pass, once per fit
+        gbdt_weights_check(call[].weights.data, rows)
         w_addr = call[].weights.data
         n_weights = rows
     # THE HELD-OUT SET (lane mf-left4): the fit door's `_eval_set` on the

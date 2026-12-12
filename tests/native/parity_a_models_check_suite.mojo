@@ -8,7 +8,7 @@ Mojo API (mojo_api/estimators_generated.mojo).
 
     0  KMeans(2) on two groups of three rows: predict, fit_predict and the labels split the groups (rows 0-2 one
        label, 3-5 the other); fit_transform is (6, 2); a NaN query is refused and the centres are unchanged; a
-       callable init is refused "Python init callbacks are not accepted"
+       callable init is accepted by name and refused at fit, "init is a name or an int code"
     1  KMeans save: the same fit saves to the same bytes (twice, and from a second fit of the same seed); load keeps
        the centres' bits, n_clusters, init and metric; a file cut in half is refused
     2  IsolationForest: warm_start=True and verbose=True refused at fit (NotImplementedError); fit_predict equals
@@ -24,12 +24,12 @@ from std.math import nan
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import check_cases_serial, require
 from native.parity_a_public import (
-    expect_words, one_key, one_value, new_refusal, same_bytes, same_f32, same_i32, is_text, linked_mode_name,
+    expect_words, one_key, one_value, same_bytes, same_f32, same_i32, is_text, linked_mode_name,
 )
 from mojo_api.member import Member, Value, NamedOutputs, named_int
 from mojo_api.estimators_generated import KMeans, IsolationForest, IncrementalPCA, IVFIndex
-from mojo_api.values import SchemaValue
-from mojo_api.capi_extern import SCHEMA_VALUE_CALLABLE
+from mojo_api.values import MemberMatrix, SchemaValue
+from mojo_api.capi_extern import MEMBER_F32, SCHEMA_VALUE_CALLABLE
 
 comptime PARITY_MODELS_CASES = 5
 
@@ -62,9 +62,19 @@ def _kmeans() raises:
         problem = String(error)
     require(problem.byte_length() > 0, "KMeans admitted a NaN query")
     require(same_f32(km.cluster_centers_(), centers), "a refused query changed the centres")
+    # a callable init is accepted by name and refused at its stage, fit (the schema's kmeans.json init, as
+    # scikit-learn validates at fit), in the parameter's words naming what it takes (AGENTS.md "Parameters are what
+    # people expect"); the old Python door's construction words were Python's own, not the core's
     var cb = SchemaValue(SCHEMA_VALUE_CALLABLE, 0.0, String("<function init>"))
-    expect_words(new_refusal(String("KMeans"), one_key("init"), one_value(cb^)),
-                 "Python init callbacks are not accepted", "KMeans(init=<callable>)")
+    var with_cb = Member(String("KMeans"), one_key("init"), one_value(cb^))
+    var data = _six()
+    var refused = String("")
+    try:
+        with_cb.fit(MemberMatrix(Int(data.unsafe_ptr()), 6, 2, MEMBER_F32), MemberMatrix(), MemberMatrix(), 0)
+    except error:
+        refused = String(error)
+    _ = len(data)
+    expect_words(refused, "init is a name or an int code", "KMeans(init=<callable>).fit")
 
 
 def _kmeans_files() raises:

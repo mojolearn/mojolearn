@@ -574,8 +574,13 @@ def _fp_metric_of(words: Int) -> Int:
 def _fp_view(view: MemberMatrix, metric: Int, estimator: String) raises:
     """Fingerprint rows: dense host bytes (Tanimoto) or float32 counts (MinMax)."""
     if not view.dense_host(MEMBER_F32 if metric == FP_MINMAX else MEMBER_U8):
-        raise Error("TypeError: a fingerprint-kernel " + estimator + " member reads its rows as a dense host "
-                    + (String("float32 count") if metric == FP_MINMAX else String("byte")) + " view")
+        if metric == FP_MINMAX:
+            raise Error("TypeError: a fingerprint-kernel " + estimator + " member reads its rows as a dense host "
+                        + "float32 count view")
+        # lane nf-pa: the Tanimoto rows' form in the words the function surface gives (x_neighbors/graph_fn_entry.mojo
+        # :528): what to pass, not only what was refused (box run 0083, parity_a tail4 row 24)
+        raise Error("TypeError: a fingerprint-kernel " + estimator + " member reads its rows as bit-packed "
+                    + "fingerprints, a dense host byte view (numpy.packbits(bits, axis=1) gives uint8 rows)")
 
 
 def _fp_row_bytes(slot: _Slot) -> Int:

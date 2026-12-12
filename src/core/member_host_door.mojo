@@ -236,6 +236,7 @@ from core.member_schema_types import (
     SCHEMA_INPUT_Y_OPTIONAL, SCHEMA_ESTIMATOR_FORECASTER, SCHEMA_ESTIMATOR_SPEC, SCHEMA_OP_NAMES, SCHEMA_ATTR_STATE,
     SCHEMA_DTYPE_TEXT, SchemaAttribute, SCHEMA_PACK_FIT_OPTION, SCHEMA_VALUE_DICT, SCHEMA_ESTIMATOR_SPLITTER,
     SCHEMA_INPUT_Y_RAW, SchemaMethod, SCHEMA_STAGE_UNFITTED_CALL, SCHEMA_SIZE_SQUARE, SCHEMA_SPARSE_OUTPUT_CSR,
+    SCHEMA_SHAPE_FORM_VECTOR, SCHEMA_SIZE_UNKNOWN,
     SCHEMA_INPUT_X,  # lane doors-meta P5: a plain method's optional X (`_x_optional`)
 )
 from core.class_weight_plan import class_weight_dict_refused, class_weight_absent_words
@@ -3897,10 +3898,18 @@ def member_host_outputs_sized(plan: MemberPlan, record: MemberSchemaRecord, stat
         var rule = -1
         var sized_as = operation
         var name = String("")
+        var vector_of_rows = False
+        var vector_dtype = MEMBER_F32
         for i in range(len(e.methods)):  # small-loop(the estimator's methods, once per sizing call)
             if e.methods[i].op == operation and e.methods[i].query == query:
                 # the schema's size rule (a query's; an X-less method's own when GEN writes one: "size_square")
                 rule = e.methods[i].size_rule
+                # lane nf-pa: a query taking X whose output is "[n]" (shape_form VECTOR: one value per X row,
+                # MinCovDet / EllipticEnvelope.mahalanobis) is sized by the call's rows, which the inputs do give
+                vector_of_rows = (e.methods[i].shape_form == SCHEMA_SHAPE_FORM_VECTOR
+                                  and (e.methods[i].inputs & SCHEMA_INPUT_X) != 0
+                                  and (e.methods[i].inputs & SCHEMA_INPUT_NO_X) == 0)
+                vector_dtype = e.methods[i].output_dtype
                 if e.methods[i].size_op >= 0:
                     # lane AUDIT-W1B: the schema's "size_as" (NB / LDA / QDA predict_log_proba, op PREDICT, sized as
                     # predict_proba: the class count, not predict's one column)
@@ -3917,6 +3926,9 @@ def member_host_outputs_sized(plan: MemberPlan, record: MemberSchemaRecord, stat
             var sq = member_host_outputs(plan, record, state, sized_as, features, targets, 0, steps)
             var square: List[Int] = [sq[0], sq[0], sq[1]]
             return square^
+        if rule == SCHEMA_SIZE_UNKNOWN and vector_of_rows and rows > 0:
+            var by_rows: List[Int] = [rows, 1, vector_dtype]
+            return by_rows^
         if rule != SCHEMA_SIZE_BASE:
             raise Error("NotImplementedError: mojolearn core C API: the output of " + e.name + "." + name + " "
                 + MEMBER_NOT_SIZED_BEFORE_CALL + " (its shape names a size the inputs do not give; c_pending: its member's OUTPUTS "
@@ -4242,7 +4254,13 @@ def member_host_set_params_refusal(record: MemberSchemaRecord) -> String:
     var name = record.name
     if (name == "KalmanFilter" or name == "ExtendedKalmanFilter" or name == "UnscentedKalmanFilter"
             or name == "LinearGauss" or name == "MVLinearGauss" or name == "StochVol" or name == "BearingsOnly"
-            or name == "UserStateSpace" or name == "ParticleFilter"):
+            or name == "UserStateSpace" or name == "ParticleFilter"
+            # lane nf-pa: the learning-rate schedules' parameters are plain attributes the old package let a caller
+            # edit (bindings/mojolearn/_training_impl.py class _Schedule :893, read again at each lr_at through
+            # `_lr_spec`); set_params is that edit on the C path (box run 0083, parity_a tail4 row 19). A schedule an
+            # optimizer copied is refused above (`lent_to`)
+            or name == "StepLR" or name == "ExponentialLR" or name == "OneCycleLR" or name == "ConstantLR"
+            or name == "WarmupLinearLR" or name == "WarmupCosineLR"):
         # lane AUDIT-W2-CORE (SN2 as Python has it, class by class): only these specification classes HAVE set_params in
         # the old package (bindings/mojolearn/statespace.py ParamsMixin; _seqmc_pf.py class _Model :25 and
         # ParticleFilter :302). Every other one has none and Python raises AttributeError: the GP kernels (_gp_impl.py

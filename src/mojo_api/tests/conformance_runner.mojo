@@ -1349,7 +1349,7 @@ def replay_estimator(r: CaseRecord, fixtures: CaseRecord, cpu_column: Bool, fast
         print("estimator conformance: LEFT: " + name + ": " + String(error))
         return 0
     if r.flag(r.get(0, "gpu_only"), False) and cpu_column:
-        # kernels on a GPU column only (IVFIndex): made on the CPU library, its fit refused ("needs a GPU"), nothing after
+        # kernels on a GPU column only (the case's gpu_only; IVFIndex was, until lane nf-pa served its CPU build): made on the CPU library, its fit refused ("needs a GPU"), nothing after
         var g = _case_made(r, name, String(""), none, False)
         var got = _fit_case(g, f, False)
         if got.find("needs a GPU") < 0:

@@ -1779,10 +1779,9 @@
        {"attribute": "effective_metric_", "on": "$p3", "expect": [{"text": "minkowski"}]}
      ]},
 
-    {"name": "p3nbr_ivf_index_gpu",
-     "fixture": "capi/tests/smoke_p3nbr.h:406-437 nbr_index_case on a GPU column: IVFIndex(n_lists=2, n_probes=2, n_neighbors=2) search of 1.0 and 7.25 gives indices (1, 0 / 3, 4) and the second, third and fourth sqeuclidean distances 1, 0.0625, 0.5625 within 1e-6 (the C did not read the first: here all four, the first 0); n_candidates_ (6, 6); extend by 7.25: the next search's third id is the new row 6 at distance 0 (the C read those two), n_rows_ 7",
+    {"name": "p3nbr_ivf_index",
+     "fixture": "capi/tests/smoke_p3nbr.h:406-437 nbr_index_case on every column (lane nf-pa: the CPU column builds the index too; its case expected the GPU-only refusal): IVFIndex(n_lists=2, n_probes=2, n_neighbors=2) search of 1.0 and 7.25 gives indices (1, 0 / 3, 4) and the second, third and fourth sqeuclidean distances 1, 0.0625, 0.5625 within 1e-6 (the C did not read the first: here all four, the first 0); n_candidates_ (6, 6); extend by 7.25: the next search's third id is the new row 6 at distance 0 (the C read those two), n_rows_ 7",
      "estimator": "IVFIndex",
-     "column": "gpu",
      "construct": [{"param": "n_lists", "kind": "int", "value": 2}, {"param": "n_probes", "kind": "int", "value": 2}, {"param": "n_neighbors", "kind": "int", "value": 2}],
      "calls": [
        {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0.0, 1.0, 3.0, 7.0, 8.0, 20.0]}]},
@@ -1793,16 +1792,6 @@
        {"method": "search", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [1.0, 7.25]}],
         "expect": [{"of": "indices", "values": [1, 0, 6, 3]}, {"of": "distances", "values": [0.0, 1.0, 0.0, 0.0625], "tolerance": 1e-6}]},
        {"attribute": "n_rows_", "expect": [{"values": [7]}]}
-     ]},
-
-    {"name": "p3nbr_ivf_index_cpu",
-     "fixture": "capi/tests/smoke_p3nbr.h:438-447 nbr_index_case on the CPU column: IVFIndex(n_lists=2, n_probes=2, n_neighbors=2) constructs; its fit is refused (building the index needs a GPU)",
-     "estimator": "IVFIndex",
-     "column": "cpu",
-     "construct": [{"param": "n_lists", "kind": "int", "value": 2}, {"param": "n_probes", "kind": "int", "value": 2}, {"param": "n_neighbors", "kind": "int", "value": 2}],
-     "calls": [
-       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0.0, 1.0, 3.0, 7.0, 8.0, 20.0]}],
-        "refusal": {"contains": "ImportError: mojolearn IVFIndex: building the index needs a GPU"}}
      ]},
 
     {"name": "p3nbr_ivf_sq_index",
