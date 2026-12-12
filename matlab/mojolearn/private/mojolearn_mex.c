@@ -2142,6 +2142,22 @@ static void ml_value_of(const mxArray *v, const char *key, const char *types, ml
         out->integers[i] = count;
         return;
     }
+    if (mxIsClass(v, "containers.Map")) {
+        /* (wave 23, box job cpc1-0095, 15 member cases: class_weight, optimizer_options, options, fun_args, metric_params,
+         * scaling_method_params, outlier_params, parameters and load_state_dict's state given as MATLAB's own mapping
+         * were refused here, "a value of class containers.Map is not a parameter value", though a containers.Map
+         * INSIDE a value was already a dict node) a containers.Map is a MAPPING as a struct is: ONE TREE whose root is
+         * its dict node (ml_tree_node: keys() order, each key node, text or number, then its value node); the core
+         * reads it as the DICT value and refuses it in the parameter's words where the type takes none */
+        ml_tree t = {0, 0, NULL, NULL, NULL, 0, 0};
+        ml_tree_node(&t, v, key);
+        out->kinds[i] = MOJOLEARN_VALUE_TREE;
+        out->integers[i] = t.n;
+        out->handles[i] = t.words;
+        out->tuples[i] = t.numbers;
+        out->texts[i] = t.texts;
+        return;
+    }
     if (mxIsComplex(v) || mxIsSparse(v) || (!mxIsNumeric(v) && !mxIsLogical(v))) {
         ml_fail("%s: a value of class %s is not a parameter value", key, mxGetClassName(v));
     }
