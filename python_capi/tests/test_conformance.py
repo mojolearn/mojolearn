@@ -2408,6 +2408,15 @@ class _MemberCase:
         kwargs.update(absent_as_none(bound, kwargs, method_data(m)))
         star = next((a["name"] for a in m.get("arrays") or () if a.get("variadic")), None)
         returned = call_with_star(bound, kwargs, star)
+        steps_form = m.get("python_answer") if isinstance(m.get("python_answer"), dict) else None
+        if steps_form and steps_form.get("form") == "steps" and isinstance(returned, types.GeneratorType):
+            # (w17-python, conv_a.p3lm1_corpus_batches: python_answer "steps", TokenBatches.prefetch's lazy (step, ids)
+            # pairs, is the C's ONE call's two outputs: the steps in order under "index", every step's ids one after the
+            # other under "values", as the C reads its RESULT; was read as a splitter's pairs "0" / "1")
+            pairs = list(returned)
+            return _Fields(((steps_form["index"], np.array([s for s, _ in pairs], dtype=np.int64)),
+                            (steps_form["values"], np.concatenate([np.ravel(np.asarray(v)) for _, v in pairs])
+                             if pairs else np.empty(0, dtype=np.int32))))
         if isinstance(returned, (types.GeneratorType, _LIST_ITERATOR)):
             # (w5-python: Python's split answers an iterator of (train, test), lazily for LeavePOut, which refuses at its
             # first next() as scikit-learn's generator does; the C's split answers every split at once, so the iterator
