@@ -2350,6 +2350,13 @@ class _MemberCase:
             # a variadic block array (Program.run(*arrays)) given once is still its list
             if a.get("variadic") and a["name"] in c_args and a["name"] not in repeated:
                 c_args[a["name"]] = [c_args[a["name"]]]
+        for spec in (m.get("python_ragged") or {}).values():
+            # (w5-python: a ragged input's LABEL-SET form, its values key given per sample with no counts, given ONCE is
+            # one sample's set, Python's list of one (MultiLabelBinarizer.transform([[4, 1]])); was the array itself,
+            # read as two samples of no shape)
+            values = spec.get("values")
+            if spec.get("counts") not in c_args and values in c_args and values not in repeated:
+                c_args[values] = [c_args[values]]
         classes = call.get("classes")
         # (audit fix-py-conf: only a COUNT of class codes, classes > 0. MOJOLEARN_CLASSES_GIVEN (-2: "y as the caller
         # holds it", member_cases_run.h passes it to mojolearn_member_fit as is) and MOJOLEARN_CLASSES_LABELS (-1) are
