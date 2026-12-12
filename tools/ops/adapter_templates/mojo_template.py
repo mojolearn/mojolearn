@@ -2581,6 +2581,9 @@ EXTERN_CALLS = (
     "mojolearn_member_new", "mojolearn_member_free", "mojolearn_member_held", "mojolearn_member_call_named",
     "mojolearn_member_call_form", "mojolearn_member_outputs", "mojolearn_member_list_counts", "mojolearn_member_export",
     "mojolearn_member_shape", "mojolearn_member_digest", "mojolearn_member_training_digest", "mojolearn_member_used",
+    # lane w40-heavy-import: the linked thread checks (tests/native/lock_device_threads.mojo) read a kind's
+    # MOJOLEARN_GIL_FREE bit, and the linked search checks hand a param_grid entry, as every C caller does
+    "mojolearn_member_capabilities", "mojolearn_estimator_grid",
     "mojolearn_model_save", "mojolearn_model_load_as", "mojolearn_model_format",
     "mojolearn_state_save", "mojolearn_state_load", "mojolearn_state_class",
     "mojolearn_estimator_new_with_handles", "mojolearn_estimator_new_with_block", "mojolearn_estimator_new_framework",
@@ -2660,6 +2663,8 @@ EXTERN_WORDS = (
     ("NOTICE_CATEGORY_COMPLEX", "MOJOLEARN_NOTICE_CATEGORY_COMPLEX"),
     ("NOTICE_CATEGORY_NUMERIC_SPEED", "MOJOLEARN_NOTICE_CATEGORY_NUMERIC_SPEED"),
     ("NOTICE_CATEGORY_FIT_FAILED", "MOJOLEARN_NOTICE_CATEGORY_FIT_FAILED"),
+    # lane w40-heavy-import: the capability bit the linked thread checks require, and the export walk's index flag
+    ("CAPI_GIL_FREE", "MOJOLEARN_GIL_FREE"), ("CAPI_BLOCK_BY_INDEX", "MOJOLEARN_BLOCK_BY_INDEX"),
 )
 #: the header parameter types (rust_template.c_param's) as Mojo words: an int64_t and every pointer is an Int (a
 #: pointer passed as its address), a double a Float64

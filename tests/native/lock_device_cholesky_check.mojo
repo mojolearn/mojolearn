@@ -1,15 +1,18 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# LINKED (lane w40-heavy-import, 2026-12-12): was checks/native_tests/lock_device_cholesky_check.mojo, which compiled the
+# whole member route in; the case is native.lock_device_threads' over the built C library, same case and assertions.
 """Cholesky runs on several threads at once with no process lock (lane lock-device, 2026-12-09: MEMBER_GIL_FREE, was
 MEMBER_GIL_DOOR; case added by lane lock-audit-b, 2026-12-10): fit(A) on an 8 x 8 symmetric positive definite float32
 A (M^T M + 8 I from the harness's generator) and solve(B) on an 8 x 2 B (dst 8 x 2 float32), 8 units on two seeds
 across the host cores, each on its own state and equal to the single-thread run, words and digest
-(checks/native_tests/lock_device_explicit.mojo). Reaches the store, the linalg record's leased call (or the GP
+(tests/native/lock_device_threads.mojo `lock_device_explicit_case`). Reaches the store, the linalg record's leased call (or the GP
 table's), the kept pinned download stage (cholesky/estimator.mojo CHOL_STAGE) and the device pools."""
 from std.testing import TestSuite
-from core.member_abi import MEMBER_OP_PREDICT, MEMBER_F32
-from checks.native_tests.lock_device_threads import LockDeviceCase, Y_NONE
-from checks.native_tests.lock_device_explicit import ExplicitCase, ExplicitInputs, lock_device_explicit_case, lcg_words
+from mojo_api.capi_extern import MEMBER_OP_PREDICT, MEMBER_F32
+from native.lock_device_threads import (
+    LockDeviceCase, Y_NONE, ExplicitCase, ExplicitInputs, lock_device_explicit_case, lcg_words,
+)
 
 comptime _N = 8
 comptime _RHS = 2

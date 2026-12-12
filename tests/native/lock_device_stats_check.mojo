@@ -1,19 +1,23 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# LINKED (lane w40-heavy-import, 2026-12-12): was checks/native_tests/lock_device_stats_check.mojo, which compiled the
+# whole member route in; the cases are native.lock_device_threads' over the built C library, same cases and assertions.
 """Two of the statistics families converted together run on several threads at once with no process lock (lane
 lock-device, 2026-12-09: MEMBER_GIL_FREE, were MEMBER_GIL_DOOR; cases added by lane lock-audit-b, 2026-12-10), 8 units
 on two seeds across the host cores, each on its own state and equal to the single-thread run (the fitted model's
-digest is the comparison):
+state blob is the comparison):
   * KaplanMeierFitter fit(durations): y 40 x 1 durations in [1, 20), every event observed, no X
-    (checks/native_tests/lock_device_explicit.mojo);
-  * Pelt fit(signal): X 40 x 3 float32 (checks/native_tests/lock_device_threads.mojo).
+    (tests/native/lock_device_threads.mojo `lock_device_explicit_case`);
+  * Pelt fit(signal): X 40 x 3 float32 (tests/native/lock_device_threads.mojo `lock_device_family_case`).
 The other kinds of that row (MCMC and SMC over model programs, MixedLM, KalmanFilter, CSP epochs, the geostat and
 NLME models, RandomStream, GaussianCopula, RealSHT, CoxPH, ComBat) read inputs neither harness builds; they share the
 store template and the API tables these two run."""
 from std.testing import TestSuite
-from core.member_abi import MEMBER_F32
-from checks.native_tests.lock_device_threads import LockDeviceCase, lock_device_family_case, Y_NONE, LOCK_DEVICE_FIT_ONLY
-from checks.native_tests.lock_device_explicit import ExplicitCase, ExplicitInputs, lock_device_explicit_case, lcg_words
+from mojo_api.capi_extern import MEMBER_F32
+from native.lock_device_threads import (
+    LockDeviceCase, lock_device_family_case, Y_NONE, LOCK_DEVICE_FIT_ONLY, ExplicitCase, ExplicitInputs,
+    lock_device_explicit_case, lcg_words,
+)
 
 comptime _SUBJECTS = 40
 

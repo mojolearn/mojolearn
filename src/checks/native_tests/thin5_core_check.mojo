@@ -21,9 +21,13 @@ Cost: no state, no fit: arrays built in memory, a few small calls. The tests are
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from core.member_abi import MEMBER_F64, MEMBER_I64, MEMBER_NONE
-from core.function_call import FunctionView, _field_at
+from core.function_call import FunctionView, FunctionPlan, _field_at
 from checks.native_tests.result_fields_kit import i64_field, nested_of
-from core.function_route import function_find, function_sizes, function_run
+# lane w40-heavy-import (2026-12-12): bayes.rhat's plan over its own rows file, and `function_run` / `function_sizes`'
+# bodies over it (checks/native_tests/function_plan_kit.mojo): was core/function_route.mojo `function_find` /
+# `function_sizes` / `function_run`, whose plan build imports every function family (3,836 s, 25.4 GB alone, job 0101)
+from checks.native_tests.function_plan_kit import routed_plan, function_table, plan_run, plan_sizes
+from bayes.function_rows_f6b import fn_f6b_route
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_TEXT, SCHEMA_CONTAINER_TUPLE, SCHEMA_CONTAINER_LIST, SCHEMA_ITEM_FLOAT,
 )
@@ -43,13 +47,19 @@ def _draws(n: Int) -> List[Float64]:
     return out^
 
 
+def _rhat_plan() raises -> FunctionPlan:
+    """bayes.rhat's plan, routed by its table's rows file (bayes/function_rows_f6b.mojo)."""
+    var path = String("bayes.rhat")
+    return routed_plan(path, fn_f6b_route(function_table(path)))
+
+
 def _view(data: List[Float64], shape: List[Int64]) raises -> FunctionView:
     """`data` as a ranked float64 view of `shape` (the caller keeps both alive past the call)."""
     return FunctionView.ranked(Int(data.unsafe_ptr()), len(shape), Int(shape.unsafe_ptr()), MEMBER_F64)
 
 
 def test_fold_tail_and_tail_of_sizes() raises:
-    var id = function_find(String("bayes.rhat"))
+    var plan = _rhat_plan()
     var data = _draws(2 * 5 * 6)
     var no_keys = List[String]()
     var no_values = List[SchemaValue]()
@@ -59,13 +69,13 @@ def test_fold_tail_and_tail_of_sizes() raises:
     var shape2: List[Int64] = [2, 30]
     var arrays = List[FunctionView]()
     arrays.append(_view(data, shape4))
-    var s4 = function_sizes(id, no_keys, no_values, akeys, arrays)
+    var s4 = plan_sizes(plan, no_keys, no_values, akeys, arrays)
     require(s4[0] == 2 and s4[2] == 2 and s4[3] == 3, "rhat of a (2, 5, 2, 3) array is not sized (2, 3)")
     arrays[0] = _view(data, shape3)
-    var s3 = function_sizes(id, no_keys, no_values, akeys, arrays)
+    var s3 = plan_sizes(plan, no_keys, no_values, akeys, arrays)
     require(s3[0] == 1 and s3[2] == 6, "rhat of a (2, 5, 6) array is not sized (6,)")
     arrays[0] = _view(data, shape2)
-    var s2 = function_sizes(id, no_keys, no_values, akeys, arrays)
+    var s2 = plan_sizes(plan, no_keys, no_values, akeys, arrays)
     require(s2[0] == 0, "rhat of a (chain, draw) array is not one value (rank 0)")
     _ = len(data)  # read through the views above
     _ = len(shape4)
@@ -74,7 +84,7 @@ def test_fold_tail_and_tail_of_sizes() raises:
 
 
 def test_tail_of_call_lays_the_answer_out() raises:
-    var id = function_find(String("bayes.rhat"))
+    var plan = _rhat_plan()
     var data = _draws(2 * 8 * 6)
     var no_keys = List[String]()
     var no_values = List[SchemaValue]()
@@ -84,7 +94,7 @@ def test_tail_of_call_lays_the_answer_out() raises:
     var shape2: List[Int64] = [2, 48]
     var arrays = List[FunctionView]()
     arrays.append(_view(data, shape4))
-    var h4 = function_run(id, no_keys, no_values, akeys, arrays, no_dsts, 0, 0)
+    var h4 = plan_run(plan, no_keys, no_values, akeys, arrays, no_dsts)
     var ok4 = False
     var r4 = result_at(h4)
     for f in range(len(r4[].arrays)):  # small-loop(the answer's fields)
@@ -93,7 +103,7 @@ def test_tail_of_call_lays_the_answer_out() raises:
     result_release(h4)
     require(ok4, "rhat of a (2, 5, 2, 3) array is not answered at (2, 3)")
     arrays[0] = _view(data, shape2)
-    var h2 = function_run(id, no_keys, no_values, akeys, arrays, no_dsts, 0, 0)
+    var h2 = plan_run(plan, no_keys, no_values, akeys, arrays, no_dsts)
     var ok2 = False
     var r2 = result_at(h2)
     for f in range(len(r2[].arrays)):  # small-loop(the answer's fields)
@@ -107,7 +117,7 @@ def test_tail_of_call_lays_the_answer_out() raises:
 
 
 def test_per_key_sizes_and_refusals() raises:
-    var id = function_find(String("bayes.rhat"))
+    var plan = _rhat_plan()
     var data = _draws(2 * 5 * 3)
     var shape: List[Int64] = [2, 5, 3]
     var no_keys = List[String]()
@@ -116,7 +126,7 @@ def test_per_key_sizes_and_refusals() raises:
     var arrays = List[FunctionView]()
     arrays.append(_view(data, shape))
     arrays.append(_view(data, shape))
-    var sizes = function_sizes(id, no_keys, no_values, akeys, arrays)
+    var sizes = plan_sizes(plan, no_keys, no_values, akeys, arrays)
     require(sizes[0] == -1, "a dict of arrays' answer is not sized after the call (rank -1)")
     # a name not in the dict
     var names: List[String] = [String("var_names")]
@@ -125,7 +135,7 @@ def test_per_key_sizes_and_refusals() raises:
     var no_dsts = List[FunctionView]()
     var said = String("")
     try:
-        _ = function_run(id, names, picked, akeys, arrays, no_dsts, 0, 0)
+        _ = plan_run(plan, names, picked, akeys, arrays, no_dsts)
     except e:
         said = String(e)
     require(said.find("var_names names zz, which is not in the data") >= 0, "an unknown key was not refused: " + said)
@@ -133,7 +143,7 @@ def test_per_key_sizes_and_refusals() raises:
     var both: List[String] = [String("data"), String("data.a")]
     said = String("")
     try:
-        _ = function_run(id, no_keys, no_values, both, arrays, no_dsts, 0, 0)
+        _ = plan_run(plan, no_keys, no_values, both, arrays, no_dsts)
     except e:
         said = String(e)
     require(said.find("both as one array and as a dict of arrays") >= 0, "data given twice was not refused: " + said)
@@ -143,7 +153,7 @@ def test_per_key_sizes_and_refusals() raises:
     dsts.append(FunctionView(Int(cell.unsafe_ptr()), 3, 0, MEMBER_F64))
     said = String("")
     try:
-        _ = function_run(id, no_keys, no_values, akeys, arrays, dsts, 0, 0)
+        _ = plan_run(plan, no_keys, no_values, akeys, arrays, dsts)
     except e:
         said = String(e)
     require(said.find("pass no dst") >= 0, "a dst for a dict of arrays was not refused: " + said)
@@ -165,7 +175,7 @@ def _field_bytes(handle: Int, name: String) raises -> List[UInt8]:
 
 
 def test_per_key_call_answers_each_key_as_its_own_call() raises:
-    var id = function_find(String("bayes.rhat"))
+    var plan = _rhat_plan()
     var a_data = _draws(2 * 8 * 6)
     var b_data = _draws(2 * 8)
     for i in range(len(b_data)):  # small-loop(the fixture's values)
@@ -185,7 +195,7 @@ def test_per_key_call_answers_each_key_as_its_own_call() raises:
     var sel = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("a\x1fb"))
     sel.texts = [String("a"), String("b")]
     picked.append(sel^)
-    var h = function_run(id, names, picked, akeys, arrays, no_dsts, 0, 0)
+    var h = plan_run(plan, names, picked, akeys, arrays, no_dsts)
     var order = List[String]()
     var a_rank = -1
     var b_rank = -1
@@ -207,11 +217,11 @@ def test_per_key_call_answers_each_key_as_its_own_call() raises:
     var one: List[String] = [String("data")]
     var alone = List[FunctionView]()
     alone.append(_view(a_data, a_shape))
-    var ha = function_run(id, no_keys, no_values, one, alone, no_dsts, 0, 0)
+    var ha = plan_run(plan, no_keys, no_values, one, alone, no_dsts)
     var want_a = _field_bytes(ha, String("rhat"))
     result_release(ha)
     alone[0] = _view(b_data, b_shape)
-    var hb = function_run(id, no_keys, no_values, one, alone, no_dsts, 0, 0)
+    var hb = plan_run(plan, no_keys, no_values, one, alone, no_dsts)
     var want_b = _field_bytes(hb, String("rhat"))
     result_release(hb)
     require(len(got_a) == len(want_a) and len(got_a) == 48, "key a's answer is not its own call's 6 values")
@@ -272,7 +282,7 @@ def test_per_key_one_key_and_none() raises:
     """Lane core-audit: a dict of ONE array answers that one key ("<key>"), the same bytes as its own call; a dict of
     NO arrays sends no item (the C form has no empty dict), so the call is the plain one with `data` missing, refused
     in Python's words (bayes.rhat's `data` is a required positional argument)."""
-    var id = function_find(String("bayes.rhat"))
+    var plan = _rhat_plan()
     var data = _draws(2 * 8 * 3)
     var shape: List[Int64] = [2, 8, 3]
     var no_keys = List[String]()
@@ -281,7 +291,7 @@ def test_per_key_one_key_and_none() raises:
     var akeys: List[String] = [String("data.only")]
     var arrays = List[FunctionView]()
     arrays.append(_view(data, shape))
-    var h = function_run(id, no_keys, no_values, akeys, arrays, no_dsts, 0, 0)
+    var h = plan_run(plan, no_keys, no_values, akeys, arrays, no_dsts)
     var got = _field_bytes(h, String("only"))
     var public = 0
     var r = result_at(h)
@@ -290,7 +300,7 @@ def test_per_key_one_key_and_none() raises:
             public += 1
     result_release(h)
     var one: List[String] = [String("data")]
-    var ha = function_run(id, no_keys, no_values, one, arrays, no_dsts, 0, 0)
+    var ha = plan_run(plan, no_keys, no_values, one, arrays, no_dsts)
     var want = _field_bytes(ha, String("rhat"))
     result_release(ha)
     require(public == 1 and len(got) == 24 and len(got) == len(want), "a dict of one key is not answered as that key")
@@ -300,7 +310,7 @@ def test_per_key_one_key_and_none() raises:
     var none_arrays = List[FunctionView]()
     var said = String("")
     try:
-        _ = function_run(id, no_keys, no_values, none_keys, none_arrays, no_dsts, 0, 0)
+        _ = plan_run(plan, no_keys, no_values, none_keys, none_arrays, no_dsts)
     except e:
         said = String(e)
     require(said.find("missing 1 required positional argument") >= 0 and said.find("data") >= 0,

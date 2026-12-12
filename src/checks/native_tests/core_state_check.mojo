@@ -10,9 +10,16 @@ bodies the C library calls (core/member_meta_archive.mojo `meta_state_bytes` / `
   an UNFITTED Ridge(alpha=2.5) round-trips as its class and settings, unfitted;
   a blob restored as another class, a blob of another schema and a truncated blob are refused in words;
   a BaggingRegressor(LinearRegression(), n_estimators=2) clones (the settings hand-over: a META was refused by the plain
-  clone) into an unfitted BaggingRegressor with n_estimators 2;
-  the nesting fields of a dotted RESULT (core/result_store.mojo ResultNesting) list each path once with its form and
-  count, and are absent when every form is the default.
+  clone) into an unfitted BaggingRegressor with n_estimators 2.
+(The nesting fields of a dotted RESULT are core_state_nesting_check.mojo since lane w40-heavy-import, 2026-12-12.)
+
+WHY THIS PROGRAM STAYS HEAVY (lane w40-heavy-import): every case makes a state by name (`member_state_new_named`),
+which reaches core/member_route_resolve.mojo `member_route` and so every family's member entry: the program compiles
+the whole member route (2,596 s, 21.5 GB alone, cpc1-0090). It is the driver of two fault arms that patch
+core/member_meta_archive.mojo (tools/identity_lanes/native_faults.checks: the arm's driver must compile the patched
+core in, which a linked check over the built library does not), and splitting its cases by family would not shorten it:
+both the blob cases (BayesianRidge, Ridge) and the clone case (BaggingRegressor) make states by name, so each piece
+would compile the same closure.
 
 Fault arms (tools/identity_lanes/native_faults.checks): corestate-blob-schema (the blob writes the schema hash plus one:
 every restore is refused, test_fitted_blob_round_trips_bit_for_bit fails) and corestate-clone-meta (meta_clone hands a
@@ -38,12 +45,9 @@ from core.member_host_params import member_host_class
 from core.member_schema_state import MemberSchemaRecord
 from core.member_meta_archive import meta_state_bytes, meta_state_load, meta_clone, STATE_BLOB_FORMAT
 from core.archive_member_common import ARCHIVE_DEVICE_DEFAULT
-from core.result_store import ResultNesting, RESULT_NESTING, RESULT_NESTING_FORMS, RESULT_NESTING_COUNTS
-from core.result_store import RESULT_FORM_LIST, RESULT_FORM_TUPLE
 
 #: any C API version word: the blob only has to carry back what it was given
 comptime _ABI = 13
-comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 
 
 def _walk(handle: Int) raises -> List[List[UInt8]]:
@@ -200,23 +204,8 @@ def test_meta_clone_is_made_from_settings() raises:
             member_state_free(member_state_find(twin)[].family, twin)
 
 
-def test_nesting_fields_list_each_path_once() raises:
-    var none = ResultNesting()
-    require(len(none.fields()) == 0, "a RESULT with every form the default carries no nesting field")
-    var nesting = ResultNesting()
-    nesting.as_list(String("param_groups"), 2)
-    nesting.as_tuple(String("param_groups.0.betas"), 2)
-    var fields = nesting.fields()
-    require(len(fields) == 3, "the nesting is three fields")
-    require(fields[0].name == RESULT_NESTING and fields[0].rows == 2, "the paths field")
-    require(fields[1].name == RESULT_NESTING_FORMS and fields[2].name == RESULT_NESTING_COUNTS, "the field names")
-    var forms = _I64P(unsafe_from_address=Int(fields[1].data.unsafe_ptr()))
-    var counts = _I64P(unsafe_from_address=Int(fields[2].data.unsafe_ptr()))
-    require(forms[0] == Int64(RESULT_FORM_LIST) and forms[1] == Int64(RESULT_FORM_TUPLE), "the forms")
-    require(counts[0] == 2 and counts[1] == 2, "the counts")
-    # lane fix-trees-meta (native checks 193a89cbe1: "the forms"): `forms` / `counts` read the fields' words through
-    # addresses; the fields are named again here (freed at their last named use before: AGENTS.md part 6)
-    _ = len(fields)
+# (lane w40-heavy-import, 2026-12-12: test_nesting_fields_list_each_path_once is core_state_nesting_check.mojo, which
+# reads result_store only and compiles in seconds, not in this program's whole-member-route closure)
 
 
 def main() raises:

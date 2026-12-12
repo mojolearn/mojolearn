@@ -207,7 +207,7 @@ def _check_lines(path: String, name: String, file_sha: String, model_sha: String
 def check_model_read(path: String, expected_sha: String, mut bytes: List[UInt8], mut file_sha: String) raises -> String:
     """Step 1 (module note): the model file's bytes into `bytes` (one read) and their SHA-256 into `file_sha`; the
     TAMPERED report (one JSON text, exit 1) when `expected_sha` is given and differs, else "". The native check
-    checks/native_tests/verify_check_model_check.mojo drives it on an intact and a tampered file."""
+    tests/native/verify_check_model_check.mojo drives it (through verify_check_model) on an intact and a tampered file."""
     bytes = host_file_bytes(path)
     file_sha = sha256_hex(bytes)
     if expected_sha.byte_length() == 0 or _lower_hex(expected_sha) == file_sha:

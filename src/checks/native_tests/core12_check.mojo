@@ -26,7 +26,10 @@ from core.admission_array import (
 )
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_BOOL32, MEMBER_U32
 from core.function_call import FunctionView, function_admit_lists, function_list_none_items
-from core.function_route import function_find, function_plan_at
+# lane w40-heavy-import (2026-12-12): the lists' readers need the function's schema only: its plan without a route
+# (checks/native_tests/function_plan_kit.mojo); was core/function_route.mojo `function_plan_at`, whose plan build imports
+# every function family (this check's program: 4,336 s, 25.3 GB, job 0101)
+from checks.native_tests.function_plan_kit import schema_plan
 from autograd.import_refusal import import_problems_text
 from core.member_schema import schema_find, _tree_dict
 from core.member_schema_cache import schema_estimator_ref
@@ -57,16 +60,16 @@ def _descriptor(data: Int, dtype: Int, extents: List[Int], strides: List[Int]) -
 
 
 def test_none_item_in_the_lists_words() raises:
-    var plan = function_plan_at(function_find(String("signal.waverec")))
+    var plan = schema_plan(String("signal.waverec"))
     var keys: List[String] = ["coeffs", "coeffs"]
-    var items = function_admit_lists(plan[], keys)
+    var items = function_admit_lists(plan, keys)
     var c = List[Float64](length=4, fill=1.0)
     var arrays = List[FunctionView]()
     arrays.append(FunctionView(Int(c.unsafe_ptr()), 4, 0, MEMBER_F64))
     arrays.append(FunctionView.no_array())
     var refused = String("")
     try:
-        function_list_none_items(plan[], items, arrays)
+        function_list_none_items(plan, items, arrays)
     except error:
         refused = String(error)
     require(refused == "ValueError: mojolearn.signal.waverec: a detail coefficient of None is not available",
@@ -75,22 +78,22 @@ def test_none_item_in_the_lists_words() raises:
     var empty = List[FunctionView]()
     empty.append(FunctionView(Int(c.unsafe_ptr()), 4, 0, MEMBER_F64))
     empty.append(FunctionView(0, 0, 0, MEMBER_F64))
-    function_list_none_items(plan[], items, empty)
+    function_list_none_items(plan, items, empty)
     _ = len(c)
 
 
 def test_none_item_in_the_default_words() raises:
     # resample's `arrays` list states no none_item_text: the core's default words name the list and the item
-    var plan = function_plan_at(function_find(String("resample.resample")))
+    var plan = schema_plan(String("resample.resample"))
     var keys: List[String] = ["arrays", "arrays"]
-    var items = function_admit_lists(plan[], keys)
+    var items = function_admit_lists(plan, keys)
     var c = List[Float64](length=3, fill=2.0)
     var arrays = List[FunctionView]()
     arrays.append(FunctionView(Int(c.unsafe_ptr()), 3, 0, MEMBER_F64))
     arrays.append(FunctionView.no_array())
     var refused = String("")
     try:
-        function_list_none_items(plan[], items, arrays)
+        function_list_none_items(plan, items, arrays)
     except error:
         refused = String(error)
     require(refused.startswith("TypeError: ") and refused.find("'arrays' item 1 is None, not an array") >= 0,

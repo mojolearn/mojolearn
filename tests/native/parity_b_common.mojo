@@ -45,9 +45,9 @@ from mojo_api.capi_extern import (
     MEMBER_LAYOUT_SPARSE, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT,
     SCHEMA_VALUE_NONE, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST,
     SCHEMA_INPUT_X, CAPI_DEVICE_DEFAULT, DEVICE_CPU,
-    mojolearn_estimator_method, mojolearn_model_load_as, mojolearn_estimator_attribute_form,
+    mojolearn_estimator_method, mojolearn_model_load_as, mojolearn_estimator_attribute_form, mojolearn_estimator_grid,
 )
-from mojo_api.capi_pack import capi_check, capi_handshake, c_text, text_of
+from mojo_api.capi_pack import capi_check, capi_handshake, c_text, text_of, c_named
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -1169,6 +1169,22 @@ def pb_set_params_refusal(handle: Int, kw: Kw) raises -> String:
     except error:
         return String(error)
     return String("")
+
+
+def pb_grid(handle: Int, grid: Int, key: String, values: List[SchemaValue]) raises:
+    """One entry of a search's param_grid (dict `grid`, key `key`, its candidates) before the fit:
+    mojolearn_estimator_grid, as every C caller hands it (lane w40-heavy-import: was the in-place helper's
+    core/member_host_door.mojo `member_host_grid`, the entry's body). The candidates go in the construction values' C
+    form (`c_named`: one key per value, the entry reads the kinds, numbers, integers, texts, tuples and handles)."""
+    var keys = List[String](length=len(values), fill=key.copy())
+    var c = c_named(keys, values)
+    var name = c_text(key)
+    capi_check(mojolearn_estimator_grid(handle, grid, Int(name.unsafe_ptr()), c.n, c.kinds_at(), c.numbers_at(),
+                                        c.integers_at(), c.texts_at(), c.tuples_at(), c.handles_at()))
+    _ = len(name)  # read through their addresses during the call (AGENTS.md part 6)
+    _ = len(values)
+    _ = len(keys)
+    _ = c.n
 
 
 # ---- values and comparisons

@@ -1,14 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# LINKED (lane w40-heavy-import, 2026-12-12): was checks/native_tests/lock_device_trees_check.mojo, which compiled the
+# whole member route in; the cases are native.lock_device_threads' over the built C library, same cases and assertions.
 """IsolationForest and ImportedTreeModel run on several threads at once with no process lock (lane lock-device,
 2026-12-09: MEMBER_GIL_FREE; IsolationForest had no GIL bit, ImportedTreeModel was MEMBER_GIL_DOOR). IsolationForest
 fit + score_samples (float32), ImportedTreeModel (a hand-written XGBoost model, checks/native_tests/parity_b_trees_suite
 .mojo `_xgb`) made from its text and predicted: 8 units on two seeds across the host cores, each on its own state and
-equal to the single-thread run (checks/native_tests/lock_device_threads.mojo). The imported case drives the four glue
+equal to the single-thread run (tests/native/lock_device_threads.mojo). The imported case drives the four glue
 registries' locks (xtrees/tree_import_host.mojo on this column)."""
 from std.testing import TestSuite
-from core.member_abi import MEMBER_OP_PREDICT, MEMBER_OP_SCORE_SAMPLES, MEMBER_F32
-from checks.native_tests.lock_device_threads import LockDeviceCase, lock_device_family_case, Y_NONE
+from mojo_api.capi_extern import MEMBER_OP_PREDICT, MEMBER_OP_SCORE_SAMPLES, MEMBER_F32
+from native.lock_device_threads import LockDeviceCase, lock_device_family_case, Y_NONE
 
 
 def _xgb() -> String:

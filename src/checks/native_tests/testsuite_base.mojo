@@ -9,6 +9,8 @@ here, and testsuite_cases.mojo calls these bodies (no second copy):
 - `require(ok, message)`: raise `message` when `ok` is false.
 - `check_cases_serial(label, n, body)`: a case table in order on the calling thread; every failing row named in the one
   raised error (`raise_failures`, which testsuite_cases.mojo's parallel tables use too).
+- `check_cases_threads(label, n, body)`: the n cases at once on the runtime's pool, for a linked check whose units each
+  call the library from their own thread.
 - `FIXTURE_ROOT`, `fixture_path(family, name)`, `read_fixture_bytes(path)`: the stored fixtures' directory and bytes.
 - `fixture_values[dt](path, count)`: a stored little-endian vector of `count` elements of `dt` (negative: the file's
   length), the extent checked; one copy of the bytes into the list (every column this runs on is little-endian: x86-64
@@ -18,6 +20,7 @@ No `main()` here: a shared helper module, not a test file.
 """
 from std.memory import unsafe_memcpy
 from std.sys import size_of
+from max.algorithm import sync_parallelize  # `check_cases_threads` (the runtime's pool; no core module)
 
 # How many failing rows one error message lists (the count is always exact).
 comptime _LISTED_FAILURES = 20
@@ -60,6 +63,32 @@ def check_cases_serial[F: def(Int) raises -> None](label: String, n: Int, ref bo
         except problem:
             messages[unit] = String(problem)
             failed[unit] = 1
+    raise_failures(label, n, failed, messages, List[String]())
+
+
+def check_cases_threads[F: def(Int) raises -> None](label: String, n: Int, ref body: F) raises:
+    """Run `body(0) ... body(n - 1)` at once on `n` threads of the runtime's pool (`max.algorithm.sync_parallelize`),
+    for a LINKED check (lane w40-heavy-import): the thread cases of tests/native/lock_device_threads.mojo and the
+    linked search checks, whose units each own their states and call the library's C entries from their own thread
+    (capi/mojolearn_core.h THREADS). testsuite_cases.mojo `check_cases` is the core-compiled form: it splits through
+    core/host_parallel.mojo, which a linked program may not compile (module note). Raise one error naming every failing
+    row."""
+    var failed = List[Int](length=n, fill=0)
+    var messages = List[String](length=n, fill=String(""))
+    var fp = failed.unsafe_ptr()
+    var mp = messages.unsafe_ptr()
+
+    def task(unit: Int) {imm fp, imm mp, imm body}:
+        try:
+            body(unit)
+        except problem:
+            mp[unsafe_offset=unit] = String(problem)
+            fp.unsafe_store(unit, 1)
+
+    if n > 0:
+        sync_parallelize(task, n)
+    _ = len(failed)  # (written through `fp` / `mp` by the tasks until the join: AGENTS.md part 6)
+    _ = len(messages)
     raise_failures(label, n, failed, messages, List[String]())
 
 

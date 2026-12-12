@@ -1,5 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# LINKED (lane w40-heavy-import, 2026-12-12): was checks/native_tests/w22_multi_output_search.mojo over the in-place
+# checks/native_tests/parity_b_common.mojo, which compiled the whole member route in (job 0101: 1,940 s, 19.7 GB alone);
+# the steps are native.parity_b_common's over the built C library (the grid by mojolearn_estimator_grid), same cases
+# and assertions; the cases run on the runtime's pool (testsuite_base.mojo `check_cases_threads`).
 """MULTI-OUTPUT TARGETS IN A SEARCH (lane w22-meta, 2026-12-12): a GridSearchCV over an estimator that takes a 2-D y
 standalone, fitted on a two-column labelled y (was refused: "a GridSearchCV member fits one target column", the one-
 column encode of model_selection/meta_admit_search.mojo `_fit_labels`; each output is now encoded on its own and the
@@ -19,12 +23,12 @@ Expected values are derived by hand from the fixture (two perfectly separated gr
 rule for a 2-D integer target), not read from the product.
 """
 from std.testing import TestSuite
-from checks.native_tests.testsuite_cases import require
-from checks.native_tests.parity_b_common import (
+from checks.native_tests.testsuite_base import require, check_cases_threads
+from native.parity_b_common import (
     Kw, pb_new, pb_new0, pb_free, pb_grid, pb_fit_labels, pb_call, f64s,
 )
-from core.host_parallel import host_parallelize
-from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT
+from mojo_api.values import SchemaValue
+from mojo_api.capi_extern import SCHEMA_VALUE_INT
 
 comptime _ROWS = 12
 comptime _COLS = 3
@@ -110,7 +114,7 @@ def test_multi_output_search() raises:
     var failed = List[UInt8](length=cases, fill=UInt8(0))
     var failed_at = Int(failed.unsafe_ptr())
 
-    def one_case(c: Int) {imm failed_at}:
+    def one_case(c: Int) raises {imm failed_at}:  # (never raises: every outcome is the case's verdict)
         var verdict = UInt8(0)
         try:
             var ok = _case_predicts_both_outputs() if c == 0 else _case_stratified_refused()
@@ -120,7 +124,7 @@ def test_multi_output_search() raises:
             verdict = UInt8(2)
         MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=failed_at)[c] = verdict
 
-    host_parallelize(one_case, cases)
+    check_cases_threads("multi-output search cases", cases, one_case)
     require(failed[0] == UInt8(0), "a search over KNeighborsClassifier fits a two-column y and predicts both columns "
             + "(verdict " + String(Int(failed[0])) + ")")
     require(failed[1] == UInt8(0), "a StratifiedKFold search over a two-column y refuses in scikit-learn's words "

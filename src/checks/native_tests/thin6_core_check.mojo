@@ -17,7 +17,12 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from core.member_abi import MEMBER_F64, MEMBER_F32, MEMBER_I64, MEMBER_I32, MEMBER_BOOL
 from core.function_call import _nest_outputs, FunctionView, _field_at
-from core.function_route import function_find, function_plan_at, function_sizes
+# lane w40-heavy-import (2026-12-12): the nesting step reads the function's schema only (a plan with no route) and the
+# flag's sizing runs over linalg_fast's own rows file (checks/native_tests/function_plan_kit.mojo); was
+# core/function_route.mojo `function_plan_at` / `function_sizes`, whose plan build imports every function family
+# (this check's program: 4,464 s, 25.2 GB, job 0101)
+from checks.native_tests.function_plan_kit import schema_plan, routed_plan, function_table, plan_sizes
+from decomposition.function_rows_f3a import fn_f3a_route
 from core.member_schema_types import SchemaValue
 from core.result_store import ResultArray, RESULT_FORM_LIST, RESULT_FORM_TUPLE
 from checks.native_tests.result_fields_kit import i64_field, nested_of
@@ -38,8 +43,8 @@ def _f_field(name: String, dtype: Int, values: List[Float64]) -> ResultArray:
 
 def _run(path: String, mut fields: List[ResultArray]) raises:
     """The nesting step a call of function `path` runs on its RESULT fields."""
-    var plan = function_plan_at(function_find(path))
-    _nest_outputs(plan[], List[List[Int]](), fields)
+    var plan = schema_plan(path)
+    _nest_outputs(plan, List[List[Int]](), fields)
 
 
 def test_fold_sizes_rows() raises:
@@ -125,8 +130,9 @@ def test_npde_tests_named() raises:
 
 def test_scalar_flag_is_bool() raises:
     """linalg_fast.has_fused's `available` ("text": "bool"): sized as MOJOLEARN_DTYPE_BOOL (was each adapter's map)."""
-    var id = function_find(String("linalg_fast.has_fused"))
-    var sizes = function_sizes(id, List[String](), List[SchemaValue](), List[String](), List[FunctionView]())
+    var path = String("linalg_fast.has_fused")
+    var plan = routed_plan(path, fn_f3a_route(function_table(path)))
+    var sizes = plan_sizes(plan, List[String](), List[SchemaValue](), List[String](), List[FunctionView]())
     require(sizes[1] == MEMBER_BOOL, "has_fused's flag is sized as dtype " + String(sizes[1]) + ", not BOOL")
 
 
