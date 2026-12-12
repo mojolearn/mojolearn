@@ -624,7 +624,7 @@ def _kernel_approx_member(operation: Int, address: Int) raises -> Int:
         if not _route_fold(call):
             raise Error("TypeError: a " + _name(slot) + " member reads a hand-off X only on a GPU route whose fit and "
                         + "transforms read X by address")
-        var saved = member_handoff_enter(call, _name(slot))
+        var saved = member_handoff_enter(call, _name(slot), True)  # MEMBER_CAN_TEST_ROWS: its entries test X
         try:
             if operation == MEMBER_OP_FIT:
                 _fit(slot, call)

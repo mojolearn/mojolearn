@@ -114,22 +114,24 @@ struct MemberHandoffSaved(ImplicitlyCopyable, Movable):
         call[].flags = self.flags
 
 
-def member_handoff_enter(call: MutPointer[MemberCall, MutUntrackedOrigin],
-                         estimator: String) raises -> MemberHandoffSaved:
+def member_handoff_enter(call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String,
+                         entry_tests: Bool = False) raises -> MemberHandoffSaved:
     """THE DEVICE HAND-OFF's X for a member whose entries read THE FOLD X WORD (the families whose `_fold_op` hands
     their plain operation `MemberMatrix(fold.word(), rows, cols)`): `call.x`, a whole float32 hand-off view, becomes
     that word's view. A deferred finite test (MEMBER_X_UNTESTED) is made here ON THE DEVICE (XP_DEV_FINITE: one
     status word home) and refused in the entry wording the caller maps ("X contains NaN or infinity"), so no member
     scans a hand-off X on the host; the flag is then cleared for the member's operation. The member restores the
     returned words after its operation (returned or raised: `MemberHandoffSaved.restore`). The rows never visit the
-    host: the entry's upload copies the slot device to device (`fold_x_fill`)."""
+    host: the entry's upload copies the slot device to device (`fold_x_fill`). `entry_tests`: the kind's entries
+    test the words they upload themselves (MEMBER_CAN_TEST_ROWS, on the device): no second test here and the flags
+    are left as the caller gave them (the kind reads them as for a fold word)."""
     var x = call[].x
     var saved = MemberHandoffSaved(x, call[].flags)
     if call[].row_index.rows > 0 or call[].column_index.rows > 0:
         raise Error("TypeError: a " + estimator + " member reads a hand-off X whole (no row or column index)")
     if x.dtype != MEMBER_F32 or x.stride != x.cols or x.offset != 0 or x.rows <= 0:
         raise Error("TypeError: a " + estimator + " member reads a hand-off X as float32 rows")
-    if (call[].flags & MEMBER_X_UNTESTED) != 0:
+    if not entry_tests and (call[].flags & MEMBER_X_UNTESTED) != 0:
         if not member_handoff_finite(call[].route, x):
             raise Error("ValueError: mojolearn: X contains NaN or infinity (" + estimator + " member)")
         call[].flags = call[].flags & ~MEMBER_X_UNTESTED
