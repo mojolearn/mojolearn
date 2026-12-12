@@ -1661,6 +1661,35 @@ struct XView {
     XView &operator=(const XView &) = delete;
 };
 
+/// THE WEIGHTS AS THE CALL PASSES THEM (lane w39-owners, 2026-12-12; as the Mojo adapter's _Weights, Rust's
+/// Options::sample_weight and Go's weightStrided): a dense MATRIX sample_weight of more than one column (a sequence
+/// estimator's (n_records, max_length), one weight a step) as ONE rank-2 descriptor (MOJOLEARN_LAYOUT_STRIDED; a
+/// column-major matrix by its byte strides), so the core reads its shape and refuses it for an estimator that takes
+/// one weight a row in words naming that shape (was: rows * cols elements of a plain vector, refused in its length
+/// words). Any other weight as it is. The descriptor lives here, a local of the call: nothing allocated.
+struct WView {
+    mojolearn_strided desc{};
+    const void *data;
+    std::int64_t len;
+    std::int64_t dtype;
+
+    explicit WView(const Input &w) noexcept : data(w.block_data()), len(w.size()), dtype(w.dtype()) {
+        const std::int64_t element = w.dtype() & (MOJOLEARN_LAYOUT_COLUMN_MAJOR - 1);
+        const bool plain = w.dtype() >= 0 && (w.dtype() & ~(MOJOLEARN_LAYOUT_COLUMN_MAJOR | 255)) == 0;
+        const std::int64_t size = element_size(element);
+        if (w.present() && w.data() != nullptr && w.rank() == 2 && w.cols() > 1 && plain && size > 0) {
+            const bool column_major = (w.dtype() & MOJOLEARN_LAYOUT_COLUMN_MAJOR) != 0;
+            const std::int64_t strides[2] = {column_major ? size : size * w.cols(), column_major ? size * w.rows() : size};
+            desc = describe(data, element, 2, w.shape(), strides);
+            data = &desc;
+            len = w.rows();
+            dtype = MOJOLEARN_LAYOUT_STRIDED;
+        }
+    }
+    WView(const WView &) = delete;
+    WView &operator=(const WView &) = delete;
+};
+
 } // namespace detail
 
 // ---- values: C++ values as the core's named values (capi/mojolearn_core.h MOJOLEARN_VALUE_*) --------------------------
@@ -5113,12 +5142,13 @@ private:
                     const detail::Pack &kw, const detail::ArrayBlock &block, const detail::DstBlock &dst, double *value,
                     std::int64_t *result) {
         const detail::XView x(X);
+        const detail::WView wv(w);  // lane w39-owners: a matrix sample_weight described with its shape
         const bool fitting = op == MOJOLEARN_OP_FIT || op == MOJOLEARN_OP_PARTIAL_FIT;
         // The check word belongs to this invocation's destination.
         const bool kept = (flags & MOJOLEARN_CALL_KEEP_FORM) != 0;
         const std::int64_t rc = mojolearn_member_call_named(
             family_, state_, op, x.data, X.rows(), X.cols(), x.dtype, y.block_data(), y.rows(), y.cols(),
-            fitting ? y_fit_word(y) : y.dtype(), w.block_data(), w.size(), w.dtype(), kw.size(), kw.keys(), kw.kinds(),
+            fitting ? y_fit_word(y) : y.dtype(), wv.data, wv.len, wv.dtype, kw.size(), kw.keys(), kw.kinds(),
             kw.numbers(), kw.integers(), kw.texts(), kw.tuples(), kw.handles(), block.size(), block.keys(), block.ptrs(),
             block.ranks(), block.shapes(), block.dtypes(), dst.n, dst.data, dst.ranks, dst.shapes, dst.dtypes,
             flags, value, result);

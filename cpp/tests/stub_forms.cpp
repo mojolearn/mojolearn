@@ -251,6 +251,22 @@ void a_construction_with_an_array_block_and_x_is_one_call() {
     CHECK(stub_live_states() == before);  // a refused construction made no state
 }
 
+// lane w39-owners: a MATRIX sample_weight (a sequence estimator's one weight a step) goes DESCRIBED, a rank-2 strided
+// array with its shape (detail::WView), so the core reads the shape and refuses it for a per-row estimator naming it;
+// was rows * cols elements of a plain vector. A vector of weights stays a plain vector.
+void a_matrix_sample_weight_keeps_its_shape() {
+    mojolearn::Estimator est("StubWeights", mojolearn::Keywords());
+    const float w[] = {1, 2, 3, 4, 5, 6};
+    est.fit(mojolearn::Input(), mojolearn::Input(), mojolearn::Input(w, 2, 3));
+    const std::string lw = line(last_call(), "array sample_weight");
+    CHECK(has(lw, "dtype=F32 layout=strided") && has(lw, "rank=2 shape=2x3") && has(lw, "strides=12,4") &&
+          has(lw, "sum=21"));
+    const std::vector<double> v{0.5, 1.5};
+    est.fit(mojolearn::Input(), mojolearn::Input(), mojolearn::Input(v));
+    const std::string lv = line(last_call(), "array sample_weight");
+    CHECK(has(lv, "dtype=F64 layout=C") && has(lv, "rank=1 shape=2") && has(lv, "sum=2"));
+}
+
 }  // namespace
 
 int main() {
@@ -258,7 +274,8 @@ int main() {
     const std::pair<const char *, void (*)()> tests[] = {
         {"arrays_sent", arrays_sent}, {"values_sent", values_sent}, {"results_read", results_read},
         {"errors_read", errors_read}, {"a_refused_set_params_leaves_the_state", a_refused_set_params_leaves_the_state},
-        {"a_construction_with_an_array_block_and_x_is_one_call", a_construction_with_an_array_block_and_x_is_one_call}};
+        {"a_construction_with_an_array_block_and_x_is_one_call", a_construction_with_an_array_block_and_x_is_one_call},
+        {"a_matrix_sample_weight_keeps_its_shape", a_matrix_sample_weight_keeps_its_shape}};
     for (const auto &t : tests) {
         const int before = failures;
         try {

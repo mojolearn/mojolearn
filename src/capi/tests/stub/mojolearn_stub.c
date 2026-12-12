@@ -45,6 +45,13 @@
  *                 "a\0b" (an embedded NUL) and "" (zero length)
  *   stub.labels   outputs fixed (TEXT rank 1 "cat", "dog", word 14 MOJOLEARN_TEXT_FIXED: a fixed-width text array) and
  *                 objects (TEXT rank 1 "cat", "dog", word 14 -1: objects)
+ *   stub.last     output call: the record of the last ESTIMATOR call (mojolearn_member_call_named; TEXT rank 0; this
+ *                 call's own record is not kept, and no function call replaces it), so a language without
+ *                 stub_last_call reads what an estimator's fit sent (lane w39-owners)
+ *   FIT          (lane w39-owners) every class's method "fit" is a plain fit taking X, y and sample weights
+ *                (mojolearn_estimator_method / _method_output); mojolearn_member_call_named records "member op=<op>",
+ *                then X, y and sample_weight as arrays (a plain vector of weights_len, or a described array with its
+ *                shape) and the keywords, and fits nothing
  *   STATES       mojolearn_estimator_new_named / _new_with_handles of ANY class name make a stub state holding the
  *                values given (a TEXT value "refuse" refuses the construction: no state made); set_params with a TEXT
  *                value "refuse" is refused as ValueError and LEAVES THE STATE AS IT WAS; get_param, get_params
@@ -294,6 +301,9 @@ static int put_elem(unsigned char *p, int64_t d, double v, int64_t iv, int isint
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 static char *g_last = NULL;
 static size_t g_last_len = 0;
+/* (lane w39-owners) the record of the last ESTIMATOR call (mojolearn_member_call_named), answered by stub.last */
+static char *g_member = NULL;
+static size_t g_member_len = 0;
 
 static void keep_last(sbuf *rec) {
     pthread_mutex_lock(&g_lock);
@@ -1429,6 +1439,90 @@ int64_t mojolearn_member_used(int64_t family, int64_t state, int64_t *device, in
     return mojolearn_core_column(device, vendor, mode);
 }
 
+/* THE FIT'S FORMS (lane w39-owners, 2026-12-12: a matrix sample_weight went from Rust and Go as rows * cols elements of
+ * a plain vector): every class's method "fit" is a plain fit taking X, y and sample weights (OUTPUT_SELF), and
+ * mojolearn_member_call_named RECORDS what it was sent ("member op=<op>" then "array X", "array y" and
+ * "array sample_weight" as describe_array shows each: a vector of weights_len, or a described array with its shape,
+ * then the keywords) and fits nothing. Read back with stub.last (the record of the last estimator call). */
+int64_t mojolearn_estimator_method(const char *estimator, const char *method, int64_t index, char *name_buf,
+                                   int64_t name_cap, int64_t *count, int64_t *op, int64_t *fit_output,
+                                   int64_t *inputs, int64_t *output, int64_t *output_dtype, int64_t *role,
+                                   int64_t *query) {
+    (void)estimator;
+    if (count != NULL) *count = 1;
+    if (method == NULL && index == -1) return 0;
+    if ((method != NULL && strcmp(method, "fit") != 0) || (method == NULL && index != 0)) {
+        return stub_fail(1, "AttributeError: the stub estimator has no method '%s'", method != NULL ? method : "?");
+    }
+    if (name_buf != NULL && name_cap > 3) memcpy(name_buf, "fit", 4);
+    if (op != NULL) *op = MOJOLEARN_OP_FIT;
+    if (fit_output != NULL) *fit_output = 0;
+    if (inputs != NULL) *inputs = MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_WEIGHTS;
+    if (output != NULL) *output = MOJOLEARN_OUTPUT_SELF;
+    if (output_dtype != NULL) *output_dtype = -1;
+    if (role != NULL) *role = 0;
+    if (query != NULL) *query = -1;
+    return 0;
+}
+
+int64_t mojolearn_estimator_method_output(const char *estimator, const char *method, int64_t index, char *name_buf,
+                                          int64_t cap, int64_t *n_outputs, int64_t *dtype, int64_t *rank) {
+    (void)estimator; (void)index;
+    if (method == NULL || strcmp(method, "fit") != 0) {
+        return stub_fail(1, "AttributeError: the stub estimator has no method '%s'", method != NULL ? method : "?");
+    }
+    if (name_buf != NULL && cap > 3) memcpy(name_buf, "fit", 4);
+    if (n_outputs != NULL) *n_outputs = 1;
+    if (dtype != NULL) *dtype = -1;
+    if (rank != NULL) *rank = 0;
+    return 0;
+}
+
+int64_t mojolearn_member_call_named(int64_t family, int64_t state, int64_t op,
+                                    const void *x, int64_t rows, int64_t cols, int64_t x_dtype,
+                                    const void *y, int64_t y_rows, int64_t y_cols, int64_t y_dtype,
+                                    const void *weights, int64_t weights_len, int64_t weights_dtype,
+                                    int64_t n_keywords, const char *const *keywords, const int64_t *kinds,
+                                    const double *numbers, const int64_t *integers, const char *const *texts,
+                                    const double *const *tuples, const int64_t *const *handles,
+                                    int64_t n_arrays, const char *const *array_keys, const void *const *arrays,
+                                    const int64_t *ranks, const int64_t *const *shapes, const int64_t *array_dtypes,
+                                    int64_t n_dst, void *const *dsts, const int64_t *dst_ranks,
+                                    const int64_t *const *dst_shapes, const int64_t *dst_dtypes,
+                                    int64_t flags, double *value, int64_t *result) {
+    (void)family; (void)n_arrays; (void)array_keys; (void)arrays; (void)ranks; (void)shapes; (void)array_dtypes;
+    (void)n_dst; (void)dsts; (void)dst_ranks; (void)dst_shapes; (void)dst_dtypes; (void)flags;
+    if (result != NULL) *result = 0;
+    if (state_at(state) == NULL) return dead_state(state);
+    if (n_keywords > 0 && kinds == NULL) {
+        return stub_fail(2, "mojolearn_member_call_named: kinds must not be NULL with n_keywords %lld", (long long)n_keywords);
+    }
+    sbuf rec = {0};
+    sb_add(&rec, "member op=%lld\n", (long long)op);
+    const int64_t xs[2] = {rows, cols};
+    const int64_t ys[2] = {y_rows, y_cols};
+    const int64_t ws[1] = {weights_len};
+    if (x != NULL) describe_array(&rec, "X", x, 2, xs, x_dtype);
+    if (y != NULL) describe_array(&rec, "y", y, y_cols > 1 ? 2 : 1, ys, y_dtype);
+    if (weights != NULL) describe_array(&rec, "sample_weight", weights, 1, ws, weights_dtype);
+    for (int64_t i = 0; i < n_keywords; ++i) {
+        describe_value(&rec, i, keywords, kinds, numbers, integers, texts, tuples, handles);
+    }
+    keep_last(&rec);
+    /* kept apart too (stub.last): a function call of another test thread (stub.echo) never replaces it */
+    pthread_mutex_lock(&g_lock);
+    free(g_member);
+    g_member = (char *)malloc(rec.n + 1);
+    if (g_member == NULL) abort();
+    memcpy(g_member, rec.p ? rec.p : "", rec.n);
+    g_member[rec.n] = 0;
+    g_member_len = rec.n;
+    pthread_mutex_unlock(&g_lock);
+    free(rec.p);
+    if (value != NULL) *value = 0.0;
+    return 0;
+}
+
 int64_t mojolearn_estimator_class(int64_t state, char *buf, int64_t cap, int64_t *length) {
     pthread_mutex_lock(&g_lock);
     sstate *st = state_at(state);
@@ -1638,6 +1732,8 @@ typedef struct {
 #define F_SCALAR MOJOLEARN_CALL_FORM_SCALAR
 
 static const sout OUT_ECHO[] = {{"call", K_DATA, MOJOLEARN_DTYPE_TEXT, -1, F_RES, {0, 0}}};
+/* (lane w39-owners) stub.last: the record of the last estimator call (an estimator's fit), not replaced by this one */
+static const sout OUT_LAST[] = {{"call", K_DATA, MOJOLEARN_DTYPE_TEXT, -1, F_RES, {0, 0}}};
 static const sout OUT_DTYPES[] = {
     {"f32", K_DATA, MOJOLEARN_DTYPE_F32, -1, F_RES, {0, 0}},   {"f64", K_DATA, MOJOLEARN_DTYPE_F64, -1, F_RES, {0, 0}},
     {"i32", K_DATA, MOJOLEARN_DTYPE_I32, -1, F_RES, {0, 0}},   {"i64", K_DATA, MOJOLEARN_DTYPE_I64, -1, F_RES, {0, 0}},
@@ -1667,13 +1763,15 @@ static const sout OUT_LABELS[] = {{"fixed", K_DATA, MOJOLEARN_DTYPE_TEXT, -1, F_
                                   {"objects", K_DATA, MOJOLEARN_DTYPE_TEXT, -1, F_RES, {0, 0}}};
 
 #define N_OF(a) ((int)(sizeof(a) / sizeof((a)[0])))
-enum { FN_ECHO, FN_DTYPES, FN_RANKS, FN_SPARSE, FN_NESTED, FN_STATE, FN_WARN, FN_REFUSE, FN_BYTES, FN_LABELS, FN_COUNT };
+enum { FN_ECHO, FN_DTYPES, FN_RANKS, FN_SPARSE, FN_NESTED, FN_STATE, FN_WARN, FN_REFUSE, FN_BYTES, FN_LABELS, FN_LAST,
+       FN_COUNT };
 static const sfunc FUNCS[FN_COUNT] = {
     {"stub.echo", 2, N_OF(OUT_ECHO), OUT_ECHO},         {"stub.dtypes", 0, N_OF(OUT_DTYPES), OUT_DTYPES},
     {"stub.ranks", 0, N_OF(OUT_RANKS), OUT_RANKS},      {"stub.sparse", 0, N_OF(OUT_SPARSE), OUT_SPARSE},
     {"stub.nested", 0, N_OF(OUT_NESTED), OUT_NESTED},   {"stub.state", 0, N_OF(OUT_STATE), OUT_STATE},
     {"stub.warn", 0, N_OF(OUT_WARN), OUT_WARN},         {"stub.refuse", 0, N_OF(OUT_REFUSE), OUT_REFUSE},
     {"stub.bytes", 0, N_OF(OUT_BYTES), OUT_BYTES},      {"stub.labels", 0, N_OF(OUT_LABELS), OUT_LABELS},
+    {"stub.last", 0, N_OF(OUT_LAST), OUT_LAST},
 };
 
 static const sfunc *func_at(int64_t id) { return (id >= 0 && id < FN_COUNT) ? &FUNCS[id] : NULL; }
@@ -1701,7 +1799,7 @@ int64_t mojolearn_function_find(const char *name, int64_t *function) {
     }
     return stub_fail(1, "NotImplementedError: mojolearn stub library: no function '%s' (the stub answers stub.echo, "
                         "stub.dtypes, stub.ranks, stub.sparse, stub.nested, stub.state, stub.warn, stub.refuse, "
-                        "stub.bytes and stub.labels)", name);
+                        "stub.bytes, stub.labels and stub.last)", name);
 }
 
 int64_t mojolearn_function_describe(int64_t function, int64_t *n_params, int64_t *n_arrays, int64_t *n_outputs,
@@ -1809,6 +1907,19 @@ static int64_t answer(int64_t id, fieldlist *L, int64_t n, const char *const *ke
     case FN_ECHO:
         fl_text1(L, "call", rec->p ? rec->p : "", rec->n);
         return 0;
+    case FN_LAST: {
+        /* the record of the last estimator call (mojolearn_member_call_named: a fit's X, y and weights), copied under
+         * the lock; this call's own record is not kept (mojolearn_function_call) */
+        pthread_mutex_lock(&g_lock);
+        size_t n_last = g_member_len;
+        char *copy = (char *)malloc(n_last + 1);
+        if (copy == NULL) abort();
+        memcpy(copy, g_member ? g_member : "", n_last);
+        pthread_mutex_unlock(&g_lock);
+        fl_text1(L, "call", copy, n_last);
+        free(copy);
+        return 0;
+    }
     case FN_DTYPES: {
         const float f32[] = {1.5f, -2.0f};
         const double f64[] = {1.5, -2.0};
@@ -1955,7 +2066,7 @@ int64_t mojolearn_function_call(int64_t function, int64_t n, const char *const *
                        (shapes != NULL && shapes[i] != NULL) ? shapes[i] : no_shape, dtypes[i]);
     }
     for (int64_t i = 0; i < n; ++i) describe_value(&rec, i, keys, kinds, numbers, integers, texts, tuples, handles);
-    keep_last(&rec);
+    if (function != FN_LAST) keep_last(&rec);  /* stub.last answers the record before it */
     /* the DST outputs and the scalars */
     int64_t slot = 0;
     for (int k = 0; k < f->n_outputs; ++k) {

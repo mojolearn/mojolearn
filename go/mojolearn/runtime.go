@@ -2612,6 +2612,26 @@ func xStrided(xv arrayView, pin *runtime.Pinner) arrayView {
 	return tensorStrided(xv, pin)
 }
 
+// weightStrided is sample_weight AS THE CALL PASSES IT (lane w39-owners; capi/mojolearn_core.h NULL RULES, as the Mojo
+// adapter's _Weights): a dense matrix of more than one column (a sequence estimator's (n_records, max_length), one
+// weight a step) as ONE rank-2 `mojolearn_strided` descriptor (MOJOLEARN_LAYOUT_STRIDED), pinned for the call with
+// its data, so the core reads its shape and refuses it for an estimator that takes one weight a row in words naming
+// that shape. Was: rows*cols elements as a plain vector, which such an estimator refused in its length words. A vector,
+// a described or a sparse weight as it is. Layout words only; the core decides.
+func weightStrided(wv arrayView, pin *runtime.Pinner) arrayView {
+	if !wv.matrix || wv.absent || wv.ptr == nil || wv.cols <= 1 || wv.dtype&^0xff != 0 {
+		return wv
+	}
+	d := describe(wv.ptr, wv.dtype, 0, wv.rows, wv.cols)
+	// cgo: d (Go memory handed to C) holds the weights' data pointer, so both are pinned (as tensorStrided)
+	pin.Pin(wv.ptr)
+	pin.Pin(d)
+	out := wv
+	out.ptr = unsafe.Pointer(d)
+	out.dtype = C.MOJOLEARN_LAYOUT_STRIDED
+	return out
+}
+
 // tensorStrided is a dense row-major Tensor of rank 3 or more as ONE `mojolearn_strided` descriptor
 // (MOJOLEARN_LAYOUT_STRIDED), pinned for the call with its data; any other view as it is.
 func tensorStrided(xv arrayView, pin *runtime.Pinner) arrayView {
@@ -3000,6 +3020,7 @@ func (m *Model) invoke(op int64, flags C.int64_t, xv, yv, wv arrayView, keys []s
 		m.noticed = false
 	}
 	xs := xStrided(xv, pin)
+	ws := weightStrided(wv, pin) // lane w39-owners: a matrix sample_weight described with its shape
 	s := m.scratch
 	s.value, s.result = C.double(math.NaN()), 0
 	var valuePtr *C.double
@@ -3032,7 +3053,7 @@ func (m *Model) invoke(op int64, flags C.int64_t, xv, yv, wv arrayView, keys []s
 	runtime.LockOSThread()
 	rc := C.mojolearn_member_call_named(C.int64_t(m.family), C.int64_t(m.state.Load()), C.int64_t(op), xs.ptr,
 		C.int64_t(xv.rows), C.int64_t(xv.cols), C.int64_t(xs.dtype), yv.ptr, C.int64_t(yv.rows), C.int64_t(yv.cols),
-		yword, wv.ptr, C.int64_t(wv.rows*wv.cols), C.int64_t(wv.dtype), p.n(), p.keysPtr(), p.kindsPtr(),
+		yword, ws.ptr, C.int64_t(ws.rows*ws.cols), C.int64_t(ws.dtype), p.n(), p.keysPtr(), p.kindsPtr(),
 		p.numbersPtr(), p.integersPtr(), p.textsPtr(), p.tuplesPtr(), p.handlesPtr(), na, kPtr, aPtr, rPtr, sPtr, dPtr,
 		nd, dstPtr, drPtr, dsPtr, ddPtr, callFlags, valuePtr, &s.result)
 	var err error

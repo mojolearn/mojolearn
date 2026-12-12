@@ -2515,6 +2515,12 @@ pub trait HeldArrays {
 #[derive(Clone, Debug, Default)]
 pub struct Options<'a> {
     sample_weight: Option<View<'a>>,
+    /// lane w39-owners: a dense MATRIX sample_weight (more than one column: a sequence estimator's (n_records,
+    /// max_length), one weight a step) DESCRIBED once, a rank-2 `mojolearn_strided` over the caller's own elements
+    /// (boxed: stable while the options move), passed with MOJOLEARN_LAYOUT_STRIDED so the core reads its shape and
+    /// refuses it for an estimator that takes one weight a row in words naming that shape (was: rows * cols elements as
+    /// a plain vector, refused in its length words). None for a vector, a described or a sparse weight.
+    weight_desc: Option<Box<sys::mojolearn_strided>>,
     keywords: Params,
     /// lane wire-gen2 (lack-a2 W10): a fit's keyword ARRAYS (`keyword_array`), sent in the call's array block.
     arrays: Vec<(String, View<'a>)>,
@@ -2529,9 +2535,19 @@ impl<'a> Options<'a> {
         Options::default()
     }
 
-    /// Sample weights, one per row (float32 or float64; borrowed, cast once by the core).
+    /// Sample weights, one per row (float32 or float64; borrowed, cast once by the core); a matrix of more than one
+    /// column keeps its shape (a sequence estimator's one weight a step; any other estimator refuses it, naming it).
     pub fn sample_weight(mut self, weights: impl Into<View<'a>>) -> Self {
-        self.sample_weight = Some(weights.into());
+        let w: View<'a> = weights.into();
+        self.weight_desc = None;
+        let plain = w.dtype & !sys::MOJOLEARN_LAYOUT_COLUMN_MAJOR & !0xff == 0;
+        if w.matrix && w.cols > 1 && !w.data.is_null() && plain {
+            // layout words only (the core decides): the caller's bytes, row-major or column-major, by byte strides
+            let e = element_size(w.element()) as i64;
+            let strides = if w.dtype & sys::MOJOLEARN_LAYOUT_COLUMN_MAJOR != 0 { [e, e * w.rows] } else { [e * w.cols, e] };
+            self.weight_desc = Some(Box::new(describe(w.data, w.element(), &[w.rows, w.cols], Some(&strides), 0)));
+        }
+        self.sample_weight = Some(w);
         self
     }
 
@@ -2558,9 +2574,11 @@ impl<'a> Options<'a> {
     }
 
     fn weights(&self) -> (*const c_void, i64, i64) {
-        match &self.sample_weight {
-            Some(w) => (w.data, w.rows * w.cols, w.element()),
-            None => (ptr::null(), 0, 0),
+        match (&self.weight_desc, &self.sample_weight) {
+            // a described matrix: the descriptor's address (it says the shape; the length word is not read for it)
+            (Some(d), _) => (ptr::addr_of!(**d).cast::<c_void>(), d.extent0, sys::MOJOLEARN_LAYOUT_STRIDED),
+            (None, Some(w)) => (w.data, w.rows * w.cols, w.element()),
+            (None, None) => (ptr::null(), 0, 0),
         }
     }
 }
