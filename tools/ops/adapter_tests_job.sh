@@ -175,7 +175,7 @@ unit_cmd() {  # <adapter>: the unit's shell command, run with cwd = the tree
         # changes no float semantics); Base.julia_cmd() carries it to every shard of test/runtests.jl, which run on
         # every core. A box run must show the julia unit's seconds against 1414.)
         julia) echo "julia --project=julia/Mojolearn.jl -e 'using Pkg; Pkg.instantiate(); Pkg.test(julia_args = [\"-O0\"])'" ;;
-        r) echo "mkdir -p '$W/rlib' && R_LIBS='$W/rlib' R CMD INSTALL --library='$W/rlib' r/mojolearn && R_LIBS='$W/rlib' Rscript -e 'testthat::test_dir(\"r/mojolearn/tests/testthat\", package = \"mojolearn\", load_package = \"installed\", stop_on_failure = TRUE)'" ;;
+        r) echo "mkdir -p '$W/rlib' && R_LIBS='$W/rlib' R CMD INSTALL --preclean --library='$W/rlib' r/mojolearn && R_LIBS='$W/rlib' Rscript -e 'testthat::test_dir(\"r/mojolearn/tests/testthat\", package = \"mojolearn\", load_package = \"installed\", stop_on_failure = TRUE)'" ;;
         lean) echo "cd lean && lake test" ;;
         matlab) echo "octave --no-gui --quiet --eval \"addpath('matlab/mojolearn/tests'); exit(run_tests())\"" ;;
         # src/mojo_api/LINKING.md: the adapter linked against the library under test, no core define, no core compile.

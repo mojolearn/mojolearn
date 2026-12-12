@@ -144,7 +144,7 @@ unit_cmd() {
             { have R && have Rscript; } || { echo "SKIP no R"; return; }
             Rscript -e 'quit(status = !requireNamespace("testthat", quietly = TRUE))' > /dev/null 2>&1 \
                 || { echo "SKIP R has no testthat"; return; }
-            echo "rm -rf '$W/rlib' && mkdir -p '$W/rlib' && R CMD INSTALL --no-byte-compile --no-docs --no-multiarch --library='$W/rlib' r/mojolearn && R_LIBS='$W/rlib' Rscript r/mojolearn/tests/stub_forms.R" ;;
+            echo "rm -rf '$W/rlib' && mkdir -p '$W/rlib' && R CMD INSTALL --preclean --no-byte-compile --no-docs --no-multiarch --library='$W/rlib' r/mojolearn && R_LIBS='$W/rlib' Rscript r/mojolearn/tests/stub_forms.R" ;;
         matlab)
             if have octave && have mkoctfile; then
                 echo "octave --no-gui --quiet --eval \"addpath('matlab/mojolearn/tests'); exit(run_stub_forms())\""
