@@ -1471,7 +1471,16 @@ static const void *ml_w_of(const mxArray *w, int64_t *n, int64_t *dtype) {
     int64_t dt = ml_class_dtype(mxGetClassID(w));
     if (dt < 0) ml_fail("sample_weight of class %s is not read by the core", mxGetClassName(w));
     mojolearn_strided *st = (mojolearn_strided *)mxMalloc(sizeof(mojolearn_strided));
-    ml_strided_col(st, mxGetData(w), dt, 1, n, mxGetElementSize(w));
+    if (mxGetNumberOfDimensions(w) == 2 && mxGetM(w) > 1 && mxGetN(w) > 1) {
+        /* lane w37-audit: a MATRIX sample_weight (a sequence estimator's one weight a step) described with its shape,
+         * column-major, so the core reads it as (n_records, max_length) or refuses it naming the shape (capi/
+         * mojolearn_core.h NULL RULES); was one vector of every element in MATLAB's column order, which the core read
+         * row-major: the steps' weights transposed */
+        int64_t ext[2] = {(int64_t)mxGetM(w), (int64_t)mxGetN(w)};
+        ml_strided_col(st, mxGetData(w), dt, 2, ext, mxGetElementSize(w));
+    } else {
+        ml_strided_col(st, mxGetData(w), dt, 1, n, mxGetElementSize(w));
+    }
     *dtype = MOJOLEARN_LAYOUT_STRIDED;
     return (const void *)st;
 }

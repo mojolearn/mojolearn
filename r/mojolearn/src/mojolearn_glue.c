@@ -646,10 +646,23 @@ static const void *ml_weights(SEXP v, int64_t *n, int64_t *dtype) {
     if (Rf_isNull(v)) return NULL;
     *n = (int64_t)XLENGTH(v);
     *dtype = MOJOLEARN_LAYOUT_STRIDED;
-    if (TYPEOF(v) == INTSXP || TYPEOF(v) == LGLSXP) {
+    int is_int = TYPEOF(v) == INTSXP || TYPEOF(v) == LGLSXP;
+    if (!is_int && TYPEOF(v) != REALSXP) Rf_error("mojolearn: sample_weight must be a numeric or logical vector");
+    SEXP dim = Rf_getAttrib(v, R_DimSymbol);
+    if (!Rf_isNull(dim) && XLENGTH(dim) == 2 && INTEGER(dim)[0] > 1 && INTEGER(dim)[1] > 1) {
+        /* lane w37-audit: a MATRIX sample_weight (a sequence estimator's one weight a step) described with its shape,
+         * column-major (R's order), so the core reads it as (n_records, max_length) or refuses it naming the shape
+         * (capi/mojolearn_core.h NULL RULES); was refused here (R/model.R `.check_vector`, an adapter's own check) */
+        int64_t ext[2] = {(int64_t)INTEGER(dim)[0], (int64_t)INTEGER(dim)[1]};
+        if (is_int) {
+            return (const void *)ml_strided((const void *)(TYPEOF(v) == LGLSXP ? LOGICAL(v) : INTEGER(v)),
+                                            MOJOLEARN_DTYPE_I32, MOJOLEARN_STRIDED_INT_NA, 2, ext, (int64_t)sizeof(int), 1);
+        }
+        return (const void *)ml_strided((const void *)REAL(v), MOJOLEARN_DTYPE_F64, 0, 2, ext, (int64_t)sizeof(double), 1);
+    }
+    if (is_int) {
         return (const void *)ml_strided1_na(TYPEOF(v) == LGLSXP ? LOGICAL(v) : INTEGER(v), *n);
     }
-    if (TYPEOF(v) != REALSXP) Rf_error("mojolearn: sample_weight must be a numeric or logical vector");
     return (const void *)ml_strided1((const void *)REAL(v), MOJOLEARN_DTYPE_F64, *n, (int64_t)sizeof(double));
 }
 

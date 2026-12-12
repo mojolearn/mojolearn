@@ -156,8 +156,10 @@ centers <- function(model, ...) UseMethod("centers")
 # (`ml_weights`) and the core converts it once and compares its length with X. (Lane last-g2: the `as.double` copy is
 # deleted.)
 .check_vector <- function(v, arg) {
-  one_column <- is.null(dim(v)) || (length(dim(v)) == 2L && ncol(v) == 1L)
-  if (!(is.numeric(v) || is.logical(v)) || inherits(v, "integer64") || !one_column) {
+  # lane w37-audit: a matrix sample_weight goes to the core with its shape (src/mojolearn_glue.c `ml_weights`), which
+  # takes it for a sequence estimator (one weight a step) and refuses it for any other naming the shape; was refused
+  # here as "not a vector" (an adapter's own check)
+  if (!(is.numeric(v) || is.logical(v)) || inherits(v, "integer64") || length(dim(v)) > 2L) {
     stop(sprintf("%s must be a numeric vector", arg), call. = FALSE)
   }
   v
