@@ -198,7 +198,7 @@ def _random_strength() raises:
     var problem = new_refusal(String("GradientBoosting"), keys, values)
     if problem.byte_length() == 0:
         try:
-            var m = GradientBoosting(wrapped=Member(String("GradientBoosting"), keys, values))
+            var m = GradientBoosting(wrapped=Member(String("GradientBoosting"), keys^, values^))
             m.fit(line_x(), line_y(), 8, 2)
         except e:
             problem = String(e)
@@ -341,7 +341,7 @@ def _rfe_ridge(x: List[Float32], y: List[Float64]) -> String:
         var values = List[SchemaValue]()
         values.append(ridge.estimator_value())
         values.append(named_int(1))
-        var rfe = Member(String("RFE"), keys, values)
+        var rfe = Member(String("RFE"), keys^, values^)
         rfe.fit(f32_matrix(x, 12, 2, "X"), MemberMatrix(Int(y.unsafe_ptr()), 12, 1, MEMBER_F64), MemberMatrix(),
                 MEMBER_CLASSES_GIVEN)
         _ = len(y)
@@ -370,7 +370,7 @@ def _rfe_finite() raises:
                 var ridge = Member(String("Ridge"), List[String](), List[SchemaValue]())
                 keys.append(String("estimator"))
                 values.append(ridge.estimator_value())
-                var m = Member(names[k], keys, values)
+                var m = Member(names[k], keys^, values^)
                 var dst = List[Float32](length=24, fill=0.0)
                 var x = blobs_x()
                 _ = m.apply(MEMBER_OP_TRANSFORM, f32_matrix(x, 12, 2, "X"),
@@ -378,7 +378,7 @@ def _rfe_finite() raises:
                 _ = len(dst)
                 _ = ridge.handle
             else:
-                var m = Member(names[k], keys, values)
+                var m = Member(names[k], keys^, values^)
                 var dst = List[Float32](length=24, fill=0.0)
                 var x = blobs_x()
                 _ = m.apply(MEMBER_OP_TRANSFORM, f32_matrix(x, 12, 2, "X"),
