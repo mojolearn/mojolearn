@@ -2131,13 +2131,12 @@
        {"training_digest": true, "refusal": {"text": "AttributeError: digest_ exists in identical mode only: fast mode promises no identical bits, so a fast model has no digest"}}
      ]},
     {"name": "cases2_p3boost_bag_cls_batched",
-     "fixture": "capi/tests/smoke_p3boost.h:134-166 (7346f9a9e9) bst_bag_cls_case: BaggingClassifier(n_estimators=5, bootstrap=False, random_state=3) fitted on BST_X / BST_Y (codes, classes 2): THE BATCHED ROUTE's estimators_ refused in words; fit_loop_ is (5 trees, milliseconds >= 0) (lane cases2, version 2 result, at)",
+     "fixture": "capi/tests/smoke_p3boost.h:134-166 (7346f9a9e9) bst_bag_cls_case: BaggingClassifier(n_estimators=5, bootstrap=False, random_state=3) fitted on BST_X / BST_Y (codes, classes 2): THE BATCHED ROUTE's estimators_ are its 5 trees, each a decision-tree state (w10-glcm: a7b16b9954 ensemble/meta_admit_result.mojo:307 _batched_trees hands them out; the case still expected the old refusal); fit_loop_ is (5 trees, milliseconds >= 0) (lane cases2, version 2 result, at)",
      "estimator": "BaggingClassifier",
      "construct": [{"param": "n_estimators", "kind": "int", "value": 5}, {"param": "bootstrap", "kind": "bool", "value": false}, {"param": "random_state", "kind": "int", "value": 3}],
      "calls": [
        {"method": "fit", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 3, "data": [0, 1, 2, 0.25, 1.5, 2.5, 0.5, 0, 1, 0.75, 2, 0.5, 1, 0.5, 1.5, 1.25, 2.5, 0, 1.5, 1, 2.5, 1.75, 0, 0.5, 10, 11, 12, 10.25, 11.5, 12.5, 10.5, 10, 11, 10.75, 12, 10.5, 11, 10.5, 11.5, 11.25, 12.5, 10, 11.5, 11, 12.5, 11.75, 10, 10.5]}, {"key": "y", "dtype": "I32", "rows": 16, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]}]},
-       {"result": "estimators_", "refusal": {"contains": "THE BATCHED ROUTE"}},
-       {"attribute": "fit_loop_", "expect": [{"count": 2}, {"at": [0], "values": [5]}, {"at": [1], "range": [0, "inf"]}]}
+       {"result": "estimators_", "expect": [{"of": "estimators_", "count": 5}], "states": [{"of": "estimators_", "at": 0, "as": "$tree0"}, {"of": "estimators_", "at": 1, "as": "$tree1"}, {"of": "estimators_", "at": 2, "as": "$tree2"}, {"of": "estimators_", "at": 3, "as": "$tree3"}, {"of": "estimators_", "at": 4, "as": "$tree4"}]},       {"attribute": "fit_loop_", "expect": [{"count": 2}, {"at": [0], "values": [5]}, {"at": [1], "range": [0, "inf"]}]}
      ]},
     {"name": "cases2_p3boost_bag_nested_oob",
      "fixture": "capi/tests/smoke_p3boost.h:168-200 (7346f9a9e9) bst_bag_nested_case: BaggingClassifier(estimator = a DecisionTreeClassifier(max_depth=2) state, n_estimators=8, oob_score=True, random_state=11) fitted on the codes: oob_score_ an accuracy in [0, 1]; oob_decision_function_ 16 x 2, every row summing to 1 within 1e-9 (bindings/mojolearn/_trees_bagging.py:120-123); fit_loop_ counts the 8 members (lane cases2, version 2 construct ref; the estimators_ handles' walk after the meta-estimator's free stays C)",
