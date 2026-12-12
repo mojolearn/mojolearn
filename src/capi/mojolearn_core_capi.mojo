@@ -378,6 +378,7 @@ from core.model_sha256 import model_sha256_read, MODEL_SHA256_ATTRIBUTE  # audit
 # lane core-labels-out (rows 4-9, 24): the presented forms
 from core.member_present import MEMBER_Y_MATRIX, member_present_attribute, PRESENT_TEXTS
 from core.member_present import member_present_take_y_matrix  # lane old-python-core r3 MY
+from core.member_present import MEMBER_TEXT_OBJECTS, member_present_text_form  # lane w14-core item 1: the label form
 from core.member_present import PRESENT_NONE, PRESENT_RESULT  # lane adapters-thin (rows 3-5)
 from core.member_container_result import member_container_result  # lane adapters-thin (rows 3-5)
 from core.member_present import member_present_keeps_label_dtype  # lane doors-data D1
@@ -2436,7 +2437,7 @@ def _fit_output_after_fit(entry: MemberStatePtr, mut call: MemberCall, query: In
     # in its own frame); y's matrix mark is the fit's word (member_state_fit takes it off its own view)
     var x_view = call.x
     var y_view = call.y
-    y_view.dtype = y_view.dtype & ~MEMBER_Y_MATRIX
+    y_view.dtype = y_view.dtype & ~MEMBER_Y_MATRIX & ~MEMBER_TEXT_OBJECTS  # (lane w14-core: the fit's words, both)
     call.fit_output = 0
     call.keyword_output = query  # (w10-python: the fit's keywords are still the fit output method's, fit_transform's)
     call.dst = MemberMatrix()
@@ -2506,7 +2507,7 @@ def _fit_output_result(entry: MemberStatePtr, mut call: MemberCall, query: Int, 
             call.classes = MEMBER_CLASSES_GIVEN
         member_state_fit(entry, call, MEMBER_OP_FIT, rows, cols, named.keys, named.values)
         kept.append(member_result_text_labels(name^, entry[].record.labels, Int(codes.unsafe_ptr()), MEMBER_I32,
-                                              out_rows, out_cols))
+                                              out_rows, out_cols, member_present_text_form(entry[].record)))
         _ = len(codes)  # read through its address above
         return
     var dtype = form[2] if form[2] >= 0 else (m.out_dtypes[0] if len(m.out_dtypes) > 0 and m.out_dtypes[0] >= 0 else (

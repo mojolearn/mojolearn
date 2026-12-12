@@ -62,6 +62,17 @@ from core.member_convert import member_convert  # audit r8-core (a leaf: member_
 #: carries its rank in its descriptor, so the bit applies to a dense y only.
 comptime MEMBER_Y_MATRIX = 4096
 
+#: lane w14-core item 1 (scikit-learn: predict answers labels in the dtype of classes_, as fitted): or-ed into a TEXT y's
+#: dtype word of a FIT (capi MOJOLEARN_TEXT_OBJECTS): the caller's labels are OBJECTS (Python's object array, a pandas
+#: object column); without it TEXT labels are a fixed-width text array (NumPy's '<U', a list of str laid out by
+#: np.asarray). Taken off by `member_present_take_text_objects` beside MEMBER_Y_MATRIX before anything reads the word;
+#: the record keeps it in `y_dtype` (saved and restored with it), so classes_ and every label answer carry the form
+#: (`member_present_text_form`). Free beside the y word's layout bits 256 .. 16384.
+comptime MEMBER_TEXT_OBJECTS = 32768
+#: A TEXT field's or TEXT attribute's form word (capi MOJOLEARN_TEXT_FIXED; ResultArray.unit of a TEXT field, word 3 of
+#: a PRESENT_TEXTS attribute form): the values are a fixed-width text array; any other value: objects
+comptime MEMBER_TEXT_FIXED = 1
+
 #: `member_present_attribute`'s kind (capi MOJOLEARN_PRESENT_*): how the adapter hands the attribute to its language
 comptime PRESENT_ARRAY = 0       # rank 1 .. 3 array of `dtype` with the extents given (mojolearn_estimator_attribute)
 comptime PRESENT_SCALAR = 1      # one number of `dtype` (an int for I32 / I64, else a float)
@@ -85,6 +96,22 @@ def member_present_take_y_matrix(mut y: MemberMatrix) -> Bool:
         return False
     y.dtype = y.dtype & ~MEMBER_Y_MATRIX
     return True
+
+
+def member_present_take_text_objects(mut y: MemberMatrix) -> Int:
+    """MEMBER_TEXT_OBJECTS when the caller's TEXT labels are objects (the bit taken off y's dtype word so no later step
+    reads it), else 0: the word the fit keeps beside y's dtype in the record (lane w14-core item 1). One AND per fit."""
+    if (y.dtype & MEMBER_TEXT_OBJECTS) == 0:
+        return 0
+    y.dtype = y.dtype & ~MEMBER_TEXT_OBJECTS
+    return MEMBER_TEXT_OBJECTS
+
+
+def member_present_text_form(record: MemberSchemaRecord) -> Int:
+    """The TEXT form word of the labels a fit on TEXT labels answers (predict's labels, classes_): MEMBER_TEXT_FIXED for
+    a fixed-width text y (the default), -1 for objects (MEMBER_TEXT_OBJECTS kept in `record.y_dtype`). One AND, once
+    per TEXT answer."""
+    return -1 if (record.y_dtype & MEMBER_TEXT_OBJECTS) != 0 else MEMBER_TEXT_FIXED
 
 
 def _fit_method(e: SchemaEstimator, operation: Int, fit_output: Int) -> Int:
@@ -258,6 +285,9 @@ def member_present_attribute(plan: MemberPlan, record: MemberSchemaRecord, state
         answer[0] = PRESENT_TEXTS
         answer[1] = 1
         answer[2] = _text_values(read.cols, Int(read.owned.unsafe_ptr()))
+        # lane w14-core item 1: word 3 (no extent of a rank-1 list) the TEXT form: classes_ of a fit on object labels is
+        # objects, every other TEXT attribute (and classes_ of fixed-width labels) a fixed-width text array, as before
+        answer[3] = member_present_text_form(record) if a.source == SCHEMA_ATTR_LABELS else MEMBER_TEXT_FIXED
         answer[5] = SCHEMA_DTYPE_TEXT
         _ = len(read.owned)  # read through its address above
         return answer^

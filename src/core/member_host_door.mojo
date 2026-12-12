@@ -135,6 +135,7 @@ from core.member_schema_types import SCHEMA_VALUE_FLOAT  # lane thin4-core (D1 f
 from core.result_store import ResultNesting  # audit runtime-decisions: the list form's "@nesting" fields
 from core.member_present import member_present_text_coded  # lane core-labels-out (NOT_IN_CORE rows 5-6)
 from core.member_present import member_present_keeps_label_dtype  # lane doors-data D1
+from core.member_present import member_present_text_form  # lane w14-core item 1: the labels' TEXT form
 from core.member_schema_types import SCHEMA_ROLE_CLASS_CODES, SCHEMA_SPARSE_OUTPUT_SAME, SCHEMA_OUT_STATE
 from core.member_schema_types import method_x_field_axes, PRESENT_WORD_FIELD_SHIFT  # lane fix-round2b: field form
 from core.result_store import ResultArray, result_zero_width
@@ -3431,10 +3432,13 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
     if text_coded and _outlier_decoded(plan, record, operation):
         # lane doors-meta D4: TEXT labels with a given outlier_label that is no class (core/outlier_label_decode.mojo)
         kept.append(member_result_text_labels(name0^, outlier_decode_labels(record), Int(first.unsafe_ptr()),
-                                              MEMBER_I32, rows, cols))
+                                              MEMBER_I32, rows, cols, member_present_text_form(record)))
         _ = len(first)  # read through its address above
     elif text_coded:
-        kept.append(member_result_text_labels(name0^, record.labels, Int(first.unsafe_ptr()), MEMBER_I32, rows, cols))
+        # lane w14-core item 1: the labels in the form the fit's y had (fixed-width text or objects), scikit-learn's
+        # predict in the dtype of classes_ (one AND)
+        kept.append(member_result_text_labels(name0^, record.labels, Int(first.unsafe_ptr()), MEMBER_I32, rows, cols,
+                                              member_present_text_form(record)))
         _ = len(first)  # read through its address above
     elif cols == 1 and (rank0 == 1 or ask.dst.steps == -1):
         kept.append(ResultArray(name0^, dtype, 1, rows, 0, first^))
