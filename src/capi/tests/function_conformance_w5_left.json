@@ -1,0 +1,32 @@
+{
+  "source": "lane w5-glcm (2026-12-12): one succeeding call for each function whose cases were refusals only and that has no plain core-verify lane (the runners printed 'LEFT: <fn>: its stated refusal needs values no succeeding case gives' and replayed the schema's stated refusal and the unknown keyword without the values that reach them; gen_function_schema.py verify_lane_case covers the functions that have such a lane). Each call is the function's documented form on small inputs; no value is expected (the call succeeds, and twice gives the same bits): its values and arrays are the ones every runner passes the stated refusal and the unknown keyword with.",
+  "cases": [
+    {"function": "training.rms_norm_backward", "fixture": "core/schema/functions/nn_training.json rms_norm_backward (dy and x (M, D), weight (D,), eps required): M 2, D 2",
+     "values": [{"key": "eps", "kind": "float", "number": 1e-6}],
+     "arrays": [{"key": "dy", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 1.0, 1.0, 1.0]},
+                {"key": "x", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 2.0, 3.0, 4.0]},
+                {"key": "weight", "dtype": "F32", "rows": 2, "cols": 0, "data": [1.0, 0.5]}],
+     "expect": [], "refusal": null},
+    {"function": "image.rescale", "fixture": "core/schema/functions/image.json rescale (image, scale required): a 4 x 4 float32 image halved",
+     "values": [{"key": "scale", "kind": "float", "number": 0.5}],
+     "arrays": [{"key": "image", "dtype": "F32", "rows": 4, "cols": 4, "data": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0]}],
+     "expect": [], "refusal": null},
+    {"function": "signal.multitaper_jackknife", "fixture": "core/schema/functions/signal_cross.json multitaper_jackknife (x (s, t), sfreq required): one 64-sample line of an 8-sample period at sfreq 64",
+     "values": [{"key": "sfreq", "kind": "float", "number": 64.0}],
+     "arrays": [{"key": "x", "dtype": "F32", "rows": 1, "cols": 64, "data": [0.0, 0.7, 1.0, 0.7, 0.0, -0.7, -1.0, -0.7, 0.0, 0.7, 1.0, 0.7, 0.0, -0.7, -1.0, -0.7, 0.0, 0.7, 1.0, 0.7, 0.0, -0.7, -1.0, -0.7, 0.0, 0.7, 1.0, 0.7, 0.0, -0.7, -1.0, -0.7, 0.0, 0.7, 1.0, 0.7, 0.0, -0.7, -1.0, -0.7, 0.0, 0.7, 1.0, 0.7, 0.0, -0.7, -1.0, -0.7, 0.0, 0.7, 1.0, 0.7, 0.0, -0.7, -1.0, -0.7, 0.0, 0.7, 1.0, 0.7, 0.0, -0.7, -1.0, -0.7]}],
+     "expect": [], "refusal": null},
+    {"function": "signal.csd_array_multitaper", "fixture": "core/schema/functions/signal_cross.json csd_array_multitaper (X (epochs, channels, times), sfreq required): one epoch of two 32-sample channels at sfreq 32",
+     "values": [{"key": "sfreq", "kind": "float", "number": 32.0}],
+     "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 64, "shape": [1, 2, 32], "data": [0.0, 0.7, 1.0, 0.7, 0.0, -0.7, -1.0, -0.7, 0.0, 0.7, 1.0, 0.7, 0.0, -0.7, -1.0, -0.7, 0.0, 0.7, 1.0, 0.7, 0.0, -0.7, -1.0, -0.7, 0.0, 0.7, 1.0, 0.7, 0.0, -0.7, -1.0, -0.7, 1.0, 0.7, 0.0, -0.7, -1.0, -0.7, 0.0, 0.7, 1.0, 0.7, 0.0, -0.7, -1.0, -0.7, 0.0, 0.7, 1.0, 0.7, 0.0, -0.7, -1.0, -0.7, 0.0, 0.7, 1.0, 0.7, 0.0, -0.7, -1.0, -0.7, 0.0, 0.7]}],
+     "expect": [], "refusal": null},
+    {"function": "ecg.pan_tompkins_detect", "fixture": "core/schema/functions/biomed_ecg.json pan_tompkins_detect (sig (m, n), fs required): one 3-second line at fs 40 with a beat each second",
+     "values": [{"key": "fs", "kind": "float", "number": 40.0}],
+     "arrays": [{"key": "sig", "dtype": "F32", "rows": 1, "cols": 120, "data": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.1, 0.4, 1.0, 0.4, 0.1, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.1, 0.4, 1.0, 0.4, 0.1, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.1, 0.4, 1.0, 0.4, 0.1, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}],
+     "expect": [], "refusal": null},
+    {"function": "astro.ballistic_trajectory", "fixture": "core/schema/functions/astro.json ballistic_trajectory (r0, v0, t_eval required): a projectile from 100 m height at 10 m/s level, sampled at 0, 0.5 and 1 s",
+     "arrays": [{"key": "r0", "dtype": "F32", "rows": 3, "cols": 0, "data": [0.0, 0.0, 100.0]},
+                {"key": "v0", "dtype": "F32", "rows": 3, "cols": 0, "data": [10.0, 0.0, 0.0]},
+                {"key": "t_eval", "dtype": "F32", "rows": 3, "cols": 0, "data": [0.0, 0.5, 1.0]}],
+     "expect": [], "refusal": null}
+  ]
+}
