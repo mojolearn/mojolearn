@@ -1502,8 +1502,12 @@ elseif isnumeric(v) || islogical(v)
     if isfield(words, class(v))
         f.dtype = words.(class(v));
     end
+    % (wave 33, job 0101 fn40 / fn681 "dtype F32, expected C64": GNU Octave narrows a complex array whose imaginary
+    % parts are all zero to real when mc_flat reshapes it, `keep_complex`'s note, so the form is read BEFORE the
+    % flattening; the parts of a narrowed one are its reals and zeros)
+    cplx = ~isreal(v);
     x = mc_flat(v);
-    if ~isreal(x)
+    if cplx
         f.dtype = strrep(strrep(f.dtype, 'F32', 'C64'), 'F64', 'C128');
         x = reshape([real(x).'; imag(x).'], [], 1);
     end
