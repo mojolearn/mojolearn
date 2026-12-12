@@ -976,6 +976,9 @@ struct RandomForestMetaData[dtype: DType, label_dtype: DType](
     # `:750` -- regressor only: the averaged OOB prediction per row.
     var oob_prediction_: List[Float64]
     var feature_importances_: List[Scalar[Self.dtype]]
+    # each tree's own normalized importances, n_trees x n_features (`compute_feature_importances_host`'s `per_tree`;
+    # lane w4-core-owed: a batched Bagging's member trees); empty until a fit asks for importances
+    var tree_importances_: List[Scalar[Self.dtype]]
     # The fit's user notices, an `ensemble/rf_notices.mojo` bit mask. Not
     # in their struct: cuML prints them from Python and C++; the bindings
     # raise them as Python warnings from this word.
@@ -1003,6 +1006,7 @@ struct RandomForestMetaData[dtype: DType, label_dtype: DType](
         self.oob_decision_function_ = List[Float64]()
         self.oob_prediction_ = List[Float64]()
         self.feature_importances_ = List[Scalar[Self.dtype]]()
+        self.tree_importances_ = List[Scalar[Self.dtype]]()
         self.notices = 0
         self.fit_loop = FitLoop.empty()
 
@@ -2023,6 +2027,7 @@ def compute_feature_importances_host[
 ](
     forest: RandomForestMetaData[dtype, label_dtype],
     mut importances: List[Scalar[dtype]],
+    mut per_tree: List[Scalar[dtype]],
 ) raises:
     """`ML::compute_feature_importances_host`, `randomforest.cu:799-860`.
 
@@ -2049,11 +2054,19 @@ def compute_feature_importances_host[
 
     DEVIATION 119d: the accumulators are `double` in their code and
     Float64 here; only the final store narrows to `T`.
+
+    `per_tree` (lane w4-core-owed): each tree's own normalized vector (the
+    one added to the forest accumulator: the decision tree's
+    feature_importances_), tree after tree, n_trees x n_features, narrowed
+    to `T` as the forest's; zeros for a skipped tree. A Bagging's batched
+    forest hands them to its member trees (ensemble/meta_admit_result.mojo
+    `_batched_trees`). The same arithmetic, written once per fit.
     """
     # `randomforest.cu:801`
     if forest.n_features == 0:
         return
     var n_cols = Int(forest.n_features)
+    per_tree = List[Scalar[dtype]](length=len(forest.trees) * n_cols, fill=0)
     if len(importances) < n_cols:
         raise Error(
             "importances holds "
@@ -2111,14 +2124,11 @@ def compute_feature_importances_host[
         # `randomforest.cu:846-850`
         if tree_sum > 0:
             for i in range(n_cols):
-                if has_infinite_importance:
-                    accumulated_importances[i] += (
-                        infinite_importances[i] / tree_sum
-                    )
-                else:
-                    accumulated_importances[i] += (
-                        finite_importances[i] / tree_sum
-                    )
+                var share = (
+                    infinite_importances[i] if has_infinite_importance else finite_importances[i]
+                ) / tree_sum
+                accumulated_importances[i] += share
+                per_tree[t * n_cols + i] = Scalar[dtype](share)
 
     # `randomforest.cu:853-866`
     var total: Float64 = 0.0
@@ -3557,8 +3567,10 @@ def fit_forest_prepared[
 
     if feature_importances:
         var importance_values = List[Scalar[O.DataT]](length=n_cols,fill=0)
-        compute_feature_importances_host(forest,importance_values)
+        var per_tree = List[Scalar[O.DataT]]()
+        compute_feature_importances_host(forest,importance_values,per_tree)
         forest.feature_importances_ = importance_values^
+        forest.tree_importances_ = per_tree^
 
     # Mojo frees a value at its LAST USE, and every buffer above reached a
     # kernel as a raw pointer. These uses keep them alive past the final

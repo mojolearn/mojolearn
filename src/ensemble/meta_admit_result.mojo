@@ -116,6 +116,7 @@ from core.seam_verify import seam_meta_iterimp_steps
 from core.meta_iterimp_words import MetaIterImpSteps  # audit verify-parts: the type moved to core words
 from xtrees.trees_boost_run import _sub_seed
 from core.meta_fitted_copy import meta_fitted_copy  # lane untangle2-meta: the walk's one body, moved unchanged
+from ensemble.forest_member_flags import FM_BLOCK_TREE_IMPORTANCES  # a batched Bagging's per-tree importances
 
 comptime _PENDING = "NotImplementedError: mojolearn core C API: "
 
@@ -366,7 +367,8 @@ def _batched_trees(record: MemberSchemaRecord, view: MetaStateView, mut handles:
     tree (trees 1, nodes the tree's, the RF metadata's tree count 1). The tree member is the same forest member body
     (xtrees/tree_member.mojo `fm_member`, RF layout), so its IMPORT takes these blocks as a fitted tree's own; every
     class is held (the batched fit reads the whole y), so its classes_ are the codes 0 .. k-1 as for a unit that held
-    every class. The forest's feature importances are the forest's, not a tree's: the trees hold none. Once per read: one
+    every class. Each tree's feature_importances_ is its own vector, kept by the batched fit from the forest's importance
+body (FM_FLAG_TREE_IMPORTANCE: the decision tree's own normalization, written once). Once per read: one
     export of the forest's six views, then per tree one construction, one copy of its slice (the IMPORT's) and one
     mint; serial by nature (a handful of metadata constructions, as the one-by-one clones)."""
     if len(view.states) < 1 or view.states[0] == 0 or len(view.plans) < 1 or len(record.nested_index) < 1:
@@ -386,6 +388,16 @@ def _batched_trees(record: MemberSchemaRecord, view: MetaStateView, mut handles:
     var offsets = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=model[0].data)
     if model[0].rows * model[0].cols != trees + 1:
         raise Error("RuntimeError: mojolearn core C API: the batched forest's offsets do not match its trees")
+    # each tree's own feature importances, kept by the batched fit (FM_FLAG_TREE_IMPORTANCE: the forest's importance
+    # body's per-tree vectors, ensemble/randomforest.mojo / ensemble/host/importance.mojo); a forest that holds none
+    # (a model file's: the block is not in its save walk) hands trees without feature_importances_
+    var features = Int(sc[0])
+    var tree_imp = MemberMatrix()
+    try:
+        tree_imp = _export_view(src, forest, FM_BLOCK_TREE_IMPORTANCES)
+    except:
+        tree_imp = MemberMatrix()
+    var with_imp = tree_imp.data != 0 and tree_imp.rows == trees and tree_imp.cols == features and features > 0
     var labels = _code_labels(List[Int32](), view.classes)
     var n = 0  # the unit kinds' one nested estimator (`_nested_of`)
     for u in range(trees):  # driver-loop: over the member trees (one construction, slice and mint each)
@@ -415,11 +427,18 @@ def _batched_trees(record: MemberSchemaRecord, view: MetaStateView, mut handles:
             parts.append(MemberMatrix(model[2].data + 4 * lo, 1, nodes, MEMBER_F32))
             parts.append(MemberMatrix(model[3].data + 4 * lo, 1, nodes, MEMBER_I32))
             parts.append(MemberMatrix(model[4].data + 4 * lo * outputs, nodes, outputs, MEMBER_F32))
+            var names: List[Int] = [MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_FAMILY + 1, MEMBER_BLOCK_FAMILY + 2,
+                                    MEMBER_BLOCK_FAMILY + 3, MEMBER_BLOCK_FAMILY + 4]
+            if with_imp:
+                # its row of the per-tree importances: the tree's feature_importances_ (after block 0, which clears them)
+                parts.append(MemberMatrix(tree_imp.data + 4 * u * features, 1, features, MEMBER_F32))
+                names.append(MEMBER_BLOCK_FEATURE_IMPORTANCES)
             parts.append(MemberMatrix(Int(own_scalars.unsafe_ptr()), 1, len(own_scalars), MEMBER_F64))
-            for b in range(6):  # small-loop(the tree's six blocks: the model arrays, then the scalars last)
+            names.append(MEMBER_BLOCK_SCALARS)
+            for b in range(len(parts)):  # small-loop(the tree's blocks: the model arrays, its importances, the scalars)
                 var into = MemberCall(made.plan.route, made.state)
-                into.block = MEMBER_BLOCK_FAMILY + b if b < 5 else MEMBER_BLOCK_SCALARS
-                into.flags = MEMBER_IMPORT_DONE if b == 5 else 0
+                into.block = names[b]
+                into.flags = MEMBER_IMPORT_DONE if b == len(parts) - 1 else 0
                 into.classes = view.classes
                 into.x = parts[b]
                 _ = member_call(made.plan.member, MEMBER_OP_IMPORT, into)

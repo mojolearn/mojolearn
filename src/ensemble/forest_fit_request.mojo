@@ -218,6 +218,10 @@ comptime XF_P_TREES = 3
 comptime XF_SHAPE_CLASSIFIER = 1
 comptime XF_SHAPE_ROWMAJOR = 2
 comptime XF_SHAPE_Y_CODES = 4
+#: lane w4-core-owed: with XF_W_IMPORTANCE, each tree's own normalized importances follow the forest's in that buffer
+#: (features x (1 + n_trees) float32: the forest's vector, then tree after tree; the importance bodies' `per_tree`).
+#: Asked by a Bagging's batched forest only (its member trees' feature_importances_)
+comptime XF_SHAPE_TREE_IMPORTANCE = 8
 
 #: the most export metadata words an image reports (ET: six)
 comptime XF_META_MAX = 8
@@ -266,6 +270,8 @@ struct ForestFitArgs(Movable, Sized):
     #: XF_W_OUTPUTS: the classifier's label outputs, 0 (or 1) for one; n >= 2 a
     #: multi-output fit (lane trees-multioutput; the word's note above).
     var outputs: Int
+    #: XF_SHAPE_TREE_IMPORTANCE: the importance buffer also takes each tree's vector after the forest's
+    var tree_importance: Bool
 
     def __init__(out self, x: Int, y: Int, var ints: List[Int], var floats: List[Float64], var bad: List[UInt8],
                  criterion: Int) raises:
@@ -295,6 +301,7 @@ struct ForestFitArgs(Movable, Sized):
         self.gil_free = False
         self.y_codes = False
         self.outputs = 0
+        self.tree_importance = False
 
     def __len__(self) -> Int:
         return len(self.ints)
@@ -342,7 +349,8 @@ def forest_fit_words(args: ForestFitArgs, shape: Int) -> List[Int]:
     words[XF_W_X] = args.x
     words[XF_W_Y] = args.y
     words[XF_W_FLAGS] = Int(args.bad.unsafe_ptr()) if len(args.bad) else 0
-    words[XF_W_SHAPE] = shape | (XF_SHAPE_Y_CODES if args.y_codes else 0)
+    words[XF_W_SHAPE] = (shape | (XF_SHAPE_Y_CODES if args.y_codes else 0)
+                         | (XF_SHAPE_TREE_IMPORTANCE if args.tree_importance else 0))
     words[XF_W_CRITERION] = args.criterion
     words[XF_W_WEIGHTS] = args.weights
     words[XF_W_TREE_START] = args.tree_start
@@ -396,6 +404,7 @@ def forest_fit_args_at(aa: Int, na: Int, pp: Int, np: Int, ff: Int) raises -> Fo
     args.loss = a[XF_W_LOSS]
     args.loop = a[XF_W_LOOP]
     args.y_codes = (a[XF_W_SHAPE] & XF_SHAPE_Y_CODES) != 0
+    args.tree_importance = (a[XF_W_SHAPE] & XF_SHAPE_TREE_IMPORTANCE) != 0
     args.outputs = a[XF_W_OUTPUTS]
     return args^
 

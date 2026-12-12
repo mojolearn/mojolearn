@@ -511,7 +511,8 @@ def _rf_multi_fit_forest[ROWMAJOR: Bool](params: ForestFitArgs) raises -> RfHost
         rf_host_oob_multi[True](forest, p, f32_ptr(params.x), params.y, weights, n_rows, n_cols, params.oob,
                                 params.score, n_outputs, stride)
     if params.importance != 0:
-        rf_host_importance(forest, n_cols, params.importance)
+        rf_host_importance(forest, n_cols, params.importance,
+                           params.importance + 4 * n_cols if params.tree_importance else 0)
     return forest^
 
 
@@ -578,7 +579,8 @@ def _rf_multi_reg_fit_forest[ROWMAJOR: Bool](params: ForestFitArgs) raises -> Rf
         rf_host_oob_multi[False](forest, p, f32_ptr(params.x), params.y, weights, n_rows, n_cols, params.oob,
                                  params.score, n_outputs, 1)
     if params.importance != 0:
-        rf_host_importance(forest, n_cols, params.importance)
+        rf_host_importance(forest, n_cols, params.importance,
+                           params.importance + 4 * n_cols if params.tree_importance else 0)
     return forest^
 
 
@@ -665,7 +667,8 @@ def _rf_fit_forest[CLASSIFIER: Bool, ROWMAJOR: Bool](params: ForestFitArgs) rais
     _ = y_kept^
     _ = y_kept_f^
     if importance_addr != 0:
-        rf_host_importance(forest,n_cols,importance_addr)
+        rf_host_importance(forest,n_cols,importance_addr,
+                           importance_addr + 4 * n_cols if params.tree_importance else 0)
     return forest^
 
 
