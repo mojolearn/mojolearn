@@ -246,14 +246,20 @@ def meta_vote_renews(plan: MemberPlan) -> Bool:
             or kind == META_MULTI_CLASSIFIER)
 
 
+def meta_is_rfe(plan: MemberPlan) -> Bool:
+    """Whether a state on `plan` is an RFE (over any estimator). Two compares (w7-audit: the hold of an RFE's search,
+    core/member_state_ops.mojo `member_state_hold_callers`, lets the search go when set_params gives another)."""
+    if plan.family != MEMBER_FAMILY_ENSEMBLE or len(plan.params) != META_PARAM_COUNT:
+        return False
+    var kind = Int(plan.params[0])
+    return kind == META_RFE_CLASSIFIER or kind == META_RFE_REGRESSOR
+
+
 def meta_rfe_renews(plan: MemberPlan) -> Bool:
     """Whether a state on `plan` is an RFE over a SEARCH (lane w4-core-owed): its admission marks NEW word 2
     (model_selection/meta_admit_select.mojo `_admit_rfe_with`), and each fit admits the search again for that fit
     (ensemble/meta_admit_named.mojo `meta_rfe_renew`). Three compares."""
-    if plan.family != MEMBER_FAMILY_ENSEMBLE or len(plan.params) != META_PARAM_COUNT:
-        return False
-    var kind = Int(plan.params[0])
-    return (kind == META_RFE_CLASSIFIER or kind == META_RFE_REGRESSOR) and plan.params[2] != 0.0
+    return meta_is_rfe(plan) and plan.params[2] != 0.0
 
 
 def meta_admit_renews(plan: MemberPlan) -> Bool:

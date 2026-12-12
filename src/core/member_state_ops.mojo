@@ -82,6 +82,7 @@ from core.seam_neural import seam_scvi_publish_late, seam_scvi_settings, seam_sc
 # lane integ2 (misc-a2 W-LATE-1): Conformal (55) and the explainers of Explain (56) are late-bound too (their members
 # fit and query nested states through the host door)
 from core.member_families import MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_EXPLAIN
+from core.meta_words import meta_is_rfe, meta_rfe_renews  # w7-audit: an RFE over a search holds its search
 # lane integ2 (lm3c (2)): a state output of another family takes that family's route (the door imports it too)
 from core.member_route_resolve import member_route
 from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT
@@ -192,8 +193,18 @@ def member_state_hold_callers(entry: MemberStatePtr):
     `member_host_caller_handles`), as the old Python object kept a reference: a C caller may free its handle at once
     (the free is deferred, core/member_state_table.mojo `member_state_defer_free`) and get_params / `estimator__x` /
     clone still reach it. Called after the construction's mint, after set_params and after a waiting replacement took
-    the state's place. Two compares for every other family; never raises."""
+    the state's place. Two compares for every other family; never raises.
+    w7-audit: an RFE over a SEARCH (core/meta_words.mojo `meta_rfe_renews`) holds the caller's search too: it admits
+    the search again from the search's own state at each of its fits (ensemble/meta_admit_named.mojo `meta_rfe_renew`),
+    so a garbage-collected adapter's finalizer of the search wrapper (any order) must not make the RFE's next fit fail.
+    An RFE over anything else holds nothing (a set_params that replaced its search lets the search go); an ensemble
+    state of any other kind pays the two compares of `meta_is_rfe`."""
     var family = entry[].plan.family
+    if family == MEMBER_FAMILY_ENSEMBLE:
+        if meta_is_rfe(entry[].plan):
+            member_state_hold_set(entry, member_host_caller_handles(entry[].record) if meta_rfe_renews(entry[].plan)
+                                  else List[Int]())
+        return
     if family != MEMBER_FAMILY_CONFORMAL and family != MEMBER_FAMILY_EXPLAIN:
         return
     if family == MEMBER_FAMILY_EXPLAIN and entry[].record.kind > 2:
@@ -441,8 +452,9 @@ def member_state_new_named(index: Int, keys: List[String], values: List[SchemaVa
                 pass  # the specification's refusal is the one reported
             raise error^
     member_host_lend_specs(values, e.name)
-    if e.family == MEMBER_FAMILY_CONFORMAL or e.family == MEMBER_FAMILY_EXPLAIN:
-        member_state_hold_callers(member_state_at(e.family, handle))  # lane wire6: the caller's estimators held
+    if e.family == MEMBER_FAMILY_CONFORMAL or e.family == MEMBER_FAMILY_EXPLAIN or e.family == MEMBER_FAMILY_ENSEMBLE:
+        # lane wire6: the caller's estimators held (w7-audit: an RFE over a search too, `member_state_hold_callers`)
+        member_state_hold_callers(member_state_at(e.family, handle))
     if e.family == MEMBER_FAMILY_CAUSAL:
         # lane wire-core2 (wire-core's doubt 2): a CAUSAL state copied its nested models' settings at its admission;
         # its record now names ITS OWN copies of them (unfitted clones made by name, held and owned by the state, freed

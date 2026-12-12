@@ -52,7 +52,7 @@ from core.meta_words import meta_admit_renews  # lane split-seams-a (moved uncha
 from core.meta_words import meta_rfe_renews, meta_admit_handle
 from core.member_abi import member_kind_capabilities
 from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR
-from core.member_state_table import member_state_find
+from core.member_state_table import member_state_find, member_state_find_held
 from ensemble.meta_admit import meta_admit_release
 from model_selection.meta_admit_search import meta_search_nested_plan, meta_renew_state
 from model_selection.meta_admit_select import meta_admit_rfe_over
@@ -133,13 +133,21 @@ def meta_rfe_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: I
             handle = Int(record.values[i].integer)
     if handle == 0:
         raise Error("RuntimeError: mojolearn core C API: the RFE holds no search estimator to admit at its fit")
+    # w7-audit: the RFE HOLDS its search (core/member_state_ops.mojo `member_state_hold_callers`), so a C free of the
+    # search handle (a garbage-collected adapter's finalizer, in any order) is deferred and the entry is read here
+    # free-pending (`member_state_find_held`; was `member_state_find`, which refused it). Refused only when no holder
+    # kept it (a state made before the hold, or a handle that never named a live search)
     var search: MemberStatePtr
     try:
-        search = member_state_find(handle)
+        search = member_state_find_held(handle)
     except:
         raise Error("ValueError: mojolearn core C API: the search given to this RFE was freed; RFE admits its search "
                     + "again at each fit (scikit-learn fits a clone of it), so keep the search's handle alive while "
                     + "the RFE fits")
+    if search[].plan.family != MEMBER_FAMILY_ENSEMBLE or (search[].plan.kind != META_SEARCH_CLASSIFIER
+                                                          and search[].plan.kind != META_SEARCH_REGRESSOR):
+        raise Error("RuntimeError: mojolearn core C API: the RFE's estimator " + search[].record.name
+                    + " is no longer a search")
     var fit = MetaAdmitFit()
     var minted = meta_search_nested_plan(search, y, classes, rows, cols, fit_keys, fit_values, fit)
     var mask = 0
@@ -155,7 +163,15 @@ def meta_rfe_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: I
     clone.values = search[].record.values.copy()
     clone.owned.append(meta_admit_handle(minted))  # the RFE's plan store entry adopts it (`meta_admit_plan`)
     var nested = List[MetaNested]()
-    var plan = meta_admit_rfe_over(e, record.keys, record.values, clone^, nested)
+    var plan = MemberPlan()
+    try:
+        plan = meta_admit_rfe_over(e, record.keys, record.values, clone^, nested)
+    except error:
+        # w7-audit: a refusal before the admission's tail took the clone (`nested` still empty) leaves the minted
+        # search plan's store entry to this caller (from the tail on, `meta_admit_plan` / its release frees it)
+        if len(nested) == 0:
+            meta_admit_release(minted)
+        raise error^
     meta_renew_state(entry, plan)
     return fit^
 

@@ -137,7 +137,7 @@ from core.member_schema_types import SCHEMA_ESTIMATOR_REGRESSOR  # lane nested-m
 # them there without this file's members)
 from core.meta_words import (
     MetaNested, MetaAdmitFit, meta_admit_handle, META_ITERIMP, META_PARAM_COUNT, META_SEARCH_CLASSIFIER,
-    META_SEARCH_REGRESSOR,
+    META_SEARCH_REGRESSOR, meta_rfe_renews,
 )
 
 #: The C library's words for a nested estimator handle it cannot take (the C ABI's own refusals: no Python class
@@ -382,6 +382,12 @@ def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0, handl
         raise Error("NotImplementedError: mojolearn core C API: a search is taken as the nested estimator of an RFE; "
             + "this meta-estimator admits nothing at its fit, so it would fit the search's last candidates: "
             + entry[].record.name)
+    if family == MEMBER_FAMILY_ENSEMBLE and meta_rfe_renews(entry[].plan):
+        # w7-audit: an RFE over a search is admitted again only at its OWN fit (core/member_state_ops.mojo's C owner,
+        # ensemble/meta_admit_named.mojo `meta_rfe_renew`); a clone nested in any meta-estimator (an RFE, a search, a
+        # Bagging) is fitted by that meta-estimator's member and would fit the search plan of the RFE's construction
+        raise Error("NotImplementedError: mojolearn core C API: an RFE over a search is not taken as a nested "
+            + "estimator (its search is admitted again only at the RFE's own fit): " + entry[].record.name)
     var plan = MemberPlan()
     if family == MEMBER_FAMILY_ENSEMBLE:
         plan = meta_route(family, MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, -1)
