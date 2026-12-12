@@ -59,10 +59,15 @@ def member_plan_cw_codes(spec: List[Float64], k: Int, mut all_one: Bool) raises 
     unweighted (the codes listed as ints, as `np.array(unweighted).tolist()` prints them). `all_one`: every weight is
     1.0 (the forest member then fits unweighted, core/forest_member_run.mojo FM_OPTION_CW_TABLE). Once per nested plan
     per META fit."""
+    return _cw_over(spec, _code_list(k), List[String](), all_one)
+
+
+def _code_list(k: Int) -> List[Int]:
+    """The codes 0 .. k-1 (lane core-owed-f: one body for `member_plan_cw_codes` and `member_plan_cw_table`)."""
     var codes = List[Int](capacity=max(k, 0))
     for c in range(k):  # small-loop(the fit's classes)
         codes.append(c)
-    return _cw_over(spec, codes, List[String](), all_one)
+    return codes^
 
 
 def member_plan_cw_held(spec: List[Float64], held: List[Int32], names: List[String],
@@ -101,11 +106,8 @@ def member_plan_cw_table(mut plan: MemberPlan, classes: Int) raises:
     refusals naming `cw_names` when a labels fit rebuilt the spec), written in its form. Once per unit per fit."""
     if classes <= 0:
         return
-    var codes = List[Int](capacity=classes)
-    for c in range(classes):  # small-loop(the fit's classes)
-        codes.append(c)
     var all_one = True
-    var weights = _cw_over(plan.cw_keys, codes, plan.cw_names, all_one)
+    var weights = _cw_over(plan.cw_keys, _code_list(classes), plan.cw_names, all_one)
     member_plan_cw_write(plan, weights, all_one)
 
 
