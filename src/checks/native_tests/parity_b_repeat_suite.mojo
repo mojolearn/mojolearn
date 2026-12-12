@@ -80,8 +80,12 @@ def _run_prep() raises -> List[List[Float64]]:
             kw.put_int(String("degree"), 2)
         var h = pb_new(names[k], kw)
         try:
-            pb_fit(h, data, 120, 4, List[Float32]())
-            out.append(f64s(pb_call(h, String("transform"), data, 120, 4)[0]))
+            try:
+                pb_fit(h, data, 120, 4, List[Float32]())
+                out.append(f64s(pb_call(h, String("transform"), data, 120, 4)[0]))
+            except error:
+                # names the transformer (the run cpc1-0083 said only "the output buffer holds 12 values per row")
+                raise Error(names[k] + ": " + String(error))
         finally:
             pb_free(h)
     var te_kw = Kw()
