@@ -49,6 +49,9 @@ from ensemble.meta_admit import MetaAdmitFit
 from ensemble.meta_admit_causal import meta_admit_causal_serves, meta_admit_causal  # lane causal (W3)
 from ensemble.meta_admit_pipeline import meta_admit_pipeline_serves, meta_admit_pipeline  # lane w25-pipeline
 from ensemble.meta_admit_union import meta_admit_union_serves, meta_admit_union  # lane w25-pipeline
+from ensemble.meta_admit_union import meta_columns_renew, meta_nested_columns_renew  # lane w28-compose
+from core.meta_words import meta_columns_renews, meta_pipe_renews, meta_nested_names_renews
+from ensemble.meta_admit_pipeline import meta_pipe_renew  # lane w28-compose
 from ensemble.meta_admit_ttr import meta_admit_ttr_serves, meta_admit_ttr  # lane w25-pipeline
 from core.meta_words import meta_admit_renews  # lane split-seams-a (moved unchanged)
 # lane w4-core-owed: THE FIT-TIME ADMISSION OF AN RFE OVER A SEARCH
@@ -166,7 +169,24 @@ def meta_admit_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows:
         return meta_rfe_renew(entry, y, classes, rows, cols, fit_keys, fit_values)
     if meta_carrier_renews(entry[].plan):
         return meta_carrier_renew(entry, y, classes, rows, cols, fit_keys, fit_values)
+    if meta_columns_renews(entry[].plan) or meta_pipe_renews(entry[].plan) or meta_nested_names_renews(entry[].plan):
+        return _composition_renew(entry, y, classes)  # lane w28-compose
     return meta_vote_renew(entry, y, classes, rows, cols, fit_keys, fit_values)
+
+
+def _composition_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int) raises -> MetaAdmitFit:
+    """THE COMPOSITIONS' FIT-TIME ADMISSION (lane w28-compose; their marks in NEW word 3, core/meta_words.mojo
+    META_PARAM_KIND_RENEW, so they live beside a nested search's word 5): a ColumnTransformer's own columns by name
+    (`meta_columns_renew`), a nested ColumnTransformer by name on the carrier's X (`meta_nested_columns_renew`), a
+    classifier Pipeline's labels' values for a step that reads y as numbers (`meta_pipe_renew`, whose encoded labels the
+    fit takes). Once per fit: each only when its mark is set."""
+    if meta_columns_renews(entry[].plan):
+        _ = meta_columns_renew(entry)
+    if meta_nested_names_renews(entry[].plan):
+        meta_nested_columns_renew(entry)
+    if meta_pipe_renews(entry[].plan):
+        return meta_pipe_renew(entry, y, classes)
+    return MetaAdmitFit()
 
 
 def _nested_y(kind: Int, y: MemberMatrix, classes: Int, name: String, mut fit: MetaAdmitFit) raises -> Tuple[Bool, Int]:
@@ -345,6 +365,12 @@ def meta_carrier_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, row
         # the carrier's own fit-time admission on the new state (folds, a SPLIT cv, a LabelPropagation base's marker,
         # a MultiOutputClassifier's per-output labels); its labels win when it encoded any
         var own = meta_vote_renew(entry, y, classes, rows, cols, fit_keys, fit_values)
+        if len(own.labels) > 0:
+            return own^
+    # lane w28-compose: a composition with its own fit-time marks (word 3) that ALSO nests a search (word 5): its own
+    # renew on the new state
+    if meta_columns_renews(entry[].plan) or meta_pipe_renews(entry[].plan) or meta_nested_names_renews(entry[].plan):
+        var own = _composition_renew(entry, y, classes)
         if len(own.labels) > 0:
             return own^
     return fit^

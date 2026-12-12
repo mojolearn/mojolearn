@@ -52,3 +52,7 @@ comptime SEAM_SEQUENCE_LOAD_STATE_DICT = 38
 # ---- core/seam_dart.mojo (the trees unit)
 #: `seam_dart_schema_finish`: addresses [words List[Float64], rewritten in place]; ints [kind].
 comptime SEAM_DART_SCHEMA_FINISH = 39
+# ---- core/seam_meta.mojo (lane w28-compose): a composition's get_feature_names_out
+#: `seam_meta_names_out`: addresses [plan MemberPlan, record MemberSchemaRecord, keys, values, answer ResultArray];
+#: ints [state].
+comptime SEAM_META_NAMES_OUT = 41

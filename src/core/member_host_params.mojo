@@ -106,6 +106,8 @@ from core.member_param_tree import (
     tree_nested_of_held, tree_param_groups, TreeGroup,
 )
 from core.member_parsnip import parsnip_translate
+from core.meta_make_names import meta_make_serves, meta_make_values  # lane w28-compose: the maker functions
+from core.meta_make_names import meta_columns_tree, meta_columns_value  # lane w28-compose: ColumnTransformer entries
 
 
 def member_host_meta_new_named(index: Int, e: SchemaEstimator, keys: List[String],
@@ -118,7 +120,23 @@ def member_host_meta_new_named(index: Int, e: SchemaEstimator, keys: List[String
     (`member_host_nested_fit`, only for a nested estimator made by name: audit-p3-e0b I, the batched forest is index
     -1). Anything that refuses after the admission releases the plan store entry (`meta_admit_release`). Once per META
     construction."""
+    for k in range(len(values)):  # small-loop(the construction's named values: one compare each)
+        if keys[k] == "transformers" and meta_columns_tree(e.name, values[k]):
+            # lane w28-compose: ColumnTransformer's (name, transformer, columns) entries as the language holds them (one
+            # TREE) made the estimator list with its column runs the admission reads (core/meta_make_names.mojo)
+            var given_keys = keys.copy()
+            var given_values = values.copy()
+            given_values[k] = meta_columns_value(values[k])
+            return member_host_meta_new_named(index, e, given_keys, given_values)
     schema_check_on(e, keys, values, SCHEMA_STAGE_CONSTRUCT, True)
+    if e.constructs >= 0 and meta_make_serves(e.name):
+        # lane w28-compose: make_pipeline / make_union / make_column_transformer (C56 named constructors): the entries
+        # named as scikit-learn names them (core/meta_make_names.mojo), the state made as the class itself, by name.
+        # One compare for every other META construction
+        var made_keys = List[String]()
+        var made_values = List[SchemaValue]()
+        meta_make_values(e, keys, values, made_keys, made_values)
+        return member_host_meta_new_named(e.constructs, schema_estimator_ref(e.constructs)[], made_keys, made_values)
     var nested = List[MetaNested]()
     var plan = seam_meta_admit_named(e, keys, values, nested)
     var kept = plan.copy()  # the six words name the plan store entry a refusal below must release

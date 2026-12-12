@@ -34,7 +34,10 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "self"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F64[n,k]",
          "note": "Each entry's transform (weighted in its own dtype) side by side; float32 when every block is float32, else float64 (the width and dtype from mojolearn_member_outputs)."},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "F64[n,k]"}
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "F64[n,k]"},
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "n_features_in_", "axis": 0, "kind": "composite"},
+         "note": "lane w28-compose: scikit-learn's FeatureUnion.get_feature_names_out: each entry that is not 'drop' asked with the input names ('passthrough': the input names), then '<name>__<feature>' (verbose_feature_names_out) or the names as they are, refused when not unique (ensemble/meta_names_run.mojo)",
+         "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "The input feature names; None: feature_names_in_, else x0 .. x{n-1}."}]}
       ],
       "attributes": [
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in fit."},
@@ -47,14 +50,15 @@
       "kind": 20,
       "role": "transformer",
       "doc": "Apply transformers to columns of an array and concatenate their outputs.",
-      "note": "lane w25-pipeline: an entry's columns travel in the transformers value's `numbers`, one run per entry: [selection, count, payload...] (ensemble/meta_union_run.mojo UNION_SEL_INDICES 1 with the indices, UNION_SEL_SLICE 2 with start, stop, step and -9e18 for None, UNION_SEL_MASK 3 with one 0 / 1 per column), which each adapter writes from the (name, transformer, columns) triples (ADAPTER WORK OWED: the generators do not write the runs yet). Columns by name are not served yet (refused in words).",
+      "note": "lane w25-pipeline / w28-compose: transformers is given as the language holds it, ONE TREE of (name, transformer, columns) entries (Python's list of tuples, R's list of lists, Julia's Vector of Tuples; the adapters send any nested value so), which the core makes the estimator list with one column run per entry in its `numbers` (core/meta_make_names.mojo `meta_columns_value`: [selection, count, payload...], ensemble/meta_union_run.mojo UNION_SEL_INDICES 1, UNION_SEL_SLICE 2 (start, stop, step; -9e18 for None; Python's slice laid out as {start, stop, step}), UNION_SEL_MASK 3, UNION_SEL_NAMES 5 (columns by name: their place in the value's `texts`, resolved at each fit from the fit's feature names, ensemble/meta_admit_union.mojo `meta_columns_renew`)); a 1-based language's indices are taken from its base by the C entry. An estimator list with the runs already in its `numbers` is taken as it is.",
       "signature": ["transformers", "*", "remainder", "sparse_threshold", "n_jobs", "transformer_weights", "verbose", "verbose_feature_names_out", "force_int_remainder_cols"],
       "words": 6,
       "params": [
         {"name": "transformers", "type": "estimator_list", "required": true, "default": null, "named": true, "allow": ["drop", "passthrough"],
          "kind_texts": ["TypeError: 'int' object is not iterable", "TypeError: 'float' object is not iterable", "TypeError: 'bool' object is not iterable", "ValueError: not enough values to unpack (expected 3, got 1)", "TypeError: 'NoneType' object is not iterable"],
-         "stage": "fit", "value": "estimator_list",
-         "doc": "The (name, transformer, columns) entries; a transformer may be 'drop' or 'passthrough'. Columns by index, slice or boolean mask. Cloned at construction."},
+         "stage": "fit", "value": "list|estimator_list",
+         "note": "lane w28-compose: the value is the nested list of (name, transformer, columns) entries (Python's list of tuples; Go ValueList(ValueTuple(Str(name), Nested(t), columns)), Rust Value::List(vec![Value::Tuple(...)]), C++ / Julia / R / MATLAB their nested lists), sent as ONE TREE and made the estimator list with its column runs by the core (core/meta_make_names.mojo `meta_columns_value`); the union value type gives every typed adapter its generic value for it. An estimator list with the runs in its numbers is taken as it is.",
+         "doc": "The (name, transformer, columns) entries; a transformer may be 'drop' or 'passthrough'. Columns by index, list of indices, slice, boolean mask, or by name (a column name or a list of them, with feature names given at fit). Cloned at construction."},
         {"name": "remainder", "type": "ignored", "default": "drop", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "str|estimator",
          "doc": "What the columns no entry names get: 'drop' (left out), 'passthrough' (kept as they are, last) or a transformer.",
          "note": "Read by ensemble/meta_admit_union.mojo (another value refused at fit in scikit-learn's words)."},
@@ -79,7 +83,10 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "self"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F64[n,k]",
          "note": "Each entry's transform of its columns (weighted in its own dtype) side by side, the remainder last; float32 when every block is float32, else float64."},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "F64[n,k]"}
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "F64[n,k]"},
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "n_features_in_", "axis": 0, "kind": "composite"},
+         "note": "lane w28-compose: scikit-learn's ColumnTransformer.get_feature_names_out: each fitted entry (the remainder last, named 'remainder') asked with the names of its own columns (an entry with no column skipped; 'passthrough': those names), then the prefix rule of FeatureUnion (ensemble/meta_names_run.mojo)",
+         "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "The input feature names; None: feature_names_in_, else x0 .. x{n-1}."}]}
       ],
       "attributes": [
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in fit."},
@@ -88,13 +95,46 @@
       ]
     },
     {
+      "name": "make_column_transformer",
+      "constructs": "ColumnTransformer",
+      "python_star": "transformers",
+      "modules": ["compose"],
+      "kind": 20,
+      "role": "transformer",
+      "doc": "Make a ColumnTransformer from (transformer, columns) entries, each named by its transformer's class name in lower case (with -1, -2, ... when two share one).",
+      "note": "lane w28-compose: scikit-learn's make_column_transformer(*transformers, remainder='drop', sparse_threshold=0.3, n_jobs=None, verbose=False, verbose_feature_names_out=True, force_int_remainder_cols=True) as a named constructor (C56) of ColumnTransformer: the entries' columns travel as ColumnTransformer's (the list value's `numbers`, one run per entry), the core names the entries (core/meta_make_names.mojo) and makes the ColumnTransformer by name.",
+      "conformance_verify": {"none": "A named constructor of ColumnTransformer; ColumnTransformer's admission and body cover the state it makes."},
+      "signature": ["transformers", "*", "remainder", "sparse_threshold", "n_jobs", "verbose", "verbose_feature_names_out", "force_int_remainder_cols"],
+      "words": 6,
+      "params": [
+        {"name": "transformers", "type": "estimator_list", "required": true, "default": null, "allow": ["drop", "passthrough"],
+         "kind_texts": ["TypeError: 'int' object is not iterable", "TypeError: 'float' object is not iterable", "TypeError: 'bool' object is not iterable", "TypeError: mojolearn core C API: {estimator}'s entries are (estimator, columns) pairs, got {repr}", "TypeError: 'NoneType' object is not iterable"],
+         "stage": "construct", "value": "list|estimator_list",
+         "doc": "The (transformer, columns) entries (Python: given one by one; a typed language: one nested list of (transformer, columns) tuples); a transformer may be 'drop' or 'passthrough', the columns by index, slice, boolean mask or name."},
+        {"name": "remainder", "type": "ignored", "default": "drop", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str|estimator",
+         "doc": "As ColumnTransformer's remainder."},
+        {"name": "sparse_threshold", "type": "ignored", "default": 0.3, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "float",
+         "doc": "As ColumnTransformer's sparse_threshold."},
+        {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|None",
+         "doc": "As ColumnTransformer's n_jobs."},
+        {"name": "verbose", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool",
+         "doc": "As ColumnTransformer's verbose (only False is accepted, at fit)."},
+        {"name": "verbose_feature_names_out", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool",
+         "doc": "As ColumnTransformer's verbose_feature_names_out."},
+        {"name": "force_int_remainder_cols", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool",
+         "doc": "As ColumnTransformer's force_int_remainder_cols."}
+      ],
+      "methods": [],
+      "attributes": []
+    },
+    {
       "name": "TransformedTargetRegressor",
       "modules": ["compose"],
       "conformance_verify": {"make": [{"estimator": "LinearRegression"}, {"estimator": "StandardScaler"}], "refs": {"regressor": 0, "transformer": 1}, "call": {"method": "predict"}, "note": "expected: LinearRegression fitted on StandardScaler's float32-rounded transform of y, its predict inverse-transformed by the scaler"},
       "kind": 21,
       "role": "regressor",
       "doc": "Fit a regressor on a transformed target and predict on the original target's scale.",
-      "note": "lane w25-pipeline: THE TRANSFORMED-TARGET KIND (ensemble/meta_ttr_run.mojo, admission ensemble/meta_admit_ttr.mojo). func / inverse_func are Python callables, which do not run in the core: refused at fit in words naming a transformer as the alternative; check_inverse's UserWarning is not raised yet (exact gap).",
+      "note": "lane w25-pipeline: THE TRANSFORMED-TARGET KIND (ensemble/meta_ttr_run.mojo, admission ensemble/meta_admit_ttr.mojo). func / inverse_func are Python callables, which do not run in the core: refused at fit in words naming a transformer as the alternative; check_inverse's UserWarning is the fit notice MOJOLEARN_NOTICE_TTR_INVERSE (lane w28-compose, ensemble/meta_ttr_run.mojo `_not_inverse`).",
       "signature": ["regressor", "*", "transformer", "func", "inverse_func", "check_inverse"],
       "words": 6,
       "params": [
@@ -116,7 +156,7 @@
          "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "None",
          "doc": "Only None is accepted (a Python function cannot run in the core): give a transformer instead."},
         {"name": "check_inverse", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool",
-         "doc": "Accepted; the inverse check's warning is not raised."}
+         "doc": "Check at fit that the transformer's inverse_transform undoes its transform on a tenth of the targets; a UserWarning when it does not."}
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "self",

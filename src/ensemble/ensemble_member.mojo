@@ -238,6 +238,11 @@ from core.rfe_source import rfe_select_count, rfe_step_count, rfe_final_plan
 from x_prep.seam_select_run import seam_rfe_fit_run
 from model_selection.msel_search_run import MselSearchPlan, MselSearchResult, msel_search_run, MselOtherTier, msel_search_run_targets
 from model_selection.msel_search_run import SEARCH_SCORE_MEMBER  # lane parity-large-c (G17): `_search_scored`
+# lane w28-compose: HalvingGridSearchCV / HalvingRandomSearchCV, iterations of the one search RUN
+from model_selection.msel_halving_run import (
+    msel_halving_at, msel_halving_run, msel_halving_length, msel_halving_fitted_at, msel_halving_slot,
+    HALVING_BY_SAMPLES, HALVING_CANDIDATES,
+)
 from core.msel_scorer_words import MselScorerOptions, msel_scorer_group_read, msel_multi_output_type  # lane seams
 from core.admitted_refusals import admitted_entry_nonfinite, META_NONFINITE, meta_nonfinite_member
 from core.member_abi import (
@@ -502,6 +507,10 @@ comptime META_ADA_WORDS = 12
 #: deviations, m ranks, and with the train flag m x folds train scores and
 #: m train means. The best index and score are the refit scorer's.
 comptime META_BLOCK_SEARCH = MEMBER_BLOCK_FAMILY + 7
+#: Lane w28-compose: a ColumnTransformer's entry words as its fit left them (its columns by name resolved from the fit's
+#: feature names, ensemble/meta_union_run.mojo UNION_SEL_NAMES), float64 1 x words; export and import (the restore
+#: walk), so a loaded state takes the columns its fit resolved. Its IMPORT replaces words of the same length only.
+comptime META_BLOCK_UNION_WORDS = MEMBER_BLOCK_FAMILY + 24
 comptime META_SEARCH_HEAD = 8
 #: THE SEARCH KIND's settings words: the fixed head, then `META_SEARCH_COUNT`
 #: scorer codes (a multi-metric `scoring` in its name order; none: the one
@@ -1202,6 +1211,38 @@ def meta_plan_adopt(handle: Int, owned: List[Int]) raises:
         shared_slot_unlock(lock)
 
 
+def meta_plan_words(handle: Int) raises -> List[Float64]:
+    """Lane w28-compose: a minted plan entry's kind words, copied (a nested ColumnTransformer by name's entry words,
+    read by its carrier's fit-time admission). Once per such fit."""
+    var store = _PLANS.get_or_create_ptr()
+    var address = _plan_lookup(handle)
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    var out = List[Float64]()
+    try:
+        out = _PlanSlotPtr(unsafe_from_address=address)[].words.copy()
+    finally:
+        shared_slot_unlock(lock)
+    return out^
+
+
+def meta_plan_words_set(handle: Int, words: List[Float64]) raises:
+    """Lane w28-compose: a minted plan entry's kind words replaced by words of the same length (a nested
+    ColumnTransformer's columns by name resolved from its carrier fit's feature names), copied into every state NEW makes
+    from it (the carrier's fit makes the nested state after its admission). Once per such fit."""
+    var store = _PLANS.get_or_create_ptr()
+    var address = _plan_lookup(handle)
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var entry = _PlanSlotPtr(unsafe_from_address=address)
+        if len(entry[].words) != len(words):
+            raise Error("member ABI: a plan entry's renewed kind words must keep their length")
+        entry[].words = words.copy()
+    finally:
+        shared_slot_unlock(lock)
+
+
 def meta_plan_split(handle: Int, spec: MselSplitSpec) raises:
     """UNPACK (a stack's, a calibration's or a search's admission, lanes
     mf-split4, mf-split5): THE SPLITTER CV of a minted plan entry, copied
@@ -1851,6 +1892,10 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     # Lane w25-pipeline, THE PIPELINE KIND: the float32 training blocks between its steps (each step's fit block after
     # the first; a nested state may borrow its fit block: THE LIFETIME RULE), owned until the next fit or FREE
     var pipe_blocks: List[List[Float32]]
+    # Lane w28-compose, THE PIPELINE KIND: a classifier pipeline's label VALUES by class code (float32), written by its
+    # fit-time admission when a step reads y as numbers (ensemble/meta_admit_pipeline.mojo `meta_pipe_renew`); such a
+    # step is fitted on them (ensemble/meta_pipeline_run.mojo `_step_y`). Empty for every other state
+    var pipe_label_values: List[Float32]
     # Lane meta-cross (wave 6): the word of the library whose code minted this state (core/member_state_table.mojo
     # MEMBER_STATE_LIBRARY). The store is one process-wide slot shared by name, and a META of one library runs a nested
     # META of the other through THAT library's member (ensemble/meta_admit.mojo THE NESTED META OF THE OTHER LIBRARY):
@@ -1972,6 +2017,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.ii_member = False
         self.ii_gil = 0
         self.pipe_blocks = List[List[Float32]]()
+        self.pipe_label_values = List[Float32]()
 
 
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
@@ -1996,7 +2042,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
 # V10 (lane meta-cross, wave 6): EnsembleMemberSlot gained `library` (the minting library's word, checked by `_lookup`).
 # V12 (audit store-rollout merge, 2026-12-10): both V11s at once -- the store became MemberStoreTable[EnsembleMemberSlot]
 # (lane store-rollout) and EnsembleMemberSlot.ii_words was deleted (lane seams); name and version move together.
-comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV17", 17, "meta", _CHUNK, _INDEX_SPAN]  # V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
+comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV18", 18, "meta", _CHUNK, _INDEX_SPAN]  # V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
 comptime _SlotPtr = MutPointer[EnsembleMemberSlot, MutUntrackedOrigin]
 
 
@@ -2452,8 +2498,12 @@ def _new(call: _CallPtr) raises:
         if _search_kind(kind):
             var count = Int(slot[].words[META_SEARCH_COUNT]) if len(slot[].words) >= META_SEARCH_WORDS else -1
             var plain = _search_groups_end(slot[].words, count) if count >= 0 else -1
+            # lane w28-compose: or a halving search's tail (its own length)
+            var halving_tail = plain >= 0 and msel_halving_at(slot[].words, plain)
             if (count < 0 or plain < 0
-                    or (len(slot[].words) != plain and len(slot[].words) != plain + META_SEARCH_TOOL_WORDS)
+                    or (len(slot[].words) != plain and len(slot[].words) != plain + META_SEARCH_TOOL_WORDS
+                        and not (halving_tail
+                                 and len(slot[].words) == plain + msel_halving_length(slot[].words, plain)))
                     or len(slot[].masks) != len(slot[].plans) or (slot[].folds < 2 and user_folds == 0 and not splitter)
                     or (count > 0 and (slot[].words[META_SEARCH_REFIT_SCORER] < 0.0
                                        or Int(slot[].words[META_SEARCH_REFIT_SCORER]) >= count))):
@@ -5346,9 +5396,12 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
             plan.scorers.append(code)
         plan.positives.append(positive)
         plan.options.append(opts)
+    # THE HALVING SEARCHES (lane w28-compose): their tail after the scorer groups (model_selection/msel_halving_run.mojo
+    # module note: the schedule the admission decided). One compare for every other search.
+    var halving = msel_halving_at(slot[].words, at)
     # THE CV TOOLS (lane mf-msel5): the optional tail after the scorer groups.
     var tool_at = at
-    var tool = len(slot[].words) == tool_at + META_SEARCH_TOOL_WORDS
+    var tool = not halving and len(slot[].words) == tool_at + META_SEARCH_TOOL_WORDS
     if tool:
         plan.keep = slot[].words[tool_at] != 0.0
         plan.respond = Int(slot[].words[tool_at + 1])
@@ -5414,7 +5467,13 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
         if call[].y_pin != 0 and call[].y.data == plan.y:
             plan.y_pin = call[].y_pin
             plan.y_kept_at = Int(UnsafePointer(to=call[].y_pin_kept))
-    var res = msel_search_run(plan)
+    var rows_cand = List[Int]()
+    var rows_iter = List[Int]()
+    var res: MselSearchResult
+    if halving:
+        res = msel_halving_run(plan, slot[].words, at, slot[].split.route, rows_cand, rows_iter)
+    else:
+        res = msel_search_run(plan)
     slot[].search_fit_failed = res.fit_failed.copy()  # lane w3f3-b: the PACK's warnings
     slot[].search_score_failed = res.score_failed.copy()
     # THE CV TOOLS: the kept unit states are the slot's from here (freed by
@@ -5426,11 +5485,18 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
     for u in range(len(slot[].fold_states)):  # driver-loop: over the kept unit states (their candidates and handles)
         slot[].fold_owner.append(u // max(res.n_splits, 1))
         slot[].fold_words.append(Int64(slot[].fold_states[u]))
-    var best = slot[].base_plans[res.best].copy()
+    var best_slot = res.best
+    if halving:
+        # a halving search's best is a ROW (iteration, candidate): its plan slot (a parameter resource's slots are
+        # iteration-major, model_selection/msel_halving_run.mojo)
+        best_slot = rows_cand[res.best]
+        if slot[].words[at + HALVING_BY_SAMPLES] == 0.0:
+            best_slot += rows_iter[res.best] * Int(slot[].words[at + HALVING_CANDIDATES])
+    var best = slot[].base_plans[best_slot].copy()
     best.classes = k
     best.class_counts = plan.class_counts.copy()
     slot[].plans = [best.copy()]
-    slot[].masks = [slot[].base_masks[res.best]]
+    slot[].masks = [slot[].base_masks[best_slot]]
     # refit=False: no refitted best (state 0: `_nested_outputs` skips it,
     # `_forward_best` refuses, the PACK writes no best_estimator_).
     slot[].states = [res.best_state]
@@ -5469,6 +5535,16 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
                 w.append(res.scorer_train_means[j][c])
     if tool:
         _search_tool_words(res, plan.indices, w)
+    if halving:
+        # THE HALVING TAIL of the fitted words (the PACK's n_resources_ ... and cv_results_ iter / n_resources): the
+        # settings' tail as the admission wrote it, the row count, then per row its candidate and iteration
+        var tail = msel_halving_length(slot[].words, at)
+        for i in range(tail):  # small-loop(the halving tail's words)
+            w.append(slot[].words[at + i])
+        w.append(Float64(len(rows_cand)))
+        for r in range(len(rows_cand)):  # driver-loop: over the halving rows (their candidate and iteration)
+            w.append(Float64(rows_cand[r]))
+            w.append(Float64(rows_iter[r]))
     slot[].search_words = w^
     # THE TARGETS (lane typed-core-L8 wave 5): permutation_test_score's permuted targets, each searched by the
     # same candidates after this search (its tables above are the base target's), one entry each for the PACK.
@@ -5616,14 +5692,20 @@ def _import_search(slot: _SlotPtr, words: _F64P, count: Int) raises:
     # A ONE-CANDIDATE plan (lane META-SAVE: a search made by name and not fitted here, whose one candidate is the
     # base the fitted best was cloned from, as the Python serving plan's is) takes the fit's best index as it is:
     # the words keep it (best_index_, cv_results_), the nested state imported before is the refitted best
+    var imported = List[Float64](capacity=count)
+    for i in range(count):  # small-loop(the imported search words)
+        imported.append(words[i])
     var at = best
+    if len(slot[].base_plans) > 1:
+        # lane w28-compose: a halving search's best is a row (iteration, candidate); its plan slot
+        var halving_at = msel_halving_fitted_at(imported)
+        if halving_at >= 0 and best >= 0:
+            at = msel_halving_slot(imported, halving_at, best)
     if best >= len(slot[].base_plans) and len(slot[].base_plans) == 1:
         at = 0
     if best < 0 or at >= len(slot[].base_plans):
         raise Error("member ABI: a search member's best candidate is not one of its candidates")
-    slot[].search_words = List[Float64](capacity=count)
-    for i in range(count):  # small-loop(the imported search words)
-        slot[].search_words.append(words[i])
+    slot[].search_words = imported^
     slot[].plans = [slot[].base_plans[at].copy()]
     slot[].masks = [slot[].base_masks[at]]
 
@@ -6656,6 +6738,7 @@ def _fit_pipe(slot: _SlotPtr, call: _CallPtr) raises:
     for u in range(len(slot[].plans)):  # driver-loop: over the fitted steps (their class count, once per fit)
         slot[].plans[u].classes = classes if (slot[].masks[u] & MEMBER_CAN_CLASSIFIER) != 0 else 0
     var made = PipeFit(len(slot[].plans))
+    made.label_values = slot[].pipe_label_values.copy()  # lane w28-compose: empty unless a step reads y as numbers
     pipe_fit(slot[].plans, slot[].masks, slot[].words, call[], classifier, made)
     swap(slot[].states, made.states)
     swap(slot[].pipe_blocks, made.blocks)
@@ -8226,6 +8309,9 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
             call[].dst = MemberMatrix(Int(slot[].feature_iota.unsafe_ptr()), 1, slot[].features, MEMBER_I32)
     elif block == META_BLOCK_SEARCH and _search_kind(slot[].kind):
         call[].dst = MemberMatrix(Int(slot[].search_words.unsafe_ptr()), 1, len(slot[].search_words), MEMBER_F64)
+    elif block == META_BLOCK_UNION_WORDS and slot[].kind == META_COLUMNS:
+        # lane w28-compose: the entry words with the fit's resolved columns by name
+        call[].dst = MemberMatrix(Int(slot[].words.unsafe_ptr()), 1, len(slot[].words), MEMBER_F64)
     elif block == META_BLOCK_FOLDS and _search_kind(slot[].kind):
         call[].dst = MemberMatrix(Int(slot[].fold_words.unsafe_ptr()), 1 if len(slot[].fold_words) > 0 else 0,
                                   len(slot[].fold_words), MEMBER_I64)
@@ -8281,6 +8367,8 @@ def _walk_blocks(slot: _SlotPtr) -> List[Int]:
         names.append(META_BLOCK_RFE)
     elif not _unit_kind(kind):
         names.append(META_BLOCK_WIDTHS)
+        if kind == META_COLUMNS:
+            names.append(META_BLOCK_UNION_WORDS)  # lane w28-compose: the fit's resolved columns by name
     elif _ada_kind(kind):
         names.append(META_BLOCK_ADA)
     elif kind == META_CALIBRATED:
@@ -8510,6 +8598,15 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         if call[].x.dtype != MEMBER_F64 or call[].x.data == 0:
             raise Error("member ABI: a search member imports its words as float64 words")
         _import_search(slot, _F64P(unsafe_from_address=call[].x.data), call[].x.rows * call[].x.cols)
+    elif call[].block == META_BLOCK_UNION_WORDS and slot[].kind == META_COLUMNS:
+        # lane w28-compose: the saved entry words (the fit's resolved columns by name), of the admitted words' length
+        var count = call[].x.rows * call[].x.cols
+        if call[].x.dtype != MEMBER_F64 or call[].x.data == 0 or count != len(slot[].words):
+            raise Error("member ABI: a ColumnTransformer member imports its entry words as float64 words of its "
+                        + "admitted length")
+        var words = _F64P(unsafe_from_address=call[].x.data)
+        for i in range(count):  # small-loop(the entry words)
+            slot[].words[i] = words[i]
     elif call[].block == META_BLOCK_RFE and _rfe_kind(slot[].kind):
         if call[].x.dtype != MEMBER_F64 or call[].x.data == 0:
             raise Error("member ABI: an RFE member imports its words as float64 words")
@@ -8613,6 +8710,31 @@ def meta_state_plans(state: Int) raises -> List[MemberPlan]:
     (`META_BLOCK_NESTED`)."""
     var slot = _SlotPtr(unsafe_from_address=_held(state))
     return slot[].plans.copy()
+
+
+def meta_state_words(state: Int) raises -> List[Float64]:
+    """PACK (lane w28-compose): a META state's kind settings words (a union's entry words, a Pipeline's step words),
+    copied. Once per get_feature_names_out of a composition."""
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
+    return slot[].words.copy()
+
+
+def meta_state_words_set(state: Int, words: List[Float64]) raises:
+    """THE FIT-TIME ADMISSION (lane w28-compose: a ColumnTransformer's columns by name resolved from the fit's feature
+    names, ensemble/meta_admit_union.mojo `meta_columns_renew`): the state's kind words replaced, BEFORE its fit, by
+    words of the same length. Once per such fit."""
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
+    if len(words) != len(slot[].words):
+        raise Error("member ABI: a meta member's renewed kind words must keep their length")
+    slot[].words = words.copy()
+
+
+def meta_state_label_values(state: Int, var values: List[Float32]) raises:
+    """THE FIT-TIME ADMISSION (lane w28-compose: a classifier Pipeline with a step that reads y as numbers,
+    ensemble/meta_admit_pipeline.mojo `meta_pipe_renew`): the fit's label values by class code, written into the state
+    BEFORE its fit (`_fit_pipe` hands them to the steps that read numbers). Once per such fit."""
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
+    slot[].pipe_label_values = values^
 
 
 def meta_state_nested_plan(state: Int, u: Int, family: Int, kind: Int) raises -> MemberPlan:

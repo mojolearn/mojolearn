@@ -20,6 +20,9 @@ from core.seam_ids_a import (
     SEAM_META_CAUSAL_RELEASE, SEAM_META_FITTED_CLONE, SEAM_META_STATE_VIEW, SEAM_META_STATE_NESTED_PLAN,
     SEAM_META_STATE_NESTED_WORDS, SEAM_META_SEARCH_NOTICES_KEEP,
 )
+from core.seam_ids_a import SEAM_META_NAMES_OUT  # lane w28-compose
+from core.meta_words import meta_names_serves
+from core.member_schema_state import MemberSchemaRecord
 
 
 def seam_meta_admit_named(e: SchemaEstimator, keys: List[String], values: List[SchemaValue],
@@ -117,6 +120,24 @@ def seam_meta_state_nested_words(state: Int, words: List[List[Float64]]) raises:
     var ints: List[Int] = [state]
     _ = split_unit_seam(SPLIT_UNIT_META, SEAM_META_STATE_NESTED_WORDS, addresses, ints^)
     _ = words
+
+
+def seam_meta_names_serves(plan: MemberPlan) -> Bool:
+    return meta_names_serves(plan)  # model-free: the single form's question, without the meta unit (lane w28-compose)
+
+
+def seam_meta_names_out(plan: MemberPlan, record: MemberSchemaRecord, state: Int, keys: List[String],
+                        values: List[SchemaValue]) raises -> ResultArray:
+    var answer = ResultArray(String("names"), 0, 1, 0, 0, List[UInt8]())
+    var addresses: List[Int] = [Int(UnsafePointer(to=plan)), Int(UnsafePointer(to=record)), Int(UnsafePointer(to=keys)),
+        Int(UnsafePointer(to=values)), Int(UnsafePointer(to=answer))]
+    var ints: List[Int] = [state]
+    _ = split_unit_seam(SPLIT_UNIT_META, SEAM_META_NAMES_OUT, addresses, ints^)
+    _ = plan
+    _ = record
+    _ = keys
+    _ = values
+    return answer^
 
 
 def seam_meta_search_notices_keep(entry: MemberStatePtr) raises:

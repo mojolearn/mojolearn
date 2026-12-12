@@ -239,7 +239,10 @@ from core.member_schema_cache import schema_estimator_ref
 # lane split-build round 3 (seams-a WIRING E): META's RESULT attributes and search notices through core/seam_meta.mojo
 # (inlined direct calls in the single library; the meta unit's entry in a split build)
 from core.seam_meta import seam_meta_admit_result, seam_meta_search_notices_keep
+from core.seam_meta import seam_meta_names_serves, seam_meta_names_out  # lane w28-compose: a composition's names
 from core.meta_words import meta_search_renews
+from core.meta_words import meta_names_at_fit  # lane w28-compose: columns by name read at the fit
+from core.meta_make_names import meta_columns_based  # lane w28-compose: a 1-based language's column indices
 from core.member_notice_text import member_notices_render_named  # lane doors-meta D4: a notice naming a state value
 from core.function_route import (
     function_count, function_name, function_find, function_plan_at, function_run, function_sizes,
@@ -2308,6 +2311,15 @@ def _take_feature_names(mut named: _Named, mut mode: Int) -> List[String]:
     return List[String]()
 
 
+def _feature_names_before_fit(entry: MemberStatePtr, names: List[String], mode: Int):
+    """Lane w28-compose: a ColumnTransformer whose columns are given by name (core/meta_words.mojo `meta_columns_renews`)
+    reads THIS fit's feature names in its fit-time admission (ensemble/meta_admit_union.mojo `meta_columns_renew`), so
+    they are kept before its fit, as after it. One family compare for every other fit."""
+    if len(names) > 0 and meta_names_at_fit(entry[].plan):  # (or a composition holding one on its own X)
+        entry[].record.feature_names = feature_names_kept(names, mode)
+        entry[].record.feature_names_mode = mode
+
+
 def _feature_names_after_fit(entry: MemberStatePtr, names: List[String], mode: Int):
     """A successful fit keeps the names it was given (`feature_names_kept` under the caller's convention `mode`) and
     the convention, or forgets the last fit's (a fit without them). One length test for a state that never had any."""
@@ -2988,6 +3000,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             # audit runtime-decisions: X made by the core from named values (the regressors, or X's columns, or the
             # label sets' counts: lane core8) has the shape the core gave it, not the caller's NULL X's 0 x 0
             var x_made = len(exog_held) > 0 or len(x_cols_held) > 0 or label_sets
+            _feature_names_before_fit(entry, feature_names, names_mode)  # lane w28-compose (one compare)
             member_state_fit(entry, call, MEMBER_OP_FIT, call.x.rows if x_made else _x_rows(call, x_dtype, rows),
                              call.x.cols if x_made else _x_cols(call, x_dtype, cols), named.keys, named.values)
             _ = len(exog_held)  # audit runtime-decisions: read by the member through call.x / call.y during the fit
@@ -3041,6 +3054,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             if call.y.supplied():
                 call.classes = _classes_word(classes_given, classes_word)  # interface version 14 (core-labels-out W1); lane core12
             var x_made = len(exog_held) > 0 or len(x_cols_held) > 0 or label_sets  # (as the fit above)
+            _feature_names_before_fit(entry, feature_names, names_mode)  # lane w28-compose (one compare)
             member_state_fit(entry, call, MEMBER_OP_FIT, call.x.rows if x_made else _x_rows(call, x_dtype, rows),
                              call.x.cols if x_made else _x_cols(call, x_dtype, cols), named.keys, named.values)
             _ = len(exog_held)  # audit runtime-decisions: read by the member through call.x / call.y during the fit
@@ -3091,6 +3105,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                 if call.y.supplied():
                     call.classes = _classes_word(classes_given, classes_word)  # as every other fit branch; lane core12
                 var x_made_r = len(exog_held) > 0 or len(x_cols_held) > 0 or label_sets  # (as the plain fit above)
+                _feature_names_before_fit(entry, feature_names, names_mode)  # lane w28-compose (one compare)
                 _fit_output_result(entry, call, query, call.x.rows if x_made_r else _x_rows(call, x_dtype, rows),
                                    call.x.cols if x_made_r else _x_cols(call, x_dtype, cols), call.x.steps, named, kept)
                 _keep_label_source(entry, strided)  # lane doors-data D1: as every other fit branch
@@ -3104,6 +3119,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                 # (core/member_state_ops.mojo `member_state_fit_result`, which the Mojo API's Member calls too)
                 if call.y.supplied():
                     call.classes = _classes_word(classes_given, classes_word)  # lane thin4-core: routed by the core; lane core12
+                _feature_names_before_fit(entry, feature_names, names_mode)  # lane w28-compose (one compare)
                 var y_column = member_state_fit_result(entry, call, query, False, named.keys, named.values, kept)
                 _keep_label_source(entry, strided)  # lane doors-data D1: two compares
                 if y_column and notices_word != 0:  # the caller asked (MOJOLEARN_CALL_NOTICES): MOJOLEARN_NOTICED
@@ -3125,6 +3141,11 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                 call.flags = MEMBER_FAMILY_QUERY
                 call.block = query - 1
             member_host_call_result(plan, entry[].record, op, call, named.keys, named.values, kept)
+        elif op == SCHEMA_OP_NAMES and seam_meta_names_serves(plan):
+            # lane w28-compose: get_feature_names_out of a Pipeline / FeatureUnion / ColumnTransformer: each entry's
+            # names asked of the entry (core/seam_meta.mojo -> ensemble/meta_names_run.mojo). Two compares for every
+            # other NAMES call, none for any other call
+            kept.append(seam_meta_names_out(plan, entry[].record, entry[].state, named.keys, named.values))
         else:
             if query > 0:
                 call.flags = MEMBER_FAMILY_QUERY
@@ -5623,6 +5644,8 @@ def _new_named(name: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers:
         var base = _take_index_base(given)
         if base != 0:
             _positions_from_base(e, given, base)
+            # lane w28-compose: ColumnTransformer's entries' column indices taken from that base too
+            meta_columns_based(e.name, given.values, given.keys.copy(), base)
         var handle = 0
         try:
             handle = member_state_new_named(index, given.keys, given.values)

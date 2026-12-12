@@ -1344,6 +1344,59 @@ def _multi_output_scorers(codes: List[Int], plan: MselSearchPlan, multi_cls: Boo
     return True
 
 
+def _int_split_checks(n_splits: Int, n: Int) raises:
+    """An int cv's KFold refusals (scikit-learn's words), before any fold row is made."""
+    if n_splits < 2:
+        raise Error("ValueError: k-fold cross-validation requires at least one train/test split by setting "
+                    + "n_splits=2 or more, got n_splits=" + String(n_splits) + ".")
+    if n_splits > n:
+        raise Error("ValueError: Cannot have number of splits n_splits=" + String(n_splits)
+                    + " greater than the number of samples: n_samples=" + String(n) + ".")
+
+
+def _int_folds(plan: MselSearchPlan, n_splits: Int, rows_at: Int, mut fold_counts: List[Int32]) raises -> Int:
+    """THE INT CV's folds (KFold, StratifiedKFold over a classifier's codes) written by the x_trees glue into the
+    caller's `n_splits` x n int32 rows at `rows_at` (fold f: its n - c train rows, then its c test rows; c =
+    fold_counts[f]); answers the folds used (the last with a test row). ONE body for the RUN's step 1 and the halving
+    searches' base folds (`msel_search_int_folds`; lane w28-compose). Once per fit."""
+    var n = plan.rows
+    var k = plan.classes
+    var codes_at = plan.y if k > 0 else Int(fold_counts.unsafe_ptr())
+    var status = xt_device_folds(plan.glue, codes_at, rows_at, Int(fold_counts.unsafe_ptr()), n, n_splits, k)
+    if status == 1:
+        raise Error("ValueError: n_splits=" + String(n_splits)
+                    + " cannot be greater than the number of members in each class.")
+    if status != 0:
+        raise Error("ValueError: y codes outside [0, n_classes)")
+    var used = 0
+    for f in range(n_splits):  # driver-loop: over the cv folds
+        if Int(fold_counts[f]) > 0:
+            used = f + 1
+    return used
+
+
+def msel_search_int_folds(plan: MselSearchPlan, mut train: List[List[Int32]], mut test: List[List[Int32]]) raises:
+    """The int cv's folds of `plan` (`plan.n_splits` folds over its rows, stratified on its codes for a classifier) as
+    owned int32 row lists, the same folds the RUN makes for that plan (`_int_folds`): the halving searches subsample
+    each fold's sides per iteration (model_selection/msel_halving_run.mojo). Once per fit."""
+    var n = plan.rows
+    var n_splits = plan.n_splits
+    _int_split_checks(n_splits, n)
+    var fold_counts = List[Int32](length=n_splits + 1, fill=Int32(0))
+    var fold_rows = List[Int32](length=max(n_splits * n, 1), fill=Int32(0))
+    var used = _int_folds(plan, n_splits, Int(fold_rows.unsafe_ptr()), fold_counts)
+    for f in range(used):  # driver-loop: over the cv folds (their rows, copied once per fit)
+        var c = Int(fold_counts[f])
+        var tr = List[Int32](capacity=max(n - c, 1))
+        var te = List[Int32](capacity=max(c, 1))
+        for i in range(n - c):  # driver-loop: over the fold's train rows
+            tr.append(fold_rows[f * n + i])
+        for i in range(c):  # driver-loop: over the fold's test rows
+            te.append(fold_rows[f * n + n - c + i])
+        train.append(tr^)
+        test.append(te^)
+
+
 def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     """The whole search fit over native members (module note). Raises the
     door's words for empty candidates, the folds' refusals and (error_score
@@ -1400,12 +1453,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         # THE FITTED UNIT (`MselSearchPlan.prefit`): one candidate, one given fold, nothing refitted, kept or answered
         raise Error("member ABI: a search scoring a fitted state takes one candidate, one given fold and no refit")
     var n_splits = plan.n_splits if given == 0 else given
-    if given == 0 and n_splits < 2:
-        raise Error("ValueError: k-fold cross-validation requires at least one train/test split by setting "
-                    + "n_splits=2 or more, got n_splits=" + String(n_splits) + ".")
-    if given == 0 and n_splits > n:
-        raise Error("ValueError: Cannot have number of splits n_splits=" + String(n_splits)
-                    + " greater than the number of samples: n_samples=" + String(n) + ".")
+    if given == 0:
+        _int_split_checks(n_splits, n)
     # 1. The folds: per fold its train and test rows (int32 row views). The
     # int cv's (fold f: its n - c train rows, then its c test rows), or the
     # given ones (the caller's views, checked by its UNPACK / fit).
@@ -1418,16 +1467,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     var te_n = List[Int](capacity=n_splits)
     var used = 0
     if given == 0:
-        var codes_at = plan.y if classifier else Int(fold_counts.unsafe_ptr())
-        var status = xt_device_folds(plan.glue, codes_at, rows_at, Int(fold_counts.unsafe_ptr()), n, n_splits, k)
-        if status == 1:
-            raise Error("ValueError: n_splits=" + String(n_splits)
-                        + " cannot be greater than the number of members in each class.")
-        if status != 0:
-            raise Error("ValueError: y codes outside [0, n_classes)")
-        for f in range(n_splits):  # driver-loop: over the cv folds
-            if Int(fold_counts[f]) > 0:
-                used = f + 1
+        used = _int_folds(plan, n_splits, rows_at, fold_counts)
         for f in range(used):  # driver-loop: over the cv folds (their sides' views)
             var c = Int(fold_counts[f])
             tr_at.append(rows_at + 4 * (f * n))

@@ -14,9 +14,10 @@ regressor's C admission of its y), then the regressor fitted on X and that y (sa
 PREDICT (`ttr_predict`): the regressor's predict, then the transformer's inverse_transform of it (rounded once to
 float32 first: the transformer's C admission of its X), written in the transformer's own dtype; the identity: the
 regressor's predict as it is. SCORE: R^2 of that predict (RegressorMixin.score), weighted when weights are given.
-OPEN (exact gap): check_inverse's UserWarning ("The provided functions or transformer are not strictly inverse of
-each other...") is not raised: the core's notice words have no code for it yet; func / inverse_func (Python callables)
-are refused by the admission (no Python runs in the core): give a transformer.
+check_inverse (lane w28-compose): after the transformer's fit, every max(1, n // 10)-th target row through its
+transform and inverse_transform, not np.allclose to the rows: scikit-learn's UserWarning as the fit notice
+MEMBER_NOTICE_TTR_INVERSE (`_not_inverse`), in the transformer's context. func / inverse_func (Python callables) are
+refused by the admission (no Python runs in the core): give a transformer.
 
 PARALLEL: the two fits are serial by nature (the regressor reads the transformer's output); each member's own work
 runs on every core. Cost: one block of the targets per fit, one of the predictions per predict.
@@ -31,6 +32,7 @@ from core.member_abi import (
 )
 from core.member_convert import member_convert
 from core.member_notices import member_notices_take
+from core.member_notices import member_notice_add, MEMBER_NOTICE_TTR_INVERSE  # lane w28-compose: check_inverse
 from core.seam_metrics import seam_score_r2, seam_score_r2_weighted
 
 comptime TTR_TRANSFORMER = 0
@@ -48,8 +50,9 @@ def ttr_words_ok(words: List[Float64], plans: Int) -> Bool:
 def ttr_mask(masks: List[Int]) -> Int:
     """The kind-exact mask: fit, predict, score (R^2 of its predict), export and import; sample weights and a 2-D y
     when the regressor takes them; the GIL bits both members have."""
+    # (lane w28-compose: MEMBER_CAN_NOTICES always: its own check_inverse warning, `_not_inverse`)
     var mask = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_SCORE | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
-                | MEMBER_BORROWS_FIT)
+                | MEMBER_BORROWS_FIT | MEMBER_CAN_NOTICES)
     if len(masks) == 0:
         return mask
     # several target columns when the regressor takes them (`ttr_score`: the uniform-average R^2)
@@ -116,6 +119,41 @@ def _through(plan: MemberPlan, state: Int, operation: Int, x: Int, n: Int, d: In
     return k
 
 
+def _not_inverse(plan: MemberPlan, state: Int, y_at: Int, n: Int, cols: Int) raises -> Bool:
+    """check_inverse (lane w28-compose; sklearn/compose/_target.py `_fit_transformer`): every max(1, n // 10)-th target
+    row (`slice(None, None, step)`), the fitted transformer's transform of them, its inverse_transform of that (each
+    block in the member's C form: float32), and True when they are not np.allclose to the rows (|a - b| <= 1e-8 +
+    1e-5 |b| for every element; a NaN never close; equal values close). Once per fit with check_inverse: a tenth of the
+    targets through two calls."""
+    var step = max(1, n // 10)
+    var y = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=y_at)
+    var picked = List[Float32]()
+    var rows = 0
+    var r = 0
+    while r < n:  # driver-loop: over the picked rows (a tenth of the targets, once per fit)
+        for c in range(cols):  # small-loop(one row's targets)
+            picked.append(y[r * cols + c])
+        rows += 1
+        r += step
+    var forward = List[Float32]()
+    var k = _through(plan, state, MEMBER_OP_TRANSFORM, Int(picked.unsafe_ptr()), rows, cols, forward)
+    var back = List[Float32]()
+    var width = _through(plan, state, MEMBER_OP_INVERSE_TRANSFORM, Int(forward.unsafe_ptr()), rows, k, back)
+    _ = len(forward)
+    if width != cols:
+        return True
+    for i in range(rows * cols):  # driver-loop: over the picked targets (np.allclose, element by element)
+        var a = Float64(picked[i])
+        var b = Float64(back[i])
+        if a == b:
+            continue
+        var diff = a - b if a >= b else b - a
+        var size = b if b >= 0.0 else -b
+        if not (diff <= 1e-8 + 1e-5 * size):
+            return True
+    return False
+
+
 def ttr_fit_check(call: MemberCall, name: String) raises:
     """y required (float32 targets, its rows X's), weights a float32 column when given."""
     if not call.y.given():
@@ -142,6 +180,13 @@ def ttr_fit(plans: List[MemberPlan], words: List[Float64], call: MemberCall, mut
             member_fit_own(plans[1], tfit)
             _ = member_call(plans[1].member, MEMBER_OP_FIT, tfit)
             _take(plans[1], tfit.state, 1, out)
+            if words[TTR_CHECK_INVERSE] != 0.0 and _not_inverse(plans[1], tfit.state, call.y.data, n, call.y.cols):
+                # lane w28-compose: scikit-learn's check_inverse UserWarning, in the transformer's context, before the
+                # regressor's fit (as `_fit_transformer` warns)
+                var note = List[Float64]()
+                member_notice_add(note, MEMBER_NOTICE_TTR_INVERSE)
+                out.owner.append(1)
+                out.notices.append(note^)
             t_cols = _through(plans[1], tfit.state, MEMBER_OP_TRANSFORM, call.y.data, n, call.y.cols, out.targets)
             y_at = Int(out.targets.unsafe_ptr())
         var rfit = member_new(plans[0])
