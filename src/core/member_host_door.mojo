@@ -1029,9 +1029,14 @@ def member_host_unfitted_first(record: MemberSchemaRecord, operation: Int, query
     form once with nothing and raises these words, never a second call of its own (was python_capi `_apply`'s second
     `_apply`). Asked by mojolearn_member_call_form only for a call that carries nothing; a few compares, refusal path
     and nothing-given asks only. A state with no fit (a splitter, a copula) and an X-less method (sample, a forecast)
-    are their members' to answer."""
+    are their members' to answer. Lane w15-audit (item 1): a class that needs no fit (scikit-learn's requires_fit False,
+    SchemaEstimator.requires_fit: SparseCoder, AdditiveChi2Sampler) is its member's to answer too (the empty input's
+    words, as before this check); one table read on this refusal-only path. The C root asks it for a state of this
+    library and for a forwarded CPU state alike (the entry's record, the same layout in both libraries)."""
     if (record.fitted or not record.named() or len(record.fit_inputs) == 0 or operation == MEMBER_OP_FIT
             or operation == MEMBER_OP_PARTIAL_FIT or record.no_x(operation, query)):
+        return
+    if not schema_estimator_ref(record.index)[].requires_fit:
         return
     raise Error(_not_fitted_words(record.name))
 

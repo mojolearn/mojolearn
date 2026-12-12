@@ -52,7 +52,7 @@ functions through mojo_api/functions.mojo (the C entry's body), estimators by na
        (0, 1); refused: exog_vc, fit(method='bfgs'), family missing for MixedGLM
 """
 from std.math import isinf, isnan
-from native.libm_ref import sqrt
+from checks.libm_ref import sqrt
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import check_cases_serial, require
 from native.parity_a_public import (

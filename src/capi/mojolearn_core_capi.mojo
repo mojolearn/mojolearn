@@ -3525,11 +3525,13 @@ def _member_call_form(family: Int, state: Int, op: Int, flags: Int, x: Int, rows
         # lane w14-core item 4: a call that carries NOTHING is asked for the state's fitted check first, in scikit-learn's
         # order (core/member_host_door.mojo `member_host_unfitted_first`): an adapter that cannot read the caller's X
         # asks this once and raises the core's NotFittedError, never a second call of its own. Three compares for every
-        # call given an input; a forwarded state's own library answers its form (its member's order)
+        # call given an input. Lane w15-audit (item 1): ONE check for both paths: a CPU state forwarded from a GPU
+        # library is asked the same check from its entry's record (the shared state table's, read as
+        # `_nested_of` reads a forwarded entry's record), before its form is forwarded (was skipped: its
+        # forwarded mojolearn_member_output_form cannot tell a call carrying nothing from an empty block)
         try:
             var asked = _entry(family, state)
-            if not column_forward_owned(asked[].library):
-                member_host_unfitted_first(asked[].record, op, query - 1)
+            member_host_unfitted_first(asked[].record, op, query - 1)
         except error:
             return _refused(String(error))
     var ask_op = op
@@ -9061,6 +9063,11 @@ def mojolearn_estimator_set_attribute(estimator: Int, state: Int, attribute: Int
                 _ = len(held)  # read through a.address above
             else:
                 schema_attribute_assign(entry[].plan, entry[].record, entry[].state, e, which, src, rows, cols, dtype)
+            # lane w15-audit (w14-core item 4): the fitted content changed: a copy keyed by the fit epoch (a device copy,
+            # parallel/parallel_drive.mojo; a held index's hash) is never reused, and a model file kept between a save's
+            # sizing and copy is of the old values. One add and one list reset per assignment
+            entry[].record.fit_epoch += 1
+            entry[].record.save_bytes = List[UInt8]()
         return CAPI_OK
     except error:
         return _refused(String(error))

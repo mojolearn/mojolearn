@@ -96,7 +96,7 @@ from core.member_schema_run import schema_attribute_find  # nested-meta AUDIT I
 from core.member_meta_archive import meta_fitted_meta_clone  # nested-meta AUDIT I: a fitted nested META as a state
 # lane meta-rest: a fitted nested META the other library made, handed out by that library
 from core.member_meta_archive import MetaForeignNested, meta_foreign_fitted_handle
-from core.member_labels import MemberLabels
+from core.member_labels import MemberLabels, MEMBER_LABELS_TEXT
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import (
@@ -145,11 +145,14 @@ def meta_named_state(index: Int, keys: List[String], values: List[SchemaValue]) 
 
 
 def meta_fitted_clone(index: Int, keys: List[String], values: List[SchemaValue], src: MemberPlan, src_state: Int,
-                      labels: List[MemberLabels]) raises -> Int:
+                      labels: List[MemberLabels], y_dtype: Int) raises -> Int:
     """A NEW C state of schema estimator `index` made by name with `keys` / `values`, the fitted nested state
     `src_state` (on `src`) copied into it (`meta_fitted_copy`), `labels` kept as its fit's classes (none: a regressor,
     or a classifier answering class codes), minted in the state table: its handle, which the CALLER OWNS (module note).
-    On a refusal the new state is freed and nothing is minted. Once per handle read."""
+    `y_dtype` the fit's y word those labels came with (MemberSchemaRecord.y_dtype of the state that kept them; -1
+    unknown): kept beside TEXT labels so the clone answers them in the fit's form (core/member_present.mojo
+    `member_present_text_form`; lane w15-audit item 2: a best_estimator_ / RFE / calibrated copy dropped it). On a
+    refusal the new state is freed and nothing is minted. Once per handle read."""
     if index < 0:
         raise Error("RuntimeError: mojolearn core C API: a fitted nested estimator was not made by name (no schema "
             + "estimator to clone it from)")
@@ -160,7 +163,7 @@ def meta_fitted_clone(index: Int, keys: List[String], values: List[SchemaValue],
         # its OWN plan store entry, nested states and lent words, minted; the caller owns it, and freeing or refitting
         # this meta-estimator never reaches it). Its fitted shape comes with the walk (an empty record shape: "none,
         # or an import replaced it"). Once per read
-        return meta_fitted_meta_clone(index, keys, values, src, src_state, labels, List[Int]())
+        return meta_fitted_meta_clone(index, keys, values, src, src_state, labels, List[Int](), y_dtype)
     var made = member_host_new_named(index, keys, values)
     var handle = 0
     try:
@@ -173,6 +176,8 @@ def meta_fitted_clone(index: Int, keys: List[String], values: List[SchemaValue],
             made.record.keep_labels_outputs(labels.copy())
         elif len(labels) > 0:
             made.record.keep_labels(labels[0].copy())
+        if len(labels) > 0 and labels[0].dtype == MEMBER_LABELS_TEXT:
+            made.record.y_dtype = y_dtype  # (lane w15-audit item 2: the TEXT labels' form, one word)
         var kept = MemberSchemaRecord()
         swap(kept, made.record)
         handle = member_state_mint(made.plan.copy(), made.state, kept^)
@@ -536,14 +541,15 @@ def _clone_unit(record: MemberSchemaRecord, view: MetaStateView, u: Int, foreign
         var held_seeded = foreign.of(view.plans[u])
         if held_seeded != 0:
             return meta_foreign_fitted_handle(held_seeded, view.plans[u], view.states[u], keys, values, labels,
-                                              List[Int]())
-        return meta_fitted_clone(record.nested_index[n], keys, values, view.plans[u], view.states[u], labels)
+                                              List[Int](), record.y_dtype)
+        return meta_fitted_clone(record.nested_index[n], keys, values, view.plans[u], view.states[u], labels,
+                                 record.y_dtype)
     var held = foreign.of(view.plans[u])
     if held != 0:
         return meta_foreign_fitted_handle(held, view.plans[u], view.states[u], record.nested_keys[n],
-                                          record.nested_values[n], labels, List[Int]())
+                                          record.nested_values[n], labels, List[Int](), record.y_dtype)
     return meta_fitted_clone(record.nested_index[n], record.nested_keys[n], record.nested_values[n], view.plans[u],
-                             view.states[u], labels)
+                             view.states[u], labels, record.y_dtype)
 
 
 def _record_value(record: MemberSchemaRecord, name: String) -> SchemaValue:
@@ -612,7 +618,7 @@ def _iterimp_result(entry: MemberStatePtr, name: String) raises -> List[ResultAr
                     words.append(bitcast[DType.uint64](Float64(steps.classes[s][c])))
                 labels.append(MemberLabels(MEMBER_F64, words^))
             handles.append(meta_fitted_clone(record.nested_index[0], record.nested_keys[0], record.nested_values[0],
-                                             plan, steps.states[s], labels))
+                                             plan, steps.states[s], labels, -1))  # (float classes: no TEXT form)
             families.append(plan.family)
             feats.append(steps.features[s])
             counts.append(len(steps.neighbors[s]))

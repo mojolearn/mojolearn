@@ -310,7 +310,7 @@ def _nested_clones(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
             if prefit:
                 try:
                     handle = seam_meta_fitted_clone(src[].record.index, src[].record.keys, src[].record.values, src[].plan,
-                                               src[].state, src[].record.labels)
+                                               src[].state, src[].record.labels, src[].record.y_dtype)
                 except error:
                     if e.family != MEMBER_FAMILY_EXPLAIN or e.kind > 2:
                         raise error^

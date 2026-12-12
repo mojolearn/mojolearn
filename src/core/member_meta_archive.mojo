@@ -32,8 +32,8 @@ file's first byte. I64S / F64S / TEXTS are an int64 count, then that many words 
            | I64S exact | TEXTS texts | int64 h | h x (int64 marker: -1 'drop', -2 'passthrough', 0 none,
            1 a CHILD NAMED follows: the nested estimator's own settings, recursively; 2 a CHILD FOREIGN follows: the
            nested estimator's state blob, written by the library that made it)
-  LABELS   int64 dtype (MEMBER_F64 / _I64 words, or MEMBER_LABELS_TEXT) | I64S words | RAW text (TEXT classes: the
-           count NUL-ended values in class order)
+  LABELS   int64 dtype (MEMBER_F64 / _I64 words, or MEMBER_LABELS_TEXT, | MEMBER_TEXT_OBJECTS when the fit's labels
+           were objects: lane w15-audit) | I64S words | RAW text (TEXT classes: the count NUL-ended values in class order)
   MEMBER   a fitted member state, its walk (the nested states of a META member recursively):
            TEXT class (the public class of its family and kind; "" a kind no class names) | int64 family | int64 kind
            | int64 classes (MEMBER_IMPORT_DONE's) | I64S class counts | F64S NEW words (the existing packed form: the
@@ -163,6 +163,7 @@ from core.member_schema_types import (
     SCHEMA_HANDLE_PASSTHROUGH,
 )
 from core.member_labels import MemberLabels, MEMBER_LABELS_TEXT, member_labels_text_restore
+from core.member_present import MEMBER_TEXT_OBJECTS  # lane w15-audit (item 2): the TEXT classes' form in LABELS
 from core.member_lent import lent_len, lent_f64_ptr  # a LENT value's elements, saved where they are (lane care-members)
 from core.member_lent import lent_is_f32  # lane parity-wiring (PW-4): a float32 view
 from core.member_state_table import (
@@ -572,7 +573,7 @@ def meta_clone(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises 
 
 
 def meta_fitted_meta_clone(index: Int, keys: List[String], values: List[SchemaValue], src: MemberPlan, src_state: Int,
-                           labels: List[MemberLabels], fitted_shape: List[Int]) raises -> Int:
+                           labels: List[MemberLabels], fitted_shape: List[Int], y_dtype: Int) raises -> Int:
     """A FITTED META state handed out as a NEW C state (lane parity-large-c, G17: best_estimator_ of a search over a
     meta-estimator base; owed in core/meta_admit_result.mojo `meta_fitted_clone`'s refusal). MODELS: `meta_clone`
     above (the settings hand-over: `meta_settings_save`, then `meta_archive_load`) and core/meta_admit_result.mojo
@@ -599,6 +600,7 @@ def meta_fitted_meta_clone(index: Int, keys: List[String], values: List[SchemaVa
             made.record.keep_labels_outputs(labels.copy())
         elif len(labels) > 0:
             made.record.keep_labels(labels[0].copy())
+        made.record.y_dtype = y_dtype  # lane w15-audit (item 2): the labels' form, written by the walk's LABELS
         made.record.fitted_shape = fitted_shape.copy()
         made.record.fitted = True
         var bytes = meta_archive_save(src, made.record, src_state)
@@ -1065,9 +1067,15 @@ def _save_named(mut w: _Writer, record: MemberSchemaRecord, plan: MemberPlan, st
         return
     w.ints(record.fitted_shape)
     w.word(len(record.labels))
+    # lane w15-audit (item 2): TEXT classes of a fit on OBJECT labels say so in their dtype word (MEMBER_TEXT_OBJECTS
+    # beside MEMBER_LABELS_TEXT, `_read_labels` takes it off and the load's record keeps the form), so a META's model
+    # file, a nested held state, a best_estimator_ / fitted META clone (both made through this walk) answer classes_ and
+    # predict in the form the fit had; was dropped (only the state blob's envelope carried record.y_dtype). One AND
+    var objects_word = MEMBER_TEXT_OBJECTS if (record.y_dtype >= 0
+                                               and (record.y_dtype & MEMBER_TEXT_OBJECTS) != 0) else 0
     for j in range(len(record.labels)):  # small-loop(the outputs' class labels: one, or one per output)
         ref labels = record.labels[j]
-        w.word(labels.dtype)
+        w.word(labels.dtype | (objects_word if labels.dtype == MEMBER_LABELS_TEXT else 0))
         w.word(len(labels.words))
         for q in range(len(labels.words)):  # small-loop(the classes of one output)
             w.bits(labels.words[q])
@@ -1598,8 +1606,9 @@ def _load_fit(mut r: _Reader, mut made: MemberNamed, depth: Int) raises:
         var shape = r.ints("the fitted shape")
         var outputs = r.count("the label lists", 8)
         var labels = List[MemberLabels](capacity=outputs)
+        var objects = False
         for _ in range(outputs):  # small-loop(the outputs' class labels)
-            labels.append(_read_labels(r, made.record.name))
+            labels.append(_read_labels(r, made.record.name, objects))
         var head = _read_head(r, depth)
         if not head.present:
             raise Error("ValueError: mojolearn: the model bytes hold no fitted state for the " + made.record.name)
@@ -1610,6 +1619,10 @@ def _load_fit(mut r: _Reader, mut made: MemberNamed, depth: Int) raises:
         if len(shape) == 3:
             made.record.fitted_shape = shape^
         made.record.labels = labels^
+        if objects:
+            # lane w15-audit (item 2): the fit's y word as a fit on object labels keeps it (core/member_state_ops.mojo
+            # `member_state_fit`: TEXT | MEMBER_TEXT_OBJECTS); a state blob's envelope sets the same word after this
+            made.record.y_dtype = MEMBER_LABELS_TEXT | MEMBER_TEXT_OBJECTS
     except error:
         _free_made(made)
         raise error^
@@ -1889,7 +1902,7 @@ def meta_foreign_named(library: Int, record: MemberSchemaRecord) raises -> Int:
 
 def meta_foreign_fitted_handle(held: Int, src: MemberPlan, src_state: Int, keys: List[String],
                                values: List[SchemaValue], labels: List[MemberLabels],
-                               fitted_shape: List[Int]) raises -> Int:
+                               fitted_shape: List[Int], y_dtype: Int) raises -> Int:
     """A FITTED nested meta-estimator of the other library handed out as a NEW C state of THAT library (lane
     meta-rest; the foreign form of `meta_fitted_meta_clone`: a search's best_estimator_ over a base that library made,
     an outer META's nested attribute): the fitted member state `src_state` on `src` written by that library as its model
@@ -1905,6 +1918,7 @@ def meta_foreign_fitted_handle(held: Int, src: MemberPlan, src_state: Int, keys:
         record.keep_labels_outputs(labels.copy())  # owed-core audit: every output's classes (the file holds them all)
     elif len(labels) > 0:
         record.keep_labels(labels[0].copy())
+    record.y_dtype = y_dtype  # lane w15-audit (item 2): the labels' form, written by that library's LABELS
     record.fitted_shape = fitted_shape.copy()
     var bytes = _foreign_model_bytes(library, src, src_state, record^)
     var made = column_forward_load(library, COLUMN_FORWARD_MODEL_LOAD_ENTRY, Int(bytes.unsafe_ptr()), len(bytes))
@@ -2063,10 +2077,14 @@ def _free_made(made: MemberNamed):
     seam_meta_admit_release(made.plan)
 
 
-def _read_labels(mut r: _Reader, est: String) raises -> MemberLabels:
+def _read_labels(mut r: _Reader, est: String, mut objects: Bool) raises -> MemberLabels:
     """LABELS: numeric classes as their words; TEXT classes rebuilt from their packed NUL-ended values (checked: the
-    count of values is the count of classes and the text ends with a NUL, so no read leaves the buffer)."""
+    count of values is the count of classes and the text ends with a NUL, so no read leaves the buffer). `objects` set
+    when TEXT classes carry MEMBER_TEXT_OBJECTS (the fit's labels were objects; lane w15-audit item 2), left otherwise."""
     var dtype = r.word("a label dtype")
+    if dtype == (MEMBER_LABELS_TEXT | MEMBER_TEXT_OBJECTS):
+        dtype = MEMBER_LABELS_TEXT
+        objects = True
     var count = r.count("the classes", 8)
     var words = List[UInt64](capacity=count)
     for _ in range(count):  # small-loop(the classes of one output)

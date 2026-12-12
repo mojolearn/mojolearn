@@ -2458,8 +2458,11 @@ static mxArray *ml_result_field_w(int64_t result, const char *name, const int64_
         mxSetField(out, 0, "ml_datetime_ns", ticks);
         return out;
     }
-    if (dtype == MOJOLEARN_DTYPE_U8 && g_ml_bytes && rank <= 1) {
-        /* (an answer's bytes: a byte string of a "ragged" list, a "uint8" text: a uint8 row as stored) */
+    if (dtype == MOJOLEARN_DTYPE_U8 && (g_ml_bytes || w[14] == MOJOLEARN_FIELD_BYTES) && rank <= 1) {
+        /* (an answer's bytes: a byte string of a "ragged" list, a "uint8" text: a uint8 row as stored. Lane w15-audit,
+         * w14-core item 3: a field the core marks ONE BYTE STRING, directory word 14 MOJOLEARN_FIELD_BYTES (a BYTES
+         * value's items: get_params of a vocabulary's tokens), by that word on every read; was a logical array of
+         * 0 / 1 outside a bytes read) */
         mxArray *out = mxCreateNumericMatrix(1, (mwSize)count, mxUINT8_CLASS, mxREAL);
         if (count > 0 && stored != NULL) memcpy(mxGetData(out), stored, (size_t)count);  /* (the directory's address) */
         else if (count > 0) rc = ml_result_get(result, name, mxGetData(out), count, -1, &rows, &cols, &dtype);

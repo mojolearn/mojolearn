@@ -26,7 +26,7 @@ attributes and refusals. References are the old test's hand values:
 Fixtures: the two triangles (6 nodes) and three blocks of four (12 nodes, weights 1..3 inside, one edge of weight 1
 between consecutive blocks). Light; serial.
 """
-from native.libm_ref import log
+from checks.libm_ref import log
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import require
 from native.parity_b_common import (

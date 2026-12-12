@@ -119,7 +119,7 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
         var src = _PlanAt(unsafe_from_address=split_int(aa, na, 2))
         var labels = MutPointer[List[MemberLabels], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 3))
         _IntAt(unsafe_from_address=split_int(aa, na, 4))[] = meta_fitted_clone(split_int(pp, np, 1), keys[], values[],
-            src[], split_int(pp, np, 2), labels[])
+            src[], split_int(pp, np, 2), labels[], split_int(pp, np, 3))
     elif seam == SEAM_META_STATE_VIEW:
         MutPointer[MetaStateView, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = meta_state_view(
             split_int(pp, np, 1))

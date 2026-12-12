@@ -94,7 +94,7 @@ the core checks list_indices' dtype and length only (core/native_archive_reader.
 repeats, and the host search reads it as given.
 """
 from std.math import isfinite
-from native.libm_ref import exp, tanh, sqrt
+from checks.libm_ref import exp, tanh, sqrt
 from std.memory import bitcast
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import check_cases_serial, require, fixture_path, read_fixture_bytes, read_f32_file

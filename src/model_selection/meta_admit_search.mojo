@@ -2413,10 +2413,10 @@ def _best_estimator(entry: MemberStatePtr, e: SchemaEstimator, fitted: _Fitted) 
             _nested_apply(record, grid, candidates[fitted.best()], keys, values, made)
             if foreign_base != 0:
                 handle = meta_foreign_fitted_handle(foreign_base, plans[0], source, keys, values, labels,
-                                                    record.fitted_shape)
+                                                    record.fitted_shape, record.y_dtype)
             else:
                 handle = meta_fitted_meta_clone(record.nested_index[0], keys, values, plans[0], source, labels,
-                                                record.fitted_shape)
+                                                record.fitted_shape, record.y_dtype)
         except error:
             _nested_free(made)
             raise error^
@@ -2426,7 +2426,7 @@ def _best_estimator(entry: MemberStatePtr, e: SchemaEstimator, fitted: _Fitted) 
                           keys, values)
         # the one clone body (core/meta_admit_result.mojo; lane p3-e0b): made by name with the best candidate's
         # values, the refitted member's blocks copied in, the fit's labels kept, minted; the caller owns it
-        handle = meta_fitted_clone(record.nested_index[0], keys, values, plans[0], source, labels)
+        handle = meta_fitted_clone(record.nested_index[0], keys, values, plans[0], source, labels, record.y_dtype)
     var out = List[ResultArray]()
     out.append(_i64_array(String("best_estimator_"), [handle], 0))
     out.append(_i64_array(String("family"), [ne.family], 0))

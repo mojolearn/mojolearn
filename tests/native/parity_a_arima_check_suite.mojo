@@ -36,7 +36,7 @@ draw (`pseudo`) where the old test drew NumPy normals (inputs only; nothing is c
        one series alone is 1 x 2 and gives its row, forecast and in-sample prediction
 """
 from std.math import isfinite, isnan
-from native.libm_ref import log, sqrt
+from checks.libm_ref import log, sqrt
 from std.memory import bitcast
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import check_cases_serial, require

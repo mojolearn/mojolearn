@@ -32,7 +32,7 @@ references are the old tests' own hand-computed values (no reference library), r
 Light: four to eight rows per fixture; serial.
 """
 from std.math import isnan, nan
-from native.libm_ref import exp, sqrt
+from checks.libm_ref import exp, sqrt
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import require
 from native.parity_b_common import (
