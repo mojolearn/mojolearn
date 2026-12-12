@@ -1079,6 +1079,12 @@ def _lpo_p(words: List[Float64], n: Int) raises -> Int:
     if bad == _BAD_FLOAT and Float64(n) <= words[SPLIT_W_K]:
         raise Error("p=" + schema_float_repr(words[SPLIT_W_K]) + " must be strictly less than the number of samples="
                     + String(n))
+    if bad == _BAD_FLOAT:
+        # w2-core-b (csmoke_c.cases2_p3split_leave_p_out_float_p; each language answered differently: C 10 splits,
+        # Lean 11, MATLAB / Rust another form, Python / Julia this refusal through get_n_splits): scikit-learn's split
+        # yields itertools.combinations(range(n_samples), self.p), which refuses a float p in these words after the
+        # row-count check above; get_n_splits (`_comb_of_stored`) already did. Was the old door's int(p)
+        raise Error("TypeError: 'float' object cannot be interpreted as an integer")
     return Int(words[SPLIT_W_K])
 
 
