@@ -1023,9 +1023,13 @@ def _gp_packed() raises:
     var y = List[Float64](length=32, fill=0.0)
     for i in range(32):  # small-loop(fixture rows)
         y[i] = Float64(i) / 8.0
-    var a = made(String("GaussianProcessRegressor"), one_key("kernel"), one_value(named_text("tanimoto")))
+    # the kernel is a TanimotoKernel specification (gp.json kernel: a spec state; the old test passed
+    # ml.TanimotoKernel()), held for the case: the estimators copy its words at construction. It was the text
+    # 'tanimoto', which the kernel param refuses in its kind words
+    var tanimoto = made(String("TanimotoKernel"), List[String](), List[SchemaValue]())
+    var a = made(String("GaussianProcessRegressor"), one_key("kernel"), one_value(tanimoto.estimator_value()))
     fit_y(a, x, 32, 64, y, 32, 1)
-    var b = made(String("GaussianProcessRegressor"), one_key("kernel"), one_value(named_text("tanimoto")))
+    var b = made(String("GaussianProcessRegressor"), one_key("kernel"), one_value(tanimoto.estimator_value()))
     b.fit(MemberMatrix(Int(packed.unsafe_ptr()), 32, 8, MEMBER_U8), MemberMatrix(Int(y.unsafe_ptr()), 32, 1, MEMBER_F64),
           MemberMatrix(), MEMBER_CLASSES_GIVEN)
     require(b.attribute_int(String("n_features_in_")) == 64, "a packed fit does not count 64 bits")
@@ -1039,18 +1043,19 @@ def _gp_packed() raises:
     var labels = List[Int32](length=32, fill=0)
     for i in range(32):  # small-loop(fixture rows)
         labels[i] = Int32(i % 2)
-    var c = made(String("GaussianProcessClassifier"), one_key("kernel"), one_value(named_text("tanimoto")))
+    var c = made(String("GaussianProcessClassifier"), one_key("kernel"), one_value(tanimoto.estimator_value()))
     c.fit(MemberMatrix(Int(packed.unsafe_ptr()), 32, 8, MEMBER_U8), MemberMatrix(Int(labels.unsafe_ptr()), 32, 1, MEMBER_I32),
           MemberMatrix(), 2)
     require(c.attribute_int(String("n_features_in_")) == 64, "a packed GPC fit does not count 64 bits")
     var signed = List[Int16](capacity=len(packed))
     for i in range(len(packed)):  # small-loop(fixture values)
         signed.append(Int16(packed[i]))
-    var s = made(String("GaussianProcessRegressor"), one_key("kernel"), one_value(named_text("tanimoto")))
+    var s = made(String("GaussianProcessRegressor"), one_key("kernel"), one_value(tanimoto.estimator_value()))
     s.fit(MemberMatrix(Int(signed.unsafe_ptr()), 32, 8, MEMBER_I16), MemberMatrix(Int(y.unsafe_ptr()), 32, 1, MEMBER_F64),
           MemberMatrix(), MEMBER_CLASSES_GIVEN)
     require(s.attribute_int(String("n_features_in_")) == 8, "int16 rows are not counted as their 8 columns")
     _ = len(packed) + len(y) + len(labels) + len(signed)
+    _ = tanimoto.family()  # the specification alive through the last construction
 
 
 # ---- 26 CatBoost CPU bias bits (fixtures)
