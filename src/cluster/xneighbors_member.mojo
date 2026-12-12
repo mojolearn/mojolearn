@@ -1674,25 +1674,32 @@ def _lof_fit(slot: _SlotPtr, call: _CallPtr) raises:
         if call[].dst.rows != rows or call[].dst.cols != 1:
             raise Error("ValueError: the label buffer holds one label per row of X")
     var k = lof_fit_neighbors(slot[].k, rows)
-    slot[].fitted = False
-    # Borrow the rows (LIFETIME); a copy a previous import or export left is dropped, a resident slot freed.
-    _rows_dev_free(slot)
-    slot[].fit_rows = List[Float32]()
-    slot[].rows_addr = call[].x.data
-    slot[].distances = List[Float32](length=rows * k, fill=Float32(0.0))
-    slot[].densities = List[Float32](length=rows, fill=Float32(0.0))
-    slot[].scores = List[Float32](length=rows, fill=Float32(0.0))
+    # The fit runs into its own buffers and replaces the state only when it succeeds: a refit refused inside the run
+    # (its fused finite scan: a NaN or an infinity in X) leaves the last good fit answering, as scikit-learn's
+    # validation leaves the previous fit's attributes (box run 0090, parity_a tail row 11: the state was dropped
+    # before the run, so a refused refit left "call fit before score_samples"). The same three allocations as before.
+    var distances = List[Float32](length=rows * k, fill=Float32(0.0))
+    var densities = List[Float32](length=rows, fill=Float32(0.0))
+    var scores = List[Float32](length=rows, fill=Float32(0.0))
     var request = LofFitRequest(call[].x.data, rows, features, k, slot[].unfused,
         slot[].auto, slot[].contamination)
-    request.distances = Int(slot[].distances.unsafe_ptr())
-    request.densities = Int(slot[].densities.unsafe_ptr())
-    request.scores = Int(slot[].scores.unsafe_ptr())
+    request.distances = Int(distances.unsafe_ptr())
+    request.densities = Int(densities.unsafe_ptr())
+    request.scores = Int(scores.unsafe_ptr())
     var driver = XnDriver(call[].route.entry.call)
     var outcome = lof_fit_run(driver, request)
     if outcome.status != 0:
         admitted_finite_refuse(outcome.status, estimator)
     if labels:
         lof_fit_labels_run(driver, request.scores, rows, outcome.offset, call[].dst.data)
+    slot[].fitted = False
+    # Borrow the rows (LIFETIME); a copy a previous import or export left is dropped, a resident slot freed.
+    _rows_dev_free(slot)
+    slot[].fit_rows = List[Float32]()
+    slot[].rows_addr = call[].x.data
+    slot[].distances = distances^  # a move keeps each buffer's address (the request's)
+    slot[].densities = densities^
+    slot[].scores = scores^
     slot[].rows = rows
     slot[].features = features
     slot[].neighbors = k

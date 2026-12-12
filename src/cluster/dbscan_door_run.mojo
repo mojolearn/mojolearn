@@ -69,10 +69,10 @@ def dbscan_check_x(x_address: Int, n: Int, d: Int, admitted: Bool, metric: Int) 
     and the precomputed matrix's shape and sign, on the admitted buffer."""
     if not admitted and not host_all_finite_f32(_F32P(unsafe_from_address=x_address), n * d):
         # Before this check a NaN row reached the kernel and came back
-        # labelled noise (-1), silently; scikit-learn refuses it.
-        raise Error("mojolearn DBSCAN: X contains a NaN or an infinity; a "
-                    + "non-finite row has no distance to any other, so it is "
-                    + "refused by name")
+        # labelled noise (-1), silently; scikit-learn refuses it. In the admission's words (core/admitted_rows_plan.mojo
+        # decision (n)), as every other X scanned by its member under MEMBER_X_UNTESTED (was "mojolearn DBSCAN: X
+        # contains a NaN or an infinity; ...": box run 0090, parity_a tail row 0)
+        raise Error("ValueError: Input X contains NaN or infinity (DBSCAN).")
     if metric == DBSCAN_METRIC_PRECOMPUTED:
         if n != d:
             raise Error("mojolearn DBSCAN: metric='precomputed' needs a square "

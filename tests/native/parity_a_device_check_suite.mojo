@@ -53,7 +53,7 @@ from checks.native_tests.testsuite_base import check_cases_serial, require
 from native.parity_a_public import (
     has, expect_words, expect_none, new_refusal, one_key, one_value, call_refusal, is_none, is_text,
     blobs_x, blobs_codes, blobs_codes3, line_x, line_y, same_bytes, same_f32, same_i32, linked_cpu, linked_vendor,
-    linked_identical, linked_mode_name, linked_device_word,
+    linked_identical, linked_mode_name, linked_device_word, byte_lm_schedule_json,
 )
 from mojo_api.member import (
     Member, Value, TreeValue, named_text, named_int, named_bool, named_none, named_array, f32_matrix,
@@ -90,26 +90,8 @@ def _classes() -> List[String]:
 
 
 def _byte_lm_schedule() -> SchemaValue:
-    """A valid data_schedule descriptor (parity_a_lm_check_suite.mojo `_schedule`'s): {'corpus_sha256': '1' * 64,
-    'token_schedule_sha256': '2' * 64, 'batch_offsets': [0, 32], 'planned_steps': 4}."""
-    var ones = String("")
-    var twos = String("")
-    for _ in range(64):  # small-loop(a digest's characters)
-        ones += "1"
-        twos += "2"
-    var t = TreeValue()
-    t.dict(4)
-    t.text_value(String("corpus_sha256"))
-    t.text_value(ones)
-    t.text_value(String("token_schedule_sha256"))
-    t.text_value(twos)
-    t.text_value(String("batch_offsets"))
-    t.list(2)
-    t.integer(0)
-    t.integer(32)
-    t.text_value(String("planned_steps"))
-    t.integer(4)
-    return t.value()
+    """A valid data_schedule: its C form, the JSON object text (parity_a_public.mojo `byte_lm_schedule_json`)."""
+    return named_text(byte_lm_schedule_json())
 
 
 def _required(cls: String, mut keys: List[String], mut values: List[SchemaValue]):

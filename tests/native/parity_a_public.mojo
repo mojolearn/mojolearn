@@ -240,6 +240,20 @@ def near_f64(a: List[Float64], b: List[Float64], tol: Float64) -> Bool:
 # ---- run 3: fixtures and the meta forms (module note)
 
 
+def byte_lm_schedule_json() -> String:
+    """{'corpus_sha256': '1' * 64, 'token_schedule_sha256': '2' * 64, 'batch_offsets': [0, 32], 'planned_steps': 4}
+    as the JSON object text that is a Byte-LM trainer's data_schedule C form (core/schema/lm_byte.json "value": "str";
+    the core canonicalizes it, training/byte_lm_checkpoint_codec.mojo `byte_schedule_admit`). Box run 0090: a TREE
+    dict was refused "data_schedule must be a nonempty JSON object" (parity_a lm rows 0-5, device rows 0-2)."""
+    var ones = String("")
+    var twos = String("")
+    for _ in range(64):  # small-loop(a digest's characters)
+        ones += "1"
+        twos += "2"
+    return ("{\"corpus_sha256\": \"" + ones + "\", \"token_schedule_sha256\": \"" + twos
+            + "\", \"batch_offsets\": [0, 32], \"planned_steps\": 4}")
+
+
 def pseudo(n: Int, seed: Int) -> List[Float32]:
     """`n` fixed values in [-1, 1): a 64-bit linear-congruential draw (Knuth's MMIX constants) of seed `seed`, its
     top 24 bits scaled (exact in float32; integer arithmetic only, so every column draws the same values)."""

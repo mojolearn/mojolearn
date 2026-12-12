@@ -267,6 +267,11 @@ def mojolearn_estimator_method_output(estimator: Int, method: Int, index: Int, n
 
 
 @always_inline
+def mojolearn_estimator_method_for(state: Int, method: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int, tuples: Int, handles: Int, chosen: Int) -> Int:
+    return external_call["mojolearn_estimator_method_for", Int](state, method, n, keys, kinds, numbers, integers, texts, tuples, handles, chosen)
+
+
+@always_inline
 def mojolearn_estimator_class(state: Int, buf: Int, cap: Int, length: Int) -> Int:
     return external_call["mojolearn_estimator_class", Int](state, buf, cap, length)
 

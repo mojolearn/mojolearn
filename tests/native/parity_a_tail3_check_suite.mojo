@@ -75,6 +75,7 @@ from mojo_api.member import (
     Member, Value, named_text, named_int, named_float, named_bool, named_none, named_array, named_dict, f32_matrix,
     apply_float64, apply_float32,
 )
+from native.parity_a_files import saved_members, saved_bytes
 from mojo_api.functions import FunctionArray
 from mojo_api.estimators_generated import (
     KMeans, MiniBatchKMeans, BaggingClassifier, AdaBoostClassifier, IsolationForest, IVFIndex, KernelRidge, Nystroem,
@@ -82,7 +83,7 @@ from mojo_api.estimators_generated import (
 )
 from mojo_api.values import MemberMatrix, SchemaValue
 from mojo_api.capi_extern import (
-    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA,
+    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA,
     MEMBER_OP_TRANSFORM, MEMBER_OP_SCORE, MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_DECISION, MEMBER_CLASSES_GIVEN,
     MEMBER_CLASSES_LABELS,
 )
@@ -170,7 +171,22 @@ def _centroid_refusals() raises:
         fit_y(ms, x, 12, 2, List[Float64](), 0, 1)
     except e:
         problem = String(e)
-    expect_words(problem, "seeds", "MeanShift(seeds of 3 columns, bandwidth=-1) on 2 features")
+    # bandwidth is a parameter checked at fit before the data-dependent seeds width (scikit-learn validates the
+    # parameters before it reads the seeds; core/schema/xcluster.json bandwidth "min" at the fit stage, the width in the
+    # member): both refusals are checked, the bandwidth's first (box run 0090, tail3 row 1: the old door's order was
+    # the seeds first)
+    expect_words(problem, "bandwidth needs to be greater than zero", "MeanShift(seeds of 3 columns, bandwidth=-1) on 2 features")
+    var wide_keys: List[String] = ["seeds", "bandwidth"]
+    var wide_values = List[SchemaValue]()
+    wide_values.append(named_array(seeds, 3))
+    wide_values.append(named_float(1.0))
+    var wide = String("")
+    try:
+        var ms_wide = Member(String("MeanShift"), wide_keys^, wide_values^)
+        fit_y(ms_wide, x, 12, 2, List[Float64](), 0, 1)
+    except e:
+        wide = String(e)
+    expect_words(wide, "seeds", "MeanShift(seeds of 3 columns) on 2 features")
     var unfitted = made(String("MeanShift"), List[String](), List[SchemaValue]())
     var after = String("")
     try:
@@ -319,6 +335,14 @@ def _fit_keyword_arrays() raises:
         xe.append(x[i])
     for i in range(30, 40):  # small-loop(held-out rows)
         ye.append(tf[i])
+    # the training part is rows 0-29 (was the whole 40-row lists viewed as 30 rows: refused "X holds 120 values;
+    # shape (30, 3) needs 90", box run 0090 tail3 row 7)
+    var xt = List[Float32]()
+    var yt = List[Float32]()
+    for i in range(30 * 3):  # small-loop(training values)
+        xt.append(x[i])
+    for i in range(30):  # small-loop(training rows)
+        yt.append(tf[i])
     var keys: List[String] = ["boosting_type", "n_estimators"]
     var values = List[SchemaValue]()
     values.append(named_text("Ordered"))
@@ -328,7 +352,7 @@ def _fit_keyword_arrays() raises:
     var arrays = List[MemberMatrix]()
     arrays.append(f32_matrix(xe, 10, 3, "X_eval"))
     arrays.append(f32_matrix(ye, 10, 1, "y_eval"))
-    gb.fit_arrays(f32_matrix(x, 30, 3, "X"), f32_matrix(tf, 30, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN,
+    gb.fit_arrays(f32_matrix(xt, 30, 3, "X"), f32_matrix(yt, 30, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN,
                   List[String](), List[SchemaValue](), ak, arrays)
     require(len(gb.attribute_as_f64(String("test_loss_curve_"))) > 0, "an Ordered fit with eval_set has no test_loss_curve_")
     var labels = List[Float32](length=30, fill=0.0)
@@ -341,7 +365,7 @@ def _fit_keyword_arrays() raises:
     ca.append(f32_matrix(bad, 10, 1, "y_eval"))
     var refused = String("")
     try:
-        clf.fit_arrays(f32_matrix(x, 30, 3, "X"), f32_matrix(labels, 30, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN,
+        clf.fit_arrays(f32_matrix(xt, 30, 3, "X"), f32_matrix(labels, 30, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN,
                        List[String](), List[SchemaValue](), ak, ca)
     except e:
         refused = String(e)
@@ -353,17 +377,19 @@ def _fit_keyword_arrays() raises:
     var rmse = plain(String("GradientBoosting"))
     var words = String("")
     try:
-        rmse.fit_arrays(f32_matrix(x, 30, 3, "X"), f32_matrix(tf, 30, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN,
+        rmse.fit_arrays(f32_matrix(xt, 30, 3, "X"), f32_matrix(yt, 30, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN,
                         List[String](), List[SchemaValue](), sk, sa)
     except e:
         words = String(e)
     expect_words(words, "subgroup_id", "GradientBoosting.fit(subgroup_id=...)")
     expect_words(words, "NotImplementedError", "GradientBoosting.fit(subgroup_id=...)")
-    _ = len(x)
-    _ = len(tf)
+    _ = len(xt)
+    _ = len(yt)
     _ = len(xe)
     _ = len(ye)
     _ = len(bad)
+    _ = len(labels)  # viewed by the classifier's fit (AGENTS.md part 6)
+    _ = len(sub)  # viewed by the subgroup_id fit
     _ = len(labels)
     _ = len(sub)
 
@@ -445,12 +471,30 @@ def _fingerprints() raises:
     var x = _bits_rows()
     var y: List[Float64] = [0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0]
     var t: List[Float64] = [0.5, 0.7, 0.2, 0.9, 2.1, 1.8, 2.5, 2.2]
+    # a fingerprint-kernel SVC reads its rows bit-packed (numpy.packbits(bits, axis=1): one byte holds a row's 6 bits,
+    # the first bit the most significant); the Gram is of the 0/1 rows (box run 0090, tail3 row 10: the 0/1 float rows
+    # were refused naming packbits, the core's form since the Python door's own packing went)
+    var packed = List[UInt8](length=8, fill=0)
+    for i in range(8):  # small-loop(fixture rows)
+        for b in range(6):  # small-loop(the row's bits)
+            if x[i * 6 + b] != 0.0:
+                packed[i] |= UInt8(128) >> UInt8(b)
+    var codes = List[Int32](length=8, fill=0)
+    for i in range(8):  # small-loop(fixture rows)
+        codes[i] = Int32(Int(y[i]))
     var svc = made(String("SVC"), one_key("kernel"), one_value(named_text("tanimoto")))
-    fit_y(svc, x, 8, 6, y, 8, 1)
+    svc.fit(MemberMatrix(Int(packed.unsafe_ptr()), 8, 1, MEMBER_U8), MemberMatrix(Int(codes.unsafe_ptr()), 8, 1, MEMBER_I32),
+            MemberMatrix(), 2)
+    var got = List[Int32](length=8, fill=0)
+    _ = svc.apply(MEMBER_OP_PREDICT, MemberMatrix(Int(packed.unsafe_ptr()), 8, 1, MEMBER_U8),
+                  MemberMatrix(Int(got.unsafe_ptr()), 8, 1, MEMBER_I32))
+    _ = len(packed) + len(codes)
     var gram = _gram(x, 8, 6, True)
     var pre = made(String("SVC"), one_key("kernel"), one_value(named_text("precomputed")))
     fit_y(pre, gram, 8, 8, y, 8, 1)
-    require(same_f64(predict64(svc, x, 8, 6), predict64(pre, gram, 8, 8)), "SVC(tanimoto) differs from the precomputed Gram")
+    var want = predict64(pre, gram, 8, 8)
+    for i in range(8):  # small-loop(fixture rows)
+        require(Float64(got[i]) == want[i], "SVC(tanimoto) differs from the precomputed Gram at row " + String(i))
     var kk: List[String] = ["metric", "n_neighbors"]
     var kv = List[SchemaValue]()
     kv.append(named_text("jaccard"))
@@ -469,12 +513,17 @@ def _fingerprints() raises:
 def _gp_fingerprints() raises:
     var x = _bits_rows()
     var y: List[Float64] = [0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0]
-    var gpc = made(String("GaussianProcessClassifier"), one_key("kernel"), one_value(named_text("tanimoto")))
+    # the kernel is a TanimotoKernel specification (core/schema/gp.json kernel: a spec state; the old test passed
+    # ml.TanimotoKernel()), held through the constructions, as parity_a_tail4 `_gp_packed` (box run 0090, tail3 row
+    # 11: the text 'tanimoto' is refused in the kernel param's kind words)
+    var tanimoto = made(String("TanimotoKernel"), List[String](), List[SchemaValue]())
+    var gpc = made(String("GaussianProcessClassifier"), one_key("kernel"), one_value(tanimoto.estimator_value()))
     fit_y(gpc, x, 8, 6, y, 8, 1)
     var p = apply_float64(gpc, MEMBER_OP_PREDICT_PROBA, x, 8, 6)
     for i in range(8):  # small-loop(fixture rows)
         require(abs(p[i * 2] + p[i * 2 + 1] - 1.0) <= 1e-6, "GPC(tanimoto) proba row " + String(i) + " does not sum to 1")
-    var gpr = made(String("GaussianProcessRegressor"), one_key("kernel"), one_value(named_text("tanimoto")))
+    var gpr = made(String("GaussianProcessRegressor"), one_key("kernel"), one_value(tanimoto.estimator_value()))
+    _ = tanimoto.family()  # the specification alive through the last construction (AGENTS.md part 6)
     fit_y(gpr, x, 8, 6, y, 8, 1)
     var back = Member.load(gpr.save())
     require(same_f64(predict64(back, x, 8, 6), predict64(gpr, x, 8, 6)), "a reloaded GPR(tanimoto) predicts other bits")
@@ -493,16 +542,27 @@ def _find_f32(bytes: List[UInt8], value: Float32) -> Int:
 def _ulp_moves() raises:
     var km = KMeans(2, random_state=0)
     km.fit(blobs_x(), 12, 2)
-    var file = km.save()
+    # the edit is made in the member's payload and the file written again with its CRC-32s right
+    # (parity_a_files.mojo saved_members / saved_bytes): the loader refuses a member whose CRC is not its bytes', so
+    # an edit of the raw file was refused "ZIP member CRC mismatch" before the centre was read (box run 0090, tail3
+    # row 12)
+    var members = saved_members(km.save())
     var c0 = km.cluster_centers_()[0]
-    var at = _find_f32(file, c0)
-    require(at >= 0, "the first centre's coordinate is not in the saved file")
+    var which = -1
+    var at = -1
+    for i in range(len(members)):  # small-loop(the file's members)
+        if which < 0:
+            var found = _find_f32(members[i].payload, c0)
+            if found >= 0:
+                which = i
+                at = found
+    require(which >= 0, "the first centre's coordinate is not in the saved file")
     var bits = bitcast[DType.uint32](c0) + 1
-    file[at] = UInt8(bits & 0xFF)
-    file[at + 1] = UInt8((bits >> 8) & 0xFF)
-    file[at + 2] = UInt8((bits >> 16) & 0xFF)
-    file[at + 3] = UInt8((bits >> 24) & 0xFF)
-    var edited = KMeans.load(file)
+    members[which].payload[at] = UInt8(bits & 0xFF)
+    members[which].payload[at + 1] = UInt8((bits >> 8) & 0xFF)
+    members[which].payload[at + 2] = UInt8((bits >> 16) & 0xFF)
+    members[which].payload[at + 3] = UInt8((bits >> 24) & 0xFF)
+    var edited = KMeans.load(saved_bytes(members))
     require(not same_f32(edited.transform(blobs_x(), 12, 2), km.transform(blobs_x(), 12, 2)),
             "one ULP on centre 0 did not move transform")
 
@@ -515,11 +575,15 @@ def _neighbors_reload() raises:
         y[i] = Float64(codes[i]) + Float64(x[i * 2]) * 0.1
     var names: List[String] = ["KNeighborsClassifier", "KNeighborsRegressor"]
     for k in range(2):  # small-loop(the two neighbor estimators)
-        var target = List[Float64](length=12, fill=0.0)
-        for i in range(12):  # small-loop(fixture rows)
-            target[i] = Float64(codes[i]) if k == 0 else y[i]
         var m = made(names[k], one_key("n_neighbors"), one_value(named_int(3)))
-        fit_y(m, x, 12, 2, target, 12, 1)
+        if k == 0:
+            # the classifier on integer class codes, as the old test's int labels (a float64 y is real labels, which
+            # the k-NN file does not store: refused "fit on real labels", box run 0090 tail3 row 13)
+            m.fit(f32_matrix(x, 12, 2, "X"), MemberMatrix(Int(codes.unsafe_ptr()), 12, 1, MEMBER_I32), MemberMatrix(),
+                  MEMBER_CLASSES_GIVEN)
+            _ = len(codes)
+        else:
+            fit_y(m, x, 12, 2, y, 12, 1)
         var back = Member.load(m.save())
         require(same_f64(predict64(back, x, 12, 2), predict64(m, x, 12, 2)), names[k] + ": reloaded answers differ")
     var ivf = _ivf()
@@ -659,10 +723,13 @@ def _kernel_methods() raises:
             require(idx[i] != idx[j], "Nystroem component_indices_ repeats a row")
     var once = apply_float64(ny.member, MEMBER_OP_TRANSFORM, data, 20, 3)
     var fresh = Nystroem(String("rbf"), gamma=Optional[Float64](0.5), n_components=6, random_state=0)
-    var size = fresh.member.fit_outputs(MEMBER_OP_TRANSFORM, 20, 3, 1)
-    var both = List[Float32](length=size[0] * size[1], fill=0.0)
-    fresh.member.fit_output(f32_matrix(data, 20, 3, "X"), MemberMatrix(), MemberMatrix(), MEMBER_CLASSES_GIVEN,
-                            MEMBER_OP_TRANSFORM, MemberMatrix(Int(both.unsafe_ptr()), size[0], size[1], MEMBER_F32))
+    # fit_transform in the form the core presents (Member.fit_output_list: Nystroem's width is the fit's,
+    # min(n_components, rows), so the RESULT form; box run 0090 tail3 row 18: sizing it before the fit with
+    # fit_outputs was refused "output width is known after its fit")
+    var both = fresh.member.fit_output_list[DType.float32](f32_matrix(data, 20, 3, "X"), MemberMatrix(), MemberMatrix(),
+                                                           MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, MEMBER_F32)
+    require(len(both) == len(once), "Nystroem fit_transform holds " + String(len(both)) + " values, transform "
+            + String(len(once)))
     for i in range(len(both)):  # small-loop(output values)
         require(Float64(both[i]) == once[i], "Nystroem fit_transform differs from fit then transform")
     var r1 = _rbf(3)
@@ -787,11 +854,12 @@ def _gp_cases() raises:
     bv.append(named_bool(True))
     var mean = List[Float32](length=20, fill=0.0)
     var second = List[Float32](length=400, fill=0.0)
+    # predict's flags select its method in the core (mojolearn_estimator_method_for, Member.method_for: predict is
+    # method 1 of core/schema/gp.json, its "python_flags"); the plain PREDICT takes no return_std keyword (box run 0090,
+    # tail3 row 23: the flags were given to the plain predict as keywords and refused as unexpected)
     var refused = String("")
     try:
-        _ = gpr.call_named(MEMBER_OP_PREDICT, -1, f32_matrix(x, 20, 2, "X"), MemberMatrix(), MemberMatrix(), both, bv,
-                           MemberMatrix(Int(mean.unsafe_ptr()), 20, 1, MEMBER_F32),
-                           MemberMatrix(Int(second.unsafe_ptr()), 20, 20, MEMBER_F32))
+        _ = gpr.method_for(1, both, bv)
     except e:
         refused = String(e)
     expect_words(refused, "at most one", "GaussianProcessRegressor.predict(return_std=True, return_cov=True)")
@@ -938,10 +1006,10 @@ def _unfitted_and_selectors() raises:
     fit_y(k1, x, 20, 4, y, 20, 1)
     var once = apply_float64(k1, MEMBER_OP_TRANSFORM, x, 20, 4)
     var k2 = made(String("SelectKBest"), one_key("k"), one_value(named_int(2)))
-    var size = k2.fit_outputs(MEMBER_OP_TRANSFORM, 20, 4, 1)
-    var both = List[Float32](length=size[0] * size[1], fill=0.0)
-    k2.fit_output(f32_matrix(x, 20, 4, "X"), MemberMatrix(Int(y.unsafe_ptr()), 20, 1, MEMBER_F64), MemberMatrix(),
-                  MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, MemberMatrix(Int(both.unsafe_ptr()), size[0], size[1], MEMBER_F32))
+    # fit_transform in the form the core presents for THIS input (Member.fit_output_list), as the adapters ask it
+    var both = k2.fit_output_list[DType.float32](f32_matrix(x, 20, 4, "X"), MemberMatrix(Int(y.unsafe_ptr()), 20, 1, MEMBER_F64),
+                                                 MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, MEMBER_F32)
+    _ = len(x)  # viewed by the fit (AGENTS.md part 6: was its last use inside the call's arguments)
     _ = len(y)
     require(len(both) == len(once), "SelectKBest fit_transform is not transform's shape")
     for i in range(len(both)):  # small-loop(output values)

@@ -392,11 +392,13 @@ def _score(slot: _SlotP, call: _CallP) raises:
         raise Error("NotImplementedError: mojolearn: a weighted score of a " + estimator
             + " member is not published; the caller predicts and runs its own weighted metric")
     var rows = call[].x.rows
+    # one length rule for both kinds, before y's form is read (was the SVR's only: a classifier's y one row short
+    # reached _codes_view's member-ABI TypeError; box run 0090, parity_a tail row 16)
+    if call[].y.cols != 1 or call[].y.rows != rows:
+        raise Error("ValueError: y must be 1-D with one entry per row of X")
     if _kind(slot) == LINEAR_SVM_MEMBER_SVR:
         var route = call[].route
         _dense(call[].y, "y", estimator)
-        if call[].y.cols != 1 or call[].y.rows != rows:
-            raise Error("ValueError: y must be 1-D with one entry per row of X")
         if not route.has_fifth:
             raise Error("ImportError: mojolearn: the " + estimator + " member's score needs the metrics program entry on its route")
         var prediction = List[Float32](length=rows, fill=0.0)

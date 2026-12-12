@@ -314,6 +314,12 @@ def _refusals() raises:
     expect_words(_call_refusal(b3, 1, two, 1, 2, DM, Optional[SchemaValue](st3.estimator_value())), "exactly one token",
                  "a Mamba-3 step of two tokens")
     expect_words(_make_refusal(3, _transposed(3)), "in_proj.weight", "a transposed Mamba-3 in_proj.weight")
+    # the states live through the calls that name their handles: Mojo frees a local at its last named use (AGENTS.md
+    # part 6), which was each estimator_value() (box run 0090, mamba blocks row 0: "state names state ..., which is
+    # not a live estimator state")
+    _ = st.handle
+    _ = bad.member.handle
+    _ = st3.handle
 
 
 # ---- 1 state bookkeeping
@@ -429,6 +435,9 @@ def _input_states() raises:
     _set_inputs(mid, theta0, h0, k0, v0)
     expect_words(_call_refusal(b, 0, x, 2, 4, DM, Optional[SchemaValue](mid.member.estimator_value())), "fresh",
                  "input states set on a state that already ran")
+    _ = fresh_state.member.handle  # the states live through the calls naming them (AGENTS.md part 6; row 2)
+    _ = mid.member.handle
+    _ = c.member.handle  # read again only on an identical column above
 
 
 # ---- 3 / 4 / 5 backward

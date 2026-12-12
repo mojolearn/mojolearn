@@ -752,12 +752,13 @@ def _imputer(estimator: Member, extra_keys: List[String], extra_values: List[Sch
 
 
 def _fit_transform(mut m: Member, x: List[Float32], n: Int, d: Int) raises -> List[Float32]:
-    var size = m.fit_outputs(MEMBER_OP_TRANSFORM, n, d, 1)
-    var dst = List[Float32](length=size[0] * size[1], fill=0.0)
-    m.fit_output(f32_matrix(x, n, d, "X"), MemberMatrix(), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM,
-                 MemberMatrix(Int(dst.unsafe_ptr()), size[0], size[1], MEMBER_F32))
+    """fit_transform in the form the core presents (Member.fit_output_list: a dst when the width is known before the
+    fit, else the RESULT the fit sizes). Was sized by fit_outputs before the fit, which IterativeImputer's and
+    TargetEncoder's widths refuse ("its output width is known after its fit": box run 0090, members rows 13-15, 17)."""
+    var out = m.fit_output_list[DType.float32](f32_matrix(x, n, d, "X"), MemberMatrix(), MemberMatrix(),
+                                               MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, MEMBER_F32)
     _ = len(x)
-    return dst^
+    return out^
 
 
 def _same_f32(a: List[Float32], b: List[Float32]) -> Bool:
@@ -981,13 +982,11 @@ def _target_encoder() raises:
 
 
 def _fit_transform_y(mut m: Member, x: List[Float32], n: Int, d: Int, y: List[Float64]) raises -> List[Float32]:
-    var size = m.fit_outputs(MEMBER_OP_TRANSFORM, n, d, 1)
-    var dst = List[Float32](length=size[0] * size[1], fill=0.0)
-    m.fit_output(f32_matrix(x, n, d, "X"), MemberMatrix(Int(y.unsafe_ptr()), n, 1, MEMBER_F64), MemberMatrix(),
-                 MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, MemberMatrix(Int(dst.unsafe_ptr()), size[0], size[1], MEMBER_F32))
+    var out = m.fit_output_list[DType.float32](f32_matrix(x, n, d, "X"), MemberMatrix(Int(y.unsafe_ptr()), n, 1, MEMBER_F64),
+                                               MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, MEMBER_F32)
     _ = len(x)
-    _ = len(y)
-    return dst^
+    _ = len(y)  # viewed by the fit (AGENTS.md part 6)
+    return out^
 
 
 def _rfe_weighted() raises:
@@ -1090,8 +1089,14 @@ def _meta_with_kfold() raises:
             keys.append(String("cv"))
             values.append(kfold.estimator_value())
         var meta = Member(name, keys^, values^)
-        fit_y(meta, x, 48, 4, target, 48, t_cols)
-        var p = predict64(meta, x, 48, 4)
+        var p = List[Float64]()
+        try:
+            fit_y(meta, x, 48, 4, target, 48, t_cols)
+            p = predict64(meta, x, 48, 4)
+        except e:
+            # the meta-estimator named in the failure (box run 0090, members row 19 did not say which one forwarded
+            # a float64 prediction buffer to its LogisticRegression member)
+            raise Error(name + ": " + String(e))
         require(len(p) == 48 * t_cols, name + ": predict is not of y's shape")
         var score = meta.score(MEMBER_OP_SCORE, f32_matrix(x, 48, 4, "X"),
                                MemberMatrix(Int(target.unsafe_ptr()), 48, t_cols, MEMBER_F64), MemberMatrix())
