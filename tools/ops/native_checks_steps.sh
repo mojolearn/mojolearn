@@ -8,7 +8,8 @@
 # workflow's own commit (checked out sparse at .wf/, github.workflow_sha), on the box the box's tools tree. So the
 # workflow on main still runs on any older ref it checks out, as the inline PARSE_GROUP_SH did.
 #
-#   plan          IN_SUITE all|checks, IN_FILTER, IN_COLUMN -> plan.json planned.txt in the working directory; the job
+#   plan          IN_SUITE all|checks, IN_FILTER, IN_COLUMN (IN_FILTER_FILE: only the names it lists; build and link
+#                 read it too) -> plan.json planned.txt in the working directory; the job
 #                 outputs (count, matrix, sha) go to $GITHUB_OUTPUT when it is set
 #   build         IN_COLUMN; writes NC_OUT (default out)/{results,logs} and NC_BIN (default bin)/ts/<name> for every
 #                 TestSuite check file of the column (tools/ops/native_testsuite.sh build: group programs, then the
@@ -32,8 +33,9 @@ step_plan() {
         host-parse|apple-parse) echo "suite $IN_SUITE parsed the old Python package's merged binding groups, deleted with them (old-python-core r3); the suites are all and checks" >&2; exit 2 ;;
         *) echo "suite must be all or checks" >&2; exit 2 ;;
     esac
+    # IN_FILTER_FILE (the per-change tier's selection, tools/ops/check_tiers.py): only the checks it names
     python3 tools/ops/native_checks_report.py plan --column "$IN_COLUMN" --filter "$IN_FILTER" \
-        --tasks-out planned.txt > plan.json
+        ${IN_FILTER_FILE:+--filter-file "$IN_FILTER_FILE"} --tasks-out planned.txt > plan.json
     local o=${GITHUB_OUTPUT:-/dev/null}
     echo "count=$(python3 -c 'import json;print(json.load(open("plan.json"))["count"])')" >> "$o"
     echo "matrix=$(python3 -c 'import json;print(json.dumps(json.load(open("plan.json"))["matrix"]))')" >> "$o"
