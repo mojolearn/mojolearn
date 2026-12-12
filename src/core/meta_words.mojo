@@ -93,6 +93,10 @@ struct MetaNested(Copyable, Movable):
     # shape and slot); `meta_admit_plan` moves them into the META's plan store entry, which lends them by address to
     # every nested fit and frees them with the META. Empty for every nested estimator without (no allocation).
     var aux: List[Float32]
+    # lane w22-meta (THE NESTED SEARCH RENEW): the C state handle this clone was made from (core/meta_admit.mojo
+    # `meta_nested_of_handle`), 0 for a plan built in core; a carrier's fit-time admission admits a nested SEARCH again
+    # from that state (ensemble/meta_admit_named.mojo `meta_carrier_renew`)
+    var source: Int
 
     def __init__(out self, var plan: MemberPlan, mask: Int):
         self.plan = plan^
@@ -105,6 +109,7 @@ struct MetaNested(Copyable, Movable):
         self.owned = List[Int]()
         self.settings_only = False
         self.aux = List[Float32]()
+        self.source = 0
 
     def classifier(self) -> Bool:
         """The nested estimator's CLASS is a classifier (`type_classifier`: the door's `plan["classifier"]`)."""
@@ -262,9 +267,29 @@ def meta_rfe_renews(plan: MemberPlan) -> Bool:
     return meta_is_rfe(plan) and plan.params[2] != 0.0
 
 
+#: NEW parameter [5] of a META plan that is no search (lane w22-meta, THE NESTED SEARCH RENEW): a carrier (a Voting,
+#: Stacking, Bagging, OneVsRest, MultiOutput, CalibratedClassifierCV, a selector) one of whose nested estimators is a
+#: search: its fit-time admission admits each such search again for that fit (ensemble/meta_admit_named.mojo
+#: `meta_carrier_renew`), as scikit-learn fits a clone of the search inside the carrier. Written by
+#: ensemble/meta_admit_named.mojo `meta_admit_named` after the kind's admission; NEW does not read word 5.
+comptime META_PARAM_RENEW_NESTED = 2.0
+
+
+def meta_carrier_renews(plan: MemberPlan) -> Bool:
+    """Whether a state on `plan` is a carrier of a nested search (`META_PARAM_RENEW_NESTED`; never a search, whose own
+    renew admits its base, nor an RFE, whose renew is `meta_rfe_renews`). Three compares."""
+    if plan.family != MEMBER_FAMILY_ENSEMBLE or len(plan.params) != META_PARAM_COUNT:
+        return False
+    var kind = Int(plan.params[0])
+    if kind == META_SEARCH_CLASSIFIER or kind == META_SEARCH_REGRESSOR:
+        return False
+    return plan.params[META_PARAM_SERVING] == META_PARAM_RENEW_NESTED
+
+
 def meta_admit_renews(plan: MemberPlan) -> Bool:
     """Whether a META state on `plan` is admitted again at each fit (core/meta_admit_named.mojo `meta_admit_renew`): a
     search (`meta_search_renews`), a Stacking, a CalibratedClassifierCV or a MultiOutputClassifier
-    (`meta_vote_renews`), an RFE over a search (`meta_rfe_renews`). The C owner's fit asks it once per fit: a state of
-    any other family pays one family compare (inside each test). ONE question for every kind."""
-    return meta_search_renews(plan) or meta_vote_renews(plan) or meta_rfe_renews(plan)
+    (`meta_vote_renews`), an RFE over a search (`meta_rfe_renews`), a carrier of a nested search
+    (`meta_carrier_renews`, lane w22-meta). The C owner's fit asks it once per fit: a state of any other family pays
+    one family compare (inside each test). ONE question for every kind."""
+    return meta_search_renews(plan) or meta_vote_renews(plan) or meta_rfe_renews(plan) or meta_carrier_renews(plan)

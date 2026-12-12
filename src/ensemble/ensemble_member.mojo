@@ -693,6 +693,11 @@ struct MetaPlanSlot(Copyable, Movable, Defaultable):
     # (scikit-learn's `_set_random_states` on each clone; the C admission core/meta_admit_boost.mojo packs them from
     # the base's named values, `meta_plan_bag_params`); empty: the tree seed slot (`_seed_words`) or no seed to set
     var bag_params: List[List[Float64]]
+    # Lane w22-meta (THE NESTED SEARCH RENEW): per nested plan, the C state handle of the SEARCH it was cloned from
+    # (core/meta_admit.mojo `meta_admit_plan`; 0: not a search, or a plan built in core). A carrier's fit-time
+    # admission admits each such search again from that state (ensemble/meta_admit_named.mojo `meta_carrier_renew`).
+    # Empty for every entry without a nested search (no allocation).
+    var sources: List[Int]
     # Lane p3-e0 (THE OWNED CLONES): the handles of the plan entries this entry OWNS and releases with itself
     # (`meta_plan_release`): the nested META plans a C admission cloned for it (core/meta_admit.mojo
     # `meta_nested_of_state`), so the caller may free its nested handle at once. Empty for every entry the Python
@@ -744,6 +749,7 @@ struct MetaPlanSlot(Copyable, Movable, Defaultable):
         self.rfe_weights = String("")
         self.bag_targets = List[Int]()
         self.bag_params = List[List[Float64]]()
+        self.sources = List[Int]()
 
 
 struct MetaPlanStore(Defaultable, Movable):
@@ -765,7 +771,8 @@ struct MetaPlanStore(Defaultable, Movable):
 # V3 (lane p3-e0b, audit-p3-e1d SHARED NEED 7): MetaPlanSlot gained `rfe_door`, `rfe_door_at`, `rfe_weights`, and
 # (lane p3-e0b) `bag_targets`.
 # V6 (lane meta-cross, wave 6): MetaPlanSlot gained `library` and `foreign` (THE NESTED META OF THE OTHER LIBRARY).
-# V8 (lane w22-meta): MetaPlanSlot gained `bag_params` (THE GENERAL BAGGING ROUTE's per-member seeded words).
+# V8 (lane w22-meta): MetaPlanSlot gained `bag_params` (THE GENERAL BAGGING ROUTE's per-member seeded words) and
+# `sources` (THE NESTED SEARCH RENEW's search handles).
 comptime _PLANS = SharedSlot[MetaPlanStore, "MojolearnEnsembleMemberPlanStoreV8", 8]  # V7: MemberPlan.cw_given became MemberCwGiven (lane core-owed-f: a float64 table for the float64 readers); V5: MemberPlan's call_options / cw_given / lent words and MetaPlanSlot.lent (lane nested-meta, 2026-12-09); V4: the nested fit options (audit doors-meta G)
 comptime _PlanSlotPtr = MutPointer[MetaPlanSlot, MutUntrackedOrigin]
 
@@ -1052,6 +1059,76 @@ def _plan_own_nested(handle: Int, u: Int, copy: Int) raises:
         entry[].owned.append(copy)
     finally:
         shared_slot_unlock(lock)
+
+
+def meta_plan_sources(handle: Int, var sources: List[Int]) raises:
+    """THE NESTED SEARCH RENEW (lane w22-meta; core/meta_admit.mojo `meta_admit_plan`): per nested plan of entry
+    `handle`, the state handle of the search it was cloned from (0: none). Copied with the entry by `meta_plan_clone`.
+    Once per construction of a meta-estimator with a nested search."""
+    var store = _PLANS.get_or_create_ptr()
+    var address = _plan_lookup(handle)
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        _PlanSlotPtr(unsafe_from_address=address)[].sources = sources^
+    finally:
+        shared_slot_unlock(lock)
+
+
+def meta_plan_search_sources(handle: Int) raises -> List[Int]:
+    """THE NESTED SEARCH RENEW (lane w22-meta): pairs (nested index u, search state handle) of entry `handle`'s nested
+    plans that are searches cloned from a state (`meta_plan_sources`), in nested order; empty for none. One locked read
+    per carrier fit."""
+    var store = _PLANS.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    var pairs = List[Int]()
+    shared_slot_lock(lock)
+    try:
+        var entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle, store[].count))
+        for u in range(min(len(entry[].sources), len(entry[].plans))):  # small-loop(the entry's nested plans)
+            if entry[].sources[u] == 0 or entry[].plans[u].family != MEMBER_FAMILY_ENSEMBLE:
+                continue
+            if len(entry[].plans[u].params) < 1:
+                continue
+            var kind = Int(entry[].plans[u].params[0])
+            if kind == META_SEARCH_CLASSIFIER or kind == META_SEARCH_REGRESSOR:
+                pairs.append(u)
+                pairs.append(entry[].sources[u])
+    finally:
+        shared_slot_unlock(lock)
+    return pairs^
+
+
+def meta_plan_nested_renew(handle: Int, u: Int, plan: MemberPlan, mask: Int) raises:
+    """THE NESTED SEARCH RENEW (lane w22-meta; ensemble/meta_admit_named.mojo `meta_carrier_renew`): entry `handle`'s
+    nested plan `u` (a nested search's clone, in the copy of the carrier's entry: the search's plan at construction) becomes
+    `plan`, the search admitted again for this fit (its own plan store entry, which `handle` now owns), with its kind
+    mask `mask`; the stale clone's entry is released (it was owned by `handle`). Raises the store's words, or when
+    plan `u` is no nested META clone this entry owns; on a raise nothing changed. Once per nested search per carrier
+    fit."""
+    var store = _PLANS.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    var fresh = Int(plan.params[1]) if len(plan.params) >= 2 else 0
+    var stale = 0
+    shared_slot_lock(lock)
+    try:
+        var entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle, store[].count))
+        if (u < 0 or u >= len(entry[].plans) or entry[].plans[u].family != MEMBER_FAMILY_ENSEMBLE
+                or len(entry[].plans[u].params) < 2 or fresh == 0):
+            raise Error("member ABI: a renewed nested search names no nested meta plan " + String(u) + " of its carrier")
+        stale = Int(entry[].plans[u].params[1])
+        var at = -1
+        for i in range(len(entry[].owned)):  # small-loop(the entries this carrier owns: its nested METAs)
+            if entry[].owned[i] == stale:
+                at = i
+        if at < 0:
+            raise Error("member ABI: a renewed nested search's stale clone is not owned by its carrier")
+        entry[].owned[at] = fresh
+        entry[].plans[u] = plan.copy()
+        entry[].masks[u] = mask
+    finally:
+        shared_slot_unlock(lock)
+    meta_plan_release(stale)  # off the store's lock: the release takes it
 
 
 def meta_plan_adopt(handle: Int, owned: List[Int]) raises:
@@ -8283,6 +8360,19 @@ def meta_state_nested_cw(state: Int, var specs: List[List[Float64]], var names: 
         plan.cw_names = names[j].copy()
         plans.append(plan^)
         masks.append(mask)
+    slot[].base_plans = plans^
+    slot[].base_masks = masks^
+
+
+def meta_state_output_plans(state: Int, var plans: List[MemberPlan], var masks: List[Int]) raises:
+    """THE NESTED SEARCH RENEW of a MultiOutputClassifier (lane w22-meta; ensemble/meta_admit_named.mojo
+    `meta_carrier_renew`): its base, a search, admitted once per OUTPUT over that output's labels (scikit-learn fits
+    one clone of the search per output), so the state's base plans become one plan per output (THE OUTPUT PLANS:
+    `_expand` takes unit u's own plan when the base plans are one per unit); their plan store entries are owned by the
+    state's plan entry (the caller adopted them). Once per fit of such a state."""
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
+    if slot[].kind != META_MULTI_CLASSIFIER or len(plans) == 0 or len(plans) != len(masks):
+        raise Error("member ABI: a MultiOutputClassifier member takes one renewed base plan and mask per output")
     slot[].base_plans = plans^
     slot[].base_masks = masks^
 

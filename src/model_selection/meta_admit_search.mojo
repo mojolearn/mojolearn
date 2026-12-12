@@ -184,6 +184,8 @@ from core.member_param_tree import tree_nested_of  # lane parity-large-c (G17): 
 from ensemble.ensemble_member import meta_plan_foreign
 from core.member_meta_archive import meta_foreign_named, meta_foreign_fitted_handle
 from core.member_state_table import MEMBER_STATE_LIBRARY
+from core.member_state_table import member_state_find_held  # lane w22-meta: THE NESTED SEARCH RENEW
+from core.process_lock import ProcessLockScope  # lane w22-meta: a nested search's entry read under its own lock
 from core.column_forward import column_forward_free
 from core.device_route import DEVICE_CPU
 # the public r2 kernel of this column (the Python admission's default-option kernels, `_admit_search` :5314-5355:
@@ -291,8 +293,10 @@ def meta_admit_search(e: SchemaEstimator, keys: List[String], values: List[Schem
     file's fit admission switches them off, `_nested_checks_off`, and checks each CANDIDATE's own), and a plan of
     ONE candidate (the base) with the serving head words (`_admit_search_serving` :4074-4079: scoring None, refit
     True, cv 5): NEW checks it and holds it until the first fit replaces it. `estimator=None` (Python takes it and
-    its fit refuses it) makes a plan whose FIT raises the search's parameter validation words. A nested search is
-    refused as a member of another META by core/meta_admit.mojo (RESULT SHARED NEEDS 1). Once per construction."""
+    its fit refuses it) makes a plan whose FIT raises the search's parameter validation words. A SEARCH base (a search
+    over a search, the cross-validation tools' carrier over a search) is taken and admitted again at each fit
+    (`_search_admit`, `meta_search_fresh_plan`; lane w22-meta, was refused as RESULT SHARED NEEDS 1). Once per
+    construction."""
     var base_value = _value(e, keys, values, "estimator")
     var n_jobs = _value(e, keys, values, "n_jobs")
     var cap = meta_admit_cap(Int(n_jobs.integer) if _exact_int(n_jobs) else -1)
@@ -312,7 +316,7 @@ def meta_admit_search(e: SchemaEstimator, keys: List[String], values: List[Schem
             meta_admit_release(refused)
             raise error^
         return refused^
-    var base = meta_nested_of_handle(Int(base_value.integer))
+    var base = meta_nested_of_handle(Int(base_value.integer), 0, True)  # lane w22-meta: a search base is renewed
     var classifier = base.kind_classifier() if base.plan.family == MEMBER_FAMILY_ENSEMBLE else base.classifier()
     var kind = META_SEARCH_CLASSIFIER if classifier else META_SEARCH_REGRESSOR
     var one = List[MetaNested]()
@@ -1709,6 +1713,37 @@ def meta_search_nested_plan(entry: MemberStatePtr, y: MemberMatrix, classes: Int
     return minted^
 
 
+def meta_search_fresh_plan(handle: Int, y: MemberMatrix, classes: Int, rows: Int, cols: Int,
+                           fit_keys: List[String], fit_values: List[SchemaValue], mut fit: MetaAdmitFit,
+                           owner: String) raises -> MemberPlan:
+    """THE NESTED SEARCH RENEW, ONE BODY (lane w22-meta; lane w4-core-owed wrote it inline for an RFE): the search
+    state `handle` a carrier was made with, admitted again for THAT carrier's fit (`meta_search_nested_plan`: its plan
+    minted, the search's own state and plan untouched) with the y and class count the carrier hands its nested
+    estimator. Its users: an RFE's fit-time admission (ensemble/meta_admit_named.mojo `meta_rfe_renew`), every other
+    carrier's (`meta_carrier_renew`: a Voting, Stacking, Bagging, OneVsRest, MultiOutput, CalibratedClassifierCV, a
+    selector), and a search over a search base (`_search_admit`: GridSearchCV(GridSearchCV(...)) and the cross-
+    validation tools' carrier search). The search is HELD by the carrier (core/member_state_ops.mojo
+    `member_state_hold_callers`), so a caller's free of its handle is deferred and the entry is read free-pending; it is
+    READ under its own lock, as its own fit takes it, for the admission only (never across the carrier's admission or
+    fit). `owner`: the carrier's class name for the refusals. The caller owns the plan's store entry. Once per nested
+    search per carrier fit: one search admission (its candidates' metadata); nothing per round or row."""
+    var search: MemberStatePtr
+    try:
+        search = member_state_find_held(handle)
+    except:
+        raise Error("ValueError: mojolearn core C API: the search given to this " + owner + " was freed; " + owner
+                    + " admits its search again at each fit (scikit-learn fits a clone of it), so keep the search's "
+                    + "handle alive while the " + owner + " fits")
+    var minted = MemberPlan()
+    with ProcessLockScope(search[].process_lock, search[].record.mask, search[].state_lock):
+        if search[].plan.family != MEMBER_FAMILY_ENSEMBLE or (Int(search[].plan.params[0]) != META_SEARCH_CLASSIFIER
+                                                              and Int(search[].plan.params[0]) != META_SEARCH_REGRESSOR):
+            raise Error("RuntimeError: mojolearn core C API: the " + owner + "'s estimator " + search[].record.name
+                        + " is no longer a search")
+        minted = meta_search_nested_plan(search, y, classes, rows, cols, fit_keys, fit_values, fit)
+    return minted^
+
+
 def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: Int, cols: Int,
                   fit_keys: List[String], fit_values: List[SchemaValue], swap: Bool,
                   mut minted: MemberPlan) raises -> MetaAdmitFit:
@@ -1781,6 +1816,10 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
     # One plan store read per fit of a META base; nothing for any other base
     var foreign_base = _foreign_base(entry[].plan) if meta_base else 0
     var grid = _GridIndex(ne, record)  # the entries' answers, once per fit (lane care-members)
+    # THE NESTED SEARCH RENEW (lane w22-meta): a SEARCH base (GridSearchCV(GridSearchCV(...)), the cross-validation
+    # tools' carrier search over a search) admitted again for THIS fit from its own state, with the y as given (a
+    # search hands its estimator y as given); its minted plan is every candidate's base, released after their clones
+    var fresh = MemberPlan()
     if meta_base and not meta_grid:
         # a nested META base and no grid: its clone is the current state's candidate (every candidate is the base)
         var plans = meta_state_plans(entry[].state)
@@ -1803,6 +1842,9 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
             schema_check_on(ne, keys, values, SCHEMA_STAGE_CONSTRUCT, True)
             cand_keys.append(keys^)
             cand_values.append(values^)
+    var search_base = (meta_base and not meta_grid and foreign_base == 0 and len(base_plan.params) > 0
+                       and (Int(base_plan.params[0]) == META_SEARCH_CLASSIFIER
+                            or Int(base_plan.params[0]) == META_SEARCH_REGRESSOR))
     # where the fold rows live (the docstring of `_admit_search`): the search's own device, or a candidate naming one
     if _host_folds(grid, candidates):
         settings.host_folds = True
@@ -1838,6 +1880,14 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
     var refused_fits = List[String]()
     var slots = List[MetaNested](capacity=len(candidates))
     try:
+        if search_base:
+            # THE NESTED SEARCH RENEW (lane w22-meta): the search base admitted again for this fit (the outer search
+            # encoded the labels into `fit`; the inner admission reads the same y, its own answer is dropped)
+            var inner_fit = MetaAdmitFit()
+            fresh = meta_search_fresh_plan(Int(base_value.integer), y, classes, rows, cols, fit_keys, fit_values,
+                                           inner_fit, e.name)
+            base_plan = fresh.copy()
+            base_plan.classes = 0
         for c in range(len(candidates)):  # driver-loop: over the candidates (admission, once each per fit)
             var words = String("")
             var failed = False
@@ -1902,6 +1952,10 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
                 continue
             refused_word.append(-1)
             slot_of.append(len(nested) - 1)
+        if meta_admit_handle(fresh) != 0:
+            # THE NESTED SEARCH RENEW (lane w22-meta): every candidate holds its own deep clone of the minted base plan
+            meta_admit_release(fresh)
+            fresh = MemberPlan()
         if len(nested) == 0:
             raise Error(msel_all_fits_failed_words(len(candidates) * folds, refused_fits))
         # THE SLOTS (:4958-4973): a refused candidate stands on the first admitted one's plan, its word in the mask
@@ -1948,6 +2002,8 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
             meta_nested_release(nested[u])
         for u in range(len(slots)):  # small-loop(the slots' clones not adopted yet)
             meta_nested_release(slots[u])
+        if meta_admit_handle(fresh) != 0:
+            meta_admit_release(fresh)  # lane w22-meta: the renewed search base's plan, not taken by a candidate
         raise error^
     # A SEARCH'S TYPE IS ITS BASE'S (scikit-learn's BaseSearchCV `_estimator_type` delegates to the estimator; audit
     # p3-e1c: the schema's static role is a placeholder, "regressor" for both classes): the record says the base's

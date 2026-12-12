@@ -83,6 +83,7 @@ from core.seam_neural import seam_scvi_publish_late, seam_scvi_settings, seam_sc
 # fit and query nested states through the host door)
 from core.member_families import MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_EXPLAIN
 from core.meta_words import meta_is_rfe, meta_rfe_renews  # w7-audit: an RFE over a search holds its search
+from core.meta_words import meta_carrier_renews, meta_search_renews, meta_admit_search_serves  # lane w22-meta
 # lane integ2 (lm3c (2)): a state output of another family takes that family's route (the door imports it too)
 from core.member_route_resolve import member_route
 from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT
@@ -202,9 +203,19 @@ def member_state_hold_callers(entry: MemberStatePtr):
     state of any other kind pays the two compares of `meta_is_rfe`."""
     var family = entry[].plan.family
     if family == MEMBER_FAMILY_ENSEMBLE:
-        if meta_is_rfe(entry[].plan):
-            member_state_hold_set(entry, member_host_caller_handles(entry[].record) if meta_rfe_renews(entry[].plan)
-                                  else List[Int]())
+        # lane w22-meta (THE NESTED SEARCH RENEW): every meta-estimator over a search holds its callers, as an RFE over
+        # a search does: a carrier (`meta_carrier_renews`) and a search over a search base admit that search again
+        # from its own state at each fit (model_selection/meta_admit_search.mojo `meta_search_fresh_plan`). Any other
+        # meta-estimator holds nothing (one short compare of an empty hold: a set_params that replaced its search lets
+        # the search go). Once per construction or set_params, never per fit
+        var renews = meta_rfe_renews(entry[].plan) or meta_carrier_renews(entry[].plan)
+        if not renews and meta_search_renews(entry[].plan) and len(entry[].record.nested_index) == 1:
+            var base = entry[].record.nested_index[0]
+            try:
+                renews = base >= 0 and meta_admit_search_serves(schema_estimator_ref(base)[])
+            except:
+                renews = False
+        member_state_hold_set(entry, member_host_caller_handles(entry[].record) if renews else List[Int]())
         return
     if family != MEMBER_FAMILY_CONFORMAL and family != MEMBER_FAMILY_EXPLAIN:
         return

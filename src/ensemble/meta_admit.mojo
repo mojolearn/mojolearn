@@ -125,6 +125,7 @@ from core.native_resolve import native_resolve_word
 from core.native_unit_os_threads_run import native_unit_cores
 from ensemble.ensemble_member import meta_plan_mint_with, meta_plan_clone, meta_plan_adopt, meta_plan_release
 from ensemble.ensemble_member import meta_plan_lend  # lane nested-meta P3 a3: the nested lent array words
+from ensemble.ensemble_member import meta_plan_sources  # lane w22-meta: THE NESTED SEARCH RENEW's search handles
 # lane meta-cross (wave 6): THE NESTED META OF THE OTHER LIBRARY
 from ensemble.ensemble_member import meta_plan_adopt_foreign
 from core.column_forward import column_forward_owned, column_forward_clone, column_forward_free
@@ -138,6 +139,7 @@ from core.member_schema_types import SCHEMA_ESTIMATOR_REGRESSOR  # lane nested-m
 from core.meta_words import (
     MetaNested, MetaAdmitFit, meta_admit_handle, META_ITERIMP, META_PARAM_COUNT, META_SEARCH_CLASSIFIER,
     META_SEARCH_REGRESSOR, meta_rfe_renews,
+    meta_carrier_renews,  # lane w22-meta: THE NESTED SEARCH RENEW
 )
 
 #: The C library's words for a nested estimator handle it cannot take (the C ABI's own refusals: no Python class
@@ -199,10 +201,14 @@ def meta_nested_of_handle(handle: Int, served_fit_words: Int = 0, search_ok: Boo
     """The clone of the nested C state `handle` (module note). 0 is refused (None is the schema's NONE, read by the
     caller); a stale or made-up handle in the state table's words. `served_fit_words`: the fit option words the
     calling kind turns into its own words (bit k: option word k; `_options_refused`). `search_ok`: the calling kind
-    admits a nested search again at each of its fits (RFE: `meta_rfe_renew`); every other kind refuses one."""
+    admits a nested search again at each of its fits (RFE: `meta_rfe_renew`; lane w22-meta: every ensemble carrier,
+    ensemble/meta_admit_named.mojo `meta_carrier_renew`); a kind that admits nothing per fit refuses one. The clone's
+    `source` is `handle`."""
     if handle == 0:
         raise Error("ValueError: mojolearn core C API: a nested estimator handle is 0 (pass None as NONE)")
-    return meta_nested_of_state(member_state_find(handle), served_fit_words, handle, search_ok)
+    var nested = meta_nested_of_state(member_state_find(handle), served_fit_words, handle, search_ok)
+    nested.source = handle  # lane w22-meta: a nested search is admitted again from this state at the carrier's fit
+    return nested^
 
 
 def _options_refused(family: Int, words: List[Float64], served: Int) -> Bool:
@@ -371,23 +377,30 @@ def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0, handl
         # not ensemble_member_v2, so the library check below would call it "made by another core library"
         raise Error("NotImplementedError: mojolearn core C API: an IterativeImputer is not taken as a nested "
             + "estimator in the C path (c_pending: no META kind admits a transform-only member)")
-    # A SEARCH as a nested estimator (lane w4-core-owed; was refused, lane p3-e1c SHARED NEED 1): its state's plan is
-    # the one its LAST fit (or its construction) minted; the clone made here carries that plan for the outer
-    # admission's reading (mask, type, a dotted getter's path), and the outer kind admits the search again at each of
-    # ITS fits from the search's settings and that fit's labels (core/meta_admit_select.mojo `meta_rfe_renew` ->
-    # model_selection/meta_admit_search.mojo `meta_search_nested_plan`), as scikit-learn's RFE fits a clone of it.
-    # A kind that admits nothing per fit (`search_ok` False) would fit the stale plan: refused in words
+    # A SEARCH as a nested estimator, of EVERY kind (lane w22-meta, THE NESTED SEARCH RENEW; lane w4-core-owed served
+    # it for an RFE only and refused it elsewhere): its state's plan is the one its LAST fit (or its construction)
+    # minted; the clone made here carries that plan for the outer admission's reading (mask, type, a dotted getter's
+    # path) and `source` names the state, and the outer kind admits the search again at each of ITS fits from the
+    # search's settings and that fit's labels (model_selection/meta_admit_search.mojo `meta_search_fresh_plan`: an
+    # RFE's `meta_rfe_renew`, every other carrier's ensemble/meta_admit_named.mojo `meta_carrier_renew`, a search's
+    # own `_search_admit` over a search base), as scikit-learn fits a clone of the search inside the carrier. The
+    # carrier is marked to renew by `meta_admit_named` (core/meta_words.mojo META_PARAM_RENEW_NESTED). Every ensemble
+    # carrier passes `search_ok` (Voting, Stacking, OneVsRest, Calibrated, MultiOutput, Bagging, the selectors, a
+    # search); a kind outside that renew (the causal learners, whose member fits its nested plans as admitted) still
+    # refuses one in words, as it would fit the search's last candidates
     if family == MEMBER_FAMILY_ENSEMBLE and not search_ok and (entry[].plan.kind == META_SEARCH_CLASSIFIER
                                                                or entry[].plan.kind == META_SEARCH_REGRESSOR):
-        raise Error("NotImplementedError: mojolearn core C API: a search is taken as the nested estimator of an RFE; "
-            + "this meta-estimator admits nothing at its fit, so it would fit the search's last candidates: "
+        raise Error("NotImplementedError: mojolearn core C API: a search is not taken as the nested estimator of "
+            + "this meta-estimator, which admits nothing at its fit and would fit the search's last candidates: "
             + entry[].record.name)
-    if family == MEMBER_FAMILY_ENSEMBLE and meta_rfe_renews(entry[].plan):
-        # w7-audit: an RFE over a search is admitted again only at its OWN fit (core/member_state_ops.mojo's C owner,
-        # ensemble/meta_admit_named.mojo `meta_rfe_renew`); a clone nested in any meta-estimator (an RFE, a search, a
-        # Bagging) is fitted by that meta-estimator's member and would fit the search plan of the RFE's construction
-        raise Error("NotImplementedError: mojolearn core C API: an RFE over a search is not taken as a nested "
-            + "estimator (its search is admitted again only at the RFE's own fit): " + entry[].record.name)
+    if family == MEMBER_FAMILY_ENSEMBLE and (meta_rfe_renews(entry[].plan) or meta_carrier_renews(entry[].plan)):
+        # w7-audit, widened by lane w22-meta: a meta-estimator over a search is admitted again only at its OWN fit
+        # (core/member_state_ops.mojo's C owner, ensemble/meta_admit_named.mojo `meta_rfe_renew` /
+        # `meta_carrier_renew`); its clone nested one level further down is fitted by the outer member, which renews
+        # only its own nested searches, and would fit the search plan of that meta-estimator's construction
+        raise Error("NotImplementedError: mojolearn core C API: a meta-estimator over a search is not taken as a "
+            + "nested estimator (its search is admitted again only at its own fit; nest the search directly): "
+            + entry[].record.name)
     var plan = MemberPlan()
     if family == MEMBER_FAMILY_ENSEMBLE:
         plan = meta_route(family, MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, -1)
@@ -659,6 +672,21 @@ def meta_admit_plan(kind: Int, flag: Float64, folds: Int, cap: Int, serving: Boo
         meta_plan_adopt(handle, owned)
         if len(lent) > 0:
             meta_plan_lend(handle, lent^)
+        # THE NESTED SEARCH RENEW (lane w22-meta): the state each nested SEARCH was cloned from, for the carrier's
+        # fit-time admission (ensemble/meta_admit_named.mojo `meta_carrier_renew`); nothing kept for any other plan
+        var sources = List[Int]()
+        var any_search = False
+        for u in range(len(nested)):  # small-loop(the nested estimators, once per construction)
+            var src = 0
+            if (nested[u].source != 0 and nested[u].plan.family == MEMBER_FAMILY_ENSEMBLE
+                    and len(nested[u].plan.params) >= 1
+                    and (Int(nested[u].plan.params[0]) == META_SEARCH_CLASSIFIER
+                         or Int(nested[u].plan.params[0]) == META_SEARCH_REGRESSOR)):
+                src = nested[u].source
+                any_search = True
+            sources.append(src)
+        if any_search:
+            meta_plan_sources(handle, sources^)
     except error:
         if handle != 0:
             meta_plan_release(handle)
