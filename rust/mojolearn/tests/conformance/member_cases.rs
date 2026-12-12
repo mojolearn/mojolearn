@@ -378,8 +378,17 @@ fn result_fields(name: &str, path: &str, v: &FunctionOutput, out: &mut Vec<(Stri
 /// (was `Outputs::get` there: "no output test.0", "graph.indptr", "total.0", "resampled.0").
 pub(super) fn named_output<'o>(outs: &'o Outputs, name: &str) -> Option<std::borrow::Cow<'o, FunctionOutput>> {
     let parts: Vec<&str> = name.split('.').collect();
-    let mut at = outs.get(parts[0])?;
-    for (k, &p) in parts.iter().enumerate().skip(1) {
+    // the listed root (a RESULT whose root "" is a list / tuple: split's (train, test) pairs, inverse_transform's cut
+    // label sets, dropout's (y, key) pair): the crate answers it as ONE item named "", whose items the C runner reads
+    // as the fields "0", "1", "0.1": walked from the first part (was "no output 0", "no output 0.0")
+    let (mut at, first) = match outs.get(parts[0]) {
+        Some(o) => (o, 1),
+        None => match outs.get("") {
+            Some(root @ (FunctionOutput::List(_) | FunctionOutput::Tuple(_))) if !parts[0].is_empty() => (root, 0),
+            _ => return None,
+        },
+    };
+    for (k, &p) in parts.iter().enumerate().skip(first) {
         at = match at {
             FunctionOutput::Map(m) => m.get(p)?,
             FunctionOutput::List(items) | FunctionOutput::Tuple(items) => items.get(p.parse::<usize>().ok()?)?,
