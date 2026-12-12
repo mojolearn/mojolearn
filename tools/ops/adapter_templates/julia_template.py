@@ -999,6 +999,14 @@ def jl_tuple(items):
     return "(%s%s)" % (", ".join(items), "," if len(items) == 1 else "")
 
 
+def unset_kws(params):
+    """Every constructor keyword defaulting to `_UNSET` (not sent), a parameter Python requires too: whether it may be
+    left out, and the refusal when it may not, are the core's, in Python's words (wave 2: a required Julia keyword was
+    the adapter's own check, an UndefKeywordError before the core; src/runtime.jl `_define_estimators` does the same for
+    the table's rows). The schema's flag stays in the rows for the docstring."""
+    return ["%s = _UNSET" % keyword(p["name"]) for p in params]
+
+
 def constructor(e, rows=None, kw_docs=None):
     """The lines of one estimator. `rows` (estimators_jl: lane thin-g2, adapters-dedup PLAN Layer 2): a list that takes
     the estimator's ROW of the estimator table (src/runtime.jl `_define_estimators`) when its constructor is the plain
@@ -1009,7 +1017,7 @@ def constructor(e, rows=None, kw_docs=None):
         kw_docs = {}
     jname = e["julia_name"]
     T = "Estimator{:%s}" % e["name"]
-    kws = [keyword(p["name"]) if p.get("required") else "%s = _UNSET" % keyword(p["name"]) for p in e["params"]]
+    kws = unset_kws(e["params"])
     sig = ", ".join(kws + ["kwargs..."])
     if e["params"]:
         given = "(%s%s)" % (", ".join("%s = %s" % (keyword(p["name"]), keyword(p["name"])) for p in e["params"]),
@@ -1057,9 +1065,8 @@ def constructor(e, rows=None, kw_docs=None):
     if arrays_param is not None and with_m is not None:
         # lane wire-gen (ABI 13, "construct_with"): the named arrays (a Dict / NamedTuple) are the construction's block
         others = [p for p in e["params"] if p is not arrays_param]
-        okws = [keyword(p["name"]) if p.get("required") else "%s = _UNSET" % keyword(p["name"]) for p in others]
         out[out.index(plain_line)] = "(::Type{%s})(; %s) = _construct(%s, %s, kwargs; block = _named_block(%s))" % (
-            T, ", ".join([keyword(arrays_param["name"])] + okws + ["kwargs..."]), T, given_of(others),
+            T, ", ".join(unset_kws([arrays_param] + others) + ["kwargs..."]), T, given_of(others),
             keyword(arrays_param["name"]))
     held = e["held"]
     if held:
@@ -1067,11 +1074,11 @@ def constructor(e, rows=None, kw_docs=None):
         # them and they go in the construction's block (torch's group dicts ONE TREE value, the core lifts each)
         hp = e["params"][held[0]["param_index"]]
         others = [p for p in e["params"] if p is not hp]
-        okws = [keyword(p["name"]) if p.get("required") else "%s = _UNSET" % keyword(p["name"]) for p in others]
+        okws = unset_kws(others)
         lift = held[0]["lift"]
         out[out.index(plain_line)] = (
             "(::Type{%s})(; %s) = _construct(%s, %s, kwargs; held = %s, held_name = %s, lift = %s)" % (
-                T, ", ".join([keyword(hp["name"])] + okws + ["kwargs..."]), T, given_of(others), keyword(hp["name"]),
+                T, ", ".join(unset_kws([hp]) + okws + ["kwargs..."]), T, given_of(others), keyword(hp["name"]),
                 jl_string(hp["name"]), jl_string(lift) if lift else "nothing"))
         # (Python's SGD(params, lr=...) takes the arrays first: the positional form too)
         out.append("(::Type{%s})(%s; %s) = %s(; %s = %s, kwargs...)" % (
@@ -1159,7 +1166,7 @@ def named_constructor(e):
     ("BpeTokenizer.from_ranks_file") from these values, a model of <Class> (src/runtime.jl `_construct`'s `entry`)."""
     cls, ctor = e["named_ctor"]
     T = "Estimator{:%s}" % cls
-    kws = [keyword(p["name"]) if p.get("required") else "%s = _UNSET" % keyword(p["name"]) for p in e["params"]]
+    kws = unset_kws(e["params"])
     given = "(%s%s)" % (", ".join("%s = %s" % (keyword(p["name"]), keyword(p["name"])) for p in e["params"]),
                         "," if len(e["params"]) == 1 else "") if e["params"] else "NamedTuple()"
     doc = ['"""', "    %s(%s; %s)" % (ctor, cls, ", ".join(keyword(p["name"]) for p in e["params"])), "",
