@@ -6278,7 +6278,20 @@ class _Estimator:
         # audit runtime-decisions: X given as its columns (`_Columns`: NonlinearMixedEffects.predict(ID, TIME)) goes as
         # named arrays the core stacks; the call's rows for the output's sizing are a column's length (a shape read)
         X, y, cols_x, cols_y = _columns_apart(X, y)
-        x = _NO_IN if cols_x is not None else self._call_x(slot, X)
+        try:
+            x = _NO_IN if cols_x is not None else self._call_x(slot, X)
+        except TypeError:
+            if X is not None and not d.get("_fitted"):
+                # (w10-python, test_transform_before_fit_is_not_fitted_before_the_input_protocol: scikit-learn checks
+                # fitted before reading X; an X this adapter cannot read on an unfitted estimator is first handed to the
+                # core with no X, so its not-fitted refusal comes in its words; the refusal path only)
+                try:
+                    self._apply(slot, None, None, None, None)
+                except NotFittedError:
+                    raise
+                except Exception:
+                    pass  # (fitted another way, or refused for another reason: the unreadable X is the refusal)
+            raise
         ya = _NO_IN if cols_y is not None else self._call_y(slot, y)
         block = None
         if slot.array_kw and kw and any(_given_value(kw, k) is not None for k in slot.array_kw):
