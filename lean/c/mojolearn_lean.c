@@ -2498,11 +2498,16 @@ static lean_object *ml_result_output(ml_nest *t, int64_t result, const char *nam
 /* adapters4 (genfix4 G4-1): a FIELDS-BY-KEY output (read_h5ad's elements): every RESULT field none of the function's
  * `n` visible outputs (`names`) names, each by its key in its own dtype and rank, as a Value.fields in the RESULT's
  * order (the public fields the core names). Once per call. */
-static lean_object *ml_result_keyed(int64_t result, char *const *names, int64_t n) {
+/* The RESULT's public fields no name of `names` names, each (name, value) pushed onto `fields` (NULL on a refusal,
+ * `fields` released). `nested`: a field under a named output ("graph.indptr" of "graph", read nested with it) counts as
+ * named too. The one body of ml_result_keyed (a fields-by-key output) and of a function's unnamed fields. */
+static lean_object *ml_result_unnamed(int64_t result, char *const *names, int64_t n, lean_object *fields, int nested) {
     /* (lane fields-form: the public count from the RESULT's one read; each name and field from it too) */
-    if (ml_dir_load(result) != 0) return NULL;
+    if (ml_dir_load(result) != 0) {
+        lean_dec(fields);
+        return NULL;
+    }
     int64_t count = t_dir.form[1];
-    lean_object *fields = ml_empty_array();
     for (int64_t k = 0; k < count; k++) {  /* small-loop(the RESULT's public fields) */
         /* lane thin9-g3: the one name reader (ml_result_name_dup, THE TEXT BUFFER PROTOCOL; was a second copy here
          * with its own small buffer and retry) */
@@ -2512,7 +2517,11 @@ static lean_object *ml_result_keyed(int64_t result, char *const *names, int64_t 
             return NULL;
         }
         int named = 0;  /* (lane adapters-thin: the core names the public fields only; no '@' or notice filter here) */
-        for (int64_t q = 0; q < n && !named; q++) named = names[q] != NULL && !strcmp(names[q], name);
+        for (int64_t q = 0; q < n && !named; q++) {  /* small-loop(the function's outputs) */
+            if (names[q] == NULL) continue;
+            size_t len = strlen(names[q]);
+            named = !strcmp(names[q], name) || (nested && !strncmp(names[q], name, len) && name[len] == '.');
+        }
         lean_object *v = named ? NULL : ml_result_field(result, name);
         lean_object *key = (named || v == NULL) ? NULL : lean_mk_string(name);
         free(name);
@@ -2523,7 +2532,12 @@ static lean_object *ml_result_keyed(int64_t result, char *const *names, int64_t 
         }
         fields = lean_array_push(fields, ml_pair(key, v));
     }
-    return ml_v_obj(V_FIELDS, fields);
+    return fields;
+}
+
+static lean_object *ml_result_keyed(int64_t result, char *const *names, int64_t n) {
+    lean_object *fields = ml_result_unnamed(result, names, n, ml_empty_array(), 0);
+    return fields == NULL ? NULL : ml_v_obj(V_FIELDS, fields);
 }
 
 /* ANY RESULT as a Lean value, by its form (mojolearn_result_form, one call): VALUE the one public field itself (rank 0
@@ -4669,6 +4683,15 @@ static lean_obj_res ml_function_body(uint32_t slot, b_lean_obj_arg path, b_lean_
             goto done;
         }
         fields = lean_array_push(fields, ml_pair(lean_mk_string(f->names[k]), v));
+    }
+    if (result != 0 && by_key == NULL) {
+        /* every public RESULT field no output names, by its own name, as the C runner reads any field (the Mojo
+         * adapter's every_field; the Go and Rust function calls): lowbit.pack's w and b, deeponet_backward's
+         * branch_weights_0 (was "no output"); a field under a named output (a CSR's graph.indptr) is read with it */
+        if ((fields = ml_result_unnamed(result, f->names, no, fields, 1)) == NULL) {
+            why = t_err;
+            goto done;
+        }
     }
     if (lean_array_size(fields) == 1) {
         answer = lean_ctor_get(lean_array_get_core(fields, 0), 1);
