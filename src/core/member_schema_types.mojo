@@ -742,6 +742,9 @@ struct SchemaParam(Copyable, Movable):
     # lane leftovers-a (rt-classical X): a FUNCTION param before "*" in its Python signature (generator
     # gen_function_schema.py `params_lines`): a missing required one is a missing POSITIONAL argument
     var positional: Bool
+    # lane w10-glcm: a METHOD keyword after "*" in its Python signature (schema "keyword_only": true, generator
+    # gen_member_schema.py): a missing required one is a missing KEYWORD-ONLY argument (OrderedRMSE.fit's permutation)
+    var keyword_only: Bool
     var python_pending: Bool   # C8
     var c_refuse_default_text: String  # C27: the C path refuses a value whose reading differs from the default's
     var rows_text: String      # C36: an int above X's rows ({n_samples})
@@ -961,6 +964,7 @@ struct SchemaParam(Copyable, Movable):
         self.dict_text_keys = False
         self.required = False
         self.positional = False
+        self.keyword_only = False
         self.python_pending = False
         self.c_refuse_default_text = String("")
         self.rows_text = String("")
@@ -1466,6 +1470,11 @@ struct SchemaMethod(Copyable, Movable):
     # ("x_vector_column": n rows of one value, Cholesky.solve's B); 0 none (refused as every rank-1 X). Lane thin4-core:
     # METHOD_X_LEAD_ROWS / METHOD_X_ANY_RANK, an X of any rank (the strided descriptor's rank read by the core)
     var x_vector: Int
+    # lane w10-python (the schema's method "keyword_sized"): the output's width or dtype follows the call's keywords
+    # (ImportedTreeModel.predict(pred_leaf=True): int32 rows x trees, else float32 rows x outputs), which the keyword-free
+    # sizing entries cannot answer: presented as PRESENT_CALL_KEYWORDS, as a field-form method is (a call with keywords
+    # is sized by its keywords in a RESULT; one without writes the caller's dst as before)
+    var keyword_sized: Bool
     # lane fix-convc-audit (THE FIELD FORM; the schema's method "field_block"): the member's export block holding ONE
     # FIELD's answer extents (Python's trailing output axes: a spherical transform's (lmax, mmax) / (2, nlat, nlon));
     # a RESULT answer of this method is laid out as (rows, *extents) with a last axis of 2 when it holds twice their
@@ -1635,6 +1644,7 @@ struct SchemaMethod(Copyable, Movable):
         self.out_text_string = 0
         self.out_text_bool = 0
         self.x_vector = 0
+        self.keyword_sized = False
         self.field_block = -1
         self.ragged_x = 0
         self.x_ids = False

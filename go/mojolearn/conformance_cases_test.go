@@ -332,7 +332,7 @@ var (
 	goFixtureKeys = map[string]bool{"rows": true, "cols": true, "x": true, "y": true, "y_codes": true, "classes": true}
 	// GO_DTYPES: the case dtypes Go has a DType for (an expectation of another dtype is LEFT)
 	goCaseDTypes = map[string]DType{"F32": Float32, "F64": Float64, "I32": Int32, "I64": Int64, "U8": Uint8,
-		"U32": Uint32, "I8": Int8, "C64": Complex64, "C128": Complex128, "BF16": BF16}
+		"U32": Uint32, "I8": Int8, "C64": Complex64, "C128": Complex128, "BF16": BF16, "F16": F16}
 )
 
 // TestMain reads the case file once, before every test of the package (a missing or malformed file fails the run).
@@ -879,6 +879,43 @@ func shapedCaseArray[T Number](key string, d []T, a caseNode) fnArray {
 	return fnArray{name: key, array: &Matrix[T]{Rows: int(a.field("rows").number()), Cols: cols, Data: d}, rank: 2}
 }
 
+// f16Bits: the IEEE binary16 bits of v, rounded to nearest even from the float64 itself (no float32 step, so no double
+// rounding); inf / nan / overflow and subnormals as IEEE says. Test data only: the package never converts.
+func f16Bits(v float64) uint16 {
+	b := math.Float64bits(v)
+	sign := uint16((b >> 48) & 0x8000)
+	exp := int((b >> 52) & 0x7ff)
+	man := b & 0x000fffffffffffff
+	if exp == 0x7ff {
+		if man != 0 {
+			return sign | 0x7e00
+		}
+		return sign | 0x7c00
+	}
+	e := exp - 1023 + 15
+	if e >= 0x1f {
+		return sign | 0x7c00
+	}
+	round := func(m uint64, shift uint) uint16 {
+		q := m >> shift
+		rem := m & ((uint64(1) << shift) - 1)
+		half := uint64(1) << (shift - 1)
+		if rem > half || (rem == half && q&1 == 1) {
+			q++
+		}
+		return uint16(q)
+	}
+	if e <= 0 {
+		if e < -10 {
+			return sign
+		}
+		// a subnormal half: the 53-bit significand in units of 2^-24 (a carry to 0x400 is the smallest normal)
+		return sign | round(man|(uint64(1)<<52), uint(43-e))
+	}
+	// a normal half: exponent and the top 10 fraction bits (a carry into the exponent is right, up to inf)
+	return sign | round((uint64(e)<<52)|man, 42)
+}
+
 func caseFunctionArray(a caseNode) (fnArray, error) {
 	key := a.field("key").text()
 	data := a.field("data")
@@ -923,6 +960,14 @@ func caseFunctionArray(a caseNode) (fnArray, error) {
 			bits[k] = BFloat16(int64(x.number()))
 		}
 		return shapedCaseArray(key, bits, a), nil
+	case "F16":
+		// lane w10-glcm: a F16 case array is given as its values (widen_f16's verify-lane case); encoded once to the IEEE
+		// half bits Go's Float16 carries
+		halves := make([]Float16, len(data.items))
+		for k, x := range data.items {
+			halves[k] = Float16(f16Bits(x.number()))
+		}
+		return shapedCaseArray(key, halves, a), nil
 	case "BOOL":
 		// lane r8-cpp-rust: a BOOL array as Go's BoolMatrix (one byte 0 / 1 each, DESCRIBED as MOJOLEARN_DTYPE_BOOL);
 		// a vector (cols 0 or rank 1) or a rows x cols matrix (the case format's every dtype is read)

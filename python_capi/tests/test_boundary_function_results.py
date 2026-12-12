@@ -115,8 +115,11 @@ def test_minimize_refuses_a_python_callable_without_calling_it():
 
 def test_a_user_objective_of_a_callable_is_refused_without_calling_it():
     calls = []
+    # (w10-python: UserObjective holds its argument and minimize reads it, the schema's stage "fit" and the old class's
+    # `self.program = program` (e8b04101e1^ bindings/mojolearn/_optimize_usermodel.py); the callable is refused there,
+    # never called. The expectation of a refusal at construction was no behaviour the class had)
     with pytest.raises(TypeError):
-        ml.UserObjective(_poison(calls))
+        ml.optimize.minimize(ml.UserObjective(_poison(calls)), np.zeros(2, dtype=np.float32))
     assert calls == []
 
 

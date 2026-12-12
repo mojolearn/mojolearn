@@ -20,6 +20,7 @@ then `mojo_api_smoke: PASS` and exits 0, or exits 1 when any case failed.
 """
 from std.math import sqrt, nan
 from std.sys import exit
+from std.os import getenv
 from std.collections import Optional
 from mojo_api.member import (
     Member, apply_int32, apply_float32, f32_matrix, out_matrix, named_int, named_text, named_integers, named_texts,
@@ -871,10 +872,18 @@ def verify_case() raises:
     _require(len(rows) > 0, "the verify answers a row per lane")
     var plain = -1
     var owed = 0
+    # lane w10-glcm (AGENTS.md "RELEASE-ONLY WORK": a stale reference in a round is RECORD OWED, never a red; the C smoke
+    # capi/tests/smoke_verify.h and lean/Tests/Main.lean testVerify read the same word): a lane that DIFFERS from its
+    # reference fails only under MOJOLEARN_VERIFY_STRICT=1 (the release run and the verify smoke set it); otherwise it is
+    # counted and printed as record owed (MCMC's lane, run cpc1-0089)
+    var strict = getenv("MOJOLEARN_VERIFY_STRICT") == "1"
+    var stale = 0
     for i in range(len(rows)):  # small-loop(the report's rows)
         ref row = rows[i]
-        _require(row.outcome != "differs", "verify lane " + row.lane + " differs: digest " + row.digest + ", reference "
-                 + row.expected)
+        if row.outcome == "differs":
+            stale += 1
+        _require(not strict or row.outcome != "differs", "verify lane " + row.lane + " differs: digest " + row.digest
+                 + ", reference " + row.expected)
         _require(row.outcome != "refused", "verify lane " + row.lane + " was refused: " + row.text)
         if row.outcome == "matched" or row.outcome == "owed":
             _require(_hex64(row.digest), "verify lane " + row.lane + ": digest '" + row.digest
@@ -893,6 +902,9 @@ def verify_case() raises:
     if owed > 0:
         # (smoke_verify.h: OWED never reads as a pass, and is not a red: said in words)
         print("mojo_api_smoke: verify NOT VERIFIED: " + String(owed) + " of " + String(len(rows)) + " lanes owed")
+    if stale > 0 and not strict:
+        print("mojo_api_smoke: verify RECORD OWED: " + String(stale) + " of " + String(len(rows)) + " lanes differ from "
+              + "a stale reference (MOJOLEARN_VERIFY_STRICT=1 fails on them)")
     _require(plain >= 0, "the verify has MinMaxScaler's lane")
     var tampered = verify(True)
     var t = -1

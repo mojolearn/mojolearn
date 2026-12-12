@@ -505,6 +505,15 @@ def _tree_new(mut s: ExplainState, w: _F64Words, data_given: Bool) raises:
     var entry = member_state_find(s.model)
     var family = entry[].family
     var imported = family == MEMBER_FAMILY_EXPLAIN and entry[].record.name == "ImportedTreeModel"
+    var flat = (family == MEMBER_FAMILY_DART or family == MEMBER_FAMILY_FOREST or family == MEMBER_FAMILY_EXTRA_TREES
+                or family == MEMBER_FAMILY_TREE)
+    if not imported and family != MEMBER_FAMILY_GBDT and not flat:
+        # (w10-python, test_nested_estimators_are_state_handles[TreeExplainer-model]: a model of no tree family is
+        # refused by its type first, in the door's words (csmoke_a cases2_misca2_tree_explainer_of_a_linear_model), with
+        # or without data; without data it was refused "requires background data for node covers", which no data could
+        # satisfy)
+        raise Error("NotImplementedError: TreeExplainer requires a fitted built-in flat forest, decision tree or DART"
+            + " model")
     if not data_given and not imported and family != MEMBER_FAMILY_GBDT:
         raise Error("NotImplementedError: TreeExplainer requires background data for node covers")
     if imported:
@@ -524,11 +533,8 @@ def _tree_new(mut s: ExplainState, w: _F64Words, data_given: Bool) raises:
         return
     if family == MEMBER_FAMILY_DART:
         _dart_forest(s)
-    elif family == MEMBER_FAMILY_FOREST or family == MEMBER_FAMILY_EXTRA_TREES or family == MEMBER_FAMILY_TREE:
-        _flat_forest(s, family)
     else:
-        raise Error("NotImplementedError: TreeExplainer requires a fitted built-in flat forest, decision tree or DART"
-            + " model")
+        _flat_forest(s, family)  # (a flat family: every other was refused by its type above)
     _tree_prepare(s)
 
 

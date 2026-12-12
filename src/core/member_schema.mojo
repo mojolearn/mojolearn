@@ -913,6 +913,17 @@ def tree_dict_value_kind(value: SchemaValue, kind: Int, also: Int = -1) -> Bool:
     return False
 
 
+@always_inline
+def tree_dict_flat(value: SchemaValue) -> Bool:
+    """Whether a dict TREE is FLAT: every entry a key node and one scalar value node (its node count 1 + 2 x entries),
+    no tuple / list / nested value. O(1). (lane w10-glcm: the C boundary decodes only a flat dict to the DICT value; a
+    dict of candidate lists, a param_grid, stays the TREE `member_host_named_state` takes out, and a dict param given
+    tuples is converted by its reader, `_kind_phase`'s `_tree_dict`.)"""
+    var n_nodes = len(value.exact) // 2
+    var count = Int(value.exact[0]) >> 8 if n_nodes > 0 else 0
+    return n_nodes == 1 + 2 * count
+
+
 def _class_weight_real(value: SchemaValue) -> String:
     """Lane fix-py (round5 Python test_a_class_weight_that_is_not_a_real_number_is_refused, 12; the old door's
     ClassWeightInputs, core/class_weight_plan.mojo `class_weight_value`'s one text): a class_weight dict whose value
@@ -926,15 +937,20 @@ def _class_weight_real(value: SchemaValue) -> String:
     return String("")
 
 
-def _tree_dict(value: SchemaValue, name: String, mut dst: SchemaValue) -> String:
+def _tree_dict(value: SchemaValue, name: String, mut dst: SchemaValue, tuples: Bool = False) -> String:
     """Lane core12 (last-g2 FOR core 7; was Julia `_pack_dict!`'s two refusals, R `.ml_values`' "named list of single
     numbers", MATLAB's "struct of single numbers"): a TREE whose root is ONE dict node of flat entries (a key node, then
     a value node) as the DICT value the readers take: text keys with number (or text) values, or numeric keys with
-    number values (`keys` empty, `numbers` the keys then the values). A text key's value may also be a tuple or list
-    of numbers (`shapes={"x": (3, 4)}`): the core takes it as the numbered entries "x.0", "x.1" (the dotted form the
-    readers of such a dict take, which the Python adapter's `_flatten_dict` builds; one reader for every adapter's
-    TREE). "" when read into `dst`; else the refusal: keys of more than one kind, or a value that is no number (and
-    no text, or tuple of numbers, under text keys). Once per such value, over its entries."""
+    number values (`keys` empty, `numbers` the keys then the values). With `tuples` (the reader of a param that takes a
+    DICT, `_kind_phase`) a text key's value may also be a tuple or list of numbers (`shapes={"x": (3, 4)}`): the core
+    takes it as the numbered entries "x.0", "x.1" (the dotted form the readers of such a dict take, which the Python
+    adapter's `_flatten_dict` builds; one reader for every adapter's TREE). Without it (capi/mojolearn_core_capi.mojo's
+    decode of EVERY dict TREE, before any param is known) such a dict stays a TREE: a param_grid {"a": [1, 2]} is the
+    grid the construction takes (core/member_host_params.mojo `_take_grids`), not a DICT the grid param refuses
+    ("pass param_grid through mojolearn_estimator_grid": box job cpc1-0089, every adapter's ParameterGrid and
+    GridSearchCV after 7d61e87824). "" when read into `dst`; else the refusal: keys of more than one kind, or a value
+    that is no number (and no text, or with `tuples` tuple of numbers, under text keys). Once per such value, over its
+    entries."""
     var n_nodes = len(value.exact) // 2
     var count = Int(value.exact[0]) >> 8 if n_nodes > 0 else 0
     var text_keys = 0
@@ -952,7 +968,7 @@ def _tree_dict(value: SchemaValue, name: String, mut dst: SchemaValue) -> String
         var key_at = kj
         kj = vj + 1
         var vk = Int(value.exact[2 * vj]) & 255
-        if (vk == 20 or vk == 21) and (Int(value.exact[2 * key_at]) & 255) == SCHEMA_VALUE_TEXT:
+        if tuples and (vk == 20 or vk == 21) and (Int(value.exact[2 * key_at]) & 255) == SCHEMA_VALUE_TEXT:
             # (TREE_LIST / TREE_TUPLE, core/member_param_tree.mojo: restated, that module imports this one) a text
             # key's tuple of numbers: one numbered entry an item
             var items = Int(value.exact[2 * vj]) >> 8
@@ -1208,14 +1224,18 @@ def _kind_phase(e: SchemaEstimator, j: Int, value_in: SchemaValue, finals: List[
         # the parameter's own words for a value of no kind it takes (its first kind text, as Python's isinstance chain
         # refuses an object), else Python's TypeError naming it. Never packed
         var callable_text = String("")
+        var names_callable = False
         for k in range(len(p.kind_texts)):  # small-loop(the parameter's kind texts: the first one it has)
             # lane w3-core: a kind text that names a callable among the forms it takes (RFE importance_getter "must be
             # 'auto', a str or a callable", scikit-learn's) is no refusal of a callable: the TypeError below names it
-            # (Python's test_rfe_refuses_a_callable_importance_getter_without_calling_it). Refusal path only
-            if (callable_text.byte_length() == 0 and p.kind_texts[k].byte_length() > 0
-                    and p.kind_texts[k].find("or a callable") < 0):
+            # (Python's test_rfe_refuses_a_callable_importance_getter_without_calling_it). w10-python: ANY such text
+            # decides it; the generator's later kind texts (the NUMBERS "takes str, not a tuple of numbers") were
+            # taken as the first other one. Refusal path only
+            if p.kind_texts[k].find("or a callable") >= 0:
+                names_callable = True
+            elif callable_text.byte_length() == 0 and p.kind_texts[k].byte_length() > 0:
                 callable_text = p.kind_texts[k].copy()
-        if callable_text.byte_length() == 0:
+        if callable_text.byte_length() == 0 or names_callable:
             callable_text = ("TypeError: {estimator}: " + p.name + "={repr} is a callable; the core reads no "
                 + "callable (Python callables, hooks and closures are never called inside an operation)")
         _ = _refuse(validate, schema_format_at(callable_text, value, e, finals, at))
@@ -1260,7 +1280,7 @@ def _kind_phase(e: SchemaEstimator, j: Int, value_in: SchemaValue, finals: List[
         var as_dict = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
         var dict_refusal = _class_weight_real(value) if p.name == "class_weight" else String("")
         if dict_refusal.byte_length() == 0:
-            dict_refusal = _tree_dict(value, p.name, as_dict)
+            dict_refusal = _tree_dict(value, p.name, as_dict, True)
         if dict_refusal.byte_length() > 0:
             _ = _refuse(validate, dict_refusal)
             return _Read(False, False, value^)
@@ -2704,7 +2724,9 @@ def _bound_by_name(p: SchemaParam) -> Bool:
 
 
 def _missing_refuse(e: SchemaEstimator, j: Int) raises:
-    raise Error("TypeError: " + _callable(e) + "() missing 1 required positional argument: '" + e.params[j].name + "'")
+    # (lane w10-glcm: a method keyword after "*" is Python's keyword-only kind: OrderedRMSE.fit() without permutation)
+    var kind = String("keyword-only") if e.params[j].keyword_only else String("positional")
+    raise Error("TypeError: " + _callable(e) + "() missing 1 required " + kind + " argument: '" + e.params[j].name + "'")
 
 
 def schema_check_missing_none(e: SchemaEstimator) raises:

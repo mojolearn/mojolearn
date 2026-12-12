@@ -42,9 +42,25 @@ else
         (parse(Float64, ENV["MOJOLEARN_JL_WORKER_GB"]), "MOJOLEARN_JL_WORKER_GB") :
         recorded === nothing ? (2.0, "not yet measured") : (recorded, "measured, $peaks_file")
     by_memory = max(1, floor(Int, Sys.free_memory() / (per_worker_gb * 2^30)))
+    # THE CORES THIS PROCESS MAY USE (AGENTS.md part 1: the allocation, not the host's visible CPUs). Wave 10, box job
+    # cpc1-0089: Sys.CPU_THREADS answered the host's 92 on a 32-core allocation, so 92 shards each compiled the test
+    # code and the package's call path once (the per-shard fixed cost) and ran three to a core. The affinity mask
+    # (`nproc`), capped by a cgroup v2 cpu.max quota; Sys.CPU_THREADS where neither can be read.
+    cores = let n = Sys.CPU_THREADS
+        if Sys.islinux()
+            a = tryparse(Int, try readchomp(`nproc`) catch; "" end)
+            a !== nothing && a > 0 && (n = min(n, a))
+            q = try split(readchomp("/sys/fs/cgroup/cpu.max")) catch; String[] end
+            if length(q) == 2 && q[1] != "max"
+                quota, period = tryparse(Int, q[1]), tryparse(Int, q[2])
+                quota !== nothing && period !== nothing && period > 0 && (n = min(n, max(1, cld(quota, period))))
+            end
+        end
+        n
+    end
     workers = haskey(ENV, "MOJOLEARN_JL_WORKERS") ? parse(Int, ENV["MOJOLEARN_JL_WORKERS"]) :
-              max(1, min(Sys.CPU_THREADS, by_memory))
-    println("julia tests: $workers worker processes (cores $(Sys.CPU_THREADS), free memory for $by_memory at ",
+              max(1, min(cores, by_memory))
+    println("julia tests: $workers worker processes (cores $cores of $(Sys.CPU_THREADS) visible, free memory for $by_memory at ",
             "$(round(per_worker_gb; digits = 2)) GB each, $gb_from)")
     record_peak(bytes) = isempty(peaks_file) || bytes <= 0 ||
         open(io -> println(io, round(bytes / 2^30; digits = 3)), peaks_file, "a")

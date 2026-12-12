@@ -869,11 +869,15 @@ def python_function_args(path, kwargs):
     # function's top only, so shard_tensors reached Python's def: "unexpected keyword argument 'shard_tensors'")
     shards = f.get("python_shards") or next(
         (a["python_shards"] for a in f.get("arrays", ()) if a.get("python_shards")), None)
-    if shards and shards.get("counts") in kwargs:
-        counts = [int(c) for c in np.ravel(np.asarray(kwargs.pop(shards["counts"]))).tolist()]
-        listed = next((a["name"] for a in f.get("arrays", ()) if a.get("list") and a["name"] in kwargs), None)
+    listed = next((a["name"] for a in f.get("arrays", ()) if a.get("list") and a["name"] in kwargs), None) \
+        if shards else None
+    if shards and (shards.get("counts") in kwargs or listed is not None):
+        # (w10-python: no counts given is the C form's "shard_tensors None, one tensor per shard", ordered_sum_gradients'
+        # second case: each array its own shard; the list of arrays was passed whole and refused by the shards layout)
+        flat = (kwargs[listed] if isinstance(kwargs[listed], list) else [kwargs[listed]]) if listed is not None else []
+        counts = ([int(c) for c in np.ravel(np.asarray(kwargs.pop(shards["counts"]))).tolist()]
+                  if shards.get("counts") in kwargs else [1] * len(flat))
         if listed is not None:
-            flat = kwargs[listed] if isinstance(kwargs[listed], list) else [kwargs[listed]]
             cut, start = [], 0
             for c in counts:  # driver-loop: over the shards
                 cut.append(list(flat[start:start + c]))
@@ -1991,6 +1995,10 @@ class _MemberCase:
                 phrase = _case_text(phrase)  # (version 2 `case_dir_expect`)
                 text = f.joined
                 has = text is not None and phrase in text
+                if not has and text is not None and f.json is not None:
+                    # (w10-python, round2b.onnx_read_value_dtypes: a JSON output the adapter decoded holds no layout of
+                    # the core's indented text, '"a",\n    "f32"'; the phrase is matched outside the whitespace of either)
+                    has = "".join(phrase.split()) in "".join(text.split())
                 if has == negated:
                     self.fail('%s: the text %s "%s": %.600s' % (what, "holds" if negated else "lacks", phrase,
                                                                 text if text is not None else "(no text)"))
@@ -2918,6 +2926,14 @@ def _answer_fields(obj, method, returned):
         fields = _Fields(zip(names, returned))
     elif isinstance(returned, dict) and names and set(returned) <= set(names):
         fields = _Fields(returned)
+    elif isinstance(returned, rt._Node) or (isinstance(returned, list) and returned
+                                            and all(isinstance(n, rt._Node) for n in returned)):
+        # (w10-python, fn683: WaveletPacket's node answer, python_answer "node(s)": each output the node(s) hold by its
+        # attribute, path / data, as the C reads the RESULT's fields; was the node list as one output, read as the
+        # nodes' reprs "aa: ()")
+        nodes = returned if isinstance(returned, list) else None
+        fields = _Fields((n, [getattr(o, n) for o in nodes] if nodes is not None else getattr(returned, n))
+                         for n in names if hasattr(returned if nodes is None else nodes[0], n))
     else:
         fields = _Fields({(names[0] if len(names) == 1 else ""): returned})
     fields.tensors = tensors

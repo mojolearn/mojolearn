@@ -56,6 +56,7 @@ from core.member_abi import (
 )
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.member_state_table import member_state_find
+from core.refusal_fields import refusal_field
 from core.seed_u64 import seed_u64_parse, SEED_TEXT_OK  # lane nf-pa: BatchSource state words of 2**63 or more
 from core.member_schema_types import SchemaValue, SchemaEstimator, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_BOOL
 from core.package_version_read import package_version  # audit changed-only D1: the version, read at run time
@@ -2924,7 +2925,10 @@ def nn1_gradcheck_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, f
         if result:
             _IP(unsafe_from_address=result)[] = count
         if not checked.passed and q[7] != 0:
-            raise Error("GradcheckError: " + checked.message)
+            # (w10-python: the report rides on the refusal as its "report" field, core/refusal_fields.mojo, so every
+            # adapter's GradcheckError carries its mismatches, as the old one did; test_gradcheck_error_names_the_input
+            # read an empty list. Refusal path only)
+            raise Error("GradcheckError: " + checked.message + refusal_field("report", report))
         return 0
     except error:
         native_descriptor_report(error, context, sink)

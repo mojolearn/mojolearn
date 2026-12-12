@@ -329,7 +329,9 @@ HANDLE_WORDS = ("drop", "passthrough")
 PAIRS_RE = re.compile(r"^[0-9]+\.[01]$")
 HEX_RE = re.compile(r"^[0-9a-fA-F]*$")
 #: gen_function_schema.py CASE_C_TYPES' words (THE ONE dtype table)
-DTYPES = ("F32", "F64", "I32", "I64", "U8", "BF16", "U32", "I8", "C64", "C128", "TEXT", "BOOL", "DATETIME_NS")
+#: (lane w10-glcm: F16, a float16 array written as its VALUES, as F32 is ("inf" / "-inf" / "nan" for those); each
+#: runner encodes the IEEE half bits once and passes MOJOLEARN_DTYPE_F16: models.safetensors.widen_f16's verify-lane case)
+DTYPES = ("F32", "F64", "I32", "I64", "U8", "BF16", "U32", "I8", "C64", "C128", "TEXT", "BOOL", "DATETIME_NS", "F16")
 DTYPE_PARTS = {"C64": 2, "C128": 2}
 INT_DTYPES = ("I32", "I64", "U8", "U32", "I8", "BF16", "BOOL", "DATETIME_NS")
 #: a case's array elements plus expected values, at most (gen_function_schema.py CASE_ELEMENTS_MAX: the cases travel
@@ -748,7 +750,7 @@ def _bits_words(case, words, size, what, call):
 
 #: the bytes of one stored element of a case dtype (a complex element's PART: its words are its parts)
 DTYPE_BYTES = {"F32": 4, "F64": 8, "I32": 4, "I64": 8, "U8": 1, "BF16": 2, "U32": 4, "I8": 1, "C64": 4, "C128": 8,
-               "BOOL": 1, "DATETIME_NS": 8}
+               "BOOL": 1, "DATETIME_NS": 8, "F16": 2}
 
 
 def _arrays(case, items, method, call, lenient=False, function=None):

@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 435
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 39506211297061496LL
+#define MOJOLEARN_SCHEMA_HASH 258365321920653316LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -8118,7 +8118,7 @@
  *   evaluate           MOJOLEARN_OP_TRANSFORM query 112 admit (X[], y[], lengths[], target_lengths[]) -> (loss scalar)
  *   check              MOJOLEARN_OP_TRANSFORM query 127 admit (X[], *, method=null) -> (value U8)
  *   next_tokens        MOJOLEARN_OP_TRANSFORM query 113 admit (X[], lengths[]) -> (tokens I32)
- *   predict_labels     MOJOLEARN_OP_TRANSFORM query 126 admit (X[], *, dtype="float32") -> (labels I32)
+ *   predict_labels     MOJOLEARN_OP_TRANSFORM query 126 admit (X[], *, dtype="float32", *, device=null) -> (labels I32)
  *   state_dict         MOJOLEARN_OP_TRANSFORM query 114 admit () -> (state entry)
  *   load_state_dict    MOJOLEARN_OP_TRANSFORM query 115 admit (state[], *, state=null, *, source=null, *, names=null, *, prefix="", *, strict=true) -> (self self)
  *   load_registry      MOJOLEARN_OP_TRANSFORM query 125 admit (parameters[]) -> (self self)

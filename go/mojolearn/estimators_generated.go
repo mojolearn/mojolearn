@@ -20,7 +20,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 39506211297061496
+const schemaHash int64 = 258365321920653316
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -25581,7 +25581,8 @@ type SequentialCheckArgs struct {
 	Method Opt[string] `ml:"method"` // The method to check, for example 'predict' or 'predict_proba'. Default: predict. Default: None.
 }
 type SequentialPredictLabelsArgs struct {
-	Dtype Opt[string] `ml:"dtype"` // The predict's precision: 'float32', 'float16' or 'half' (as under torch.autocast(dtype=torch.float16)). Default: 'float32'.
+	Dtype  Opt[string] `ml:"dtype"`  // The predict's precision: 'float32', 'float16' or 'half' (as under torch.autocast(dtype=torch.float16)). Default: 'float32'.
+	Device Opt[string] `ml:"device"` // Fixed: the labels are computed where the model runs; must be None. Default: None.
 }
 type SequentialLoadStateDictArgs struct {
 	State  Opt[string] `ml:"state"`  // The path of a .safetensors file or checkpoint directory; None when the tensors are the call's named arrays. Default: None.

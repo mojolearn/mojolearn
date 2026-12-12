@@ -844,6 +844,10 @@ function mc_try(f)
         return f(), nothing
     catch err
         (err isa McSkip || err isa McBroken) && rethrow()
+        # (wave 10: an error of the adapter itself, not the core's refusal (MethodError: no method matching
+        # String(::UInt8), BoundsError), is logged with its backtrace, so its failure names the runtime line; the case's
+        # outcome is unchanged)
+        err isa MojolearnError || @error "an adapter error, not the core's refusal" exception = (err, catch_backtrace())
         return nothing, err
     end
 end

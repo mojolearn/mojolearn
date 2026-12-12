@@ -77,6 +77,7 @@
     },
     {
       "name": "Upsample",
+      "conformance_construct": {"scale_factor": 2},
       "conformance_verify": {"none": "A specification is read only by Sequential.add, whose model must be built by its layer methods and compiled before a fit, a chain the core verify's one-call lane form cannot describe; smoke part p3nn2a adds one."},
       "kind": 20,
       "role": "spec",
