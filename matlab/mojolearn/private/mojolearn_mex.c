@@ -2940,6 +2940,10 @@ static mxArray *ml_output(int64_t rows, int64_t cols, int64_t dtype, int64_t fal
  * 15, lane adapters-thin K2: CALL_FORM_LIST, one array per output of a fit of several) as Model.m `read_result` reads
  * it (ml_formed: the one field, or the list); the RESULT freed. */
 #define ML_RESULT_FORMED(f) ((f) == MOJOLEARN_CALL_FORM_RESULT || (f) == MOJOLEARN_CALL_FORM_LIST)
+/* (wave 27, matlab.log of box job cpc1-0097: an answer the core presents COMPLEX (form word 2 C64 / C128: a forward
+ * spherical transform's coefficients) is read from the RESULT, which `ml_result_field` makes a MATLAB complex array;
+ * `ml_output` makes no complex dst (it made a real one and the core refused it: RealSHT / RealVectorSHT __call__) */
+#define ML_COMPLEX_FORM(form) (((form)[2] & 255) == MOJOLEARN_DTYPE_C64 || ((form)[2] & 255) == MOJOLEARN_DTYPE_C128)
 static mxArray *ml_first_field(int64_t result) {
     g_held_result = result;  /* freed by any later error of this command (ml_release_held) */
     mxArray *v = ml_formed(result);
@@ -3196,7 +3200,7 @@ static void cmd_fit(ML_ARGS) {
     if (op != 0) {
         int64_t form[MOJOLEARN_X_FORM_WORDS] = {0};
         ml_call_form(family, state, fop, flags, &in.x, in.y, in.ny, in.ycols, in.y_dtype, kw.n, form);
-        if (ML_RESULT_FORMED(form[7])) {
+        if (ML_RESULT_FORMED(form[7]) || ML_COMPLEX_FORM(form)) {
             int64_t result = 0;
             ml_member_call(family, state, fop, &in, &kw, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL,
                            flags, &value, &result);
@@ -3252,7 +3256,7 @@ static void cmd_call(ML_ARGS) {
     int kept = ml_formed_call_form(family, state, op, flags, &in, 0, form);
     int by_x = xform && in.x.data != NULL && (in.x.dtype & MOJOLEARN_LAYOUT_STRIDED) != 0;
   formed:;
-    int to_dst = by_x ? ml_x_terms_dst(form) : !ML_RESULT_FORMED(form[7]);
+    int to_dst = (by_x ? ml_x_terms_dst(form) : !ML_RESULT_FORMED(form[7])) && !ML_COMPLEX_FORM(form);
     if (!to_dst) {
         double value = 0.0;
         int64_t result = 0;
@@ -3339,7 +3343,7 @@ static void cmd_call_named(ML_ARGS) {
         } else {
             kept = ml_formed_call_form(family, state, op, flags, &in, kw.n, form);
         }
-        int to_dst = by_x ? ml_x_terms_dst(form) : !ML_RESULT_FORMED(form[7]);
+        int to_dst = (by_x ? ml_x_terms_dst(form) : !ML_RESULT_FORMED(form[7])) && !ML_COMPLEX_FORM(form);
         if (!to_dst) {
             n_dst = 0;
             want = 1;
