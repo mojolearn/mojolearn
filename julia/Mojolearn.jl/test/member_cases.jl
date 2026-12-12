@@ -111,19 +111,7 @@ function mc_fail(c::McCase, msg::AbstractString)
     return nothing
 end
 
-# [mc_column_matches]: true / false, nothing for a word this runner does not know (the case fails, never skipped)
-function mc_column(word)
-    gpu, fast = COLUMN.device === :gpu, COLUMN.numeric_mode === :fast
-    (word === nothing || word == "any") && return true
-    word == "cpu" && return !gpu
-    word == "gpu" && return gpu
-    word == "identical" && return !fast
-    word == "fast" && return fast
-    word == "gpu_identical" && return gpu && !fast
-    word == "gpu_fast" && return gpu && fast
-    word == "gpu_fast_cuda_hip" && return gpu && fast && COLUMN.vendor in (:cuda, :hip)
-    return nothing
-end
+# ([mc_column_matches] is `mc_column` in testsets.jl, beside COLUMN: the function cases read it too, before this file)
 
 # [mc_case_dir, mc_text]: {case_dir} is $MOJOLEARN_CASE_DIR, else build/capi (relative to the repository root, where
 # the cases are replayed)
@@ -645,8 +633,10 @@ function mc_public_function(c::McCase, path::String, call)
     end
     arrays = (; (Symbol(k) => (length(items[k]) == 1 ? items[k][1] : items[k]) for k in order)...)
     got = Mojolearn._function_call(f, arrays, (; values...), ())
-    length(f.out_names) == 1 && return NamedTuple{(Symbol(f.out_names[1]),)}((got,))
-    return got isa NamedTuple ? got : NamedTuple{(Symbol(f.out_names[1]),)}((got,))
+    # (wave 2: one output answered beside the RESULT's fields of their own names is already a NamedTuple holding it)
+    one = Symbol(f.out_names[1])
+    got isa NamedTuple && (length(f.out_names) != 1 || hasproperty(got, one)) && return got
+    return NamedTuple{(one,)}((got,))
 end
 
 # version 2 `result`: a handle attribute's RESULT (mojolearn_estimator_result) through `_state_attribute`, the reader

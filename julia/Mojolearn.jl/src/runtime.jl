@@ -3829,6 +3829,7 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
     values_out = Vector{Float64}(undef, max(no, 1))
     result = Ref{Int64}(0)
     outputs = Vector{Any}(nothing, no)
+    extra_names, extra_vals = String[], Any[]  # (wave 2: the RESULT's fields no output names, by their own names)
     notes = Tuple{String,Int64}[]      # the RESULT's warnings (ABI 11), raised after the call
     # (one call of a function at a time per process unless it is MOJOLEARN_GIL_FREE: the core's process lock, taken in
     # function_run; the sizing call reads no data and takes none)
@@ -3942,13 +3943,30 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
                 haskey(f.handles, f.out_names[k]) && outputs[k] !== nothing &&
                     (outputs[k] = _answered_model(f, f.out_names[k], outputs[k], values, rd))
             end
+            # (wave 2, the reader rule of the Go, Rust, Lean and Mojo adapters' every_field) every public RESULT field no
+            # output names, and no dotted part of a nested one, is one more output of its own name (lowbit.pack /
+            # unpack's w and b beside 'weights', deeponet_backward's branch_weights_0): they were dropped and the call
+            # answered `nothing` for 'weights'. A by-key output already answers them. One pass over the RESULT's public
+            # names, once per call.
+            if isempty(f.by_key)
+                for x in fields  # driver-loop: over the RESULT's public fields (a handful)
+                    (x in f.out_names || occursin('.', x)) && continue
+                    push!(extra_names, x)
+                    push!(extra_vals, _read_field(rd, x))
+                end
+            end
         finally
             result[] != 0 && ccall(_fp_result_free[], Int64, (Int64,), result[])
         end
     end
     isempty(notes) || _emit_notices(notes)
-    no == 1 && return outputs[1]
+    no == 1 && isempty(extra_names) && return outputs[1]
     shown, outs = _shown_outputs(f, String[x for x in f.out_names], Any[x for x in outputs])
+    if !isempty(extra_names)
+        # (the outputs and the fields of their own names together, a NamedTuple read by name)
+        shown = vcat(shown, extra_names)
+        outs = vcat(outs, extra_vals)
+    end
     length(outs) == 1 && return outs[1]
     return NamedTuple{Tuple(Symbol.(shown))}(Tuple(outs))
 end

@@ -290,7 +290,8 @@ function function_case(c, positions, position_params = String[])
     named = Pair{Symbol,Any}[String(first(p)) in position_params ? first(p) => case_base1(last(p)) : p for p in named]
     return (source = get(c, "source", ""), values = named,
             arrays = case_arrays(get(c, "arrays", Any[])), expect = expect,
-            refusal = get(c, "refusal", nothing) isa AbstractString ? c["refusal"] : nothing)
+            refusal = get(c, "refusal", nothing) isa AbstractString ? c["refusal"] : nothing,
+            column = get(c, "column", nothing))
 end
 const FUNCTION_CASES = Any[]
 for f in _RECORDS["X"]
@@ -334,6 +335,21 @@ end
 end
 
 const COLUMN = mojolearn_column()
+
+# [mc_column_matches]: true / false, nothing for a word this runner does not know (the case fails, never skipped); the
+# function cases' column words and the member cases' (test/member_cases.jl) alike
+function mc_column(word)
+    gpu, fast = COLUMN.device === :gpu, COLUMN.numeric_mode === :fast
+    (word === nothing || word == "any") && return true
+    word == "cpu" && return !gpu
+    word == "gpu" && return gpu
+    word == "identical" && return !fast
+    word == "fast" && return fast
+    word == "gpu_identical" && return gpu && !fast
+    word == "gpu_fast" && return gpu && fast
+    word == "gpu_fast_cuda_hip" && return gpu && fast && COLUMN.vendor in (:cuda, :hip)
+    return nothing
+end
 
 # ---- helpers
 
@@ -1192,13 +1208,34 @@ function_slot(path) = (i = findfirst(f -> f.path == path, Mojolearn._FUNCTIONS);
 # an output of a call by name: the one output itself, or the NamedTuple's field; lane W2-GEN (feature 15): an
 # expectation may name an ARRAY LIST's per-item RESULT field "<list>_<output>_<i>" (the C runner reads fields by name),
 # which is item i + 1 of that output's Vector here
+#   (wave 2, the reader rules of the C, Go, Rust, C++ and Lean runners) the call's outputs as a NamedTuple by name (one
+# output wrapped by its name, unless the answer holds it beside the RESULT's fields of their own names: lowbit's w / b);
+# a field by its own name; a DOTTED name ("distances.indptr", "train.0", "coeffs.0") walked from the output its first
+# segment names: a key of a Dict or NamedTuple, an index of a list (from 0)
 function output_named(f, got, name)
-    name in f.out_names && return length(f.out_names) == 1 ? got : getproperty(got, Symbol(name))
+    one = Symbol(f.out_names[1])
+    nt = got isa NamedTuple && (length(f.out_names) != 1 || hasproperty(got, one)) ? got : NamedTuple{(one,)}((got,))
+    hasproperty(nt, Symbol(name)) && return getproperty(nt, Symbol(name))
     for o in f.out_names, l in f.lists
         m = match(Regex("^" * l * "_" * o * "_([0-9]+)\$"), name)
         m === nothing && continue
-        items = length(f.out_names) == 1 ? got : getproperty(got, Symbol(o))
-        return items[parse(Int, m.captures[1]) + 1]
+        return getproperty(nt, Symbol(o))[parse(Int, m.captures[1]) + 1]
+    end
+    parts = split(name, '.')
+    if length(parts) > 1 && hasproperty(nt, Symbol(parts[1]))
+        v = getproperty(nt, Symbol(parts[1]))
+        for p in parts[2:end]  # (the name's segments: a handful)
+            if v isa AbstractDict && haskey(v, String(p))
+                v = v[String(p)]
+            elseif v isa NamedTuple && hasproperty(v, Symbol(p))
+                v = getproperty(v, Symbol(p))
+            elseif (v isa AbstractVector || v isa Tuple) && all(isdigit, p) && parse(Int, p) < length(v)
+                v = v[parse(Int, p) + 1]
+            else
+                error("no output named $name (no part $p)")
+            end
+        end
+        return v
     end
     error("no output named $name")
 end
@@ -1287,6 +1324,18 @@ end
             continue
         end
         for c in entry.cases
+            # (wave 2, box job cpc1-0080: an error outside a @test, neighbors_graph's 'no output named distances.indptr',
+            # ended the whole testset and no later function was replayed: each case's error is that case's failure)
+            # (wave 2, as the C, Go, Rust, C++ and Lean runners' case_skip) a case of another column is not replayed (a
+            # fast library's set_numeric_mode case on an identical one); a column word this runner does not know fails
+            here = mc_column(c.column)
+            if here === nothing
+                @error "a column word this runner does not know" entry.path c.column
+                @test here !== nothing
+                continue
+            end
+            here || continue
+            try
             run_case = () -> Mojolearn._function_call(f, (; c.arrays...), (; c.values...), ())
             if c.refusal !== nothing
                 @test refuses(run_case, c.refusal; exact = true)
@@ -1333,6 +1382,10 @@ end
                     b = rowmajor(output_named(f, again, x.name))
                     @test length(b) == length(a) && all(same_bits.(a, b))
                 end
+            end
+            catch err
+                @error "function case failed" entry.path c.source exception = (err, catch_backtrace())
+                @test err === nothing
             end
         end
         # with the first succeeding case's arrays: the unknown keyword in Python's words, and the schema's refusal
