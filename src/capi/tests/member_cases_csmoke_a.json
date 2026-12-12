@@ -1223,6 +1223,18 @@
        {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 4, "data": [0, 0, 0, 0, 0, 4, 0, 4]}],
         "expect": [{"shape": [2, 2], "finite": true}]}
      ]},
+    {"name": "w22_wavelet_packet_set_params_axis_needs_a_new_fit", "fixture": "lane w22-core (signal/signal_member.mojo `_wp_import`): WaveletPacket('haar', maxlevel 1) on the square X 0 .. 15 (4 x 4): set_params(axis=0) of the fitted state does not carry the rows' tree (8 coefficients either way) under the columns' layout: the fit is kept until the next fit (the 'a' node is the fitted one), the next fit decomposes the columns: 'a' = (row 2k + row 2k+1) / sqrt 2 = [[4, 6, 8, 10], [20, 22, 24, 26]] / sqrt 2 (computed by hand). set_params(mode='zero') carries the fit (no layout change)",
+     "estimator": "WaveletPacket", "construct": [{"param": "wavelet", "kind": "str", "value": "haar"}, {"param": "maxlevel", "kind": "int", "value": 1}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 4, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]}]},
+       {"method": "__getitem__", "as": "$a0", "values": [{"key": "path", "kind": "str", "text": "a"}], "expect": [{"of": "data", "shape": [4, 2]}]},
+       {"set_params": [{"key": "mode", "kind": "str", "text": "zero"}]},
+       {"method": "__getitem__", "values": [{"key": "path", "kind": "str", "text": "a"}], "expect": [{"of": "data", "same_as": "$a0.data"}]},
+       {"set_params": [{"key": "axis", "kind": "int", "integer": 0}]},
+       {"method": "__getitem__", "values": [{"key": "path", "kind": "str", "text": "a"}], "expect": [{"of": "data", "same_as": "$a0.data"}]},
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 4, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]}]},
+       {"method": "__getitem__", "values": [{"key": "path", "kind": "str", "text": "a"}], "expect": [{"of": "data", "shape": [2, 4], "tolerance": 1e-5, "rtol": 1e-5, "values": [2.8284271247461903, 4.242640687119285, 5.656854249492381, 7.0710678118654755, 14.142135623730951, 15.556349186104045, 16.970562748477143, 18.384776310850235]}]}
+     ]},
     {"name": "w22_kernelpca_precomputed_inverse_refused", "fixture": "lane w22-core: KernelPCA(kernel 'precomputed', fit_inverse_transform True) is refused at the fit in scikit-learn's words (KernelPCA.fit, before X's check)",
      "estimator": "KernelPCA", "construct": [{"param": "kernel", "kind": "str", "value": "precomputed"}, {"param": "fit_inverse_transform", "kind": "bool", "value": true}],
      "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 4, "data": [0, 0, 0, 0, 0, 4, 0, 4, 0, 0, 4, 4, 0, 4, 4, 8]}],
