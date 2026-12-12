@@ -140,7 +140,8 @@ class LaneMap(unittest.TestCase):
     # old-python-core r3 L (2026-12-08): every race runs through the one C library, so its closure decides them all
 
     def test_the_library_root_exists(self):
-        self.assertTrue((Path(HERE).parent / TR.CAPI_ROOT).is_file())
+        # CAPI_ROOT is import-root-relative (src/, 2026-12-09), as library_closure reads it
+        self.assertTrue((Path(HERE).parent / "src" / TR.CAPI_ROOT).is_file())
 
     def test_changed_reason_from_the_library_closure(self):
         races = {A: {"cells": [{"arm": "ours"}]}, B: {"cells": [{"arm": "ours"}]}, C: {"cells": [{"arm": "ours"}]}}
