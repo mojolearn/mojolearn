@@ -24,6 +24,7 @@ allocations; nothing per row in this file (every row pass is `fn_mapped`'s paral
 from std.memory import bitcast, unsafe_memcpy
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_labels import MEMBER_LABELS_TEXT
+from core.result_keys import answer_text_key  # lane w7-core: classification_report's dict keys as TEXT key segments
 from core.metrics_program_plan import MetricProgramPlan
 from core.arena_prog_run import MetricRoute, metric_inputs_run
 from core.entry_table import EntryRef
@@ -617,6 +618,19 @@ def _report_row(name: String, width: Int, p: Float64, r: Float64, f: Float64, su
             + fn_rjust(support, 9) + "\n")
 
 
+def _report_avg_row(mut res: FnOut, at: String, p: Float64, r: Float64, f: Float64, weighted: Bool, total_f: Float64,
+                    total_i: Int):
+    """One average row of the output_dict form (lane w7-core): `at` + precision / recall / f1-score / support (the
+    average rows' support: Python's int unweighted, a float weighted)."""
+    res.f64(at + "precision", p)
+    res.f64(at + "recall", r)
+    res.f64(at + "f1-score", f)
+    if weighted:
+        res.f64(at + "support", total_f)
+    else:
+        res.i64(at + "support", total_i)
+
+
 def _report(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     """classification_report, in the door's order: both sides encoded (`mx_resident_lab`), labels and target_names
     read (flattened: their refusals come later, at `mx_selected`), target_names' count, zero_division, the pair
@@ -723,31 +737,41 @@ def _report(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     var total_f = head.f64(32)
     var total_i = head.i64(32)
     if not text_form:
-        res.copy_in("precision", MEMBER_F64, ap, k)
-        res.copy_in("recall", MEMBER_F64, ar, k)
-        res.copy_in("f1_score", MEMBER_F64, af, k)
-        res.copy_in("support", MEMBER_F64 if weighted else MEMBER_I64, asup, k)
-        res.text_values("row_names", names.bytes.copy(), names.count())
+        # output_dict=True (lane w7-core): scikit-learn's dict ITSELF, as the output "report" nested in the one dotted
+        # grammar every adapter's nested reader reads (core/result_store.mojo THE NESTING OF A DOTTED RESULT, the form
+        # get_params and the per-key results use): "report.<row key>.precision" / ".recall" / ".f1-score" /
+        # ".support" per row label (its key written as a TEXT key segment, core/result_keys.mojo: str(label) "0" is
+        # the text "0", never an integer key), then "report.accuracy" (a float) or the "micro avg" row, then the
+        # "macro avg" and "weighted avg" rows, in the dict's order. Was flat outputs (precision .. support_total) no
+        # adapter could name back into the dict. A key given twice (repeated target_names) keeps its LAST row, as the
+        # dict comprehension does. Once per call: k rows of four rank-0 fields.
+        var pp = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ap)
+        var rows = min(k, names.count())
+        for i in range(rows):  # small-loop(the report's label rows)
+            var key = names.item_text(i, False)
+            var later = False
+            for j in range(i + 1, rows):  # small-loop(the later row keys: a repeated key keeps its last row)
+                if names.item_text(j, False) == key:
+                    later = True
+                    break
+            if later:
+                continue
+            var at = String("report.") + answer_text_key(key) + "."
+            res.f64(at + "precision", pp[i])
+            res.f64(at + "recall", pp[k + i])
+            res.f64(at + "f1-score", pp[2 * k + i])
+            if weighted:
+                res.f64(at + "support", sup[i])
+            else:
+                res.i64(at + "support", Int(sup_i[i]))
         if micro_is_accuracy:
-            res.f64("accuracy", head.f64(10))
+            res.f64("report.accuracy", head.f64(10))
         else:
-            var micro = res.vector("micro_avg", MEMBER_F64, 3)
-            var mp = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=micro)
-            mp[0] = head.f64(10)
-            mp[1] = head.f64(12)
-            mp[2] = head.f64(14)
-        var slots: List[String] = ["macro_avg", "weighted_avg"]
-        for r in range(2):  # small-loop(2: the macro and weighted average rows): fixed
-            var eo = 8 * (r + 2)
-            var row = res.vector(slots[r], MEMBER_F64, 3)
-            var rp = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=row)
-            rp[0] = head.f64(eo + 2)
-            rp[1] = head.f64(eo + 4)
-            rp[2] = head.f64(eo + 6)
-        if weighted:
-            res.f64("support_total", total_f)
-        else:
-            res.i64("support_total", total_i)
+            _report_avg_row(res, "report.micro avg.", head.f64(10), head.f64(12), head.f64(14), weighted, total_f,
+                            total_i)
+        _report_avg_row(res, "report.macro avg.", head.f64(18), head.f64(20), head.f64(22), weighted, total_f, total_i)
+        _report_avg_row(res, "report.weighted avg.", head.f64(26), head.f64(28), head.f64(30), weighted, total_f,
+                        total_i)
         _ = len(per)
         _ = len(sup)
         _ = len(sup_i)
