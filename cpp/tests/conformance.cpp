@@ -993,11 +993,39 @@ std::int64_t dtype_word(const std::string &name) {
         {"I64", MOJOLEARN_DTYPE_I64}, {"U8", MOJOLEARN_DTYPE_U8},   {"U32", MOJOLEARN_DTYPE_U32},
         {"I8", MOJOLEARN_DTYPE_I8},   {"C64", MOJOLEARN_DTYPE_C64}, {"C128", MOJOLEARN_DTYPE_C128},
         {"TEXT", MOJOLEARN_DTYPE_TEXT}, {"text", MOJOLEARN_DTYPE_TEXT}, {"BF16", MOJOLEARN_DTYPE_BF16},
-        {"BOOL", MOJOLEARN_DTYPE_BOOL}, {"DATETIME_NS", MOJOLEARN_DTYPE_DATETIME_NS}};  // (lane arrow-y: resample's datetime array, 8 bytes)
+        {"BOOL", MOJOLEARN_DTYPE_BOOL}, {"DATETIME_NS", MOJOLEARN_DTYPE_DATETIME_NS},  // (lane arrow-y: resample's datetime array, 8 bytes)
+        {"F16", MOJOLEARN_DTYPE_F16}};  // (lane w10-glcm: its values, encoded to half bits, f16_bits)
     for (const auto &w : words) {
         if (name == w.first) return w.second;
     }
     return -2;
+}
+
+/// The IEEE binary16 bits of `v`, rounded to nearest even from the double itself (no float step, so no double rounding);
+/// inf / nan / overflow and subnormals as IEEE says. Test data only (lane w10-glcm: a F16 case array is its values).
+std::uint16_t f16_bits(double v) {
+    std::uint64_t b = 0;
+    std::memcpy(&b, &v, sizeof b);
+    const auto sign = static_cast<std::uint16_t>((b >> 48) & 0x8000u);
+    const int exp = static_cast<int>((b >> 52) & 0x7ffu);
+    const std::uint64_t man = b & 0x000fffffffffffffull;
+    if (exp == 0x7ff) return static_cast<std::uint16_t>(sign | (man != 0 ? 0x7e00u : 0x7c00u));
+    const int e = exp - 1023 + 15;
+    if (e >= 0x1f) return static_cast<std::uint16_t>(sign | 0x7c00u);
+    const auto round = [](std::uint64_t m, unsigned shift) -> std::uint16_t {
+        std::uint64_t q = m >> shift;
+        const std::uint64_t rem = m & ((std::uint64_t{1} << shift) - 1);
+        const std::uint64_t half = std::uint64_t{1} << (shift - 1);
+        if (rem > half || (rem == half && (q & 1) == 1)) ++q;
+        return static_cast<std::uint16_t>(q);
+    };
+    if (e <= 0) {
+        if (e < -10) return sign;
+        // a subnormal half: the 53-bit significand in units of 2^-24 (a carry to 0x400 is the smallest normal)
+        return static_cast<std::uint16_t>(sign | round(man | (std::uint64_t{1} << 52), static_cast<unsigned>(43 - e)));
+    }
+    // a normal half: exponent and the top 10 fraction bits (a carry into the exponent is right, up to inf)
+    return static_cast<std::uint16_t>(sign | round((static_cast<std::uint64_t>(e) << 52) | man, 42));
 }
 
 /// One array of a function case, held for the calls (the Input views its elements: nothing copied per call).
@@ -1018,6 +1046,7 @@ struct CaseArray {
         data;
     bool datetime = false;  // lane arrow-y: a DATETIME_NS array, its int64 nanoseconds in `data`
     bool boolean = false;   // lane r8-cpp-rust: a BOOL array, its bytes 0 / 1 in `data` (std::uint8_t)
+    bool half = false;      // lane w10-glcm: a F16 array, its IEEE half bits in `data` (std::uint16_t)
 
     /// The case's extents: its shape, else rows x cols (a vector when cols is 0).
     std::vector<std::int64_t> extents() const {
@@ -1038,9 +1067,11 @@ struct CaseArray {
                 if constexpr (std::is_same_v<D, std::string>) {
                     return Input::texts(d.data(), rows);
                 } else if constexpr (std::is_same_v<D, std::vector<std::uint16_t>>) {
-                    // BF16 as given: the raw words viewed with MOJOLEARN_DTYPE_BF16 (C++17 has no bfloat16 type)
+                    // BF16 as given: the raw words viewed with MOJOLEARN_DTYPE_BF16 (C++17 has no bfloat16 type); F16
+                    // (lane w10-glcm) its half bits with MOJOLEARN_DTYPE_F16
                     const std::vector<std::int64_t> e = extents();
-                    return Input::raw(d.data(), MOJOLEARN_DTYPE_BF16, static_cast<std::int64_t>(e.size()), e.data());
+                    return Input::raw(d.data(), half ? MOJOLEARN_DTYPE_F16 : MOJOLEARN_DTYPE_BF16,
+                                      static_cast<std::int64_t>(e.size()), e.data());
                 } else {
                     if constexpr (std::is_same_v<D, std::vector<std::uint8_t>>) {
                         // BOOL: one byte 0 / 1 per element, DESCRIBED as MOJOLEARN_DTYPE_BOOL (Input::bools' form)
@@ -1155,6 +1186,16 @@ bool case_array(const Node &a, CaseArray &out, std::string &why) {
         std::vector<std::uint16_t> d;
         ok = elements(data, d, inner);
         out.data = std::move(d);
+    } else if (dtype == "F16") {
+        // lane w10-glcm: a F16 case array is given as its values (widen_f16's verify-lane case); encoded once to the
+        // IEEE half bits, passed raw with MOJOLEARN_DTYPE_F16 (CaseArray::input)
+        std::vector<double> v;
+        ok = elements(data, v, inner);
+        std::vector<std::uint16_t> d;
+        d.reserve(v.size());
+        for (const double x : v) d.push_back(f16_bits(x));
+        out.data = std::move(d);
+        out.half = true;
     } else if (dtype == "BOOL") {
         std::vector<std::uint8_t> d;
         ok = elements(data, d, inner);
