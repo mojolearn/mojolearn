@@ -112,7 +112,7 @@ function case_value(kind, value)
     elseif kind == "str"
         value isa AbstractString && return String(value)
     elseif kind == "numbers"
-        value isa AbstractVector && return Tuple(Float64(x) for x in value)
+        value isa AbstractVector && return Tuple(_case_num(x) for x in value)
     elseif kind == "texts"
         value isa AbstractVector && return String[x for x in value]
     elseif kind == "integers"
@@ -120,12 +120,15 @@ function case_value(kind, value)
     elseif kind == "array" && value isa AbstractVector
         if !isempty(value) && value[1] isa AbstractVector
             rows, width = length(value), length(value[1])
-            return permutedims(reshape(Float64[x for row in value for x in row], width, rows))
+            return permutedims(reshape(Float64[_case_num(x) for row in value for x in row], width, rows))
         end
-        return Float64[x for x in value]
+        return Float64[_case_num(x) for x in value]
     end
     error("the stated value $(repr(value)) is no $kind")
 end
+# (wave 2, as the Go case reader's isNumber: an element written as the text inf / -inf / nan is that number; GEE's endog
+# with "nan" was a MethodError converting a String, py250_gee_refusals call 6)
+_case_num(x) = x isa AbstractString ? _NUMBER_WORDS[lowercase(strip(x))] : Float64(x)
 named_values(list) = Pair{Symbol,Any}[Symbol(c["param"]) => case_value(c["kind"], get(c, "value", nothing))
                                       for c in (list === nothing ? Any[] : list)]
 

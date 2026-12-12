@@ -131,7 +131,7 @@ mc_case_dir() = (d = get(ENV, "MOJOLEARN_CASE_DIR", ""); isempty(d) ? "build/cap
 mc_text(s) = s isa AbstractString ? replace(String(s), "{case_dir}" => mc_case_dir()) : s
 
 # a number of the record (an integer, a float, or the words "inf" / "-inf" / "nan") as Float64
-mc_num(x) = x isa AbstractString ? _NUMBER_WORDS[lowercase(x)] : Float64(x)
+mc_num(x) = _case_num(x)  # (wave 2: the one number reader of testsets.jl, inf / -inf / nan words included)
 
 # a position value sent from 1 (Julia's base): +1 on each value >= 0, -1 (the core's none) as it is
 mc_base1(v::Integer) = v >= 0 ? v + 1 : v
