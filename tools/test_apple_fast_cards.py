@@ -18,9 +18,23 @@ ROOT = cards.ROOT
 CUT_FROM = "79f545588a0672aef9838739f6f5cf8e58973763"
 
 
+# Repository moves made after the cut, which rewrote the paths inside the tables' strings (the tables were edited
+# with every other reference; the former files at CUT_FROM still name the old paths): old prefix -> new prefix.
+REPO_MOVES = (
+    ("python/mojolearn/", "bindings/mojolearn/"),                                   # d644b934fd packaging move
+    ("core/apple_fast_tree_experiments.mojo", "xtrees/common/apple_fast_tree_experiments.mojo"),  # 25b53f5d3f
+    ("core/forest_inference", "ensemble/forest_inference"),                         # 6341f7211a core/ to families
+    ("decomposition/impl/linalg/detail/pca.mojo", "x_decomp/pca.mojo"),             # cb49e986e0 linalg stack
+    ("gemm/experiments/compile_matrix.py", "bench/gemm/compile_matrix.py"),         # 6da0261356 GEMM drivers
+)
+
+
 def moved(value, moves):
     if isinstance(value, str):
-        return moves.get(value, value)
+        value = moves.get(value, value)
+        for old, new in REPO_MOVES:
+            value = value.replace(old, new)
+        return value
     if isinstance(value, list):
         return [moved(v, moves) for v in value]
     if isinstance(value, dict):
