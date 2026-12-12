@@ -352,6 +352,10 @@ struct FunctionArraySpec(Copyable, Movable):
     var cast_from: Int
     var min_rows: Int
     var inplace: Bool
+    # lane w3-audit (schema "unchanged_pack": {"int": k}): the int slot the entry sets to 1 when it left this in-place
+    # array as it was (clip_grad_norm_ under max_norm: coefficient 1); a cast array is then not written back, so the
+    # caller's float64 values stay bit-for-bit (torch's). -1: written back whenever cast
+    var unchanged_slot: Int
     # lane RECONCILE (ABI 9 ranks): the symbol of each axis past the second (rank > 2: axes[k] is axis 2 + k's;
     # empty for rank 0-2, which keep dim0 / dim1 alone)
     var axes: List[Int]
@@ -409,6 +413,7 @@ struct FunctionArraySpec(Copyable, Movable):
         self.cast_from = FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
         self.min_rows = 0
         self.inplace = False
+        self.unchanged_slot = -1
         self.axes = List[Int]()
         self.column_major = False  # audit P3-F9: schema "order": "F"
         self.rank_slot = -1
@@ -1728,7 +1733,8 @@ struct _Held(Movable):
     var buffers: List[List[UInt8]]
     # lane w3-core (2026-12-12): an IN-PLACE array given in a dtype its spec casts from (R's doubles into
     # clip_grad_norm_'s float32 grads) is cast once into a held buffer and written back into the caller's own buffer
-    # after the entry call: five words per array (held address, its dtype, caller address, caller dtype, elements)
+    # after the entry call: six words per array (held address, its dtype, caller address, caller dtype, elements, the
+    # spec's unchanged_slot)
     var back: List[Int]
 
     def __init__(out self, n: Int):
@@ -1952,6 +1958,7 @@ def _admit_view(plan: FunctionPlan, i: Int, v: FunctionView, mut held: _Held) ra
             held.back.append(v.data)
             held.back.append(base)
             held.back.append(v.count())
+            held.back.append(spec.unchanged_slot)
     else:
         var text = spec.dtype_text.copy() if spec.dtype_text.byte_length() > 0 else String(_DTYPE_TEXT)
         raise Error(_fill(text, lay.name, spec.name).replace("{dtype}", String(base))
@@ -3172,8 +3179,13 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
         _ = request
     hold.give()
     # lane w3-core: an in-place array cast at admission is written back into the caller's buffer in its own dtype
-    # (one conversion each, row tasks inside member_convert; no array takes it unless one was cast)
-    for k in range(0, len(held.back), 5):  # small-loop(the cast in-place arrays, once per call)
+    # (one conversion each, row tasks inside member_convert; no array takes it unless one was cast). lane w3-audit:
+    # not when the entry set the array's "unchanged" int slot (it left the values as they were: clip_grad_norm_ under
+    # max_norm), so the caller's own values stay bit-for-bit; one word read, no pass over the data
+    for k in range(0, len(held.back), 6):  # small-loop(the cast in-place arrays, once per call)
+        var unchanged_slot = held.back[k + 5]
+        if unchanged_slot >= 0 and _get_int(packed.words, unchanged_slot) != 0:
+            continue
         member_convert(held.back[k], held.back[k + 1], 1, held.back[k + 2], held.back[k + 3], held.back[k + 4], 1,
                        False)
     # lane caps2-core: a TEXT item's output bytes, as the entry wrote them back into its capacity word (one read per

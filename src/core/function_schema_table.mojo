@@ -38548,6 +38548,7 @@ def _layout_363() -> FunctionLayout:
     a0.role = String("gradient")
     a0.cast_from = FUNCTION_DTYPE_F64
     a0.inplace = True
+    a0.unchanged_slot = 0
     a0.any_rank = True
     a0.list = True
     a0.min_text = String(_T930)
