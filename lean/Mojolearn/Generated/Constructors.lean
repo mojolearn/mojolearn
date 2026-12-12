@@ -17,6 +17,35 @@ import Mojolearn.Generated.Estimators.Part10
 
 namespace Mojolearn
 
+namespace ColumnTransformer
+
+/-- The parameters of `ColumnTransformer.make_column_transformer` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure MakeColumnTransformerParams where
+  /-- The (transformer, columns) entries (Python: given one by one; a typed language: one nested list of (transformer, columns) tuples); a transformer may be 'drop' or 'passthrough', the columns by index, slice, boolean mask or name. Required. -/
+  transformers : Arg := .unset
+  /-- As ColumnTransformer's remainder. Default: `"drop"`. -/
+  remainder : Arg := .unset
+  /-- As ColumnTransformer's sparse_threshold. Default: `0.3`. -/
+  sparseThreshold : Arg := .unset
+  /-- As ColumnTransformer's n_jobs. Default: `none`. -/
+  nJobs : Arg := .unset
+  /-- As ColumnTransformer's verbose (only False is accepted, at fit). Default: `false`. -/
+  verbose : Arg := .unset
+  /-- As ColumnTransformer's verbose_feature_names_out. Default: `true`. -/
+  verboseFeatureNamesOut : Arg := .unset
+  /-- As ColumnTransformer's force_int_remainder_cols. Default: `true`. -/
+  forceIntRemainderCols : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def MakeColumnTransformerParams.toArgs (p : MakeColumnTransformerParams) : Array (String × Arg) :=
+  #[("transformers", p.transformers), ("remainder", p.remainder), ("sparse_threshold", p.sparseThreshold), ("n_jobs", p.nJobs), ("verbose", p.verbose), ("verbose_feature_names_out", p.verboseFeatureNamesOut), ("force_int_remainder_cols", p.forceIntRemainderCols)]
+
+/-- Make a ColumnTransformer from (transformer, columns) entries, each named by its transformer's class name in lower case (with -1, -2, ... when two share one). (Python's `ColumnTransformer.make_column_transformer`; its parameters and `kwargs` by Python name.) -/
+def makeColumnTransformer (p : MakeColumnTransformerParams := {}) (kwargs : Kwargs := #[]) : IO ColumnTransformer := do
+  return ⟨← Runtime.construct "make_column_transformer" (Runtime.given p.toArgs kwargs) Option.none⟩
+
+end ColumnTransformer
+
 namespace ParallelByteLanguageModelTrainer
 
 /-- The parameters of `ParallelByteLanguageModelTrainer.from_checkpoint` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
@@ -639,6 +668,50 @@ def fromIndex (p : FromIndexParams := {}) (kwargs : Kwargs := #[]) : IO Distribu
   return ⟨← Runtime.construct "DistributedIVFIndex.from_index" (Runtime.given p.toArgs kwargs) Option.none⟩
 
 end DistributedIVFIndex
+
+namespace Pipeline
+
+/-- The parameters of `Pipeline.make_pipeline` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure MakePipelineParams where
+  /-- The estimators in order (Python: given one by one); every one but the last is a transformer, and a step may be 'passthrough' or None. Required. -/
+  steps : Arg := .unset
+  /-- As Pipeline's memory (only None is accepted, at fit). Default: `none`. -/
+  memory : Arg := .unset
+  /-- As Pipeline's transform_input (only None is accepted, at fit). Default: `none`. -/
+  transformInput : Arg := .unset
+  /-- As Pipeline's verbose (only False is accepted, at fit). Default: `false`. -/
+  verbose : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def MakePipelineParams.toArgs (p : MakePipelineParams) : Array (String × Arg) :=
+  #[("steps", p.steps), ("memory", p.memory), ("transform_input", p.transformInput), ("verbose", p.verbose)]
+
+/-- Make a Pipeline from the estimators in order, each step named by its class name in lower case (with -1, -2, ... when two steps share one). (Python's `Pipeline.make_pipeline`; its parameters and `kwargs` by Python name.) -/
+def makePipeline (p : MakePipelineParams := {}) (kwargs : Kwargs := #[]) : IO Pipeline := do
+  return ⟨← Runtime.construct "make_pipeline" (Runtime.given p.toArgs kwargs) Option.none⟩
+
+end Pipeline
+
+namespace FeatureUnion
+
+/-- The parameters of `FeatureUnion.make_union` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure MakeUnionParams where
+  /-- The transformers (Python: given one by one); an entry may be 'drop' or 'passthrough'. Required. -/
+  transformers : Arg := .unset
+  /-- As FeatureUnion's n_jobs. Default: `none`. -/
+  nJobs : Arg := .unset
+  /-- As FeatureUnion's verbose (only False is accepted, at fit). Default: `false`. -/
+  verbose : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def MakeUnionParams.toArgs (p : MakeUnionParams) : Array (String × Arg) :=
+  #[("transformers", p.transformers), ("n_jobs", p.nJobs), ("verbose", p.verbose)]
+
+/-- Make a FeatureUnion from the transformers, each named by its class name in lower case (with -1, -2, ... when two share one). (Python's `FeatureUnion.make_union`; its parameters and `kwargs` by Python name.) -/
+def makeUnion (p : MakeUnionParams := {}) (kwargs : Kwargs := #[]) : IO FeatureUnion := do
+  return ⟨← Runtime.construct "make_union" (Runtime.given p.toArgs kwargs) Option.none⟩
+
+end FeatureUnion
 
 namespace HostForest
 

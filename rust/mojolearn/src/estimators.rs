@@ -32,7 +32,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 170820039308954932;
+pub const SCHEMA_HASH: i64 = 875167145520953839;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -1190,13 +1190,15 @@ impl FeatureUnion {
         #[doc = " `transform` of the Python class: `X` -> `F64[n,k]`."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_FEATUREUNION__TRANSFORM.get()?, x.into(), None);
         #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_FEATUREUNION__TRANSFORM.get()?, x.into(), dst, None);
         #[doc = " `fit_transform` of the Python class: `X`, `y` (optional) -> `F64[n,k]`."] rw fit_transform['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Matrix<f64> = fit_rows(M_FEATUREUNION__FIT_TRANSFORM.get()?, x.into(), y, None);
+        #[doc = " `get_feature_names_out(input_features)` of the Python class: the output feature names (the core answers them)."] ro get_feature_names_out(input_features: Option<&[&str]>) -> Vec<String> = get_feature_names_out(input_features);
         #[doc = " Number of features seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " The fitted transformers by name: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro named_transformers() -> AttributeResult = attr_result(c"named_transformers");
     }
 
     crate::runtime::estimator_members!("FeatureUnion", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("FeatureUnion", c"FeatureUnion");
 }
 
 crate::runtime::estimator_type! {
@@ -1210,7 +1212,7 @@ crate::runtime::estimator_type! {
 
 impl ColumnTransformerBuilder {
     crate::runtime::setters! {
-        #[doc = " The (name, transformer, columns) entries; a transformer may be 'drop' or 'passthrough'. Columns by index, slice or boolean mask. Cloned at construction. Python default: `None`; required."] transformers(impl Into<Value>) c"transformers" => |value| value.into();
+        #[doc = " The (name, transformer, columns) entries; a transformer may be 'drop' or 'passthrough'. Columns by index, list of indices, slice, boolean mask, or by name (a column name or a list of them, with feature names given at fit). Cloned at construction. Python default: `None`; required."] transformers(impl Into<Value>) c"transformers" => |value| value.into();
         #[doc = " What the columns no entry names get: 'drop' (left out), 'passthrough' (kept as they are, last) or a transformer. Python default: `'drop'`."] remainder(impl Into<Value>) c"remainder" => |value| value.into();
         #[doc = " Taken for scikit-learn compatibility: no entry of this library writes a sparse block, so the output is always dense (scikit-learn's rule when no block is sparse). Python default: `0.3`."] sparse_threshold(f64) c"sparse_threshold" => |value| Value::Float(value);
         #[doc = " The most entries fitted at the same time. None and -1 use every core; the results do not depend on it. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
@@ -1232,14 +1234,16 @@ impl ColumnTransformer {
         #[doc = " `transform` of the Python class: `X` -> `F64[n,k]`."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_COLUMNTRANSFORMER__TRANSFORM.get()?, x.into(), None);
         #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_COLUMNTRANSFORMER__TRANSFORM.get()?, x.into(), dst, None);
         #[doc = " `fit_transform` of the Python class: `X`, `y` (optional) -> `F64[n,k]`."] rw fit_transform['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Matrix<f64> = fit_rows(M_COLUMNTRANSFORMER__FIT_TRANSFORM.get()?, x.into(), y, None);
+        #[doc = " `get_feature_names_out(input_features)` of the Python class: the output feature names (the core answers them)."] ro get_feature_names_out(input_features: Option<&[&str]>) -> Vec<String> = get_feature_names_out(input_features);
         #[doc = " Number of features seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " The fitted transformers by name: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro named_transformers_() -> AttributeResult = attr_result(c"named_transformers_");
         #[doc = " The fitted transformers: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro transformers_() -> AttributeResult = attr_result(c"transformers_");
     }
 
     crate::runtime::estimator_members!("ColumnTransformer", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("ColumnTransformer", c"ColumnTransformer");
 }
 
 crate::runtime::estimator_type! {
@@ -1257,7 +1261,7 @@ impl TransformedTargetRegressorBuilder {
     crate::runtime::setters! {
         #[doc = " The regressor fitted on the transformed target, cloned at construction; None uses LinearRegression(). Python default: `None`."] regressor(impl Into<Value>) c"regressor" => |value| value.into();
         #[doc = " A transformer with inverse_transform, fitted on y and applied to it; None leaves y as it is. Python default: `None`."] transformer(impl Into<Value>) c"transformer" => |value| value.into();
-        #[doc = " Accepted; the inverse check's warning is not raised. Python default: `True`."] check_inverse(bool) c"check_inverse" => |value| Value::Bool(value);
+        #[doc = " Check at fit that the transformer's inverse_transform undoes its transform on a tenth of the targets; a UserWarning when it does not. Python default: `True`."] check_inverse(bool) c"check_inverse" => |value| Value::Bool(value);
     }
 
 }
@@ -1280,8 +1284,9 @@ impl TransformedTargetRegressor {
     }
 
     crate::runtime::estimator_members!("TransformedTargetRegressor", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("TransformedTargetRegressor", c"TransformedTargetRegressor");
 }
 
 crate::runtime::estimator_type! {
@@ -3471,6 +3476,159 @@ impl RandomizedSearchCV {
     #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
     #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
     crate::runtime::model_file_members!("RandomizedSearchCV", c"RandomizedSearchCV");
+}
+
+crate::runtime::estimator_type! {
+    /// Search over a parameter grid by successive halving: every candidate is scored on a small resource, the best fraction goes on to more.
+    ///
+    /// The X of `fit`, `predict`, `predict_proba`, `decision_function`, `transform`, `score` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    HalvingGridSearchCV,
+    /// The builder of [`HalvingGridSearchCV`]: one setter per parameter of the Python class `HalvingGridSearchCV`.
+    HalvingGridSearchCVBuilder, c"HalvingGridSearchCV", plain
+}
+
+impl HalvingGridSearchCVBuilder {
+    crate::runtime::setters! {
+        #[doc = " The estimator whose parameters are searched: a state made by name (its handle). Each candidate is a clone of it with the candidate's parameters. Python default: `None`; required."] estimator(impl Into<Value>) c"estimator" => |value| value.into();
+        #[doc = " Parameter names mapped to lists of values, or a list of such dicts. C: one mojolearn_estimator_grid call per (dict index, key) with the key's values. Python default: `None`; required."] param_grid(impl Into<Value>) c"param_grid" => |value| value.into();
+        #[doc = " The halving parameter: each iteration keeps 1 / factor of the candidates and gives them factor times the resource. Python default: `3`."] factor(impl Into<Value>) c"factor" => |value| value.into();
+        #[doc = " What grows from iteration to iteration: 'n_samples' (the rows each candidate is fitted and scored on) or the name of an integer parameter of the estimator (for example the number of trees or iterations). Python default: `'n_samples'`."] resource(&str) c"resource" => |value| Value::Text(value.to_owned());
+        #[doc = " The most resource any candidate gets: 'auto' the number of rows (resource='n_samples' only), or an int. Python default: `'auto'`."] max_resources(impl Into<Value>) c"max_resources" => |value| value.into();
+        #[doc = " The resource of the first iteration: an int, 'smallest' (2 x the folds, times the classes for a classifier, with resource='n_samples'; else 1), or 'exhaust' (as large as lets the last iteration use max_resources). Python default: `'exhaust'`."] min_resources(impl Into<Value>) c"min_resources" => |value| value.into();
+        #[doc = " Run as many iterations as it takes to end with at most factor candidates, repeating the first resource when needed. Python default: `False`."] aggressive_elimination(bool) c"aggressive_elimination" => |value| Value::Bool(value);
+        #[doc = " An int fold count (stratified for a classifier), None for five, or a splitter made by name; a splitter must give the same folds at every split (an int random_state, or no shuffling). Explicit (train, test) folds are given with mojolearn_estimator_folds, with cv=None. Python default: `5`."] cv(impl Into<Value>) c"cv" => |value| value.into();
+        #[doc = " One scorer name from get_scorer_names, a make_scorer specification, or None for the estimator's own score (one metric only). Python default: `None`."] scoring(impl Into<Value>) c"scoring" => |value| value.into();
+        #[doc = " True refits the best candidate of the last iteration on all the data; False does not. Python default: `True`."] refit(impl Into<Value>) c"refit" => |value| value.into();
+        #[doc = " 'raise' propagates a fit or scoring error; a number is recorded as the fold's score instead. Python default: `nan`."] error_score(impl Into<Value>) c"error_score" => |value| value.into();
+        #[doc = " Also record training scores (`mean_train_score`). Python default: `True`."] return_train_score(bool) c"return_train_score" => |value| Value::Bool(value);
+        #[doc = " Seed for the subsamples of resource='n_samples' (Mojolearn's counter-based generator); None uses a fixed seed, so an unseeded search gives the same result every run. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " The most fits that run at once: None or -1 every core. The results do not depend on it. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " Accepted for compatibility; nothing is printed. Python default: `0`."] verbose(i64) c"verbose" => |value| Value::Int(value);
+        #[doc = " Where the search keeps its fold rows: None this installation's device, 'cpu' the host. Each estimator keeps its own device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+}
+
+static M_HALVINGGRIDSEARCHCV__FIT: MethodCell = MethodCell::new(c"HalvingGridSearchCV", c"fit");
+static M_HALVINGGRIDSEARCHCV__PREDICT: MethodCell = MethodCell::new(c"HalvingGridSearchCV", c"predict");
+static M_HALVINGGRIDSEARCHCV__PREDICT_PROBA: MethodCell = MethodCell::new(c"HalvingGridSearchCV", c"predict_proba");
+static M_HALVINGGRIDSEARCHCV__DECISION_FUNCTION: MethodCell = MethodCell::new(c"HalvingGridSearchCV", c"decision_function");
+static M_HALVINGGRIDSEARCHCV__TRANSFORM: MethodCell = MethodCell::new(c"HalvingGridSearchCV", c"transform");
+static M_HALVINGGRIDSEARCHCV__SCORE: MethodCell = MethodCell::new(c"HalvingGridSearchCV", c"score");
+
+impl HalvingGridSearchCV {
+    crate::runtime::members! {
+        #[doc = " `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_HALVINGGRIDSEARCHCV__FIT.get()?, x.into(), y, None);
+        #[doc = " [`Self::fit`] with [`Options`]: the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `groups` (array|list|None, default `None`): Group labels for a splitter that reads them (GroupKFold, LeaveOneGroupOut, ...); ignored by any other cv. C: integer group ids, one per row (MOJOLEARN_VALUE_NUMBERS or _ARRAY)."] rw fit_with['a](x: impl Into<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_HALVINGGRIDSEARCHCV__FIT.get()?, x.into(), y, Some(options));
+        #[doc = " `predict` of the Python class: `X` -> `F32[n]`."] ro predict['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_HALVINGGRIDSEARCHCV__PREDICT.get()?, x.into(), None);
+        #[doc = " [`Self::predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_HALVINGGRIDSEARCHCV__PREDICT.get()?, x.into(), dst, None);
+        #[doc = " `predict_proba` of the Python class: `X` -> `F64[n,c]`."] ro predict_proba['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_HALVINGGRIDSEARCHCV__PREDICT_PROBA.get()?, x.into(), None);
+        #[doc = " [`Self::predict_proba`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_proba_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_HALVINGGRIDSEARCHCV__PREDICT_PROBA.get()?, x.into(), dst, None);
+        #[doc = " `decision_function` of the Python class: `X` -> `F64[n,c]`."] ro decision_function['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_HALVINGGRIDSEARCHCV__DECISION_FUNCTION.get()?, x.into(), None);
+        #[doc = " [`Self::decision_function`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro decision_function_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_HALVINGGRIDSEARCHCV__DECISION_FUNCTION.get()?, x.into(), dst, None);
+        #[doc = " `transform` of the Python class: `X` -> `F32[n,k]`."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_HALVINGGRIDSEARCHCV__TRANSFORM.get()?, x.into(), None);
+        #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_HALVINGGRIDSEARCHCV__TRANSFORM.get()?, x.into(), dst, None);
+        #[doc = " `score` of the Python class: `X`, `y` (optional) -> one number."] ro score['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> f64 = call_scalar(M_HALVINGGRIDSEARCHCV__SCORE.get()?, x.into(), y, None);
+        #[doc = " The class labels of best_estimator_ (a fit on labels) (`[c]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
+        #[doc = " The scores, ranks and parameters of every candidate of every iteration, with its iteration (`iter`) and resource (`n_resources`): in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro cv_results_() -> AttributeResult = attr_result(c"cv_results_");
+        #[doc = " The best candidate's parameters: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro best_params_() -> AttributeResult = attr_result(c"best_params_");
+        #[doc = " Index of the best candidate in cv_results_: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro best_index_() -> AttributeResult = attr_result(c"best_index_");
+        #[doc = " Mean cross-validated score of the best candidate: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro best_score_() -> AttributeResult = attr_result(c"best_score_");
+        #[doc = " The best candidate refit on the whole data: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro best_estimator_() -> AttributeResult = attr_result(c"best_estimator_");
+        #[doc = " Number of cross-validation splits: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro n_splits_() -> AttributeResult = attr_result(c"n_splits_");
+        #[doc = " Whether several metrics were scored: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro multimetric_() -> AttributeResult = attr_result(c"multimetric_");
+        #[doc = " The scorer used: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro scorer_() -> AttributeResult = attr_result(c"scorer_");
+        #[doc = " The resource of each iteration: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro n_resources_() -> AttributeResult = attr_result(c"n_resources_");
+        #[doc = " The number of candidates of each iteration: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro n_candidates_() -> AttributeResult = attr_result(c"n_candidates_");
+        #[doc = " The number of candidates left after the last iteration: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro n_remaining_candidates_() -> AttributeResult = attr_result(c"n_remaining_candidates_");
+        #[doc = " The most resource any candidate was allowed: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro max_resources_() -> AttributeResult = attr_result(c"max_resources_");
+        #[doc = " The resource of the first iteration: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro min_resources_() -> AttributeResult = attr_result(c"min_resources_");
+        #[doc = " The iterations the resources allow: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro n_possible_iterations_() -> AttributeResult = attr_result(c"n_possible_iterations_");
+        #[doc = " The iterations needed to end with at most factor candidates: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro n_required_iterations_() -> AttributeResult = attr_result(c"n_required_iterations_");
+        #[doc = " The iterations run: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro n_iterations_() -> AttributeResult = attr_result(c"n_iterations_");
+    }
+
+    crate::runtime::estimator_members!("HalvingGridSearchCV", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("HalvingGridSearchCV", c"HalvingGridSearchCV");
+}
+
+crate::runtime::estimator_type! {
+    /// Search over parameter lists by successive halving of randomly drawn candidates.
+    ///
+    /// The X of `fit`, `predict`, `predict_proba`, `decision_function`, `transform`, `score` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    HalvingRandomSearchCV,
+    /// The builder of [`HalvingRandomSearchCV`]: one setter per parameter of the Python class `HalvingRandomSearchCV`.
+    HalvingRandomSearchCVBuilder, c"HalvingRandomSearchCV", plain
+}
+
+impl HalvingRandomSearchCVBuilder {
+    crate::runtime::setters! {
+        #[doc = " The estimator whose parameters are searched: a state made by name (its handle). Python default: `None`; required."] estimator(impl Into<Value>) c"estimator" => |value| value.into();
+        #[doc = " Parameter names mapped to lists of values, or a list of such dicts (scipy.stats distributions are not accepted). C: one mojolearn_estimator_grid call per (dict index, key) with the key's values. Python default: `None`; required."] param_distributions(impl Into<Value>) c"param_distributions" => |value| value.into();
+        #[doc = " The candidates drawn for the first iteration: an int, or 'exhaust' (as many as lets the last iteration use max_resources). Python default: `'exhaust'`."] n_candidates(impl Into<Value>) c"n_candidates" => |value| value.into();
+        #[doc = " As in HalvingGridSearchCV. Python default: `3`."] factor(impl Into<Value>) c"factor" => |value| value.into();
+        #[doc = " As in HalvingGridSearchCV. Python default: `'n_samples'`."] resource(&str) c"resource" => |value| Value::Text(value.to_owned());
+        #[doc = " As in HalvingGridSearchCV. Python default: `'auto'`."] max_resources(impl Into<Value>) c"max_resources" => |value| value.into();
+        #[doc = " As in HalvingGridSearchCV (default 'smallest'). Python default: `'smallest'`."] min_resources(impl Into<Value>) c"min_resources" => |value| value.into();
+        #[doc = " As in HalvingGridSearchCV. Python default: `False`."] aggressive_elimination(bool) c"aggressive_elimination" => |value| Value::Bool(value);
+        #[doc = " As in HalvingGridSearchCV. Python default: `5`."] cv(impl Into<Value>) c"cv" => |value| value.into();
+        #[doc = " As in HalvingGridSearchCV. Python default: `None`."] scoring(impl Into<Value>) c"scoring" => |value| value.into();
+        #[doc = " As in HalvingGridSearchCV. Python default: `True`."] refit(impl Into<Value>) c"refit" => |value| value.into();
+        #[doc = " As in HalvingGridSearchCV. Python default: `nan`."] error_score(impl Into<Value>) c"error_score" => |value| value.into();
+        #[doc = " As in HalvingGridSearchCV. Python default: `True`."] return_train_score(bool) c"return_train_score" => |value| Value::Bool(value);
+        #[doc = " Seed for the candidates' draw and the subsamples (Mojolearn's counter-based generator); None uses a fixed seed. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " As in HalvingGridSearchCV. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " Accepted for compatibility; nothing is printed. Python default: `0`."] verbose(i64) c"verbose" => |value| Value::Int(value);
+        #[doc = " As in HalvingGridSearchCV. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+}
+
+static M_HALVINGRANDOMSEARCHCV__FIT: MethodCell = MethodCell::new(c"HalvingRandomSearchCV", c"fit");
+static M_HALVINGRANDOMSEARCHCV__PREDICT: MethodCell = MethodCell::new(c"HalvingRandomSearchCV", c"predict");
+static M_HALVINGRANDOMSEARCHCV__PREDICT_PROBA: MethodCell = MethodCell::new(c"HalvingRandomSearchCV", c"predict_proba");
+static M_HALVINGRANDOMSEARCHCV__DECISION_FUNCTION: MethodCell = MethodCell::new(c"HalvingRandomSearchCV", c"decision_function");
+static M_HALVINGRANDOMSEARCHCV__TRANSFORM: MethodCell = MethodCell::new(c"HalvingRandomSearchCV", c"transform");
+static M_HALVINGRANDOMSEARCHCV__SCORE: MethodCell = MethodCell::new(c"HalvingRandomSearchCV", c"score");
+
+impl HalvingRandomSearchCV {
+    crate::runtime::members! {
+        #[doc = " `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_HALVINGRANDOMSEARCHCV__FIT.get()?, x.into(), y, None);
+        #[doc = " [`Self::fit`] with [`Options`]: the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `groups` (array|list|None, default `None`): Group labels for a splitter that reads them; ignored by any other cv. C: integer group ids, one per row."] rw fit_with['a](x: impl Into<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_HALVINGRANDOMSEARCHCV__FIT.get()?, x.into(), y, Some(options));
+        #[doc = " `predict` of the Python class: `X` -> `F32[n]`."] ro predict['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_HALVINGRANDOMSEARCHCV__PREDICT.get()?, x.into(), None);
+        #[doc = " [`Self::predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_HALVINGRANDOMSEARCHCV__PREDICT.get()?, x.into(), dst, None);
+        #[doc = " `predict_proba` of the Python class: `X` -> `F64[n,c]`."] ro predict_proba['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_HALVINGRANDOMSEARCHCV__PREDICT_PROBA.get()?, x.into(), None);
+        #[doc = " [`Self::predict_proba`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_proba_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_HALVINGRANDOMSEARCHCV__PREDICT_PROBA.get()?, x.into(), dst, None);
+        #[doc = " `decision_function` of the Python class: `X` -> `F64[n,c]`."] ro decision_function['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_HALVINGRANDOMSEARCHCV__DECISION_FUNCTION.get()?, x.into(), None);
+        #[doc = " [`Self::decision_function`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro decision_function_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_HALVINGRANDOMSEARCHCV__DECISION_FUNCTION.get()?, x.into(), dst, None);
+        #[doc = " `transform` of the Python class: `X` -> `F32[n,k]`."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_HALVINGRANDOMSEARCHCV__TRANSFORM.get()?, x.into(), None);
+        #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_HALVINGRANDOMSEARCHCV__TRANSFORM.get()?, x.into(), dst, None);
+        #[doc = " `score` of the Python class: `X`, `y` (optional) -> one number."] ro score['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> f64 = call_scalar(M_HALVINGRANDOMSEARCHCV__SCORE.get()?, x.into(), y, None);
+        #[doc = " The class labels of best_estimator_ (a fit on labels) (`[c]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
+        #[doc = " The scores, ranks and parameters of every candidate of every iteration, with its iteration (`iter`) and resource (`n_resources`): in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro cv_results_() -> AttributeResult = attr_result(c"cv_results_");
+        #[doc = " The best candidate's parameters: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro best_params_() -> AttributeResult = attr_result(c"best_params_");
+        #[doc = " Index of the best candidate in cv_results_: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro best_index_() -> AttributeResult = attr_result(c"best_index_");
+        #[doc = " Mean cross-validated score of the best candidate: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro best_score_() -> AttributeResult = attr_result(c"best_score_");
+        #[doc = " The best candidate refit on the whole data: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro best_estimator_() -> AttributeResult = attr_result(c"best_estimator_");
+        #[doc = " Number of cross-validation splits: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro n_splits_() -> AttributeResult = attr_result(c"n_splits_");
+        #[doc = " Whether several metrics were scored: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro multimetric_() -> AttributeResult = attr_result(c"multimetric_");
+        #[doc = " The scorer used: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro scorer_() -> AttributeResult = attr_result(c"scorer_");
+        #[doc = " The resource of each iteration: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro n_resources_() -> AttributeResult = attr_result(c"n_resources_");
+        #[doc = " The number of candidates of each iteration: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro n_candidates_() -> AttributeResult = attr_result(c"n_candidates_");
+        #[doc = " The number of candidates left after the last iteration: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro n_remaining_candidates_() -> AttributeResult = attr_result(c"n_remaining_candidates_");
+        #[doc = " The most resource any candidate was allowed: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro max_resources_() -> AttributeResult = attr_result(c"max_resources_");
+        #[doc = " The resource of the first iteration: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro min_resources_() -> AttributeResult = attr_result(c"min_resources_");
+        #[doc = " The iterations the resources allow: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro n_possible_iterations_() -> AttributeResult = attr_result(c"n_possible_iterations_");
+        #[doc = " The iterations needed to end with at most factor candidates: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro n_required_iterations_() -> AttributeResult = attr_result(c"n_required_iterations_");
+        #[doc = " The iterations run: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro n_iterations_() -> AttributeResult = attr_result(c"n_iterations_");
+    }
+
+    crate::runtime::estimator_members!("HalvingRandomSearchCV", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("HalvingRandomSearchCV", c"HalvingRandomSearchCV");
 }
 
 crate::runtime::estimator_type! {
@@ -20442,14 +20600,16 @@ impl Pipeline {
         #[doc = " `fit_predict` of the Python class: `X`, `y` (optional) -> `F32[n]`."] rw fit_predict['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Matrix<f32> = fit_rows(M_PIPELINE__FIT_PREDICT.get()?, x.into(), y, None);
         #[doc = " `inverse_transform` of the Python class: `X` -> `F64[n,d]`."] ro inverse_transform['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_PIPELINE__INVERSE_TRANSFORM.get()?, x.into(), None);
         #[doc = " [`Self::inverse_transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro inverse_transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_PIPELINE__INVERSE_TRANSFORM.get()?, x.into(), dst, None);
+        #[doc = " `get_feature_names_out(input_features)` of the Python class: the output feature names (the core answers them)."] ro get_feature_names_out(input_features: Option<&[&str]>) -> Vec<String> = get_feature_names_out(input_features);
         #[doc = " The class labels of the final step (a classifier pipeline fitted on labels) (`[c]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
         #[doc = " Number of features seen in fit by the first step (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " The fitted steps by name: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro named_steps() -> AttributeResult = attr_result(c"named_steps");
     }
 
     crate::runtime::estimator_members!("Pipeline", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("Pipeline", c"Pipeline");
 }
 
 crate::runtime::estimator_type! {
@@ -28408,6 +28568,14 @@ impl SVGP {
     #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
 }
 
+impl ColumnTransformer {
+    /// Python's `ColumnTransformer.make_column_transformer(...)`: Make a ColumnTransformer from (transformer, columns) entries, each named by its transformer's class name in lower case (with -1, -2, ... when two share one). Its parameters (by their Python names, the core checks them): `transformers`, `remainder`, `sparse_threshold`, `n_jobs`, `verbose`, `verbose_feature_names_out`, `force_int_remainder_cols`.
+    pub fn make_column_transformer(params: Params) -> Result<ColumnTransformer> {
+        Ok(ColumnTransformer { inner: Estimator::make_static(c"make_column_transformer", params)? })
+    }
+
+}
+
 impl ParallelByteLanguageModelTrainer {
     /// Python's `ParallelByteLanguageModelTrainer.from_checkpoint(...)`: Restore from a checkpoint file written by checkpoint() onto devices with schedule; any schedule replays any checkpoint. Its parameters (by their Python names, the core checks them): `checkpoint`, `devices`, `pool_optimizer`, `schedule`.
     pub fn from_checkpoint(params: Params) -> Result<ParallelByteLanguageModelTrainer> {
@@ -28587,6 +28755,22 @@ impl DistributedIVFIndex {
 
 }
 
+impl Pipeline {
+    /// Python's `Pipeline.make_pipeline(...)`: Make a Pipeline from the estimators in order, each step named by its class name in lower case (with -1, -2, ... when two steps share one). Its parameters (by their Python names, the core checks them): `steps`, `memory`, `transform_input`, `verbose`.
+    pub fn make_pipeline(params: Params) -> Result<Pipeline> {
+        Ok(Pipeline { inner: Estimator::make_static(c"make_pipeline", params)? })
+    }
+
+}
+
+impl FeatureUnion {
+    /// Python's `FeatureUnion.make_union(...)`: Make a FeatureUnion from the transformers, each named by its class name in lower case (with -1, -2, ... when two share one). Its parameters (by their Python names, the core checks them): `transformers`, `n_jobs`, `verbose`.
+    pub fn make_union(params: Params) -> Result<FeatureUnion> {
+        Ok(FeatureUnion { inner: Estimator::make_static(c"make_union", params)? })
+    }
+
+}
+
 impl HostForest {
     /// Python's `HostForest.from_file(...)`: Load a forest from a file written by a random forest or extra-trees save. A model saved with inference_engine='parallel_groves' must have been saved under numeric_mode='identical'; otherwise this raises ValueError. Its parameters (by their Python names, the core checks them): `path`.
     pub fn from_file(params: Params) -> Result<HostForest> {
@@ -28605,7 +28789,7 @@ pub mod registry {
     use crate::runtime::{MatrixView, Result, Value};
 
     /// The estimators offered as types with a fit, by Python name.
-    pub static FITS: &[&str] = &["IVFPQIndex", "IVFSQIndex", "IVFRaBitQIndex", "CagraIndex", "MCMC", "CoxTimeVaryingFitter", "ComBat", "LogisticRegressionPropensityModel", "IPWEstimator", "DRLearner", "SLearner", "TLearner", "XLearner", "ElasticNet", "Lasso", "Cholesky", "CNNClassifier", "FeatureUnion", "ColumnTransformer", "TransformedTargetRegressor", "EmpiricalCovariance", "ShrunkCovariance", "LedoitWolf", "OAS", "BatchFeed", "CSP", "SPoC", "Xdawn", "DARTRegressor", "DARTClassifier", "PCA", "TruncatedSVD", "KernelDensity", "DBSCAN", "LinearDiscriminantAnalysis", "QuadraticDiscriminantAnalysis", "BaggingClassifier", "BaggingRegressor", "AdaBoostClassifier", "AdaBoostRegressor", "GridSearchCV", "RandomizedSearchCV", "RFE", "IterativeImputer", "VotingClassifier", "VotingRegressor", "StackingClassifier", "StackingRegressor", "OneVsRestClassifier", "CalibratedClassifierCV", "MultiOutputRegressor", "MultiOutputClassifier", "ExtraTreesClassifier", "ExtraTreesRegressor", "ARIMA", "AutoTheta", "Theta", "OptimizedTheta", "DynamicTheta", "DynamicOptimizedTheta", "ETS", "DampedETS", "CrostonClassic", "CrostonOptimized", "CrostonSBA", "GARCH", "VAR", "STL", "ExponentialSmoothing", "AutoARIMA", "ProphetForecaster", "RandomForestClassifier", "RandomForestRegressor", "GradientBoosting", "GradientBoostingClassifier", "GradientBoostingRegressor", "OrderedRMSE", "ExperimentalTwoLevelFeatureFreq", "VariogramModel", "SimpleKriging", "OrdinaryKriging", "UniversalKriging", "OrdinaryKriging3D", "GaussianProcessRegressor", "GaussianProcessClassifier", "PageRank", "Louvain", "Leiden", "PAGA", "PhenoGraph", "HDBSCAN", "AgglomerativeClustering", "IsolationForest", "Nystroem", "RBFSampler", "KernelRidge", "SVC", "SVR", "KMeans", "LinearRegression", "Ridge", "LinearSVC", "LinearSVR", "LogisticRegression", "QNRegressor", "UMAP", "GEE", "MixedLM", "MixedGLM", "GaussianMixture", "MLPRegressor", "MLPClassifier", "GaussianNB", "MultinomialNB", "BernoulliNB", "ComplementNB", "CategoricalNB", "NearestNeighbors", "KNeighborsClassifier", "KNeighborsRegressor", "RadiusNeighbors", "RadiusNeighborsClassifier", "RadiusNeighborsRegressor", "IVFIndex", "NonlinearMixedEffects", "SCVI", "Sequential", "Pipeline", "PLSRegression", "PLSCanonical", "CCA", "RobustScaler", "MaxAbsScaler", "Binarizer", "Normalizer", "PolynomialFeatures", "QuantileTransformer", "PowerTransformer", "SimpleImputer", "KBinsDiscretizer", "SplineTransformer", "OrdinalEncoder", "OneHotEncoder", "TargetEncoder", "Log1pTransformer", "ArcsinhTransformer", "TotalCountNormalizer", "ClippedStandardScaler", "RegressOut", "HighlyVariableGenes", "LabelEncoder", "LabelBinarizer", "MultiLabelBinarizer", "Scrublet", "StandardScaler", "MinMaxScaler", "VarianceThreshold", "SelectKBest", "CategoricalHMM", "GaussianHMM", "ParticleFilter", "LSTMRegressor", "LSTMClassifier", "GRURegressor", "GRUClassifier", "RNNRegressor", "RNNClassifier", "SGDClassifier", "SGDRegressor", "Perceptron", "PassiveAggressiveClassifier", "PassiveAggressiveRegressor", "SGDOneClassSVM", "Pelt", "WaveletPacket", "SpectralClustering", "SpectralEmbedding", "DiffusionMap", "UnobservedComponents", "KaplanMeierFitter", "CoxPHFitter", "AalenJohansenFitter", "FineGrayFitter", "CauseSpecificCoxFitter", "WeibullAFTFitter", "ExponentialAFTFitter", "LogNormalAFTFitter", "LogLogisticAFTFitter", "RandomSurvivalForest", "DecisionTreeClassifier", "DecisionTreeRegressor", "RandomTreesEmbedding", "TSNE", "MiniBatchKMeans", "BisectingKMeans", "MeanShift", "OPTICS", "AffinityPropagation", "BayesianGaussianMixture", "Harmony", "SelfOrganizingMap", "FlowSOM", "IncrementalPCA", "NMF", "GaussianRandomProjection", "SparseRandomProjection", "FastICA", "FactorAnalysis", "DictionaryLearning", "MiniBatchDictionaryLearning", "SparseCoder", "SparsePCA", "MiniBatchSparsePCA", "MinCovDet", "EllipticEnvelope", "LatentDirichletAllocation", "Isomap", "LocallyLinearEmbedding", "MDS", "ClassicalMDS", "AlternatingLeastSquares", "PoissonRegressor", "GammaRegressor", "TweedieRegressor", "HuberRegressor", "BayesianRidge", "ARDRegression", "Lars", "LassoLars", "QuantileRegressor", "RidgeClassifier", "RidgeCV", "LassoCV", "ElasticNetCV", "LogisticRegressionCV", "IsotonicRegression", "NearestCentroid", "LocalOutlierFactor", "OneClassSVM", "KernelPCA", "PolynomialCountSketch", "AdditiveChi2Sampler", "SkewedChi2Sampler", "LabelPropagation", "LabelSpreading", "KNNImputer", "SVGP"];
+    pub static FITS: &[&str] = &["IVFPQIndex", "IVFSQIndex", "IVFRaBitQIndex", "CagraIndex", "MCMC", "CoxTimeVaryingFitter", "ComBat", "LogisticRegressionPropensityModel", "IPWEstimator", "DRLearner", "SLearner", "TLearner", "XLearner", "ElasticNet", "Lasso", "Cholesky", "CNNClassifier", "FeatureUnion", "ColumnTransformer", "TransformedTargetRegressor", "EmpiricalCovariance", "ShrunkCovariance", "LedoitWolf", "OAS", "BatchFeed", "CSP", "SPoC", "Xdawn", "DARTRegressor", "DARTClassifier", "PCA", "TruncatedSVD", "KernelDensity", "DBSCAN", "LinearDiscriminantAnalysis", "QuadraticDiscriminantAnalysis", "BaggingClassifier", "BaggingRegressor", "AdaBoostClassifier", "AdaBoostRegressor", "GridSearchCV", "RandomizedSearchCV", "HalvingGridSearchCV", "HalvingRandomSearchCV", "RFE", "IterativeImputer", "VotingClassifier", "VotingRegressor", "StackingClassifier", "StackingRegressor", "OneVsRestClassifier", "CalibratedClassifierCV", "MultiOutputRegressor", "MultiOutputClassifier", "ExtraTreesClassifier", "ExtraTreesRegressor", "ARIMA", "AutoTheta", "Theta", "OptimizedTheta", "DynamicTheta", "DynamicOptimizedTheta", "ETS", "DampedETS", "CrostonClassic", "CrostonOptimized", "CrostonSBA", "GARCH", "VAR", "STL", "ExponentialSmoothing", "AutoARIMA", "ProphetForecaster", "RandomForestClassifier", "RandomForestRegressor", "GradientBoosting", "GradientBoostingClassifier", "GradientBoostingRegressor", "OrderedRMSE", "ExperimentalTwoLevelFeatureFreq", "VariogramModel", "SimpleKriging", "OrdinaryKriging", "UniversalKriging", "OrdinaryKriging3D", "GaussianProcessRegressor", "GaussianProcessClassifier", "PageRank", "Louvain", "Leiden", "PAGA", "PhenoGraph", "HDBSCAN", "AgglomerativeClustering", "IsolationForest", "Nystroem", "RBFSampler", "KernelRidge", "SVC", "SVR", "KMeans", "LinearRegression", "Ridge", "LinearSVC", "LinearSVR", "LogisticRegression", "QNRegressor", "UMAP", "GEE", "MixedLM", "MixedGLM", "GaussianMixture", "MLPRegressor", "MLPClassifier", "GaussianNB", "MultinomialNB", "BernoulliNB", "ComplementNB", "CategoricalNB", "NearestNeighbors", "KNeighborsClassifier", "KNeighborsRegressor", "RadiusNeighbors", "RadiusNeighborsClassifier", "RadiusNeighborsRegressor", "IVFIndex", "NonlinearMixedEffects", "SCVI", "Sequential", "Pipeline", "PLSRegression", "PLSCanonical", "CCA", "RobustScaler", "MaxAbsScaler", "Binarizer", "Normalizer", "PolynomialFeatures", "QuantileTransformer", "PowerTransformer", "SimpleImputer", "KBinsDiscretizer", "SplineTransformer", "OrdinalEncoder", "OneHotEncoder", "TargetEncoder", "Log1pTransformer", "ArcsinhTransformer", "TotalCountNormalizer", "ClippedStandardScaler", "RegressOut", "HighlyVariableGenes", "LabelEncoder", "LabelBinarizer", "MultiLabelBinarizer", "Scrublet", "StandardScaler", "MinMaxScaler", "VarianceThreshold", "SelectKBest", "CategoricalHMM", "GaussianHMM", "ParticleFilter", "LSTMRegressor", "LSTMClassifier", "GRURegressor", "GRUClassifier", "RNNRegressor", "RNNClassifier", "SGDClassifier", "SGDRegressor", "Perceptron", "PassiveAggressiveClassifier", "PassiveAggressiveRegressor", "SGDOneClassSVM", "Pelt", "WaveletPacket", "SpectralClustering", "SpectralEmbedding", "DiffusionMap", "UnobservedComponents", "KaplanMeierFitter", "CoxPHFitter", "AalenJohansenFitter", "FineGrayFitter", "CauseSpecificCoxFitter", "WeibullAFTFitter", "ExponentialAFTFitter", "LogNormalAFTFitter", "LogLogisticAFTFitter", "RandomSurvivalForest", "DecisionTreeClassifier", "DecisionTreeRegressor", "RandomTreesEmbedding", "TSNE", "MiniBatchKMeans", "BisectingKMeans", "MeanShift", "OPTICS", "AffinityPropagation", "BayesianGaussianMixture", "Harmony", "SelfOrganizingMap", "FlowSOM", "IncrementalPCA", "NMF", "GaussianRandomProjection", "SparseRandomProjection", "FastICA", "FactorAnalysis", "DictionaryLearning", "MiniBatchDictionaryLearning", "SparseCoder", "SparsePCA", "MiniBatchSparsePCA", "MinCovDet", "EllipticEnvelope", "LatentDirichletAllocation", "Isomap", "LocallyLinearEmbedding", "MDS", "ClassicalMDS", "AlternatingLeastSquares", "PoissonRegressor", "GammaRegressor", "TweedieRegressor", "HuberRegressor", "BayesianRidge", "ARDRegression", "Lars", "LassoLars", "QuantileRegressor", "RidgeClassifier", "RidgeCV", "LassoCV", "ElasticNetCV", "LogisticRegressionCV", "IsotonicRegression", "NearestCentroid", "LocalOutlierFactor", "OneClassSVM", "KernelPCA", "PolynomialCountSketch", "AdditiveChi2Sampler", "SkewedChi2Sampler", "LabelPropagation", "LabelSpreading", "KNNImputer", "SVGP"];
 
     /// The functions' state-handle outputs, as (path, output): each call answers a new state there.
     pub static STATE_HANDLE_OUTPUTS: &[(&str, &str)] = &[("causal.compute_propensity_score", "p_model"), ("compute_propensity_score", "p_model"), ("lm_corpus.prepare", "corpus"), ("lm_corpus.require_vocabulary", "tokenizer"), ("lm_corpus.tokenizer_for", "tokenizer"), ("model_selection.check_cv", "cv"), ("model_selection.get_scorer", "scorer")];

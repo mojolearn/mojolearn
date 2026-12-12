@@ -11,7 +11,7 @@ transformed_target_regressor(regressor = NULL, ..., transformer = NULL, func = N
 \item{transformer}{A transformer with inverse_transform, fitted on y and applied to it; None leaves y as it is (default NULL).}
 \item{func}{Only None is accepted (a Python function cannot run in the core): give a transformer instead (default NULL).}
 \item{inverse_func}{Only None is accepted (a Python function cannot run in the core): give a transformer instead (default NULL).}
-\item{check_inverse}{Accepted; the inverse check's warning is not raised (default TRUE).}
+\item{check_inverse}{Check at fit that the transformer's inverse_transform undoes its transform on a tenth of the targets; a UserWarning when it does not (default TRUE).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

@@ -301,6 +301,8 @@
 # LEFT: SLearner.fit: Python's positional keywords (y, T) are given by name in R
 # LEFT: TLearner.fit: Python's positional keywords (y, T) are given by name in R
 # LEFT: XLearner.fit: Python's positional keywords (y, T) are given by name in R
+# LEFT: FeatureUnion.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
+# LEFT: ColumnTransformer.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 # LEFT: GaussianCopula.rvs: Python's positional keywords (nobs, args, random_state) are given by name in R
 # LEFT: GaussianCopula.logpdf: Python's positional keywords (args) are given by name in R
 # LEFT: GaussianCopula.pdf: Python's positional keywords (args) are given by name in R
@@ -532,6 +534,7 @@
 # LEFT: Session.embedding: Python's positional keywords (table, ids, padding_idx) are given by name in R
 # LEFT: DistributedProgram.join: Python's positional keywords (address, shards) are given by name in R
 # LEFT: ReferenceShardedNeighbors.kneighbors: Python's positional keywords (n_neighbors, return_distance) are given by name in R
+# LEFT: Pipeline.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 # LEFT: PLSRegression.fit: Python's positional keywords (X, y, Y) are given by name in R
 # LEFT: PLSRegression.predict: Python's positional keywords (copy) are given by name in R
 # LEFT: PLSRegression.transform: Python's positional keywords (X, y, Y, copy) are given by name in R
@@ -751,7 +754,7 @@
 # LEFT: KNNImputer.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "170820039308954932"
+.ml_schema_hash <- "875167145520953839"
 .ml_abi_version <- 15L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L)
@@ -858,15 +861,19 @@
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]")),
     attributes = c("classes_", "loss_curve_", "losses_", "fit_loop_", "weight_shapes_", "weights", "n_features_in_")),
   FeatureUnion = list(r_class = "mojolearn_feature_union", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "ENSEMBLE",
-    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,k]"), fit_transform = list(output = "rows", shape = "[n,k]")),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,k]"), fit_transform = list(output = "rows", shape = "[n,k]"), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
     attributes = c("n_features_in_", "named_transformers"),
     readings = c(transformer_list = "estimator_list"),
     results = c("named_transformers")),
   ColumnTransformer = list(r_class = "mojolearn_column_transformer", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "ENSEMBLE",
-    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,k]"), fit_transform = list(output = "rows", shape = "[n,k]")),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,k]"), fit_transform = list(output = "rows", shape = "[n,k]"), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
     attributes = c("n_features_in_", "named_transformers_", "transformers_"),
     readings = c(transformers = "estimator_list"),
     results = c("named_transformers_", "transformers_")),
+  make_column_transformer = list(r_class = "mojolearn_make_column_transformer", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "ENSEMBLE", persistent = TRUE,
+    methods = list(),
+    attributes = c(),
+    readings = c(transformers = "estimator_list")),
   TransformedTargetRegressor = list(r_class = "mojolearn_transformed_target_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "ENSEMBLE",
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n,t]"), score = list(output = "scalar", shape = NULL)),
     attributes = c("n_features_in_", "regressor_", "transformer_"),
@@ -1004,6 +1011,16 @@
     attributes = c("classes_", "cv_results_", "best_params_", "best_index_", "best_score_", "n_splits_", "multimetric_", "best_estimator_", "scorer_"),
     readings = c(estimator = "estimator", param_distributions = "param_grid", scoring = "scorer", cv = "cv"),
     results = c("cv_results_", "best_params_", "best_index_", "best_score_", "n_splits_", "multimetric_", "best_estimator_", "scorer_")),
+  HalvingGridSearchCV = list(r_class = "mojolearn_halving_grid_search_cv", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "ENSEMBLE",
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), decision_function = list(output = "rows", shape = "[n,c]"), transform = list(output = "rows", shape = "[n,k]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("classes_", "cv_results_", "best_params_", "best_index_", "best_score_", "best_estimator_", "n_splits_", "multimetric_", "scorer_", "n_resources_", "n_candidates_", "n_remaining_candidates_", "max_resources_", "min_resources_", "n_possible_iterations_", "n_required_iterations_", "n_iterations_"),
+    readings = c(estimator = "estimator", param_grid = "param_grid", cv = "cv", scoring = "scorer"),
+    results = c("cv_results_", "best_params_", "best_index_", "best_score_", "best_estimator_", "n_splits_", "multimetric_", "scorer_", "n_resources_", "n_candidates_", "n_remaining_candidates_", "max_resources_", "min_resources_", "n_possible_iterations_", "n_required_iterations_", "n_iterations_")),
+  HalvingRandomSearchCV = list(r_class = "mojolearn_halving_random_search_cv", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "ENSEMBLE",
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), decision_function = list(output = "rows", shape = "[n,c]"), transform = list(output = "rows", shape = "[n,k]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("classes_", "cv_results_", "best_params_", "best_index_", "best_score_", "best_estimator_", "n_splits_", "multimetric_", "scorer_", "n_resources_", "n_candidates_", "n_remaining_candidates_", "max_resources_", "min_resources_", "n_possible_iterations_", "n_required_iterations_", "n_iterations_"),
+    readings = c(estimator = "estimator", param_distributions = "param_grid", cv = "cv", scoring = "scorer"),
+    results = c("cv_results_", "best_params_", "best_index_", "best_score_", "best_estimator_", "n_splits_", "multimetric_", "scorer_", "n_resources_", "n_candidates_", "n_remaining_candidates_", "max_resources_", "min_resources_", "n_possible_iterations_", "n_required_iterations_", "n_iterations_")),
   RFE = list(r_class = "mojolearn_rfe", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "ENSEMBLE",
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), decision_function = list(output = "rows", shape = "[n,k]"), score = list(output = "scalar", shape = NULL), transform = list(output = "rows", shape = "[n,k]"), fit_transform = list(output = "rows", shape = "[n,k]"), get_support = list(output = "result", shape = NULL, query = 0L, call = "result"), get_support_indices = list(output = "result", shape = NULL, query = 1L, call = "result"), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
     attributes = c("n_features_in_", "n_features_", "support_", "ranking_", "estimator_", "numeric_mode_"),
@@ -1760,10 +1777,18 @@
     attributes = c(),
     readings = c(index = "estimator")),
   Pipeline = list(r_class = "mojolearn_pipeline", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "ENSEMBLE",
-    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), predict_log_proba = list(output = "rows", shape = "[n,c]", query = 1L), decision_function = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL), score_samples = list(output = "rows", shape = "[n]"), transform = list(output = "rows", shape = "[n,k]"), fit_transform = list(output = "rows", shape = "[n,k]"), fit_predict = list(output = "rows", shape = "[n]"), inverse_transform = list(output = "rows", shape = "[n,d]")),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), predict_log_proba = list(output = "rows", shape = "[n,c]", query = 1L), decision_function = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL), score_samples = list(output = "rows", shape = "[n]"), transform = list(output = "rows", shape = "[n,k]"), fit_transform = list(output = "rows", shape = "[n,k]"), fit_predict = list(output = "rows", shape = "[n]"), inverse_transform = list(output = "rows", shape = "[n,d]"), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
     attributes = c("classes_", "n_features_in_", "named_steps"),
     readings = c(steps = "estimator_list"),
     results = c("named_steps")),
+  make_pipeline = list(r_class = "mojolearn_make_pipeline", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "ENSEMBLE", persistent = TRUE,
+    methods = list(),
+    attributes = c(),
+    readings = c(steps = "estimator_list")),
+  make_union = list(r_class = "mojolearn_make_union", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "ENSEMBLE", persistent = TRUE,
+    methods = list(),
+    attributes = c(),
+    readings = c(transformers = "estimator_list")),
   PLSRegression = list(r_class = "mojolearn_pls_regression", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "PLS",
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n,t]"), transform = list(output = "rows", shape = "[n,c]", call = "result"), inverse_transform = list(output = "rows", shape = "[n,d]", call = "result"), score = list(output = "scalar", shape = NULL), fit_transform = list(output = "rows", shape = "[n,c]", call = "result"), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
     attributes = c("coef_", "intercept_", "x_weights_", "y_weights_", "x_loadings_", "y_loadings_", "x_rotations_", "_x_mean", "_x_std", "_y_std", "y_rotations_", "x_scores_", "y_scores_", "n_iter_", "n_features_in_")),
@@ -2387,6 +2412,11 @@ column_transformer <- function(transformers, ..., remainder = "drop", sparse_thr
   .ml_model("ColumnTransformer", c(list(transformers = transformers, remainder = remainder, sparse_threshold = sparse_threshold, n_jobs = n_jobs, transformer_weights = transformer_weights, verbose = verbose, verbose_feature_names_out = verbose_feature_names_out, force_int_remainder_cols = force_int_remainder_cols)[c(!missing(transformers), !missing(remainder), !missing(sparse_threshold), !missing(n_jobs), !missing(transformer_weights), !missing(verbose), !missing(verbose_feature_names_out), !missing(force_int_remainder_cols))], .ml_extra("column_transformer", 1L, ...)))
 }
 
+# column_transformer_make_column_transformer: Make a ColumnTransformer from (transformer, columns) entries, each named by its transformer's class name in lower case (with -1, -2, ... when two share one). (man/column_transformer_make_column_transformer.Rd)
+column_transformer_make_column_transformer <- function(transformers, ..., remainder = "drop", sparse_threshold = 0.3, n_jobs = NULL, verbose = FALSE, verbose_feature_names_out = TRUE, force_int_remainder_cols = TRUE) {
+  .ml_construct_named("make_column_transformer", "ColumnTransformer", list(transformers = transformers, remainder = remainder, sparse_threshold = sparse_threshold, n_jobs = n_jobs, verbose = verbose, verbose_feature_names_out = verbose_feature_names_out, force_int_remainder_cols = force_int_remainder_cols)[c(!missing(transformers), !missing(remainder), !missing(sparse_threshold), !missing(n_jobs), !missing(verbose), !missing(verbose_feature_names_out), !missing(force_int_remainder_cols))])
+}
+
 # transformed_target_regressor: Fit a regressor on a transformed target and predict on the original target's scale. (man/transformed_target_regressor.Rd)
 transformed_target_regressor <- function(regressor = NULL, ..., transformer = NULL, func = NULL, inverse_func = NULL, check_inverse = TRUE) {
   .ml_model("TransformedTargetRegressor", c(list(regressor = regressor, transformer = transformer, func = func, inverse_func = inverse_func, check_inverse = check_inverse)[c(!missing(regressor), !missing(transformer), !missing(func), !missing(inverse_func), !missing(check_inverse))], .ml_extra("transformed_target_regressor", 1L, ...)))
@@ -2570,6 +2600,16 @@ grid_search_cv <- function(estimator, param_grid, ..., scoring = NULL, n_jobs = 
 # randomized_search_cv: Randomized search over parameter lists by cross-validation. (man/randomized_search_cv.Rd)
 randomized_search_cv <- function(estimator, param_distributions, ..., n_iter = 10, scoring = NULL, n_jobs = NULL, refit = TRUE, cv = NULL, verbose = 0, pre_dispatch = "2*n_jobs", random_state = NULL, error_score = NaN, return_train_score = FALSE, device = NULL) {
   .ml_model("RandomizedSearchCV", c(list(estimator = estimator, param_distributions = param_distributions, n_iter = n_iter, scoring = scoring, n_jobs = n_jobs, refit = refit, cv = cv, verbose = verbose, pre_dispatch = pre_dispatch, random_state = random_state, error_score = error_score, return_train_score = return_train_score, device = device)[c(!missing(estimator), !missing(param_distributions), !missing(n_iter), !missing(scoring), !missing(n_jobs), !missing(refit), !missing(cv), !missing(verbose), !missing(pre_dispatch), !missing(random_state), !missing(error_score), !missing(return_train_score), !missing(device))], .ml_extra("randomized_search_cv", 2L, ...)))
+}
+
+# halving_grid_search_cv: Search over a parameter grid by successive halving: every candidate is scored on a small resource, the best fraction goes on to more. (man/halving_grid_search_cv.Rd)
+halving_grid_search_cv <- function(estimator, param_grid, ..., factor = 3, resource = "n_samples", max_resources = "auto", min_resources = "exhaust", aggressive_elimination = FALSE, cv = 5, scoring = NULL, refit = TRUE, error_score = NaN, return_train_score = TRUE, random_state = NULL, n_jobs = NULL, verbose = 0, device = NULL) {
+  .ml_model("HalvingGridSearchCV", c(list(estimator = estimator, param_grid = param_grid, factor = factor, resource = resource, max_resources = max_resources, min_resources = min_resources, aggressive_elimination = aggressive_elimination, cv = cv, scoring = scoring, refit = refit, error_score = error_score, return_train_score = return_train_score, random_state = random_state, n_jobs = n_jobs, verbose = verbose, device = device)[c(!missing(estimator), !missing(param_grid), !missing(factor), !missing(resource), !missing(max_resources), !missing(min_resources), !missing(aggressive_elimination), !missing(cv), !missing(scoring), !missing(refit), !missing(error_score), !missing(return_train_score), !missing(random_state), !missing(n_jobs), !missing(verbose), !missing(device))], .ml_extra("halving_grid_search_cv", 2L, ...)))
+}
+
+# halving_random_search_cv: Search over parameter lists by successive halving of randomly drawn candidates. (man/halving_random_search_cv.Rd)
+halving_random_search_cv <- function(estimator, param_distributions, ..., n_candidates = "exhaust", factor = 3, resource = "n_samples", max_resources = "auto", min_resources = "smallest", aggressive_elimination = FALSE, cv = 5, scoring = NULL, refit = TRUE, error_score = NaN, return_train_score = TRUE, random_state = NULL, n_jobs = NULL, verbose = 0, device = NULL) {
+  .ml_model("HalvingRandomSearchCV", c(list(estimator = estimator, param_distributions = param_distributions, n_candidates = n_candidates, factor = factor, resource = resource, max_resources = max_resources, min_resources = min_resources, aggressive_elimination = aggressive_elimination, cv = cv, scoring = scoring, refit = refit, error_score = error_score, return_train_score = return_train_score, random_state = random_state, n_jobs = n_jobs, verbose = verbose, device = device)[c(!missing(estimator), !missing(param_distributions), !missing(n_candidates), !missing(factor), !missing(resource), !missing(max_resources), !missing(min_resources), !missing(aggressive_elimination), !missing(cv), !missing(scoring), !missing(refit), !missing(error_score), !missing(return_train_score), !missing(random_state), !missing(n_jobs), !missing(verbose), !missing(device))], .ml_extra("halving_random_search_cv", 2L, ...)))
 }
 
 # rfe: Feature ranking with recursive feature elimination. (man/rfe.Rd)
@@ -3667,6 +3707,16 @@ pipeline <- function(steps, ..., transform_input = NULL, memory = NULL, verbose 
   .ml_model("Pipeline", c(list(steps = steps, transform_input = transform_input, memory = memory, verbose = verbose)[c(!missing(steps), !missing(transform_input), !missing(memory), !missing(verbose))], .ml_extra("pipeline", 1L, ...)))
 }
 
+# pipeline_make_pipeline: Make a Pipeline from the estimators in order, each step named by its class name in lower case (with -1, -2, ... when two steps share one). (man/pipeline_make_pipeline.Rd)
+pipeline_make_pipeline <- function(steps, ..., memory = NULL, transform_input = NULL, verbose = FALSE) {
+  .ml_construct_named("make_pipeline", "Pipeline", list(steps = steps, memory = memory, transform_input = transform_input, verbose = verbose)[c(!missing(steps), !missing(memory), !missing(transform_input), !missing(verbose))])
+}
+
+# feature_union_make_union: Make a FeatureUnion from the transformers, each named by its class name in lower case (with -1, -2, ... when two share one). (man/feature_union_make_union.Rd)
+feature_union_make_union <- function(transformers, ..., n_jobs = NULL, verbose = FALSE) {
+  .ml_construct_named("make_union", "FeatureUnion", list(transformers = transformers, n_jobs = n_jobs, verbose = verbose)[c(!missing(transformers), !missing(n_jobs), !missing(verbose))])
+}
+
 # pls_regression: Partial least squares regression. (man/pls_regression.Rd)
 pls_regression <- function(n_components = 2, ..., scale = TRUE, max_iter = 500, tol = 1e-06, copy = TRUE, numeric_mode = NULL, device = NULL) {
   .ml_model("PLSRegression", c(list(n_components = n_components, scale = scale, max_iter = max_iter, tol = tol, copy = copy, numeric_mode = numeric_mode, device = device)[c(!missing(n_components), !missing(scale), !missing(max_iter), !missing(tol), !missing(copy), !missing(numeric_mode), !missing(device))], .ml_extra("pls_regression", 1L, ...)))
@@ -4527,6 +4577,11 @@ profile_jitter <- function(model, ...) UseMethod("profile_jitter")
 
 profile_jitter.mojolearn_model <- function(model, ...) .ml_apply_any(model, "profile_jitter", ...)
 
+#' get_feature_names_out of a model (the Python method `get_feature_names_out`)
+get_feature_names_out <- function(model, ...) UseMethod("get_feature_names_out")
+
+get_feature_names_out.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get_feature_names_out", ...)
+
 #' conformalize of a model (the Python method `conformalize`)
 conformalize <- function(model, ...) UseMethod("conformalize")
 
@@ -4676,11 +4731,6 @@ close_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "close"
 decision_function <- function(model, ...) UseMethod("decision_function")
 
 decision_function.mojolearn_model <- function(model, ...) .ml_apply_any(model, "decision_function", ...)
-
-#' get_feature_names_out of a model (the Python method `get_feature_names_out`)
-get_feature_names_out <- function(model, ...) UseMethod("get_feature_names_out")
-
-get_feature_names_out.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get_feature_names_out", ...)
 
 #' score_samples of a model (the Python method `score_samples`)
 score_samples <- function(model, ...) UseMethod("score_samples")

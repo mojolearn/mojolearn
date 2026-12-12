@@ -8,9 +8,9 @@
 #ifndef MOJOLEARN_ESTIMATORS_H
 #define MOJOLEARN_ESTIMATORS_H
 
-#define MOJOLEARN_ESTIMATOR_COUNT 439
+#define MOJOLEARN_ESTIMATOR_COUNT 444
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 170820039308954932LL
+#define MOJOLEARN_SCHEMA_HASH 875167145520953839LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -775,6 +775,7 @@
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n]?) -> self
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F64[n,k]
  *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d], y:F32[n]?) -> F64[n,k]
+ *   get_feature_names_out names of n_features_in_ axis 0 (*, input_features=null) -> RESULT text "names"
  * FeatureUnion attributes:
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   named_transformers     mojolearn_estimator_result [m] I64
@@ -799,10 +800,29 @@
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n]?) -> self
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F64[n,k]
  *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d], y:F32[n]?) -> F64[n,k]
+ *   get_feature_names_out names of n_features_in_ axis 0 (*, input_features=null) -> RESULT text "names"
  * ColumnTransformer attributes:
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   named_transformers_    mojolearn_estimator_result [m] I64
  *   transformers_          mojolearn_estimator_result [m] I64
+ */
+
+#define MOJOLEARN_EST_MAKECOLUMNTRANSFORMER "make_column_transformer"
+#define MOJOLEARN_EST_MAKECOLUMNTRANSFORMER_FAMILY MOJOLEARN_FAMILY_ENSEMBLE
+#define MOJOLEARN_EST_MAKECOLUMNTRANSFORMER_KIND 20
+#define MOJOLEARN_EST_MAKECOLUMNTRANSFORMER_PARAMS 7
+#define MOJOLEARN_EST_MAKECOLUMNTRANSFORMER_DEVICES 3
+#define MOJOLEARN_EST_MAKECOLUMNTRANSFORMER_MODES 3
+/* make_column_transformer parameters:
+ *   transformers               estimator_list         construct default null
+ *   remainder                  ignored                construct default "drop"
+ *   sparse_threshold           ignored                construct default 0.3
+ *   n_jobs                     ignored                construct default null
+ *   verbose                    ignored                construct default false
+ *   verbose_feature_names_out  ignored                construct default true
+ *   force_int_remainder_cols   ignored                construct default true
+ * make_column_transformer methods:
+ * make_column_transformer attributes:
  */
 
 #define MOJOLEARN_EST_TRANSFORMEDTARGETREGRESSOR "TransformedTargetRegressor"
@@ -1892,6 +1912,107 @@
  *   multimetric_           mojolearn_estimator_result scalar I64
  *   best_estimator_        mojolearn_estimator_result scalar I64
  *   scorer_                mojolearn_estimator_result scalar I64
+ */
+
+#define MOJOLEARN_EST_HALVINGGRIDSEARCHCV "HalvingGridSearchCV"
+#define MOJOLEARN_EST_HALVINGGRIDSEARCHCV_FAMILY MOJOLEARN_FAMILY_ENSEMBLE
+#define MOJOLEARN_EST_HALVINGGRIDSEARCHCV_KIND 10
+#define MOJOLEARN_EST_HALVINGGRIDSEARCHCV_PARAMS 16
+#define MOJOLEARN_EST_HALVINGGRIDSEARCHCV_DEVICES 3
+#define MOJOLEARN_EST_HALVINGGRIDSEARCHCV_MODES 3
+/* HalvingGridSearchCV parameters:
+ *   estimator                  estimator              construct default null
+ *   param_grid                 param_grid             fit       default null
+ *   factor                     ignored                fit       default 3
+ *   resource                   ignored                fit       default "n_samples"
+ *   max_resources              ignored                fit       default "auto"
+ *   min_resources              ignored                fit       default "exhaust"
+ *   aggressive_elimination     ignored                fit       default false
+ *   cv                         cv                     fit       default 5
+ *   scoring                    scorer                 fit       default null
+ *   refit                      ignored                fit       default true
+ *   error_score                ignored                fit       default "nan"
+ *   return_train_score         ignored                fit       default true
+ *   random_state               ignored                fit       default null
+ *   n_jobs                     ignored                fit       default null
+ *   verbose                    ignored                fit       default 0
+ *   device                     device                 construct default null
+ * HalvingGridSearchCV methods:
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n,t]?, *, groups=null) -> self
+ *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
+ *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F64[n,c]
+ *   decision_function  MOJOLEARN_OP_DECISION (X:F32[n,d]) -> F64[n,c]
+ *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,k]
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n]?) -> F64
+ * HalvingGridSearchCV attributes:
+ *   classes_               the fit's numeric labels (core/member_labels.mojo) [c] labels
+ *   cv_results_            mojolearn_estimator_result scalar F64
+ *   best_params_           mojolearn_estimator_result scalar I64
+ *   best_index_            mojolearn_estimator_result scalar I64
+ *   best_score_            mojolearn_estimator_result scalar F64
+ *   best_estimator_        mojolearn_estimator_result scalar I64
+ *   n_splits_              mojolearn_estimator_result scalar I64
+ *   multimetric_           mojolearn_estimator_result scalar I64
+ *   scorer_                mojolearn_estimator_result scalar I64
+ *   n_resources_           mojolearn_estimator_result scalar I64
+ *   n_candidates_          mojolearn_estimator_result scalar I64
+ *   n_remaining_candidates_ mojolearn_estimator_result scalar I64
+ *   max_resources_         mojolearn_estimator_result scalar I64
+ *   min_resources_         mojolearn_estimator_result scalar I64
+ *   n_possible_iterations_ mojolearn_estimator_result scalar I64
+ *   n_required_iterations_ mojolearn_estimator_result scalar I64
+ *   n_iterations_          mojolearn_estimator_result scalar I64
+ */
+
+#define MOJOLEARN_EST_HALVINGRANDOMSEARCHCV "HalvingRandomSearchCV"
+#define MOJOLEARN_EST_HALVINGRANDOMSEARCHCV_FAMILY MOJOLEARN_FAMILY_ENSEMBLE
+#define MOJOLEARN_EST_HALVINGRANDOMSEARCHCV_KIND 10
+#define MOJOLEARN_EST_HALVINGRANDOMSEARCHCV_PARAMS 17
+#define MOJOLEARN_EST_HALVINGRANDOMSEARCHCV_DEVICES 3
+#define MOJOLEARN_EST_HALVINGRANDOMSEARCHCV_MODES 3
+/* HalvingRandomSearchCV parameters:
+ *   estimator                  estimator              construct default null
+ *   param_distributions        param_grid             fit       default null
+ *   n_candidates               ignored                fit       default "exhaust"
+ *   factor                     ignored                fit       default 3
+ *   resource                   ignored                fit       default "n_samples"
+ *   max_resources              ignored                fit       default "auto"
+ *   min_resources              ignored                fit       default "smallest"
+ *   aggressive_elimination     ignored                fit       default false
+ *   cv                         cv                     fit       default 5
+ *   scoring                    scorer                 fit       default null
+ *   refit                      ignored                fit       default true
+ *   error_score                ignored                fit       default "nan"
+ *   return_train_score         ignored                fit       default true
+ *   random_state               ignored                fit       default null
+ *   n_jobs                     ignored                fit       default null
+ *   verbose                    ignored                fit       default 0
+ *   device                     device                 construct default null
+ * HalvingRandomSearchCV methods:
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n,t]?, *, groups=null) -> self
+ *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
+ *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F64[n,c]
+ *   decision_function  MOJOLEARN_OP_DECISION (X:F32[n,d]) -> F64[n,c]
+ *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,k]
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n]?) -> F64
+ * HalvingRandomSearchCV attributes:
+ *   classes_               the fit's numeric labels (core/member_labels.mojo) [c] labels
+ *   cv_results_            mojolearn_estimator_result scalar F64
+ *   best_params_           mojolearn_estimator_result scalar I64
+ *   best_index_            mojolearn_estimator_result scalar I64
+ *   best_score_            mojolearn_estimator_result scalar F64
+ *   best_estimator_        mojolearn_estimator_result scalar I64
+ *   n_splits_              mojolearn_estimator_result scalar I64
+ *   multimetric_           mojolearn_estimator_result scalar I64
+ *   scorer_                mojolearn_estimator_result scalar I64
+ *   n_resources_           mojolearn_estimator_result scalar I64
+ *   n_candidates_          mojolearn_estimator_result scalar I64
+ *   n_remaining_candidates_ mojolearn_estimator_result scalar I64
+ *   max_resources_         mojolearn_estimator_result scalar I64
+ *   min_resources_         mojolearn_estimator_result scalar I64
+ *   n_possible_iterations_ mojolearn_estimator_result scalar I64
+ *   n_required_iterations_ mojolearn_estimator_result scalar I64
+ *   n_iterations_          mojolearn_estimator_result scalar I64
  */
 
 #define MOJOLEARN_EST_RFE "RFE"
@@ -8869,10 +8990,40 @@
  *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d], y:labels[n,t]?) -> F64[n,k]
  *   fit_predict        MOJOLEARN_OP_FIT fit_output PREDICT (X:F32[n,d], y:labels[n,t]?) -> F32[n]
  *   inverse_transform  MOJOLEARN_OP_INVERSE_TRANSFORM (X:F32[n,k]) -> F64[n,d]
+ *   get_feature_names_out names of n_features_in_ axis 0 (*, input_features=null) -> RESULT text "names"
  * Pipeline attributes:
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [c] labels
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   named_steps            mojolearn_estimator_result [m] I64
+ */
+
+#define MOJOLEARN_EST_MAKEPIPELINE "make_pipeline"
+#define MOJOLEARN_EST_MAKEPIPELINE_FAMILY MOJOLEARN_FAMILY_ENSEMBLE
+#define MOJOLEARN_EST_MAKEPIPELINE_KIND 17
+#define MOJOLEARN_EST_MAKEPIPELINE_PARAMS 4
+#define MOJOLEARN_EST_MAKEPIPELINE_DEVICES 3
+#define MOJOLEARN_EST_MAKEPIPELINE_MODES 3
+/* make_pipeline parameters:
+ *   steps                      estimator_list         construct default null
+ *   memory                     ignored                construct default null
+ *   transform_input            ignored                construct default null
+ *   verbose                    ignored                construct default false
+ * make_pipeline methods:
+ * make_pipeline attributes:
+ */
+
+#define MOJOLEARN_EST_MAKEUNION "make_union"
+#define MOJOLEARN_EST_MAKEUNION_FAMILY MOJOLEARN_FAMILY_ENSEMBLE
+#define MOJOLEARN_EST_MAKEUNION_KIND 19
+#define MOJOLEARN_EST_MAKEUNION_PARAMS 3
+#define MOJOLEARN_EST_MAKEUNION_DEVICES 3
+#define MOJOLEARN_EST_MAKEUNION_MODES 3
+/* make_union parameters:
+ *   transformers               estimator_list         construct default null
+ *   n_jobs                     ignored                construct default null
+ *   verbose                    ignored                construct default false
+ * make_union methods:
+ * make_union attributes:
  */
 
 #define MOJOLEARN_EST_PLSREGRESSION "PLSRegression"

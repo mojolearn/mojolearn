@@ -161,6 +161,38 @@ One public call is one member operation (serial by nature; the member's RUN is p
    RandomizedSearchCV.multimetric_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
    RandomizedSearchCV.best_estimator_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
    RandomizedSearchCV.scorer_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   HalvingGridSearchCV.cv_results_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   HalvingGridSearchCV.best_params_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   HalvingGridSearchCV.best_index_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   HalvingGridSearchCV.best_score_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   HalvingGridSearchCV.best_estimator_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   HalvingGridSearchCV.n_splits_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   HalvingGridSearchCV.multimetric_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   HalvingGridSearchCV.scorer_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   HalvingGridSearchCV.n_resources_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   HalvingGridSearchCV.n_candidates_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   HalvingGridSearchCV.n_remaining_candidates_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   HalvingGridSearchCV.max_resources_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   HalvingGridSearchCV.min_resources_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   HalvingGridSearchCV.n_possible_iterations_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   HalvingGridSearchCV.n_required_iterations_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   HalvingGridSearchCV.n_iterations_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   HalvingRandomSearchCV.cv_results_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   HalvingRandomSearchCV.best_params_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   HalvingRandomSearchCV.best_index_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   HalvingRandomSearchCV.best_score_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   HalvingRandomSearchCV.best_estimator_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   HalvingRandomSearchCV.n_splits_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   HalvingRandomSearchCV.multimetric_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   HalvingRandomSearchCV.scorer_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   HalvingRandomSearchCV.n_resources_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   HalvingRandomSearchCV.n_candidates_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   HalvingRandomSearchCV.n_remaining_candidates_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   HalvingRandomSearchCV.max_resources_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   HalvingRandomSearchCV.min_resources_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   HalvingRandomSearchCV.n_possible_iterations_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   HalvingRandomSearchCV.n_required_iterations_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   HalvingRandomSearchCV.n_iterations_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
    RFE.fit_transform: the fit keywords are not offered on it (Member.fit_output takes none)
    RFE.estimator_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
    IterativeImputer.imputation_sequence_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
@@ -566,9 +598,6 @@ One public call is one member operation (serial by nature; the member's RUN is p
    TLearner: save / load: the model file does not serve this class
    XLearner: save / load: the model file does not serve this class
    CNNClassifier: save / load: the model file does not serve this class
-   FeatureUnion: save / load: the model file does not serve this class
-   ColumnTransformer: save / load: the model file does not serve this class
-   TransformedTargetRegressor: save / load: the model file does not serve this class
    GaussianCopula: save / load: the model file does not serve this class
    StudentTCopula: save / load: the model file does not serve this class
    ClaytonCopula: save / load: the model file does not serve this class
@@ -736,7 +765,6 @@ One public call is one member operation (serial by nature; the member's RUN is p
    ParallelQueries: save / load: the model file does not serve this class
    ReferenceShardedNeighbors: save / load: the model file does not serve this class
    DistributedIVFIndex: save / load: the model file does not serve this class
-   Pipeline: save / load: the model file does not serve this class
    PLSRegression: save / load: the model file does not serve this class
    PLSCanonical: save / load: the model file does not serve this class
    CCA: save / load: the model file does not serve this class
@@ -908,7 +936,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 170820039308954932
+comptime MOJO_API_SCHEMA_HASH = 875167145520953839
 
 
 trait MojolearnModel:
@@ -3175,7 +3203,7 @@ struct CNNClassifier(MojolearnModel, Movable):
         return names^
 
 
-struct FeatureUnion(MojolearnModel, Movable):
+struct FeatureUnion(MojolearnModelFile, Movable):
     """Concatenate the outputs of several transformers fitted on the same data"""
 
     var member: Member
@@ -3198,6 +3226,15 @@ struct FeatureUnion(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
+    @staticmethod
+    def class_name() -> String:
+        return String("FeatureUnion")
+
+    @staticmethod
+    def make_union(var keys: List[String], var values: List[SchemaValue]) raises -> FeatureUnion:
+        """Python's FeatureUnion.make_union(...): made by that constructor's name from named values (its params transformers, n_jobs, verbose; the core checks them)."""
+        return FeatureUnion(wrapped=Member(String("make_union"), keys^, values^))
+
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
@@ -3209,6 +3246,15 @@ struct FeatureUnion(MojolearnModel, Movable):
     def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
         """`fit_transform`: X, y -> F64[n,k]."""
         return self.member.fit_output_list[DType.float64](f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, MEMBER_F64)
+
+    def get_feature_names_out(mut self, *, input_features: Optional[List[String]] = None) raises -> List[String]:
+        """`get_feature_names_out` (the Python method get_feature_names_out): the output feature names (the RESULT's TEXT field "names")."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if input_features:
+            keys.append(String("input_features"))
+            values.append(named_texts(input_features.value()))
+        return self.member.call_named(SCHEMA_OP_NAMES, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix()).texts(String("names"))
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen in fit (shape scalar, I64)."""
@@ -3227,7 +3273,7 @@ struct FeatureUnion(MojolearnModel, Movable):
         return names^
 
 
-struct ColumnTransformer(MojolearnModel, Movable):
+struct ColumnTransformer(MojolearnModelFile, Movable):
     """Apply transformers to columns of an array and concatenate their outputs"""
 
     var member: Member
@@ -3253,6 +3299,15 @@ struct ColumnTransformer(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
+    @staticmethod
+    def class_name() -> String:
+        return String("ColumnTransformer")
+
+    @staticmethod
+    def make_column_transformer(var keys: List[String], var values: List[SchemaValue]) raises -> ColumnTransformer:
+        """Python's ColumnTransformer.make_column_transformer(...): made by that constructor's name from named values (its params transformers, remainder, sparse_threshold, n_jobs, verbose, verbose_feature_names_out, force_int_remainder_cols; the core checks them)."""
+        return ColumnTransformer(wrapped=Member(String("make_column_transformer"), keys^, values^))
+
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
@@ -3264,6 +3319,15 @@ struct ColumnTransformer(MojolearnModel, Movable):
     def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
         """`fit_transform`: X, y -> F64[n,k]."""
         return self.member.fit_output_list[DType.float64](f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, MEMBER_F64)
+
+    def get_feature_names_out(mut self, *, input_features: Optional[List[String]] = None) raises -> List[String]:
+        """`get_feature_names_out` (the Python method get_feature_names_out): the output feature names (the RESULT's TEXT field "names")."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if input_features:
+            keys.append(String("input_features"))
+            values.append(named_texts(input_features.value()))
+        return self.member.call_named(SCHEMA_OP_NAMES, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix()).texts(String("names"))
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen in fit (shape scalar, I64)."""
@@ -3282,7 +3346,7 @@ struct ColumnTransformer(MojolearnModel, Movable):
         return names^
 
 
-struct TransformedTargetRegressor(MojolearnModel, Movable):
+struct TransformedTargetRegressor(MojolearnModelFile, Movable):
     """Fit a regressor on a transformed target and predict on the original target's scale"""
 
     var member: Member
@@ -3300,6 +3364,10 @@ struct TransformedTargetRegressor(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("TransformedTargetRegressor")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
         """`fit`: X, y -> self."""
@@ -6963,6 +7031,242 @@ struct RandomizedSearchCV(MojolearnModelFile, Movable):
     @staticmethod
     def class_name() -> String:
         return String("RandomizedSearchCV")
+
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, *, groups: Optional[List[Float64]] = None) raises:
+        """`fit`: X, y -> self."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if groups:
+            fit_keys.append(String("groups"))
+            fit_values.append(named_array(groups.value(), 0))
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes, fit_keys, fit_values)
+
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, *, groups: Optional[List[Float64]] = None) raises:
+        """`fit`: X, y -> self."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if groups:
+            fit_keys.append(String("groups"))
+            fit_values.append(named_array(groups.value(), 0))
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
+
+    def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int, *, groups: Optional[List[Float64]] = None) raises:
+        """`fit`: X, y -> self."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if groups:
+            fit_keys.append(String("groups"))
+            fit_values.append(named_array(groups.value(), 0))
+        self.member.fit_text(f32_matrix(x, rows, cols, "X"), y, MemberMatrix(), fit_keys, fit_values)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict`: X -> F32[n]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`predict_proba`: X -> F64[n,c]."""
+        return apply_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+
+    def decision_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`decision_function`: X -> F64[n,c]."""
+        return apply_float64(self.member, MEMBER_OP_DECISION, x, rows, cols)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,k]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score_text(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), y, MemberMatrix())
+
+    def classes_(self) raises -> List[Float64]:
+        """The class labels of best_estimator_ (a fit on labels) (shape [c], the labels' dtype; as float64)."""
+        return self.member.attribute_as_f64(String("classes_"))
+
+    def classes_text(self) raises -> List[String]:
+        """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
+        return text_values(self.member.attribute("classes_"))
+
+    @staticmethod
+    def kernel_devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def kernel_modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct HalvingGridSearchCV(MojolearnModelFile, Movable):
+    """Search over a parameter grid by successive halving: every candidate is scored on a small resource, the best fraction goes on to more"""
+
+    var member: Member
+
+    def __init__(out self, *, factor: Optional[Value] = None, resource: String = "n_samples", max_resources: Optional[Value] = None, min_resources: Optional[Value] = None, aggressive_elimination: Bool = False, cv: Optional[Int] = 5, scoring: Optional[String] = None, refit: Optional[Value] = None, error_score: Optional[Value] = None, return_train_score: Bool = True, random_state: Optional[Int] = None, n_jobs: Optional[Int] = None, verbose: Int = 0, device: Optional[String] = None) raises:
+        """Search over a parameter grid by successive halving: every candidate is scored on a small resource, the best fraction goes on to more (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: factor=3, max_resources='auto', min_resources='exhaust', refit=True, error_score=None; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if factor:
+            put(keys, values, "factor", factor.value().named())
+        put(keys, values, "resource", named_text(resource))
+        if max_resources:
+            put(keys, values, "max_resources", max_resources.value().named())
+        if min_resources:
+            put(keys, values, "min_resources", min_resources.value().named())
+        put(keys, values, "aggressive_elimination", named_bool(aggressive_elimination))
+        put(keys, values, "cv", named_opt_int(cv))
+        put(keys, values, "scoring", named_opt_text(scoring))
+        if refit:
+            put(keys, values, "refit", refit.value().named())
+        if error_score:
+            put(keys, values, "error_score", error_score.value().named())
+        put(keys, values, "return_train_score", named_bool(return_train_score))
+        put(keys, values, "random_state", named_opt_int(random_state))
+        put(keys, values, "n_jobs", named_opt_int(n_jobs))
+        put(keys, values, "verbose", named_int(verbose))
+        put(keys, values, "device", named_opt_text(device))
+        self.member = Member(String("HalvingGridSearchCV"), keys^, values^)
+
+    def __init__(out self, *, var wrapped: Member):
+        """This estimator over a state the core made and named HalvingGridSearchCV (`load`, `clone`)."""
+        self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("HalvingGridSearchCV")
+
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, *, groups: Optional[List[Float64]] = None) raises:
+        """`fit`: X, y -> self."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if groups:
+            fit_keys.append(String("groups"))
+            fit_values.append(named_array(groups.value(), 0))
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes, fit_keys, fit_values)
+
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, *, groups: Optional[List[Float64]] = None) raises:
+        """`fit`: X, y -> self."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if groups:
+            fit_keys.append(String("groups"))
+            fit_values.append(named_array(groups.value(), 0))
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
+
+    def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int, *, groups: Optional[List[Float64]] = None) raises:
+        """`fit`: X, y -> self."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if groups:
+            fit_keys.append(String("groups"))
+            fit_values.append(named_array(groups.value(), 0))
+        self.member.fit_text(f32_matrix(x, rows, cols, "X"), y, MemberMatrix(), fit_keys, fit_values)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict`: X -> F32[n]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`predict_proba`: X -> F64[n,c]."""
+        return apply_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+
+    def decision_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`decision_function`: X -> F64[n,c]."""
+        return apply_float64(self.member, MEMBER_OP_DECISION, x, rows, cols)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,k]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score_text(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), y, MemberMatrix())
+
+    def classes_(self) raises -> List[Float64]:
+        """The class labels of best_estimator_ (a fit on labels) (shape [c], the labels' dtype; as float64)."""
+        return self.member.attribute_as_f64(String("classes_"))
+
+    def classes_text(self) raises -> List[String]:
+        """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
+        return text_values(self.member.attribute("classes_"))
+
+    @staticmethod
+    def kernel_devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def kernel_modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct HalvingRandomSearchCV(MojolearnModelFile, Movable):
+    """Search over parameter lists by successive halving of randomly drawn candidates"""
+
+    var member: Member
+
+    def __init__(out self, *, n_candidates: Optional[Value] = None, factor: Optional[Value] = None, resource: String = "n_samples", max_resources: Optional[Value] = None, min_resources: Optional[Value] = None, aggressive_elimination: Bool = False, cv: Optional[Int] = 5, scoring: Optional[String] = None, refit: Optional[Value] = None, error_score: Optional[Value] = None, return_train_score: Bool = True, random_state: Optional[Int] = None, n_jobs: Optional[Int] = None, verbose: Int = 0, device: Optional[String] = None) raises:
+        """Search over parameter lists by successive halving of randomly drawn candidates (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: n_candidates='exhaust', factor=3, max_resources='auto', min_resources='smallest', refit=True, error_score=None; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if n_candidates:
+            put(keys, values, "n_candidates", n_candidates.value().named())
+        if factor:
+            put(keys, values, "factor", factor.value().named())
+        put(keys, values, "resource", named_text(resource))
+        if max_resources:
+            put(keys, values, "max_resources", max_resources.value().named())
+        if min_resources:
+            put(keys, values, "min_resources", min_resources.value().named())
+        put(keys, values, "aggressive_elimination", named_bool(aggressive_elimination))
+        put(keys, values, "cv", named_opt_int(cv))
+        put(keys, values, "scoring", named_opt_text(scoring))
+        if refit:
+            put(keys, values, "refit", refit.value().named())
+        if error_score:
+            put(keys, values, "error_score", error_score.value().named())
+        put(keys, values, "return_train_score", named_bool(return_train_score))
+        put(keys, values, "random_state", named_opt_int(random_state))
+        put(keys, values, "n_jobs", named_opt_int(n_jobs))
+        put(keys, values, "verbose", named_int(verbose))
+        put(keys, values, "device", named_opt_text(device))
+        self.member = Member(String("HalvingRandomSearchCV"), keys^, values^)
+
+    def __init__(out self, *, var wrapped: Member):
+        """This estimator over a state the core made and named HalvingRandomSearchCV (`load`, `clone`)."""
+        self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("HalvingRandomSearchCV")
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, *, groups: Optional[List[Float64]] = None) raises:
         """`fit`: X, y -> self."""
@@ -36613,7 +36917,7 @@ struct DistributedIVFIndex(MojolearnModel, Movable):
         return names^
 
 
-struct Pipeline(MojolearnModel, Movable):
+struct Pipeline(MojolearnModelFile, Movable):
     """Chain transformers and a final estimator: each step's transform feeds the next step, the final step predicts"""
 
     var member: Member
@@ -36634,6 +36938,15 @@ struct Pipeline(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("Pipeline")
+
+    @staticmethod
+    def make_pipeline(var keys: List[String], var values: List[SchemaValue]) raises -> Pipeline:
+        """Python's Pipeline.make_pipeline(...): made by that constructor's name from named values (its params steps, memory, transform_input, verbose; the core checks them)."""
+        return Pipeline(wrapped=Member(String("make_pipeline"), keys^, values^))
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
@@ -36714,6 +37027,15 @@ struct Pipeline(MojolearnModel, Movable):
     def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
         """`inverse_transform`: X -> F64[n,d]."""
         return apply_float64(self.member, MEMBER_OP_INVERSE_TRANSFORM, x, rows, cols)
+
+    def get_feature_names_out(mut self, *, input_features: Optional[List[String]] = None) raises -> List[String]:
+        """`get_feature_names_out` (the Python method get_feature_names_out): the output feature names (the RESULT's TEXT field "names")."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if input_features:
+            keys.append(String("input_features"))
+            values.append(named_texts(input_features.value()))
+        return self.member.call_named(SCHEMA_OP_NAMES, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix()).texts(String("names"))
 
     def classes_(self) raises -> List[Float64]:
         """The class labels of the final step (a classifier pipeline fitted on labels) (shape [c], the labels' dtype; as float64)."""

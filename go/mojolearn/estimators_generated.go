@@ -20,7 +20,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 170820039308954932
+const schemaHash int64 = 875167145520953839
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -2013,7 +2013,7 @@ var cNNClassifierInfo = &estimatorInfo{name: "CNNClassifier", params: paramsOf[C
 
 // FeatureUnion is Concatenate the outputs of several transformers fitted on the same data.
 //
-// Make it with NewFeatureUnion; its parameters are the fields of FeatureUnionParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreFeatureUnion makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve FeatureUnion (no LoadFeatureUnion): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewFeatureUnion; its parameters are the fields of FeatureUnionParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreFeatureUnion makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadFeatureUnion makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadFeatureUnionFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's FeatureUnionGetFeatureNamesOutArgs.
 //
 // The X of Fit, Transform, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type FeatureUnion struct {
@@ -2021,6 +2021,7 @@ type FeatureUnion struct {
 	cloner[FeatureUnion]
 	transformer[*Matrix[float64]]
 	fitTransformerXY[*Matrix[float64]]
+	namer
 	nFeaturesInScalar[int64]
 }
 type FeatureUnionParams struct {
@@ -2029,9 +2030,12 @@ type FeatureUnionParams struct {
 	Verbose                Opt[bool]  `ml:"verbose"`                   // Only False is accepted. Default: False.
 	VerboseFeatureNamesOut Opt[bool]  `ml:"verbose_feature_names_out"` // Prefix each output feature name with its entry's name (get_feature_names_out). Default: True.
 }
+type FeatureUnionGetFeatureNamesOutArgs struct {
+	InputFeatures Opt[[]string] `ml:"input_features"` // The input feature names; None: feature_names_in_, else x0 .. x{n-1}. Default: None.
+}
 
 func (e *FeatureUnion) bind(m *Model) {
-	*e = FeatureUnion{m, cloner[FeatureUnion]{m}, transformer[*Matrix[float64]]{m, featureUnionTransformMethod}, fitTransformerXY[*Matrix[float64]]{m, featureUnionFitTransformMethod}, nFeaturesInScalar[int64]{m}}
+	*e = FeatureUnion{m, cloner[FeatureUnion]{m}, transformer[*Matrix[float64]]{m, featureUnionTransformMethod}, fitTransformerXY[*Matrix[float64]]{m, featureUnionFitTransformMethod}, namer{m, featureUnionGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 // NewFeatureUnion makes a FeatureUnion from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -2040,6 +2044,8 @@ func NewFeatureUnion(transformerList []ListItem, p FeatureUnionParams, more ...O
 }
 
 var RestoreFeatureUnion = restoreOf[FeatureUnion](featureUnionInfo)
+var LoadFeatureUnion = loadOf[FeatureUnion](featureUnionInfo)
+var LoadFeatureUnionFile = loadFileOf[FeatureUnion](featureUnionInfo)
 
 var featureUnionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -2056,12 +2062,13 @@ func (e *FeatureUnion) NamedTransformers() (Outputs, error) {
 
 var featureUnionTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var featureUnionFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
+var featureUnionGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[FeatureUnionGetFeatureNamesOutArgs]}
 
-var featureUnionInfo = &estimatorInfo{name: "FeatureUnion", params: paramsOf[FeatureUnionParams], wrap: wrapAs[FeatureUnion], fit: featureUnionFitMethod, methods: []*methodInfo{featureUnionFitMethod, featureUnionTransformMethod, featureUnionFitTransformMethod}, attributes: []string{"n_features_in_", "named_transformers"}}
+var featureUnionInfo = &estimatorInfo{name: "FeatureUnion", params: paramsOf[FeatureUnionParams], wrap: wrapAs[FeatureUnion], fit: featureUnionFitMethod, methods: []*methodInfo{featureUnionFitMethod, featureUnionTransformMethod, featureUnionFitTransformMethod, featureUnionGetFeatureNamesOutMethod}, attributes: []string{"n_features_in_", "named_transformers"}}
 
 // ColumnTransformer is Apply transformers to columns of an array and concatenate their outputs.
 //
-// Make it with NewColumnTransformer; its parameters are the fields of ColumnTransformerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreColumnTransformer makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve ColumnTransformer (no LoadColumnTransformer): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewColumnTransformer; its parameters are the fields of ColumnTransformerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreColumnTransformer makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadColumnTransformer makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadColumnTransformerFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's ColumnTransformerGetFeatureNamesOutArgs.
 //
 // The X of Fit, Transform, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type ColumnTransformer struct {
@@ -2069,6 +2076,7 @@ type ColumnTransformer struct {
 	cloner[ColumnTransformer]
 	transformer[*Matrix[float64]]
 	fitTransformerXY[*Matrix[float64]]
+	namer
 	nFeaturesInScalar[int64]
 }
 type ColumnTransformerParams struct {
@@ -2080,17 +2088,22 @@ type ColumnTransformerParams struct {
 	VerboseFeatureNamesOut Opt[bool]    `ml:"verbose_feature_names_out"` // Prefix each output feature name with its entry's name (get_feature_names_out). Default: True.
 	ForceIntRemainderCols  Opt[bool]    `ml:"force_int_remainder_cols"`  // Taken for scikit-learn compatibility (it only changes how transformers_ lists the remainder's columns). Default: True.
 }
+type ColumnTransformerGetFeatureNamesOutArgs struct {
+	InputFeatures Opt[[]string] `ml:"input_features"` // The input feature names; None: feature_names_in_, else x0 .. x{n-1}. Default: None.
+}
 
 func (e *ColumnTransformer) bind(m *Model) {
-	*e = ColumnTransformer{m, cloner[ColumnTransformer]{m}, transformer[*Matrix[float64]]{m, columnTransformerTransformMethod}, fitTransformerXY[*Matrix[float64]]{m, columnTransformerFitTransformMethod}, nFeaturesInScalar[int64]{m}}
+	*e = ColumnTransformer{m, cloner[ColumnTransformer]{m}, transformer[*Matrix[float64]]{m, columnTransformerTransformMethod}, fitTransformerXY[*Matrix[float64]]{m, columnTransformerFitTransformMethod}, namer{m, columnTransformerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 // NewColumnTransformer makes a ColumnTransformer from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
-func NewColumnTransformer(transformers []ListItem, p ColumnTransformerParams, more ...Option) (*ColumnTransformer, error) {
-	return newFrom[ColumnTransformer](columnTransformerInfo, []Option{With("transformers", NestedList(transformers...))}, p, more)
+func NewColumnTransformer(transformers Value, p ColumnTransformerParams, more ...Option) (*ColumnTransformer, error) {
+	return newFrom[ColumnTransformer](columnTransformerInfo, []Option{With("transformers", transformers)}, p, more)
 }
 
 var RestoreColumnTransformer = restoreOf[ColumnTransformer](columnTransformerInfo)
+var LoadColumnTransformer = loadOf[ColumnTransformer](columnTransformerInfo)
+var LoadColumnTransformerFile = loadFileOf[ColumnTransformer](columnTransformerInfo)
 
 var columnTransformerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -2112,12 +2125,13 @@ func (e *ColumnTransformer) Transformers() (Outputs, error) {
 
 var columnTransformerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var columnTransformerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
+var columnTransformerGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[ColumnTransformerGetFeatureNamesOutArgs]}
 
-var columnTransformerInfo = &estimatorInfo{name: "ColumnTransformer", params: paramsOf[ColumnTransformerParams], wrap: wrapAs[ColumnTransformer], fit: columnTransformerFitMethod, methods: []*methodInfo{columnTransformerFitMethod, columnTransformerTransformMethod, columnTransformerFitTransformMethod}, attributes: []string{"n_features_in_", "named_transformers_", "transformers_"}}
+var columnTransformerInfo = &estimatorInfo{name: "ColumnTransformer", params: paramsOf[ColumnTransformerParams], wrap: wrapAs[ColumnTransformer], fit: columnTransformerFitMethod, methods: []*methodInfo{columnTransformerFitMethod, columnTransformerTransformMethod, columnTransformerFitTransformMethod, columnTransformerGetFeatureNamesOutMethod}, attributes: []string{"n_features_in_", "named_transformers_", "transformers_"}}
 
 // TransformedTargetRegressor is Fit a regressor on a transformed target and predict on the original target's scale.
 //
-// Make it with NewTransformedTargetRegressor; its parameters are the fields of TransformedTargetRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewTransformedTargetRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreTransformedTargetRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve TransformedTargetRegressor (no LoadTransformedTargetRegressor): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewTransformedTargetRegressor; its parameters are the fields of TransformedTargetRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewTransformedTargetRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreTransformedTargetRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadTransformedTargetRegressor makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadTransformedTargetRegressorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Predict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type TransformedTargetRegressor struct {
@@ -2132,7 +2146,7 @@ type TransformedTargetRegressorParams struct {
 	Transformer  Opt[Estimator] `ml:"transformer"`   // A transformer with inverse_transform, fitted on y and applied to it; None leaves y as it is. Default: None.
 	Func         Opt[Value]     `ml:"func"`          // Only None is accepted (a Python function cannot run in the core): give a transformer instead. Default: None.
 	InverseFunc  Opt[Value]     `ml:"inverse_func"`  // Only None is accepted (a Python function cannot run in the core): give a transformer instead. Default: None.
-	CheckInverse Opt[bool]      `ml:"check_inverse"` // Accepted; the inverse check's warning is not raised. Default: True.
+	CheckInverse Opt[bool]      `ml:"check_inverse"` // Check at fit that the transformer's inverse_transform undoes its transform on a tenth of the targets; a UserWarning when it does not. Default: True.
 }
 
 func (e *TransformedTargetRegressor) bind(m *Model) {
@@ -2141,6 +2155,8 @@ func (e *TransformedTargetRegressor) bind(m *Model) {
 
 var NewTransformedTargetRegressor = newOf[TransformedTargetRegressor, TransformedTargetRegressorParams](transformedTargetRegressorInfo)
 var RestoreTransformedTargetRegressor = restoreOf[TransformedTargetRegressor](transformedTargetRegressorInfo)
+var LoadTransformedTargetRegressor = loadOf[TransformedTargetRegressor](transformedTargetRegressorInfo)
+var LoadTransformedTargetRegressorFile = loadFileOf[TransformedTargetRegressor](transformedTargetRegressorInfo)
 
 var transformedTargetRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -5224,6 +5240,297 @@ var randomizedSearchCVTransformMethod = &methodInfo{name: "transform", op: opTra
 var randomizedSearchCVScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
 var randomizedSearchCVInfo = &estimatorInfo{name: "RandomizedSearchCV", params: paramsOf[RandomizedSearchCVParams], wrap: wrapAs[RandomizedSearchCV], fit: randomizedSearchCVFitMethod, methods: []*methodInfo{randomizedSearchCVFitMethod, randomizedSearchCVPredictMethod, randomizedSearchCVPredictProbaMethod, randomizedSearchCVDecisionFunctionMethod, randomizedSearchCVTransformMethod, randomizedSearchCVScoreMethod}, attributes: []string{"classes_", "cv_results_", "best_params_", "best_index_", "best_score_", "n_splits_", "multimetric_", "best_estimator_", "scorer_"}}
+
+// HalvingGridSearchCV is Search over a parameter grid by successive halving: every candidate is scored on a small resource, the best fraction goes on to more.
+//
+// Make it with NewHalvingGridSearchCV; its parameters are the fields of HalvingGridSearchCVParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreHalvingGridSearchCV makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadHalvingGridSearchCV makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadHalvingGridSearchCVFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
+//
+// The X of Fit, Predict, PredictProba, DecisionFunction, Transform, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type HalvingGridSearchCV struct {
+	*Model
+	cloner[HalvingGridSearchCV]
+	predictor[*Matrix[float32]]
+	probaPredictor[*Matrix[float64]]
+	decider[*Matrix[float64]]
+	transformer[*Matrix[float32]]
+	scorerXY
+	classesAttr
+}
+type HalvingGridSearchCVParams struct {
+	ParamGrid             Opt[[]Grid] `ml:"param_grid"`             // Parameter names mapped to lists of values, or a list of such dicts. C: one mojolearn_estimator_grid call per (dict index, key) with the key's values. Required. Entry by entry: one Grid per (dict, key), in order.
+	Factor                Opt[Value]  `ml:"factor"`                 // The halving parameter: each iteration keeps 1 / factor of the candidates and gives them factor times the resource. Default: 3.
+	Resource              Opt[string] `ml:"resource"`               // What grows from iteration to iteration: 'n_samples' (the rows each candidate is fitted and scored on) or the name of an integer parameter of the estimator (for example the number of trees or iterations). Default: 'n_samples'.
+	MaxResources          Opt[Value]  `ml:"max_resources"`          // The most resource any candidate gets: 'auto' the number of rows (resource='n_samples' only), or an int. Default: 'auto'.
+	MinResources          Opt[Value]  `ml:"min_resources"`          // The resource of the first iteration: an int, 'smallest' (2 x the folds, times the classes for a classifier, with resource='n_samples'; else 1), or 'exhaust' (as large as lets the last iteration use max_resources). Default: 'exhaust'.
+	AggressiveElimination Opt[bool]   `ml:"aggressive_elimination"` // Run as many iterations as it takes to end with at most factor candidates, repeating the first resource when needed. Default: False.
+	Cv                    Opt[Value]  `ml:"cv"`                     // An int fold count (stratified for a classifier), None for five, or a splitter made by name; a splitter must give the same folds at every split (an int random_state, or no shuffling). Explicit (train, test) folds are given with mojolearn_estimator_folds, with cv=None. Default: 5.
+	Scoring               Opt[Value]  `ml:"scoring"`                // One scorer name from get_scorer_names, a make_scorer specification, or None for the estimator's own score (one metric only). Default: None.
+	Refit                 Opt[Value]  `ml:"refit"`                  // True refits the best candidate of the last iteration on all the data; False does not. Default: True.
+	ErrorScore            Opt[Value]  `ml:"error_score"`            // 'raise' propagates a fit or scoring error; a number is recorded as the fold's score instead. Default: nan.
+	ReturnTrainScore      Opt[bool]   `ml:"return_train_score"`     // Also record training scores (`mean_train_score`). Default: True.
+	RandomState           Opt[int]    `ml:"random_state"`           // Seed for the subsamples of resource='n_samples' (Mojolearn's counter-based generator); None uses a fixed seed, so an unseeded search gives the same result every run. Default: None.
+	NJobs                 Opt[int]    `ml:"n_jobs"`                 // The most fits that run at once: None or -1 every core. The results do not depend on it. Default: None.
+	Verbose               Opt[int]    `ml:"verbose"`                // Accepted for compatibility; nothing is printed. Default: 0.
+	Device                Opt[string] `ml:"device"`                 // Where the search keeps its fold rows: None this installation's device, 'cpu' the host. Each estimator keeps its own device. One of 'gpu', 'cpu'. Default: None.
+}
+type HalvingGridSearchCVFitArgs struct {
+	Groups Opt[Value] `ml:"groups"` // Group labels for a splitter that reads them (GroupKFold, LeaveOneGroupOut, ...); ignored by any other cv. C: integer group ids, one per row (MOJOLEARN_VALUE_NUMBERS or _ARRAY). Default: None.
+}
+
+func (e *HalvingGridSearchCV) bind(m *Model) {
+	*e = HalvingGridSearchCV{m, cloner[HalvingGridSearchCV]{m}, predictor[*Matrix[float32]]{m, halvingGridSearchCVPredictMethod}, probaPredictor[*Matrix[float64]]{m, halvingGridSearchCVPredictProbaMethod}, decider[*Matrix[float64]]{m, halvingGridSearchCVDecisionFunctionMethod}, transformer[*Matrix[float32]]{m, halvingGridSearchCVTransformMethod}, scorerXY{m, halvingGridSearchCVScoreMethod}, classesAttr{m}}
+}
+
+// NewHalvingGridSearchCV makes a HalvingGridSearchCV from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
+func NewHalvingGridSearchCV(estimator Estimator, p HalvingGridSearchCVParams, more ...Option) (*HalvingGridSearchCV, error) {
+	return newFrom[HalvingGridSearchCV](halvingGridSearchCVInfo, []Option{With("estimator", Nested(estimator))}, p, more)
+}
+
+var RestoreHalvingGridSearchCV = restoreOf[HalvingGridSearchCV](halvingGridSearchCVInfo)
+var LoadHalvingGridSearchCV = loadOf[HalvingGridSearchCV](halvingGridSearchCVInfo)
+var LoadHalvingGridSearchCVFile = loadFileOf[HalvingGridSearchCV](halvingGridSearchCVInfo)
+
+var halvingGridSearchCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[HalvingGridSearchCVFitArgs]}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. Its keyword options: Args(HalvingGridSearchCVFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *HalvingGridSearchCV) Fit(x, y Array, opts ...CallOption) error {
+	_, err := modelOf(e).fit(halvingGridSearchCVFitMethod, x, y, opts)
+	return err
+}
+
+// CvResults returns the fitted attribute cv_results_: The scores, ranks and parameters of every candidate of every iteration, with its iteration (`iter`) and resource (`n_resources`). Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *HalvingGridSearchCV) CvResults() (Outputs, error) {
+	return modelOf(e).AttributeResult("cv_results_")
+}
+
+// BestParams returns the fitted attribute best_params_: The best candidate's parameters. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *HalvingGridSearchCV) BestParams() (Outputs, error) {
+	return modelOf(e).AttributeResult("best_params_")
+}
+
+// BestIndex returns the fitted attribute best_index_: Index of the best candidate in cv_results_. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *HalvingGridSearchCV) BestIndex() (Outputs, error) {
+	return modelOf(e).AttributeResult("best_index_")
+}
+
+// BestScore returns the fitted attribute best_score_: Mean cross-validated score of the best candidate. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *HalvingGridSearchCV) BestScore() (Outputs, error) {
+	return modelOf(e).AttributeResult("best_score_")
+}
+
+// BestEstimator returns the fitted attribute best_estimator_: The best candidate refit on the whole data. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *HalvingGridSearchCV) BestEstimator() (Outputs, error) {
+	return modelOf(e).AttributeResult("best_estimator_")
+}
+
+// NSplits returns the fitted attribute n_splits_: Number of cross-validation splits. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *HalvingGridSearchCV) NSplits() (Outputs, error) {
+	return modelOf(e).AttributeResult("n_splits_")
+}
+
+// Multimetric returns the fitted attribute multimetric_: Whether several metrics were scored. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *HalvingGridSearchCV) Multimetric() (Outputs, error) {
+	return modelOf(e).AttributeResult("multimetric_")
+}
+
+// Scorer returns the fitted attribute scorer_: The scorer used. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *HalvingGridSearchCV) Scorer() (Outputs, error) {
+	return modelOf(e).AttributeResult("scorer_")
+}
+
+// NResources returns the fitted attribute n_resources_: The resource of each iteration. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *HalvingGridSearchCV) NResources() (Outputs, error) {
+	return modelOf(e).AttributeResult("n_resources_")
+}
+
+// NCandidates returns the fitted attribute n_candidates_: The number of candidates of each iteration. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *HalvingGridSearchCV) NCandidates() (Outputs, error) {
+	return modelOf(e).AttributeResult("n_candidates_")
+}
+
+// NRemainingCandidates returns the fitted attribute n_remaining_candidates_: The number of candidates left after the last iteration. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *HalvingGridSearchCV) NRemainingCandidates() (Outputs, error) {
+	return modelOf(e).AttributeResult("n_remaining_candidates_")
+}
+
+// MaxResources returns the fitted attribute max_resources_: The most resource any candidate was allowed. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *HalvingGridSearchCV) MaxResources() (Outputs, error) {
+	return modelOf(e).AttributeResult("max_resources_")
+}
+
+// MinResources returns the fitted attribute min_resources_: The resource of the first iteration. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *HalvingGridSearchCV) MinResources() (Outputs, error) {
+	return modelOf(e).AttributeResult("min_resources_")
+}
+
+// NPossibleIterations returns the fitted attribute n_possible_iterations_: The iterations the resources allow. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *HalvingGridSearchCV) NPossibleIterations() (Outputs, error) {
+	return modelOf(e).AttributeResult("n_possible_iterations_")
+}
+
+// NRequiredIterations returns the fitted attribute n_required_iterations_: The iterations needed to end with at most factor candidates. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *HalvingGridSearchCV) NRequiredIterations() (Outputs, error) {
+	return modelOf(e).AttributeResult("n_required_iterations_")
+}
+
+// NIterations returns the fitted attribute n_iterations_: The iterations run. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *HalvingGridSearchCV) NIterations() (Outputs, error) {
+	return modelOf(e).AttributeResult("n_iterations_")
+}
+
+var halvingGridSearchCVPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var halvingGridSearchCVPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var halvingGridSearchCVDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var halvingGridSearchCVTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var halvingGridSearchCVScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+var halvingGridSearchCVInfo = &estimatorInfo{name: "HalvingGridSearchCV", params: paramsOf[HalvingGridSearchCVParams], wrap: wrapAs[HalvingGridSearchCV], fit: halvingGridSearchCVFitMethod, methods: []*methodInfo{halvingGridSearchCVFitMethod, halvingGridSearchCVPredictMethod, halvingGridSearchCVPredictProbaMethod, halvingGridSearchCVDecisionFunctionMethod, halvingGridSearchCVTransformMethod, halvingGridSearchCVScoreMethod}, attributes: []string{"classes_", "cv_results_", "best_params_", "best_index_", "best_score_", "best_estimator_", "n_splits_", "multimetric_", "scorer_", "n_resources_", "n_candidates_", "n_remaining_candidates_", "max_resources_", "min_resources_", "n_possible_iterations_", "n_required_iterations_", "n_iterations_"}}
+
+// HalvingRandomSearchCV is Search over parameter lists by successive halving of randomly drawn candidates.
+//
+// Make it with NewHalvingRandomSearchCV; its parameters are the fields of HalvingRandomSearchCVParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreHalvingRandomSearchCV makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadHalvingRandomSearchCV makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadHalvingRandomSearchCVFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
+//
+// The X of Fit, Predict, PredictProba, DecisionFunction, Transform, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type HalvingRandomSearchCV struct {
+	*Model
+	cloner[HalvingRandomSearchCV]
+	predictor[*Matrix[float32]]
+	probaPredictor[*Matrix[float64]]
+	decider[*Matrix[float64]]
+	transformer[*Matrix[float32]]
+	scorerXY
+	classesAttr
+}
+type HalvingRandomSearchCVParams struct {
+	ParamDistributions    Opt[[]Grid] `ml:"param_distributions"`    // Parameter names mapped to lists of values, or a list of such dicts (scipy.stats distributions are not accepted). C: one mojolearn_estimator_grid call per (dict index, key) with the key's values. Required. Entry by entry: one Grid per (dict, key), in order.
+	NCandidates           Opt[Value]  `ml:"n_candidates"`           // The candidates drawn for the first iteration: an int, or 'exhaust' (as many as lets the last iteration use max_resources). Default: 'exhaust'.
+	Factor                Opt[Value]  `ml:"factor"`                 // As in HalvingGridSearchCV. Default: 3.
+	Resource              Opt[string] `ml:"resource"`               // As in HalvingGridSearchCV. Default: 'n_samples'.
+	MaxResources          Opt[Value]  `ml:"max_resources"`          // As in HalvingGridSearchCV. Default: 'auto'.
+	MinResources          Opt[Value]  `ml:"min_resources"`          // As in HalvingGridSearchCV (default 'smallest'). Default: 'smallest'.
+	AggressiveElimination Opt[bool]   `ml:"aggressive_elimination"` // As in HalvingGridSearchCV. Default: False.
+	Cv                    Opt[Value]  `ml:"cv"`                     // As in HalvingGridSearchCV. Default: 5.
+	Scoring               Opt[Value]  `ml:"scoring"`                // As in HalvingGridSearchCV. Default: None.
+	Refit                 Opt[Value]  `ml:"refit"`                  // As in HalvingGridSearchCV. Default: True.
+	ErrorScore            Opt[Value]  `ml:"error_score"`            // As in HalvingGridSearchCV. Default: nan.
+	ReturnTrainScore      Opt[bool]   `ml:"return_train_score"`     // As in HalvingGridSearchCV. Default: True.
+	RandomState           Opt[int]    `ml:"random_state"`           // Seed for the candidates' draw and the subsamples (Mojolearn's counter-based generator); None uses a fixed seed. Default: None.
+	NJobs                 Opt[int]    `ml:"n_jobs"`                 // As in HalvingGridSearchCV. Default: None.
+	Verbose               Opt[int]    `ml:"verbose"`                // Accepted for compatibility; nothing is printed. Default: 0.
+	Device                Opt[string] `ml:"device"`                 // As in HalvingGridSearchCV. One of 'gpu', 'cpu'. Default: None.
+}
+type HalvingRandomSearchCVFitArgs struct {
+	Groups Opt[Value] `ml:"groups"` // Group labels for a splitter that reads them; ignored by any other cv. C: integer group ids, one per row. Default: None.
+}
+
+func (e *HalvingRandomSearchCV) bind(m *Model) {
+	*e = HalvingRandomSearchCV{m, cloner[HalvingRandomSearchCV]{m}, predictor[*Matrix[float32]]{m, halvingRandomSearchCVPredictMethod}, probaPredictor[*Matrix[float64]]{m, halvingRandomSearchCVPredictProbaMethod}, decider[*Matrix[float64]]{m, halvingRandomSearchCVDecisionFunctionMethod}, transformer[*Matrix[float32]]{m, halvingRandomSearchCVTransformMethod}, scorerXY{m, halvingRandomSearchCVScoreMethod}, classesAttr{m}}
+}
+
+// NewHalvingRandomSearchCV makes a HalvingRandomSearchCV from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
+func NewHalvingRandomSearchCV(estimator Estimator, p HalvingRandomSearchCVParams, more ...Option) (*HalvingRandomSearchCV, error) {
+	return newFrom[HalvingRandomSearchCV](halvingRandomSearchCVInfo, []Option{With("estimator", Nested(estimator))}, p, more)
+}
+
+var RestoreHalvingRandomSearchCV = restoreOf[HalvingRandomSearchCV](halvingRandomSearchCVInfo)
+var LoadHalvingRandomSearchCV = loadOf[HalvingRandomSearchCV](halvingRandomSearchCVInfo)
+var LoadHalvingRandomSearchCVFile = loadFileOf[HalvingRandomSearchCV](halvingRandomSearchCVInfo)
+
+var halvingRandomSearchCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[HalvingRandomSearchCVFitArgs]}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. Its keyword options: Args(HalvingRandomSearchCVFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *HalvingRandomSearchCV) Fit(x, y Array, opts ...CallOption) error {
+	_, err := modelOf(e).fit(halvingRandomSearchCVFitMethod, x, y, opts)
+	return err
+}
+
+// CvResults returns the fitted attribute cv_results_: The scores, ranks and parameters of every candidate of every iteration, with its iteration (`iter`) and resource (`n_resources`). Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *HalvingRandomSearchCV) CvResults() (Outputs, error) {
+	return modelOf(e).AttributeResult("cv_results_")
+}
+
+// BestParams returns the fitted attribute best_params_: The best candidate's parameters. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *HalvingRandomSearchCV) BestParams() (Outputs, error) {
+	return modelOf(e).AttributeResult("best_params_")
+}
+
+// BestIndex returns the fitted attribute best_index_: Index of the best candidate in cv_results_. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *HalvingRandomSearchCV) BestIndex() (Outputs, error) {
+	return modelOf(e).AttributeResult("best_index_")
+}
+
+// BestScore returns the fitted attribute best_score_: Mean cross-validated score of the best candidate. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *HalvingRandomSearchCV) BestScore() (Outputs, error) {
+	return modelOf(e).AttributeResult("best_score_")
+}
+
+// BestEstimator returns the fitted attribute best_estimator_: The best candidate refit on the whole data. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *HalvingRandomSearchCV) BestEstimator() (Outputs, error) {
+	return modelOf(e).AttributeResult("best_estimator_")
+}
+
+// NSplits returns the fitted attribute n_splits_: Number of cross-validation splits. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *HalvingRandomSearchCV) NSplits() (Outputs, error) {
+	return modelOf(e).AttributeResult("n_splits_")
+}
+
+// Multimetric returns the fitted attribute multimetric_: Whether several metrics were scored. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *HalvingRandomSearchCV) Multimetric() (Outputs, error) {
+	return modelOf(e).AttributeResult("multimetric_")
+}
+
+// Scorer returns the fitted attribute scorer_: The scorer used. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *HalvingRandomSearchCV) Scorer() (Outputs, error) {
+	return modelOf(e).AttributeResult("scorer_")
+}
+
+// NResources returns the fitted attribute n_resources_: The resource of each iteration. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *HalvingRandomSearchCV) NResources() (Outputs, error) {
+	return modelOf(e).AttributeResult("n_resources_")
+}
+
+// NCandidates returns the fitted attribute n_candidates_: The number of candidates of each iteration. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *HalvingRandomSearchCV) NCandidates() (Outputs, error) {
+	return modelOf(e).AttributeResult("n_candidates_")
+}
+
+// NRemainingCandidates returns the fitted attribute n_remaining_candidates_: The number of candidates left after the last iteration. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *HalvingRandomSearchCV) NRemainingCandidates() (Outputs, error) {
+	return modelOf(e).AttributeResult("n_remaining_candidates_")
+}
+
+// MaxResources returns the fitted attribute max_resources_: The most resource any candidate was allowed. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *HalvingRandomSearchCV) MaxResources() (Outputs, error) {
+	return modelOf(e).AttributeResult("max_resources_")
+}
+
+// MinResources returns the fitted attribute min_resources_: The resource of the first iteration. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *HalvingRandomSearchCV) MinResources() (Outputs, error) {
+	return modelOf(e).AttributeResult("min_resources_")
+}
+
+// NPossibleIterations returns the fitted attribute n_possible_iterations_: The iterations the resources allow. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *HalvingRandomSearchCV) NPossibleIterations() (Outputs, error) {
+	return modelOf(e).AttributeResult("n_possible_iterations_")
+}
+
+// NRequiredIterations returns the fitted attribute n_required_iterations_: The iterations needed to end with at most factor candidates. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *HalvingRandomSearchCV) NRequiredIterations() (Outputs, error) {
+	return modelOf(e).AttributeResult("n_required_iterations_")
+}
+
+// NIterations returns the fitted attribute n_iterations_: The iterations run. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *HalvingRandomSearchCV) NIterations() (Outputs, error) {
+	return modelOf(e).AttributeResult("n_iterations_")
+}
+
+var halvingRandomSearchCVPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var halvingRandomSearchCVPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var halvingRandomSearchCVDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var halvingRandomSearchCVTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var halvingRandomSearchCVScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+var halvingRandomSearchCVInfo = &estimatorInfo{name: "HalvingRandomSearchCV", params: paramsOf[HalvingRandomSearchCVParams], wrap: wrapAs[HalvingRandomSearchCV], fit: halvingRandomSearchCVFitMethod, methods: []*methodInfo{halvingRandomSearchCVFitMethod, halvingRandomSearchCVPredictMethod, halvingRandomSearchCVPredictProbaMethod, halvingRandomSearchCVDecisionFunctionMethod, halvingRandomSearchCVTransformMethod, halvingRandomSearchCVScoreMethod}, attributes: []string{"classes_", "cv_results_", "best_params_", "best_index_", "best_score_", "best_estimator_", "n_splits_", "multimetric_", "scorer_", "n_resources_", "n_candidates_", "n_remaining_candidates_", "max_resources_", "min_resources_", "n_possible_iterations_", "n_required_iterations_", "n_iterations_"}}
 
 // RFE is Feature ranking with recursive feature elimination.
 //
@@ -31830,7 +32137,7 @@ var distributedIVFIndexInfo = &estimatorInfo{name: "DistributedIVFIndex", wrap: 
 
 // Pipeline is Chain transformers and a final estimator: each step's transform feeds the next step, the final step predicts.
 //
-// Make it with NewPipeline; its parameters are the fields of PipelineParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestorePipeline makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve Pipeline (no LoadPipeline): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewPipeline; its parameters are the fields of PipelineParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestorePipeline makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadPipeline makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadPipelineFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's PipelineGetFeatureNamesOutArgs.
 //
 // The X of Fit, Predict, PredictProba, PredictLogProba, DecisionFunction, Score, ScoreSamples, Transform, FitTransform, FitPredict, InverseTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type Pipeline struct {
@@ -31846,6 +32153,7 @@ type Pipeline struct {
 	fitTransformerXY[*Matrix[float64]]
 	fitPredictorXY[*Matrix[float32]]
 	inverseTransformer[*Matrix[float64]]
+	namer
 	classesAttr
 	nFeaturesInScalar[int64]
 }
@@ -31854,9 +32162,12 @@ type PipelineParams struct {
 	Memory         Opt[string]    `ml:"memory"`          // Only None is accepted: no fitted transformer is cached. Default: None.
 	Verbose        Opt[bool]      `ml:"verbose"`         // Only False is accepted. Default: False.
 }
+type PipelineGetFeatureNamesOutArgs struct {
+	InputFeatures Opt[[]string] `ml:"input_features"` // The input feature names (checked against feature_names_in_ and n_features_in_); None: feature_names_in_, else x0 .. x{n-1}. Default: None.
+}
 
 func (e *Pipeline) bind(m *Model) {
-	*e = Pipeline{m, cloner[Pipeline]{m}, predictor[*Matrix[float32]]{m, pipelinePredictMethod}, probaPredictor[*Matrix[float64]]{m, pipelinePredictProbaMethod}, logProbaPredictor[*Matrix[float64]]{m, pipelinePredictLogProbaMethod}, decider[*Matrix[float64]]{m, pipelineDecisionFunctionMethod}, scorerXY{m, pipelineScoreMethod}, sampleScorer[*Matrix[float64]]{m, pipelineScoreSamplesMethod}, transformer[*Matrix[float64]]{m, pipelineTransformMethod}, fitTransformerXY[*Matrix[float64]]{m, pipelineFitTransformMethod}, fitPredictorXY[*Matrix[float32]]{m, pipelineFitPredictMethod}, inverseTransformer[*Matrix[float64]]{m, pipelineInverseTransformMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
+	*e = Pipeline{m, cloner[Pipeline]{m}, predictor[*Matrix[float32]]{m, pipelinePredictMethod}, probaPredictor[*Matrix[float64]]{m, pipelinePredictProbaMethod}, logProbaPredictor[*Matrix[float64]]{m, pipelinePredictLogProbaMethod}, decider[*Matrix[float64]]{m, pipelineDecisionFunctionMethod}, scorerXY{m, pipelineScoreMethod}, sampleScorer[*Matrix[float64]]{m, pipelineScoreSamplesMethod}, transformer[*Matrix[float64]]{m, pipelineTransformMethod}, fitTransformerXY[*Matrix[float64]]{m, pipelineFitTransformMethod}, fitPredictorXY[*Matrix[float32]]{m, pipelineFitPredictMethod}, inverseTransformer[*Matrix[float64]]{m, pipelineInverseTransformMethod}, namer{m, pipelineGetFeatureNamesOutMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 // NewPipeline makes a Pipeline from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -31865,6 +32176,8 @@ func NewPipeline(steps []ListItem, p PipelineParams, more ...Option) (*Pipeline,
 }
 
 var RestorePipeline = restoreOf[Pipeline](pipelineInfo)
+var LoadPipeline = loadOf[Pipeline](pipelineInfo)
+var LoadPipelineFile = loadFileOf[Pipeline](pipelineInfo)
 
 var pipelineFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -31889,8 +32202,9 @@ var pipelineTransformMethod = &methodInfo{name: "transform", op: opTransform, fi
 var pipelineFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 var pipelineFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: true, noX: false, result: false}
 var pipelineInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var pipelineGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[PipelineGetFeatureNamesOutArgs]}
 
-var pipelineInfo = &estimatorInfo{name: "Pipeline", params: paramsOf[PipelineParams], wrap: wrapAs[Pipeline], fit: pipelineFitMethod, methods: []*methodInfo{pipelineFitMethod, pipelinePredictMethod, pipelinePredictProbaMethod, pipelinePredictLogProbaMethod, pipelineDecisionFunctionMethod, pipelineScoreMethod, pipelineScoreSamplesMethod, pipelineTransformMethod, pipelineFitTransformMethod, pipelineFitPredictMethod, pipelineInverseTransformMethod}, attributes: []string{"classes_", "n_features_in_", "named_steps"}}
+var pipelineInfo = &estimatorInfo{name: "Pipeline", params: paramsOf[PipelineParams], wrap: wrapAs[Pipeline], fit: pipelineFitMethod, methods: []*methodInfo{pipelineFitMethod, pipelinePredictMethod, pipelinePredictProbaMethod, pipelinePredictLogProbaMethod, pipelineDecisionFunctionMethod, pipelineScoreMethod, pipelineScoreSamplesMethod, pipelineTransformMethod, pipelineFitTransformMethod, pipelineFitPredictMethod, pipelineInverseTransformMethod, pipelineGetFeatureNamesOutMethod}, attributes: []string{"classes_", "n_features_in_", "named_steps"}}
 
 // PLSRegression is Partial least squares regression.
 //
@@ -43799,6 +44113,28 @@ var sVGPScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, quer
 
 var sVGPInfo = &estimatorInfo{name: "SVGP", params: paramsOf[SVGPParams], wrap: wrapAs[SVGP], fit: sVGPFitMethod, methods: []*methodInfo{sVGPFitMethod, sVGPPredictMethod, sVGPPredictFMethod, sVGPPredictYMethod, sVGPScoreMethod}, attributes: []string{"Z_", "q_mu_", "q_sqrt_", "alpha_", "C_", "elbo_", "precision_", "n_features_in_"}}
 
+// NewColumnTransformerMakeColumnTransformer is Python's ColumnTransformer.make_column_transformer(...): Make a ColumnTransformer from (transformer, columns) entries, each named by its transformer's class name in lower case (with -1, -2, ... when two share one). Its parameters are the fields of ColumnTransformerMakeColumnTransformerParams.
+func NewColumnTransformerMakeColumnTransformer(transformers Value, p ColumnTransformerMakeColumnTransformerParams, more ...Option) (*ColumnTransformer, error) {
+	o_, err_ := givenOptions(p, more)
+	if err_ != nil {
+		return nil, err_
+	}
+	m_, err_ := newModel("make_column_transformer", append([]Option{With("transformers", transformers)}, o_...))
+	if err_ != nil {
+		return nil, err_
+	}
+	return wrapped[ColumnTransformer](columnTransformerInfo, m_, nil)
+}
+
+type ColumnTransformerMakeColumnTransformerParams struct {
+	Remainder              Opt[Value]   `ml:"remainder"`                 // As ColumnTransformer's remainder. Default: 'drop'.
+	SparseThreshold        Opt[float64] `ml:"sparse_threshold"`          // As ColumnTransformer's sparse_threshold. Default: 0.3.
+	NJobs                  Opt[int]     `ml:"n_jobs"`                    // As ColumnTransformer's n_jobs. Default: None.
+	Verbose                Opt[bool]    `ml:"verbose"`                   // As ColumnTransformer's verbose (only False is accepted, at fit). Default: False.
+	VerboseFeatureNamesOut Opt[bool]    `ml:"verbose_feature_names_out"` // As ColumnTransformer's verbose_feature_names_out. Default: True.
+	ForceIntRemainderCols  Opt[bool]    `ml:"force_int_remainder_cols"`  // As ColumnTransformer's force_int_remainder_cols. Default: True.
+}
+
 // NewParallelByteLanguageModelTrainerFromCheckpoint is Python's ParallelByteLanguageModelTrainer.from_checkpoint(...): Restore from a checkpoint file written by checkpoint() onto devices with schedule; any schedule replays any checkpoint. Its parameters are the fields of ParallelByteLanguageModelTrainerFromCheckpointParams.
 func NewParallelByteLanguageModelTrainerFromCheckpoint(checkpoint string, p ParallelByteLanguageModelTrainerFromCheckpointParams, more ...Option) (*ParallelByteLanguageModelTrainer, error) {
 	o_, err_ := givenOptions(p, more)
@@ -44277,6 +44613,43 @@ type DistributedIVFIndexFromIndexParams struct {
 	Devices Opt[Value] `ml:"devices"` // from_index's distinct device indices. Default: (0, 1).
 }
 
+// NewPipelineMakePipeline is Python's Pipeline.make_pipeline(...): Make a Pipeline from the estimators in order, each step named by its class name in lower case (with -1, -2, ... when two steps share one). Its parameters are the fields of PipelineMakePipelineParams.
+func NewPipelineMakePipeline(steps []ListItem, p PipelineMakePipelineParams, more ...Option) (*Pipeline, error) {
+	o_, err_ := givenOptions(p, more)
+	if err_ != nil {
+		return nil, err_
+	}
+	m_, err_ := newModel("make_pipeline", append([]Option{With("steps", NestedList(steps...))}, o_...))
+	if err_ != nil {
+		return nil, err_
+	}
+	return wrapped[Pipeline](pipelineInfo, m_, nil)
+}
+
+type PipelineMakePipelineParams struct {
+	Memory         Opt[string]    `ml:"memory"`          // As Pipeline's memory (only None is accepted, at fit). Default: None.
+	TransformInput Opt[[]float64] `ml:"transform_input"` // As Pipeline's transform_input (only None is accepted, at fit). Default: None.
+	Verbose        Opt[bool]      `ml:"verbose"`         // As Pipeline's verbose (only False is accepted, at fit). Default: False.
+}
+
+// NewFeatureUnionMakeUnion is Python's FeatureUnion.make_union(...): Make a FeatureUnion from the transformers, each named by its class name in lower case (with -1, -2, ... when two share one). Its parameters are the fields of FeatureUnionMakeUnionParams.
+func NewFeatureUnionMakeUnion(transformers []ListItem, p FeatureUnionMakeUnionParams, more ...Option) (*FeatureUnion, error) {
+	o_, err_ := givenOptions(p, more)
+	if err_ != nil {
+		return nil, err_
+	}
+	m_, err_ := newModel("make_union", append([]Option{With("transformers", NestedList(transformers...))}, o_...))
+	if err_ != nil {
+		return nil, err_
+	}
+	return wrapped[FeatureUnion](featureUnionInfo, m_, nil)
+}
+
+type FeatureUnionMakeUnionParams struct {
+	NJobs   Opt[int]  `ml:"n_jobs"`  // As FeatureUnion's n_jobs. Default: None.
+	Verbose Opt[bool] `ml:"verbose"` // As FeatureUnion's verbose (only False is accepted, at fit). Default: False.
+}
+
 // NewHostForestFromFile is Python's HostForest.from_file(...): Load a forest from a file written by a random forest or extra-trees save. A model saved with inference_engine='parallel_groves' must have been saved under numeric_mode='identical'; otherwise this raises ValueError.
 func NewHostForestFromFile(path string, more ...Option) (*HostForest, error) {
 	o_, err_ := paramOptions(nil, more)
@@ -44356,6 +44729,8 @@ var estimatorInfos = []*estimatorInfo{
 	adaBoostRegressorInfo,
 	gridSearchCVInfo,
 	randomizedSearchCVInfo,
+	halvingGridSearchCVInfo,
+	halvingRandomSearchCVInfo,
 	rFEInfo,
 	iterativeImputerInfo,
 	votingClassifierInfo,

@@ -7,7 +7,7 @@
 column_transformer(transformers, ..., remainder = "drop", sparse_threshold = 0.3, n_jobs = NULL, transformer_weights = NULL, verbose = FALSE, verbose_feature_names_out = TRUE, force_int_remainder_cols = TRUE)
 }
 \arguments{
-\item{transformers}{The (name, transformer, columns) entries; a transformer may be 'drop' or 'passthrough'. Columns by index, slice or boolean mask. Cloned at construction (required).}
+\item{transformers}{The (name, transformer, columns) entries; a transformer may be 'drop' or 'passthrough'. Columns by index, list of indices, slice, boolean mask, or by name (a column name or a list of them, with feature names given at fit). Cloned at construction (required).}
 \item{remainder}{What the columns no entry names get: 'drop' (left out), 'passthrough' (kept as they are, last) or a transformer (default "drop").}
 \item{sparse_threshold}{Taken for scikit-learn compatibility: no entry of this library writes a sparse block, so the output is always dense (scikit-learn's rule when no block is sparse) (default 0.3).}
 \item{n_jobs}{The most entries fitted at the same time. None and -1 use every core; the results do not depend on it (default NULL).}

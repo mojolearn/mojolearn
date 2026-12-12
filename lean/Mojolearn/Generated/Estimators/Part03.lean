@@ -6,6 +6,74 @@ import Mojolearn.Runtime
 
 namespace Mojolearn
 
+/-- Radial basis function (squared exponential) kernel.
+
+Make it with `RBF.new`. Fitted attributes: `nDims`, `theta`, `bounds`. -/
+mojolearn_model RBF
+
+namespace RBF
+
+/-- The parameters of `RBF` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- A scalar gives an isotropic kernel; a sequence of n_features values one length scale per feature. Default: `1.0`. -/
+  lengthScale : Arg := .unset
+  /-- One pair for every length scale, one pair per length scale (rows x 2), or "fixed". Default: `[1e-05, 100000.0]`. -/
+  lengthScaleBounds : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("length_scale", p.lengthScale), ("length_scale_bounds", p.lengthScaleBounds)]
+
+mojolearn_new RBF "RBF"
+
+/-- Number of free hyperparameters (the length of theta). (Python's `n_dims`, shape scalar.) -/
+def nDims (m : RBF) : IO Value := Runtime.attr m.model "n_dims"
+
+/-- Natural log of the free hyperparameters. (Python's `theta`, shape [t].) -/
+def theta (m : RBF) : IO Value := Runtime.attrDense m.model "theta" 1
+
+/-- Natural log of each free hyperparameter's (low, high) bounds. (Python's `bounds`, shape [t,2].) -/
+def bounds (m : RBF) : IO Value := Runtime.attrDense m.model "bounds" 1
+
+mojolearn_common RBF "RBF"
+
+end RBF
+
+/-- Matern kernel with nu in {0.5, 1.5, 2.5}.
+
+Make it with `Matern.new`. Fitted attributes: `nDims`, `theta`, `bounds`. -/
+mojolearn_model Matern
+
+namespace Matern
+
+/-- The parameters of `Matern` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- A scalar gives an isotropic kernel; a sequence of n_features values one length scale per feature. Default: `1.0`. -/
+  lengthScale : Arg := .unset
+  /-- One pair for every length scale, one pair per length scale (rows x 2), or "fixed". Default: `[1e-05, 100000.0]`. -/
+  lengthScaleBounds : Arg := .unset
+  /-- Smoothness: 0.5, 1.5 or 2.5. Default: `1.5`. -/
+  nu : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("length_scale", p.lengthScale), ("length_scale_bounds", p.lengthScaleBounds), ("nu", p.nu)]
+
+mojolearn_new Matern "Matern"
+
+/-- Number of free hyperparameters (the length of theta). (Python's `n_dims`, shape scalar.) -/
+def nDims (m : Matern) : IO Value := Runtime.attr m.model "n_dims"
+
+/-- Natural log of the free hyperparameters. (Python's `theta`, shape [t].) -/
+def theta (m : Matern) : IO Value := Runtime.attrDense m.model "theta" 1
+
+/-- Natural log of each free hyperparameter's (low, high) bounds. (Python's `bounds`, shape [t,2].) -/
+def bounds (m : Matern) : IO Value := Runtime.attrDense m.model "bounds" 1
+
+mojolearn_common Matern "Matern"
+
+end Matern
+
 /-- Tanimoto (Jaccard) kernel for molecular fingerprints, scaled by variance.
 
 Make it with `TanimotoKernel.new`. Fitted attributes: `nDims`, `theta`, `bounds`. -/
@@ -174,7 +242,7 @@ mojolearn_new PageRank "PageRank"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : PageRank) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 422 "fit" (Option.some X) y Option.none kwargs
+  let _ ← Runtime.call m.model 436 "fit" (Option.some X) y Option.none kwargs
 
 /-- PageRank score of each node. (Python's `pagerank_`, shape [n].) -/
 def pagerank_ (m : PageRank) : IO Value := Runtime.attrDense m.model "pagerank_" 0
@@ -218,11 +286,11 @@ mojolearn_new Louvain "Louvain"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : Louvain) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 423 "fit" (Option.some X) y Option.none kwargs
+  let _ ← Runtime.call m.model 437 "fit" (Option.some X) y Option.none kwargs
 
 /-- Fit the model as `fit` does and return the training rows' predictions from the same call. -/
 def fitPredict (m : Louvain) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 424 "fit_predict" (Option.some X) y Option.none kwargs
+  Runtime.call m.model 438 "fit_predict" (Option.some X) y Option.none kwargs
 
 /-- Community of each node, numbered as label_order says. (Python's `labels_`, shape [n].) -/
 def labels_ (m : Louvain) : IO Value := Runtime.attrDense m.model "labels_" 2
@@ -276,11 +344,11 @@ mojolearn_new Leiden "Leiden"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : Leiden) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 425 "fit" (Option.some X) y Option.none kwargs
+  let _ ← Runtime.call m.model 439 "fit" (Option.some X) y Option.none kwargs
 
 /-- Fit the model as `fit` does and return the training rows' predictions from the same call. -/
 def fitPredict (m : Leiden) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 426 "fit_predict" (Option.some X) y Option.none kwargs
+  Runtime.call m.model 440 "fit_predict" (Option.some X) y Option.none kwargs
 
 /-- Community of each node, numbered as label_order says. (Python's `labels_`, shape [n].) -/
 def labels_ (m : Leiden) : IO Value := Runtime.attrDense m.model "labels_" 2
@@ -322,7 +390,7 @@ mojolearn_new PAGA "PAGA"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : PAGA) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 427 "fit" (Option.some X) (Option.some y) Option.none kwargs
+  let _ ← Runtime.call m.model 441 "fit" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- Symmetric connectivity of every two groups joined by an edge, as a CSR graph (indptr, indices, data); the diagonal is empty. (Python's `connectivities_`, shape [k].) -/
 def connectivities_ (m : PAGA) : IO Value := Runtime.attr m.model "connectivities_"
@@ -394,11 +462,11 @@ mojolearn_new PhenoGraph "PhenoGraph"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : PhenoGraph) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 428 "fit" (Option.some X) y Option.none kwargs
+  let _ ← Runtime.call m.model 442 "fit" (Option.some X) y Option.none kwargs
 
 /-- Fit the model as `fit` does and return the training rows' predictions from the same call. -/
 def fitPredict (m : PhenoGraph) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 429 "fit_predict" (Option.some X) y Option.none kwargs
+  Runtime.call m.model 443 "fit_predict" (Option.some X) y Option.none kwargs
 
 /-- Community of each sample, numbered by size; -1 for a sample of a community of min_cluster_size samples or fewer. (Python's `labels_`, shape [n].) -/
 def labels_ (m : PhenoGraph) : IO Value := Runtime.attrDense m.model "labels_" 2
@@ -459,23 +527,23 @@ mojolearn_new HDBSCAN "HDBSCAN"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : HDBSCAN) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 430 "fit" (Option.some X) y Option.none kwargs
+  let _ ← Runtime.call m.model 444 "fit" (Option.some X) y Option.none kwargs
 
 /-- Fit the model as `fit` does and return the training rows' predictions from the same call. -/
 def fitPredict (m : HDBSCAN) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 431 "fit_predict" (Option.some X) y Option.none kwargs
+  Runtime.call m.model 445 "fit_predict" (Option.some X) y Option.none kwargs
 
 /-- Python's `HDBSCAN.approximate_predict`: the core runs it and returns its output. -/
 def approximatePredict (m : HDBSCAN) (X : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 432 "approximate_predict" (Option.some X) Option.none Option.none (Runtime.given #[("device", device)] kwargs)
+  Runtime.call m.model 446 "approximate_predict" (Option.some X) Option.none Option.none (Runtime.given #[("device", device)] kwargs)
 
 /-- Python's `HDBSCAN.membership_vector`: the core runs it and returns its output. -/
 def membershipVector (m : HDBSCAN) (X : NDArray) (batchSize : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 433 "membership_vector" (Option.some X) Option.none Option.none (Runtime.given #[("batch_size", batchSize), ("device", device)] kwargs)
+  Runtime.call m.model 447 "membership_vector" (Option.some X) Option.none Option.none (Runtime.given #[("batch_size", batchSize), ("device", device)] kwargs)
 
 /-- Python's `HDBSCAN.all_points_membership_vectors`: the core runs it and returns its output. -/
 def allPointsMembershipVectors (m : HDBSCAN) (batchSize : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 434 "all_points_membership_vectors" Option.none Option.none Option.none (Runtime.given #[("batch_size", batchSize), ("device", device)] kwargs)
+  Runtime.call m.model 448 "all_points_membership_vectors" Option.none Option.none Option.none (Runtime.given #[("batch_size", batchSize), ("device", device)] kwargs)
 
 /-- Cluster of each training point, or -1 for noise. (Python's `labels_`, shape [n].) -/
 def labels_ (m : HDBSCAN) : IO Value := Runtime.attrDense m.model "labels_" 2
@@ -569,15 +637,15 @@ mojolearn_new AgglomerativeClustering "AgglomerativeClustering"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : AgglomerativeClustering) (X : NDArray) (connectivity : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 435 "fit" (Option.some X) Option.none Option.none 0 #[] kwargs (Runtime.blockOpt "connectivity" connectivity) #[("fit", 6)]
+  Runtime.callRich m.model 449 "fit" (Option.some X) Option.none Option.none 0 #[] kwargs (Runtime.blockOpt "connectivity" connectivity) #[("fit", 6)]
 
 /-- Fit the model as `fit` does and return the training rows' predictions from the same call. -/
 def fitPredict (m : AgglomerativeClustering) (X : NDArray) (connectivity : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 436 "fit_predict" (Option.some X) Option.none Option.none 0 #[] kwargs (Runtime.blockOpt "connectivity" connectivity) #[("fit_predict", 0)]
+  Runtime.callRich m.model 450 "fit_predict" (Option.some X) Option.none Option.none 0 #[] kwargs (Runtime.blockOpt "connectivity" connectivity) #[("fit_predict", 0)]
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : AgglomerativeClustering) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 437 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 451 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- Cluster of each training row. (Python's `labels_`, shape [n].) -/
 def labels_ (m : AgglomerativeClustering) : IO Value := Runtime.attrDense m.model "labels_" 2
@@ -656,23 +724,23 @@ mojolearn_new IsolationForest "IsolationForest"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : IsolationForest) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 438 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 452 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `IsolationForest.score_samples`: the core runs it and returns its output. -/
 def scoreSamples (m : IsolationForest) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 439 "score_samples" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 453 "score_samples" (Option.some X) Option.none Option.none kwargs
 
 /-- The decision function of the fitted model for the rows of `X`. -/
 def decisionFunction (m : IsolationForest) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 440 "decision_function" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 454 "decision_function" (Option.some X) Option.none Option.none kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : IsolationForest) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 441 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 455 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the training rows' predictions from the same call. -/
 def fitPredict (m : IsolationForest) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 442 "fit_predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 456 "fit_predict" (Option.some X) Option.none Option.none kwargs
 
 /-- Each tree's first node (trees + 1 values, int32). (Python's `_offsets`, shape [t].) -/
 def _offsets (m : IsolationForest) : IO Value := Runtime.attrDense m.model "_offsets" 2
@@ -743,19 +811,19 @@ mojolearn_new Nystroem "Nystroem"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : Nystroem) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 443 "fit" (Option.some X) y Option.none kwargs
+  let _ ← Runtime.call m.model 457 "fit" (Option.some X) y Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : Nystroem) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 444 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 458 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : Nystroem) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 445 "fit_transform" (Option.some X) y Option.none kwargs
+  Runtime.call m.model 459 "fit_transform" (Option.some X) y Option.none kwargs
 
 /-- Python's `Nystroem.get_feature_names_out`: the core runs it and returns its output. -/
 def getFeatureNamesOut (m : Nystroem) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 446 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 460 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The basis rows. (Python's `components_`, shape [q,d].) -/
 def components_ (m : Nystroem) : IO Value := Runtime.attrDense m.model "components_" 0
@@ -812,19 +880,19 @@ mojolearn_new RBFSampler "RBFSampler"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : RBFSampler) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 447 "fit" (Option.some X) y Option.none kwargs
+  let _ ← Runtime.call m.model 461 "fit" (Option.some X) y Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : RBFSampler) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 448 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 462 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : RBFSampler) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 449 "fit_transform" (Option.some X) y Option.none kwargs
+  Runtime.call m.model 463 "fit_transform" (Option.some X) y Option.none kwargs
 
 /-- Python's `RBFSampler.get_feature_names_out`: the core runs it and returns its output. -/
 def getFeatureNamesOut (m : RBFSampler) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 450 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 464 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The random projection weights. (Python's `random_weights_`, shape [d,q].) -/
 def randomWeights_ (m : RBFSampler) : IO Value := Runtime.attrDense m.model "random_weights_" 0
@@ -879,15 +947,15 @@ mojolearn_new KernelRidge "KernelRidge"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : KernelRidge) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 451 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
+  let _ ← Runtime.call m.model 465 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : KernelRidge) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 452 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 466 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : KernelRidge) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 453 "score" (Option.some X) (Option.some y) sampleWeight kwargs
+  Runtime.call m.model 467 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- Dual coefficients, 1-D when y was 1-D. (Python's `dual_coef_`, shape [n,t].) -/
 def dualCoef_ (m : KernelRidge) : IO Value := Runtime.attrDense m.model "dual_coef_" 0
@@ -962,27 +1030,27 @@ mojolearn_new SVC "SVC"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : SVC) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 454 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
+  let _ ← Runtime.call m.model 468 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The decision function of the fitted model for the rows of `X`. -/
 def decisionFunction (m : SVC) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 455 "decision_function" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 469 "decision_function" (Option.some X) Option.none Option.none kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : SVC) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 456 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 470 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The probability of each class (columns in the order of `classes_`) for each row of `X`. -/
 def predictProba (m : SVC) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 457 "predict_proba" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 471 "predict_proba" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `SVC.predict_log_proba`: the core runs it and returns its output. -/
 def predictLogProba (m : SVC) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 458 "predict_log_proba" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 472 "predict_log_proba" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : SVC) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 459 "score" (Option.some X) (Option.some y) Option.none kwargs
+  Runtime.call m.model 473 "score" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- The distinct labels, sorted ascending. (Python's `classes_`, shape [k].) -/
 def classes_ (m : SVC) : IO Value := Runtime.attr m.model "classes_"
@@ -1070,15 +1138,15 @@ mojolearn_new SVR "SVR"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : SVR) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 460 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
+  let _ ← Runtime.call m.model 474 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : SVR) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 461 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 475 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : SVR) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 462 "score" (Option.some X) (Option.some y) Option.none kwargs
+  Runtime.call m.model 476 "score" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- Indices of the support vectors in the training data. (Python's `support_`, shape [s].) -/
 def support_ (m : SVR) : IO Value := Runtime.attrDense m.model "support_" 2
@@ -1157,31 +1225,31 @@ mojolearn_new KMeans "KMeans"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : KMeans) (X : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 463 "fit" (Option.some X) Option.none sampleWeight kwargs
+  let _ ← Runtime.call m.model 477 "fit" (Option.some X) Option.none sampleWeight kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : KMeans) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 464 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 478 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the training rows' predictions from the same call. -/
 def fitPredict (m : KMeans) (X : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 465 "fit_predict" (Option.some X) Option.none sampleWeight kwargs
+  Runtime.call m.model 479 "fit_predict" (Option.some X) Option.none sampleWeight kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : KMeans) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 466 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 480 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : KMeans) (X : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 467 "fit_transform" (Option.some X) Option.none sampleWeight kwargs
+  Runtime.call m.model 481 "fit_transform" (Option.some X) Option.none sampleWeight kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : KMeans) (X : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 468 "score" (Option.some X) Option.none sampleWeight kwargs
+  Runtime.call m.model 482 "score" (Option.some X) Option.none sampleWeight kwargs
 
 /-- Python's `KMeans.get_feature_names_out`: the core runs it and returns its output. -/
 def getFeatureNamesOut (m : KMeans) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 469 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 483 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The fitted centers. (Python's `cluster_centers_`, shape [k,d].) -/
 def clusterCenters_ (m : KMeans) : IO Value := Runtime.attrDense m.model "cluster_centers_" 0
@@ -1237,15 +1305,15 @@ mojolearn_new LinearRegression "LinearRegression"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : LinearRegression) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 470 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
+  let _ ← Runtime.call m.model 484 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : LinearRegression) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 471 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 485 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : LinearRegression) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 472 "score" (Option.some X) (Option.some y) Option.none kwargs
+  Runtime.call m.model 486 "score" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- The fitted coefficients. (Python's `coef_`, shape [d].) -/
 def coef_ (m : LinearRegression) : IO Value := Runtime.attrDense m.model "coef_" 0
@@ -1295,15 +1363,15 @@ mojolearn_new Ridge "Ridge"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : Ridge) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 473 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
+  let _ ← Runtime.call m.model 487 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : Ridge) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 474 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 488 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : Ridge) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 475 "score" (Option.some X) (Option.some y) Option.none kwargs
+  Runtime.call m.model 489 "score" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- The fitted coefficients, one row per target for a 2-D `y`. (Python's `coef_`, shape [t,d].) -/
 def coef_ (m : Ridge) : IO Value := Runtime.attrDense m.model "coef_" 0
@@ -1370,19 +1438,19 @@ mojolearn_new LinearSVC "LinearSVC"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : LinearSVC) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 476 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
+  let _ ← Runtime.call m.model 490 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The decision function of the fitted model for the rows of `X`. -/
 def decisionFunction (m : LinearSVC) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 477 "decision_function" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 491 "decision_function" (Option.some X) Option.none Option.none kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : LinearSVC) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 478 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 492 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : LinearSVC) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 479 "score" (Option.some X) (Option.some y) Option.none kwargs
+  Runtime.call m.model 493 "score" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- Coefficients: one row for two classes, one row per class for more. (Python's `coef_`, shape [t,d].) -/
 def coef_ (m : LinearSVC) : IO Value := Runtime.attrDense m.model "coef_" 0
@@ -1456,15 +1524,15 @@ mojolearn_new LinearSVR "LinearSVR"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : LinearSVR) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 480 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
+  let _ ← Runtime.call m.model 494 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : LinearSVR) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 481 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 495 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : LinearSVR) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 482 "score" (Option.some X) (Option.some y) Option.none kwargs
+  Runtime.call m.model 496 "score" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- The fitted coefficients. (Python's `coef_`, shape [d].) -/
 def coef_ (m : LinearSVR) : IO Value := Runtime.attrDense m.model "coef_" 0
@@ -1529,11 +1597,11 @@ mojolearn_new ByteLanguageModelConfig "ByteLanguageModelConfig"
 
 /-- Python's `ByteLanguageModelConfig.to_dict`: the core runs it and returns its output. -/
 def toDict (m : ByteLanguageModelConfig) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 483 "to_dict" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 497 "to_dict" Option.none Option.none Option.none kwargs
 
 /-- Python's `ByteLanguageModelConfig.parameter_registry`: the core runs it and returns its output. -/
 def parameterRegistry (m : ByteLanguageModelConfig) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 484 "parameter_registry" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 498 "parameter_registry" Option.none Option.none Option.none kwargs
 
 /-- Number of parameter tensors: 2 + 9 * n_layers. (Python's `n_tensors`, shape scalar.) -/
 def nTensors (m : ByteLanguageModelConfig) : IO Value := Runtime.attr m.model "n_tensors"
@@ -1601,11 +1669,11 @@ mojolearn_new LanguageModelConfig "LanguageModelConfig"
 
 /-- Python's `LanguageModelConfig.to_dict`: the core runs it and returns its output. -/
 def toDict (m : LanguageModelConfig) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 485 "to_dict" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 499 "to_dict" Option.none Option.none Option.none kwargs
 
 /-- Python's `LanguageModelConfig.parameter_registry`: the core runs it and returns its output. -/
 def parameterRegistry (m : LanguageModelConfig) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 486 "parameter_registry" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 500 "parameter_registry" Option.none Option.none Option.none kwargs
 
 /-- Number of parameter tensors: 2 + 9 * n_layers. (Python's `n_tensors`, shape scalar.) -/
 def nTensors (m : LanguageModelConfig) : IO Value := Runtime.attr m.model "n_tensors"
@@ -1676,59 +1744,59 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO SmallByteLanguageModelT
 
 /-- Python's `SmallByteLanguageModelTrainer.train_step`: the core runs it and returns its output. -/
 def trainStep (m : SmallByteLanguageModelTrainer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 487 "train_step" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 501 "train_step" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `SmallByteLanguageModelTrainer.train_steps`: the core runs it and returns its output. -/
 def trainSteps (m : SmallByteLanguageModelTrainer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 488 "train_steps" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 502 "train_steps" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `SmallByteLanguageModelTrainer.evaluate`: the core runs it and returns its output. -/
 def evaluate (m : SmallByteLanguageModelTrainer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 489 "evaluate" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 503 "evaluate" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `SmallByteLanguageModelTrainer.logits`: the core runs it and returns its output. -/
 def logits (m : SmallByteLanguageModelTrainer) (X : NDArray) (lengths : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 490 "logits" (Option.some X) Option.none Option.none (Runtime.given #[("lengths", lengths)] kwargs)
+  Runtime.call m.model 504 "logits" (Option.some X) Option.none Option.none (Runtime.given #[("lengths", lengths)] kwargs)
 
 /-- Python's `SmallByteLanguageModelTrainer.next_bytes`: the core runs it and returns its output. -/
 def nextBytes (m : SmallByteLanguageModelTrainer) (X : NDArray) (lengths : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 491 "next_bytes" (Option.some X) Option.none Option.none (Runtime.given #[("lengths", lengths)] kwargs)
+  Runtime.call m.model 505 "next_bytes" (Option.some X) Option.none Option.none (Runtime.given #[("lengths", lengths)] kwargs)
 
 /-- Python's `SmallByteLanguageModelTrainer.export_gradients`: the core runs it and returns its output. -/
 def exportGradients (m : SmallByteLanguageModelTrainer) (named : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 492 "export_gradients" Option.none Option.none Option.none (Runtime.given #[("named", named)] kwargs)
+  Runtime.call m.model 506 "export_gradients" Option.none Option.none Option.none (Runtime.given #[("named", named)] kwargs)
 
 /-- Python's `SmallByteLanguageModelTrainer.export_state`: the core runs it and returns its output. -/
 def exportState (m : SmallByteLanguageModelTrainer) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 493 "export_state" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 507 "export_state" Option.none Option.none Option.none kwargs
 
 /-- Python's `SmallByteLanguageModelTrainer.state_dict`: the core runs it and returns its output. -/
 def stateDict (m : SmallByteLanguageModelTrainer) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 494 "state_dict" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 508 "state_dict" Option.none Option.none Option.none kwargs
 
 /-- Python's `SmallByteLanguageModelTrainer.attention_stage_report`: the core runs it and returns its output. -/
 def attentionStageReport (m : SmallByteLanguageModelTrainer) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 495 "attention_stage_report" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 509 "attention_stage_report" Option.none Option.none Option.none kwargs
 
 /-- Python's `SmallByteLanguageModelTrainer.run_metadata`: the core runs it and returns its output. -/
 def runMetadata (m : SmallByteLanguageModelTrainer) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 496 "run_metadata" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 510 "run_metadata" Option.none Option.none Option.none kwargs
 
 /-- Python's `SmallByteLanguageModelTrainer.load_parameters`: the core runs it and returns its output. -/
 def loadParameters (m : SmallByteLanguageModelTrainer) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 497 "load_parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("self", 6)]
+  Runtime.callRich m.model 511 "load_parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("self", 6)]
 
 /-- Python's `SmallByteLanguageModelTrainer.save_checkpoint`: the core runs it and returns its output. -/
 def saveCheckpoint (m : SmallByteLanguageModelTrainer) (path : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 498 "save_checkpoint" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path)] kwargs) (#[]) #[("result", 7)]
+  Runtime.callRich m.model 512 "save_checkpoint" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path)] kwargs) (#[]) #[("result", 7)]
 
 /-- Python's `SmallByteLanguageModelTrainer.export_checkpoint`: the core runs it and returns its output. -/
 def exportCheckpoint (m : SmallByteLanguageModelTrainer) (path : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 499 "export_checkpoint" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path)] kwargs) (#[]) #[("result", 7)]
+  Runtime.callRich m.model 513 "export_checkpoint" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path)] kwargs) (#[]) #[("result", 7)]
 
 /-- Python's `SmallByteLanguageModelTrainer.export_checkpoint_binary`: the core runs it and returns its output. -/
 def exportCheckpointBinary (m : SmallByteLanguageModelTrainer) (path : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 500 "export_checkpoint_binary" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path)] kwargs) (#[]) #[("sha256", 0)]
+  Runtime.callRich m.model 514 "export_checkpoint_binary" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path)] kwargs) (#[]) #[("sha256", 0)]
 
 /-- Number of completed training steps. (Python's `step_`, shape scalar.) -/
 def step_ (m : SmallByteLanguageModelTrainer) : IO Value := Runtime.attr m.model "step_"
@@ -1784,59 +1852,59 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO LanguageModelTrainer :=
 
 /-- Python's `LanguageModelTrainer.train_step`: the core runs it and returns its output. -/
 def trainStep (m : LanguageModelTrainer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 501 "train_step" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 515 "train_step" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `LanguageModelTrainer.train_steps`: the core runs it and returns its output. -/
 def trainSteps (m : LanguageModelTrainer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 502 "train_steps" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 516 "train_steps" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `LanguageModelTrainer.evaluate`: the core runs it and returns its output. -/
 def evaluate (m : LanguageModelTrainer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 503 "evaluate" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 517 "evaluate" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `LanguageModelTrainer.logits`: the core runs it and returns its output. -/
 def logits (m : LanguageModelTrainer) (X : NDArray) (lengths : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 504 "logits" (Option.some X) Option.none Option.none (Runtime.given #[("lengths", lengths)] kwargs)
+  Runtime.call m.model 518 "logits" (Option.some X) Option.none Option.none (Runtime.given #[("lengths", lengths)] kwargs)
 
 /-- Python's `LanguageModelTrainer.next_bytes`: the core runs it and returns its output. -/
 def nextBytes (m : LanguageModelTrainer) (X : NDArray) (lengths : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 505 "next_bytes" (Option.some X) Option.none Option.none (Runtime.given #[("lengths", lengths)] kwargs)
+  Runtime.call m.model 519 "next_bytes" (Option.some X) Option.none Option.none (Runtime.given #[("lengths", lengths)] kwargs)
 
 /-- Python's `LanguageModelTrainer.export_gradients`: the core runs it and returns its output. -/
 def exportGradients (m : LanguageModelTrainer) (named : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 506 "export_gradients" Option.none Option.none Option.none (Runtime.given #[("named", named)] kwargs)
+  Runtime.call m.model 520 "export_gradients" Option.none Option.none Option.none (Runtime.given #[("named", named)] kwargs)
 
 /-- Python's `LanguageModelTrainer.export_state`: the core runs it and returns its output. -/
 def exportState (m : LanguageModelTrainer) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 507 "export_state" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 521 "export_state" Option.none Option.none Option.none kwargs
 
 /-- Python's `LanguageModelTrainer.state_dict`: the core runs it and returns its output. -/
 def stateDict (m : LanguageModelTrainer) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 508 "state_dict" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 522 "state_dict" Option.none Option.none Option.none kwargs
 
 /-- Python's `LanguageModelTrainer.attention_stage_report`: the core runs it and returns its output. -/
 def attentionStageReport (m : LanguageModelTrainer) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 509 "attention_stage_report" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 523 "attention_stage_report" Option.none Option.none Option.none kwargs
 
 /-- Python's `LanguageModelTrainer.run_metadata`: the core runs it and returns its output. -/
 def runMetadata (m : LanguageModelTrainer) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 510 "run_metadata" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 524 "run_metadata" Option.none Option.none Option.none kwargs
 
 /-- Python's `LanguageModelTrainer.load_parameters`: the core runs it and returns its output. -/
 def loadParameters (m : LanguageModelTrainer) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 511 "load_parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("self", 6)]
+  Runtime.callRich m.model 525 "load_parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("self", 6)]
 
 /-- Python's `LanguageModelTrainer.save_checkpoint`: the core runs it and returns its output. -/
 def saveCheckpoint (m : LanguageModelTrainer) (path : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 512 "save_checkpoint" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path)] kwargs) (#[]) #[("result", 7)]
+  Runtime.callRich m.model 526 "save_checkpoint" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path)] kwargs) (#[]) #[("result", 7)]
 
 /-- Python's `LanguageModelTrainer.export_checkpoint`: the core runs it and returns its output. -/
 def exportCheckpoint (m : LanguageModelTrainer) (path : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 513 "export_checkpoint" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path)] kwargs) (#[]) #[("result", 7)]
+  Runtime.callRich m.model 527 "export_checkpoint" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path)] kwargs) (#[]) #[("result", 7)]
 
 /-- Python's `LanguageModelTrainer.export_checkpoint_binary`: the core runs it and returns its output. -/
 def exportCheckpointBinary (m : LanguageModelTrainer) (path : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 514 "export_checkpoint_binary" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path)] kwargs) (#[]) #[("sha256", 0)]
+  Runtime.callRich m.model 528 "export_checkpoint_binary" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path)] kwargs) (#[]) #[("sha256", 0)]
 
 /-- Number of completed training steps. (Python's `step_`, shape scalar.) -/
 def step_ (m : LanguageModelTrainer) : IO Value := Runtime.attr m.model "step_"
@@ -1880,27 +1948,27 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO LanguageModelInference 
 
 /-- Python's `LanguageModelInference.logits`: the core runs it and returns its output. -/
 def logits (m : LanguageModelInference) (X : NDArray) (lengths : Arg := .unset) (threaded : Arg := .unset) (threads : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 515 "logits" (Option.some X) Option.none Option.none (Runtime.given #[("lengths", lengths), ("threaded", threaded), ("threads", threads)] kwargs)
+  Runtime.call m.model 529 "logits" (Option.some X) Option.none Option.none (Runtime.given #[("lengths", lengths), ("threaded", threaded), ("threads", threads)] kwargs)
 
 /-- Python's `LanguageModelInference.loss_bits`: the core runs it and returns its output. -/
 def lossBits (m : LanguageModelInference) (X : NDArray) (threaded : Arg := .unset) (threads : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 516 "loss_bits" (Option.some X) Option.none Option.none (Runtime.given #[("threaded", threaded), ("threads", threads)] kwargs)
+  Runtime.call m.model 530 "loss_bits" (Option.some X) Option.none Option.none (Runtime.given #[("threaded", threaded), ("threads", threads)] kwargs)
 
 /-- Python's `LanguageModelInference.loss`: the core runs it and returns its output. -/
 def loss (m : LanguageModelInference) (X : NDArray) (threaded : Arg := .unset) (threads : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 517 "loss" (Option.some X) Option.none Option.none (Runtime.given #[("threaded", threaded), ("threads", threads)] kwargs)
+  Runtime.call m.model 531 "loss" (Option.some X) Option.none Option.none (Runtime.given #[("threaded", threaded), ("threads", threads)] kwargs)
 
 /-- Python's `LanguageModelInference.next_bytes`: the core runs it and returns its output. -/
 def nextBytes (m : LanguageModelInference) (X : NDArray) (lengths : Arg := .unset) (threaded : Arg := .unset) (threads : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 518 "next_bytes" (Option.some X) Option.none Option.none (Runtime.given #[("lengths", lengths), ("threaded", threaded), ("threads", threads)] kwargs)
+  Runtime.call m.model 532 "next_bytes" (Option.some X) Option.none Option.none (Runtime.given #[("lengths", lengths), ("threaded", threaded), ("threads", threads)] kwargs)
 
 /-- Python's `LanguageModelInference.parameters_sha256`: the core runs it and returns its output. -/
 def parametersSha256 (m : LanguageModelInference) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 519 "parameters_sha256" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 533 "parameters_sha256" Option.none Option.none Option.none kwargs
 
 /-- Python's `LanguageModelInference.load_parameters`: the core runs it and returns its output. -/
 def loadParameters (m : LanguageModelInference) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 520 "load_parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("self", 6)]
+  Runtime.callRich m.model 534 "load_parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("self", 6)]
 
 /-- The name of the arithmetic profile the CPU binding computes. (Python's `profile`, shape scalar.) -/
 def profile (m : LanguageModelInference) : IO Value := Runtime.attr m.model "profile"
@@ -1947,63 +2015,63 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO CausalLM := do
 
 /-- Python's `CausalLM.forward`: the core runs it and returns its output. -/
 def forward (m : CausalLM) (ids : NDArray) (state : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 521 "forward" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state", state)] kwargs) (Runtime.blockOne "ids" ids) #[("logits", 0)]
+  Runtime.callRich m.model 535 "forward" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state", state)] kwargs) (Runtime.blockOne "ids" ids) #[("logits", 0)]
 
 /-- Python's `CausalLM.step`: the core runs it and returns its output. -/
 def step (m : CausalLM) (ids : NDArray) (state : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 522 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state", state)] kwargs) (Runtime.blockOne "ids" ids) #[("logits", 0)]
+  Runtime.callRich m.model 536 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state", state)] kwargs) (Runtime.blockOne "ids" ids) #[("logits", 0)]
 
 /-- Python's `CausalLM.allocate_state`: the core runs it and returns its output. -/
 def allocateState (m : CausalLM) (batchSize : Arg := .unset) (maxTokens : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 523 "allocate_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("batch_size", batchSize), ("max_tokens", maxTokens)] kwargs) (#[]) #[("state", 3)]
+  Runtime.callRich m.model 537 "allocate_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("batch_size", batchSize), ("max_tokens", maxTokens)] kwargs) (#[]) #[("state", 3)]
 
 /-- Python's `CausalLM.reset_state`: the core runs it and returns its output. -/
 def resetState (m : CausalLM) (state : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 524 "reset_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state", state)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 538 "reset_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state", state)] kwargs) (#[]) #[("none", 7)]
 
 /-- Python's `CausalLM.generate`: the core runs it and returns its output. -/
 def generate (m : CausalLM) (ids : NDArray) (maxNewTokens : Arg := .unset) (greedy : Arg := .unset) (seed : Arg := .unset) (temperature : Arg := .unset) (topK : Arg := .unset) (topP : Arg := .unset) (eosTokenId : Arg := .unset) (padTokenId : Arg := .unset) (resident : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 525 "generate" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_new_tokens", maxNewTokens), ("greedy", greedy), ("seed", seed), ("temperature", temperature), ("top_k", topK), ("top_p", topP), ("eos_token_id", eosTokenId), ("pad_token_id", padTokenId), ("resident", resident)] kwargs) (Runtime.blockOne "ids" ids) #[("ids", 0)]
+  Runtime.callRich m.model 539 "generate" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_new_tokens", maxNewTokens), ("greedy", greedy), ("seed", seed), ("temperature", temperature), ("top_k", topK), ("top_p", topP), ("eos_token_id", eosTokenId), ("pad_token_id", padTokenId), ("resident", resident)] kwargs) (Runtime.blockOne "ids" ids) #[("ids", 0)]
 
 /-- Python's `CausalLM.stream`: the core runs it and returns its output. -/
 def stream (m : CausalLM) (ids : NDArray) (maxNewTokens : Arg := .unset) (greedy : Arg := .unset) (seed : Arg := .unset) (temperature : Arg := .unset) (topK : Arg := .unset) (topP : Arg := .unset) (eosTokenId : Arg := .unset) (padTokenId : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 526 "stream" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_new_tokens", maxNewTokens), ("greedy", greedy), ("seed", seed), ("temperature", temperature), ("top_k", topK), ("top_p", topP), ("eos_token_id", eosTokenId), ("pad_token_id", padTokenId)] kwargs) (Runtime.blockOne "ids" ids) #[("stream", 3)]
+  Runtime.callRich m.model 540 "stream" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_new_tokens", maxNewTokens), ("greedy", greedy), ("seed", seed), ("temperature", temperature), ("top_k", topK), ("top_p", topP), ("eos_token_id", eosTokenId), ("pad_token_id", padTokenId)] kwargs) (Runtime.blockOne "ids" ids) #[("stream", 3)]
 
 /-- Python's `CausalLM.generate_text`: the core runs it and returns its output. -/
 def generateText (m : CausalLM) (text : Arg := .unset) (maxNewTokens : Arg := .unset) (tokenizer : Arg := .unset) (greedy : Arg := .unset) (seed : Arg := .unset) (temperature : Arg := .unset) (topK : Arg := .unset) (topP : Arg := .unset) (eosTokenId : Arg := .unset) (padTokenId : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 527 "generate_text" Option.none Option.none Option.none 0 #[] (Runtime.given #[("text", text), ("max_new_tokens", maxNewTokens), ("tokenizer", tokenizer), ("greedy", greedy), ("seed", seed), ("temperature", temperature), ("top_k", topK), ("top_p", topP), ("eos_token_id", eosTokenId), ("pad_token_id", padTokenId)] kwargs) (#[]) #[("text", 0)]
+  Runtime.callRich m.model 541 "generate_text" Option.none Option.none Option.none 0 #[] (Runtime.given #[("text", text), ("max_new_tokens", maxNewTokens), ("tokenizer", tokenizer), ("greedy", greedy), ("seed", seed), ("temperature", temperature), ("top_k", topK), ("top_p", topP), ("eos_token_id", eosTokenId), ("pad_token_id", padTokenId)] kwargs) (#[]) #[("text", 0)]
 
 /-- Python's `CausalLM.stream_text`: the core runs it and returns its output. -/
 def streamText (m : CausalLM) (text : Arg := .unset) (maxNewTokens : Arg := .unset) (tokenizer : Arg := .unset) (greedy : Arg := .unset) (seed : Arg := .unset) (temperature : Arg := .unset) (topK : Arg := .unset) (topP : Arg := .unset) (eosTokenId : Arg := .unset) (padTokenId : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 528 "stream_text" Option.none Option.none Option.none 0 #[] (Runtime.given #[("text", text), ("max_new_tokens", maxNewTokens), ("tokenizer", tokenizer), ("greedy", greedy), ("seed", seed), ("temperature", temperature), ("top_k", topK), ("top_p", topP), ("eos_token_id", eosTokenId), ("pad_token_id", padTokenId)] kwargs) (#[]) #[("stream", 3)]
+  Runtime.callRich m.model 542 "stream_text" Option.none Option.none Option.none 0 #[] (Runtime.given #[("text", text), ("max_new_tokens", maxNewTokens), ("tokenizer", tokenizer), ("greedy", greedy), ("seed", seed), ("temperature", temperature), ("top_k", topK), ("top_p", topP), ("eos_token_id", eosTokenId), ("pad_token_id", padTokenId)] kwargs) (#[]) #[("stream", 3)]
 
 /-- Python's `CausalLM.resume_generation`: the core runs it and returns its output. -/
 def resumeGeneration (m : CausalLM) (checkpoint : Array (String × NDArray) := #[]) (tokenizer : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 529 "resume_generation" Option.none Option.none Option.none 0 #[] (Runtime.given #[("tokenizer", tokenizer)] kwargs) (Runtime.blockNamed checkpoint) #[("stream", 3)]
+  Runtime.callRich m.model 543 "resume_generation" Option.none Option.none Option.none 0 #[] (Runtime.given #[("tokenizer", tokenizer)] kwargs) (Runtime.blockNamed checkpoint) #[("stream", 3)]
 
 /-- Python's `CausalLM.state_dict`: the core runs it and returns its output. -/
 def stateDict (m : CausalLM) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 530 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("names", 0)]
+  Runtime.callRich m.model 544 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("names", 0)]
 
 /-- Python's `CausalLM.parameters`: the core runs it and returns its output. -/
 def parameters (m : CausalLM) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 531 "parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("names", 0)]
+  Runtime.callRich m.model 545 "parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("names", 0)]
 
 /-- Python's `CausalLM.named_parameters`: the core runs it and returns its output. -/
 def namedParameters (m : CausalLM) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 532 "named_parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("names", 0)]
+  Runtime.callRich m.model 546 "named_parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("names", 0)]
 
 /-- Python's `CausalLM.load_state_dict`: the core runs it and returns its output. -/
 def loadStateDict (m : CausalLM) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 533 "load_state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("none", 7)]
+  Runtime.callRich m.model 547 "load_state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("none", 7)]
 
 /-- Python's `CausalLM.check`: the core runs it and returns its output. -/
 def check (m : CausalLM) (ids : NDArray) (method : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 534 "check" Option.none Option.none Option.none 0 #[] (Runtime.given #[("method", method)] kwargs) (Runtime.blockOne "ids" ids) #[("value", 0)]
+  Runtime.callRich m.model 548 "check" Option.none Option.none Option.none 0 #[] (Runtime.given #[("method", method)] kwargs) (Runtime.blockOne "ids" ids) #[("value", 0)]
 
 /-- Python's `CausalLM.blocks`: the core runs it and returns its output. -/
 def blocks (m : CausalLM) (index : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 535 "blocks" Option.none Option.none Option.none 0 #[] (Runtime.given #[("index", index)] kwargs) (#[]) #[("block", 3)]
+  Runtime.callRich m.model 549 "blocks" Option.none Option.none Option.none 0 #[] (Runtime.given #[("index", index)] kwargs) (#[]) #[("block", 3)]
 
 /-- 'transformer', 'mamba1' or 'mamba2'. (Python's `kind`, shape scalar.) -/
 def kind (m : CausalLM) : IO Value := Runtime.attr m.model "kind"
@@ -2083,63 +2151,63 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO ParallelCausalLM := do
 
 /-- Python's `ParallelCausalLM.forward`: the core runs it and returns its output. -/
 def forward (m : ParallelCausalLM) (ids : NDArray) (state : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 536 "forward" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state", state)] kwargs) (Runtime.blockOne "ids" ids) #[("logits", 0)]
+  Runtime.callRich m.model 550 "forward" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state", state)] kwargs) (Runtime.blockOne "ids" ids) #[("logits", 0)]
 
 /-- Python's `ParallelCausalLM.step`: the core runs it and returns its output. -/
 def step (m : ParallelCausalLM) (ids : NDArray) (state : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 537 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state", state)] kwargs) (Runtime.blockOne "ids" ids) #[("logits", 0)]
+  Runtime.callRich m.model 551 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state", state)] kwargs) (Runtime.blockOne "ids" ids) #[("logits", 0)]
 
 /-- Python's `ParallelCausalLM.allocate_state`: the core runs it and returns its output. -/
 def allocateState (m : ParallelCausalLM) (batchSize : Arg := .unset) (maxTokens : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 538 "allocate_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("batch_size", batchSize), ("max_tokens", maxTokens)] kwargs) (#[]) #[("state", 3)]
+  Runtime.callRich m.model 552 "allocate_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("batch_size", batchSize), ("max_tokens", maxTokens)] kwargs) (#[]) #[("state", 3)]
 
 /-- Python's `ParallelCausalLM.reset_state`: the core runs it and returns its output. -/
 def resetState (m : ParallelCausalLM) (state : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 539 "reset_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state", state)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 553 "reset_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state", state)] kwargs) (#[]) #[("none", 7)]
 
 /-- Python's `ParallelCausalLM.generate`: the core runs it and returns its output. -/
 def generate (m : ParallelCausalLM) (ids : NDArray) (maxNewTokens : Arg := .unset) (greedy : Arg := .unset) (seed : Arg := .unset) (temperature : Arg := .unset) (topK : Arg := .unset) (topP : Arg := .unset) (eosTokenId : Arg := .unset) (padTokenId : Arg := .unset) (resident : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 540 "generate" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_new_tokens", maxNewTokens), ("greedy", greedy), ("seed", seed), ("temperature", temperature), ("top_k", topK), ("top_p", topP), ("eos_token_id", eosTokenId), ("pad_token_id", padTokenId), ("resident", resident)] kwargs) (Runtime.blockOne "ids" ids) #[("ids", 0)]
+  Runtime.callRich m.model 554 "generate" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_new_tokens", maxNewTokens), ("greedy", greedy), ("seed", seed), ("temperature", temperature), ("top_k", topK), ("top_p", topP), ("eos_token_id", eosTokenId), ("pad_token_id", padTokenId), ("resident", resident)] kwargs) (Runtime.blockOne "ids" ids) #[("ids", 0)]
 
 /-- Python's `ParallelCausalLM.stream`: the core runs it and returns its output. -/
 def stream (m : ParallelCausalLM) (ids : NDArray) (maxNewTokens : Arg := .unset) (greedy : Arg := .unset) (seed : Arg := .unset) (temperature : Arg := .unset) (topK : Arg := .unset) (topP : Arg := .unset) (eosTokenId : Arg := .unset) (padTokenId : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 541 "stream" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_new_tokens", maxNewTokens), ("greedy", greedy), ("seed", seed), ("temperature", temperature), ("top_k", topK), ("top_p", topP), ("eos_token_id", eosTokenId), ("pad_token_id", padTokenId)] kwargs) (Runtime.blockOne "ids" ids) #[("stream", 3)]
+  Runtime.callRich m.model 555 "stream" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_new_tokens", maxNewTokens), ("greedy", greedy), ("seed", seed), ("temperature", temperature), ("top_k", topK), ("top_p", topP), ("eos_token_id", eosTokenId), ("pad_token_id", padTokenId)] kwargs) (Runtime.blockOne "ids" ids) #[("stream", 3)]
 
 /-- Python's `ParallelCausalLM.generate_text`: the core runs it and returns its output. -/
 def generateText (m : ParallelCausalLM) (text : Arg := .unset) (maxNewTokens : Arg := .unset) (tokenizer : Arg := .unset) (greedy : Arg := .unset) (seed : Arg := .unset) (temperature : Arg := .unset) (topK : Arg := .unset) (topP : Arg := .unset) (eosTokenId : Arg := .unset) (padTokenId : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 542 "generate_text" Option.none Option.none Option.none 0 #[] (Runtime.given #[("text", text), ("max_new_tokens", maxNewTokens), ("tokenizer", tokenizer), ("greedy", greedy), ("seed", seed), ("temperature", temperature), ("top_k", topK), ("top_p", topP), ("eos_token_id", eosTokenId), ("pad_token_id", padTokenId)] kwargs) (#[]) #[("text", 0)]
+  Runtime.callRich m.model 556 "generate_text" Option.none Option.none Option.none 0 #[] (Runtime.given #[("text", text), ("max_new_tokens", maxNewTokens), ("tokenizer", tokenizer), ("greedy", greedy), ("seed", seed), ("temperature", temperature), ("top_k", topK), ("top_p", topP), ("eos_token_id", eosTokenId), ("pad_token_id", padTokenId)] kwargs) (#[]) #[("text", 0)]
 
 /-- Python's `ParallelCausalLM.stream_text`: the core runs it and returns its output. -/
 def streamText (m : ParallelCausalLM) (text : Arg := .unset) (maxNewTokens : Arg := .unset) (tokenizer : Arg := .unset) (greedy : Arg := .unset) (seed : Arg := .unset) (temperature : Arg := .unset) (topK : Arg := .unset) (topP : Arg := .unset) (eosTokenId : Arg := .unset) (padTokenId : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 543 "stream_text" Option.none Option.none Option.none 0 #[] (Runtime.given #[("text", text), ("max_new_tokens", maxNewTokens), ("tokenizer", tokenizer), ("greedy", greedy), ("seed", seed), ("temperature", temperature), ("top_k", topK), ("top_p", topP), ("eos_token_id", eosTokenId), ("pad_token_id", padTokenId)] kwargs) (#[]) #[("stream", 3)]
+  Runtime.callRich m.model 557 "stream_text" Option.none Option.none Option.none 0 #[] (Runtime.given #[("text", text), ("max_new_tokens", maxNewTokens), ("tokenizer", tokenizer), ("greedy", greedy), ("seed", seed), ("temperature", temperature), ("top_k", topK), ("top_p", topP), ("eos_token_id", eosTokenId), ("pad_token_id", padTokenId)] kwargs) (#[]) #[("stream", 3)]
 
 /-- Python's `ParallelCausalLM.resume_generation`: the core runs it and returns its output. -/
 def resumeGeneration (m : ParallelCausalLM) (checkpoint : Array (String × NDArray) := #[]) (tokenizer : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 544 "resume_generation" Option.none Option.none Option.none 0 #[] (Runtime.given #[("tokenizer", tokenizer)] kwargs) (Runtime.blockNamed checkpoint) #[("stream", 3)]
+  Runtime.callRich m.model 558 "resume_generation" Option.none Option.none Option.none 0 #[] (Runtime.given #[("tokenizer", tokenizer)] kwargs) (Runtime.blockNamed checkpoint) #[("stream", 3)]
 
 /-- Python's `ParallelCausalLM.state_dict`: the core runs it and returns its output. -/
 def stateDict (m : ParallelCausalLM) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 545 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("names", 0)]
+  Runtime.callRich m.model 559 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("names", 0)]
 
 /-- Python's `ParallelCausalLM.parameters`: the core runs it and returns its output. -/
 def parameters (m : ParallelCausalLM) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 546 "parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("names", 0)]
+  Runtime.callRich m.model 560 "parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("names", 0)]
 
 /-- Python's `ParallelCausalLM.named_parameters`: the core runs it and returns its output. -/
 def namedParameters (m : ParallelCausalLM) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 547 "named_parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("names", 0)]
+  Runtime.callRich m.model 561 "named_parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("names", 0)]
 
 /-- Python's `ParallelCausalLM.load_state_dict`: the core runs it and returns its output. -/
 def loadStateDict (m : ParallelCausalLM) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 548 "load_state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("none", 7)]
+  Runtime.callRich m.model 562 "load_state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("none", 7)]
 
 /-- Python's `ParallelCausalLM.check`: the core runs it and returns its output. -/
 def check (m : ParallelCausalLM) (ids : NDArray) (method : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 549 "check" Option.none Option.none Option.none 0 #[] (Runtime.given #[("method", method)] kwargs) (Runtime.blockOne "ids" ids) #[("value", 0)]
+  Runtime.callRich m.model 563 "check" Option.none Option.none Option.none 0 #[] (Runtime.given #[("method", method)] kwargs) (Runtime.blockOne "ids" ids) #[("value", 0)]
 
 /-- Python's `ParallelCausalLM.blocks`: the core runs it and returns its output. -/
 def blocks (m : ParallelCausalLM) (index : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 550 "blocks" Option.none Option.none Option.none 0 #[] (Runtime.given #[("index", index)] kwargs) (#[]) #[("block", 3)]
+  Runtime.callRich m.model 564 "blocks" Option.none Option.none Option.none 0 #[] (Runtime.given #[("index", index)] kwargs) (#[]) #[("block", 3)]
 
 /-- 'transformer', 'mamba1' or 'mamba2'. (Python's `kind`, shape scalar.) -/
 def kind (m : ParallelCausalLM) : IO Value := Runtime.attr m.model "kind"
@@ -2215,15 +2283,15 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO CausalLMState := do
 
 /-- Python's `CausalLMState.load_layers`: the core runs it and returns its output. -/
 def loadLayers (m : CausalLMState) (layers : Array (String × NDArray) := #[]) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 551 "load_layers" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockNamed layers) #[("none", 7)]
+  Runtime.callRich m.model 565 "load_layers" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockNamed layers) #[("none", 7)]
 
 /-- Python's `CausalLMState.layer_state`: the core runs it and returns its output. -/
 def layerState (m : CausalLMState) (index : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 552 "layer_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("index", index)] kwargs) (#[]) #[("value", 0)]
+  Runtime.callRich m.model 566 "layer_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("index", index)] kwargs) (#[]) #[("value", 0)]
 
 /-- Python's `CausalLMState.set_layer_state`: the core runs it and returns its output. -/
 def setLayerState (m : CausalLMState) (index : Arg := .unset) (cachedTokens : Arg := .unset) (arithmeticProfile : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 553 "set_layer_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("index", index), ("cached_tokens", cachedTokens), ("arithmetic_profile", arithmeticProfile)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 567 "set_layer_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("index", index), ("cached_tokens", cachedTokens), ("arithmetic_profile", arithmeticProfile)] kwargs) (#[]) #[("none", 7)]
 
 /-- Sequences. (Python's `batch_size`, shape scalar.) -/
 def batchSize (m : CausalLMState) : IO Value := Runtime.attr m.model "batch_size"
@@ -2259,15 +2327,15 @@ mojolearn_new GenerationStream "GenerationStream"
 
 /-- Python's `GenerationStream.read`: the core runs it and returns its output. -/
 def read (m : GenerationStream) (maxTokens : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 554 "read" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_tokens", maxTokens)] kwargs) (#[]) #[("value", 0)]
+  Runtime.callRich m.model 568 "read" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_tokens", maxTokens)] kwargs) (#[]) #[("value", 0)]
 
 /-- Python's `GenerationStream.info`: the core runs it and returns its output. -/
 def info (m : GenerationStream) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 555 "info" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("value", 0)]
+  Runtime.callRich m.model 569 "info" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("value", 0)]
 
 /-- Python's `GenerationStream.state_dict`: the core runs it and returns its output. -/
 def stateDict (m : GenerationStream) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 556 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("checkpoint", 0)]
+  Runtime.callRich m.model 570 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("checkpoint", 0)]
 
 mojolearn_common GenerationStream "GenerationStream"
 
@@ -2297,23 +2365,23 @@ mojolearn_new Checkpoint "Checkpoint"
 
 /-- Python's `Checkpoint.names`: the core runs it and returns its output. -/
 def names (m : Checkpoint) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 557 "names" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("names", 0)]
+  Runtime.callRich m.model 571 "names" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("names", 0)]
 
 /-- Python's `Checkpoint.info`: the core runs it and returns its output. -/
 def info (m : Checkpoint) (name : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 558 "info" Option.none Option.none Option.none 0 #[] (Runtime.given #[("name", name)] kwargs) (#[]) #[("info", 3)]
+  Runtime.callRich m.model 572 "info" Option.none Option.none Option.none 0 #[] (Runtime.given #[("name", name)] kwargs) (#[]) #[("info", 3)]
 
 /-- Python's `Checkpoint.__contains__`: the core runs it and returns its output. -/
 def contains (m : Checkpoint) (name : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 559 "contains" Option.none Option.none Option.none 0 #[] (Runtime.given #[("name", name)] kwargs) (#[]) #[("found", 4)]
+  Runtime.callRich m.model 573 "contains" Option.none Option.none Option.none 0 #[] (Runtime.given #[("name", name)] kwargs) (#[]) #[("found", 4)]
 
 /-- Python's `Checkpoint.read`: the core runs it and returns its output. -/
 def read (m : Checkpoint) (name : Arg := .unset) (bf16 : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 560 "read" Option.none Option.none Option.none 0 #[] (Runtime.given #[("name", name), ("bf16", bf16)] kwargs) (#[]) #[("tensor", 0)]
+  Runtime.callRich m.model 574 "read" Option.none Option.none Option.none 0 #[] (Runtime.given #[("name", name), ("bf16", bf16)] kwargs) (#[]) #[("tensor", 0)]
 
 /-- Python's `Checkpoint.close`: the core runs it and returns its output. -/
 def close (m : Checkpoint) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 561 "close" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("none", 7)]
+  Runtime.callRich m.model 575 "close" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("none", 7)]
 
 /-- The directory the checkpoint's files are in. (Python's `root`, shape scalar.) -/
 def root (m : Checkpoint) : IO Value := Runtime.attr m.model "root"
@@ -2345,23 +2413,23 @@ mojolearn_new SafetensorsFile "SafetensorsFile"
 
 /-- Python's `SafetensorsFile.names`: the core runs it and returns its output. -/
 def names (m : SafetensorsFile) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 562 "names" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("names", 0)]
+  Runtime.callRich m.model 576 "names" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("names", 0)]
 
 /-- Python's `SafetensorsFile.info`: the core runs it and returns its output. -/
 def info (m : SafetensorsFile) (name : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 563 "info" Option.none Option.none Option.none 0 #[] (Runtime.given #[("name", name)] kwargs) (#[]) #[("info", 3)]
+  Runtime.callRich m.model 577 "info" Option.none Option.none Option.none 0 #[] (Runtime.given #[("name", name)] kwargs) (#[]) #[("info", 3)]
 
 /-- Python's `SafetensorsFile.__contains__`: the core runs it and returns its output. -/
 def contains (m : SafetensorsFile) (name : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 564 "contains" Option.none Option.none Option.none 0 #[] (Runtime.given #[("name", name)] kwargs) (#[]) #[("found", 4)]
+  Runtime.callRich m.model 578 "contains" Option.none Option.none Option.none 0 #[] (Runtime.given #[("name", name)] kwargs) (#[]) #[("found", 4)]
 
 /-- Python's `SafetensorsFile.read`: the core runs it and returns its output. -/
 def read (m : SafetensorsFile) (name : Arg := .unset) (bf16 : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 565 "read" Option.none Option.none Option.none 0 #[] (Runtime.given #[("name", name), ("bf16", bf16)] kwargs) (#[]) #[("tensor", 0)]
+  Runtime.callRich m.model 579 "read" Option.none Option.none Option.none 0 #[] (Runtime.given #[("name", name), ("bf16", bf16)] kwargs) (#[]) #[("tensor", 0)]
 
 /-- Python's `SafetensorsFile.close`: the core runs it and returns its output. -/
 def close (m : SafetensorsFile) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 566 "close" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("none", 7)]
+  Runtime.callRich m.model 580 "close" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("none", 7)]
 
 /-- The file's path. (Python's `path`, shape scalar.) -/
 def path (m : SafetensorsFile) : IO Value := Runtime.attr m.model "path"
@@ -2411,23 +2479,23 @@ mojolearn_new Tokenizer "Tokenizer"
 
 /-- Python's `Tokenizer.encode`: the core runs it and returns its output. -/
 def encode (m : Tokenizer) (data : Option NDArray := Option.none) (text : Arg := .unset) (addSpecialTokens : Arg := .unset) (allowSpecial : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 567 "encode" Option.none Option.none Option.none 0 #[] (Runtime.given #[("text", text), ("add_special_tokens", addSpecialTokens), ("allow_special", allowSpecial)] kwargs) (Runtime.blockOpt "data" data) #[("ids", 0)]
+  Runtime.callRich m.model 581 "encode" Option.none Option.none Option.none 0 #[] (Runtime.given #[("text", text), ("add_special_tokens", addSpecialTokens), ("allow_special", allowSpecial)] kwargs) (Runtime.blockOpt "data" data) #[("ids", 0)]
 
 /-- Python's `Tokenizer.encode_bytes`: the core runs it and returns its output. -/
 def encodeBytes (m : Tokenizer) (data : Option NDArray := Option.none) (text : Arg := .unset) (allowSpecial : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 568 "encode_bytes" Option.none Option.none Option.none 0 #[] (Runtime.given #[("text", text), ("allow_special", allowSpecial)] kwargs) (Runtime.blockOpt "data" data) #[("ids", 0)]
+  Runtime.callRich m.model 582 "encode_bytes" Option.none Option.none Option.none 0 #[] (Runtime.given #[("text", text), ("allow_special", allowSpecial)] kwargs) (Runtime.blockOpt "data" data) #[("ids", 0)]
 
 /-- Python's `Tokenizer.decode`: the core runs it and returns its output. -/
 def decode (m : Tokenizer) (ids : NDArray) (errors : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 569 "decode" Option.none Option.none Option.none 0 #[] (Runtime.given #[("errors", errors)] kwargs) (Runtime.blockOne "ids" ids) #[("text", 0)]
+  Runtime.callRich m.model 583 "decode" Option.none Option.none Option.none 0 #[] (Runtime.given #[("errors", errors)] kwargs) (Runtime.blockOne "ids" ids) #[("text", 0)]
 
 /-- Python's `Tokenizer.decode_bytes`: the core runs it and returns its output. -/
 def decodeBytes (m : Tokenizer) (ids : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 570 "decode_bytes" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "ids" ids) #[("data", 0)]
+  Runtime.callRich m.model 584 "decode_bytes" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "ids" ids) #[("data", 0)]
 
 /-- Python's `Tokenizer.pretokenize`: the core runs it and returns its output. -/
 def pretokenize (m : Tokenizer) (data : Option NDArray := Option.none) (text : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 571 "pretokenize" Option.none Option.none Option.none 0 #[] (Runtime.given #[("text", text)] kwargs) (Runtime.blockOpt "data" data) #[("bytes", 0)]
+  Runtime.callRich m.model 585 "pretokenize" Option.none Option.none Option.none 0 #[] (Runtime.given #[("text", text)] kwargs) (Runtime.blockOpt "data" data) #[("bytes", 0)]
 
 /-- The pre-tokenization pattern's name. (Python's `pattern`, shape scalar.) -/
 def pattern (m : Tokenizer) : IO Value := Runtime.attr m.model "pattern"
@@ -2494,19 +2562,19 @@ mojolearn_new HFConfig "HFConfig"
 
 /-- Python's `HFConfig.get`: the core runs it and returns its output. -/
 def get (m : HFConfig) (key : Arg := .unset) (default : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 572 "get" Option.none Option.none Option.none 0 #[] (Runtime.given #[("key", key), ("default", default)] kwargs) (#[]) #[("value", 0)]
+  Runtime.callRich m.model 586 "get" Option.none Option.none Option.none 0 #[] (Runtime.given #[("key", key), ("default", default)] kwargs) (#[]) #[("value", 0)]
 
 /-- Python's `HFConfig.__contains__`: the core runs it and returns its output. -/
 def contains (m : HFConfig) (key : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 573 "contains" Option.none Option.none Option.none 0 #[] (Runtime.given #[("key", key)] kwargs) (#[]) #[("found", 4)]
+  Runtime.callRich m.model 587 "contains" Option.none Option.none Option.none 0 #[] (Runtime.given #[("key", key)] kwargs) (#[]) #[("found", 4)]
 
 /-- Python's `HFConfig.keys`: the core runs it and returns its output. -/
 def keys (m : HFConfig) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 574 "keys" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("keys", 0)]
+  Runtime.callRich m.model 588 "keys" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("keys", 0)]
 
 /-- Python's `HFConfig.to_dict`: the core runs it and returns its output. -/
 def toDict (m : HFConfig) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 575 "to_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("value", 0)]
+  Runtime.callRich m.model 589 "to_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("value", 0)]
 
 /-- The config's model_type; UnsupportedModel 'model config has no string model_type' when it is not a str. (Python's `model_type`, shape scalar.) -/
 def modelType (m : HFConfig) : IO Value := Runtime.attr m.model "model_type"
@@ -2576,11 +2644,11 @@ mojolearn_new ModelPlan "ModelPlan"
 
 /-- Python's `ModelPlan.layer_weights`: the core runs it and returns its output. -/
 def layerWeights (m : ModelPlan) (i : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 576 "layer_weights" Option.none Option.none Option.none 0 #[] (Runtime.given #[("i", i)] kwargs) (#[]) #[("value", 0)]
+  Runtime.callRich m.model 590 "layer_weights" Option.none Option.none Option.none 0 #[] (Runtime.given #[("i", i)] kwargs) (#[]) #[("value", 0)]
 
 /-- Python's `ModelPlan.checkpoint_names`: the core runs it and returns its output. -/
 def checkpointNames (m : ModelPlan) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 577 "checkpoint_names" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("names", 0)]
+  Runtime.callRich m.model 591 "checkpoint_names" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("names", 0)]
 
 /-- The layer kind. (Python's `kind`, shape scalar.) -/
 def kind (m : ModelPlan) : IO Value := Runtime.attr m.model "kind"
@@ -2724,31 +2792,31 @@ mojolearn_new BpeTokenizer "BpeTokenizer"
 
 /-- Python's `BpeTokenizer.encode_bytes`: the core runs it and returns its output. -/
 def encodeBytes (m : BpeTokenizer) (X : NDArray) (allowEndoftext : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 578 "encode_bytes" (Option.some X) Option.none Option.none 0 #[] (Runtime.given #[("allow_endoftext", allowEndoftext)] kwargs) (#[]) #[("ids", 0)]
+  Runtime.callRich m.model 592 "encode_bytes" (Option.some X) Option.none Option.none 0 #[] (Runtime.given #[("allow_endoftext", allowEndoftext)] kwargs) (#[]) #[("ids", 0)]
 
 /-- Python's `BpeTokenizer.encode`: the core runs it and returns its output. -/
 def encode (m : BpeTokenizer) (X : NDArray) (allowEndoftext : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 579 "encode" (Option.some X) Option.none Option.none 0 #[] (Runtime.given #[("allow_endoftext", allowEndoftext)] kwargs) (#[]) #[("ids", 0)]
+  Runtime.callRich m.model 593 "encode" (Option.some X) Option.none Option.none 0 #[] (Runtime.given #[("allow_endoftext", allowEndoftext)] kwargs) (#[]) #[("ids", 0)]
 
 /-- Python's `BpeTokenizer.encode_batch`: the core runs it and returns its output. -/
 def encodeBatch (m : BpeTokenizer) (X : Array NDArray) (allowEndoftext : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 580 "encode_batch" Option.none Option.none Option.none 3 X (Runtime.given #[("allow_endoftext", allowEndoftext)] kwargs) (#[]) #[("ids", 0), ("counts", 0)]
+  Runtime.callRich m.model 594 "encode_batch" Option.none Option.none Option.none 3 X (Runtime.given #[("allow_endoftext", allowEndoftext)] kwargs) (#[]) #[("ids", 0), ("counts", 0)]
 
 /-- Python's `BpeTokenizer.decode_bytes`: the core runs it and returns its output. -/
 def decodeBytes (m : BpeTokenizer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 581 "decode_bytes" (Option.some X) Option.none Option.none 0 #[] kwargs (#[]) #[("bytes", 0)]
+  Runtime.callRich m.model 595 "decode_bytes" (Option.some X) Option.none Option.none 0 #[] kwargs (#[]) #[("bytes", 0)]
 
 /-- Python's `BpeTokenizer.decode`: the core runs it and returns its output. -/
 def decode (m : BpeTokenizer) (X : NDArray) (errors : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 582 "decode" (Option.some X) Option.none Option.none 0 #[] (Runtime.given #[("errors", errors)] kwargs) (#[]) #[("text", 0)]
+  Runtime.callRich m.model 596 "decode" (Option.some X) Option.none Option.none 0 #[] (Runtime.given #[("errors", errors)] kwargs) (#[]) #[("text", 0)]
 
 /-- Python's `BpeTokenizer.decode_bytes_batch`: the core runs it and returns its output. -/
 def decodeBytesBatch (m : BpeTokenizer) (X : Array NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 583 "decode_bytes_batch" Option.none Option.none Option.none 3 X kwargs (#[]) #[("bytes", 0), ("lengths", 0)]
+  Runtime.callRich m.model 597 "decode_bytes_batch" Option.none Option.none Option.none 3 X kwargs (#[]) #[("bytes", 0), ("lengths", 0)]
 
 /-- Python's `BpeTokenizer.decode_batch`: the core runs it and returns its output. -/
 def decodeBatch (m : BpeTokenizer) (X : Array NDArray) (errors : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 584 "decode_batch" Option.none Option.none Option.none 3 X (Runtime.given #[("errors", errors)] kwargs) (#[]) #[("text", 0), ("lengths", 0)]
+  Runtime.callRich m.model 598 "decode_batch" Option.none Option.none Option.none 3 X (Runtime.given #[("errors", errors)] kwargs) (#[]) #[("text", 0), ("lengths", 0)]
 
 /-- Number of ids: the ranks plus <|endoftext|>. (Python's `n_vocab`, shape scalar.) -/
 def nVocab (m : BpeTokenizer) : IO Value := Runtime.attr m.model "n_vocab"
@@ -2768,110 +2836,5 @@ def ENDOFTEXT (m : BpeTokenizer) : IO Value := Runtime.attr m.model "ENDOFTEXT"
 mojolearn_common BpeTokenizer "BpeTokenizer"
 
 end BpeTokenizer
-
-/-- The deprecated former name of BpeTokenizer (the same class); reading it warns DeprecationWarning.
-
-Make it with `GPT2Tokenizer.new`. Methods: `encodeBytes`, `encode`, `encodeBatch`, `decodeBytes`, `decode`, `decodeBytesBatch`, `decodeBatch`. Fitted attributes: `nVocab`, `eotToken`, `vocabularySource`, `identity`, `ENDOFTEXT`. -/
-mojolearn_model GPT2Tokenizer
-
-namespace GPT2Tokenizer
-
-/-- The parameters of `GPT2Tokenizer` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- A rank file (see from_ranks_file). Required: there is no built-in vocabulary, so omitting it raises ValueError. Default: `none`. -/
-  ranksFile : Arg := .unset
-  /-- Where encoding and decoding run: None on this library's device; every device returns the same ids. One of: "gpu", "cpu". Default: `none`. -/
-  device : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("ranks_file", p.ranksFile), ("device", p.device)]
-
-mojolearn_new GPT2Tokenizer "GPT2Tokenizer"
-
-/-- Python's `GPT2Tokenizer.encode_bytes`: the core runs it and returns its output. -/
-def encodeBytes (m : GPT2Tokenizer) (X : NDArray) (allowEndoftext : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 585 "encode_bytes" (Option.some X) Option.none Option.none 0 #[] (Runtime.given #[("allow_endoftext", allowEndoftext)] kwargs) (#[]) #[("ids", 0)]
-
-/-- Python's `GPT2Tokenizer.encode`: the core runs it and returns its output. -/
-def encode (m : GPT2Tokenizer) (X : NDArray) (allowEndoftext : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 586 "encode" (Option.some X) Option.none Option.none 0 #[] (Runtime.given #[("allow_endoftext", allowEndoftext)] kwargs) (#[]) #[("ids", 0)]
-
-/-- Python's `GPT2Tokenizer.encode_batch`: the core runs it and returns its output. -/
-def encodeBatch (m : GPT2Tokenizer) (X : Array NDArray) (allowEndoftext : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 587 "encode_batch" Option.none Option.none Option.none 3 X (Runtime.given #[("allow_endoftext", allowEndoftext)] kwargs) (#[]) #[("ids", 0), ("counts", 0)]
-
-/-- Python's `GPT2Tokenizer.decode_bytes`: the core runs it and returns its output. -/
-def decodeBytes (m : GPT2Tokenizer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 588 "decode_bytes" (Option.some X) Option.none Option.none 0 #[] kwargs (#[]) #[("bytes", 0)]
-
-/-- Python's `GPT2Tokenizer.decode`: the core runs it and returns its output. -/
-def decode (m : GPT2Tokenizer) (X : NDArray) (errors : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 589 "decode" (Option.some X) Option.none Option.none 0 #[] (Runtime.given #[("errors", errors)] kwargs) (#[]) #[("text", 0)]
-
-/-- Python's `GPT2Tokenizer.decode_bytes_batch`: the core runs it and returns its output. -/
-def decodeBytesBatch (m : GPT2Tokenizer) (X : Array NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 590 "decode_bytes_batch" Option.none Option.none Option.none 3 X kwargs (#[]) #[("bytes", 0), ("lengths", 0)]
-
-/-- Python's `GPT2Tokenizer.decode_batch`: the core runs it and returns its output. -/
-def decodeBatch (m : GPT2Tokenizer) (X : Array NDArray) (errors : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 591 "decode_batch" Option.none Option.none Option.none 3 X (Runtime.given #[("errors", errors)] kwargs) (#[]) #[("text", 0), ("lengths", 0)]
-
-/-- Number of ids: the ranks plus <|endoftext|>. (Python's `n_vocab`, shape scalar.) -/
-def nVocab (m : GPT2Tokenizer) : IO Value := Runtime.attr m.model "n_vocab"
-
-/-- The id of <|endoftext|>, n_vocab - 1. (Python's `eot_token`, shape scalar.) -/
-def eotToken (m : GPT2Tokenizer) : IO Value := Runtime.attr m.model "eot_token"
-
-/-- Where the vocabulary was loaded from. (Python's `vocabulary_source`, shape scalar.) -/
-def vocabularySource (m : GPT2Tokenizer) : IO Value := Runtime.attr m.model "vocabulary_source"
-
-/-- The vocabulary's identity: schema, sha256 (of the canonical rank file), n_ranks, n_vocab, endoftext_id. (Python's `identity`, shape scalar.) -/
-def identity (m : GPT2Tokenizer) : IO Value := Runtime.attr m.model "identity"
-
-/-- The special token's text. (Python's `ENDOFTEXT`, shape scalar.) -/
-def ENDOFTEXT (m : GPT2Tokenizer) : IO Value := Runtime.attr m.model "ENDOFTEXT"
-
-mojolearn_common GPT2Tokenizer "GPT2Tokenizer"
-
-end GPT2Tokenizer
-
-/-- Train a byte-level BPE vocabulary deterministically: the same corpus and settings give the same vocabulary bytes on any machine.
-
-Make it with `BpeVocabularyTrainer.new`. Methods: `train`. Fitted attributes: `vocabSize`, `minFrequency`. -/
-mojolearn_model BpeVocabularyTrainer
-
-namespace BpeVocabularyTrainer
-
-/-- The parameters of `BpeVocabularyTrainer` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- Number of ranks to train, including the 256 single bytes; at least 256. Default: `32000`. -/
-  vocabSize : Arg := .unset
-  /-- Minimum pair count for a merge; at least 1. Default: `2`. -/
-  minFrequency : Arg := .unset
-  /-- Both 'auto' and 'mojo' name the compiled trainer. One of: "auto", "mojo". Default: `"auto"`. -/
-  backend : Arg := .unset
-  /-- Where training runs: None on this library's device; every device trains the same vocabulary. One of: "gpu", "cpu". Default: `none`. -/
-  device : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("vocab_size", p.vocabSize), ("min_frequency", p.minFrequency), ("backend", p.backend), ("device", p.device)]
-
-mojolearn_new BpeVocabularyTrainer "BpeVocabularyTrainer"
-
-/-- Python's `BpeVocabularyTrainer.train`: the core runs it and returns its output. -/
-def train (m : BpeVocabularyTrainer) (X : Array NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 592 "train" Option.none Option.none Option.none 3 X kwargs (#[]) #[("vocabulary", 3)]
-
-/-- Number of ranks to train. (Python's `vocab_size`, shape scalar.) -/
-def vocabSize (m : BpeVocabularyTrainer) : IO Value := Runtime.attr m.model "vocab_size"
-
-/-- Minimum pair count for a merge. (Python's `min_frequency`, shape scalar.) -/
-def minFrequency (m : BpeVocabularyTrainer) : IO Value := Runtime.attr m.model "min_frequency"
-
-mojolearn_common BpeVocabularyTrainer "BpeVocabularyTrainer"
-
-end BpeVocabularyTrainer
 
 end Mojolearn
