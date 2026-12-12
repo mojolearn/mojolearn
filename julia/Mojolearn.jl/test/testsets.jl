@@ -599,7 +599,7 @@ end
     # (`_DiscreteNB.fit()` for MultinomialNB, `ElasticNet.fit()` for Lasso, `_AFTFitter.fit()`) and the argument's
     # name (lifelines' 'durations', Harmony's 'batch'), never "$est.fit()" and 'y' rebuilt here; the test asks for
     # Python's TypeError of a missing positional argument of fit, whole
-    missing = r"^TypeError: [A-Za-z_][A-Za-z0-9_]*\.fit\(\) missing 1 required positional argument: '[A-Za-z_][A-Za-z0-9_]*'$"
+    missing_y = r"^TypeError: [A-Za-z_][A-Za-z0-9_]*\.fit\(\) missing 1 required positional argument: '[A-Za-z_][A-Za-z0-9_]*'$"
     for case in CASES
         est = case.estimator
         (has_input(est, Mojolearn._INPUT.y) && !has_input(est, y_optional)) || continue
@@ -607,11 +607,11 @@ end
         if no_x_at_all(est)
             # a fit of y alone (a label transformer, a forecaster): y given as `nothing` (Python's None: Julia's
             # signature takes y positionally, so leaving it out is Julia's MethodError, before the core)
-            @test refuses(() -> cfit!(case, model_of(est, params_of(case)), nothing), missing)
+            @test refuses(() -> cfit!(case, model_of(est, params_of(case)), nothing), missing_y)
             continue
         end
         get(case, :fit_form, "xy") == "label_counts" && (X = ones(size(X, 1), 1))
-        @test refuses(() -> cfit!(case, model_of(est, params_of(case)), X), missing)
+        @test refuses(() -> cfit!(case, model_of(est, params_of(case)), X), missing_y)
     end
     # KMeans.fit(X, y=None): Python ignores y; the wrapper takes it and sends none
     X = case_x(FIXTURES["shared"])
