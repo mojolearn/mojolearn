@@ -5970,8 +5970,11 @@ class _Estimator:
             return self._fit_keyword_arrays(slot, X, y, w, kw)
         # audit runtime-decisions: X or y given as its columns (`_Columns`) goes as named arrays the core stacks
         X, y, cols_x, cols_y = _columns_apart(X, y)
-        x = _NO_IN if (X is None and (cols_x is not None or not slot.inputs & _IN["X"])) else _x_in(
-            X, xdtype=slot.xdtype)
+        # (w2-python: X None is NO X (NULL), as the C runner passes it, whether or not the method takes one: the core
+        # admits an optional X absent (IPWEstimator.fit, the causal learners) and refuses a required one in its words;
+        # was this adapter's own refusal of None, "X: an object of type NoneType is not read ...", ahead of the core's
+        # checks, csmoke_a.causal_ipw_* and conv_c.py186 / py189 / py194)
+        x = _NO_IN if X is None else _x_in(X, xdtype=slot.xdtype)
         # ABI 14 (core-labels-out row 4): y AS THE CALLER HOLDS IT, classes MOJOLEARN_CLASSES_GIVEN: the core routes it by
         # the method's schema inputs (labels encoded, targets cast, a y taken as given kept) and refuses in its words;
         # a waiting set_params is applied by the core before the fit (core-params row 16). A y is TEXT or described:
@@ -6230,8 +6233,8 @@ class _Estimator:
 
     def _call_x(self, slot, X):
         """X of a call: absent for a method without X (or an optional X not given), else by the copy rule."""
-        if X is None and (not slot.inputs & _IN["X"] or slot.x_optional):
-            return _NO_IN
+        if X is None:
+            return _NO_IN  # (w2-python: NO X, the core's to admit or refuse in its words; see `_fit`)
         return _x_in(X, xdtype=slot.xdtype)
 
     def _apply(self, slot, X, y, w, kw, inputs=None):
