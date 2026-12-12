@@ -984,12 +984,12 @@ def _check_job(path):
 def build_closure(root, parsed, known):
     """Files some build compiles: the import closure of the C library's root (capi/mojolearn_core_capi.mojo; the old
     Python package's image entry bindings, bindings/_mojolearn_*.mojo, were the roots until old-python-core r3)
-    and of every native check file (checks/ and checks/native_tests/ files whose second line is
+    and of every native check file (checks/, checks/native_tests/ and capi/tests/ files whose second line is
     `# native-check: ...`, as tools/ops/native_checks_report.py lists them). A finding outside it is marked:
     no build compiles that file (it is still a break of that file)."""
     roots = [f for f in known if f == SRC + '/capi/mojolearn_core_capi.mojo']
     for f in known:
-        if re.match(r'^' + SRC + r'/checks/(native_tests/)?[^/]*\.mojo$', f):
+        if re.match(r'^' + SRC + r'/(checks/(native_tests/)?|capi/tests/)[^/]*\.mojo$', f):
             try:
                 with open(os.path.join(root, f), encoding='utf-8', errors='replace') as fh:
                     fh.readline()

@@ -240,17 +240,9 @@ def test_the_repository_checks_resolve_every_import():
     assert all(len(h) == 64 for h in sources.hashes(files).values())
 
 
-def test_the_github_build_restores_the_cache_before_building_and_saves_it_after():
-    import yaml
-    steps = yaml.safe_load((ROOT / ".github/workflows/native-checks.yml").read_text())["jobs"]["build"]["steps"]
-    uses = [s.get("uses", "") for s in steps]
-    restore = next(i for i, u in enumerate(uses) if u.startswith("actions/cache/restore@"))
-    save = next(i for i, u in enumerate(uses) if u.startswith("actions/cache/save@"))
-    build = next(i for i, s in enumerate(steps) if s.get("run", "").endswith("native_checks_steps.sh build"))
-    assert restore < build < save
-    path = steps[restore]["with"]["path"]
-    assert steps[build]["env"]["NC_TS_CACHE"] == path == steps[save]["with"]["path"]
-    assert steps[restore]["with"]["key"] == steps[save]["with"]["key"] and steps[restore]["with"]["restore-keys"]
+# (test_the_github_build_restores_the_cache_before_building_and_saves_it_after tested only the actions cache steps of
+# .github/workflows/native-checks.yml; it went with that workflow, lane w13-ci 2026-12-12. The box jobs' NC_TS_CACHE is
+# tested above.)
 
 
 # --- the shared level: R2 through the URL map (a directory reached by file:// URLs stands in for the bucket) ------

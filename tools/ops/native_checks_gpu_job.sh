@@ -2,8 +2,7 @@
 # GPU native checks on the rented L40S pod: the device column's TestSuite check files built as group programs
 # (tools/ops/native_testsuite.sh build, lane ts-build 2026-11-22; the registry and its one run_gpu program are gone),
 # then each check file matching NC_FILTER (default every check) as its own process, with a per-check timeout. The CPU
-# column runs on the free GitHub runners (.github/workflows/native-checks.yml) and the CPU box; both write the same
-# results/<check>.txt through tools/ops/native_checks_report.py result, read by its summary and report.
+# column runs on the CPU box (tools/ops/cpu_box_checks_job.sh); both write the same results/<check>.txt through tools/ops/native_checks_report.py result, read by its summary and report.
 #
 # Launch (results persist to R2 from the pod through tools/box_persist_run.sh):
 #   tools/nvidia_central.sh submit measure --note native-checks-gpu tools/ops/native_checks_gpu_job.sh

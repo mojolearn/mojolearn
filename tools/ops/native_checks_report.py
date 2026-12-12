@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Native Mojo checks (TestSuite files): list, plan, shard, summarize and report.
+"""Native Mojo checks (TestSuite files): list, summarize and report.
 
 The unit of work is a check NAME: a TestSuite file (lane ts-pilot, 2026-11-22; docs/plans/TESTSUITE_CONVERSION.md).
 A file `checks/native_tests/<name>.mojo` (or, for the older standalone checks other checks import, `checks/<name>.mojo`)
@@ -12,10 +12,11 @@ skipped. (The registry, its runner and the one `run_<column>` program are gone, 
 
 One module serves both runners of the checks, so a results directory from either source reads the same way:
 
-- `.github/workflows/native-checks.yml` (CPU column on the free GitHub Linux runners): `plan` lists the matching
-  checks and deals them into shards; one job builds the column's programs once; each shard job runs its checks
-  and writes `results/<check>.txt`; the merge job runs `summary`, which writes SUMMARY.md and exits non-zero when
-  any check failed or never reported (a failed build is the row `build-<column>`).
+- `tools/ops/cpu_box_checks_job.sh` (CPU column on the rented CPU box, through tools/ops/native_checks_steps.sh):
+  `list` gives the matching names (planned.txt), one unit builds the column's programs once, the check slices run
+  them and write `results/<check>.txt`, and `summary` writes SUMMARY.md and exits non-zero when any check failed or
+  never reported (a failed build is the row `build-<column>`). (`plan`, which dealt the names into a GitHub job
+  matrix, went with .github/workflows/native-checks.yml, lane w13-ci 2026-12-12.)
 - `tools/ops/native_checks_gpu_job.sh` (GPU column on the rented L40S pod): builds the column's programs once, `list` gives the
   names, the job writes the same `results/<check>.txt` files, and `summary` writes SUMMARY.md.
 
@@ -43,16 +44,10 @@ from __future__ import annotations
 
 import argparse
 import fnmatch
-import hashlib
-import json
-import math
 import re
 import sys
 from pathlib import Path
 
-# A shard runs prebuilt checks (no compile per check), so it takes more of them than when each check compiled.
-TASKS_PER_SHARD = 25
-MAX_SHARDS = 20
 COLUMNS = ("cpu", "gpu")
 TIMEOUT_RC = 124  # GNU timeout's status when the per-task limit fired
 _ERROR_HEADER = "--- first error ---"
@@ -67,7 +62,9 @@ _SUITE_LINE = re.compile(r"^Summary \[ *[\d.]+ *\] (\d+) tests run: (\d+) passed
 # the native checks that import a Python adapter module (an image root's publication): checks/ is the core's own test
 # tree and imports nothing from bindings/ (lane SPLIT, 2026-12-05).
 # repository-relative: the core's checks are under the import root src/ (2026-12-09, the move under src/)
-TESTSUITE_DIRS = ("src/checks/native_tests", "src/checks", "tests/native")
+# src/capi/tests (lane w13-ci, 2026-12-12): the C layer's own Mojo checks, core-compiled, which may import capi/
+# (nothing outside src/capi may: tools/ops/check_python_only_in_adapter.py --adapter-imports)
+TESTSUITE_DIRS = ("src/checks/native_tests", "src/checks", "tests/native", "src/capi/tests")
 _SUITE_MARK = re.compile(r"\A[^\n]*\n(?:# Copyright[^\n]*\n)?# native-check:((?: (?:cpu|gpu))+)[ \t]*\n")
 
 
@@ -112,28 +109,6 @@ def select(tasks: list[str], filters: str) -> list[str]:
     return sorted(t for t in tasks if any(fnmatch.fnmatchcase(t, g) for g in globs))
 
 
-def shard_count(n_tasks: int, per_shard: int = TASKS_PER_SHARD, cap: int = MAX_SHARDS) -> int:
-    return min(cap, math.ceil(n_tasks / per_shard)) if n_tasks else 0
-
-
-def _stable_key(name: str) -> str:
-    return hashlib.sha256(name.encode()).hexdigest()
-
-
-def shard(tasks: list[str], per_shard: int = TASKS_PER_SHARD, cap: int = MAX_SHARDS) -> list[list[str]]:
-    """Deal the tasks into ceil(n/per_shard) shards (at most `cap`) in the order of a stable hash of the name, round
-    robin, so the shards differ in size by at most one and a task's shard depends only on the task set."""
-    n = shard_count(len(tasks), per_shard, cap)
-    shards: list[list[str]] = [[] for _ in range(n)]
-    for i, name in enumerate(sorted(tasks, key=_stable_key)):
-        shards[i % n].append(name)
-    return [sorted(s) for s in shards]
-
-
-def matrix(shards: list[list[str]]) -> dict:
-    return {"include": [{"shard": i, "tasks": " ".join(s)} for i, s in enumerate(shards)]}
-
-
 def check_line(log_text: str) -> dict:
     """A TestSuite file's `Summary ...` line as {cases, failed_cases, skipped} (empty when the check never reported:
     a crash before the summary)."""
@@ -150,7 +125,7 @@ def parse_result(path: Path) -> dict:
     """One results/<check>.txt as a dict: task (the check name), rc (int or None), seconds, maxrss_kb, cases,
     failed_cases, skipped, error (block text), first_error."""
     head, _, block = path.read_text(errors="replace").partition(_ERROR_HEADER)
-    out: dict = {"task": path.stem, "not_run": "", "reused": ""}
+    out: dict = {"task": path.stem, "reused": ""}
     out.update({k: None for k in _INT_KEYS})
     for line in head.splitlines():
         key, sep, value = line.partition(":")
@@ -164,8 +139,6 @@ def parse_result(path: Path) -> dict:
                 out[key] = int(float(value))
             except ValueError:
                 pass
-        elif key == "not_run":
-            out["not_run"] = value
         elif key == "reused":
             # a stored verdict taken for an unchanged verdict key (tools/ops/native_testsuite_cache.py VERDICT REUSE):
             # `<sha> <time>` it really ran at; its rc and counts are that run's
@@ -204,32 +177,23 @@ def read_results(results_dir: Path) -> list[dict]:
     return sorted((parse_result(p) for p in base.glob("*.txt")), key=lambda r: r["task"])
 
 
-def not_run(result: dict) -> bool:
-    """A result the runner could not run for a stated reason (`not_run: <reason>` in its header: a linked check on a
-    runner with no C library to link, tools/ops/native_testsuite.sh NC_LINK_NO_LIBRARY=not-run). Never passed, never
-    failed: shown under its own heading and counted as `not run` (lane cxa-parity, 2026-12-12)."""
-    return bool(result.get("not_run"))
-
-
+# (not_run, a NOT RUN row for a linked check on a runner with no C library, went with .github/workflows/native-checks.yml,
+# its only writer: lane w13-ci, 2026-12-12)
 def failed(result: dict) -> bool:
-    return result["rc"] != 0 and not not_run(result)
+    return result["rc"] != 0
 
 
 def summarize(results: list[dict], planned: list[str] | None = None, notes: list[str] | None = None) -> tuple[str, int]:
-    """SUMMARY.md text and the number of failing tasks (a planned task without a result counts as MISSING). A NOT RUN
-    result (`not_run`) is outside the checks / passed / failed counts and the table: its own count on the counts line
-    and its own list after the table, with its reason."""
+    """SUMMARY.md text and the number of failing tasks (a planned task without a result counts as MISSING)."""
     seen = {r["task"] for r in results}
     missing = sorted(set(planned or []) - seen)
-    skipped = [r for r in results if not_run(r)]
-    results = [r for r in results if not not_run(r)]
     bad = [r for r in results if failed(r)]
     reused = [r for r in results if r.get("reused")]
     lines = [
         "# Native checks",
         "",
         f"checks: {len(results) + len(missing)}  passed: {len(results) - len(bad)}  failed: {len(bad)}"
-        f"  missing: {len(missing)}  not run: {len(skipped)}  reused: {len(reused)}",
+        f"  missing: {len(missing)}  reused: {len(reused)}",
         "",
     ]
     lines += [f"- {n}" for n in notes or []]
@@ -251,23 +215,17 @@ def summarize(results: list[dict], planned: list[str] | None = None, notes: list
                      f" | {msg} |")
     for name in missing:
         lines.append(f"| {name} | MISSING |  |  |  | no result file (the build failed, or the shard died or never ran it) |")
-    if skipped:
-        lines += ["", f"NOT RUN ({len(skipped)}: neither passed nor failed; run them where their reason does not hold):"]
-        lines += [f"- {r['task']}: {r['not_run']}" for r in sorted(skipped, key=lambda r: r["task"])]
     return "\n".join(lines) + "\n", len(bad) + len(missing)
 
 
 def report(results: list[dict]) -> str:
     """Failing tasks grouped by normalized first error, largest group first."""
     groups: dict[str, list[dict]] = {}
-    skipped = sorted(r["task"] for r in results if not_run(r))
-    tail = f"{len(skipped)} not run: {', '.join(skipped)}\n" if skipped else ""
-    results = [r for r in results if not not_run(r)]
     for r in results:
         if failed(r):
             groups.setdefault(group_key(r["first_error"]), []).append(r)
     if not groups:
-        return f"all {len(results)} checks passed\n" + tail
+        return f"all {len(results)} checks passed\n"
     out = [f"{sum(len(v) for v in groups.values())} of {len(results)} checks failed, {len(groups)} distinct first errors",
            ""]
     for key, rs in sorted(groups.items(), key=lambda kv: (-len(kv[1]), kv[0])):
@@ -275,7 +233,7 @@ def report(results: list[dict]) -> str:
         for r in rs:
             out.append(f"  {r['task']} (rc {r['rc']}): {r['first_error'][:240]}")
         out.append("")
-    return "\n".join(out) + tail
+    return "\n".join(out)
 
 
 def only_named(tasks: list[str], filter_file: str | None) -> list[str]:
@@ -292,7 +250,10 @@ def _names(a) -> list[str]:
 
 
 def _cmd_list(a) -> int:
-    print("\n".join(_names(a)))
+    """The matching names, one a line; nothing at all when none match (an empty file: the box job tests `-s`)."""
+    names = _names(a)
+    if names:
+        print("\n".join(names))
     return 0
 
 
@@ -303,15 +264,6 @@ def _cmd_testsuite(a) -> int:
     suites = {name: cols for name, (_, cols) in paths.items()}
     for name in only_named(select(column_names(suites, a.column), a.filter), a.filter_file):
         print(name, paths[name][0])
-    return 0
-
-
-def _cmd_plan(a) -> int:
-    tasks = _names(a)
-    shards = shard(tasks, a.per_shard, a.cap)
-    if a.tasks_out:
-        Path(a.tasks_out).write_text("\n".join(tasks) + ("\n" if tasks else ""))
-    print(json.dumps({"count": len(tasks), "shards": len(shards), "matrix": matrix(shards)}))
     return 0
 
 
@@ -331,8 +283,6 @@ def _cmd_result(a) -> int:
     error block. Used by both runners so the format has one writer."""
     log = Path(a.log).read_text(errors="replace") if Path(a.log).exists() else ""
     head = [f"check: {a.check}", f"rc: {a.rc}", f"seconds: {a.seconds}"]
-    if a.not_run:
-        head.append(f"not_run: {' '.join(a.not_run.split())}")
     for key, value in check_line(log).items():
         head.append(f"{key}: {value}")
     if a.maxrss_kb:
@@ -367,17 +317,13 @@ def _cmd_report(a) -> int:
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = p.add_subparsers(dest="cmd", required=True)
-    for name in ("list", "plan", "testsuite"):
+    for name in ("list", "testsuite"):
         s = sub.add_parser(name)
         s.add_argument("--root", default=".", help="repository root (holds src/checks/native_tests/)")
         s.add_argument("--column", default="cpu", choices=COLUMNS)
         s.add_argument("--filter", default="*", help="comma separated globs over check names")
         s.add_argument("--filter-file", dest="filter_file", default="",
                        help="file of check names, one a line: only those (with --filter)")
-        if name == "plan":
-            s.add_argument("--per-shard", type=int, default=TASKS_PER_SHARD)
-            s.add_argument("--cap", type=int, default=MAX_SHARDS)
-            s.add_argument("--tasks-out", help="write the planned check names here, one per line")
     s = sub.add_parser("summary")
     s.add_argument("results_dir")
     s.add_argument("--out", default="SUMMARY.md")
@@ -389,13 +335,11 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--rc", type=int, required=True)
     s.add_argument("--seconds", type=int, required=True)
     s.add_argument("--maxrss-kb", dest="maxrss_kb", type=int)
-    s.add_argument("--not-run", dest="not_run", default="",
-                   help="the reason this check could not run here (a NOT RUN row: neither passed nor failed)")
     s.add_argument("--out-dir", required=True)
     s = sub.add_parser("report")
     s.add_argument("results_dir")
     a = p.parse_args(argv)
-    cmds = {"testsuite": _cmd_testsuite, "list": _cmd_list, "plan": _cmd_plan, "summary": _cmd_summary, "result": _cmd_result, "report": _cmd_report}
+    cmds = {"testsuite": _cmd_testsuite, "list": _cmd_list, "summary": _cmd_summary, "result": _cmd_result, "report": _cmd_report}
     return cmds[a.cmd](a)
 
 

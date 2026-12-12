@@ -260,7 +260,7 @@ def test_steps_script_names_its_steps(tmp_path):
     # they are gone with them)
     assert "step_parse_group() {" not in text and "step_verdict() {" not in text
     job = JOB.read_text()
-    # the box job calls the workflow's steps and the ref's tool test runner, never its own copy of them
+    # the box job calls the steps script and the ref's tool test runner, never its own copy of them
     for step in ("plan", "build", "shard", "summary"):
         assert f'bash "$STEPS" {step}' in job, step
     assert "bash tools/run_tool_tests.sh" in job and "mojo build" not in job

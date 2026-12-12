@@ -64,16 +64,15 @@
 # both at run time. Such a file is never put in a group program (a group holds core-compiled checks). When the library
 # is missing, NC_LINK_BUILD_LIB=1 builds it first (tools/ops/capi_build.sh --split, the column's target; serial by
 # nature, one library; on the box under the build lock its job's scheduler holds); otherwise every linked check gets a red
-# result naming the missing library, so a planned check that was not built still reads red. A runner that builds no
-# library by design (the GitHub runners: native-checks.yml) sets NC_LINK_NO_LIBRARY=not-run, and the rows are NOT RUN
-# with that reason instead (tools/ops/native_checks_report.py: shown, never passed, never failed); the box jobs, which
-# have or build the column's library, leave it unset.
+# result naming the missing library, so a planned check that was not built still reads red. (NC_LINK_NO_LIBRARY=not-run,
+# a NOT RUN row for a runner that builds no library, existed only for .github/workflows/native-checks.yml; both were
+# deleted 2026-12-12, lane w13-ci: every runner of these checks is a box job that has or builds the library.)
 #
 # Parallel plan (AGENTS.md hard rules): stable groups are compiled concurrently up to the allocation's core and memory limits.
 # Each group is a one-thread `mojo build` (`-j 1`, Andrew 2026-12-06); the linked checks are one-thread compiles of
 # the adapter and one file each (about a minute, no core), all at once up to min(cores, memory x 0.8 /
 # NC_TS_LINK_PEAK_MB, default 3000: an ESTIMATE until a job records the first measured peak in the unit lines). The
-# runs are one process per file, dealt across the cores by the caller (cpu_box_checks_job.sh slices, native-checks.yml shards,
+# runs are one process per file, dealt across the cores by the caller (cpu_box_checks_job.sh slices,
 # native_checks_gpu_job.sh xargs). Inside a file TestSuite runs its tests in order (the library's loop); a case table
 # inside one test runs across the cores (checks/native_tests/testsuite_cases.mojo check_cases).
 set -u
@@ -197,21 +196,13 @@ link_unit() {
 }
 export -f link_compile link_unit
 
-# no_library_row <name> <outdir>: the result row of a linked check with no library to link (LNK_* set by link_env): red,
-# or with NC_LINK_NO_LIBRARY=not-run (the GitHub runners, which build no C library: .github/workflows/native-checks.yml)
-# a NOT RUN row (tools/ops/native_checks_report.py `not_run`: shown with its reason, never passed, never failed). A box
-# job leaves it unset: there a missing library is a defect and the row is red.
+# no_library_row <name> <outdir>: the red result row of a linked check with no library to link (LNK_* set by link_env):
+# every runner of these checks has or builds the column's library, so a missing one is a defect.
 no_library_row() {
-    local name=$1 out=$2 why
-    why="no lib$LNK_NAME in $LNK_DIR to link $name against (src/mojo_api/LINKING.md)"
-    echo "testsuite link: $why" > "$out/logs/build-ts-$name.log"
-    if [ "${NC_LINK_NO_LIBRARY:-red}" = not-run ]; then
-        $PY tools/ops/native_checks_report.py result "$name" --log "$out/logs/build-ts-$name.log" --rc 2 --seconds 0 \
-            --not-run "a linked check: $why on this runner" --out-dir "$out/results"
-    else
-        $PY tools/ops/native_checks_report.py result "$name" --log "$out/logs/build-ts-$name.log" --rc 2 --seconds 0 \
-            --out-dir "$out/results"
-    fi
+    local name=$1 out=$2
+    echo "testsuite link: no lib$LNK_NAME in $LNK_DIR to link $name against (src/mojo_api/LINKING.md)" > "$out/logs/build-ts-$name.log"
+    $PY tools/ops/native_checks_report.py result "$name" --log "$out/logs/build-ts-$name.log" --rc 2 --seconds 0 \
+        --out-dir "$out/results"
 }
 
 # do_link <column> <bindir> <outdir> <list>: every linked check of <list> (`<name> <path>` lines) built at once up to
@@ -222,9 +213,7 @@ do_link() {
     [ "$n" -gt 0 ] || { echo "testsuite link: no linked check on the $column column"; return 0; }
     export TS_BIN="$bindir" TS_OUT="$out" TS_PY="$PY"
     if ! link_prepare "$column" "$bindir"; then
-        local how=red
-        [ "${NC_LINK_NO_LIBRARY:-red}" = not-run ] && how="NOT RUN (NC_LINK_NO_LIBRARY=not-run: a runner with no library)"
-        echo "testsuite link: no lib$LNK_NAME in $LNK_DIR (MOJOLEARN_LIB_DIR / MOJOLEARN_LIB_NAME; build it with tools/ops/capi_build.sh, or NC_LINK_BUILD_LIB=1): the $n linked checks are $how"
+        echo "testsuite link: no lib$LNK_NAME in $LNK_DIR (MOJOLEARN_LIB_DIR / MOJOLEARN_LIB_NAME; build it with tools/ops/capi_build.sh, or NC_LINK_BUILD_LIB=1): the $n linked checks are red"
         while read -r name _; do
             no_library_row "$name" "$out"
         done < "$list"
@@ -268,6 +257,7 @@ compile_unit() {
         log="$TS_OUT/logs/build-ts-$id.log"; dst="$TS_BIN/ts/$id"
         src="src/checks/native_tests/$id.mojo"; [ -f "$src" ] || src="src/checks/$id.mojo"
         [ -f "$src" ] || src="tests/native/$id.mojo"   # adapter-side native checks (lane SPLIT, 2026-12-05)
+        [ -f "$src" ] || src="src/capi/tests/$id.mojo"   # the C layer's own checks (only src/capi imports capi)
     fi
     tm="$log.time"
     # a program whose inputs did not change is copied from NC_TS_CACHE (tools/ops/native_testsuite_cache.py: the key
@@ -309,8 +299,9 @@ flags)
     exit 0 ;;
 is)
     # checks/native_tests/<name>.mojo, or a standalone check at the top of checks/ (lane ts-b9, 2026-11-22), or an
-    # adapter-side native check in tests/native/ (lane SPLIT, 2026-12-05)
-    for f in "src/checks/native_tests/${2:?is <name>}.mojo" "src/checks/$2.mojo" "tests/native/$2.mojo"; do
+    # adapter-side native check in tests/native/ (lane SPLIT, 2026-12-05), or the C layer's own in src/capi/tests/
+    for f in "src/checks/native_tests/${2:?is <name>}.mojo" "src/checks/$2.mojo" "tests/native/$2.mojo" \
+             "src/capi/tests/$2.mojo"; do
         head -n 3 "$f" 2> /dev/null | sed -n 2,3p | grep -qE '^# native-check:( (cpu|gpu))+[[:space:]]*$' && exit 0
     done
     exit 1 ;;
@@ -444,7 +435,8 @@ one)
     worst=0
     for name in "${names[@]}"; do
         src=""
-        for f in "src/checks/native_tests/$name.mojo" "src/checks/$name.mojo" "tests/native/$name.mojo"; do [ -f "$f" ] && src=$f && break; done
+        for f in "src/checks/native_tests/$name.mojo" "src/checks/$name.mojo" "tests/native/$name.mojo" \
+                 "src/capi/tests/$name.mojo"; do [ -f "$f" ] && src=$f && break; done
         [ -n "$src" ] || { echo "no TestSuite file named $name"; worst=2; continue; }
         if is_linked "$src"; then
             # a linked check (header): no core define, the job's library linked
@@ -469,24 +461,13 @@ run)
     bin="$bindir/ts/$name"
     case "$bin" in /*) ;; *) bin="./$bin" ;; esac
     log="$out/logs/$name.log"
-    # an artifact download drops the exec bits (GitHub's upload-artifact keeps none): restore them, the wrapper's group too
+    # a program copied or downloaded without its exec bits (an R2 or cache copy): restore them, the wrapper's group too
     if [ -f "$bin" ] && [ ! -x "$bin" ]; then
         chmod +x "$bin" "$(dirname "$bin")"/../tsg/group_* 2> /dev/null
     fi
     if [ ! -x "$bin" ]; then
         # the build wrote this check's result (its compile errors); without one the check reads MISSING
         [ -f "$out/results/$name.txt" ] && echo "$name: no binary (compile failed, result kept)" && exit 0
-        # a linked check on a runner with no library (its build job wrote the same NOT RUN row in another artifact)
-        if [ "${NC_LINK_NO_LIBRARY:-red}" = not-run ]; then
-            src=""
-            for f in "src/checks/native_tests/$name.mojo" "src/checks/$name.mojo" "tests/native/$name.mojo"; do [ -f "$f" ] && src=$f && break; done
-            link_env "$column"
-            if [ -n "$src" ] && is_linked "$src" && [ -z "$LNK_LIB" ]; then
-                no_library_row "$name" "$out"
-                echo "$name: NOT RUN (a linked check, no library on this runner)"
-                exit 0
-            fi
-        fi
         echo "$name: no binary and no build result" > "$log"
         $PY tools/ops/native_checks_report.py result "$name" --log "$log" --rc 2 --seconds 0 --out-dir "$out/results"
         exit 0

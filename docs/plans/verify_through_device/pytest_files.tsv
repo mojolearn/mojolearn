@@ -997,7 +997,7 @@ tools/test_multi_gpu_checks_optional.py	14	tools/dev/multi_gpu_checks.py without
 tools/test_native_adapter_composition.py	2	Reject native substitutions that invalidate retained frontend evidence.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_native_array_connection.py	4	Source/connection checks for the native Array operations; the runtime probes	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_native_caller_audit.py	9	tools/native_caller_audit.py: a registered native name with no caller fails; a	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_native_checks_ci.py	20	Tooling test for tools/ops/native_checks_report.py (sharding, summary, report) and the native-checks	TOOLING	tests a tool or the verify/release machinery; never delete
+tools/test_native_checks_ci.py	20	Tooling test for tools/ops/native_checks_report.py (list, summary, report) and the native checks steps script	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_native_class_candidate_scan.py	1	Run the real import-time enumeration without loading product binaries.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_native_declared_constructor_connection.py	5	Source/connection checks for the declared-family native constructors; the public runtime	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_native_declared_params_connection.py	4	Source/connection contracts for the two declared setter families.	TOOLING	tests a tool or the verify/release machinery; never delete

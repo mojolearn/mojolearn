@@ -7,16 +7,18 @@
 # release's one verification. It REPORTS and gates nothing: a red run and its SUMMARY artifact, no merge or
 # release step waits on it.
 #
-# WHERE THE WHEEL COMES FROM. The measurement build (`tools/release.py candidate`, which runs
-# tools/release_capi.py candidate: build-linux on the CPU box) leaves its wheels under
-# ~/mojolearn-evidence/measurement-builds/<commit12>/; the wheel arrives here as a presigned R2 GET with its name and
-# sha256. tools/ops/verify_smoke_dispatch.py uploads the core wheel and dispatches this workflow,
-# and the Candidate's build-linux step calls it once (a failed dispatch fails that step by name), so every
-# measurement build starts one run automatically. (The old Linux build workflow, release-linux-build.yml, and the old
-# candidate driver, tools/release_candidate.py, went with the old release graph: lane leftovers-tools, 2026-12-09.)
+# RELEASE-ONLY (lane w13-ci, 2026-12-12). It runs once per release, on the release's frozen sha: the release tool's
+# build-linux step (tools/release_capi.py Release.dispatch_release_workflows, through tools/ops/verify_smoke_dispatch.py
+# dispatch(), which refuses anything but a release version and a full sha) dispatches it with that sha (`ref`) and
+# the version (`release`), and nothing else does: no measurement build, no hand dispatch, no other trigger (a change's
+# checks are the CPU box's `affected` tier, tools/cpu_central.sh check). workflow_dispatch is its only trigger, kept so
+# the release tool can start it. The first step refuses a `ref` that is not a 40-hex sha or a `release` that is not a
+# version.
 #
-# Dispatch by hand (the workflow file must exist on --ref; the source tested is inputs.ref):
-#   python3 tools/ops/verify_smoke_dispatch.py --wheel-dir <.../linux/final> --ref <branch holding this file>
+# WHERE THE WHEEL COMES FROM. The release's build-linux (tools/cpu_central.sh build on the CPU box) leaves its wheels
+# under ~/mojolearn-evidence/release/<version>/; the core wheel arrives here as a presigned R2 GET with its name and
+# sha256. (The old Linux build workflow, release-linux-build.yml, and the old candidate driver,
+# tools/release_candidate.py, went with the old release graph: lane leftovers-tools, 2026-12-09.)
 
 name: Verify smoke
 
@@ -24,7 +26,10 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: "the wheel's source commit (40 hex): its tests and tools run against the wheel"
+        description: "the release's frozen source commit (40 hex): its tests and tools run against the wheel"
+        required: true
+      release:
+        description: "the release version (tools/release_capi.py dispatches this workflow for a release only)"
         required: true
       wheel_url:
         description: "a presigned GET of the built core wheel (mojolearn_core-*.whl)"
@@ -44,7 +49,7 @@ on:
         required: false
         default: ""
 
-run-name: "verify-smoke ${{ inputs.ref }} ${{ inputs.token }}"
+run-name: "verify-smoke ${{ inputs.release }} ${{ inputs.ref }} ${{ inputs.token }}"
 
 permissions:
   contents: read
@@ -57,6 +62,14 @@ jobs:
       run:
         shell: bash
     steps:
+      # release-only (header): a release's sha and version, or nothing runs
+      - name: A release's sha and version
+        env:
+          REF: ${{ inputs.ref }}
+          RELEASE: ${{ inputs.release }}
+        run: |
+          [[ "$REF" =~ ^[0-9a-f]{40}$ ]] || { echo "ref must be the release's frozen 40-hex sha, not '$REF'"; exit 2; }
+          [[ "$RELEASE" =~ ^[0-9]+\.[0-9]+\.[0-9]+((a|b|rc)[0-9]+)?$ ]] || { echo "release must be a version, not '$RELEASE'"; exit 2; }
       # TWO CHECKOUTS: tooling/ is this run's own ref (the smoke script),
       # source/ the wheel's commit (the tests it runs against the wheel), so an older build can be smoked too.
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -95,8 +108,8 @@ jobs:
       # DEFAULT-SCORER PROBE (fx-user-crash-scorer, 2026-11-19): every public estimator's fit + score, one process
       # per class, from the fetched wheel; for a PUBLISHED version (no local part) also from `pip install
       # mojolearn==<version>` exactly as a downstream user installs it. Crashes (signals) are rerun under gdb with
-      # the faulting instruction. Reports only (continue-on-error). A token starting `scorer-probe` runs the probe
-      # alone and skips the smoke, so one probe per Python version costs minutes, not the full smoke.
+      # the faulting instruction. Reports only (continue-on-error). (A token starting `scorer-probe`, which ran the
+      # probe alone from a hand dispatch, went with the hand dispatch: the release tool sends a random token; w13-ci.)
       # (lane old-python-core r3, 2026-12-08: the probe lists and drives the shipped adapter over the C library, the
       # wheel's `mojolearn` package (python_capi/mojolearn_capi), by its public names; never the old package.)
       - name: Default-scorer probe (every public score, one process per class)
@@ -123,7 +136,6 @@ jobs:
           esac
           { echo '### default-scorer probe'; echo '```'; cat "$probe_root"/*/SUMMARY.txt 2>/dev/null || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: The smoke (every step runs; SUMMARY.txt has each rc)
-        if: ${{ !startsWith(inputs.token, 'scorer-probe') }}
         env:
           SOURCE_COMMIT: ${{ inputs.ref }}
           SOURCE_ROOT: ${{ github.workspace }}/source

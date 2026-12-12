@@ -148,6 +148,37 @@ def test_a_doc_change_selects_nothing_and_a_tool_selects_the_tests_naming_it(tmp
     assert tools == ["tools/test_widget.py"]
 
 
+def test_the_tools_command_is_the_same_tool_selection_alone(tmp_path):
+    # .github/workflows/tool-tests.yml's selection (lane w13-ci): select_tools, nothing else parsed
+    root = _tree(tmp_path / "r")
+    since, sha = _change(root, {"tools/widget_tool.py": "# edited\n", "src/core/shared.mojo": "def shared() -> Int:\n"
+                                "    return 11\n"})
+    out = tmp_path / "tools.txt"
+    assert tiers.main(["--repo", str(root), "tools", "--sha", sha, "--since", since, "--out", str(out)]) == 0
+    assert out.read_text() == "tools/test_widget.py\n"
+    since, sha = _change(root, {"docs/note.md": "more words\n"})
+    assert tiers.main(["--repo", str(root), "tools", "--sha", sha, "--since", since, "--out", str(out)]) == 0
+    assert out.read_text() == ""   # none selected: an empty file, the workflow runs nothing
+    for extra in (["--all"], []):   # --all, or no --since: every tool test file
+        assert tiers.main(["--repo", str(root), "tools", "--sha", sha, "--out", str(out), *extra]) == 0
+        assert out.read_text() == "tools/test_widget.py\n"
+
+
+def test_the_tool_tests_workflow_runs_the_selection(tmp_path):
+    import yaml
+    text = (ROOT / ".github/workflows/tool-tests.yml").read_text()
+    wf = yaml.safe_load(text)
+    on = wf.get("on", wf.get(True))
+    assert set(on) == {"workflow_dispatch"} and on["workflow_dispatch"]["inputs"]["all"]["default"] == "false"
+    plan = "\n".join(s.get("run", "") for s in wf["jobs"]["plan"]["steps"])
+    assert "tools/ops/check_tiers.py tools" in plan and "--all" in plan and "merge-base origin/main" in plan
+    shard = "\n".join(s.get("run", "") for s in wf["jobs"]["shard"]["steps"])
+    assert "selected.txt" in shard and "ls tools/test_" not in shard   # the selection, never every file
+    assert wf["jobs"]["shard"]["if"] == "needs.plan.outputs.count != '0'"
+    summary = "\n".join(s.get("run", "") for s in wf["jobs"]["summary"]["steps"])
+    assert "} | tee" not in summary   # a piped group loses `bad` (a red shard read green)
+
+
 def test_release_and_a_box_without_a_record_select_everything(tmp_path):
     root = _tree(tmp_path / "r")
     sha = _git(root, "rev-parse", "HEAD")
@@ -351,14 +382,14 @@ def test_the_gate_refuses_without_a_record_or_without_the_strict_verify(tmp_path
     assert tiers.release_gate(repo, SHA, ("cpu",))[1] == ["verify cpu: no verdict in the release run"]
 
 
-def test_a_reused_or_not_run_native_verdict_is_not_a_pass(tmp_path):
+def test_a_reused_native_verdict_is_not_a_pass(tmp_path):
+    # (the NOT RUN native row, `not_run:`, went with .github/workflows/native-checks.yml, its only writer; lane w13-ci)
     repo = _tree(tmp_path / "repo")
     run = _run(tmp_path / "nvc-cpuchk-4", ta_rc=0)
     (run / "native/results/ta.txt").write_text("check: ta\nreused: " + "e" * 40 + " t\nrc: 0\n--- first error ---\n")
-    (run / "native/results/tl.txt").write_text("check: tl\nnot_run: no library\nrc: 0\n--- first error ---\n")
     assert tiers.write_latest(repo, run)[0] == 0
     problems = tiers.release_gate(repo, SHA, ("cpu",))[1]
-    assert problems == ["native ta: reused (" + "e" * 40 + ")", "native tl: not-run (no library)"]
+    assert problems == ["native ta: reused (" + "e" * 40 + ")"]
 
 
 def test_device_column_reports_join_the_table_and_a_bad_column_fails(tmp_path):

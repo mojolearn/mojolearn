@@ -41,7 +41,7 @@ skips it). Builds were lost on 2026-11-15 to defects these catch:
               flags, optimised), so a group that does not parse fails its shard job, which names it; a commit with no
               earlier compile is checked by that compile. A group placed from the binding cache is one whose key (its
               closure, toolchain, flags and target) an earlier green compile produced. `--only host-parse` is refused.
-              native-checks.yml keeps suite=host-parse for a check without a build (tools/cpu_central.sh check parse).
+              (native-checks.yml, which kept suite=host-parse, is retired too: lane w13-ci, 2026-12-12.)
   probe       REMOVED 2026-12-08 (old-python-core r3): it re-packed an earlier old-package core wheel with the
               commit's Python files and smoked it; the old package is gone. `--only probe` is refused.
 

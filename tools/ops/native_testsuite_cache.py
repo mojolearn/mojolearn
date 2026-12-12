@@ -426,8 +426,7 @@ def reuse(keys: dict[str, str], root: Path | None, planned: list[str], results: 
 
 
 def store(keys: dict[str, str], root: Path | None, results: Path, sha: str, record_dir: Path | None) -> int:
-    """Store the verdict of every keyed check whose result in `results` was really run here (no `reused:` line, not
-    a NOT RUN row); a copy into `record_dir` (the job's results, persisted to R2). The count stored."""
+    """Store the verdict of every keyed check whose result in `results` was really run here (no `reused:` line); a copy into `record_dir` (the job's results, persisted to R2). The count stored."""
     n = 0
     for name, key in sorted(keys.items()):
         path = results / f"{name}.txt"
@@ -435,7 +434,7 @@ def store(keys: dict[str, str], root: Path | None, results: Path, sha: str, reco
             continue
         text = path.read_text(errors="replace")
         heads = text.partition("--- first error ---")[0].splitlines()
-        if any(h.startswith(("reused:", "not_run:")) for h in heads):
+        if any(h.startswith("reused:") for h in heads):
             continue
         record = verdict_put(root, key, name, text, sha)
         if record_dir is not None and record is not None:

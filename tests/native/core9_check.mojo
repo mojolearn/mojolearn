@@ -15,9 +15,10 @@ surface, so they are asked of the BUILT library here, as every language meets th
   labels without it encode as before (classes_ in sorted order). A NON-STR VALUE among them (MOJOLEARN_TEXT_MIXED: 0xFE,
   its type name, NUL) is refused naming that type; text labels holding no str are refused naming the types seen.
 
-Was not reachable from the outside and so not kept in this form: the pure string cases of `capi_error_classed` on texts
-no core refusal produces ("CausalLM: ..." as a bare text, an empty text, "ValueError:no space"); the classing rule they
-pin is the one `test_default_class_added` and `test_class_word_kept` read through real refusals.
+The pure string cases of `capi_error_classed`, among them the texts no core refusal produces ("CausalLM: ..." as a bare
+text, an empty text, "ValueError:no space"), are the C layer's own check src/capi/tests/capi_error_check.mojo (lane
+w13-ci, 2026-12-12): asked of the function there, where capi may be imported; here the same rule is read through real
+refusals (`test_default_class_added`, `test_class_word_kept`).
 
 Cost: a few fits of 3 to 12 rows. Serial (one Mojo API call at a time per process).
 """

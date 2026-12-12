@@ -1,4 +1,7 @@
-"""Tooling test for tools/ops/native_checks_report.py (sharding, summary, report) and the native-checks workflow."""
+"""Tooling test for tools/ops/native_checks_report.py (list, summary, report) and tools/ops/native_checks_steps.sh.
+
+(The sharding, plan matrix, NOT RUN row and workflow-shape tests went with .github/workflows/native-checks.yml, lane
+w13-ci 2026-12-12: the box tiers run the checks.)"""
 
 from __future__ import annotations
 
@@ -8,8 +11,6 @@ import os
 import subprocess
 import sys
 from pathlib import Path
-
-import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 _spec = importlib.util.spec_from_file_location("native_checks_report", ROOT / "tools/ops/native_checks_report.py")
@@ -56,6 +57,18 @@ def test_repo_checks_are_testsuite_files():
     assert with_register == []
 
 
+def test_the_c_layers_own_checks_are_cpu_checks_in_the_release_set():
+    # lane w13-ci: core9_check lost the pure string cases of capi_error_classed when it was linked (only src/capi may
+    # import capi); they are a check of src/capi/tests, listed like every check, so the release tier runs it
+    paths = ncr.testsuite_paths(ROOT)
+    assert paths["capi_error_check"] == ("src/capi/tests/capi_error_check.mojo", (True, False))
+    assert "capi_error_check" in ncr.column_names(ncr.load_checks(ROOT), "cpu")
+    text = (ROOT / "src/capi/tests/capi_error_check.mojo").read_text()
+    for case in ('String("")', '"ValueError:no space"', '"CausalLM: state arithmetic profile differs"'):
+        assert case in text, case
+    assert "from capi.capi_error import" in text and "mojo_api" not in text   # core-compiled, never linked
+
+
 def test_pixi_has_two_column_tasks_and_no_per_check_tasks():
     import tomllib
 
@@ -68,33 +81,21 @@ def test_pixi_has_two_column_tasks_and_no_per_check_tasks():
     assert per_check == []
 
 
-def test_shard_sizes_cover_and_stable():
-    tasks = [f"t{i}" for i in range(106)]
-    shards = ncr.shard(tasks)
-    assert len(shards) == 5  # ceil(106 / 25)
-    flat = [t for s in shards for t in s]
-    assert sorted(flat) == sorted(tasks) and len(flat) == len(set(flat))
-    sizes = [len(s) for s in shards]
-    assert max(sizes) - min(sizes) <= 1
-    assert ncr.shard(list(reversed(tasks))) == shards  # independent of input order
-
-
-def test_shard_cap_and_empty():
-    assert len(ncr.shard([f"t{i}" for i in range(1000)])) == 20
-    assert ncr.shard([]) == []
-    assert ncr.shard_count(1) == 1 and ncr.shard_count(25) == 1 and ncr.shard_count(26) == 2
-
-
-def test_plan_matrix_json(tmp_path, capsys):
-    _suites(tmp_path, {f"t{i}": (True, i % 2 == 0) for i in range(60)})
-    planned = tmp_path / "planned.txt"
-    assert ncr.main(["plan", "--root", str(tmp_path), "--tasks-out", str(planned)]) == 0
-    plan = json.loads(capsys.readouterr().out)
-    assert plan["count"] == 60 and plan["shards"] == 3  # ceil(60 / 25)
-    names = [t for row in plan["matrix"]["include"] for t in row["tasks"].split()]
-    assert sorted(names) == planned.read_text().split()
-    assert ncr.main(["plan", "--root", str(tmp_path), "--column", "gpu"]) == 0
-    assert json.loads(capsys.readouterr().out)["count"] == 30
+def test_list_by_column_filter_file_and_nothing_when_none_match(tmp_path, capsys):
+    # the steps script's plan writes planned.txt from `list`; the box job tests it with `-s`, so no match is an empty
+    # file, never one blank line
+    _suites(tmp_path, {f"t{i}": (True, i % 2 == 0) for i in range(6)})
+    assert ncr.main(["list", "--root", str(tmp_path)]) == 0
+    assert capsys.readouterr().out.split() == [f"t{i}" for i in range(6)]
+    assert ncr.main(["list", "--root", str(tmp_path), "--column", "gpu"]) == 0
+    assert capsys.readouterr().out.split() == ["t0", "t2", "t4"]
+    sel = tmp_path / "sel.txt"
+    sel.write_text("t1\nt4\nzz\n")
+    assert ncr.main(["list", "--root", str(tmp_path), "--filter-file", str(sel)]) == 0
+    assert capsys.readouterr().out.split() == ["t1", "t4"]
+    assert ncr.main(["list", "--root", str(tmp_path), "--filter", "zz*"]) == 0
+    assert capsys.readouterr().out == ""
+    assert not hasattr(ncr, "shard") and not hasattr(ncr, "matrix")
 
 
 def test_testsuite_files_are_checks_by_their_marker(tmp_path, capsys):
@@ -170,22 +171,19 @@ def test_summary_counts_failures_and_missing(tmp_path):
     assert rows[-2].startswith("| check-native-ok-cpu") and rows[-1].startswith("| check-native-gone-cpu")
 
 
-def test_a_not_run_row_is_neither_passed_nor_failed(tmp_path):
-    """A linked check on a runner with no C library (native_testsuite.sh NC_LINK_NO_LIBRARY=not-run): its own count
-    and list, outside the table, so it is never green and never a false red (lane cxa-parity)."""
+def test_a_linked_check_without_a_library_is_red(tmp_path):
+    """Every runner of the checks has or builds the column's library, so a linked check with none to link is a red
+    row (native_testsuite.sh no_library_row), never a NOT RUN row (that kind went with the GitHub workflow)."""
     res = tmp_path / "results"
     _write(res, "ok", 0)
     log = tmp_path / "l.log"
     log.write_text("testsuite link: no libmojolearn_core in build/capi\n")
-    assert ncr.main(["result", "linked", "--log", str(log), "--rc", "2", "--seconds", "0", "--out-dir", str(res),
-                     "--not-run", "no C library on this runner"]) == 0
-    r = ncr.parse_result(res / "linked.txt")
-    assert r["not_run"] == "no C library on this runner" and not ncr.failed(r)
+    assert ncr.main(["result", "linked", "--log", str(log), "--rc", "2", "--seconds", "0", "--out-dir", str(res)]) == 0
+    assert ncr.failed(ncr.parse_result(res / "linked.txt"))
     text, n_bad = ncr.summarize(ncr.read_results(tmp_path), ["ok", "linked"])
-    assert n_bad == 0
-    assert "checks: 1  passed: 1  failed: 0  missing: 0  not run: 1" in text
-    assert "- linked: no C library on this runner" in text and "| linked |" not in text
-    assert "1 not run: linked" in ncr.report(ncr.read_results(tmp_path))
+    assert n_bad == 1 and "checks: 2  passed: 1  failed: 1  missing: 0  reused: 0" in text
+    ts = (ROOT / "tools/ops/native_testsuite.sh").read_text()
+    assert "NC_LINK_NO_LIBRARY:-" not in ts and "--not-run" not in ts
 
 
 def test_summary_command_exit_status(tmp_path):
@@ -212,35 +210,17 @@ def test_report_groups_by_normalized_first_error(tmp_path):
     assert ncr.report(ncr.read_results(tmp_path / "missing")) == "all 0 checks passed\n"
 
 
-def test_workflow_shape():
-    wf = yaml.safe_load((ROOT / ".github/workflows/native-checks.yml").read_text())
-    on = wf.get("on", wf.get(True))
-    assert set(on) == {"workflow_dispatch"}  # manual only (light-checks.yml)
-    inputs = on["workflow_dispatch"]["inputs"]
-    assert inputs["filter"]["default"] == "*" and inputs["column"]["default"] == "cpu" and "ref" in inputs
-    # (lane old-python-core r3, 2026-12-08: host-parse, device-parse (triage, retry, verdict) and apple-parse elaborated
-    # the old package's merged binding groups; they are deleted with them, and so are their assertions here)
-    assert set(wf["jobs"]) == {"plan", "build", "check", "summary"}
-    assert inputs["suite"]["default"] == "all" and not any(k.startswith("apple_") for k in inputs)
-    assert "PARSE_LIMIT_SECONDS" not in wf.get("env", {})
-    assert set(wf["jobs"]["plan"]["outputs"]) == {"matrix", "count", "sha"}
-    # every job body is a step of tools/ops/native_checks_steps.sh (lane fx-cpu-box-checks, 2026-11-19), checked out from
-    # the workflow's own commit at .wf/ so the workflow on main runs on any older ref; the CPU box runs the same steps
+def test_steps_script_shape():
+    # the step bodies the CPU box runs (tools/ops/cpu_box_checks_job.sh; lane fx-cpu-box-checks, 2026-11-19); the GitHub
+    # workflow that also ran them is gone, and so is what existed only for it (lane w13-ci, 2026-12-12)
+    assert not (ROOT / ".github/workflows/native-checks.yml").exists()
     steps_sh = (ROOT / "tools/ops/native_checks_steps.sh").read_text()
     body = lambda name: steps_sh[steps_sh.index(f"step_{name}() {{"):].split("\n}\n", 1)[0]
-
-    def runs(job, step):
-        st = [s for s in wf["jobs"][job]["steps"] if s.get("run", "").strip() == f"bash .wf/tools/ops/native_checks_steps.sh {step}"]
-        assert len(st) == 1, (job, step)
-        wf_co = [s for s in wf["jobs"][job]["steps"] if s.get("with", {}).get("path") == ".wf"]
-        assert wf_co and wf_co[0]["with"]["ref"] == "${{ github.workflow_sha }}", job
-        return st[0]
-    runs("plan", "plan")
+    for gone in ("GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY", "plan.json", "matrix=", ".wf/"):
+        assert gone not in body("plan") + body("summary") + body("shard"), gone
     plan = body("plan")
-    assert "native_checks_report.py plan" in plan and "merged_bindings" not in plan
+    assert "native_checks_report.py list" in plan and "> planned.txt" in plan and "merged_bindings" not in plan
     assert "step_parse_group" not in steps_sh and "step_verdict" not in steps_sh
-    assert all("macos" not in str(job.get("runs-on")) for job in wf["jobs"].values())  # no job runs on a Mac
-    runs("build", "build"), runs("check", "shard"), runs("summary", "summary")
     build = body("build")
     # the column's TestSuite group programs (lane ts-build): their defines and target come from native_testsuite.sh
     assert 'native_testsuite.sh build "$IN_COLUMN"' in build and "native_checks_report.py result" in build
@@ -249,8 +229,6 @@ def test_workflow_shape():
     run = body("shard")
     assert "set +e" in run and 'native_testsuite.sh run "$IN_COLUMN"' in run
     assert "mojo build" not in run and "mojo run" not in run  # the shards never compile
-    assert wf["jobs"]["check"]["needs"] == ["plan", "build"]
-    assert wf["jobs"]["check"]["strategy"]["fail-fast"] is False
 
 
 def test_gpu_job_uses_every_core_unless_memory_says_fewer(tmp_path):

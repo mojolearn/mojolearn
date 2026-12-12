@@ -45,7 +45,10 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     THE CPU COLUMN: a lane that DIFFERS from its recorded reference, an UNSTABLE or REFUSED lane or
                     a crash makes the job red; lanes with no recorded reference yet (OWED, exit 5) pass the job, and
                     this step then stops owed until they are recorded from that report
-                    (tools/ops/gen_verify_table.py --record), committed and --refreeze'd
+                    (tools/ops/gen_verify_table.py --record), committed and --refreeze'd. Green, it dispatches THE
+                    RELEASE-ONLY GITHUB WORKFLOWS once, with the frozen sha and the version: verify-smoke.yml (the
+                    built core wheel installed, verify run) and adapter-tests.yml (each adapter's tests over its C
+                    library); they report, the gate is freeze-commit's (a measurement build dispatches neither)
   build-macos      the Apple wheel: tools/ops/capi_wheel.py pack --platform macos from the Apple libraries
                     (--macos-libs DIR: libmojolearn_core.dylib and libmojolearn_core_metal_<mode>.dylib of the frozen
                     commit). THE LAPTOP CANNOT BUILD THE FULL LIBRARY (73 GB, 2026-12-06), and no Apple machine is
@@ -452,7 +455,29 @@ class Release:
                                len(owed), ", ".join(owed[:5]), report, self.version))
         elif not verify and not isinstance(self, Candidate):
             raise Failed("%s left no CPU column evidence (core-verify/cpu/core-verify.json) under %s" % (st["job"], dest))
-        return "%s green; %d Linux wheels in %s" % (st["job"], len(list(out.glob("*.whl"))), out)
+        line = "%s green; %d Linux wheels in %s" % (st["job"], len(list(out.glob("*.whl"))), out)
+        if isinstance(self, Candidate):
+            return line   # a measurement build dispatches no GitHub workflow (the two below are release-only)
+        return line + "; " + self.dispatch_release_workflows(st)
+
+    def dispatch_release_workflows(self, st):
+        """THE RELEASE-ONLY GITHUB WORKFLOWS (lane w13-ci, 2026-12-12; before, every measurement build dispatched
+        them): .github/workflows/verify-smoke.yml on the frozen commit's built core wheel and
+        .github/workflows/adapter-tests.yml on its C library, both given the release sha and version
+        (tools/ops/verify_smoke_dispatch.py dispatch()). Once per green build-linux of the release: the token is kept
+        in the step's record; a failed dispatch fails the step by name. They report; the release gate is the release
+        tier (freeze-commit)."""
+        if st.get("verify_smoke"):
+            return "release workflows dispatched (run-name token %s)" % st["verify_smoke"]
+        import verify_smoke_dispatch as VS   # tools/ops is on sys.path (module top)
+        try:
+            token = VS.dispatch(self.dist("linux"), commit=self.commit, release=self.version)
+        except SystemExit as e:
+            raise Failed("the release workflows of %s %s were not dispatched: %s" % (self.version, self.commit[:12], e))
+        st["verify_smoke"] = token
+        self.state["steps"]["build-linux"] = st
+        self.save()
+        return "release workflows dispatched (verify-smoke.yml, adapter-tests.yml; run-name token %s)" % token
 
     def step_build_macos(self):
         libs = self.args.macos_libs
@@ -926,25 +951,8 @@ class Candidate(Release):
         self.state["commit"] = args.commit
         self.version = read_versions()["adapter"]
 
-    def step_build_linux(self):
-        """The measurement build, then THE VERIFY SMOKE started on its own (sub-lane S3's wiring, 2026-12-08):
-        tools/ops/verify_smoke_dispatch.py dispatch() uploads the core wheel and its C library (the wheel's
-        mojolearn/lib/: the CPU library and its runtime closure) and dispatches verify-smoke.yml on a free GitHub
-        runner. Once per build: the run's token is kept in the state; a failed dispatch fails the step by name."""
-        line = super().step_build_linux()
-        st = self.state["steps"].get("build-linux") or {}
-        if st.get("verify_smoke"):
-            return line + "; verify smoke dispatched (%s)" % st["verify_smoke"]
-        sys.path.insert(0, str(ROOT / "tools" / "ops"))
-        import verify_smoke_dispatch as VS
-        try:
-            token = VS.dispatch(self.dist("linux"), commit=self.commit)
-        except SystemExit as e:
-            raise Failed("the verify smoke of %s was not dispatched: %s" % (self.commit[:12], e))
-        st["verify_smoke"] = token
-        self.state["steps"]["build-linux"] = st
-        self.save()
-        return line + "; verify smoke dispatched (run-name token %s)" % token
+    # (its step_build_linux, which dispatched verify-smoke.yml and adapter-tests.yml for every measurement build, is
+    # gone: both are release-only, Release.dispatch_release_workflows; lane w13-ci, 2026-12-12)
 
 
 def main(argv=None):

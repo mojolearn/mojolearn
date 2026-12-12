@@ -43,7 +43,7 @@ class Fail(Exception):
 
 def native_columns(driver, root=ROOT / "src"):  # driver: import-root-relative
     """The columns a driver runs on: the words of its `# native-check: <cpu|gpu|cpu gpu>` line in its first lines
-    (the native-checks workflow's own marker), else `("cpu",)`."""
+    (the native checks' own marker, tools/ops/native_checks_report.py), else `("cpu",)`."""
     with open(Path(root) / driver, errors="replace") as fh:
         head = [next(fh, "") for _ in range(3)]
     for line in head:

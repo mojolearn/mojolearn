@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # tools/ops/gpu_smoke_job.sh -- THE GPU VERIFY SMOKE of a measurement build on the L40S pod (lane gpu-smoke,
 # 2026-11-25; Andrew: the wheel verify smoke runs on the GPU side too, cheap and fast, after every build, as part of
-# the flow). The CPU smoke (.github/workflows/verify-smoke.yml) installs the core wheel alone on a CPU runner and so
+# the flow). The CPU smoke (.github/workflows/verify-smoke.yml, release-only) installs the core wheel alone on a CPU runner and so
 # never reaches device="gpu"; the first GPU run of main 0becfc8f6b found 527 refused lanes there
 # (~/mojolearn-evidence/briefs-20261122/gpu-diagnosis-RESULT.md). This job is tools/ops/wheel_verify_smoke.sh in GPU
 # mode (SMOKE_SIDE=gpu) on the staged NVIDIA wheels: install (core + nvidia, vendor() must be cuda), imports, verify
