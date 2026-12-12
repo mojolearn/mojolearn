@@ -38,8 +38,9 @@ from std.memory import ArcPointer
 from mojo_api.capi_extern import (
     MEMBER_FAMILY_SEARCH, TABLE_X, TABLE_COLUMN_WORDS, TABLE_COLUMN_NUMBERS, TABLE_COLUMN_CELLS, TABLE_COLUMN_CODES,
     MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM, MEMBER_F32, MODE_FAST, SCHEMA_VALUE_NONE, SCHEMA_VALUE_INT,
-    SCHEMA_VALUE_TEXT, TREE_LIST, mojolearn_core_schema_hash,
+    SCHEMA_VALUE_TEXT, TREE_LIST, mojolearn_core_schema_hash, DEVICE_CPU, VENDOR_METAL,
 )
+from mojo_api.verify_generated import verify, verify_coverage  # wave2 w2-mojo: verify_case
 from mojo_api.values import MemberMatrix, SchemaValue
 from mojo_api.capi_pack import core_column
 from mojo_api.estimators_generated import (
@@ -837,6 +838,83 @@ def forms_c_case() raises:
              "the notice categories 4 .. 8 named")
 
 
+def _hex64(text: String) -> Bool:
+    """64 lower- or upper-case hex digits (a verify digest)."""
+    var b = text.as_bytes()
+    if len(b) != 64:
+        return False
+    for i in range(64):  # small-loop(one digest's digits)
+        var c = Int(b[i])
+        var digit = c >= ord("0") and c <= ord("9")
+        if not (digit or (c >= ord("a") and c <= ord("f")) or (c >= ord("A") and c <= ord("F"))):
+            return False
+    return True
+
+
+def verify_case() raises:
+    """THE CORE VERIFY FROM MOJO (mojo_api/verify_generated.mojo; wave2 w2-mojo: the Mojo surface had no case), the
+    claims of src/capi/tests/smoke_verify.h on this library's column: a fast library refuses the run; else no lane
+    differs or is refused, a matched or owed lane's digest is 64 hex digits, a matched lane's digest is its reference,
+    an owed lane has no reference, not_on_column only on the CPU or Apple column; IT CAN FAIL: MinMaxScaler's lane with
+    its first input one ulp away changes its digest, and differs wherever the plain run matched; the coverage answers
+    rows (estimators and functions), the count with a lane printed."""
+    var column = core_column()
+    if column[2] == MODE_FAST:
+        var refused = False
+        try:
+            _ = verify()
+        except:
+            refused = True
+        _require(refused, "a fast library's verify is refused")
+        return
+    var rows = verify()
+    _require(len(rows) > 0, "the verify answers a row per lane")
+    var plain = -1
+    var owed = 0
+    for i in range(len(rows)):  # small-loop(the report's rows)
+        ref row = rows[i]
+        _require(row.outcome != "differs", "verify lane " + row.lane + " differs: digest " + row.digest + ", reference "
+                 + row.expected)
+        _require(row.outcome != "refused", "verify lane " + row.lane + " was refused: " + row.text)
+        if row.outcome == "matched" or row.outcome == "owed":
+            _require(_hex64(row.digest), "verify lane " + row.lane + ": digest '" + row.digest
+                     + "' is not 64 hex digits")
+        if row.outcome == "matched":
+            _require(row.digest == row.expected, "verify lane " + row.lane + " matched with digest " + row.digest
+                     + " and reference " + row.expected)
+        if row.outcome == "owed":
+            owed += 1
+            _require(row.expected.byte_length() == 0, "verify lane " + row.lane + " owed with a reference")
+        if row.outcome == "not_on_column":
+            _require(column[0] == DEVICE_CPU or column[1] == VENDOR_METAL,
+                     "verify lane " + row.lane + " not_on_column on a CUDA / HIP column")
+        if row.lane == "MinMaxScaler":
+            plain = i
+    if owed > 0:
+        # (smoke_verify.h: OWED never reads as a pass, and is not a red: said in words)
+        print("mojo_api_smoke: verify NOT VERIFIED: " + String(owed) + " of " + String(len(rows)) + " lanes owed")
+    _require(plain >= 0, "the verify has MinMaxScaler's lane")
+    var tampered = verify(True)
+    var t = -1
+    for i in range(len(tampered)):  # small-loop(the tampered report's rows)
+        if tampered[i].lane == "MinMaxScaler":
+            t = i
+    _require(t >= 0, "the tampered verify has MinMaxScaler's lane")
+    _require(tampered[t].digest != rows[plain].digest, "MinMaxScaler's lane with its X[0] one ulp away gave the "
+             + "untampered digest " + rows[plain].digest + ": the verify cannot fail")
+    if rows[plain].outcome == "matched":
+        _require(tampered[t].outcome == "differs", "MinMaxScaler's lane one ulp away: " + tampered[t].outcome
+                 + ": the verify cannot fail")
+    var coverage = verify_coverage()
+    _require(len(coverage) > 0, "the verify coverage answers a row per estimator and function")
+    var laned = 0
+    for i in range(len(coverage)):  # small-loop(the coverage rows)
+        if coverage[i].lane:
+            laned += 1
+    print("mojo_api_smoke: verify " + String(len(rows)) + " lanes, coverage " + String(laned) + " of "
+          + String(len(coverage)) + " with a lane")
+
+
 def _run_case(which: Int) raises:
     """Case `which` of `_CASE_NAMES` (the same order)."""
     if which == 0:
@@ -875,6 +953,8 @@ def _run_case(which: Int) raises:
         function_case()
     elif which == 17:
         unrouted_case()
+    elif which == 19:
+        verify_case()
     else:
         # the core's size rule for a query of another op's shape (core/schema "size_as": predict_log_proba as
         # predict_proba): this case is expected to pass
@@ -892,7 +972,7 @@ def main() raises:
     var names: List[String] = [
         "forms_c_case", "forms_b_case", "second_wave_case", "named_case", "abi10_case", "digest_case", "minmax_case",
         "scaler_case", "kmeans_case", "linear_case", "forest_case", "core_admit_case", "text_labels_case", "stl_case",
-        "y_only_fit_case", "arima_forecast_case", "function_case", "unrouted_case", "sizing_case",
+        "y_only_fit_case", "arima_forecast_case", "function_case", "unrouted_case", "sizing_case", "verify_case",
     ]
     var failed = 0
     for k in range(len(names)):  # driver-loop: over the smoke's cases
