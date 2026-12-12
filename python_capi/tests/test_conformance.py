@@ -2922,6 +2922,14 @@ def _answer_fields(obj, method, returned):
         fields = _Fields(zip(names, returned))
     elif isinstance(returned, dict) and names and set(returned) <= set(names):
         fields = _Fields(returned)
+    elif isinstance(returned, rt._Node) or (isinstance(returned, list) and returned
+                                            and all(isinstance(n, rt._Node) for n in returned)):
+        # (w10-python, fn683: WaveletPacket's node answer, python_answer "node(s)": each output the node(s) hold by its
+        # attribute, path / data, as the C reads the RESULT's fields; was the node list as one output, read as the
+        # nodes' reprs "aa: ()")
+        nodes = returned if isinstance(returned, list) else None
+        fields = _Fields((n, [getattr(o, n) for o in nodes] if nodes is not None else getattr(returned, n))
+                         for n in names if hasattr(returned if nodes is None else nodes[0], n))
     else:
         fields = _Fields({(names[0] if len(names) == 1 else ""): returned})
     fields.tensors = tensors

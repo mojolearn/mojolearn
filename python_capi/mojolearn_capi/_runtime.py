@@ -5029,9 +5029,15 @@ def _answer_form(value, form, *args):
         # the core's path text(s) and the values output (each row one node's for get_level); node_name and level are
         # the path's last character and its length. Layout only: one object per node
         data, paths = _field(value, args[0]), _field(value, "path")
+        # (w10-python, fn683: the path TEXT field is read as a NumPy array of str: wp['ad'].path was "['ad']", the
+        # str() of that array; and a level's data read flat is its rows, one a node, as the schema states)
+        if isinstance(paths, str):
+            paths = [paths]
+        paths = [str(p) for p in paths]  # (np.str_ items as the plain str they hold)
         if form == "node":
-            path = paths[0] if isinstance(paths, (list, tuple)) else str(paths)
-            return _wp_node(path, data)
+            return _wp_node(paths[0] if paths else "", data)
+        if getattr(data, "ndim", 2) == 1 and len(paths) > 1:
+            data = data.reshape(len(paths), -1)
         return [_wp_node(p, data[r]) for r, p in enumerate(paths)]
     raise ValueError("mojolearn:no answer form %r" % (form,))
 
