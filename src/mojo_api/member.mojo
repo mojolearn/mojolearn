@@ -146,6 +146,13 @@ def f32_matrix(x: List[Float32], rows: Int, cols: Int, name: String) raises -> M
     return MemberMatrix(Int(x.unsafe_ptr()) if len(x) > 0 else Int(UnsafePointer(to=x)), rows, cols, MEMBER_F32)
 
 
+def f32_vector(x: List[Float32]) -> MemberMatrix:
+    """`x` as a ONE-DIMENSIONAL host view (rank 1: `cols` 0), for the duration of the caller's call: NumPy's shape
+    (n,). `f32_matrix(x, n, 1, ...)` is the two-dimensional (n, 1), which a method declaring a vector refuses as NumPy
+    code does ("must be one-dimensional"). f32_matrix's given-empty rule."""
+    return MemberMatrix(Int(x.unsafe_ptr()) if len(x) > 0 else Int(UnsafePointer(to=x)), len(x), 0, MEMBER_F32)
+
+
 def i32_matrix(y: List[Int32], rows: Int, name: String) raises -> MemberMatrix:
     """`y` (one int32 class code a row) as a host column view."""
     if len(y) != rows:
