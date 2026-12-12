@@ -662,6 +662,7 @@ def _ipca_ivf_refusals() raises:
         before = String(e)
     require(before.byte_length() > 0, "IVFIndex.extend before fit was admitted")
     ivf.member.fit(f32_matrix(x, 30, 3, "X"), MemberMatrix(), MemberMatrix(), MEMBER_CLASSES_GIVEN)
+    _ = len(x)  # viewed by the fit above; freed at its last named use otherwise (AGENTS.md part 6)
     var wide = pseudo(4 * 4, 72)
     var width = String("")
     try:
@@ -849,6 +850,7 @@ def _score_is_accuracy() raises:
                       MemberMatrix(Int(w.unsafe_ptr()), 20, 1, MEMBER_F32))
     _ = len(y)
     _ = len(w)
+    _ = len(x)  # viewed by both scores above (part 6)
     require(s == Float64(right) / 20.0, "score is not the accuracy of predict")
     require(sw == wr / wt, "the weighted score is not the weighted accuracy of predict")
 
@@ -944,6 +946,7 @@ def _score_shapes() raises:
     except e:
         problem = String(e)
     _ = len(longer)
+    _ = len(x)  # viewed by the score above (part 6)
     require(problem.byte_length() > 0, "LinearRegression.score admitted y one row longer than X")
 
 
