@@ -445,8 +445,10 @@ def check_fingerprint() raises:
     var plain = _byte_tokenizer()
     var nfc = 0
     try:
-        require(attr_text(plain, String("fingerprint_")) == _fingerprint_reference(String("None")),
-                "fingerprint_ is not SHA-256 of the rank stream and gpt2/None/16.0.0/()/()")
+        var plain_fp = attr_text(plain, String("fingerprint_"))
+        require(plain_fp == _fingerprint_reference(String("None")),
+                "fingerprint_ is not SHA-256 of the rank stream and gpt2/None/16.0.0/()/(): got " + plain_fp
+                + ", want " + _fingerprint_reference(String("None")))
         var ids = call0(plain, String("encode"), kw_text("text", "hello"))
         var at = field_at(ids, String("ids"))
         require(at >= 0, "encode answered no ids")
