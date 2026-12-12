@@ -8080,6 +8080,13 @@ impl<'a> FunctionCall<'a> {
                 (None, None) => {} // absent for these values
             }
         }
+        if let Some(rest) = kept.filter(|_| cell.by_key.is_empty()) {
+            // every public RESULT field no output of the function names, by its own name, as the C runner reads any
+            // field (the Mojo adapter's every_field; Go's function call): from the RESULT's one read above, nothing more
+            // read (lowbit.pack's w and b, deeponet_backward's branch_weights_0: "no output w")
+            let named = |n: &str| meta.outputs.iter().any(|(o, _)| o.to_bytes() == n.as_bytes());
+            items.extend(rest.items.into_iter().filter(|(n, _)| !n.starts_with('@') && !named(n.as_str())));
+        }
         // ABI 11: a function's WARNINGS are on its RESULT (mojolearn_result_notice); no RESULT, none kept
         let warnings = if result.0 != 0 { read_notices(result.0)? } else { Vec::new() };
         if !cell.forms.is_empty() {
