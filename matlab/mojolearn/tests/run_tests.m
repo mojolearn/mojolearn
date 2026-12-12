@@ -914,7 +914,7 @@ for e = 1:numel(k.expect)
     if ~isempty(x.shape)
         check(same_shape(o, x.shape), '%s is %s, not of shape %s', x.name, mat2str(size(o)), mat2str(x.shape));
     end
-    got = row_major(o);
+    got = row_major(o, x.dtype, numel(x.values));
     check(numel(got) == numel(x.values), '%s has %d values, not %d', x.name, numel(got), numel(x.values));
     check(close_to(got, x.values, x.tolerance), '%s differs from its expectation (tolerance %g)', x.name, x.tolerance);
 end
@@ -959,8 +959,21 @@ else
 end
 end
 
-function v = row_major(o)
-% an output's values in the expectations' order: row-major, complex as its (re, im) parts interleaved
+function v = row_major(o, dtype, n_want)
+% an output's values in the expectations' order: row-major, complex as its (re, im) parts interleaved. (wave 2, box job
+% cpc1-0080: a complex output whose imaginary parts are all zero, the fft of a unit impulse, is narrowed to real by GNU
+% Octave as the MEX returns it (Octave's complex-matrix narrowing); an output expected as C64 / C128, or, under Octave,
+% a real one whose expectation holds exactly two values per element (the cases state complex values as (re, im) pairs
+% and name no dtype), is read as complex, its imaginary parts the zeros the core wrote: 9 fft cases had "4 values,
+% not 8". MATLAB keeps the complex array as the MEX made it.)
+if nargin < 2
+    dtype = '';
+end
+if nargin < 3
+    n_want = -1;
+end
+pairs = any(strcmp(dtype, {'C64', 'C128'})) || ...
+        (exist('OCTAVE_VERSION', 'builtin') > 0 && isnumeric(o) && isreal(o) && ~isempty(o) && n_want == 2 * numel(o));
 if iscell(o)
     v = zeros(1, 0);
     return;
@@ -969,7 +982,7 @@ if ndims(o) > 2 || size(o, 1) > 1 && size(o, 2) > 1
     o = permute(o, ndims(o):-1:1);
 end
 o = o(:).';
-if ~isreal(o)
+if ~isreal(o) || pairs
     v = reshape([double(real(o)); double(imag(o))], 1, []);
 else
     v = double(o);
@@ -1656,7 +1669,22 @@ elseif strcmp(dtype, 'BOOL')
 else
     x = cast(x, cls);
 end
-a = mc_shaped_array(x, shape, direct);
+a = keep_complex(mc_shaped_array(x, shape, direct), any(strcmp(dtype, {'C64', 'C128'})));
+end
+
+function a = keep_complex(a, cplx)
+% (wave 2, box job cpc1-0080) a complex array made complex again as the LAST step: GNU Octave narrows a complex value
+% whose imaginary parts are all zero to real when it is indexed, reshaped or transposed (complex() alone is kept), so
+% a C64 'out' of zeros reached the gateway as float32 ("out has buffer format '<f4'") and a complex input as real
+% (rfft's "a is complex" refusal never met). complex(real(.), imag(.)) is the identity in MATLAB.
+if ~cplx
+    return;
+end
+if isstruct(a) && isfield(a, 'mojolearn_shaped')
+    a.data = complex(real(a.data), imag(a.data));
+else
+    a = complex(real(a), imag(a));
+end
 end
 
 function a = mc_shaped_array(x, shape, direct)
@@ -3301,6 +3329,7 @@ elseif numel(shape) == 2
 else
     x = permute(reshape(x, fliplr(shape)), numel(shape):-1:1);
 end
+x = keep_complex(x, any(strcmp(dtype, {'C64', 'C128'})));
 if strcmp(dtype, 'DATETIME_NS')
     % lane arrow-y: int64 nanoseconds since 1970 as the datetimes Model.m hands the gateway (array_value's form,
     % MOJOLEARN_DTYPE_DATETIME_NS, 8 bytes each)
