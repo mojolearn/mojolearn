@@ -97,7 +97,10 @@ def _run_prep() raises -> List[List[Float64]]:
     te_kw.put_int(String("random_state"), 0)
     var te = pb_new(String("TargetEncoder"), te_kw)
     try:
-        out.append(pb_fit_transform(te, c, 120, 4, y, 4))
+        # y holds three integral classes (0, 1, 2), so target_type 'auto' is multiclass (scikit-learn's
+        # type_of_target): one encoding per feature and class, 4 x 3 = 12 columns (was a 4-column dst, refused "the
+        # output buffer holds 12 values per row of X")
+        out.append(pb_fit_transform(te, c, 120, 4, y, 12))
     finally:
         pb_free(te)
     var clf_names: List[String] = [
