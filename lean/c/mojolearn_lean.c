@@ -120,7 +120,7 @@ _Static_assert(sizeof(mojolearn_strided) == MOJOLEARN_STRIDED_WORDS * 8, "mojole
     X(member_call_named) X(member_call_form) X(estimator_method)                                                     \
     X(estimator_method_output)                                                                                       \
     X(estimator_attribute_items) X(estimator_attribute) X(estimator_attribute_shape_n)                              \
-    X(estimator_new_with_block) X(estimator_set_params) X(estimator_get_param)                                       \
+    X(estimator_new_with_block) X(estimator_new_with_handles) X(estimator_set_params) X(estimator_get_param)         \
     X(estimator_get_param_items) X(estimator_get_param_sizes) X(estimator_param_names) X(estimator_clone)           \
     X(estimator_class) X(estimator_describe) X(estimator_notice)                                                     \
     X(state_save) X(state_load) X(model_save) X(model_load_as) X(model_format) X(function_find) X(function_describe) \
@@ -3734,13 +3734,21 @@ LEAN_EXPORT lean_obj_res ml_lean_construct(b_lean_obj_arg name, b_lean_obj_arg v
     }
     ml_block_seal(&blk);
     int64_t family = 0, state = 0, na = (int64_t)blk.n;
-    /* (a meta construction's process lock is the core's: core/process_lock.mojo) */
-    int64_t rc = ml_estimator_new_with_block(lean_string_cstr(name), pk.n, pk.keys, pk.kinds, pk.numbers, pk.integers,
-                                             pk.texts, pk.tuples, pk.handles, na, na && blk.named ? blk.keys : NULL,
-                                             na ? blk.ptrs : NULL, na ? blk.ranks : NULL, na ? blk.shapes : NULL,
-                                             na ? blk.dtypes : NULL, x.ptr, x.rows, x.cols, x.given ? x.dtype : 0,
-                                             &family, &state);
-    if (rc != 0) why = ml_core_text("mojolearn_estimator_new_with_block", rc);
+    /* (a meta construction's process lock is the core's: core/process_lock.mojo). With no array and no data: the plain
+     * construction (mojolearn_estimator_new_with_handles), as the C runner's mc_make and the Go, Rust and C++
+     * constructions make it: the block form delivers a required named-arrays parameter even when no block is given, so
+     * Mamba1Block() made to be loaded later was refused 'missing block tensor norm.weight' (p3nn3_properties_*) */
+    int64_t rc = (na == 0 && !x.given)
+        ? ml_estimator_new_with_handles(lean_string_cstr(name), pk.n, pk.keys, pk.kinds, pk.numbers, pk.integers,
+                                        pk.texts, pk.tuples, pk.handles, &family, &state)
+        : ml_estimator_new_with_block(lean_string_cstr(name), pk.n, pk.keys, pk.kinds, pk.numbers, pk.integers,
+                                      pk.texts, pk.tuples, pk.handles, na, na && blk.named ? blk.keys : NULL,
+                                      na ? blk.ptrs : NULL, na ? blk.ranks : NULL, na ? blk.shapes : NULL,
+                                      na ? blk.dtypes : NULL, x.ptr, x.rows, x.cols, x.given ? x.dtype : 0,
+                                      &family, &state);
+    if (rc != 0)
+        why = ml_core_text(na == 0 && !x.given ? "mojolearn_estimator_new_with_handles" : "mojolearn_estimator_new_with_block",
+                           rc);
     else if ((est = ml_est_wrap(family, state, pk.lent, pk.nlent)) == NULL) why = t_err;
     if (est != NULL) {
         lean_inc(values);
