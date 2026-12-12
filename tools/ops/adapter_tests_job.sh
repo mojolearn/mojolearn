@@ -46,7 +46,8 @@
 # PARALLEL PLAN (AGENTS.md hard rules). The units are the adapters: independent processes, all started at once, each in
 # its own process group (GNU timeout leads one), so one adapter's crash, hang or deadlock never hides another's. Inside
 # a unit the adapter's own runner uses the cores (pytest -n, ctest -j, cargo's test threads, go test's packages, Lake's
-# jobs); Julia, R, Octave and the Mojo runner are serial inside by their runners (one process over the case file; the
+# jobs; Julia's runtests.jl one shard process per core, as many as the free memory holds at the measured peak per
+# shard, MOJOLEARN_JL_PEAKS); R, Octave and the Mojo runner are serial inside by their runners (one process over the case file; the
 # Mojo unit's link build is one compiler thread by the -j 1 rule, a minute of one core beside the others). The
 # toolchain installs before them are serial by nature where they share apt's lock (one apt-get for every package) and
 # run side by side otherwise (Go, Rust, Julia, Lean downloads). Busy cores of total are sampled into busy_cores.txt.
@@ -86,6 +87,9 @@ START=$(date +%s)
 mkdir -p "$TC"
 export MOJOLEARN_CAPI_DIR="$TREE/src/capi" MOJOLEARN_LIB_DIR="$LIB_DIR" MOJOLEARN_RUNTIME_LIB_DIR="$RT_DIR"
 export MOJOLEARN_LIB_NAME="$LIB_NAME"
+# the Julia tests' measured peak per worker process, kept with the toolchains for the next run's worker count
+# (julia/Mojolearn.jl/test/runtests.jl; lane w8-boxlock: was an assumed 2 GB)
+export MOJOLEARN_JL_PEAKS="${MOJOLEARN_JL_PEAKS:-$TC/julia-worker-peaks.txt}"
 wanted() { case ",$ADAPTERS," in *",$1,"*) return 0 ;; *) return 1 ;; esac; }
 say "tree $TREE ($(git -C "$TREE" rev-parse --short=12 HEAD 2> /dev/null)); library $LIB_DIR/lib$LIB_NAME; $CORES cores;" \
     "adapters $ADAPTERS; toolchains $TC; $([ "$BLOCKING" = 1 ] && echo BLOCKING || echo 'reporting (AT_BLOCKING=0)')"

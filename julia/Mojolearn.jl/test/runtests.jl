@@ -12,27 +12,49 @@
 # copies of itself at once, each with MOJOLEARN_JL_SHARD = "<shard>/<workers>" (testsets.jl deals the units out
 # round-robin and runs the light testsets in shard 0), waits for all, prints each shard's output in shard order and
 # fails when any shard failed. workers = the cores this process may use (Sys.CPU_THREADS), capped by the free memory
-# at MOJOLEARN_JL_WORKER_GB per worker (default 2: one Julia process with the library loaded and the case file read;
-# an estimate to be replaced by the box's measured peak per worker), or MOJOLEARN_JL_WORKERS when set. One worker
-# runs the file in this process, as before.
+# at the MEASURED peak per worker: each shard prints its peak resident set (Sys.maxrss) and this file appends the
+# largest to MOJOLEARN_JL_PEAKS (one GiB value per run; tools/ops/adapter_tests_job.sh keeps it with the box's
+# toolchains), and the next run takes the largest of the last three (lane w8-boxlock: it was an assumed 2 GB per
+# worker). MOJOLEARN_JL_WORKER_GB overrides; 2 GB until a run has recorded a peak; MOJOLEARN_JL_WORKERS sets the count.
+# One worker runs the file in this process, as before.
 
 using Test
 
+const MAXRSS_WORD = "MOJOLEARN_JL_MAXRSS"
+
 if haskey(ENV, "MOJOLEARN_JL_SHARD")
-    # a shard (started below): its share of the units
-    @testset "Mojolearn.jl (shard $(ENV["MOJOLEARN_JL_SHARD"]))" begin
-        include("testsets.jl")
+    # a shard (started below): its share of the units, then its peak resident set for the parent's record
+    try
+        @testset "Mojolearn.jl (shard $(ENV["MOJOLEARN_JL_SHARD"]))" begin
+            include("testsets.jl")
+        end
+    finally
+        println(MAXRSS_WORD, " ", Sys.maxrss())
     end
 else
-    per_worker_gb = parse(Float64, get(ENV, "MOJOLEARN_JL_WORKER_GB", "2"))
+    peaks_file = get(ENV, "MOJOLEARN_JL_PEAKS", "")
+    # the largest of the last three recorded per-worker peaks (GiB), or nothing
+    recorded = let vals = (isempty(peaks_file) || !isfile(peaks_file)) ? Float64[] :
+                          filter(!isnothing, [tryparse(Float64, strip(l)) for l in eachline(peaks_file)])
+        isempty(vals) ? nothing : maximum(vals[max(1, end - 2):end])
+    end
+    per_worker_gb, gb_from = haskey(ENV, "MOJOLEARN_JL_WORKER_GB") ?
+        (parse(Float64, ENV["MOJOLEARN_JL_WORKER_GB"]), "MOJOLEARN_JL_WORKER_GB") :
+        recorded === nothing ? (2.0, "not yet measured") : (recorded, "measured, $peaks_file")
     by_memory = max(1, floor(Int, Sys.free_memory() / (per_worker_gb * 2^30)))
     workers = haskey(ENV, "MOJOLEARN_JL_WORKERS") ? parse(Int, ENV["MOJOLEARN_JL_WORKERS"]) :
               max(1, min(Sys.CPU_THREADS, by_memory))
     println("julia tests: $workers worker processes (cores $(Sys.CPU_THREADS), free memory for $by_memory at ",
-            "$per_worker_gb GB each)")
+            "$(round(per_worker_gb; digits = 2)) GB each, $gb_from)")
+    record_peak(bytes) = isempty(peaks_file) || bytes <= 0 ||
+        open(io -> println(io, round(bytes / 2^30; digits = 3)), peaks_file, "a")
     if workers <= 1
-        @testset "Mojolearn.jl" begin
-            include("testsets.jl")
+        try
+            @testset "Mojolearn.jl" begin
+                include("testsets.jl")
+            end
+        finally
+            record_peak(Sys.maxrss())
         end
     else
         # each shard is this Julia with this process's options (Base.julia_cmd: check-bounds, coverage) and this test
@@ -46,6 +68,12 @@ else
         end
         foreach(wait, procs)
         foreach(close, ios)
+        # the largest shard's peak resident set (bytes), read from the shards' outputs before any testset can throw
+        peak = maximum(logs; init = 0) do l  # driver-loop: over the shards' outputs, once
+            m = match(Regex(MAXRSS_WORD * " ([0-9]+)"), read(l, String))
+            m === nothing ? 0 : parse(Int, m.captures[1])
+        end
+        record_peak(peak)
         @testset "Mojolearn.jl ($workers shards)" begin
             for (shard, p) in enumerate(procs)  # driver-loop: over the shards' outputs, in order, once
                 println("==== shard $(shard - 1) of $workers (exit $(p.exitcode))")
