@@ -435,7 +435,9 @@ def mojo_text(spec, estimators):
     arrays = spec["arrays"]
     used = sorted({c["estimator"] for c in spec["cases"]})
     L = ["# SPDX-License-Identifier: Apache-2.0", "# %s" % HEADER,
-         "# Imported by tests/xlang_identity/mojo/run_cases.mojo (built with -I src -I . -I tests/xlang_identity/mojo).", "",
+         "# Imported by tests/xlang_identity/mojo/run_cases.mojo (built with -I src -I tests/xlang_identity/mojo and the",
+         "# linker flags of the built library: -Xlinker -L<lib dir> -Xlinker -l<lib name> and its -rpath entries,",
+         "# src/mojo_api/LINKING.md; no column define: the column is the linked library's).", "",
          "from mojo_api.member import Value",
          "from mojo_api.functions import DigestOf",
          "from mojo_api.estimators_generated import %s" % ", ".join(used),
