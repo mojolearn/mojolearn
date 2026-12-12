@@ -818,8 +818,14 @@ for i = 1:numel(F.functions)
         end
         T = run_one(T, [f.path ': an unknown keyword'], ...
                     @() expect_error(@() fcall(f, base.arrays, base.values, {'bogus', true}), f.unknown_keyword));
-        if isstruct(f.refusal)
+        if isstruct(f.refusal) && ~isempty(good)
             T = run_one(T, [f.path ': its stated refusal'], @() stated_refusal_case(f, base));
+        elseif isstruct(f.refusal)
+            % (wave 5, cpc1-0084: 15 functions, mc_barrier, cheby1, verify_compare ...: with no succeeding case the call
+            % holds the refused value alone and the core first refuses the missing positional arguments, in Python's
+            % words, as Python does; the Julia and C runners do not replay a stated refusal without a succeeding case)
+            T.skipped = T.skipped + 1;
+            fprintf('SKIP %s: its stated refusal has no succeeding case to take the other arguments from\n', f.path);
         end
         if ~isempty(good)
             T = run_one(T, [f.path ': its public file'], @() public_file_case(f, base));
@@ -872,7 +878,28 @@ end
 function public_file_case(f, base)
 % the generated function file itself (mojolearn.<module>.<name>), its arguments by name
 args = [reshape(base.arrays.', 1, []), reshape(base.values.', 1, [])];
-feval(f.matlab_name, args{:});
+% (wave 5, cpc1-0084 digest: "digest() takes its parameters as name-value pairs") a generated file that declares
+% leading arguments by position, digest(value, varargin), is given them by position, in its declared order, read from
+% its own first line; every other argument by name
+where = which(f.matlab_name);
+lead = {};
+if ~isempty(where)
+    tok = regexp(fileread(where), 'function\s+[^=\n]*=\s*\w+\(([^)]*)\)', 'tokens', 'once');
+    if ~isempty(tok)
+        lead = strtrim(strsplit(tok{1}, ','));
+        lead = lead(~strcmp(lead, 'varargin') & ~cellfun(@isempty, lead));
+    end
+end
+pos = {};
+for q = 1:numel(lead)
+    j = find(strcmp(args(1:2:end), lead{q}), 1);
+    if isempty(j)
+        break;
+    end
+    pos{end + 1} = args{2 * j}; %#ok<AGROW>
+    args(2 * j - 1:2 * j) = [];
+end
+feval(f.matlab_name, pos{:}, args{:});
 end
 
 function function_case(f, k)
@@ -916,7 +943,9 @@ for e = 1:numel(k.expect)
         check(same_shape(o, x.shape), '%s is %s, not of shape %s', x.name, mat2str(size(o)), mat2str(x.shape));
     end
     got = row_major(o, x.dtype, numel(x.values));
-    check(numel(got) == numel(x.values), '%s has %d values, not %d', x.name, numel(got), numel(x.values));
+    % (wave 5: the answer's class and size named, trim_propensity's band 'has 0 values' said neither)
+    check(numel(got) == numel(x.values), '%s has %d values, not %d (a %s of size %s)', x.name, numel(got), ...
+          numel(x.values), class(o), mat2str(size(o)));
     check(close_to(got, x.values, x.tolerance), '%s differs from its expectation (tolerance %g)', x.name, x.tolerance);
 end
 if f.twice
@@ -3521,8 +3550,10 @@ for i = 1:numel(R.X)  % driver-loop: over the function records (once per session
             name = g(e, 'name', '');
             values = nums(g(e, 'values', {}));
             % an output the manifest marks positions is expected 1-based (Model.m sends "__index_base__" 1); the
-            % core's "no position" is -1 in every base (decided item 4), not shifted
-            if any(strcmp(entry.positions, name))
+            % core's "no position" is -1 in every base (decided item 4), not shifted. (wave 5: a nested item of a position
+            % output, train.0 / members.1, is positions too: its output is the part before the first dot; default_folds
+            % and butina_clustering expected them 0-based)
+            if any(strcmp(entry.positions, strtok(name, '.')))
                 values(values >= 0) = values(values >= 0) + 1;
             end
             text = g(e, 'text', []);
