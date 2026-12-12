@@ -5422,11 +5422,14 @@ def estimator_lines(i, e, texts, hooks, finishes):
             listed = set(m.get("python_positional") or ())
             for j, q in enumerate(method_params(m)):
                 body.append("    # %s.%s" % (m["name"], q["name"]))
-                if q.get("required") and q["name"] not in listed and m.get("op") == "FIT":
+                if (q.get("required") and q["name"] not in listed and m.get("op") == "FIT"
+                        and "admit" not in m):
                     # lane w10-python (SchemaParam.keyword_only): a required fit keyword Python's signature puts after
-                    # "*" (the Python template's rule: a method param not in python_positional), missing in its words.
-                    # FIT methods only: GARCH.simulate's nobs (a PREDICT keyword after "*" too) keeps the positional
-                    # words its C smoke and member state (smoke_p3fcstx.h:370, tsa/forecast_x_member.mojo:563)
+                    # "*" (manifest_method's rule: a method param not in python_positional), missing in its words. An
+                    # admit method's mark is its own "keyword_only" key (manifest_admit_method), emitted by mojo_param;
+                    # the key is not repeated on a non-admit fit (gbdt.json OrderedRMSE.fit's permutation: derived).
+                    # FIT methods only: the other ops' required keywords keep the positional words their member states
+                    # and C smokes state (ARIMA.forecast steps; GARCH.simulate nobs, which python_positional lists)
                     q = dict(q, keyword_only=True)
                 mojo_param(body, q, "m%d_p%d" % (k, j), e, j, texts, "m%d.params" % k, hooks)
         body += method_pass3_lines(e, m, k, texts)
