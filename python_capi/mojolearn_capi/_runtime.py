@@ -6414,6 +6414,11 @@ class _Estimator:
         raw = block is not None
         if block is None:
             block = (0, None, None, None, None, None, ())
+            if not fit and slot.array_kw and kw and any(_given_value(kw, k) is not None for k in slot.array_kw):
+                # (w10-python, csmoke_b cases2_p3nbr_ivf_sq_filter: a RESULT method's keyword ARRAYS (IVFSQIndex.search's
+                # filter) go in the call's array block by name, as `_apply` sends them; they went as named values, and
+                # the core refused "search() got an unexpected keyword argument 'filter'")
+                kw, block = _keyword_array_block(slot, kw)
         ragged = isinstance(X, _Ragged)
         if ragged:
             block = _block_arrays((("X", 0, (X.form,), False, True),), (X,))
