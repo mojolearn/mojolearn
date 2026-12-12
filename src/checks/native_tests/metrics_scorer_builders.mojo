@@ -337,7 +337,9 @@ def check_log_loss() raises:
         _ = log_loss_run(_route(), Int(lacking.unsafe_ptr()), Int(proba.unsafe_ptr()), 4, 3)
     except error:
         raised = String(error)
-    require(raised == "probability columns must match the label count (at least two)", "a lacking class: " + raised)
+    # the class word since fn-gaps item 2 (37e8b78f54: every metrics refusal carries it; lane nf-rest, 2026-12-12)
+    require(raised == "ValueError: probability columns must match the label count (at least two)",
+            "a lacking class: " + raised)
     _ = len(t)  # the runs read the words through their addresses
     _ = len(proba)
     _ = len(tb)
