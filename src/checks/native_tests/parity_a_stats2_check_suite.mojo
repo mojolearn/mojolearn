@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: cpu gpu
 """Conformal prediction, causal estimators and mixed models at the public boundary (lane checks-a run 3, 2026-12-09;
-suite module, no `main`: checks/native_tests/parity_a_public_check.mojo runs it). Old tests
+suite module, no `main`: checks/native_tests/parity_a_public_check.mojo ran it; a linked check of its own since lane parity-link). Old tests
 (archive/python-tests-disaster-20261209): python_capi/tests/test_parity_conformal.py, test_parity_causal.py,
 test_parity_mixedmodels.py. Every expected value is the old test's hand-worked literal (restated beside the case);
 functions through mojo_api/functions.mojo (the C entry's body), estimators by name.
@@ -51,10 +52,11 @@ functions through mojo_api/functions.mojo (the C entry's body), estimators by na
        (0, 1); refused: exog_vc, fit(method='bfgs'), family missing for MixedGLM
 """
 from std.math import isinf, isnan, sqrt
-from checks.native_tests.testsuite_cases import check_cases_serial, require
+from std.testing import TestSuite
+from checks.native_tests.testsuite_base import check_cases_serial, require
 from checks.native_tests.parity_a_public import (
     expect_words, one_key, one_value, call, call_refusal, pseudo, fit_y, fit_refused, made, plain, predict64,
-    same_f64, near_f64,
+    same_f64, near_f64, linked_mode_name,
 )
 from mojo_api.member import (
     Member, named_text, named_int, named_float, named_bool, named_none, named_array, named_texts, named_dict,
@@ -64,11 +66,8 @@ from mojo_api.functions import FunctionArray, FunctionOutputs
 from mojo_api.estimators_generated import (
     SplitConformalRegressor, CrossConformalRegressor, SplitConformalClassifier, GEE, MixedLM, MixedGLM,
 )
-from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_OP_PREDICT
-from core.member_labels import MEMBER_CLASSES_GIVEN
-from core.member_schema_types import SchemaValue
-from core.member_route_rule import MEMBER_ROUTE_MODE
-from core.member_used import member_used_mode_name
+from mojo_api.values import MemberMatrix, SchemaValue
+from mojo_api.capi_extern import MEMBER_F32, MEMBER_F64, MEMBER_OP_PREDICT, MEMBER_CLASSES_GIVEN
 
 comptime PARITY_STATS2_CASES = 18
 
@@ -260,7 +259,7 @@ def _words() -> List[Int64]:
 
 
 def _digests() raises:
-    if member_used_mode_name(MEMBER_ROUTE_MODE) != "identical":
+    if linked_mode_name() != "identical":
         return  # digest_ exists in identical mode only (the old test's gate)
     var x = List[Float32](length=40, fill=0.0)
     var y = List[Float32](length=20, fill=0.0)
@@ -708,7 +707,7 @@ def _learners() raises:
 
 
 def _causal_digests() raises:
-    if member_used_mode_name(MEMBER_ROUTE_MODE) != "identical":
+    if linked_mode_name() != "identical":
         return  # digest_ exists in identical mode only (the old test's gate)
     var x8: List[Float32] = [0.0, 1.0, 1.0, 0.5, 2.0, -0.5, 3.0, 0.0, 0.5, 1.5, 2.5, -1.0, 1.5, 0.25, 3.5, 0.75]
     var t8: List[Float64] = [0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 0.0, 1.0]
@@ -911,3 +910,11 @@ def stats2_case(which: Int) raises:
 
 def run_checks() raises:
     check_cases_serial("parity_a stats2", PARITY_STATS2_CASES, stats2_case)
+
+
+def test_conformal_causal_mixed_models() raises:
+    run_checks()
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

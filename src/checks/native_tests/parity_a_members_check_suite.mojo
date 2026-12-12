@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: cpu gpu
 """Nested members against their own fits, imputer rounds, explainers over meta models (lane checks-a run 3,
-2026-12-09; suite module, no `main`: checks/native_tests/parity_a_public_check.mojo runs it). Old tests
+2026-12-09; suite module, no `main`: checks/native_tests/parity_a_public_check.mojo ran it; a linked check of its own since lane parity-link). Old tests
 (archive/python-tests-disaster-20261209): python_capi/tests/test_parity_mf.py (old test_mf_nbr6, mf_lin6, mf_door7,
 mf_ens6, mf_iterimp7), test_parity_iterimp.py, test_parity_prep.py, test_parity_prepscores.py,
 test_parity_prepselect.py, test_parity_forest.py. "Member == own fit" is the old `_member`: the refit estimator of a
@@ -70,27 +71,24 @@ fitted directly. Inputs are `pseudo` draws (the invariants hold for any input).
        "lengths differ"
 """
 from std.math import nan, isnan
-from checks.native_tests.testsuite_cases import check_cases_serial, require
+from std.testing import TestSuite
+from checks.native_tests.testsuite_base import check_cases_serial, require
 from checks.native_tests.parity_a_public import (
     expect_words, one_key, one_value, call_refusal, pseudo, take_cols, take_rows, take_f64, fit_y, fit_w, fit_refused,
     made, plain, predict64, est_list, grid_reals, grid_ints, every_fold, folds_of, complement, meta_state, meta_count,
-    bools_of, same_f64, near_f64,
+    bools_of, same_f64, near_f64, linked_mode_name, LAYOUT_Y_MATRIX,
 )
 from mojo_api.member import (
     Member, FoldPairs, TreeValue, named_text, named_int, named_float, named_bool, named_none, named_array, f32_matrix,
     apply_float64,
 )
-from core.member_present import MEMBER_Y_MATRIX
 from mojo_api.functions import FunctionArray
 from mojo_api.estimators_generated import KernelExplainer, PermutationExplainer
-from core.member_abi import (
-    MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I64, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION,
-    MEMBER_OP_TRANSFORM, MEMBER_OP_SCORE,
+from mojo_api.values import MemberMatrix, SchemaValue
+from mojo_api.capi_extern import (
+    MEMBER_F32, MEMBER_F64, MEMBER_I64, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION,
+    MEMBER_OP_TRANSFORM, MEMBER_OP_SCORE, MEMBER_CLASSES_GIVEN, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_BOOL,
 )
-from core.member_labels import MEMBER_CLASSES_GIVEN
-from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_BOOL
-from core.member_route_rule import MEMBER_ROUTE_MODE
-from core.member_used import member_used_mode_name
 
 comptime PARITY_MEMBERS_CASES = 22
 
@@ -365,7 +363,7 @@ def _listed_logistic() raises:
 
 
 def _fast_kernel_approx() raises:
-    if member_used_mode_name(MEMBER_ROUTE_MODE) != "fast":
+    if linked_mode_name() != "fast":
         return  # the old test ran on the fast library only
     var data = _lin(40, 3, 39)
     var names: List[String] = ["Nystroem", "RBFSampler"]
@@ -569,7 +567,7 @@ def _rnn_values(schedule: Member) raises -> Tuple[List[String], List[SchemaValue
     values.append(named_int(4))
     values.append(named_int(7))
     values.append(schedule.estimator_value())
-    values.append(named_text(member_used_mode_name(MEMBER_ROUTE_MODE)))
+    values.append(named_text(linked_mode_name()))
     return (keys^, values^)
 
 
@@ -1186,9 +1184,10 @@ def _forest_search_score() raises:
                 + " is not the definition's " + String(want))
         var two_d = String("")
         try:
-            # y[:, None]: a one-column MATRIX (core/member_present.mojo MEMBER_Y_MATRIX), not a vector
+            # y[:, None]: a one-column MATRIX (MOJOLEARN_LAYOUT_Y_MATRIX, parity_a_public.mojo LAYOUT_Y_MATRIX), not a
+            # vector
             _ = best.score(MEMBER_OP_SCORE, f32_matrix(xs, 24, 1, "X"),
-                           MemberMatrix(Int(y.unsafe_ptr()), 24, 1, MEMBER_F64 | MEMBER_Y_MATRIX), MemberMatrix())
+                           MemberMatrix(Int(y.unsafe_ptr()), 24, 1, MEMBER_F64 | LAYOUT_Y_MATRIX), MemberMatrix())
         except e:
             two_d = String(e)
         expect_words(two_d, "one-dimensional", names[k] + ".score with a 2-D y")
@@ -1254,3 +1253,11 @@ def members_case(which: Int) raises:
 
 def run_checks() raises:
     check_cases_serial("parity_a members", PARITY_MEMBERS_CASES, members_case)
+
+
+def test_members_imputers_and_explainers() raises:
+    run_checks()
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()
