@@ -1266,8 +1266,8 @@ def check_array(gen, f, a, w, req):
             gen.check_text(a["none_item_text"], w + " none_item_text", as_estimator(f), SURFACE_PLACEHOLDERS)
         if "rank_pack" in a or "extents_pack" in a:
             gen.problem(w, "a list's items carry their own rank in the table (no rank_pack / extents_pack)")
-        # (nn2b W7, lane wire-gen: a list whose items are never cast may be written in place, item by item: the entry
-        # writes the caller's own buffers, clip_grad_norm_'s grads; "cast" is refused with inplace above)
+        # (nn2b W7, lane wire-gen: a list may be written in place, item by item: the entry writes the caller's own
+        # buffers, clip_grad_norm_'s grads; lane w3-core: a cast item is written back after the call, never from C128)
     if "default_python" in a and (not isinstance(a["default_python"], str) or not a.get("optional")):
         gen.problem(w, "default_python is the Python default's text, on an optional array")
     if "none_positional" in a and (a["none_positional"] is not True or not a.get("optional")):

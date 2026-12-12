@@ -576,9 +576,11 @@ WIDE_RULE_ZERO = [
      "param 'n' takes no str"),
     ("aux count of no lent value", {"aux_counts": [{"address": 2, "count": {"int": 5}}]},
      "address 2 is no param's"),
-    # (W2-GEN, audit-p3-f3b SN3: an inplace array may be optional now; a cast one is still refused)
-    ("inplace cast", {"arrays": [wide()["arrays"][0], dict(wide()["arrays"][1], optional=True, cast="F64")]},
-     "an inplace array is never cast"),
+    # (W2-GEN, audit-p3-f3b SN3: an inplace array may be optional; lane w3-core 2026-12-12: it may be cast, written
+    # back after the call, but never from complex128: the core writes back no complex cast, lane w3-audit)
+    ("inplace cast", {"arrays": [wide()["arrays"][0], dict(wide()["arrays"][1], optional=True, cast="F64",
+                                                           cast_from=["F32", "C128"])]},
+     "an inplace array is never cast from C128"),
     ("cast_from without cast", {"arrays": [wide()["arrays"][0], dict(wide()["arrays"][1], inplace=None,
                                                                       cast_from=["F32"])]},
      "cast_from goes with cast"),
@@ -1067,8 +1069,12 @@ def test_wave1_inplace_list_and_dotted_name(repo):
     f["arrays"] = [dict(f["arrays"][0], inplace=True)]
     ok, found = checked(f)
     assert ok and found == [], found
+    # lane w3-core (2026-12-12): an in-place list may be cast (clip_grad_norm_'s grads from R's doubles), each item
+    # written back after the call; never from complex128 (lane w3-audit: no complex write-back)
     f["arrays"] = [dict(f["arrays"][0], cast="F32")]
-    assert any("an inplace array is never cast" in x for x in checked(f)[1])
+    assert not any("never cast" in x for x in checked(f)[1]), checked(f)[1]
+    f["arrays"] = [dict(f["arrays"][0], cast_from=["F64", "C128"])]
+    assert any("an inplace array is never cast from C128" in x for x in checked(f)[1])
     g = good()
     g["name"] = "Holder.seal"
     g["_path"] = "metrics.Holder.seal"
