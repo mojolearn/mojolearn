@@ -46,6 +46,7 @@ from sequence.exec_device import DeviceExec
 from checks.native_tests.core_ops_common import normal
 from checks.native_tests.training_sequential_common import SeqModel, codes_as_words, L_LINEAR, L_FLATTEN, L_RELU
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD
+from checks.native_tests.kit import same_words
 from core.host_parallel import host_parallelize
 
 comptime _H = Float64(1.0) / Float64(128)
@@ -63,14 +64,6 @@ def _fail(message: String) raises:
 def _mix(mut digest: UInt64, values: List[Float32]):
     for i in range(len(values)):  # small-loop(check words)
         digest = (digest ^ UInt64(bitcast[DType.uint32](values[i]))) * UInt64(1099511628211)
-
-
-def _same_words(name: String, a: List[Float32], b: List[Float32]) raises:
-    if len(a) != len(b):
-        _fail(name + ": word counts differ (" + String(len(a)) + " vs " + String(len(b)) + ")")
-    for i in range(len(a)):  # small-loop(check words)
-        if bitcast[DType.uint32](a[i]) != bitcast[DType.uint32](b[i]):
-            _fail(name + ": words differ at " + String(i) + " (" + String(a[i]) + " vs " + String(b[i]) + ")")
 
 
 def _vals(n: Int, step: Int, modulus: Int, denom: Int) -> List[Float32]:
@@ -331,9 +324,9 @@ def run_case[E: Exec](mut ex: E, c: _Case, oracle: Bool) raises -> List[Float32]
             var bw = List[Float32]()
             var bx = List[Float32]()
             var by = _run(ex, bspec, params, xv, bw, bx)
-            _same_words("identity outputs vs no layer", yv, by)
-            _same_words("identity parameter gradient vs no layer", gw, bw)
-            _same_words("identity input gradient vs no layer", gx, bx)
+            same_words[DType.float32](yv, by, "identity outputs vs no layer")
+            same_words[DType.float32](gw, bw, "identity parameter gradient vs no layer")
+            same_words[DType.float32](gx, bx, "identity input gradient vs no layer")
     var words = yv.copy()
     for i in range(len(gw)):  # small-loop(check words)
         words.append(gw[i])
@@ -452,7 +445,7 @@ def test_nn_activations() raises:
         for k in range(n):  # driver-loop: over the cases on the one device
             var dev = DeviceExec()
             var dw = run_case(dev, cases[k], False)
-            _same_words(cases[k].name, host_words[k], dw)
+            same_words[DType.float32](host_words[k], dw, cases[k].name)
     _ = failed^
     _ = host_words^
     _ = cases^
@@ -487,7 +480,7 @@ def test_nn_activation_fits() raises:
         for k in range(n):  # driver-loop: over the fits on the one device
             var dev = DeviceExec()
             var dw = run_fit(dev, fits[k])
-            _same_words(fits[k].name + " fit", host_words[k], dw)
+            same_words[DType.float32](host_words[k], dw, fits[k].name + " fit")
     _ = failed^
     _ = host_words^
     _ = fits^

@@ -66,6 +66,7 @@ from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
 from checks.native_tests.training_sequential_common import SeqModel, L_LINEAR, codes_as_words
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD
+from checks.native_tests.kit import same_words
 
 comptime L_RECURRENT = 41
 comptime CELL_GRU = 2
@@ -96,15 +97,6 @@ def _close(name: String, actual: List[Float32], expected: List[Float64], rtol: F
         var e = expected[i]
         if not (abs(Float64(actual[i]) - e) <= atol + rtol * abs(e)):
             _fail(name + ": index " + String(i) + " is " + String(actual[i]) + ", the float64 oracle " + String(e))
-
-
-def _same_words(name: String, a: List[Float32], b: List[Float32]) raises:
-    if len(a) != len(b):
-        _fail(name + ": host and device word counts differ")
-    for i in range(len(a)):  # small-loop(check comparison): fixture-sized
-        if bitcast[DType.uint32](a[i]) != bitcast[DType.uint32](b[i]):
-            _fail(name + ": host and device words differ at " + String(i) + " (" + String(a[i]) + " vs "
-                  + String(b[i]) + ")")
 
 
 def _finite(words: List[Float32], what: String) raises:
@@ -445,7 +437,7 @@ def run_ctc_offset_case[E: Exec](mut ex: E) raises -> List[Float32]:
             rows.append(Float32(rows_c[b].labels[k]) if k < len(rows_c[b].labels) else Float32(-9))
     var plain = _ctc_tape(ex, lp32, rows, B, T, C, 0, REDUCTION_MEAN)
     var moved = _ctc_tape(ex, shifted, rows, B, T, C, 0, REDUCTION_MEAN)
-    _same_words("ctc offset gradient (2^14 below vs unmoved)", plain[1], moved[1])
+    same_words[DType.float32](plain[1], moved[1], "ctc offset gradient (2^14 below vs unmoved)")
     var lp = List[Float64]()
     for i in range(len(lp32)):  # small-loop(fixture)
         lp.append(Float64(lp32[i]))
@@ -835,7 +827,7 @@ def test_nn_losses_2() raises:
         for unit in range(_UNITS):  # driver-loop: over the units on the one device
             var dev = DeviceExec()
             var dw = _run_unit(dev, unit)
-            _same_words("unit " + String(unit) + " host vs device", host_words[unit], dw)
+            same_words[DType.float32](host_words[unit], dw, "unit " + String(unit) + " host vs device")
     _ = failed^
     _ = host_words^
     print("PASS NN_LOSSES_2 units", _UNITS)

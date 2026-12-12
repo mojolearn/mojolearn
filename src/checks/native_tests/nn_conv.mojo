@@ -49,6 +49,7 @@ from checks.native_tests.training_sequential_common import (
     SeqModel, L_LINEAR, L_RELU, L_TANH, L_FLATTEN, L_RESHAPE, L_CONV2D,
 )
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD
+from checks.native_tests.kit import same_words
 from core.host_parallel import host_parallelize
 
 comptime L_CONV1D = 15
@@ -130,15 +131,6 @@ def _close(name: String, got: List[Float32], want: List[Float64], tol: Float64) 
         var d = abs(Float64(got[i]) - want[i])
         if not (d <= tol * (1.0 + abs(want[i]))):
             _fail(name + ": index " + String(i) + " got " + String(got[i]) + " want " + String(want[i]))
-
-
-def _same_words(name: String, a: List[Float32], b: List[Float32]) raises:
-    if len(a) != len(b):
-        _fail(name + ": host and device lengths differ")
-    for i in range(len(a)):  # small-loop(len(a): check comparison)
-        if bitcast[DType.uint32](a[i]) != bitcast[DType.uint32](b[i]):
-            _fail(name + ": host and device words differ at " + String(i) + " (" + String(a[i]) + " vs "
-                  + String(b[i]) + ")")
 
 
 def _finite(name: String, v: List[Float32]) raises:
@@ -557,7 +549,7 @@ def run_model[E: Exec](mut ex: E, which: Int) raises -> List[Float32]:
     back.compile(LOSS_MSE, "adam", 0.01)
     back.load(file, cols)
     var again = back.predict(ex, x, _MODEL_ROWS, cols, OUT_RAW)
-    _same_words(name + " checkpoint predictions", pred, again)
+    same_words[DType.float32](pred, again, name + " checkpoint predictions")
     print("NN_CONV model", name, "loss", curve[0], "->", curve[len(curve) - 1], "params", len(m.params))
     var words = m.params.copy()
     for i in range(len(pred)):  # small-loop(predictions)
@@ -745,7 +737,7 @@ def test_nn_conv() raises:
         for k in range(n):  # driver-loop: over the units on the one device
             var dev = DeviceExec()
             var dw = _unit(dev, k)
-            _same_words("unit " + String(k), host_words[k], dw)
+            same_words[DType.float32](host_words[k], dw, "unit " + String(k))
     _ = failed^
     _ = host_words^
     _ = cases^

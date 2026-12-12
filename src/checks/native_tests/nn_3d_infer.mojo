@@ -51,6 +51,7 @@ from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
 from sequence.ops import FP, Args
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD
+from checks.native_tests.kit import same_words
 
 
 def _fail(message: String) raises:
@@ -68,15 +69,6 @@ def _digest(words: List[Float32]) -> UInt64:
     for i in range(len(words)):  # small-loop(check digest): fixture-sized, no product work
         d = (d ^ UInt64(bitcast[DType.uint32](words[i]))) * UInt64(1099511628211)
     return d
-
-
-def _same_words(name: String, a: List[Float32], b: List[Float32]) raises:
-    if len(a) != len(b):
-        _fail(name + ": host and device word counts differ")
-    for i in range(len(a)):  # small-loop(check comparison): fixture-sized
-        if bitcast[DType.uint32](a[i]) != bitcast[DType.uint32](b[i]):
-            _fail(name + ": host and device words differ at " + String(i) + " (" + String(a[i]) + " vs "
-                  + String(b[i]) + ")")
 
 
 def _exact(name: String, got: List[Float32], want: List[Float32]) raises:
@@ -420,7 +412,7 @@ def test_nn_3d_infer() raises:
         for unit in range(_UNITS):  # driver-loop: over the units on the one device
             var dev = DeviceExec()
             var dw = _run_unit(dev, unit)
-            _same_words("unit " + String(unit) + " host vs device", host_words[unit], dw)
+            same_words[DType.float32](host_words[unit], dw, "unit " + String(unit) + " host vs device")
     _ = failed^
     _ = host_words^
     print("PASS NN3D units", _UNITS)

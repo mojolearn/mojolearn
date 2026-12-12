@@ -35,6 +35,7 @@ from sequence.exec_device import DeviceExec
 from checks.native_tests.core_ops_common import normal
 from checks.native_tests.training_sequential_common import SeqModel, codes_as_words, L_RELU, L_RESIDUAL, L_FLATTEN, L_LINEAR
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD
+from checks.native_tests.kit import same_words
 from core.host_parallel import host_parallelize
 
 
@@ -79,15 +80,6 @@ def _close(name: String, got: List[Float32], want: List[Float64], tol: Float64) 
         var d = abs(Float64(got[i]) - want[i])
         if not isfinite(got[i]) or d > tol * (1.0 + abs(want[i])):
             _fail(name + ": index " + String(i) + " got " + String(got[i]) + " want " + String(want[i]))
-
-
-def _same_words(name: String, a: List[Float32], b: List[Float32]) raises:
-    if len(a) != len(b):
-        _fail(name + ": host and device lengths differ")
-    for i in range(len(a)):  # small-loop(len(a): check comparison)
-        if bitcast[DType.uint32](a[i]) != bitcast[DType.uint32](b[i]):
-            _fail(name + ": host and device words differ at " + String(i) + " (" + String(a[i]) + " vs "
-                  + String(b[i]) + ")")
 
 
 def _finite(name: String, v: List[Float32]) raises:
@@ -369,9 +361,9 @@ def run_instance_state[E: Exec](mut ex: E, unit: Int) raises -> List[Float32]:
     back.layer(L_LINEAR, 1, 1)
     back.compile(0, "adamw", 0.05, 0.5)
     back.load(file, cols)
-    _same_words("state: checkpoint round trip", p, back.params)
+    same_words[DType.float32](p, back.params, "state: checkpoint round trip")
     var again = back.predict(ex, x, _ST_N, cols, OUT_RAW)
-    _same_words("state: predictions after the checkpoint", pred, again)
+    same_words[DType.float32](pred, again, "state: predictions after the checkpoint")
     print("NN_NORMS instance-norm state: running statistics kept from the optimizer, eval predictions, checkpoint")
     var words = p.copy()
     for i in range(len(pred)):  # small-loop(predictions)
@@ -525,7 +517,7 @@ def test_nn_norms_ops() raises:
         for k in range(n):  # driver-loop: over the norm units on the one device
             var dev = DeviceExec()
             var dw = run_norm_case(dev, cases[k]) if k < nc else run_instance_state(dev, n + k)
-            _same_words("norm unit " + String(k), host_words[k], dw)
+            same_words[DType.float32](host_words[k], dw, "norm unit " + String(k))
     _ = failed^
     _ = host_words^
     _ = cases^
@@ -553,7 +545,7 @@ def test_nn_norms_fits() raises:
         for which in range(F):  # driver-loop: over the fits on the one device
             var dev = DeviceExec()
             var dw = run_fit(dev, which)
-            _same_words("fit " + String(which), host_words[which], dw)
+            same_words[DType.float32](host_words[which], dw, "fit " + String(which))
     _ = failed^
     _ = host_words^
     print("PASS NN_NORMS fits", F)

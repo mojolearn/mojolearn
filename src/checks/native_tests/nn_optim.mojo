@@ -43,6 +43,7 @@ from autograd.nn_optim import (
 from checks.native_tests.core_ops_common import normal
 from checks.native_tests.training_sequential_common import SeqModel, L_LINEAR, L_TANH, L_FLATTEN
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD
+from checks.native_tests.kit import same_words
 from core.host_parallel import host_parallelize
 
 comptime _PI = 3.141592653589793
@@ -57,14 +58,6 @@ def _fail(message: String) raises:
 def _close(what: String, got: Float64, want: Float64, rel: Float64, absol: Float64 = 0.0) raises:
     if not (got == got) or abs(got - want) > rel * abs(want) + absol:
         _fail(what + ": got " + String(got) + " want " + String(want))
-
-
-def _same_words(what: String, a: List[Float32], b: List[Float32]) raises:
-    if len(a) != len(b):
-        _fail(what + ": " + String(len(a)) + " words on the host column, " + String(len(b)) + " on the device")
-    for i in range(len(a)):  # small-loop(compared words)
-        if bitcast[DType.uint32](a[i]) != bitcast[DType.uint32](b[i]):
-            _fail(what + ": word " + String(i) + " differs between the host column and the device")
 
 
 # ---------------------------------------------------------------- steps
@@ -451,14 +444,6 @@ def _finite_words(what: String, w: List[Float32]) raises:
             _fail(what + ": word " + String(i) + " is not finite")
 
 
-def _same(what: String, a: List[Float32], b: List[Float32]) raises:
-    if len(a) != len(b):
-        _fail(what + ": lengths differ")
-    for i in range(len(a)):  # small-loop(compared words)
-        if bitcast[DType.uint32](a[i]) != bitcast[DType.uint32](b[i]):
-            _fail(what + ": word " + String(i) + " differs")
-
-
 def run_fit_case[E: Exec](mut ex: E, tc: _FitCase, tag: String) raises -> List[Float32]:
     var data = _fit_data()
     var x = data[0].copy()
@@ -477,10 +462,10 @@ def run_fit_case[E: Exec](mut ex: E, tc: _FitCase, tag: String) raises -> List[F
         var r = _model(tc)
         _ = r.fit(ex, x, _FN, _FD, y, 1, 0, 6, 32, 1, 3)
         _ = r.fit(ex, x, _FN, _FD, y, 1, 0, 6, -1, -1, 0, True)
-        _same(tc.name + ": fit(6) + resume(6) against fit(12)", r.params, m.params)
-        _same(tc.name + ": resumed optimizer state", r.m, m.m)
-        _same(tc.name + ": resumed optimizer state 2", r.v, m.v)
-        _same(tc.name + ": resumed optimizer state 3", r.w, m.w)
+        same_words[DType.float32](r.params, m.params, tc.name + ": fit(6) + resume(6) against fit(12)")
+        same_words[DType.float32](r.m, m.m, tc.name + ": resumed optimizer state")
+        same_words[DType.float32](r.v, m.v, tc.name + ": resumed optimizer state 2")
+        same_words[DType.float32](r.w, m.w, tc.name + ": resumed optimizer state 3")
     if tc.checkpoint:
         var r = _model(tc)
         _ = r.fit(ex, x, _FN, _FD, y, 1, 0, 6, 32, 1, 3)
@@ -491,7 +476,7 @@ def run_fit_case[E: Exec](mut ex: E, tc: _FitCase, tag: String) raises -> List[F
         back.f7 = 0.0                      # and f7
         back.load(file, _FD)
         _ = back.fit(ex, x, _FN, _FD, y, 1, 0, 6, -1, -1, 0, True)
-        _same(tc.name + ": checkpoint + resume(6) against fit(12)", back.params, m.params)
+        same_words[DType.float32](back.params, m.params, tc.name + ": checkpoint + resume(6) against fit(12)")
     print("NN_OPTIM fit", tc.name, "loss", curve[0], "->", curve[len(curve) - 1])
     var words = m.params.copy()
     for i in range(len(pred)):  # small-loop(predictions)
@@ -555,7 +540,7 @@ def test_nn_optim_steps() raises:
     comptime if not CPU_COLUMN_BUILD:
         for k in range(n):  # driver-loop: over the step cases on the one device
             var dev = DeviceExec()
-            _same_words(cases[k].name, host_words[k], run_step_case(dev, cases[k]))
+            same_words[DType.float32](host_words[k], run_step_case(dev, cases[k]), cases[k].name)
     _ = failed^
     _ = host_words^
     _ = cases^
@@ -589,7 +574,7 @@ def test_nn_optim_fits() raises:
     comptime if not CPU_COLUMN_BUILD:
         for k in range(n):  # driver-loop: over the fit cases on the one device
             var dev = DeviceExec()
-            _same_words(cases[k].name, host_words[k], run_fit_case(dev, cases[k], "device"))
+            same_words[DType.float32](host_words[k], run_fit_case(dev, cases[k], "device"), cases[k].name)
     _ = failed^
     _ = host_words^
     _ = cases^
@@ -600,9 +585,12 @@ def test_nn_optim_batch_norm_state() raises:
     var host = HostExec()
     var plain = run_bn_state(host, OPT_SGD, 0, 0.0, 0.0, 0.0)
     var lb = NN_LAMB_GRAD_AVERAGING | NN_LAMB_BIAS_CORRECTION | NN_LAMB_CLIP
-    _same("batch-norm state under lamb", run_bn_state(host, NN_OPT_LAMB, lb, 0.9, 0.999, 0.5), plain)
-    _same("batch-norm state under rmsprop", run_bn_state(host, NN_OPT_RMSPROP, 1, 0.0, 0.9, 0.1), plain)
-    _same("batch-norm state under adagrad", run_bn_state(host, NN_OPT_ADAGRAD, 0, 0.0, 0.1, 0.1), plain)
+    same_words[DType.float32](run_bn_state(host, NN_OPT_LAMB, lb, 0.9, 0.999, 0.5), plain,
+                              "batch-norm state under lamb")
+    same_words[DType.float32](run_bn_state(host, NN_OPT_RMSPROP, 1, 0.0, 0.9, 0.1), plain,
+                              "batch-norm state under rmsprop")
+    same_words[DType.float32](run_bn_state(host, NN_OPT_ADAGRAD, 0, 0.0, 0.1, 0.1), plain,
+                              "batch-norm state under adagrad")
     print("PASS NN_OPTIM batch-norm state untouched by lamb, rmsprop, adagrad")
 
 

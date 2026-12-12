@@ -51,6 +51,7 @@ from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
 from checks.native_tests.training_sequential_common import SeqModel, L_LINEAR, L_FLATTEN, L_PERMUTE
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD
+from checks.native_tests.kit import same_words
 from autograd.model_verify import model_input_id_range, verify_fill
 
 comptime L_CONV1D = 15
@@ -66,15 +67,6 @@ def _fail(message: String) raises:
 def _mix(mut digest: UInt64, values: List[Float32]):
     for i in range(len(values)):  # small-loop(check words)
         digest = (digest ^ UInt64(bitcast[DType.uint32](values[i]))) * UInt64(1099511628211)
-
-
-def _same_words(name: String, a: List[Float32], b: List[Float32]) raises:
-    if len(a) != len(b):
-        _fail(name + ": host and device word counts differ")
-    for i in range(len(a)):  # small-loop(check words)
-        if bitcast[DType.uint32](a[i]) != bitcast[DType.uint32](b[i]):
-            _fail(name + ": host and device differ at word " + String(i) + " (" + String(a[i]) + " vs "
-                  + String(b[i]) + ")")
 
 
 def _vals(n: Int, step: Int, modulus: Int, denom: Int) -> List[Float32]:
@@ -646,7 +638,7 @@ def test_neural_blocks() raises:
         comptime if not CPU_COLUMN_BUILD:
             var dev = DeviceExec()
             var dw = run_case(dev, cases[k], False)
-            _same_words(cases[k].name, hw, dw)
+            same_words[DType.float32](hw, dw, cases[k].name)
     print("PASS NEURAL_BLOCKS blocks", len(cases))
 
 
@@ -812,7 +804,7 @@ def test_lm_head_token_loss() raises:
         comptime if not CPU_COLUMN_BUILD:
             var dev = DeviceExec()
             var dw = run_token_case(dev, k, False)
-            _same_words("lm_head_token_loss_" + String(k), hw, dw)
+            same_words[DType.float32](hw, dw, "lm_head_token_loss_" + String(k))
     print("PASS NEURAL_BLOCKS lm_head token loss 2")
 # end lm_head
 
