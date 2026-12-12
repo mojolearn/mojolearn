@@ -666,7 +666,7 @@ def replay_function(r: CaseRecord, root: String) raises -> Int:
     try:
         fid = function_id(path)
     except:
-        print("function conformance: skip " + path + ": not served by the core in process")
+        print("function conformance: skip " + path + ": not served by the linked core library")
         return 0
     var cases = r.get(0, "cases")
     var base = -1
