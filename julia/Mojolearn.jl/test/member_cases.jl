@@ -249,6 +249,12 @@ function mc_read(c::McCase, s, name::AbstractString; quiet::Bool = false)
                 w = mc_walk(getproperty(v, Symbol(parts[1])), parts[2:end])
                 w === nothing || return mc_field(something(w))
             end
+            if name == "value"
+                # mc_read's "else the call's scalar" (member_cases_run.h:426, the C call's *value): the one scalar output
+                # of several (lane w14-core: Sequential.loss_and_grads answers loss and grads; "value" is its loss)
+                scalars = [x for x in values(v) if x isa Real]
+                length(scalars) == 1 && return mc_field(scalars[1])
+            end
             return fail("no output $name (the call answers $(join(keys(v), ", ")))")
         end
         s.value === nothing && return fail("the call answers no output $(isempty(name) ? "(its one)" : name)")

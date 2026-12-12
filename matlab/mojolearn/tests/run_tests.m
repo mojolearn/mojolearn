@@ -1504,6 +1504,15 @@ if strcmp(s.kind, 'answer') || strcmp(s.kind, 'fields')
         f = mc_field(s.values{1});
         return;
     end
+    if strcmp(name, 'value') && strcmp(s.kind, 'answer')
+        % mc_read's "else the call's scalar" (member_cases_run.h:426, the C call's *value): the one scalar output of
+        % several (lane w14-core: Sequential.loss_and_grads answers loss and grads; 'value' is its loss)
+        scalars = s.values(cellfun(@(x) isnumeric(x) && isscalar(x), s.values));
+        if numel(scalars) == 1
+            f = mc_field(scalars{1});
+            return;
+        end
+    end
 end
 if ~quiet
     mc_fail(c, 'the call holds no output %s', name);
