@@ -2,270 +2,7 @@
  "blocked": [],
  "jobs": [
   {
-   "binding": "bindings/_mojolearn.mojo",
-   "configurations": [
-    {
-     "arm": "B",
-     "configuration": "G.classical:kmeans.idn_kmeans_centroid_fold=off"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "05938485f5afe4381b0a",
-   "mode": "identical",
-   "pack": "B",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.classical:kmeans.idn_kmeans_centroid_fold=off"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_KMEANS_CENTROID_FOLD_OFF=1",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "a43e78aaff832261bb4f",
-   "mode": "identical",
-   "pack": "P001",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_arima.mojo",
-   "configurations": [
-    {
-     "arm": "B",
-     "configuration": "G.expanded:autoarima.arima_search_reuse=off"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "b53a930ad441769f020b",
-   "mode": "identical",
-   "pack": "B",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_arima.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.expanded:autoarima.arima_search_reuse=off"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_ARIMA_FAST_SEARCH_REUSE_OFF=1",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "dc3810807bd9b3f17be0",
-   "mode": "identical",
-   "pack": "P002",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_byte_lm.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:lm-forward.gemm_tile_min_blocks=1024"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:lm-train-step.gemm_tile_min_blocks=1024"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "16c4d3d720fe3e03381e",
-   "mode": "identical",
-   "pack": "P005",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_byte_lm.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:lm-forward.gemm_split_min_leaves=3"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:lm-train-step.gemm_split_min_leaves=3"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "2097da9e2c54d915beab",
-   "mode": "identical",
-   "pack": "P006",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_byte_lm.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:lm-forward.gemm_tile_min_blocks=192"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:lm-train-step.gemm_tile_min_blocks=192"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "25b3f2bb8c737de3c019",
-   "mode": "identical",
-   "pack": "P003",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_byte_lm.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:lm-forward.all_on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "5447dbdfbda482a2575b",
-   "mode": "identical",
-   "pack": "P009",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_byte_lm.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:lm-forward.gemm_tile_min_blocks=512"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:lm-train-step.gemm_tile_min_blocks=512"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "7ac767d740fcb89122c7",
-   "mode": "identical",
-   "pack": "P004",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_byte_lm.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:lm-forward.gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:lm-train-step.gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "8975c1de18718a672404",
-   "mode": "identical",
-   "pack": "P008",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_byte_lm.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:lm-train-step.train_live_status=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_NUMERIC_IDENTICAL=1",
-    "MOJOLEARN_TRAIN_LIVE_STATUS=1"
-   ],
-   "key": "94ff2a685347cce3118e",
-   "mode": "identical",
-   "pack": "P010",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_byte_lm.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:lm-train-step.all_on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1",
-    "MOJOLEARN_TRAIN_LIVE_STATUS=1"
-   ],
-   "key": "a6f8cbb51e5f3c200465",
-   "mode": "identical",
-   "pack": "P017",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_byte_lm.mojo",
+   "binding": "capi/mojolearn_core_capi.mojo",
    "configurations": [
     {
      "arm": "A",
@@ -274,293 +11,21 @@
     {
      "arm": "A",
      "configuration": "G.neural:lm-train-step.gemm_split_min_leaves=2"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:samba-train-step.gemm_split_min_leaves=2"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:transformer-forward.gemm_split_min_leaves=2"
     }
    ],
    "defines": [
     "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=2",
     "MOJOLEARN_NUMERIC_IDENTICAL=1"
    ],
-   "key": "e9decfcc2fbecb82d572",
-   "mode": "identical",
-   "pack": "P007",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_byte_lm.mojo",
-   "configurations": [
-    {
-     "arm": "B",
-     "configuration": "G.neural:lm-forward.gemm_tile_min_blocks=192"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:lm-forward.gemm_tile_min_blocks=512"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:lm-forward.gemm_tile_min_blocks=1024"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:lm-forward.gemm_split_min_leaves=3"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:lm-forward.gemm_split_min_leaves=2"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:lm-forward.gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:lm-forward.all_on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:lm-train-step.train_live_status=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:lm-train-step.gemm_tile_min_blocks=192"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:lm-train-step.gemm_tile_min_blocks=512"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:lm-train-step.gemm_tile_min_blocks=1024"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:lm-train-step.gemm_split_min_leaves=3"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:lm-train-step.gemm_split_min_leaves=2"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:lm-train-step.gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:lm-train-step.all_on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "f0ed31f0a3100b529e78",
-   "mode": "identical",
-   "pack": "B",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_gbdt.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.trees:gbdt-rank-pairlogit.hist_sym_feature_parallel=on"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.trees:gbdt-rank-yetirank.hist_sym_feature_parallel=on"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.trees:gbdt-symmetric.hist_sym_feature_parallel=on"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.trees:gbdt-symmetric-1000.hist_sym_feature_parallel=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_NUMERIC_IDENTICAL=1",
-    "MOJOLEARN_TREES_HIST_SYM_FEATURE_PARALLEL=1"
-   ],
-   "key": "453a2e8d72ea81804e06",
-   "mode": "identical",
-   "pack": "P018",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_gbdt.mojo",
-   "configurations": [
-    {
-     "arm": "B",
-     "configuration": "G.trees:gbdt-rank-pairlogit.hist_sym_feature_parallel=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.trees:gbdt-rank-yetirank.hist_sym_feature_parallel=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.trees:gbdt-symmetric.hist_sym_feature_parallel=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.trees:gbdt-symmetric-1000.hist_sym_feature_parallel=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "a5e6570302ff3fc32322",
-   "mode": "identical",
-   "pack": "B",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_ivf.mojo",
-   "configurations": [
-    {
-     "arm": "B",
-     "configuration": "G.more:ivf.idn_kmeans_centroid_fold=off"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "21e5e0944044f8cf22a8",
-   "mode": "identical",
-   "pack": "B",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_ivf.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.more:ivf.idn_kmeans_centroid_fold=off"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_KMEANS_CENTROID_FOLD_OFF=1",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "89b8038f15be049a498b",
-   "mode": "identical",
-   "pack": "P019",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_linalg.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.gemm:gemm.gemm_group_slack=slack2"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_GROUP_SLACK_2=1",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "239ff7d87f3fd4803e15",
-   "mode": "identical",
-   "pack": "P022",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_linalg.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.gemm:gemm.gemm_group_slack=off+gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_GROUP_SLACK_OFF=1",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "2d04e5c51ac23732d525",
-   "mode": "identical",
-   "pack": "P028",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_linalg.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.gemm:gemm.gemm_one_page=on+gemm_group_slack=slack2"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_GROUP_SLACK_2=1",
-    "MOJOLEARN_NI06_GEMM_ONE_PAGE=1",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "2e47cfcb6b036dd6d4a4",
-   "mode": "identical",
-   "pack": "P026",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_linalg.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.gemm:gemm.gemm_one_page=on+gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_NI06_GEMM_ONE_PAGE=1",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "4e644382bf582453533c",
-   "mode": "identical",
-   "pack": "P027",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_linalg.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.gemm:gemm.gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "6f3eb600c23d4fc936bd",
+   "key": "16af35ac23042830c70d",
    "mode": "identical",
    "pack": "P023",
    "runtime_reach": "NOT_VERIFIED",
@@ -569,7 +34,128 @@
    "vendor": "amd"
   },
   {
-   "binding": "bindings/_mojolearn_linalg.mojo",
+   "binding": "capi/mojolearn_core_capi.mojo",
+   "configurations": [
+    {
+     "arm": "A",
+     "configuration": "G.gemm:gemm.all_on"
+    }
+   ],
+   "defines": [
+    "MOJOLEARN_GEMM_KPACK_RPT4=1",
+    "MOJOLEARN_IDN_GEMM_GROUP_SLACK_OFF=1",
+    "MOJOLEARN_NI06_GEMM_ONE_PAGE=1",
+    "MOJOLEARN_NUMERIC_IDENTICAL=1"
+   ],
+   "key": "3df047aebbe8789ef771",
+   "mode": "identical",
+   "pack": "P005",
+   "runtime_reach": "NOT_VERIFIED",
+   "status": "NOT_COMPILED",
+   "target": "native gfx942 (amd box, --accelerator gfx942)",
+   "vendor": "amd"
+  },
+  {
+   "binding": "capi/mojolearn_core_capi.mojo",
+   "configurations": [
+    {
+     "arm": "A",
+     "configuration": "G.gemm:gemm.gemm_one_page=on+gemm_group_slack=slack2+gemm_kpack_rpt4=on"
+    }
+   ],
+   "defines": [
+    "MOJOLEARN_GEMM_KPACK_RPT4=1",
+    "MOJOLEARN_IDN_GEMM_GROUP_SLACK_2=1",
+    "MOJOLEARN_NI06_GEMM_ONE_PAGE=1",
+    "MOJOLEARN_NUMERIC_IDENTICAL=1"
+   ],
+   "key": "3e235deb68b00e8226b2",
+   "mode": "identical",
+   "pack": "P011",
+   "runtime_reach": "NOT_VERIFIED",
+   "status": "NOT_COMPILED",
+   "target": "native gfx942 (amd box, --accelerator gfx942)",
+   "vendor": "amd"
+  },
+  {
+   "binding": "capi/mojolearn_core_capi.mojo",
+   "configurations": [
+    {
+     "arm": "A",
+     "configuration": "G.gemm:gemm.gemm_one_page=on+gemm_kpack_rpt4=on"
+    }
+   ],
+   "defines": [
+    "MOJOLEARN_GEMM_KPACK_RPT4=1",
+    "MOJOLEARN_NI06_GEMM_ONE_PAGE=1",
+    "MOJOLEARN_NUMERIC_IDENTICAL=1"
+   ],
+   "key": "43b16c909dee98b82fd2",
+   "mode": "identical",
+   "pack": "P008",
+   "runtime_reach": "NOT_VERIFIED",
+   "status": "NOT_COMPILED",
+   "target": "native gfx942 (amd box, --accelerator gfx942)",
+   "vendor": "amd"
+  },
+  {
+   "binding": "capi/mojolearn_core_capi.mojo",
+   "configurations": [
+    {
+     "arm": "A",
+     "configuration": "G.gemm:gemm.gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:cnn-clf.gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:lm-forward.gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:lm-train-step.gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:mamba1-forward.gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:mamba2-forward.gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:mamba3-forward.gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:samba-forward.gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:samba-train-step.gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:transformer-forward.gemm_kpack_rpt4=on"
+    }
+   ],
+   "defines": [
+    "MOJOLEARN_GEMM_KPACK_RPT4=1",
+    "MOJOLEARN_NUMERIC_IDENTICAL=1"
+   ],
+   "key": "48c4416edb9109a67800",
+   "mode": "identical",
+   "pack": "P004",
+   "runtime_reach": "NOT_VERIFIED",
+   "status": "NOT_COMPILED",
+   "target": "native gfx942 (amd box, --accelerator gfx942)",
+   "vendor": "amd"
+  },
+  {
+   "binding": "capi/mojolearn_core_capi.mojo",
    "configurations": [
     {
      "arm": "A",
@@ -581,61 +167,263 @@
     "MOJOLEARN_NI06_GEMM_ONE_PAGE=1",
     "MOJOLEARN_NUMERIC_IDENTICAL=1"
    ],
-   "key": "78c9d4a00971bfcd8692",
+   "key": "48f7db6410f52b785b31",
    "mode": "identical",
-   "pack": "P025",
+   "pack": "P006",
    "runtime_reach": "NOT_VERIFIED",
    "status": "NOT_COMPILED",
    "target": "native gfx942 (amd box, --accelerator gfx942)",
    "vendor": "amd"
   },
   {
-   "binding": "bindings/_mojolearn_linalg.mojo",
+   "binding": "capi/mojolearn_core_capi.mojo",
    "configurations": [
     {
      "arm": "A",
-     "configuration": "G.gemm:gemm.gemm_one_page=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_NI06_GEMM_ONE_PAGE=1",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "7a10d4e863b1490a44f4",
-   "mode": "identical",
-   "pack": "P020",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_linalg.mojo",
-   "configurations": [
+     "configuration": "G.neural:cnn-clf.all_on"
+    },
     {
      "arm": "A",
-     "configuration": "G.gemm:gemm.gemm_group_slack=slack2+gemm_kpack_rpt4=on"
+     "configuration": "G.neural:mamba1-forward.all_on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:mamba2-forward.all_on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:mamba3-forward.all_on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=192+gemm_kpack_rpt4=on"
     }
    ],
    "defines": [
     "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_GROUP_SLACK_2=1",
+    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192",
     "MOJOLEARN_NUMERIC_IDENTICAL=1"
    ],
-   "key": "af9cbc6733549017eb15",
+   "key": "52e03aebdd7f7fc8a26c",
    "mode": "identical",
-   "pack": "P029",
+   "pack": "P016",
    "runtime_reach": "NOT_VERIFIED",
    "status": "NOT_COMPILED",
    "target": "native gfx942 (amd box, --accelerator gfx942)",
    "vendor": "amd"
   },
   {
-   "binding": "bindings/_mojolearn_linalg.mojo",
+   "binding": "capi/mojolearn_core_capi.mojo",
+   "configurations": [
+    {
+     "arm": "A",
+     "configuration": "G.classical:kmeans.idn_kmeans_centroid_fold=off"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.expanded:standard-scaler.c02_stats_pair=on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.expanded:target-encoder.c08_target_codes=on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.gemm:gemm.gemm_one_page=on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.more:gmm.idn_kmeans_centroid_fold=off"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.more:ivf.idn_kmeans_centroid_fold=off"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.trees:gbdt-rank-pairlogit.hist_sym_feature_parallel=on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.trees:gbdt-rank-yetirank.hist_sym_feature_parallel=on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.trees:gbdt-symmetric.hist_sym_feature_parallel=on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.trees:gbdt-symmetric-1000.hist_sym_feature_parallel=on"
+    }
+   ],
+   "defines": [
+    "MOJOLEARN_CLASSICAL_C02_STATS_PAIR=1",
+    "MOJOLEARN_CLASSICAL_C08_TARGET_CODES=1",
+    "MOJOLEARN_IDN_KMEANS_CENTROID_FOLD_OFF=1",
+    "MOJOLEARN_NI06_GEMM_ONE_PAGE=1",
+    "MOJOLEARN_NUMERIC_IDENTICAL=1",
+    "MOJOLEARN_TREES_HIST_SYM_FEATURE_PARALLEL=1"
+   ],
+   "key": "5daf9546d6b8afba5852",
+   "mode": "identical",
+   "pack": "P001",
+   "runtime_reach": "NOT_VERIFIED",
+   "status": "NOT_COMPILED",
+   "target": "native gfx942 (amd box, --accelerator gfx942)",
+   "vendor": "amd"
+  },
+  {
+   "binding": "capi/mojolearn_core_capi.mojo",
+   "configurations": [
+    {
+     "arm": "A",
+     "configuration": "G.gemm:gemm.gemm_group_slack=off+gemm_kpack_rpt4=on"
+    }
+   ],
+   "defines": [
+    "MOJOLEARN_GEMM_KPACK_RPT4=1",
+    "MOJOLEARN_IDN_GEMM_GROUP_SLACK_OFF=1",
+    "MOJOLEARN_NUMERIC_IDENTICAL=1"
+   ],
+   "key": "7a10330378c56ebb05dc",
+   "mode": "identical",
+   "pack": "P009",
+   "runtime_reach": "NOT_VERIFIED",
+   "status": "NOT_COMPILED",
+   "target": "native gfx942 (amd box, --accelerator gfx942)",
+   "vendor": "amd"
+  },
+  {
+   "binding": "capi/mojolearn_core_capi.mojo",
+   "configurations": [
+    {
+     "arm": "A",
+     "configuration": "G.neural:cnn-clf.gemm_tile_min_blocks=512+gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:mamba1-forward.gemm_tile_min_blocks=512+gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:mamba2-forward.gemm_tile_min_blocks=512+gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:mamba3-forward.gemm_tile_min_blocks=512+gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512+gemm_kpack_rpt4=on"
+    }
+   ],
+   "defines": [
+    "MOJOLEARN_GEMM_KPACK_RPT4=1",
+    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512",
+    "MOJOLEARN_NUMERIC_IDENTICAL=1"
+   ],
+   "key": "7e69ced9cc3bbc322e92",
+   "mode": "identical",
+   "pack": "P017",
+   "runtime_reach": "NOT_VERIFIED",
+   "status": "NOT_COMPILED",
+   "target": "native gfx942 (amd box, --accelerator gfx942)",
+   "vendor": "amd"
+  },
+  {
+   "binding": "capi/mojolearn_core_capi.mojo",
+   "configurations": [
+    {
+     "arm": "A",
+     "configuration": "G.neural:cnn-clf.gemm_tile_min_blocks=1024"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:lm-forward.gemm_tile_min_blocks=1024"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:lm-train-step.gemm_tile_min_blocks=1024"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:mamba1-forward.gemm_tile_min_blocks=1024"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:mamba2-forward.gemm_tile_min_blocks=1024"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:mamba3-forward.gemm_tile_min_blocks=1024"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:samba-train-step.gemm_tile_min_blocks=1024"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:transformer-forward.gemm_tile_min_blocks=1024"
+    }
+   ],
+   "defines": [
+    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024",
+    "MOJOLEARN_NUMERIC_IDENTICAL=1"
+   ],
+   "key": "7e8e7ba27cd4f1d30440",
+   "mode": "identical",
+   "pack": "P014",
+   "runtime_reach": "NOT_VERIFIED",
+   "status": "NOT_COMPILED",
+   "target": "native gfx942 (amd box, --accelerator gfx942)",
+   "vendor": "amd"
+  },
+  {
+   "binding": "capi/mojolearn_core_capi.mojo",
    "configurations": [
     {
      "arm": "B",
+     "configuration": "G.classical:kmeans.idn_kmeans_centroid_fold=off"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.expanded:standard-scaler.c02_stats_pair=on"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.expanded:target-encoder.c08_target_codes=on"
+    },
+    {
+     "arm": "B",
      "configuration": "G.gemm:gemm.gemm_one_page=on"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.more:gmm.idn_kmeans_centroid_fold=off"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.more:ivf.idn_kmeans_centroid_fold=off"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.trees:gbdt-rank-pairlogit.hist_sym_feature_parallel=on"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.trees:gbdt-rank-yetirank.hist_sym_feature_parallel=on"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.trees:gbdt-symmetric.hist_sym_feature_parallel=on"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.trees:gbdt-symmetric-1000.hist_sym_feature_parallel=on"
     },
     {
      "arm": "B",
@@ -676,1910 +464,7 @@
     {
      "arm": "B",
      "configuration": "G.gemm:gemm.gemm_one_page=on+gemm_group_slack=slack2+gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "be092c0a3311e65dd9f3",
-   "mode": "identical",
-   "pack": "B",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_linalg.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.gemm:gemm.gemm_group_slack=off"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_GROUP_SLACK_OFF=1",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "c71b562a68ae9b7b0690",
-   "mode": "identical",
-   "pack": "P021",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_linalg.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.gemm:gemm.gemm_one_page=on+gemm_group_slack=slack2+gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_GROUP_SLACK_2=1",
-    "MOJOLEARN_NI06_GEMM_ONE_PAGE=1",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "f735fcd7eaf26cd67c85",
-   "mode": "identical",
-   "pack": "P030",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_linalg.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.gemm:gemm.all_on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_GROUP_SLACK_OFF=1",
-    "MOJOLEARN_NI06_GEMM_ONE_PAGE=1",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "fca8a73cb3399e7c4485",
-   "mode": "identical",
-   "pack": "P024",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_mamba.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:mamba1-forward.gemm_tile_min_blocks=192"
     },
-    {
-     "arm": "A",
-     "configuration": "G.neural:mamba2-forward.gemm_tile_min_blocks=192"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:mamba3-forward.gemm_tile_min_blocks=192"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=192"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-train-step.gemm_tile_min_blocks=192"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "096d30d5910f59ae99c4",
-   "mode": "identical",
-   "pack": "P031",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_mamba.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=192+gemm_split_min_leaves=3"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "1b3abd3406481695a660",
-   "mode": "identical",
-   "pack": "P060",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_mamba.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.all_on"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-train-step.all_on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "1d32898692ca5a3a0d7a",
-   "mode": "identical",
-   "pack": "P057",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_mamba.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:mamba1-forward.gemm_tile_min_blocks=1024"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:mamba2-forward.gemm_tile_min_blocks=1024"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:mamba3-forward.gemm_tile_min_blocks=1024"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-train-step.gemm_tile_min_blocks=1024"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "2aff4d924e82b01627c5",
-   "mode": "identical",
-   "pack": "P033",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_mamba.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:mamba1-forward.gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:mamba2-forward.gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:mamba3-forward.gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-train-step.gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "34b03553bcb4b747d12d",
-   "mode": "identical",
-   "pack": "P034",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_mamba.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-train-step.gemm_split_min_leaves=2"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=2",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "43ed47ecb94a3f138e62",
-   "mode": "identical",
-   "pack": "P071",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_mamba.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512+gemm_split_min_leaves=3"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "60207537d2461bc49bac",
-   "mode": "identical",
-   "pack": "P062",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_mamba.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512+gemm_split_min_leaves=3+gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "68cb019d07d3c3e6d668",
-   "mode": "identical",
-   "pack": "P063",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_mamba.mojo",
-   "configurations": [
-    {
-     "arm": "B",
-     "configuration": "G.neural:mamba1-forward.gemm_tile_min_blocks=192"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:mamba1-forward.gemm_tile_min_blocks=512"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:mamba1-forward.gemm_tile_min_blocks=1024"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:mamba1-forward.gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:mamba1-forward.all_on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:mamba1-forward.gemm_tile_min_blocks=512+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:mamba1-forward.gemm_tile_min_blocks=1024+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:mamba2-forward.gemm_tile_min_blocks=192"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:mamba2-forward.gemm_tile_min_blocks=512"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:mamba2-forward.gemm_tile_min_blocks=1024"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:mamba2-forward.gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:mamba2-forward.all_on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:mamba2-forward.gemm_tile_min_blocks=512+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:mamba2-forward.gemm_tile_min_blocks=1024+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:mamba3-forward.gemm_tile_min_blocks=192"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:mamba3-forward.gemm_tile_min_blocks=512"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:mamba3-forward.gemm_tile_min_blocks=1024"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:mamba3-forward.gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:mamba3-forward.all_on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:mamba3-forward.gemm_tile_min_blocks=512+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:mamba3-forward.gemm_tile_min_blocks=1024+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=192"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_split_min_leaves=3"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.all_on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_split_min_leaves=3+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=192+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=192+gemm_split_min_leaves=3"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512+gemm_split_min_leaves=3"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512+gemm_split_min_leaves=3+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024+gemm_split_min_leaves=3"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024+gemm_split_min_leaves=3+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-train-step.gemm_tile_min_blocks=192"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-train-step.gemm_tile_min_blocks=512"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-train-step.gemm_tile_min_blocks=1024"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-train-step.gemm_split_min_leaves=3"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-train-step.gemm_split_min_leaves=2"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-train-step.gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-train-step.all_on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "6cc82e7c19ec66b24aff",
-   "mode": "identical",
-   "pack": "B",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_mamba.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024+gemm_split_min_leaves=3"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "854f69f491c67e03a5a6",
-   "mode": "identical",
-   "pack": "P065",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_mamba.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:mamba1-forward.gemm_tile_min_blocks=512+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:mamba2-forward.gemm_tile_min_blocks=512+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:mamba3-forward.gemm_tile_min_blocks=512+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512+gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "96b17c1dbfc728b4b180",
-   "mode": "identical",
-   "pack": "P036",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_mamba.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:mamba1-forward.gemm_tile_min_blocks=512"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:mamba2-forward.gemm_tile_min_blocks=512"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:mamba3-forward.gemm_tile_min_blocks=512"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-train-step.gemm_tile_min_blocks=512"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "ada27704e8d38267ec0c",
-   "mode": "identical",
-   "pack": "P032",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_mamba.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:mamba1-forward.all_on"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:mamba2-forward.all_on"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:mamba3-forward.all_on"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=192+gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "b1fbbf8b5cb1ba52106e",
-   "mode": "identical",
-   "pack": "P035",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_mamba.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_split_min_leaves=3+gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "d32a5c7160d902209973",
-   "mode": "identical",
-   "pack": "P058",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_mamba.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_split_min_leaves=3"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-train-step.gemm_split_min_leaves=3"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "d3f74611118b5a056906",
-   "mode": "identical",
-   "pack": "P055",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_mamba.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:mamba1-forward.gemm_tile_min_blocks=1024+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:mamba2-forward.gemm_tile_min_blocks=1024+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:mamba3-forward.gemm_tile_min_blocks=1024+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024+gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "d6797cf804156db04dd3",
-   "mode": "identical",
-   "pack": "P037",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_mamba.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024+gemm_split_min_leaves=3+gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "f466f62aedd50585d797",
-   "mode": "identical",
-   "pack": "P066",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_mixture.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.more:gmm.idn_kmeans_centroid_fold=off"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_KMEANS_CENTROID_FOLD_OFF=1",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "383b9564624cf75a9c6d",
-   "mode": "identical",
-   "pack": "P074",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_mixture.mojo",
-   "configurations": [
-    {
-     "arm": "B",
-     "configuration": "G.more:gmm.idn_kmeans_centroid_fold=off"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "650495ba5def8541c9f9",
-   "mode": "identical",
-   "pack": "B",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_preprocessing.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.expanded:standard-scaler.c02_stats_pair=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_CLASSICAL_C02_STATS_PAIR=1",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "05e0d99675f94f0feb9f",
-   "mode": "identical",
-   "pack": "P075",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_preprocessing.mojo",
-   "configurations": [
-    {
-     "arm": "B",
-     "configuration": "G.expanded:standard-scaler.c02_stats_pair=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "30aa9edfdf4f32e68aab",
-   "mode": "identical",
-   "pack": "B",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_training.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024+gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "066172cf03a635b78377",
-   "mode": "identical",
-   "pack": "P064",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_training.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_split_min_leaves=3"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-train-step.gemm_split_min_leaves=3"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "3e503dcbf7d7b5b5200f",
-   "mode": "identical",
-   "pack": "P055",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_training.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-train-step.gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "41c9fb308872fa61977c",
-   "mode": "identical",
-   "pack": "P056",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_training.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.all_on"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-train-step.all_on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "58e373b2bc3bf367f0c8",
-   "mode": "identical",
-   "pack": "P057",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_training.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_split_min_leaves=3+gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "5ba706be3ee3ff3e1c38",
-   "mode": "identical",
-   "pack": "P058",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_training.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=192+gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "803d305eee83749838e8",
-   "mode": "identical",
-   "pack": "P059",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_training.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-train-step.gemm_tile_min_blocks=1024"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "a0430fce388d63897c50",
-   "mode": "identical",
-   "pack": "P054",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_training.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=192"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-train-step.gemm_tile_min_blocks=192"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "a212b6294971ec724695",
-   "mode": "identical",
-   "pack": "P052",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_training.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512+gemm_split_min_leaves=3+gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "b0324243f741cf6b53b2",
-   "mode": "identical",
-   "pack": "P063",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_training.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024+gemm_split_min_leaves=3"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "b62059233b6ffe885f6a",
-   "mode": "identical",
-   "pack": "P065",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_training.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-train-step.gemm_split_min_leaves=2"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=2",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "c433e45faefafcc0268b",
-   "mode": "identical",
-   "pack": "P071",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_training.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=192+gemm_split_min_leaves=3"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "c560b9fdecc08abfc494",
-   "mode": "identical",
-   "pack": "P060",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_training.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512+gemm_split_min_leaves=3"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "d0a1e3a357ecd1be170c",
-   "mode": "identical",
-   "pack": "P062",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_training.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-train-step.gemm_tile_min_blocks=512"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "d3f12f8813aa7936ca66",
-   "mode": "identical",
-   "pack": "P053",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_training.mojo",
-   "configurations": [
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=192"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_split_min_leaves=3"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.all_on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_split_min_leaves=3+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=192+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=192+gemm_split_min_leaves=3"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512+gemm_split_min_leaves=3"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512+gemm_split_min_leaves=3+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024+gemm_split_min_leaves=3"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024+gemm_split_min_leaves=3+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-train-step.gemm_tile_min_blocks=192"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-train-step.gemm_tile_min_blocks=512"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-train-step.gemm_tile_min_blocks=1024"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-train-step.gemm_split_min_leaves=3"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-train-step.gemm_split_min_leaves=2"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-train-step.gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-train-step.all_on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "f245e856a5669f27d4a9",
-   "mode": "identical",
-   "pack": "B",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_training.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512+gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "f7293bce56b84af075d1",
-   "mode": "identical",
-   "pack": "P061",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_training.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024+gemm_split_min_leaves=3+gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "febdc4cd9cc58f42d4de",
-   "mode": "identical",
-   "pack": "P066",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_transformer.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-train-step.gemm_tile_min_blocks=512"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:transformer-forward.gemm_tile_min_blocks=512"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "00c9a642ba5b180ac8bc",
-   "mode": "identical",
-   "pack": "P053",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_transformer.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-train-step.gemm_split_min_leaves=2"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:transformer-forward.gemm_split_min_leaves=2"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=2",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "0e0708782b6ad8895946",
-   "mode": "identical",
-   "pack": "P071",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_transformer.mojo",
-   "configurations": [
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=192"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_split_min_leaves=3"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.all_on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_split_min_leaves=3+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=192+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=192+gemm_split_min_leaves=3"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512+gemm_split_min_leaves=3"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512+gemm_split_min_leaves=3+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024+gemm_split_min_leaves=3"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024+gemm_split_min_leaves=3+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-train-step.gemm_tile_min_blocks=192"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-train-step.gemm_tile_min_blocks=512"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-train-step.gemm_tile_min_blocks=1024"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-train-step.gemm_split_min_leaves=3"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-train-step.gemm_split_min_leaves=2"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-train-step.gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-train-step.all_on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:transformer-forward.gemm_tile_min_blocks=192"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:transformer-forward.gemm_tile_min_blocks=512"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:transformer-forward.gemm_tile_min_blocks=1024"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:transformer-forward.gemm_split_min_leaves=3"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:transformer-forward.gemm_split_min_leaves=2"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:transformer-forward.gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:transformer-forward.all_on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "26d3f23dfb1323b9680f",
-   "mode": "identical",
-   "pack": "B",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_transformer.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=192+gemm_split_min_leaves=3"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "2ca4b2cf443ad39da1a6",
-   "mode": "identical",
-   "pack": "P060",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_transformer.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512+gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "310dff18f17a6b4c949f",
-   "mode": "identical",
-   "pack": "P061",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_transformer.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-train-step.gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:transformer-forward.gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "4052e4d8b6a148921bae",
-   "mode": "identical",
-   "pack": "P056",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_transformer.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024+gemm_split_min_leaves=3"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "5eeceda79b9a03b2a052",
-   "mode": "identical",
-   "pack": "P065",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_transformer.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024+gemm_split_min_leaves=3+gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "65f3d56f7f8a1eab4708",
-   "mode": "identical",
-   "pack": "P066",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_transformer.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_split_min_leaves=3+gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "6c8abbad9ed78e44e412",
-   "mode": "identical",
-   "pack": "P058",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_transformer.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024+gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "6e266239b666debdd0a1",
-   "mode": "identical",
-   "pack": "P064",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_transformer.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_split_min_leaves=3"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-train-step.gemm_split_min_leaves=3"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:transformer-forward.gemm_split_min_leaves=3"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "8becc0803e163989344b",
-   "mode": "identical",
-   "pack": "P055",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_transformer.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512+gemm_split_min_leaves=3"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "a7db7681a34ca539757d",
-   "mode": "identical",
-   "pack": "P062",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_transformer.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=192"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-train-step.gemm_tile_min_blocks=192"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:transformer-forward.gemm_tile_min_blocks=192"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "a81549b2b2e5469e2236",
-   "mode": "identical",
-   "pack": "P052",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_transformer.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=192+gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "ba243186ca064427c084",
-   "mode": "identical",
-   "pack": "P059",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_transformer.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-train-step.gemm_tile_min_blocks=1024"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:transformer-forward.gemm_tile_min_blocks=1024"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "caa3b59572de353ae266",
-   "mode": "identical",
-   "pack": "P054",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_transformer.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512+gemm_split_min_leaves=3+gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "cd9f7f5193098bd38251",
-   "mode": "identical",
-   "pack": "P063",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_transformer.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.all_on"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-train-step.all_on"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:transformer-forward.all_on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "e71212ce48ebd6dc6b4e",
-   "mode": "identical",
-   "pack": "P057",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_tsa.mojo",
-   "configurations": [
-    {
-     "arm": "B",
-     "configuration": "G.expanded:autoarima.arima_search_reuse=off"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "7ae74817427d874e4bce",
-   "mode": "identical",
-   "pack": "B",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_tsa.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.expanded:autoarima.arima_search_reuse=off"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_ARIMA_FAST_SEARCH_REUSE_OFF=1",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "f59c3901f47a85a147f9",
-   "mode": "identical",
-   "pack": "P002",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_x_cnn.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:cnn-clf.gemm_tile_min_blocks=1024+gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "27624bb7c99cc6e8dd85",
-   "mode": "identical",
-   "pack": "P089",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_x_cnn.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:cnn-clf.gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "3040a0bbb0adcaa36cc5",
-   "mode": "identical",
-   "pack": "P086",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_x_cnn.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:cnn-clf.gemm_tile_min_blocks=512+gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "3af917e55462e30738cc",
-   "mode": "identical",
-   "pack": "P088",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_x_cnn.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:cnn-clf.all_on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "449d6253bba9e5d106e3",
-   "mode": "identical",
-   "pack": "P087",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_x_cnn.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:cnn-clf.gemm_tile_min_blocks=192"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "511913aab08c2c81913f",
-   "mode": "identical",
-   "pack": "P083",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_x_cnn.mojo",
-   "configurations": [
     {
      "arm": "B",
      "configuration": "G.neural:cnn-clf.gemm_tile_min_blocks=192"
@@ -2607,179 +492,7 @@
     {
      "arm": "B",
      "configuration": "G.neural:cnn-clf.gemm_tile_min_blocks=1024+gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "ddf111b8380a210ecea4",
-   "mode": "identical",
-   "pack": "B",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_x_cnn.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:cnn-clf.gemm_tile_min_blocks=1024"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "f539fff16db459c31b40",
-   "mode": "identical",
-   "pack": "P085",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_x_cnn.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:cnn-clf.gemm_tile_min_blocks=512"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "f86d9bb58687f50b949b",
-   "mode": "identical",
-   "pack": "P084",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_x_prep.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.expanded:target-encoder.c08_target_codes=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_CLASSICAL_C08_TARGET_CODES=1",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "317e6a961fc940ed24c1",
-   "mode": "identical",
-   "pack": "P090",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn_x_prep.mojo",
-   "configurations": [
-    {
-     "arm": "B",
-     "configuration": "G.expanded:target-encoder.c08_target_codes=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "936ac09fa904698d5d73",
-   "mode": "identical",
-   "pack": "B",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native gfx942 (amd box, --accelerator gfx942)",
-   "vendor": "amd"
-  },
-  {
-   "binding": "bindings/_mojolearn.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.classical:kmeans.idn_kmeans_centroid_fold=off"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_KMEANS_CENTROID_FOLD_OFF=1",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "5127f27b5475128e25e1",
-   "mode": "identical",
-   "pack": "P001",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn.mojo",
-   "configurations": [
-    {
-     "arm": "B",
-     "configuration": "G.classical:kmeans.idn_kmeans_centroid_fold=off"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "edb58a11758774dc9693",
-   "mode": "identical",
-   "pack": "B",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_arima.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.expanded:autoarima.arima_search_reuse=off"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_ARIMA_FAST_SEARCH_REUSE_OFF=1",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "82756088e017b6bd183f",
-   "mode": "identical",
-   "pack": "P002",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_arima.mojo",
-   "configurations": [
-    {
-     "arm": "B",
-     "configuration": "G.expanded:autoarima.arima_search_reuse=off"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "fd5b978b5d98136798b8",
-   "mode": "identical",
-   "pack": "B",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_byte_lm.mojo",
-   "configurations": [
+    },
     {
      "arm": "B",
      "configuration": "G.neural:lm-forward.gemm_tile_min_blocks=192"
@@ -2810,10 +523,6 @@
     },
     {
      "arm": "B",
-     "configuration": "G.neural:lm-train-step.train_live_status=on"
-    },
-    {
-     "arm": "B",
      "configuration": "G.neural:lm-train-step.gemm_tile_min_blocks=192"
     },
     {
@@ -2839,135 +548,343 @@
     {
      "arm": "B",
      "configuration": "G.neural:lm-train-step.all_on"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:mamba1-forward.gemm_tile_min_blocks=192"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:mamba1-forward.gemm_tile_min_blocks=512"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:mamba1-forward.gemm_tile_min_blocks=1024"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:mamba1-forward.gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:mamba1-forward.all_on"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:mamba1-forward.gemm_tile_min_blocks=512+gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:mamba1-forward.gemm_tile_min_blocks=1024+gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:mamba2-forward.gemm_tile_min_blocks=192"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:mamba2-forward.gemm_tile_min_blocks=512"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:mamba2-forward.gemm_tile_min_blocks=1024"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:mamba2-forward.gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:mamba2-forward.all_on"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:mamba2-forward.gemm_tile_min_blocks=512+gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:mamba2-forward.gemm_tile_min_blocks=1024+gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:mamba3-forward.gemm_tile_min_blocks=192"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:mamba3-forward.gemm_tile_min_blocks=512"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:mamba3-forward.gemm_tile_min_blocks=1024"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:mamba3-forward.gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:mamba3-forward.all_on"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:mamba3-forward.gemm_tile_min_blocks=512+gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:mamba3-forward.gemm_tile_min_blocks=1024+gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=192"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:samba-forward.gemm_split_min_leaves=3"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:samba-forward.gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:samba-forward.all_on"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:samba-forward.gemm_split_min_leaves=3+gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=192+gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=192+gemm_split_min_leaves=3"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512+gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512+gemm_split_min_leaves=3"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512+gemm_split_min_leaves=3+gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024+gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024+gemm_split_min_leaves=3"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024+gemm_split_min_leaves=3+gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:samba-train-step.gemm_tile_min_blocks=192"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:samba-train-step.gemm_tile_min_blocks=512"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:samba-train-step.gemm_tile_min_blocks=1024"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:samba-train-step.gemm_split_min_leaves=3"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:samba-train-step.gemm_split_min_leaves=2"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:samba-train-step.gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:samba-train-step.all_on"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:transformer-forward.gemm_tile_min_blocks=192"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:transformer-forward.gemm_tile_min_blocks=512"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:transformer-forward.gemm_tile_min_blocks=1024"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:transformer-forward.gemm_split_min_leaves=3"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:transformer-forward.gemm_split_min_leaves=2"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:transformer-forward.gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:transformer-forward.all_on"
     }
    ],
    "defines": [
     "MOJOLEARN_NUMERIC_IDENTICAL=1"
    ],
-   "key": "1e15fb25dd7102098357",
+   "key": "820850f41f0c72fa2637",
    "mode": "identical",
    "pack": "B",
    "runtime_reach": "NOT_VERIFIED",
    "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
+   "target": "native gfx942 (amd box, --accelerator gfx942)",
+   "vendor": "amd"
   },
   {
-   "binding": "bindings/_mojolearn_byte_lm.mojo",
+   "binding": "capi/mojolearn_core_capi.mojo",
    "configurations": [
     {
      "arm": "A",
-     "configuration": "G.neural:lm-forward.all_on"
+     "configuration": "G.neural:cnn-clf.gemm_tile_min_blocks=1024+gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:mamba1-forward.gemm_tile_min_blocks=1024+gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:mamba2-forward.gemm_tile_min_blocks=1024+gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:mamba3-forward.gemm_tile_min_blocks=1024+gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024+gemm_kpack_rpt4=on"
+    }
+   ],
+   "defines": [
+    "MOJOLEARN_GEMM_KPACK_RPT4=1",
+    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024",
+    "MOJOLEARN_NUMERIC_IDENTICAL=1"
+   ],
+   "key": "866d71ea13101f2e7a1a",
+   "mode": "identical",
+   "pack": "P018",
+   "runtime_reach": "NOT_VERIFIED",
+   "status": "NOT_COMPILED",
+   "target": "native gfx942 (amd box, --accelerator gfx942)",
+   "vendor": "amd"
+  },
+  {
+   "binding": "capi/mojolearn_core_capi.mojo",
+   "configurations": [
+    {
+     "arm": "A",
+     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512+gemm_split_min_leaves=3"
+    }
+   ],
+   "defines": [
+    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
+    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512",
+    "MOJOLEARN_NUMERIC_IDENTICAL=1"
+   ],
+   "key": "8baefdb345a7f79f0341",
+   "mode": "identical",
+   "pack": "P064",
+   "runtime_reach": "NOT_VERIFIED",
+   "status": "NOT_COMPILED",
+   "target": "native gfx942 (amd box, --accelerator gfx942)",
+   "vendor": "amd"
+  },
+  {
+   "binding": "capi/mojolearn_core_capi.mojo",
+   "configurations": [
+    {
+     "arm": "A",
+     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512+gemm_split_min_leaves=3+gemm_kpack_rpt4=on"
     }
    ],
    "defines": [
     "MOJOLEARN_GEMM_KPACK_RPT4=1",
     "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192",
+    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512",
     "MOJOLEARN_NUMERIC_IDENTICAL=1"
    ],
-   "key": "2a0026151b69dfb08509",
+   "key": "8cd1a00693d2a48b5ddb",
    "mode": "identical",
-   "pack": "P009",
+   "pack": "P065",
    "runtime_reach": "NOT_VERIFIED",
    "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
+   "target": "native gfx942 (amd box, --accelerator gfx942)",
+   "vendor": "amd"
   },
   {
-   "binding": "bindings/_mojolearn_byte_lm.mojo",
+   "binding": "capi/mojolearn_core_capi.mojo",
    "configurations": [
     {
      "arm": "A",
-     "configuration": "G.neural:lm-forward.gemm_kpack_rpt4=on"
-    },
+     "configuration": "G.gemm:gemm.gemm_one_page=on+gemm_group_slack=slack2"
+    }
+   ],
+   "defines": [
+    "MOJOLEARN_IDN_GEMM_GROUP_SLACK_2=1",
+    "MOJOLEARN_NI06_GEMM_ONE_PAGE=1",
+    "MOJOLEARN_NUMERIC_IDENTICAL=1"
+   ],
+   "key": "a286b1d1f97abbd1de59",
+   "mode": "identical",
+   "pack": "P007",
+   "runtime_reach": "NOT_VERIFIED",
+   "status": "NOT_COMPILED",
+   "target": "native gfx942 (amd box, --accelerator gfx942)",
+   "vendor": "amd"
+  },
+  {
+   "binding": "capi/mojolearn_core_capi.mojo",
+   "configurations": [
     {
      "arm": "A",
-     "configuration": "G.neural:lm-train-step.gemm_kpack_rpt4=on"
+     "configuration": "G.neural:samba-forward.gemm_split_min_leaves=3+gemm_kpack_rpt4=on"
     }
    ],
    "defines": [
     "MOJOLEARN_GEMM_KPACK_RPT4=1",
+    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
     "MOJOLEARN_NUMERIC_IDENTICAL=1"
    ],
-   "key": "2b6979b0b2e35db7f872",
+   "key": "b52748c65a0aa622fc65",
    "mode": "identical",
-   "pack": "P008",
+   "pack": "P060",
    "runtime_reach": "NOT_VERIFIED",
    "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
+   "target": "native gfx942 (amd box, --accelerator gfx942)",
+   "vendor": "amd"
   },
   {
-   "binding": "bindings/_mojolearn_byte_lm.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:lm-forward.gemm_tile_min_blocks=192"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:lm-train-step.gemm_tile_min_blocks=192"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "7cab3e94b48c99e34f0e",
-   "mode": "identical",
-   "pack": "P003",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_byte_lm.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:lm-forward.gemm_tile_min_blocks=1024"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:lm-train-step.gemm_tile_min_blocks=1024"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "81a5a53d433096f19126",
-   "mode": "identical",
-   "pack": "P005",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_byte_lm.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:lm-train-step.train_live_status=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_NUMERIC_IDENTICAL=1",
-    "MOJOLEARN_TRAIN_LIVE_STATUS=1"
-   ],
-   "key": "94ec762fb4842c63eb35",
-   "mode": "identical",
-   "pack": "P010",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_byte_lm.mojo",
+   "binding": "capi/mojolearn_core_capi.mojo",
    "configurations": [
     {
      "arm": "A",
@@ -2976,23 +893,212 @@
     {
      "arm": "A",
      "configuration": "G.neural:lm-train-step.gemm_split_min_leaves=3"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:samba-forward.gemm_split_min_leaves=3"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:samba-train-step.gemm_split_min_leaves=3"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:transformer-forward.gemm_split_min_leaves=3"
     }
    ],
    "defines": [
     "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
     "MOJOLEARN_NUMERIC_IDENTICAL=1"
    ],
-   "key": "bea36510803e6eb59619",
+   "key": "bd8916efd6fa6a894a5d",
    "mode": "identical",
-   "pack": "P006",
+   "pack": "P022",
    "runtime_reach": "NOT_VERIFIED",
    "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
+   "target": "native gfx942 (amd box, --accelerator gfx942)",
+   "vendor": "amd"
   },
   {
-   "binding": "bindings/_mojolearn_byte_lm.mojo",
+   "binding": "capi/mojolearn_core_capi.mojo",
    "configurations": [
+    {
+     "arm": "A",
+     "configuration": "G.neural:lm-forward.all_on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:lm-train-step.all_on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:samba-forward.all_on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:samba-train-step.all_on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:transformer-forward.all_on"
+    }
+   ],
+   "defines": [
+    "MOJOLEARN_GEMM_KPACK_RPT4=1",
+    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
+    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192",
+    "MOJOLEARN_NUMERIC_IDENTICAL=1"
+   ],
+   "key": "ceec9b6c1d27ab930164",
+   "mode": "identical",
+   "pack": "P025",
+   "runtime_reach": "NOT_VERIFIED",
+   "status": "NOT_COMPILED",
+   "target": "native gfx942 (amd box, --accelerator gfx942)",
+   "vendor": "amd"
+  },
+  {
+   "binding": "capi/mojolearn_core_capi.mojo",
+   "configurations": [
+    {
+     "arm": "A",
+     "configuration": "G.gemm:gemm.gemm_group_slack=off"
+    }
+   ],
+   "defines": [
+    "MOJOLEARN_IDN_GEMM_GROUP_SLACK_OFF=1",
+    "MOJOLEARN_NUMERIC_IDENTICAL=1"
+   ],
+   "key": "d0f941d13ef1544dc84f",
+   "mode": "identical",
+   "pack": "P002",
+   "runtime_reach": "NOT_VERIFIED",
+   "status": "NOT_COMPILED",
+   "target": "native gfx942 (amd box, --accelerator gfx942)",
+   "vendor": "amd"
+  },
+  {
+   "binding": "capi/mojolearn_core_capi.mojo",
+   "configurations": [
+    {
+     "arm": "A",
+     "configuration": "G.neural:cnn-clf.gemm_tile_min_blocks=192"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:lm-forward.gemm_tile_min_blocks=192"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:lm-train-step.gemm_tile_min_blocks=192"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:mamba1-forward.gemm_tile_min_blocks=192"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:mamba2-forward.gemm_tile_min_blocks=192"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:mamba3-forward.gemm_tile_min_blocks=192"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=192"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:samba-train-step.gemm_tile_min_blocks=192"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:transformer-forward.gemm_tile_min_blocks=192"
+    }
+   ],
+   "defines": [
+    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192",
+    "MOJOLEARN_NUMERIC_IDENTICAL=1"
+   ],
+   "key": "d4a471dba5d6e05c02ad",
+   "mode": "identical",
+   "pack": "P012",
+   "runtime_reach": "NOT_VERIFIED",
+   "status": "NOT_COMPILED",
+   "target": "native gfx942 (amd box, --accelerator gfx942)",
+   "vendor": "amd"
+  },
+  {
+   "binding": "capi/mojolearn_core_capi.mojo",
+   "configurations": [
+    {
+     "arm": "A",
+     "configuration": "G.gemm:gemm.gemm_group_slack=slack2+gemm_kpack_rpt4=on"
+    }
+   ],
+   "defines": [
+    "MOJOLEARN_GEMM_KPACK_RPT4=1",
+    "MOJOLEARN_IDN_GEMM_GROUP_SLACK_2=1",
+    "MOJOLEARN_NUMERIC_IDENTICAL=1"
+   ],
+   "key": "d832bac0d86fb50a5ecc",
+   "mode": "identical",
+   "pack": "P010",
+   "runtime_reach": "NOT_VERIFIED",
+   "status": "NOT_COMPILED",
+   "target": "native gfx942 (amd box, --accelerator gfx942)",
+   "vendor": "amd"
+  },
+  {
+   "binding": "capi/mojolearn_core_capi.mojo",
+   "configurations": [
+    {
+     "arm": "A",
+     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024+gemm_split_min_leaves=3"
+    }
+   ],
+   "defines": [
+    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
+    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024",
+    "MOJOLEARN_NUMERIC_IDENTICAL=1"
+   ],
+   "key": "edd87b61a5d15670b3bc",
+   "mode": "identical",
+   "pack": "P067",
+   "runtime_reach": "NOT_VERIFIED",
+   "status": "NOT_COMPILED",
+   "target": "native gfx942 (amd box, --accelerator gfx942)",
+   "vendor": "amd"
+  },
+  {
+   "binding": "capi/mojolearn_core_capi.mojo",
+   "configurations": [
+    {
+     "arm": "A",
+     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=192+gemm_split_min_leaves=3"
+    }
+   ],
+   "defines": [
+    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
+    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192",
+    "MOJOLEARN_NUMERIC_IDENTICAL=1"
+   ],
+   "key": "f077ae3b75473ffe0569",
+   "mode": "identical",
+   "pack": "P062",
+   "runtime_reach": "NOT_VERIFIED",
+   "status": "NOT_COMPILED",
+   "target": "native gfx942 (amd box, --accelerator gfx942)",
+   "vendor": "amd"
+  },
+  {
+   "binding": "capi/mojolearn_core_capi.mojo",
+   "configurations": [
+    {
+     "arm": "A",
+     "configuration": "G.neural:cnn-clf.gemm_tile_min_blocks=512"
+    },
     {
      "arm": "A",
      "configuration": "G.neural:lm-forward.gemm_tile_min_blocks=512"
@@ -3000,13 +1106,172 @@
     {
      "arm": "A",
      "configuration": "G.neural:lm-train-step.gemm_tile_min_blocks=512"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:mamba1-forward.gemm_tile_min_blocks=512"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:mamba2-forward.gemm_tile_min_blocks=512"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:mamba3-forward.gemm_tile_min_blocks=512"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:samba-train-step.gemm_tile_min_blocks=512"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:transformer-forward.gemm_tile_min_blocks=512"
     }
    ],
    "defines": [
     "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512",
     "MOJOLEARN_NUMERIC_IDENTICAL=1"
    ],
-   "key": "e474576057fdd3f45165",
+   "key": "f0ff29e56e88c30c8c9e",
+   "mode": "identical",
+   "pack": "P013",
+   "runtime_reach": "NOT_VERIFIED",
+   "status": "NOT_COMPILED",
+   "target": "native gfx942 (amd box, --accelerator gfx942)",
+   "vendor": "amd"
+  },
+  {
+   "binding": "capi/mojolearn_core_capi.mojo",
+   "configurations": [
+    {
+     "arm": "A",
+     "configuration": "G.gemm:gemm.gemm_group_slack=slack2"
+    }
+   ],
+   "defines": [
+    "MOJOLEARN_IDN_GEMM_GROUP_SLACK_2=1",
+    "MOJOLEARN_NUMERIC_IDENTICAL=1"
+   ],
+   "key": "f2008c13f994c9a23401",
+   "mode": "identical",
+   "pack": "P003",
+   "runtime_reach": "NOT_VERIFIED",
+   "status": "NOT_COMPILED",
+   "target": "native gfx942 (amd box, --accelerator gfx942)",
+   "vendor": "amd"
+  },
+  {
+   "binding": "capi/mojolearn_core_capi.mojo",
+   "configurations": [
+    {
+     "arm": "A",
+     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024+gemm_split_min_leaves=3+gemm_kpack_rpt4=on"
+    }
+   ],
+   "defines": [
+    "MOJOLEARN_GEMM_KPACK_RPT4=1",
+    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
+    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024",
+    "MOJOLEARN_NUMERIC_IDENTICAL=1"
+   ],
+   "key": "ff8412ebf23865d1b258",
+   "mode": "identical",
+   "pack": "P068",
+   "runtime_reach": "NOT_VERIFIED",
+   "status": "NOT_COMPILED",
+   "target": "native gfx942 (amd box, --accelerator gfx942)",
+   "vendor": "amd"
+  },
+  {
+   "binding": "capi/mojolearn_core_capi.mojo",
+   "configurations": [
+    {
+     "arm": "A",
+     "configuration": "G.neural:cnn-clf.all_on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:mamba1-forward.all_on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:mamba2-forward.all_on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:mamba3-forward.all_on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=192+gemm_kpack_rpt4=on"
+    }
+   ],
+   "defines": [
+    "MOJOLEARN_GEMM_KPACK_RPT4=1",
+    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192",
+    "MOJOLEARN_NUMERIC_IDENTICAL=1"
+   ],
+   "key": "03b093c6685e473c00ca",
+   "mode": "identical",
+   "pack": "P016",
+   "runtime_reach": "NOT_VERIFIED",
+   "status": "NOT_COMPILED",
+   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
+   "vendor": "nvidia"
+  },
+  {
+   "binding": "capi/mojolearn_core_capi.mojo",
+   "configurations": [
+    {
+     "arm": "A",
+     "configuration": "G.gemm:gemm.gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:cnn-clf.gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:lm-forward.gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:lm-train-step.gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:mamba1-forward.gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:mamba2-forward.gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:mamba3-forward.gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:samba-forward.gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:samba-train-step.gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:transformer-forward.gemm_kpack_rpt4=on"
+    }
+   ],
+   "defines": [
+    "MOJOLEARN_GEMM_KPACK_RPT4=1",
+    "MOJOLEARN_NUMERIC_IDENTICAL=1"
+   ],
+   "key": "1215d633eb083d272e82",
    "mode": "identical",
    "pack": "P004",
    "runtime_reach": "NOT_VERIFIED",
@@ -3015,21 +1280,35 @@
    "vendor": "nvidia"
   },
   {
-   "binding": "bindings/_mojolearn_byte_lm.mojo",
+   "binding": "capi/mojolearn_core_capi.mojo",
    "configurations": [
     {
      "arm": "A",
-     "configuration": "G.neural:lm-train-step.all_on"
+     "configuration": "G.neural:cnn-clf.gemm_tile_min_blocks=512+gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:mamba1-forward.gemm_tile_min_blocks=512+gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:mamba2-forward.gemm_tile_min_blocks=512+gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:mamba3-forward.gemm_tile_min_blocks=512+gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512+gemm_kpack_rpt4=on"
     }
    ],
    "defines": [
     "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1",
-    "MOJOLEARN_TRAIN_LIVE_STATUS=1"
+    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512",
+    "MOJOLEARN_NUMERIC_IDENTICAL=1"
    ],
-   "key": "f78f9bc773bb2ae4f74c",
+   "key": "1fb69819de58e68ac09c",
    "mode": "identical",
    "pack": "P017",
    "runtime_reach": "NOT_VERIFIED",
@@ -3038,369 +1317,34 @@
    "vendor": "nvidia"
   },
   {
-   "binding": "bindings/_mojolearn_byte_lm.mojo",
+   "binding": "capi/mojolearn_core_capi.mojo",
    "configurations": [
     {
      "arm": "A",
-     "configuration": "G.neural:lm-forward.gemm_split_min_leaves=2"
+     "configuration": "G.neural:lm-forward.gemm_split_min_leaves=3"
     },
     {
      "arm": "A",
-     "configuration": "G.neural:lm-train-step.gemm_split_min_leaves=2"
+     "configuration": "G.neural:lm-train-step.gemm_split_min_leaves=3"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:samba-forward.gemm_split_min_leaves=3"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:samba-train-step.gemm_split_min_leaves=3"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:transformer-forward.gemm_split_min_leaves=3"
     }
    ],
    "defines": [
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=2",
+    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
     "MOJOLEARN_NUMERIC_IDENTICAL=1"
    ],
-   "key": "fb5ca44cc822020bb4f7",
-   "mode": "identical",
-   "pack": "P007",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_gbdt.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.trees:gbdt-rank-pairlogit.hist_sym_feature_parallel=on"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.trees:gbdt-rank-yetirank.hist_sym_feature_parallel=on"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.trees:gbdt-symmetric.hist_sym_feature_parallel=on"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.trees:gbdt-symmetric-1000.hist_sym_feature_parallel=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_NUMERIC_IDENTICAL=1",
-    "MOJOLEARN_TREES_HIST_SYM_FEATURE_PARALLEL=1"
-   ],
-   "key": "253d82c3b9b7edd5929e",
-   "mode": "identical",
-   "pack": "P018",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_gbdt.mojo",
-   "configurations": [
-    {
-     "arm": "B",
-     "configuration": "G.trees:gbdt-rank-pairlogit.hist_sym_feature_parallel=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.trees:gbdt-rank-yetirank.hist_sym_feature_parallel=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.trees:gbdt-symmetric.hist_sym_feature_parallel=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.trees:gbdt-symmetric-1000.hist_sym_feature_parallel=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "55a19d7e82720a5d332b",
-   "mode": "identical",
-   "pack": "B",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_ivf.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.more:ivf.idn_kmeans_centroid_fold=off"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_KMEANS_CENTROID_FOLD_OFF=1",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "470ec8849f906aaf868a",
-   "mode": "identical",
-   "pack": "P019",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_ivf.mojo",
-   "configurations": [
-    {
-     "arm": "B",
-     "configuration": "G.more:ivf.idn_kmeans_centroid_fold=off"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "9774b0dd17ba6c5a228c",
-   "mode": "identical",
-   "pack": "B",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_linalg.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.gemm:gemm.gemm_one_page=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_NI06_GEMM_ONE_PAGE=1",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "01100d755b7a571fcca5",
-   "mode": "identical",
-   "pack": "P020",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_linalg.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.gemm:gemm.gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "22fafeccd8b5a3aed28f",
-   "mode": "identical",
-   "pack": "P023",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_linalg.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.gemm:gemm.gemm_group_slack=off"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_GROUP_SLACK_OFF=1",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "3c137ffad39ede998adb",
-   "mode": "identical",
-   "pack": "P021",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_linalg.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.gemm:gemm.gemm_one_page=on+gemm_group_slack=off"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_GROUP_SLACK_OFF=1",
-    "MOJOLEARN_NI06_GEMM_ONE_PAGE=1",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "4c9da4f6f027577483e8",
-   "mode": "identical",
-   "pack": "P025",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_linalg.mojo",
-   "configurations": [
-    {
-     "arm": "B",
-     "configuration": "G.gemm:gemm.gemm_one_page=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.gemm:gemm.gemm_group_slack=off"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.gemm:gemm.gemm_group_slack=slack2"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.gemm:gemm.gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.gemm:gemm.all_on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.gemm:gemm.gemm_one_page=on+gemm_group_slack=off"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.gemm:gemm.gemm_one_page=on+gemm_group_slack=slack2"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.gemm:gemm.gemm_one_page=on+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.gemm:gemm.gemm_group_slack=off+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.gemm:gemm.gemm_group_slack=slack2+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.gemm:gemm.gemm_one_page=on+gemm_group_slack=slack2+gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "556f7c8ca65049421572",
-   "mode": "identical",
-   "pack": "B",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_linalg.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.gemm:gemm.gemm_group_slack=off+gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_GROUP_SLACK_OFF=1",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "571389bda53de16a793e",
-   "mode": "identical",
-   "pack": "P028",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_linalg.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.gemm:gemm.gemm_one_page=on+gemm_group_slack=slack2"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_GROUP_SLACK_2=1",
-    "MOJOLEARN_NI06_GEMM_ONE_PAGE=1",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "590bfa5096ca6e27df9f",
-   "mode": "identical",
-   "pack": "P026",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_linalg.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.gemm:gemm.all_on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_GROUP_SLACK_OFF=1",
-    "MOJOLEARN_NI06_GEMM_ONE_PAGE=1",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "99e6720f79c966ee848f",
-   "mode": "identical",
-   "pack": "P024",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_linalg.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.gemm:gemm.gemm_one_page=on+gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_NI06_GEMM_ONE_PAGE=1",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "a0360ba4512f40f905e5",
-   "mode": "identical",
-   "pack": "P027",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_linalg.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.gemm:gemm.gemm_group_slack=slack2"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_GROUP_SLACK_2=1",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "acc50c91d5d99cf1b39c",
+   "key": "2a36568e4a32948462c3",
    "mode": "identical",
    "pack": "P022",
    "runtime_reach": "NOT_VERIFIED",
@@ -3409,28 +1353,244 @@
    "vendor": "nvidia"
   },
   {
-   "binding": "bindings/_mojolearn_linalg.mojo",
+   "binding": "capi/mojolearn_core_capi.mojo",
    "configurations": [
     {
      "arm": "A",
-     "configuration": "G.gemm:gemm.gemm_group_slack=slack2+gemm_kpack_rpt4=on"
+     "configuration": "G.gemm:gemm.gemm_one_page=on+gemm_group_slack=slack2"
     }
    ],
    "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
     "MOJOLEARN_IDN_GEMM_GROUP_SLACK_2=1",
+    "MOJOLEARN_NI06_GEMM_ONE_PAGE=1",
     "MOJOLEARN_NUMERIC_IDENTICAL=1"
    ],
-   "key": "d446502cbd350a8d2960",
+   "key": "409f3b558f4a0e81496a",
    "mode": "identical",
-   "pack": "P029",
+   "pack": "P007",
    "runtime_reach": "NOT_VERIFIED",
    "status": "NOT_COMPILED",
    "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
    "vendor": "nvidia"
   },
   {
-   "binding": "bindings/_mojolearn_linalg.mojo",
+   "binding": "capi/mojolearn_core_capi.mojo",
+   "configurations": [
+    {
+     "arm": "A",
+     "configuration": "G.gemm:gemm.gemm_group_slack=off"
+    }
+   ],
+   "defines": [
+    "MOJOLEARN_IDN_GEMM_GROUP_SLACK_OFF=1",
+    "MOJOLEARN_NUMERIC_IDENTICAL=1"
+   ],
+   "key": "428f38dbfa72d40410a1",
+   "mode": "identical",
+   "pack": "P002",
+   "runtime_reach": "NOT_VERIFIED",
+   "status": "NOT_COMPILED",
+   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
+   "vendor": "nvidia"
+  },
+  {
+   "binding": "capi/mojolearn_core_capi.mojo",
+   "configurations": [
+    {
+     "arm": "A",
+     "configuration": "G.gemm:gemm.gemm_one_page=on+gemm_kpack_rpt4=on"
+    }
+   ],
+   "defines": [
+    "MOJOLEARN_GEMM_KPACK_RPT4=1",
+    "MOJOLEARN_NI06_GEMM_ONE_PAGE=1",
+    "MOJOLEARN_NUMERIC_IDENTICAL=1"
+   ],
+   "key": "47a7e23e130adb9c5112",
+   "mode": "identical",
+   "pack": "P008",
+   "runtime_reach": "NOT_VERIFIED",
+   "status": "NOT_COMPILED",
+   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
+   "vendor": "nvidia"
+  },
+  {
+   "binding": "capi/mojolearn_core_capi.mojo",
+   "configurations": [
+    {
+     "arm": "A",
+     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024+gemm_split_min_leaves=3+gemm_kpack_rpt4=on"
+    }
+   ],
+   "defines": [
+    "MOJOLEARN_GEMM_KPACK_RPT4=1",
+    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
+    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024",
+    "MOJOLEARN_NUMERIC_IDENTICAL=1"
+   ],
+   "key": "51163661f580864780d4",
+   "mode": "identical",
+   "pack": "P068",
+   "runtime_reach": "NOT_VERIFIED",
+   "status": "NOT_COMPILED",
+   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
+   "vendor": "nvidia"
+  },
+  {
+   "binding": "capi/mojolearn_core_capi.mojo",
+   "configurations": [
+    {
+     "arm": "A",
+     "configuration": "G.neural:cnn-clf.gemm_tile_min_blocks=512"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:lm-forward.gemm_tile_min_blocks=512"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:lm-train-step.gemm_tile_min_blocks=512"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:mamba1-forward.gemm_tile_min_blocks=512"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:mamba2-forward.gemm_tile_min_blocks=512"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:mamba3-forward.gemm_tile_min_blocks=512"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:samba-train-step.gemm_tile_min_blocks=512"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:transformer-forward.gemm_tile_min_blocks=512"
+    }
+   ],
+   "defines": [
+    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512",
+    "MOJOLEARN_NUMERIC_IDENTICAL=1"
+   ],
+   "key": "5fa15f006bc87d054069",
+   "mode": "identical",
+   "pack": "P013",
+   "runtime_reach": "NOT_VERIFIED",
+   "status": "NOT_COMPILED",
+   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
+   "vendor": "nvidia"
+  },
+  {
+   "binding": "capi/mojolearn_core_capi.mojo",
+   "configurations": [
+    {
+     "arm": "A",
+     "configuration": "G.gemm:gemm.gemm_one_page=on+gemm_group_slack=off"
+    }
+   ],
+   "defines": [
+    "MOJOLEARN_IDN_GEMM_GROUP_SLACK_OFF=1",
+    "MOJOLEARN_NI06_GEMM_ONE_PAGE=1",
+    "MOJOLEARN_NUMERIC_IDENTICAL=1"
+   ],
+   "key": "6078d50a145e09f235cb",
+   "mode": "identical",
+   "pack": "P006",
+   "runtime_reach": "NOT_VERIFIED",
+   "status": "NOT_COMPILED",
+   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
+   "vendor": "nvidia"
+  },
+  {
+   "binding": "capi/mojolearn_core_capi.mojo",
+   "configurations": [
+    {
+     "arm": "A",
+     "configuration": "G.neural:cnn-clf.gemm_tile_min_blocks=1024+gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:mamba1-forward.gemm_tile_min_blocks=1024+gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:mamba2-forward.gemm_tile_min_blocks=1024+gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:mamba3-forward.gemm_tile_min_blocks=1024+gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024+gemm_kpack_rpt4=on"
+    }
+   ],
+   "defines": [
+    "MOJOLEARN_GEMM_KPACK_RPT4=1",
+    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024",
+    "MOJOLEARN_NUMERIC_IDENTICAL=1"
+   ],
+   "key": "82dee2ea87845555c54e",
+   "mode": "identical",
+   "pack": "P018",
+   "runtime_reach": "NOT_VERIFIED",
+   "status": "NOT_COMPILED",
+   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
+   "vendor": "nvidia"
+  },
+  {
+   "binding": "capi/mojolearn_core_capi.mojo",
+   "configurations": [
+    {
+     "arm": "A",
+     "configuration": "G.gemm:gemm.all_on"
+    }
+   ],
+   "defines": [
+    "MOJOLEARN_GEMM_KPACK_RPT4=1",
+    "MOJOLEARN_IDN_GEMM_GROUP_SLACK_OFF=1",
+    "MOJOLEARN_NI06_GEMM_ONE_PAGE=1",
+    "MOJOLEARN_NUMERIC_IDENTICAL=1"
+   ],
+   "key": "8617fa1600bbf77b1ece",
+   "mode": "identical",
+   "pack": "P005",
+   "runtime_reach": "NOT_VERIFIED",
+   "status": "NOT_COMPILED",
+   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
+   "vendor": "nvidia"
+  },
+  {
+   "binding": "capi/mojolearn_core_capi.mojo",
+   "configurations": [
+    {
+     "arm": "A",
+     "configuration": "G.neural:samba-forward.gemm_split_min_leaves=3+gemm_kpack_rpt4=on"
+    }
+   ],
+   "defines": [
+    "MOJOLEARN_GEMM_KPACK_RPT4=1",
+    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
+    "MOJOLEARN_NUMERIC_IDENTICAL=1"
+   ],
+   "key": "88cc6664b6b3db66afca",
+   "mode": "identical",
+   "pack": "P060",
+   "runtime_reach": "NOT_VERIFIED",
+   "status": "NOT_COMPILED",
+   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
+   "vendor": "nvidia"
+  },
+  {
+   "binding": "capi/mojolearn_core_capi.mojo",
    "configurations": [
     {
      "arm": "A",
@@ -3443,264 +1603,16 @@
     "MOJOLEARN_NI06_GEMM_ONE_PAGE=1",
     "MOJOLEARN_NUMERIC_IDENTICAL=1"
    ],
-   "key": "dcb11b83eab0f69265e3",
+   "key": "89b3c87773a07383b564",
    "mode": "identical",
-   "pack": "P030",
+   "pack": "P011",
    "runtime_reach": "NOT_VERIFIED",
    "status": "NOT_COMPILED",
    "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
    "vendor": "nvidia"
   },
   {
-   "binding": "bindings/_mojolearn_mamba.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:mamba1-forward.gemm_tile_min_blocks=512+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:mamba2-forward.gemm_tile_min_blocks=512+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:mamba3-forward.gemm_tile_min_blocks=512+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512+gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "063c08a222862c91bb15",
-   "mode": "identical",
-   "pack": "P036",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_mamba.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:mamba1-forward.gemm_tile_min_blocks=1024+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:mamba2-forward.gemm_tile_min_blocks=1024+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:mamba3-forward.gemm_tile_min_blocks=1024+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024+gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "21608b114562d9bab925",
-   "mode": "identical",
-   "pack": "P037",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_mamba.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:mamba1-forward.gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:mamba2-forward.gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:mamba3-forward.gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-train-step.gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "220949e350507d457441",
-   "mode": "identical",
-   "pack": "P034",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_mamba.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=192+gemm_split_min_leaves=3"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "245a7525d81be9fd1bc1",
-   "mode": "identical",
-   "pack": "P060",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_mamba.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024+gemm_split_min_leaves=3+gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "354f2c562810942f576a",
-   "mode": "identical",
-   "pack": "P066",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_mamba.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_split_min_leaves=3"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-train-step.gemm_split_min_leaves=3"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "3e5e9e35a88c9c18738f",
-   "mode": "identical",
-   "pack": "P055",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_mamba.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512+gemm_split_min_leaves=3+gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "46936e4519318803b271",
-   "mode": "identical",
-   "pack": "P063",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_mamba.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_split_min_leaves=3+gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "4dc7aae7d745147219fb",
-   "mode": "identical",
-   "pack": "P058",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_mamba.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:mamba1-forward.gemm_tile_min_blocks=512"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:mamba2-forward.gemm_tile_min_blocks=512"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:mamba3-forward.gemm_tile_min_blocks=512"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-train-step.gemm_tile_min_blocks=512"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "5266b1ee3c17c6d7f4b9",
-   "mode": "identical",
-   "pack": "P032",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_mamba.mojo",
+   "binding": "capi/mojolearn_core_capi.mojo",
    "configurations": [
     {
      "arm": "A",
@@ -3712,7 +1624,28 @@
     "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512",
     "MOJOLEARN_NUMERIC_IDENTICAL=1"
    ],
-   "key": "64365679f92454b3fd94",
+   "key": "b20ceedb4ebae472efa6",
+   "mode": "identical",
+   "pack": "P064",
+   "runtime_reach": "NOT_VERIFIED",
+   "status": "NOT_COMPILED",
+   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
+   "vendor": "nvidia"
+  },
+  {
+   "binding": "capi/mojolearn_core_capi.mojo",
+   "configurations": [
+    {
+     "arm": "A",
+     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=192+gemm_split_min_leaves=3"
+    }
+   ],
+   "defines": [
+    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
+    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192",
+    "MOJOLEARN_NUMERIC_IDENTICAL=1"
+   ],
+   "key": "bca637e4fa482a78fabb",
    "mode": "identical",
    "pack": "P062",
    "runtime_reach": "NOT_VERIFIED",
@@ -3721,118 +1654,172 @@
    "vendor": "nvidia"
   },
   {
-   "binding": "bindings/_mojolearn_mamba.mojo",
+   "binding": "capi/mojolearn_core_capi.mojo",
    "configurations": [
     {
-     "arm": "A",
-     "configuration": "G.neural:samba-train-step.gemm_split_min_leaves=2"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=2",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "7187f5b6f1ffb1fc2f94",
-   "mode": "identical",
-   "pack": "P071",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_mamba.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024+gemm_split_min_leaves=3"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "95e4d79c2fc060e81af9",
-   "mode": "identical",
-   "pack": "P065",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_mamba.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:mamba1-forward.all_on"
+     "arm": "B",
+     "configuration": "G.classical:kmeans.idn_kmeans_centroid_fold=off"
     },
     {
-     "arm": "A",
-     "configuration": "G.neural:mamba2-forward.all_on"
+     "arm": "B",
+     "configuration": "G.expanded:standard-scaler.c02_stats_pair=on"
     },
     {
-     "arm": "A",
-     "configuration": "G.neural:mamba3-forward.all_on"
+     "arm": "B",
+     "configuration": "G.expanded:target-encoder.c08_target_codes=on"
     },
     {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=192+gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "99f7628c80adebe81291",
-   "mode": "identical",
-   "pack": "P035",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_mamba.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:mamba1-forward.gemm_tile_min_blocks=1024"
+     "arm": "B",
+     "configuration": "G.gemm:gemm.gemm_one_page=on"
     },
     {
-     "arm": "A",
-     "configuration": "G.neural:mamba2-forward.gemm_tile_min_blocks=1024"
+     "arm": "B",
+     "configuration": "G.more:gmm.idn_kmeans_centroid_fold=off"
     },
     {
-     "arm": "A",
-     "configuration": "G.neural:mamba3-forward.gemm_tile_min_blocks=1024"
+     "arm": "B",
+     "configuration": "G.more:ivf.idn_kmeans_centroid_fold=off"
     },
     {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024"
+     "arm": "B",
+     "configuration": "G.trees:gbdt-rank-pairlogit.hist_sym_feature_parallel=on"
     },
     {
-     "arm": "A",
-     "configuration": "G.neural:samba-train-step.gemm_tile_min_blocks=1024"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "9c222c75c6e6abd908e8",
-   "mode": "identical",
-   "pack": "P033",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_mamba.mojo",
-   "configurations": [
+     "arm": "B",
+     "configuration": "G.trees:gbdt-rank-yetirank.hist_sym_feature_parallel=on"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.trees:gbdt-symmetric.hist_sym_feature_parallel=on"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.trees:gbdt-symmetric-1000.hist_sym_feature_parallel=on"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.gemm:gemm.gemm_group_slack=off"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.gemm:gemm.gemm_group_slack=slack2"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.gemm:gemm.gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.gemm:gemm.all_on"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.gemm:gemm.gemm_one_page=on+gemm_group_slack=off"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.gemm:gemm.gemm_one_page=on+gemm_group_slack=slack2"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.gemm:gemm.gemm_one_page=on+gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.gemm:gemm.gemm_group_slack=off+gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.gemm:gemm.gemm_group_slack=slack2+gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.gemm:gemm.gemm_one_page=on+gemm_group_slack=slack2+gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:cnn-clf.gemm_tile_min_blocks=192"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:cnn-clf.gemm_tile_min_blocks=512"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:cnn-clf.gemm_tile_min_blocks=1024"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:cnn-clf.gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:cnn-clf.all_on"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:cnn-clf.gemm_tile_min_blocks=512+gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:cnn-clf.gemm_tile_min_blocks=1024+gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:lm-forward.gemm_tile_min_blocks=192"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:lm-forward.gemm_tile_min_blocks=512"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:lm-forward.gemm_tile_min_blocks=1024"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:lm-forward.gemm_split_min_leaves=3"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:lm-forward.gemm_split_min_leaves=2"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:lm-forward.gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:lm-forward.all_on"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:lm-train-step.gemm_tile_min_blocks=192"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:lm-train-step.gemm_tile_min_blocks=512"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:lm-train-step.gemm_tile_min_blocks=1024"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:lm-train-step.gemm_split_min_leaves=3"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:lm-train-step.gemm_split_min_leaves=2"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:lm-train-step.gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:lm-train-step.all_on"
+    },
     {
      "arm": "B",
      "configuration": "G.neural:mamba1-forward.gemm_tile_min_blocks=192"
@@ -4004,12 +1991,40 @@
     {
      "arm": "B",
      "configuration": "G.neural:samba-train-step.all_on"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:transformer-forward.gemm_tile_min_blocks=192"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:transformer-forward.gemm_tile_min_blocks=512"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:transformer-forward.gemm_tile_min_blocks=1024"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:transformer-forward.gemm_split_min_leaves=3"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:transformer-forward.gemm_split_min_leaves=2"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:transformer-forward.gemm_kpack_rpt4=on"
+    },
+    {
+     "arm": "B",
+     "configuration": "G.neural:transformer-forward.all_on"
     }
    ],
    "defines": [
     "MOJOLEARN_NUMERIC_IDENTICAL=1"
    ],
-   "key": "bb7f5c6d7347a46156aa",
+   "key": "c0c3d822a35cc30f27dd",
    "mode": "identical",
    "pack": "B",
    "runtime_reach": "NOT_VERIFIED",
@@ -4018,8 +2033,72 @@
    "vendor": "nvidia"
   },
   {
-   "binding": "bindings/_mojolearn_mamba.mojo",
+   "binding": "capi/mojolearn_core_capi.mojo",
    "configurations": [
+    {
+     "arm": "A",
+     "configuration": "G.neural:cnn-clf.gemm_tile_min_blocks=1024"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:lm-forward.gemm_tile_min_blocks=1024"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:lm-train-step.gemm_tile_min_blocks=1024"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:mamba1-forward.gemm_tile_min_blocks=1024"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:mamba2-forward.gemm_tile_min_blocks=1024"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:mamba3-forward.gemm_tile_min_blocks=1024"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:samba-train-step.gemm_tile_min_blocks=1024"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:transformer-forward.gemm_tile_min_blocks=1024"
+    }
+   ],
+   "defines": [
+    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024",
+    "MOJOLEARN_NUMERIC_IDENTICAL=1"
+   ],
+   "key": "c1fec7276b99d9976920",
+   "mode": "identical",
+   "pack": "P014",
+   "runtime_reach": "NOT_VERIFIED",
+   "status": "NOT_COMPILED",
+   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
+   "vendor": "nvidia"
+  },
+  {
+   "binding": "capi/mojolearn_core_capi.mojo",
+   "configurations": [
+    {
+     "arm": "A",
+     "configuration": "G.neural:cnn-clf.gemm_tile_min_blocks=192"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:lm-forward.gemm_tile_min_blocks=192"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:lm-train-step.gemm_tile_min_blocks=192"
+    },
     {
      "arm": "A",
      "configuration": "G.neural:mamba1-forward.gemm_tile_min_blocks=192"
@@ -4039,1366 +2118,261 @@
     {
      "arm": "A",
      "configuration": "G.neural:samba-train-step.gemm_tile_min_blocks=192"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:transformer-forward.gemm_tile_min_blocks=192"
     }
    ],
    "defines": [
     "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192",
     "MOJOLEARN_NUMERIC_IDENTICAL=1"
    ],
-   "key": "d93a837425c2b7b7c284",
+   "key": "c538747003e3bfaaa43f",
    "mode": "identical",
-   "pack": "P031",
+   "pack": "P012",
    "runtime_reach": "NOT_VERIFIED",
    "status": "NOT_COMPILED",
    "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
    "vendor": "nvidia"
   },
   {
-   "binding": "bindings/_mojolearn_mamba.mojo",
+   "binding": "capi/mojolearn_core_capi.mojo",
    "configurations": [
     {
      "arm": "A",
-     "configuration": "G.neural:samba-forward.all_on"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-train-step.all_on"
+     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512+gemm_split_min_leaves=3+gemm_kpack_rpt4=on"
     }
    ],
    "defines": [
     "MOJOLEARN_GEMM_KPACK_RPT4=1",
     "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192",
+    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512",
     "MOJOLEARN_NUMERIC_IDENTICAL=1"
    ],
-   "key": "da13809d56d657a0f0ae",
+   "key": "c6356617492615c719a4",
    "mode": "identical",
-   "pack": "P057",
+   "pack": "P065",
    "runtime_reach": "NOT_VERIFIED",
    "status": "NOT_COMPILED",
    "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
    "vendor": "nvidia"
   },
   {
-   "binding": "bindings/_mojolearn_mixture.mojo",
-   "configurations": [
-    {
-     "arm": "B",
-     "configuration": "G.more:gmm.idn_kmeans_centroid_fold=off"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "10ffb956b21fc2def2fe",
-   "mode": "identical",
-   "pack": "B",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_mixture.mojo",
+   "binding": "capi/mojolearn_core_capi.mojo",
    "configurations": [
     {
      "arm": "A",
-     "configuration": "G.more:gmm.idn_kmeans_centroid_fold=off"
+     "configuration": "G.neural:lm-forward.gemm_split_min_leaves=2"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:lm-train-step.gemm_split_min_leaves=2"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:samba-train-step.gemm_split_min_leaves=2"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:transformer-forward.gemm_split_min_leaves=2"
     }
    ],
    "defines": [
-    "MOJOLEARN_IDN_KMEANS_CENTROID_FOLD_OFF=1",
+    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=2",
     "MOJOLEARN_NUMERIC_IDENTICAL=1"
    ],
-   "key": "d19d38d5b0e7b189af80",
+   "key": "d02b6a8ae61fb6072875",
    "mode": "identical",
-   "pack": "P074",
+   "pack": "P023",
    "runtime_reach": "NOT_VERIFIED",
    "status": "NOT_COMPILED",
    "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
    "vendor": "nvidia"
   },
   {
-   "binding": "bindings/_mojolearn_preprocessing.mojo",
+   "binding": "capi/mojolearn_core_capi.mojo",
    "configurations": [
+    {
+     "arm": "A",
+     "configuration": "G.classical:kmeans.idn_kmeans_centroid_fold=off"
+    },
     {
      "arm": "A",
      "configuration": "G.expanded:standard-scaler.c02_stats_pair=on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.expanded:target-encoder.c08_target_codes=on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.gemm:gemm.gemm_one_page=on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.more:gmm.idn_kmeans_centroid_fold=off"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.more:ivf.idn_kmeans_centroid_fold=off"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.trees:gbdt-rank-pairlogit.hist_sym_feature_parallel=on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.trees:gbdt-rank-yetirank.hist_sym_feature_parallel=on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.trees:gbdt-symmetric.hist_sym_feature_parallel=on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.trees:gbdt-symmetric-1000.hist_sym_feature_parallel=on"
     }
    ],
    "defines": [
     "MOJOLEARN_CLASSICAL_C02_STATS_PAIR=1",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "05d15f969583c26ac88d",
-   "mode": "identical",
-   "pack": "P075",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_preprocessing.mojo",
-   "configurations": [
-    {
-     "arm": "B",
-     "configuration": "G.expanded:standard-scaler.c02_stats_pair=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "eba31b4c59e8fa7c9d34",
-   "mode": "identical",
-   "pack": "B",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_training.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512+gemm_split_min_leaves=3"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "01971b9b5f6aa148e339",
-   "mode": "identical",
-   "pack": "P062",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_training.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024+gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "1420156e685ab3b4abc7",
-   "mode": "identical",
-   "pack": "P064",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_training.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-train-step.gemm_tile_min_blocks=512"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "2a56ca12bed486cd628d",
-   "mode": "identical",
-   "pack": "P053",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_training.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.all_on"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-train-step.all_on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "2fb86986ee234156af5f",
-   "mode": "identical",
-   "pack": "P057",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_training.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=192+gemm_split_min_leaves=3"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "5904abae06ad7fa636f0",
-   "mode": "identical",
-   "pack": "P060",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_training.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512+gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "5eae9067e77e5287de69",
-   "mode": "identical",
-   "pack": "P061",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_training.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024+gemm_split_min_leaves=3"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "880c7b13ad886f8e143e",
-   "mode": "identical",
-   "pack": "P065",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_training.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_split_min_leaves=3+gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "8f69e84da4ecac4793cd",
-   "mode": "identical",
-   "pack": "P058",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_training.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=192+gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "9fb7508d868b4265cd9e",
-   "mode": "identical",
-   "pack": "P059",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_training.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024+gemm_split_min_leaves=3+gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "a6051e0b56ec3b4a8319",
-   "mode": "identical",
-   "pack": "P066",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_training.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_split_min_leaves=3"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-train-step.gemm_split_min_leaves=3"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "b3dd8d2057a603c1cad0",
-   "mode": "identical",
-   "pack": "P055",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_training.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-train-step.gemm_tile_min_blocks=1024"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "cc6833a3801a8d61ceae",
-   "mode": "identical",
-   "pack": "P054",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_training.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=192"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-train-step.gemm_tile_min_blocks=192"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "ccb70db83693e52b4ff7",
-   "mode": "identical",
-   "pack": "P052",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_training.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-train-step.gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "d4cc380ff77191d4feba",
-   "mode": "identical",
-   "pack": "P056",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_training.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-train-step.gemm_split_min_leaves=2"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=2",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "f118b7b68af131228aa4",
-   "mode": "identical",
-   "pack": "P071",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_training.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512+gemm_split_min_leaves=3+gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "f1451b9005f88f0fc898",
-   "mode": "identical",
-   "pack": "P063",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_training.mojo",
-   "configurations": [
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=192"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_split_min_leaves=3"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.all_on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_split_min_leaves=3+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=192+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=192+gemm_split_min_leaves=3"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512+gemm_split_min_leaves=3"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512+gemm_split_min_leaves=3+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024+gemm_split_min_leaves=3"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024+gemm_split_min_leaves=3+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-train-step.gemm_tile_min_blocks=192"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-train-step.gemm_tile_min_blocks=512"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-train-step.gemm_tile_min_blocks=1024"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-train-step.gemm_split_min_leaves=3"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-train-step.gemm_split_min_leaves=2"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-train-step.gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-train-step.all_on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "f734527f36b07372a42b",
-   "mode": "identical",
-   "pack": "B",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_transformer.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=192+gemm_split_min_leaves=3"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "12a74b6d5a6af6543840",
-   "mode": "identical",
-   "pack": "P060",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_transformer.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-train-step.gemm_split_min_leaves=2"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:transformer-forward.gemm_split_min_leaves=2"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=2",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "1364a07980005f29a6cb",
-   "mode": "identical",
-   "pack": "P071",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_transformer.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512+gemm_split_min_leaves=3"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "283240210f506efd3b92",
-   "mode": "identical",
-   "pack": "P062",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_transformer.mojo",
-   "configurations": [
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=192"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_split_min_leaves=3"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.all_on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_split_min_leaves=3+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=192+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=192+gemm_split_min_leaves=3"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512+gemm_split_min_leaves=3"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512+gemm_split_min_leaves=3+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024+gemm_split_min_leaves=3"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024+gemm_split_min_leaves=3+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-train-step.gemm_tile_min_blocks=192"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-train-step.gemm_tile_min_blocks=512"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-train-step.gemm_tile_min_blocks=1024"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-train-step.gemm_split_min_leaves=3"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-train-step.gemm_split_min_leaves=2"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-train-step.gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:samba-train-step.all_on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:transformer-forward.gemm_tile_min_blocks=192"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:transformer-forward.gemm_tile_min_blocks=512"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:transformer-forward.gemm_tile_min_blocks=1024"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:transformer-forward.gemm_split_min_leaves=3"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:transformer-forward.gemm_split_min_leaves=2"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:transformer-forward.gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:transformer-forward.all_on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "39edf692d437c7138fb5",
-   "mode": "identical",
-   "pack": "B",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_transformer.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_split_min_leaves=3"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-train-step.gemm_split_min_leaves=3"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:transformer-forward.gemm_split_min_leaves=3"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "45f145157e8bcd1f9000",
-   "mode": "identical",
-   "pack": "P055",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_transformer.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=192"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-train-step.gemm_tile_min_blocks=192"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:transformer-forward.gemm_tile_min_blocks=192"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "4967347c3d37303e5020",
-   "mode": "identical",
-   "pack": "P052",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_transformer.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024+gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "4ae14468c6422a072475",
-   "mode": "identical",
-   "pack": "P064",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_transformer.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024+gemm_split_min_leaves=3"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "4b22688f97858095f61b",
-   "mode": "identical",
-   "pack": "P065",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_transformer.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-train-step.gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:transformer-forward.gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "4e89ab0ec1cb72558dff",
-   "mode": "identical",
-   "pack": "P056",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_transformer.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=192+gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "52040bd5367f7efcc66e",
-   "mode": "identical",
-   "pack": "P059",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_transformer.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024+gemm_split_min_leaves=3+gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "68bec394a65fa185e3fc",
-   "mode": "identical",
-   "pack": "P066",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_transformer.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.all_on"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-train-step.all_on"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:transformer-forward.all_on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "68bf1ff6184d418ac8b4",
-   "mode": "identical",
-   "pack": "P057",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_transformer.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512+gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "6bf6c06c4387eb3be80c",
-   "mode": "identical",
-   "pack": "P061",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_transformer.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512+gemm_split_min_leaves=3+gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "a88b03315efc2ba397e2",
-   "mode": "identical",
-   "pack": "P063",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_transformer.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=512"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-train-step.gemm_tile_min_blocks=512"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:transformer-forward.gemm_tile_min_blocks=512"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "aa5f8d3e3938c9da6d15",
-   "mode": "identical",
-   "pack": "P053",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_transformer.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-train-step.gemm_tile_min_blocks=1024"
-    },
-    {
-     "arm": "A",
-     "configuration": "G.neural:transformer-forward.gemm_tile_min_blocks=1024"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "b8376dcc0a74e94e3d89",
-   "mode": "identical",
-   "pack": "P054",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_transformer.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:samba-forward.gemm_split_min_leaves=3+gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "cf4835714ba9fd3bf4d1",
-   "mode": "identical",
-   "pack": "P058",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_tsa.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.expanded:autoarima.arima_search_reuse=off"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_ARIMA_FAST_SEARCH_REUSE_OFF=1",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "4b8dc2a8bf3e5fb7b870",
-   "mode": "identical",
-   "pack": "P002",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_tsa.mojo",
-   "configurations": [
-    {
-     "arm": "B",
-     "configuration": "G.expanded:autoarima.arima_search_reuse=off"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "4de7ad19fc2bdd67b918",
-   "mode": "identical",
-   "pack": "B",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_x_cnn.mojo",
-   "configurations": [
-    {
-     "arm": "B",
-     "configuration": "G.neural:cnn-clf.gemm_tile_min_blocks=192"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:cnn-clf.gemm_tile_min_blocks=512"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:cnn-clf.gemm_tile_min_blocks=1024"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:cnn-clf.gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:cnn-clf.all_on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:cnn-clf.gemm_tile_min_blocks=512+gemm_kpack_rpt4=on"
-    },
-    {
-     "arm": "B",
-     "configuration": "G.neural:cnn-clf.gemm_tile_min_blocks=1024+gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "1f68963d758df809d97e",
-   "mode": "identical",
-   "pack": "B",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_x_cnn.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:cnn-clf.all_on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "461fff32ff6688a30c40",
-   "mode": "identical",
-   "pack": "P087",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_x_cnn.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:cnn-clf.gemm_tile_min_blocks=1024"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "4736672da992210c4fab",
-   "mode": "identical",
-   "pack": "P085",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_x_cnn.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:cnn-clf.gemm_tile_min_blocks=512+gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "66c43a1b35c59e6d826c",
-   "mode": "identical",
-   "pack": "P088",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_x_cnn.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:cnn-clf.gemm_tile_min_blocks=512"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=512",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "7081fec5c52ebaf17c32",
-   "mode": "identical",
-   "pack": "P084",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_x_cnn.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:cnn-clf.gemm_tile_min_blocks=1024+gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "94526d1dd699301b2020",
-   "mode": "identical",
-   "pack": "P089",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_x_cnn.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:cnn-clf.gemm_tile_min_blocks=192"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "b49f6028fa4ae1d3834d",
-   "mode": "identical",
-   "pack": "P083",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_x_cnn.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.neural:cnn-clf.gemm_kpack_rpt4=on"
-    }
-   ],
-   "defines": [
-    "MOJOLEARN_GEMM_KPACK_RPT4=1",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
-   ],
-   "key": "de98f5f36d8302f3a309",
-   "mode": "identical",
-   "pack": "P086",
-   "runtime_reach": "NOT_VERIFIED",
-   "status": "NOT_COMPILED",
-   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
-   "vendor": "nvidia"
-  },
-  {
-   "binding": "bindings/_mojolearn_x_prep.mojo",
-   "configurations": [
-    {
-     "arm": "A",
-     "configuration": "G.expanded:target-encoder.c08_target_codes=on"
-    }
-   ],
-   "defines": [
     "MOJOLEARN_CLASSICAL_C08_TARGET_CODES=1",
-    "MOJOLEARN_NUMERIC_IDENTICAL=1"
+    "MOJOLEARN_IDN_KMEANS_CENTROID_FOLD_OFF=1",
+    "MOJOLEARN_NI06_GEMM_ONE_PAGE=1",
+    "MOJOLEARN_NUMERIC_IDENTICAL=1",
+    "MOJOLEARN_TREES_HIST_SYM_FEATURE_PARALLEL=1"
    ],
-   "key": "1a8eb3b952a17c9d3030",
+   "key": "d9d2575af03e861a9bc6",
    "mode": "identical",
-   "pack": "P090",
+   "pack": "P001",
    "runtime_reach": "NOT_VERIFIED",
    "status": "NOT_COMPILED",
    "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
    "vendor": "nvidia"
   },
   {
-   "binding": "bindings/_mojolearn_x_prep.mojo",
+   "binding": "capi/mojolearn_core_capi.mojo",
    "configurations": [
     {
-     "arm": "B",
-     "configuration": "G.expanded:target-encoder.c08_target_codes=on"
+     "arm": "A",
+     "configuration": "G.gemm:gemm.gemm_group_slack=off+gemm_kpack_rpt4=on"
     }
    ],
    "defines": [
+    "MOJOLEARN_GEMM_KPACK_RPT4=1",
+    "MOJOLEARN_IDN_GEMM_GROUP_SLACK_OFF=1",
     "MOJOLEARN_NUMERIC_IDENTICAL=1"
    ],
-   "key": "a15415b902bdd9450e0d",
+   "key": "e3ee9146af208d7f5c25",
    "mode": "identical",
-   "pack": "B",
+   "pack": "P009",
+   "runtime_reach": "NOT_VERIFIED",
+   "status": "NOT_COMPILED",
+   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
+   "vendor": "nvidia"
+  },
+  {
+   "binding": "capi/mojolearn_core_capi.mojo",
+   "configurations": [
+    {
+     "arm": "A",
+     "configuration": "G.gemm:gemm.gemm_group_slack=slack2+gemm_kpack_rpt4=on"
+    }
+   ],
+   "defines": [
+    "MOJOLEARN_GEMM_KPACK_RPT4=1",
+    "MOJOLEARN_IDN_GEMM_GROUP_SLACK_2=1",
+    "MOJOLEARN_NUMERIC_IDENTICAL=1"
+   ],
+   "key": "e636a16d77e1f1b50e6a",
+   "mode": "identical",
+   "pack": "P010",
+   "runtime_reach": "NOT_VERIFIED",
+   "status": "NOT_COMPILED",
+   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
+   "vendor": "nvidia"
+  },
+  {
+   "binding": "capi/mojolearn_core_capi.mojo",
+   "configurations": [
+    {
+     "arm": "A",
+     "configuration": "G.gemm:gemm.gemm_group_slack=slack2"
+    }
+   ],
+   "defines": [
+    "MOJOLEARN_IDN_GEMM_GROUP_SLACK_2=1",
+    "MOJOLEARN_NUMERIC_IDENTICAL=1"
+   ],
+   "key": "ef379545de3e8c609406",
+   "mode": "identical",
+   "pack": "P003",
+   "runtime_reach": "NOT_VERIFIED",
+   "status": "NOT_COMPILED",
+   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
+   "vendor": "nvidia"
+  },
+  {
+   "binding": "capi/mojolearn_core_capi.mojo",
+   "configurations": [
+    {
+     "arm": "A",
+     "configuration": "G.neural:lm-forward.all_on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:lm-train-step.all_on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:samba-forward.all_on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:samba-train-step.all_on"
+    },
+    {
+     "arm": "A",
+     "configuration": "G.neural:transformer-forward.all_on"
+    }
+   ],
+   "defines": [
+    "MOJOLEARN_GEMM_KPACK_RPT4=1",
+    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
+    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=192",
+    "MOJOLEARN_NUMERIC_IDENTICAL=1"
+   ],
+   "key": "f5585e44e5bd1b339212",
+   "mode": "identical",
+   "pack": "P025",
+   "runtime_reach": "NOT_VERIFIED",
+   "status": "NOT_COMPILED",
+   "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
+   "vendor": "nvidia"
+  },
+  {
+   "binding": "capi/mojolearn_core_capi.mojo",
+   "configurations": [
+    {
+     "arm": "A",
+     "configuration": "G.neural:samba-forward.gemm_tile_min_blocks=1024+gemm_split_min_leaves=3"
+    }
+   ],
+   "defines": [
+    "MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES=3",
+    "MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS=1024",
+    "MOJOLEARN_NUMERIC_IDENTICAL=1"
+   ],
+   "key": "f89f9ff4f5f5ce8c2559",
+   "mode": "identical",
+   "pack": "P067",
    "runtime_reach": "NOT_VERIFIED",
    "status": "NOT_COMPILED",
    "target": "native sm_89 (nv box, --nvidia-target native --nvidia-arch sm_89)",
    "vendor": "nvidia"
   }
  ],
- "policy": "Grid builds: packed A define sets (disjoint algorithm reach, guard-checked union) plus one B (shipped default) build per binding x vendor. Compile success is not runtime reach; no import, smoke, quality, timing or identity execution.",
- "schema": "mojolearn.six-lane-build-plan/1",
+ "policy": "Grid builds: packed A define sets (disjoint algorithm reach, guard-checked union) plus one B (shipped default) build per vendor, each the core C library (tools/ops/capi_build.sh through tools/ops/capi_arms.sh). Compile success is not runtime reach; no import, smoke, quality, timing or identity execution.",
+ "schema": "mojolearn.six-lane-build-plan/2",
  "unsupported": []
 }
