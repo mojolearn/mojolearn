@@ -384,20 +384,9 @@ def member_host_cast(view: MemberMatrix, ints: Bool, mut held: List[Float32],
             # (uint8 / bool fingerprint bytes, complex64 pairs, ...) is reordered ONCE into row-major in its own dtype,
             # its words copied as an unsigned integer of the same width (core/member_convert.mojo, row tasks; a
             # same-width copy changes no bit), then passed through as before. Only a call that was refused pays it
-            var bytes = member_dtype_bytes(dtype)
-            var word = MEMBER_U8 if bytes == 1 else MEMBER_U16 if bytes == 2 else MEMBER_I32 if bytes == 4 else (
-                MEMBER_I64 if bytes == 8 else -1)
-            if word < 0:
-                raise Error("ValueError: mojolearn core: a column-major matrix of dtype " + String(dtype)
-                    + " is not reordered by the core (elements of 1, 2, 4 or 8 bytes are)")
-            held = List[Float32](unsafe_uninit_length=(view.rows * view.cols * bytes + 3) // 4)
-            # (a column-major rows x cols block is a row-major cols x rows one: written column-major, it is the
-            # caller's matrix row-major, as `member_host_as_given` reorders it)
-            member_convert(view.data + view.offset * view.stride * bytes, word, view.rows, Int(held.unsafe_ptr()),
-                           word, view.cols, view.rows, True)
-            var dense = MemberMatrix(Int(held.unsafe_ptr()), view.rows, view.cols, dtype)
-            dense.steps = view.steps
-            return dense
+            # (w7-audit: the one reorder body `_reorder_once`, shared with `member_host_as_given`)
+            held = List[Float32](unsafe_uninit_length=(view.rows * view.cols * _reorder_bytes(dtype) + 3) // 4)
+            return _reorder_once(view, dtype, Int(held.unsafe_ptr()))
         same.dtype = dtype  # passed through: the member takes it or refuses it in its own words
         return same
     if (dtype == MEMBER_F32 and not column_major) or not view.given() or view.cols <= 0:
@@ -433,16 +422,31 @@ def member_host_as_given(view: MemberMatrix, mut held: List[UInt8]) raises -> Me
     same.dtype = dtype
     if not view.given() or view.rows <= 1 or view.cols <= 1:
         return same
-    if dtype != MEMBER_F32 and dtype != MEMBER_F64 and dtype != MEMBER_I32 and dtype != MEMBER_I64:
+    held = List[UInt8](unsafe_uninit_length=view.rows * view.cols * _reorder_bytes(dtype))
+    return _reorder_once(view, dtype, Int(held.unsafe_ptr()))
+
+
+def _reorder_bytes(dtype: Int) raises -> Int:
+    """The element width of a column-major matrix `_reorder_once` reorders: 1, 2, 4 or 8 bytes; any other is refused
+    in words. Once per reordered input."""
+    var bytes = member_dtype_bytes(dtype)
+    if bytes != 1 and bytes != 2 and bytes != 4 and bytes != 8:
         raise Error("ValueError: mojolearn core: a column-major matrix of dtype " + String(dtype)
-            + " is not reordered by the core (float32, float64, int32 and int64 are)")
-    var item = member_dtype_bytes(dtype)
-    held = List[UInt8](unsafe_uninit_length=view.rows * view.cols * item)
-    # a column-major rows x cols block is a row-major cols x rows one (row stride `rows`): written column-major, that is
-    # the caller's matrix row-major
-    member_convert(view.data + view.offset * view.stride * item, dtype, view.rows, Int(held.unsafe_ptr()), dtype,
-                   view.cols, view.rows, True)
-    var dense = MemberMatrix(Int(held.unsafe_ptr()), view.rows, view.cols, dtype)
+            + " is not reordered by the core (elements of 1, 2, 4 or 8 bytes are)")
+    return bytes
+
+
+def _reorder_once(view: MemberMatrix, dtype: Int, dst: Int) raises -> MemberMatrix:
+    """THE ONE REORDER of a column-major matrix into row-major in its own dtype (w7-audit: the body of
+    `member_host_cast`'s passed-through dtypes and `member_host_as_given`, which were two): its words copied as the
+    unsigned or integer word of the same width (core/member_convert.mojo, row tasks; a same-width copy changes no bit)
+    into the caller's `dst` (rows x cols x `_reorder_bytes(dtype)` bytes). A column-major rows x cols block is a
+    row-major cols x rows one (row stride `rows`): written column-major, that is the caller's matrix row-major. One
+    copy per reordered input."""
+    var bytes = _reorder_bytes(dtype)
+    var word = MEMBER_U8 if bytes == 1 else MEMBER_U16 if bytes == 2 else MEMBER_I32 if bytes == 4 else MEMBER_I64
+    member_convert(view.data + view.offset * view.stride * bytes, word, view.rows, dst, word, view.cols, view.rows, True)
+    var dense = MemberMatrix(dst, view.rows, view.cols, dtype)
     dense.steps = view.steps
     return dense
 
