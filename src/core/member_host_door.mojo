@@ -2175,6 +2175,14 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
             record.score != SCHEMA_SCORE_MEMBER_OR_ACCURACY or call.weights.rows > 0 or len(record.labels) > 1):
         _score_composed(plan, record, call, options)
         return
+    if (operation == MEMBER_OP_SCORE and record.score == SCHEMA_SCORE_MEMBER and call.y.cols > 1
+            and (record.mask & MEMBER_CAN_CLASSIFIER) == 0):
+        # a REGRESSOR whose member scores one target (MLPRegressor, the recurrent regressors: "the member scores one
+        # output column; the caller predicts and runs its own multi-output R^2") given a multi-output y: the core's
+        # composed R^2, uniform over the targets (scikit-learn's RegressorMixin.score), never an adapter's. Three
+        # compares for every other SCORE
+        _score_composed(plan, record, call, options)
+        return
     var x_held = List[Float32]()
     var y_held = List[Float32]()
     var codes = List[Int32]()
