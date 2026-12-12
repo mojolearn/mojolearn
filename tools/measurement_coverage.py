@@ -270,6 +270,16 @@ API_NOT_MEASURED = (
     ("mojolearn.Worker", "one device's part of the cross-vendor multi-device training (connects to a Coordinator): "
                          "multi-GPU, excluded from the single-GPU board"),
     ("mojolearn.*State", "a model state container (decode / training state); its compute is the block's lane"),
+    # lane w28-compose (2026-12-11): the composition containers run their members' fits and transforms in turn, each
+    # member's work timed on its own lane; the container adds the hand-over of the members' outputs, no kernel of its own
+    ("mojolearn.Pipeline", "a composition container: its members' fits and transforms in turn, each timed on its "
+                           "own lane; no compute of its own"),
+    ("mojolearn.FeatureUnion", "a composition container: its members' transforms, each timed on its own lane, "
+                               "joined column-wise; no compute of its own"),
+    ("mojolearn.ColumnTransformer", "a composition container: its members' transforms over column subsets, each "
+                                    "timed on its own lane; no compute of its own"),
+    ("mojolearn.TransformedTargetRegressor", "a composition container: the target transform and the regressor's "
+                                             "fit, each timed on its own lane; no compute of its own"),
     ("mojolearn.*DecodeSession", "the decode session of a block: timed by the neural *-decode-n rows (one decode "
                                  "call for all tokens); a per-token loop is never a board row"),
     ("mojolearn.GenerationStream", "a token stream over CausalLM.generate; per-token Python iteration is never a "
