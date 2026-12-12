@@ -913,6 +913,17 @@ def tree_dict_value_kind(value: SchemaValue, kind: Int, also: Int = -1) -> Bool:
     return False
 
 
+@always_inline
+def tree_dict_flat(value: SchemaValue) -> Bool:
+    """Whether a dict TREE is FLAT: every entry a key node and one scalar value node (its node count 1 + 2 x entries),
+    no tuple / list / nested value. O(1). (lane w10-glcm: the C boundary decodes only a flat dict to the DICT value; a
+    dict of candidate lists, a param_grid, stays the TREE `member_host_named_state` takes out, and a dict param given
+    tuples is converted by its reader, `_kind_phase`'s `_tree_dict`.)"""
+    var n_nodes = len(value.exact) // 2
+    var count = Int(value.exact[0]) >> 8 if n_nodes > 0 else 0
+    return n_nodes == 1 + 2 * count
+
+
 def _class_weight_real(value: SchemaValue) -> String:
     """Lane fix-py (round5 Python test_a_class_weight_that_is_not_a_real_number_is_refused, 12; the old door's
     ClassWeightInputs, core/class_weight_plan.mojo `class_weight_value`'s one text): a class_weight dict whose value
