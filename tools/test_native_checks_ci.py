@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import importlib.util
 import json
-import os
 import subprocess
 import sys
 from pathlib import Path
@@ -328,35 +327,125 @@ def _unit_repo(root: Path) -> Path:
     return root
 
 
-def _plan(repo: Path, gen: Path, select: str = "", env=None) -> list[str]:
+def _plan(repo: Path, gen: Path, select: str = "", env=None, extra=()) -> list[str]:
     args = [sys.executable, str(ROOT / "tools/ops/native_testsuite_groups.py"), "plan", "--column", "cpu",
-            "--list", str(repo / "all.txt"), "--repo", str(repo), "--gen", str(gen)]
+            "--list", str(repo / "all.txt"), "--repo", str(repo), "--gen", str(gen), *extra]
     if select:
         args += ["--select", select]
     subprocess.run(args, check=True, capture_output=True, env=env)
     return (gen / "plan.txt").read_text().splitlines()
 
 
-def test_group_plan_follows_the_units_and_not_the_machine(tmp_path, monkeypatch):
-    repo = _unit_repo(tmp_path / "repo")
-    plans = []
-    for cores in ("4", "32"):
-        env = dict(os.environ, MOJOLEARN_ALLOC_CORES=cores, NC_TS_JOBS=cores)
-        plans.append(_plan(repo, tmp_path / f"gen{cores}", env=env))
-    assert plans[0] == plans[1]
-    groups = {ln.split()[1]: ln.split()[2:] for ln in plans[0] if ln.startswith("group ")}
-    assert groups == {"a": ["alpha_one", "alpha_two"], "b": ["beta_one"], "shared": ["plain_one"]}
-    assert all(any(ln.startswith(f"why {g} ") and "core-compiled" in ln for ln in plans[0]) for g in groups)
+def _groups(plan: list[str]) -> dict[str, list[str]]:
+    return {ln.split()[1]: ln.split()[2:] for ln in plan if ln.startswith("group ")}
 
 
-def test_group_plan_builds_only_groups_with_a_selected_member_and_keeps_their_members(tmp_path):
+def test_group_plan_splits_units_until_there_are_as_many_programs_as_cores(tmp_path):
+    # lane w30-groups (cpc1-0098: one program per unit, build-cpu at 1 busy core of 32): programs follow the units and
+    # are never fewer than the cores while there are that many checks
     repo = _unit_repo(tmp_path / "repo")
-    full = _plan(repo, tmp_path / "full")
-    (tmp_path / "sel.txt").write_text("beta_one src/checks/native_tests/beta_one.mojo\n")
-    part = _plan(repo, tmp_path / "part", select=str(tmp_path / "sel.txt"))
-    assert [ln for ln in part if ln.startswith("group ")] == ["group b beta_one"]
-    assert sorted(ln.split()[1] for ln in part if ln.startswith("idle ")) == ["a", "shared"]
-    # the built group's driver is byte for byte the one a full plan writes: its program key does not move
-    assert (tmp_path / "part/ts_group_b.mojo").read_bytes() == (tmp_path / "full/ts_group_b.mojo").read_bytes()
-    assert not (tmp_path / "part/ts_group_a.mojo").exists()
-    assert "group b beta_one" in full
+    one = _plan(repo, tmp_path / "gen1", extra=("--cores", "1"))
+    assert _groups(one) == {"a": ["alpha_one", "alpha_two"], "b": ["beta_one"], "shared": ["plain_one"]}
+    assert all(any(ln.startswith(f"why {g} ") and "core-compiled" in ln for ln in one) for g in _groups(one))
+    # 4 cores, 4 checks: unit a (the longest programs) is split; every program is one check
+    four = _groups(_plan(repo, tmp_path / "gen4", extra=("--cores", "4")))
+    assert four == {"a_0": ["alpha_one"], "a_1": ["alpha_two"], "b": ["beta_one"], "shared": ["plain_one"]}
+    # more cores than checks: still one program a check, never an empty one
+    assert _groups(_plan(repo, tmp_path / "gen32", extra=("--cores", "32"))) == four
+
+
+def test_group_plan_holds_only_the_selected_checks(tmp_path):
+    # lane w30-groups item 3: a selected check never drags the unselected checks of its unit into its program
+    repo = _unit_repo(tmp_path / "repo")
+    (tmp_path / "sel.txt").write_text("alpha_two src/checks/native_tests/alpha_two.mojo\n")
+    part = _plan(repo, tmp_path / "part", select=str(tmp_path / "sel.txt"), extra=("--cores", "32"))
+    assert _groups(part) == {"a": ["alpha_two"]}
+    assert not any(ln.startswith("idle ") for ln in part)
+    assert not (tmp_path / "part/ts_alpha_one.mojo").exists() and (tmp_path / "part/ts_alpha_two.mojo").exists()
+    assert "alpha_one" not in (tmp_path / "part/ts_group_a.mojo").read_text()
+
+
+def test_group_plan_sizes_programs_from_the_box_record_and_names_slow_checks(tmp_path):
+    # lane w30-groups item 1: the estimates are the box's record of compiles (newest program holding the check, its
+    # seconds and peak over its members); a unit over the target is split; a check over it alone is named
+    repo = _unit_repo(tmp_path / "repo")
+    costs = tmp_path / "compile-costs.tsv"
+    costs.write_text("cpu\tgroup\ta\t9000\t8000000\talpha_one,alpha_two\n"        # superseded below for alpha_two
+                     "cpu\tsingle\talpha_two\t200\t900000\talpha_two\n"
+                     "gpu\tsingle\tbeta_one\t5000\t1\tbeta_one\n")              # another column: not read
+    plan = _plan(repo, tmp_path / "gen", extra=("--cores", "1", "--costs", str(costs)))
+    assert _groups(plan) == {"a_0": ["alpha_one"], "a_1": ["alpha_two"], "b": ["beta_one"], "shared": ["plain_one"]}
+    assert "slow alpha_one 4500 share" in plan and not any(ln.startswith("slow alpha_two") for ln in plan)
+    assert "cost a_0 4500 4000000 1/1" in plan and "cost a_1 200 1228800 1/1" in plan  # peak floor: one check alone
+    assert "cost b 90 1228800 0/1" in plan and "est alpha_two 200 900000" in plan     # the defaults: 90 s, 1200 MB
+
+
+def test_split_programs_is_lpt_deterministic_and_bounded():
+    g = _groups_module()
+    secs = {"p": 250, "q": 200, "r": 120, "s": 60, "t": 30}
+    a = g.split_programs({"u": list(secs)}, secs.get, cores=1, target=300)
+    # ceil(660 / 300) = 3 programs; longest first into the least loaded: p, q, r alone, then s and t onto r's
+    assert a == {"u_0": ["p"], "u_1": ["q"], "u_2": ["r", "s", "t"]}
+    assert a == g.split_programs({"u": list(reversed(list(secs)))}, secs.get, cores=1, target=300)
+    # the cores raise the count, one more program each time for the unit whose programs are longest
+    b = g.split_programs({"u": ["p", "q"], "v": ["s", "t"]}, secs.get, cores=3, target=1000)
+    assert b == {"u_0": ["p"], "u_1": ["q"], "v": ["s", "t"]}
+    assert g.split_programs({"u": ["p"]}, secs.get, cores=64, target=1) == {"u": ["p"]}
+
+
+def test_costs_record_newest_row_wins_and_is_compacted(tmp_path, monkeypatch):
+    g = _groups_module()
+    rec = tmp_path / "c.tsv"
+    rec.write_text("cpu\tgroup\tx\t300\t3000\ta,b,c\nbad row\ncpu\tsingle\ta\t50\t700\ta\n")
+    assert g.read_costs(str(rec), "cpu") == {"a": (50.0, 700.0, 1), "b": (100.0, 1000.0, 3), "c": (100.0, 1000.0, 3)}
+    assert g.read_costs("", "cpu") == {} and g.read_costs(str(tmp_path / "none"), "cpu") == {}
+    monkeypatch.setattr(g, "COSTS_COMPACT_BYTES", 10)
+    rec.write_text("cpu\tsingle\ta\t1\t1\ta\ncpu\tsingle\ta\t2\t2\ta\n")
+    assert g.read_costs(str(rec), "cpu") == {"a": (2.0, 2.0, 1)}
+    assert rec.read_text() == "cpu\tsingle\ta\t2\t2\ta\n"  # the superseded row dropped
+
+
+def test_compile_runs_every_unit_longest_first_and_reports_busy_cores(tmp_path):
+    # lane w30-groups item 2: the units compile side by side through the shared memory gate; one worker keeps the
+    # order observable (longest estimate first; a unit without an estimate last)
+    gen = tmp_path / "gen"
+    gen.mkdir()
+    (gen / "plan.txt").write_text("group a_0 x y\ngroup b z\nsingle w no_main\ncost a_0 100 1000 2/2\n"
+                                  "cost b 400 1000 1/1\nest x 50 500\nest y 50 500\nest z 400 1000\n")
+    tool = ROOT / "tools/ops/native_testsuite_groups.py"
+    script = ('compile_unit() { echo "unit $1 $2"; }; export -f compile_unit; '
+              f'"{sys.executable}" "{tool}" compile --gen "{gen}" --cores 4 --workers 1 --report-seconds 0.05')
+    out = subprocess.run(["bash", "-c", script], check=True, capture_output=True, text=True).stdout
+    units = [ln for ln in out.splitlines() if ln.startswith("unit ")]
+    assert units == ["unit group b", "unit group a_0", "unit single w"]
+    assert "testsuite compile: 3 units, up to 1 at once (4 cores)" in out
+    # a failed group's files alone: their `est` lines are their estimates
+    (tmp_path / "regroup.txt").write_text("single x\nsingle z\n")
+    script2 = script.replace("--workers 1", f'--workers 1 --units "{tmp_path / "regroup.txt"}"')
+    out2 = subprocess.run(["bash", "-c", script2], check=True, capture_output=True, text=True).stdout
+    assert [ln for ln in out2.splitlines() if ln.startswith("unit ")] == ["unit single z", "unit single x"]
+
+
+def test_the_build_records_compiles_and_runs_them_through_the_runner():
+    text = (ROOT / "tools/ops/native_testsuite.sh").read_text()
+    unit = text[text.index("compile_unit() {"):text.index("export -f compile_unit")]
+    # a successful compile appends column, kind, id, seconds, peak kB and members to the box's record
+    assert '[ $rc -eq 0 ] && [ -n "${TS_COSTS:-}" ]' in unit and '>> "$TS_COSTS"' in unit
+    assert "TS_COSTS=${NC_TS_COSTS-${NC_TS_CACHE:+$NC_TS_CACHE/compile-costs.tsv}}" in text
+    build = "\n".join(ln for ln in text[text.index("\nbuild)"):text.index("\nlink)")].splitlines()
+                      if not ln.lstrip().startswith("#"))  # the code, not the notes naming what was removed
+    assert build.count("native_testsuite_groups.py compile") == 2 and "xargs" not in build
+    assert '--costs "$TS_COSTS" --cores "$cores"' in build and "--select" not in build
+    for gone in ("compile_slots", "NC_TS_GROUP_PEAK_MB", "NC_TS_PEAK_MB:-", "testsuite-all-", "'^idle '"):
+        assert gone not in build, gone
+
+
+def test_the_forms_tier_runs_python_and_mojo_through_pixi_on_a_box():
+    # lane w30-groups item 5: cpc1 read python "skipped: no Python with numpy and pytest" and mojo "unable to locate
+    # module 'std'" (a bare mojo without the pixi environment's activation)
+    text = (ROOT / "tools/ops/adapter_forms.sh").read_text()
+    py = text[text.index("        python)"):text.index("        go)")]
+    assert "pixi run --locked -e test python -m pytest" in py
+    mojo = text[text.index("        mojo)"):text.index("        *) echo \"SKIP unknown")]
+    assert mojo.index("pixi run mojo build -j 1 -I src") < mojo.index("elif have mojo")
+    assert 'LD_LIBRARY_PATH=\\"\\$CONDA_PREFIX/lib:\\$0\\"' in mojo  # the real runtime before the stub's stand-ins

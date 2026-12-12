@@ -274,10 +274,11 @@ run_unit() {
             # not compiled (tools/ops/native_testsuite_cache.py); NC_TS_CACHE= (empty) compiles everything.
             # NC_TS_URLS (staged by tools/nvidia_central.sh central_submit): also reuse programs any box built, through
             # R2; this job's own new programs are recorded in its results (ts-uploads/) for the Mac's promote
-            # THE GROUPS ARE THE LIBRARY UNITS (tools/ops/native_testsuite_groups.py GROUPS BY PRODUCT UNIT, lane
-            # w9-test-tiers): one group program per unit of tools/ops/capi_units.json, never a count from the cores (the
-            # NC_TS_GROUPS count, from 2026-12-10, moved every member on a box of another size: removed); the units'
-            # groups compile side by side, one compiler thread each, as many as the memory admits
+            # THE PROGRAMS (tools/ops/native_testsuite_groups.py GROUPS BY PRODUCT UNIT, PROGRAMS SIZED FOR WALL TIME,
+            # ONLY THE SELECTED CHECKS ARE PLANNED; lane w30-groups): run.txt's checks of each library unit split into
+            # programs of at most 5 minutes' estimated compile, at least $CORES programs while there are that many
+            # checks, compiled side by side, one compiler thread each, each admitted by its measured peak (the PARALLEL
+            # PLAN above)
             # ONE BUILD JOB AT A TIME ON THE BOX (lane cicd-eval; the compiler segfaulted beside other builds,
             # 2026-12-10): this unit is a `lock` unit, started only while this job holds $BASE/build.lock (the
             # scheduler took it with the unit's memory; a wait past BUILD_LOCK_WAIT ends the row rc 75 naming the
