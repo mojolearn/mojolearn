@@ -219,6 +219,14 @@ def _fit_call_at(handle: Int, x_at: Int, x_dtype: Int, rows: Int, cols: Int, y: 
     member_state_fit(entry, call, operation, rows, cols, kw.keys, kw.values)
 
 
+def pb_fit_labels_i64(handle: Int, x: List[Float32], rows: Int, cols: Int, y: List[Int64]) raises:
+    """A fit on INTEGER labels as given (int64; the core keeps them in their own dtype, core/member_labels.mojo), as a
+    Python fit on an int array hands them: classes_ and names read 0, 1, 2, never 0.0, 1.0, 2.0."""
+    var ym = MemberMatrix(Int(y.unsafe_ptr()), rows, 1, MEMBER_I64)
+    _fit_call(handle, x, rows, cols, ym, MEMBER_CLASSES_LABELS, MemberMatrix(), MEMBER_OP_FIT, Kw())
+    _ = len(y)
+
+
 def pb_fit_labels_u8(handle: Int, x: List[UInt8], rows: Int, cols: Int, y: List[Float32]) raises:
     """A classifier's fit on NUMERIC labels of a uint8 X (bit-packed fingerprint rows, numpy.packbits' form)."""
     var ym = MemberMatrix(Int(y.unsafe_ptr()), rows, 1, MEMBER_F32)
