@@ -4927,7 +4927,12 @@ def _shards_flat(parts, shards_text, tensors_text):
     Python's list of shards, each a list of arrays, as the C form's ARRAY LIST (every shard's arrays, shard after shard)
     and each shard's array count. The outer and each inner value must be exactly a list or tuple (no subclass, no
     iteration protocol), refused in the manifest's words as the old door did (bindings/parallel_mlp_native_door.mojo
-    `_ordered_sum_container`). Layout only: one pass over the shards, no arithmetic on the arrays."""
+    `_ordered_sum_container`). Layout only: one pass over the shards, no arithmetic on the arrays. None (the parameter's
+    default) is NO array list, as the C form's absent `parts`: the core refuses it in its words ("ordered reduction needs
+    at least one shard"), never this layout's container words (w17-python: was refused here as no list, so
+    `ordered_sum_gradients()` answered a TypeError the C library never says)."""
+    if parts is None:
+        return None, None
     if type(parts) is not list and type(parts) is not tuple:
         kind, _, words = shards_text.partition(": ")
         raise (ValueError if kind == "ValueError" else TypeError)(words or shards_text)
