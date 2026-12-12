@@ -138,7 +138,7 @@ def _untyped_container(p: SchemaParam, value: SchemaValue) -> SchemaValue:
         for k in range(len(value.numbers)):  # small-loop(the value's elements, once per marked value)
             var x = value.numbers[k]
             if not (x == x and x > -9.2e18 and x < 9.2e18 and Float64(Int64(x)) == x):
-                return SchemaValue(SCHEMA_VALUE_OBJECT, 0.0, String("a numeric array holding a value that is not a "
+                return SchemaValue(SCHEMA_VALUE_OBJECT, 0.0, String("numeric array holding a value that is not a "
                     + "whole number"))
             whole.append(Int64(x))
         out.exact = whole^
@@ -152,7 +152,21 @@ def _untyped_container(p: SchemaParam, value: SchemaValue) -> SchemaValue:
         out.cols = 0
         out.exact = List[Int64]()
         return out^
-    return SchemaValue(SCHEMA_VALUE_OBJECT, 0.0, String("a numeric array"))
+    # lane w19-core (item 1; w17-jrm cause 1, R / MATLAB adaptive_conformal_interval, linprog x0, ARIMA trend, FastICA
+    # fun_args, minmax_clip): a container the stated type takes in no form is the list it is (B5), so the parameter's
+    # OWN tuple kind words refuse it, as Python refuses [0.8, 0.9] there (was the generic object refusal, which also
+    # read "takes no a numeric array"); its ARRAY words when it states none for a list; the object only when it states
+    # neither. Refusal path only, once per marked value
+    if len(p.kind_texts) > SCHEMA_VALUE_NUMBERS and p.kind_texts[SCHEMA_VALUE_NUMBERS].byte_length() > 0:
+        out.kind = SCHEMA_VALUE_NUMBERS
+        out.cols = 0
+        out.exact = List[Int64]()
+        return out^
+    if len(p.kind_texts) > SCHEMA_VALUE_ARRAY and p.kind_texts[SCHEMA_VALUE_ARRAY].byte_length() > 0:
+        out.kind = SCHEMA_VALUE_ARRAY
+        out.exact = List[Int64]()
+        return out^
+    return SchemaValue(SCHEMA_VALUE_OBJECT, 0.0, String("numeric array"))
 
 
 def _subtree_end(value: SchemaValue, j: Int) -> Int:
