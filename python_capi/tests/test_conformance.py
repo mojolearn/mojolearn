@@ -865,7 +865,10 @@ def python_function_args(path, kwargs):
     for whole, (lo, hi) in (f.get("python_pair") or {}).items():
         if lo in kwargs or hi in kwargs:
             kwargs[whole] = (kwargs.pop(lo, None), kwargs.pop(hi, None))
-    shards = f.get("python_shards")
+    # (w5-python: the manifest states "python_shards" on its list array, ordered_sum_gradients' parts; was read at the
+    # function's top only, so shard_tensors reached Python's def: "unexpected keyword argument 'shard_tensors'")
+    shards = f.get("python_shards") or next(
+        (a["python_shards"] for a in f.get("arrays", ()) if a.get("python_shards")), None)
     if shards and shards.get("counts") in kwargs:
         counts = [int(c) for c in np.ravel(np.asarray(kwargs.pop(shards["counts"]))).tolist()]
         listed = next((a["name"] for a in f.get("arrays", ()) if a.get("list") and a["name"] in kwargs), None)
