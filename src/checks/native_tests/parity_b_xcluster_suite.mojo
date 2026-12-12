@@ -53,7 +53,7 @@ from std.math import isfinite, sqrt, nan
 from checks.native_tests.testsuite_cases import require
 from core.member_schema_types import SCHEMA_VALUE_NONE
 from checks.native_tests.parity_b_common import (
-    Kw, Failures, pb_new, pb_new0, pb_free, pb_fit, pb_fit_y2, pb_fit_predict, pb_fit_transform, pb_call, pb_attr,
+    Kw, Failures, pb_new, pb_new0, pb_free, pb_fit, pb_fit_y_rows_refusal, pb_fit_y2, pb_fit_predict, pb_fit_transform, pb_call, pb_attr,
     pb_param, pb_made_fit_refusal, f64s, det, fl, same_values, all_close, has_words, shown,
 )
 
@@ -585,12 +585,9 @@ def check_harmony_input_refusals() raises:
     try:
         var short = _batch()
         _ = short.pop()
-        var refused = False
-        try:
-            pb_fit(h, z, 600, 8, short)
-        except:
-            refused = True
-        require(refused, "a batch one row short was fitted")
+        # y of ITS OWN 599 rows (pb_fit gives y X's 600 rows, so the core read one value past the list and fitted)
+        var said_short = pb_fit_y_rows_refusal(h, z, 600, 8, short)
+        require(said_short.byte_length() > 0, "a batch one row short was fitted")
         var bad = _embedding()
         bad[0] = nan[DType.float32]()
         var said = String("")

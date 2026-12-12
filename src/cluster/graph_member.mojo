@@ -88,7 +88,7 @@ from core.member_store import MemberStore
 from std.math import isinf
 from core.admitted_convert import admitted_convert_vector
 from core.admitted_input import admitted_cast_f32
-from core.admitted_refusals import admitted_finite_refuse
+from core.admitted_refusals import admitted_finite_wording
 from core.cast_in import CAST_KIND_FLOAT
 from core.tensor_view import shape_text
 # THE ONE CSR FORM (lane M-MANI, core/member_csr_input.mojo, on the design's descriptor after its audit): called by name
@@ -593,7 +593,9 @@ def _ph_fit(slot: _SlotPtr, call: _CallPtr) raises:
     if status != 0:
         # the door's PACK refusal of a non-finite X, in the class's words; nothing is kept
         _free_inner(call[].route, fitted.state)
-        admitted_finite_refuse(status, "PhenoGraph")
+        # with Python's class (scikit-learn's ValueError), as the C path's words carry it (core/member_admit_words.mojo
+        # `member_value_error_finite`); it answered the bare text
+        raise Error("ValueError: " + admitted_finite_wording("PhenoGraph"))
     _adopt(slot, call, fitted, n, PH_BLOCK_LABELS)
 
 

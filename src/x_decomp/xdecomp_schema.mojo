@@ -118,7 +118,8 @@ def manifold_metric_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue],
         power = 2.0
     elif name == "minkowski":
         if not pw > 0.0:
-            _ = schema_hook_refuse(validate, who + ": minkowski p must be > 0")
+            # scikit-learn's class (a ValueError, as the other words of this hook carry theirs); it had none
+            _ = schema_hook_refuse(validate, "ValueError: " + who + ": minkowski p must be > 0")
             return
         if pw == 2.0:
             code = 0.0

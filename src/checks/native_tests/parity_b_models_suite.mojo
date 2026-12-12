@@ -143,7 +143,10 @@ def check_svc_refusals() raises:
     if said_k.byte_length() == 0:
         var y: List[Float32] = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0]
         said_k = pb_made_fit_refusal(String("SVR"), poly, _svc_x(), 9, 2, y)
-    require(has_words(said_k, "is not a kernel name"), "SVR(kernel='polynomial') answered '" + said_k + "'")
+    # the old package's refusal by name (bindings/mojolearn/_svm_impl.py _SVR_REFUSED_KERNELS, its test_svc_poly.py
+    # `pytest.raises(NotImplementedError, match="poly")`): a NotImplementedError naming 'poly'
+    require(said_k.startswith("NotImplementedError") and has_words(said_k, "'poly'"),
+            "SVR(kernel='polynomial') answered '" + said_k + "'")
     var sig = Kw()
     sig.put_text(String("kernel"), String("sigmoid"))
     sig.put_int(String("degree"), 2)

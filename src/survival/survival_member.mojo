@@ -143,6 +143,9 @@ comptime SURV_COX_BLOCKS = 15
 #: causes_ keeps FAMILY + 15; FAMILY + 16 is read by CoxPHFitter only): strata_ answers it in place of the float64
 #: block SURV_COX_B_STRATA (empty for such a fit)
 comptime SURV_COX_B_STRATA_TEXT = 16
+#: the TEXT dtype word a named read of the TEXT strata answers (core/member_schema_types.mojo SCHEMA_DTYPE_TEXT, the C
+#: header's MOJOLEARN_DTYPE_TEXT 5), as mixedmodels marks its text groups_
+comptime _DTYPE_TEXT = 5
 comptime SURV_COX_OWN_BLOCKS = 17
 comptime SURV_COX_S_LOGLIK = 0
 comptime SURV_COX_S_LL_NULL = 1
@@ -646,7 +649,16 @@ def surv_cox_fit(inp: SurvCoxInputs, on_cpu: Bool, entry: EntryRef, events: Int)
     else the address of n float64 0 / 1 words (one cause)."""
     var run = SurvCoxRun(inp, events, 0)
     var words = run.req.write()
-    surv_run_words(on_cpu, entry, words)
+    try:
+        surv_run_words(on_cpu, entry, words)
+    except error:
+        # the kernels' refusals name CoxPHFitter (survival/run.mojo `check_moments`: a constant covariate); a fit of
+        # another class over the Cox body (FineGrayFitter's rows) is refused in its own name. Refusal path only
+        var text = String(error)
+        var cox = String("ValueError: CoxPHFitter: ")
+        if inp.who != "CoxPHFitter" and text.startswith(cox):
+            raise Error("ValueError: " + inp.who + ": " + String(text[byte=cox.byte_length():]))
+        raise error^
     _ = words^
     return surv_cox_pack(inp, run)
 
@@ -1261,14 +1273,19 @@ def _survival_member(operation: Int, address: Int) raises -> Int:
         _ = len(x_held)  # read through the views above until the call returned
         _ = len(y_held)
     elif operation == MEMBER_OP_EXPORT:
-        if (kind == SURV_KIND_COX and call[].block == MEMBER_BLOCK_FAMILY + SURV_COX_B_STRATA
+        var text_strata = (kind == SURV_KIND_COX and call[].block == MEMBER_BLOCK_FAMILY + SURV_COX_B_STRATA
                 and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0
                 and slot[].fit.is_text(SURV_COX_B_STRATA_TEXT)  # a block id, not a flag: off the `.flags` line
-                and len(slot[].fit.texts[SURV_COX_B_STRATA_TEXT]) > 0):
+                and len(slot[].fit.texts[SURV_COX_B_STRATA_TEXT]) > 0)
+        if text_strata:
             # strata_ of a fit on TEXT strata labels: the TEXT classes (Python's strata_ of str), not the empty
             # float64 block (a by-index walk still carries both blocks)
             call[].block = MEMBER_BLOCK_FAMILY + SURV_COX_B_STRATA_TEXT
         surv_export(slot[].fit, slot[].result, slot[].fitted, call[], _who(kind))
+        if text_strata:
+            # marked TEXT (MOJOLEARN_DTYPE_TEXT 5, core/member_schema_types.mojo SCHEMA_DTYPE_TEXT): the schema's strata_
+            # is float64 for a numeric fit, so a U8 view was refused 'stored with dtype 4' by the attribute read
+            call[].dst.dtype = _DTYPE_TEXT
     elif operation == MEMBER_OP_IMPORT:
         var blocks = SURV_KM_BLOCKS if kind == SURV_KIND_KM else SURV_COX_OWN_BLOCKS
         var scalars = SURV_KM_SCALARS if kind == SURV_KIND_KM else SURV_COX_SCALARS

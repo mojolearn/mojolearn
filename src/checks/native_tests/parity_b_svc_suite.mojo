@@ -52,6 +52,18 @@ def _data(n: Int, k: Int) -> List[Float32]:
     return x^
 
 
+def _overlap_data(n: Int, k: Int) -> List[Float32]:
+    """The classes OVERLAPPING (centres 2.5 det, noise 2 det: the old test's normal(2.5) centres and unit normal noise
+    overlapped): points inside the margin hold dual coefficients at the bound C x weight, so a class or sample weight
+    moves dual_coef_. `_data`'s classes are separated: no coefficient reaches the bound and a weight moves none."""
+    var x = List[Float32](capacity=n * 5)
+    for i in range(n):  # small-loop(fixture rows)
+        var c = i % k
+        for j in range(5):  # small-loop(five features)
+            x.append(Float32(2.5 * det(c * 5 + j, 55) + 2.0 * det(i * 5 + j, 57)))
+    return x^
+
+
 def _labels(n: Int, k: Int) -> List[Float32]:
     var y = List[Float32](capacity=n)
     for i in range(n):  # small-loop(fixture rows)
@@ -201,6 +213,7 @@ def check_labels_and_weights() raises:
     var ckw = Kw()
     var no_names = List[String]()
     ckw.put_dict(String("class_weight"), no_names, fl(0.0, 2.0))
+    x = _overlap_data(240, 4)
     var n = _svc(ckw, x, 240, 5, y)
     var s = _svc(Kw(), x, 240, 5, y)
     var s2 = pb_new0(String("SVC"))

@@ -23,7 +23,8 @@ Light: 24 x 3 fixtures; serial.
 """
 from checks.native_tests.testsuite_cases import require
 from checks.native_tests.parity_b_common import (
-    Kw, Failures, pb_new, pb_new0, pb_free, pb_fit, pb_call, pb_call_kw, texts_of, same_texts, shown_texts, det,
+    Kw, Failures, pb_new, pb_new0, pb_free, pb_fit, pb_fit_labels_i64, pb_call, pb_call_kw, texts_of, same_texts,
+    shown_texts, det,
     count_of,
 )
 
@@ -202,8 +203,13 @@ def check_target_encoder_names() raises:
     finally:
         pb_free(b)
     var m = pb_new0(String("TargetEncoder"))
+    # the old test's y is an int array (classes 0, 1, 2: names x0_0 ...); a float32 y's classes are 0.0, 1.0, 2.0 and
+    # scikit-learn names them x0_0.0 ..., which the core answered for the float y this check passed
+    var three_ints = List[Int64](capacity=24)
+    for i in range(24):  # small-loop(24 rows)
+        three_ints.append(Int64(Int(three[i])))
     try:
-        pb_fit(m, x, 24, 1, three)
+        pb_fit_labels_i64(m, x, 24, 1, three_ints)
         var want: List[String] = ["x0_0", "x0_1", "x0_2"]
         var got = _names(m, Kw())
         require(same_texts(got, want), "three-class TargetEncoder names " + shown_texts(got))

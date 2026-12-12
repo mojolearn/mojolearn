@@ -561,7 +561,10 @@ def check_gbdt_multiclass() raises:
     var model = pb_new(String("GradientBoosting"), kw)
     var e = 0
     try:
-        pb_fit_labels(model, x, 300, 3, c, 1)
+        # GradientBoosting is ONE regressor-role class whose loss picks the task (core/schema/gbdt.json role
+        # "regressor"): its MultiClass y is the class values as float targets, as Python's fit(X, c) hands them, never
+        # labels the core encodes (refused 'not a classifier: its y is not class labels')
+        pb_fit(model, x, 300, 3, c)
         e = _explainer(model, _head(x, 80, 3), 3)
         var q = _head(x, 5, 3)
         var raw = f64s(pb_call(model, String("predict"), q, 5, 3)[0])

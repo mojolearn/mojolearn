@@ -34,7 +34,7 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_OP_IMPORT  # lane thin7-core (item 2): `schema_attribute_assign`
 from core.member_host_surface import member_host_shape
-from core.member_families import MEMBER_FAMILY_NN_BLOCK, MEMBER_FAMILY_LM_TOKENIZER
+from core.member_families import MEMBER_FAMILY_NN_BLOCK, MEMBER_FAMILY_LM_TOKENIZER, MEMBER_FAMILY_EXPLAIN
 # the same word as core/member_host_door.mojo MEMBER_LAYOUT_COLUMN_MAJOR (256), read from the light result store so
 # this module imports no door (lane W1C-CORE: the host door now calls this module for get_feature_names_out and the
 # per-state attribute shape; a door import here would make the two modules import each other)
@@ -448,7 +448,13 @@ def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: I
     if a.source == SCHEMA_ATTR_LABELS:
         # the classes of a fit on numeric labels (core/member_labels.mojo; lane CORE-ADMIT), in their own dtype; an
         # unfitted state is refused by its shape read, in the member's words
-        var fitted = member_host_shape(plan, state, mask, record.fitted_shape)
+        # an IMPORTED tree model (ImportedTreeModel, the Explain family) is never fitted: its labels are kept at the
+        # construction (core/member_host_door.mojo `_imported_labels`) and it has no fitted shape to read, so the
+        # read that refuses an unfitted state is skipped for it (it refused classes_ 'no fitted-shape reading for the
+        # Explain member family'). One compare for every other read
+        var fitted = List[Int]()
+        if len(record.labels) == 0 or plan.family != MEMBER_FAMILY_EXPLAIN:
+            fitted = member_host_shape(plan, state, mask, record.fitted_shape)
         if len(record.labels) == 0:
             # A FIT ON CLASS CODES (lane fix-round2; DECIDED, wave6_common: class labels are the core's): its classes
             # are the codes themselves, 0 .. k-1 as int64 (np.unique of the int codes), k the fitted class count (the
@@ -517,8 +523,11 @@ def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: I
     # it TEXT (SCHEMA_DTYPE_TEXT: mixedmodels groups_ of text labels); its U8 block is a uint8 / bool block of numbers
     # (Sequential classes_ of a uint8 / bool y), answered in its own dtype below. A schema TEXT attribute keeps reading
     # a U8 block as text. One compare more per read
+    # A block the MEMBER marks TEXT (SCHEMA_DTYPE_TEXT, never a numeric dtype word) is text whatever the schema's dtype:
+    # CoxPHFitter.strata_ of a fit on TEXT strata (survival/survival_member.mojo export; a numeric fit's is float64)
+    # was refused 'stored with dtype 4, the schema says 1'. A U8 block stays text only where the schema says TEXT
     if a.source == SCHEMA_ATTR_BLOCK and ((view.dtype == MEMBER_U8 and a.dtype == SCHEMA_DTYPE_TEXT)
-                                          or (view.dtype == SCHEMA_DTYPE_TEXT and a.dtype_from_block)):
+                                          or view.dtype == SCHEMA_DTYPE_TEXT):
         # a TEXT export block (audit-p3-n-surv SN-TEXT: label_, ci_labels_, param_names_, a TEXT fit's strata_;
         # audit-p3-n-mixbayes R1-G: groups_ of text labels): the member's UTF-8 values, each followed by a NUL (rows x
         # cols bytes; 0 x 0: no value, Python's None), copied into the one TEXT form; one compare for every other read

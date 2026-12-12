@@ -16853,18 +16853,16 @@ def _estimator_75() -> SchemaEstimator:
     # predict.output_margin
     var m0_p0 = SchemaParam("output_margin", SCHEMA_TRUTHY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p0.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
-    schema_kind_texts(m0_p0, e.name, "", "", "", "", "", _T24, _T25, _T26, "", "")
+    schema_kind_texts(m0_p0, e.name, _T167, _T167, "", _T167, _T167, _T167, _T25, _T26, "", "")
     m0_p0.pack = SCHEMA_PACK_WORD
     m0_p0.index = 0
-    m0_p0.untyped_rule = 0
     m0.params.append(m0_p0^)
     # predict.pred_leaf
     var m0_p1 = SchemaParam("pred_leaf", SCHEMA_TRUTHY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p1.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
-    schema_kind_texts(m0_p1, e.name, "", "", "", "", "", _T24, _T25, _T26, "", "")
+    schema_kind_texts(m0_p1, e.name, _T167, _T167, "", _T167, _T167, _T167, _T25, _T26, "", "")
     m0_p1.pack = SCHEMA_PACK_WORD
     m0_p1.index = 1
-    m0_p1.untyped_rule = 0
     m0.params.append(m0_p1^)
     # predict.iteration_range
     var m0_p2 = SchemaParam("iteration_range", SCHEMA_INT_LIST, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
@@ -16882,10 +16880,9 @@ def _estimator_75() -> SchemaEstimator:
     # predict.raw_score
     var m0_p3 = SchemaParam("raw_score", SCHEMA_TRUTHY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p3.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
-    schema_kind_texts(m0_p3, e.name, "", "", "", "", "", _T24, _T25, _T26, "", "")
+    schema_kind_texts(m0_p3, e.name, _T167, _T167, "", _T167, _T167, _T167, _T25, _T26, "", "")
     m0_p3.pack = SCHEMA_PACK_WORD
     m0_p3.index = 2
-    m0_p3.untyped_rule = 0
     m0.params.append(m0_p3^)
     # predict.start_iteration
     var m0_p4 = SchemaParam("start_iteration", SCHEMA_NUMBER, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
@@ -16915,58 +16912,51 @@ def _estimator_75() -> SchemaEstimator:
     # predict.pred_contribs
     var m0_p7 = SchemaParam("pred_contribs", SCHEMA_TRUTHY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p7.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
-    schema_kind_texts(m0_p7, e.name, "", "", "", "", "", _T24, _T25, _T26, "", "")
+    schema_kind_texts(m0_p7, e.name, _T167, _T167, "", _T167, _T167, _T167, _T25, _T26, "", "")
     m0_p7.pack = SCHEMA_PACK_WORD
     m0_p7.index = 8
-    m0_p7.untyped_rule = 0
     m0.params.append(m0_p7^)
     # predict.pred_interactions
     var m0_p8 = SchemaParam("pred_interactions", SCHEMA_TRUTHY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p8.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
-    schema_kind_texts(m0_p8, e.name, "", "", "", "", "", _T24, _T25, _T26, "", "")
+    schema_kind_texts(m0_p8, e.name, _T167, _T167, "", _T167, _T167, _T167, _T25, _T26, "", "")
     m0_p8.pack = SCHEMA_PACK_WORD
     m0_p8.index = 9
-    m0_p8.untyped_rule = 0
     m0.params.append(m0_p8^)
     # predict.approx_contribs
     var m0_p9 = SchemaParam("approx_contribs", SCHEMA_TRUTHY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p9.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
-    schema_kind_texts(m0_p9, e.name, "", "", "", "", "", _T24, _T25, _T26, "", "")
+    schema_kind_texts(m0_p9, e.name, _T167, _T167, "", _T167, _T167, _T167, _T25, _T26, "", "")
     m0_p9.pack = SCHEMA_PACK_WORD
     m0_p9.index = 10
-    m0_p9.untyped_rule = 0
     m0.params.append(m0_p9^)
     # predict.pred_contrib
     var m0_p10 = SchemaParam("pred_contrib", SCHEMA_TRUTHY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p10.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
-    schema_kind_texts(m0_p10, e.name, "", "", "", "", "", _T24, _T25, _T26, "", "")
+    schema_kind_texts(m0_p10, e.name, _T167, _T167, "", _T167, _T167, _T167, _T25, _T26, "", "")
     m0_p10.pack = SCHEMA_PACK_WORD
     m0_p10.index = 11
-    m0_p10.untyped_rule = 0
     m0.params.append(m0_p10^)
     # predict.validate_features
     var m0_p11 = SchemaParam("validate_features", SCHEMA_TRUTHY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p11.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
-    schema_kind_texts(m0_p11, e.name, "", "", "", "", "", _T24, _T25, _T26, "", "")
+    schema_kind_texts(m0_p11, e.name, _T167, _T167, "", _T167, _T167, _T167, _T25, _T26, "", "")
     m0_p11.pack = SCHEMA_PACK_WORD
     m0_p11.index = 12
-    m0_p11.untyped_rule = 0
     m0.params.append(m0_p11^)
     # predict.strict_shape
     var m0_p12 = SchemaParam("strict_shape", SCHEMA_TRUTHY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p12.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
-    schema_kind_texts(m0_p12, e.name, "", "", "", "", "", _T24, _T25, _T26, "", "")
+    schema_kind_texts(m0_p12, e.name, _T167, _T167, "", _T167, _T167, _T24, _T25, _T26, "", "")
     m0_p12.pack = SCHEMA_PACK_WORD
     m0_p12.index = 13
-    m0_p12.untyped_rule = 0
     m0.params.append(m0_p12^)
     # predict.training
     var m0_p13 = SchemaParam("training", SCHEMA_TRUTHY, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)
     m0_p13.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
-    schema_kind_texts(m0_p13, e.name, "", "", "", "", "", _T24, _T25, _T26, "", "")
+    schema_kind_texts(m0_p13, e.name, _T167, _T167, "", _T167, _T167, _T167, _T25, _T26, "", "")
     m0_p13.pack = SCHEMA_PACK_WORD
     m0_p13.index = 14
-    m0_p13.untyped_rule = 0
     m0.params.append(m0_p13^)
     m0.sparse_rule = 0
     e.methods.append(m0^)
@@ -39700,6 +39690,8 @@ def _estimator_194() -> SchemaEstimator:
     p3.low_inclusive = True
     p3.low_text = String(_T1202)
     p3.fitted_rows_text = String(_T1202)
+    p3.call_ops.append(4)
+    p3.call_ops.append(1)
     e.params.append(p3^)
     # query_tile
     var p4 = SchemaParam("query_tile", SCHEMA_NUMBER, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)

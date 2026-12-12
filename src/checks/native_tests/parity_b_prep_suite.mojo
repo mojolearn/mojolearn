@@ -40,7 +40,7 @@ from checks.native_tests.testsuite_cases import require
 from checks.native_tests.parity_b_common import (
     Kw, Failures, pb_new, pb_new0, pb_free, pb_new_refusal, pb_fit, pb_fit_codes, pb_partial_fit_codes,
     pb_fit_transform, pb_fit_transform_codes, pb_made_fit_refusal, pb_made_fit_codes_refusal, pb_call, pb_call_kw, pb_call_refusal,
-    pb_score_codes, pb_attr, f64s, all_close, same_values, has_words, shown,
+    pb_score_codes, pb_attr, pb_attr_item, f64s, all_close, same_values, has_words, shown,
 )
 
 def _nan() -> Float32:
@@ -305,7 +305,7 @@ def check_kbins_uniform_ordinal() raises:
     var h = pb_new(String("KBinsDiscretizer"), kw)
     try:
         pb_fit(h, x, 10, 1, List[Float32]())
-        var edges = pb_attr(h, String("bin_edges_"))
+        var edges = pb_attr_item(h, String("bin_edges_"), 0)  # a list of arrays, one per feature: feature 0's
         var want_edges: List[Float64] = [0.0, 3.0, 6.0, 9.0]
         require(all_close(edges, want_edges, 1e-6), "bin_edges_ = " + shown(edges))
         var codes = f64s(pb_call(h, String("transform"), x, 10, 1)[0])
@@ -470,12 +470,21 @@ def check_lda_fit_transform() raises:
     var h = pb_new0(String("LinearDiscriminantAnalysis"))
     try:
         pb_fit_codes(h, x, 8, 2, codes, 2)
-        var t = f64s(pb_call(h, String("transform"), x, 8, 2)[0])
+        var t = List[Float64]()
+        try:
+            t = f64s(pb_call(h, String("transform"), x, 8, 2)[0])
+        except error:
+            # names the step (the run cpc1-0083 said only "a LinearDiscriminantAnalysis member has no transform")
+            raise Error("transform of a fitted LDA: " + String(error))
         require(len(t) == 8, "LDA.transform of two classes answers one column, got " + String(len(t)) + " values")
         var h2 = pb_new0(String("LinearDiscriminantAnalysis"))
         try:
             # fit_transform on codes: a fit whose output is transform's (the dst one column)
-            var t2 = pb_fit_transform_codes(h2, x, 8, 2, codes, 2, 1)
+            var t2 = List[Float64]()
+            try:
+                t2 = pb_fit_transform_codes(h2, x, 8, 2, codes, 2, 1)
+            except error:
+                raise Error("fit_transform of LDA: " + String(error))
             require(all_close(t2, t, 1e-5), "fit_transform " + shown(t2) + " is not transform " + shown(t))
         finally:
             pb_free(h2)

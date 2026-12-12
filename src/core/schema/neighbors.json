@@ -93,6 +93,7 @@
           "min": {"value": 1, "inclusive": true, "text": "mojolearn: n_neighbors must be in [1, {n_samples_fit}], got {str}"},
           "fitted_rows_text": "mojolearn: n_neighbors must be in [1, {n_samples_fit}], got {str}",
           "stage": "call",
+          "call_methods": ["kneighbors"],
           "value": "int",
           "doc": "Number of neighbors returned by `kneighbors`."
         },

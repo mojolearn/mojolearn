@@ -9,7 +9,8 @@ with no successor check (ids of checks-b-work/missing.tsv in brackets), driven b
                                  graph's labels (the old (indptr, indices, n) tuple form is a Python container: none
                                  here)
   check_centroid_empty_query     [88] NearestCentroid on four points: predict, decision_function, predict_proba and
-                                 predict_log_proba of a supplied (0, 2) X refused "X is empty"
+                                 predict_log_proba of a supplied (0, 2) X refused in scikit-learn's words
+                                 ("ValueError: Found array with 0 sample(s) ...")
   check_saved_cluster_model      [91] GaussianMixture(3, device='cpu') and KMeans(3) on blobs: the loaded model's device
                                  is None, it runs on the library's vendor (the vendor a default construction uses),
                                  and answers one row per query
@@ -29,8 +30,8 @@ with no successor check (ids of checks-b-work/missing.tsv in brackets), driven b
   check_radius_text_labels       [426] text classes 'a', 'b': classes_ ['a', 'b'], predict([1.5]) the index of 'a'
                                  (the core writes class indexes for a text fit; every adapter maps them through
                                  classes_), an outlier label 'z' answered without refusal
-  check_radius_fingerprint       [419] metric 'tanimoto' on 60 packed fingerprints (16 bytes each, the values the
-                                 core's float32 cast reads): predict_proba rows sum to 1 (1e-6)
+  check_radius_fingerprint       [419] metric 'tanimoto' on 60 packed fingerprints (16 bytes each, uint8 rows
+                                 as numpy.packbits gives them): predict_proba rows sum to 1 (1e-6)
 
 Moved to the function conformance owner (item 2 of the RESULT): [92] estimator.check is the function `check`
 (core/schema/functions/check.json), not an estimator method.
@@ -40,7 +41,8 @@ Light: at most 240 rows; serial.
 from checks.native_tests.testsuite_cases import require
 from core.member_schema_types import SCHEMA_VALUE_NONE
 from checks.native_tests.parity_b_common import (
-    Kw, Failures, Sparse, pb_new, pb_new0, pb_free, pb_fit, pb_fit_codes, pb_fit_labels, pb_fit_predict,
+    Kw, Failures, Sparse, pb_new, pb_new0, pb_free, pb_fit, pb_fit_codes, pb_fit_labels, pb_fit_labels_u8,
+    pb_call_u8, pb_fit_predict,
     pb_fit_text_labels, pb_fit_sparse, pb_call, pb_call_kw, pb_call_sparse, pb_call_rows0_refusal, pb_attr,
     pb_attr_texts, pb_param, pb_save, pb_load, pb_used, pb_score, pb_field, f64s, det, det_x, fl, same_values,
     same_texts, shown_texts, all_close, has_words, shown,
@@ -145,7 +147,10 @@ def check_centroid_empty_query() raises:
         var methods: List[String] = ["predict", "decision_function", "predict_proba", "predict_log_proba"]
         for m in range(4):  # small-loop(four methods)
             var said = pb_call_rows0_refusal(h, methods[m], 2)
-            require(has_words(said, "X is empty"), methods[m] + " of a (0, 2) X: '" + said + "'")
+            # scikit-learn's words for an empty X (check_array's ensure_min_samples, the core's admission); the old
+            # door's "X is empty" was its own text
+            require(has_words(said, "ValueError") and has_words(said, "0 sample(s)"),
+                    methods[m] + " of a (0, 2) X: '" + said + "'")
     finally:
         pb_free(h)
 
@@ -417,7 +422,8 @@ def check_radius_text_labels() raises:
         var want: List[String] = ["a", "b"]
         require(same_texts(classes, want), "classes_ " + shown_texts(classes))
         var q: List[Float32] = [1.5]
-        require(f64s(pb_call(h, String("predict"), q, 1, 1)[0])[0] == 0.0, "predict([1.5]) is not class 'a'")
+        var got = f64s(pb_call(h, String("predict"), q, 1, 1)[0])
+        require(got[0] == 0.0, "predict([1.5]) is not class 'a' (index 0): it answered " + shown(got))
         var far: List[Float32] = [9.0]
         _ = pb_call(h, String("predict"), far, 1, 1)
     finally:
@@ -425,7 +431,9 @@ def check_radius_text_labels() raises:
 
 
 def check_radius_fingerprint() raises:
-    var packed = List[Float32](capacity=60 * 16)
+    # numpy.packbits' uint8 rows, as the old test passed them (the core refuses a float array of fingerprints in the
+    # old door's words: they are integer words of bits, never numbers it casts)
+    var packed = List[UInt8](capacity=60 * 16)
     var y = List[Float32](capacity=60)
     for i in range(60):  # small-loop(60 fingerprints)
         var parity = 0
@@ -436,7 +444,7 @@ def check_radius_fingerprint() raises:
                     byte |= 1 << (7 - bit)
                     if b < 2:
                         parity += 1
-            packed.append(Float32(byte))
+            packed.append(UInt8(byte))
         y.append(Float32(parity % 2))
     var kw = Kw()
     kw.put_float(String("radius"), 0.9)
@@ -444,11 +452,11 @@ def check_radius_fingerprint() raises:
     kw.put_text(String("outlier_label"), String("most_frequent"))
     var h = pb_new(String("RadiusNeighborsClassifier"), kw)
     try:
-        pb_fit_labels(h, packed, 60, 16, y, 1)
-        var head = List[Float32](capacity=128)
+        pb_fit_labels_u8(h, packed, 60, 16, y)
+        var head = List[UInt8](capacity=128)
         for i in range(128):  # small-loop(eight rows)
             head.append(packed[i])
-        var proba = f64s(pb_call(h, String("predict_proba"), head, 8, 16)[0])
+        var proba = f64s(pb_call_u8(h, String("predict_proba"), head, 8, 16)[0])
         var width = len(proba) // 8
         for i in range(8):  # small-loop(eight rows)
             var s = 0.0

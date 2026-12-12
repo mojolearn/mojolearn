@@ -25,7 +25,7 @@ from checks.native_tests.testsuite_cases import require
 from core.member_schema_types import SCHEMA_VALUE_NONE
 from checks.native_tests.parity_b_common import (
     Kw, Failures, pb_new, pb_new0, pb_free, pb_fit, pb_fit_y2, pb_fit_labels, pb_fit_transform, pb_fit_steps,
-    pb_fit_codes_steps, pb_call, pb_call_steps, pb_score, pb_attr, pb_param, pb_save, pb_load, pb_clone, pb_used,
+    pb_fit_codes_steps, pb_call, pb_call_steps, pb_score, pb_attr, pb_param, pb_state_save, pb_state_load, pb_clone, pb_used,
     pb_made_fit_refusal, pb_call_y, f64s, det, det_x, fl, same_values, has_words, shown,
 )
 from std.math import nan
@@ -80,8 +80,12 @@ def _run_prep() raises -> List[List[Float64]]:
             kw.put_int(String("degree"), 2)
         var h = pb_new(names[k], kw)
         try:
-            pb_fit(h, data, 120, 4, List[Float32]())
-            out.append(f64s(pb_call(h, String("transform"), data, 120, 4)[0]))
+            try:
+                pb_fit(h, data, 120, 4, List[Float32]())
+                out.append(f64s(pb_call(h, String("transform"), data, 120, 4)[0]))
+            except error:
+                # names the transformer (the run cpc1-0083 said only "the output buffer holds 12 values per row")
+                raise Error(names[k] + ": " + String(error))
         finally:
             pb_free(h)
     var te_kw = Kw()
@@ -287,7 +291,7 @@ def check_seq_save_and_clone() raises:
             var back = 0
             var twin = 0
             try:
-                back = pb_load(pb_save(h))
+                back = pb_state_load(pb_state_save(h))  # the old test's pickle: the state blob
                 var d = pb_param(back, String("device"))
                 if gpu_column:
                     require(d.text == "cpu", "the loaded fit lost device 'cpu'")

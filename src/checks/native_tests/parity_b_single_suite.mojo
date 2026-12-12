@@ -27,7 +27,7 @@ Spectral:
   check_predict_nearest        [707] SpectralClustering(3, n_neighbors 8, prediction_data): eigenvalues_ 3,
                                eigenvectors_ 120 x 3, degrees_ 120, centroids_ 3 x 3, none on a default fit; predict
                                120 labels; save / load predicts the same bytes; refusals: predict without prediction
-                               data ("prediction_data=True"), before fit ("not fitted"), a 1-column query ("features"), a
+                               data (AttributeError "has no attribute 'predict'"), before fit ("not fitted"), a 1-column query ("features"), a
                                NaN query ("NaN"), an unknown affinity
   check_predict_precomputed    [708] precomputed affinity: predict 120 labels; save / load the same bytes; a 50-column
                                affinity refused ("(n_new, 120)"); a negative ("negative") and a non-finite
@@ -375,8 +375,11 @@ def check_predict_nearest() raises:
         loaded = pb_load(pb_save(m))
         require(same_values(f64s(pb_call(loaded, String("predict"), x, 120, 2)[0]), p),
                 "the loaded model predicts other labels")
-        require(has_words(_refusal_words(plain, x, 120, 2), "prediction_data=True"),
-                "predict without prediction data")
+        # predict exists only with prediction_data (core/schema/spectral.json available_when, the public class's
+        # @available_if): Python's AttributeError, not the old door's "prediction_data=True" words
+        var no_data = _refusal_words(plain, x, 120, 2)
+        require(has_words(no_data, "AttributeError") and has_words(no_data, "has no attribute 'predict'"),
+                "predict without prediction data: '" + no_data + "'")
         var narrow = List[Float32](capacity=120)
         for i in range(120):  # small-loop(120 rows)
             narrow.append(x[i * 2])
