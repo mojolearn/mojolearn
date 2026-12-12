@@ -1148,7 +1148,7 @@ end
 # THE ESTIMATOR TABLE (adapters-dedup PLAN Layer 2, lane thin-g2): src/estimators_generated.jl writes every estimator
 # whose constructor is the plain one as ONE ROW of `_ESTIMATOR_ROWS`, and this defines, at load (precompile), exactly
 # what the per-estimator lines defined before: `const <Julia name> = Estimator{:<Class>}` with its docstring, the keyword
-# constructor (a required keyword has no default, every other one `_UNSET`; `kwargs...` passed on for the core to refuse
+# constructor (every keyword `_UNSET`, a required one too: the core decides; `kwargs...` passed on for the core to refuse
 # in Python's words), `_param_names`, `_attribute_names`, `_methods`, the export, and each PLAIN method (a `_apply` /
 # `_fit!` of the data arguments: X required, optional or none, y = nothing, sample_weight = nothing, then the keywords).
 # A row is (type, Julia name, docstring, ((keyword, param name, required), ...), attribute names, method names,
@@ -1164,7 +1164,12 @@ _row_doc(doc::Tuple, kw_docs) = string(doc[1], join((kw_docs[k] for k in doc[2])
 function _define_estimators(rows, kw_docs = String[])
     for (T, J, doc0, params, attrs, mnames, defs) in rows  # driver-loop: over the estimators (once, at load)
         doc = _row_doc(doc0, kw_docs)
-        kws = Any[req ? k : Expr(:kw, k, :_UNSET) for (k, _, req) in params]
+        # every keyword defaults to `_UNSET` (not sent): whether a parameter Python requires may be left out, and when
+        # it is refused, is the core's (GridSearchCV without param_grid is refused at its fit, in scikit-learn's words);
+        # a required Julia keyword was the adapter's own check, an UndefKeywordError before the core (wave 2: 4 Julia
+        # member cases, GridSearchCV's param_grid, OneVsRestClassifier's estimator). The schema's flag stays in the
+        # rows for the docstring.
+        kws = Any[Expr(:kw, k, :_UNSET) for (k, _, _) in params]
         push!(kws, Expr(:..., :kwargs))
         given = isempty(params) ? :(NamedTuple()) : Expr(:tuple, (Expr(:(=), k, k) for (k, _, _) in params)...)
         names = Tuple(String(n) for (_, n, _) in params)
