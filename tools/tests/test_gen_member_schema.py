@@ -1266,9 +1266,14 @@ def test_pass3_r_functions_and_constants():
 
 
 def test_pass3_mojo_functions_and_constants():
-    assert mojo_template.param_type({"name": "e", "value": "estimator|None"}) == (None, None)
+    # (wave 32, 383d3383ab) a nested estimator, alone or in a union with other forms, is offered as one `Value`
+    # (Value.estimator / estimators / tree, or the union's scalar forms); was not offered, or offered as its one scalar
+    assert mojo_template.param_type({"name": "e", "value": "estimator|None"}) == (mojo_template.MULTI, None)
     assert mojo_template.param_type({"name": "s", "value": "str|list|dict|estimator|None"}) == (
-        "Optional[String]", "named_opt_text")
+        mojo_template.MULTI, None)
+    assert mojo_template.MULTI == "Value"
+    # a union of array / dict / list forms only is still not offered (the default holds)
+    assert mojo_template.param_type({"name": "u", "value": "dict|list|None"}) == (None, None)
     text = mojo_template.functions_text(FN_MANIFEST)
     for want in ('comptime FN_METRICS_BETA = "metrics.beta"', 'comptime FN_DIGEST = "digest"',
                  "comptime ASTRO_GM_EARTH: Float64 = 398600441800000.0",
