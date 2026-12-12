@@ -41,8 +41,8 @@ build/mojo_api_smoke
 Each entry is an `@always_inline` wrapper of one `external_call` of the exported symbol. The dynamic linker binds
 the symbol once, at load; a call is one direct call through the library's entry, with no lookup, allocation or copy
 added per call. The handshake (`capi_pack.mojo` `capi_handshake`: the library's C interface version and schema hash
-against the headers the adapter was generated from) runs once per construction, load and verify run, as the C
-handshake call did before.
+against the headers the adapter was generated from) calls the library once per process: its verdict is kept in one
+process slot, so a later construction, load or verify run pays one slot fetch and one load.
 
 ## Regenerating
 

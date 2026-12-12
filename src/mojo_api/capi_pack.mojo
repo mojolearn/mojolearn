@@ -30,6 +30,8 @@ CARE: built once per call that has named values (a few values, once per construc
 without them (predict, transform, score: mojolearn_member_call) builds nothing here. No loop over data values.
 """
 from std.memory import unsafe_memcpy
+from std.atomic import Atomic, Ordering
+from std.ffi import _Global
 from mojo_api.values import MemberMatrix, SchemaValue, SCHEMA_INTEGERS_BOOLS
 # lane mojo-link-c: the header's words and the library's entries (mojo_api/capi_extern.mojo, generated from the headers;
 # were core/member_abi.mojo, core/member_schema_types.mojo, core/member_param_tree.mojo, core/admission_array.mojo,
@@ -55,12 +57,33 @@ comptime CAPI_OK = 0
 # ---- the library: its handshake and its column
 
 
+struct _Handshake(Defaultable, Movable):
+    """The process's handshake verdict: `passed[0]` 1 once the linked library passed (the library a process links
+    cannot change under it)."""
+
+    var passed: List[Int64]
+
+    def __init__(out self):
+        # side-effect free besides building the value (a std `_Global`'s first creation may run it twice)
+        self.passed = List[Int64](length=1, fill=Int64(0))
+
+
+comptime _HANDSHAKE = _Global[StorageType=_Handshake, name="MojolearnMojoApiHandshakeV1", init_fn=_Handshake.__init__]
+
+
 def capi_handshake() raises:
     """THE C HANDSHAKE (lane mojo-link-c): the linked library's C interface version and schema hash against the
     headers this adapter was generated from (mojo_api/capi_extern.mojo CAPI_ABI_VERSION / CAPI_SCHEMA_HASH), as every
-    other language's runtime checks them at load; a library of another build is refused in words naming both. Once per
-    construction, load and verify run (two calls of entries that read a word built into the library; was one,
-    mojolearn_core_abi_version, whose answer the in-process form never needed to compare)."""
+    other language's runtime checks them at load; a library of another build is refused in words naming both.
+    ONCE PER PROCESS (cxa-mojo-link; was two entry calls per construction, load and verify run, and
+    mojolearn_core_abi_version runs the core's process setup and version publication, two slot lookups and a String,
+    each time): the verdict is kept in one process slot, so every later construction pays one slot fetch and one
+    acquire load. A refusal is not kept (each construction against a wrong library is refused again). The first call
+    still runs mojolearn_core_abi_version, which is the core's once-per-process setup before any device context."""
+    var slot = _HANDSHAKE.get_or_create_ptr()
+    var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].passed.unsafe_ptr())
+    if Atomic.load[ordering=Ordering.ACQUIRE](word) == Int64(1):
+        return
     var abi = mojolearn_core_abi_version()
     var schema = mojolearn_core_schema_hash()
     if abi != CAPI_ABI_VERSION or schema != CAPI_SCHEMA_HASH:
@@ -68,6 +91,7 @@ def capi_handshake() raises:
             + " and schema " + String(schema) + "; this Mojo API was generated for C interface "
             + String(CAPI_ABI_VERSION) + " and schema " + String(CAPI_SCHEMA_HASH)
             + ": link the library built from the same Mojolearn version (src/mojo_api/LINKING.md)")
+    Atomic.store[ordering=Ordering.RELEASE](word, Int64(1))
 
 
 def core_column() -> List[Int]:
