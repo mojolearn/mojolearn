@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: cpu gpu
 """Programs, sessions, imports and streamed training at the public boundary (lane checks-a run 4, 2026-12-09; suite
-module, no `main`: checks/native_tests/parity_a_public_check.mojo runs it). Old tests (python_capi/tests/ on
+module, no `main`: checks/native_tests/parity_a_public_check.mojo ran it; a linked check of its own since lane parity-link). Old tests (python_capi/tests/ on
 origin/archive/python-tests-disaster-20261209): test_parity_program_decode.py, test_parity_models.py,
 test_parity_byte_lm_session.py, test_parity_nativerecords.py, test_parity_autograd.py, test_parity_batch_source.py.
 Every call is the core's typed admission of a Session / Program / BatchSource / Sequential state
@@ -43,11 +44,12 @@ words) or equalities of two runs.
 from std.ffi import c_int, external_call
 from std.os import listdir, mkdir
 from std.os.path import isdir
-from std.sys import is_defined
-from checks.native_tests.testsuite_cases import check_cases_serial, require
+from std.testing import TestSuite
+from checks.native_tests.testsuite_base import check_cases_serial, require
 from checks.native_tests.parity_a_public import (
     has, expect_words, one_key, one_value, made, call, same_bytes, same_f32, NdArg, nd_f32, nd_i64, nd_absent,
     admit_core, fields_bytes, same_byte_lists, field_shape, shape_is, ints2, ints3, pseudo, adopt_output,
+    linked_device_word,
 )
 from mojo_api.functions import FunctionArray
 from checks.native_tests.parity_a_files import scratch_dir, drop_dir, write_bytes, write_text, read_bytes, npy_f32, npy_i64
@@ -60,12 +62,11 @@ from mojo_api.member import (
     Member, NamedOutputs, named_int, named_float, named_bool, named_text, named_tensors, named_integers, named_texts,
 )
 from mojo_api.estimators_generated import Session, Program, ImportedProgram, BatchSource, Sequential, DistributedProgram
-from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_I32, MEMBER_I64, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM
-from core.member_schema_types import SchemaValue
+from mojo_api.values import MemberMatrix, SchemaValue
+from mojo_api.capi_extern import MEMBER_F32, MEMBER_I32, MEMBER_I64, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM
 
 comptime PARITY_PROGRAM_CASES = 19
 comptime F = 2
-comptime _CPU_COLUMN = is_defined["MOJOLEARN_COLUMN_CPU"]()
 
 
 def _refused_with(problem: String, word: String, what: String) raises:
@@ -383,7 +384,7 @@ def _import_devices() raises:
         var plain = _import(named_text(path), String(""))
         var want = _run_imported(plain)
         require(len(want) > 0 and len(want[0]) == 4 * 3 * 4, "the default device's output is not (4, 3) float32")
-        var here = _import(named_text(path), String("cpu") if _CPU_COLUMN else String("gpu"))
+        var here = _import(named_text(path), linked_device_word())
         require(same_byte_lists(_run_imported(here), want), "this column's device gives other bytes than the default")
         var cpu = _import(named_text(path), String("cpu"))
         require(len(_run_imported(cpu)[0]) == 48, "device='cpu' is not served")
@@ -1008,3 +1009,11 @@ def program_case(index: Int) raises:
 
 def run_checks() raises:
     check_cases_serial("parity_a program", PARITY_PROGRAM_CASES, program_case)
+
+
+def test_programs_sessions_and_streamed_training() raises:
+    run_checks()
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

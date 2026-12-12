@@ -22,12 +22,65 @@ every row, the old tests' one-split "member" search); a meta-estimator's handle-
 estimator_, best_estimator_) are read through the C entry mojolearn_estimator_result (Member.attribute_state /
 attribute_result) as NEW states owned here (`meta_state`, `meta_count`). Lane mojo-fix: every call here goes through
 the Mojo API (no core member code run in place); an admit call's array block is the API's one packer.
+
+LINKED, NOT COMPILED IN (lane parity-link, 2026-12-11): the Mojo API calls the BUILT C library (mojo_api/LINKING.md), so
+a program of these suites imports nothing of core/, capi/ or a family directory: the value forms are mojo_api/values.mojo's,
+the header's words mojo_api/capi_extern.mojo's, and the column and mode are the LINKED library's, read at run time
+(`linked_column`: mojolearn_core_column), never a compile-time define of this program (it is built with none).
+tools/ops/native_testsuite.sh `link` builds them against the job's library with an include root that holds only
+checks/ and mojo_api/, so a core import fails the build instead of compiling a second core into the program.
 """
 from mojo_api.member import Member, TreeValue, FoldPairs, NamedOutputs, f32_matrix, apply_float64
 from mojo_api.functions import FunctionArray, FunctionOutputs, AnsweredState, function_id, function_call
-from core.member_schema_types import SchemaValue, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_ESTIMATOR_LIST
-from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I64, MEMBER_OP_PREDICT
-from core.member_labels import MEMBER_CLASSES_GIVEN
+from mojo_api.values import MemberMatrix, SchemaValue, member_used_mode_name
+from mojo_api.capi_extern import (
+    SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_ESTIMATOR_LIST, MEMBER_F32, MEMBER_F64, MEMBER_I64,
+    MEMBER_OP_PREDICT, MEMBER_CLASSES_GIVEN, VENDOR_CPU, MODE_IDENTICAL,
+)
+from mojo_api.capi_pack import core_column
+
+#: MOJOLEARN_LAYOUT_Y_MATRIX (capi/mojolearn_core.h): a fit's y of one column marked as an (n, 1) matrix. Not yet one
+#: of mojo_api/capi_extern.mojo's generated words (its template's EXTERN_WORDS); named here once for the suites.
+comptime LAYOUT_Y_MATRIX = 4096
+
+
+# ---- the linked library's column (mojolearn_core_column), read at run time
+
+
+def linked_column() raises -> List[Int]:
+    """[device, vendor, mode] of the library this program is linked with (one C call; a check asks a few times)."""
+    return core_column()
+
+
+def linked_cpu() raises -> Bool:
+    """True when the linked library is the CPU column (vendor MOJOLEARN_VENDOR_CPU): was `CPU_COLUMN_BUILD`, the
+    compile-time define of a program that compiled the core in."""
+    return linked_column()[1] == VENDOR_CPU
+
+
+def linked_device_word() raises -> String:
+    """'cpu' for the CPU column's library, else 'gpu': the device= word of this column (was a compile-time choice on
+    -D MOJOLEARN_COLUMN_CPU in each suite)."""
+    return String("cpu") if linked_cpu() else String("gpu")
+
+
+def linked_vendor() raises -> Int:
+    """The linked library's vendor word (MOJOLEARN_VENDOR_*): was core/member_route_rule.mojo MEMBER_ROUTE_VENDOR."""
+    return linked_column()[1]
+
+
+def linked_mode() raises -> Int:
+    """The linked library's numeric mode word (MOJOLEARN_MODE_*): was core/member_route_rule.mojo MEMBER_ROUTE_MODE."""
+    return linked_column()[2]
+
+
+def linked_identical() raises -> Bool:
+    return linked_mode() == MODE_IDENTICAL
+
+
+def linked_mode_name() raises -> String:
+    """'identical' or 'fast': the linked library's mode in Python's words."""
+    return member_used_mode_name(linked_mode())
 
 
 def has(text: String, word: String) -> Bool:

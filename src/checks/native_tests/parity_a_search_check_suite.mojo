@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: cpu gpu
 """Searches, scorers, splitters and cross-validation functions at the public boundary (lane checks-a run 3,
-2026-12-09; suite module, no `main`: checks/native_tests/parity_a_public_check.mojo runs it). Old tests
+2026-12-09; suite module, no `main`: checks/native_tests/parity_a_public_check.mojo ran it; a linked check of its own since lane parity-link). Old tests
 (archive/python-tests-disaster-20261209): python_capi/tests/test_parity_mf.py (old test_mf_rows8b / 8c / 8d,
 test_mf_r9d, test_mf_fitadm7) and test_parity_msel.py (public_model_selection_verifier_gaps, ne2_search_workers).
 Every case compares two public calls (a search's split score against the estimator's own score on that fold, a
@@ -73,7 +74,8 @@ fields train, train_ends, test, test_ends; n_splits).
     21 fitadm7 `test_stacking_unknown_stack_method_is_the_doors_words`: StackingClassifier(stack_method='bogus'):
        "stack_method must be auto, predict_proba, decision_function or predict"
 """
-from checks.native_tests.testsuite_cases import check_cases_serial, require
+from std.testing import TestSuite
+from checks.native_tests.testsuite_base import check_cases_serial, require
 from checks.native_tests.parity_a_public import (
     expect_words, one_key, one_value, call, call_refusal, pseudo, take_rows, take_f64, fit_y, fit_refused, made, plain,
     predict64, grid_reals, grid_ints, grid_bools, every_fold, folds_of, complement, meta_state, same_f64, near_f64,
@@ -84,12 +86,11 @@ from mojo_api.member import (
 )
 from mojo_api.functions import FunctionArray, FunctionOutputs
 from mojo_api.estimators_generated import LogisticRegression, StandardScaler
-from core.member_abi import (
-    MemberMatrix, MEMBER_F64, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_SCORE,
-    MEMBER_OP_TRANSFORM,
+from mojo_api.values import MemberMatrix, SchemaValue
+from mojo_api.capi_extern import (
+    MEMBER_F64, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_SCORE, MEMBER_OP_TRANSFORM,
+    MEMBER_CLASSES_GIVEN, SCHEMA_VALUE_NONE,
 )
-from core.member_labels import MEMBER_CLASSES_GIVEN
-from core.member_schema_types import SchemaValue, SCHEMA_VALUE_NONE
 
 comptime PARITY_SEARCH_CASES = 22
 
@@ -1073,3 +1074,11 @@ def search_case(which: Int) raises:
 
 def run_checks() raises:
     check_cases_serial("parity_a search", PARITY_SEARCH_CASES, search_case)
+
+
+def test_searches_scorers_and_splitters() raises:
+    run_checks()
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

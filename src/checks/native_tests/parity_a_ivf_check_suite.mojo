@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: cpu gpu
 """IVFIndex save / load / extend at the public boundary (lane checks-a, 2026-12-09; suite module, no `main`:
-checks/native_tests/parity_a_public_check.mojo runs it). From the old test test_ivf_embedding_cpu_inference
+checks/native_tests/parity_a_public_check.mojo ran it; a linked check of its own since lane parity-link). From the old test test_ivf_embedding_cpu_inference
 (python_capi/tests/test_parity_ivf_embedding.py, archive/python-tests-disaster-20261209) rows the parity audit marked
 MISSING (checks/native_tests/ivf_host_brute_force.mojo builds and searches only). The typed IVFIndex of
 mojo_api/estimators_generated.mojo over the core's state.
@@ -14,7 +15,8 @@ Data: 40 rows x 4 in four separated groups (fixed values); queries the first 5 r
        the row indices ascend; the extended rows are numbered after the fitted ones (n_rows_ 46)
 """
 from std.collections import Optional
-from checks.native_tests.testsuite_cases import check_cases_serial, require
+from std.testing import TestSuite
+from checks.native_tests.testsuite_base import check_cases_serial, require
 from checks.native_tests.parity_a_public import same_f32
 from mojo_api.member import Value
 from mojo_api.estimators_generated import IVFIndex
@@ -106,3 +108,11 @@ def ivf_case(unit: Int) raises:
 
 def run_checks() raises:
     check_cases_serial("parity_a ivf", PARITY_IVF_CASES, ivf_case)
+
+
+def test_ivf_index() raises:
+    run_checks()
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

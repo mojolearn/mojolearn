@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: cpu gpu
 """Mamba-1 / -2 / -3 blocks at the public boundary (lane checks-a run 4, 2026-12-09; suite module, no `main`:
-checks/native_tests/parity_a_public_check.mojo runs it). Old tests: python_capi/tests/test_parity_mamba.py on
+checks/native_tests/parity_a_public_check.mojo ran it; a linked check of its own since lane parity-link). Old tests: python_capi/tests/test_parity_mamba.py on
 origin/archive/python-tests-disaster-20261209 (from test_mamba_surface.py, test_mamba1_backward_surface.py,
 test_mamba23_backward_surface.py). The fixtures are the old test's ramps (no generator): d_model 32, d_inner 64, one
 Mamba-2/3 head; norms 1, every other weight ((k + 7 i + salt) % 11 - 5) / 32 with i the tensor's place in the sorted
@@ -31,16 +32,16 @@ zeros and the refusals' words, as the old test held them.
 """
 from std.math import isfinite
 from std.memory import bitcast
-from checks.native_tests.testsuite_cases import check_cases_serial, require
+from std.testing import TestSuite
+from checks.native_tests.testsuite_base import check_cases_serial, require
 from checks.native_tests.parity_a_public import (
     has, expect_words, one_key, one_value, made, same_f32, same_bytes, NdArg, admit_nd, fields_bytes, same_byte_lists,
     pseudo,
 )
-from core.member_used import member_used_mode_name
 from mojo_api.member import Member, NamedOutputs, named_int, named_bool
 from mojo_api.estimators_generated import Mamba1State, Mamba2State, Mamba3State
-from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_OP_TRANSFORM
-from core.member_schema_types import SchemaValue
+from mojo_api.values import MemberMatrix, SchemaValue, member_used_mode_name
+from mojo_api.capi_extern import MEMBER_F32, MEMBER_OP_TRANSFORM
 
 comptime PARITY_MAMBA_CASES = 6
 comptime DM = 32
@@ -533,3 +534,11 @@ def mamba_case(index: Int) raises:
 
 def run_checks() raises:
     check_cases_serial("parity_a mamba blocks", PARITY_MAMBA_CASES, mamba_case)
+
+
+def test_mamba_blocks() raises:
+    run_checks()
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

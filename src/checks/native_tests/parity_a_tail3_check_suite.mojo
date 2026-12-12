@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: cpu gpu
 """The long tail of single-behaviour rows, third part (lane checks-a run 3, 2026-12-09; suite module, no `main`:
-checks/native_tests/parity_a_public_check.mojo runs it). Old tests: archive/python-tests-disaster-20261209
+checks/native_tests/parity_a_public_check.mojo ran it; a linked check of its own since lane parity-link). Old tests: archive/python-tests-disaster-20261209
 python_capi/tests/test_parity_*.py; the row each case covers is named (oR<n>: the line of checks-a-owed-remaining.tsv).
 Inputs are small fixed values or `pseudo` draws; the reference of each is stated beside it.
 
@@ -63,11 +64,12 @@ Inputs are small fixed values or `pseudo` draws; the reference of each is stated
 """
 from std.math import nan, inf, isnan
 from std.memory import bitcast
-from checks.native_tests.testsuite_cases import check_cases_serial, require
+from std.testing import TestSuite
+from checks.native_tests.testsuite_base import check_cases_serial, require
 from checks.native_tests.parity_a_public import (
     expect_words, one_key, one_value, call, call_refusal, pseudo, take_cols, take_rows, take_f64, fit_y, fit_w,
     fit_refused, made, plain, predict64, est_list, same_f64, same_f32, same_bytes, meta_count, blobs_x, blobs_codes,
-    line_x, line_y,
+    line_x, line_y, linked_mode, linked_mode_name,
 )
 from mojo_api.member import (
     Member, Value, named_text, named_int, named_float, named_bool, named_none, named_array, named_dict, f32_matrix,
@@ -78,14 +80,12 @@ from mojo_api.estimators_generated import (
     KMeans, MiniBatchKMeans, BaggingClassifier, AdaBoostClassifier, IsolationForest, IVFIndex, KernelRidge, Nystroem,
     RBFSampler,
 )
-from core.member_abi import (
-    MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA,
-    MEMBER_OP_TRANSFORM, MEMBER_OP_SCORE, MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_DECISION,
+from mojo_api.values import MemberMatrix, SchemaValue
+from mojo_api.capi_extern import (
+    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA,
+    MEMBER_OP_TRANSFORM, MEMBER_OP_SCORE, MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_DECISION, MEMBER_CLASSES_GIVEN,
+    MEMBER_CLASSES_LABELS,
 )
-from core.member_labels import MEMBER_CLASSES_GIVEN, MEMBER_CLASSES_LABELS
-from core.member_schema_types import SchemaValue
-from core.member_route_rule import MEMBER_ROUTE_MODE
-from core.member_used import member_used_mode_name
 
 comptime PARITY_TAIL3_CASES = 28
 
@@ -299,7 +299,7 @@ def _forest_reload() raises:
         values.append(named_int(0))
         if which == 0:
             keys.append(String("numeric_mode"))
-            values.append(named_text(member_used_mode_name(MEMBER_ROUTE_MODE)))
+            values.append(named_text(linked_mode_name()))
         var f = made(String("RandomForestClassifier"), keys, values)
         fit_y(f, x, 12, 2, y, 12, 1)
         var back = Member.load(f.save())
@@ -369,7 +369,7 @@ def _fit_keyword_arrays() raises:
 
 
 def _mode_file() raises:
-    if member_used_mode_name(MEMBER_ROUTE_MODE) != "identical":
+    if linked_mode_name() != "identical":
         return  # the old test's identical library only
     var gb = made(String("GradientBoosting"), one_key("numeric_mode"), one_value(named_text(" IDENTICAL ")))
     fit_y(gb, line_x(), 8, 2, _line64(), 8, 1)
@@ -673,7 +673,7 @@ def _kernel_methods() raises:
     r3.member.fit(f32_matrix(data, 20, 3, "X"), MemberMatrix(), MemberMatrix(), MEMBER_CLASSES_GIVEN)
     require(same_f32(r1.random_weights_(), r2.random_weights_()), "RBFSampler: one seed draws other weights")
     require(not same_f32(r1.random_weights_(), r3.random_weights_()), "RBFSampler: two seeds draw the same weights")
-    require(krr.member.used()[2] == MEMBER_ROUTE_MODE, "KernelRidge's numeric_mode_used is not the library's mode")
+    require(krr.member.used()[2] == linked_mode(), "KernelRidge's numeric_mode_used is not the library's mode")
     _ = len(data)
 
 
@@ -813,7 +813,7 @@ def _gp_cases() raises:
     var l_shape = gpr.attribute_shape(String("L_"))
     require(len(l_shape) >= 3 and l_shape[1] == 20 and l_shape[2] == 20, "L_ is not n x n")
     require(len(gpr.attribute_as_f64(String("alpha_"))) == 20, "alpha_ is not one per training row")
-    if member_used_mode_name(MEMBER_ROUTE_MODE) == "identical":
+    if linked_mode_name() == "identical":
         var row0 = List[Float32]()
         row0.append(x[0])
         row0.append(x[1])
@@ -1020,3 +1020,11 @@ def tail3_case(which: Int) raises:
 
 def run_checks() raises:
     check_cases_serial("parity_a tail3", PARITY_TAIL3_CASES, tail3_case)
+
+
+def test_long_tail_three() raises:
+    run_checks()
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

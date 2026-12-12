@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: cpu gpu
 """Embedding layer rows and the device rows that need a nested estimator (lane checks-a run 3, 2026-12-09; suite
-module, no `main`: checks/native_tests/parity_a_public_check.mojo runs it). Old tests
+module, no `main`: checks/native_tests/parity_a_public_check.mojo ran it; a linked check of its own since lane parity-link). Old tests
 (archive/python-tests-disaster-20261209): test_parity_embedding_device.py, test_parity_ivf_embedding.py,
 test_parity_cluster_input.py, test_parity_msel.py (device rows), test_parity_device_parameter.py,
 test_parity_device_write_key_object.py. Embedding through its typed wrapper (mojo_api/estimators_generated.mojo
@@ -19,27 +20,24 @@ test_parity_device_write_key_object.py. Embedding through its typed wrapper (moj
        AutoARIMA and ImportedTreeModel; AutoARIMA made with this column's device keeps it
     6  oR388 KernelExplainer(model, data, device=<this column's device>) runs shap_values there
 """
-from std.sys import is_defined
-from checks.native_tests.testsuite_cases import check_cases_serial, require
+from std.testing import TestSuite
+from checks.native_tests.testsuite_base import check_cases_serial, require
 from checks.native_tests.parity_a_public import (
     expect_words, one_key, one_value, new_refusal, made, plain, fit_y, predict64, grid_reals, every_fold, meta_state,
-    is_none, same_f32, same_f64, same_bytes, blobs_x, blobs_codes,
+    is_none, same_f32, same_f64, same_bytes, blobs_x, blobs_codes, linked_device_word,
 )
 from mojo_api.member import Member, Value, named_text, named_int, named_float, named_bool, named_array, f32_matrix
 from mojo_api.estimators_generated import Embedding, KernelExplainer
-from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_I64
-from core.member_schema_types import SchemaValue
-from core.member_used import member_used_vendor_name
+from mojo_api.values import MemberMatrix, SchemaValue, member_used_vendor_name
+from mojo_api.capi_extern import MEMBER_F32, MEMBER_I64
 
 comptime PARITY_NN_CASES = 7
 
 
-comptime _CPU_COLUMN = is_defined["MOJOLEARN_COLUMN_CPU"]()
-
-
-def _column_device() -> String:
-    """This binary's column: 'cpu' with -D MOJOLEARN_COLUMN_CPU, else 'gpu' (mojo_api `kernel_devices()` note)."""
-    return String("cpu") if _CPU_COLUMN else String("gpu")
+def _column_device() raises -> String:
+    """The linked library's column: 'cpu' for the CPU column, else 'gpu' (lane parity-link: was the compile-time
+    -D MOJOLEARN_COLUMN_CPU of a program that compiled the core in)."""
+    return linked_device_word()
 
 
 def _embedding() raises -> Embedding:
@@ -190,3 +188,11 @@ def nn_case(which: Int) raises:
 
 def run_checks() raises:
     check_cases_serial("parity_a nn", PARITY_NN_CASES, nn_case)
+
+
+def test_embedding_and_nested_devices() raises:
+    run_checks()
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: cpu gpu
 """The device parameter at the public boundary (lane checks-a, 2026-12-09; suite module, no `main`:
-checks/native_tests/parity_a_public_check.mojo runs it). From the old package's device-boundary tests
+checks/native_tests/parity_a_public_check.mojo ran it; a linked check of its own since lane parity-link). From the old package's device-boundary tests
 (test_trees_device_boundary, test_byte_lm_device_boundary, test_session_device_boundary,
 test_logistic_device_boundary, test_linear_device_boundary, test_gp_device_boundary, test_decomp_device_boundary,
 test_kernel_methods_device_boundary, test_msel_device_boundary, test_embedding_device_boundary, test_device_parameter,
 test_als_device_boundary, test_stats `test_device_word`, test_geostat_boundary `test_device_word_refused`): the rows
 the parity audit marked MISSING whose behaviour the core has. The rows that pin the GPU column refusing
 device='cpu' are PRODUCT GAPS (decided item 8: CPU and GPU requests are both served) and are not pinned here: the
-CPU half of each runs on the host column only (`CPU_COLUMN_BUILD`).
+CPU half of each runs on the host column only (the linked library's column, parity_a_public.mojo `linked_cpu`).
 
 The rule and its words: core/device_route.mojo (the device words) and core/member_route_rule.mojo
 `member_route_device_refusal` (this library's column); the constructor's value check is the schema's
@@ -46,10 +47,12 @@ The rule and its words: core/device_route.mojo (the device words) and core/membe
        None and the transform bits
 """
 from std.collections import Optional
-from checks.native_tests.testsuite_cases import check_cases_serial, require, CPU_COLUMN_BUILD
+from std.testing import TestSuite
+from checks.native_tests.testsuite_base import check_cases_serial, require
 from checks.native_tests.parity_a_public import (
     has, expect_words, expect_none, new_refusal, one_key, one_value, call_refusal, is_none, is_text,
-    blobs_x, blobs_codes, blobs_codes3, line_x, line_y, same_bytes, same_f32, same_i32,
+    blobs_x, blobs_codes, blobs_codes3, line_x, line_y, same_bytes, same_f32, same_i32, linked_cpu, linked_vendor,
+    linked_identical, linked_mode_name, linked_device_word,
 )
 from mojo_api.member import Member, Value, named_text, named_int, named_bool, named_none, f32_matrix
 from mojo_api.functions import FunctionArray
@@ -57,15 +60,13 @@ from mojo_api.estimators_generated import (
     LogisticRegression, LinearRegression, Ridge, RandomForestClassifier, GaussianProcessRegressor, Session,
     MinCovDet, EllipticEnvelope, PCA, KernelRidge,
 )
-from core.member_schema_types import SchemaValue
-from core.device_route import DEVICE_GPU_ABSENT_TEXT, device_vendor_word
-from core.member_route_rule import MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE
-from core.member_used import member_used_mode_name
+from mojo_api.values import SchemaValue, member_used_vendor_name
 
 comptime PARITY_DEVICE_CASES = 13
 
-#: The device word of this binary's column, as a constructor takes it.
-comptime _COLUMN_DEVICE: StaticString = "cpu" if CPU_COLUMN_BUILD else "gpu"
+#: core/device_route.mojo DEVICE_GPU_ABSENT_TEXT, the refusal of device='gpu' by the CPU column's library, as the
+#: expected words of case 2 (this program links the library and compiles no core module; lane parity-link).
+comptime _GPU_ABSENT_TEXT = "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
 
 
 def _classes() -> List[String]:
@@ -82,7 +83,7 @@ def _bad_texts() -> List[String]:
 
 
 def _column_vendor() raises -> String:
-    return device_vendor_word(MEMBER_ROUTE_VENDOR)
+    return member_used_vendor_name(linked_vendor())
 
 
 def _unknown_device_refused() raises:
@@ -113,11 +114,11 @@ def _default_none() raises:
 
 def _explicit_gpu() raises:
     var name = String("gpu")
-    comptime if CPU_COLUMN_BUILD:
+    if linked_cpu():
         var classes = _classes()
         for c in range(len(classes)):  # small-loop(the classes)
             var problem = new_refusal(classes[c], one_key("device"), one_value(named_text(name)))
-            expect_words(problem, String(DEVICE_GPU_ABSENT_TEXT), classes[c] + "(device='gpu') on the CPU column")
+            expect_words(problem, String(_GPU_ABSENT_TEXT), classes[c] + "(device='gpu') on the CPU column")
     else:
         var forest = RandomForestClassifier(10, random_state=0, device=Optional[String](name))
         forest.fit(blobs_x(), blobs_codes(), 12, 2, 2)
@@ -127,7 +128,7 @@ def _explicit_gpu() raises:
 
 
 def _column_device_runs() raises:
-    var device = Optional[String](String(_COLUMN_DEVICE))
+    var device = Optional[String](linked_device_word())
     var vendor = _column_vendor()
     var x = blobs_x()
     var binary = LogisticRegression(device=device)
@@ -168,7 +169,7 @@ def _default_device() raises:
     var vendor = _column_vendor()
     var model = LogisticRegression()
     require(model.runtime_vendor() == vendor, "LogisticRegression before fit answers " + model.runtime_vendor())
-    require(model.runtime_numeric_mode() == member_used_mode_name(MEMBER_ROUTE_MODE),
+    require(model.runtime_numeric_mode() == linked_mode_name(),
             "LogisticRegression before fit answers mode " + model.runtime_numeric_mode())
     model.fit(blobs_x(), blobs_codes3(), 12, 2, 3)
     require(model.runtime_vendor() == vendor, "LogisticRegression after fit answers " + model.runtime_vendor())
@@ -186,7 +187,7 @@ def _default_device() raises:
 
 
 def _cpu_fast() raises:
-    comptime if CPU_COLUMN_BUILD:
+    if linked_cpu():
         var forest = RandomForestClassifier(10, random_state=0, numeric_mode=Optional[String](String("fast")),
                                             device=Optional[String](String("cpu")))
         forest.fit(blobs_x(), blobs_codes(), 12, 2, 2)
@@ -196,7 +197,7 @@ def _cpu_fast() raises:
 def _numeric_mode() raises:
     var problem = new_refusal(String("LogisticRegression"), one_key("numeric_mode"), one_value(named_text("exact")))
     expect_words(problem, "numeric_mode must be fast, identical or None", "LogisticRegression(numeric_mode='exact')")
-    comptime if MEMBER_ROUTE_MODE == 1:
+    if linked_identical():
         var linear = LinearRegression()
         linear.fit(line_x(), line_y(), 8, 2)
         var vendor = linear.runtime_vendor()
@@ -217,7 +218,7 @@ def _saved_device_free() raises:
     var x = blobs_x()
     var plain = RandomForestClassifier(10, random_state=0)
     plain.fit(x, blobs_codes(), 12, 2, 2)
-    var placed = RandomForestClassifier(10, random_state=0, device=Optional[String](String(_COLUMN_DEVICE)))
+    var placed = RandomForestClassifier(10, random_state=0, device=Optional[String](linked_device_word()))
     placed.fit(x, blobs_codes(), 12, 2, 2)
     var bytes = plain.save()
     require(same_bytes(bytes, placed.save()), "RandomForestClassifier: the saved file depends on the device")
@@ -226,12 +227,12 @@ def _saved_device_free() raises:
     require(same_i32(loaded.predict(x, 12, 2), plain.predict(x, 12, 2)), "a loaded forest predicts other labels")
     var lx = line_x()
     var ly = line_y()
-    var linear = LinearRegression(device=Optional[String](String(_COLUMN_DEVICE)))
+    var linear = LinearRegression(device=Optional[String](linked_device_word()))
     linear.fit(lx, ly, 8, 2)
     var back = LinearRegression.load(linear.save())
     require(is_none(back.member.get_param("device")), "a loaded LinearRegression carries a device")
     require(same_f32(back.predict(lx, 8, 2), linear.predict(lx, 8, 2)), "a loaded LinearRegression answers other bits")
-    var logistic = LogisticRegression(device=Optional[String](String(_COLUMN_DEVICE)))
+    var logistic = LogisticRegression(device=Optional[String](linked_device_word()))
     logistic.fit(x, blobs_codes(), 12, 2, 2)
     var again = LogisticRegression.load(logistic.save())
     require(is_none(again.member.get_param("device")), "a loaded LogisticRegression carries a device")
@@ -269,16 +270,16 @@ def _function_device_words() raises:
 
 def _als_device() raises:
     var made = Member(String("AlternatingLeastSquares"), one_key("device"),
-                      one_value(named_text(String(_COLUMN_DEVICE))))
-    require(is_text(made.get_param("device"), String(_COLUMN_DEVICE)),
-            "AlternatingLeastSquares does not keep device='" + String(_COLUMN_DEVICE) + "'")
+                      one_value(named_text(linked_device_word())))
+    require(is_text(made.get_param("device"), linked_device_word()),
+            "AlternatingLeastSquares does not keep device='" + linked_device_word() + "'")
 
 
 def _session_on_column() raises:
     """A Session made with this column's device computes (two tensors, their matmul a new tensor id); a closed
     session refuses tensor() in the session's words (autograd/session_member.mojo "this session is closed")."""
-    var s = Session(device=Optional[String](String(_COLUMN_DEVICE)))
-    require(is_text(s.member.get_param("device"), String(_COLUMN_DEVICE)), "Session does not keep its device")
+    var s = Session(device=Optional[String](linked_device_word()))
+    require(is_text(s.member.get_param("device"), linked_device_word()), "Session does not keep its device")
     var a: List[Float32] = [1.0, 2.0, 3.0, 4.0]
     var wa = List[Int64]()
     _ = s.tensor(wa, f32_matrix(a, 2, 2, "x"))
@@ -332,7 +333,7 @@ def _pca_route() raises:
     transforms to the same bits (test_decomp_device_boundary `test_cpu_device_refuses_fast_in_words`,
     `test_a_loaded_model_runs_this_installations_device`, `test_fit_row_default_device_is_this_installations_device`)."""
     var x = line_x()
-    comptime if CPU_COLUMN_BUILD:
+    if linked_cpu():
         var fast = PCA(Optional[Value](Value.integer(1)), numeric_mode=Optional[String](String("fast")),
                        device=Optional[String](String("cpu")))
         fast.fit(x, 8, 2)
@@ -377,3 +378,11 @@ def device_case(unit: Int) raises:
 
 def run_checks() raises:
     check_cases_serial("parity_a device", PARITY_DEVICE_CASES, device_case)
+
+
+def test_device_boundary() raises:
+    run_checks()
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

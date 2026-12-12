@@ -17,7 +17,9 @@
 # /root/mojolearn), as the workflow reads it from its own commit, so an older sha is checked the same way.
 #
 # PARALLEL PLAN (AGENTS.md hard rules: 100 percent of rented CPU; parallel by default). The units are independent: the
-# checks build, the check slices (dealt from the plan once the build passes) and the tool tests. They
+# checks build, the linked checks (link-cpu: the files importing mojo_api, linked against the C library, LINK_JOBS
+# one-thread compiles at once, no build lock; libcore-cpu when the library must be built first), the check slices
+# (dealt from the plan once the build and the link unit are done) and the tool tests. They
 # run at once, admitted by MEMORY through tools/ops/box_mem_sched.sh: a unit starts when the box-wide reservations
 # (every concurrent check job on the box shares one ledger, $CPU_CHECKS_HOME/ledger) plus its estimate fit in 85 percent
 # of the allocation's memory; a unit that does not fit WAITS until memory frees (2026-11-20: six checks queued behind
@@ -116,6 +118,29 @@ peak_src() {  # <class>: where its estimate comes from
 }
 QUEUE=()      # pending unit lines, in start order
 [ "$DO_NATIVE" = 1 ] && [ -s "$RES/plan/planned.txt" ] && QUEUE+=("build-cpu	build-cpu	$(peak_of build-cpu $(( 40 * GIB )))")
+# THE LINKED CHECKS (lane parity-link, 2026-12-11; tools/ops/native_testsuite.sh header): the check files that import
+# mojo_api link the CPU column's C library and compile no core, so they are a unit of their own beside build-cpu,
+# outside the build lock, reserving one linked compile's peak (NC_TS_LINK_PEAK_MB, default 3000 MB: an estimate until
+# this box records link-cpu in peaks.tsv) per concurrent compile: LINK_JOBS = min(cores, budget / that peak). The
+# library is MOJOLEARN_LIB_DIR's (default the worktree's build/capi); when it is not there the unit is libcore-cpu: it
+# first builds the library (tools/ops/capi_build.sh --split, under the box's build lock like every core compile, a
+# core-sized reservation: 40 GiB until measured), then links. The check slices start when build-cpu AND the link unit
+# are done, so a linked check is never run before its program exists.
+LINK_LIB_DIR=${MOJOLEARN_LIB_DIR:-$WT/build/capi}
+LINK_PEAK=$(peak_of link-cpu $(( ${NC_TS_LINK_PEAK_MB:-3000} * 1024 )))
+LINK_JOBS=$(( BUDGET_KB / LINK_PEAK )); [ "$LINK_JOBS" -le "$CORES" ] || LINK_JOBS=$CORES; [ "$LINK_JOBS" -ge 1 ] || LINK_JOBS=1
+LINK_UNIT=""
+if [ "$DO_NATIVE" = 1 ] && [ -s "$RES/plan/planned.txt" ]; then
+    if [ -f "$LINK_LIB_DIR/libmojolearn_core.so" ] || [ -f "$LINK_LIB_DIR/libmojolearn_core.dylib" ]; then
+        LINK_UNIT=link-cpu; QUEUE+=("link-cpu	link-cpu	$(( LINK_JOBS * LINK_PEAK ))")
+    else
+        LINK_UNIT=libcore-cpu; LIBCORE_EST=$(peak_of libcore-cpu $(( 40 * GIB )))
+        QUEUE+=("libcore-cpu	libcore-cpu	$LIBCORE_EST")
+        # its link half stays inside that reservation
+        LIBCORE_LINK_JOBS=$(( LIBCORE_EST / LINK_PEAK )); [ "$LIBCORE_LINK_JOBS" -le "$LINK_JOBS" ] || LIBCORE_LINK_JOBS=$LINK_JOBS
+        [ "$LIBCORE_LINK_JOBS" -ge 1 ] || LIBCORE_LINK_JOBS=1
+    fi
+fi
 TT_PEAK=$(peak_of tool-test-file $(( GIB / 2 )))
 [ "$DO_TOOLS" = 1 ] && QUEUE+=("tools	tool-test-file	$(( TT_PEAK * CORES ))")
 
@@ -148,8 +173,17 @@ run_unit() {
             # (audit cicd-eval: a bounded wait, BUILD_LOCK_WAIT seconds, then rc 75 on this row, never an endless
             # wait behind a hung holder; tools/ops/build_lock_lib.sh says why the lock itself cannot go stale)
             cmd=(flock -w "${BUILD_LOCK_WAIT:-21600}" -E 75 "$BASE/build.lock" env NC_OUT="$RES/native" NC_BIN="$WT/bin" IN_COLUMN=cpu IN_FILTER="$FILTER"
-                 NC_TS_CACHE="${NC_TS_CACHE-$BASE/ts-cache}"
+                 NC_TS_CACHE="${NC_TS_CACHE-$BASE/ts-cache}" NC_LINK_IN_BUILD=0
                  NC_TS_GROUPS="$ts_groups" NC_TS_UPLOADS="$RES/ts-uploads" bash "$STEPS" build) ;;
+        link-cpu)
+            # the linked checks (QUEUE note): no build lock, LINK_JOBS one-thread compiles side by side
+            cmd=(env NC_OUT="$RES/native" NC_BIN="$WT/bin" IN_COLUMN=cpu IN_FILTER="$FILTER" MOJOLEARN_LIB_DIR="$LINK_LIB_DIR"
+                 NC_LINK_JOBS="$LINK_JOBS" NC_LINK_BUILD_LIB=0 bash "$STEPS" link) ;;
+        libcore-cpu)
+            # the CPU column's library first (under the build lock, inside native_testsuite.sh link_prepare), then the
+            # linked checks within this unit's reservation
+            cmd=(env NC_OUT="$RES/native" NC_BIN="$WT/bin" IN_COLUMN=cpu IN_FILTER="$FILTER" MOJOLEARN_LIB_DIR="$LINK_LIB_DIR"
+                 NC_LINK_JOBS="$LIBCORE_LINK_JOBS" NC_LINK_BUILD_LIB=1 NC_LINK_LOCK="$BASE/build.lock" bash "$STEPS" link) ;;
         shard-*)
             cmd=(env TASKS="$(cat "$RES/plan/$name.tasks")" NC_OUT="$RES/native" NC_BIN="$WT/bin" IN_COLUMN=cpu IN_FILTER="$FILTER"
                  IN_TIMEOUT="${NC_TIMEOUT:-900}" bash "$STEPS" shard) ;;
@@ -189,9 +223,13 @@ run_unit() {
 # not fit WAITS for memory, it never ends the job unrun) ----
 . "$TOOLS/tools/ops/box_mem_sched.sh"
 SCHED_HOME=$BASE; SCHED_TAG=$TAG; BUSY_FILE="$RES/busy_cores.txt"
-sched_on_done() {  # <name> <rc>: the check slices are queued first once the build passes
+sched_on_done() {  # <name> <rc>: the check slices are queued first once the build passes and the link unit is done
     local name=$1 rc=$2 n s est i lines
-    [ "$name" = build-cpu ] || return 0
+    [ "$name" = build-cpu ] || [ "$name" = "$LINK_UNIT" ] || return 0
+    # both programs' sets must exist before any slice runs (a linked check run early would read MISSING)
+    [ -f "$RES/rc/build-cpu" ] || return 0
+    [ -z "$LINK_UNIT" ] || [ -f "$RES/rc/$LINK_UNIT" ] || { say "$name done; the check slices wait for build-cpu"; return 0; }
+    rc=$(cat "$RES/rc/build-cpu")
     if [ "$rc" = 0 ]; then
         # the checks dealt into one slice per core (each slice runs its checks one by one, like a shard)
         n=$(grep -c . "$RES/plan/planned.txt")
@@ -210,6 +248,7 @@ sched_on_done() {  # <name> <rc>: the check slices are queued first once the bui
 }
 sched_pending_note() {
     if [ -n "${SCHED_PID[build-cpu]:-}" ]; then echo "the check slices are queued when build-cpu passes"; fi
+    if [ -n "$LINK_UNIT" ] && [ -n "${SCHED_PID[$LINK_UNIT]:-}" ]; then echo "the check slices also wait for $LINK_UNIT"; fi
 }
 SAMPLER=$(busy_sampler "$BUSY_FILE" 60)
 # the plan: every unit with its estimate (measured on this box, else the default) against the shared budget
@@ -269,6 +308,16 @@ if [ "$DO_NATIVE" = 1 ]; then
             0) PASSED=$(( PASSED + 1 )) ;;
             none) NOTRUN=$(( NOTRUN + 1 )); CN=$(( CN + 1 )); NOTRUN_WHY+=("- build-cpu: $(why_not_run build-cpu)") ;;
             *) FAILED=$(( FAILED + 1 )); CF=$(( CF + 1 )); FIRST+=("- build-cpu (rc $brc): $(first_error "$RES/native/logs/build-cpu.log" "$RES/logs/build-cpu.log")") ;;
+        esac
+    fi
+    # the link unit (QUEUE note) is a compile unit too: its own setup failure (each linked check's compile is its row)
+    if [ "$planned" -gt 0 ] && [ -n "$LINK_UNIT" ]; then
+        lrc=$(cat "$RES/rc/$LINK_UNIT" 2> /dev/null || echo none)
+        TOTAL=$(( TOTAL + 1 )); CT=$(( ${CT:-0} + 1 ))
+        case "$lrc" in
+            0) PASSED=$(( PASSED + 1 )) ;;
+            none) NOTRUN=$(( NOTRUN + 1 )); CN=$(( CN + 1 )); NOTRUN_WHY+=("- $LINK_UNIT: $(why_not_run "$LINK_UNIT")") ;;
+            *) FAILED=$(( FAILED + 1 )); CF=$(( CF + 1 )); FIRST+=("- $LINK_UNIT (rc $lrc): $(first_error "$RES/native/logs/link-cpu.log" "$RES/logs/$LINK_UNIT.log")") ;;
         esac
     fi
     line=$(sed -n 3p "$RES/native/SUMMARY.md" 2> /dev/null)

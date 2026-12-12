@@ -19,6 +19,13 @@
 # runs under /usr/bin/time -v; SUMMARY.md states the peak RSS of the largest check, the memory available, the K memory
 # alone would allow, and the busy cores of total of the build and of the checks (cgroup CPU time, else /proc/stat).
 #
+# THE LINKED CHECKS (lane parity-link, 2026-12-11; tools/ops/native_testsuite.sh header): the check files that import
+# mojo_api are built after the group programs, each against the GPU column's C library and compiling no core:
+# MOJOLEARN_LIB_DIR (default the tree's build/capi) and MOJOLEARN_LIB_NAME (default
+# mojolearn_core_<NC_LIB_TARGET, default sm_89: the L40S>_identical), MOJOLEARN_RUNTIME_LIB_DIR (default the pixi
+# env's lib); [--env NC_LINK_BUILD_LIB=1] builds that library first when it is missing (else each linked check is a
+# red row naming it). They compile side by side up to the cores and memory and run in the same xargs as every check.
+#
 # Exit status: 0 when every check passed, 1 when any failed or timed out (rc 124) or the build failed, 2 on a setup
 # failure.
 set -u
@@ -132,6 +139,7 @@ say "device column: $NC_TS_GROUPS group programs"
 IN_FILTER="$FILTER" bash tools/ops/native_testsuite.sh build gpu "$BIN_DIR" "$RES" > "$RES/logs/build-gpu.log" 2>&1
 brc=$?
 say "$(grep -m 1 '^testsuite: .* files built' "$RES/logs/build-gpu.log")"
+say "$(grep -m 1 '^testsuite link: .*linked checks built\|^testsuite link: no lib\|^testsuite link: no linked' "$RES/logs/build-gpu.log" || echo 'testsuite link: no line (see logs/build-gpu.log)')"
 say "$(grep -m 1 '^testsuite cache:' "$RES/logs/build-gpu.log" || echo 'testsuite cache: no reuse (no NC_TS_CACHE or no keys)')"
 # a miss names the nearest stored key and the first key field that differs (tools/ops/native_testsuite_cache.py nearest)
 grep -m 3 ' R2 miss report: ' "$RES/logs/build-gpu.log" | while IFS= read -r line; do say "$line"; done

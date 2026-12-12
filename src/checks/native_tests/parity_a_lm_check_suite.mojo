@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: cpu gpu
 """Byte language models, LanguageModel, a numeric-profile block and checkpoint files at the public boundary (lane
-checks-a run 4, 2026-12-09; suite module, no `main`: checks/native_tests/parity_a_public_check.mojo runs it). Old
+checks-a run 4, 2026-12-09; suite module, no `main`: checks/native_tests/parity_a_public_check.mojo ran it; a linked check of its own since lane parity-link). Old
 tests (python_capi/tests/ on origin/archive/python-tests-disaster-20261209): test_parity_byte_lm.py,
 test_parity_language_model.py, test_parity_numeric_profile.py, test_parity_models.py. States are made by name
 (core/schema/lm_byte.json, nn_sequential.json, nn_blocks.json, lm_causal.json) and their methods called through the
@@ -47,13 +48,13 @@ is SafetensorsFile's and Checkpoint's only); releasing a model is the language's
 from std.math import isfinite, isnan
 from std.memory import bitcast
 from std.os.path import getsize
-from std.sys import is_defined
-from checks.native_tests.testsuite_cases import check_cases_serial, require
+from std.testing import TestSuite
+from checks.native_tests.testsuite_base import check_cases_serial, require
 from checks.native_tests.parity_a_public import (
     has, expect_words, one_key, one_value, made, pseudo, same_bytes, same_f32, NdArg, nd_f32, admit_flags,
     admit_named, fields_bytes, same_byte_lists, field_shape, shape_is, ints2, ints3,
 )
-from checks.native_tests.parity_a_files import scratch_dir, drop_dir, write_bytes, write_text, read_bytes
+from checks.native_tests.parity_a_files import scratch_dir, drop_dir, write_bytes, write_text, read_bytes, sha256_hex
 from checks.native_tests.parity_a_graphs import json_int, le_bytes
 from mojo_api.member import (
     Member, NamedOutputs, TreeValue, Value, named_int, named_float, named_bool, named_text, named_none, named_array,
@@ -63,9 +64,8 @@ from mojo_api.estimators_generated import (
     ByteLanguageModelConfig, SmallByteLanguageModelTrainer, LanguageModelTrainer, LanguageModelInference,
     SafetensorsFile, Checkpoint, TensorInfo,
 )
-from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_I32, MEMBER_I64, MEMBER_OP_TRANSFORM, MEMBER_OP_SCORE
-from core.member_schema_types import SchemaValue
-from core.sha256 import sha256_hex
+from mojo_api.values import MemberMatrix, SchemaValue
+from mojo_api.capi_extern import MEMBER_F32, MEMBER_I32, MEMBER_I64, MEMBER_OP_TRANSFORM, MEMBER_OP_SCORE
 
 comptime PARITY_LM_CASES = 19
 comptime N_DEFAULT = 34944
@@ -957,3 +957,11 @@ def lm_case(index: Int) raises:
 
 def run_checks() raises:
     check_cases_serial("parity_a language models", PARITY_LM_CASES, lm_case)
+
+
+def test_language_models_and_checkpoint_files() raises:
+    run_checks()
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

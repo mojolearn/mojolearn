@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
-"""adapters.medimage at the public boundary (lane checks-a run 4, 2026-12-09; suite module, no `main`:
-checks/native_tests/parity_a_public_check.mojo runs it). Old test: python_capi/tests/test_parity_medimage.py on
+# native-check: cpu gpu
+"""adapters.medimage at the public boundary (lane checks-a run 4, 2026-12-09; a check of its own since lane parity-link;
+was a suite module, no `main`: checks/native_tests/parity_a_public_check.mojo ran it). Old test: python_capi/tests/test_parity_medimage.py on
 origin/archive/python-tests-disaster-20261209. The functions are called by name (core/schema/functions/medimage.json,
 module adapters.medimage); the NIfTI and DICOM inputs are written byte by byte here (the forms of
 checks/native_tests/medimage_formats_check.mojo, with this check's shapes, dtypes and rescale), into a scratch
@@ -24,20 +25,24 @@ the image's voxel shape and affine and read back) and `test_dicom_series_read_wr
 description, the source image referenced, the labels read back), through the bodies the public writers call
 (formats/formats_entry.mojo `_write_nifti` / `_write_dicom`). The public writers' `like` is a RESULT handle the Mojo
 API's function call releases (mojo_api/functions.mojo :573-575), so this suite does not hold one.
+The NIfTI and DICOM bytes are written with this program's own byte words and gzip (checks/native_tests/parity_a_files.mojo
+`set_le`, `put_le`, `gzip_stored`; lane parity-link: were formats/formats_io.mojo's, a core module this linked program
+cannot compile in). NIfTI-1's datatype codes: DT_UINT8 2, DT_INT16 4.
 """
-from checks.native_tests.testsuite_cases import check_cases_serial, require
+from std.testing import TestSuite
+from checks.native_tests.testsuite_base import check_cases_serial, require
 from checks.native_tests.parity_a_public import (
     has, expect_words, one_key, one_value, made, call, call_refusal, pseudo, same_f64, NdArg, nd_f32, admit_flags,
-    ints2, ints4,
+    ints2, ints4, text_bytes,
 )
-from checks.native_tests.parity_a_files import scratch_dir, drop_dir, write_bytes
+from checks.native_tests.parity_a_files import scratch_dir, drop_dir, write_bytes, set_le, set_f32_le, put_le, gzip_stored
 from mojo_api.member import Member, named_int, named_float, named_bool, named_text, named_texts, f32_matrix
 from mojo_api.functions import FunctionArray, FunctionOutputs
-from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_I32, MEMBER_OP_TRANSFORM, MEMBER_OP_PREDICT
-from core.member_labels import MEMBER_CLASSES_GIVEN
-from core.member_schema_types import SchemaValue
-from formats.formats_io import mi_put_u16, mi_put_u32, mi_put_f32, mi_append_u16, mi_append_u32, mi_text_bytes, mi_gzip
-from formats.formats_nifti import NII_INT16, NII_UINT8
+from mojo_api.values import MemberMatrix, SchemaValue
+from mojo_api.capi_extern import MEMBER_F32, MEMBER_I32, MEMBER_OP_TRANSFORM, MEMBER_OP_PREDICT, MEMBER_CLASSES_GIVEN
+
+comptime NII_UINT8 = 2
+comptime NII_INT16 = 4
 
 comptime PARITY_MEDIMAGE_CASES = 7
 
@@ -49,31 +54,31 @@ def _nifti(dims: List[Int], datatype: Int, values: List[Int], gz: Bool) raises -
     """A NIfTI-1 single file: `dims` (3 or 4 axes), int16 or uint8 voxels `values` in the file's order (the first axis
     fastest), zooms (0.5, 0.75, 2) and the sform diag(0.5, 0.75, 2) (the old AFFINE), no scaling."""
     var h = List[UInt8](length=352, fill=UInt8(0))
-    mi_put_u32(h, 0, 348, False)
-    mi_put_u16(h, 40, len(dims), False)
+    set_le(h, 0, 348, 4)
+    set_le(h, 40, len(dims), 2)
     for k in range(7):  # small-loop(dim[1..7])
-        mi_put_u16(h, 42 + 2 * k, dims[k] if k < len(dims) else 1, False)
-    mi_put_u16(h, 70, datatype, False)
-    mi_put_u16(h, 72, 16 if datatype == NII_INT16 else 8, False)
-    mi_put_f32(h, 76, 1.0, False)
-    mi_put_f32(h, 80, 0.5, False)
-    mi_put_f32(h, 84, 0.75, False)
-    mi_put_f32(h, 88, 2.0, False)
-    mi_put_f32(h, 108, 352.0, False)
-    mi_put_u16(h, 254, 1, False)
+        set_le(h, 42 + 2 * k, dims[k] if k < len(dims) else 1, 2)
+    set_le(h, 70, datatype, 2)
+    set_le(h, 72, 16 if datatype == NII_INT16 else 8, 2)
+    set_f32_le(h, 76, 1.0)
+    set_f32_le(h, 80, 0.5)
+    set_f32_le(h, 84, 0.75)
+    set_f32_le(h, 88, 2.0)
+    set_f32_le(h, 108, 352.0)
+    set_le(h, 254, 1, 2)
     var srow: List[Float64] = [0.5, 0.0, 0.0, 0.0, 0.0, 0.75, 0.0, 0.0, 0.0, 0.0, 2.0, 0.0]
     for k in range(12):  # small-loop(the sform rows)
-        mi_put_f32(h, 280 + 4 * k, srow[k], False)
+        set_f32_le(h, 280 + 4 * k, srow[k])
     h[344] = UInt8(110)
     h[345] = UInt8(43)
     h[346] = UInt8(49)
     for i in range(len(values)):  # small-loop(voxels)
         if datatype == NII_INT16:
-            mi_append_u16(h, values[i] & 0xFFFF)
+            put_le(h, UInt64(values[i] & 0xFFFF), 2)
         else:
             h.append(UInt8(values[i]))
     if gz:
-        return mi_gzip(h)
+        return gzip_stored(h)
     return h^
 
 
@@ -176,22 +181,22 @@ def _el(mut out: List[UInt8], group: Int, element: Int, vr: String, var value: L
     """One explicit VR little-endian element (medimage_formats_check.mojo `_el`)."""
     if len(value) % 2 == 1:
         value.append(UInt8(0) if vr == "UI" or vr == "OB" or vr == "OW" or vr == "US" else UInt8(32))
-    mi_append_u16(out, group)
-    mi_append_u16(out, element)
+    put_le(out, UInt64(group), 2)
+    put_le(out, UInt64(element), 2)
     var vb = vr.as_bytes()
     out.append(vb[0])
     out.append(vb[1])
     if vr == "OB" or vr == "OW" or vr == "SQ" or vr == "UN" or vr == "UT":
-        mi_append_u16(out, 0)
-        mi_append_u32(out, len(value))
+        put_le(out, 0, 2)
+        put_le(out, UInt64(len(value)), 4)
     else:
-        mi_append_u16(out, len(value))
+        put_le(out, UInt64(len(value)), 2)
     out.extend(value^)
 
 
 def _us(v: Int) -> List[UInt8]:
     var out = List[UInt8]()
-    mi_append_u16(out, v)
+    put_le(out, UInt64(v & 0xFFFF), 2)
     return out^
 
 
@@ -204,39 +209,39 @@ def _slice(pixels: List[Int], rows: Int, cols: Int, z: Int, series: String, inst
     version.append(UInt8(0))
     version.append(UInt8(1))
     _el(meta, 0x0002, 0x0001, "OB", version^)
-    _el(meta, 0x0002, 0x0002, "UI", mi_text_bytes("1.2.840.10008.5.1.4.1.1.2"))
-    _el(meta, 0x0002, 0x0003, "UI", mi_text_bytes(instance))
-    _el(meta, 0x0002, 0x0010, "UI", mi_text_bytes("1.2.840.10008.1.2.1"))
+    _el(meta, 0x0002, 0x0002, "UI", text_bytes("1.2.840.10008.5.1.4.1.1.2"))
+    _el(meta, 0x0002, 0x0003, "UI", text_bytes(instance))
+    _el(meta, 0x0002, 0x0010, "UI", text_bytes("1.2.840.10008.1.2.1"))
     var head = List[UInt8](length=128, fill=UInt8(0))
-    head.extend(mi_text_bytes("DICM"))
+    head.extend(text_bytes("DICM"))
     var length = List[UInt8]()
-    mi_append_u32(length, len(meta))
+    put_le(length, UInt64(len(meta)), 4)
     _el(head, 0x0002, 0x0000, "UL", length^)
     head.extend(meta^)
     var out = List[UInt8]()
-    _el(out, 0x0008, 0x0008, "CS", mi_text_bytes("ORIGINAL\\PRIMARY"))
-    _el(out, 0x0008, 0x0016, "UI", mi_text_bytes("1.2.840.10008.5.1.4.1.1.2"))
-    _el(out, 0x0008, 0x0018, "UI", mi_text_bytes(instance))
-    _el(out, 0x0008, 0x0060, "CS", mi_text_bytes("CT"))
-    _el(out, 0x0018, 0x0050, "DS", mi_text_bytes("2"))
-    _el(out, 0x0020, 0x000E, "UI", mi_text_bytes(series))
-    _el(out, 0x0020, 0x0011, "IS", mi_text_bytes("1"))
-    _el(out, 0x0020, 0x0032, "DS", mi_text_bytes("0\\0\\" + String(z)))
-    _el(out, 0x0020, 0x0037, "DS", mi_text_bytes("1\\0\\0\\0\\1\\0"))
+    _el(out, 0x0008, 0x0008, "CS", text_bytes("ORIGINAL\\PRIMARY"))
+    _el(out, 0x0008, 0x0016, "UI", text_bytes("1.2.840.10008.5.1.4.1.1.2"))
+    _el(out, 0x0008, 0x0018, "UI", text_bytes(instance))
+    _el(out, 0x0008, 0x0060, "CS", text_bytes("CT"))
+    _el(out, 0x0018, 0x0050, "DS", text_bytes("2"))
+    _el(out, 0x0020, 0x000E, "UI", text_bytes(series))
+    _el(out, 0x0020, 0x0011, "IS", text_bytes("1"))
+    _el(out, 0x0020, 0x0032, "DS", text_bytes("0\\0\\" + String(z)))
+    _el(out, 0x0020, 0x0037, "DS", text_bytes("1\\0\\0\\0\\1\\0"))
     _el(out, 0x0028, 0x0002, "US", _us(1))
-    _el(out, 0x0028, 0x0004, "CS", mi_text_bytes("MONOCHROME2"))
+    _el(out, 0x0028, 0x0004, "CS", text_bytes("MONOCHROME2"))
     _el(out, 0x0028, 0x0010, "US", _us(rows))
     _el(out, 0x0028, 0x0011, "US", _us(cols))
-    _el(out, 0x0028, 0x0030, "DS", mi_text_bytes("0.5\\0.75"))
+    _el(out, 0x0028, 0x0030, "DS", text_bytes("0.5\\0.75"))
     _el(out, 0x0028, 0x0100, "US", _us(16))
     _el(out, 0x0028, 0x0101, "US", _us(16))
     _el(out, 0x0028, 0x0102, "US", _us(15))
     _el(out, 0x0028, 0x0103, "US", _us(1))
-    _el(out, 0x0028, 0x1052, "DS", mi_text_bytes(intercept))
-    _el(out, 0x0028, 0x1053, "DS", mi_text_bytes(slope))
+    _el(out, 0x0028, 0x1052, "DS", text_bytes(intercept))
+    _el(out, 0x0028, 0x1053, "DS", text_bytes(slope))
     var px = List[UInt8]()
     for i in range(len(pixels)):  # small-loop(pixels)
-        mi_append_u16(px, pixels[i] & 0xFFFF)
+        put_le(px, UInt64(pixels[i] & 0xFFFF), 2)
     _el(out, 0x7FE0, 0x0010, "OW", px^)
     head.extend(out^)
     return head^
@@ -423,3 +428,11 @@ def medimage_case(index: Int) raises:
 
 def run_checks() raises:
     check_cases_serial("parity_a medimage", PARITY_MEDIMAGE_CASES, medimage_case)
+
+
+def test_medical_image_files() raises:
+    run_checks()
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

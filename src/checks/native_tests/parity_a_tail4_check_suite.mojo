@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: cpu gpu
 """The single owed rows of checks-a run 4 (lane checks-a, 2026-12-09; suite module, no `main`:
-checks/native_tests/parity_a_public_check.mojo runs it). Old tests: python_capi/tests/test_parity_*.py on
+checks/native_tests/parity_a_public_check.mojo ran it; a linked check of its own since lane parity-link). Old tests: python_capi/tests/test_parity_*.py on
 origin/archive/python-tests-disaster-20261209 (the function named per case). Every reference is the old test's literal,
 an invariant it asserted (equal bytes, a shape, a refusal's words) or a definition computed here in float64.
 
@@ -88,12 +89,12 @@ repeats, and the host search reads it as given.
 """
 from std.math import isfinite, exp
 from std.memory import bitcast
-from std.sys import is_defined
-from checks.native_tests.testsuite_cases import check_cases_serial, require, fixture_path, read_fixture_bytes, read_f32_file
+from std.testing import TestSuite
+from checks.native_tests.testsuite_base import check_cases_serial, require, fixture_path, read_fixture_bytes, read_f32_file
 from checks.native_tests.parity_a_public import (
     has, expect_words, expect_none, one_key, one_value, made, plain, fit_y, fit_refused, predict64, pseudo, same_f32,
     same_f64, same_bytes, call, call_refusal, line_x, line_y, NdArg, nd_f32, nd_i64, nd_absent, admit_simple, fields_bytes,
-    same_byte_lists, field_shape, shape_is, ints2, ints3, ints4, kv_add,
+    same_byte_lists, field_shape, shape_is, ints2, ints3, ints4, kv_add, linked_cpu,
 )
 from checks.native_tests.parity_a_files import tag_file, saved_members, saved_index, saved_bytes, i32_words, i64_payload_of_i32
 from mojo_api.member import (
@@ -105,18 +106,14 @@ from mojo_api.estimators_generated import (
     HostGBDT, RadiusNeighbors, IsolationForest, IVFIndex, KernelDensity, KernelRidge, KernelPCA, Ridge,
     LinearRegression, Cholesky, ConstantLR, MLPClassifier, CNNClassifier,
 )
-from core.member_abi import (
-    MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_U64, MEMBER_I16, MEMBER_BOOL,
-    MEMBER_C128,
-    MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_TRANSFORM,
+from mojo_api.values import MemberMatrix, SchemaValue
+from mojo_api.capi_extern import (
+    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_U64, MEMBER_I16, MEMBER_BOOL, MEMBER_C128,
+    MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_TRANSFORM, MEMBER_CLASSES_GIVEN,
 )
-from core.member_labels import MEMBER_CLASSES_GIVEN
-from core.member_schema_types import SchemaValue
 from mojo_api.member import TreeValue
 
 comptime PARITY_TAIL4_CASES = 30
-
-comptime _CPU_COLUMN = is_defined["MOJOLEARN_COLUMN_CPU"]()
 
 
 def _keys(a: String, b: String) -> List[String]:
@@ -873,7 +870,7 @@ def _centroid_kinds() raises:
 
 
 def _forest_snapshot() raises:
-    comptime if _CPU_COLUMN:
+    if linked_cpu():
         return  # ParallelForestPredictor holds its trees on GPUs (the old test skipped off a GPU column)
     var x = List[Float32](length=24, fill=0.0)
     var y = List[Float64](length=12, fill=0.0)
@@ -903,7 +900,7 @@ def _forest_snapshot() raises:
 
 
 def _fit_gram() raises:
-    comptime if _CPU_COLUMN:
+    if linked_cpu():
         return  # a multi-GPU driver (core/schema/functions/parallel_classical.json devices ["gpu"])
     var x = pseudo(8 * 3, 111)
     var y = pseudo(8, 112)
@@ -1407,3 +1404,11 @@ def tail4_case(index: Int) raises:
 
 def run_checks() raises:
     check_cases_serial("parity_a tail4", PARITY_TAIL4_CASES, tail4_case)
+
+
+def test_long_tail_four() raises:
+    run_checks()
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

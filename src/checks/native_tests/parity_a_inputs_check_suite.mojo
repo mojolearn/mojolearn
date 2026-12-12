@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: cpu gpu
 """Input safety at the public boundary: GradientBoosting's labels / weights / groups, MLPClassifier's partial_fit
 classes, the medical-image metrics' empty rules (lane checks-a, 2026-12-09; suite module, no `main`:
-checks/native_tests/parity_a_public_check.mojo runs it). Rows the parity audit marked MISSING in the old tests
+checks/native_tests/parity_a_public_check.mojo ran it; a linked check of its own since lane parity-link). Rows the parity audit marked MISSING in the old tests
 test_gbdt_input_safety, test_gbdt_group_id, test_mlp_partial_fit_boundary and test_medimg_metrics
 (archive/python-tests-disaster-20261209 python_capi/tests/test_parity_*.py). Through the Mojo API.
 
@@ -22,12 +23,13 @@ test_gbdt_input_safety, test_gbdt_group_id, test_mlp_partial_fit_boundary and te
 """
 from std.collections import Optional
 from std.math import nan, inf, isnan, isinf
-from checks.native_tests.testsuite_cases import check_cases_serial, require, CPU_COLUMN_BUILD
-from checks.native_tests.parity_a_public import expect_words, one_key, one_value, call, call_refusal, has
+from std.testing import TestSuite
+from checks.native_tests.testsuite_base import check_cases_serial, require
+from checks.native_tests.parity_a_public import expect_words, one_key, one_value, call, call_refusal, has, linked_cpu
 from mojo_api.member import Member, Value, named_text, named_bool, named_int
 from mojo_api.functions import FunctionArray
 from mojo_api.estimators_generated import GradientBoosting, MLPClassifier
-from core.member_schema_types import SchemaValue
+from mojo_api.values import SchemaValue
 
 comptime PARITY_INPUTS_CASES = 6
 
@@ -199,7 +201,7 @@ def _medimg_empty() raises:
 
 
 def _medimg_cpu_and_shapes() raises:
-    comptime if CPU_COLUMN_BUILD:
+    if linked_cpu():
         var plain = call(String("medimg.compute_dice"), List[String](), List[SchemaValue](), _ykeys(),
                          _pair(0, 0)).get("out")
         var placed = call(String("medimg.compute_dice"), one_key("device"), one_value(named_text("cpu")), _ykeys(),
@@ -233,3 +235,11 @@ def inputs_case(unit: Int) raises:
 
 def run_checks() raises:
     check_cases_serial("parity_a inputs", PARITY_INPUTS_CASES, inputs_case)
+
+
+def test_input_safety() raises:
+    run_checks()
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()
