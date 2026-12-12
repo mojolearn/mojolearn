@@ -49426,6 +49426,10 @@ struct KernelPCA(MojolearnModel, Movable):
         """`transform`: X -> F32[n,c]."""
         return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
 
+    def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`inverse_transform`: X -> F32[n,d]."""
+        return apply_float32(self.member, MEMBER_OP_INVERSE_TRANSFORM, x, rows, cols)
+
     def get_feature_names_out(mut self, *, input_features: Optional[List[String]] = None) raises -> List[String]:
         """`get_feature_names_out` (the Python method get_feature_names_out): the output feature names (the RESULT's TEXT field "names")."""
         var keys = List[String]()
@@ -49454,6 +49458,14 @@ struct KernelPCA(MojolearnModel, Movable):
     def K_fit_all_(self) raises -> Float64:
         """Mean of the training kernel (a scalar, F32, as float64)."""
         return self.member.attribute_as_f64(String("K_fit_all_"))[0]
+
+    def dual_coef_(self) raises -> List[Float32]:
+        """Dual coefficients of the pre-image map (only with fit_inverse_transform=True) (shape [n,d], F32)."""
+        return self.member.attribute_f32(String("dual_coef_"))
+
+    def X_transformed_fit_(self) raises -> List[Float32]:
+        """The transformed training rows the pre-image map was fitted on (only with fit_inverse_transform=True) (shape [n,c], F32)."""
+        return self.member.attribute_f32(String("X_transformed_fit_"))
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen at `fit` (shape scalar, I64)."""

@@ -30,6 +30,10 @@ comptime KPCA_BLOCK_VECTORS = MEMBER_BLOCK_FAMILY + 2
 comptime KPCA_BLOCK_COLUMNS = MEMBER_BLOCK_FAMILY + 3
 comptime KPCA_BLOCK_TOTAL = MEMBER_BLOCK_FAMILY + 4
 comptime KPCA_BLOCK_GAMMA = MEMBER_BLOCK_FAMILY + 5
+#: fit_inverse_transform=True only (lane w7-core): the pre-image map's dual_coef_ (fitted rows x features) and
+#: X_transformed_fit_ (fitted rows x kept), scikit-learn's `_fit_inverse_transform` attributes.
+comptime KPCA_BLOCK_DUAL = MEMBER_BLOCK_FAMILY + 6
+comptime KPCA_BLOCK_TRANSFORMED = MEMBER_BLOCK_FAMILY + 7
 comptime KPCA_QUERY_CURRENT = MEMBER_BLOCK_FAMILY + 40
 comptime KPCA_FIT_ALPHAS = MEMBER_BLOCK_FAMILY + 41
 #: The count of `call.params` words of a KPCA_QUERY_CURRENT transform.

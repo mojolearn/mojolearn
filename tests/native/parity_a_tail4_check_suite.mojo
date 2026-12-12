@@ -82,12 +82,18 @@ an invariant it asserted (equal bytes, a shape, a refusal's words) or a definiti
    29  oR314 test_parity_numeric_profile `test_the_loader_refuses_a_profile_before_it_reads_the_path`: CausalLM.load of
        a missing path refuses 'nonsense_v9', 'int8_v1' ("not offered") and a profile dict naming 'no_such_part' before
        the path; none and 'fp32_v1' reach the missing path
+   30  (lane w7-core) KernelPCA(fit_inverse_transform=True), scikit-learn's `_fit_inverse_transform` /
+       `inverse_transform`: the linear closed form derived by hand (`_kpca_inverse_exact`: dual_coef_ and the round
+       trip); rbf / poly / sigmoid / laplacian / cosine against the definition (K(Xt, Xt) + alpha I)^-1 X solved in
+       float64 here from the model's X_transformed_fit_ (rtol 2e-3 atol 2e-3, case 10's); refusals: precomputed
+       ("Cannot fit_inverse_transform with a precomputed kernel."), inverse_transform without the flag (scikit-learn's
+       NotFittedError words), chi2 on the centered (negative) transformed rows
 
 Not written here: oR258 (`test_ivf_search_refuses_an_unordered_or_repeated_list`) is PRODUCT GAP 4 (checks-a-RESULT.md):
 the core checks list_indices' dtype and length only (core/native_archive_reader.mojo:2294-2295), never its order or
 repeats, and the host search reads it as given.
 """
-from std.math import isfinite, exp
+from std.math import isfinite, exp, tanh, sqrt
 from std.memory import bitcast
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import check_cases_serial, require, fixture_path, read_fixture_bytes, read_f32_file
@@ -115,7 +121,7 @@ from mojo_api.capi_extern import (
 )
 from mojo_api.member import named_dict
 
-comptime PARITY_TAIL4_CASES = 30
+comptime PARITY_TAIL4_CASES = 31
 
 
 def _keys(a: String, b: String) -> List[String]:
@@ -483,6 +489,170 @@ def _kpca_shapes() raises:
     _kpca_one(String("linear"))
     _kpca_one(String("rbf"))
     _kpca_one(String("precomputed"))
+
+
+# ---- 30 KernelPCA fit_inverse_transform (lane w7-core)
+
+
+def _kp_kernel_value(kernel: String, a: List[Float32], i: Int, b: List[Float32], j: Int, width: Int,
+                     gamma: Float64) -> Float64:
+    """scikit-learn's pairwise kernels by their definitions (sklearn.metrics.pairwise), float64, degree 3, coef0 1:
+    linear a.b; poly (gamma a.b + 1)^3; rbf exp(-gamma |a - b|^2); sigmoid tanh(gamma a.b + 1); laplacian
+    exp(-gamma |a - b|_1); cosine a.b / (|a| |b|)."""
+    var dot = Float64(0.0)
+    var sq = Float64(0.0)
+    var l1 = Float64(0.0)
+    var na = Float64(0.0)
+    var nb = Float64(0.0)
+    for c in range(width):  # small-loop(features)
+        var x = Float64(a[i * width + c])
+        var y = Float64(b[j * width + c])
+        dot += x * y
+        sq += (x - y) * (x - y)
+        l1 += abs(x - y)
+        na += x * x
+        nb += y * y
+    if kernel == "poly":
+        var base = gamma * dot + 1.0
+        return base * base * base
+    if kernel == "rbf":
+        return exp(-gamma * sq)
+    if kernel == "sigmoid":
+        return tanh(gamma * dot + 1.0)
+    if kernel == "laplacian":
+        return exp(-gamma * l1)
+    if kernel == "cosine":
+        return dot / (sqrt(na) * sqrt(nb)) if na > 0.0 and nb > 0.0 else 0.0
+    return dot
+
+
+def _kp_close(got: List[Float32], want: List[Float64], what: String) raises:
+    require(len(got) == len(want), what + ": " + String(len(got)) + " values, want " + String(len(want)))
+    for i in range(len(want)):  # small-loop(fixture values)
+        var err = abs(Float64(got[i]) - want[i])
+        require(err <= 2e-3 + 2e-3 * abs(want[i]), what + ": value " + String(i) + " is " + String(got[i])
+                + ", the definition " + String(want[i]))
+
+
+def _kp_preimage_reference(kernel: String, xt: List[Float32], n: Int, k: Int, x: List[Float32], d: Int,
+                           gamma: Float64, alpha: Float64) -> List[Float64]:
+    """scikit-learn's `KernelPCA._fit_inverse_transform` and `inverse_transform` by definition: dual_coef_ =
+    (K(Xt, Xt) + alpha I)^-1 X by Gauss-Jordan elimination with partial pivoting in float64, then K(Xt, Xt) @
+    dual_coef_. Answers dual_coef_ (n x d) then the round trip (n x d), row-major."""
+    var kk = List[Float64](length=n * n, fill=0.0)
+    for i in range(n):  # small-loop(fixture rows)
+        for j in range(n):  # small-loop(fixture rows)
+            kk[i * n + j] = _kp_kernel_value(kernel, xt, i, xt, j, k, gamma)
+    var w = n + d
+    var m = List[Float64](length=n * w, fill=0.0)
+    for i in range(n):  # small-loop(fixture rows)
+        for j in range(n):  # small-loop(fixture rows)
+            m[i * w + j] = kk[i * n + j] + (alpha if i == j else 0.0)
+        for c in range(d):  # small-loop(features)
+            m[i * w + n + c] = Float64(x[i * d + c])
+    for col in range(n):  # small-loop(elimination)
+        var pivot = col
+        for r in range(col + 1, n):  # small-loop(rows below)
+            if abs(m[r * w + col]) > abs(m[pivot * w + col]):
+                pivot = r
+        if pivot != col:
+            for c in range(w):  # small-loop(the row)
+                var t = m[col * w + c]
+                m[col * w + c] = m[pivot * w + c]
+                m[pivot * w + c] = t
+        for r in range(n):  # small-loop(rows)
+            if r != col:
+                var f = m[r * w + col] / m[col * w + col]
+                for c in range(col, w):  # small-loop(the row)
+                    m[r * w + c] -= f * m[col * w + c]
+    var out = List[Float64](length=2 * n * d, fill=0.0)
+    for i in range(n):  # small-loop(fixture rows)
+        for c in range(d):  # small-loop(features)
+            out[i * d + c] = m[i * w + n + c] / m[i * w + i]
+    for i in range(n):  # small-loop(fixture rows)
+        for c in range(d):  # small-loop(features)
+            var s = Float64(0.0)
+            for j in range(n):  # small-loop(fixture rows)
+                s += kk[i * n + j] * out[j * d + c]
+            out[n * d + i * d + c] = s
+    return out^
+
+
+def _kp_inverse_model(kernel: String, alpha: Float64) raises -> KernelPCA:
+    return KernelPCA(Optional[Int](2), kernel=kernel, alpha=alpha, fit_inverse_transform=True,
+                     numeric_mode=Optional[String](String("identical")))
+
+
+def _kpca_inverse_exact() raises:
+    """The closed form (derived by hand, scikit-learn semantics): X = [[0,0],[2,0],[0,2],[2,2]], linear kernel, both
+    components kept. Xc = X - (1, 1) has orthogonal columns with Xc^T Xc = 4 I, the centered kernel is Kc = Xc Xc^T
+    (eigenvalues 4, 4, 0, 0), and with both components kept K(Xt, Xt) = Xt Xt^T = Kc whatever eigenvector basis the
+    solver picks. Kc 1 = 0 and Kc Xc = 4 Xc, so with alpha 1: dual_coef_ = (Kc + I)^-1 X = Xc / 5 + 1 (1, 1)^T =
+    [[0.8,0.8],[1.2,0.8],[0.8,1.2],[1.2,1.2]], and inverse_transform(Xt) = Kc dual_coef_ = 4 Xc / 5 =
+    [[-0.8,-0.8],[0.8,-0.8],[-0.8,0.8],[0.8,0.8]] (scikit-learn's pre-image does not restore the mean)."""
+    var x: List[Float32] = [0, 0, 2, 0, 0, 2, 2, 2]
+    var m = _kp_inverse_model(String("linear"), 1.0)
+    var xt = m.fit_transform(x, 4, 2)
+    require(len(xt) == 8, "KernelPCA(linear, fit_inverse_transform): fit_transform is not (4, 2)")
+    require(same_f32(m.X_transformed_fit_(), xt), "KernelPCA(linear): X_transformed_fit_ is not fit_transform's bytes")
+    var dual: List[Float64] = [0.8, 0.8, 1.2, 0.8, 0.8, 1.2, 1.2, 1.2]
+    _kp_close(m.dual_coef_(), dual, "KernelPCA(linear, alpha 1) dual_coef_")
+    var back: List[Float64] = [-0.8, -0.8, 0.8, -0.8, -0.8, 0.8, 0.8, 0.8]
+    _kp_close(m.inverse_transform(xt, 4, 2), back, "KernelPCA(linear, alpha 1) inverse_transform(fit_transform(X))")
+
+
+def _kpca_inverse_kernel(kernel: String) raises:
+    """Every other kernel against the definition computed here from the model's own X_transformed_fit_ (the eigen
+    basis is the solver's; the pre-image map is defined from it): gamma None = 1 / n_features, as float32."""
+    var x = _kpca_rows()
+    var alpha = 0.5
+    var m = _kp_inverse_model(kernel, alpha)
+    m.fit(x, 6, 3)
+    var xt = m.X_transformed_fit_()
+    require(len(xt) == 12, kernel + ": X_transformed_fit_ is not (6, 2)")
+    var want = _kp_preimage_reference(kernel, xt, 6, 2, x, 3, Float64(Float32(1.0 / 3.0)), alpha)
+    var dual_want = List[Float64](capacity=18)
+    var back_want = List[Float64](capacity=18)
+    for i in range(18):  # small-loop(fixture values)
+        dual_want.append(want[i])
+        back_want.append(want[18 + i])
+    _kp_close(m.dual_coef_(), dual_want, "KernelPCA(" + kernel + ") dual_coef_")
+    _kp_close(m.inverse_transform(xt, 6, 2), back_want, "KernelPCA(" + kernel + ") inverse_transform")
+
+
+def _kpca_inverse_refusals() raises:
+    var x = _kpca_rows()
+    var problem = String("")
+    try:
+        var pre = _kp_inverse_model(String("precomputed"), 1.0)
+        pre.fit(List[Float32](length=36, fill=1.0), 6, 6)
+    except error:
+        problem = String(error)
+    _refused(problem, "Cannot fit_inverse_transform with a precomputed kernel", "KernelPCA(precomputed, inverse)")
+    problem = String("")
+    try:
+        var plain_model = KernelPCA(Optional[Int](2), kernel=String("rbf"))
+        plain_model.fit(x, 6, 3)
+        _ = plain_model.inverse_transform(List[Float32](length=4, fill=0.0), 2, 2)
+    except error:
+        problem = String(error)
+    _refused(problem, "fit_inverse_transform parameter was not set to True", "KernelPCA(rbf).inverse_transform")
+    problem = String("")
+    try:
+        var chi2 = _kp_inverse_model(String("chi2"), 1.0)
+        chi2.fit(x, 6, 3)
+    except error:
+        problem = String(error)
+    # the transformed rows are centered (each column sums to 0), so they hold a negative value chi2 refuses
+    _refused(problem, "negative", "KernelPCA(chi2, fit_inverse_transform)")
+
+
+def _kpca_inverse() raises:
+    _kpca_inverse_exact()
+    var kernels: List[String] = ["rbf", "poly", "sigmoid", "laplacian", "cosine"]
+    for i in range(len(kernels)):  # small-loop(kernels)
+        _kpca_inverse_kernel(kernels[i])
+    _kpca_inverse_refusals()
 
 
 # ---- 12 linear predict / score
@@ -1407,8 +1577,10 @@ def tail4_case(index: Int) raises:
         _layer_repeats()
     elif index == 28:
         _cnn_repeat()
-    else:
+    elif index == 29:
         _profile_before_path()
+    else:
+        _kpca_inverse()
 
 
 def run_checks() raises:
