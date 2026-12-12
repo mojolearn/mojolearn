@@ -35,6 +35,10 @@ EXPECTED VALUES ARE DERIVED INDEPENDENTLY, never read from the class under test:
       case 5  ColumnTransformer given as one TREE of (name, transformer, columns) entries, columns by name ["c0", "c1"]
               and index [2], fitted on columns named c0 c1 c2: transform equals StandardScaler alone on columns 0, 1
               then column 2 (core/meta_make_names.mojo, ensemble/meta_admit_union.mojo `meta_columns_renew`).
+      case 6  Pipeline([("sel", SelectKBest(k=2)), ("clf", LogisticRegression())]) on labels: SelectKBest reads y as
+              numbers (the labels' values), predict_proba equals the steps by hand.
+      case 7  TransformedTargetRegressor(LinearRegression, KBinsDiscretizer(n_bins=2, encode='ordinal')) leaves the
+              check_inverse warning (notice 26); check_inverse=False leaves none.
     Fail-proof: in model_selection/msel_halving_run.mojo `_top_k`, keep the FIRST candidates instead of the last: case 0's
     iteration 1 rows differ.
 """
@@ -42,7 +46,9 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from checks.native_tests.parity_b_common import (
     Kw, pb_new, pb_new0, pb_free, pb_grid, pb_fit, pb_call, f64s, pb_fit_refusal, pb_result, pb_field, pb_param,
+    pb_fit_labels,
 )
+from ensemble.ensemble_member import meta_state_notices_read
 from core.host_parallel import host_parallelize
 from core.member_schema_types import (
     SchemaValue, SchemaNested, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_HANDLE_PASSTHROUGH,
@@ -493,8 +499,93 @@ def _case_columns_by_name() raises -> Bool:
     return ok
 
 
+def _groups() -> List[Float32]:
+    var y = List[Float32](capacity=_ROWS)
+    for r in range(_ROWS):  # small-loop(the rows' groups)
+        y.append(Float32(r // 6))
+    return y^
+
+
+def _case_numbers_step() raises -> Bool:
+    """Pipeline([("sel", SelectKBest(k=2)), ("clf", LogisticRegression())]) fitted on the labels 0.0 / 1.0: SelectKBest
+    reads y as numbers (scikit-learn hands every step y as given), so by hand: SelectKBest(k=2) fitted alone on X and the
+    labels as float32 targets, its transform rounded to float32, LogisticRegression fitted on that and the labels;
+    predict_proba equals it bit for bit."""
+    var x = _x()
+    var y = _groups()
+    var skw = Kw()
+    skw.put_int(String("k"), 2)
+    var sel_alone = pb_new(String("SelectKBest"), skw)
+    var lr_alone = pb_new0(String("LogisticRegression"))
+    var expected = List[Float64]()
+    try:
+        pb_fit(sel_alone, x, _ROWS, _COLS, y)
+        var xt = _rounded(f64s(pb_call(sel_alone, String("transform"), x, _ROWS, _COLS)[0]))
+        pb_fit_labels(lr_alone, xt, _ROWS, 2, y, 1)
+        expected = f64s(pb_call(lr_alone, String("predict_proba"), xt, _ROWS, 2)[0])
+    finally:
+        pb_free(lr_alone)
+        pb_free(sel_alone)
+    var sel = pb_new(String("SelectKBest"), skw)
+    var lr = pb_new0(String("LogisticRegression"))
+    var pipe = 0
+    var ok = False
+    try:
+        var kw = Kw()
+        var handles: List[Int] = [sel, lr]
+        kw.put_estimators(String("steps"), [String("sel"), String("clf")], handles)
+        pipe = pb_new(String("Pipeline"), kw)
+        pb_fit_labels(pipe, x, _ROWS, _COLS, y, 1)
+        ok = _same(f64s(pb_call(pipe, String("predict_proba"), x, _ROWS, _COLS)[0]), expected)
+    finally:
+        if pipe != 0:
+            pb_free(pipe)
+        pb_free(lr)
+        pb_free(sel)
+    return ok
+
+
+def _case_check_inverse() raises -> Bool:
+    """TransformedTargetRegressor(LinearRegression(), transformer=KBinsDiscretizer(n_bins=2, encode='ordinal')): its
+    inverse_transform gives the bin centres, not the targets, so the fit leaves scikit-learn's check_inverse warning
+    (notice code 26); with check_inverse=False it leaves none."""
+    var x = _x()
+    var y = _plane(x)
+    var ok = True
+    for flag in range(2):  # small-loop(check_inverse True, then False)
+        var reg = pb_new0(String("LinearRegression"))
+        var bkw = Kw()
+        bkw.put_int(String("n_bins"), 2)
+        bkw.put_text(String("encode"), String("ordinal"))
+        var bins = pb_new(String("KBinsDiscretizer"), bkw)
+        var ttr = 0
+        try:
+            var kw = Kw()
+            kw.put_estimator(String("regressor"), reg)
+            kw.put_estimator(String("transformer"), bins)
+            kw.put_bool(String("check_inverse"), flag == 0)
+            ttr = pb_new(String("TransformedTargetRegressor"), kw)
+            pb_fit(ttr, x, _ROWS, _COLS, y)
+            var owners = List[Int]()
+            var words = List[List[Float64]]()
+            meta_state_notices_read(member_state_find(ttr)[].state, owners, words)
+            var warned = False
+            for i in range(len(words)):  # small-loop(the fit's notice lists)
+                var t = 0
+                while t + 3 <= len(words[i]):  # small-loop(one list's triples)
+                    warned = warned or Int(words[i][t]) == 26
+                    t += 3
+            ok = ok and (warned == (flag == 0))
+        finally:
+            if ttr != 0:
+                pb_free(ttr)
+            pb_free(bins)
+            pb_free(reg)
+    return ok
+
+
 def test_compose_cases() raises:
-    comptime cases = 6
+    comptime cases = 8
     var failed = List[UInt8](length=cases, fill=UInt8(0))
     var failed_at = Int(failed.unsafe_ptr())
 
@@ -512,8 +603,12 @@ def test_compose_cases() raises:
                 ok = _case_makers()
             elif c == 4:
                 ok = _case_names()
-            else:
+            elif c == 5:
                 ok = _case_columns_by_name()
+            elif c == 6:
+                ok = _case_numbers_step()
+            else:
+                ok = _case_check_inverse()
             if not ok:
                 verdict = UInt8(1)
         except:
@@ -533,6 +628,10 @@ def test_compose_cases() raises:
             + "scikit-learn names them (verdict " + String(Int(failed[4])) + ")")
     require(failed[5] == UInt8(0), "ColumnTransformer given as (name, transformer, columns) entries with columns by "
             + "name equals the entries by hand (verdict " + String(Int(failed[5])) + ")")
+    require(failed[6] == UInt8(0), "a classifier Pipeline's step that reads y as numbers gets the labels' values "
+            + "(verdict " + String(Int(failed[6])) + ")")
+    require(failed[7] == UInt8(0), "TransformedTargetRegressor's check_inverse warning (verdict "
+            + String(Int(failed[7])) + ")")
     _ = len(failed)
 
 

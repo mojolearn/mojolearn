@@ -133,7 +133,7 @@
       "kind": 21,
       "role": "regressor",
       "doc": "Fit a regressor on a transformed target and predict on the original target's scale.",
-      "note": "lane w25-pipeline: THE TRANSFORMED-TARGET KIND (ensemble/meta_ttr_run.mojo, admission ensemble/meta_admit_ttr.mojo). func / inverse_func are Python callables, which do not run in the core: refused at fit in words naming a transformer as the alternative; check_inverse's UserWarning is not raised yet (exact gap).",
+      "note": "lane w25-pipeline: THE TRANSFORMED-TARGET KIND (ensemble/meta_ttr_run.mojo, admission ensemble/meta_admit_ttr.mojo). func / inverse_func are Python callables, which do not run in the core: refused at fit in words naming a transformer as the alternative; check_inverse's UserWarning is the fit notice MOJOLEARN_NOTICE_TTR_INVERSE (lane w28-compose, ensemble/meta_ttr_run.mojo `_not_inverse`).",
       "signature": ["regressor", "*", "transformer", "func", "inverse_func", "check_inverse"],
       "words": 6,
       "params": [
@@ -155,7 +155,7 @@
          "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "None",
          "doc": "Only None is accepted (a Python function cannot run in the core): give a transformer instead."},
         {"name": "check_inverse", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool",
-         "doc": "Accepted; the inverse check's warning is not raised."}
+         "doc": "Check at fit that the transformer's inverse_transform undoes its transform on a tenth of the targets; a UserWarning when it does not."}
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "self",

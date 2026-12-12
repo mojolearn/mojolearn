@@ -201,12 +201,19 @@ struct PipeFit(Movable):
     var blocks: List[List[Float32]]
     var owner: List[Int]
     var notices: List[List[Float64]]
+    # lane w28-compose: a classifier pipeline's label values by class code (empty: no step reads y as numbers), and
+    # which of `blocks` holds the float32 targets made of them once per fit for such steps (`_step_y`; -1: none): a
+    # block, so a step that borrows its fit y keeps it alive with the state, as its X blocks (THE LIFETIME RULE)
+    var label_values: List[Float32]
+    var label_block: Int
 
     def __init__(out self, plans: Int):
         self.states = List[Int](length=plans, fill=0)
         self.blocks = List[List[Float32]]()
         self.owner = List[Int]()
         self.notices = List[List[Float64]]()
+        self.label_values = List[Float32]()
+        self.label_block = -1
 
 
 def pipe_free_states(plans: List[MemberPlan], mut states: List[Int]):
@@ -249,14 +256,30 @@ def pipe_fit_check(masks: List[Int], words: List[Float64], call: MemberCall, cla
                     + "`Pipeline.fit(X, y, logisticregression__sample_weight=sample_weight)`.")
 
 
-def _step_y(mask: Int, classifier: Bool, call: MemberCall, mut step: MemberCall, s: Int) raises:
+def _step_y(mask: Int, classifier: Bool, call: MemberCall, mut step: MemberCall, s: Int, mut out: PipeFit) raises:
     """The y step `s` is fitted on: none for a step whose fit reads no target; the fit's class codes with their count
-    (classifier pipeline) or its float32 targets (any other), as scikit-learn hands every step the pipeline's y."""
+    (classifier pipeline) or its float32 targets (any other), as scikit-learn hands every step the pipeline's y. A
+    step of a classifier pipeline that reads y as numbers (lane w28-compose) gets the labels' VALUES, one float32 per
+    row (`out.label_values` by class code, written by the fit-time admission; made once per fit into one of
+    `out.blocks`, which the state keeps)."""
     if (mask & MEMBER_IGNORES_Y) != 0 or not call.y.given():
         return
     var step_classifier = (mask & MEMBER_CAN_CLASSIFIER) != 0
     if classifier and not step_classifier:
-        raise Error(String(PIPE_STEP_Y_CODES) + String(s))
+        if len(out.label_values) == 0 or not call.y.dense_host(MEMBER_I32):
+            raise Error(String(PIPE_STEP_Y_CODES) + String(s))
+        if out.label_block < 0:
+            var codes = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=call.y.data)
+            var targets = List[Float32](capacity=max(call.y.rows, 1))
+            for i in range(call.y.rows):  # driver-loop: over the fit's rows (their label values, once per fit)
+                var c = Int(codes[i])
+                if c < 0 or c >= len(out.label_values):
+                    raise Error("member ABI: a Pipeline's class code is outside its label values")
+                targets.append(out.label_values[c])
+            out.blocks.append(targets^)
+            out.label_block = len(out.blocks) - 1
+        step.y = MemberMatrix(Int(out.blocks[out.label_block].unsafe_ptr()), call.y.rows, 1, MEMBER_F32)
+        return
     if step_classifier and not classifier:
         raise Error(String(PIPE_STEP_Y_CLASSES) + String(s))
     step.y = call.y
@@ -328,7 +351,7 @@ def pipe_fit(plans: List[MemberPlan], masks: List[Int], words: List[Float64], mu
             var fit = member_new(plan)
             out.states[u] = fit.state
             fit.x = MemberMatrix(cur, n, width)
-            _step_y(masks[u], classifier, call, fit, s)
+            _step_y(masks[u], classifier, call, fit, s, out)
             member_fit_own(plan, fit)
             var tail = s == last
             if tail and call.fit_output != 0 and (s == count - 1 or call.fit_output == MEMBER_OP_TRANSFORM):

@@ -42,6 +42,14 @@ from ensemble.meta_admit import meta_admit_cap
 from ensemble.meta_admit_vote import _admitted, _refused, _clone, _final
 from model_selection.msel_split_spec_run import MselSplitSpec
 from ensemble.meta_pipeline_run import PIPE_PASSTHROUGH
+# lane w28-compose: a classifier pipeline's step that reads y as numbers (`meta_pipe_renew`)
+from std.memory import bitcast
+from core.member_abi import MemberMatrix, MEMBER_IGNORES_Y, MEMBER_CAN_CLASSIFIER, MEMBER_I64
+from core.member_labels import MEMBER_CLASSES_LABELS
+from core.member_state_table import MemberStatePtr
+from core.meta_words import META_PARAM_COUNT, META_PARAM_SERVING, META_PARAM_RENEW_LABELS, MetaAdmitFit
+from ensemble.meta_admit import meta_admit_encode
+from ensemble.ensemble_member import meta_state_label_values
 
 def meta_admit_pipeline_serves(e: SchemaEstimator) -> Bool:
     """Whether this admission serves schema estimator `e`: Pipeline (family ENSEMBLE, kinds 17 / 18). Two compares."""
@@ -130,7 +138,47 @@ def meta_admit_pipeline(e: SchemaEstimator, keys: List[String], values: List[Sch
         var final_bad = ("TypeError: Last step of Pipeline should implement fit or be the string 'passthrough'. '" + t
             + "()' (type <class 'mojolearn." + t + "'>) doesn't")
         return _refused(kind, cap, final_bad^, made, nested)
-    return _admitted(kind, 0.0, 0, cap, made, List[Float64](), List[Int](), words^, String(""), nested, MselSplitSpec())
+    # lane w28-compose: a classifier pipeline with a step that reads y and is no classifier (a transformer that reads
+    # the target as numbers) is fitted on the labels' VALUES: its fit-time admission writes them (`meta_pipe_renew`)
+    var reads_numbers = False
+    if kind == META_PIPE_CLASSIFIER:
+        for u in range(len(made)):  # small-loop(the fitted steps)
+            if (made[u].mask & MEMBER_IGNORES_Y) == 0 and (made[u].mask & MEMBER_CAN_CLASSIFIER) == 0:
+                reads_numbers = True
+    var plan = _admitted(kind, 0.0, 0, cap, made, List[Float64](), List[Int](), words^, String(""), nested,
+                         MselSplitSpec())
+    if reads_numbers and len(plan.params) == META_PARAM_COUNT:
+        plan.params[META_PARAM_SERVING] = META_PARAM_RENEW_LABELS
+    return plan^
+
+
+def meta_pipe_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int) raises -> MetaAdmitFit:
+    """THE FIT-TIME ADMISSION OF A CLASSIFIER PIPELINE WITH A STEP THAT READS y AS NUMBERS (lane w28-compose;
+    core/meta_words.mojo `meta_pipe_renews`): scikit-learn hands every step the pipeline's y as given, so such a step
+    (a transformer reading the target) sees the labels' values. The fit's labels are ENCODED ONCE here (the C owner's
+    fit takes the codes from the answer, as every renew's) and each class's value written into the state as float32
+    (ensemble/ensemble_member.mojo `meta_state_label_values`); class codes given (`classes` > 0) are their own values.
+    TEXT labels have no numeric value: refused in Python's float() words. Once per fit: one encode, one value per
+    class."""
+    var fit = MetaAdmitFit()
+    var values = List[Float32]()
+    if classes == MEMBER_CLASSES_LABELS and y.given():
+        meta_admit_encode(y, entry[].record.name, fit)
+        ref labels = fit.labels[0]
+        if labels.is_text():
+            var first = labels.text_item(0)
+            raise Error("ValueError: could not convert string to float: '"
+                + String(StringSlice(unsafe_from_utf8=Span(first))) + "'")
+        for c in range(labels.count()):  # small-loop(the fit's classes)
+            if labels.dtype == MEMBER_I64:
+                values.append(Float32(Float64(bitcast[DType.int64](labels.words[c]))))
+            else:
+                values.append(Float32(bitcast[DType.float64](labels.words[c])))
+    elif classes > 0:
+        for c in range(classes):  # small-loop(the fit's classes: their codes are their values)
+            values.append(Float32(c))
+    meta_state_label_values(entry[].state, values^)
+    return fit^
 
 
 def meta_pipe_final_index(plan: MemberPlan, nested: List[MetaNested]) -> Int:
