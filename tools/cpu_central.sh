@@ -15,7 +15,19 @@
 #                                              its last job; the Mac watcher deletes it when the pod stops answering.
 #                                              Installs pixi and seeds the tools tree (/root/mojolearn) at CPC_TOOLS_REF
 #                                              (default: this checkout's HEAD; it must be pushed).
-#   tools/cpu_central.sh check <sha> [native|tools|all] [--filter GLOBS] [--cap MIN] [--timeout S]
+#   tools/cpu_central.sh check <sha> [affected|release|native|tools|all] [--since SHA] [--filter GLOBS] [--cap MIN] [--timeout S]
+#                                              THE TIERS (lane w9-test-tiers; tools/ops/check_tiers.py):
+#                                                affected  per change, the DEFAULT: what the diff since the box's last
+#                                                          release run (or --since) reaches: the checks whose closure or
+#                                                          data changed less the stored verdicts of unchanged keys, the
+#                                                          changed library units only, the changed adapters (a core
+#                                                          change: the C runner alone), the changed units' verify lanes
+#                                                          and the tamper check; every check not run is listed with the
+#                                                          sha it last really ran at
+#                                                release   ORCHESTRATOR ONLY, once on the frozen source: every check,
+#                                                          every adapter, every unit, every verify lane, strictly
+#                                                          (MOJOLEARN_VERIFY_STRICT=1); recorded as the next <since>
+#                                                native|tools|all  one suite exactly as before (no selection, no reuse)
 #                                              seeds <sha> on the box (from GitHub; shipped from this checkout when
 #                                              GitHub refuses the box) and queues tools/ops/cpu_box_checks_job.sh under
 #                                              tools/box_persist_run.sh; prints the job id (cpc1-NNNN) and its R2 tag.
@@ -39,6 +51,7 @@
 #                                                COMPILE <id> <sha> <suite>: green (N) | red: ... | not in this suite
 #                                                NATIVE  <id> <sha> <suite>: ...
 #                                                TOOLS   <id> <sha> <suite>: ...
+#                                                ADAPTERS <id> <sha> <suite>: ... (a tier's adapters unit)
 #                                              then ONE line a lane decides on:
 #                                                RESULT <id> <sha> <suite>: green | red: ... | pending (<status>)
 #                                              exit 0 only when green (every check ran and passed), 1 red, 2 pending or
@@ -178,8 +191,8 @@ summary_verdict() {  # <id> <summary output>: prints the RESULT line; exit 0 gre
         queued|starting|running|unknown|'') echo "RESULT $id ${head:-?}: pending (${st:-no answer from the box})"; exit 2 ;;
     esac
     local part label v
-    for part in compile native tools; do
-        case "$part" in compile) label="COMPILE" ;; native) label="NATIVE " ;; tools) label="TOOLS  " ;; esac
+    for part in compile native tools adapters; do
+        case "$part" in compile) label="COMPILE" ;; native) label="NATIVE " ;; tools) label="TOOLS  " ;; adapters) label="ADAPTERS" ;; esac
         v=$(sed -n "s/^verdict $part: //p" "$f" | sed -n 1p)
         echo "$label $id ${head:-?}: ${v:-not in this summary (a job script from before the per-part verdicts; read the parts above)}"
     done
@@ -247,14 +260,24 @@ echo BOX nproc=\$(nproc) mem_gib=\$(awk '/MemTotal/ {print int(\$2/1048576)}' /p
     per=$(awk -v c="$COST_HR" -v n="$(printf '%s' "$boxline" | sed -n 's/.*nproc=\([0-9]*\).*/\1/p')" 'BEGIN{if (c+0 > 0 && n+0 > 0) printf "%.4f", c/n; else print "?"}')
     slots=$(BOX_TIMEOUT=60 box "cat $QD/slots" < /dev/null 2> /dev/null | tr -dc 0-9 || true)
     say "UP: $CPC_KEY pod $POD_ID: $GPU, \$$COST_HR/hr (\$$per per vCPU-hour); ${boxline#BOX }; ${slots:-?} check slots (85 percent of memory / $CPC_GIB_PER_SLOT GiB${CPC_SLOTS:+; pinned CPC_SLOTS=$CPC_SLOTS}); deletes itself $CPC_IDLE_MIN idle minutes after its last check"
-    say "check a commit: tools/cpu_central.sh check <sha> [native|tools|all]; then tools/cpu_central.sh summary <id> (exit 0 = green)"
+    say "check a commit: tools/cpu_central.sh check <sha> [affected (default)|native|tools|all]; then tools/cpu_central.sh summary <id> (exit 0 = green)"
     ;;
 check)
-    sha_in=${1:?check <sha> [native|tools|all] [--filter GLOBS] [--cap MIN] [--timeout S]}; shift
-    suite=all; case "${1:-}" in native|tools|all) suite=$1; shift ;; esac
-    jenv=(); cap=$NVC_CAP_MIN
+    sha_in=${1:?check <sha> [affected|release|native|tools|all] [--since SHA] [--filter GLOBS] [--cap MIN] [--timeout S]}; shift
+    suite=all; tier=affected
+    case "${1:-}" in
+        native|tools|all) suite=$1; tier=suite; shift ;;
+        affected|release) tier=$1; shift ;;
+    esac
+    [ "$tier" != release ] || [ "${MOJOLEARN_ORCHESTRATOR:-0}" = 1 ] \
+        || die "check <sha> release is the release's one strict run: MOJOLEARN_ORCHESTRATOR=1 (AGENTS.md RELEASE-ONLY WORK)"
+    jenv=(--env "CPU_CHECK_TIER=$tier"); cap=$NVC_CAP_MIN
     while [ $# -gt 0 ]; do
         case "$1" in
+            --since)
+                [ "$tier" = affected ] || die "--since is for the affected tier"
+                s=$(git -C "$ROOT" rev-parse --verify -q "${2:?--since SHA}^{commit}") || die "no commit $2 in this checkout"
+                jenv+=(--env "CPU_CHECK_SINCE=$s"); shift 2 ;;
             --filter)
                 # comma separated globs over check names; `*` travels as `%` (tools/ops/native_checks_report.py
                 # `select` reads it back). Checked here with the submit's own rule, before any box is touched.
@@ -263,7 +286,7 @@ check)
                 jenv+=(--env "$f"); shift 2 ;;
             --timeout) [[ "${2:-}" =~ ^[1-9][0-9]*$ ]] || die "--timeout S"; jenv+=(--env "NC_TIMEOUT=$2"); shift 2 ;;
             --cap) [[ "${2:-}" =~ ^[1-9][0-9]*$ ]] || die "--cap MIN"; cap=$2; shift 2 ;;
-            *) die "check <sha> [native|tools|all] [--filter GLOBS] [--cap MIN] [--timeout S]: unexpected '$1'" ;;
+            *) die "check <sha> [affected|release|native|tools|all] [--since SHA] [--filter GLOBS] [--cap MIN] [--timeout S]: unexpected '$1'" ;;
         esac
     done
     sha=$(git -C "$ROOT" rev-parse --verify -q "$sha_in^{commit}") || die "no commit $sha_in in this checkout (fetch it first)"
@@ -279,7 +302,7 @@ check)
     trap 'rmdir "$NVC_HOME/seed.lock" 2> /dev/null; rm -rf "$TMPD"' EXIT
     "$DEVPOD" seed "$CPC_KEY" "$sha" "$CPC_HOME_BOX/src" > "$TMPD/seed.log" 2>&1 || { cat "$TMPD/seed.log" >&2; die "could not seed $sha on the box"; }
     rmdir "$NVC_HOME/seed.lock" 2> /dev/null || true
-    id=$(central_submit "$CPC_LANE" --cap "$cap" --note "check ${sha:0:10} $suite" --env "CPU_CHECK_SHA=$sha" \
+    id=$(central_submit "$CPC_LANE" --cap "$cap" --note "check ${sha:0:10} $suite $tier" --env "CPU_CHECK_SHA=$sha" \
         --env "CPU_CHECK_SUITE=$suite" ${jenv[@]+"${jenv[@]}"} tools/ops/cpu_box_checks_job.sh)
     # the job's R2 tag: the newest persisted job record naming this id (box_persist_lib.sh bp_note_job)
     tag=''
@@ -287,7 +310,7 @@ check)
     # shellcheck disable=SC2086
     [ -z "$hits" ] || tag=$(basename "$(dirname "$(ls -t $hits | head -n 1)")")
     echo "$id"
-    say "queued $id on $CPC_KEY: ${sha:0:10} $suite${tag:+; results tag $tag (tools/box_persist.py fetch --tag $tag)}; decide on: tools/cpu_central.sh summary $id (its last line RESULT ...; exit 0 only when green)"
+    say "queued $id on $CPC_KEY: ${sha:0:10} $suite tier $tier${tag:+; results tag $tag (tools/box_persist.py fetch --tag $tag)}; decide on: tools/cpu_central.sh summary $id (its last line RESULT ...; exit 0 only when green)"
     ;;
 build)
     # THE RELEASE BUILD of the C library and the Python adapter's Linux wheels (lane old-python-release, 2026-12-08):
@@ -388,5 +411,5 @@ down)
     MOJOLEARN_NVC_DOWN=1 "$DEVPOD" down "$CPC_KEY"
     rm -f "$NVC_HOME/lanes/$CPC_LANE/pod"
     ;;
-*) sed -n 2,37p "$0"; exit 2 ;;
+*) sed -n 2,63p "$0"; exit 2 ;;
 esac
