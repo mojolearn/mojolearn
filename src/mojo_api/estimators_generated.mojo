@@ -898,7 +898,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 253352007646789641
+comptime MOJO_API_SCHEMA_HASH = 539848125348056589
 
 
 trait MojolearnModel:
@@ -6200,6 +6200,10 @@ struct BaggingClassifier(MojolearnModelFile, Movable):
     def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
         """`predict_proba`: X -> F64[n,c]."""
         return apply_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+
+    def decision_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`decision_function`: X -> F64[n,t]."""
+        return apply_float64(self.member, MEMBER_OP_DECISION, x, rows, cols)
 
     def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""

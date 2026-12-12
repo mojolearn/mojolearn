@@ -20,7 +20,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 253352007646789641
+const schemaHash int64 = 539848125348056589
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -4575,12 +4575,13 @@ var quadraticDiscriminantAnalysisInfo = &estimatorInfo{name: "QuadraticDiscrimin
 //
 // Make it with NewBaggingClassifier; its parameters are the fields of BaggingClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewBaggingClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreBaggingClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadBaggingClassifier makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadBaggingClassifierFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
-// The X of Fit, Predict, PredictProba, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Fit, Predict, PredictProba, DecisionFunction, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type BaggingClassifier struct {
 	*Model
 	cloner[BaggingClassifier]
 	predictor[Array]
 	probaPredictor[*Matrix[float64]]
+	decider[*Matrix[float64]]
 	scorerXY
 	classesAttr
 	nClassesScalar[int64]
@@ -4604,7 +4605,7 @@ type BaggingClassifierParams struct {
 }
 
 func (e *BaggingClassifier) bind(m *Model) {
-	*e = BaggingClassifier{m, cloner[BaggingClassifier]{m}, predictor[Array]{m, baggingClassifierPredictMethod}, probaPredictor[*Matrix[float64]]{m, baggingClassifierPredictProbaMethod}, scorerXY{m, baggingClassifierScoreMethod}, classesAttr{m}, nClassesScalar[int64]{m}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
+	*e = BaggingClassifier{m, cloner[BaggingClassifier]{m}, predictor[Array]{m, baggingClassifierPredictMethod}, probaPredictor[*Matrix[float64]]{m, baggingClassifierPredictProbaMethod}, decider[*Matrix[float64]]{m, baggingClassifierDecisionFunctionMethod}, scorerXY{m, baggingClassifierScoreMethod}, classesAttr{m}, nClassesScalar[int64]{m}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
 }
 
 var NewBaggingClassifier = newOf[BaggingClassifier, BaggingClassifierParams](baggingClassifierInfo)
@@ -4656,9 +4657,10 @@ func (e *BaggingClassifier) EstimatorsSamples() (Output, error) {
 
 var baggingClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var baggingClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var baggingClassifierDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var baggingClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var baggingClassifierInfo = &estimatorInfo{name: "BaggingClassifier", params: paramsOf[BaggingClassifierParams], wrap: wrapAs[BaggingClassifier], fit: baggingClassifierFitMethod, methods: []*methodInfo{baggingClassifierFitMethod, baggingClassifierPredictMethod, baggingClassifierPredictProbaMethod, baggingClassifierScoreMethod, baggingClassifierSetEstimatorsMethod}, attributes: []string{"classes_", "n_classes_", "n_features_in_", "oob_score_", "oob_decision_function_", "estimators_", "estimators_features_", "estimators_samples_", "fit_loop_"}}
+var baggingClassifierInfo = &estimatorInfo{name: "BaggingClassifier", params: paramsOf[BaggingClassifierParams], wrap: wrapAs[BaggingClassifier], fit: baggingClassifierFitMethod, methods: []*methodInfo{baggingClassifierFitMethod, baggingClassifierPredictMethod, baggingClassifierPredictProbaMethod, baggingClassifierDecisionFunctionMethod, baggingClassifierScoreMethod, baggingClassifierSetEstimatorsMethod}, attributes: []string{"classes_", "n_classes_", "n_features_in_", "oob_score_", "oob_decision_function_", "estimators_", "estimators_features_", "estimators_samples_", "fit_loop_"}}
 
 // BaggingRegressor is A bagging ensemble of regressors.
 //
