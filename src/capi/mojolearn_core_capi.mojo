@@ -199,7 +199,7 @@ from core.seam_front_words import conformal_held_names, CAUSAL_BLOCKS_NAME
 from core.member_schema import schema_find
 from core.member_schema import _tree_dict  # lane core-audit3: a flat dict TREE decoded as the DICT value
 # lane w3-core: a dict TREE holding a bool value stays a TREE (the schema reader refuses it for class_weight)
-from core.member_schema import tree_dict_value_kind, tree_dict_flat
+from core.member_schema import tree_dict_value_kind
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SchemaNested, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_INT, SCHEMA_VALUE_NUMBERS,
     SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST,
@@ -4905,9 +4905,8 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                 # marked and read by the parameter's stated type (core/member_untyped.mojo `_untyped_python_forms`);
                 # never read as folds here. A flat dict is the DICT value, marked, as every dict TREE is decoded below.
                 # One Bool test for every other TREE
-                # (lane w10-glcm: a FLAT dict only, `tree_dict_flat`; a dict of lists, a param_grid, stays the TREE)
-                if ((Int(tree.exact[0]) & 255) == TREE_DICT and tree_dict_flat(tree)
-                        and not tree_dict_value_kind(tree, SCHEMA_VALUE_BOOL)):
+                # (`_tree_dict` without `tuples`: a dict of lists, a param_grid, stays the TREE)
+                if ((Int(tree.exact[0]) & 255) == TREE_DICT and not tree_dict_value_kind(tree, SCHEMA_VALUE_BOOL)):
                     var u_dict = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
                     if (_tree_dict(tree, named[i], u_dict).byte_length() == 0 and len(u_dict.texts) == 0):
                         u_dict.integer = UNTYPED_MARK
@@ -4940,12 +4939,11 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                 # values stays a TREE (the schema reader converts or refuses it where a param takes a DICT:
                 # core/member_schema.mojo `_kind_phase`). One compare for every other TREE; the entries once
                 var as_dict = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-                # lane w10-glcm: a FLAT dict only (`tree_dict_flat`): since 7d61e87824 `_tree_dict` also reads a text
-                # key's tuple / list as dotted entries, so {'alpha': [0.1, 1.0]} (a param_grid from Lean, Julia, R,
-                # Python) became a DICT here and member_host_named_state no longer took it out as the grid's TREE ('pass
-                # param_grid through mojolearn_estimator_grid'); a dict param given tuples (import_model's shapes) is
-                # converted by the schema reader (core/member_schema.mojo `_kind_phase`). One compare per dict TREE
-                if (tree_dict_flat(tree) and not tree_dict_value_kind(tree, SCHEMA_VALUE_BOOL)
+                # The one rule (core/member_schema.mojo `_tree_dict`, `tuples` False here): a text key's tuple / list
+                # value is no DICT entry at this boundary, so {'alpha': [0.1, 1.0]} (a param_grid) stays the TREE
+                # member_host_named_state takes out as the grid; a dict param given tuples (import_model's shapes) is
+                # converted by the schema reader (`_kind_phase`, `tuples` True). One compare per dict TREE
+                if (not tree_dict_value_kind(tree, SCHEMA_VALUE_BOOL)
                         and _tree_dict(tree, named[i], as_dict).byte_length() == 0 and len(as_dict.texts) == 0):
                     values.append(as_dict^)
                     continue

@@ -807,7 +807,11 @@ _NP_DTYPES = {"F32": np.float32, "F64": np.float64, "I32": np.int32, "I64": np.i
               # lane arrow-y: the manifest's DATETIME_NS (resample's datetime array): int64 nanoseconds, 8 bytes
               "DATETIME_NS": np.dtype("datetime64[ns]"),
               # lane r8-cpp-rust: BOOL (tanimoto_similarity's X), numpy's one-byte bool: the case format's every dtype
-              "BOOL": np.bool_}
+              "BOOL": np.bool_,
+              # w12-audit (conformance_cases.py DTYPES "F16", the Go / Rust / Lean / C++ / Mojo runners' rule): a float16
+              # array is written as its VALUES; numpy's float16 rounds each float64 once, to nearest even (no float32
+              # step), and the runtime passes it as MOJOLEARN_DTYPE_F16
+              "F16": np.float16}
 # ABI 11: a complex array's data are its (re, im) parts interleaved (rows / cols / shape count ELEMENTS)
 _COMPLEX = {"C64": (np.float32, np.complex64), "C128": (np.float64, np.complex128)}
 try:  # a BF16 array's data are its bit patterns; numpy has no bfloat16, ml_dtypes does (the runtime takes its dtype)
@@ -1439,7 +1443,7 @@ _MEMBER_COLUMNS = ("any", "cpu", "gpu", "identical", "fast", "gpu_identical", "g
 #: the numpy dtype of an output -> its dtype word (conformance_cases.py DTYPES; mc_dtype_code)
 _DTYPE_WORDS = {"float32": "F32", "float64": "F64", "int32": "I32", "int64": "I64", "uint8": "U8", "uint32": "U32",
                 "int8": "I8", "bool": "BOOL", "complex64": "C64", "complex128": "C128", "bfloat16": "BF16",
-                "datetime64[ns]": "DATETIME_NS"}
+                "datetime64[ns]": "DATETIME_NS", "float16": "F16"}
 _ARRAY_DTYPES = dict(_NP_DTYPES, BOOL=np.bool_)
 #: the version-2 words this runner implements (tools/ops/conformance_cases.py V2_WORDS: every one; mc_word_known)
 _KNOWN_WORDS = frozenset((
@@ -1459,7 +1463,7 @@ _CORE_FORM_OPS = frozenset(("present", "get_params", "closed", "items_refuse", "
 #: the bytes of one stored element (a complex dtype: one part, its words are its parts) (conformance_cases.py
 #: DTYPE_BYTES; mc_element_bytes); ESTIMATOR: a state handle, int64
 _DTYPE_BYTES = {"F32": 4, "F64": 8, "I32": 4, "I64": 8, "U8": 1, "BF16": 2, "U32": 4, "I8": 1, "C64": 4, "C128": 8,
-                "BOOL": 1, "ESTIMATOR": 8, "DATETIME_NS": 8}
+                "BOOL": 1, "ESTIMATOR": 8, "DATETIME_NS": 8, "F16": 2}
 #: MINSTD's modulus and multiplier (the `lcg` fill rule)
 _LCG_M, _LCG_A = 2147483647, 48271
 

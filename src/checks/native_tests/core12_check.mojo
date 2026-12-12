@@ -171,6 +171,27 @@ def test_dict_tree_takes_bool_values() raises:
             and len(none_read.numbers) == 0, "an empty dict node is the empty DICT")
 
 
+def test_dict_tree_tuple_values_only_for_a_dict_param() raises:
+    # The one rule (core/member_schema.mojo `_tree_dict`'s `tuples`): {"x": (3, 4)} is refused without `tuples` (the C
+    # boundary's decode, so a param_grid {"alpha": [0.5, 1.0]} stays the TREE the grid takes) and read as the dotted
+    # entries "x.0", "x.1" with it (the reader of a param that takes a DICT: import_model's shapes)
+    var tree = SchemaValue(_TREE, 5.0, Int64(5), String("{'x': (3, 4)}"))
+    var words: List[Int64] = [Int64(_TREE_DICT | (1 << 8)), 0, Int64(SCHEMA_VALUE_TEXT), 0, Int64(21 | (2 << 8)), 0,
+                              Int64(SCHEMA_VALUE_INT), 3, Int64(SCHEMA_VALUE_INT), 4]
+    tree.exact = words^
+    var doubles: List[Float64] = [0.0, 0.0, 0.0, 3.0, 4.0]
+    tree.numbers = doubles^
+    var texts: List[String] = ["", "x", "", "", ""]
+    tree.texts = texts^
+    var at_boundary = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    require(_tree_dict(tree, String("param_grid"), at_boundary)
+            == "ValueError: param_grid: a dict parameter maps keys to numbers", "a tuple value stays a TREE at the boundary")
+    var read = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    require(_tree_dict(tree, String("shapes"), read, True) == "", "a DICT param reads a text key's tuple")
+    require(read.kind == SCHEMA_VALUE_DICT and len(read.keys) == 2 and read.keys[0] == "x.0" and read.keys[1] == "x.1"
+            and len(read.numbers) == 2 and read.numbers[0] == 3.0 and read.numbers[1] == 4.0, "as x.0 = 3, x.1 = 4")
+
+
 def _field(name: String) -> ResultArray:
     var data = List[UInt8](length=4, fill=UInt8(0))
     return ResultArray(name.copy(), MEMBER_F32, 1, 1, 0, data^)

@@ -83,10 +83,11 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_leased_call
 from core.member_store import MemberStore
 from kernel_methods.km_door_run import (
-    KM_KERNEL_PRECOMPUTED, km_is_chi2, km_check_nonnegative, km_check_features, km_gamma_default,
+    KM_KERNEL_PRECOMPUTED, km_is_chi2, km_check_features, km_gamma_default,
     km_check_scale_cells, km_check_components, km_components_clamp, km_nys_fit_operation, km_nys_joint_described,
     KM_FLAG_RBF_JOINT,
 )
+from kernel_methods.km_chi2_refusal import km_check_nonnegative
 from kernel_methods.native_call_run import (
     KmCall, KmKernel, km_nys_fit_call, km_nys_transform_call, km_rbf_fit_call, km_rbf_transform_call, km_rbf_joint_call,
     km_scale_gamma_words, km_scale_gamma_value, KM_OP_NYS_FIT, KM_OP_NYS_FIT_PTR, KM_OP_SCALE_GAMMA_LIMBS,

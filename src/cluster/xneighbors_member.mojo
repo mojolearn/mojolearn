@@ -295,7 +295,7 @@ from core.member_abi import MEMBER_OP_INVERSE_TRANSFORM, MEMBER_CAN_INVERSE_TRAN
 # KernelPCA's pre-image map (fit_inverse_transform=True, lane w7-core): KernelRidge's fit and predict on the route's
 # fourth slot, the kernel methods provider (kernel_methods/seam_km.mojo), on the transformed rows
 from kernel_methods.native_call_run import KmKernel, km_krr_fit_call, km_krr_predict_call, KM_OP_KRR_PREDICT
-from kernel_methods.km_door_run import km_check_nonnegative
+from kernel_methods.km_chi2_refusal import km_check_nonnegative
 from core.native_descriptor_call import native_descriptor_leased_call
 from core.family_cast_impl import family_min_f32
 from core.device_route import DEVICE_GPU

@@ -304,6 +304,11 @@ comptime SCHEMA_INPUT_Y_VECTOR = 32768
 # lane core-forms (T1): no input bit of the schema's inputs: SchemaMethod.rows_independent answered in
 # mojolearn_estimator_method's *inputs (capi MOJOLEARN_INPUT_ROWS_INDEPENDENT; tools/ops/gen_member_schema.py INPUT_BITS)
 comptime SCHEMA_INPUT_ROWS_INDEPENDENT = 65536
+# w12-audit: the fit's y is ONE SERIES PER ROW (a schema y "y:F32[s,o]": ARIMA, Theta, ETS, GARCH, Prophet): a fit given
+# a rank-1 y (no MEMBER_Y_MATRIX) takes it as one series of its values, 1 x n, as statsmodels' endog and the old
+# package's fit(y) did (core/member_state_ops.mojo `member_state_y_series`). capi MOJOLEARN_INPUT_Y_SERIES;
+# tools/ops/gen_member_schema.py INPUT_BITS "y_series"
+comptime SCHEMA_INPUT_Y_SERIES = 131072
 comptime SCHEMA_OUTPUT_SELF = 0           # the method returns the estimator (fit, partial_fit)
 comptime SCHEMA_OUTPUT_ROWS = 1            # rows x (mojolearn_member_outputs columns) of the output dtype
 comptime SCHEMA_OUTPUT_SCALAR = 2          # one float64 (the call's value: score)

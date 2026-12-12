@@ -107,7 +107,7 @@ from core.member_present import member_present_take_y_matrix, member_present_y_r
 from core.member_labels import MEMBER_CLASSES_GIVEN, MEMBER_CLASSES_LABELS
 from core.member_schema_types import SCHEMA_INPUT_Y_CODES, SCHEMA_INPUT_Y_LABELS
 # lane old-python-core r2 F1: the column-vector y's DataConversionWarning
-from core.member_schema_types import SCHEMA_INPUT_Y_VECTOR, SCHEMA_INPUT_Y_RAW
+from core.member_schema_types import SCHEMA_INPUT_Y_VECTOR, SCHEMA_INPUT_Y_RAW, SCHEMA_INPUT_Y_SERIES
 from core.member_abi import MEMBER_CAN_NOTICES
 from core.member_notice_text import (
     member_notices_render, MEMBER_NOTICE_CATEGORY_DATA_CONVERSION, MEMBER_NOTICE_COLUMN_Y_TEXT,
@@ -825,6 +825,7 @@ def member_state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int
     # given, or the codes-only refusal), decided here once per fit, before the META admission reads `call.classes`.
     # One AND and one compare for every fit that uses neither
     var y_matrix = member_present_take_y_matrix(call.y)
+    member_state_y_series(entry[].record, y_matrix, call, operation)  # w12-audit: a forecaster's vector y, one series
     var y_word = (call.y.dtype & 255) if call.y.supplied() else -1
     # lane old-python-core r2 F12 (old bindings/trees_public_meta_door.mojo:3032 `_multioutput_y`, :3484, :3525): a
     # MultiOutputRegressor / MultiOutputClassifier FIT refuses a 1-D y (one column given without MEMBER_Y_MATRIX) in
@@ -935,6 +936,7 @@ def member_state_fit_result(entry: MemberStatePtr, mut call: MemberCall, query: 
         call.route = entry[].plan.route
         member_state_hold_callers(entry)
     var y_matrix = member_present_take_y_matrix(call.y)
+    member_state_y_series(entry[].record, y_matrix, call, MEMBER_OP_FIT)  # w12-audit: a vector series y
     var y_word = (call.y.dtype & 255) if call.y.supplied() else -1
     var y_column = member_state_y_column(entry[].record, entry[].plan, y_matrix, call, MEMBER_OP_FIT)
     if y_column:
@@ -1023,13 +1025,40 @@ def member_state_y_column(record: MemberSchemaRecord, plan: MemberPlan, y_matrix
     at construction) for the rest, no schema lookup."""
     if not (y_matrix and call.y.cols == 1 and call.y.supplied()):
         return False
-    var inputs = -1
-    if operation == MEMBER_OP_PARTIAL_FIT:
-        inputs = record.partial_inputs
-    elif call.fit_output >= 0 and call.fit_output < len(record.fit_inputs):
-        inputs = record.fit_inputs[call.fit_output]
+    var inputs = _fit_inputs_word(record, call, operation)
     return (inputs >= 0 and (inputs & SCHEMA_INPUT_Y_VECTOR) != 0 and (inputs & SCHEMA_INPUT_Y_RAW) == 0
             and not meta_admit_renews(plan))
+
+
+@always_inline
+def _fit_inputs_word(record: MemberSchemaRecord, call: MemberCall, operation: Int) -> Int:
+    """The fit method's schema input word as the record keeps it (read at construction): the partial step's, else the
+    fit output's; -1 when the record holds none. One body of `member_state_y_column` and `member_state_y_series`."""
+    if operation == MEMBER_OP_PARTIAL_FIT:
+        return record.partial_inputs
+    if call.fit_output >= 0 and call.fit_output < len(record.fit_inputs):
+        return record.fit_inputs[call.fit_output]
+    return -1
+
+
+def member_state_y_series(record: MemberSchemaRecord, y_matrix: Bool, mut call: MemberCall, operation: Int):
+    """w12-audit (the old package's and statsmodels' fit(endog): a 1-D series is ONE series): a VECTOR y (rank 1, no
+    MEMBER_Y_MATRIX: rows n, cols 1) given to a fit whose schema y is one series per row (SCHEMA_INPUT_Y_SERIES,
+    "y:F32[s,o]": ARIMA, Theta, ETS, GARCH, Prophet) is laid out as ONE series of n observations, 1 x n: the same dense
+    words (the admitted rank-1 y is contiguous), only the two extents exchanged, no copy. Was every adapter's test
+    reshaping it (Julia, R, MATLAB, Python, the C smoke) while a user's vector reached the member as n series of one
+    observation ("arima_fit: n_obs must be at least 2 (n_obs=1)"). A matrix y is taken as given. CARE: one Bool test
+    for a fit given a matrix y, two compares for one given no y or a one-value y, the record's input word otherwise;
+    once per fit, before anything reads y. One body for the plain fit and the RESULT fit."""
+    if (y_matrix or call.y.cols != 1 or call.y.rows < 2 or call.y.stride > 1 or call.y.offset != 0
+            or not call.y.supplied()):
+        return
+    var inputs = _fit_inputs_word(record, call, operation)
+    if inputs >= 0 and (inputs & SCHEMA_INPUT_Y_SERIES) != 0:
+        # (a dense vector: stride 1, no offset; its one row's stride is its n values)
+        call.y.cols = call.y.rows
+        call.y.stride = call.y.rows
+        call.y.rows = 1
 
 
 def member_state_y_column_notice(mut record: MemberSchemaRecord, plan: MemberPlan, state: Int) raises:

@@ -217,7 +217,11 @@ end
 
 # a function case's array (row-major data, rank by "shape") as the Julia array the runtime passes
 const CASE_ARRAY_TYPES = Dict("F32" => Float32, "F64" => Float64, "I32" => Int32, "I64" => Int64, "U8" => UInt8,
-                              "U32" => UInt32, "I8" => Int8)
+                              "U32" => UInt32, "I8" => Int8,
+                              # w12-audit (conformance_cases.py DTYPES "F16", the Go / Rust / Lean / C++ / Mojo rule): a
+                              # float16 array is written as its VALUES; Float16(::Float64) rounds each once, to nearest
+                              # even (no Float32 step), and the runtime passes the eltype as MOJOLEARN_DTYPE_F16
+                              "F16" => Float16)
 function case_array(a)
     dtype, d = a["dtype"], get(a, "data", Any[])
     if dtype == "TEXT"
@@ -466,13 +470,9 @@ function cfit!(case, m, args...; kw...)
     return fit!(m, args...; case_keywords(case)..., kw...)
 end
 
-# A FIT OF NO X ON FLOAT TARGETS IS A FORECASTER'S SERIES ("y:F32[s,o]", core/schema/forecast*.json): the fixture's y as
-# ONE series of its rows, 1 x rows, as capi_smoke.c case_fit_of and the Python runner pass it (lane cfix-g SHARED FIX
-# 1). Wave 10 (box job cpc1-0089): the vector y reached the core as rows series of one observation ("arima_fit: n_obs
-# must be at least 2 (n_obs=1)", "Theta: each series needs more than 3 observations", ETS, GARCH: 10 fits). A label
-# transformer's codes and a y_column fit (KaplanMeierFitter, handled before) keep their rows x 1.
-series_y(est, y) = (y isa AbstractVector && no_x_at_all(est) && !has_input(est, Mojolearn._INPUT.y_codes)) ?
-                   reshape(y, 1, :) : y
+# (w12-audit: a forecaster's series y ("y:F32[s,o]") goes as the fixture's Vector, as a user passes it: the core takes a
+# rank-1 y as ONE series, 1 x n (core/member_state_ops.mojo `member_state_y_series`, MOJOLEARN_INPUT_Y_SERIES); wave
+# 10's reshape here, which hid that the core read it as n series of one observation, is reverted)
 
 # THE CASE'S FIT FORM (lane W1C-GEN `fit_cases`, as the C runner's case_fit_of reads it): "xy" the fixture's X and y;
 # "y_only" a label-only transformer's labels alone; "label_counts" X one column of ones (each row's label count) and y
@@ -492,12 +492,7 @@ function case_fit!(case, m; kw...)
         # (wave 2: a fit that takes no data at all, ExponentialSmoothing's endog given at construction, has the
         # signature fit!(model; ...): no positional `nothing`)
         y === nothing && !has_input(est, Mojolearn._INPUT.y) && return cfit!(case, m; kw...)
-        return cfit!(case, m, series_y(est, y); kw...)
-    elseif case.fixture == "series_times" && !has_input(est, Mojolearn._INPUT.y_codes)
-        # a forecaster taking its times beside the series (ProphetForecaster "X:given[o]", "y:F32[s,o]"): y ONE series,
-        # 1 x rows, X the rows' times (capi_smoke.c case_fit_of, lane SFIX-TS; wave 10: the vector y was rows series
-        # of one observation, "y and t lengths differ, or fewer than 2 points")
-        return cfit!(case, m, case_input_x(case, fx), reshape(y, 1, :); kw...)
+        return cfit!(case, m, y; kw...)
     elseif form == "label_counts"
         return cfit!(case, m, ones(fx.rows, 1), y; kw...)
     end
@@ -1333,7 +1328,8 @@ const EXPECT_TYPES = Dict("F32" => Float32, "F64" => Float64, "I32" => Int32, "I
                           "DATETIME_NS" => Int64,  # (lane arrow-y: a datetime output is its Int64 nanoseconds)
                           # lane r8-cpp-rust: a BOOL output is a Bool array, a BF16 output its raw UInt16 bits
                           # (runtime.jl _io_type)
-                          "BOOL" => Bool, "BF16" => UInt16)
+                          "BOOL" => Bool, "BF16" => UInt16,
+                          "F16" => Float16)  # (runtime.jl: a float16 answer is a Float16 array)
 same_bits(a::Float64, b::Float64) = reinterpret(UInt64, a) == reinterpret(UInt64, b)
 
 # lane adapt2: one light case per second-wave form

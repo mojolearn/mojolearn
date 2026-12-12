@@ -17,9 +17,8 @@ or wording changes.
     km_gamma_default(kernel, n_features)    gamma=None
     km_gamma_is_scale(word)                 RBFSampler's gamma='scale'
     km_chi2_scan(kernel, count)             whether X's minimum is read for the chi2 refusal
-    km_check_nonnegative(minimum, where)    the chi2 refusal of a negative minimum
-    km_chi2_refuse(where)                   its words (kernel_methods/km_chi2_refusal.mojo, imported by the device
-                                            fold checks, which find the negative on the device)
+    (km_check_nonnegative / km_chi2_refuse, the chi2 refusal and its words, live in kernel_methods/km_chi2_refusal.mojo,
+    which imports nothing: the device fold checks and the cluster family's KernelPCA name it there)
     km_check_precomputed(kernel, n, d, where) kernel='precomputed' needs a square X
     km_check_target_rank(rank, where)       y is 1-D or 2-D
     km_check_targets(rows, n, targets_ok, where) y's rows match X's
@@ -42,7 +41,6 @@ from core.operation_names_km import (
     KM_OPN_FAMILY_KM_NYS_FIT_TRANSFORM, KM_OPN_FAMILY_KM_RBF_FIT, KM_OPN_FAMILY_KM_RBF_FIT_TRANSFORM,
     KM_OPN_FAMILY_KM_RBF_TRANSFORM,
 )
-from kernel_methods.km_chi2_refusal import km_chi2_refuse
 from kernel_methods.native_call_run import (
     KM_OP_KRR_PREDICT, KM_OP_KRR_PREDICT_PTR, KM_OP_NYS_FIT, KM_OP_NYS_FIT_PTR, KM_OP_NYS_FIT_TRANSFORM_PTR,
 )
@@ -173,11 +171,6 @@ def km_gamma_is_scale(word: String) -> Bool:
 def km_chi2_scan(kernel: Int, count: Int) -> Bool:
     """scikit-learn's chi2 kernels refuse negative input: X's minimum is read for a chi2 kernel and a non-empty X."""
     return km_is_chi2(kernel) and count > 0
-
-
-def km_check_nonnegative(minimum: Float64, where: String) raises:
-    if minimum < 0.0:
-        km_chi2_refuse(where)
 
 
 def km_check_precomputed(kernel: Int, n: Int, d: Int, where: String) raises:
