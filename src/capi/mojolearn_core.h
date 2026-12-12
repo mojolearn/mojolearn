@@ -926,6 +926,13 @@ typedef struct mojolearn_device_array {
  * MEMBER_TEXT_OBJECTS, MEMBER_TEXT_FIXED) */
 #define MOJOLEARN_TEXT_OBJECTS 32768
 #define MOJOLEARN_TEXT_FIXED 1
+/* lane w14-core (ABI 15 addition): A BYTE STRING IN A RESULT. A U8 rank-1 field whose word 14 (mojolearn_result_fields)
+ * is MOJOLEARN_FIELD_BYTES is ONE byte string: its stored bytes (a NUL kept), its length the field's byte count, as an
+ * array travels; never NUL-ended text. A BYTES value answered by the core (get_params of TrainedBpeVocabulary's tokens:
+ * MOJOLEARN_VALUE_BYTES in) and a list of byte strings (a ragged attribute) are a LIST ("@nesting") of such fields. A
+ * language whose byte string is its uint8 vector reads it as every U8 field; Python reads bytes.
+ * (core/member_present.mojo MEMBER_FIELD_BYTES, core/answer_fields.mojo `answer_byte_string`) */
+#define MOJOLEARN_FIELD_BYTES 2
 /* ABI 14 (lane core-labels-out, row 4): `classes` of mojolearn_member_fit: y AS THE CALLER HOLDS IT. The core routes it
  * by the fit method's schema inputs (core/member_present.mojo `member_present_y_role`): labels encoded (as
  * MOJOLEARN_CLASSES_LABELS), targets cast (an integer y too), a y taken as given kept, and a method of class codes

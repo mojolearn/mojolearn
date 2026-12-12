@@ -72,6 +72,11 @@ comptime MEMBER_TEXT_OBJECTS = 32768
 #: A TEXT field's or TEXT attribute's form word (capi MOJOLEARN_TEXT_FIXED; ResultArray.unit of a TEXT field, word 3 of
 #: a PRESENT_TEXTS attribute form): the values are a fixed-width text array; any other value: objects
 comptime MEMBER_TEXT_FIXED = 1
+#: lane w14-core item 3 (capi MOJOLEARN_FIELD_BYTES): word 14 of a U8 rank-1 RESULT field (ResultArray.unit): the field is
+#: ONE BYTE STRING (Python's bytes; its pointer and length, as an array travels), never NUL-ended text: an item of a BYTES
+#: value (core/answer_fields.mojo `answer_byte_string`) or of a list of byte strings (a ragged attribute). A language whose
+#: byte string is its uint8 vector reads the field as it reads every U8 field
+comptime MEMBER_FIELD_BYTES = 2
 
 #: `member_present_attribute`'s kind (capi MOJOLEARN_PRESENT_*): how the adapter hands the attribute to its language
 comptime PRESENT_ARRAY = 0       # rank 1 .. 3 array of `dtype` with the extents given (mojolearn_estimator_attribute)
