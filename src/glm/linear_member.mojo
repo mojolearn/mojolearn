@@ -29,7 +29,8 @@ core/member_fold_x.mojo), the fold's rows are taken on the device and every fit
 route and both prediction entries read them there (core/fold_x_device.mojo; lane
 vdf-scope-linear4: weighted, alpha 0, one column, several targets and the LF_PREP
 centering too, `_fold_device`); y and the weights are the base's columns taken
-through the index on the host. Anything else is
+through the index on the host. THE DEVICE HAND-OFF (lane w29-device-io; MEMBER_DEVICE_X_FIT | _X_PREDICT on those
+routes): X may be a hand-off slot, read by the same entries as THE FOLD X WORD (`_handoff_op`). Anything else is
 refused in words (a device-home view, a column index); the
 caller's UNPACK admits the data (finite, shapes) exactly as the estimator's
 own door does (MEMBER_CAN_TEST_ROWS clear: the fit and predict entries do
@@ -82,6 +83,8 @@ from core.member_fold_x import (
 )
 from core.fold_x_word import fold_x_slot
 from core.arena_cache_run import arena_cache_free
+from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
+from core.member_device_io import member_is_handoff, member_x_word, member_handoff_route, member_handoff_read_view
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
@@ -166,7 +169,53 @@ def _scan_x(call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String)
         _refuse_x(estimator)
 
 
+def _handoff_op(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin],
+                call: MutPointer[MemberCall, MutUntrackedOrigin], operation: Int) raises:
+    """THE DEVICE HAND-OFF (lane w29-device-io; core/member_abi.mojo): FIT / PREDICT / SCORE of a hand-off X, read by
+    every fit route and both prediction entries as THE FOLD X WORD (`_route_slot_x`: the routes `_fold_op` reads a
+    fold slot on), so the rows never visit the host. A deferred finite test (MEMBER_X_UNTESTED) is the prediction
+    entry's own (its status word); the host scans of a deferred test elsewhere read the slot's words home once
+    (counted: core/member_device_io.mojo RUC_HANDOFF). The caller's views and flags are restored before this
+    returns or raises."""
+    var estimator = _name(slot[].ridge)
+    var x = call[].x
+    var flags = call[].flags
+    if call[].row_index.rows > 0 or call[].column_index.rows > 0:
+        raise Error("TypeError: a " + estimator + " member reads a hand-off X whole (no row or column index)")
+    if x.dtype != MEMBER_F32 or x.stride != x.cols or x.offset != 0 or not _route_slot_x(call):
+        raise Error("TypeError: a " + estimator + " member reads a float32 hand-off X only on a GPU route whose "
+                    + "entries read X by address")
+    var failure = String("")
+    try:
+        if _x_untested(call) and operation == MEMBER_OP_PREDICT and x.cols != slot[].state.features:
+            # the width refusal (the host scan before it reads host words; the entry tests the words it uploads)
+            call[].flags = flags & ~MEMBER_X_UNTESTED
+        elif _x_untested(call) and operation != MEMBER_OP_PREDICT:
+            var home = List[Float32](length=max(x.rows * x.cols, 1), fill=Float32(0))
+            member_handoff_read_view(call[].route, x, Int(home.unsafe_ptr()))
+            if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(home.unsafe_ptr())),
+                                       x.rows * x.cols):
+                _refuse_x(estimator)
+            call[].flags = flags & ~MEMBER_X_UNTESTED
+        call[].x = MemberMatrix(member_x_word(x), x.rows, x.cols)
+        if operation == MEMBER_OP_FIT:
+            _fit_whole(slot, call)
+        elif operation == MEMBER_OP_PREDICT:
+            _predict_whole(slot, call)
+        else:
+            _score_whole(slot, call)
+    except error:
+        failure = String(error)
+    call[].x = x
+    call[].flags = flags
+    if failure.byte_length() > 0:
+        raise Error(failure)
+
+
 def _fit(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
+    if member_is_handoff(call[].x):
+        _handoff_op(slot, call, MEMBER_OP_FIT)
+        return
     if call[].row_index.rows > 0 and call[].column_index.rows == 0:
         _fold_op(slot, call, MEMBER_OP_FIT)
         return
@@ -383,6 +432,9 @@ def _import(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPoi
 
 
 def _predict(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
+    if member_is_handoff(call[].x):
+        _handoff_op(slot, call, MEMBER_OP_PREDICT)
+        return
     if call[].row_index.rows > 0 and call[].column_index.rows == 0:
         _fold_op(slot, call, MEMBER_OP_PREDICT)
         return
@@ -450,6 +502,9 @@ def _predict_targets(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin],
 
 
 def _score(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
+    if member_is_handoff(call[].x):
+        _handoff_op(slot, call, MEMBER_OP_SCORE)
+        return
     if call[].row_index.rows > 0 and call[].column_index.rows == 0:
         _fold_op(slot, call, MEMBER_OP_SCORE)
         return
@@ -626,14 +681,20 @@ def _linear_member(operation: Int, address: Int) raises -> Int:
         # vdf-scope-linear2; `_fold_device_ols`). The family's union includes
         # them on such a route.
         comptime _FOLD = MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
+        # THE DEVICE HAND-OFF (lane w29-device-io): on the same routes both kinds read a hand-off X at FIT, PREDICT
+        # and SCORE (`_handoff_op`: THE FOLD X WORD of the slot) when the route's image ships the hand-off store
+        comptime _HANDOFF = MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT
+        var reads = _FOLD if _route_slot_x(call) else 0
+        if reads != 0 and member_handoff_route(call[].route):
+            reads |= _HANDOFF
         if call[].state == 0:
-            return _BOTH | MEMBER_CAN_MULTI_OUTPUT | (_FOLD if _route_slot_x(call) else 0)
+            return _BOTH | MEMBER_CAN_MULTI_OUTPUT | reads
         var kind = MutPointer[LinearMemberSlot, MutUntrackedOrigin](unsafe_from_address=_STORE.lookup(call[].state))
         if kind[].ridge:
-            return _BOTH | MEMBER_CAN_MULTI_OUTPUT | (_FOLD if _route_slot_x(call) else 0)
+            return _BOTH | MEMBER_CAN_MULTI_OUTPUT | reads
         # LinearRegression (lane vdf-scope-linear2): its prediction entry and
         # the one-entry TSQR fit read the fold slot (`_fold_device_ols`).
-        return _BOTH | (_FOLD if _route_slot_x(call) else 0)
+        return _BOTH | reads
     if operation == MEMBER_OP_NEW:
         if call[].param_count != 3 or not call[].params:
             raise Error("member ABI: a linear member takes three parameters (kind, fit_intercept, alpha)")
