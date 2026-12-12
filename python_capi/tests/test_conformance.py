@@ -2658,8 +2658,9 @@ def _dict_argument(fn, kwargs):
         return kwargs
     if any(p.kind == p.VAR_KEYWORD for p in params.values()):
         return kwargs
-    loose = [k for k in kwargs if k not in params]
-    free = [n for n, p in params.items() if n not in kwargs and p.default is p.empty
+    # (only the call's ARRAYS: an unknown keyword a case gives as a value stays a keyword, refused as Python refuses it)
+    loose = [k for k in kwargs if k not in params and isinstance(kwargs[k], np.ndarray)]
+    free =[n for n, p in params.items() if n not in kwargs and p.default is p.empty
             and p.kind in (p.POSITIONAL_OR_KEYWORD, p.KEYWORD_ONLY)]
     if not loose or len(free) != 1:
         return kwargs

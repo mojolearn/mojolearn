@@ -8460,7 +8460,7 @@ def _loose_fields(result, f, name, read):
 
 
 #: a sparse output's parts (CSR), field NAME.<part>
-SparseOutput =collections.namedtuple("SparseOutput", ("data", "indices", "indptr", "shape"))
+SparseOutput = collections.namedtuple("SparseOutput", ("data", "indices", "indptr", "shape"))
 
 
 def _item(value, k, default=None):
