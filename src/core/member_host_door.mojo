@@ -228,6 +228,7 @@ from core.member_schema import (
     schema_words_on, SchemaAt, SchemaPacked, schema_cond_holds, schema_check_param,
     SchemaGiven, schema_given, schema_check_given, schema_check_missing, schema_words_read,
 )
+from core.member_schema import schema_check_missing_none  # lane w6-core: a fit given no keywords
 from core.member_lent import lent_len, lent_f64_ptr, lent_view  # lane LENT (decision (q))
 from std.memory import ArcPointer  # lane wire-core3: a keep:false copied array, one shared copy
 from core.member_schema_types import (
@@ -760,20 +761,33 @@ def _fit_keyword_method(e: SchemaEstimator, partial: Bool, fit_output: Int) rais
     keywords of its own (a forecaster's forecast(y, h), lane P3-M-FCST SN1; LDA's fit_transform(normalize=), lane
     P3-M-XDEC G2: one text serves both), else fit's (fit_predict and fit_transform pass theirs to fit, as
     scikit-learn's **fit_params). Once per fit given keywords."""
+    var fm = _fit_keyword_method_at(e, partial, fit_output)
+    if fm < 0:
+        raise Error("ValueError: mojolearn core: " + e.name + " has no " + ("partial_fit" if partial else "fit")
+            + " method in the schema")
+    return fm
+
+
+def _fit_keyword_method_at(e: SchemaEstimator, partial: Bool, fit_output: Int) -> Int:
+    """`_fit_keyword_method`'s choice, -1 when the schema has no such method (lane w6-core: the no-keyword missing
+    check asks it without a refusal; was inline in `_fit_keyword_method`). Once per fit."""
     if partial:
         # the PARTIAL_FIT-op method, whatever its name (lane P3-N-AUTOARIMA SHARED NEED A: AutoARIMA.search is that
         # operation; scikit-learn's partial_fit otherwise)
-        for i in range(len(e.methods)):  # small-loop(the estimator's methods, once per partial fit given keywords)
+        for i in range(len(e.methods)):  # small-loop(the estimator's methods, once per partial fit)
             if e.methods[i].op == MEMBER_OP_PARTIAL_FIT:
                 return i
-        raise Error("ValueError: mojolearn core: " + e.name + " has no partial_fit method in the schema")
+        return -1
     if fit_output != 0:
         # fit_predict's own keyword view when it declares keywords (Pelt.fit_predict's pen: audit-p3-n-sigspec X3)
-        for i in range(len(e.methods)):  # small-loop(the estimator's methods, once per fit given keywords)
+        for i in range(len(e.methods)):  # small-loop(the estimator's methods, once per fit)
             ref m = e.methods[i]
             if m.op == MEMBER_OP_FIT and m.fit_output == fit_output and len(m.params) > 0:
                 return i
-    return _fit_method(e, String("fit"))
+    for i in range(len(e.methods)):  # small-loop(the estimator's methods, once per fit)
+        if e.methods[i].name == "fit":
+            return i
+    return -1
 
 
 def _forwarded_fit_words(e: SchemaEstimator, fm: Int, record: MemberSchemaRecord, fit_keys: List[String],
@@ -1508,6 +1522,18 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
                     # "fit_missing_y": PoissonRegressor's "_GLMBase.fit()", PLSCanonical's 'Y')
                     raise Error(m.missing_y)
                 raise Error("TypeError: " + e.name + "." + m.name + "() missing 1 required positional argument: 'y'")
+    if named >= 0 and not keywords:
+        # lane w6-core (w5-jrm J10): a fit given NO keywords whose method requires one (econml's fit(Y, T): T) is
+        # refused in Python's binding words here, after the missing y and before any stage or body check (Y's shape
+        # check answered first). A fit given keywords made this check above (`schema_check_missing`). Once per fit
+        # without keywords: the method's kept view (read in place) and one pass over its parameters
+        var fm = _fit_keyword_method_at(e, partial, call.fit_output)
+        if fm >= 0:
+            var any_required = False
+            for k in range(len(e.methods[fm].params)):  # small-loop(the fit method's keywords, once per fit)
+                any_required = any_required or e.methods[fm].params[k].required
+            if any_required:
+                schema_check_missing_none(schema_method_view_ref(named, fm)[])
     # what each stage knows of the data (core/member_schema.mojo SchemaAt): y given, then X's shape (fit_x), the
     # class count (fit_data), the fitted rows (the call stage)
     var at = SchemaAt()

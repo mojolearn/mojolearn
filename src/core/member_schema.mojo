@@ -2678,10 +2678,27 @@ def _missing(e: SchemaEstimator, given: List[Int]) raises:
         # mojolearn_estimator_new_named then bind_params was refused "SGD.__init__() missing ... 'params'"; Python's
         # own signature refuses SGD() before any C call)
         # (lane rt-seq found the same cause from CausalLMState(...) made by name then load_layers: p3lm3c)
-        if (e.params[j].required and given[j] < 0 and e.params[j].reads != SCHEMA_PARAM_GRID
-                and e.params[j].reads != SCHEMA_NAMED_ARRAYS):
-            raise Error("TypeError: " + _callable(e) + "() missing 1 required positional argument: '"
-                + e.params[j].name + "'")
+        if given[j] < 0 and _bound_by_name(e.params[j]):
+            _missing_refuse(e, j)
+
+
+@always_inline
+def _bound_by_name(p: SchemaParam) -> Bool:
+    """A required parameter the caller must give by name (`_missing`'s rule: never a param_grid or named arrays)."""
+    return p.required and p.reads != SCHEMA_PARAM_GRID and p.reads != SCHEMA_NAMED_ARRAYS
+
+
+def _missing_refuse(e: SchemaEstimator, j: Int) raises:
+    raise Error("TypeError: " + _callable(e) + "() missing 1 required positional argument: '" + e.params[j].name + "'")
+
+
+def schema_check_missing_none(e: SchemaEstimator) raises:
+    """C7 for a call given NO named values at all (lane w6-core, w5-jrm J10): the first required parameter, in
+    Python's binding words, before any body check (SLearner.fit(Y) without T was refused by Y's shape check first).
+    No allocation: one pass over the view's parameters."""
+    for j in range(len(e.params)):  # small-loop(the method's parameters, once per fit given no keywords)
+        if _bound_by_name(e.params[j]):
+            _missing_refuse(e, j)
 
 
 def _finish(e: SchemaEstimator, mut sink: SchemaPacked) raises:
