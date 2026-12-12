@@ -104,8 +104,15 @@ _served(name) = !occursin('.', name) && hasmethod(Estimator{Symbol(name)}, Tuple
 
 # a stated value as the Julia value of its kind (plan.stated_value: a text "3" of kind int is 3), or throws
 const _NUMBER_WORDS = Dict("inf" => Inf, "+inf" => Inf, "-inf" => -Inf, "nan" => NaN)
-function case_value(kind, value)
+# (`cols`: an array value's stated width, the record's "cols"; wave 23, box job cpc1-0095: SVGP's inducing_points of
+# 0 x 3, `"value": [], "cols": 3`, went as a vector of length 0 and the core answered "must be 2-D, got 1-D shape (0,)"
+# where the case states its emptiness refusal of shape (0, 3); a flat value with a width is its rows, row-major)
+function case_value(kind, value, cols::Integer = 0)
     kind in ("None", "none") && return nothing
+    if kind == "array" && value isa AbstractVector && cols > 0 && (isempty(value) || !(value[1] isa AbstractVector))
+        length(value) % cols == 0 || error("the stated array of $(length(value)) values is no rows of $cols")
+        return permutedims(reshape(Float64[_case_num(x) for x in value], cols, length(value) ÷ cols))
+    end
     if kind == "int"
         value isa Integer && !(value isa Bool) && return Int64(value)
         value isa AbstractFloat && isfinite(value) && value == round(value) && return Int64(value)
@@ -139,7 +146,8 @@ end
 # (wave 2, as the Go case reader's isNumber: an element written as the text inf / -inf / nan is that number; GEE's endog
 # with "nan" was a MethodError converting a String, py250_gee_refusals call 6)
 _case_num(x) = x isa AbstractString ? _NUMBER_WORDS[lowercase(strip(x))] : Float64(x)
-named_values(list) = Pair{Symbol,Any}[Symbol(c["param"]) => case_value(c["kind"], get(c, "value", nothing))
+named_values(list) = Pair{Symbol,Any}[Symbol(c["param"]) => case_value(c["kind"], get(c, "value", nothing),
+                                                                       get(c, "cols", 0))
                                       for c in (list === nothing ? Any[] : list)]
 # a position value of a case (0-based, the C reference's) as a Julia caller gives it: from 1 (+1 on each value >= 0;
 # -1, the core's none, as it is). Lane thin9-g2 (mrun2-g2's doubt): the function's position params are sent from 1, as

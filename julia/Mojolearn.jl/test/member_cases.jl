@@ -391,7 +391,7 @@ function mc_construct(c::McCase, list, positions = String[])
         elseif kind == "dict"
             mc_dict(e)
         else
-            mc_text(case_value(kind, get(e, "value", nothing)))
+            mc_text(case_value(kind, get(e, "value", nothing), get(e, "cols", 0)))
         end
         push!(out, Symbol(param) => (param in positions ? mc_base1(value) : value))
     end
