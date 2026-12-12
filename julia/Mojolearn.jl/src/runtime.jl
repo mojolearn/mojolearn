@@ -3764,7 +3764,10 @@ end
 # The Julia array of an output of `rank` and `shape` (dtype code): rank <= 2 column-major (the core writes it so);
 # above 2, its row-major memory as an Array of the reversed extents, returned as a PermutedDimsArray view (no copy).
 const _IO_DTYPES = (_DTYPE_F32, _DTYPE_F64, _DTYPE_I32, _DTYPE_I64, _DTYPE_U8, _DTYPE_U32, _DTYPE_I8, _DTYPE_C64,
-                    _DTYPE_C128, _DTYPE_F16)  # (adapters4, G5-2: float16 fields in their own dtype)
+                    _DTYPE_C128, _DTYPE_F16,  # (adapters4, G5-2: float16 fields in their own dtype)
+                    # (lane w20-forms, found by the light tier: int16 / uint16 / uint64 in their own eltypes, as _io_type
+                    # names them; they were converted to Float64, losing a uint64 above 2^53)
+                    _DTYPE_I16, _DTYPE_U16, _DTYPE_U64)
 
 # The Julia eltype of a function output / RESULT field of dtype `code` (the four reals, and lane W2-GEN's U8, U32, I8,
 # C64, C128; a DATETIME_NS field is its Int64 nanoseconds).
