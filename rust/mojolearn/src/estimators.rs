@@ -32,7 +32,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 539848125348056589;
+pub const SCHEMA_HASH: i64 = 821781521610504778;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -1156,6 +1156,130 @@ impl CNNClassifier {
     }
 
     crate::runtime::estimator_members!("CNNClassifier", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// Concatenate the outputs of several transformers fitted on the same data.
+    ///
+    /// The X of `fit`, `transform`, `fit_transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    FeatureUnion,
+    /// The builder of [`FeatureUnion`]: one setter per parameter of the Python class `FeatureUnion`.
+    FeatureUnionBuilder, c"FeatureUnion", plain
+}
+
+impl FeatureUnionBuilder {
+    crate::runtime::setters! {
+        #[doc = " The (name, transformer) entries; an entry may be 'drop' (left out) or 'passthrough' (X itself). Cloned at construction. Python default: `None`; required."] transformer_list(impl Into<Value>) c"transformer_list" => |value| value.into();
+        #[doc = " The most entries fitted at the same time. None and -1 use every core; the results do not depend on it. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " A weight per entry name multiplying that entry's output; an entry without one is not weighted. Python default: `None`."] transformer_weights(impl Into<Value>) c"transformer_weights" => |value| value.into();
+        #[doc = " Only False is accepted. Python default: `False`."] verbose(bool) c"verbose" => |value| Value::Bool(value);
+        #[doc = " Prefix each output feature name with its entry's name (get_feature_names_out). Python default: `True`."] verbose_feature_names_out(bool) c"verbose_feature_names_out" => |value| Value::Bool(value);
+    }
+
+}
+
+static M_FEATUREUNION__FIT: MethodCell = MethodCell::new(c"FeatureUnion", c"fit");
+static M_FEATUREUNION__TRANSFORM: MethodCell = MethodCell::new(c"FeatureUnion", c"transform");
+static M_FEATUREUNION__FIT_TRANSFORM: MethodCell = MethodCell::new(c"FeatureUnion", c"fit_transform");
+
+impl FeatureUnion {
+    crate::runtime::members! {
+        #[doc = " `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_FEATUREUNION__FIT.get()?, x.into(), y, None);
+        #[doc = " `transform` of the Python class: `X` -> `F64[n,k]`."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_FEATUREUNION__TRANSFORM.get()?, x.into(), None);
+        #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_FEATUREUNION__TRANSFORM.get()?, x.into(), dst, None);
+        #[doc = " `fit_transform` of the Python class: `X`, `y` (optional) -> `F64[n,k]`."] rw fit_transform['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Matrix<f64> = fit_rows(M_FEATUREUNION__FIT_TRANSFORM.get()?, x.into(), y, None);
+        #[doc = " Number of features seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+        #[doc = " The fitted transformers by name: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro named_transformers() -> AttributeResult = attr_result(c"named_transformers");
+    }
+
+    crate::runtime::estimator_members!("FeatureUnion", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// Apply transformers to columns of an array and concatenate their outputs.
+    ///
+    /// The X of `fit`, `transform`, `fit_transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    ColumnTransformer,
+    /// The builder of [`ColumnTransformer`]: one setter per parameter of the Python class `ColumnTransformer`.
+    ColumnTransformerBuilder, c"ColumnTransformer", plain
+}
+
+impl ColumnTransformerBuilder {
+    crate::runtime::setters! {
+        #[doc = " The (name, transformer, columns) entries; a transformer may be 'drop' or 'passthrough'. Columns by index, slice or boolean mask. Cloned at construction. Python default: `None`; required."] transformers(impl Into<Value>) c"transformers" => |value| value.into();
+        #[doc = " What the columns no entry names get: 'drop' (left out), 'passthrough' (kept as they are, last) or a transformer. Python default: `'drop'`."] remainder(impl Into<Value>) c"remainder" => |value| value.into();
+        #[doc = " Taken for scikit-learn compatibility: no entry of this library writes a sparse block, so the output is always dense (scikit-learn's rule when no block is sparse). Python default: `0.3`."] sparse_threshold(f64) c"sparse_threshold" => |value| Value::Float(value);
+        #[doc = " The most entries fitted at the same time. None and -1 use every core; the results do not depend on it. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " A weight per entry name multiplying that entry's output. Python default: `None`."] transformer_weights(impl Into<Value>) c"transformer_weights" => |value| value.into();
+        #[doc = " Only False is accepted. Python default: `False`."] verbose(bool) c"verbose" => |value| Value::Bool(value);
+        #[doc = " Prefix each output feature name with its entry's name (get_feature_names_out). Python default: `True`."] verbose_feature_names_out(bool) c"verbose_feature_names_out" => |value| Value::Bool(value);
+        #[doc = " Taken for scikit-learn compatibility (it only changes how transformers_ lists the remainder's columns). Python default: `True`."] force_int_remainder_cols(bool) c"force_int_remainder_cols" => |value| Value::Bool(value);
+    }
+
+}
+
+static M_COLUMNTRANSFORMER__FIT: MethodCell = MethodCell::new(c"ColumnTransformer", c"fit");
+static M_COLUMNTRANSFORMER__TRANSFORM: MethodCell = MethodCell::new(c"ColumnTransformer", c"transform");
+static M_COLUMNTRANSFORMER__FIT_TRANSFORM: MethodCell = MethodCell::new(c"ColumnTransformer", c"fit_transform");
+
+impl ColumnTransformer {
+    crate::runtime::members! {
+        #[doc = " `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_COLUMNTRANSFORMER__FIT.get()?, x.into(), y, None);
+        #[doc = " `transform` of the Python class: `X` -> `F64[n,k]`."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_COLUMNTRANSFORMER__TRANSFORM.get()?, x.into(), None);
+        #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_COLUMNTRANSFORMER__TRANSFORM.get()?, x.into(), dst, None);
+        #[doc = " `fit_transform` of the Python class: `X`, `y` (optional) -> `F64[n,k]`."] rw fit_transform['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Matrix<f64> = fit_rows(M_COLUMNTRANSFORMER__FIT_TRANSFORM.get()?, x.into(), y, None);
+        #[doc = " Number of features seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+        #[doc = " The fitted transformers by name: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro named_transformers_() -> AttributeResult = attr_result(c"named_transformers_");
+        #[doc = " The fitted transformers: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro transformers_() -> AttributeResult = attr_result(c"transformers_");
+    }
+
+    crate::runtime::estimator_members!("ColumnTransformer", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// Fit a regressor on a transformed target and predict on the original target's scale.
+    ///
+    /// The X of `fit`, `predict`, `score` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    TransformedTargetRegressor,
+    /// The builder of [`TransformedTargetRegressor`]: one setter per parameter of the Python class `TransformedTargetRegressor`.
+    ///
+    /// Parameters whose only value is their default (None) have no setter: `func`, `inverse_func`.
+    TransformedTargetRegressorBuilder, c"TransformedTargetRegressor", plain
+}
+
+impl TransformedTargetRegressorBuilder {
+    crate::runtime::setters! {
+        #[doc = " The regressor fitted on the transformed target, cloned at construction; None uses LinearRegression(). Python default: `None`."] regressor(impl Into<Value>) c"regressor" => |value| value.into();
+        #[doc = " A transformer with inverse_transform, fitted on y and applied to it; None leaves y as it is. Python default: `None`."] transformer(impl Into<Value>) c"transformer" => |value| value.into();
+        #[doc = " Accepted; the inverse check's warning is not raised. Python default: `True`."] check_inverse(bool) c"check_inverse" => |value| Value::Bool(value);
+    }
+
+}
+
+static M_TRANSFORMEDTARGETREGRESSOR__FIT: MethodCell = MethodCell::new(c"TransformedTargetRegressor", c"fit");
+static M_TRANSFORMEDTARGETREGRESSOR__PREDICT: MethodCell = MethodCell::new(c"TransformedTargetRegressor", c"predict");
+static M_TRANSFORMEDTARGETREGRESSOR__SCORE: MethodCell = MethodCell::new(c"TransformedTargetRegressor", c"score");
+
+impl TransformedTargetRegressor {
+    crate::runtime::members! {
+        #[doc = " `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> () = fit_spec(M_TRANSFORMEDTARGETREGRESSOR__FIT.get()?, x.into(), Some(y.into()), None);
+        #[doc = " [`Self::fit`] with [`Options`]: the sample weights."] rw fit_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_TRANSFORMEDTARGETREGRESSOR__FIT.get()?, x.into(), Some(y.into()), Some(options));
+        #[doc = " `predict` of the Python class: `X` -> `F64[n,t]`."] ro predict['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_TRANSFORMEDTARGETREGRESSOR__PREDICT.get()?, x.into(), None);
+        #[doc = " [`Self::predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_TRANSFORMEDTARGETREGRESSOR__PREDICT.get()?, x.into(), dst, None);
+        #[doc = " `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_TRANSFORMEDTARGETREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), None);
+        #[doc = " [`Self::score`] with [`Options`]: the sample weights."] ro score_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> f64 = call_scalar(M_TRANSFORMEDTARGETREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), Some(options));
+        #[doc = " Number of features seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+        #[doc = " The fitted regressor: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro regressor_() -> AttributeResult = attr_result(c"regressor_");
+        #[doc = " The fitted target transformer: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro transformer_() -> AttributeResult = attr_result(c"transformer_");
+    }
+
+    crate::runtime::estimator_members!("TransformedTargetRegressor", ["cpu", "gpu"], ["identical", "fast"]);
     #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
     #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
 }
@@ -20267,6 +20391,68 @@ impl DistributedIVFIndex {
 }
 
 crate::runtime::estimator_type! {
+    /// Chain transformers and a final estimator: each step's transform feeds the next step, the final step predicts.
+    ///
+    /// The X of `fit`, `predict`, `predict_proba`, `predict_log_proba`, `decision_function`, `score`, `score_samples`, `transform`, `fit_transform`, `fit_predict`, `inverse_transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    Pipeline,
+    /// The builder of [`Pipeline`]: one setter per parameter of the Python class `Pipeline`.
+    PipelineBuilder, c"Pipeline", plain
+}
+
+impl PipelineBuilder {
+    crate::runtime::setters! {
+        #[doc = " The (name, estimator) steps in order: every step but the last is a transformer, the last any estimator; a step may be 'passthrough' or None (skipped). The estimators are cloned at construction (the handles may be freed at once). Python default: `None`; required."] steps(impl Into<Value>) c"steps" => |value| value.into();
+        #[doc = " Only None is accepted: transforming fit parameters needs metadata routing, which Mojolearn does not have. Python default: `None`."] transform_input(impl Into<Value>) c"transform_input" => |value| value.into();
+        #[doc = " Only None is accepted: no fitted transformer is cached. Python default: `None`."] memory(Option<&str>) c"memory" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Only False is accepted. Python default: `False`."] verbose(bool) c"verbose" => |value| Value::Bool(value);
+    }
+
+}
+
+static M_PIPELINE__FIT: MethodCell = MethodCell::new(c"Pipeline", c"fit");
+static M_PIPELINE__PREDICT: MethodCell = MethodCell::new(c"Pipeline", c"predict");
+static M_PIPELINE__PREDICT_PROBA: MethodCell = MethodCell::new(c"Pipeline", c"predict_proba");
+static M_PIPELINE__PREDICT_LOG_PROBA: MethodCell = MethodCell::new(c"Pipeline", c"predict_log_proba");
+static M_PIPELINE__DECISION_FUNCTION: MethodCell = MethodCell::new(c"Pipeline", c"decision_function");
+static M_PIPELINE__SCORE: MethodCell = MethodCell::new(c"Pipeline", c"score");
+static M_PIPELINE__SCORE_SAMPLES: MethodCell = MethodCell::new(c"Pipeline", c"score_samples");
+static M_PIPELINE__TRANSFORM: MethodCell = MethodCell::new(c"Pipeline", c"transform");
+static M_PIPELINE__FIT_TRANSFORM: MethodCell = MethodCell::new(c"Pipeline", c"fit_transform");
+static M_PIPELINE__FIT_PREDICT: MethodCell = MethodCell::new(c"Pipeline", c"fit_predict");
+static M_PIPELINE__INVERSE_TRANSFORM: MethodCell = MethodCell::new(c"Pipeline", c"inverse_transform");
+
+impl Pipeline {
+    crate::runtime::members! {
+        #[doc = " `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_PIPELINE__FIT.get()?, x.into(), y, None);
+        #[doc = " `predict` of the Python class: `X` -> `F32[n]`."] ro predict['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_PIPELINE__PREDICT.get()?, x.into(), None);
+        #[doc = " [`Self::predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_PIPELINE__PREDICT.get()?, x.into(), dst, None);
+        #[doc = " `predict_proba` of the Python class: `X` -> `F64[n,c]`."] ro predict_proba['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_PIPELINE__PREDICT_PROBA.get()?, x.into(), None);
+        #[doc = " [`Self::predict_proba`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_proba_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_PIPELINE__PREDICT_PROBA.get()?, x.into(), dst, None);
+        #[doc = " `predict_log_proba` of the Python class: `X` -> `F64[n,c]`."] ro predict_log_proba['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_PIPELINE__PREDICT_LOG_PROBA.get()?, x.into(), None);
+        #[doc = " [`Self::predict_log_proba`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_log_proba_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_PIPELINE__PREDICT_LOG_PROBA.get()?, x.into(), dst, None);
+        #[doc = " `decision_function` of the Python class: `X` -> `F64[n,c]`."] ro decision_function['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_PIPELINE__DECISION_FUNCTION.get()?, x.into(), None);
+        #[doc = " [`Self::decision_function`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro decision_function_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_PIPELINE__DECISION_FUNCTION.get()?, x.into(), dst, None);
+        #[doc = " `score` of the Python class: `X`, `y` (optional), `sample_weight` (optional) -> one number."] ro score['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> f64 = call_scalar(M_PIPELINE__SCORE.get()?, x.into(), y, None);
+        #[doc = " [`Self::score`] with [`Options`]: the sample weights."] ro score_with['a](x: impl Into<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> f64 = call_scalar(M_PIPELINE__SCORE.get()?, x.into(), y, Some(options));
+        #[doc = " `score_samples` of the Python class: `X` -> `F64[n]`."] ro score_samples['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_PIPELINE__SCORE_SAMPLES.get()?, x.into(), None);
+        #[doc = " [`Self::score_samples`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro score_samples_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_PIPELINE__SCORE_SAMPLES.get()?, x.into(), dst, None);
+        #[doc = " `transform` of the Python class: `X` -> `F64[n,k]`."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_PIPELINE__TRANSFORM.get()?, x.into(), None);
+        #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_PIPELINE__TRANSFORM.get()?, x.into(), dst, None);
+        #[doc = " `fit_transform` of the Python class: `X`, `y` (optional) -> `F64[n,k]`."] rw fit_transform['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Matrix<f64> = fit_rows(M_PIPELINE__FIT_TRANSFORM.get()?, x.into(), y, None);
+        #[doc = " `fit_predict` of the Python class: `X`, `y` (optional) -> `F32[n]`."] rw fit_predict['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Matrix<f32> = fit_rows(M_PIPELINE__FIT_PREDICT.get()?, x.into(), y, None);
+        #[doc = " `inverse_transform` of the Python class: `X` -> `F64[n,d]`."] ro inverse_transform['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_PIPELINE__INVERSE_TRANSFORM.get()?, x.into(), None);
+        #[doc = " [`Self::inverse_transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro inverse_transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_PIPELINE__INVERSE_TRANSFORM.get()?, x.into(), dst, None);
+        #[doc = " The class labels of the final step (a classifier pipeline fitted on labels) (`[c]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
+        #[doc = " Number of features seen in fit by the first step (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+        #[doc = " The fitted steps by name: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro named_steps() -> AttributeResult = attr_result(c"named_steps");
+    }
+
+    crate::runtime::estimator_members!("Pipeline", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
     /// Partial least squares regression.
     ///
     /// The X of `fit`, `predict`, `transform`, `inverse_transform`, `score`, `fit_transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
@@ -28419,7 +28605,7 @@ pub mod registry {
     use crate::runtime::{MatrixView, Result, Value};
 
     /// The estimators offered as types with a fit, by Python name.
-    pub static FITS: &[&str] = &["IVFPQIndex", "IVFSQIndex", "IVFRaBitQIndex", "CagraIndex", "MCMC", "CoxTimeVaryingFitter", "ComBat", "LogisticRegressionPropensityModel", "IPWEstimator", "DRLearner", "SLearner", "TLearner", "XLearner", "ElasticNet", "Lasso", "Cholesky", "CNNClassifier", "EmpiricalCovariance", "ShrunkCovariance", "LedoitWolf", "OAS", "BatchFeed", "CSP", "SPoC", "Xdawn", "DARTRegressor", "DARTClassifier", "PCA", "TruncatedSVD", "KernelDensity", "DBSCAN", "LinearDiscriminantAnalysis", "QuadraticDiscriminantAnalysis", "BaggingClassifier", "BaggingRegressor", "AdaBoostClassifier", "AdaBoostRegressor", "GridSearchCV", "RandomizedSearchCV", "RFE", "IterativeImputer", "VotingClassifier", "VotingRegressor", "StackingClassifier", "StackingRegressor", "OneVsRestClassifier", "CalibratedClassifierCV", "MultiOutputRegressor", "MultiOutputClassifier", "ExtraTreesClassifier", "ExtraTreesRegressor", "ARIMA", "AutoTheta", "Theta", "OptimizedTheta", "DynamicTheta", "DynamicOptimizedTheta", "ETS", "DampedETS", "CrostonClassic", "CrostonOptimized", "CrostonSBA", "GARCH", "VAR", "STL", "ExponentialSmoothing", "AutoARIMA", "ProphetForecaster", "RandomForestClassifier", "RandomForestRegressor", "GradientBoosting", "GradientBoostingClassifier", "GradientBoostingRegressor", "OrderedRMSE", "ExperimentalTwoLevelFeatureFreq", "VariogramModel", "SimpleKriging", "OrdinaryKriging", "UniversalKriging", "OrdinaryKriging3D", "GaussianProcessRegressor", "GaussianProcessClassifier", "PageRank", "Louvain", "Leiden", "PAGA", "PhenoGraph", "HDBSCAN", "AgglomerativeClustering", "IsolationForest", "Nystroem", "RBFSampler", "KernelRidge", "SVC", "SVR", "KMeans", "LinearRegression", "Ridge", "LinearSVC", "LinearSVR", "LogisticRegression", "QNRegressor", "UMAP", "GEE", "MixedLM", "MixedGLM", "GaussianMixture", "MLPRegressor", "MLPClassifier", "GaussianNB", "MultinomialNB", "BernoulliNB", "ComplementNB", "CategoricalNB", "NearestNeighbors", "KNeighborsClassifier", "KNeighborsRegressor", "RadiusNeighbors", "RadiusNeighborsClassifier", "RadiusNeighborsRegressor", "IVFIndex", "NonlinearMixedEffects", "SCVI", "Sequential", "PLSRegression", "PLSCanonical", "CCA", "RobustScaler", "MaxAbsScaler", "Binarizer", "Normalizer", "PolynomialFeatures", "QuantileTransformer", "PowerTransformer", "SimpleImputer", "KBinsDiscretizer", "SplineTransformer", "OrdinalEncoder", "OneHotEncoder", "TargetEncoder", "Log1pTransformer", "ArcsinhTransformer", "TotalCountNormalizer", "ClippedStandardScaler", "RegressOut", "HighlyVariableGenes", "LabelEncoder", "LabelBinarizer", "MultiLabelBinarizer", "Scrublet", "StandardScaler", "MinMaxScaler", "VarianceThreshold", "SelectKBest", "CategoricalHMM", "GaussianHMM", "ParticleFilter", "LSTMRegressor", "LSTMClassifier", "GRURegressor", "GRUClassifier", "RNNRegressor", "RNNClassifier", "SGDClassifier", "SGDRegressor", "Perceptron", "PassiveAggressiveClassifier", "PassiveAggressiveRegressor", "SGDOneClassSVM", "Pelt", "WaveletPacket", "SpectralClustering", "SpectralEmbedding", "DiffusionMap", "UnobservedComponents", "KaplanMeierFitter", "CoxPHFitter", "AalenJohansenFitter", "FineGrayFitter", "CauseSpecificCoxFitter", "WeibullAFTFitter", "ExponentialAFTFitter", "LogNormalAFTFitter", "LogLogisticAFTFitter", "RandomSurvivalForest", "DecisionTreeClassifier", "DecisionTreeRegressor", "RandomTreesEmbedding", "TSNE", "MiniBatchKMeans", "BisectingKMeans", "MeanShift", "OPTICS", "AffinityPropagation", "BayesianGaussianMixture", "Harmony", "SelfOrganizingMap", "FlowSOM", "IncrementalPCA", "NMF", "GaussianRandomProjection", "SparseRandomProjection", "FastICA", "FactorAnalysis", "DictionaryLearning", "MiniBatchDictionaryLearning", "SparseCoder", "SparsePCA", "MiniBatchSparsePCA", "MinCovDet", "EllipticEnvelope", "LatentDirichletAllocation", "Isomap", "LocallyLinearEmbedding", "MDS", "ClassicalMDS", "AlternatingLeastSquares", "PoissonRegressor", "GammaRegressor", "TweedieRegressor", "HuberRegressor", "BayesianRidge", "ARDRegression", "Lars", "LassoLars", "QuantileRegressor", "RidgeClassifier", "RidgeCV", "LassoCV", "ElasticNetCV", "LogisticRegressionCV", "IsotonicRegression", "NearestCentroid", "LocalOutlierFactor", "OneClassSVM", "KernelPCA", "PolynomialCountSketch", "AdditiveChi2Sampler", "SkewedChi2Sampler", "LabelPropagation", "LabelSpreading", "KNNImputer", "SVGP"];
+    pub static FITS: &[&str] = &["IVFPQIndex", "IVFSQIndex", "IVFRaBitQIndex", "CagraIndex", "MCMC", "CoxTimeVaryingFitter", "ComBat", "LogisticRegressionPropensityModel", "IPWEstimator", "DRLearner", "SLearner", "TLearner", "XLearner", "ElasticNet", "Lasso", "Cholesky", "CNNClassifier", "FeatureUnion", "ColumnTransformer", "TransformedTargetRegressor", "EmpiricalCovariance", "ShrunkCovariance", "LedoitWolf", "OAS", "BatchFeed", "CSP", "SPoC", "Xdawn", "DARTRegressor", "DARTClassifier", "PCA", "TruncatedSVD", "KernelDensity", "DBSCAN", "LinearDiscriminantAnalysis", "QuadraticDiscriminantAnalysis", "BaggingClassifier", "BaggingRegressor", "AdaBoostClassifier", "AdaBoostRegressor", "GridSearchCV", "RandomizedSearchCV", "RFE", "IterativeImputer", "VotingClassifier", "VotingRegressor", "StackingClassifier", "StackingRegressor", "OneVsRestClassifier", "CalibratedClassifierCV", "MultiOutputRegressor", "MultiOutputClassifier", "ExtraTreesClassifier", "ExtraTreesRegressor", "ARIMA", "AutoTheta", "Theta", "OptimizedTheta", "DynamicTheta", "DynamicOptimizedTheta", "ETS", "DampedETS", "CrostonClassic", "CrostonOptimized", "CrostonSBA", "GARCH", "VAR", "STL", "ExponentialSmoothing", "AutoARIMA", "ProphetForecaster", "RandomForestClassifier", "RandomForestRegressor", "GradientBoosting", "GradientBoostingClassifier", "GradientBoostingRegressor", "OrderedRMSE", "ExperimentalTwoLevelFeatureFreq", "VariogramModel", "SimpleKriging", "OrdinaryKriging", "UniversalKriging", "OrdinaryKriging3D", "GaussianProcessRegressor", "GaussianProcessClassifier", "PageRank", "Louvain", "Leiden", "PAGA", "PhenoGraph", "HDBSCAN", "AgglomerativeClustering", "IsolationForest", "Nystroem", "RBFSampler", "KernelRidge", "SVC", "SVR", "KMeans", "LinearRegression", "Ridge", "LinearSVC", "LinearSVR", "LogisticRegression", "QNRegressor", "UMAP", "GEE", "MixedLM", "MixedGLM", "GaussianMixture", "MLPRegressor", "MLPClassifier", "GaussianNB", "MultinomialNB", "BernoulliNB", "ComplementNB", "CategoricalNB", "NearestNeighbors", "KNeighborsClassifier", "KNeighborsRegressor", "RadiusNeighbors", "RadiusNeighborsClassifier", "RadiusNeighborsRegressor", "IVFIndex", "NonlinearMixedEffects", "SCVI", "Sequential", "Pipeline", "PLSRegression", "PLSCanonical", "CCA", "RobustScaler", "MaxAbsScaler", "Binarizer", "Normalizer", "PolynomialFeatures", "QuantileTransformer", "PowerTransformer", "SimpleImputer", "KBinsDiscretizer", "SplineTransformer", "OrdinalEncoder", "OneHotEncoder", "TargetEncoder", "Log1pTransformer", "ArcsinhTransformer", "TotalCountNormalizer", "ClippedStandardScaler", "RegressOut", "HighlyVariableGenes", "LabelEncoder", "LabelBinarizer", "MultiLabelBinarizer", "Scrublet", "StandardScaler", "MinMaxScaler", "VarianceThreshold", "SelectKBest", "CategoricalHMM", "GaussianHMM", "ParticleFilter", "LSTMRegressor", "LSTMClassifier", "GRURegressor", "GRUClassifier", "RNNRegressor", "RNNClassifier", "SGDClassifier", "SGDRegressor", "Perceptron", "PassiveAggressiveClassifier", "PassiveAggressiveRegressor", "SGDOneClassSVM", "Pelt", "WaveletPacket", "SpectralClustering", "SpectralEmbedding", "DiffusionMap", "UnobservedComponents", "KaplanMeierFitter", "CoxPHFitter", "AalenJohansenFitter", "FineGrayFitter", "CauseSpecificCoxFitter", "WeibullAFTFitter", "ExponentialAFTFitter", "LogNormalAFTFitter", "LogLogisticAFTFitter", "RandomSurvivalForest", "DecisionTreeClassifier", "DecisionTreeRegressor", "RandomTreesEmbedding", "TSNE", "MiniBatchKMeans", "BisectingKMeans", "MeanShift", "OPTICS", "AffinityPropagation", "BayesianGaussianMixture", "Harmony", "SelfOrganizingMap", "FlowSOM", "IncrementalPCA", "NMF", "GaussianRandomProjection", "SparseRandomProjection", "FastICA", "FactorAnalysis", "DictionaryLearning", "MiniBatchDictionaryLearning", "SparseCoder", "SparsePCA", "MiniBatchSparsePCA", "MinCovDet", "EllipticEnvelope", "LatentDirichletAllocation", "Isomap", "LocallyLinearEmbedding", "MDS", "ClassicalMDS", "AlternatingLeastSquares", "PoissonRegressor", "GammaRegressor", "TweedieRegressor", "HuberRegressor", "BayesianRidge", "ARDRegression", "Lars", "LassoLars", "QuantileRegressor", "RidgeClassifier", "RidgeCV", "LassoCV", "ElasticNetCV", "LogisticRegressionCV", "IsotonicRegression", "NearestCentroid", "LocalOutlierFactor", "OneClassSVM", "KernelPCA", "PolynomialCountSketch", "AdditiveChi2Sampler", "SkewedChi2Sampler", "LabelPropagation", "LabelSpreading", "KNNImputer", "SVGP"];
 
     /// The functions' state-handle outputs, as (path, output): each call answers a new state there.
     pub static STATE_HANDLE_OUTPUTS: &[(&str, &str)] = &[("causal.compute_propensity_score", "p_model"), ("compute_propensity_score", "p_model"), ("lm_corpus.prepare", "corpus"), ("lm_corpus.require_vocabulary", "tokenizer"), ("lm_corpus.tokenizer_for", "tokenizer"), ("model_selection.check_cv", "cv"), ("model_selection.get_scorer", "scorer")];

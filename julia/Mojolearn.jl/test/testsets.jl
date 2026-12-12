@@ -831,9 +831,16 @@ end
                 # form: a required argument of THIS query the replay does not give ("<Class>.<query>() missing N
                 # required positional argument") and the fitted settings' AttributeError for THIS query ("has no
                 # attribute '<query>'"); a refusal that merely mentions the query's name was accepted before and now fails)
+                # (wave 27, box job cpc1-0097, 4 shards red: the fitted settings' refusal of THIS query is also the core's
+                # ValueError whose subject is the query, "mojolearn <query>: ..." / "mojolearn: <query> ...": HDBSCAN's
+                # membership_vector and all_points_membership_vectors without prediction_data (cuML's own refusal,
+                # hdbscan.pyx:1104-1108) and predict_classes of an RMSE fit (the verified conformance cases
+                # identity.api.<est>.predict_classes.refused). Anchored at the text's start and on the query as subject.)
                 named = (out.kind === :TypeError &&
                          occursin(Regex("\\." * s.name * "\\(\\) missing \\d+ required positional argument"), out.text)) ||
-                        (out.kind === :AttributeError && occursin("has no attribute '" * s.name * "'", out.text))
+                        (out.kind === :AttributeError && occursin("has no attribute '" * s.name * "'", out.text)) ||
+                        (out.kind === :ValueError &&
+                         occursin(Regex("^ValueError: mojolearn:? " * s.name * "[: ]"), out.text))
                 named && @info "the case's call of this query is refused by the core: its sizing is not replayed here" q out.text
                 @test (q, out.kind === :NotImplementedError || named ? "" : "$(out.kind): $(out.text)") == (q, "")
                 continue

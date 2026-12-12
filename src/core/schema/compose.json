@@ -1,0 +1,136 @@
+{
+  "family": "ENSEMBLE",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
+  "source": "lane w25-pipeline (2026-12-12; Andrew: \"it should be in core no?\"). scikit-learn 1.6 sklearn/pipeline.py FeatureUnion.__init__(transformer_list, *, n_jobs=None, transformer_weights=None, verbose=False, verbose_feature_names_out=True) and sklearn/compose/_column_transformer.py ColumnTransformer.__init__(transformers, *, remainder='drop', sparse_threshold=0.3, n_jobs=None, transformer_weights=None, verbose=False, verbose_feature_names_out=True, force_int_remainder_cols=True), their fit (`_validate_transformers`, `_validate_names`, `_validate_transformer_weights`, `_validate_remainder`), transform and fit_transform. THE UNION KIND ensemble/ensemble_member.mojo (kinds 19 / 20; body ensemble/meta_union_run.mojo, admission ensemble/meta_admit_union.mojo): the entries are independent units fitted as one member set on every core. The entries are an ESTIMATOR_LIST (names in keys, a handle per entry, 'drop' and 'passthrough' as their handle words), so `name__param` get_params / set_params, a search's grid, clone, save and load are the META machinery's.",
+  "stages": "verbose: fit, before X. The list's shape and names, an entry without fit and transform, a weight for a name the list does not hold and a remainder that is no 'drop' / 'passthrough' / estimator are refused by the FIT first in scikit-learn's words (ensemble/meta_admit_union.mojo through core/ensemble_member.mojo `meta_plan_refuse`). An entry handle is cloned at construction (the caller may free it at once).",
+  "estimators": [
+    {
+      "name": "FeatureUnion",
+      "modules": ["pipeline"],
+      "conformance_verify": {"make": [{"estimator": "StandardScaler"}, {"estimator": "MinMaxScaler"}], "refs": {"transformer_list": {"names": ["std", "minmax"], "makes": [0, 1]}}, "call": {"method": "transform"}, "note": "expected: StandardScaler's and MinMaxScaler's own transforms of X side by side (src/checks/native_tests/w25_pipeline.mojo derives it so)"},
+      "kind": 19,
+      "role": "transformer",
+      "doc": "Concatenate the outputs of several transformers fitted on the same data.",
+      "signature": ["transformer_list", "*", "n_jobs", "transformer_weights", "verbose", "verbose_feature_names_out"],
+      "words": 6,
+      "params": [
+        {"name": "transformer_list", "type": "estimator_list", "required": true, "default": null, "named": true, "allow": ["drop", "passthrough"],
+         "kind_texts": ["TypeError: 'int' object is not iterable", "TypeError: 'float' object is not iterable", "TypeError: 'bool' object is not iterable", "ValueError: not enough values to unpack (expected 2, got 1)", "TypeError: 'NoneType' object is not iterable"],
+         "stage": "fit", "value": "estimator_list",
+         "doc": "The (name, transformer) entries; an entry may be 'drop' (left out) or 'passthrough' (X itself). Cloned at construction."},
+        {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None",
+         "doc": "The most entries fitted at the same time. None and -1 use every core; the results do not depend on it."},
+        {"name": "transformer_weights", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "dict|None",
+         "doc": "A weight per entry name multiplying that entry's output; an entry without one is not weighted.",
+         "note": "Read by ensemble/meta_admit_union.mojo (a name the list does not hold refused at fit in scikit-learn's words)."},
+        {"name": "verbose", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
+         "refuse_text": "NotImplementedError: verbose is not implemented: nothing logs per entry. Refused by name rather than accepted and ignored.",
+         "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Only False is accepted."},
+        {"name": "verbose_feature_names_out", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool",
+         "doc": "Prefix each output feature name with its entry's name (get_feature_names_out)."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "self"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F64[n,k]",
+         "note": "Each entry's transform (weighted in its own dtype) side by side; float32 when every block is float32, else float64 (the width and dtype from mojolearn_member_outputs)."},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "F64[n,k]"}
+      ],
+      "attributes": [
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in fit."},
+        {"name": "named_transformers", "result": true, "note": "a RESULT: mojolearn_estimator_result(state, 'named_transformers'): one NEW state handle per entry in entry order (0 with family -1 for 'drop' / 'passthrough'), the fitted entries, yours to free (ensemble/meta_admit_result.mojo)", "shape": "[m]", "dtype": "I64", "doc": "The fitted transformers by name."}
+      ]
+    },
+    {
+      "name": "ColumnTransformer",
+      "modules": ["compose"],
+      "kind": 20,
+      "role": "transformer",
+      "doc": "Apply transformers to columns of an array and concatenate their outputs.",
+      "note": "lane w25-pipeline: an entry's columns travel in the transformers value's `numbers`, one run per entry: [selection, count, payload...] (ensemble/meta_union_run.mojo UNION_SEL_INDICES 1 with the indices, UNION_SEL_SLICE 2 with start, stop, step and -9e18 for None, UNION_SEL_MASK 3 with one 0 / 1 per column), which each adapter writes from the (name, transformer, columns) triples (ADAPTER WORK OWED: the generators do not write the runs yet). Columns by name are not served yet (refused in words).",
+      "signature": ["transformers", "*", "remainder", "sparse_threshold", "n_jobs", "transformer_weights", "verbose", "verbose_feature_names_out", "force_int_remainder_cols"],
+      "words": 6,
+      "params": [
+        {"name": "transformers", "type": "estimator_list", "required": true, "default": null, "named": true, "allow": ["drop", "passthrough"],
+         "kind_texts": ["TypeError: 'int' object is not iterable", "TypeError: 'float' object is not iterable", "TypeError: 'bool' object is not iterable", "ValueError: not enough values to unpack (expected 3, got 1)", "TypeError: 'NoneType' object is not iterable"],
+         "stage": "fit", "value": "estimator_list",
+         "doc": "The (name, transformer, columns) entries; a transformer may be 'drop' or 'passthrough'. Columns by index, slice or boolean mask. Cloned at construction."},
+        {"name": "remainder", "type": "ignored", "default": "drop", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "str|estimator",
+         "doc": "What the columns no entry names get: 'drop' (left out), 'passthrough' (kept as they are, last) or a transformer.",
+         "note": "Read by ensemble/meta_admit_union.mojo (another value refused at fit in scikit-learn's words)."},
+        {"name": "sparse_threshold", "type": "number", "default": 0.3,
+         "min": {"value": 0, "inclusive": true, "text": "The 'sparse_threshold' parameter of ColumnTransformer must be a float in the range [0, 1]. Got {repr} instead."},
+         "max": {"value": 1, "inclusive": true, "text": "The 'sparse_threshold' parameter of ColumnTransformer must be a float in the range [0, 1]. Got {repr} instead."},
+         "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "float",
+         "doc": "Taken for scikit-learn compatibility: no entry of this library writes a sparse block, so the output is always dense (scikit-learn's rule when no block is sparse)."},
+        {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None",
+         "doc": "The most entries fitted at the same time. None and -1 use every core; the results do not depend on it."},
+        {"name": "transformer_weights", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "dict|None",
+         "doc": "A weight per entry name multiplying that entry's output."},
+        {"name": "verbose", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
+         "refuse_text": "NotImplementedError: verbose is not implemented: nothing logs per entry. Refused by name rather than accepted and ignored.",
+         "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Only False is accepted."},
+        {"name": "verbose_feature_names_out", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool",
+         "doc": "Prefix each output feature name with its entry's name (get_feature_names_out)."},
+        {"name": "force_int_remainder_cols", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool",
+         "doc": "Taken for scikit-learn compatibility (it only changes how transformers_ lists the remainder's columns)."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "self"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F64[n,k]",
+         "note": "Each entry's transform of its columns (weighted in its own dtype) side by side, the remainder last; float32 when every block is float32, else float64."},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "F64[n,k]"}
+      ],
+      "attributes": [
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in fit."},
+        {"name": "named_transformers_", "result": true, "note": "a RESULT: mojolearn_estimator_result(state, 'named_transformers_'): one NEW state handle per entry in entry order (0 with family -1 for 'drop' / 'passthrough'), the fitted entries, yours to free (ensemble/meta_admit_result.mojo)", "shape": "[m]", "dtype": "I64", "doc": "The fitted transformers by name."},
+        {"name": "transformers_", "result": true, "note": "a RESULT, read as named_transformers_ (the fitted entries in order)", "shape": "[m]", "dtype": "I64", "doc": "The fitted transformers."}
+      ]
+    },
+    {
+      "name": "TransformedTargetRegressor",
+      "modules": ["compose"],
+      "conformance_verify": {"make": [{"estimator": "LinearRegression"}, {"estimator": "StandardScaler"}], "refs": {"regressor": 0, "transformer": 1}, "call": {"method": "predict"}, "note": "expected: LinearRegression fitted on StandardScaler's float32-rounded transform of y, its predict inverse-transformed by the scaler"},
+      "kind": 21,
+      "role": "regressor",
+      "doc": "Fit a regressor on a transformed target and predict on the original target's scale.",
+      "note": "lane w25-pipeline: THE TRANSFORMED-TARGET KIND (ensemble/meta_ttr_run.mojo, admission ensemble/meta_admit_ttr.mojo). func / inverse_func are Python callables, which do not run in the core: refused at fit in words naming a transformer as the alternative; check_inverse's UserWarning is not raised yet (exact gap).",
+      "signature": ["regressor", "*", "transformer", "func", "inverse_func", "check_inverse"],
+      "words": 6,
+      "params": [
+        {"name": "regressor", "type": "estimator", "default": null,
+         "default_estimator": {"name": "LinearRegression", "params": {}},
+         "kind_texts": ["TypeError: mojolearn: {estimator} requires a mojolearn estimator; got int", "TypeError: mojolearn: {estimator} requires a mojolearn estimator; got float", "TypeError: mojolearn: {estimator} requires a mojolearn estimator; got bool", "TypeError: mojolearn: {estimator} requires a mojolearn estimator; got str", ""],
+         "stage": "fit", "value": "estimator|None",
+         "doc": "The regressor fitted on the transformed target, cloned at construction; None uses LinearRegression()."},
+        {"name": "transformer", "type": "estimator", "default": null,
+         "kind_texts": ["TypeError: mojolearn: {estimator} requires a mojolearn estimator; got int", "TypeError: mojolearn: {estimator} requires a mojolearn estimator; got float", "TypeError: mojolearn: {estimator} requires a mojolearn estimator; got bool", "TypeError: mojolearn: {estimator} requires a mojolearn estimator; got str", ""],
+         "stage": "fit", "value": "estimator|None",
+         "doc": "A transformer with inverse_transform, fitted on y and applied to it; None leaves y as it is."},
+        {"name": "func", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
+         "refuse_text": "NotImplementedError: mojolearn core: TransformedTargetRegressor's func is a Python callable, which does not run in the core; give the target transform as a transformer (transformer=...) instead",
+         "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "None",
+         "doc": "Only None is accepted (a Python function cannot run in the core): give a transformer instead."},
+        {"name": "inverse_func", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
+         "refuse_text": "NotImplementedError: mojolearn core: TransformedTargetRegressor's inverse_func is a Python callable, which does not run in the core; give the target transform as a transformer (transformer=...) instead",
+         "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "None",
+         "doc": "Only None is accepted (a Python function cannot run in the core): give a transformer instead."},
+        {"name": "check_inverse", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool",
+         "doc": "Accepted; the inverse check's warning is not raised."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "self",
+         "note": "One target or several (when the regressor takes several)."},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F64[n,t]",
+         "note": "The regressor's predict, then the transformer's inverse_transform (in its own dtype)."},
+        {"name": "score", "op": "SCORE", "score": "member", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "F64",
+         "note": "R^2 of predict, the uniform average over several targets (ensemble/meta_ttr_run.mojo `ttr_score`)."}
+      ],
+      "attributes": [
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in fit."},
+        {"name": "regressor_", "result": true, "note": "a RESULT: mojolearn_estimator_result(state, 'regressor_'): a NEW state handle of the fitted regressor, yours to free (ensemble/meta_admit_result.mojo)", "shape": "scalar", "dtype": "I64", "doc": "The fitted regressor."},
+        {"name": "transformer_", "result": true, "note": "a RESULT: mojolearn_estimator_result(state, 'transformer_'): a NEW state handle of the fitted transformer, yours to free (absent without a transformer)", "shape": "scalar", "dtype": "I64", "doc": "The fitted target transformer."}
+      ]
+    }
+  ]
+}

@@ -20,7 +20,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 539848125348056589
+const schemaHash int64 = 821781521610504778
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -2010,6 +2010,160 @@ var cNNClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fit
 var cNNClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
 var cNNClassifierInfo = &estimatorInfo{name: "CNNClassifier", params: paramsOf[CNNClassifierParams], wrap: wrapAs[CNNClassifier], fit: cNNClassifierFitMethod, methods: []*methodInfo{cNNClassifierFitMethod, cNNClassifierPredictMethod, cNNClassifierPredictProbaMethod}, attributes: []string{"classes_", "loss_curve_", "losses_", "fit_loop_", "weight_shapes_", "weights", "n_features_in_"}}
+
+// FeatureUnion is Concatenate the outputs of several transformers fitted on the same data.
+//
+// Make it with NewFeatureUnion; its parameters are the fields of FeatureUnionParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreFeatureUnion makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve FeatureUnion (no LoadFeatureUnion): its MarshalBinary and WriteFile are refused in the core's words.
+//
+// The X of Fit, Transform, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type FeatureUnion struct {
+	*Model
+	cloner[FeatureUnion]
+	transformer[*Matrix[float64]]
+	fitTransformerXY[*Matrix[float64]]
+	nFeaturesInScalar[int64]
+}
+type FeatureUnionParams struct {
+	NJobs                  Opt[int]   `ml:"n_jobs"`                    // The most entries fitted at the same time. None and -1 use every core; the results do not depend on it. Default: None.
+	TransformerWeights     Opt[Value] `ml:"transformer_weights"`       // A weight per entry name multiplying that entry's output; an entry without one is not weighted. Default: None.
+	Verbose                Opt[bool]  `ml:"verbose"`                   // Only False is accepted. Default: False.
+	VerboseFeatureNamesOut Opt[bool]  `ml:"verbose_feature_names_out"` // Prefix each output feature name with its entry's name (get_feature_names_out). Default: True.
+}
+
+func (e *FeatureUnion) bind(m *Model) {
+	*e = FeatureUnion{m, cloner[FeatureUnion]{m}, transformer[*Matrix[float64]]{m, featureUnionTransformMethod}, fitTransformerXY[*Matrix[float64]]{m, featureUnionFitTransformMethod}, nFeaturesInScalar[int64]{m}}
+}
+
+// NewFeatureUnion makes a FeatureUnion from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
+func NewFeatureUnion(transformerList []ListItem, p FeatureUnionParams, more ...Option) (*FeatureUnion, error) {
+	return newFrom[FeatureUnion](featureUnionInfo, []Option{With("transformer_list", NestedList(transformerList...))}, p, more)
+}
+
+var RestoreFeatureUnion = restoreOf[FeatureUnion](featureUnionInfo)
+
+var featureUnionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *FeatureUnion) Fit(x, y Array, opts ...CallOption) error {
+	_, err := modelOf(e).fit(featureUnionFitMethod, x, y, opts)
+	return err
+}
+
+// NamedTransformers returns the fitted attribute named_transformers: The fitted transformers by name. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *FeatureUnion) NamedTransformers() (Outputs, error) {
+	return modelOf(e).AttributeResult("named_transformers")
+}
+
+var featureUnionTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var featureUnionFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
+
+var featureUnionInfo = &estimatorInfo{name: "FeatureUnion", params: paramsOf[FeatureUnionParams], wrap: wrapAs[FeatureUnion], fit: featureUnionFitMethod, methods: []*methodInfo{featureUnionFitMethod, featureUnionTransformMethod, featureUnionFitTransformMethod}, attributes: []string{"n_features_in_", "named_transformers"}}
+
+// ColumnTransformer is Apply transformers to columns of an array and concatenate their outputs.
+//
+// Make it with NewColumnTransformer; its parameters are the fields of ColumnTransformerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreColumnTransformer makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve ColumnTransformer (no LoadColumnTransformer): its MarshalBinary and WriteFile are refused in the core's words.
+//
+// The X of Fit, Transform, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type ColumnTransformer struct {
+	*Model
+	cloner[ColumnTransformer]
+	transformer[*Matrix[float64]]
+	fitTransformerXY[*Matrix[float64]]
+	nFeaturesInScalar[int64]
+}
+type ColumnTransformerParams struct {
+	Remainder              Opt[Value]   `ml:"remainder"`                 // What the columns no entry names get: 'drop' (left out), 'passthrough' (kept as they are, last) or a transformer. Default: 'drop'.
+	SparseThreshold        Opt[float64] `ml:"sparse_threshold"`          // Taken for scikit-learn compatibility: no entry of this library writes a sparse block, so the output is always dense (scikit-learn's rule when no block is sparse). Default: 0.3.
+	NJobs                  Opt[int]     `ml:"n_jobs"`                    // The most entries fitted at the same time. None and -1 use every core; the results do not depend on it. Default: None.
+	TransformerWeights     Opt[Value]   `ml:"transformer_weights"`       // A weight per entry name multiplying that entry's output. Default: None.
+	Verbose                Opt[bool]    `ml:"verbose"`                   // Only False is accepted. Default: False.
+	VerboseFeatureNamesOut Opt[bool]    `ml:"verbose_feature_names_out"` // Prefix each output feature name with its entry's name (get_feature_names_out). Default: True.
+	ForceIntRemainderCols  Opt[bool]    `ml:"force_int_remainder_cols"`  // Taken for scikit-learn compatibility (it only changes how transformers_ lists the remainder's columns). Default: True.
+}
+
+func (e *ColumnTransformer) bind(m *Model) {
+	*e = ColumnTransformer{m, cloner[ColumnTransformer]{m}, transformer[*Matrix[float64]]{m, columnTransformerTransformMethod}, fitTransformerXY[*Matrix[float64]]{m, columnTransformerFitTransformMethod}, nFeaturesInScalar[int64]{m}}
+}
+
+// NewColumnTransformer makes a ColumnTransformer from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
+func NewColumnTransformer(transformers []ListItem, p ColumnTransformerParams, more ...Option) (*ColumnTransformer, error) {
+	return newFrom[ColumnTransformer](columnTransformerInfo, []Option{With("transformers", NestedList(transformers...))}, p, more)
+}
+
+var RestoreColumnTransformer = restoreOf[ColumnTransformer](columnTransformerInfo)
+
+var columnTransformerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *ColumnTransformer) Fit(x, y Array, opts ...CallOption) error {
+	_, err := modelOf(e).fit(columnTransformerFitMethod, x, y, opts)
+	return err
+}
+
+// NamedTransformers returns the fitted attribute named_transformers_: The fitted transformers by name. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *ColumnTransformer) NamedTransformers() (Outputs, error) {
+	return modelOf(e).AttributeResult("named_transformers_")
+}
+
+// Transformers returns the fitted attribute transformers_: The fitted transformers. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *ColumnTransformer) Transformers() (Outputs, error) {
+	return modelOf(e).AttributeResult("transformers_")
+}
+
+var columnTransformerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var columnTransformerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
+
+var columnTransformerInfo = &estimatorInfo{name: "ColumnTransformer", params: paramsOf[ColumnTransformerParams], wrap: wrapAs[ColumnTransformer], fit: columnTransformerFitMethod, methods: []*methodInfo{columnTransformerFitMethod, columnTransformerTransformMethod, columnTransformerFitTransformMethod}, attributes: []string{"n_features_in_", "named_transformers_", "transformers_"}}
+
+// TransformedTargetRegressor is Fit a regressor on a transformed target and predict on the original target's scale.
+//
+// Make it with NewTransformedTargetRegressor; its parameters are the fields of TransformedTargetRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewTransformedTargetRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreTransformedTargetRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve TransformedTargetRegressor (no LoadTransformedTargetRegressor): its MarshalBinary and WriteFile are refused in the core's words.
+//
+// The X of Fit, Predict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type TransformedTargetRegressor struct {
+	*Model
+	cloner[TransformedTargetRegressor]
+	predictor[*Matrix[float64]]
+	scorerXY
+	nFeaturesInScalar[int64]
+}
+type TransformedTargetRegressorParams struct {
+	Regressor    Opt[Estimator] `ml:"regressor"`     // The regressor fitted on the transformed target, cloned at construction; None uses LinearRegression(). Default: None.
+	Transformer  Opt[Estimator] `ml:"transformer"`   // A transformer with inverse_transform, fitted on y and applied to it; None leaves y as it is. Default: None.
+	Func         Opt[Value]     `ml:"func"`          // Only None is accepted (a Python function cannot run in the core): give a transformer instead. Default: None.
+	InverseFunc  Opt[Value]     `ml:"inverse_func"`  // Only None is accepted (a Python function cannot run in the core): give a transformer instead. Default: None.
+	CheckInverse Opt[bool]      `ml:"check_inverse"` // Accepted; the inverse check's warning is not raised. Default: True.
+}
+
+func (e *TransformedTargetRegressor) bind(m *Model) {
+	*e = TransformedTargetRegressor{m, cloner[TransformedTargetRegressor]{m}, predictor[*Matrix[float64]]{m, transformedTargetRegressorPredictMethod}, scorerXY{m, transformedTargetRegressorScoreMethod}, nFeaturesInScalar[int64]{m}}
+}
+
+var NewTransformedTargetRegressor = newOf[TransformedTargetRegressor, TransformedTargetRegressorParams](transformedTargetRegressorInfo)
+var RestoreTransformedTargetRegressor = restoreOf[TransformedTargetRegressor](transformedTargetRegressorInfo)
+
+var transformedTargetRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *TransformedTargetRegressor) Fit(x, y Array, opts ...CallOption) error {
+	_, err := modelOf(e).fit(transformedTargetRegressorFitMethod, x, y, opts)
+	return err
+}
+
+// Regressor returns the fitted attribute regressor_: The fitted regressor. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *TransformedTargetRegressor) Regressor() (Outputs, error) {
+	return modelOf(e).AttributeResult("regressor_")
+}
+
+// Transformer returns the fitted attribute transformer_: The fitted target transformer. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *TransformedTargetRegressor) Transformer() (Outputs, error) {
+	return modelOf(e).AttributeResult("transformer_")
+}
+
+var transformedTargetRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var transformedTargetRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+var transformedTargetRegressorInfo = &estimatorInfo{name: "TransformedTargetRegressor", params: paramsOf[TransformedTargetRegressorParams], wrap: wrapAs[TransformedTargetRegressor], fit: transformedTargetRegressorFitMethod, methods: []*methodInfo{transformedTargetRegressorFitMethod, transformedTargetRegressorPredictMethod, transformedTargetRegressorScoreMethod}, attributes: []string{"n_features_in_", "regressor_", "transformer_"}}
 
 // SplitConformalRegressor is Prediction intervals from a regressor and a held-out conformalization set (MAPIE's class).
 //
@@ -31674,6 +31828,70 @@ func (e *DistributedIVFIndex) IndexSha256() (string, error) {
 
 var distributedIVFIndexInfo = &estimatorInfo{name: "DistributedIVFIndex", wrap: wrapAs[DistributedIVFIndex], fit: nil, methods: []*methodInfo{distributedIVFIndexSearchMethod}, attributes: []string{"n_candidates_", "n_features_in_", "n_neighbors", "metric_code_", "devices", "_index_sha256"}}
 
+// Pipeline is Chain transformers and a final estimator: each step's transform feeds the next step, the final step predicts.
+//
+// Make it with NewPipeline; its parameters are the fields of PipelineParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestorePipeline makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve Pipeline (no LoadPipeline): its MarshalBinary and WriteFile are refused in the core's words.
+//
+// The X of Fit, Predict, PredictProba, PredictLogProba, DecisionFunction, Score, ScoreSamples, Transform, FitTransform, FitPredict, InverseTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type Pipeline struct {
+	*Model
+	cloner[Pipeline]
+	predictor[*Matrix[float32]]
+	probaPredictor[*Matrix[float64]]
+	logProbaPredictor[*Matrix[float64]]
+	decider[*Matrix[float64]]
+	scorerXY
+	sampleScorer[*Matrix[float64]]
+	transformer[*Matrix[float64]]
+	fitTransformerXY[*Matrix[float64]]
+	fitPredictorXY[*Matrix[float32]]
+	inverseTransformer[*Matrix[float64]]
+	classesAttr
+	nFeaturesInScalar[int64]
+}
+type PipelineParams struct {
+	TransformInput Opt[[]float64] `ml:"transform_input"` // Only None is accepted: transforming fit parameters needs metadata routing, which Mojolearn does not have. Default: None.
+	Memory         Opt[string]    `ml:"memory"`          // Only None is accepted: no fitted transformer is cached. Default: None.
+	Verbose        Opt[bool]      `ml:"verbose"`         // Only False is accepted. Default: False.
+}
+
+func (e *Pipeline) bind(m *Model) {
+	*e = Pipeline{m, cloner[Pipeline]{m}, predictor[*Matrix[float32]]{m, pipelinePredictMethod}, probaPredictor[*Matrix[float64]]{m, pipelinePredictProbaMethod}, logProbaPredictor[*Matrix[float64]]{m, pipelinePredictLogProbaMethod}, decider[*Matrix[float64]]{m, pipelineDecisionFunctionMethod}, scorerXY{m, pipelineScoreMethod}, sampleScorer[*Matrix[float64]]{m, pipelineScoreSamplesMethod}, transformer[*Matrix[float64]]{m, pipelineTransformMethod}, fitTransformerXY[*Matrix[float64]]{m, pipelineFitTransformMethod}, fitPredictorXY[*Matrix[float32]]{m, pipelineFitPredictMethod}, inverseTransformer[*Matrix[float64]]{m, pipelineInverseTransformMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
+}
+
+// NewPipeline makes a Pipeline from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
+func NewPipeline(steps []ListItem, p PipelineParams, more ...Option) (*Pipeline, error) {
+	return newFrom[Pipeline](pipelineInfo, []Option{With("steps", NestedList(steps...))}, p, more)
+}
+
+var RestorePipeline = restoreOf[Pipeline](pipelineInfo)
+
+var pipelineFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *Pipeline) Fit(x, y Array, opts ...CallOption) error {
+	_, err := modelOf(e).fit(pipelineFitMethod, x, y, opts)
+	return err
+}
+
+// NamedSteps returns the fitted attribute named_steps: The fitted steps by name. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *Pipeline) NamedSteps() (Outputs, error) {
+	return modelOf(e).AttributeResult("named_steps")
+}
+
+var pipelinePredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var pipelinePredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var pipelinePredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredictProba, fitOutput: 0, query: 1, takesY: false, noX: false, result: false}
+var pipelineDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var pipelineScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+var pipelineScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var pipelineTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var pipelineFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
+var pipelineFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: true, noX: false, result: false}
+var pipelineInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+var pipelineInfo = &estimatorInfo{name: "Pipeline", params: paramsOf[PipelineParams], wrap: wrapAs[Pipeline], fit: pipelineFitMethod, methods: []*methodInfo{pipelineFitMethod, pipelinePredictMethod, pipelinePredictProbaMethod, pipelinePredictLogProbaMethod, pipelineDecisionFunctionMethod, pipelineScoreMethod, pipelineScoreSamplesMethod, pipelineTransformMethod, pipelineFitTransformMethod, pipelineFitPredictMethod, pipelineInverseTransformMethod}, attributes: []string{"classes_", "n_features_in_", "named_steps"}}
+
 // PLSRegression is Partial least squares regression.
 //
 // Make it with NewPLSRegression; its parameters are the fields of PLSRegressionParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewPLSRegression checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestorePLSRegression makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve PLSRegression (no LoadPLSRegression): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Predict's PLSRegressionPredictArgs; GetFeatureNamesOut's PLSRegressionGetFeatureNamesOutArgs.
@@ -44100,6 +44318,9 @@ var estimatorInfos = []*estimatorInfo{
 	lassoInfo,
 	choleskyInfo,
 	cNNClassifierInfo,
+	featureUnionInfo,
+	columnTransformerInfo,
+	transformedTargetRegressorInfo,
 	splitConformalRegressorInfo,
 	splitConformalClassifierInfo,
 	crossConformalRegressorInfo,
@@ -44329,6 +44550,7 @@ var estimatorInfos = []*estimatorInfo{
 	parallelQueriesInfo,
 	referenceShardedNeighborsInfo,
 	distributedIVFIndexInfo,
+	pipelineInfo,
 	pLSRegressionInfo,
 	pLSCanonicalInfo,
 	cCAInfo,

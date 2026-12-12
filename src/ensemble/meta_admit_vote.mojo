@@ -97,6 +97,7 @@ from ensemble.meta_admit import (
 )
 from core.meta_words import meta_vote_renews  # lane split-seams-a (moved unchanged)
 from core.meta_words import META_SEARCH_CLASSIFIER, META_SEARCH_REGRESSOR  # lane w22-meta: a search base
+from core.meta_words import META_PIPE_CLASSIFIER  # lane w25-pipeline: a Pipeline base of MultiOutputClassifier
 from ensemble.ensemble_member import (
     META_VOTE_CLASSIFIER, META_VOTE_REGRESSOR, META_STACK_CLASSIFIER, META_STACK_REGRESSOR, META_OVR, META_CALIBRATED,
     META_MULTI_CLASSIFIER, META_MULTI_REGRESSOR, META_PARAM_COUNT, META_CAL_BINARY_MARKER_WORDS, meta_plan_refuse,
@@ -360,7 +361,10 @@ def _admit_multi(e: SchemaEstimator, given: SchemaGiven, kind: Int, cap: Int,
         # a SEARCH base is served (lane w22-meta, THE NESTED SEARCH RENEW): the carrier's fit-time admission admits it
         # once per output over that output's labels (ensemble/meta_admit_named.mojo `meta_carrier_renew`, THE OUTPUT
         # PLANS); another nested meta-estimator stays c_pending
-        if made[0].plan.family == MEMBER_FAMILY_ENSEMBLE and not _search_base(made[0]):
+        # a Pipeline base (lane w25-pipeline) is served: each output's unit is a Pipeline fitted on that output's codes
+        # with its class count (its steps admit nothing per fit), as any classifier unit; a Pipeline holding a search is
+        # renewed at the carrier's fit with the rest (`meta_carrier_renew`)
+        if made[0].plan.family == MEMBER_FAMILY_ENSEMBLE and not _search_base(made[0]) and not _pipe_base(made[0]):
             return _refused(kind, cap, String(_MULTI_META_PENDING) + made[0].name, made, nested)
         needs = MEMBER_CAN_FIT | MEMBER_CAN_CLASSIFIER
     else:
@@ -383,6 +387,12 @@ def _admit_multi(e: SchemaEstimator, given: SchemaGiven, kind: Int, cap: Int,
     var flag = META_MULTI_HOST_DECODE if classifier else 0.0
     return _admitted(kind, flag, 0, cap, made, List[Float64](), List[Int](), words^, String(""), nested,
                      MselSplitSpec())
+
+
+def _pipe_base(n: MetaNested) -> Bool:
+    """Nested clone `n` is a classifier Pipeline (lane w25-pipeline: META_PIPE_CLASSIFIER)."""
+    return (n.plan.family == MEMBER_FAMILY_ENSEMBLE and len(n.plan.params) >= 1
+            and Int(n.plan.params[0]) == META_PIPE_CLASSIFIER)
 
 
 def _search_base(n: MetaNested) -> Bool:

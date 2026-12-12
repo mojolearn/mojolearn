@@ -2473,7 +2473,12 @@ class _MemberCase:
         if len(arrays) != 1:
             raise _Broken("fit of %s: %d arrays, its constructor takes one (%s)" % (cls_name, len(arrays),
                                                                                    e["construct_input"]))
-        params = self.construct_values(construct)
+        # (w27-python, csmoke_a.w22_wavelet_packet_set_params_axis_needs_a_new_fit call 7: a state already made carries
+        # the set_params given since its make (set_params(axis=0) then fit decomposes the columns), as a Python user
+        # makes it again: Cls(X, **wp.get_params()). Was the make's construct values, which dropped axis=0 and fitted
+        # the rows again. A held make (`_Held`) has no params of its own: its construct values)
+        params = (self.construct_values(construct) if isinstance(obj, _Held)
+                  else dict(obj.get_params(deep=False)))
         params.update(self.values(call.get("values") or ()))
         params[e["construct_input"]] = self.array(arrays[0])
         state = getattr(gen, cls_name)(**params)
