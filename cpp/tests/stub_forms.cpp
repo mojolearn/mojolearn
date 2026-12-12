@@ -204,13 +204,61 @@ void a_refused_set_params_leaves_the_state() {
     CHECK(est.get_param("n_clusters").integer() == 5);
 }
 
+// THE ONE-CALL CONSTRUCTION (wave 32, as python_capi/tests/test_stub_forms.py and go stub_forms_test.go): Model's block
+// constructor (mojolearn_estimator_new_with_block) sends the named block arrays, x and the values in ONE call, owned by
+// the model and freed once; an unnamed block is one call too; a refused construction makes no state. The constructor
+// is protected (the generated Estimator classes use it): this test's subclass reaches it.
+struct BlockModel : mojolearn::Model {
+    BlockModel(const char *name, const mojolearn::Keywords &kw,
+               const std::vector<std::pair<std::string, mojolearn::Input>> &block, const mojolearn::Input &x)
+        : mojolearn::Model(name, mojolearn::detail::pack(kw), block, x) {}
+};
+
+void a_construction_with_an_array_block_and_x_is_one_call() {
+    const float w[] = {1, 2, 3, 4};
+    const std::int64_t bias[] = {5, 6, 7};
+    const double x[] = {1, 2, 3};
+    const std::int64_t before = stub_live_states();
+    {
+        BlockModel m("StubBlock", mojolearn::Keywords{{"alpha", 4}},
+                     {{"weights", mojolearn::Input(w, 2, 2)}, {"bias", mojolearn::Input(bias, {3})}},
+                     mojolearn::Input(x, 1, 3));
+        const std::string rec = last_call();
+        CHECK(rec.rfind("construct StubBlock", 0) == 0);
+        CHECK(m.valid() && stub_live_states() == before + 1);
+        const std::string lw = line(rec, "array weights");
+        CHECK(has(lw, "dtype=F32") && has(lw, "rank=2") && has(lw, "shape=2x2") && has(lw, "sum=10"));
+        CHECK(has(line(rec, "array bias"), "rank=1") && has(line(rec, "array bias"), "sum=18"));
+        CHECK(has(line(rec, "array x"), "shape=1x3") && has(line(rec, "array x"), "sum=6"));
+        CHECK(has(line(rec, "value alpha"), "integer=4"));
+        CHECK(m.get_param("alpha").integer() == 4);
+    }
+    CHECK(stub_live_states() == before);  // owned, freed once
+    {
+        // an unnamed block (the delivering method's declared order) and no x: one call too
+        BlockModel u("StubBlock", mojolearn::Keywords(), {{"", mojolearn::Input(w, 2, 2)}}, mojolearn::Input());
+        CHECK(has(line(last_call(), "array"), "dtype=F32"));  // (no key: the line is "array  dtype=...")
+    }
+    CHECK(stub_live_states() == before);
+    bool raised = false;
+    try {
+        BlockModel bad("StubBlock", mojolearn::Keywords{{"alpha", "refuse"}}, {{"weights", mojolearn::Input(w, 2, 2)}},
+                       mojolearn::Input());
+    } catch (const mojolearn::Error &) {
+        raised = true;
+    }
+    CHECK(raised);
+    CHECK(stub_live_states() == before);  // a refused construction made no state
+}
+
 }  // namespace
 
 int main() {
     mojolearn::set_warning_handler([](const mojolearn::Warning &) {});  // the stub's warnings are read, not printed
     const std::pair<const char *, void (*)()> tests[] = {
         {"arrays_sent", arrays_sent}, {"values_sent", values_sent}, {"results_read", results_read},
-        {"errors_read", errors_read}, {"a_refused_set_params_leaves_the_state", a_refused_set_params_leaves_the_state}};
+        {"errors_read", errors_read}, {"a_refused_set_params_leaves_the_state", a_refused_set_params_leaves_the_state},
+        {"a_construction_with_an_array_block_and_x_is_one_call", a_construction_with_an_array_block_and_x_is_one_call}};
     for (const auto &t : tests) {
         const int before = failures;
         try {
