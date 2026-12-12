@@ -29,7 +29,7 @@ checks/native_tests/parity_c_common.mojo; the layer objects are the specificatio
 
 Light: fixtures of at most 12 volumes of 4 x 4 x 4 and one or two epochs; serial.
 """
-from std.math import sqrt
+from checks.libm_ref import sqrt  # the reference math: libm (tools/identity_math_lint.py)
 from std.memory import bitcast
 from checks.native_tests.testsuite_base import require
 from native.parity_b_common import Kw, Failures, pb_new, pb_free, has_words, shown, same_texts

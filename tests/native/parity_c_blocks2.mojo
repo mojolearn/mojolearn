@@ -32,7 +32,8 @@ unchecked; the old "key['p'] must be a float"); the check takes seed / stream / 
 weights and series come from NumPy's generator; these use fixed integer walks and a Box-Muller of a fixed LCG (the
 references are definitions, never recorded outputs). Light: d_model 32, L at most 16; serial.
 """
-from std.math import exp, sqrt, cos, sin, log, nan, inf
+from std.math import nan, inf
+from checks.libm_ref import exp, sqrt, cos, sin, log, pow  # the reference math: libm (tools/identity_math_lint.py)
 from checks.native_tests.testsuite_base import require
 from native.parity_b_common import (
     Kw, Failures, pb_new, pb_free, pb_new_refusal, pb_attr, f64s, has_words, fl, pb_fit_kw, pb_partial_fit_kw,
@@ -529,7 +530,7 @@ def _rope(mut v: List[Float64], heads: Int, hd: Int, position: Int):
             old.append(v[base + d])
         for d in range(hd):  # small-loop(head_dim)
             var i = d % half
-            var inv = 1.0 / (10000.0 ** (2.0 * Float64(i) / Float64(hd)))
+            var inv = 1.0 / pow(10000.0, 2.0 * Float64(i) / Float64(hd))
             var ang = Float64(position) * inv
             var rh = -old[d + half] if d < half else old[d - half]
             v[base + d] = old[d] * cos(ang) + rh * sin(ang)
@@ -625,8 +626,8 @@ def _weights_b() -> TbWeights:
     var w = TbWeights()
     var it = 300
     var qw = 2 * _HD
-    var s_in = 1.0 / (Float64(_DM) ** 0.5)
-    var s_it = 1.0 / (Float64(it) ** 0.5)
+    var s_in = 1.0 / sqrt(Float64(_DM))
+    var s_it = 1.0 / sqrt(Float64(it))
     w.put(_IN_LN, _ramp(_DM, 0.5, 1.5, 71), ints1(_DM))
     w.put(_POST_LN, _ramp(_DM, 0.5, 1.5, 72), ints1(_DM))
     w.put(_Q, _ramp(qw * _DM, -s_in, s_in, 73), ints2(qw, _DM))

@@ -42,7 +42,8 @@ adapter's types; the core's answer is the field's rank (0: one id, 1: a list), w
 adaptive_max_pool2d(y, (None, 3)) is written (5, 3) (H is 5: None keeps it; a None inside a size tuple is the
 first run's open row 655, not this one). Light: tensors of at most 4 x 2 x 7; serial (one session set per check).
 """
-from std.math import tanh, inf, nan
+from std.math import inf, nan
+from checks.libm_ref import tanh  # the reference math: libm (tools/identity_math_lint.py)
 from checks.native_tests.testsuite_base import require
 from native.parity_b_common import Kw, Failures, pb_free, f64s
 from native.parity_c_common import (
