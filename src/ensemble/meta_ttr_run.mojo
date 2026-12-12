@@ -1,0 +1,250 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE TRANSFORMED-TARGET KIND'S RUN (lane w25-pipeline, 2026-12-12): scikit-learn's TransformedTargetRegressor
+(core/meta_words.mojo META_TTR 21). Its nested members: the regressor (plan 0) and, when given, the target transformer
+(plan 1), in the META state's own `plans` / `states` (export, import, clone, digest and `regressor__param` get /
+set_params are the META machinery's). Imports no META member.
+
+THE WORDS: [0] 1.0 when a transformer is given (else the identity: scikit-learn's FunctionTransformer() with no
+func), [1] check_inverse (read by the admission; module note below).
+
+FIT (`ttr_fit`, scikit-learn's `TransformedTargetRegressor.fit`): y (float32, one column per target) as the
+transformer's X (`_fit_transformer`: y reshaped to a column), its transform of y rounded once to float32 (the
+regressor's C admission of its y), then the regressor fitted on X and that y (sample weights handed to it, as
+`fit_params`). The transformed y lives in the META state until its next fit or FREE (the regressor may borrow it).
+PREDICT (`ttr_predict`): the regressor's predict, then the transformer's inverse_transform of it (rounded once to
+float32 first: the transformer's C admission of its X), written in the transformer's own dtype; the identity: the
+regressor's predict as it is. SCORE: R^2 of that predict (RegressorMixin.score), weighted when weights are given.
+OPEN (exact gap): check_inverse's UserWarning ("The provided functions or transformer are not strictly inverse of
+each other...") is not raised: the core's notice words have no code for it yet; func / inverse_func (Python callables)
+are refused by the admission (no Python runs in the core): give a transformer.
+
+PARALLEL: the two fits are serial by nature (the regressor reads the transformer's output); each member's own work
+runs on every core. Cost: one block of the targets per fit, one of the predictions per predict.
+"""
+from core.member_abi import (
+    MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_call_staged, member_new, member_free,
+    member_outputs, member_output_dtype, member_outputs_of, member_fit_own, member_unsupported,
+    MEMBER_F32, MEMBER_DTYPE_UNSAID, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM,
+    MEMBER_OP_SCORE, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_SCORE, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
+    MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_MULTI_OUTPUT, MEMBER_CAN_NOTICES, MEMBER_BORROWS_FIT, MEMBER_GIL_FREE,
+    MEMBER_GIL_DOOR,
+)
+from core.member_convert import member_convert
+from core.member_notices import member_notices_take
+from core.seam_metrics import seam_score_r2, seam_score_r2_weighted
+
+comptime TTR_TRANSFORMER = 0
+comptime TTR_CHECK_INVERSE = 1
+comptime TTR_WORDS = 2
+
+
+def ttr_words_ok(words: List[Float64], plans: Int) -> Bool:
+    """Two words; one plan (the regressor) or two (and the transformer) as word 0 says."""
+    if len(words) != TTR_WORDS:
+        return False
+    return plans == (2 if words[TTR_TRANSFORMER] != 0.0 else 1)
+
+
+def ttr_mask(masks: List[Int]) -> Int:
+    """The kind-exact mask: fit, predict, score (R^2 of its predict), export and import; sample weights and a 2-D y
+    when the regressor takes them; the GIL bits both members have."""
+    var mask = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_SCORE | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
+                | MEMBER_BORROWS_FIT)
+    if len(masks) == 0:
+        return mask
+    # one target column (exact gap: a 2-D y needs the uniform-average R^2 of several targets in `ttr_score`)
+    mask |= masks[0] & MEMBER_CAN_SAMPLE_WEIGHT
+    var free = True
+    var either = True
+    for u in range(len(masks)):  # small-loop(the regressor and the transformer)
+        if (masks[u] & MEMBER_GIL_FREE) == 0:
+            free = False
+        if (masks[u] & (MEMBER_GIL_FREE | MEMBER_GIL_DOOR)) == 0:
+            either = False
+        if (masks[u] & MEMBER_CAN_NOTICES) != 0:
+            mask |= MEMBER_CAN_NOTICES
+    if free:
+        mask |= MEMBER_GIL_FREE
+    elif either:
+        mask |= MEMBER_GIL_DOOR
+    return mask
+
+
+struct TtrFit(Movable):
+    """One fit's states (regressor, then transformer), the float32 transformed targets and the fit notices."""
+    var states: List[Int]
+    var targets: List[Float32]
+    var owner: List[Int]
+    var notices: List[List[Float64]]
+
+    def __init__(out self, plans: Int):
+        self.states = List[Int](length=plans, fill=0)
+        self.targets = List[Float32]()
+        self.owner = List[Int]()
+        self.notices = List[List[Float64]]()
+
+
+def _take(plan: MemberPlan, state: Int, u: Int, mut out: TtrFit):
+    try:
+        var words = List[Float64]()
+        member_notices_take(plan, state, words)
+        if len(words) > 0:
+            out.owner.append(u)
+            out.notices.append(words^)
+    except:
+        pass
+
+
+def _through(plan: MemberPlan, state: Int, operation: Int, x: Int, n: Int, d: Int, mut block: List[Float32]) raises -> Int:
+    """`x` (n x d float32) through the fitted transformer's TRANSFORM / INVERSE_TRANSFORM into a float32 `block` (a
+    non-float32 output rounded once); answers its width."""
+    var asked = member_call_of(plan, state)
+    var k = member_outputs_of(plan, asked, operation)
+    var dtype = asked.out_dtype if asked.out_dtype != MEMBER_DTYPE_UNSAID else MEMBER_F32
+    var t = member_call_staged(plan, state)
+    t.x = MemberMatrix(x, n, d)
+    block = List[Float32](length=max(n * k, 1), fill=Float32(0.0))
+    if dtype == MEMBER_F32:
+        t.dst = MemberMatrix(Int(block.unsafe_ptr()), n, k, MEMBER_F32)
+        _ = member_call(plan.member, operation, t)
+        return k
+    var wide = List[Int64](length=max(n * k, 1), fill=Int64(0))
+    t.dst = MemberMatrix(Int(wide.unsafe_ptr()), n, k, dtype)
+    _ = member_call(plan.member, operation, t)
+    member_convert(Int(wide.unsafe_ptr()), dtype, k, Int(block.unsafe_ptr()), MEMBER_F32, n, k, False)
+    _ = len(wide)
+    return k
+
+
+def ttr_fit_check(call: MemberCall, name: String) raises:
+    """y required (float32 targets, its rows X's), weights a float32 column when given."""
+    if not call.y.given():
+        raise Error("ValueError: " + name + " requires y to be passed, but the target y is None")
+    if call.y.rows != call.x.rows:
+        raise Error("ValueError: Found input variables with inconsistent numbers of samples: [" + String(call.x.rows)
+                    + ", " + String(call.y.rows) + "]")
+    if not call.y.dense_host(MEMBER_F32) or call.y.cols != 1:
+        raise Error("TypeError: a " + name + " member reads y as one dense host column of float32 targets")
+    if call.weights.given() and (not call.weights.dense_host(MEMBER_F32) or call.weights.rows != call.x.rows):
+        raise Error("TypeError: a " + name + " member reads the sample weights as one dense host float32 column")
+
+
+def ttr_fit(plans: List[MemberPlan], words: List[Float64], call: MemberCall, mut out: TtrFit) raises:
+    """TransformedTargetRegressor.fit (module note). On a raise every state made is freed."""
+    var n = call.x.rows
+    var t_cols = call.y.cols
+    var y_at = call.y.data
+    try:
+        if words[TTR_TRANSFORMER] != 0.0:
+            var tfit = member_new(plans[1])
+            out.states[1] = tfit.state
+            tfit.x = MemberMatrix(call.y.data, n, t_cols)  # y as the transformer's X (scikit-learn: a column)
+            member_fit_own(plans[1], tfit)
+            _ = member_call(plans[1].member, MEMBER_OP_FIT, tfit)
+            _take(plans[1], tfit.state, 1, out)
+            t_cols = _through(plans[1], tfit.state, MEMBER_OP_TRANSFORM, call.y.data, n, call.y.cols, out.targets)
+            y_at = Int(out.targets.unsafe_ptr())
+        var rfit = member_new(plans[0])
+        out.states[0] = rfit.state
+        rfit.x = call.x
+        rfit.y = MemberMatrix(y_at, n, t_cols)
+        rfit.weights = call.weights
+        member_fit_own(plans[0], rfit)
+        _ = member_call(plans[0].member, MEMBER_OP_FIT, rfit)
+        _take(plans[0], rfit.state, 0, out)
+    except error:
+        for u in range(len(out.states)):  # small-loop(the regressor and the transformer)
+            if out.states[u] != 0:
+                var free = MemberCall(plans[u].route, out.states[u])
+                member_free(plans[u], free)
+                out.states[u] = 0
+        raise error^
+
+
+def ttr_predict(plans: List[MemberPlan], states: List[Int], words: List[Float64], mut call: MemberCall) raises:
+    """TransformedTargetRegressor.predict (module note) into the caller's dst (the dtype OUTPUTS answered)."""
+    var n = call.x.rows
+    var reg = member_call_staged(plans[0], states[0])
+    reg.x = call.x
+    if words[TTR_TRANSFORMER] == 0.0:
+        reg.dst = call.dst
+        _ = member_call(plans[0].member, MEMBER_OP_PREDICT, reg)
+        call.out_cols = reg.out_cols
+        return
+    var asked = member_call_of(plans[0], states[0])
+    var k = member_outputs_of(plans[0], asked, MEMBER_OP_PREDICT)
+    var dtype = asked.out_dtype if asked.out_dtype != MEMBER_DTYPE_UNSAID else MEMBER_F32
+    var pred = List[Int64](length=max(n * k, 1), fill=Int64(0))
+    reg.dst = MemberMatrix(Int(pred.unsafe_ptr()), n, k, dtype)
+    _ = member_call(plans[0].member, MEMBER_OP_PREDICT, reg)
+    var pred32 = List[Float32](length=max(n * k, 1), fill=Float32(0.0))
+    member_convert(Int(pred.unsafe_ptr()), dtype, k, Int(pred32.unsafe_ptr()), MEMBER_F32, n, k, False)
+    _ = len(pred)
+    var inv = member_call_staged(plans[1], states[1])
+    inv.x = MemberMatrix(Int(pred32.unsafe_ptr()), n, k)
+    inv.dst = call.dst
+    _ = member_call(plans[1].member, MEMBER_OP_INVERSE_TRANSFORM, inv)
+    _ = len(pred32)
+    call.out_cols = inv.out_cols
+
+
+def ttr_outputs(plans: List[MemberPlan], states: List[Int], words: List[Float64], fitted: Bool,
+                mut call: MemberCall, name: String) raises:
+    """OUTPUTS of PREDICT: the transformer's inverse_transform width and dtype over the regressor's predict width (the
+    regressor's own for the identity); fitted states asked when there are, else the plans."""
+    if call.flags != MEMBER_OP_PREDICT:
+        member_unsupported(name, call.flags)
+    call.classes = 0
+    var targets = max(call.y.cols, 1)
+    var k: Int
+    var dtype: Int
+    if fitted:
+        var asked = member_call_of(plans[0], states[0])
+        k = member_outputs_of(plans[0], asked, MEMBER_OP_PREDICT)
+        dtype = asked.out_dtype if asked.out_dtype != MEMBER_DTYPE_UNSAID else MEMBER_F32
+    else:
+        k = member_outputs(plans[0], MEMBER_OP_PREDICT, max(call.x.cols, 1), targets)
+        dtype = member_output_dtype(plans[0], MEMBER_OP_PREDICT, max(call.x.cols, 1), targets, MEMBER_F32)
+    if words[TTR_TRANSFORMER] == 0.0:
+        call.out_cols = k
+        call.out_dtype = dtype
+        return
+    if fitted:
+        var inv = member_call_of(plans[1], states[1])
+        call.out_cols = member_outputs_of(plans[1], inv, MEMBER_OP_INVERSE_TRANSFORM)
+        call.out_dtype = inv.out_dtype if inv.out_dtype != MEMBER_DTYPE_UNSAID else MEMBER_F32
+    else:
+        call.out_cols = k
+        call.out_dtype = member_output_dtype(plans[1], MEMBER_OP_INVERSE_TRANSFORM, k, 1, MEMBER_F32)
+
+
+def ttr_score(plans: List[MemberPlan], states: List[Int], words: List[Float64], call: MemberCall) raises -> Float64:
+    """RegressorMixin.score: R^2 of the predict (rounded once to float32, as the core scores a regressor's float64
+    predict) over the caller's float32 y, weighted when weights are given."""
+    var n = call.x.rows
+    if not call.y.dense_host(MEMBER_F32) or call.y.rows != n:
+        raise Error("TypeError: a TransformedTargetRegressor member scores y as dense host float32 targets of the "
+                    + "call's rows")
+    var cols = max(call.y.cols, 1)
+    var asked = MemberCall(plans[0].route, 0)
+    asked.flags = MEMBER_OP_PREDICT
+    asked.x = call.x
+    asked.y = call.y
+    ttr_outputs(plans, states, words, True, asked, String("TransformedTargetRegressor"))
+    var dtype = asked.out_dtype if asked.out_dtype != MEMBER_DTYPE_UNSAID else MEMBER_F32
+    var wide = List[Int64](length=max(n * asked.out_cols, 1), fill=Int64(0))
+    var p = MemberCall(plans[0].route, 0)
+    p.x = call.x
+    p.dst = MemberMatrix(Int(wide.unsafe_ptr()), n, asked.out_cols, dtype)
+    ttr_predict(plans, states, words, p)
+    var pred = List[Float32](length=max(n * asked.out_cols, 1), fill=Float32(0.0))
+    member_convert(Int(wide.unsafe_ptr()), dtype, asked.out_cols, Int(pred.unsafe_ptr()), MEMBER_F32, n,
+                   asked.out_cols, False)
+    _ = len(wide)
+    var r2: Float64
+    if call.weights.rows > 0:
+        r2 = seam_score_r2_weighted(call.y.data, Int(pred.unsafe_ptr()), n, cols, call.weights.data)
+    else:
+        r2 = seam_score_r2(call.y.data, Int(pred.unsafe_ptr()), n)
+    _ = len(pred)
+    return r2
