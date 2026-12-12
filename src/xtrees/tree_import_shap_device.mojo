@@ -351,7 +351,7 @@ def _prepare_nodes(ctx: DeviceContext, mut fo: _DeviceForest, model: Int, bg: In
         e.nref = len(fo.nan_refuse)
         e.refuse.append(_up_i32(ctx, fo.nan_refuse))
     # the marks and slots over the split identities (the combination classes under SHAP_IMP_RULE_CB_SPLIT)
-    var sfeat = fo.shap_feat.unsafe_ptr() if split else fo.feat.unsafe_ptr()
+    var sfeat = I32P(unsafe_from_address=Int(fo.shap_feat.unsafe_ptr() if split else fo.feat.unsafe_ptr()))
     ctx.enqueue_function[imp_parent_kernel](
         Int32(nn), fo.off.unsafe_ptr(), Int32(nt), sfeat, fo.left.unsafe_ptr(), fo.right.unsafe_ptr(),
         Int32(sd), e.parent.unsafe_ptr(), e.slot.unsafe_ptr(), e.meta.unsafe_ptr(), grid_dim=_grid(nn), block_dim=TPB)
@@ -374,13 +374,14 @@ def _prepare_nodes(ctx: DeviceContext, mut fo: _DeviceForest, model: Int, bg: In
         enqueue_fill(ctx, counts, Int32(0))
         var cu = nt * nb
         var batches = Optional[CatBoostProjectedBatch]()
-        var walk = dbg.unsafe_ptr()
+        # one origin-free pointer type for either source (the background buffer or the projected batch)
+        var walk = F32P(unsafe_from_address=Int(dbg.unsafe_ptr()))
         if split:
             # the background's prepared matrix on the device (its categories as float32 codes), read by the walks;
             # an invalid category's status arrives with the synchronize below
             ref cb = fo.catboost.value()
             batches = cb.features.project(ctx, bg, nb, d, 0, 0, 0)
-            walk = batches.value().x.unsafe_ptr()
+            walk = F32P(unsafe_from_address=Int(batches.value().x.unsafe_ptr()))
         comptime for CB in range(3):  # SHAP_IMP_RULE_SOURCE, _CATBOOST, _CB_SPLIT; xd is d but under _CB_SPLIT
             if rule == CB:
                 ctx.enqueue_function[imp_cover_kernel[CB]](
@@ -449,11 +450,11 @@ def _run_on(ctx: DeviceContext, mut fo: _DeviceForest, mut e: _ImpShapDevice, x:
     if not split:
         ctx.enqueue_copy(dst_buf=dx, src_ptr=F32P(unsafe_from_address=x))
     var batch = Optional[CatBoostProjectedBatch]()
-    var walk = dx.unsafe_ptr()
+    var walk = F32P(unsafe_from_address=Int(dx.unsafe_ptr()))
     if split:
         ref cb = fo.catboost.value()
         batch = cb.features.project(ctx, x, n, d, keys_addr, info_addr, keyed)
-        walk = batch.value().x.unsafe_ptr()
+        walk = F32P(unsafe_from_address=Int(batch.value().x.unsafe_ptr()))
         if batch.value().hashes:
             # A batch that HASHES categories: the projection has enqueued the hash stage and the small status copy;
             # one synchronize, read the status; invalid raises with dst untouched and nothing else enqueued.
@@ -462,7 +463,7 @@ def _run_on(ctx: DeviceContext, mut fo: _DeviceForest, mut e: _ImpShapDevice, x:
             # synchronizes + one copy. Every other batch and rule: one copy and one synchronize, unchanged.
             ctx.synchronize()
             batch.value().check_categories(fo.catboost.value().features.categories, n)
-    var sfeat = fo.shap_feat.unsafe_ptr() if split else fo.feat.unsafe_ptr()
+    var sfeat = I32P(unsafe_from_address=Int(fo.shap_feat.unsafe_ptr() if split else fo.feat.unsafe_ptr()))
     var dphic = ctx.enqueue_create_buffer[DType.float32](max(n * sd * k, 1) if split else 1)
     var nanflag = List[DeviceBuffer[DType.int32]]()
     var nanhost = List[HostBuffer[DType.int32]]()
