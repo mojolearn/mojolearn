@@ -1,6 +1,6 @@
 {
   "source": "lane iterimp-save (2026-12-10): a fitted IterativeImputer saved by the core (core/member_meta_archive.mojo module note THE ITERATIVEIMPUTER; x_prep/meta_iterimp_owner.mojo section THE SAVE) and loaded back transforms to the saved state's words: a supplied estimator that is not the default (its step states saved through their own walk), the built-in ridge with sample_posterior and n_nearest_features (its packed step and posterior words, neighbour draws, generator word and posterior step), and a save of a loaded state. The data are the 10 x 3 of capi/tests/smoke_p3select.h sel_iterimp_case (x0 = i + 1, x1 = 7 i mod 5, x2 = x0 + x1; NaN at (1, 0), (4, 2), (7, 2)). Every expected answer is the library's own (same_as), nothing computed here.",
-  "note": "The state blob (mojolearn_state_save, every adapter's pickle) wraps the same model file bytes (core/member_meta_archive.mojo meta_state_bytes); its round trip is the native check checks/native_tests/iterimp_save_check.mojo.",
+  "note": "The state blob (mojolearn_state_save, every adapter's pickle) wraps the same model file bytes (core/member_meta_archive.mojo meta_state_bytes); its round trip is the native check tests/native/iterimp_save_check.mojo.",
   "cases": [
     {"name": "iterimp_save_supplied_ridge",
      "fixture": "IterativeImputer(estimator = a Ridge state, max_iter 3, random_state 0) fitted on the 10 x 3: transform; the save is 'mojolearn-meta-1'; the loaded state, and the state loaded from its own save, transform to the same words; n_iter_ and n_features_in_ read the same",
