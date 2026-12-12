@@ -33,18 +33,21 @@ def check_leave_p_out_order() raises:
     kw.put_int(String("p"), 2)
     var h = pb_new(String("LeavePOut"), kw)
     try:
+        # split answers Python's list of (train, test) pairs as one nested RESULT (core/result_store.mojo "@nesting"):
+        # split k's test rows are the field "k.1" (its train rows "k.0"); the flat train / test / *_ends form the
+        # check read is the dst form's
         var got = pb_call(h, String("split"), x, 10, 2)
-        var test = pb_field(got, String("test"))
-        var ends = pb_field(got, String("test_ends"))
-        require(len(ends) == 45, String(len(ends)) + " splits, want C(10, 2) = 45")
+        var pairs = 0
+        for i in range(len(got)):  # small-loop(the RESULT's fields)
+            if got[i].name.endswith(".1"):
+                pairs += 1
+        require(pairs == 45, String(pairs) + " splits, want C(10, 2) = 45")
         var k = 0
-        var start = 0
         for a in range(10):  # small-loop(combinations)
             for b in range(a + 1, 10):
-                var stop = Int(ends[k])
-                require(stop - start == 2 and test[start] == Float64(a) and test[start + 1] == Float64(b),
+                var test = pb_field(got, String(k) + ".1")
+                require(len(test) == 2 and test[0] == Float64(a) and test[1] == Float64(b),
                         "split " + String(k) + " is not (" + String(a) + ", " + String(b) + ")")
-                start = stop
                 k += 1
         var n = f64s(pb_call(h, String("get_n_splits"), x, 10, 2)[0])[0]
         require(n == 45.0, "get_n_splits " + String(n))
