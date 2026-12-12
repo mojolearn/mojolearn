@@ -130,6 +130,9 @@ test_that("a refused set_params leaves the state", {
   m <- k_means(n_clusters = 3)
   expect_error(set_params(m, n_clusters = "refuse"), class = "ValueError")
   expect_equal(as.numeric(get_params(m)$n_clusters), 3)
-  set_params(m, n_clusters = 5)
-  expect_equal(as.numeric(get_params(m)$n_clusters), 5)
+  # (R's set_params returns a NEW model and leaves `m` as it was, R's value semantics, documented in R/model.R; lane
+  # w20-forms: the first version dropped the returned model, the test's defect)
+  m5 <- set_params(m, n_clusters = 5)
+  expect_equal(as.numeric(get_params(m5)$n_clusters), 5)
+  expect_equal(as.numeric(get_params(m)$n_clusters), 3)
 })
