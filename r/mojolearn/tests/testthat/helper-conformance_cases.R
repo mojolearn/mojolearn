@@ -308,11 +308,26 @@ mlc_case_value <- function(v, positions = FALSE) {
   s
 }
 
+# (wave 2, box job cpc1-0080: 8 R failures) a refusal stated for a WHOLE float (cv=5.0, connectivity=1.0, n=10.0): an R
+# double is untyped (MOJOLEARN_VALUE_UNTYPED), so the core reads a whole one as the int the parameter takes and serves
+# the call; R cannot pass that value as a float, and the refusal is LEFT with this reason, never a failure
+mlc_whole_float_why <- function(kind, value, key) {
+  v <- if (is.character(value)) suppressWarnings(as.numeric(trimws(value))) else value
+  if (identical(kind, "float") && is.numeric(v) && length(v) == 1L && is.finite(v) && v == round(v)) {
+    return(sprintf("R cannot pass the whole float %s = %s as a float (an R double is untyped: the core reads it as an int where the parameter takes one), so its refusal is not replayed", key, format(v)))
+  }
+  NULL
+}
+
 mlc_function_case <- function(c, positions, position_params = character(0)) {
   values <- list()
   arrays <- list()
   why <- NULL
-  for (v in c$values) {
+  if (!is.null(c$refusal)) for (v in c$values) {
+    why <- mlc_whole_float_why(v$kind, v$number, v$key)
+    if (!is.null(why)) break
+  }
+  if (is.null(why)) for (v in c$values) {
     s <- mlc_case_value(v, positions = v$key %in% position_params)
     if (!is.null(s$why)) { why <- s$why; break }
     values[v$key] <- list(s$value)
@@ -351,14 +366,18 @@ mlc_build_functions <- function(file) {
       next
     }
     refusal <- NULL
+    refusal_left <- NULL
     if (!is.null(fc$refusal)) {
       s <- mlc_stated(fc$refusal$kind, fc$refusal$value)
-      if (is.null(s$why)) refusal <- list(param = fc$refusal$param, value = s$value, text = fc$refusal$text) else
+      if (is.null(s$why)) s$why <- mlc_whole_float_why(fc$refusal$kind, fc$refusal$value, fc$refusal$param)
+      if (is.null(s$why)) refusal <- list(param = fc$refusal$param, value = s$value, text = fc$refusal$text) else {
         mlc_skipped <<- mlc_skipped + 1L
+        refusal_left <- sprintf("%s: %s", path, s$why)
+      }
     }
     rows[[length(rows) + 1L]] <- list(
       path = path, skip = NULL, unknown_keyword = if (is.null(fc$unknown_keyword)) "" else fc$unknown_keyword,
-      refusal = refusal,
+      refusal = refusal, refusal_left = refusal_left,
       # (the function's arrays: the keyword checks need a succeeding case's arrays when it takes any; r_template
       # counted the non-optional ones, which the runtime's table does not mark)
       required_arrays = length(spec$arrays), owes_case = isTRUE(fc$owes_case), twice = !identical(fc$twice, FALSE),
