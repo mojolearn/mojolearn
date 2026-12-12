@@ -649,7 +649,14 @@ if strcmp(c.fit_form, 'label_counts')
     y = num2cell(y(:)).';
 end
 if ~isempty(X) && bitand(inputs, I.x3)
-    X = mojolearn.Model.shaped(X, [fx.rows, fx.cols, 1]);  % rows x steps x 1 feature
+    if strcmp(c.fit_form, 'epochs')
+        % (wave 17, matlab.log SPoC x3 'B is not positive definite': an epochs x channels x times fit that takes each
+        % epoch's covariance reads the fixture as n epochs of ONE channel x cols samples, as R's case_xy and
+        % capi_smoke.c case_fit_of FIT_EPOCHS do; rows x steps x 1 gave every epoch one sample)
+        X = mojolearn.Model.shaped(X, [fx.rows, 1, fx.cols]);
+    else
+        X = mojolearn.Model.shaped(X, [fx.rows, fx.cols, 1]);  % rows x steps x 1 feature
+    end
 end
 if strcmp(c.fit_form, 'y_column')
     X = [];
