@@ -479,6 +479,8 @@ end
 # the fixture's codes; a fit without X (a forecaster's series) takes y alone; lane W2-GEN: 3 ("y_column") no X and the
 # fixture's float y, one value per row (KaplanMeierFitter: the slot's y_rows sends it n x 1); 4 ("y_pairs") the fixture's
 # X and y as rows x 2 (class code, float y) (RandomSurvivalForest's (event, time))
+# the labels of a "label_counts" fit (one label per row: its count column is ones) as the label sets Julia takes
+label_sets(y) = Any[y[i:i] for i in eachindex(y)]
 function case_fit!(case, m; kw...)
     fx = fixture(case)
     est = case.estimator
@@ -494,7 +496,11 @@ function case_fit!(case, m; kw...)
         y === nothing && !has_input(est, Mojolearn._INPUT.y) && return cfit!(case, m; kw...)
         return cfit!(case, m, y; kw...)
     elseif form == "label_counts"
-        return cfit!(case, m, ones(fx.rows, 1), y; kw...)
+        # (wave 17, box job cpc1-0092: the C form, X each row's label count (ones) and y the labels back to back, is
+        # Julia's label sets, one vector per sample, as python_capi/tests/test_conformance.py `python_inputs` cuts it
+        # for MultiLabelBinarizer.fit(y); the C form given to fit!(model, X, y) reached the core as two samples, the
+        # first a matrix: "sample 0's labels have rank 2", 3 failures and an error)
+        return cfit!(case, m, label_sets(y); kw...)
     end
     return y === nothing ? cfit!(case, m, case_input_x(case, fx); kw...) : cfit!(case, m, case_input_x(case, fx), y; kw...)
 end
@@ -696,7 +702,12 @@ end
             @test refuses(() -> cfit!(case, model_of(est, params_of(case)), nothing), missing_y)
             continue
         end
-        get(case, :fit_form, "xy") == "label_counts" && (X = ones(size(X, 1), 1))
+        if get(case, :fit_form, "xy") == "label_counts"
+            # (wave 17: a label-set fit has no X; its missing y is no label set at all, fit!(model), as Python's
+            # MultiLabelBinarizer().fit(); the C form's column of counts went to the core as a sample's labels)
+            @test refuses(() -> cfit!(case, model_of(est, params_of(case))), missing_y)
+            continue
+        end
         @test refuses(() -> cfit!(case, model_of(est, params_of(case)), X), missing_y)
     end
     # KMeans.fit(X, y=None): Python ignores y; the wrapper takes it and sends none

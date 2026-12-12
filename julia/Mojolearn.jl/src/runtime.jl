@@ -2248,7 +2248,11 @@ function _call_rich(@nospecialize(m::Estimator),s::_Method, args::Tuple, kwargs,
             value[]
         else
             # (a text output is the core's TEXT / BOOL answer already: thin2-core row 32)
-            get(fields, name, nothing)
+            # (wave 17, julia.log fam2d agglomerative: a FIT whose output is a rows output, fit_predict's labels, is the
+            # RESULT's one public field under the core's name, not the method's: the method's one output is that
+            # field, as the C runner reads "its one" output; read only when the name finds none)
+            v = get(fields, name, nothing)
+            v === nothing && length(fields) == 1 && length(r.outputs) == 1 ? first(values(fields)) : v
         end
         val === nothing && when && continue
         push!(names, Symbol(name))

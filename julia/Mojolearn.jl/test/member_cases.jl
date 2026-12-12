@@ -587,6 +587,22 @@ function mc_positions(f, args::Vector{Any}, inputs::Vector{Pair{Symbol,Any}})
     return best, placed
 end
 
+# THE BLOCK ARRAYS BY KEY (one rule for methods, named fits and functions): each key once, in the record's order; a key
+# repeated in the record (a list's items: MultiLabelBinarizer's label sets, one entry "y" per sample) or the name of a
+# VARIADIC declared array (`variadic`) is the Vector{Any} of its arrays in order, any other key its one array. (Wave 17:
+# a repeated key was pushed as repeated keywords and only the last reached the call, lack_b2_mlb / p3prep_multilabel;
+# one TEXT sample was split into its labels.)
+function mc_block_items(pairs::Vector{Pair{Symbol,Any}}, variadic = ())
+    lists = Pair{Symbol,Vector{Any}}[]
+    for (k, v) in pairs
+        i = findfirst(p -> p.first === k, lists)
+        i === nothing ? push!(lists, k => Any[v]) : push!(lists[i].second, v)
+    end
+    return Pair{Symbol,Any}[k => (length(vs) == 1 && !(String(k) in variadic) ? vs[1] : vs) for (k, vs) in lists]
+end
+# the names of a method's variadic declared arrays (its rich form's), none for another method
+mc_variadic(slot) = slot === nothing || slot.rich === nothing ? String[] : String[a[1] for a in slot.rich.arrays if a[4]]
+
 # [mc_method] a method call through its Julia function: X, y and sample_weight where the function takes them, the
 # declared arrays and the values by keyword
 function mc_method(c::McCase, on::McState, method::String, call)
@@ -606,6 +622,7 @@ function mc_method(c::McCase, on::McState, method::String, call)
     # Julia's fit! sends the class word itself); 0, -1 (labels) and -2 (given) are the words fit! sends by itself
     classes > 0 && push!(kw, :__classes__ => Int64(classes))
     X, y, w = nothing, nothing, nothing
+    block = Pair{Symbol,Any}[]
     for a in call["arrays"]
         v = mc_array(c, a)
         to = a["to"]
@@ -616,9 +633,10 @@ function mc_method(c::McCase, on::McState, method::String, call)
         elseif to == "weights"
             w = v
         else
-            push!(kw, Symbol(a["key"]) => v)
+            push!(block, Symbol(a["key"]) => v)
         end
     end
+    append!(kw, mc_block_items(block, mc_variadic(slot)))
     if plain === nothing
         # Explicit generated methods can take X or y positionally even when they also
         # accept keywords (kneighbors, for example). Follow the actual Julia method.
@@ -656,13 +674,7 @@ function mc_public_function(c::McCase, path::String, call)
     f = function_slot(path)
     f === nothing && throw(McSkip("function $path is not offered in Julia (functions_generated.jl's NOT OFFERED list)"))
     values = mc_values(c, call["values"], String[p for p in f.position_params])
-    order, items = String[], Dict{String,Vector{Any}}()
-    for a in call["arrays"]
-        k = String(a["key"])
-        haskey(items, k) || (push!(order, k); items[k] = Any[])
-        push!(items[k], mc_array(c, a))
-    end
-    arrays = (; (Symbol(k) => (length(items[k]) == 1 ? items[k][1] : items[k]) for k in order)...)
+    arrays = (; mc_block_items(Pair{Symbol,Any}[Symbol(a["key"]) => mc_array(c, a) for a in call["arrays"]])...)
     got = Mojolearn._function_call(f, arrays, (; values...), ())
     # (wave 17: a function of no output, parallel_classical.fit_arima writing the estimator it is given, answers what
     # `_function_call` answers, read by name; `f.out_names[1]` was a BoundsError, fn265 x4)
@@ -793,11 +805,13 @@ function mc_named_fit(c::McCase, on::McState, method::String, call)
     Mojolearn._usable(slot)
     kw = mc_values(c, call["values"], slot.position_params)
     X, y, w = nothing, nothing, nothing
+    block = Pair{Symbol,Any}[]
     for a in call["arrays"]
         v = mc_array(c, a)
         to = a["to"]
-        to == "x" ? (X = v) : to == "y" ? (y = v) : to == "weights" ? (w = v) : push!(kw, Symbol(a["key"]) => v)
+        to == "x" ? (X = v) : to == "y" ? (y = v) : to == "weights" ? (w = v) : push!(block, Symbol(a["key"]) => v)
     end
+    append!(kw, mc_block_items(block, mc_variadic(slot)))
     m = on.model
     h = Mojolearn._live(m)
     xa = X === nothing ? Mojolearn._NO_ARR : Mojolearn._x_arg(X, slot)
