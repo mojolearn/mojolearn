@@ -24,8 +24,9 @@ PREDICT / PREDICT_PROBA / DECISION / SCORE / SCORE_SAMPLES / TRANSFORM (`pipe_ca
 before the last fitted one (`_through`), then the last fitted step's own call into the caller's dst (transform), or
 the declared final's (every other call; a passthrough final has none: refused in the ABI's words).
 predict_log_proba: PREDICT_PROBA with MEMBER_FAMILY_QUERY and block PIPE_QUERY_LOG_PROBA, the final's probabilities
-then their natural log in their own dtype (scikit-learn's ClassifierMixin `predict_log_proba`), row tasks on the host
-cores over the caller's host dst.
+then their natural log in their own dtype by the product's identical log (checks/numerics.mojo `identical_log` /
+`identical_log64`: the same bits on every vendor; scikit-learn's ClassifierMixin `predict_log_proba` is log of
+predict_proba), row tasks on the host cores over the caller's host dst.
 SCORE of a final step without a member SCORE: composed from its PREDICT (accuracy over the class codes for a
 classifier, R^2 for a regressor, weighted when weights are given), as the core scores the class itself
 (`meta_score_composed`, ONE BODY with THE RFE KIND's composed score).
@@ -41,7 +42,8 @@ PARALLEL: the steps are serial by nature (each reads its predecessor's output); 
 on every core. Cost (AGENTS.md "Care"): per fit and per call, one OUTPUTS question and one block per transforming step
 (the transform output itself) and nothing per row outside the members' kernels and the one rounding pass.
 """
-from std.math import log
+# the product's identical log bodies (the same bits on every vendor; tools/identity_math_lint.py), never std math
+from checks.numerics import identical_log, identical_log64
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_call_staged, member_call_options,
     member_new, member_free, member_outputs, member_output_dtype, member_outputs_of, member_fit_own, member_unsupported,
@@ -412,10 +414,10 @@ def _log_in_place(dst: MemberMatrix) raises:
         for i in range(first * k, last * k):
             if wide:
                 var p = _F64P(unsafe_from_address=data)
-                p[i] = log(p[i])
+                p[i] = identical_log64(p[i])
             else:
                 var q = _F32P(unsafe_from_address=data)
-                q[i] = log(q[i])
+                q[i] = identical_log(q[i])
 
     host_parallelize(_part, tasks)
 
