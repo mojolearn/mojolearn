@@ -3374,13 +3374,11 @@ def _index_member(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
             slot[].handle = held
             slot[].rows = slot[].ann.n
             return
-        if ivf and not on_device:
-            # lane AUDIT-P3-M-NBR: Python's IVFIndex.fit builds on a GPU only and refuses on a CPU-only install
-            # (bindings/mojolearn/_ivf_impl.py:195-202; its door's ImportError, bindings/neighbors_ann_native_door.mojo
-            # :451-455); the schema's devices ['gpu'] is the manifest's data, not a refusal at NEW. The construction
-            # is served (as Python's); the build is refused here, before the state changes.
-            raise Error("ImportError: mojolearn IVFIndex: building the index needs a GPU; this library serves the "
-                + "CPU column, where IVFIndex.fit is refused as on a CPU-only install. Fit it with a GPU library.")
+        # lane nf-pa (wave 4): the CPU column BUILDS the index (route.third is ivf/ops_entry_host_build.mojo
+        # `ivf_ops_host_v1`, the host build `host_ivf_build` that checks/native_tests/ivf_host_brute_force.mojo checks;
+        # `ivf_member_fit` takes it when not on a device). The refusal that stood here (the old Python door's
+        # CPU-only-install ImportError) refused a build the core serves: removed (AGENTS.md "No release without CPU and
+        # GPU working").
         _release_index(slot)  # a refit replaces the index: the previous resident copy goes
         slot[].fitted = False
         var handle = 0

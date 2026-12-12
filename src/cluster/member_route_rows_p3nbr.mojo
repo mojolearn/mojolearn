@@ -9,8 +9,8 @@ routes NEIGHBORS 11 to the neighbors operations table, `route.entry`), filled by
                           call: bindings/parallel_neighbor_worker_door.mojo `radius_query_csr`)
   IVFIndex (6)    third   the IVF-Flat operations table (core/ivf_entry_table.mojo): the GPU column's
                           `ivf_ops_device_v1` (ivf/ops_entry_device.mojo, the `_mojolearn_ivf` image's entry); the CPU
-                          column's `ivf_ops_host_v1` (ivf/ops_entry_host_build.mojo, `_mojolearn_ivf_host`'s), which
-                          the schema's devices ['gpu'] never reach for a fit (Python's fit refuses a CPU-only install)
+                          column's `ivf_ops_host_v1` (ivf/ops_entry_host_build.mojo, `_mojolearn_ivf_host`'s), whose
+                          host build serves a fit on the CPU column (lane nf-pa: no longer refused)
   ANN (7 to 10)   third   the ANN operations table (core/neighbors_entry_table_ann.mojo): `ann_ops_device_v1`
                           (x_ann/ops_entry_device.mojo) on a GPU column, `ann_ops_host_v1` (x_ann/ops_entry_host.mojo)
                           on the CPU column: the tables the Python doors read through the `_mojolearn_x_ann` images
