@@ -627,8 +627,9 @@ def replayCase (t : IO.Ref Tally) (c : J) (fixtures : Array (String × Fixture))
           expectError (Estimator.make name kw) text
         else
           let (x, y) ← dataOf name fx
-          let e ← Estimator.make name kw
-          expectError (fitOf e x y keywords) text
+          -- the construction inside the refusal too (as the C++ and Rust runners): a value the core refuses at
+          -- construction where the case states the fit stage is the same refusal (was thrown outside it)
+          expectError (Estimator.make name kw >>= fun e => fitOf e x y keywords) text
   -- lane last-g3 (the C smoke's ABI 6 cases): numeric labels (the codes x 10, float64, given as held: the core encodes
   -- them) predicted back as labels, classes_ [0, 10] float64; a target axis (y and 2 y) predicted as two columns
   if (c.get "labels").isTrue then
@@ -640,9 +641,18 @@ def replayCase (t : IO.Ref Tally) (c : J) (fixtures : Array (String × Fixture))
       for i in [0:p.size] do
         let v := p.getFloat i.toUSize
         check (v == 0.0 || v == 10.0) s!"labelled predict row {i}: {v}"
-      let cls ← (← e.attr "classes_").toNDArray
-      check (cls.dtype == .f64 && cls.size == 2 && cls.getFloat 0 == 0.0 && cls.getFloat 1 == 10.0)
-        s!"classes_ of numeric labels is {cls.dtype.name} of {cls.size} values"
+      match ← e.attr "classes_" with
+      | .list items | .tuple items =>
+        -- a CONTAINER attribute (ExtraTreesClassifier / GaussianProcessClassifier classes_, core/
+        -- member_container_result.mojo) answers its items: the two labels as numbers (was "expected an array, got
+        -- [0.000000, 10.000000]")
+        let vs := items.filterMap Value.float?
+        check (items.size == 2 && vs.size == 2 && vs[0]! == 0.0 && vs[1]! == 10.0)
+          s!"classes_ of numeric labels is {(Value.list items).render}"
+      | v =>
+        let cls ← v.toNDArray
+        check (cls.dtype == .f64 && cls.size == 2 && cls.getFloat 0 == 0.0 && cls.getFloat 1 == 10.0)
+          s!"classes_ of numeric labels is {cls.dtype.name} of {cls.size} values"
   let targets := match c.get "targets" with
     | .int k => k.toNat
     | _ => 0
@@ -653,8 +663,14 @@ def replayCase (t : IO.Ref Tally) (c : J) (fixtures : Array (String × Fixture))
       let ys := (Array.range fx.rows).foldl
         (fun acc i => (acc.push (fx.y[i]?.getD 0.0)).push (2.0 * fx.y[i]?.getD 0.0)) (#[] : Array Float)
       fitOf e x (some (NDArray.ofFloatArray ⟨ys⟩ #[fx.rows, targets])) keywords
-      let p ← (← e.call "predict" x).toNDArray
-      check (p.shape == #[fx.rows, targets]) s!"predict shape {p.shape}"
+      -- one prediction column per target where the estimator has a predict (the core's answer, mojolearn_estimator_
+      -- method, as the Rust and C++ runners' has_method): UMAP's supervised fit takes a target axis with no predict,
+      -- as in Python (was called: "'UMAP' object has no attribute 'predict'")
+      match ← (Runtime.methodInfo name "predict").toBaseIO with
+      | .ok _ =>
+        let p ← (← e.call "predict" x).toNDArray
+        check (p.shape == #[fx.rows, targets]) s!"predict shape {p.shape}"
+      | .error _ => pure ()
   -- lane last-g3 (the C smoke's column_conformance_case mode part): on a fast library the case's `on_fast` side
   -- (served: made and fitted; else refused at its stage); an identical library answers numeric_mode='fast'
   let md := c.get "mode"
@@ -682,8 +698,7 @@ def replayCase (t : IO.Ref Tally) (c : J) (fixtures : Array (String × Fixture))
               expectError (Estimator.make name kw) text
             else
               let (x, y) ← dataOf name fx
-              let e ← Estimator.make name kw
-              expectError (fitOf e x y keywords) text
+              expectError (Estimator.make name kw >>= fun e => fitOf e x y keywords) text
   -- lane thin6-g3 (decided item 8; tools/ops/gen_member_schema.py `column_cases`): the device case of THIS column.
   -- On a GPU library device='cpu' is SERVED ("served": the core forwards it to libmojolearn_core beside it,
   -- core/column_forward.mojo): construct and fit, expect success. On the CPU library device='gpu' is refused at its
@@ -706,9 +721,10 @@ def replayCase (t : IO.Ref Tally) (c : J) (fixtures : Array (String × Fixture))
           if (d.get "stage").text == "construct" then
             expectError (Estimator.make name kw) text
           else
+            -- (the construction inside the refusal: GEE / MixedLM / MixedGLM refuse device='gpu' at their construction
+            -- on a CPU library, the case's stage the fit; was thrown outside expectError)
             let (x, y) ← dataOf name fx
-            let e ← Estimator.make name kw
-            expectError (fitOf e x y keywords) text
+            expectError (Estimator.make name kw >>= fun e => fitOf e x y keywords) text
   if (c.get "digest").isTrue && column[2]! == "identical" then
     runOne t s!"{name}: the fitted digest" do
       let (x, y) ← dataOf name fx
