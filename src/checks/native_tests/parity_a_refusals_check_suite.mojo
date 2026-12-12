@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: cpu gpu
 """Single-row refusals and boundary behaviours from several old tests (lane checks-a, 2026-12-09; suite module, no
-`main`: checks/native_tests/parity_a_public_check.mojo runs it). Rows the parity audit marked MISSING, each a case
+`main`: checks/native_tests/parity_a_public_check.mojo ran it; a linked check of its own since lane parity-link). Rows the parity audit marked MISSING, each a case
 here, each reached through the Mojo API (mojo_api/member.mojo by name, mojo_api/functions.mojo), so the words are the
 core's. Old tests: archive/python-tests-disaster-20261209 python_capi/tests/test_parity_*.py.
 
@@ -32,7 +33,8 @@ core's. Old tests: archive/python-tests-disaster-20261209 python_capi/tests/test
 """
 from std.collections import Optional
 from std.math import nan, inf
-from checks.native_tests.testsuite_cases import check_cases_serial, require
+from std.testing import TestSuite
+from checks.native_tests.testsuite_base import check_cases_serial, require
 from checks.native_tests.parity_a_public import (
     expect_words, expect_none, one_key, one_value, new_refusal, call, call_refusal, blobs_x, blobs_codes, blobs_codes3,
     line_y, same_f32, same_i32,
@@ -40,9 +42,8 @@ from checks.native_tests.parity_a_public import (
 from mojo_api.member import Member, named_text, named_int, named_bool, named_float, named_array, f32_matrix
 from mojo_api.functions import FunctionArray
 from mojo_api.estimators_generated import StandardScaler, SimpleImputer, CalibratedClassifierCV, GaussianNB
-from core.member_abi import MemberMatrix, MEMBER_F64, MEMBER_F32, MEMBER_OP_PREDICT
-from core.member_labels import MEMBER_CLASSES_GIVEN
-from core.member_schema_types import SchemaValue, SCHEMA_VALUE_CALLABLE
+from mojo_api.values import MemberMatrix, SchemaValue
+from mojo_api.capi_extern import MEMBER_F64, MEMBER_F32, MEMBER_OP_PREDICT, MEMBER_CLASSES_GIVEN, SCHEMA_VALUE_CALLABLE
 
 comptime PARITY_REFUSALS_CASES = 11
 
@@ -322,3 +323,11 @@ def refusals_case(unit: Int) raises:
 
 def run_checks() raises:
     check_cases_serial("parity_a refusals", PARITY_REFUSALS_CASES, refusals_case)
+
+
+def test_single_row_refusals() raises:
+    run_checks()
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

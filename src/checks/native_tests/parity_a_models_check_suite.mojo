@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: cpu gpu
 """KMeans, IsolationForest, IncrementalPCA and IVFIndex at the public boundary (lane checks-a, 2026-12-09; suite
-module, no `main`: checks/native_tests/parity_a_public_check.mojo runs it). Rows the parity audit marked MISSING in
+module, no `main`: checks/native_tests/parity_a_public_check.mojo ran it; a linked check of its own since lane parity-link). Rows the parity audit marked MISSING in
 the old tests test_kmeans_native_boundary, test_host_model_kmeans, test_host_iforest_native, test_ipca_native_boundary
 and test_ivf_boundary (archive/python-tests-disaster-20261209 python_capi/tests/test_parity_*.py). Through the typed
 Mojo API (mojo_api/estimators_generated.mojo).
@@ -20,15 +21,15 @@ Mojo API (mojo_api/estimators_generated.mojo).
 """
 from std.collections import Optional
 from std.math import nan
-from checks.native_tests.testsuite_cases import check_cases_serial, require
+from std.testing import TestSuite
+from checks.native_tests.testsuite_base import check_cases_serial, require
 from checks.native_tests.parity_a_public import (
-    expect_words, one_key, one_value, new_refusal, same_bytes, same_f32, same_i32, is_text,
+    expect_words, one_key, one_value, new_refusal, same_bytes, same_f32, same_i32, is_text, linked_mode_name,
 )
 from mojo_api.member import Member, Value, NamedOutputs, named_int
 from mojo_api.estimators_generated import KMeans, IsolationForest, IncrementalPCA, IVFIndex
-from core.member_schema_types import SchemaValue, SCHEMA_VALUE_CALLABLE
-from core.member_route_rule import MEMBER_ROUTE_MODE
-from core.member_used import member_used_mode_name
+from mojo_api.values import SchemaValue
+from mojo_api.capi_extern import SCHEMA_VALUE_CALLABLE
 
 comptime PARITY_MODELS_CASES = 5
 
@@ -182,7 +183,7 @@ def _ivf() raises:
     var i = _shape_of(res, String("indices"))
     require(d[0] == 8 and d[1] == 5 and i[0] == 8 and i[1] == 5, "search at k=5 is not (8, 5)")
     require(len(index.n_candidates_()) == 8, "n_candidates_ is not one per query")
-    require(index.runtime_numeric_mode() == member_used_mode_name(MEMBER_ROUTE_MODE), "numeric_mode_used is not the mode")
+    require(index.runtime_numeric_mode() == linked_mode_name(), "numeric_mode_used is not the mode")
     var named = IVFIndex(Optional[Value](Value.integer(4)), Optional[Value](Value.integer(2)), 5,
                          metric=Optional[Value](Value.text(String("euclidean"))))
     named.fit(_rows(40), 40, 4)
@@ -225,3 +226,11 @@ def models_case(unit: Int) raises:
 
 def run_checks() raises:
     check_cases_serial("parity_a models", PARITY_MODELS_CASES, models_case)
+
+
+def test_models_boundary() raises:
+    run_checks()
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

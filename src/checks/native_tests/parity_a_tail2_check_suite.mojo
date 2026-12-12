@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: cpu gpu
 """More single-behaviour rows of the public boundary (lane checks-a, 2026-12-09; suite module, no `main`:
-checks/native_tests/parity_a_public_check.mojo runs it). Old tests: archive/python-tests-disaster-20261209
+checks/native_tests/parity_a_public_check.mojo ran it; a linked check of its own since lane parity-link). Old tests: archive/python-tests-disaster-20261209
 python_capi/tests/test_parity_*.py. Through the Mojo API.
 
     0  test_min_child_hessian `test_guard_retains_requested_numeric_mode` (identical library): GradientBoosting with
@@ -24,25 +25,24 @@ python_capi/tests/test_parity_*.py. Through the Mojo API.
        Cholesky is the library's mode
 """
 from std.collections import Optional
-from checks.native_tests.testsuite_cases import check_cases_serial, require
+from std.testing import TestSuite
+from checks.native_tests.testsuite_base import check_cases_serial, require
 from checks.native_tests.parity_a_public import (
     expect_words, one_key, one_value, call, call_refusal, is_text, blobs_x, blobs_codes, line_x, line_y, same_bytes,
-    same_f32, same_i32,
+    same_f32, same_i32, linked_identical, linked_mode_name,
 )
 from mojo_api.member import Member, named_float, named_int
 from mojo_api.functions import FunctionArray
 from mojo_api.estimators_generated import (
     GradientBoosting, RandomForestClassifier, KMeans, GaussianProcessClassifier, Ridge, GaussianMixture, Cholesky,
 )
-from core.member_schema_types import SchemaValue
-from core.member_route_rule import MEMBER_ROUTE_MODE
-from core.member_used import member_used_mode_name
+from mojo_api.values import SchemaValue
 
 comptime PARITY_TAIL2_CASES = 11
 
 
 def _hessian_mode() raises:
-    comptime if MEMBER_ROUTE_MODE == 1:
+    if linked_identical():
         var m = GradientBoosting(String("RMSE"), Optional[Int](5), Optional[Int](2), grow_policy=Optional[String](String("Depthwise")),
                                  score_function=Optional[String](String("NewtonL2")),
                                  min_child_hessian=Optional[Float64](1.0),
@@ -57,7 +57,7 @@ def _fraction() raises:
 
 
 def _mode_file() raises:
-    comptime if MEMBER_ROUTE_MODE == 1:
+    if linked_identical():
         var m = GradientBoosting(String("RMSE"), Optional[Int](5), Optional[Int](2),
                                  numeric_mode=Optional[String](String("identical")))
         m.fit(line_x(), line_y(), 8, 2)
@@ -69,7 +69,7 @@ def _mode_file() raises:
 def _engine() raises:
     var forest = RandomForestClassifier(10, random_state=0)
     forest.fit(blobs_x(), blobs_codes(), 12, 2, 2)
-    comptime if MEMBER_ROUTE_MODE == 1:
+    if linked_identical():
         require(forest.inference_engine_() == "sequential", "auto resolved " + forest.inference_engine_())
     var proba = forest.predict_proba(blobs_x(), 12, 2)
     var labels = forest.predict(blobs_x(), 12, 2)
@@ -173,7 +173,7 @@ def _ridge_file() raises:
 
 
 def _provenance() raises:
-    var word = member_used_mode_name(MEMBER_ROUTE_MODE)
+    var word = linked_mode_name()
     var gm = GaussianMixture(2)
     gm.fit(blobs_x(), 12, 2)
     require(gm.runtime_numeric_mode() == word, "GaussianMixture numeric_mode_used is " + gm.runtime_numeric_mode())
@@ -208,3 +208,11 @@ def tail2_case(unit: Int) raises:
 
 def run_checks() raises:
     check_cases_serial("parity_a tail2", PARITY_TAIL2_CASES, tail2_case)
+
+
+def test_long_tail_two() raises:
+    run_checks()
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

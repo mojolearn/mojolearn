@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: cpu gpu
 """The long tail of public-boundary rows (lane checks-a, 2026-12-09; suite module, no `main`:
-checks/native_tests/parity_a_public_check.mojo runs it): one case per old test whose MISSING rows are one small
+checks/native_tests/parity_a_public_check.mojo ran it; a linked check of its own since lane parity-link): one case per old test whose MISSING rows are one small
 behaviour each. Old tests: archive/python-tests-disaster-20261209 python_capi/tests/test_parity_*.py. Through the Mojo
 API (mojo_api/estimators_generated.mojo, mojo_api/member.mojo by name, mojo_api/functions.mojo).
 
@@ -38,7 +39,8 @@ API (mojo_api/estimators_generated.mojo, mojo_api/member.mojo by name, mojo_api/
 """
 from std.collections import Optional
 from std.math import nan, inf
-from checks.native_tests.testsuite_cases import check_cases_serial, require
+from std.testing import TestSuite
+from checks.native_tests.testsuite_base import check_cases_serial, require
 from checks.native_tests.parity_a_public import (
     expect_words, one_key, one_value, new_refusal, call, call_refusal, has, blobs_x, blobs_codes, line_x, line_y,
     same_bytes, same_f32, same_i32,
@@ -50,11 +52,10 @@ from mojo_api.estimators_generated import (
     RandomForestClassifier, GradientBoosting, IsolationForest, KernelRidge, LocalOutlierFactor, SGDClassifier,
     QuantileTransformer, LinearSVC,
 )
-from core.member_abi import (
-    MemberMatrix, MEMBER_F64, MEMBER_F32, MEMBER_I32, MEMBER_OP_TRANSFORM, MEMBER_OP_PREDICT, MEMBER_OP_SCORE,
+from mojo_api.values import MemberMatrix, SchemaValue
+from mojo_api.capi_extern import (
+    MEMBER_F64, MEMBER_F32, MEMBER_I32, MEMBER_OP_TRANSFORM, MEMBER_OP_PREDICT, MEMBER_OP_SCORE, MEMBER_CLASSES_GIVEN,
 )
-from core.member_labels import MEMBER_CLASSES_GIVEN
-from core.member_schema_types import SchemaValue
 
 comptime PARITY_TAIL_CASES = 17
 comptime _NONFINITE = "Input X contains NaN or infinity"
@@ -510,3 +511,11 @@ def tail_case(unit: Int) raises:
 
 def run_checks() raises:
     check_cases_serial("parity_a tail", PARITY_TAIL_CASES, tail_case)
+
+
+def test_long_tail() raises:
+    run_checks()
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()
