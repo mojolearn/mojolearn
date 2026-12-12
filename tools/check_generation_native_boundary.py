@@ -35,22 +35,29 @@ EXTERNAL_MODULES = {"layout", "layout.tile_layout", "layout.tensor_engine", "lin
 
 
 def unbuilt_generated(problems, root=ROOT):
-    """The problems that are only a REGISTERED generated module (tools/generated_sources.GENERATED) a build has not
-    written yet in this checkout, with its generator and pin tracked. A build writes them before it compiles
-    (generated_sources.py prepare, which downloads pinned Unicode data); audit() never exempts them itself, and a
-    present generated file is audited like any source."""
+    """The problems that are only a module a build writes before it compiles and has not written yet in this
+    checkout: a REGISTERED generated table (tools/generated_sources.GENERATED, with its generator and pin tracked;
+    generated_sources.py prepare downloads pinned Unicode data) or another build-written module
+    (generated_sources.BUILD_WRITTEN: repr's printable ranges, the AnnData/MuData tables, the split build's map and
+    hooks). audit() never exempts them itself, and a present generated file is audited like any source."""
     import sys
     sys.path.insert(0, str(ROOT / "tools"))
     try:
-        from generated_sources import GENERATED
+        from generated_sources import BUILD_WRITTEN, BUILD_WRITTEN_PREFIXES, GENERATED
     finally:
         sys.path.pop(0)
     # GENERATED names repository paths (src/...); a module name is import-root-relative
     registered = {rel[len("src/"):-len(".mojo")].replace("/", "."): rel for rel in GENERATED if rel.startswith("src/")}
+
+    def unbuilt(module):
+        if module in registered:
+            return (not (root / registered[module]).exists()
+                    and all((root / dep).is_file() for dep in GENERATED[registered[module]]))
+        if module in BUILD_WRITTEN or module.startswith(BUILD_WRITTEN_PREFIXES):
+            return local_file(root / "src", module) is None
+        return False
     return [(chain, reason) for chain, reason in problems
-            if reason == "unresolved local dependency" and chain[-1] in registered
-            and not (root / registered[chain[-1]]).exists()
-            and all((root / dep).is_file() for dep in GENERATED[registered[chain[-1]]])]
+            if reason == "unresolved local dependency" and unbuilt(chain[-1])]
 
 
 def code_only(source):
@@ -58,15 +65,20 @@ def code_only(source):
     return re.sub(r"#.*", "", source)
 
 
-def local_file(root, module):
-    path = root.joinpath(*module.split("."))
-    for candidate in (path.with_suffix(".mojo"), path / "__init__.mojo"):
-        if candidate.is_file():
-            return candidate
+def local_file(root, module, also=()):
+    """The file `module` names under `root`, else under each of `also` in order (None when none holds it)."""
+    for base in (root, *also):
+        path = Path(base).joinpath(*module.split("."))
+        for candidate in (path.with_suffix(".mojo"), path / "__init__.mojo"):
+            if candidate.is_file():
+                return candidate
     return None
 
 
 def audit(root=SRC, roots=ROOTS, *, require_native_only=False):
+    # The repository's own import roots resolve as the build includes them (`-I src -I .`: bench/gemm_shapes.mojo,
+    # imported by the gemm checks, is at the repository root). A test tree (tmp_path) resolves against itself only.
+    also = (ROOT,) if Path(root).resolve() == SRC.resolve() else ()
     queue = [(module, (module,)) for module in roots]
     seen, violations = set(), []
     while queue:
@@ -74,7 +86,7 @@ def audit(root=SRC, roots=ROOTS, *, require_native_only=False):
         if module in seen:
             continue
         seen.add(module)
-        path = local_file(root, module)
+        path = local_file(root, module, also)
         if path is None:
             if not module.startswith(("std.", "max.", "python.")) and module != "python" and module not in EXTERNAL_MODULES:
                 violations.append((chain, "unresolved local dependency"))
@@ -91,6 +103,14 @@ def audit(root=SRC, roots=ROOTS, *, require_native_only=False):
             else:
                 queue.append((imported, chain + (imported,)))
     return seen, violations
+
+
+def missing_sources(roots=ROOTS, root=SRC):
+    """(seen, problems) of audit() over `roots` in the repository's import roots, without the modules a build writes
+    before it compiles (unbuilt_generated): the missing sources this checkout really has."""
+    seen, problems = audit(root, roots)
+    unbuilt = unbuilt_generated(problems)
+    return seen, [p for p in problems if p not in unbuilt]
 
 
 def main():

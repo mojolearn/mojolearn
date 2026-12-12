@@ -1,7 +1,7 @@
 """CPU descriptor transport source checks; compilation/runtime stay pending."""
 from pathlib import Path
 import re
-from check_generation_native_boundary import audit
+from check_generation_native_boundary import missing_sources  # src/ and the repository root, as the build
 ROOT=Path(__file__).resolve().parents[1]
 NAMES=('gemm','gemm_bf16','gemm_int8','quantize_int8','dequantize_int8','gemm_int15','quantize_int15','dequantize_int15','to_bf16','from_bf16','from_f16')
 
@@ -18,7 +18,7 @@ def test_host_transport_keeps_numerical_calls():
     new=(ROOT/'src/gemm/host/linalg_native.mojo').read_text()
     for name in NAMES:
         assert re.findall(r'\b\w+_host_run\([^\n]+',body(new,name+'_native')),name
-    _,violations=audit(ROOT,('gemm.host.linalg_dispatch',))
+    _,violations=missing_sources(('gemm.host.linalg_dispatch',))
     assert not violations,violations
 
 

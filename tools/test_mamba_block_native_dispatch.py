@@ -3,14 +3,14 @@
 The checks of the old package's neural doors went with those doors; the native dispatch stays checked here.
 """
 from pathlib import Path
-from check_generation_native_boundary import audit
+from check_generation_native_boundary import missing_sources  # src/ and the repository root, as the build
 
 ROOT = Path(__file__).resolve().parents[1]
 NATIVE = (ROOT / 'src/mamba/native_block_dispatch.mojo').read_text()
 
 
 def test_native_dependencies_resolve():
-    _, failures = audit(ROOT, ('mamba.native_block_dispatch',))
+    _, failures = missing_sources(('mamba.native_block_dispatch',))
     assert not failures, failures
     assert 'PythonObject' not in NATIVE
 
@@ -46,7 +46,7 @@ def test_owned_snapshot_mechanism_is_gone():
 
 
 def test_resident_decode_families_use_existing_native_owners():
-    _, failures = audit(ROOT, ('mamba.native_decode_dispatch',))
+    _, failures = missing_sources(('mamba.native_decode_dispatch',))
     assert not failures, failures
     native=(ROOT/'src/mamba/native_decode_dispatch.mojo').read_text()
     for family in (1,2,3):

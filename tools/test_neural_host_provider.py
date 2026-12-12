@@ -3,12 +3,12 @@
 The checks of the old package's host bindings and neural doors went with them; the native providers stay checked.
 """
 from pathlib import Path
-from check_generation_native_boundary import audit
+from check_generation_native_boundary import missing_sources  # src/ and the repository root, as the build
 ROOT=Path(__file__).resolve().parents[1]
 
 
 def test_cpu_descriptor_dependencies_resolve():
-    seen, failures=audit(ROOT,('training.neural_host_dispatch',))
+    seen, failures=missing_sources(('training.neural_host_dispatch',))
     assert not failures, failures
     assert 'training.mojolearn_neural_host_impl' in seen
     assert 'training.native_primitive_dispatch' not in seen
@@ -28,7 +28,7 @@ def test_provider_shares_relocated_numerical_functions():
 
 def test_training_hosts_use_their_original_numerical_owners_and_common_transport():
     roots=('mamba.host.native_block_dispatch','transformer.host.native_block_dispatch')
-    seen, failures=audit(ROOT,roots)
+    seen, failures=missing_sources(roots)
     assert not failures, failures
     assert 'mamba.host.mamba_host_shell_impl' in seen
     assert 'transformer.transformer_host_binding_impl' in seen
@@ -58,7 +58,7 @@ def test_cpu_mamba_state_operation_runs_the_numerical_owners():
 
 
 def test_cpu_training_primitives_share_relocated_public_helpers():
-    _, failures=audit(ROOT,('training.host.native_primitive_dispatch',))
+    _, failures=missing_sources(('training.host.native_primitive_dispatch',))
     assert not failures, failures
     core=(ROOT/'src/training/mojolearn_training_host_impl.mojo').read_text()
     provider=(ROOT/'src/training/host/native_primitive_dispatch.mojo').read_text()

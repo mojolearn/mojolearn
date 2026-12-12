@@ -1,12 +1,12 @@
 """Immutable tape ownership source contracts; runtime qualification is separate."""
 from pathlib import Path
-from check_generation_native_boundary import audit
+from check_generation_native_boundary import missing_sources  # src/ and the repository root, as the build
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_tape_execution_dependencies_resolve():
     for module in ('mamba.native_tape_dispatch',):
-        _, failures = audit(ROOT, (module,))
+        _, failures = missing_sources((module,))
         assert not failures, failures
 
 
@@ -29,7 +29,7 @@ def test_tape_consumption_and_original_numerical_owners_are_preserved():
 
 
 def test_transformer_resident_table_preserves_packed_and_plain_native_owners():
-    _, failures = audit(ROOT, ('transformer.native_decode_dispatch',))
+    _, failures = missing_sources(('transformer.native_decode_dispatch',))
     assert not failures, failures
     native=(ROOT/'src/transformer/native_decode_dispatch.mojo').read_text()
     for operation in ('open','open_run_int15','export','load'):

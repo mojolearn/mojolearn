@@ -1,11 +1,11 @@
 """Source-only native lifecycle contracts; no execution/bitwise qualification."""
 from pathlib import Path
-from check_generation_native_boundary import audit
+from check_generation_native_boundary import missing_sources  # src/ and the repository root, as the build
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_engine_endpoint_dependencies_resolve():
-    _, failures = audit(ROOT, ('core.native_execution',))
+    _, failures = missing_sources(('core.native_execution',))
     assert not failures, failures
 
 

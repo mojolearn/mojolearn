@@ -58,6 +58,13 @@ UNICODE_NFC_GENERATOR = "tools/tokenizer/gen_unicode_nfc.py"
 GENERATED = {UNICODE_TABLE: (UNICODE_GENERATOR, UNICODE_PIN),
              ARCHIVE_TABLE: (ARCHIVE_GENERATOR, ARCHIVE_PIN),
              UNICODE_NFC_TABLE: (UNICODE_NFC_GENERATOR, UNICODE_PIN)}
+#: Every other module (import name, under the Mojo import root src/) a build writes before it compiles and that is
+#: never committed: repr's printable ranges (tools/tokenizer/gen_unicode_printable.py), the AnnData / MuData tables
+#: (tools/ops/embed_framework_tables.py) and the split build's unit map and per-unit hooks (tools/ops/capi_split.py,
+#: core/split_hooks_<unit>: a prefix). Source audits (check_generation_native_boundary.unbuilt_generated) read an
+#: absent one as not yet written, never as a missing source.
+BUILD_WRITTEN = ("core.unicode_printable_generated", "formats.framework_tables_data", "core.split_unit_map")
+BUILD_WRITTEN_PREFIXES = ("core.split_hooks_",)
 #: The directory release_reuse.identity records as `generators` for it.
 GENERATOR_DIRS = {UNICODE_TABLE: "tools/tokenizer", ARCHIVE_TABLE: ARCHIVE_GENERATOR,
                   UNICODE_NFC_TABLE: "tools/tokenizer"}

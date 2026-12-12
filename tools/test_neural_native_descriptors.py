@@ -1,6 +1,6 @@
 """Architectural/source regressions; no ABI or numerical-runtime qualification."""
 import json
-from check_generation_native_boundary import ROOT, audit
+from check_generation_native_boundary import ROOT, missing_sources
 
 
 def read(name):
@@ -8,7 +8,7 @@ def read(name):
 
 
 def test_native_dependencies_resolve_and_include_shared_numerical_owners():
-    seen, failures = audit()
+    seen, failures = missing_sources()  # a module a build writes before it compiles is not a missing source
     # The Mamba state ops run on the cached block program (lane x5-mamba-on-executor), not the shell.
     assert {'training.samba_ops', 'mamba.impl.mamba_block_program', 'core.native_descriptor_call'} <= seen
     assert not failures, failures
@@ -46,12 +46,12 @@ def test_native_descriptors_are_checked_named_private_operations():
         assert forbidden not in body
 
 
-def test_coverage_lists_actual_twenty_nine_plan_rows_and_pending_runtime():
-    import bench_board
-    actual = bench_board.plan_races('nvidia', ['identical'], families=['neural'])
-    report = json.loads(read('experiments/neural_native_dispatch_20261027/coverage.json'))
-    assert len(report['recipes']) == 29
-    assert {r['id'] for r in report['recipes']} == {r['id'] for r in actual}
+def test_coverage_record_keeps_its_twenty_nine_rows_and_pending_runtime():
+    # The record (repository-root experiments/, not src/) is the 2026-10-27 plan's coverage and stays history: the
+    # neural plan has moved since (the Samba rows went with Samba, bfa2349717; the decode rows became decode-n), so
+    # it is no longer compared with today's plan_races.
+    report = json.loads((ROOT / 'experiments/neural_native_dispatch_20261027/coverage.json').read_text())
+    assert len(report['recipes']) == 29 == len({r['id'] for r in report['recipes']})
     assert all(r['runtime_validation'] == 'pending_local_mac' for r in report['recipes'])
     assert all(r['whole_recipe_python_free'] is False for r in report['recipes'])
     assert report['candidate_default'] == 'off'
