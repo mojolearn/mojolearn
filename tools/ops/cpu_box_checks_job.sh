@@ -59,7 +59,7 @@
 # and the verdict keys before them are one parse of the import graph across the cores (check_sources.SourceGraph).
 #
 # Results ($MOJOLEARN_RESULTS_DIR, persisted to R2 by tools/box_persist_run.sh): SUMMARY.md (line 3: checks: N passed: N
-# failed: N not run: N; line 4: result: green | red: ...; lines 5-7: verdict compile|native|tools: green (N) | red: ...
+# failed: N not run: N; line 4: result: green | red: ...; lines 5-9: verdict compile|native|tools|adapters|forms: green (N) | red: ...
 # | not in this suite, so a compile result reads apart from red tool tests; then each part, the first error per failed
 # group and the reason per unit not run), native/ (results, logs, SUMMARY.md,
 # REPORT.txt), tools/ (run_tool_tests.sh's logs and SUMMARY.txt), logs/<unit>.log, time/<unit>.txt, busy_cores.txt.
@@ -122,7 +122,7 @@ pixi install --locked -e default > "$RES/logs/pixi-install.log" 2>&1 \
 
 # ---- the tier's selection (THE TIERS above; tools/ops/check_tiers.py select) ----
 TIERS=$BASE/tiers; TSC=${NC_TS_CACHE-$BASE/ts-cache}
-SEL_FILE=""; ADAPTERS_SEL=""; TOOLS_LIST=""
+SEL_FILE=""; ADAPTERS_SEL=""; TOOLS_LIST=""; FORMS_SEL=""
 mkdir -p "$TIERS" "$RES/tiers" "$RES/plan"
 if [ "$TIER" != suite ]; then
     [ -n "$SINCE" ] || [ "$TIER" = release ] || SINCE=$(python3 tools/ops/check_tiers.py since --store "$TIERS" 2> /dev/null)
@@ -130,15 +130,11 @@ if [ "$TIER" != suite ]; then
         --out "$RES/tiers" > "$RES/logs/select.log" 2>&1 || { say "selection failed: $(tail -n 5 "$RES/logs/select.log")"; exit 2; }
     grep -v '^  SELECT ' "$RES/logs/select.log" | while IFS= read -r l; do say "$l"; done
     SEL_FILE="$RES/tiers/native.txt"; ADAPTERS_SEL=$(tr -d ' \n' < "$RES/tiers/adapters.txt"); TOOLS_LIST="$RES/tiers/tools.txt"
-    # THE LIGHT FORMS TIER, FIRST (lane w18-stub, 2026-12-12; tools/ops/adapter_forms.sh): the selected adapters' forms
-    # tests over the stub core library, before any library build (seconds to minutes; no build lock, no core). Its build
-    # trees stay in the box's base (kept, as caches), its logs join the results; reported, never a reason to stop the job
+    # THE LIGHT FORMS TIER (lane w18-stub, 2026-12-12; tools/ops/adapter_forms.sh): the selected adapters' forms tests
+    # over the stub core library (no build lock, no core). Lane w22-tools: a scheduler UNIT (`forms`, queued below)
+    # beside the others, admitted by its memory, and COUNTED in the verdict; it ran first and alone (the whole box at a
+    # few busy cores, up to 1800 s an adapter, before any unit started) and a red forms test was only reported
     FORMS_SEL=$(tr -d ' \n' < "$RES/tiers/forms.txt" 2> /dev/null)
-    if [ -n "$FORMS_SEL" ]; then
-        ADAPTER_FORMS_DIR="$BASE/forms" bash tools/ops/adapter_forms.sh "$FORMS_SEL" > "$RES/logs/forms.log" 2>&1
-        say "forms over the stub library (rc $?): $(grep -E '^[a-z]+: (green|red|skipped)' "$RES/logs/forms.log" | tr '\n' ';')"
-        mkdir -p "$RES/forms" && cp "$BASE/forms/logs/"*.log "$RES/forms/" 2> /dev/null
-    fi
 fi
 
 # ---- plan (the steps script's plan step: planned.txt) ----
@@ -234,6 +230,9 @@ VERIFY_UNITS=""   # set when lib-cpu is done: the rebuilt units (affected) or al
 AD_PEAK=$(peak_of adapters $(( 32 * GIB )))
 TT_PEAK=$(peak_of tool-test-file $(( GIB / 2 )))
 [ "$DO_TOOLS" = 1 ] && QUEUE+=("tools	tool-test-file	$(( TT_PEAK * CORES ))")
+# THE LIGHT FORMS TIER's unit (FORMS_SEL above): every selected adapter's forms test at once over the stub library; no
+# build lock (it compiles no core); its estimate the measured peak, else 8 GiB (cargo, lake and go builds side by side)
+[ -n "$FORMS_SEL" ] && QUEUE+=("forms	forms	$(peak_of forms $(( 8 * GIB )))")
 
 # run_unit <name>: starts the unit in the background FROM THIS SHELL (UNIT_PID), so this shell reaps it (a container's
 # pid 1 may not reap an orphan, and kill -0 answers for a zombie); the unit is over when $RES/rc/<name> exists
@@ -280,6 +279,11 @@ run_unit() {
                      MOJOLEARN_VERIFY_UNITS="$4" MOJOLEARN_VERIFY_STRICT="$8" bash tools/ops/adapter_tests_job.sh' \
                  "$SHA" "$SINCE" "$TIER" "$ADAPTERS_SEL" "$VERIFY_UNITS" "$RES/tiers/cases" "$RES/adapters" "$LINK_LIB_DIR" \
                  "$([ "$TIER" = release ] && echo 1)") ;;
+        forms)
+            # the light forms tier (QUEUE note): this job's own stub, logs and work trees ($BASE/forms/$TAG: jobs side by
+            # side shared one directory, its rc files, its R library and its stub), the box's one cargo target kept
+            cmd=(env ADAPTER_FORMS_DIR="$BASE/forms/$TAG" ADAPTER_FORMS_RUST_TARGET="$BASE/forms/rust-target"
+                 bash tools/ops/adapter_forms.sh "$FORMS_SEL") ;;
         libcore-cpu)
             # the CPU column's library first (native_testsuite.sh link_prepare; a `lock` unit, so this job holds the build
             # lock for it), then the linked checks within this unit's reservation
@@ -389,6 +393,11 @@ say "PARALLEL PLAN: ${#QUEUE[@]} units now$([ "$DO_NATIVE" = 1 ] && echo " + up 
     "memory budget $(sched_gib "$BUDGET_KB") GiB of $(sched_gib "$TOTAL_KB") shared by every job on the box; $CORES cores." \
     "Units start as memory frees (waiting, never skipped); busy cores of total every minute with the reason when below 80%"
 sched_loop
+if [ -n "$FORMS_SEL" ]; then
+    # the forms unit's per-adapter logs join the results; its own tree goes (the cargo target directory stays)
+    mkdir -p "$RES/forms" && cp "$BASE/forms/$TAG/logs/"*.log "$RES/forms/" 2> /dev/null
+    rm -rf "$BASE/forms/$TAG"
+fi
 kill "$SAMPLER" 2> /dev/null
 WALL=$(( $(date +%s) - START ))
 BUSY=$(busy_of "$RES/busy_cores.txt")
@@ -542,6 +551,29 @@ if [ -n "$ADAPTERS_SEL" ]; then
         NOTRUN_WHY+=("- adapters: $(why_not_run adapters)")
     fi
 fi
+FT=""; FF=0; FN=0
+if [ -n "$FORMS_SEL" ]; then
+    # the forms unit: one row per selected adapter (adapter_forms.sh's "<adapter>: green | red ... | skipped: ..."
+    # lines); green passed, red failed, a skipped adapter (its toolchain absent on this box) listed, not counted; no rows
+    # at all (the stub did not build, or the unit never ran) = every selected adapter failed or not run
+    fg=$(grep -c -E '^[a-z]+: green' "$RES/logs/forms.log" 2> /dev/null); fr=$(grep -c -E '^[a-z]+: red' "$RES/logs/forms.log" 2> /dev/null)
+    fg=${fg:-0}; fr=${fr:-0}
+    fn=$(tr ',' '\n' <<< "$FORMS_SEL" | grep -c .)
+    if [ $(( fg + fr )) -gt 0 ] || grep -q -E '^[a-z]+: skipped' "$RES/logs/forms.log" 2> /dev/null; then
+        TOTAL=$(( TOTAL + fg + fr )); PASSED=$(( PASSED + fg )); FAILED=$(( FAILED + fr )); FT=$(( fg + fr )); FF=$fr
+        [ "$FT" -gt 0 ] || FT=""   # (every selected adapter skipped: listed, no verdict)
+        PARTS+=("forms over the stub library ($FORMS_SEL): $fg green, $fr red, $(grep -c -E '^[a-z]+: skipped' "$RES/logs/forms.log") skipped")
+        while IFS= read -r l; do FIRST+=("- forms $l"); done < <(grep -E '^[a-z]+: red' "$RES/logs/forms.log" | cut -c1-240)
+    elif [ -f "$RES/rc/forms" ]; then
+        TOTAL=$(( TOTAL + fn )); FAILED=$(( FAILED + fn )); FT=$fn; FF=$fn
+        PARTS+=("forms ($FORMS_SEL): ran (rc $(cat "$RES/rc/forms")) with no adapter row: counted failed")
+        FIRST+=("- forms (rc $(cat "$RES/rc/forms")): $(first_error "$RES/logs/forms.log")")
+    else
+        TOTAL=$(( TOTAL + fn )); NOTRUN=$(( NOTRUN + fn )); FT=$fn; FN=$fn
+        PARTS+=("forms ($FORMS_SEL): not run")
+        NOTRUN_WHY+=("- forms: $(why_not_run forms)")
+    fi
+fi
 grep -h '^TOOLS: ' "$RES/logs/tools.log" 2> /dev/null | head -n 1 | sed 's/^/- /' > "$RES/tool-notes.txt"
 if [ "$TIER" = affected ] && [ "$TOTAL" -eq 0 ]; then
     # the change reaches no check, no library unit, no adapter and no tool test (tiers/selection.txt says why)
@@ -566,6 +598,7 @@ part_verdict() {  # <total or ""> <failed> <not run>: green | red: ... | not in 
     echo "verdict native: $(part_verdict "$NT" "$NF" "$NN")"
     echo "verdict tools: $(part_verdict "$TT" "$TF" "$TN")"
     echo "verdict adapters: $(part_verdict "$AT" "$AF" "$AN")"
+    echo "verdict forms: $(part_verdict "$FT" "$FF" "$FN")"
     echo
     for l in "${PARTS[@]}"; do echo "- $l"; done
     if [ "$TIER" != suite ]; then
