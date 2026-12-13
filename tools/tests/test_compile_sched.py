@@ -2,7 +2,10 @@
 """Tool tests for tools/ops/compile_sched.py (lane w57-board, 2026-12-13): the timing wrapper and its reading, the
 start order by measured duration, the admission turn, the simulation and the build's log lines. The two real logs are
 tools/tests/data/compile_board/: the library stage of box job cpc1-0105 (26 workers) and the laptop's Apple build of
-ea51e7676f (one worker), their capi_split lines as the builds printed them. Nothing is staged or compiled."""
+ea51e7676f (one worker), their capi_split lines as the builds printed them. Lane w58-sched (same day): a compile is
+ranked by the compiler's own seconds, and the history that ranks a build is keyed by target, mode and unit with the
+toolchain; the logs of the Apple build of 684438c419 (host whole, metal while it still compiled) seed it. Nothing is
+staged or compiled."""
 import sys
 from pathlib import Path
 
@@ -41,13 +44,216 @@ def test_usage_reads_the_bsd_report_of_the_apple_build():
     assert round(got["peak_gib"], 2) == 4.81
 
 
-def test_durations_take_only_good_compiles(tmp_path):
-    table = tmp_path / "peaks.tsv"
-    table.write_text("unit\tseconds\tpeak_gib\test_gib\trc\nfront\t300\t6.00\t6.0\t0\ntrees\t12\t2.00\t6.0\t1\n"
-                     "not a row\nlm\t40\t1.00\t1.0\t0\n")
-    assert sched.history(str(table)) == {"front": (300.0, 6.0, 0), "trees": (12.0, 2.0, 1), "lm": (40.0, 1.0, 0)}
-    assert sched.durations(str(table)) == {"front": 300.0, "lm": 40.0}   # trees stopped at an error: never measured
-    assert sched.durations(str(tmp_path / "none.tsv")) == {} and sched.durations("") == {}
+def test_a_compile_is_ranked_by_the_compilers_seconds_never_by_the_calls():
+    rank = sched.compiler_seconds
+    # one compiler thread, CPU under real: the compiler did not have its core all the time; CPU is the unit's own
+    seconds, basis = rank(704, 704.17, 665.39, 31.56, 1)
+    assert (round(seconds, 2), basis) == (696.95, "cpu")
+    # a compile slot's wait is in the call's 900 s and in neither of the compiler's figures
+    assert rank(900, 700.0, 650.0, 20.0, 1) == (670.0, "cpu")
+    # CPU above real (a phase on more threads): the wall the next build will see
+    assert rank(300, 295.0, 600.0, 30.0, 1) == (295.0, "real")
+    # more than one compiler thread: CPU over the threads would assume every phase is parallel
+    assert rank(704, 704.17, 665.39, 31.56, 4) == (704.17, "real")
+    assert rank(10, 9.5, -1.0, -1.0, 1) == (9.5, "real")       # only the real seconds were read
+    assert rank(564) == (564.0, "elapsed")                      # a row without the compiler's own: as it is, marked
+
+
+def _repo(tmp_path, name, pin):
+    repo = tmp_path / name
+    repo.mkdir()
+    (repo / "pixi.toml").write_text('[workspace]\nname = "mojolearn"\n\n[dependencies]\nmojo = "%s"\nmax = "==26.7.0"\n' % pin)
+    return repo
+
+
+def test_the_toolchain_label_is_the_pin_read_without_a_process(tmp_path):
+    assert sched.toolchain(_repo(tmp_path, "a", "==1.2.0")) == "mojo-1.2.0"
+    assert sched.toolchain(_repo(tmp_path, "b", ">=1.3.0.dev2026121305,<2")) == "mojo-1.3.0.dev2026121305"
+    assert sched.toolchain(tmp_path / "no-checkout") == "?"
+    (tmp_path / "c").mkdir()
+    (tmp_path / "c" / "pixi.toml").write_text("[dependencies]\nmax = \"==26.7.0\"\n")
+    assert sched.toolchain(tmp_path / "c") == "?"
+    assert sched.toolchain(ROOT).startswith("mojo-")            # this checkout's own pin reads
+
+
+NEED = {"front": 2.2, "nnrt": 3.9, "trees": 2.5, "lmbyte": 0.7}
+HOST_BUILD = {"nnrt": {"rc": 0, "seconds": 564, "peak_gib": 3.9, "real_s": 560.0, "user_s": 500.0, "sys_s": 20.0, "wait_s": 0.0},
+              "front": {"rc": 0, "seconds": 107, "peak_gib": 2.2},                       # its seconds were not read
+              "trees": {"rc": 1, "seconds": 12, "peak_gib": 1.0, "real_s": 11.0, "user_s": 10.0, "sys_s": 1.0}}
+METAL_BUILD = {"nnrt": {"rc": 0, "seconds": 736, "peak_gib": 3.6, "real_s": 736.31, "user_s": 621.0, "sys_s": 64.43, "wait_s": 107.0}}
+
+
+def test_a_metal_build_is_never_ranked_by_a_host_builds_seconds(tmp_path):
+    # the Apple build: host, then metal, into ONE directory (one peaks.tsv, which the metal build used to rank by)
+    repo, libs = _repo(tmp_path, "repo", "==1.2.0"), tmp_path / "libs"
+    assert sched.record(libs, "host", "identical", repo, 1, HOST_BUILD, env={}, now=1000.0) == [
+        str((libs / sched.HISTORY_NAME).resolve())]
+    rows = {r["unit"]: r for r in sched.read_history(libs / sched.HISTORY_NAME)}
+    assert sorted(rows) == ["front", "nnrt"]                               # trees stopped at an error: no row
+    assert (rows["nnrt"]["compiler_s"], rows["nnrt"]["basis"], rows["nnrt"]["toolchain"]) == (520.0, "cpu", "mojo-1.2.0")
+    assert (rows["front"]["compiler_s"], rows["front"]["basis"], rows["front"]["real_s"]) == (107.0, "elapsed", -1.0)
+    assert (rows["nnrt"]["target"], rows["nnrt"]["mode"], rows["nnrt"]["threads"], rows["nnrt"]["when"]) == (
+        "host", "identical", 1.0, 1000.0)
+    names = ["front", "nnrt", "trees", "lmbyte"]
+    sequence, how = sched.plan_order(names, NEED, "host", "identical", libs, repo, env={})
+    assert sequence == ["trees", "lmbyte", "nnrt", "front"]                # never measured first, then the longest
+    assert how == ("compiler seconds of host identical mojo-1.2.0, longest first; 2 never measured first: trees lmbyte; "
+                   "1 by elapsed seconds of rows without the compiler's own: front")
+    # the metal build of the same directory: the host rows are not its history; the memory order, said so
+    sequence, how = sched.plan_order(names, NEED, "metal", "identical", libs, repo, env={})
+    assert sequence == ["nnrt", "trees", "front", "lmbyte"]
+    assert how == "no compiler seconds recorded for metal: largest memory first"
+    # it writes its own rows beside the host's, and neither replaces the other
+    sched.record(libs, "metal", "identical", repo, 1, METAL_BUILD, env={}, now=2000.0)
+    rows = sched.read_history(libs / sched.HISTORY_NAME)
+    assert [(r["target"], r["unit"], round(r["compiler_s"], 2), r["basis"]) for r in rows] == [
+        ("host", "front", 107.0, "elapsed"), ("host", "nnrt", 520.0, "cpu"), ("metal", "nnrt", 685.43, "cpu")]
+    sequence, how = sched.plan_order(names, NEED, "metal", "identical", libs, repo, env={})
+    assert sequence == ["trees", "front", "lmbyte", "nnrt"]
+    assert how == "compiler seconds of metal identical mojo-1.2.0, longest first; 3 never measured first: trees front lmbyte"
+    assert sched.plan_order(names, NEED, "host", "identical", libs, repo, env={})[0] == ["trees", "lmbyte", "nnrt", "front"]
+    # the order line a build prints from it reads back whole (no parenthesis inside the words)
+    b = sched.parse_log("capi_split: metal identical, 4 libraries, up to 1 at once (10 cores allowed, 9 GiB for compiles, "
+                        "peaks: measured) -> /x\ncapi_split: order (%s): %s\n" % (how, " ".join(sequence)))[0]
+    assert (b["order_by"], b["order"]) == (how, sequence)
+
+
+def test_the_history_prefers_its_toolchain_then_its_target_and_mode_then_its_target(tmp_path):
+    repo, libs = _repo(tmp_path, "repo", "==1.2.0"), tmp_path / "libs"
+    sched.record(libs, "host", "identical", repo, 1, HOST_BUILD, env={}, now=1000.0)
+    names = ["front", "nnrt", "trees", "lmbyte"]
+    # the pin moved: the same target's rows of the old toolchain still rank, and the line says which
+    bumped = _repo(tmp_path, "bumped", "==1.3.0")
+    sequence, how = sched.plan_order(names, NEED, "host", "identical", libs, bumped, env={})
+    assert sequence == ["trees", "lmbyte", "nnrt", "front"]
+    assert how == ("compiler seconds of host identical mojo-1.3.0, longest first; 2 never measured first: trees lmbyte; "
+                   "2 from another toolchain: nnrt front; 1 by elapsed seconds of rows without the compiler's own: front")
+    # another mode of the same target: last
+    assert sched.plan_order(names, NEED, "host", "fast", libs, repo, env={})[1] == (
+        "compiler seconds of host fast mojo-1.2.0, longest first; 2 never measured first: trees lmbyte; "
+        "2 from another mode: nnrt front; 1 by elapsed seconds of rows without the compiler's own: front")
+
+    def row(target, mode, unit, tool, seconds, when):
+        return {"target": target, "mode": mode, "unit": unit, "toolchain": tool, "compiler_s": seconds, "when": when}
+
+    rows = [row("host", "identical", "a", "mojo-1.2.0", 10.0, 1.0), row("host", "identical", "a", "mojo-1.1.0", 99.0, 9.0),
+            row("host", "identical", "a", "mojo-1.2.0", 12.0, 2.0), row("metal", "identical", "a", "mojo-1.2.0", 500.0, 99.0),
+            row("host", "fast", "b", "mojo-1.2.0", 7.0, 5.0), row("host", "identical", "c", "?", 3.0, 5.0),
+            row("host", "identical", "d", "mojo-1.2.0", 0.0, 5.0)]
+    got = sched.match(rows, "host", "identical", "mojo-1.2.0")
+    assert {u: (r["compiler_s"], r["tier"]) for u, r in got.items()} == {"a": (12.0, 0), "b": (7.0, 2), "c": (3.0, 1)}
+    # an unknown toolchain is the same as none: the newest row of the target and mode
+    assert sched.match(rows, "host", "identical", "?")["a"]["compiler_s"] == 99.0
+    assert {u: r["compiler_s"] for u, r in sched.match(rows, "metal", "identical", "mojo-1.2.0").items()} == {"a": 500.0}
+    assert sched.match(rows, "sm_89", "identical", "mojo-1.2.0") == {}
+    assert sched.TIERS == ("this toolchain", "another toolchain", "another mode")
+
+
+def test_a_failed_compile_keeps_the_last_good_row_and_a_good_one_replaces_it(tmp_path):
+    repo, libs = _repo(tmp_path, "repo", "==1.2.0"), tmp_path / "libs"
+    sched.record(libs, "host", "identical", repo, 1, HOST_BUILD, env={}, now=1000.0)
+    failed = {"nnrt": {"rc": 1, "seconds": 9, "peak_gib": 1.0, "real_s": 8.0, "user_s": 7.0, "sys_s": 1.0}}
+    assert sched.record(libs, "host", "identical", repo, 1, failed, env={}, now=1500.0) == []
+    assert {r["unit"]: r["compiler_s"] for r in sched.read_history(libs / sched.HISTORY_NAME)} == {"front": 107.0, "nnrt": 520.0}
+    again = {"nnrt": {"rc": 0, "seconds": 600, "peak_gib": 4.0, "real_s": 590.0, "user_s": 580.0, "sys_s": 5.0, "wait_s": 3.0}}
+    sched.record(libs, "host", "identical", repo, 1, again, env={}, now=2000.0)
+    rows = {r["unit"]: r for r in sched.read_history(libs / sched.HISTORY_NAME)}
+    assert len(rows) == 2 and (rows["nnrt"]["compiler_s"], rows["nnrt"]["when"], rows["front"]["when"]) == (585.0, 2000.0, 1000.0)
+    text = (libs / sched.HISTORY_NAME).read_text().splitlines()
+    assert text[4].split("\t") == list(sched.HISTORY_COLUMNS) and all(line.startswith("#") for line in text[:4])
+    assert text[6].split("\t")[:8] == ["host", "identical", "nnrt", "mojo-1.2.0", "585.00", "cpu", "600", "590.00"]
+    assert [p.name for p in libs.iterdir()] == [sched.HISTORY_NAME]         # no lock file and no scratch file is left
+
+
+def test_the_variable_carries_the_history_to_a_new_directory_and_a_file_that_cannot_be_written_fails_soft(tmp_path, capsys):
+    repo = _repo(tmp_path, "repo", "==1.2.0")
+    shared = tmp_path / "evidence" / "compile-history.tsv"
+    env = {sched.HISTORY_ENV: str(shared)}
+    first = tmp_path / "apple-aaa" / "libs"
+    assert sched.record(first, "host", "identical", repo, 1, HOST_BUILD, env=env, now=1000.0) == [
+        str((first / sched.HISTORY_NAME).resolve()), str(shared.resolve())]
+    # the next commit's build goes into a new, empty directory: the variable's file ranks it
+    second = tmp_path / "apple-bbb" / "libs"
+    names = ["front", "nnrt", "trees", "lmbyte"]
+    assert sched.plan_order(names, NEED, "host", "identical", second, repo, env=env)[0] == ["trees", "lmbyte", "nnrt", "front"]
+    assert sched.plan_order(names, NEED, "host", "identical", second, repo, env={})[0] == ["nnrt", "trees", "front", "lmbyte"]
+    # the files a build reads, each once: its own, the variable's, the one beside --peaks, the checkout's build/
+    kept = repo / "build" / "capi_split" / "host_identical"
+    kept.mkdir(parents=True)
+    (kept / sched.HISTORY_NAME).write_text((first / sched.HISTORY_NAME).read_text())
+    files = sched.history_files(first, repo, str(first / "peaks.tsv"), env)
+    assert files == [first / sched.HISTORY_NAME, shared, kept / sched.HISTORY_NAME]
+    assert sched.history_files(second, tmp_path / "no-checkout", "", {}) == []
+    # a history that cannot be written is said and the build goes on
+    blocker = tmp_path / "a-file"
+    blocker.write_text("")
+    capsys.readouterr()
+    assert sched.record(blocker / "libs", "host", "identical", repo, 1, HOST_BUILD, env={}, now=1.0) == []
+    assert "the compile history was not written to" in capsys.readouterr().out
+    # a file that is not a history, and a history with a column of a later version, both read
+    (tmp_path / "other.tsv").write_text("unit\tseconds\tpeak_gib\test_gib\trc\nfront\t300\t6.00\t6.0\t0\n")
+    assert sched.read_history(tmp_path / "other.tsv") == [] and sched.read_history("") == []
+    later = tmp_path / "later.tsv"
+    later.write_text("target\tmode\tunit\tcompiler_s\tnew_column\nhost\tidentical\tfront\t12.5\tx\nhost\tidentical\tbad\tn/a\tx\n")
+    assert sched.read_history(later) == [{"target": "host", "mode": "identical", "unit": "front", "compiler_s": 12.5,
+                                          "new_column": "x"}]
+    sched.merge_history(later, sched.history_rows("host", "identical", "mojo-1.2.0", 1, METAL_BUILD, 5.0, "here"))
+    assert [(r["unit"], r.get("new_column")) for r in sched.read_history(later)] == [("front", "x"), ("nnrt", "")]
+
+
+def test_the_real_apple_logs_seed_a_history_per_target(tmp_path, capsys):
+    # the laptop's build of 684438c419: the host column whole (26 libraries, 2,885 s; nnrt 564 s), the metal column as
+    # its log stood while it still compiled (20 libraries). Lines of the form before the compiler's seconds existed
+    host, metal = DATA / "apple-684438c419-build-host.log", DATA / "apple-684438c419-build-metal-running.log"
+    b = sched.parse_log(host.read_text())[0]
+    assert (b["target"], b["mode"], b["workers"], b["gib"], b["peaks"], b["status"], len(b["units"])) == (
+        "host", "identical", 1, -2, "estimated", "PASS", 26)
+    assert sum(u["seconds"] for u in b["units"]) == 2885 and max(b["units"], key=lambda u: u["seconds"])["unit"] == "nnrt"
+    running = sched.parse_log(metal.read_text())[0]
+    assert (running["target"], running["peaks"], running["status"], len(running["units"])) == ("metal", "measured", "", 20)
+    out = tmp_path / "history.tsv"
+    assert sched.main(["seed", "--log", str(host), "--log", str(metal), "--out", str(out), "--toolchain", "mojo-1.2.0"]) == 0
+    said = capsys.readouterr().out
+    assert "apple-684438c419-build-host.log: host identical, 26 libraries, 2885 compiler seconds (26 elapsed)" in said
+    assert "apple-684438c419-build-metal-running.log: metal identical, 20 libraries, 2691 compiler seconds (20 elapsed)" in said
+    assert "46 rows as toolchain mojo-1.2.0 into" in said
+    repo = _repo(tmp_path, "repo", "==1.2.0")
+    units = [u["unit"] for u in b["units"]]
+    flat = {n: 1.0 for n in units}
+    sequence, how = sched.plan_order(units, flat, "host", "identical", None, repo, env={}, more=[out])
+    assert sequence[:5] == ["nnrt", "series", "meta", "stats", "trees"] and sequence[-1] == "nnscvi"
+    assert how.startswith("compiler seconds of host identical mojo-1.2.0, longest first; 26 by elapsed seconds of rows "
+                          "without the compiler's own: nnrt series meta ")
+    # metal: its own seconds (nnrt 736, meta 245, lmcausal 231); the six it had not compiled yet are never measured
+    sequence, how = sched.plan_order(units, flat, "metal", "identical", None, repo, env={}, more=[out])
+    assert sequence[:9] == ["cluster", "evidence", "kernel", "nnscvi", "prep", "trees", "nnrt", "meta", "lmcausal"]
+    assert "6 never measured first: cluster evidence kernel nnscvi prep trees" in how
+    assert sched.plan_order(units, flat, "sm_89", "identical", None, repo, env={}, more=[out])[1] == (
+        "no compiler seconds recorded for sm_89: largest memory first")
+    # a log cut before its header has no target: nothing is seeded from it
+    cut = tmp_path / "cut.log"
+    cut.write_text("capi_split: front          rc=0   107s peak=2.2 GiB (est 2.3)\n")
+    assert sched.main(["seed", "--log", str(cut), "--out", str(tmp_path / "none.tsv")]) == 1
+    assert not (tmp_path / "none.tsv").exists()
+    assert sched.main(["seed", "--log", str(tmp_path / "absent.log"), "--out", str(out)]) == 2
+    capsys.readouterr()
+    assert sched.main(["show", "--target", "metal", "--history", str(out), "--toolchain", "mojo-1.2.0", "--only"]) == 0
+    shown = capsys.readouterr().out.splitlines()
+    assert shown[0].startswith("compile_sched show: metal identical mojo-1.2.0; 1 history files: ")
+    assert shown[2].split()[:6] == ["nnrt", "736.0", "elapsed", "this", "toolchain", "mojo-1.2.0"]
+    assert shown[-1].startswith("20 libraries, 2691 compiler seconds")
+    assert sched.main(["show", "--target", "gfx942", "--history", str(out), "--only"]) == 0
+    assert "no compiler seconds recorded for gfx942" in capsys.readouterr().out
+
+
+def test_the_build_ranks_by_the_history_of_its_target_and_writes_it():
+    # capi_split `build` cannot run here (it compiles): its two calls are read. The order comes from plan_order with
+    # the build's own target and mode, the rows go back through record, and peaks.tsv ranks nothing any more
+    src = (ROOT / "tools" / "ops" / "capi_split.py").read_text()
+    assert "compile_sched.plan_order([r[0] for r in roots], need, args.target, args.mode, out_dir, REPO," in src
+    assert "compile_sched.record(out_dir, args.target, args.mode, REPO, jobs," in src
+    assert "durations" not in src and not hasattr(sched, "durations") and not hasattr(sched, "history")
+    assert src.index("compile_sched.plan_order(") < src.index("threads = [threading.Thread(") < src.index("compile_sched.record(")
 
 
 def test_the_order_is_duration_then_memory_and_an_unmeasured_unit_goes_first():

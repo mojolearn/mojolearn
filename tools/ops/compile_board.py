@@ -650,9 +650,11 @@ def cmd_simulate(a):
         print("compile_board: no split build%s in %s" % (" of column %r" % a.column if a.column else "", a.log))
         return 2
     build = builds[-1]
-    # a library's duration is its compiler's real seconds when the line carries them (no compile slot wait), else the
-    # line's seconds; its memory is its measured peak
-    units = {u["unit"]: (u["real_s"] if u["real_s"] > 0 else float(u["seconds"]), max(0.0, u["peak_gib"]))
+    # a library's duration is the figure the build's order ranks it by (compile_sched.compiler_seconds, one compiler
+    # thread as every build runs: the compiler's own seconds when the line carries them, never a compile slot's wait;
+    # else the line's seconds); its memory is its measured peak
+    units = {u["unit"]: (compile_sched.compiler_seconds(u["seconds"], u["real_s"], u["user_s"], u["sys_s"])[0],
+                         max(0.0, u["peak_gib"]))
              for u in build["units"] if u["rc"] == 0}
     budget = a.budget_gib if a.budget_gib is not None else float(build["gib"])
     note = ""

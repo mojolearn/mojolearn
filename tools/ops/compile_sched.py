@@ -8,10 +8,13 @@ holds what decides WHEN each of those compiles starts and how each is TIMED, and
 
   time_prefix / usage     the timing wrapper of one compile (/usr/bin/time) and its reading from the unit's log: the
                           compiler's peak resident set, and its own real, user and system seconds
-  durations / order       the start order: the measured duration of each unit's last good compile (the peaks.tsv a
-                          build writes), longest first; a unit never measured goes before them (it may be the longest),
-                          largest estimated memory first; with no measurement at all that is the memory order
-  Turn                    the admission discipline under the build's lock: the first waiting unit of the order that
+  compiler_seconds        THE DURATION OF A COMPILE (below): the compiler's own seconds, never the elapsed ones
+  record / plan_order     THE HISTORY (below): each build writes the compiler seconds of its good compiles, keyed by
+                          target, mode and unit, with the toolchain; the next build of that target takes its start
+                          order from them
+  order                   the start order: longest first; a unit never measured goes before them (it may be the
+                          longest), largest estimated memory first; with no measurement at all that is the memory order
+  Turn                   the admission discipline under the build's lock: the first waiting unit of the order that
                           fits the memory starts; a later unit passes an earlier one only when the earlier needs more
                           memory and does not fit now (backfill)
   simulate                the same discipline over recorded seconds and peaks: the wall time, the tail (how long only
@@ -26,16 +29,66 @@ hashes, and a change of the order no longer costs a rebuild. THE RULE THAT KEEPS
 may change WHAT is compiled. No compiler flag, no compiler environment, no input or output path, no thread count: the
 command line is built in capi_split.compile_one and this module only puts /usr/bin/time in front of it, decides the
 moment it starts and reads its log afterwards. A change that would touch what is compiled belongs in capi_split.py,
-where the key sees it.
+where the key sees it. (The toolchain pin's version is read here only as a LABEL of a history row.)
+
+THE DURATION OF A COMPILE (lane w58-sched, 2026-12-13; the review of wave 57). A unit line's `<n>s` is the seconds of
+the compile CALL: with --slot it holds the wait for a compile slot, and on a box whose cores are shared it holds the
+time the compiler stood descheduled. Neither is the unit's own cost, so neither may rank it. The history stores, per
+compile (`compiler_seconds`):
+  * `real`: the compiler's own wall seconds (/usr/bin/time wraps the compiler alone, inside the slot wrapper and
+    after the unit's turn, so the slot's wait and the wait for a turn, memory or a worker are not in it). This is the
+    reviewer's "real minus wait": in our line the wait is recorded apart (`wait=`) and was never inside `real=`.
+  * `cpu`: user + system seconds, taken INSTEAD when the compile ran with one compiler thread and its CPU seconds are
+    under its real seconds. With one thread the compiler can use at most one core, so real above CPU is time it did
+    not compute: other jobs had its core (box job 0105: 84 percent of a core per library while build-cpu ran beside
+    it), or it waited for pages. That time belongs to the build it ran in, not to the unit, and the next build will
+    not repeat it. When CPU is ABOVE real (a phase that used more threads, the linker) real is the wall the next
+    build will see, and it is kept. With more than one compiler thread CPU over the thread count would assume every
+    phase is parallel, which it is not: real is kept.
+  * `elapsed`: a row of a log written before the compiler's seconds were captured (no user=/sys=/real=). Its call
+    seconds are used AS THEY ARE and the row is marked `elapsed`; the build's order line names the units ranked by
+    such rows. The next good compile of the unit replaces the row.
+
+THE HISTORY IS TARGET-SPECIFIC (same review). Before, a build without --peaks and without its own peaks.tsv ranked
+its units by the newest peaks.tsv of the checkout, whatever column wrote it, and two columns built into one directory
+(the Apple build: host, then metal, into one libs/) share one peaks.tsv, so the metal build was ranked by the host
+build's seconds. Now the seconds that rank a build come only from `compile_history.tsv` rows, each keyed by target
+(host, metal, sm_80, sm_89, gfx942), mode and unit and carrying the toolchain it was compiled with. A build takes,
+per unit, the best row of: (0) its target, its mode and its toolchain; (1) its target and mode, another toolchain;
+(2) its target, another mode; the newest row within a rank. NEVER a row of another target: with none of the three, the
+unit counts as never measured, and with no row at all the build falls back to the memory order. peaks.tsv keeps its
+five columns and its readers (the MEMORY plan); it ranks nothing any more. A build writes its rows into its out
+directory's compile_history.tsv and, when MOJOLEARN_COMPILE_HISTORY names a file, into that file too (the laptop's
+Apple builds go into a new directory per commit: the variable is what carries their history from one to the next);
+a build reads both, the history beside a --peaks file, and every compile_history.tsv under the checkout's build/.
+One row per (target, mode, unit), replaced by the unit's next good compile: the file cannot pile up.
+
+    compile_sched.py seed --log LOG [--log LOG ...] --out FILE [--toolchain LABEL] [--threads N]
+    compile_sched.py show --target T [--mode M] [--history FILE ...] [--out-dir DIR] [--only]
+
+`seed` writes history rows from finished builds' logs (their header line names the target and the mode; lines without
+the compiler's seconds become `elapsed` rows), so builds that ran before the history existed still rank the next one.
+`show` prints the rows a build of that target would rank by and their rank. The orchestrator runs them.
 
 SERIAL BY NATURE: every function here is a few dictionary operations per unit (26 units) or one small file read; the
 work they order is the parallel part (capi_split `build`: one thread per unit, each a compiler process). Stdlib only.
 """
 from __future__ import annotations
 
+import argparse
+import os
+import platform
 import re
 import sys
+import time
 from pathlib import Path
+
+try:
+    import fcntl
+except ImportError:  # no flock on this platform: the history is then written without the directory's lock
+    fcntl = None
+
+REPO = Path(__file__).resolve().parents[2]
 
 # ---------------------------------------------------------------- the timing wrapper of one compile
 
@@ -78,25 +131,244 @@ def usage(text):
 
 # ---------------------------------------------------------------- the order
 
-def history(path):
-    """{unit: (seconds, peak GiB, rc)} of a peaks.tsv a split build wrote (`unit seconds peak_gib est_gib rc`); {} when
-    there is none. Rows that do not parse are left out."""
-    out = {}
-    if not path or not Path(path).is_file():
-        return out
-    for line in Path(path).read_text(errors="replace").splitlines()[1:]:
-        cols = line.split("\t")
-        try:
-            out[cols[0]] = (float(cols[1]), float(cols[2]), int(cols[4]))
-        except (IndexError, ValueError):
+def compiler_seconds(seconds, real_s=-1.0, user_s=-1.0, sys_s=-1.0, threads=1):
+    """(the seconds that rank a compile, their basis) by THE DURATION OF A COMPILE (module note): ("real" | "cpu" |
+    "elapsed"). `seconds`: the compile call's; `real_s`, `user_s`, `sys_s`: the compiler's own, -1 when not read;
+    `threads`: the compiler threads the compile ran with."""
+    if real_s is None or real_s < 0:
+        return float(seconds), "elapsed"
+    if threads == 1 and user_s is not None and sys_s is not None and user_s >= 0 and sys_s >= 0:
+        cpu = float(user_s) + float(sys_s)
+        if 0 < cpu < real_s:
+            return cpu, "cpu"
+    return float(real_s), "real"
+
+
+#: the history a build leaves in its out directory, and the variable that names one more file (module note)
+HISTORY_NAME = "compile_history.tsv"
+HISTORY_ENV = "MOJOLEARN_COMPILE_HISTORY"
+#: one row per (target, mode, unit). compiler_s and basis: `compiler_seconds`; seconds: the compile call's; real_s,
+#: user_s, sys_s, wait_s: the unit line's fields (-1: not recorded); threads: the compiler threads; when: the epoch
+#: second the row was written (a seeded row: its log's); host: where it ran, for the reader (never matched on)
+HISTORY_COLUMNS = ("target", "mode", "unit", "toolchain", "compiler_s", "basis", "seconds", "real_s", "user_s",
+                   "sys_s", "wait_s", "threads", "peak_gib", "host", "when")
+_HISTORY_NUMBERS = ("compiler_s", "seconds", "real_s", "user_s", "sys_s", "wait_s", "threads", "peak_gib", "when")
+_HISTORY_WHOLE = ("seconds", "threads", "when")
+_PIN = re.compile(r'^\s*mojo\s*=\s*"[=<>~!\s]*([0-9][^"\s,]*)', re.M)
+#: the ranks of a history row for a build (module note THE HISTORY IS TARGET-SPECIFIC), in words for the order line
+TIERS = ("this toolchain", "another toolchain", "another mode")
+
+
+def toolchain(repo=REPO):
+    """The toolchain a build of the checkout `repo` compiles with, as a history row's label: "mojo-<version>" read
+    from the pin in its pixi.toml (`mojo = "==1.2.0"`), "?" when the file or the line is not there. No process runs.
+    "?" never counts as the same toolchain as anything, itself included."""
+    try:
+        got = _PIN.search((Path(repo) / "pixi.toml").read_text(errors="replace"))
+    except OSError:
+        return "?"
+    return "mojo-" + got.group(1) if got else "?"
+
+
+def host_label():
+    """Where a history row was measured, for the reader: "<platform>-<machine>-<cores>c"."""
+    return "%s-%s-%dc" % (sys.platform, platform.machine() or "?", os.cpu_count() or 0)
+
+
+def read_history(path):
+    """The rows of a compile_history.tsv, each a dict of its header's columns with the numeric ones as floats; [] when
+    the file is absent or is not one. A row that does not parse is left out; a column a later version adds is kept."""
+    try:
+        lines = Path(path).read_text(errors="replace").splitlines() if path else []
+    except OSError:
+        return []
+    rows, header = [], None
+    for raw in lines:
+        if raw.startswith("#") or not raw.strip():
             continue
-    return out
+        cols = raw.split("\t")
+        if header is None:
+            header = cols
+            if not {"target", "mode", "unit", "compiler_s"} <= set(header):
+                return []
+            continue
+        if len(cols) != len(header):
+            continue
+        row = dict(zip(header, cols))
+        try:
+            for key in _HISTORY_NUMBERS:
+                if row.get(key, "") == "":
+                    row.pop(key, None)  # a column this row's writer did not have: absent, not zero
+                else:
+                    row[key] = float(row[key])
+        except ValueError:
+            continue
+        if "compiler_s" in row:
+            rows.append(row)
+    return rows
 
 
-def durations(path):
-    """{unit: seconds of its last GOOD compile} from a peaks.tsv. A failed compile's seconds say nothing about how
-    long the unit takes (it may have stopped at its first error), so that unit counts as never measured."""
-    return {unit: seconds for unit, (seconds, _peak, rc) in history(path).items() if rc == 0 and seconds > 0}
+def history_text(rows):
+    """A compile_history.tsv's text: HISTORY_COLUMNS (then any other column the rows carry), the rows by target, mode
+    and unit."""
+    extra = sorted({key for row in rows for key in row} - set(HISTORY_COLUMNS))
+    columns = list(HISTORY_COLUMNS) + extra
+    out = ["# THE COMPILER SECONDS OF EACH LIBRARY'S LAST GOOD COMPILE (tools/ops/compile_sched.py: THE HISTORY). One",
+           "# row per target, mode and unit, replaced by the unit's next good compile. basis: real = the compiler's own",
+           "# wall; cpu = its user + system seconds (one thread, under its wall); elapsed = the call's seconds of a row",
+           "# without the compiler's own. Rows of one target rank only builds of that target.",
+           "\t".join(columns)]
+
+    def cell(key, value):
+        if isinstance(value, float):
+            return "%d" % value if key in _HISTORY_WHOLE else "%.2f" % value
+        return str(value)
+
+    for row in sorted(rows, key=lambda r: (str(r.get("target")), str(r.get("mode")), str(r.get("unit")))):
+        out.append("\t".join(cell(key, row.get(key, "")) for key in columns))
+    return "\n".join(out) + "\n"
+
+
+def merge_history(path, new):
+    """Write `new` rows into the history at `path`: a row there with a new row's (target, mode, unit) is replaced, every
+    other row is kept. Under the directory's lock (two columns that build side by side into one directory, or into
+    the file MOJOLEARN_COMPILE_HISTORY names, do not lose each other's rows) and through a rename (a reader never
+    sees half a file, and a scratch directory that holds the file as a hard link of a store's, as
+    tools/ops/native_fault_runner.py scratch_library makes them, never writes the store's). Raises OSError when the
+    file cannot be written."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    held = os.open(str(path.parent), os.O_RDONLY)
+    try:
+        if fcntl is not None:
+            fcntl.flock(held, fcntl.LOCK_EX)
+        latest = {(r["target"], r["mode"], r["unit"]): r for r in new}  # two rows of one key in `new`: the later
+        kept = [r for r in read_history(path) if (r.get("target"), r.get("mode"), r.get("unit")) not in latest]
+        scratch = path.with_name("%s.%d.tmp" % (path.name, os.getpid()))
+        scratch.write_text(history_text(kept + list(latest.values())))
+        os.replace(scratch, path)
+    finally:
+        os.close(held)  # closing the descriptor releases the lock
+
+
+def history_rows(target, mode, tool, threads, units, when, host=None):
+    """The history rows of one build's GOOD compiles. `units`: {unit: {"rc", "seconds", "peak_gib", and the compiler's
+    "real_s", "user_s", "sys_s" and the unit's "wait_s" where they were read}}. A failed compile writes no row: its
+    seconds say nothing about how long the unit takes (it may have stopped at its first error), and the row of the
+    unit's last good compile stays."""
+    rows = []
+    for name in sorted(units):
+        u = units[name]
+        if u.get("rc") != 0:
+            continue
+        value, basis = compiler_seconds(u.get("seconds", 0), u.get("real_s", -1.0), u.get("user_s", -1.0),
+                                        u.get("sys_s", -1.0), threads)
+        if value <= 0:
+            continue
+        rows.append({"target": target, "mode": mode, "unit": name, "toolchain": tool, "compiler_s": float(value),
+                     "basis": basis, "seconds": float(u.get("seconds", 0)), "real_s": float(u.get("real_s", -1.0)),
+                     "user_s": float(u.get("user_s", -1.0)), "sys_s": float(u.get("sys_s", -1.0)),
+                     "wait_s": float(u.get("wait_s", -1.0)), "threads": float(threads),
+                     "peak_gib": float(u.get("peak_gib", -1.0)), "host": host or host_label(), "when": float(when)})
+    return rows
+
+
+def record(out_dir, target, mode, repo, threads, units, env=None, now=None):
+    """A build's rows into THE HISTORY: <out_dir>/compile_history.tsv and the file MOJOLEARN_COMPILE_HISTORY names.
+    Returns the files written. FAILS SOFT: the history only orders the next build, so a file that cannot be written
+    is said in one line and the build goes on."""
+    env = os.environ if env is None else env
+    rows = history_rows(target, mode, toolchain(repo), threads, units, time.time() if now is None else now)
+    written = []
+    if not rows:
+        return written
+    targets = [Path(out_dir) / HISTORY_NAME] + ([Path(env[HISTORY_ENV])] if env.get(HISTORY_ENV) else [])
+    for path in targets:
+        if str(path.resolve()) in written:
+            continue
+        try:
+            merge_history(path, rows)
+            written.append(str(path.resolve()))
+        except OSError as problem:
+            print("compile_sched: the compile history was not written to %s (%s); the next build of %s %s is ordered "
+                  "without this build's seconds" % (path, problem, target, mode), flush=True)
+    return written
+
+
+def history_files(out_dir=None, repo=None, peaks_path="", env=None, more=()):
+    """The history files a build reads, each once: its out directory's, the one MOJOLEARN_COMPILE_HISTORY names, the
+    one beside a --peaks file, every compile_history.tsv a split build left under the checkout's build/, and `more`.
+    Every row is keyed by its target, so reading them all can never rank a build by another target's seconds."""
+    env = os.environ if env is None else env
+    candidates = [Path(p) for p in more]
+    if out_dir:
+        candidates.append(Path(out_dir) / HISTORY_NAME)
+    if env.get(HISTORY_ENV):
+        candidates.append(Path(env[HISTORY_ENV]))
+    if peaks_path:
+        candidates.append(Path(peaks_path).parent / HISTORY_NAME)
+    if repo:
+        for pattern in ("build/capi*/" + HISTORY_NAME, "build/capi_split/*/" + HISTORY_NAME):
+            candidates += sorted(Path(repo).glob(pattern))
+    found, seen = [], set()
+    for path in candidates:
+        if path.is_file() and path.resolve() not in seen:
+            seen.add(path.resolve())
+            found.append(path)
+    return found
+
+
+def match(rows, target, mode, tool):
+    """{unit: its best history row for a build of (`target`, `mode`, toolchain `tool`), with "tier" added}: 0 the same
+    target, mode and toolchain; 1 the same target and mode, another toolchain; 2 the same target, another mode; the
+    newest row within a tier. A row of another target is never taken (module note)."""
+    best = {}
+    for row in rows:
+        if row.get("target") != target or row.get("compiler_s", 0.0) <= 0:
+            continue
+        if row.get("mode") != mode:
+            tier = 2
+        elif tool != "?" and row.get("toolchain") == tool:
+            tier = 0
+        else:
+            tier = 1
+        rank = (tier, -row.get("when", 0.0))
+        unit = row.get("unit")
+        if unit not in best or rank < best[unit][0]:
+            best[unit] = (rank, dict(row, tier=tier))
+    return {unit: row for unit, (_rank, row) in best.items()}
+
+
+def order_text(sequence, got, target, mode, tool):
+    """How the order was decided, for the build's `capi_split: order (...)` line (no parenthesis inside: parse_log
+    reads the line): the history's key, and BY NAME every unit that was not ranked by this target's, mode's and
+    toolchain's own compiler seconds."""
+    ranked = [n for n in sequence if n in got]
+    if not ranked:
+        return "no compiler seconds recorded for %s: largest memory first" % target
+    parts = ["compiler seconds of %s %s %s, longest first" % (target, mode, tool)]
+    never = [n for n in sequence if n not in got]
+    if never:
+        parts.append("%d never measured first: %s" % (len(never), " ".join(never)))
+    for tier in (1, 2):
+        names = [n for n in ranked if got[n]["tier"] == tier]
+        if names:
+            parts.append("%d from %s: %s" % (len(names), TIERS[tier], " ".join(names)))
+    old = [n for n in ranked if got[n].get("basis") == "elapsed"]
+    if old:
+        parts.append("%d by elapsed seconds of rows without the compiler's own: %s" % (len(old), " ".join(old)))
+    return "; ".join(parts)
+
+
+def plan_order(names, need, target, mode, out_dir=None, repo=REPO, peaks_path="", env=None, more=()):
+    """(the start order of the units `names`, how it was decided in words) for a build of (`target`, `mode`): `order`
+    over the compiler seconds THE HISTORY holds for that target (`history_files`, `match`); `need`: {unit: GiB}."""
+    tool = toolchain(repo)
+    rows = [row for path in history_files(out_dir, repo, peaks_path, env, more) for row in read_history(path)]
+    got = match(rows, target, mode, tool)
+    names = list(names)
+    sequence = order(names, need, {n: got[n]["compiler_s"] for n in names if n in got})
+    return sequence, order_text(sequence, got, target, mode, tool)
 
 
 def order(names, need, took):
@@ -199,7 +471,7 @@ def running_series(start, end, step=60.0):
 
 # ---------------------------------------------------------------- the build's log lines, written and read here
 
-_UNIT_LINE = re.compile(r"^capi_split: ([a-z]+)\s+rc=(-?\d+)\s+(\d+)s peak=(\S+) GiB \(est ([0-9.]+)\)(.*)$")
+_UNIT_LINE = re.compile(r"^capi_split: ([a-z][a-z0-9_]*)\s+rc=(-?\d+)\s+(\d+)s peak=(\S+) GiB \(est ([0-9.]+)\)(.*)$")
 _HEAD_LINE = re.compile(r"^capi_split: (\S+) (\S+), (\d+) libraries, up to (\d+) at once \((\d+) cores allowed, "
                         r"(-?\d+) GiB for compiles, peaks: (\w+)\)")
 _ORDER_LINE = re.compile(r"^capi_split: order \(([^)]*)\): (.*)$")
@@ -287,3 +559,90 @@ def parse_log(text):
         if got:
             builds[-1]["status"] = got.group(1)
     return builds
+
+
+# ---------------------------------------------------------------- the history from the command line
+
+def seed_rows(text, tool, threads, when, host):
+    """The history rows of the builds a log holds (`parse_log`): each build's good compiles under its header's target
+    and mode. A build whose header the log does not hold (target "?") gives none: its seconds have no target."""
+    rows = []
+    for build in parse_log(text):
+        if build["target"] == "?":
+            continue
+        rows += history_rows(build["target"], build["mode"], tool, threads, {u["unit"]: u for u in build["units"]},
+                             when, host)
+    return rows
+
+
+def cmd_seed(a):
+    out = Path(a.out)
+    out = out / HISTORY_NAME if out.is_dir() else out
+    tool = a.toolchain or toolchain(REPO)
+    rows = []
+    for raw in a.log:
+        log = Path(raw)
+        if not log.is_file():
+            print("compile_sched: no log at %s" % log)
+            return 2
+        got = seed_rows(log.read_text(errors="replace"), tool, a.threads, log.stat().st_mtime, "seed:" + log.name)
+        columns = sorted({(r["target"], r["mode"]) for r in got})
+        for target, mode in columns:
+            mine = [r for r in got if (r["target"], r["mode"]) == (target, mode)]
+            print("compile_sched seed: %s: %s %s, %d libraries, %d compiler seconds (%s)" % (
+                log.name, target, mode, len(mine), sum(r["compiler_s"] for r in mine),
+                ", ".join("%d %s" % (len([r for r in mine if r["basis"] == b]), b)
+                          for b in ("real", "cpu", "elapsed") if [r for r in mine if r["basis"] == b])))
+        if not got:
+            print("compile_sched seed: %s: no good compile under a header line (nothing to rank by)" % log.name)
+        rows += got
+    if not rows:
+        return 1
+    merge_history(out, rows)
+    print("compile_sched seed: %d rows as toolchain %s into %s" % (len(rows), tool, out))
+    return 0
+
+
+def cmd_show(a):
+    tool = a.toolchain or toolchain(REPO)
+    files = history_files(more=a.history, env={}) if a.only else history_files(a.out_dir or None, REPO, more=a.history)
+    got = match([row for path in files for row in read_history(path)], a.target, a.mode, tool)
+    print("compile_sched show: %s %s %s; %d history files: %s" % (a.target, a.mode, tool, len(files),
+                                                                  " ".join(str(p) for p in files) or "none"))
+    if not got:
+        print("no compiler seconds recorded for %s: a build of it starts its units largest memory first" % a.target)
+        return 0
+    print("%-14s %10s  %-7s  %-17s  %-12s %8s  %s" % ("unit", "compiler_s", "basis", "rank", "toolchain", "call_s", "host"))
+    for name in sorted(got, key=lambda n: (-got[n]["compiler_s"], n)):
+        row = got[name]
+        print("%-14s %10.1f  %-7s  %-17s  %-12s %8d  %s" % (name, row["compiler_s"], row.get("basis", "?"),
+                                                           TIERS[row["tier"]], row.get("toolchain", "?"),
+                                                           row.get("seconds", -1.0), row.get("host", "")))
+    print("%d libraries, %d compiler seconds; units with no row here start first (never measured)"
+          % (len(got), sum(r["compiler_s"] for r in got.values())))
+    return 0
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="the start order of the split library's compiles: its history")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("seed", help="write history rows from finished builds' logs")
+    s.add_argument("--log", action="append", required=True, help="a build log with capi_split's lines (repeatable)")
+    s.add_argument("--out", required=True, help="the history file (or a directory: its %s)" % HISTORY_NAME)
+    s.add_argument("--toolchain", default="", help="the toolchain those builds compiled with (default: this "
+                   "checkout's pin; pass the builds' own when the pin moved since)")
+    s.add_argument("--threads", type=int, default=1, help="the compiler threads those builds ran with (default 1)")
+    w = sub.add_parser("show", help="the rows a build of a target would rank its units by")
+    w.add_argument("--target", required=True)
+    w.add_argument("--mode", default="identical")
+    w.add_argument("--toolchain", default="", help="default: this checkout's pin")
+    w.add_argument("--history", action="append", default=[], help="a history file to read as well (repeatable)")
+    w.add_argument("--out-dir", default="", help="the build's out directory (its %s is read)" % HISTORY_NAME)
+    w.add_argument("--only", action="store_true", help="read the --history files alone (not %s's, not the "
+                   "checkout's build/)" % HISTORY_ENV)
+    a = ap.parse_args(argv)
+    return {"seed": cmd_seed, "show": cmd_show}[a.cmd](a)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

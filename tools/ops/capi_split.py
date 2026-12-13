@@ -50,9 +50,12 @@ stay. On the laptop pass --slot and --workers 1: one unit at a time through the 
 checks are serial by nature (file copies and one nm per library, seconds); the seam digests walk the roots' closures
 across a thread pool.
 
-THE ORDER (lane w57-board, 2026-12-13; tools/ops/compile_sched.py). The units start in the order of their MEASURED
-DURATION, longest first (the seconds of each unit's last good compile in the peaks.tsv that plans the build; a unit
-never measured goes first; with no measurement at all, the largest memory first, as before), each subject to the
+THE ORDER (lanes w57-board and w58-sched, 2026-12-13; tools/ops/compile_sched.py). The units start in the order of
+their MEASURED DURATION, longest first: the COMPILER's own seconds of each unit's last good compile of THIS TARGET
+(never the call's elapsed seconds, which hold a compile slot's wait, and never another target's: a build writes them
+to compile_history.tsv in its out directory, keyed by target, mode and unit with the toolchain; peaks.tsv plans the
+memory only). A unit never measured goes first; with no measurement at all, the largest memory first, as before. Each
+start is subject to the
 memory admission: the first waiting unit of the order that fits starts, and a later unit passes an earlier one only
 when the earlier needs more memory and does not fit now (`compile_sched.Turn`). Each unit's line also carries the
 compiler's own user, system and real seconds, the seconds it waited for its turn, and the library's bytes; the build
@@ -919,10 +922,11 @@ def build(m, args):
         peaks = read_peaks(peaks_path)
         rows, _seams = plan(m, tree, roots, peaks)
         need = {r["unit"]: (peaks.get(r["unit"]) or r["est_gib"]) for r in rows}
-        # THE ORDER (module note): the measured duration of each unit's last good compile, longest first; a unit never
-        # measured first; with no measurement the largest memory first. The threads start in it and `turn` keeps it
-        took = compile_sched.durations(peaks_path)
-        sequence = compile_sched.order([r[0] for r in roots], need, took)
+        # THE ORDER (module note): the compiler seconds of each unit's last good compile OF THIS TARGET, longest first;
+        # a unit never measured first; with none the largest memory first. The threads start in it and `turn` keeps it.
+        # (peaks.tsv plans the memory only: it does not say which column wrote it, so it ranks nothing)
+        sequence, how = compile_sched.plan_order([r[0] for r in roots], need, args.target, args.mode, out_dir, REPO,
+                                                 peaks_path)
         roots.sort(key=lambda r: sequence.index(r[0]))
         turn = compile_sched.Turn(sequence)
         jobs = int(os.environ.get("MOJOLEARN_COMPILE_JOBS", "1"))
@@ -938,13 +942,6 @@ def build(m, args):
         print("capi_split: %s %s, %d libraries, up to %d at once (%d cores allowed, %.0f GiB for compiles, peaks: %s) "
               "-> %s" % (args.target, args.mode, len(roots), workers, cores, budget,
                          "measured" if peaks else "estimated", out_dir), flush=True)
-        known = len([n for n in sequence if n in took])
-        if not known:
-            how = "no measured seconds: largest memory first"
-        elif known == len(sequence):
-            how = "measured seconds, longest first"
-        else:
-            how = "measured seconds, longest first; %d never measured first" % (len(sequence) - known)
         print("capi_split: order (%s): %s" % (how, " ".join(sequence)), flush=True)
         results = {}
         account = {}  # unit -> the compiler's account (compile_sched.usage) and "wait_s", the seconds before its start
@@ -1141,6 +1138,12 @@ def build(m, args):
             if rc != 0:
                 print("capi_split: %s did not compile: %s" % (name, out_dir / "logs" / (name + ".log")))
                 status = 1
+    # THE ORDER of the next build of this target: the compiler's own seconds of this build's good compiles, keyed by
+    # target, mode and unit with the toolchain (compile_sched.record: compile_history.tsv here and in the file
+    # MOJOLEARN_COMPILE_HISTORY names; it fails soft and changes nothing that is compiled)
+    compile_sched.record(out_dir, args.target, args.mode, REPO, jobs,
+                         {name: dict(account.get(name, {}), rc=rc, seconds=secs, peak_gib=peak)
+                          for name, (_out, rc, secs, peak) in results.items()})
     # (a build of chosen units, --units, may hold only kernel-free units: the whole-build checks are for a whole build)
     if args.target == "metal" and not args.units and not ARCHS_READ:
         print("capi_split: REFUSING: no library of this metal build embeds AIR (no Metal kernel compiled)")
