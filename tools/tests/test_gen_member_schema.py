@@ -1963,7 +1963,9 @@ def test_text_pool_real_references_in_a_param():
 def test_text_pool_proves_the_repository_table():
     # the deciding one for the pool: the whole table, every old constant's text given back by its pool entry
     estimators, digest = gen.load()
-    text = gen.mojo_text(estimators, digest)
+    # lane w55-schema-tables: the statement form is the generator's intermediate text now (`statements_text`); the
+    # files hold its packed rows, proved against these statements in tools/tests/test_gen_member_schema_packed.py
+    text = gen.statements_text(estimators, digest)
     assert "SCHEMA_TEXT_" not in text and "    schema_kind_texts(p0, e.name, " in text
     # a param's own kind texts are rows now (a gate's or form's check keeps its `.check.kind_texts[k]` lines)
     assert not any(re.match(r"    [a-z0-9_]+\.kind_texts\[", x) for x in text.split("\n"))
@@ -2069,7 +2071,7 @@ def test_text_pool_gives_the_committed_old_tables():
         pytest.skip("one-shot: the committed tables are already the pool form (the proof ran before that commit)")
     estimators, functions, _constants, digest = gen.load_all()
     if "\ncomptime SCHEMA_TEXT_" in old_member:
-        _assert_same_canon(old_member, gen.mojo_text(estimators, digest), "member_schema_table.mojo")
+        _assert_same_canon(old_member, gen.statements_text(estimators, digest), "member_schema_table.mojo")
     if "\ncomptime SCHEMA_TEXT_" in old_function:
         _fspec = importlib.util.spec_from_file_location("gen_function_schema_proof", OPS / "gen_function_schema.py")
         fn = importlib.util.module_from_spec(_fspec)
