@@ -100,6 +100,27 @@ def test_a_sabotaged_row_rebuilds_only_its_libraries_beside_links_to_the_built_o
     native_fault_runner.scratch_library(base, tmp_path / "s2", ["front"], "libmojolearn_core.so")
     assert not (tmp_path / "s2/libmojolearn_core.so").exists() and (tmp_path / "s2/libmojolearn_unit_trees.so").exists()
 
+def test_a_define_arm_builds_the_clean_driver_whole_core_with_the_define(tmp_path):
+    # lane w50-tools: gemm_int15_tuned_check's five sabotage arms (pixi tasks only) are define rows of int15.checks
+    rows = native_fault_runner.native_rows(ROOT / "tools/identity_lanes/int15.checks")
+    tuned = [(p, cols) for d, p, _n, cols in rows if d == "gemm/checks/gemm_int15_tuned_check.mojo"]
+    assert len(tuned) == 5 and all(cols == ("gpu",) and p.startswith("-D MOJOLEARN_") for p, cols in tuned), tuned
+    bad = tmp_path / "bad.checks"
+    bad.write_text("gemm/checks/gemm_int15_tuned_check.mojo\t-D lowercase; rm -rf /\n")
+    with pytest.raises(native_fault_runner.Fail, match="a define arm is"):
+        native_fault_runner.native_rows(bad)
+    w = object.__new__(native_fault_runner.Worker)
+    w.dir, w.clean, calls = tmp_path, {"d.mojo": ("PASS", "exit 0")}, []
+
+    def driver(drv, log, why, lib_dir=None, staged=False, define=""):
+        calls.append((drv, define))
+        return ("FAIL", "exit 1") if define else ("PASS", "exit 0")
+    w.driver = driver
+    w.sh = lambda *a, **k: pytest.fail("a define arm applies no patch")
+    assert w.row("d.mojo", "-D MOJOLEARN_HOST_SABOTAGE=1", 7) == ("CAUGHT", "exit 1")
+    assert calls == [("d.mojo", "-D MOJOLEARN_HOST_SABOTAGE=1")]
+
+
 def test_the_fault_runner_takes_the_checks_flags_and_library_names(monkeypatch):
     # audit w46-build: one definition (tools/ops/native_testsuite.sh `flags` / `lib`), the column's C library's flags
     for k in ("NC_DEFINES", "NC_TARGET", "NC_LIB_TARGET", "MOJOLEARN_LIB_NAME", "MOJOLEARN_LIB_DIR"):

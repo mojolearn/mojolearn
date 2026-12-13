@@ -8,3 +8,16 @@ gemm/checks/gemm_int15_check.mojo	gemm/checks/sabotage/int15_device_value_flip.p
 gemm/checks/gemm_int15_check.mojo	gemm/checks/sabotage/int15_piece_hi_clamp.patch
 gemm/checks/gemm_int15_check.mojo	gemm/checks/sabotage/int15_quant_tail_dropped.patch
 gemm/checks/gemm_int15_sim_check.mojo	gemm/checks/sabotage/int15_host_value_flip.patch
+# The TUNED plan's gate (contract W-13), its five define arms (the pixi tasks check-gemm-int15-tuned-*-sabotage, run by
+# nothing until lane w50-tools; tools/ops/native_fault_runner.py _DEFINE_ARM). The gates need the integer matrix unit:
+# the device column only (the driver's clean run there is its check).
+#   stored cell flip    every cell the product stores                the two product gates
+#   sums middle HL      the sums kernel's middle sum takes HL twice  the two product gates
+#   epilogue wrong sum  the epilogue reads the wrong sum             the two product gates
+#   host oracle flip    every oracle cell                            the two product gates
+#   exponent at row     the column exponent read at the row index    check_int15_tuned_row_scales
+gemm/checks/gemm_int15_tuned_check.mojo	-D MOJOLEARN_LOWBIT_SABOTAGE=1	# column: gpu
+gemm/checks/gemm_int15_tuned_check.mojo	-D MOJOLEARN_INT8_PIECES_SABOTAGE=1	# column: gpu
+gemm/checks/gemm_int15_tuned_check.mojo	-D MOJOLEARN_INT15_EPILOGUE_SABOTAGE=1	# column: gpu
+gemm/checks/gemm_int15_tuned_check.mojo	-D MOJOLEARN_HOST_SABOTAGE=1	# column: gpu
+gemm/checks/gemm_int15_tuned_check.mojo	-D MOJOLEARN_INT15_EXPONENT_SABOTAGE=1	# column: gpu

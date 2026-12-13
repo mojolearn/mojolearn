@@ -453,8 +453,10 @@ def extra_lanes(root):
 
 
 def _arm(root, registry, patch, block):
-    """One arm dict (its registry file, patch, target files and words), or None when the patch is not on disk."""
-    ptext = read_text(root, patch)
+    """One arm dict (its registry file, patch, target files and words), or None when the patch is not on disk. A define
+    arm (`-D MOJOLEARN_<X>=1`, tools/ops/native_fault_runner.py _DEFINE_ARM) has no patch: its words are its comment
+    block's and the define's, no target file."""
+    ptext = "" if patch.startswith("-D") else read_text(root, patch)
     if ptext is None:
         return None
     targets, added = set(), []

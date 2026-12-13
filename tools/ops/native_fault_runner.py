@@ -5,7 +5,7 @@ EVERYTHING TO CORE AND RUN INSIDE CORE ... DO NOT USE OLD PYTHON ONLY CODE").
 
 Every row of the `.checks` listings (tools/identity_lanes/*.checks: `<driver>\\t<patch>`, a native Mojo check driver
 and a sabotage patch of one arithmetic step) is a fault arm: the driver must PASS on the clean tree and FAIL with the
-patch applied (CAUGHT); NOT-SEEN (passes sabotaged), BROKEN-ARM (no build or a signal), CLEAN-<status> (the clean
+patch applied (CAUGHT; a row may name a define instead, `<driver>\\t-D MOJOLEARN_<X>=1`: _DEFINE_ARM); NOT-SEEN (passes sabotaged), BROKEN-ARM (no build or a signal), CLEAN-<status> (the clean
 driver does not pass), NOAPPLY (the patch does not apply) are failures. Until this tool, the rows ran through
 tools/algos_lane_check.py, the old harness's lane check (`--native-faults`), and the family listings only beside their
 old Python lanes; this runs every row of every listing on its own (the same build flags, worktrees and verdicts: the
@@ -38,6 +38,7 @@ the product. --whole-core keeps the old form (every driver against src/, no libr
 import argparse
 import os
 import queue
+import re
 import shlex
 import shutil
 import subprocess
@@ -69,6 +70,13 @@ def native_columns(driver, root=ROOT / "src"):  # driver: import-root-relative
     return ("cpu",)
 
 
+#: A DEFINE ARM (lane w50-tools, wave48-mainonly-programs: gemm_int15_tuned_check's five sabotage arms were pixi tasks
+#: only, `-D MOJOLEARN_<X>_SABOTAGE=1` on the clean driver, run by nothing): a row's second column may be such a define
+#: instead of a patch. The driver is built with it and must FAIL, as with a patch. A define reaches only the program it
+#: is compiled into, never the built unit libraries, so a define arm is always built whole-core (against src/).
+_DEFINE_ARM = re.compile(r"-D\s*MOJOLEARN_[A-Z0-9_]+(?:=[A-Za-z0-9_.]+)?")
+
+
 def native_rows(listing):
     """[(driver, patch, line number, columns)] of a .checks file. A row's columns are the driver's (`native_columns`)
     unless the row ends with a `# column: cpu` or `# column: gpu` comment."""
@@ -78,9 +86,12 @@ def native_rows(listing):
         parts = [x.strip() for x in body.split("\t") if x.strip()]
         if len(parts) != 2:
             if parts:
-                raise Fail(f"{Path(listing).name}:{n}: a row is `<driver>\\t<patch>`, not {body.strip()!r}")
+                raise Fail(f"{Path(listing).name}:{n}: a row is `<driver>\\t<patch>` or `<driver>\\t-D <DEFINE>`, "
+                           f"not {body.strip()!r}")
             continue
-        for x in parts:
+        if parts[1].startswith("-D") and not _DEFINE_ARM.fullmatch(parts[1]):
+            raise Fail(f"{Path(listing).name}:{n}: a define arm is `-D MOJOLEARN_<NAME>[=<value>]`, not {parts[1]!r}")
+        for x in parts[:1] if _DEFINE_ARM.fullmatch(parts[1]) else parts:
             if not (ROOT / "src" / x).is_file():  # rows are import-root-relative (the sources under src/)
                 raise Fail(f"{Path(listing).name}:{n} lists {x}, which does not exist")
         tag = note.strip()
@@ -223,10 +234,11 @@ class Worker:
         text = (ROOT / "src" / driver).read_text(errors="replace")
         return bool(ntg.whole_core_reason(self.column, Path(driver).stem, text))
 
-    def driver(self, driver, log, why, lib_dir=None, staged=False):
+    def driver(self, driver, log, why, lib_dir=None, staged=False, define=""):
         """(status, why): PASS, FAIL (built, ran, exited nonzero) or BROKEN (no build, or a signal). THE UNIT FRONT
         (module note): compiled against the check tree (staged now unless `staged`), run from its run directory beside
-        `lib_dir` (default --lib-dir) when it opens unit libraries; --whole-core: against src/, run alone."""
+        `lib_dir` (default --lib-dir) when it opens unit libraries; --whole-core: against src/, run alone. DEFINE (a
+        define arm, _DEFINE_ARM): added to the build line, always whole-core."""
         exe = self.dir / (driver.replace("/", "__") + ".bin")
         env = dict(os.environ, MOJOLEARN_NUMERIC_MODE="identical")
         env.pop("MACOSX_DEPLOYMENT_TARGET", None)
@@ -235,13 +247,13 @@ class Worker:
             fh.write(f"\n[{why}]\n")
         # the import root (src/, or the check tree), then the repository root (bench/); the driver and the patch are
         # import-root-relative
-        root, run, whole = "src", exe, self.whole(driver)
+        root, run, whole = "src", exe, bool(define) or self.whole(driver)
         if not whole:
             if not staged:
                 self.staged(log)
             root = str(self.stage)
         src_driver = shlex.quote(f"{root}/{driver}")
-        rc = self.sh(f"mojo build -j {jobs} {self.flags} -I {shlex.quote(root)} -I . "
+        rc = self.sh(f"mojo build -j {jobs} {self.flags} {define} -I {shlex.quote(root)} -I . "
                      f"-o {shlex.quote(str(exe))} {src_driver}", log, env)
         if rc:
             return "BROKEN", f"did not build (exit {rc})"
@@ -267,6 +279,10 @@ class Worker:
         status, why = self.clean[driver]
         if status != "PASS":
             return f"CLEAN-{status}", why
+        if _DEFINE_ARM.fullmatch(patch):
+            # a define arm: the clean tree, the driver built whole-core with the define (nothing to apply or reverse)
+            sab, sab_why = self.driver(driver, log, f"sabotaged by {patch}", define=patch)
+            return {"FAIL": "CAUGHT", "PASS": "NOT-SEEN", "BROKEN": "BROKEN-ARM"}[sab], sab_why
         # a patch's paths are import-root-relative: applied with --directory=src (2026-12-09, the move under src/)
         p = shlex.quote("src/" + patch)
         if self.sh(f"git apply --directory=src --check {p} && git apply --directory=src {p}", log):
