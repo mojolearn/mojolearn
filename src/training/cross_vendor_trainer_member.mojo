@@ -136,7 +136,10 @@ from training.training_state_validation import training_byte_shape_validate
 # lane w57-trainer (2026-12-13): a LanguageModelTrainer state's typed copy through its seam (was `_trainer` of
 # training/byte_lm_member.mojo, which made this module's unit compile the whole LmByte member)
 from training.seam_byte_lm_state import byte_lm_state_copy_into
-from tokenizer.tokenizer_member import tok_member_slot, TokSlotPtr, TOK_KIND_BATCHES, TOK_FAMILY, _request as _tok_request
+# lane w58-finish (2026-12-13): the leaf of the TokenBatches state (was tokenizer/tokenizer_member.mojo, which made the
+# meta unit compile the tokenizer member and its GPU entries for a slot lookup and a request; train_step_from makes
+# the same two direct calls per step as before)
+from tokenizer.tokenizer_slot import tok_member_slot, TokSlotPtr, TOK_KIND_BATCHES, TOK_FAMILY, _request as _tok_request
 # lane w57-trainer (2026-12-13): the cooperative sessions (training/byte_lm_door_run.mojo) are reached through their two
 # entries only, asked ONCE per trainer construction (training/seam_byte_schedule.mojo: the direct names in the single
 # library, the neural stack unit's in a split build), so this module and the meta unit compile none of them
