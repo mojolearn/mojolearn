@@ -136,7 +136,11 @@ MACHINERY = ("tools/ops/native_testsuite_cache.py", "tools/ops/native_checks_rep
              "tools/bincache.py", "tools/generated_sources.py", "tools/ops/box_cores_lib.sh", "tools/ops/check_tiers.py",
              "tools/ops/verdict_table.py", "tools/ops/native_testsuite.sh", "tools/ops/native_checks_steps.sh",
              "tools/ops/native_testsuite_groups.py", "tools/fixture_packs.py", "tools/ops/cpu_box_checks_job.sh",
-             "tools/ops/box_mem_sched.sh")
+             "tools/ops/box_mem_sched.sh",
+             # THE UNIT FRONT FOR CHECKS (lane w44-unit-checks): the check tree's staging; what it changes in what a
+             # check compiles is keyed where it lands (the tree's bytes in the program keys, the library key in the
+             # verdict of a check that reaches a front-replaced module)
+             "tools/ops/check_overlay.py")
 #: the library's build inputs besides its Mojo sources
 LIBRARY_BUILD = ("tools/ops/capi_build.sh", "tools/ops/capi_split.py", "tools/ops/capi_units.json",
                  "tools/ops/host_math.py", "pixi.toml", "pixi.lock")
