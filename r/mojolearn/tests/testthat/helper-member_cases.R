@@ -730,6 +730,13 @@ mc_make <- function(c, cls, construct, framework = NULL) {
   # only a construction that makes its state, a named constructor or a construct-with-arrays, holds one), and
   # `.state()` refuses an unfitted model ("this X is not fitted: call fit() first"): every make of a lazy model failed.
   # The class is read from a state the model already holds; a model without one is of the case's class
+  # lane w54-r (run ea51e7676f, fn264 / fn275 fit_forest: "classes_ refused: this RandomForestClassifier is not fitted"
+  # after parallel_ensemble.fit_forest fitted $par): the C runner's make holds a LIVE state from the make on, which a
+  # later call changes in place (a function that fits the estimator it is given, Python's in-place fit). A lazy R model
+  # sent its values as a fresh state each time (`.ml_nested_state`), fitted and dropped, so $par stayed unfitted. The
+  # model now holds the state the make makes (`.ml_state_new`, as a persistent model's construction), so every later
+  # call reaches the same state, as in the C runner
+  if (inherits(model, "mojolearn_model") && is.null(model$state)) model$state <- mojolearn:::.ml_state_new(model)
   core <- if (inherits(model, "mojolearn_model") && !is.null(model$state)) mojolearn:::.ml_state_class(model$state) else NULL
   mc_state(model, if (is.character(core) && length(core) == 1L && nzchar(core)) core else cls)
 }

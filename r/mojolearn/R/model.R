@@ -979,12 +979,15 @@ held_params <- function(model) if (is.null(model$held)) NULL else model$held$par
 # `model$state` is an R external pointer holding the core's member handle. The glue registers a finalizer that
 # frees the handle exactly once when the pointer is garbage collected (or at R exit). A pointer restored by
 # readRDS() / load() has a NULL address: every glue entry refuses it with a clear error.
+# A model with no state yet (an unfitted lazy model) is read through a state made from its values for this call (freed
+# by its finalizer): the CORE answers it, a read an unfitted state serves (a kernel's n_dims, a parameter-shaped answer)
+# or its own refusal in Python's words (NotFittedError, the member's "call fit() before forecast", ...), as Python's
+# object, which holds its state from construction, is answered.
+# lane w54-r (run ea51e7676f: about 60 member-case calls "refused with got: this X is not fitted: call fit() first,
+# want: <the core's words>"): was R's own refusal here, an adapter check the core makes in its words
 .state <- function(model) {
   s <- model$state
-  if (is.null(s)) {
-    stop(sprintf("this %s is not fitted: call fit() first", model$estimator), call. = FALSE)
-  }
-  s
+  if (is.null(s)) .ml_state_new(model) else s
 }
 
 #' Is the model's native state usable in this session?
@@ -1106,11 +1109,8 @@ is_live <- function(model) {
 
 # The state a method runs on: the fitted one; for an estimator with no fit (a splitter, a ParameterGrid: role "spec" /
 # "splitter") a state made from its named values for this call (freed by its finalizer, as `.ml_model`'s).
-.ml_live_state <- function(model) {
-  if (!is.null(model$state)) return(model$state)
-  if (.ml_spec(model$estimator)$role %in% c("spec", "splitter")) return(.ml_state_new(model))
-  .state(model)
-}
+# (lane w54-r: the spec / splitter branch folded into `.state`, which makes that state for every model without one)
+.ml_live_state <- function(model) .state(model)
 
 # An output as R gives it, in the core's presented form (ABI 14 mojolearn_member_output_form: its rank, a vector or a
 # matrix, and its dtype; lane adapters2): a classifier's predictions (the class role) of a fit on text labels -> a
@@ -1884,10 +1884,9 @@ numeric_mode_used <- function(model) .Call(C_ml_used, .ml_used_state(model))$num
 #' The vendor a model runs on ("cpu", "metal", "cuda" or "hip"; Python's vendor_used())
 vendor_used <- function(model) .Call(C_ml_used, .ml_used_state(model))$vendor
 
-# The state mojolearn_member_used reads (it needs no fit): the model's own, else one made from its values.
-.ml_used_state <- function(model) {
-  if (!is.null(model$state) && isTRUE(.Call(C_ml_is_live, model$state))) model$state else .ml_state_new(model)
-}
+# The state mojolearn_member_used reads (it needs no fit): the model's own live one, else one made from its values.
+# (lane w54-r fold: the same body as `.ml_nested_state`, which it now is)
+.ml_used_state <- .ml_nested_state
 
 # (Deleted, lane adopt-r-matlab (core-forms B4): `.ml_param_value`, get_param's answer decoded kind by kind into R's
 # value: the core answers every parameter whole, `.ml_get_params`.)
