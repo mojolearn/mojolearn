@@ -124,6 +124,22 @@ def test_a_library_change_selects_every_check_that_runs_in_the_built_units(tmp_p
     assert native == ["tb", "tl"]
 
 
+def test_a_marked_check_no_tier_discovers_fails_the_gate_tiers_and_is_named_in_affected(tmp_path):
+    # lane w46-plan, THE ACCOUNTING OF CHECK FILES: a `# native-check:` file outside native_checks_report.TESTSUITE_DIRS
+    # (a family's own checks/ directory) is in no plan; main and release refuse, affected names it
+    root = _tree(tmp_path / "r")
+    assert tiers.undiscovered(root) == []
+    since, sha = _change(root, {"src/fam/checks/lost_check.mojo": HEAD + "from core.shared import shared\n",
+                                "src/fam/checks/helper.mojo": "def h() -> Int:\n    return 1\n"})
+    assert tiers.undiscovered(root) == ["src/fam/checks/lost_check.mojo"]
+    for tier in ("main", "release"):
+        assert tiers.main(["--repo", str(root), "select", "--sha", sha, "--tier", tier,
+                           "--out", str(tmp_path / tier)]) == 2
+    out = tmp_path / "aff"
+    assert tiers.main(["--repo", str(root), "select", "--sha", sha, "--since", since, "--out", str(out)]) == 0
+    assert "UNPLANNED: 1 files" in (out / "selection.txt").read_text()
+
+
 def test_a_shared_core_file_selects_every_check_that_imports_it(tmp_path):
     root = _tree(tmp_path / "r")
     native, adapters, _ = _select(root, tmp_path, {"src/core/shared.mojo": "def shared() -> Int:\n    return 10\n"})

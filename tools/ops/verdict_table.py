@@ -686,6 +686,9 @@ def release_gate(repo: Path, sha: str, columns=("cpu",)) -> tuple[bool, list[str
             problems.append(f"{kind} {name}: {why} ({row['detail']})")
     for n in sorted(n for n, (_, cols) in ncr.testsuite_paths(Path(repo)).items() if cols[ncr.COLUMNS.index("cpu")]):
         need("native", n)
+    # a marked check outside the discovered directories is in no table: it never ran (check_tiers.undiscovered)
+    problems += [f"native {p}: a `# native-check:` file no tier discovers (never planned, never run)"
+                 for p in CT.undiscovered(Path(repo))]
     for x in CT.ADAPTERS:
         need("adapter", x, lambda r: re.search(r"\bcases all\b", r["detail"]) is not None,
              "passed without every conformance case replayed")

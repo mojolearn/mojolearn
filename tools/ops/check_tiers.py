@@ -249,6 +249,41 @@ def select_native(repo: Path, column: str, changed: list[str], lib: list[str]) -
     return why, names, fallback
 
 
+#: where a check file is looked for besides native_checks_report.TESTSUITE_DIRS (THE ACCOUNTING below)
+CHECK_ROOTS = ("src", "tests")
+
+
+def undiscovered(repo: Path) -> list[str]:
+    """THE ACCOUNTING OF CHECK FILES (lane w46-plan, 2026-12-13): every .mojo file under CHECK_ROOTS that carries the
+    `# native-check:` marker (native_checks_report._SUITE_MARK, its head) but lies outside the directories the checks
+    are discovered in (native_checks_report.TESTSUITE_DIRS, each read flat), repository-relative. Such a file is in no
+    plan of any tier and no row of the evidence table: it never runs and nothing says so (found: src/causal/checks/
+    causal_device_check_main.mojo, src/ensemble/checks/quantiles_fast_check.mojo, src/survx/checks/
+    run_survx_checks.mojo). The heads are read on a thread pool sized from the cores (independent file reads)."""
+    import concurrent.futures
+    import native_checks_report as ncr
+    import allocation
+    found = set(ncr.TESTSUITE_DIRS)
+    files = []
+    for root in CHECK_ROOTS:
+        for top, dirs, names in os.walk(repo / root):
+            dirs[:] = [d for d in dirs if not d.startswith(".") and d != "__pycache__"]
+            rel = os.path.relpath(top, repo)
+            if rel not in found:
+                files += [os.path.join(top, n) for n in names if n.endswith(".mojo")]
+
+    def marked(path: str) -> bool:
+        try:
+            with open(path, errors="replace") as f:
+                return bool(ncr._SUITE_MARK.match(f.readline() + f.readline() + f.readline()))
+        except OSError:
+            return False
+    workers = max(1, min(len(files) or 1, allocation.cores()[0]))
+    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+        hits = [p for p, m in zip(files, pool.map(marked, files)) if m]
+    return sorted(os.path.relpath(p, repo) for p in hits)
+
+
 def select_tools(repo: Path, changed: list[str]) -> dict[str, str]:
     """{tool test file: why}: a changed test file; else a test whose text names a changed file's stem or path."""
     tests = sorted(str(p.relative_to(repo)) for p in list((repo / "tools").glob("test_*.py"))
@@ -281,6 +316,17 @@ def cmd_select(a) -> int:
     lines: list[str] = []
     since = a.since or ""
     fallback: dict = {}
+    # THE ACCOUNTING OF CHECK FILES (undiscovered): a marked check no tier can plan fails the gate tiers by name, and is
+    # named in every affected selection; it never passes silently
+    lost = undiscovered(repo)
+    if lost:
+        msg = (f"UNPLANNED: {len(lost)} files carry `# native-check:` outside the discovered directories "
+               f"(native_checks_report.TESTSUITE_DIRS), so no tier plans them: {', '.join(lost[:10])}"
+               + (f" and {len(lost) - 10} more" if len(lost) > 10 else ""))
+        if a.tier in ("main", "release"):
+            print(f"check_tiers select: REFUSED: {msg}", file=sys.stderr)
+            return 2
+        lines.append(msg)
     if a.tier in ("release", "main"):
         # every row is considered; the evidence table (tools/ops/verdict_table.py plan) decides which really run
         lines.append(f"TIER {a.tier} at {a.sha[:10]}: every native check, every adapter, every verify unit considered "
