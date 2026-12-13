@@ -77,7 +77,8 @@
 # failed: N not run: N; line 4: result: green | red: ...; lines 5-9: verdict compile|native|tools|adapters|forms: green (N) | red: ...
 # | not in this suite, so a compile result reads apart from red tool tests; then each part, the first error per failed
 # group and the reason per unit not run), native/ (results, logs, SUMMARY.md,
-# REPORT.txt), tools/ (run_tool_tests.sh's logs and SUMMARY.txt), logs/<unit>.log, time/<unit>.txt, busy_cores.txt.
+# REPORT.txt), tools/ (run_tool_tests.sh's logs and SUMMARY.txt), logs/<unit>.log, time/<unit>.txt, busy_cores.txt,
+# compile-board/ (compile_board.tsv and .md: what each library of this job's library build cost; tools/ops/compile_board.py).
 # Exit 0 when everything passed, 1 when anything failed, 3 when nothing failed but something was not run (or nothing was
 # checked), 2 on a setup failure.
 #
@@ -514,6 +515,14 @@ SCHED_HOME=$BASE; SCHED_TAG=$TAG; BUSY_FILE="$RES/busy_cores.txt"
 sched_on_done() {  # <name> <rc>: the check slices are queued first once the build passes and the link unit is done
     local name=$1 rc=$2 n s est i lines
     if [ "$name" = lib-cpu ]; then
+        # THE COMPILATION BOARD of this library build (tools/ops/compile_board.py, lane w57-board): one table per build,
+        # read from the stage's own log, its /usr/bin/time report and the busy cores so far; stored with the job's
+        # results (compile-board/). A record of the build, never a gate: it fails soft, and a stage that compiled
+        # nothing (no library's key moved) writes none. Under a second, nothing compiled
+        python3 tools/ops/compile_board.py board --log "$RES/logs/lib-cpu.log" --job "$RES" --build "$LIB_STORE" \
+            --sha "$SHA" --host "$(hostname), $CORES cores, $(( TOTAL_KB / GIB )) GiB" \
+            --stage-end-s "$(( $(date +%s) - START ))" --out "$RES/compile-board" \
+            > "$RES/logs/compile-board.log" 2>&1 || say "the compilation board was not written (logs/compile-board.log)"
         # THE TIERS' LIBRARY is ready (or failed): the linked checks and the adapters follow it
         if [ "$rc" = 0 ]; then
             VERIFY_UNITS=$(tr -d ' \n' < "$LINK_LIB_DIR/changed-units.txt" 2> /dev/null)
