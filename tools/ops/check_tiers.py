@@ -728,16 +728,26 @@ def cmd_lib(a) -> int:
     # verify keys once, as before
     import core_reach
     import capi_split
-    built = core_reach.library_build_keys(capi_split.load_map(), a.target, a.mode)
+    try:
+        built = core_reach.library_build_keys(capi_split.load_map(), a.target, a.mode)
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        # never a wrong reuse: without build keys the plan is the verify keys' (wider), and the record keeps none
+        print(f"check_tiers lib: WARNING: no library build keys ({exc}); deciding by the verify keys")
+        built = None
     if not have:
         plan = "all"
+    elif built is None:
+        plan = plan_units(now, before)
     elif "build" in kept:
         plan = plan_build(built, kept.get("build") or {})
     else:
         plan = plan_units(now, before)
     t0 = time.time()
-    print(f"check_tiers lib: {a.target} {a.mode}: libraries to build: {plan} ({len(built)} libraries keyed by their "
-          f"build keys; store {store})")
+    by = ("the build keys of %d libraries" % len(built)) if built is not None and "build" in kept else "the verify keys"
+    print(f"check_tiers lib: {a.target} {a.mode}: libraries to build: {plan} (by {by}; store {store})")
+    doc = {"target": a.target, "mode": a.mode, "units": now}
+    if built is not None:
+        doc["build"] = built
     if plan != "none":
         record.unlink(missing_ok=True)  # a failed or partial build leaves no record: the next build is whole
         cmd = ["pixi", "run", "bash", "tools/ops/capi_build.sh", "--target", a.target, "--mode", a.mode, "--split",
@@ -749,12 +759,10 @@ def cmd_lib(a) -> int:
         if rc != 0:
             print(f"check_tiers lib: the build failed (rc {rc}) after {int(time.time() - t0)}s")
             return rc
-        record.write_text(json.dumps({"target": a.target, "mode": a.mode, "units": now, "build": built},
-                                     sort_keys=True, indent=1))
-    elif "build" not in kept:
+        record.write_text(json.dumps(doc, sort_keys=True, indent=1))
+    elif built is not None and "build" not in kept:
         # nothing rebuilt by the verify keys: the record gains the build keys (no build needed to know them)
-        record.write_text(json.dumps({"target": a.target, "mode": a.mode, "units": now, "build": built},
-                                     sort_keys=True, indent=1))
+        record.write_text(json.dumps(doc, sort_keys=True, indent=1))
     if out.resolve() != store.resolve():
         shutil.rmtree(out, ignore_errors=True)
         shutil.copytree(store, out, symlinks=True)
