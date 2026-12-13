@@ -9,7 +9,7 @@ load and one indirect call per lane per verify run. Imports no table and no fami
 """
 from core.entry_table import entry_ref_call
 from core.split_unit import split_unit_entry, SPLIT_OP_VERIFY
-from core.split_unit_map import (
+from core.split_unit_names import (
     SPLIT_UNIT_LINEAR,
     SPLIT_UNIT_PREPSEL,
     SPLIT_UNIT_METRICSFN,
