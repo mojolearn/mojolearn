@@ -971,6 +971,9 @@ held_params <- function(model) if (is.null(model$held)) NULL else model$held$par
     }
   }
   meth <- spec$methods[[method]]
+  # lane w54-r (r_template.py `fit_forms`): a fit under another public name, reached by a generic its name shares with a
+  # method that is no fit (seqmc's filter fits, KalmanFilter's filter predicts), fits as its own generic would
+  if (!is.null(meth$fit)) return(.ml_fit_any(model, method, meth, ...))
   # (thin3-g2: a method answered lazily, the manifest's "iterated": `.ml_windows`)
   if (!is.null(meth$iterated)) return(.ml_windows(model, meth$iterated, ...))
   if (!is.null(meth$rich)) return(.ml_call_rich(model, method, list(...)))
@@ -978,6 +981,13 @@ held_params <- function(model) if (is.null(model$held)) NULL else model$held$par
 }
 
 .ml_apply_xy <- function(model, .method, X = NULL, y = NULL, ...) .ml_apply(model, .method, X, y, keywords = list(...))
+
+# A fit-like method by its method data's `fit` ("model": the fitted model, as `.ml_fitted`; "output": the fit's outputs)
+# and `partial`: the body a generic of that method alone has (r_template.py generic_text)
+.ml_fit_any <- function(model, .method, .meth, X = NULL, y = NULL, sample_weight = NULL, ...) {
+  fitted <- .ml_fit(model, .method, X, y, sample_weight, ..., .partial = isTRUE(.meth$partial))
+  if (identical(.meth$fit, "model")) .ml_fitted(fitted, .method) else fitted$output
+}
 
 # ---- the native state ----------------------------------------------------------------------------------------
 
