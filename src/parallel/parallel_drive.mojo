@@ -55,6 +55,8 @@ from core.member_schema_types import SchemaValue
 from core.result_store import ResultArray
 from core.meta_fitted_copy import meta_fitted_copy  # lane untangle2-meta: the same body, moved out of ensemble/
 from core.member_meta_archive import meta_clone  # lane w39-owners: the one clone of every state made by name
+# lane w60a-live-state: a META twin of a meta-estimator that renews its search keeps the nested states its load made
+from core.member_meta_archive import meta_children_orphaned, meta_children_free
 from core.seam_meta import seam_meta_admit_release  # lane w39-owners: a META twin's own plan store entry
 from core.host_parallel import host_parallelize
 
@@ -234,6 +236,10 @@ def par_twin_free(twin: MemberNamed):
     except:
         pass
     seam_meta_admit_release(twin.plan)
+    # lane w60a-live-state: the nested states the settings hand-over kept for a twin of a meta-estimator that renews its
+    # search per fit (core/member_meta_archive.mojo `_construct`; a twin is never minted, so nothing holds them): freed
+    # with it. One length compare for a twin that is not a meta-estimator; once per twin free
+    meta_children_free(meta_children_orphaned(twin.record))
 
 
 def par_epoch(entry: MemberStatePtr) -> Int:

@@ -35,6 +35,9 @@ from core.member_route_resolve import member_route_new_kind
 from core.member_host_door import member_host_record
 from core.member_meta_archive import meta_clone
 from core.member_meta_archive import meta_lend_grid  # lane w60-live-state: `_renewing_clone` keeps a search base's grid
+# lane w60a-live-state: the one renew test, and the nested states a load kept held by the state minted from it
+from core.member_meta_archive import meta_renews_callers, meta_children_orphaned, meta_children_adopt
+from core.member_meta_archive import meta_children_free
 from core.member_abi import MemberMatrix  # lane thin3-core: member_state_fit_result's no-dst call
 from core.member_schema_state import MemberSchemaRecord, MemberFitKept
 from core.member_schema_types import (
@@ -140,13 +143,18 @@ def member_state_mint_made(var made: MemberNamed) raises -> Int:
     A composite's mint publishes the walk's late-bound entry (core/meta_fitted_copy.mojo)."""
     var record = MemberSchemaRecord()
     swap(record, made.record)
+    # lane w60a-live-state: the nested states a LOAD kept for this state (a meta-estimator that renews its search per
+    # fit: core/member_meta_archive.mojo `_construct`), held by it once minted (freed with it), or freed with it on the
+    # table's refusal. One length compare for any state that is not a meta-estimator; once per mint
+    var children = meta_children_orphaned(record)
+    var handle = 0
     try:
         # lane w49-compile-fix (applied by w49-native, wave49-core-causes.md entry 1): a state that owns or names nested
         # states publishes the walk's late-bound entry first (a member body copies such a state through it:
         # core/meta_fitted_copy.mojo `meta_fitted_copy_late`); three compares and one len for any other mint
         if meta_holds_states(made.plan.family) or len(record.nested_index) > 0:
             member_late_publish(META_WALK_COPY_LATE_KEY, meta_walk_copy_v1)
-        return member_state_mint(made.plan.copy(), made.state, record^)
+        handle = member_state_mint(made.plan.copy(), made.state, record^)
     except error:
         var free = MemberCall(made.plan.route, made.state)
         try:
@@ -154,7 +162,10 @@ def member_state_mint_made(var made: MemberNamed) raises -> Int:
         except:
             pass
         seam_meta_admit_release(made.plan)  # one compare for any other family
+        meta_children_free(children)
         raise error^
+    meta_children_adopt(handle, children)
+    return handle
 
 
 def member_state_free(family: Int, state: Int) raises:
@@ -214,17 +225,9 @@ def _renews_callers(entry: MemberStatePtr) -> Bool:
     so it HOLDS its caller's estimators (`member_state_hold_callers`): an RFE, a carrier or an IterativeImputer over a
     search (core/meta_words.mojo `meta_rfe_renews`, `meta_carrier_renews`, `meta_iterimp_renews`), or a search over a
     search base. Moved unchanged out of `member_state_hold_callers` by lane w60-live-state, which its clone
-    (`_clone_of`) asks too. A few compares and one schema read; once per construction, set_params or clone."""
-    var renews = (meta_rfe_renews(entry[].plan) or meta_carrier_renews(entry[].plan)
-                  or meta_iterimp_renews(entry[].plan))
-    if meta_search_renews(entry[].plan) and len(entry[].record.nested_index) == 1:
-        var base = entry[].record.nested_index[0]
-        try:
-            if base >= 0:
-                renews = renews or meta_admit_search_serves(schema_estimator_ref(base)[])
-        except:
-            pass
-    return renews
+    (`_clone_of`) asks too. A few compares and one schema read; once per construction, set_params or clone.
+    Lane w60a-live-state: the body is core/member_meta_archive.mojo `meta_renews_callers`, which the load asks too."""
+    return meta_renews_callers(entry[].plan, entry[].record)
 
 
 def member_state_hold_callers(entry: MemberStatePtr):
@@ -349,14 +352,16 @@ def _meta_nested_copies(entry: MemberStatePtr, mut want: List[Int], metas: List[
     return made^
 
 
-def _base_copy(handle: Int) -> Int:
+def _base_copy(handle: Int, settings_only: Bool = False) -> Int:
     """One nested estimator of a search's META base copied for the search (`_meta_nested_copies`): a fitted state by
     its fitted copy (core/seam_meta.mojo `seam_meta_fitted_clone`: what the admission read from the caller's fitted
     handle stays), an unfitted one by the settings hand-over (core/member_meta_archive.mojo `meta_clone`, minted: the
     body `_clone_of` runs for these families; a waiting set_params replacement's newest values, as `member_state_clone`).
     0 when it is not copied (see the caller). `member_state_clone` itself is not called: its causal / parallel /
     conformal / explainer form constructs through `member_state_new_named`, which calls `member_state_hold_callers`
-    (AGENTS.md part 6: no mutual recursion), so those four families are left as given. Never raises."""
+    (AGENTS.md part 6: no mutual recursion), so those four families are left as given. Never raises.
+    `settings_only` (lane w60a-live-state, for `_renewing_clone`): a fitted state is copied by the settings hand-over
+    too, unfitted, as scikit-learn's clone clones every nested estimator (and as `meta_clone` made it before)."""
     try:
         # lane w60-live-state: a state its C caller freed while a holder keeps it (the search an IterativeImputer
         # renews, `_renewing_clone`) is copied too; `_meta_nested_copies` hands live handles only (the held lookup
@@ -370,7 +375,7 @@ def _base_copy(handle: Int) -> Int:
         if (fam == MEMBER_FAMILY_CAUSAL or fam == MEMBER_FAMILY_PARALLEL or fam == MEMBER_FAMILY_CONFORMAL
                 or fam == MEMBER_FAMILY_EXPLAIN):
             return 0
-        if src[].record.fitted:
+        if src[].record.fitted and not settings_only:
             return seam_meta_fitted_clone(src[].record.index, src[].record.keys, src[].record.values, src[].plan,
                                           src[].state, src[].record.labels, src[].record.y_dtype)
         var made = meta_clone(src[].plan, src[].record, src[].state)
@@ -554,7 +559,7 @@ def _renewing_clone(entry: MemberStatePtr, mut family: Int) raises -> Int:
             var h = Int(values[k].handles[j])
             if h <= 0:
                 continue  # None, 'drop', 'passthrough'
-            var copy = _base_copy(h)
+            var copy = _base_copy(h, True)  # lane w60a-live-state: unfitted, as scikit-learn's clone (and meta_clone)
             if copy == 0:
                 continue
             copies.append(copy)
