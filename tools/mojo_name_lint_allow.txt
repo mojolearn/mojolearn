@@ -1,0 +1,5 @@
+# tools/mojo_name_lint.py allow list: <path>:<rule>:<name>  # <reason>
+# One line per finding that is not a compile error, with the reason it compiles (the compile or the job that proved
+# it). <path> is import-root-relative under src/ (`core/x.mojo`), else the repository path (`tests/native/x.mojo`);
+# <rule> and <name> are as the lint prints them. A real error is fixed in the source, never listed here. A line that
+# matches nothing fails as stale. Tuned by the orchestrator against compiles (lane w45-name-lint, 2026-12-13).

@@ -1,0 +1,667 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""MOJO NAME LINT: the compile errors a reading of the source can find, before a box round finds them.
+
+    python3 tools/mojo_name_lint.py [--root DIR] [--changed-since SHA] [--rule RULE ...]
+
+WHY (lane w45-name-lint, 2026-12-13; Andrew: "would smoke checks or script checks to see if we are going to have compile
+errors in advance help us?"). Lanes do not compile, so a name that does not resolve shows only on the box, a whole round
+each time. On 2026-12-12 svm/kernel_svm_member.mojo used MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT,
+member_is_handoff and member_handoff_enter without importing them (two box rounds), meta_admit_search.mojo called a
+raising function from a function without `raises`, tests/native/parity_c_common.mojo redeclared an argument with `var`,
+and a parameter was named a reserved word. Pure Python, standard library only, no Mojo toolchain.
+
+SOURCES. The tracked .mojo files under src/ and tests/native/. Imports resolve against the import roots src/ (`core.x`
+is src/core/x.mojo) and tests/ (`native.x` is tests/native/x.mojo), relative imports against the importing file's
+package, the split build's front overlay (tools/ops/capi_units.json "front"."overlay": a module the overlay replaces
+answers the names of both files) and the modules a build writes into its stage itself (GENERATED_PREFIXES: any name).
+A module under `std.` or `max.`, or whose first component is no directory of an import root, is external: any name.
+
+RULES (each finding is `<path>:<line> <rule> <name>`; the path is import-root-relative under src/, as the other lints):
+  unknown-name    an identifier, at any position but after a dot, a decorator's `@` or a keyword argument's `name=`,
+                  that the file neither binds (a parameter, a local, a field, a definition, an import, a capture) nor
+                  imports, and that some module of the repository defines at its top level (the names the
+                  repository does not define are the prelude's: never reported). Names of one or two characters and
+                  the prelude names in BUILTINS are not reported.
+  import-missing  `from M import x` where M is a repository module that neither defines x at its top level nor
+                  imports it (re-exports are followed one level) nor has a submodule x; or M itself (a module of a
+                  repository package) does not exist.
+  RULES OF AGENTS.md PART 6 that a reading can check: reserved-name, default-call, var-redeclare, list-positional,
+  list-literal-keyword, module-assert, main-imported, memcpy-keywords, sort-parameter, parameter-decorator,
+  field-anyorigin, struct-param-unqualified (each described at its check below).
+  raises          a function without `raises` that calls, outside a `try:` suite of its own, a function of the same
+                  file or an imported one (one hop) whose every top-level definition of that name is `raises`, or a
+                  stdlib form that raises (RAISING_STD).
+  address-cycle   a function value taken (`var entry: NativeDescriptorCall = f`, `bitcast[...](f)`,
+                  `UnsafePointer(to=f)`) inside a function g that f reaches through the static call graph of the
+                  repository (bare calls of top-level functions, resolved per file; bounded search): the compiler
+                  refuses "a function instantiation that recursively requires itself" (job 0102, 2026-12-12).
+
+CONSERVATIVE BY DESIGN (a gate needs zero false positives and nothing here is compiled): when a reading cannot be sure,
+it does not report. The file's bindings are collected broadly (every binding form anywhere in the file counts for the
+whole file), overloads raise only when every overload does, calls through a method or a value are not followed.
+
+THE ALLOW LIST (tools/mojo_name_lint_allow.txt): `<path>:<rule>:<name>  # <reason>`, one per finding that is not an
+error (the orchestrator tunes it against compiles). Unlisted findings fail; a line that matches nothing is STALE and
+fails (in a full run; --changed-since reads stale lines of the changed files only); a line without a reason is
+malformed and fails.
+
+PARALLEL PLAN. Reading and parsing are per file, split across os.cpu_count() worker processes (each worker reads its
+own files). The cross-file judgement (the import index, the name index, the call graph) is one pass over the parsed
+summaries in the main process: set lookups over the joined index, seconds, and it needs every file's summary at once.
+"""
+import argparse
+import bisect
+import concurrent.futures
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "tools" / "ops"))
+
+from identity_math_lint import import_rel  # noqa: E402  (src/ files named import-root-relative, as every lint)
+from check_single_closure import BUILD_GENERATED  # noqa: E402  (modules the single build writes into its stage)
+
+ALLOW = "tools/mojo_name_lint_allow.txt"
+UNITS_JSON = "tools/ops/capi_units.json"
+#: the import roots (src/ is the Mojo import root; tests/native/ imports as `native.x`)
+IMPORT_ROOTS = ("src/", "tests/")
+SCOPE = ("src/", "tests/native/")
+#: modules a build writes into its stage, never committed: core.split_unit_map and core.split_hooks_* by the split build
+#: (tools/ops/capi_split.py `stage`, its `generated=` argument), the rest by the single build (check_single_closure.py)
+GENERATED_PREFIXES = ("core.split_unit_map", "core.split_hooks_") + tuple(BUILD_GENERATED)
+EXTERNAL_ROOTS = ("std", "max")
+
+#: words that are never a name of the program
+KEYWORDS = frozenset("""
+def struct trait comptime alias var ref let if elif else for while in not and or is return raise raises try except
+finally with as pass break continue import from out mut owned deinit inout borrowed imm read self Self True False None
+lambda yield async await global nonlocal del assert where fn capturing escaping match case
+""".split())
+#: prelude and stdlib names a repository module also defines at its top level (a file using them unimported means the
+#: prelude's or its own std import), and the prelude's common names (not reported even if a module defines one later)
+BUILTINS = frozenset("""
+log sqrt pow exp isclose input clamp min max abs len range print round ceil floor swap rebind Span List Dict Optional
+String Int UInt Bool SIMD Scalar Pointer UnsafePointer OwnedPointer ArcPointer Error Tuple Set InlineArray StringSlice
+DType sort zip enumerate reversed hash ord chr bitcast iota align_up align_down divmod any all sum type_of origin_of
+materialize Writer Writable Copyable Movable ImplicitlyCopyable Stringable Representable Sized Hashable Equatable
+Comparable Defaultable Boolable Intable AnyType Variant Atomic Codepoint Byte Float16 Float32 Float64 BFloat16 Int8
+Int16 Int32 Int64 UInt8 UInt16 UInt32 UInt64 abort repr atol atof isinf isnan isfinite ascii main StaticString
+StringLiteral IntLiteral FloatLiteral Deinitable Absable Powable Roundable Iterable Iterator KeyElement
+""".split())
+#: AGENTS.md part 6: `out` (an argument convention: `def f(out: Int)` is "expected argument name"), `read` (removed
+#: convention, "'read' was removed; use 'imm'"), `fn` (removed keyword: the parser stops at the file), `match`, `case`
+RESERVED = ("out", "read", "fn", "match", "case")
+CONVENTIONS = ("mut", "out", "var", "owned", "deinit", "imm", "read", "inout", "borrowed", "ref")
+
+_STRIP = re.compile(r'#[^\n]*'
+                    r'|(?:(?<![\w])[rRbBfFuU]{1,2})?(?:"""[\s\S]*?"""|\'\'\'[\s\S]*?\'\'\'|"(?:\\.|[^"\\\n])*"'
+                    r'|\'(?:\\.|[^\'\\\n])*\')'
+                    r'|`[^`\n]*`')
+_BRACKET = re.compile(r"[()\[\]{}\n]")
+_HDR_TOK = re.compile(r"[:()\[\]{}]")
+_HEADER = re.compile(r"^([ \t]*)(def|struct|trait)[ \t]+([A-Za-z_]\w*)")
+_IDENT = re.compile(r"[A-Za-z_]\w*")
+_BIND_OP = r"(?:=(?!=)|[-+*/%&|^@]=|//=|\*\*=|<<=|>>=|:=)"
+#: a read of a name (an assignment target or a keyword argument is read here too: it is bound by _BINDS, so filtered)
+_USE = re.compile(r"(?<![\w.@$])([A-Za-z_]\w*)(?!\w)")
+_CALL = re.compile(r"(?<![\w.@$])([A-Za-z_]\w*)\s*(?:\[[^\[\]\n]*(?:\[[^\[\]\n]*\][^\[\]\n]*)*\])?\s*\(")
+_PARAM = re.compile(r"^\s*(?:(" + "|".join(CONVENTIONS) + r")\b\s*(?:\[[^\]]*\]\s*)?(?=[A-Za-z_*]))?"
+                    r"\*{0,2}\s*([A-Za-z_]\w*)\s*(:|=|$)")
+#: the binding forms (broad: a binding the reading misses would be a false unknown-name)
+_BINDS = (
+    re.compile(r"\b(?:var|comptime|alias|ref|let)\s+\(?\s*([A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)*)"),
+    re.compile(r"\bref\s*\[[^\]\n]*\]\s*([A-Za-z_]\w*)"),
+    re.compile(r"\bfor\s+([^\n]*?)\s+in\b"),
+    re.compile(r"\bas\s+([A-Za-z_]\w*)"),
+    re.compile(r"\bexcept\s+([A-Za-z_]\w*)"),
+    # an assignment target or a keyword argument; not the type of `x: T = v` (a type read, not a binding)
+    re.compile(r"(?<![\w.])(?<!:)(?<!: )([A-Za-z_]\w*)\s*" + _BIND_OP),
+    re.compile(r"^[ \t]*([A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)+)\s*=(?!=)", re.M),
+    re.compile(r"^[ \t]*([A-Za-z_]\w*)\s*:(?!=)", re.M),
+    re.compile(r"\b(?:comptime|alias)\s+\w+\s*\[([^\]=]*)\]"),  # a parametric comptime's parameters
+    re.compile(r"\bdef\s*\(([^)\n]*)\)"),  # a function type's argument names
+)
+_TRY = re.compile(r"^[ \t]*try\s*:\s*$")
+_TOP_DEF = re.compile(r"^(def|struct|trait|comptime|alias|var|fn)\s+([A-Za-z_]\w*)")
+
+
+def strip(text):
+    """`text` with comments removed, strings and docstrings blanked to `""` (their newlines kept) and backtick names
+    replaced by `_bt`: line numbers and every other character position keep their meaning per line."""
+    def blank(m):
+        s = m.group(0)
+        if s[0] == "#":
+            return ""
+        if s[0] == "`":
+            return "_bt"
+        return '""' + "\n" * s.count("\n")
+    return _STRIP.sub(blank, text)
+
+
+def _line_depths(code, n):
+    """The bracket depth at the start of each line (a line with depth > 0 continues a statement)."""
+    out, depth, line = [0] * n, 0, 0
+    for m in _BRACKET.finditer(code):
+        c = m.group(0)
+        if c == "\n":
+            line += 1
+            if line < n:
+                out[line] = depth
+        elif c in "([{":
+            depth += 1
+        elif depth:
+            depth -= 1
+    return out
+
+
+def _match_close(s, i):
+    """The index of the bracket closing the one at s[i] (len(s) when unclosed)."""
+    depth = 0
+    for k in range(i, len(s)):
+        c = s[k]
+        if c in "([{":
+            depth += 1
+        elif c in ")]}":
+            depth -= 1
+            if depth == 0:
+                return k
+    return len(s)
+
+
+def _split_top(s, sep=","):
+    """`s` split at `sep` outside brackets."""
+    parts, depth, start = [], 0, 0
+    for k, c in enumerate(s):
+        if c in "([{":
+            depth += 1
+        elif c in ")]}":
+            depth -= 1
+        elif c == sep and depth == 0:
+            parts.append(s[start:k])
+            start = k + 1
+    parts.append(s[start:])
+    return [p for p in parts if p.strip()]
+
+
+def _default(piece):
+    """The default value's text of one parameter (after its top-level `=`), or None."""
+    depth = 0
+    for k, c in enumerate(piece):
+        if c in "([{":
+            depth += 1
+        elif c in ")]}":
+            depth -= 1
+        elif c == "=" and depth == 0:
+            prev = piece[k - 1] if k else ""
+            nxt = piece[k + 1] if k + 1 < len(piece) else ""
+            if nxt != "=" and prev not in "=<>!:":
+                return piece[k + 1:].strip()
+    return None
+
+
+def _header_end(code, pos):
+    """The position of the `:` ending the def / struct / trait header starting at `pos` (-1 if none)."""
+    depth = 0
+    for m in _HDR_TOK.finditer(code, pos):
+        c = m.group(0)
+        if c in "([{":
+            depth += 1
+        elif c in ")]}":
+            depth = max(0, depth - 1)
+        elif depth == 0:
+            return m.start()
+    return -1
+
+
+def _params(group):
+    """[(convention, name, default)] of one bracket group of a header."""
+    out = []
+    for piece in _split_top(group or ""):
+        m = _PARAM.match(piece)
+        if m:
+            out.append((m.group(1), m.group(2), _default(piece)))
+    return out
+
+
+def _signature(header, name_end):
+    """(comptime params, runtime params, trailer, raises, captures) of a header text; params as `_params` gives."""
+    s = header[name_end:].lstrip()
+    cparams = rparams = ""
+    if s.startswith("["):
+        j = _match_close(s, 0)
+        cparams, s = s[1:j], s[j + 1:].lstrip()
+    if s.startswith("("):
+        j = _match_close(s, 0)
+        rparams, s = s[1:j], s[j + 1:]
+    before_arrow = s.split("->")[0]
+    captures = set()
+    for m in re.finditer(r"\{([^}]*)\}", before_arrow):
+        captures |= set(_IDENT.findall(m.group(1)))
+    return _params(cparams), _params(rparams), s, bool(re.search(r"\braises\b", before_arrow)), captures
+
+
+def module_of(path):
+    """The dotted module a repository path imports as (None outside the import roots)."""
+    for root in IMPORT_ROOTS:
+        if path.startswith(root) and path.endswith(".mojo"):
+            parts = path[len(root):-5].split("/")
+            if parts[-1] == "__init__":
+                parts = parts[:-1]
+            return ".".join(parts)
+    return None
+
+
+def _absolute(dotted, path):
+    """A relative import's module (`.x`, `..x`) made absolute against the importing file's package."""
+    if not dotted.startswith("."):
+        return dotted
+    level = len(dotted) - len(dotted.lstrip("."))
+    rest = dotted[level:]
+    mod = module_of(path) or ""
+    package = mod.split(".") if path.endswith("/__init__.mojo") else mod.split(".")[:-1]
+    base = package[:len(package) - (level - 1)] if level > 1 else package
+    return ".".join([p for p in base if p] + ([rest] if rest else []))
+
+
+def parse(path, text):
+    """One file's summary: its top-level names, imports, bindings, uses, functions (calls, raises, value takes) and the
+    findings a single file decides (AGENTS.md part 6 rules). Plain data, so a worker process can return it."""
+    code = strip(text)
+    lines = code.split("\n")
+    n = len(lines)
+    offs = [0]
+    for line in lines:
+        offs.append(offs[-1] + len(line) + 1)
+    depth = _line_depths(code, n)
+    stmt = [depth[i] == 0 and lines[i].strip() != "" for i in range(n)]
+    indent = [len(line) - len(line.lstrip()) for line in lines]
+
+    def line_of(pos):
+        return bisect.bisect_right(offs, pos) - 1
+
+    info = {"path": path, "top": {}, "top_defs": {}, "imports": [], "mod_imports": [], "imp_map": {}, "star": False,
+            "bound": set(), "uses": {}, "funcs": [], "local": [], "default_calls": [], "graph": {}, "takes": []}
+
+    # IMPORTS (blanked from the text the uses and calls are read from)
+    use_lines = list(lines)
+    for i in range(n):
+        if not stmt[i]:
+            continue
+        head = lines[i].lstrip()
+        if not head.startswith(("from ", "import ")):
+            continue
+        j = i + 1
+        while j < n and depth[j] > 0:
+            j += 1
+        text_i = " ".join(lines[i:j])
+        for k in range(i, j):
+            use_lines[k] = " " * len(lines[k])
+        m = re.match(r"\s*from\s+(\.*[\w.]*)\s+import\s+(.*)", text_i, re.S)
+        if m:
+            mod = _absolute(m.group(1), path)
+            for item in m.group(2).replace("(", " ").replace(")", " ").split(","):
+                parts = re.split(r"\s+as\s+", item.strip())
+                name = parts[0].strip()
+                if name == "*":
+                    info["star"] = True
+                    continue
+                alias = parts[1].strip() if len(parts) > 1 else name
+                if _IDENT.fullmatch(name) and _IDENT.fullmatch(alias):
+                    info["imports"].append((i + 1, mod, name, alias))
+                    info["imp_map"][alias] = (mod, name)
+                    info["bound"].add(alias)
+            continue
+        m = re.match(r"\s*import\s+(.*)", text_i, re.S)
+        if m:
+            for item in m.group(1).replace("(", " ").replace(")", " ").split(","):
+                parts = re.split(r"\s+as\s+", item.strip())
+                mod = parts[0].strip()
+                if not mod:
+                    continue
+                alias = parts[1].strip() if len(parts) > 1 else mod.split(".")[0]
+                info["mod_imports"].append((i + 1, _absolute(mod, path), alias))
+                info["bound"].add(alias)
+    use_code = "\n".join(use_lines)
+
+    # TOP-LEVEL NAMES
+    for i in range(n):
+        if stmt[i] and indent[i] == 0:
+            m = _TOP_DEF.match(use_lines[i])
+            if m:
+                info["top"].setdefault(m.group(2), m.group(1))
+
+    # BLOCKS: every def / struct / trait with its header, body range, owner and parameters
+    blocks = []
+    def_owner = [None] * n
+    struct_owner = [None] * n
+    header_line = [False] * n
+    for i in range(n):
+        if not stmt[i]:
+            continue
+        m = _HEADER.match(use_lines[i])
+        if not m:
+            continue
+        pos = offs[i] + m.start(2)
+        colon = _header_end(use_code, pos)
+        if colon < 0:
+            continue
+        header = use_code[pos:colon]
+        hend = line_of(colon)
+        ind = indent[i]
+        inline = use_code[colon + 1:offs[hend + 1] - 1].strip() != "" if hend + 1 < len(offs) else False
+        end = hend + 1
+        if not inline:
+            while end < n and not (stmt[end] and indent[end] <= ind):
+                end += 1
+        cparams, rparams, _trailer, raises, captures = _signature(header, m.end(3) - m.start(2))
+        if m.group(2) != "def":
+            rparams = []  # a struct's or trait's `(...)` lists the traits it conforms to, not parameters
+        b = {"id": len(blocks), "kind": m.group(2), "name": m.group(3), "line": i, "hend": hend, "end": end,
+             "indent": ind, "cparams": cparams, "rparams": rparams, "raises": raises, "parent": def_owner[i],
+             "struct": struct_owner[i], "locals": set(), "calls_all": set(), "calls_free": []}
+        blocks.append(b)
+        info["bound"].add(b["name"])
+        for _c, name, _d in cparams + rparams:
+            info["bound"].add(name)
+            b["locals"].add(name)
+        info["bound"] |= captures
+        b["locals"] |= captures
+        for k in range(i, hend + 1):
+            header_line[k] = True
+        target = def_owner if b["kind"] == "def" else struct_owner
+        for k in range(i, end):
+            target[k] = b["id"]
+        if b["kind"] == "def" and b["parent"] is not None:
+            blocks[b["parent"]]["locals"].add(b["name"])
+        if b["kind"] == "def" and ind == 0:
+            info["top_defs"].setdefault(b["name"], []).append(raises)
+    info["has_main"] = "main" in info["top_defs"]
+
+    # BINDINGS: the file's bound names and each function's own locals
+    for pat in _BINDS:
+        for m in pat.finditer(use_code):
+            names = _IDENT.findall(m.group(1))
+            info["bound"].update(names)
+            owner = def_owner[line_of(m.start())]
+            if owner is not None:
+                blocks[owner]["locals"].update(names)
+    for b in blocks:  # a closure sees its enclosing functions' locals (parents come first)
+        if b["parent"] is not None:
+            b["locals"] |= blocks[b["parent"]]["locals"]
+
+    # USES: the first line of every identifier the file reads
+    first = {}
+    for m in _USE.finditer(use_code):
+        name = m.group(1)
+        if name in first or name in KEYWORDS or name.startswith("__"):
+            continue
+        first[name] = m.start()
+    info["uses"] = {name: line_of(pos) + 1 for name, pos in first.items()}
+
+    # TRY SUITES: a line is inside a try of its own function when try_owner[line] == def_owner[line]
+    try_owner = [None] * n
+    for i in range(n):
+        if stmt[i] and _TRY.match(use_lines[i]):
+            k = i + 1
+            while k < n and not (stmt[k] and indent[k] <= indent[i]):
+                try_owner[k] = def_owner[i]
+                k += 1
+
+    # CALLS: bare calls per function (header lines are the enclosing scope's: defaults, not body calls)
+    for m in _CALL.finditer(use_code):
+        name = m.group(1)
+        if name in KEYWORDS:
+            continue
+        ln = line_of(m.start())
+        owner = def_owner[ln]
+        if owner is None or header_line[ln]:
+            continue
+        b = blocks[owner]
+        b["calls_all"].add(name)
+        if try_owner[ln] != owner:
+            b["calls_free"].append((name, ln + 1))
+
+    info["funcs"] = [{"name": b["name"], "line": b["line"] + 1, "raises": b["raises"], "top": b["indent"] == 0,
+                      "kind": b["kind"], "locals": b["locals"], "calls_free": b["calls_free"]}
+                     for b in blocks if b["kind"] == "def"]
+    _local_rules(info, blocks, use_code, use_lines, lines, stmt, indent, depth, def_owner, struct_owner, header_line,
+                 line_of)
+    return info
+
+
+def _enclosing(blocks, def_owner, ln):
+    owner = def_owner[ln]
+    return blocks[owner]["name"] if owner is not None else "<module>"
+
+
+def _local_rules(info, blocks, use_code, use_lines, lines, stmt, indent, depth, def_owner, struct_owner, header_line,
+                 line_of):
+    """The findings one file decides by itself (filled in by the rules below)."""
+    return
+
+
+def _external(mod):
+    return mod.split(".")[0] in EXTERNAL_ROOTS
+
+
+class Index:
+    """The joined summaries: modules, packages, the names each module answers, and the repository's top-level names."""
+
+    def __init__(self, infos, overlay=None):
+        self.by_mod = {}
+        self.packages = set()
+        for info in infos:
+            mod = module_of(info["path"])
+            if mod is None:
+                continue
+            self.by_mod[mod] = info
+            parts = mod.split(".")
+            for k in range(1, len(parts) + (1 if info["path"].endswith("/__init__.mojo") else 0)):
+                self.packages.add(".".join(parts[:k]))
+        self.top_dirs = {p.split(".")[0] for p in self.packages}
+        #: overlay: target module -> source module (the split build copies the source over the target)
+        self.overlay = {}
+        for target, source in (overlay or {}).items():
+            t, s = module_of("src/" + target), module_of("src/" + source)
+            if t and s:
+                self.overlay[t] = s
+        self.defined = {}  # top-level name -> [modules defining it]
+        for mod, info in self.by_mod.items():
+            for name in info["top"]:
+                self.defined.setdefault(name, []).append(mod)
+
+    def status(self, mod):
+        """external | generated | module | package | missing."""
+        if _external(mod):
+            return "external"
+        if mod.startswith(GENERATED_PREFIXES):
+            return "generated"
+        if mod in self.by_mod:
+            return "module"
+        if mod in self.packages:
+            return "package"
+        if mod.split(".")[0] in self.top_dirs:
+            return "missing"
+        return "external"
+
+    def answers(self, mod, name):
+        """Whether `from mod import name` resolves (mod a repository module): a top-level name, a name the module
+        imports (one level of re-export), a submodule, or either file of an overlay pair."""
+        if f"{mod}.{name}" in self.by_mod or f"{mod}.{name}" in self.packages:
+            return True
+        for m in (mod, self.overlay.get(mod)):
+            info = self.by_mod.get(m) if m else None
+            if info is None:
+                continue
+            if info["star"] or name in info["top"] or name in info["imp_map"]:
+                return True
+            if any(alias == name for _l, _m, alias in info["mod_imports"]):
+                return True
+        return False
+
+
+def _finding(info, line, rule, name, message):
+    return (info["path"], line, rule, name, message)
+
+
+def check(infos, overlay=None):
+    """[(repository path, line, rule, name, message)] over parsed summaries."""
+    index = Index(infos, overlay)
+    found = []
+    for info in infos:
+        for line, rule, name, message in info["local"]:
+            found.append(_finding(info, line, rule, name, message))
+        _check_imports(index, info, found)
+        _check_unknown(index, info, found)
+    return sorted(set(found), key=lambda f: (f[0], f[1], f[2], f[3]))
+
+
+def _check_imports(index, info, found):
+    """import-missing: an imported name its repository module does not answer, or a missing repository module."""
+    for line, mod, name, _alias in info["imports"]:
+        status = index.status(mod)
+        if status == "missing":
+            found.append(_finding(info, line, "import-missing", mod,
+                                  f"module {mod} is in no file of an import root (src/, tests/)"))
+        elif status == "module" and not index.answers(mod, name):
+            found.append(_finding(info, line, "import-missing", f"{mod}.{name}",
+                                  f"{mod} neither defines nor imports {name}"))
+    for line, mod, _alias in info["mod_imports"]:
+        if index.status(mod) == "missing":
+            found.append(_finding(info, line, "import-missing", mod,
+                                  f"module {mod} is in no file of an import root (src/, tests/)"))
+
+
+def _check_unknown(index, info, found):
+    """unknown-name: a name the file reads, neither binds nor imports, that a repository module defines."""
+    if info["star"]:
+        return
+    bound = info["bound"]
+    for name, line in info["uses"].items():
+        if len(name) < 3 or name in BUILTINS or name in bound or name in info["top"]:
+            continue
+        mods = index.defined.get(name)
+        if not mods:
+            continue
+        where = ", ".join(sorted(mods)[:3]) + (" ..." if len(mods) > 3 else "")
+        found.append(_finding(info, line, "unknown-name", name, f"not bound or imported here; defined in {where}"))
+
+
+# ---------------------------------------------------------------- loading, the allow list, the command
+
+_ALLOW_LINE = re.compile(r"^([^:#\s]+):([a-z][a-z-]*):(\S+)\s+#\s*\S")
+
+
+def read_allow(text):
+    """({(path, rule, name): line}, [malformed lines])."""
+    allow, bad = {}, []
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        m = _ALLOW_LINE.match(line)
+        if not m:
+            bad.append(raw)
+            continue
+        allow[(m.group(1), m.group(2), m.group(3))] = raw
+    return allow, bad
+
+
+def judge(found, allow, paths=None):
+    """(unlisted findings, stale allow keys); with `paths` (report paths) stale keys of those files only."""
+    keys = {(import_rel(p), r, nm) for p, _l, r, nm, _m in found}
+    unlisted = [f for f in found if (import_rel(f[0]), f[2], f[3]) not in allow]
+    stale = sorted(k for k in set(allow) - keys if paths is None or k[0] in paths)
+    return unlisted, stale
+
+
+def _in_scope(path):
+    return path.startswith(SCOPE) and path.endswith(".mojo")
+
+
+def tracked(root):
+    """The repository paths of the .mojo files in scope: git's tracked files, else (a fixture tree) a walk."""
+    try:
+        out = subprocess.run(["git", "ls-files", "--", "src", "tests/native"], cwd=root, check=True,
+                             capture_output=True, text=True).stdout.split("\n")
+        names = [p for p in out if _in_scope(p)]
+        if names:
+            return names
+    except (OSError, subprocess.CalledProcessError):
+        pass
+    root = Path(root)
+    return sorted(str(p.relative_to(root)) for top in SCOPE for p in (root / top).rglob("*.mojo")
+                  if _in_scope(str(p.relative_to(root))))
+
+
+def _parse_job(job):
+    root, path = job
+    return parse(path, (Path(root) / path).read_text(errors="replace"))
+
+
+def parse_all(root, paths, workers=None):
+    """Every file parsed, across `workers` processes (default: the host's cores)."""
+    jobs = [(str(root), p) for p in paths]
+    with concurrent.futures.ProcessPoolExecutor(max_workers=workers or os.cpu_count() or 1) as ex:
+        return list(ex.map(_parse_job, jobs, chunksize=8))
+
+
+def read_overlay(root):
+    path = Path(root) / UNITS_JSON
+    if not path.is_file():
+        return {}
+    return json.loads(path.read_text()).get("front", {}).get("overlay", {})
+
+
+def changed_since(root, sha):
+    """The repository paths changed since `sha` (committed, staged, unstaged and untracked)."""
+    diff = subprocess.run(["git", "diff", "--name-only", sha, "--"], cwd=root, check=True, capture_output=True,
+                          text=True).stdout.split("\n")
+    new = subprocess.run(["git", "ls-files", "--others", "--exclude-standard"], cwd=root, check=True,
+                         capture_output=True, text=True).stdout.split("\n")
+    return {p for p in diff + new if p}
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--root", type=Path, default=ROOT)
+    ap.add_argument("--changed-since", default="", metavar="SHA",
+                    help="report findings in files changed since SHA only (every file is still read: the index)")
+    ap.add_argument("--rule", action="append", default=[], help="report only these rules (repeatable)")
+    ap.add_argument("--workers", type=int, default=0, help="worker processes (default: the host's cores)")
+    a = ap.parse_args()
+    paths = tracked(a.root)
+    infos = parse_all(a.root, paths, a.workers or None)
+    found = check(infos, read_overlay(a.root))
+    report_paths = None
+    if a.changed_since:
+        changed = changed_since(a.root, a.changed_since)
+        found = [f for f in found if f[0] in changed]
+        report_paths = {import_rel(p) for p in changed}
+    if a.rule:
+        found = [f for f in found if f[2] in a.rule]
+    allow_path = Path(a.root) / ALLOW
+    allow, bad = read_allow(allow_path.read_text() if allow_path.exists() else "")
+    if a.rule:
+        allow = {k: v for k, v in allow.items() if k[1] in a.rule}
+    unlisted, stale = judge(found, allow, report_paths)
+    for raw in bad:
+        print(f"NAMELINT FAIL malformed allow line: {raw}")
+    for path, line, rule, name, message in unlisted:
+        print(f"NAMELINT FAIL {import_rel(path)}:{line} {rule} {name}: {message}")
+    for p, r, nm in stale:
+        print(f"NAMELINT FAIL stale allow line (matches nothing): {p}:{r}:{nm}")
+    ok = not (unlisted or stale or bad)
+    print(f"NAMELINT {'PASS' if ok else 'FAIL'} {len(paths)} files, {len(found)} findings, "
+          f"{len(found) - len(unlisted)} allowed, {len(unlisted)} unlisted, {len(stale)} stale, {len(bad)} malformed")
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
