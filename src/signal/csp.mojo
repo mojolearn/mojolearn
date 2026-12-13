@@ -32,6 +32,9 @@ x C channels x T times and class codes 0 .. K-1 (the core encodes the labels; SP
                 dense symmetric eigensolver on S (x_decomp/eigh_ops_host.mojo:58 `eigh_op_dense_host`,
                 x_decomp/eigh_ops.mojo:207 `eigh_op_dense`: the round-robin Jacobi, ascending, sign-flipped) and v =
                 L^-T y by the upper solve (chol_oracle.mojo:505 / trsm.mojo:882): v' B v = 1, scipy's normalization.
+                When B's float32 Cholesky refuses (its smallest eigenvalue below float32's resolution of its words;
+                two classes, reg None, no projection) the decomposition and the patterns run in float64 words
+                from the float64 Grams (`csp_ged64_serial`, lane w50-core), as MNE's float64 fit completes it.
                 More classes: MNE's approximate joint diagonalization (`_ajd_pham`, Pham 2001: eps 1e-6, 15 sweeps),
                 each filter scaled to unit variance under the classes' weighted mean covariance
                 (`_normalize_eigenvectors`). SPoC: eigh(Cz, C) the same way, Cz the target-weighted mean of the
@@ -58,6 +61,9 @@ float64; the fixtures' tolerance says so.
 """
 from std.memory import bitcast
 from core.d64_words import dfrom_int, D64, D64_ZERO, dw, dv, dpow, dadd, dsub, dmul, ddiv, dgt, dfrom_f32
+# lane w50-core: the float64 two-class decomposition (`csp_ged64_serial`)
+from core.d64_words import D64_ONE, D64_TWO, D64_HALF, dsqrt, dabs, dlt, dneg
+from core.cast_in import f64_to_f32_bits
 from core.host_parallel import host_parallelize
 from x_prep.common import FP
 from x_prep.prims import add, sub, mul, div, sqrtf, logf
@@ -700,6 +706,251 @@ def csp_rank64_serial(a: DW, used: CspCodes, c: Int) -> Int:
     return c
 
 
+# ---------------------------------------------------------------- THE FLOAT64 TWO-CLASS DECOMPOSITION (lane w50-core)
+# (module note "decomposition"; w49-native's open doubt: CSP on data whose B = C_0 + C_1 has a smallest eigenvalue
+# below float32's resolution of its words, ~1e-8 of the largest in the rank64 case, refused "The leading minor ... of B
+# is not positive definite" where MNE, in float64, returns filters.) Taken ONLY when the float32 Cholesky of B refuses
+# (the same float32 words, so the same decision, on every column), for two classes, reg None / 'empirical' and no rank
+# projection: from the float64 Grams (`csp_gram64_cell`, each product exact) the two class covariances, B, its
+# Cholesky, S = L^-1 A L^-T, the cyclic Jacobi eigenvectors of S (ascending, `host_sign_flip`'s sign: the largest
+# |entry| of a column, the first of ties, positive), V = L^-T Y (scipy's v' B v = 1) and the patterns
+# (V' B V)^-1 V' B, all in the float64 words of core/d64_words.mojo (the same word on every column), each output rounded
+# once to float32 (IEEE round-to-nearest-even). SERIAL BY NATURE over a c x c problem (each factorization step and
+# each rotation reads the last); the epochs' Grams before it are one parallel launch. Once per such fit.
+
+#: the D64 workspace of `csp_ged64_serial`: six c x c blocks (A, B, L, S, V, T) and c eigenvalues
+comptime CSP_GED64_BLOCKS = 6
+#: the cyclic Jacobi's sweep cap (each sweep rotates every off-diagonal pair once)
+comptime CSP_GED64_SWEEPS = 60
+#: `csp_ged64_serial`'s answer when the Jacobi did not converge, and when V' B V could not be factored
+comptime CSP_GED64_NO_EIG = -1
+comptime CSP_GED64_NO_GRAM = -2
+#: eps64^2 = 2^-104 as its float64 word (a bit pattern: the Apple GPU has no float64 literal), the Jacobi's bound
+comptime CSP_GED64_EPS_SQ = UInt64(0x3970000000000000)
+
+
+def csp_ged64_words(c: Int) -> Int:
+    """The D64 workspace words `csp_ged64_serial` takes for c channels."""
+    return CSP_GED64_BLOCKS * c * c + c
+
+
+@always_inline
+def _g64(w: DW, at: Int) -> D64:
+    return w.unsafe_load(at)
+
+
+@always_inline
+def _chol64(w: DW, src: Int, l: Int, c: Int) -> Int:
+    """The Cholesky factor of the c x c D64 matrix at src into l (lower, upper zero), columns ascending, every sum
+    ascending; LAPACK's info (0, or the order of the first pivot that is not > 0)."""
+    for j in range(c):  # serial by nature: the columns
+        var d = _g64(w, src + j * c + j)
+        for k in range(j):  # ascending
+            d = dsub(d, dmul(_g64(w, l + j * c + k), _g64(w, l + j * c + k)))
+        if not dgt(d, D64_ZERO):
+            return j + 1
+        var ljj = dsqrt(d)
+        w.unsafe_store(l + j * c + j, ljj)
+        for i in range(j + 1, c):  # the rows below
+            var s = _g64(w, src + i * c + j)
+            for k in range(j):  # ascending
+                s = dsub(s, dmul(_g64(w, l + i * c + k), _g64(w, l + j * c + k)))
+            w.unsafe_store(l + i * c + j, ddiv(s, ljj))
+        for i in range(j):  # the upper triangle zeroed
+            w.unsafe_store(l + i * c + j, D64_ZERO)
+    return 0
+
+
+@always_inline
+def _lower_solve64(w: DW, l: Int, src: Int, s_rs: Int, s_cs: Int, dst: Int, c: Int):
+    """dst (c x c) = L^-1 B, B read at src with row / column strides (a transpose is a stride): forward substitution
+    per column, sums ascending."""
+    for col in range(c):  # the right-hand sides
+        for i in range(c):  # forward
+            var s = _g64(w, src + i * s_rs + col * s_cs)
+            for k in range(i):  # ascending
+                s = dsub(s, dmul(_g64(w, l + i * c + k), _g64(w, dst + k * c + col)))
+            w.unsafe_store(dst + i * c + col, ddiv(s, _g64(w, l + i * c + i)))
+
+
+@always_inline
+def _upper_solve64(w: DW, l: Int, b: Int, c: Int):
+    """b (c x c, in place) = L^-T b: backward substitution per column, sums over k > i descending from i + 1."""
+    for col in range(c):  # the right-hand sides
+        var i = c - 1
+        while i >= 0:  # backward
+            var s = _g64(w, b + i * c + col)
+            for k in range(i + 1, c):  # ascending
+                s = dsub(s, dmul(_g64(w, l + k * c + i), _g64(w, b + k * c + col)))
+            w.unsafe_store(b + i * c + col, ddiv(s, _g64(w, l + i * c + i)))
+            i -= 1
+
+
+@always_inline
+def _jacobi64(w: DW, s: Int, v: Int, c: Int) -> Bool:
+    """The cyclic-by-row Jacobi eigenvectors of the symmetric c x c D64 matrix at s (DESTROYED: its diagonal ends as
+    the eigenvalues) into v (eigenvector i in column i, starting at I). Rotations: theta = (s_qq - s_pp) / (2 s_pq),
+    t = sign(theta) / (|theta| + sqrt(theta^2 + 1)), c = 1 / sqrt(t^2 + 1), s = t c (Golub and Van Loan 8.5).
+    False when CSP_GED64_SWEEPS sweeps leave an off-diagonal word above eps64^2 times the diagonal's squares."""
+    for i in range(c):  # V = I
+        for j in range(c):  # the row
+            w.unsafe_store(v + i * c + j, D64_ONE if i == j else D64_ZERO)
+    var one = D64_ONE
+    var two = D64_TWO
+    var tiny = CSP_GED64_EPS_SQ
+    for _ in range(CSP_GED64_SWEEPS):  # serial by nature: the sweeps
+        var off = False
+        for p in range(c - 1):  # the pairs, by row
+            for q in range(p + 1, c):  # the pairs, by column
+                var apq = _g64(w, s + p * c + q)
+                var app = _g64(w, s + p * c + p)
+                var aqq = _g64(w, s + q * c + q)
+                if not dgt(dmul(apq, apq), dmul(tiny, dabs(dmul(app, aqq)))):
+                    continue
+                off = True
+                var theta = ddiv(dsub(aqq, app), dmul(two, apq))
+                var t = ddiv(one, dadd(dabs(theta), dsqrt(dadd(dmul(theta, theta), one))))
+                if dlt(theta, D64_ZERO):
+                    t = dneg(t)
+                var cs = ddiv(one, dsqrt(dadd(dmul(t, t), one)))
+                var sn = dmul(t, cs)
+                for k in range(c):  # the columns p and q of S rotated
+                    var skp = _g64(w, s + k * c + p)
+                    var skq = _g64(w, s + k * c + q)
+                    w.unsafe_store(s + k * c + p, dsub(dmul(cs, skp), dmul(sn, skq)))
+                    w.unsafe_store(s + k * c + q, dadd(dmul(sn, skp), dmul(cs, skq)))
+                for k in range(c):  # then the rows p and q
+                    var spk = _g64(w, s + p * c + k)
+                    var sqk = _g64(w, s + q * c + k)
+                    w.unsafe_store(s + p * c + k, dsub(dmul(cs, spk), dmul(sn, sqk)))
+                    w.unsafe_store(s + q * c + k, dadd(dmul(sn, spk), dmul(cs, sqk)))
+                for k in range(c):  # V's columns p and q
+                    var vkp = _g64(w, v + k * c + p)
+                    var vkq = _g64(w, v + k * c + q)
+                    w.unsafe_store(v + k * c + p, dsub(dmul(cs, vkp), dmul(sn, vkq)))
+                    w.unsafe_store(v + k * c + q, dadd(dmul(sn, vkp), dmul(cs, vkq)))
+        if not off:
+            return True
+    return False
+
+
+def csp_ged64_serial(g: DW, codes: CspCodes, w: DW, f: FP, n: Int, c: Int, t: Int, epoch_mode: Bool,
+                     norm_trace: Bool, ew: Int, vpp: Int, pat: Int) -> Int:
+    """THE FLOAT64 TWO-CLASS DECOMPOSITION (section note) from the epochs' float64 Grams at g (n x c x c): the class
+    covariances as the float32 fit forms them ('concat': each class's Grams summed, epochs ascending, / (N_k T), times
+    N_k T / (N_k T - 1); 'epoch': each epoch's G_e / T times T / (T - 1), averaged over its class; norm_trace: each
+    divided by its trace), A = C_0, B = C_0 + C_1, then the decomposition and the patterns in the workspace w
+    (`csp_ged64_words(c)` D64 words). Writes, rounded once to float32, the ascending eigenvalues at f[ew] (c), the
+    filters as columns at f[vpp] (c x c) and the patterns, unordered, at f[pat] (c x c). Answers 0, the order of B's
+    first pivot that is not > 0, CSP_GED64_NO_EIG or CSP_GED64_NO_GRAM. Never raises (a kernel body)."""
+    var cc = c * c
+    var a = 0
+    var b = cc
+    var l = 2 * cc
+    var s = 3 * cc
+    var v = 4 * cc
+    var tm = 5 * cc
+    var ev = 6 * cc
+    for k in range(2):  # the two classes
+        var dst = a if k == 0 else tm
+        var nk = 0
+        for e in range(n):  # the class's epochs
+            if Int(codes.unsafe_load(e)) == k:
+                nk += 1
+        var ns = dfrom_int(nk * t)
+        var tt = dfrom_int(t)
+        for q in range(cc):  # the class covariance's words
+            var acc = D64_ZERO
+            for e in range(n):  # the epochs, ascending
+                if Int(codes.unsafe_load(e)) != k:
+                    continue
+                var ge = _g64(g, e * cc + q)
+                if epoch_mode:
+                    ge = dmul(ddiv(ge, tt), ddiv(tt, dfrom_int(t - 1)))
+                acc = dadd(acc, ge)
+            if epoch_mode:
+                acc = ddiv(acc, dfrom_int(nk))
+            else:
+                acc = dmul(ddiv(acc, ns), ddiv(ns, dfrom_int(nk * t - 1)))
+            w.unsafe_store(dst + q, acc)
+        if norm_trace:
+            var tr = D64_ZERO
+            for i in range(c):  # the diagonal, ascending
+                tr = dadd(tr, _g64(w, dst + i * c + i))
+            for q in range(cc):  # the words
+                w.unsafe_store(dst + q, ddiv(_g64(w, dst + q), tr))
+    for q in range(cc):  # B = C_0 + C_1
+        w.unsafe_store(b + q, dadd(_g64(w, a + q), _g64(w, tm + q)))
+    var info = _chol64(w, b, l, c)
+    if info != 0:
+        return info
+    # S = L^-1 A L^-T: X = L^-1 A into T, S = L^-1 X' (A symmetric), then symmetrized
+    _lower_solve64(w, l, a, c, 1, tm, c)
+    _lower_solve64(w, l, tm, 1, c, s, c)
+    for i in range(c):  # the upper triangle
+        for j in range(i + 1, c):  # with its mirror
+            var m = dmul(D64_HALF, dadd(_g64(w, s + i * c + j), _g64(w, s + j * c + i)))
+            w.unsafe_store(s + i * c + j, m)
+            w.unsafe_store(s + j * c + i, m)
+    if not _jacobi64(w, s, v, c):
+        return CSP_GED64_NO_EIG
+    # ascending eigenvalues (the first index of equal values first), V's columns with them
+    for i in range(c):  # the diagonal
+        w.unsafe_store(ev + i, _g64(w, s + i * c + i))
+    for i in range(c):  # selection: position i
+        var best = i
+        for j in range(i + 1, c):  # the rest
+            if dlt(_g64(w, ev + j), _g64(w, ev + best)):
+                best = j
+        if best != i:
+            var e0 = _g64(w, ev + i)
+            w.unsafe_store(ev + i, _g64(w, ev + best))
+            w.unsafe_store(ev + best, e0)
+            for k in range(c):  # the columns swapped
+                var x0 = _g64(w, v + k * c + i)
+                w.unsafe_store(v + k * c + i, _g64(w, v + k * c + best))
+                w.unsafe_store(v + k * c + best, x0)
+    # the sign of each column: its largest |entry| (the first of ties) positive (`host_sign_flip`)
+    for j in range(c):  # the columns
+        var at = 0
+        for i in range(1, c):  # the rows
+            if dgt(dabs(_g64(w, v + i * c + j)), dabs(_g64(w, v + at * c + j))):
+                at = i
+        if dlt(_g64(w, v + at * c + j), D64_ZERO):
+            for i in range(c):  # negated
+                w.unsafe_store(v + i * c + j, dneg(_g64(w, v + i * c + j)))
+    _upper_solve64(w, l, v, c)  # V = L^-T Y
+    # the patterns (no rank projection: P = I): (V' B V)^-1 V' B. T = B V; S = V' T (symmetrized); its Cholesky into L;
+    # A = L^-T L^-1 Q with Q = V' B = T' (B symmetric)
+    for i in range(c):  # T = B V
+        for j in range(c):  # the columns
+            var acc = D64_ZERO
+            for k in range(c):  # ascending
+                acc = dadd(acc, dmul(_g64(w, b + i * c + k), _g64(w, v + k * c + j)))
+            w.unsafe_store(tm + i * c + j, acc)
+    for i in range(c):  # S = V' T
+        for j in range(c):  # the columns
+            var acc = D64_ZERO
+            for k in range(c):  # ascending
+                acc = dadd(acc, dmul(_g64(w, v + k * c + i), _g64(w, tm + k * c + j)))
+            w.unsafe_store(s + i * c + j, acc)
+    for i in range(c):  # symmetrized
+        for j in range(i + 1, c):  # with its mirror
+            var m = dmul(D64_HALF, dadd(_g64(w, s + i * c + j), _g64(w, s + j * c + i)))
+            w.unsafe_store(s + i * c + j, m)
+            w.unsafe_store(s + j * c + i, m)
+    if _chol64(w, s, l, c) != 0:
+        return CSP_GED64_NO_GRAM
+    _lower_solve64(w, l, tm, 1, c, a, c)  # L^-1 T'
+    _upper_solve64(w, l, a, c)            # L^-T (L^-1 T')
+    for i in range(c):  # the outputs, rounded once to float32
+        f.unsafe_store(ew + i, bitcast[DType.float32](f64_to_f32_bits(_g64(w, ev + i))))
+    for q in range(cc):  # the filters (columns) and the patterns (rows)
+        f.unsafe_store(vpp + q, bitcast[DType.float32](f64_to_f32_bits(_g64(w, v + q))))
+        f.unsafe_store(pat + q, bitcast[DType.float32](f64_to_f32_bits(_g64(w, a + q))))
+    return 0
+
+
 @always_inline
 def csp_cv_train_cell(f: FP, w: Int, folds: Int, per: Int, total: Int, held: Int) -> Float32:
     """Word w = (u folds + fo) per + q of `cv_train`: total[u, q] - held[(u, fo), q]."""
@@ -821,6 +1072,14 @@ trait CspColumn(Movable):
         (epoch, i, j)), summed over the epochs (one_group: CSP's one rank of all the data) or each epoch its own
         (SPoC: `_regularized_covariance` of each epoch estimates its own), then one pivoted Cholesky count per
         group (host: groups across the cores; device: one block a group). Returns the ranks (1 or n)."""
+        ...
+
+    def ged64(mut self, n: Int, c: Int, t: Int, epoch_mode: Bool, norm_trace: Bool, ew: Int, vpp: Int, pat: Int
+              ) raises -> Int:
+        """THE FLOAT64 TWO-CLASS DECOMPOSITION (lane w50-core, `csp_ged64_serial`): every epoch's float64 Gram in one
+        launch (one unit per (epoch, i, j), as `rank64`), then the serial decomposition (host: one task; device: one
+        thread), which writes the float32 eigenvalues at ew, the filters at vpp and the patterns at pat into the
+        arena. Returns its answer (0, B's failed pivot order, CSP_GED64_NO_EIG or CSP_GED64_NO_GRAM)."""
         ...
 
     def basis(mut self, units: Int, c: Int, d: Int, v: Int, rk: Int, dst: Int) raises:
@@ -1522,6 +1781,7 @@ def csp_fit_on[B: CspColumn](mut col: B, req: CspRequest) raises -> CspFitted:
     var evals = List[Float32]()
     var mis = List[Float32]()
     var metric = bm
+    var wide = False  # lane w50-core: the float64 decomposition ran (it wrote the patterns too)
     if nmat == 2:
         # A = C_0 (SPoC: Cz), B = C_0 + C_1 (SPoC: C)
         var a_m = work
@@ -1530,21 +1790,33 @@ def csp_fit_on[B: CspColumn](mut col: B, req: CspRequest) raises -> CspFitted:
         else:
             col.combine(rr, work, Float32(1), work + rr, Float32(1), bm)
         var info_b = col.chol(r2, bm, lf)
+        if info_b != 0 and not spoc and not reduced and req.reg == CSP_REG_EMPIRICAL:
+            # lane w50-core (THE FLOAT64 TWO-CLASS DECOMPOSITION, section note above `csp_ged64_serial`): B's float32
+            # words cannot carry its smallest eigenvalue (the rank64 case: ~1e-8 of the largest), where MNE's float64
+            # fit returns filters; the same float32 words refuse on every column, so every column takes this path.
+            # The regularized and projected forms keep the refusal below (their estimates are not formed here)
+            info_b = col.ged64(n, c, t, epoch_mode, req.norm_trace, ew, vpp, pat0)
+            if info_b == CSP_GED64_NO_EIG:
+                raise Error("numpy.linalg.LinAlgError: Eigenvalues did not converge")
+            if info_b == CSP_GED64_NO_GRAM:
+                raise Error("numpy.linalg.LinAlgError: SVD did not converge")
+            wide = info_b == 0
         if info_b != 0:
             raise Error("numpy.linalg.LinAlgError: The leading minor of order " + String(info_b) + " of B is not "
                         + "positive definite. The factorization of B could not be completed and no eigenvalues or "
                         + "eigenvectors were computed.")
-        # S = L^-1 A L^-T: L^-1 A, transposed, L^-1 again, then symmetrized
-        col.copy2d(1, r2, r2, a_m, 0, r2, 1, s1)
-        col.trsm(r2, r2, lf, s1, False)
-        col.copy2d(1, r2, r2, s1, 0, 1, r2, s2)
-        col.trsm(r2, r2, lf, s2, False)
-        col.copy2d(1, r2, r2, s2, 0, 1, r2, s1)
-        col.combine(rr, s2, Float32(0.5), s1, Float32(0.5), s1)
-        if col.eigh(1, r2, s1, ew, ev) != 0:
-            raise Error("numpy.linalg.LinAlgError: Eigenvalues did not converge")
-        col.trsm(r2, r2, lf, ev, True)
-        col.copy2d(1, r2, r2, ev, 0, r2, 1, vpp)
+        if not wide:
+            # S = L^-1 A L^-T: L^-1 A, transposed, L^-1 again, then symmetrized
+            col.copy2d(1, r2, r2, a_m, 0, r2, 1, s1)
+            col.trsm(r2, r2, lf, s1, False)
+            col.copy2d(1, r2, r2, s1, 0, 1, r2, s2)
+            col.trsm(r2, r2, lf, s2, False)
+            col.copy2d(1, r2, r2, s2, 0, 1, r2, s1)
+            col.combine(rr, s2, Float32(0.5), s1, Float32(0.5), s1)
+            if col.eigh(1, r2, s1, ew, ev) != 0:
+                raise Error("numpy.linalg.LinAlgError: Eigenvalues did not converge")
+            col.trsm(r2, r2, lf, ev, True)
+            col.copy2d(1, r2, r2, ev, 0, r2, 1, vpp)
         evals = col.fetch(ew, r2)
     else:
         # MNE `_ajd_pham`, then `_normalize_eigenvectors` under the weighted mean covariance
@@ -1589,17 +1861,20 @@ def csp_fit_on[B: CspColumn](mut col: B, req: CspRequest) raises -> CspFitted:
         col.copy2d(1, r2, c, vpp, 0, 1, r2, vt)
         col.copy2d(1, r2, c, metric, 0, c, 1, wp)
     col.gather_rows(r2, c, vt, perm, filters)
-    col.matmul(1, r2, c, r2, vpp, 0, 1, r2, wp, 0, c, 1, q, 0)         # V'' ' (W'' P)
-    col.matmul(1, r2, r2, r2, metric, 0, r2, 1, vpp, 0, r2, 1, wv, 0)
-    col.matmul(1, r2, r2, r2, vpp, 0, 1, r2, wv, 0, r2, 1, gm, 0)       # V'' ' W'' V''
-    col.copy2d(1, r2, r2, gm, 0, 1, r2, s2)
-    col.combine(rr, gm, Float32(0.5), s2, Float32(0.5), gm)             # symmetrized
-    var info_g = col.chol(r2, gm, lg)
-    if info_g != 0:
-        raise Error("numpy.linalg.LinAlgError: SVD did not converge")
-    col.copy2d(1, r2, c, q, 0, c, 1, pat0)
-    col.trsm(r2, c, lg, pat0, False)
-    col.trsm(r2, c, lg, pat0, True)
+    if not wide:
+        # (lane w50-core: the float64 decomposition wrote pat0 itself, in float64 words: V'' is normalized under the
+        # float64 B, which float32's W'' could not carry)
+        col.matmul(1, r2, c, r2, vpp, 0, 1, r2, wp, 0, c, 1, q, 0)         # V'' ' (W'' P)
+        col.matmul(1, r2, r2, r2, metric, 0, r2, 1, vpp, 0, r2, 1, wv, 0)
+        col.matmul(1, r2, r2, r2, vpp, 0, 1, r2, wv, 0, r2, 1, gm, 0)       # V'' ' W'' V''
+        col.copy2d(1, r2, r2, gm, 0, 1, r2, s2)
+        col.combine(rr, gm, Float32(0.5), s2, Float32(0.5), gm)             # symmetrized
+        var info_g = col.chol(r2, gm, lg)
+        if info_g != 0:
+            raise Error("numpy.linalg.LinAlgError: SVD did not converge")
+        col.copy2d(1, r2, c, q, 0, c, 1, pat0)
+        col.trsm(r2, c, lg, pat0, False)
+        col.trsm(r2, c, lg, pat0, True)
     col.gather_rows(r2, c, pat0, perm, patterns)
     # ---- 7. the training features: mean band power of the first k filters, then mean_ and std_
     var k_used = min(req.n_components, r2)

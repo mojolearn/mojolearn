@@ -392,6 +392,25 @@ def check_rank64() raises:
     var gr = gh.rank64(6, 3, 16, True)
     require(len(gr) == 1 and gr[0] == 3, "rank64: a genuine 1e-4 component is rank 3, estimated "
             + String(gr[0] if len(gr) > 0 else -1))
+    # lane w50-core (w49-native's open doubt; the full fit restored): the genuine case's whole fit, which MNE (float64)
+    # completes. Its float32 B cannot be factored (above), so the fit takes the float64 two-class decomposition
+    # (signal/csp.mojo `csp_ged64_serial`): rank 3, three filters of three channels, each finite and normalized under B
+    # (v' B v = 1 in float64, so no filter is zero), and the generalized eigenvalues in [0, 1] (C_0 and C_1 are positive
+    # semi-definite, B their sum: v' C_0 v / v' B v). Fail-proof: drop the float64 path in `csp_fit_on` (the fit refuses
+    # in the leading-minor words again)
+    var fg = csp_fit_host(genuine.req)
+    require(fg.rank == 3, "rank64: a genuine 1e-4 component is rank 3, estimated " + String(fg.rank))
+    require(len(fg.filters) == 3 * 3, "rank64: three filters of three channels, got " + String(len(fg.filters)))
+    for row in range(3):  # small-loop(the filters)
+        var nn = 0.0
+        for ch in range(3):  # small-loop(the channels)
+            var v = Float64(fg.filters[row * 3 + ch])
+            require(v == v and abs(v) < 1e30, "rank64: filter " + String(row) + " is not finite")
+            nn += v * v
+        require(nn > 0.0, "rank64: filter " + String(row) + " is zero")
+    for i in range(len(fg.eigenvalues)):  # small-loop(the ordered eigenvalues)
+        var lam = Float64(fg.eigenvalues[i])
+        require(lam >= -1e-6 and lam <= 1.0 + 1e-6, "rank64: eigenvalue " + String(lam) + " outside [0, 1]")
     _ = deficient^
     _ = genuine^
 

@@ -25,6 +25,7 @@ from signal.csp import (
     CSP_PHAM_EPS, CSP_PHAM_SWEEPS,
 )
 from signal.design_words import DW
+from signal.csp import csp_ged64_serial, csp_ged64_words  # lane w50-core: the float64 two-class decomposition
 
 #: units per host task
 comptime CSP_HOST_CHUNK = 256
@@ -180,6 +181,30 @@ struct CspHost(CspColumn):
         _ = len(a)
         _ = len(used)
         return ranks^
+
+    def ged64(mut self, n: Int, c: Int, t: Int, epoch_mode: Bool, norm_trace: Bool, ew: Int, vpp: Int, pat: Int
+              ) raises -> Int:
+        # lane w50-core: every epoch's float64 Gram across the cores (as `rank64`), then the one serial decomposition
+        var x = self._xp()
+        var cc = c * c
+        var cells = n * cc
+        var g = List[UInt64](length=max(cells, 1), fill=0)
+        var gp = DW(unsafe_from_address=Int(g.unsafe_ptr()))
+
+        def gram_task(k: Int) {imm x, imm gp, imm c, imm t, imm cc, imm cells}:
+            for u in range(k * CSP_HOST_CHUNK, min((k + 1) * CSP_HOST_CHUNK, cells)):  # the task's (epoch, i, j)
+                var e = u // cc
+                var ij = u - e * cc
+                var i = ij // c
+                gp[u] = csp_gram64_cell(x, e, i, ij - i * c, c, t)
+
+        host_parallelize(gram_task, _tasks(cells))
+        var work = List[UInt64](length=csp_ged64_words(c), fill=0)
+        var answer = csp_ged64_serial(gp, self._codes(), DW(unsafe_from_address=Int(work.unsafe_ptr())), self._f(), n,
+                                      c, t, epoch_mode, norm_trace, ew, vpp, pat)
+        _ = len(g)  # read through gp above
+        _ = len(work)
+        return answer
 
     def basis(mut self, units: Int, c: Int, d: Int, v: Int, rk: Int, dst: Int) raises:
         var f = self._f()

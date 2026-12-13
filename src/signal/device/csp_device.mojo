@@ -45,6 +45,7 @@ from signal.csp import (
 )
 from signal.design_words import DW
 from core.d64_words import dgt
+from signal.csp import csp_ged64_serial, csp_ged64_words  # lane w50-core: the float64 two-class decomposition
 
 comptime _TPB = 256
 #: the joint diagonalization's one block
@@ -178,6 +179,15 @@ def csp_fold64_kernel(g: DW, a: DW, n: Int32, cc: Int32):
     var w = _tid()
     if w < Int(cc):
         a[w] = csp_fold64_cell(g, w, Int(n), Int(cc))
+
+
+def csp_ged64_kernel(g: DW, codes: CspCodes, w: DW, f: FP, answer: CspCodes, n: Int32, c: Int32, t: Int32,
+                     epoch_mode: Int32, norm_trace: Int32, ew: Int32, vpp: Int32, pat: Int32):
+    """Lane w50-core: THE FLOAT64 TWO-CLASS DECOMPOSITION on one thread (signal/csp.mojo `csp_ged64_serial`, the host
+    column's words): serial by nature over a c x c problem, launched once per such fit."""
+    if _tid() == 0:
+        answer[0] = Int32(csp_ged64_serial(g, codes, w, f, Int(n), Int(c), Int(t), epoch_mode != 0, norm_trace != 0,
+                                           Int(ew), Int(vpp), Int(pat)))
 
 
 def csp_rank64_kernel(a: DW, used: CspCodes, piv: CspCodes, ranks: CspCodes, c_in: Int32):
@@ -460,6 +470,29 @@ struct CspDevice(CspColumn):
         _ = piv^
         _ = rk^
         return ranks^
+
+    def ged64(mut self, n: Int, c: Int, t: Int, epoch_mode: Bool, norm_trace: Bool, ew: Int, vpp: Int, pat: Int
+              ) raises -> Int:
+        # lane w50-core: every epoch's float64 Gram in one launch (as `rank64`), then the serial decomposition on one
+        # thread (serial by nature over a c x c problem: signal/csp.mojo section note), its answer word brought down
+        var cc = c * c
+        var cells = n * cc
+        var g = self.ctx.enqueue_create_buffer[DType.uint64](max(cells, 1))
+        self.ctx.enqueue_function[csp_gram64_kernel](self._xp(), g.unsafe_ptr(), Int32(cells), Int32(c), Int32(t),
+                                                     grid_dim=_grid(cells), block_dim=_TPB)
+        var work = self.ctx.enqueue_create_buffer[DType.uint64](csp_ged64_words(c))
+        var answer = self.ctx.enqueue_create_buffer[DType.int32](1)
+        self.ctx.enqueue_function[csp_ged64_kernel](g.unsafe_ptr(), self._cp(), work.unsafe_ptr(), self._f(),
+                                                    answer.unsafe_ptr(), Int32(n), Int32(c), Int32(t),
+                                                    Int32(1 if epoch_mode else 0), Int32(1 if norm_trace else 0),
+                                                    Int32(ew), Int32(vpp), Int32(pat), grid_dim=1, block_dim=1)
+        var got = List[Int32](length=1, fill=Int32(0))
+        self.ctx.enqueue_copy(dst_ptr=got.unsafe_ptr(), src_buf=answer)
+        self.ctx.synchronize()
+        _ = g^
+        _ = work^
+        _ = answer^
+        return Int(got[0])
 
     def basis(mut self, units: Int, c: Int, d: Int, v: Int, rk: Int, dst: Int) raises:
         var cells = units * c * d
