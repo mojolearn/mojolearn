@@ -51,6 +51,8 @@
 #                                      <bindir>/ts/<name>; `build` runs the same step after its groups unless
 #                                      NC_LINK_IN_BUILD=0 (the CPU box runs it as its own unit, outside the build lock)
 #   is <name>                          exit 0 when <name> is a TestSuite check file
+#   flags <column> / lib <column>      the column's check compile flags; its C library's target, directory and front
+#                                      file name (one line each: the one definition the other tools read)
 #
 # THE LINKED CHECKS (lane parity-link, 2026-12-11). A check file that imports mojo_api (the Mojo adapter) reaches the
 # product through the BUILT C library, as every language does (src/mojo_api/LINKING.md): it is compiled WITHOUT the
@@ -412,6 +414,12 @@ flags)
     # tools/ops/cpu_box_checks_job.sh keys the verdicts with them (one definition, column_flags)
     column_flags "${2:?flags <column>}" || exit 2
     echo "-j ${MOJOLEARN_COMPILE_JOBS:-1} $TS_DEFINES $TS_TARGET"
+    exit 0 ;;
+lib)
+    # the column's C library as the checks open it: its target (capi_build.sh --target), directory and front file
+    # name, one line (lib_target, front_lib: the one definition; tools/ops/native_fault_runner.py reads it)
+    front_lib "${2:?lib <column>}"
+    echo "$(lib_target "$2") $TS_LIB_DIR $TS_LIB_FRONT"
     exit 0 ;;
 is)
     # checks/native_tests/<name>.mojo, or a standalone check at the top of checks/ (lane ts-b9, 2026-11-22), or an

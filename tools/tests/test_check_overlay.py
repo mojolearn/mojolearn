@@ -99,9 +99,26 @@ def test_a_sabotaged_row_rebuilds_only_its_libraries_beside_links_to_the_built_o
         assert (scratch / manifest).read_text() == manifest
     native_fault_runner.scratch_library(base, tmp_path / "s2", ["front"], "libmojolearn_core.so")
     assert not (tmp_path / "s2/libmojolearn_core.so").exists() and (tmp_path / "s2/libmojolearn_unit_trees.so").exists()
+
+def test_the_fault_runner_takes_the_checks_flags_and_library_names(monkeypatch):
+    # audit w46-build: one definition (tools/ops/native_testsuite.sh `flags` / `lib`), the column's C library's flags
+    for k in ("NC_DEFINES", "NC_TARGET", "NC_LIB_TARGET", "MOJOLEARN_LIB_NAME", "MOJOLEARN_LIB_DIR"):
+        monkeypatch.delenv(k, raising=False)
     ext = ".dylib" if sys.platform == "darwin" else ".so"
+    gpu = "metal" if sys.platform == "darwin" else "sm_89"
     assert native_fault_runner.library_names("cpu") == ("host", "libmojolearn_core" + ext)
-    assert native_fault_runner.library_names("gpu") == ("sm_89", "libmojolearn_core_sm_89_identical" + ext)
+    assert native_fault_runner.library_names("gpu") == (gpu, f"libmojolearn_core_{gpu}_identical" + ext)
+    import subprocess
+    lib = subprocess.run(["bash", "tools/ops/capi_build.sh", "--target", "host", "--mode", "identical",
+                          "--print-flags"], cwd=ROOT, check=True, capture_output=True, text=True).stdout.split()
+    flags = native_fault_runner.native_flags("cpu").split()
+    assert "-j" not in flags and sorted(flags) == sorted(lib)       # the library's words, nothing more or less
+    if sys.platform != "darwin":
+        dev = native_fault_runner.native_flags("gpu")
+        assert "--target-accelerator sm_89" in dev and "-D MOJOLEARN_RESIDENT_UPLOAD_COUNT=1" in dev
+    # a sabotage of the front's files alone rebuilds nothing (the driver compiles the front code itself)
+    text = (ROOT / "tools/ops/native_fault_runner.py").read_text()
+    assert 'if rebuilt == ["front"]:' in text and "--workers {len(rebuilt)}" in text
 
 
 def test_the_library_build_is_not_edited_by_the_check_tree():

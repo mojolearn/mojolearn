@@ -28,13 +28,15 @@ imports and the front's resolver, never every family (a driver that made a state
 its run directory beside the built unit libraries: the clean run beside --lib-dir (default MOJOLEARN_LIB_DIR, else
 build/capi: the column's split library), a sabotaged run beside a scratch copy of it in which ONLY the libraries whose
 staged closure holds a patched file are rebuilt from the patched tree (`capi_split.py build --units`: usually one unit;
-the front too when the file is the front's), the others hard links of the built ones. So a sabotaged core file still
+the front too when a unit is rebuilt and the file is also the front's; never the front alone, whose code the driver
+compiles itself and whose file it never loads), the others hard links of the built ones. The flags and library names
+are tools/ops/native_testsuite.sh's (`flags`, `lib`: the column's C library flags), so the driver's copy of the front
+code matches the units it opens. So a sabotaged core file still
 reaches the driver wherever it runs (in the program, or in the unit that compiles it), and a row compiles one unit, not
 the product. --whole-core keeps the old form (every driver against src/, no library), until the front form is measured.
 """
 import argparse
 import os
-import platform
 import queue
 import shlex
 import shutil
@@ -87,26 +89,30 @@ def native_rows(listing):
     return rows
 
 
+def _testsuite(*args):
+    """One line of tools/ops/native_testsuite.sh (`flags` / `lib`), split into words."""
+    try:
+        return subprocess.run(["bash", str(ROOT / "tools/ops/native_testsuite.sh")] + list(args), cwd=ROOT,
+                              check=True, capture_output=True, text=True).stdout.split()
+    except subprocess.CalledProcessError as e:
+        raise Fail(f"tools/ops/native_testsuite.sh {' '.join(args)} failed: {(e.stderr or e.stdout).strip()[-300:]}")
+
+
 def native_flags(column):
-    """The column's native-check defines and target: the same words as tools/ops/native_testsuite.sh `column_flags`
-    (identical, plus MOJOLEARN_COLUMN_CPU=1 on the host column or MOJOLEARN_RESIDENT_UPLOAD_COUNT=1 on the device
-    column; the wheel's x86-64-v3 baseline on x86_64). NC_DEFINES / NC_TARGET override, as there."""
-    d = "-D MOJOLEARN_NUMERIC_IDENTICAL=1 " + (
-        "-D MOJOLEARN_COLUMN_CPU=1" if column == "cpu" else "-D MOJOLEARN_RESIDENT_UPLOAD_COUNT=1")
-    t = ("--target-cpu x86-64-v3 --target-features +avx,+avx2,+bmi,+bmi2,+cx16,+f16c,+fma,+lzcnt,+movbe,+popcnt,"
-         "+sahf,+sse3,+sse4.1,+sse4.2,+ssse3,+xsave") if platform.machine() == "x86_64" else ""
-    return os.environ.get("NC_DEFINES", d), os.environ.get("NC_TARGET", t)
+    """The column's native-check compile flags, one string: tools/ops/native_testsuite.sh `flags <column>` (its
+    column_flags: the column's C library flags, capi_build.sh --print-flags, plus the device column's check define;
+    NC_DEFINES / NC_TARGET override there) less its `-j` word, which the build line names itself. Audit w46-build: this
+    was a copy of the defines and the x86-64-v3 pin, with no device target, so a driver's copy of the front code could
+    differ from the units it opens; one definition now."""
+    words = _testsuite("flags", column)
+    return " ".join(words[2:] if words[:1] == ["-j"] else words)
 
 
 def library_names(column):
-    """(the split library's target for capi_split.py build, the column's front library file name): the CPU column's
-    host library, the GPU column's NC_LIB_TARGET (default sm_89, the L40S) identical one (tools/ops/native_testsuite.sh
-    link_env's names)."""
-    ext = ".dylib" if platform.system() == "Darwin" else ".so"
-    if column == "cpu":
-        return "host", "libmojolearn_core" + ext
-    target = os.environ.get("NC_LIB_TARGET", "sm_89")
-    return target, f"libmojolearn_core_{target}_identical{ext}"
+    """(the split library's target for capi_split.py build, the column's front library file name): tools/ops/
+    native_testsuite.sh `lib <column>` (its lib_target and front_lib: the names the checks open)."""
+    words = _testsuite("lib", column)
+    return words[0], words[-1]
 
 
 def scratch_library(base, scratch, rebuilt, front_name):
@@ -158,6 +164,7 @@ class Worker:
         self.lib_dir = Path(lib_dir or os.environ.get("MOJOLEARN_LIB_DIR") or ROOT / "build" / "capi").resolve()
         self.whole_core = whole_core
         self.target, self.front = library_names(column)
+        self.flags = native_flags(column)   # read once per worker (one bash call), the same words for every row
 
     def staged(self, log):
         """The check tree of this worker's tree as it stands now (clean or patched): its own tools/ops/check_overlay.py,
@@ -210,7 +217,6 @@ class Worker:
         """(status, why): PASS, FAIL (built, ran, exited nonzero) or BROKEN (no build, or a signal). THE UNIT FRONT
         (module note): compiled against the check tree (staged now unless `staged`), run from its run directory beside
         `lib_dir` (default --lib-dir) when it opens unit libraries; --whole-core: against src/, run alone."""
-        defines, target = native_flags(self.column)
         exe = self.dir / (driver.replace("/", "__") + ".bin")
         env = dict(os.environ, MOJOLEARN_NUMERIC_MODE="identical")
         env.pop("MACOSX_DEPLOYMENT_TARGET", None)
@@ -225,7 +231,7 @@ class Worker:
                 self.staged(log)
             root = str(self.stage)
         src_driver = shlex.quote(f"{root}/{driver}")
-        rc = self.sh(f"mojo build -j {jobs} {defines} {target} -I {shlex.quote(root)} -I . "
+        rc = self.sh(f"mojo build -j {jobs} {self.flags} -I {shlex.quote(root)} -I . "
                      f"-o {shlex.quote(str(exe))} {src_driver}", log, env)
         if rc:
             return "BROKEN", f"did not build (exit {rc})"
@@ -263,12 +269,20 @@ class Worker:
                 # the built library with exactly the libraries holding a patched file rebuilt from this tree
                 self.staged(log)
                 rebuilt = self.holders(patch, log) if self.loads_units(driver, log) else []
+                if rebuilt == ["front"]:
+                    # the patched files are the front's only: the driver IS the front (its program compiles the
+                    # patched front code; the front library file is never loaded beside it), so nothing is rebuilt
+                    # (audit w46-build: a whole front library compile, ~900 s, for a file no loaded library holds)
+                    rebuilt = []
                 if rebuilt:
+                    # (the front with a unit: capi_split.py refuses a unit rebuilt beside a front whose shared code it
+                    # no longer matches, so both are rebuilt; each library one compile, side by side)
                     scratch_library(self.lib_dir, scratch, rebuilt, self.front)
                     with open(log, "a") as fh:
                         fh.write(f"\n[the libraries {patch} reaches, rebuilt from the patched tree: {' '.join(rebuilt)}]\n")
                     rc = self.sh(f"python tools/ops/capi_split.py build --target {self.target} --mode identical "
-                                 f"--units {','.join(rebuilt)} --workers 1 --out-dir {shlex.quote(str(scratch))}", log)
+                                 f"--units {','.join(rebuilt)} --workers {len(rebuilt)} "
+                                 f"--out-dir {shlex.quote(str(scratch))}", log)
                     if rc:
                         return "BROKEN-ARM", f"the patched libraries ({' '.join(rebuilt)}) did not build (exit {rc})"
                     lib = scratch
