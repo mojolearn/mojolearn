@@ -39,8 +39,10 @@ was loaded from (dladdr): their directory, and the suffix after `libmojolearn_co
 environment". For a check program that file is the program itself (glibc's dladdr answers argv[0] for the main
 program; macOS the path the program was started from). So a program that loads units runs from its run directory: a
 hard link of the program named exactly as the column's front library (`libmojolearn_core.so` on the CPU column,
-`libmojolearn_core_sm_89_identical.so` on the L40S's), beside one symbolic link per unit of tools/ops/capi_units.json to
-the built library directory. No product code changes; the unit's HELLO words (layout, device, vendor, mode, index)
+`libmojolearn_core_sm_89_identical.so` on the L40S's), beside one symbolic link per unit of tools/ops/capi_units.json and
+one to the owned host math the units load from beside themselves (HELPERS), into the built library directory. One run
+directory per program (native_testsuite.sh names it as the program: tsu/group_<k>, tsu/single_<name>). No product
+code changes; the unit's HELLO words (layout, device, vendor, mode, index)
 still refuse a unit of another column or build, and every piece of process state is a named SharedSlot of the one
 Mojo runtime library (core/shared_slot.mojo), shared by the program and the units it opens.
 
@@ -70,6 +72,11 @@ import capi_split  # noqa: E402  (the split stage, the unit map and the module n
 SPLIT_RUNTIME = capi_split.SPLIT_RUNTIME     # core/split_unit.mojo: a closure holding it loads unit libraries
 FRONT_PREFIX = "libmojolearn_core"           # core/split_unit.mojo `_split_locate`: the suffix follows this prefix
 UNIT_PREFIX = "libmojolearn_unit_"
+#: what a unit library loads from beside itself (audit w46-build): the owned host math, libMojolearnMath, found through
+#: the unit's `$ORIGIN` (ELF) or `@loader_path` (Mach-O) search path (tools/ops/host_math.py), which is the directory
+#: the unit was opened from: the run directory, whose unit names are links. Without its link there, a unit opened from
+#: a run directory found the helper only when the runner happened to name the library directory in LD_LIBRARY_PATH.
+HELPERS = (capi_split.host_math.HELPER["macho" if sys.platform == "darwin" else "elf"],)
 
 
 def mojo_files(src: Path = SRC) -> list[str]:
@@ -135,9 +142,10 @@ def reaches_units(tree: Path, files) -> bool:
 
 def run_dir(program, directory, lib_dir, front_name: str, units: list[str]) -> Path:
     """THE RUN DIRECTORY (module note) of `program`: `directory`/<front_name> a hard link of it (a copy across file
-    systems), beside `libmojolearn_unit_<unit><suffix>` -> `lib_dir`/same for every unit (a link may dangle until the
-    library is built: it is resolved when the unit is first opened). Returns the path to execute. Each name is
-    replaced atomically, so a program rebuilt into the same tree is linked again in place."""
+    systems), beside `libmojolearn_unit_<unit><suffix>` -> `lib_dir`/same for every unit and the owned host math the
+    units need (HELPERS) -> `lib_dir`/same (a link may dangle until the library is built: it is resolved when the unit
+    is first opened). Returns the path to execute. Each name is replaced atomically, so a program rebuilt into the same
+    tree is linked again in place."""
     if not front_name.startswith(FRONT_PREFIX):
         raise ValueError(f"{front_name}: the front's file name starts with {FRONT_PREFIX} (core/split_unit.mojo)")
     d = Path(directory)
@@ -152,11 +160,11 @@ def run_dir(program, directory, lib_dir, front_name: str, units: list[str]) -> P
     os.chmod(tmp, 0o755)
     os.replace(tmp, target)
     suffix = front_name[len(FRONT_PREFIX):]
-    for u in units:
-        name = f"{UNIT_PREFIX}{u}{suffix}"
+    lib = Path(lib_dir).resolve()
+    for name in [f"{UNIT_PREFIX}{u}{suffix}" for u in units] + list(HELPERS):
         link = d / f".{name}.{os.getpid()}"
         link.unlink(missing_ok=True)
-        link.symlink_to(Path(lib_dir).resolve() / name)
+        link.symlink_to(lib / name)
         os.replace(link, d / name)
     return target
 

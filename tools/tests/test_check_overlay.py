@@ -71,6 +71,10 @@ def test_the_run_directory_names_the_program_as_the_front_beside_the_units(tmp_p
     for u in ("trees", "meta"):
         link = tmp_path / f"run/libmojolearn_unit_{u}_sm_89_identical.so"
         assert link.is_symlink() and Path(os.readlink(link)) == lib.resolve() / link.name
+    # the owned host math a unit loads from beside itself ($ORIGIN / @loader_path: the run directory), linked too
+    helper = tmp_path / "run" / ("libMojolearnMath.dylib" if sys.platform == "darwin" else "libMojolearnMath.so")
+    assert check_overlay.HELPERS == (helper.name,)
+    assert helper.is_symlink() and Path(os.readlink(helper)) == lib.resolve() / helper.name
     # made again in place (a program rebuilt into the same tree)
     prog.unlink()
     prog.write_bytes(b"rebuilt")
