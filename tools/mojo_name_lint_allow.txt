@@ -73,7 +73,6 @@ checks/fixture_rng_gate.mojo:main-imported:neighbors.checks.apple_mma_distance_p
 checks/fixture_rng_gate.mojo:main-imported:neighbors.checks.knn_selector_arms_check  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
 checks/fixture_rng_gate.mojo:main-imported:neighbors.mutex_probe_main  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
 checks/fixture_rng_gate.mojo:main-imported:training.checks.train_loop  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
-checks/fixture_rng_gate.mojo:main-imported:umap.checks.batch_determinism_check  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
 checks/fixture_rng_gate.mojo:main-imported:umap.checks.batch_epoch_cost_check  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
 checks/gbdt_partition_cache_check.mojo:main-imported:checks.depthwise_check  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
 checks/gbdt_partition_cache_check.mojo:main-imported:checks.lossguide_check  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
@@ -210,7 +209,4 @@ training/checks/train_gradient_capture.mojo:main-imported:training.checks.train_
 training/checks/train_step_check.mojo:main-imported:training.checks.train_loop  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
 training/clip_multi_gpu.mojo:main-imported:training.checks.train_loop  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
 transformer/checks/transformer_int15_check.mojo:main-imported:transformer.checks.transformer_check  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
-umap/checks/batch_determinism_device_check.mojo:main-imported:umap.checks.batch_determinism_check  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
-umap/checks/batch_epoch_cliff_check.mojo:main-imported:umap.checks.batch_determinism_check  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
-umap/checks/optimizer_controls_check.mojo:main-imported:umap.checks.sparse_estimator_check  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
 xtrees/trees_resident_counts.mojo:reserved-name:read  # a local named read compiles (box job 0102)
