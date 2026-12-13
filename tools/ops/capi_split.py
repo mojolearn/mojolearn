@@ -50,6 +50,17 @@ stay. On the laptop pass --slot and --workers 1: one unit at a time through the 
 checks are serial by nature (file copies and one nm per library, seconds); the seam digests walk the roots' closures
 across a thread pool.
 
+THE ORDER (lane w57-board, 2026-12-13; tools/ops/compile_sched.py). The units start in the order of their MEASURED
+DURATION, longest first (the seconds of each unit's last good compile in the peaks.tsv that plans the build; a unit
+never measured goes first; with no measurement at all, the largest memory first, as before), each subject to the
+memory admission: the first waiting unit of the order that fits starts, and a later unit passes an earlier one only
+when the earlier needs more memory and does not fit now (`compile_sched.Turn`). Each unit's line also carries the
+compiler's own user, system and real seconds, the seconds it waited for its turn, and the library's bytes; the build
+ends with one `wall=` line (tools/ops/compile_board.py reads a build from these lines). The order, the turn and the
+timing wrapper are in compile_sched.py, which NO KEY HASHES, because they never change a compiled byte: this file is
+in KEY_BUILD, so before that move every change of the order rebuilt every library and re-ran every verify row. What
+is compiled (the command line, the flags, the thread count) stays here, where the key sees it.
+
 THE SEAMS (audit of lane fix-round2b). A unit and its front are compiled apart but call each other through the
 modules both reach (the unit entry's request words, the tables, the shared helpers). Each unit row of units.json
 carries `seam`, the sha256 of those staged modules as the unit was built (`seam_digests`), and units.json's "fronts"
@@ -89,6 +100,7 @@ import isa_baseline_macos  # noqa: E402  (Apple silicon host code at the M1 base
 import air_contract  # noqa: E402  (identical Metal AIR: fast math off, no approximate intrinsic, per library)
 import cubin_contract  # noqa: E402  (identical native NVIDIA: the pinned-ptxas fatbin over the PTX, per library)
 import host_math  # noqa: E402  (identical host code: libm imports renamed to the owned host math, then audited)
+import compile_sched  # noqa: E402  (the compiles' start order, admission turn, timing wrapper and log lines: THE ORDER)
 
 UNITS_JSON = REPO / "tools" / "ops" / "capi_units.json"
 ROOT_MODULE = "capi/mojolearn_core_capi.mojo"
@@ -557,7 +569,8 @@ class MemoryGate:
     are counted again on top of it) do not halve the parallelism; capped by `fresh + running peaks`, which is never less
     than what our units can still use, so that when OTHER jobs grew after `base` was read the stale `base` cannot admit
     more than the memory now there (the lane's `max` alone could: audit of lane fix-round2b). Cannot starve: a waiting
-    unit starts at the latest when nothing of ours runs. One memory reading per decision, never per unit of work."""
+    unit starts at the latest when nothing of ours runs. One memory reading per `fits`; a decision asks it for the unit
+    itself and for each LARGER unit ahead of it in THE ORDER (compile_sched.Turn), never per unit of work."""
 
     def __init__(self, reserve_gib, read=None, ledger=None):
         self.read = read or fanout.mem_available_gib
@@ -855,14 +868,13 @@ def linked(path):
 
 
 def compile_one(tree, name, root, out, flags, jobs, log, slot, pixi):
-    """One unit's compile: (exit code, seconds, peak GiB or -1). The peak is the compiler's maximum resident set
-    (GNU time -f %M on Linux; the BSD time -l report on macOS), read from the unit's log."""
+    """One unit's compile: (exit code, seconds, peak GiB or -1, the compiler's account). The peak is the compiler's
+    maximum resident set and the account its own real, user and system seconds (GNU time on Linux; the BSD time -l
+    report on macOS), read from the unit's log (tools/ops/compile_sched.py `time_prefix` and `usage`: the wrapper and
+    its reading, outside this keyed file; the command line it wraps is built here). `seconds` is this call's wall time:
+    with --slot it includes the wait for a compile slot, which the account's real seconds do not."""
     cmd = ["mojo", "build", "-j", str(jobs), "--emit", "shared-lib"] + flags + ["-I", ".", "-o", str(out), root]
-    timed = cmd
-    gnu_time = Path("/usr/bin/time").is_file()
-    if gnu_time:
-        timed = (["/usr/bin/time", "-l"] if sys.platform == "darwin" else
-                 ["/usr/bin/time", "-f", "MOJOLEARN_PEAK_KB %M"]) + cmd
+    timed = compile_sched.time_prefix() + cmd
     shell = ["bash", "-c", 'cd "$1" && shift && exec "$@"', "_", str(tree)] + timed
     if pixi:
         shell = ["pixi", "run", "--manifest-path", str(REPO / "pixi.toml")] + shell
@@ -872,18 +884,12 @@ def compile_one(tree, name, root, out, flags, jobs, log, slot, pixi):
     with open(log, "wb") as sink:
         rc = subprocess.run(shell, stdout=sink, stderr=subprocess.STDOUT, cwd=str(REPO)).returncode
     seconds = int(time.time() - started)
-    peak = -1.0
-    text = Path(log).read_text(errors="replace")
-    found = re.findall(r"MOJOLEARN_PEAK_KB (\d+)", text)
-    if found:
-        peak = int(found[-1]) / 1048576.0
-    found = re.findall(r"(\d+)\s+maximum resident set size", text)
-    if found:
-        peak = int(found[-1]) / float(1 << 30)
-    return rc, seconds, peak
+    used = compile_sched.usage(Path(log).read_text(errors="replace"))
+    return rc, seconds, used["peak_gib"], used
 
 
 def build(m, args):
+    began = time.time()
     problems = check(m)
     if problems:
         print("capi_split: the unit map does not hold:\n  " + "\n  ".join(problems))
@@ -909,10 +915,16 @@ def build(m, args):
         # the measured peaks: --peaks, else this out directory's own (a one-unit rebuild beside an existing build plans
         # from that build's measurement), else the newest in the checkout
         own_peaks = out_dir / "peaks.tsv"
-        peaks = read_peaks(args.peaks or (str(own_peaks) if own_peaks.is_file() else ""))
+        peaks_path = args.peaks or (str(own_peaks) if own_peaks.is_file() else newest_peaks())
+        peaks = read_peaks(peaks_path)
         rows, _seams = plan(m, tree, roots, peaks)
         need = {r["unit"]: (peaks.get(r["unit"]) or r["est_gib"]) for r in rows}
-        roots.sort(key=lambda r: -need[r[0]])  # largest first: the long compiles start at once
+        # THE ORDER (module note): the measured duration of each unit's last good compile, longest first; a unit never
+        # measured first; with no measurement the largest memory first. The threads start in it and `turn` keeps it
+        took = compile_sched.durations(peaks_path)
+        sequence = compile_sched.order([r[0] for r in roots], need, took)
+        roots.sort(key=lambda r: sequence.index(r[0]))
+        turn = compile_sched.Turn(sequence)
         jobs = int(os.environ.get("MOJOLEARN_COMPILE_JOBS", "1"))
         cores = max(1, fanout.cores_allowed() - args.reserve_cores)
         # the memory for compiles, read at launch and RE-READ at every admission (`MemoryGate`: each worker slot that
@@ -926,7 +938,16 @@ def build(m, args):
         print("capi_split: %s %s, %d libraries, up to %d at once (%d cores allowed, %.0f GiB for compiles, peaks: %s) "
               "-> %s" % (args.target, args.mode, len(roots), workers, cores, budget,
                          "measured" if peaks else "estimated", out_dir), flush=True)
+        known = len([n for n in sequence if n in took])
+        if not known:
+            how = "no measured seconds: largest memory first"
+        elif known == len(sequence):
+            how = "measured seconds, longest first"
+        else:
+            how = "measured seconds, longest first; %d never measured first" % (len(sequence) - known)
+        print("capi_split: order (%s): %s" % (how, " ".join(sequence)), flush=True)
         results = {}
+        account = {}  # unit -> the compiler's account (compile_sched.usage) and "wait_s", the seconds before its start
         hip_objdump = None
         if hip_contract.pinned(args.target, args.mode):
             hip_objdump = hip_contract.find_disassembler()
@@ -979,12 +1000,19 @@ def build(m, args):
         def run(name, root):
             out = out_dir / (("libmojolearn_core" if name == "front" else "libmojolearn_unit_" + name) + suffix)
             with lock:
-                # memory admission (`MemoryGate`, under the lock): one memory reading per decision
-                while gate.n >= workers or not gate.admit(need[name]):
+                # this unit's turn (`compile_sched.Turn`: the first waiting unit of THE ORDER that fits; it asks the
+                # gate only about larger units ahead), then the memory admission (`MemoryGate`), both under the lock
+                while (gate.n >= workers or not turn.may_start(name, need, gate.fits)
+                       or not gate.admit(need[name])):
                     lock.wait(timeout=30.0)  # woken when a slot frees; the timeout re-reads memory other jobs freed
+                turn.started(name)
+                lock.notify_all()  # the unit behind this one may be the next that fits
+            waited = time.time() - compiling
             try:
-                results[name] = (out,) + compile_one(tree, name, root, out, flags, jobs, out_dir / "logs" /
-                                                     (name + ".log"), args.slot, pixi)
+                rc, secs, peak, used = compile_one(tree, name, root, out, flags, jobs, out_dir / "logs" /
+                                                   (name + ".log"), args.slot, pixi)
+                results[name] = (out, rc, secs, peak)
+                account[name] = dict(used, wait_s=waited)
             finally:
                 with lock:
                     gate.finish(need[name])
@@ -1078,14 +1106,18 @@ def build(m, args):
                           "MATH; %s)" % (out.name, out_dir / "logs" / (name + ".hostmath.json")), flush=True)
                     rc = 5
                     results[name] = (out, rc, secs, peak)
-            print("capi_split: %-14s rc=%d %5ds peak=%s GiB (est %.1f)" % (name, rc, secs,
-                  "%.1f" % peak if peak >= 0 else "?", need[name]), flush=True)
+            print("capi_split: %-14s rc=%d %5ds peak=%s GiB (est %.1f)%s" % (
+                name, rc, secs, "%.1f" % peak if peak >= 0 else "?", need[name],
+                compile_sched.unit_text(account.get(name), account.get(name, {}).get("wait_s"),
+                                        out.stat().st_size if rc == 0 and out.is_file() else -1)), flush=True)
 
         threads = [threading.Thread(target=run, args=r) for r in roots]
+        compiling = time.time()  # every unit is queued now: a unit's wait is also its start within the compiles
         for t in threads:
             t.start()
         for t in threads:
             t.join()
+        compiled = time.time()
         # THE SEAMS of every staged unit with the front, from the tree these libraries were compiled from (module note)
         seams_now = seam_digests(tree, all_roots, workers)
         staged_units = sorted(n for n, _ in all_roots if n != "front")
@@ -1221,6 +1253,13 @@ def build(m, args):
     lines = [json.dumps(r, sort_keys=True) for r in kept + built_rows]
     manifest.write_text('{"schema": "mojolearn.capi-units-built.v1", "fronts": %s, "units": [\n%s\n]}\n'
                         % (json.dumps(fronts, sort_keys=True), ",\n".join(" " + x for x in sorted(lines))))
+    # the build's own line (compile_sched.wall_text; tools/ops/compile_board.py reads it): the wall and its parts, the
+    # sum of the libraries' seconds and the compiler's user+system seconds (-1 when no unit's account was read)
+    cpu = [a["user_s"] + a["sys_s"] for a in account.values() if a.get("user_s", -1.0) >= 0]
+    ended = time.time()
+    print(compile_sched.wall_text(int(ended - began), int(compiling - began), int(compiled - compiling),
+                                  int(ended - compiled), len(results), sum(r[2] for r in results.values()),
+                                  int(sum(cpu)) if cpu else -1))
     print("capi_split: %s (%s); %s/peaks.tsv" % ("PASS" if status == 0 else "FAIL", manifest, out_dir))
     return status
 
