@@ -189,7 +189,12 @@ for a in "${AS[@]}"; do
         124|137) RED=$(( RED + 1 )); LINES+=("- $a: red: stopped at the ${TIMEOUT}s deadline (a hang or a deadlock$count; logs/$a.log)") ;;
         # 128 + a signal 1..31 (a crash: 139 is SIGSEGV; 124/137 above are the deadline's) leaves no error line to quote: name it
         129|1[3-5][0-9]) RED=$(( RED + 1 )); LINES+=("- $a: red: crashed (rc $rc, signal $(( rc - 128 )), ${secs}s$count; logs/$a.log)") ;;
-        *) RED=$(( RED + 1 )); LINES+=("- $a: red (rc $rc, ${secs}s$count): $(grep -m 1 -a -E '^FAILED: ' "$RES/logs/$a.log" || grep -m 1 -a -i -E 'error|fail|panic' "$RES/logs/$a.log" | cut -c1-200)") ;;
+        # the reason quoted: the mojo link build's FAILED line, else each runner's own failure line (lane w49-adapters, job
+        # 0104: the first line holding error / fail quoted an Info's TypeError text for julia, a refusal the C smoke
+        # expected, R's gcc command, a passing rust test and a SKIP line, never the failure), else that first line
+        *) RED=$(( RED + 1 )); LINES+=("- $a: red (rc $rc, ${secs}s$count): $( { grep -m 1 -a -E '^FAILED: ' "$RES/logs/$a.log" \
+               || grep -m 1 -a -E '^(FAILED|FAIL|--- FAIL)[ :]|^(Failure|Error) \(|Some tests did not pass|^test result: FAILED|^\[ FAIL [0-9]|tests failed out of|smoke exited [1-9]|failing case' "$RES/logs/$a.log" \
+               || grep -m 1 -a -i -E 'error|fail|panic' "$RES/logs/$a.log"; } | cut -c1-200)") ;;
     esac
 done
 RESULT=green; [ "$RED" -gt 0 ] && RESULT="red: $RED adapter(s)"
