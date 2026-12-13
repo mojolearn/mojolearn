@@ -21,7 +21,9 @@ same inputs have the same key):
                      and the C runner's files (src/capi/tests/, tools/ops/capi_smoke.sh)
   verify <column>    the release only: a device column's core verify as the release admitted it (cpu, metal, cuda, ptx,
                      hip; tools/release_capi.py admit), keyed by the sha256 of its evidence document
-The LIBRARY KEY is the key over every unit's verify key, so a change to any unit moves every linked check and adapter.
+The LIBRARY KEY is the key over every library's BUILD key (the front and every unit: library_build_key, lane
+w53-core-reach), so a change to any library's bytes moves every linked check and adapter; a unit-front check holds the
+units' build keys only (units_build_key).
 
 A ROW holds: verdict (passed | failed | owed: a verify unit whose lanes match but some reference is not recorded yet,
 RECORD OWED in a round, AGENTS.md "RELEASE-ONLY WORK"), key, ran_sha and ran_date (the commit and day at which that
@@ -219,20 +221,43 @@ def library_key(units: dict) -> str:
     return key_of({"schema": KEY_SCHEMA, "kind": "library", "units": units})
 
 
+# THE LIBRARY'S BYTES, NOT THE VERIFY'S INPUTS (lane w53-core-reach, 2026-12-13). A linked check and an adapter run the
+# built C library, a unit-front check runs its own program beside the built UNITS: what decides their answers is those
+# libraries' bytes, whose inputs are the LIBRARY BUILD KEYS (tools/ops/core_reach.py library_build_keys: each library's
+# own closure, a unit's seam, flags, toolchain, byte-changing build steps). The verify keys (library_key above) also
+# hold the front's whole closure in every unit, the verify references, tables and reached units, so an edit of a verify
+# reference or of any front file re-ran every unit-front check and adapter. Used when the caller has the build keys
+# (cmd_keys); library_key stays the form without them.
+def library_build_key(build: dict) -> str:
+    """The key of the whole built library (the front and every unit): linked checks and adapters."""
+    return key_of({"schema": KEY_SCHEMA, "kind": "library-build", "libraries": build})
+
+
+def units_build_key(build: dict) -> str:
+    """The key of the built UNITS (the front left out: a unit-front check compiles its own front code, its program
+    stands in the front's place in its run directory and never loads the front library)."""
+    return key_of({"schema": KEY_SCHEMA, "kind": "units-build", "units": {u: k for u, k in build.items() if u != "front"}})
+
+
 def verify_key(blobs: dict, unit_key: str) -> str:
     runner = {p: b for p, b in blobs.items() if CT._under(p, C_RUNNER)}
     return key_of({"schema": KEY_SCHEMA, "kind": "verify", "column": "cpu", "unit": unit_key, "runner": runner})
 
 
 def compute_keys(repo: Path, sha: str, names: list[str], flags: list[str], timeout: str = "900",
-                 adapters=CT.ADAPTERS, units: dict | None = None, environ=None) -> list[tuple[str, str, str, str]]:
+                 adapters=CT.ADAPTERS, units: dict | None = None, environ=None,
+                 build: dict | None = None, check_tree: Path | None = None) -> list[tuple[str, str, str, str]]:
     """[(kind, name, key, note)] of every row at SHA: each named native check (NO_KEY when its key cannot be computed:
     a checkout without a compiler, or a fault named in the environment), each adapter, each unit's verify. NOTE names
-    a tree-hash fallback (an import the walker could not resolve) or why a key is missing."""
+    a tree-hash fallback (an import the walker could not resolve) or why a key is missing. BUILD: the library build
+    keys (library_build_key); without them the library is keyed by the verify keys (library_key). CHECK_TREE: the check
+    tree a unit-front check's source is read in (native_testsuite_cache.check_fields)."""
     import native_testsuite_cache as ntc
     units = units if units is not None else CT.unit_keys(repo, "host", "identical")
-    library = library_key(units)
-    keyed = {n: f for n, f in ntc.check_fields(repo, "cpu", names, flags, timeout, environ, library=library)}
+    library = library_build_key(build) if build else library_key(units)
+    front_units = units_build_key(build) if build else library
+    keyed = {n: f for n, f in ntc.check_fields(repo, "cpu", names, flags, timeout, environ, library=library,
+                                               units=front_units, check_tree=check_tree)}
     out = []
     for n in names:
         if n in keyed:
@@ -801,7 +826,18 @@ def cmd_keys(a) -> int:
     units = CT.unit_keys(repo, "host", "identical")
     if a.unit_keys_out:
         Path(a.unit_keys_out).write_text(json.dumps(units, sort_keys=True, indent=1))
-    rows = compute_keys(repo, a.sha, names, a.flags.split(), a.timeout, adapters, units)
+    # the library build keys (library_build_key) and the check tree the unit-front checks compile against, staged once
+    # here (seconds: tools/ops/check_overlay.py stage_tree), so their verdicts hold their programs' sources (lane
+    # w53-core-reach)
+    import capi_split
+    import check_overlay
+    import core_reach
+    import tempfile
+    build = core_reach.library_build_keys(capi_split.load_map(), "host", "identical")
+    with tempfile.TemporaryDirectory(prefix="verdict_check_tree_") as tmp:
+        tree = check_overlay.stage_tree(Path(tmp) / "tree")
+        rows = compute_keys(repo, a.sha, names, a.flags.split(), a.timeout, adapters, units, build=build,
+                            check_tree=tree)
     write_keys(Path(a.out), a.sha, a.tier, rows)
     falls = [r for r in rows if r[3].startswith("tree-hash fallback")]
     print(f"verdict_table keys at {a.sha[:10]}: {len(rows)} rows ({sum(r[0] == 'native' for r in rows)} native, "

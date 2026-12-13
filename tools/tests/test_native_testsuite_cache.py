@@ -459,6 +459,40 @@ def test_a_check_reaching_a_front_replaced_module_holds_the_library_key(tmp_path
     assert cache.key_of(core["tb"]) == cache.key_of(rows["tb"]) and cache.key_of(core["ta"]) != cache.key_of(rows["ta"])
 
 
+def test_a_unit_front_verdict_holds_its_programs_sources_in_the_check_tree_and_the_units_key(tmp_path):
+    """lane w53-core-reach: given the check tree, a unit-front check's verdict holds what its program compiles (the
+    check tree's closure: the front's form, never the checkout's original) and the units' key; an edit of the checkout's
+    original of a front-replaced module moves nothing; the tree's form does. A check that reaches no such module is
+    keyed from the checkout as before; a linked check holds the library key."""
+    _tree(tmp_path)
+    (tmp_path / "tools/ops").mkdir(parents=True)
+    (tmp_path / "tools/ops/capi_units.json").write_text(json.dumps(
+        {"front": {"overlay": {"core/only_a.mojo": "capi/split/front/core/only_a.mojo"}}, "units": []}))
+    tree = tmp_path / "checktree"
+    for rel in ("checks/__init__.mojo", "checks/native_tests/__init__.mojo", "core/__init__.mojo", "core/shared.mojo",
+                "core/only_b.mojo", "checks/native_tests/ta.mojo", "checks/native_tests/tb.mojo"):
+        (tree / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tree / rel).write_bytes((tmp_path / "src" / rel).read_bytes())
+    (tree / "core/only_a.mojo").write_text("def a() -> Int:\n    return 20  # the front's form\n")
+
+    def rows(**kw):
+        return dict(cache.check_fields(tmp_path.resolve(), "cpu", ["ta", "tb"], FLAGS, "900", ENV, library="L",
+                                       units="U", check_tree=tree, **kw))
+    r0 = rows()
+    assert r0["ta"]["form"] == "unit-front" and r0["ta"]["units"] == "U" and "units" not in r0["tb"]
+    assert r0["ta"]["source"]["core/only_a.mojo"] == cache.sha256_file(tree / "core/only_a.mojo")
+    (tmp_path / "src/core/only_a.mojo").write_text("def a() -> Int:\n    return 7\n")   # the checkout's original
+    r1 = rows()
+    assert cache.key_of(r1["ta"]) == cache.key_of(r0["ta"]) and cache.key_of(r1["tb"]) == cache.key_of(r0["tb"])
+    (tree / "core/only_a.mojo").write_text("def a() -> Int:\n    return 21\n")          # the front's form
+    assert cache.key_of(rows()["ta"]) != cache.key_of(r0["ta"])
+    assert cache.key_of(dict(cache.check_fields(tmp_path.resolve(), "cpu", ["ta"], FLAGS, "900", ENV, library="L",
+                                                units="V", check_tree=tree))["ta"]) != cache.key_of(rows()["ta"])
+    # without a tree: the checkout closure and the units' key (the old form)
+    old = dict(cache.check_fields(tmp_path.resolve(), "cpu", ["ta"], FLAGS, "900", ENV, library="L", units="U"))
+    assert old["ta"]["units"] == "U" and "form" not in old["ta"]
+
+
 def test_a_check_reaching_the_schema_hooks_or_the_split_runtime_holds_the_library_key(tmp_path):
     """lane w46-plan: capi_split.stage rewrites core/member_schema_hooks.mojo into the front's dispatch (a unit's hooks
     asked of that unit) and the seam answers import core/split_unit.mojo, so a check reaching either and no overlaid
