@@ -54,7 +54,10 @@
 #                                              split library by default (lane reuse-probe); --single the one-compile
 #                                              library, for comparison only. Lenient by default (a stale verify
 #                                              reference is record owed); --strict, the release's word, fails on it
-#   tools/cpu_central.sh status [<id>]         the pods, their leases and queues; or one job
+#   tools/cpu_central.sh status [<id>]         the pods, their leases and queues; or one job. A box that is gone says
+#                                              when and why, and what its queue held at the last lease answer; with a job
+#                                              (status, log, summary, cancel): "lost: box deleted <utc> while job <id> was
+#                                              <state>" (exit 1), or that it had ended (exit 2; its results are in R2)
 #   tools/cpu_central.sh log <id> [N]          last N lines (default 40) of a job's log
 #   tools/cpu_central.sh summary <id>          the job's SUMMARY.md on the box (the same lines tools/box_persist.py fetch gets),
 #                                              then each part's verdict on its own line, so a compile result reads
@@ -150,8 +153,55 @@ refuse_apple "${MOJOLEARN_CPC_FLAVORS:-}" "${MOJOLEARN_DEVPOD_CPU_IMAGE:-}" "${C
 [ -z "$CPC_SLOTS" ] || [[ "$CPC_SLOTS" =~ ^[1-9][0-9]?$ ]] || die "CPC_SLOTS must be 1..99"
 [[ "$CPC_GIB_PER_SLOT" =~ ^[1-9][0-9]*$ ]] || die "CPC_GIB_PER_SLOT must be a whole number of GiB"
 
-need_box() {  # the box is up, its lane file names it
+# A LOST BOX SAYS WHAT IT WAS DOING (lane w52-lease, 2026-12-13: cpc1 went with job 0106 queued and `status` / `summary`
+# said only "not up"). The Mac keeps, in the box's retired state dir ($STATE_ROOT/cpcN.down-<utc>): GONE (when and
+# why it was retired: the watcher's "gone per the RunPod API" or its own delete, reconcile, or `down`) and the watcher's
+# last_lease.txt (the pod's last lease-check answer, at most NVC_WATCH_SECONDS old: its deadline and its queued,
+# starting and running jobs); each submitted job's record is <persist home>/<tag>/job.txt (bp_note_job). lost_box
+# prints them; with a job: the job's state at the last answer (a job submitted after it was queued), its R2 tag, and a
+# RESULT line: exit 1 when the job was queued, starting or running (lost), 2 otherwise (its results are in R2).
+utc_of() { date -u -r "$1" +%FT%TZ 2> /dev/null || date -u -d "@$1" +%FT%TZ 2> /dev/null || echo "@$1"; }
+lost_box() {  # [<job n>]: only when $CPC_KEY has no live state and a retired one exists; exits
+    local d gone ll at dl jobs st hits tag sub
+    # first lines by `sed -n 1p` (reads all its input), never `head`: under set -e + pipefail a SIGPIPE'd ls ends the script
+    d=$(ls -1td "$STATE_ROOT/$CPC_KEY".down-* 2> /dev/null | sed -n 1p) || d=''
+    [ -n "$d" ] || return 0
+    gone=$(cat "$d/GONE" 2> /dev/null) \
+        || gone="${d##*.down-} retired, reason not recorded (a watcher from before lane w52-lease; the pod's R2 queue archive names its deleter)"
+    ll=$(cat "$(ls -1td "$d"/watch-* 2> /dev/null | sed -n 1p)/last_lease.txt" 2> /dev/null) || ll=''
+    echo "box $CPC_KEY is not up: deleted ${gone%% *} (${gone#* })"
+    if [ -n "$ll" ]; then
+        at=${ll%% *}; dl=$(sed -n 's/.* deadline=\([0-9]*\).*/\1/p' <<< "$ll"); jobs=$(sed -n 's/.* jobs=\([^ ]*\).*/\1/p' <<< "$ll")
+        [ "$jobs" != - ] || jobs=''
+        echo "its last lease answer, $at: ${ll#* }"
+        echo "  idle deadline then $(utc_of "${dl:-0}"); work in its queue then: ${jobs:-none}"
+    else
+        at=''; jobs=''
+        echo "no lease answer recorded for it (a watcher from before lane w52-lease)"
+    fi
+    [ -n "${1:-}" ] || exit 2
+    st=$(tr ',' '\n' <<< "$jobs" | sed -n "s/^$1:\(.*\)/\1/p" | sed -n 1p)
+    [ -z "$st" ] || st="$st (state at $at)"
+    hits=$(grep -lF "$CPC_KEY-$1	$CPC_LANE	" "${MOJOLEARN_PERSIST_HOME:-$HOME/mojolearn-evidence/box-persist}"/*/job.txt 2> /dev/null || true)
+    tag=''
+    # shellcheck disable=SC2086
+    [ -z "$hits" ] || tag=$(basename "$(dirname "$(ls -t $hits | sed -n 1p)")")
+    if [ -z "$st" ] && [ -n "$tag" ]; then
+        # the submit time from the tag (nvc-<lane>-YYYYmmddTHHMMSSZ-<hex>), ISO for a string compare with the answer
+        sub=$(sed -n 's/.*-\([0-9]\{4\}\)\([0-9]\{2\}\)\([0-9]\{2\}\)T\([0-9]\{2\}\)\([0-9]\{2\}\)\([0-9]\{2\}\)Z-[0-9a-f]*$/\1-\2-\3T\4:\5:\6Z/p' <<< "$tag")
+        if [ -n "$sub" ] && { [ -z "$at" ] || [[ "$sub" > "$at" ]]; }; then st="queued (submitted $sub, after the last lease answer)"; fi
+    fi
+    if [ -n "$tag" ]; then echo "job $CPC_KEY-$1: results tag $tag (tools/box_persist.py fetch --tag $tag)"
+    else echo "job $CPC_KEY-$1: no submit record on this Mac"; fi
+    case "$st" in
+        queued*|starting*|running*)
+            echo "RESULT $CPC_KEY-$1 ?: lost: box $CPC_KEY deleted ${gone%% *} while job $CPC_KEY-$1 was $st"; exit 1 ;;
+        *)  echo "RESULT $CPC_KEY-$1 ?: box $CPC_KEY deleted ${gone%% *}; the job was not in its queue${at:+ at $at} (it had ended: read its results from R2)"; exit 2 ;;
+    esac
+}
+need_box() {  # [--lost [<job n>]] the box is up, its lane file names it; --lost: a deleted box says what it was doing
     reconcile
+    [ "${1:-}" != --lost ] || [ -f "$STATE_ROOT/$CPC_KEY/state.env" ] || lost_box "${2:-}"
     [ -f "$STATE_ROOT/$CPC_KEY/state.env" ] || die "the CPU check box is not up ($CPC_KEY). Only the orchestrator brings it up (tools/cpu_central.sh up); a lane reports that and uses the GitHub runners"
     mkdir -p "$NVC_HOME/lanes/$CPC_LANE"; echo "$CPC_KEY" > "$NVC_HOME/lanes/$CPC_LANE/pod"
     pod_env "$CPC_KEY"
@@ -400,11 +450,11 @@ build)
     say "queued $id on $CPC_KEY: capi build ${sha:0:10}${tag:+; results tag $tag (tools/box_persist.py fetch --tag $tag)}; decide on: tools/cpu_central.sh summary $id"
     ;;
 status)
-    if [ -n "${1:-}" ]; then job_id "$1"; need_box; box "$NVQ status $(sq "$JOB_N")" < /dev/null; exit; fi
+    if [ -n "${1:-}" ]; then job_id "$1"; need_box --lost "$JOB_N"; box "$NVQ status $(sq "$JOB_N")" < /dev/null; exit; fi
     boxes=$CPC_KEY
     if [ -z "${CPC_BOX:-}" ]; then reconcile; boxes=$(live_pods | tr '\n' ' '); [ -n "${boxes// /}" ] || boxes=$CPC_KEY; fi
     for k in $boxes; do
-        set_box "$k"; need_box
+        set_box "$k"; need_box --lost
         echo "== $CPC_KEY: pod $POD_ID, $GPU, \$$COST_HR/hr, ssh $SSH_TARGET"
         echo "watcher: $(tail -1 "$(ls -d "$STATE_ROOT/$CPC_KEY"/watch-* 2>/dev/null | tail -1)/watch.log" 2>/dev/null || echo none)"
         BOX_TIMEOUT=120 box "$NVQ lease-check; echo nproc=\$(nproc) load=\$(cut -d' ' -f1-3 /proc/loadavg) mem_avail_gib=\$(awk '/MemAvailable/ {print int(\$2/1048576)}' /proc/meminfo) slots=\$(cat $QD/slots 2> /dev/null); $NVQ queue" < /dev/null || echo "(no answer from $CPC_KEY)"
@@ -412,10 +462,10 @@ status)
     ;;
 log)
     job_id "${1:?log <id> [N]}"; nl="${2:-40}"; [[ "$nl" =~ ^[0-9]+$ ]] || die "N is a line count"
-    need_box; box "tail -n $nl $QD/$JOB_N/log" < /dev/null
+    need_box --lost "$JOB_N"; box "tail -n $nl $QD/$JOB_N/log" < /dev/null
     ;;
 summary)
-    job_id "${1:?summary <id>}"; need_box
+    job_id "${1:?summary <id>}"; need_box --lost "$JOB_N"
     # the job's results dir is named in its note ([persist <tag>: <script> -> <dir>], job.env written with %q)
     cat > "$TMPD/summary.sh" <<'SUMMARY_EOF'
 j=$1/$2
@@ -430,7 +480,7 @@ SUMMARY_EOF
     summary_verdict "$CPC_KEY-$JOB_N" "$TMPD/summary.out"
     ;;
 cancel)
-    job_id "${1:?cancel <id>}"; need_box; box "$NVQ cancel $(sq "$CPC_LANE") $(sq "$JOB_N")" < /dev/null
+    job_id "${1:?cancel <id>}"; need_box --lost "$JOB_N"; box "$NVQ cancel $(sq "$CPC_LANE") $(sq "$JOB_N")" < /dev/null
     ;;
 sh)
     [ $# -gt 0 ] || die "sh needs a command"

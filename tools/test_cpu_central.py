@@ -524,3 +524,67 @@ def test_summary_prints_compile_and_tools_verdicts_apart(tmp_path):
     old = text.replace("verdict compile: green (40)\n", "")
     got = _summary_verdict(tmp_path, old)
     assert any(l.startswith("COMPILE cpc1-0009 abcdef0123 all: not in this summary") for l in got.stdout.splitlines())
+
+
+def _lost_box(tmp_path, gone=True, answer=True):
+    """cpc1 as the Mac keeps it after the 2026-12-13 loss: the retired state dir with the watcher's GONE and last lease
+    answer (job 0105 running, 0106 not yet submitted), and the submit records of jobs 0104, 0105 and 0106."""
+    d = tmp_path / "devpods" / "cpc1.down-20261213T044515Z"
+    w = d / "watch-1797004877"
+    w.mkdir(parents=True)
+    if gone:
+        (d / "GONE").write_text("2026-12-13T04:45:15Z gone per the RunPod API (not deleted by this watcher)\n")
+    if answer:
+        (w / "last_lease.txt").write_text(
+            "2026-12-13T04:20:15Z LEASE OK deadline=1797142949 now=1797135615 grace=15 backstop=alive "
+            "dispatcher=alive closing=no jobs=0105:running,slot0:held\n")
+    for n, tag in (("0104", "nvc-cpuchk-20261213T001605Z-f5b50b"), ("0105", "nvc-cpuchk-20261213T033433Z-f27754"),
+                   ("0106", "nvc-cpuchk-20261213T042644Z-4a0bf6")):
+        p = tmp_path / "persist" / tag
+        p.mkdir(parents=True)
+        (p / "job.txt").write_text(f"cpc1-{n}\tcpuchk\ttools/ops/cpu_box_checks_job.sh\t/root/x/{tag}\n")
+
+
+def test_a_lost_box_says_when_and_what_its_jobs_were(tmp_path):
+    # lane w52-lease: cpc1 was deleted with job 0106 queued and `status` / `summary` said only "not up"
+    _lost_box(tmp_path)
+    got = run(tmp_path, "status")
+    assert got.returncode == 2, got.stderr
+    assert "box cpc1 is not up: deleted 2026-12-13T04:45:15Z (gone per the RunPod API" in got.stdout
+    assert "work in its queue then: 0105:running,slot0:held" in got.stdout
+    # submitted after the last answer: queued when the box went
+    got = run(tmp_path, "summary", "0106")
+    assert got.returncode == 1, got.stdout + got.stderr
+    assert ("RESULT cpc1-0106 ?: lost: box cpc1 deleted 2026-12-13T04:45:15Z while job cpc1-0106 was queued "
+            "(submitted 2026-12-13T04:26:44Z, after the last lease answer)") in got.stdout
+    assert "results tag nvc-cpuchk-20261213T042644Z-4a0bf6" in got.stdout
+    # running at the last answer
+    got = run(tmp_path, "summary", "cpc1-0105")
+    assert got.returncode == 1 and "while job cpc1-0105 was running (state at 2026-12-13T04:20:15Z)" in got.stdout
+    # ended before the last answer: its results are in R2
+    got = run(tmp_path, "summary", "0104")
+    assert got.returncode == 2 and "the job was not in its queue at 2026-12-13T04:20:15Z" in got.stdout
+    for cmd in (["status", "0106"], ["log", "0106"], ["cancel", "0106"]):
+        got = run(tmp_path, *cmd)
+        assert got.returncode == 1 and "lost: box cpc1 deleted" in got.stdout, (cmd, got.stdout, got.stderr)
+    # a box command that needs the box still refuses as before
+    got = run(tmp_path, "check", "HEAD")
+    assert got.returncode != 0 and "the CPU check box is not up" in got.stderr
+
+
+def test_a_lost_box_from_before_the_records_still_says_what_it_can(tmp_path):
+    _lost_box(tmp_path, gone=False, answer=False)
+    got = run(tmp_path, "summary", "0106")
+    assert "box cpc1 is not up: deleted 20261213T044515Z (retired, reason not recorded" in got.stdout
+    assert "no lease answer recorded" in got.stdout
+    assert got.returncode == 1 and "was queued (submitted 2026-12-13T04:26:44Z, after the last lease answer)" in got.stdout
+
+
+def test_the_watcher_records_its_reason_before_the_move_and_the_last_lease_answer():
+    src = (ROOT / "tools/nvidia_central.sh").read_text()
+    body = src[src.index("cat > \"$w/watch.sh\" <<'WATCH'"):src.index("\nWATCH\n")]
+    retire = next(l for l in body.splitlines() if l.startswith("retire()"))
+    assert retire.index('log "state retired') < retire.index('mv "@D@"') and '> "@D@/GONE"' in retire
+    assert 'last "$out"' in body and "last_lease.txt" in body
+    # a pod that answers with work in its queue is not deleted for a BAD lease until @BADMAX@ rounds
+    assert "the queue has work" in body and "@BADMAX@" in body
