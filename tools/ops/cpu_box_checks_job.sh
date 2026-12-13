@@ -878,7 +878,9 @@ if [ "$TIER" = release ] && [ "$NOTRUN" -eq 0 ] && [ "$TOTAL" -gt 0 ]; then
     python3 "$WT/tools/ops/check_tiers.py" --repo "$WT" since --store "$TIERS" --set "$SHA" --tier release > /dev/null \
         && cp "$TIERS/last-release.json" "$RES/tiers/last-release.json"
 fi
-printf '%s\n' 'tiers/*' 'verdict-table/*' >> "$RES/persist-keep.txt"
+# the adapters' logs are pinned whole (lane w49-adapters, 2026-12-12: job 0104 kept only box_persist's 200-line tail of
+# each, so R's 930 failures and the C smoke's were unnamed; tools/ops/capi_release_build_job.sh pins the same paths)
+printf '%s\n' 'tiers/*' 'verdict-table/*' 'adapters/SUMMARY.md' 'adapters/logs/*' >> "$RES/persist-keep.txt"
 # the worktree goes (its results are in $RES); the shared repo and the measured peaks stay
 cd / || true
 ( flock 9; git -C "$SRC" worktree remove --force "$WT" ) 9> "$BASE/src.lock" > /dev/null 2>&1 || true

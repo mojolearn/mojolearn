@@ -204,6 +204,10 @@ BUSY=$( { declare -F busy_of > /dev/null && busy_of "$RES/busy_cores.txt"; } || 
     echo
     echo "- $(hostname): busy cores of $CORES: $BUSY; wall $(( $(date +%s) - START ))s"
 } > "$RES/SUMMARY.md"
+# every adapter's log is kept whole (lane w49-adapters, 2026-12-12: box_persist keeps a long log's 200-line tail unless
+# pinned, which left R's 930 failures unnamed in job 0104). This pins them when this job is the box job itself; a job
+# that runs it in a subdirectory pins <subdir>/logs/* in its own list (cpu_box_checks_job.sh, capi_release_build_job.sh)
+printf '%s\n' 'SUMMARY.md' 'logs/*' >> "$RES/persist-keep.txt"
 cat "$RES/SUMMARY.md"
 [ "$BLOCKING" = 1 ] && [ "$RED" -gt 0 ] && exit 1
 exit 0
