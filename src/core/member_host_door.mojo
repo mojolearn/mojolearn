@@ -3821,8 +3821,11 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
     elif call.y.rows != rows:
         if envelope:
             raise Error("y and X have different numbers of rows")  # the EllipticEnvelope door's words (:101)
+        # w49-native (job 0104 parity_a members row 21): scikit-learn's words, then the old package's score words
+        # (216b2387dc bindings/classical_labels_door.mojo:1767 "y_true and y_pred lengths differ", which its forest,
+        # logistic, linear and GP scores raised): both texts callers match on, in one refusal
         raise Error("ValueError: Found input variables with inconsistent numbers of samples: [" + String(rows) + ", "
-            + String(call.y.rows) + "]")
+            + String(call.y.rows) + "] (y_true and y_pred lengths differ)")
     var weights = 0
     var predict = MemberCall(plan.route, call.state)
     predict.x = call.x
