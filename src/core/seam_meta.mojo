@@ -14,7 +14,7 @@ Each is called once per construction, fit admission, attribute read, free, save,
 from core.member_abi import MemberPlan, MemberMatrix
 from core.member_labels_types import MemberLabels
 from core.member_schema_types import SchemaValue, SchemaEstimator
-from core.member_state_table import MemberStatePtr
+from core.member_state_entry import MemberStatePtr
 from core.result_store import ResultArray
 from core.meta_words import MetaNested, MetaAdmitFit, MetaStateView
 from ensemble.meta_admit_named import meta_admit_named, meta_admit_renew, meta_admit_result

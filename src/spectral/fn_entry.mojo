@@ -56,7 +56,7 @@ from core.member_families import MEMBER_FAMILY_SPECTRAL
 from core.member_route_rule import MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from core.member_route_resolve import member_route, member_route_words
 from core.member_csr_input import MemberCsr, member_csr_admit, member_csr_offsets_check, MEMBER_LAYOUT_SPARSE
-from core.member_state_table import member_state_find, MEMBER_STATE_LIBRARY
+from core.member_state_entry import member_state_find, MEMBER_STATE_LIBRARY
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_run import schema_attribute_read
 from core.result_store import ResultArray, result_mint

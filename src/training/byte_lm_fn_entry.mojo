@@ -21,7 +21,7 @@ ordered text.
 """
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.member_state_table import member_state_find
+from core.member_state_entry import member_state_find
 from core.native_json_value import json_escape_into
 from training.byte_lm_checkpoint_codec import ByteShape, byte_shape_default
 from training.byte_lm_member import byte_lm_config_shape

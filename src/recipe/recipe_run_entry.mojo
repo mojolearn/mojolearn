@@ -75,7 +75,7 @@ from core.member_schema_types import (
 from core.member_schema_text import schema_float_repr, schema_parse_float
 from core.member_host_door import member_host_named_refusal, member_host_call, member_host_call_result, member_host_apply
 from core.member_state_ops import member_state_new_named, member_state_fit, member_state_free, member_state_nested_of
-from core.member_state_table import MemberStatePtr, member_state_find
+from core.member_state_entry import MemberStatePtr, member_state_find
 from core.member_digest import member_digest_hex
 from core.member_meta_archive import meta_model_save_into
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR

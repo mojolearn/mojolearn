@@ -42,125 +42,21 @@ lookup a C call of a state makes. Serial by nature (one state per call).
 """
 from std.sys.info import size_of
 from core.member_abi import MemberPlan, MemberCall, member_call, MEMBER_OP_FREE
-from core.member_families import member_family_name
-from core.member_route_rule import MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE
 from core.member_schema_state import MemberSchemaRecord
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.shared_slot import shared_slot_lock, shared_slot_unlock
 from core.process_lock import process_lock_at
 from core.process_lock import state_lock_init, STATE_LOCK_WORDS  # lane core10 (item 5): each slot's own lock
 from core.process_lock import ProcessLockHold, PROCESS_LOCK_STATE_LOCKED  # lane core-audit2: member_state_locks_add
 
-#: THIS LIBRARY'S WORD (ABI 9, lane P3-W1): (device * 4 + vendor) * 2 + mode, the plan table's section form
-#: (core/function_route.mojo `_PLANS_SECTION`). Kept in each entry at mint, so a caller that holds a handle of ANY
-#: library loaded in the process (the table is shared by name) can tell a state of another library (another column or
-#: mode) apart from its own without a route resolution: the resolver of a nested estimator handle refuses it in words
-#: (capi/mojolearn_core_capi.mojo `_c_named`), and a GPU library's C entries compare it once per call to forward a
-#: CPU state's call to the CPU column's library (core/column_forward.mojo `column_forward_owned`). `member_state_at`
-#: itself does not compare it.
-comptime MEMBER_STATE_LIBRARY = (MEMBER_ROUTE_DEVICE * 4 + MEMBER_ROUTE_VENDOR) * 2 + MEMBER_ROUTE_MODE
-
-comptime _CHUNK = 256
-#: The chunk words of the table, fixed at creation: at most _CHUNKS * _CHUNK (1,048,576) live C states at once.
-comptime _CHUNKS = 4096
-comptime _INDEX_SPAN = 4294967296  # 2^32: the slot field of a handle
-
-
-struct MemberStateEntry(Copyable, Movable, Defaultable):
-    """One C state: its generation (bumped at every mint of the slot), whether it is live, its family, the member's
-    own state word, the plan it was made on and its record (module note)."""
-    var generation: Int
-    var live: Bool
-    var family: Int
-    var state: Int
-    var plan: MemberPlan
-    var record: MemberSchemaRecord
-    # ABI 9 (lane P3-W1): the library that made the state (MEMBER_STATE_LIBRARY of its mint); STATES THAT HOLD OTHER
-    # STATES (docs/plans/C_LIBRARY_NN_SURFACE.md 3.3): `holders` the states that keep this one alive
-    # (`member_state_hold` / `_unhold`), `free_pending` a free that waits for the last holder (`live` is then False,
-    # so every later call is refused in a freed handle's words, at no cost to `member_state_at`)
-    var library: Int
-    var holders: Int
-    var free_pending: Bool
-    # interface version 13 (lane wire-core; docs/plans/C_LIBRARY_NN_SURFACE.md 3.3): the handles THIS state holds (a
-    # Program its session, a decode session its block and state, a C53 "keep" param's state): each was held once when
-    # this state was minted (`member_state_keep`) and is let go once when this state is released (`member_state_release`)
-    var held: List[Int]
-    # lane wiring-core (coordinator's rule: no adapter shifts an index): THE INDEX BASE of this state's position
-    # outputs (0, the core's; 1 for a 1-based language: Julia, R), set once by mojolearn_estimator_index_base and added
-    # by the core where it writes an attribute, method output or RESULT field the schema marks "positions"
-    var index_base: Int
-    # lane dev-cpu-audit (wave 6 decision 5, lane lock-core's design): the process lock's address, resolved once at
-    # mint (core/process_lock.mojo); every C call naming the state holds it unless its live mask carries GIL_FREE
-    var process_lock: Int
-    # lane core10 (wave 6 item 5, TWO-STATE CALLS; core/process_lock.mojo): this SLOT's own core lock (the process lock's
-    # record: owner, depth, mutex), built at the slot's first mint and kept for the slot's life (its buffer never
-    # moves; a later state of the slot reuses it), and its address. Taken instead of the process lock by a call of a
-    # MEMBER_STATE_LOCKED kind, and by a two-state call that names this state
-    var state_lock_words: List[Int64]
-    var state_lock: Int
-
-    def __init__(out self):
-        self.index_base = 0
-        self.process_lock = 0
-        self.state_lock_words = List[Int64]()
-        self.state_lock = 0
-        self.generation = 0
-        self.live = False
-        self.family = -1
-        self.state = 0
-        self.plan = MemberPlan()
-        self.record = MemberSchemaRecord()
-        self.library = -1
-        self.holders = 0
-        self.free_pending = False
-        self.held = List[Int]()
-
-
-struct MemberStateTable(Defaultable, Movable):
-    var lock: List[Int64]
-    var chunks: List[List[MemberStateEntry]]
-    var addresses: List[Int]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        # side-effect free besides building the value (core/shared_slot.mojo, FIRST CREATION); `addresses` is sized
-        # here once and never grows, so a reader may index it with no lock
-        self.lock = List[Int64](length=1, fill=Int64(0))
-        self.chunks = List[List[MemberStateEntry]]()
-        self.addresses = List[Int](length=_CHUNKS, fill=0)
-        self.free = List[Int]()
-        self.count = 0
-
-
-# V2 (lane CAPI-STATE): MemberStateEntry gained `record`; a new name, so no library built with the V1 entry layout
-# ever shares this table. V3 (lane P3-W1, ABI 9): MemberSchemaRecord grew (lane R1's pass-3 fields and lane
-# RECONCILE's `nested_*`) and the entry gained `library`, `holders`, `free_pending`: a new name again, so a V2 library
-# loaded in the same process never reads a V3 entry
-# V4 (lane fix-slots, 2026-12-06): MemberSchemaRecord grew again (lane W1C-CORE: `fitted`, `copied`, the keyword,
-# call-scoped and save stores, `aux_eval_x`, `call_stage_unfitted`, `y_raw`); name and version move together
-# V5 (lane SFIX-CORE, 2026-12-06): the record keeps the fitted shape across a save / restore; name and version move together
-# V6 (lane W2-CORE, 2026-12-06): MemberSchemaRecord changed (`call_stage_unfitted` gone, `lent_to` added) and SchemaValue
-# grew (the lent form's three words); name and version move together
-# V7 (lanes LENT and AUDIT-W2-CORE, 2026-12-06): the record and value layouts changed again (lent views, plan words).
-# V8 (lane wire-core, 2026-12-07, interface version 13): the entry gained `held`; SchemaNested gained `state`; name and
-# version move together
-# V9 (lane wire-core2, 2026-12-07): MemberSchemaRecord gained `fit_epoch` (lane p1b2 W8), SchemaAttribute
-# `state_blocks` / `none_negative` (lack-a3), SchemaValue's DICT text items (nn3b W1); name and version move together
-# V10 (lane wire-core3, 2026-12-07): MemberSchemaRecord gained `kept_arrays` (a keep:false copied array, one shared copy)
-# V11 (lane parity-large-a, 2026-12-08): MemberLabels gained `sorted_words` / `order` (classes in a given order) and
-# MemberSchemaRecord gained `cv_spec` (a TargetEncoder's splitter spec, copied at construction); name and version move
-# together
-# V12 (lane wiring-core, 2026-12-08): the entry gained `index_base`; name and version move together
-# V13 (merges of 2026-12-09: lanes doors-device, doors-meta, runtime-decisions and their audits changed the record /
-# plan layouts the entry holds); name and version move together
-comptime _TABLE = SharedSlot[MemberStateTable, "MojolearnMemberStateTableV20", 20]  # V20: MemberPlan.cw_given became MemberCwGiven (lane core-owed-f); V19: the layout moved in the 2026-12-11 evening lanes (class-weight plan, labels; check_hand_numbers); V18: the layout moved in lane core12 (check_hand_numbers); V17: the entry gained `state_lock_words` / `state_lock` (lane core10, 2026-12-09); V16: the entry gained `process_lock` (lane dev-cpu-audit, 2026-12-09); V15: the layout moved in the closing adapter pass (thin5 lanes; check_hand_numbers); V14: MemberPlan gained call_options, cw_given and the lent words (lane nested-meta, 2026-12-09)
-comptime MemberStatePtr = MutPointer[MemberStateEntry, MutUntrackedOrigin]
-
-
-def _refused(family: Int, handle: Int) -> Error:
-    return Error("ValueError: mojolearn core C API: state " + String(handle) + " is not a live "
-        + member_family_name(family) + " state")
+# lane w58-finish (2026-12-13): the entry and table structs, the process slot (`_TABLE`), this library's word and the
+# two lock-free lookups (`member_state_at`, `member_state_find`) moved word for word to the leaf
+# core/member_state_entry.mojo, so a module that only reads a state it is handed compiles none of the writers below
+# nor core/process_lock.mojo; imported back, so this file's own uses and every importer of this module find the
+# names where they did
+from core.member_state_entry import (
+    MEMBER_STATE_LIBRARY, MemberStateEntry, MemberStateTable, MemberStatePtr, _TABLE, _CHUNK, _CHUNKS, _INDEX_SPAN,
+    member_state_at, member_state_find,
+)
 
 
 def member_state_mint(var plan: MemberPlan, state: Int, var record: MemberSchemaRecord) raises -> Int:
@@ -208,46 +104,6 @@ def member_state_mint(var plan: MemberPlan, state: Int, var record: MemberSchema
         return entry[].generation * _INDEX_SPAN + index + 1
     finally:
         shared_slot_unlock(lock)
-
-
-def member_state_at(family: Int, handle: Int) raises -> MemberStatePtr:
-    """The live entry of `handle`, a state of `family` (NO lock: the chunk words never move); a stale, foreign or
-    made-up handle is refused in words. Every C call of a state."""
-    if handle <= 0:
-        raise _refused(family, handle)
-    var index = handle % _INDEX_SPAN - 1
-    var generation = handle // _INDEX_SPAN
-    if index < 0 or index >= _CHUNKS * _CHUNK:
-        raise _refused(family, handle)
-    var table = _TABLE.get_or_create_ptr()
-    var base = table[].addresses.unsafe_ptr()[index // _CHUNK]
-    if base == 0:
-        raise _refused(family, handle)
-    var entry = MemberStatePtr(unsafe_from_address=base + (index % _CHUNK) * size_of[MemberStateEntry]())
-    if not entry[].live or entry[].generation != generation or entry[].family != family:
-        raise _refused(family, handle)
-    return entry
-
-
-def member_state_find(handle: Int) raises -> MemberStatePtr:
-    """The live entry of `handle` of ANY family (NO lock, as `member_state_at`), for a caller that holds a handle
-    without its family: a nested estimator handed to a meta-estimator (core/meta_admit.mojo, spec 3.3). A stale or
-    made-up handle is refused in words. Once per nested estimator per construction (lane E0 SHARED NEED 1, applied
-    by lane RECONCILE)."""
-    if handle <= 0:
-        raise Error("ValueError: mojolearn core C API: state " + String(handle) + " is not a live member state")
-    var index = handle % _INDEX_SPAN - 1
-    var generation = handle // _INDEX_SPAN
-    if index < 0 or index >= _CHUNKS * _CHUNK:
-        raise Error("ValueError: mojolearn core C API: state " + String(handle) + " is not a live member state")
-    var table = _TABLE.get_or_create_ptr()
-    var base = table[].addresses.unsafe_ptr()[index // _CHUNK]
-    if base == 0:
-        raise Error("ValueError: mojolearn core C API: state " + String(handle) + " is not a live member state")
-    var entry = MemberStatePtr(unsafe_from_address=base + (index % _CHUNK) * size_of[MemberStateEntry]())
-    if not entry[].live or entry[].generation != generation:
-        raise Error("ValueError: mojolearn core C API: state " + String(handle) + " is not a live member state")
-    return entry
 
 
 def member_state_find_held(handle: Int) raises -> MemberStatePtr:

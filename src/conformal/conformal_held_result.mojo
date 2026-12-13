@@ -13,7 +13,7 @@ conformal state's, freed with it). A refusal part-way frees the copies already m
 copy per held model (no loop of the product)."""
 
 from core.member_abi import MemberCall, MemberPlan, member_call, MEMBER_OP_EXPORT, MEMBER_I64, MEMBER_BLOCK_FAMILY
-from core.member_state_table import member_state_find
+from core.member_state_entry import member_state_find
 from core.member_state_ops import member_state_free
 from core.seam_meta import seam_meta_fitted_clone  # lane split-build round 3 (seams-a WIRING D)
 from core.result_store import ResultArray

@@ -70,7 +70,7 @@ from core.member_abi import (
     MEMBER_FAMILY_QUERY, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, member_dtype_bytes,
 )
 from core.member_labels import MEMBER_CLASSES_LABELS, MEMBER_LABELS_TEXT
-from core.member_state_table import MemberStatePtr
+from core.member_state_entry import MemberStatePtr
 from core.member_state_ops import member_state_fit
 from core.member_host_door import (
     MemberNamed, member_host_apply, member_host_fit, member_host_call, member_host_outputs, member_host_new_named,

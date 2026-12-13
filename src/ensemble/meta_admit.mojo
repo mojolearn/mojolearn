@@ -127,7 +127,7 @@ from core.member_schema_types import SchemaValue, SCHEMA_ESTIMATOR_CLASSIFIER
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_cache import schema_find_cached  # lane core-owed-f: a nested dict's option word
 from core.member_schema_types import SCHEMA_PACK_FIT_OPTION  # lane core-owed-f
-from core.member_state_table import MemberStatePtr, member_state_find, MEMBER_STATE_LIBRARY
+from core.member_state_entry import MemberStatePtr, member_state_find, MEMBER_STATE_LIBRARY
 from core.native_resolve import native_resolve_word
 from core.native_unit_os_threads_run import native_unit_cores
 from ensemble.ensemble_member import meta_plan_mint_with, meta_plan_clone, meta_plan_adopt, meta_plan_release

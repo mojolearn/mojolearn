@@ -29,7 +29,7 @@ No state; no Python. Cost: once per search admission or get_scorer call (a table
 """
 from std.builtin.sort import sort
 from core.member_families import MEMBER_FAMILY_SPLIT
-from core.member_state_table import member_state_find
+from core.member_state_entry import member_state_find
 from core.member_schema_cache import schema_estimator_ref  # lane wiring-rows (G14 W10): make_scorer's params
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,

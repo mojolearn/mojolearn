@@ -12,7 +12,7 @@ core/seam_ids_front.mojo; the unit answers with the direct call).
 Each once per read of the attribute; the C root asks a model-free question first (core/seam_front_words.mojo
 `conformal_held_names`, CAUSAL_BLOCKS_NAME and the family word), so no other read reaches a unit."""
 from core.member_abi import MemberPlan
-from core.member_state_table import MemberStatePtr
+from core.member_state_entry import MemberStatePtr
 from core.result_store import ResultArray
 from conformal.conformal_held_result import conformal_held_result
 from transformer.causal_blocks_result import causal_blocks_result

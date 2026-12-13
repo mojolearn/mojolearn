@@ -57,7 +57,7 @@ from core.member_abi import MemberMatrix
 from core.member_labels_types import MemberLabels
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SchemaValue, SchemaEstimator
-from core.member_state_table import MemberStatePtr
+from core.member_state_entry import MemberStatePtr
 from core.result_array import ResultArray
 from core.meta_words import MetaNested, MetaAdmitFit, MetaStateView
 from training.cross_vendor_member import cross_vendor_port_word

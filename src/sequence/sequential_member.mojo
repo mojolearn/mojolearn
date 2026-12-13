@@ -94,7 +94,7 @@ from core.member_abi import (
 from core.member_abi import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED  # lane core10 (item 5)
 from core.device_route import DeviceRoute, DEVICE_GPU, DEVICE_CPU
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, member_route_device_refusal
-from core.member_state_table import member_state_find
+from core.member_state_entry import member_state_find
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_DICT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_INT, SCHEMA_VALUE_NUMBERS,
 )

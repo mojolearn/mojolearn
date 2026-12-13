@@ -103,7 +103,7 @@ from core.member_schema_types import (
 )
 from core.member_host_door import member_host_named_refusal, member_host_fit, member_host_grid
 from core.member_state_ops import member_state_new_named, member_state_free, member_state_nested_of
-from core.member_state_table import member_state_find, MemberStatePtr
+from core.member_state_entry import member_state_find, MemberStatePtr
 from ensemble.meta_admit_named import meta_admit_renew
 from ensemble.meta_admit_result import meta_fitted_clone
 from model_selection.meta_admit_search import meta_search_fitted_words, meta_search_tool_notices

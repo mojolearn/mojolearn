@@ -66,7 +66,7 @@ from core.member_schema_text import schema_param_index, schema_parse_float, sche
 from core.member_lent import lent_len, lent_f64_ptr
 from core.member_route_resolve import member_route, member_route_words
 from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT
-from core.member_state_table import member_state_find
+from core.member_state_entry import member_state_find
 from core.meta_words import MetaNested  # lane untangle2-meta: its definition (ensemble/meta_admit.mojo re-exported it)
 # lane layer-rest (2026-12-10): this module moved unchanged from causal/ to ensemble/, beside the meta admission that
 # calls it (ensemble/meta_admit_named.mojo) and the meta unit that answers its seam; it reads the causal family only

@@ -29,7 +29,7 @@ from core.member_schema_types import (
     SCHEMA_OP_NAMES,
 )
 from core.member_schema_cache import schema_estimator_ref
-from core.member_state_table import member_state_find
+from core.member_state_entry import member_state_find
 from core.member_host_door import member_host_feature_names
 from core.member_host_surface import member_host_shape
 from core.member_names_rules import _pack, _input_names

@@ -4,7 +4,7 @@ capi/split/unit_lmcausal.mojo `_seam`): the split form of core/seam_capi_results
 (core/seam_ids_front.mojo layout: addresses [the caller's List[ResultArray]], ints [seam, entry address, handle]),
 answered with the direct call the single form makes. Once per read of the attribute."""
 from core.split_unit import split_int
-from core.member_state_table import MemberStatePtr
+from core.member_state_entry import MemberStatePtr
 from core.result_store import ResultArray
 from core.seam_ids_front import SEAM_CAUSAL_BLOCKS
 from transformer.causal_blocks_result import causal_blocks_result

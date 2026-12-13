@@ -9,7 +9,7 @@ member: the words and types are core/meta_words.mojo's."""
 from core.member_abi import MemberPlan, MemberMatrix
 from core.member_labels_types import MemberLabels
 from core.member_schema_types import SchemaValue, SchemaEstimator
-from core.member_state_table import MemberStatePtr
+from core.member_state_entry import MemberStatePtr
 from core.member_families import MEMBER_FAMILY_CAUSAL
 from core.result_store import ResultArray
 from core.meta_words import MetaNested, MetaAdmitFit, MetaStateView, meta_admit_handle

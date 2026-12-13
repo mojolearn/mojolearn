@@ -55,7 +55,7 @@ from core.member_abi import (
     MEMBER_I32,
 )
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from core.member_state_table import member_state_find
+from core.member_state_entry import member_state_find
 from core.refusal_fields import refusal_field
 from core.seed_u64 import seed_u64_parse, SEED_TEXT_OK  # lane nf-pa: BatchSource state words of 2**63 or more
 from core.member_schema_types import SchemaValue, SchemaEstimator, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_BOOL

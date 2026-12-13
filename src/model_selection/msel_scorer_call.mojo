@@ -36,7 +36,7 @@ from core.member_abi import (
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION,
     MEMBER_FAMILY_QUERY, MemberCall, MemberMatrix,
 )
-from core.member_state_table import member_state_find
+from core.member_state_entry import member_state_find
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_run import schema_method_find
 from core.member_schema_types import SchemaValue

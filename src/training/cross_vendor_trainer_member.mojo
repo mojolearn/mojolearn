@@ -89,7 +89,7 @@ comptime MEMBER_LAYOUT_COLUMN_MAJOR = 256
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_ESTIMATOR, SCHEMA_DTYPE_TEXT
 from core.member_schema_text import schema_float_repr
 from core.member_result import member_result_array
-from core.member_state_table import member_state_at
+from core.member_state_entry import member_state_at
 from core.result_store import ResultArray
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR

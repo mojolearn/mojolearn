@@ -76,7 +76,7 @@ from core.verify_profiles import (
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NUMBERS,
 )
-from core.member_state_table import member_state_find
+from core.member_state_entry import member_state_find
 from core.host_parallel import host_parallelize, host_in_region
 from core.device_work_lock import device_work_entry  # audit-driver: the joined part's GPU-column gate
 from std.sys.info import num_logical_cores  # audit-driver: the joined part's P + 1 tasks

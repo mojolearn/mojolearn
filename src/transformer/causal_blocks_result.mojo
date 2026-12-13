@@ -30,7 +30,7 @@ from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_run import schema_method_find
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT
 from core.member_state_ops import member_state_outputs, member_state_free
-from core.member_state_table import MemberStatePtr
+from core.member_state_entry import MemberStatePtr
 from core.result_store import ResultArray
 
 # CAUSAL_BLOCKS_NAME (the RESULT attribute's name and the method whose body makes each item) moved unchanged to

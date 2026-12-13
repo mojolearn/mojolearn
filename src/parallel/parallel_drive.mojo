@@ -43,7 +43,7 @@ from parallel.parallel_plan_run import plan_indices_admit, plan_vendor_admit, PL
 from parallel.parallel_shard_common_run import shard_bounds, shard_width_admit, shard_read_shift
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR
 from core.device_route import VENDOR_METAL, VENDOR_CUDA, VENDOR_HIP
-from core.member_state_table import member_state_find, MemberStatePtr, MEMBER_STATE_LIBRARY
+from core.member_state_entry import member_state_find, MemberStatePtr, MEMBER_STATE_LIBRARY
 from core.member_abi import (
     MemberCall, MemberMatrix, MemberPlan, member_call, MEMBER_OP_FREE, MEMBER_OP_EXPORT, MEMBER_BLOCK_BY_INDEX,
     MEMBER_F32, MEMBER_F64,
