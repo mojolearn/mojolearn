@@ -833,7 +833,11 @@ def cmd_keys(a) -> int:
     import check_overlay
     import core_reach
     import tempfile
-    build = core_reach.library_build_keys(capi_split.load_map(), "host", "identical")
+    try:
+        build = core_reach.library_build_keys(capi_split.load_map(), "host", "identical")
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        print(f"verdict_table keys: WARNING: no library build keys ({exc}): the library key is the verify keys'")
+        build = None
     with tempfile.TemporaryDirectory(prefix="verdict_check_tree_") as tmp:
         tree = check_overlay.stage_tree(Path(tmp) / "tree")
         rows = compute_keys(repo, a.sha, names, a.flags.split(), a.timeout, adapters, units, build=build,
