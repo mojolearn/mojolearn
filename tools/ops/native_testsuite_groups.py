@@ -556,7 +556,9 @@ def write_program(gen: Path, gid: str, members: list[str], copies: dict[str, str
 #   split only by MEASUREMENT: when this box's record shows the unit's checks costing more than FRONT_SPLIT_FACTOR x
 #   the unit's own library compile (or TARGET_SECONDS, whichever is more), into as many programs as that takes (at most
 #   one a check), dealt by `deal`. No core-count floor: the 26 unit programs and the light ones fill the cores, and a
-#   floor would compile a unit's code once per extra program.
+#   floor would compile a unit's code once per extra program. The checks of NO library unit (`shared`: they share no
+#   unit's code) are split for wall time as the whole-core plan splits light checks (split_bins: TARGET_SECONDS, at
+#   least the cores the unit programs leave), DEFAULT_CHECK_SECONDS each until measured.
 # - THE ESTIMATES: a program measured before with exactly these members takes its own last runs; otherwise the unit's
 #   library compile (the store's peaks.tsv, --lib-peaks: the closure the unit's program reaches at most) plus
 #   FRONT_MEMBER_SECONDS a member for its own test code, at the unit library's peak; members measured in front
@@ -620,16 +622,21 @@ class FrontRecord:
     def measured(self, m: str) -> bool:
         return m in self.share
 
-    def estimate(self, members, base: tuple[float, float]) -> tuple[float, float]:
-        """(seconds, peak kB) of one program of `members` whose unit compiles in `base` (THE ESTIMATES above)."""
+    def estimate(self, members, base: tuple[float, float], member: float = FRONT_MEMBER_SECONDS) -> tuple[float, float]:
+        """(seconds, peak kB) of one program of `members` whose unit compiles in `base`, `member` seconds an unmeasured
+        member (THE ESTIMATES above)."""
         got = self.program.get(tuple(sorted(members)))
         if got:
             return max(s for s, _ in got), max(p for _, p in got)
         measured = [m for m in members if m in self.share]
         secs = sum(max(s for s, _ in self.share[m]) for m in measured)
-        secs += (base[0] if not measured else 0.0) + FRONT_MEMBER_SECONDS * (len(members) - len(measured))
+        secs += (base[0] if not measured else 0.0) + member * (len(members) - len(measured))
         peak = max([base[1]] + [max(p for _, p in self.share[m]) for m in measured])
         return secs, peak
+
+    def seconds(self, m: str, default: float) -> float:
+        """A member's measured share, else `default`."""
+        return max(s for s, _ in self.share[m]) if m in self.share else default
 
 
 def front_bins(members: list[str], rec: FrontRecord, base: tuple[float, float], target: float) -> list[list[str]]:
@@ -639,8 +646,7 @@ def front_bins(members: list[str], rec: FrontRecord, base: tuple[float, float], 
         return [sorted(members)]
     limit = max(target, FRONT_SPLIT_FACTOR * base[0])
     k = max(1, min(len(members), math.ceil(rec.estimate(members, base)[0] / limit)))
-    secs = {m: max(s for s, _ in rec.share[m]) if rec.measured(m) else FRONT_MEMBER_SECONDS for m in members}
-    return deal(members, secs, k)
+    return deal(members, {m: rec.seconds(m, FRONT_MEMBER_SECONDS) for m in members}, k)
 
 
 def plan_front(a, repo: Path, gen: Path, entries, copies: dict[str, str], grouped: list[str],
@@ -661,16 +667,32 @@ def plan_front(a, repo: Path, gen: Path, entries, copies: dict[str, str], groupe
     unit_of, dirs, reach = check_units(repo, [(n, paths[n]) for n in walked], tree) if walked else ({}, {}, set())
     lib = library_costs(a.lib_peaks)
 
-    def base(u: str) -> tuple[float, float]:   # a unit's own library compile; `shared` checks reach the front's code
-        return lib.get(u) or lib.get("front" if u == "shared" else u) or FRONT_DEFAULT
     rec = FrontRecord(read_costs(a.costs, f"{a.column}/front"))
+    light_peak = DEFAULT_CHECK_PEAK_MB[a.column] * 1024
+
+    def base(u: str, members=()) -> tuple[float, float]:
+        """A program's base: a unit's own library compile; a `shared` program none (its members are light checks of no
+        unit, DEFAULT_CHECK_SECONDS each), at the front library's peak when a member reaches the front's code"""
+        if u == "shared":
+            front = lib.get("front", FRONT_DEFAULT)[1]
+            return 0.0, front if any(m in reach for m in members) else light_peak
+        return lib.get(u) or FRONT_DEFAULT
+
+    def estimate(u: str, members) -> tuple[float, float]:
+        return rec.estimate(members, base(u, members), DEFAULT_CHECK_SECONDS if u == "shared" else FRONT_MEMBER_SECONDS)
     units = unit_groups(grouped, unit_of)
-    programs = name_programs({u: front_bins(ms, rec, base(u), a.target_seconds) for u, ms in units.items()})
+    bins = {u: front_bins(ms, rec, base(u), a.target_seconds) for u, ms in units.items() if u != "shared"}
+    if units.get("shared"):
+        # the checks of no library unit share no unit's code: split for wall time as the whole-core plan splits its
+        # light checks (split_bins: the target, and the cores the unit programs leave)
+        bins["shared"] = split_bins({"shared": units["shared"]}, lambda m: rec.seconds(m, DEFAULT_CHECK_SECONDS),
+                                    max(1, a.cores - sum(len(b) for b in bins.values())), a.target_seconds)["shared"]
+    programs = name_programs(bins)
     plan, est, progs = [f"tree {tree}"], [], []
     for gid, members in programs.items():
         u = unit_of.get(members[0], "shared")
         for m in members:
-            secs, peak = with_margin(rec.estimate([m], base(u)))
+            secs, peak = with_margin(estimate(u, [m]))
             est.append(f"est {m} {round(secs)} {round(peak)}")
         top = write_program(gen, gid, members, copies, dirs, plan)
         plan.append(f"form {gid} front")
@@ -678,13 +700,13 @@ def plan_front(a, repo: Path, gen: Path, entries, copies: dict[str, str], groupe
             plan.append(f"units {gid}")
         plan.append(f"why {gid} {u} unit-front:_its_members'_own_imports_({top})_and_the_front's_resolver,_the_other"
                     f"_families_from_the_built_unit_libraries")
-        secs, peak = with_margin(rec.estimate(members, base(u)))
+        secs, peak = with_margin(estimate(u, members))
         progs.append((secs, peak))
         plan.append(f"cost {gid} {round(secs)} {round(peak)} {sum(rec.measured(m) for m in members)}/{len(members)}")
     for n, why in front_singles:
         u = unit_of.get(n, "shared")
         plan += [f"single {n} {why.replace(' ', '_')}", f"form {n} front"] + ([f"units {n}"] if n in reach else [])
-        secs, peak = with_margin(rec.estimate([n], base(u)))
+        secs, peak = with_margin(estimate(u, [n]))
         progs.append((secs, peak))
         est.append(f"est {n} {round(secs)} {round(peak)}")
     # the whole-core checks (WHOLE_CORE): alone, from the record of whole-core compiles, as the core plan sizes them

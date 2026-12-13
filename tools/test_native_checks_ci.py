@@ -474,7 +474,9 @@ def test_the_unit_front_plans_one_program_per_library_unit(tmp_path):
     assert all(any(ln.startswith(f"why {g} ") and "unit-front" in ln for ln in plan) for g in _groups(plan))
     # never measured here: the unit's library compile plus 25 s a member, at the unit library's peak (margin included)
     assert f"cost a 1075 {round(4 * gib * 1.05)} 0/3" in plan and f"cost b 425 {round(2 * gib * 1.05)} 0/1" in plan
-    assert f"cost shared 925 {round(6 * gib * 1.05)} 0/1" in plan          # checks of no unit: the front's compile
+    # checks of no unit: light checks split for wall time (90 s each until measured), the light peak unless a member
+    # reaches the front's code (then the front library's)
+    assert f"cost shared 90 {round(1200 * 1024 * 1.05)} 0/1" in plan
     # a counter reader on the CPU column runs against the units like the rest (the define is the GPU column's)
     reader = (repo / "src/checks/native_tests/resident_one.mojo").read_text()
     g = _groups_module()
