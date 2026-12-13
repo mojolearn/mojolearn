@@ -107,8 +107,8 @@ putf() { echo "$2" > "$1.tmp.$$" && mv -f "$1.tmp.$$" "$1"; }
 numf() { local v; v=$(cat "$1" 2>/dev/null) || v=''; [[ "$v" =~ ^[0-9]+$ ]] && printf '%s' "$v" || printf '%s' "$2"; }  # <file> <fallback>
 # THE LEASE MOVES WITH THE QUEUE (lane w52-lease, 2026-12-13). cpc1 was deleted between 04:26:44Z (job 0106 queued;
 # nothing of it reached R2) and 04:45:15Z (the Mac watcher found it gone) after `status` had shown the deadline
-# 04:22:29Z, job 0104's end + 120 min; the backstop's moment for that frozen deadline is 04:37:29Z. Before, only the dispatcher's loop wrote lease.deadline (submit and hold
-# wrote lease.last_busy alone), the backstop deleted from lease.deadline without looking at the queue, and lease-check
+# 04:22:29Z, job 0104's end + 120 min; the backstop's moment for that frozen deadline is 04:37:29Z. Before, only the
+# dispatcher's loop wrote lease.deadline (submit and hold wrote lease.last_busy alone), the backstop deleted from lease.deadline without looking at the queue, and lease-check
 # answered OK with the dispatcher dead or stuck, so the Mac watcher never revived it: a dispatcher that stopped turning
 # left a frozen deadline that the backstop executed GRACE_MIN later over a queued or running job. Now every writer of
 # "busy" moves the deadline itself (push_lease: submit, hold, a job's start, every GQ_LEASE_PUSH_SEC (60 s) while it
