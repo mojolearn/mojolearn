@@ -31,7 +31,7 @@ from checks.native_tests.testsuite_base import require
 from native.parity_b_common import Kw, ResultArray, pb_new, pb_free, f64s, texts_of, _adopt, _give_back, _field
 from native.parity_c_common import (
     Block, pc_call, call0, call0_refusal, call_state, field_at, put_ints, put_handle, put_handles, kw_int, kw_text,
-    kw_bool, int_tuple, container_ints, _block_call,
+    kw_bool, int_tuple, container_ints, _block_call, pc_call_result,
 )
 from native.parity_a_files import (
     scratch_dir, drop_dir, write_bytes, write_text, read_bytes, npy_f32, npy_i64, text_bytes, pb_varint_put, pb_key,
@@ -681,8 +681,11 @@ def opt_step(h: Int, mut arrays: OptArrays, mut grads: List[List[Float32]], max_
     var kw = Kw()
     if max_norm >= 0.0:
         kw.put_float("max_norm", max_norm)
-    var none = List[Float32]()
-    var fields = pc_call(h, String("step"), none, 0, 0, 0, kw, block)
+    # lane w60-optim (box job cpc1-0003 "step() with no max_norm reported a norm"): the RESULT only. pc_call made a
+    # total_norm of the call's value word (0.0) when the core put none; the schema marks total_norm absent_is_none
+    # (core/schema/nn_optim.json step), and the member puts it only when the clip ran (training/optim_member.mojo
+    # `_step_torch`), so no field is None, as the adapters read it
+    var fields = pc_call_result(h, String("step"), kw, block)
     arrays.take(block)
     for j in range(len(grads)):  # small-loop(one gradient per parameter)
         grads[j] = f32_words(block.bytes[arrays.count() + j])

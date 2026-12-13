@@ -366,16 +366,18 @@ def _answer_fields(answer: NamedOutputs, scalars: List[String]) raises -> List[R
 
 
 def _block_call(handle: Int, method: String, x: MemberMatrix, y: MemberMatrix, kw: Kw, block: Block,
-                want_state: Bool) raises -> List[ResultArray]:
+                want_state: Bool, value_scalars: Bool = True) raises -> List[ResultArray]:
     """THE ONE CALL: method `method` by name (its op and query from mojolearn_estimator_method) with X / Y views of any
     dtype (MemberMatrix(): none; `x.steps` a rank-3 X), the keywords by name and the array block, through the adapter's
     whole admit call (one mojolearn_member_call_named). `want_state`: the call's one NEW state (the last RESULT field's
-    (family, handle) pair) kept as the rank-0 int64 field "@state", owned by the check."""
+    (family, handle) pair) kept as the rank-0 int64 field "@state", owned by the check. `value_scalars` False: the
+    RESULT's fields only, no rank-0 output made from the value word (an output the schema marks absent_is_none, as
+    an optimizer step's total_norm: absent from the RESULT is None, which the adapters read it as)."""
     var m = _adopt(handle)
     var kept = List[ResultArray]()
     try:
         var words = _method_words(m, method)
-        var scalars = _scalar_outputs(m, method)
+        var scalars = _scalar_outputs(m, method) if value_scalars else List[String]()
         var numbers = List[Int64]()
         var made = List[Int]()
         var answer = m._admit(words[0], words[2], x, y, MemberMatrix(), kw.keys, kw.values, block.carrays(),
@@ -417,6 +419,12 @@ def pc_call_raw(handle: Int, method: String, x_addr: Int, x_dtype: Int, rows: In
         xm.steps = steps
     var ym = MemberMatrix(y_addr, y_rows, y_cols, MEMBER_F32) if y_rows > 0 else MemberMatrix()
     return _block_call(handle, method, xm, ym, kw, block, False)
+
+
+def pc_call_result(handle: Int, method: String, kw: Kw, mut block: Block) raises -> List[ResultArray]:
+    """`pc_call` with no X, answering the RESULT's fields only (`_block_call` value_scalars False): a method whose
+    rank-0 output is absent_is_none (an optimizer step's total_norm with no max_norm) answers no field for None."""
+    return _block_call(handle, method, MemberMatrix(), MemberMatrix(), kw, block, False, False)
 
 
 def call_state(handle: Int, method: String, kw: Kw) raises -> Int:

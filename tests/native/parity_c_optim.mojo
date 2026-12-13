@@ -265,10 +265,16 @@ def check_session_groups() raises:
         pb_free(gw)
         var fk = kw_int("optimizer", opt)
         fk.put_int("epochs", 1)
-        fk.put_bool("targets", True)
+        # lane w60-optim (box job cpc1-0003: refused "targets is derived from the call's array block; do not give
+        # it"): Program.fit's targets is an ARRAY (schema nn_session.json Program.fit python_block_keywords, flag
+        # "targets"); the C form names the block entries "arrays" and "targets" and the core derives the "targets
+        # given" word from them (core/member_call_forms.mojo `member_call_block_keywords`, lane wiring-core row 27),
+        # as src/capi/tests/smoke_dist_train.h `dtrain_program_fit` does since lane rt3. The bool keyword goes.
         var fb = Block()
         fb.f32(List[Float32](length=8, fill=Float32(1.0)), ints2(4, 2))
+        fb.name_last("arrays")
         fb.f32(List[Float32](length=8, fill=Float32(1.0)), ints2(4, 2))
+        fb.name_last("targets")
         var none = List[Float32]()
         var said = String("")
         try:
