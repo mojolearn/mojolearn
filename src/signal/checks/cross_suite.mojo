@@ -296,12 +296,18 @@ def check_tfr_complex_and_decim() raises:
 def check_tfr_wavelet_length() raises:
     """AUDIT (audit-new-csp): MNE refuses when the FIRST frequency's wavelet is longer than the signal; a later longer
     one is a warning with use_fft (served) and a refusal without it."""
+    # w51-native (job 0105 signal_cross_check "Nyquist freq of the data (0.0 Hz), got 2.0 Hz"): CrossWords holds raw
+    # addresses into the request's lists, and Mojo frees a local at its last named use: `ok` was last named in
+    # `ok.words()`, so its freqs / q / f lists were freed before the decode read them (garbage frequencies and sfreq).
+    # Each request is named again after its call (AGENTS.md part 6).
     var ok = cross_req_tfr_full(TFR_POWER, 1, True, [10.0, 2.0])  # 2 Hz x 10 cycles = 500 samples > 200
     cross_tfr_host(cross_tfr_decode(ok.words()))
+    _ = len(ok.out)
     var refused = False
     try:
         var direct = cross_req_tfr_full(TFR_POWER, 1, False, [10.0, 2.0])
         cross_tfr_host(cross_tfr_decode(direct.words()))
+        _ = len(direct.out)
     except e:
         refused = String(e).find("At least one of the wavelets (500) is longer than the signal (200)") >= 0
     require(refused, "use_fft=False with a long wavelet: _get_nfft's refusal")
@@ -309,6 +315,7 @@ def check_tfr_wavelet_length() raises:
     try:
         var first = cross_req_tfr_full(TFR_POWER, 1, True, [2.0, 10.0])
         cross_tfr_host(cross_tfr_decode(first.words()))
+        _ = len(first.out)
     except e:
         refused = String(e).find("At least one of the wavelets is longer than the signal. Use a longer") >= 0
     require(refused, "the first wavelet longer than the signal: _compute_tfr's refusal")
