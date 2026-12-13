@@ -1220,7 +1220,12 @@ def _save_template(mut w: _Writer, v: SchemaValue, i: Int, record: MemberSchemaR
     var other_family = -1
     var other_kind = -1
     try:
-        var entry = member_state_find(h)
+        # lane w60a-live-state: a nested state its C caller freed while this state HOLDS it (free-pending: the search an
+        # IterativeImputer, RFE or carrier renews per fit, core/member_state_ops.mojo `member_state_hold_callers`) is
+        # whole and current, and is saved as it is, with its grid and folds (a record's, never a named value: the
+        # construction copy below has none, so the loaded state's search lost its grid). A live handle pays nothing
+        # more (the held lookup runs only after the live one refused); once per nested estimator of a save
+        var entry = member_state_find_held(h)
         if (entry[].library == MEMBER_STATE_LIBRARY and entry[].record.named()
                 and (want < 0 or entry[].record.index == want)):
             live = Int(entry)
@@ -1728,8 +1733,10 @@ def _walks(plan: MemberPlan, state: Int) -> Bool:
 
 
 def _save_held(mut w: _Writer, handle: Int, depth: Int) raises:
-    """A held C state as a NAMED node: its record's class and settings, and (when it walks) its fit."""
-    var entry = member_state_find(handle)
+    """A held C state as a NAMED node: its record's class and settings, and (when it walks) its fit. Lane
+    w60a-live-state: read held too (a state its C caller freed while a holder keeps it is whole; `_save_template` now
+    hands such a handle here); a live one pays nothing more."""
+    var entry = member_state_find_held(handle)
     if not entry[].record.named():
         raise Error("ValueError: mojolearn core C API: a held estimator (state " + String(handle) + ") was made by "
             + "mojolearn_member_new; the model file saves states made by name")
