@@ -279,6 +279,45 @@ def test_decoder_covers_the_layout():
             for fid, _value in node.ops:
                 used.setdefault(node.struct, set()).add(fid)
     assert used and all(max(ids) < len(layout.fields[struct]) for struct, ids in used.items())
+
+
+def _decoders_from(text):
+    """The decoder module's functions from `schema_unpack_value` on (its header, stamp and shared readers before)."""
+    return text[text.index("\n\n\ndef schema_unpack_value("):]
+
+
+def test_decoder_setters_read_what_the_branches_read():
+    # lane w59-specialization: a scalar field's branch calls its type's shared reader (`_schema_set_text(r, v.name)`)
+    # where it held the read (`v.name = r.next_text()`). With every call written back as the one statement its reader
+    # is, the decoder is, line for line, the decoder written with the reads in the branches: the same cells into the
+    # same fields in the same order.
+    layout = loaded()[3]
+    text = gen.decode_text(layout)
+    setters = gen.DECODE_SETTERS
+    plain = gen.VALUE_DECODER + layout.decoder_lines(gen.unpack_name,
+                                                     {("SchemaParam", "@kind_texts"): gen.KIND_TEXT_LINES})
+    expanded = "\n".join(pr.expand_setters(text.split("\n"), setters))
+    assert "\n".join(plain) + "\n\n\ndef schema_decode_estimator_at(" in expanded
+    # the readers the branches call are defined once each, `@no_inline`, before the first decoder
+    readers = text[:text.index("\n\n\ndef schema_unpack_value(")]
+    called = set(re.findall(r"\b(%s_\w+)\(r, " % re.escape(setters), text))
+    defined = set(re.findall(r"^@no_inline\ndef (%s_\w+)\(mut r: PackedReader, mut dst: " % re.escape(setters),
+                             readers, re.M))
+    assert called and called == defined
+    assert called == {"%s_%s%s" % (setters, kind, "_add" if many else "") for kind, many in layout.setter_uses()}
+    # no scalar read is left in a branch of the big records (an indexed field's and a constructor's reads stay)
+    body = text.split("def %s(" % gen.unpack_name("SchemaParam"))[1].split("\n\n\ndef ")[0]
+    left = [line for line in body.split("\n") if re.match(r"^            v\.[\w.]+(\.append\(| = )r\.next_", line)]
+    assert left == [], left[:3]
+    # ONE-SHOT, while HEAD still holds the decoder with the reads in its branches (the orchestrator regenerates, runs
+    # this, then commits the regenerated decoder): the committed decoder is that same text, byte for byte.
+    done = subprocess.run(["git", "show", "HEAD:src/core/member_schema_decode.mojo"], cwd=ROOT, capture_output=True,
+                          text=True)
+    assert done.returncode == 0, done.stderr[-400:]
+    if "\ndef %s_" % setters in done.stdout:
+        return  # the committed decoder already calls the readers (the one-shot proof ran before that commit)
+    assert "comptime SCHEMA_DECODE_STAMP = %d\n" % layout.stamp() in done.stdout
+    assert _decoders_from(done.stdout) == _decoders_from(expanded)
     # the Mojo text names only what it imports or defines (tools/mojo_name_lint.py runs at the merge; this is the
     # same question for the names the generator composes)
     for name in ("PackedReader", "PackedText", "SCHEMA_VALUE_KINDS", "schema_kind_text_fill") + tuple(gen.SCHEMA_CTORS):

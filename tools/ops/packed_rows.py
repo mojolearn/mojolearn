@@ -348,6 +348,9 @@ _SCALARS = {"Int": "int", "Int64": "int64", "Bool": "flag", "Float64": "float", 
 _CTOR_READS = {"s": "next_text", "i": "next_int", "b": "next_flag", "f": "next_float"}
 _VALUE_READS = {"int": "r.next_int()", "int64": "Int64(r.next_int())", "flag": "r.next_flag()",
                 "float": "r.next_float()", "text": "r.next_text()"}
+#: the Mojo type of the scalar kinds a SETTER reads (`Layout.decoder_lines(setters=...)`); an Int64 field has no
+#: setter (its branch keeps the read in place)
+_SETTER_TYPES = {"int": "Int", "flag": "Bool", "float": "Float64", "text": "String"}
 _TOP_LEVEL = re.compile(r"^(struct|def|comptime|from|import|trait|var|@)")
 _STRUCT_HEAD = re.compile(r"^struct (\w+)\b")
 _FIELD = re.compile(r"^    var (\w+): ([^#=]+?)\s*(?:=[^#]*)?(?:#.*)?$")
@@ -371,6 +374,25 @@ def parse_structs(text):
         field = _FIELD.match(line)
         if field:
             current.append((field.group(1), field.group(2).strip()))
+    return out
+
+
+def expand_setters(lines, setters):
+    """The lines of a `Layout.decoder_lines(setters=...)` decoder with every shared-reader call written back as the
+    read it stands for (`<setters>_text(r, v.x)` -> `v.x = r.next_text()`, `<setters>_text_add(r, v.x)` ->
+    `v.x.append(r.next_text())`): the one statement `Layout.setter_lines` gives each reader. The tool tests compare
+    the result with the decoder written without setters, line for line (the two forms read the same cells into the
+    same fields in the same order)."""
+    call = re.compile(r"^(\s+)%s_(%s)(_add)?\(r, ([\w.]+)\)$" % (re.escape(setters), "|".join(sorted(_SETTER_TYPES))))
+    out = []
+    for line in lines:
+        m = call.match(line)
+        if not m:
+            out.append(line)
+        elif m.group(3):
+            out.append("%s%s.append(%s)" % (m.group(1), m.group(4), _VALUE_READS[m.group(2)]))
+        else:
+            out.append("%s%s = %s" % (m.group(1), m.group(4), _VALUE_READS[m.group(2)]))
     return out
 
 
@@ -443,19 +465,53 @@ class Layout:
 
     # ---- the Mojo decoder of this layout
 
-    def decoder_lines(self, fn_name, special_lines=None):
+    def decoder_lines(self, fn_name, special_lines=None, setters=None):
         """The Mojo functions that read this layout's records, one per struct of `ctors`:
         `def <fn_name(struct)>(mut r: PackedReader, owner: String) raises -> <struct>`. `fn_name` also names the
         hand-written reader of each custom struct (same signature). `special_lines[(struct, "@name")]`: the Mojo
         lines of a special field's branch, written at the branch's indent, with `v` the record being read, `r` the
-        reader and `{owner}` the owner text's name."""
+        reader and `{owner}` the owner text's name.
+
+        `setters` (lane w59-specialization): None, or the name prefix of the shared readers `setter_lines` writes.
+        With it the branch of a scalar field is one call of the reader of its type (`<setters>_text(r, v.name)`,
+        `<setters>_text_add(r, v.spellings)`) in place of the read written in the branch (`v.name = r.next_text()`,
+        `v.spellings.append(r.next_text())`): the same cell read into the same field in the same order, the read's
+        code compiled once per module and not once per field. For a decoder with hundreds of fields, called once per
+        entry per binary (with the reads in its branches a struct of 170 fields was 190 KB of code in every library
+        unit); the call is paid on that cold path only."""
         special_lines = special_lines or {}
         out = []
         for name in sorted(self.ctors):
-            out += self._decoder(name, fn_name, special_lines)
+            out += self._decoder(name, fn_name, special_lines, setters)
         return out
 
-    def _decoder(self, name, fn_name, special_lines):
+    def setter_uses(self):
+        """[(kind, many)] of the shared readers a `decoder_lines(setters=...)` of this layout calls, sorted."""
+        return sorted({(row["kind"], row["many"]) for rows in self.fields.values() for row in rows
+                       if row["kind"] in _SETTER_TYPES and not row["indexed"]})
+
+    def setter_lines(self, setters):
+        """The Mojo functions `decoder_lines(setters=setters)` calls, one per (scalar type, set or append) the layout
+        has: `<setters>_<kind>(mut r: PackedReader, mut dst: T) raises` is `dst = r.next_<kind>()` and
+        `<setters>_<kind>_add(mut r: PackedReader, mut dst: List[T]) raises` is `dst.append(r.next_<kind>())`. Each is
+        `@no_inline`: one body per module is the point (inlined, every branch holds the read again)."""
+        out = []
+        for kind, many in self.setter_uses():
+            read = _VALUE_READS[kind]
+            kind_type = _SETTER_TYPES[kind]
+            out += ["", "", "@no_inline"]
+            if many:
+                out += ["def %s_%s_add(mut r: PackedReader, mut dst: List[%s]) raises:" % (setters, kind, kind_type),
+                        '    """One %s cell appended to a List field (a decoder branch\'s read, compiled once)."""'
+                        % kind,
+                        "    dst.append(%s)" % read]
+            else:
+                out += ["def %s_%s(mut r: PackedReader, mut dst: %s) raises:" % (setters, kind, kind_type),
+                        '    """One %s cell into a field (a decoder branch\'s read, compiled once)."""' % kind,
+                        "    dst = %s" % read]
+        return out
+
+    def _decoder(self, name, fn_name, special_lines, setters=None):
         out = ["", "", "def %s(mut r: PackedReader, owner: String) raises -> %s:" % (fn_name(name), name),
                '    """One packed %s record (tools/ops/packed_rows.py `Layout`): its constructor\'s cells, then'
                % name,
@@ -477,13 +533,13 @@ class Layout:
         # statement tables' `if index == N: return ...`)
         for fid, row in enumerate(rows):
             out.append("        if f == %d:" % fid)
-            out += self._branch(name, row, own, fn_name, special_lines)
+            out += self._branch(name, row, own, fn_name, special_lines, setters)
             out.append("            continue")
         out.append('        raise Error("mojolearn core: packed rows: %s has no field " + String(f))' % name)
         out += ["    r.skip_end()", "    return v^"]
         return out
 
-    def _branch(self, name, row, own, fn_name, special_lines):
+    def _branch(self, name, row, own, fn_name, special_lines, setters=None):
         pad = "            "
         if row["kind"] == "special":
             lines = special_lines.get((name, row["key"]))
@@ -501,6 +557,9 @@ class Layout:
                     pad + '    raise Error("mojolearn core: packed rows: %s.%s has no element " + String(k))'
                     % (name, row["key"]),
                     pad + "%s[k] = %s" % (access, value)]
+        if setters and row["kind"] in _SETTER_TYPES:
+            # the shared reader of this field's type (`setter_lines`): the same read, written once per module
+            return [pad + "%s_%s%s(r, %s)" % (setters, row["kind"], "_add" if row["many"] else "", access)]
         if row["many"]:
             return [pad + "%s.append(%s)" % (access, value)]
         return [pad + "%s = %s" % (access, value)]

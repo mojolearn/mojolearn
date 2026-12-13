@@ -8,6 +8,7 @@ The cases are independent: pytest-xdist splits them (`-n auto`) when it is insta
 """
 import json
 import math
+import re
 import sys
 from pathlib import Path
 
@@ -301,3 +302,35 @@ def test_decoder_lines_cover_every_field_of_the_layout():
         assert 'has no field " + String(f))' in body and body.rstrip().endswith("return v^")
     with pytest.raises(pr.PackedError):
         lay.decoder_lines(lambda name: name)  # a special with no decoder lines
+
+
+def test_decoder_setters_are_the_same_reads_written_once():
+    lay = layout()
+    specials = {("Param", "@row"): ["var entry = r.next_pooled()", "use(v, {owner}, entry)"]}
+    name = lambda struct: "unpack_" + struct.lower()  # noqa: E731
+    plain = lay.decoder_lines(name, specials)
+    shared = lay.decoder_lines(name, specials, setters="_set")
+    text = "\n".join(shared)
+    # a scalar field's branch is one call of its type's reader; an Int64, an indexed, a record and a special branch
+    # keep their lines
+    assert "            _set_text(r, v.name)" in text and "_set_text_add(r, v.check.kind_texts)" not in text
+    assert "            _set_text_add(r, v.spellings)" in text and "            _set_flag_add(r, v.marks)" in text
+    assert "            _set_float(r, v.check.low)" in text and "            _set_flag(r, v.check.has_low)" in text
+    assert "v.big = Int64(r.next_int())" in text and "v.check.kind_texts[k] = r.next_text()" in text
+    assert "v.default_value = unpack_value(r, owner)" in text and "            use(v, owner, entry)" in text
+    assert shared != plain and pr.expand_setters(shared, "_set") == plain
+    # the readers: one per (type, set or append) the layout has, each `@no_inline` and exactly the statement the
+    # branch held
+    uses = lay.setter_uses()
+    assert ("text", False) in uses and ("text", True) in uses and ("int", True) in uses and ("flag", True) in uses
+    readers = "\n".join(lay.setter_lines("_set"))
+    assert readers.count("@no_inline\ndef _set_") == len(uses)
+    for kind, many in uses:
+        if many:
+            assert re.search(r"@no_inline\ndef _set_%s_add\(mut r: PackedReader, mut dst: List\[\w+\]\) raises:\n"
+                             r'    """[^\n]*"""\n    dst\.append\(r\.next_%s\(\)\)(\n|$)' % (kind, kind), readers)
+        else:
+            assert re.search(r"@no_inline\ndef _set_%s\(mut r: PackedReader, mut dst: \w+\) raises:\n"
+                             r'    """[^\n]*"""\n    dst = r\.next_%s\(\)(\n|$)' % (kind, kind), readers)
+    called = set(re.findall(r"\b(_set_\w+)\(r, ", text))
+    assert called == {"_set_%s%s" % (kind, "_add" if many else "") for kind, many in uses}
