@@ -53,16 +53,16 @@ def _sha256_file(path: str) -> str:
 
 
 def _root_dir(repo: str, root: str) -> str:
-    """A pack root's directory: under the Mojo import root (src/) for the source trees, at the repository root for the
-    trees that did not move (verification/records/...)."""
-    under_src = os.path.join(repo, SRC_DIR, root)
-    return under_src if os.path.isdir(under_src) else os.path.join(repo, root)
+    """A pack root's directory, under the Mojo import root (src/). (The one root outside it,
+    verification/records/classical_host, was removed 2026-12-13, lane w61-evidence-latest; its repository-root
+    fallback went with it.)"""
+    return os.path.join(repo, SRC_DIR, root)
 
 
 def _case_dirs(repo: str, root: str, all_roots: list[str]) -> list[str]:
     base = _root_dir(repo, root)
     if not os.path.isdir(base):
-        return []  # a sparse worktree without this root (verification/records is excluded from lean worktrees)
+        return []  # a sparse worktree without this root
     out = []
     for name in sorted(os.listdir(base)):
         full = os.path.join(base, name)

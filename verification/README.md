@@ -6,7 +6,6 @@ for a reason. `bench/results/` holds boards and measurements only.
 | What | Where | Who reads or writes it |
 |---|---|---|
 | What `python -m mojolearn verify` ships | `bindings/mojolearn/verify_reference/` (unchanged) | the wheel packers copy it; verify opens it from the installed package |
-| Recorded classical host columns and saved models | `verification/records/classical_host/` | `tools/classical_host_gate.py` (`host_surface.CLASSICAL_GPU_COLUMNS`), `cpu-identity-gate.yml`, `test_host_surface.py`; two files are rows of `verification/records/CELLS_INDEX.tsv` |
 | Recorded forest / GBDT host fixtures | `verification/records/forest_host/` | `tools/forest_host_gate.py`, `forest-host-gate.yml`, `cpu-identity-gate.yml` (`host_surface.FOREST_RECORDED_ROOT`) |
 | The dated release records up to 0.8.65 that documents still cite | `verification/records/release_verification/` | `tools/release_evidence_set.py provenance_history` (MOVED_DIR; older ones through git at LEGACY_DIR) |
 | The latest evidence of each column (cpu, nvidia, amd, apple): the `verify --all` report, the record's tables and summary, the proving and GPU smoke summaries, capped logs (`*.log.txt`) and a MANIFEST; always overwritten, git history is the history | `verification/latest/<column>/` | written only by `tools/verification_evidence.py install` (`tools/box_persist.py fetch --extract --evidence`, the release's identity-admit step); staged on the box by the record, verify, proving and GPU smoke jobs |
@@ -31,6 +30,9 @@ a5e8f19730 (`git show a5e8f19730:<path>`), in R2 and in `~/mojolearn-evidence/`:
 - `verification/records/cells/` (341 files: `verification_faults/2026-10-26-0860`, `small_training/2026-09-18-apple-m4`,
   `verify_external/2026-09-14_nvidia-h100-outsider`) and `verification/records/CELLS_INDEX.tsv`: their readers
   (`verification_matrix.py`, `verify_surface_index.py`, `part_set_census.py`, `test_verify_small.py`) no longer exist.
+- `verification/records/classical_host/` (23 packed cases, 73 MB: the September 2026 classical host columns and saved
+  models): its readers (`classical_host_gate.py`, `cpu-identity-gate.yml`, `test_host_surface.py`) no longer exist;
+  it was a pack root of `tools/fixture_packs.py` only so that its cases were unpacked, and no check opened them.
 
 ## Where it was (records and older docs cite the old paths)
 
