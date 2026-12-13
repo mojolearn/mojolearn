@@ -102,8 +102,12 @@ from embedding.embedding_words_run import (
 from embedding.checks.embedding_identical import emb_resolve_plan
 from core.hostptr import read_i32
 from core.cluster_member_words import member_words_f32_slots, member_words_take_f32
-# lane nn-graph2: device tensors through C are session tensor ids (autograd/session_tensor_io.mojo)
-from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR
+# lane nn-graph2: device tensors through C are session tensor ids (autograd/session_tensor_io.mojo).
+# lane w58-finish (2026-12-13): the four helpers that read a call's Session handle and tensor ids and write an id or
+# a copied field moved word for word to the leaf sequence/nn_call_values.mojo (a member that only reads and writes
+# ids imports the leaf and compiles none of this file); imported back, so this file's own calls and every importer
+# of this module find them where they did
+from sequence.nn_call_values import nn_put_copy, _value_handle, _value_id, nn_put_id
 from sequence.ops import FP
 from sequence.exec_trait import Exec
 from sequence.exec_device import DeviceExec
@@ -597,18 +601,6 @@ def nn_out_finish(call: _CallP, var o: NnOut, var name: String, rows: Int, cols:
     var held = List[UInt8]()
     swap(held, o.held)  # swap, not a field move: the aggregate stays whole (AGENTS.md part 6)
     var field = ResultArray(name^, MEMBER_F32, 2 if cols > 0 else 1, rows, cols, held^)
-    _RESULTS(unsafe_from_address=call[].result_sink)[].append(field^)
-
-
-def nn_put_copy(call: _CallP, var name: String, src: List[Float32], rows: Int, cols: Int) raises:
-    """A RESULT field holding a COPY of `src` (state_dict / parameters return copies, as the doors do)."""
-    if call[].result_sink == 0:
-        return
-    var count = rows * (cols if cols > 0 else 1)
-    var data = List[UInt8](length=count * 4, fill=0)
-    if count > 0:
-        unsafe_memcpy(dest=data.unsafe_ptr(), src=_CSTR(unsafe_from_address=Int(src.unsafe_ptr())), count=count * 4)
-    var field = ResultArray(name^, MEMBER_F32, 2 if cols > 0 else 1, rows, cols, data^)
     _RESULTS(unsafe_from_address=call[].result_sink)[].append(field^)
 
 
@@ -2106,50 +2098,8 @@ def _embedding_export(slot: _SlotP, call: _CallP) raises:
 # layer reads and writes the session tensor's own words: nothing is downloaded or uploaded that the Python device
 # route does not move. Only the column's executor is instantiated (`comptime if MEMBER_ROUTE_COLUMN_HOST`): on the
 # CPU library a session's tensors are host words and the host bodies run on them in place.
-
-
-def _value_handle(call: _CallP, k: Int) -> Int:
-    """The state handle of final value k when it is an ESTIMATOR (a Session), else 0."""
-    if call[].values == 0 or k >= call[].value_count:
-        return 0
-    ref v = _VP(unsafe_from_address=call[].values)[k]
-    if v.kind != SCHEMA_VALUE_ESTIMATOR:
-        return 0
-    return Int(v.integer)
-
-
-def _value_id(call: _CallP, k: Int) -> Int:
-    """The tensor id of final value k (C52 "type": "tensor"), 0 when None or not given."""
-    if call[].values == 0 or k >= call[].value_count:
-        return 0
-    ref v = _VP(unsafe_from_address=call[].values)[k]
-    if v.kind == SCHEMA_VALUE_NONE:
-        return 0
-    return Int(v.integer)
-
-
-def nn_put_id(call: _CallP, k: Int, var name: String, id: Int) raises:
-    """A tensor id output (C55 kind "tensor"): into dst k (int64, or float64 as Python's int read as a double), else
-    a rank-0 int64 RESULT field `name` (autograd/session_op_admit.mojo `SessionSink.put_int`'s form)."""
-    if call[].dsts != 0 and k < call[].dst_count:
-        var at = _IP(unsafe_from_address=call[].dsts)[k]
-        if at != 0:
-            var dtype = (Int(_I64P(unsafe_from_address=call[].dst_dtypes)[k]) & MEMBER_DTYPE_MASK
-                         if call[].dst_dtypes != 0 else MEMBER_I64)
-            if dtype == MEMBER_I64:
-                _I64P(unsafe_from_address=at)[0] = Int64(id)
-                return
-            if dtype == MEMBER_F64:
-                _F64P(unsafe_from_address=at)[0] = Float64(id)
-                return
-            raise Error("TypeError: mojolearn core: the output " + name + " is an int64 (a tensor id); its dst dtype "
-                + "is MOJOLEARN_DTYPE_I64 or _F64")
-    if call[].result_sink == 0:
-        return
-    var data = List[UInt8](length=8, fill=0)
-    _I64P(unsafe_from_address=Int(data.unsafe_ptr()))[0] = Int64(id)
-    var field = ResultArray(name^, MEMBER_I64, 0, 1, 0, data^)
-    _RESULTS(unsafe_from_address=call[].result_sink)[].append(field^)
+# (`_value_handle`, `_value_id` and `nn_put_id`, which stood here, are in the leaf sequence/nn_call_values.mojo:
+# lane w58-finish, imported back at the top of this file.)
 
 
 def _count_of(dims: List[Int]) -> Int:
