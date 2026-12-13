@@ -436,14 +436,14 @@ class Layout:
             own = "own"
         out.append("    while not r.at_end():  # small-loop(the fields one table entry sets, once per entry per binary)")
         out.append("        var f = r.next_int()")
+        # one flat `if ...: ...; continue` per field, never an elif chain: a chain of two hundred branches nests two
+        # hundred deep in the compiler, and the flat form is the one the tree already compiles by the hundred (the
+        # statement tables' `if index == N: return ...`)
         for fid, row in enumerate(rows):
-            out.append("        %s f == %d:" % ("if" if fid == 0 else "elif", fid))
+            out.append("        if f == %d:" % fid)
             out += self._branch(name, row, own, fn_name, special_lines)
-        refusal = ('raise Error("mojolearn core: packed rows: %s has no field " + String(f))' % name)
-        if rows:
-            out += ["        else:", "            " + refusal]
-        else:
-            out.append("        " + refusal)
+            out.append("            continue")
+        out.append('        raise Error("mojolearn core: packed rows: %s has no field " + String(f))' % name)
         out += ["    r.skip_end()", "    return v^"]
         return out
 
@@ -689,7 +689,9 @@ class StatementPacker:
             if not field:
                 raise PackedError("%s: an index with no field before it" % path)
             key = prefix + field
-            ids = self.layout.ids[node.struct]
+            ids = self.layout.ids.get(node.struct)
+            if ids is None:
+                raise PackedError("%s: nothing is written inside a %s record" % (path, node.struct))
             index = int(segments[k + 1][1]) if k + 1 < len(segments) and segments[k + 1][1] else None
             after = k + (2 if index is not None else 1)
             if key in ids:
@@ -723,7 +725,7 @@ class StatementPacker:
         node = self.env.get(name)
         if node is None:
             raise PackedError("%s is no record built by an earlier statement" % name)
-        ids = self.layout.ids[node.struct]
+        ids = self.layout.ids.get(node.struct, {})
         if key not in ids:
             raise PackedError("%s has no special field %s" % (node.struct, key))
         node.ops.append((ids[key], cells))
