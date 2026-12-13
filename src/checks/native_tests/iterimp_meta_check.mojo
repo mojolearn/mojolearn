@@ -57,9 +57,16 @@ THE DATA AND THE ANSWER, BY HAND (5 x 2, x1 = 2 x0, one missing entry):
           blob is loaded with the Pipeline freed, is 2 4 6 8 10 within 1e-4 (an exact line).
           Fail-proof (both): restore `seam_meta_admit_release(plan)` for a carried fit: the blob save reads a freed
           entry and is refused (or reads another state's entry).
+  unit 9  (lane w60a-live-state, THE LOADED SEARCH: a loaded IterativeImputer(GridSearchCV) fitted again) unit 5's
+          state blob of the fitted imputer, loaded with the imputer freed, is FITTED again on the same X, then cloned
+          and the clone fitted: each step admits the search again from its STATE, which the load made and the loaded
+          imputer holds and owns (core/member_meta_archive.mojo `_construct`, `meta_children_adopt`; the blob writes
+          the held search with its grid, `_save_template`). Both transform to the first fit's words exactly (same
+          code, same inputs). Was refused "the search given to this IterativeImputer was freed": the load freed the
+          search it made. Fail-proof: free the load's children again in `_construct`: the refit is refused.
 
 The Pipeline's step handles and the Pipeline handle are freed right after the imputer is made (the imputer holds its
-own copies, capi/mojolearn_core.h THREADS). PARALLEL PLAN: the nine units are independent across the host cores
+own copies, capi/mojolearn_core.h THREADS). PARALLEL PLAN: the ten units are independent across the host cores
 (`check_cases`), each with its own states.
 """
 from checks.native_tests.testsuite_cases import check_cases, require
@@ -309,7 +316,37 @@ def _carried_pipeline_case() raises:
             pb_free(outer)
 
 
+def _loaded_refit_case() raises:
+    """Unit 9 (module note)."""
+    var imp = _search_imputer()
+    var other = 0
+    var copy = 0
+    var label = String("IterativeImputer(GridSearchCV) loaded from its state blob")
+    try:
+        pb_fit(imp, _x(), N, D, List[Float32]())
+        var want = _transform(imp)
+        var bytes = pb_state_save(imp)
+        pb_free(imp)
+        imp = 0
+        other = pb_state_load(bytes)
+        pb_fit(other, _x(), N, D, List[Float32]())  # every step admits the loaded state's own search again
+        _same(label + ", fitted again", want, _transform(other))
+        copy = pb_clone(other)
+        pb_fit(copy, _x(), N, D, List[Float32]())
+        _same(label + ", its clone fitted", want, _transform(copy))
+    finally:
+        if copy != 0:
+            pb_free(copy)
+        if other != 0:
+            pb_free(other)
+        if imp != 0:
+            pb_free(imp)
+
+
 def meta_case(unit: Int) raises:
+    if unit == 9:
+        _loaded_refit_case()
+        return
     if unit == 6:
         _cv_case()
         return
@@ -354,7 +391,7 @@ def meta_case(unit: Int) raises:
 
 
 def test_iterimp_meta() raises:
-    check_cases("iterimp_meta", 9, meta_case)
+    check_cases("iterimp_meta", 10, meta_case)
 
 
 def main() raises:
