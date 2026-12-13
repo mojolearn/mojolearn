@@ -1994,7 +1994,7 @@ def check_cholesky_sabotages() raises:
     )
 
 
-def main() raises:
+def run_checks() raises:  # lane w50-core: was main(); its TestSuite entry is checks/native_tests/cholesky_check.mojo
     print(
         "== cholesky/checks/cholesky_check.mojo ["
         + _mode_name()

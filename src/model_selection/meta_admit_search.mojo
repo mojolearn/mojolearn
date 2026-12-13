@@ -206,6 +206,8 @@ from core.member_param_tree import tree_nested_of  # lane parity-large-c (G17): 
 # made and freed in that library, its fitted best handed out by that library
 from ensemble.ensemble_member import meta_plan_foreign
 from core.member_meta_archive import meta_foreign_named, meta_foreign_fitted_handle
+from core.member_meta_archive import meta_lend_grid, meta_kept_copy  # lane w50-core: freed nested handles, lent grids
+from core.member_host_params import member_host_named_state  # lane w50-core: a grid over a search base (`_named_lent`)
 from core.member_state_table import MEMBER_STATE_LIBRARY
 from core.member_state_table import member_state_find_held  # lane w22-meta: THE NESTED SEARCH RENEW
 from core.process_lock import ProcessLockScope  # lane w22-meta: a nested search's entry read under its own lock
@@ -243,14 +245,15 @@ comptime _SCORING_TREE = 16
 #: The C ABI's words for what the C path does not serve yet (each names its owed work; RESULT "c_pending").
 comptime _PENDING = "NotImplementedError: mojolearn core C API: "
 #: (lane parity-large-c: nested `a__b` keys are served by `_nested_apply`; this is the refusal of a META base whose
-#: kind has no per-candidate admission here: a search or an RFE nested as a search's base)
+#: kind has no per-candidate admission here; lane w50-core: a GridSearchCV / RandomizedSearchCV base is admitted per
+#: candidate by `_search_candidate`, an RFE by `meta_admit_select`)
 comptime _META_GRID_PENDING = (_PENDING + "a parameter grid over this meta-estimator base is not served yet (owed: "
     + "its kind's per-candidate admission, core/meta_admit_search.mojo `_meta_candidate`); give no grid, or search "
     + "its nested estimator with a leaf base")
-#: (audit-p3-e0b) a grid over a META base re-admits it per candidate from its nested estimators' handles, read at the
-#: search's fit as the Python search clones the base it holds then: a handle freed since its construction cannot be read
-comptime _META_GRID_FREED = (_PENDING + "a parameter grid over a meta-estimator base re-admits it per candidate from "
-    + "its nested estimators' handles at the search's fit, and nested handle ")
+# (lane w50-core, wave49-core-causes.md entry 6: _META_GRID_FREED, "keep the nested handles until the search's fit", is
+# gone with its check: the search owns copies of its META base's nested estimators, core/member_state_ops.mojo
+# `_search_base_copies`, and a freed nested handle is read from the base's construction copies, `_meta_candidate_made`;
+# what neither can read is refused in the settings hand-over's own words, core/member_meta_archive.mojo `_save_template`)
 
 
 # ------------------------------------------------------------ who this file serves
@@ -886,21 +889,60 @@ def _nested_target(keys: List[String], values: List[SchemaValue], key: String) -
 
 
 def _nested_apply(record: MemberSchemaRecord, grid: _GridIndex, c: _Candidate, keys: List[String],
-                  mut values: List[SchemaValue], mut made: List[Int]) raises:
+                  mut values: List[SchemaValue], mut made: List[Int], base: Int) raises:
     """Candidate `c`'s nested `a__b` keys on its values (lane parity-large-c, G17), in the grid entries' order: each
     nested estimator `a` re-made by name with `b` set (`_nested_set`; a second key on the same `a` sets it on the one
     already re-made). The states made go to `made` (the caller frees them with `_nested_free` once the candidate's
-    admission, or the best's clone, has read them). Once per candidate per fit; nothing per fold or row."""
+    admission, or the best's clone, has read them). `base`: the state the search was given (lane w50-core: a freed
+    nested estimator is read from its construction copies, `_nested_set_kept`). Once per candidate per fit; nothing
+    per fold or row."""
     for k in range(len(c.picks)):  # small-loop(the grid entries)
         if c.picks[k] < 0 or not grid.nested[k]:
             continue
         ref key = record.grid_keys[k]
         var value = record.grid_values[grid.starts[k] + c.picks[k]].copy()
-        _nested_set(keys, values, key, value, made)
+        _nested_set(keys, values, key, value, made, base)
+
+
+def _nested_set_kept(mut values: List[SchemaValue], key: String, value: SchemaValue, mut made: List[Int], at: Int,
+                     j: Int, base: Int, handle: Int) raises:
+    """`_nested_set` for a nested estimator whose handle `handle` (handle `j` of value `at`) is FREED (lane w50-core,
+    wave49-core-causes.md entry 6: a META made by a load or a clone names the children its construction made and
+    freed; a search owns copies of such a base, core/member_state_ops.mojo `_search_base_copies`): its settings are the
+    construction copy the base state `base` kept of it (core/member_meta_archive.mojo `meta_kept_copy`, read live or
+    held), made again by name with the key set (`meta_named_state`) in this library, its handle and description put in
+    its place. With no base or no copy, refused in the words a freed handle always had. Once per such key."""
+    var u = -1
+    var address = 0
+    try:
+        var held = member_state_find_held(base)
+        u = meta_kept_copy(held[].record, values, at, j)
+        address = Int(held)
+    except:
+        u = -1
+    if u < 0:
+        raise Error("ValueError: mojolearn core C API: state " + String(handle) + " is not a live member state (the "
+            + "nested estimator of '" + key + "', and its search's base kept no copy of it)")
+    var src = MemberStatePtr(unsafe_from_address=address)
+    var rest = String(key[byte=key.find("__") + 2:])
+    var nkeys = src[].record.nested_keys[u].copy()
+    var nvalues = src[].record.nested_values[u].copy()
+    var given = _at(nkeys, rest)
+    if given >= 0:
+        nvalues[given] = value.copy()
+    else:
+        nkeys.append(rest.copy())
+        nvalues.append(value.copy())
+    var made_one = meta_named_state(src[].record.nested_index[u], nkeys, nvalues)
+    made.append(made_one)
+    values[at].handles[j] = Int64(made_one)
+    if j == 0:
+        values[at].integer = Int64(made_one)
+    values[at].nested[j] = tree_nested_of(Int64(made_one))
 
 
 def _nested_set(keys: List[String], mut values: List[SchemaValue], key: String, value: SchemaValue,
-                mut made: List[Int]) raises:
+                mut made: List[Int], base: Int) raises:
     """ONE nested key `a__b` = `value` (lane parity-large-c, G17): the nested estimator `a` (`_nested_target`) made
     again by name from its CURRENT settings with `b` set (core/meta_admit_result.mojo `meta_named_state`, the one
     construction every C state takes; scikit-learn's clone of the nested estimator, then its set_params), its handle
@@ -913,6 +955,14 @@ def _nested_set(keys: List[String], mut values: List[SchemaValue], key: String, 
     if at < 0:
         raise Error("ValueError: invalid native estimator parameter " + key)
     var h = Int(values[at].handles[j])
+    var live = True
+    try:
+        _ = member_state_find(h)
+    except:
+        live = False
+    if not live:
+        _nested_set_kept(values, key, value, made, at, j, base, h)
+        return
     var entry = member_state_find(h)
     ref nested_record = entry[].record
     if nested_record.index < 0:
@@ -1660,33 +1710,51 @@ def _candidate_nested(ne: SchemaEstimator, index: Int, keys: List[String], value
     return nested^
 
 
-def _meta_handles_live(keys: List[String], values: List[SchemaValue]) raises:
-    """A grid over a META base (audit-p3-e0b): every nested estimator handle in the base's named values is a live
-    state of this library, else refused in words naming it before any candidate is admitted (each candidate's
-    admission clones its nested estimators from these handles, as the Python search clones the base it holds at fit).
-    'drop' entries are no estimator. Once per fit; a handful of handles."""
-    for i in range(len(values)):  # small-loop(the base's named values)
+def _handles_live(values: List[SchemaValue]) -> Bool:
+    """Whether every nested estimator handle in a candidate's named values is a live state (None, 'drop' and
+    'passthrough' are no estimator). Lane w50-core (wave49-core-causes.md entry 6): was `_meta_handles_live`, which
+    REFUSED a freed handle ("keep the nested handles until the search's fit"); a freed one is now read from the base's
+    construction copies (`_meta_candidate_made`). Once per candidate per fit; a handful of unlocked lookups."""
+    for i in range(len(values)):  # small-loop(the candidate's named values)
         if values[i].kind != SCHEMA_VALUE_ESTIMATOR and values[i].kind != SCHEMA_VALUE_ESTIMATOR_LIST:
             continue
         for j in range(len(values[i].handles)):  # small-loop(one value's nested handles)
             var h = Int(values[i].handles[j])
-            if h == 0 or h == SCHEMA_HANDLE_DROP:
+            if h <= 0:
                 continue
             try:
                 _ = member_state_find(h)
             except:
-                raise Error(String(_META_GRID_FREED) + String(h) + " (" + keys[i] + ") is no live state: keep the "
-                    + "nested handles until the search's fit, or give no grid")
+                return False
+    return True
 
 
-def _meta_candidate(ne: SchemaEstimator, index: Int, keys: List[String], values: List[SchemaValue]) raises -> MetaNested:
+def _candidate_marks(mut nested: MetaNested, ne: SchemaEstimator, index: Int, keys: List[String],
+                     values: List[SchemaValue]):
+    """A META candidate's own marks (lane w50-core: the one tail of `_meta_candidate`, `_meta_candidate_made` and
+    `_search_candidate`, written four times before): its classifier type, class index, name and named values."""
+    nested.type_classifier = ne.role == SCHEMA_ESTIMATOR_CLASSIFIER
+    nested.index = index
+    nested.name = ne.name.copy()
+    nested.keys = keys.copy()
+    nested.values = values.copy()
+
+
+def _meta_candidate(ne: SchemaEstimator, index: Int, keys: List[String], values: List[SchemaValue],
+                    base: Int) raises -> MetaNested:
     """One candidate of a grid over a META base (audit-p3-e0b): the META kind's own admission over the candidate's
     named values (`ensemble_member_admit` per candidate clone in the Python search; the kind lanes' bodies, called
     directly: module imports), its plan cloned as a nested META (`meta_nested_of_plan`: the plan store entry deep-
     copied into the clone's own), then the admission's plan released (its entry and the nested clones it adopted).
     A kind's refusal-first plan (the door's words raised by its FIT) is a candidate like any other: its fits fail in
     those words, as the Python candidate's fit raises them. Once per candidate per fit: metadata (one admission, one
-    plan copy), nothing per fold or row."""
+    plan copy), nothing per fold or row.
+    Lane w50-core (wave49-core-causes.md entry 6): a candidate naming a FREED nested handle (a base whose own values
+    name states its maker freed: every META made by a load or a clone, whose construction freed the children it made)
+    is made through the settings hand-over with the base state's construction copies (`_meta_candidate_made`, `base`
+    the search's estimator handle); every other candidate takes the direct admission as before."""
+    if not _handles_live(values):
+        return _meta_candidate_made(ne, index, keys, values, MEMBER_STATE_LIBRARY, base)
     var made = List[MetaNested]()  # the nested fit-stage checks' copies: their checks ran at the base's construction
     var plan = MemberPlan()
     if meta_admit_vote_serves(ne):
@@ -1714,11 +1782,127 @@ def _meta_candidate(ne: SchemaEstimator, index: Int, keys: List[String], values:
         meta_admit_release(plan)
         raise error^
     meta_admit_release(plan)
-    nested.type_classifier = ne.role == SCHEMA_ESTIMATOR_CLASSIFIER
-    nested.index = index
-    nested.name = ne.name.copy()
-    nested.keys = keys.copy()
-    nested.values = values.copy()
+    _candidate_marks(nested, ne, index, keys, values)
+    return nested^
+
+
+def _settings_made(ne: SchemaEstimator, index: Int, keys: List[String], values: List[SchemaValue], library: Int,
+                   base: Int) raises -> Int:
+    """A candidate's state MADE FROM ITS SETTINGS by library `library` (core/member_meta_archive.mojo
+    `meta_foreign_named`: the settings hand-over's one body, this library's own load for its own word): class `index`
+    with the candidate's named values; its nested estimators each its live handle's current settings, or, for a freed
+    handle, the base state's construction copy of its class (`record.nested_*`, the first unused one, as a save reads
+    it); its grid and listed folds the base's (a grid is a state's record, never a named value). `base`: the state the
+    search was given (or, for a base the other library made, that library's copy; lane meta-rest), read live or held
+    (a search over a search holds its base: core/member_state_ops.mojo `member_state_hold_callers`); a base of another
+    class or no longer readable lends nothing. Answers the handle (free it with `_nested_free`). Lane w50-core, folded
+    from `_meta_candidate_foreign`'s settings. Once per such candidate per fit: one settings save and load."""
+    var settings = MemberSchemaRecord()
+    try:
+        var src = member_state_find_held(base)
+        if src[].record.index == index:
+            meta_lend_grid(settings, src[].record)
+            settings.nested_index = src[].record.nested_index.copy()
+            settings.nested_stages = src[].record.nested_stages.copy()
+            settings.nested_keys = src[].record.nested_keys.copy()
+            settings.nested_values = src[].record.nested_values.copy()
+    except:
+        pass  # (no base to read: the candidate's live handles only)
+    settings.index = index
+    settings.name = ne.name.copy()
+    settings.keys = keys.copy()
+    settings.values = values.copy()
+    return meta_foreign_named(library, settings)
+
+
+def _named_lent(index: Int, keys: List[String], values: List[SchemaValue], base: Int) raises -> Int:
+    """A candidate search made BY NAME from named values whose nested handles are all live (lane w50-core;
+    core/member_host_params.mojo `member_host_named_state`, the META construction, so its record names those live
+    states, which a candidate's own nested keys then read), with the base search's grid and listed folds
+    (core/member_meta_archive.mojo `meta_lend_grid`; `base` read live or held, nothing lent when it cannot be read),
+    minted. Answers the handle (free it with `_nested_free`); a refusal frees what was made. Once per candidate."""
+    var named = member_host_named_state(index, keys, values)
+    var record = MemberSchemaRecord()
+    swap(record, named.record)
+    try:
+        var lender_at = 0
+        try:
+            lender_at = Int(member_state_find_held(base))
+        except:
+            lender_at = 0
+        if lender_at != 0:
+            var lender = MemberStatePtr(unsafe_from_address=lender_at)
+            if lender[].record.index == index:
+                meta_lend_grid(record, lender[].record)
+        return member_state_mint(named.plan.copy(), named.state, record^)
+    except error:
+        var free = MemberCall(named.plan.route, named.state)
+        try:
+            _ = member_call(named.plan.member, MEMBER_OP_FREE, free)
+        except:
+            pass  # the first refusal is raised
+        meta_admit_release(named.plan)
+        raise error^
+
+
+def _meta_candidate_made(ne: SchemaEstimator, index: Int, keys: List[String], values: List[SchemaValue],
+                         library: Int, base: Int) raises -> MetaNested:
+    """One candidate of a grid over a META base made from its settings (`_settings_made`) by `library`, cloned as a
+    nested META (`meta_nested_of_handle`: this library's plan store clone, or lane meta-cross's `_meta_nested_foreign`
+    for the other library's state, whose copy the candidate's slot owns), then the made state freed in its library
+    (`_nested_free`). Lane meta-rest item 1 (`_meta_candidate_foreign`: a base the other library made, `base` its copy
+    there); lane w50-core: also this library's candidate naming a freed nested handle (`_meta_candidate`). Once per
+    such candidate per fit: metadata only."""
+    var made = List[Int]()
+    made.append(_settings_made(ne, index, keys, values, library, base))
+    var nested = MetaNested(MemberPlan(), 0)
+    try:
+        nested = meta_nested_of_handle(made[0])
+    except error:
+        _nested_free(made)
+        raise error^
+    _nested_free(made)  # the candidate holds its own clone of it
+    _candidate_marks(nested, ne, index, keys, values)
+    return nested^
+
+
+def _search_candidate(ne: SchemaEstimator, index: Int, keys: List[String], values: List[SchemaValue], base: Int,
+                      y: MemberMatrix, classes: Int, rows: Int, cols: Int, fit_keys: List[String],
+                      fit_values: List[SchemaValue], owner: String) raises -> MetaNested:
+    """One candidate of a grid over a SEARCH base (lane w50-core; GridSearchCV(GridSearchCV(...), {refit: [True]}),
+    scikit-learn's clone of the inner search with the candidate's set_params, fitted per fold): the candidate's search
+    made by name when its nested handles are live (`_named_lent`: its record then names live states, which its own
+    nested keys read; the usual case, the search owning copies of its base's nested estimators:
+    core/member_state_ops.mojo `_search_base_copies`), else from its settings (`_settings_made`: construction copies
+    for a freed handle), with the base search's grid and listed folds either way (its record, never a named value;
+    `base` the search's estimator, which this search holds: `member_state_hold_callers`), admitted for THIS fit with the y the outer
+    search hands it (`meta_search_fresh_plan`, the body the no-grid search base's renew takes, its labels answer dropped
+    as there), its minted plan cloned as the candidate (`meta_nested_of_plan`: the plan store entry deep-copied, plan
+    classes 0 as the no-grid base's), then the minted plan released and the made search freed (`_nested_free`). Was
+    refused _META_GRID_PENDING. Once per candidate per fit: one settings save and load, one search admission
+    (metadata), one free; nothing per fold or row."""
+    var made = List[Int]()
+    if _handles_live(values):
+        made.append(_named_lent(index, keys, values, base))
+    else:
+        made.append(_settings_made(ne, index, keys, values, MEMBER_STATE_LIBRARY, base))
+    var nested = MetaNested(MemberPlan(), 0)
+    try:
+        var inner_fit = MetaAdmitFit()
+        var fresh = meta_search_fresh_plan(made[0], y, classes, rows, cols, fit_keys, fit_values, inner_fit, owner)
+        var plan = fresh.copy()
+        plan.classes = 0
+        try:
+            nested = meta_nested_of_plan(plan^)
+        except error:
+            meta_admit_release(fresh)
+            raise error^
+        meta_admit_release(fresh)
+    except error:
+        _nested_free(made)
+        raise error^
+    _nested_free(made)
+    _candidate_marks(nested, ne, index, keys, values)
     return nested^
 
 
@@ -1738,46 +1922,6 @@ def _foreign_base(plan: MemberPlan) raises -> Int:
         if first == 0:
             first = pairs[2 * k + 1]
     return first
-
-
-def _meta_candidate_foreign(ne: SchemaEstimator, index: Int, keys: List[String], values: List[SchemaValue],
-                            held: Int) raises -> MetaNested:
-    """One candidate of a grid over a META base the other library made (lane meta-rest item 1; `_meta_candidate`'s
-    foreign form): the candidate's settings made into a state BY THAT LIBRARY (core/member_meta_archive.mojo
-    `meta_foreign_named`, its library read from the base's copy `held`), cloned there as a nested META
-    (`meta_nested_of_handle`: lane meta-cross's `_meta_nested_foreign`, whose copy the candidate's slot owns), then
-    the made state freed there. Its nested estimators are the base's live handles (`_meta_handles_live`) or those a
-    nested key made (`_nested_apply`). Once per candidate per fit: metadata only."""
-    var library = member_state_find(held)[].library
-    var settings = MemberSchemaRecord()
-    settings.index = index
-    settings.name = ne.name.copy()
-    settings.keys = keys.copy()
-    settings.values = values.copy()
-    var made = meta_foreign_named(library, settings)
-    var nested = MetaNested(MemberPlan(), 0)
-    try:
-        nested = meta_nested_of_handle(made)
-    except error:
-        _free_foreign(made)
-        raise error^
-    _free_foreign(made)  # the candidate holds that library's own clone of it
-    nested.type_classifier = ne.role == SCHEMA_ESTIMATOR_CLASSIFIER
-    nested.index = index
-    nested.name = ne.name.copy()
-    nested.keys = keys.copy()
-    nested.values = values.copy()
-    return nested^
-
-
-def _free_foreign(handle: Int):
-    """A C state another library made (lane meta-rest), freed there (core/column_forward.mojo `column_forward_free`).
-    Never raises; a handle already gone is left."""
-    try:
-        var entry = member_state_find(handle)
-        column_forward_free(entry[].library, entry[].family, handle)
-    except:
-        pass
 
 
 def _member_refusal(ne: SchemaEstimator, mask: Int, needs: Int, classifier: Bool) -> String:
@@ -2307,8 +2451,6 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
         base_plan = plans[0].copy()
         base_plan.classes = 0
     else:
-        if meta_grid:
-            _meta_handles_live(base_keys, base_values)
         for c in range(len(candidates)):  # driver-loop: over the candidates (set_params, once each per fit)
             var keys = List[String]()
             var values = List[SchemaValue]()
@@ -2399,15 +2541,23 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
                     var mvalues = cand_values[c].copy()
                     try:
                         if halving_param:
-                            _nested_apply(grec, grid, candidates[c], mkeys, mvalues, made)
+                            _nested_apply(grec, grid, candidates[c], mkeys, mvalues, made, Int(base_value.integer))
                         else:
-                            _nested_apply(record, grid, candidates[c], mkeys, mvalues, made)
+                            _nested_apply(record, grid, candidates[c], mkeys, mvalues, made, Int(base_value.integer))
                         if foreign_base != 0:
                             # lane meta-rest: made by the library that made the base, from the candidate's settings
-                            nested.append(_meta_candidate_foreign(ne, record.nested_index[0], mkeys, mvalues,
-                                                                  foreign_base))
+                            nested.append(_meta_candidate_made(ne, record.nested_index[0], mkeys, mvalues,
+                                                               member_state_find(foreign_base)[].library,
+                                                               foreign_base))
+                        elif meta_admit_search_serves(ne):
+                            # lane w50-core (job 0104 parity_a search row 7: past the freed handle, a grid over a
+                            # SEARCH base refused _META_GRID_PENDING): the candidate search admitted for THIS fit
+                            nested.append(_search_candidate(ne, record.nested_index[0], mkeys, mvalues,
+                                                            Int(base_value.integer), y, classes, rows, cols, fit_keys,
+                                                            fit_values, e.name))
                         else:
-                            nested.append(_meta_candidate(ne, record.nested_index[0], mkeys, mvalues))
+                            nested.append(_meta_candidate(ne, record.nested_index[0], mkeys, mvalues,
+                                                          Int(base_value.integer)))
                     except error:
                         _nested_free(made)
                         raise error^
@@ -3106,17 +3256,21 @@ def _best_estimator(entry: MemberStatePtr, e: SchemaEstimator, fitted: _Fitted) 
         # writes its own fitted walk and loads it back: core/member_meta_archive.mojo `meta_foreign_fitted_handle`);
         # its free goes there through the C entry's forward. One plan store read per read
         var foreign_base = _foreign_base(entry[].plan)
+        # lane w50-core: the state the search was given (a freed nested estimator read from its construction copies;
+        # a search base's grid lent to the refitted best, whose cv_results_ reads it)
+        var base = Int(_value(e, record.keys, record.values, "estimator").integer)
         try:
             if halving_param:
-                _nested_apply(grec, grid, candidates[fitted.best()], keys, values, made)
+                _nested_apply(grec, grid, candidates[fitted.best()], keys, values, made, base)
             else:
-                _nested_apply(record, grid, candidates[fitted.best()], keys, values, made)
+                _nested_apply(record, grid, candidates[fitted.best()], keys, values, made, base)
             if foreign_base != 0:
                 handle = meta_foreign_fitted_handle(foreign_base, plans[0], source, keys, values, labels,
                                                     record.fitted_shape, record.y_dtype)
             else:
                 handle = meta_fitted_meta_clone(record.nested_index[0], keys, values, plans[0], source, labels,
-                                                record.fitted_shape, record.y_dtype)
+                                                record.fitted_shape, record.y_dtype,
+                                                base if meta_admit_search_serves(ne) else 0)
         except error:
             _nested_free(made)
             raise error^

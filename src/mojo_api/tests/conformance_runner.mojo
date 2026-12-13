@@ -3692,6 +3692,11 @@ def run_conformance_cases(schema_hash: Int) raises -> Int:
             raise Error("conformance cases: read " + String(got) + " records of kind " + chr(f.count_kinds[c])
                 + ", the header counts " + String(f.count_values[c]))
     print("failed X/S/E " + String(failed_xse))
+    # lane w50-core (wave50-cross.md T1): the adapters' one comparable unit, printed by every conformance runner at
+    # its end, success or failure (tools/ops/adapter_tests_job.sh sums it): the cases this process replayed, a failed
+    # one included, and how many of them failed
+    print("CONFORMANCE replayed " + String(replayed_x + replayed_s + replayed_e + replayed_m + failed_m + failed_xse)
+          + " failed " + String(failed_m + failed_xse))
     if failed_m > 0 or failed_xse > 0:
         raise Error("conformance cases: " + String(failed_xse) + " function / split / estimator record(s) and "
             + String(failed_m) + " member case(s) failed (the FAIL lines above)")

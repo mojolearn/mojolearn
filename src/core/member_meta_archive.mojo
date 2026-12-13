@@ -171,6 +171,7 @@ from core.member_lent import lent_is_f32  # lane parity-wiring (PW-4): a float32
 from core.member_state_table import (
     MemberStatePtr, member_state_find, member_state_mint, member_state_release, MEMBER_STATE_LIBRARY,
 )
+from core.member_state_table import member_state_find_held  # lane w50-core: `meta_fitted_meta_clone`'s grid_from
 from core.seam_meta import (
     seam_meta_admit_release, seam_meta_state_view, seam_meta_state_nested_plan, seam_meta_state_nested_words,
 )
@@ -580,7 +581,8 @@ def meta_clone(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises 
 
 
 def meta_fitted_meta_clone(index: Int, keys: List[String], values: List[SchemaValue], src: MemberPlan, src_state: Int,
-                           labels: List[MemberLabels], fitted_shape: List[Int], y_dtype: Int) raises -> Int:
+                           labels: List[MemberLabels], fitted_shape: List[Int], y_dtype: Int,
+                           grid_from: Int = 0) raises -> Int:
     """A FITTED META state handed out as a NEW C state (lane parity-large-c, G17: best_estimator_ of a search over a
     meta-estimator base; owed in core/meta_admit_result.mojo `meta_fitted_clone`'s refusal). MODELS: `meta_clone`
     above (the settings hand-over: `meta_settings_save`, then `meta_archive_load`) and core/meta_admit_result.mojo
@@ -591,7 +593,10 @@ def meta_fitted_meta_clone(index: Int, keys: List[String], values: List[SchemaVa
     walk of every nested fitted state, `meta_archive_load` makes the class again by name from those settings and
     imports the walk (the bodies mojolearn_model_save / _load run). The made-by-name construction is freed; the
     loaded state is minted and its handle returned: the CALLER OWNS it (free it with mojolearn_member_free). Once
-    per read; one save and one load of the fitted state, nothing else."""
+    per read; one save and one load of the fitted state, nothing else.
+    `grid_from` (lane w50-core; 0: none): a SEARCH base's state, whose param grid and listed folds the made record
+    takes (`meta_lend_grid`; a grid is a state's record, never a named value), so a search's best_estimator_ over a
+    search answers its cv_results_ (its fitted tables are per candidate of that grid). Read live or held."""
     # lane rt3 (smoke a81d6963ca p3search :478, best_estimator_ over a BaggingRegressor base: "NotImplementedError:
     # ... BaggingRegressor is a meta-estimator: it is made with its nested estimators' state handles"): this was
     # `member_host_new_named`, which refuses every META class by design; the META construction by name (the reader's
@@ -610,6 +615,16 @@ def meta_fitted_meta_clone(index: Int, keys: List[String], values: List[SchemaVa
         made.record.y_dtype = y_dtype  # lane w15-audit (item 2): the labels' form, written by the walk's LABELS
         made.record.fitted_shape = fitted_shape.copy()
         made.record.fitted = True
+        if grid_from != 0:
+            var lender_at = 0
+            try:
+                lender_at = Int(member_state_find_held(grid_from))
+            except:
+                lender_at = 0  # (no longer readable: nothing lent)
+            if lender_at != 0:
+                var lender = MemberStatePtr(unsafe_from_address=lender_at)
+                if lender[].record.index == index:
+                    meta_lend_grid(made.record, lender[].record)
         var bytes = meta_archive_save(src, made.record, src_state)
         var loaded = meta_archive_load(Int(bytes.unsafe_ptr()), len(bytes), ARCHIVE_DEVICE_DEFAULT)
         _ = len(bytes)  # read in place by the load: alive past it
@@ -1290,6 +1305,56 @@ def _kept_at(record: MemberSchemaRecord, used: List[Bool], want: Int) -> Int:
     for j in range(len(record.nested_index)):  # small-loop(the nested estimators the construction kept)
         if not used[j] and record.nested_index[j] == want:
             return j
+    return -1
+
+
+def meta_lend_grid(mut dst: MemberSchemaRecord, src: MemberSchemaRecord):
+    """A search's param grid and listed folds (its record's, never a named value: a construction by name from its
+    settings alone has none) copied from `src` into `dst` when `dst` has no grid of its own (lane w50-core: a candidate
+    of a grid over a search base, model_selection/meta_admit_search.mojo `_settings_made`, and its refitted best,
+    `meta_fitted_meta_clone`). Once per such candidate or best; a few small lists."""
+    if len(dst.grid_keys) > 0:
+        return
+    dst.grid_dicts = src.grid_dicts.copy()
+    dst.grid_keys = src.grid_keys.copy()
+    dst.grid_counts = src.grid_counts.copy()
+    dst.grid_values = src.grid_values.copy()
+    dst.grid_listed = src.grid_listed
+    if len(dst.fold_test_ends) == 0:
+        dst.fold_train = src.fold_train.copy()
+        dst.fold_train_ends = src.fold_train_ends.copy()
+        dst.fold_test = src.fold_test.copy()
+        dst.fold_test_ends = src.fold_test_ends.copy()
+
+
+def meta_kept_copy(record: MemberSchemaRecord, values: List[SchemaValue], at: Int, j: Int) -> Int:
+    """THE CONSTRUCTION COPY OF ONE NESTED HANDLE (lane w50-core, wave49-core-causes.md entry 6): the position in
+    `record.nested_*` of the copy a META's construction kept for handle `j` of value `at` of `values` (the named values
+    that construction was given, `record.values`): the copy of the handle's class (its resolved description,
+    `values[at].nested[j].index`) whose ordinal among that class's copies is the handle's ordinal among the handles of
+    that class in `values`, in order (the admission keeps its clones in the order it reads them); -1 when the value
+    names no class or no such copy was kept. For a reader of a FREED nested handle (a META made by a load or a clone
+    names the children its construction made and freed): a search's own copies (core/member_state_ops.mojo
+    `_search_base_copies`), a candidate's nested key (model_selection/meta_admit_search.mojo `_nested_set`). A scan of
+    a handful of values, once per freed handle read."""
+    if at < 0 or at >= len(values) or j < 0 or j >= len(values[at].nested):
+        return -1
+    var want = values[at].nested[j].index
+    if want < 0:
+        return -1
+    var ordinal = 0
+    for k in range(at + 1):  # small-loop(the named values up to the handle's)
+        if values[k].kind != SCHEMA_VALUE_ESTIMATOR and values[k].kind != SCHEMA_VALUE_ESTIMATOR_LIST:
+            continue
+        var upto = j if k == at else len(values[k].nested)
+        for i in range(upto):  # small-loop(one value's nested descriptions)
+            if values[k].nested[i].index == want:
+                ordinal += 1
+    for u in range(len(record.nested_index)):  # small-loop(the nested estimators the construction kept)
+        if record.nested_index[u] == want:
+            if ordinal == 0:
+                return u
+            ordinal -= 1
     return -1
 
 

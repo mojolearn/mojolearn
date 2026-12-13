@@ -105,10 +105,19 @@ typedef struct {
     int n_slots;
     int call; /* the call being run (-1: the case's make) */
     const char *op;
+    int failed; /* lane w50-core: this case reached mc_fail (counted once in mc_failed_cases) */
 } mc_case;
+
+/* lane w50-core (wave50-cross.md T1): the member cases that reached mc_fail, one count per case, for the runner's
+   "CONFORMANCE replayed R failed F" line */
+static long long mc_failed_cases = 0;
 
 static void mc_fail(mc_case *c, const char *fmt, ...) {
     va_list ap;
+    if (!c->failed) {
+        c->failed = 1;
+        mc_failed_cases++;
+    }
     fflush(stdout);
     if (c->call < 0)
         fprintf(stderr, "capi_smoke: FAIL member case %s.%s (the make): ", c->lane, c->name);
@@ -2079,6 +2088,8 @@ static void member_cases_case(void) {
           (long long)seen, (long long)cr_count(&f, 'M'), f.bad ? " (a malformed record ended the reading)" : "");
     printf("capi_smoke: member cases: %lld replayed, %lld of another column%s skipped\n", (long long)replayed,
            (long long)(seen - replayed), smoke_only ? " or estimator" : "");
+    /* lane w50-core (wave50-cross.md T1): the adapters' one comparable unit (tools/ops/adapter_tests_job.sh sums it) */
+    printf("CONFORMANCE replayed %lld failed %lld\n", (long long)replayed, mc_failed_cases);
     cr_close(&f);
 }
 

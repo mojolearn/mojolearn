@@ -122,7 +122,7 @@ def oracle_cotangent(n: Int) -> List[Float32]:
     return c^
 
 
-def main() raises:
+def run_checks() raises:  # lane w50-core: was main(); its entry is checks/native_tests/mamba_tape_backward_check.mojo
     var stored = load_stored()
     var ctx = DeviceContext()
     var bad = 0

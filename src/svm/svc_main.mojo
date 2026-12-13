@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""Entry point for the SVC gates and the card.
+"""The SVC gates and the card (`run_checks(what)`; lane w50-core: the command line below is svm/svc_cli_main.mojo's, a
+module with main() cannot be imported, and the TestSuite entries import this one).
 
-    pixi run mojo run -I . svm/svc_main.mojo -- oracle        # host only, no lock needed
-    pixi run mojo run -I . svm/svc_main.mojo -- svr-oracle    # host, regression only
-    tools/with_build_lock.sh     pixi run mojo run -I . svm/svc_main.mojo
-    tools/with_identical_mode.sh pixi run mojo run -I . svm/svc_main.mojo
+    pixi run mojo run -I . svm/svc_cli_main.mojo -- oracle        # host only, no lock needed
+    pixi run mojo run -I . svm/svc_cli_main.mojo -- svr-oracle    # host, regression only
+    tools/with_build_lock.sh     pixi run mojo run -I . svm/svc_cli_main.mojo
+    tools/with_identical_mode.sh pixi run mojo run -I . svm/svc_cli_main.mojo
     MOJOLEARN_IDENTITY_TRACE=/tmp/svm.card \\
-        tools/with_identical_mode.sh pixi run mojo run -I . svm/svc_main.mojo -- card
+        tools/with_identical_mode.sh pixi run mojo run -I . svm/svc_cli_main.mojo -- card
 
 Every printed line carries the mode the binary COMPILED in. `oracle` runs
 the host gates only (no GPU), CLASSIFICATION AND REGRESSION; `svr-oracle`
@@ -34,7 +35,6 @@ on a comparison that did not happen.
 default run runs everything.
 """
 
-from std.sys import argv
 from std.os import getenv
 from max.gpu.host import DeviceContext
 
@@ -239,11 +239,10 @@ def emit_card() raises:
     print("card written to " + path + " [" + _mode_name() + "] n_support=" + String(run.model.n_support))
 
 
-def main() raises:
-    var what = String("all")
-    var args = argv()
-    if len(args) > 1:
-        what = String(args[len(args) - 1])
+def run_checks(what: String) raises:
+    """The gates of mode `what` ("oracle", "svr-oracle", "card" or anything else: every gate). Lane w50-core
+    (wave50-cross.md T2): was main() reading argv; the command line is svm/svc_cli_main.mojo's now, and the TestSuite
+    entries are checks/native_tests/svc_oracle_check.mojo ("oracle", host) and svc_check.mojo (every gate, device)."""
     print("== svm/svc_main.mojo [" + _mode_name() + "] " + what + " ==")
     print(
         "C-SVC certified Apple M4, NVIDIA H100 and AMD MI325X at a0a0eee"

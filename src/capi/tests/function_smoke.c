@@ -54,6 +54,8 @@
 #include "mojolearn_core.h"
 
 static int failures = 0;
+/* lane w50-core (wave50-cross.md T1): the cases this process replayed and how many of them failed a check */
+static long long conformance_replayed = 0, conformance_failed = 0;
 
 #define CHECK(cond, ...)                                                                    \
     do {                                                                                    \
@@ -1041,7 +1043,10 @@ int main(int argc, char **argv) {
             }
             if (trace && trace[0] == '1')
                 printf("function_smoke: case %lld %s\n", (long long)i, MOJOLEARN_FUNCTION_CASES[i].function);
+            int failures_before = failures;
             replay_case(&MOJOLEARN_FUNCTION_CASES[i]);
+            conformance_replayed++;
+            if (failures > failures_before) conformance_failed++;
         }
         if (gpu_skipped)
             printf("function_smoke: %lld GPU-only cases skipped on the CPU library\n", (long long)gpu_skipped);
@@ -1057,11 +1062,20 @@ int main(int argc, char **argv) {
             if (trace && trace[0] == '1')
                 printf("function_smoke: estimator case %lld %s\n", (long long)i,
                        MOJOLEARN_FUNCTION_ESTIMATOR_CASES[i].function);
+            int64_t skipped_before = skipped;
+            int failures_before = failures;
             replay_estimator_case(&MOJOLEARN_FUNCTION_ESTIMATOR_CASES[i], device, vendor, mode, &skipped);
+            if (skipped == skipped_before) {
+                conformance_replayed++;
+                if (failures > failures_before) conformance_failed++;
+            }
         }
         printf("function_smoke: replayed %lld estimator cases (%lld of another column, mode or vendor skipped)\n",
                (long long)MOJOLEARN_FUNCTION_ESTIMATOR_CASE_COUNT, (long long)skipped);
     }
+    /* lane w50-core (wave50-cross.md T1): the adapters' one comparable unit (tools/ops/adapter_tests_job.sh sums it):
+       the function and estimator cases this process replayed (not skipped) and how many of them failed a check */
+    printf("CONFORMANCE replayed %lld failed %lld\n", conformance_replayed, conformance_failed);
     if (failures) {
         printf("function_smoke: %d FAILED\n", failures);
         return 1;
