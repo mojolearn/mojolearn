@@ -542,6 +542,7 @@ def check_fields(repo: Path, column: str, names: list[str], flags: list[str], ti
     # closure stays keyed as before (the checkout's forms: a superset of the families it can reach). A check that holds
     # no such module compiles the same code in both forms and is keyed as before.
     targets = {(repo / "src" / t).resolve() for t in overlay_targets(repo)}
+    whole_core = (os.environ if environ is None else environ).get("NC_TS_FORM", "front") == "core"
     data = DataIndex(repo, tracked_data(repo))
     data_sha: dict[str, str] = {}
     tree = None
@@ -558,6 +559,10 @@ def check_fields(repo: Path, column: str, names: list[str], flags: list[str], ti
                       copy=None if linked else member_copy_sha(ntg, paths[name]), timeout=str(timeout))
         if linked:
             fields.update(kind="linked-check", library=library)
+        elif closure & targets and whole_core:
+            # NC_TS_FORM=core (tools/ops/native_testsuite.sh): every family compiled into the program from its own
+            # closure, no unit opened; said in the key so a pass in one form is never carried into the other
+            fields["form"] = "whole-core"
         elif closure & targets:
             if library is None:
                 # it runs part of its answer in the built units: without their key it gets none and always runs (as a

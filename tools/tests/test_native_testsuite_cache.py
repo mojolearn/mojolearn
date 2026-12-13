@@ -451,6 +451,12 @@ def test_a_check_reaching_a_front_replaced_module_holds_the_library_key(tmp_path
     # at another library would match; a check that reaches no such module is keyed as before
     plain = dict(cache.check_fields(tmp_path.resolve(), "cpu", ["ta", "tb"], FLAGS, "900", ENV))
     assert "ta" not in plain and "units" not in plain["tb"]
+    # NC_TS_FORM=core compiles every family into the program and opens no unit: keyed as that form, never the library,
+    # so a pass in one form is not carried into the other
+    core = dict(cache.check_fields(tmp_path.resolve(), "cpu", ["ta", "tb"], FLAGS, "900", dict(ENV, NC_TS_FORM="core"),
+                                   library="L"))
+    assert core["ta"]["form"] == "whole-core" and "units" not in core["ta"] and "form" not in core["tb"]
+    assert cache.key_of(core["tb"]) == cache.key_of(rows["tb"]) and cache.key_of(core["ta"]) != cache.key_of(rows["ta"])
 
 
 def test_a_check_reaching_the_schema_hooks_or_the_split_runtime_holds_the_library_key(tmp_path):
