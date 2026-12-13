@@ -370,7 +370,7 @@ def _schedule_release_none(address: Int) abi("C") -> NoneType:
     """The release entry of a cell that owns no schedule session (the CPU column makes none, and a GPU cell holds
     this until `cross_trainer_new` asked the real one): nothing to destroy. `cross_trainer_free` calls the cell's
     release entry only when `schedule_session` is set, so this body is the field's typed empty value, never a path."""
-    pass
+    return None
 
 
 struct CrossTrainerCell(Movable):

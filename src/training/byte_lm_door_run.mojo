@@ -680,10 +680,11 @@ def byte_lm_schedule_session_release_v1(address: Int) abi("C") -> NoneType:
 
     Called by the session's one owner (the trainer cell that asked NEW for it), exactly once, at that cell's free."""
     if address == 0:
-        return
+        return None
     var gone = MutPointer[ByteScheduleSession, MutUntrackedOrigin](unsafe_from_address=address)
     gone.unsafe_deinit_pointee()
     gone.free()
+    return None  # (a function with a declared result, NoneType, returns it explicitly: the compiler requires it)
 
 
 # (lane lock-fix2, 2026-12-10) ByteLmScheduleTable / BYTE_LM_SCHEDULE_TABLE deleted: a process slot with no accessor
