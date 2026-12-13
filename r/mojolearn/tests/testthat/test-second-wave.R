@@ -15,7 +15,10 @@ test_that("digest's value is ONE TREE with the leaf kinds; its arrays are the it
   expect_equal(kinds, c(20, mojolearn:::.ml_value_kinds[["None"]], mojolearn:::.ml_value_kinds[["bool"]],
                         mojolearn:::.ml_value_kinds[["int"]], mojolearn:::.ml_value_kinds[["str"]], 24,
                         mojolearn:::.ml_value_kinds[["float"]], 22, mojolearn:::.ml_value_kinds[["str"]], 23))
-  expect_identical(t$texts[[6L]], "0001")
+  # (lane w51-adapters, job 0105: thin4-g2 sends a BYTES leaf's bytes RAW, `raws` by node, and the core writes their
+  # hex; the hex text written here was deleted with it, so the node's text is empty)
+  expect_identical(t$raws[[6L]], as.raw(c(0, 1)))
+  expect_identical(t$texts[[6L]], "")
   expect_length(t$items, 1L)
 })
 

@@ -646,8 +646,14 @@ def r_method_reason(m):
     if is_rich(m):
         # lane wire-gen (ABI 13): R/model.R `.ml_call_rich`; an array the core writes in place is not an R form (R
         # values are copy-on-modify, as Python's out= of a function)
-        inout = [a["name"] for a in m["arrays"] if a["role"] == "inout"]
-        if inout:
+        # lane w51-adapters (job 0105 test-second-wave.R:25, "step_model ... got list": SGD / Adam step not offered since
+        # f9fdd1a795): a HELD array is the model's own (R/model.R `.ml_call_rich` passes model$held$params "f32io" and
+        # the glue writes them back), never the caller's; a method that updates held arrays takes its other in-place
+        # arrays (step's grads, clipped in place by max_norm) as R values, copies the core may write (the total norm
+        # it answers says the clip). A method whose only effect is on the caller's arrays (zero_grad) stays out
+        held = set(m.get("held_names") or ())
+        inout = [a["name"] for a in m["arrays"] if a["role"] == "inout" and a["name"] not in held]
+        if inout and not any(a["name"] in held for a in m["arrays"]):
             return "writes %s in place: R writes no caller's array in place" % ", ".join(inout)
         return None
     names = [i["name"] for i in m["inputs"]]
