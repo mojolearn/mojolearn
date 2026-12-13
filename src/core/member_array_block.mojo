@@ -123,7 +123,14 @@ def _array_check(name: String, spec: SchemaArray, data: Int, rank: Int, word: In
             raise Error(spec.rank_text)  # lane leftovers-a (rt-classical Q): the reference's own words
         raise Error("ValueError: " + _what(est, method) + ": " + name + " has rank " + String(rank) + "; it takes rank "
             + String(spec.rank_lo) + (" .. " + String(spec.rank_hi) if spec.rank_hi != spec.rank_lo else String("")))
-    if spec.role == SCHEMA_ARRAY_INOUT and (code != MEMBER_F32 or (word & MEMBER_LAYOUT_COLUMN_MAJOR) != 0):
+    # lane w60-optim (box job cpc1-0003 parity_c_optim test_refusals): an INOUT array declared in more dtypes than
+    # float32 is a "member_dtype_check" array (tools/ops/gen_member_schema.py refuses any other inout array listing
+    # them, genfix 2026-12-07): its member refuses every dtype but float32 in the door's words before it writes
+    # anything (training/optim_member.mojo `_check_f32`: float16 "MIXED PRECISION IS NOT COVERED", float64 "float32
+    # only"), so only its layout is checked here. This clause refused the dtype first and the member's words were
+    # never reached. One more compare per given array (spec.f32_only), once per call.
+    if spec.role == SCHEMA_ARRAY_INOUT and (
+            (code != MEMBER_F32 and spec.f32_only()) or (word & MEMBER_LAYOUT_COLUMN_MAJOR) != 0):
         raise Error("TypeError: " + _what(est, method) + ": " + name + " is written in place, so it must be float32 in "
             + "C order (the core writes it without a cast)")
     _ = data
