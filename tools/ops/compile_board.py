@@ -336,7 +336,9 @@ def board_tsv(meta, builds):
             out.append("# build\t%s\torder\t%s" % (fig["column"], " ".join(fig["order"])))
         for key in ("elapsed_s", "user_s", "sys_s", "percent", "max_rss_kb", "waited_s"):
             if key in fig["stage"] and fig["stage"][key] >= 0:
-                out.append("# build\t%s\tstage_%s\t%s" % (fig["column"], key, "%g" % fig["stage"][key]))
+                value = float(fig["stage"][key])
+                out.append("# build\t%s\tstage_%s\t%s" % (fig["column"], key,
+                                                         ("%d" % value) if value.is_integer() else ("%g" % value)))
         if fig["running"]:
             out.append("# build\t%s\trunning_every_60s\t%s" % (fig["column"], " ".join(str(v) for v in fig["running"])))
         if fig["busy"]:
