@@ -1,0 +1,4 @@
+# name	corpus_bytes	n_tokens	n_merges	n_ties_broken	n_groups	n_ids
+synthetic	3306	497	241	207	433	1235
+ties	216	292	36	35	18	72
+synthetic_small	1176	320	64	42	158	589

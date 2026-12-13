@@ -1199,7 +1199,9 @@ def test_the_adapter_summary_quotes_the_failing_case_and_counts_the_shared_unit(
     log.write_text("\n".join(_ADAPTER_LOGS[adapter]) + "\n")
     script = (funcs + f'\nreplay_of "{log}"; echo; framework_of {adapter} "{log}"; echo\n'
               + "".join(f"grep -m 1 -a -E '{q}' \"{log}\" ||" for q in quotes) + " echo none\n")
-    out = subprocess.run(["bash", "-c", script], capture_output=True, text=True).stdout.splitlines()
+    # (some runners' count lines end in a newline of their own, some do not: blank lines are not part of the answer)
+    out = [line for line in subprocess.run(["bash", "-c", script], capture_output=True, text=True).stdout.splitlines()
+           if line]
     quote, replay, framework = _ADAPTER_WANT[adapter]
     assert out[0].startswith(replay), out
     assert out[1] == framework, out
