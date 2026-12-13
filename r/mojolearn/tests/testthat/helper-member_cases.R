@@ -226,7 +226,10 @@ mc_dtype_families <- list(F32 = "double", F64 = "double", I32 = c("integer", "do
 mc_dtype_exact <- c("C64" = FALSE, "C128" = FALSE, "TEXT" = TRUE, "BOOL" = TRUE)
 
 # an answer of several outputs: a named list (not a data frame, not a model)
-mc_is_outputs <- function(v) is.list(v) && !is.null(names(v)) && !is.data.frame(v) && !inherits(v, "mojolearn_model")
+# (lane w51-adapters, job 0105 "no output result (the call answers session, id)": a session tensor is a named list
+# (session, id) but ONE output, its id, as mc_field reads it; was taken as two outputs session and id)
+mc_is_outputs <- function(v) is.list(v) && !is.null(names(v)) && !is.data.frame(v) && !inherits(v, "mojolearn_model") &&
+  !inherits(v, "mojolearn_tensor")
 
 mc_is_index <- function(p) nzchar(p) && grepl("^[0-9]+$", p)
 
