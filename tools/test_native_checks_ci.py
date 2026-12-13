@@ -846,6 +846,64 @@ def test_a_front_program_that_opens_the_units_runs_from_its_run_directory(tmp_pa
     assert "grep -oE 'ts[gu]/[A-Za-z0-9_./-]*'" in text
 
 
+def test_a_front_program_without_its_built_units_is_not_run_never_red(tmp_path):
+    # audit w46-build: native_testsuite.sh run leaves a program whose unit links dangle NOT RUN (no result row: MISSING)
+    bindir, out, lib = tmp_path / "bin", tmp_path / "out", tmp_path / "lib"
+    run = bindir / "tsu/group_trees"
+    run.mkdir(parents=True)
+    (bindir / "ts").mkdir()
+    lib.mkdir()
+    (run / "libmojolearn_core.so").write_text("#!/bin/sh\necho RAN\n")
+    (run / "libmojolearn_core.so").chmod(0o755)
+    (run / "libmojolearn_unit_trees.so").symlink_to(lib / "libmojolearn_unit_trees.so")   # not built
+    wrapper = bindir / "ts/c1"
+    wrapper.write_text('#!/bin/sh\nexport MOJOLEARN_TS_FILE=c1\nexec "$(cd "$(dirname "$0")/.." && pwd)/'
+                       'tsu/group_trees/libmojolearn_core.so" "$@"\n')
+    wrapper.chmod(0o755)
+    env = dict(os.environ, MOJOLEARN_LIB_DIR=str(lib))
+    res = subprocess.run(["bash", "tools/ops/native_testsuite.sh", "run", "cpu", str(bindir), str(out), "c1"], cwd=ROOT,
+                         env=env, capture_output=True, text=True)
+    assert res.returncode == 0 and "c1 not run" in res.stdout
+    assert not (out / "results/c1.txt").exists()                     # MISSING, so counted NOT RUN by the summary
+    assert "NOT RUN" in (out / "logs/c1.log").read_text() and "libmojolearn_unit_trees.so" in (out / "logs/c1.log").read_text()
+
+
+def test_the_box_job_leaves_front_programs_not_run_when_its_library_failed(tmp_path):
+    # audit w46-build item 4: lib-cpu failed, so link-cpu is ended rc 2 and the build's end deals the rest; the front
+    # program that opens the units is held (NOT RUN, its reason in notrun/front-units), the other checks are dealt
+    body = _shell_functions("tools/ops/cpu_box_checks_job.sh", "lib_ready", "deal_slices", "sched_on_done")
+    (tmp_path / "plan").mkdir()
+    (tmp_path / "plan/run.txt").write_text("c1\nc2\nfront1\nfront2\n")
+    script = f"""
+set -u
+RES={tmp_path}; DEALT={tmp_path}/plan/dealt.txt; : > "$DEALT"; READY_LIB={tmp_path}/ready-lib
+mkdir -p "$RES/rc" "$RES/notrun"; echo "front1 front2 " > "$READY_LIB"
+echo 0 > "$RES/rc/build-cpu"; echo 1 > "$RES/rc/lib-cpu"; echo 2 > "$RES/rc/link-cpu"
+LIB_QUEUED=1; LINK_UNIT=link-cpu; LINK_LIB_DIR={tmp_path}/lib; NEED_BUILD=1; ADAPTERS_SEL=""; TIER=affected
+SHARD_N=0; CORES=4; GIB=1048576; DISK_RED=""; QUEUE=()
+say() {{ echo "SAY $*"; }}; peak_of() {{ echo "$2"; }}; sched_front() {{ QUEUE=("$@" ${{QUEUE[@]+"${{QUEUE[@]}}"}}); }}
+{body}
+sched_on_done build-cpu 0
+"""
+    out = subprocess.run(["bash", "-c", script], check=True, capture_output=True, text=True).stdout
+    assert (tmp_path / "plan/dealt.txt").read_text().split() == ["c1", "c2"]
+    assert "2 native checks open the built units" in (tmp_path / "notrun/front-units").read_text()
+    assert "not run" in out
+
+
+def test_the_unit_front_runs_whole_core_when_no_library_comes(tmp_path):
+    # audit w46-build item 6: with no built library and none to come, `build` plans every program whole-core and `one`
+    # compiles the check whole-core (the old form), never skipping it; the CPU box job names the library that comes later
+    text = (ROOT / "tools/ops/native_testsuite.sh").read_text()
+    build = text[text.index("\nbuild)"):text.index("\nlink)")]
+    assert '[ "${NC_TS_LIB_LATER:-0}" != 1 ]' in build and "form=core" in build and 'if [ "$form" != core ]; then' in build
+    one = text[text.index("\none)"):text.index("\nrun)")]
+    assert one.index('! link_prepare "$column" "$wabs"') < one.index("pixi run mojo build")
+    assert "inc=src; tsrc=$src; loads=0" in one and '--dir "$wabs/tsu/single_$name"' in one
+    job = (ROOT / "tools/ops/cpu_box_checks_job.sh").read_text()
+    assert "NC_TS_LIB_LATER=" in job[job.index("        build-cpu)"):job.index("        link-cpu)")]
+
+
 def test_the_box_job_deals_built_checks_on_the_cores_the_compiles_leave(tmp_path):
     body = _shell_functions("tools/ops/cpu_box_checks_job.sh", "lib_ready", "deal_slices", "active_slices",
                             "sched_on_tick")

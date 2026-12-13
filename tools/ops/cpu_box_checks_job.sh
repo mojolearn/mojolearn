@@ -412,10 +412,14 @@ run_unit() {
             # on 2026-12-12 (lane w8-boxlock; tools/ops/build_lock_lib.sh THE ORDER)
             # THE UNIT FRONT FOR CHECKS (tools/ops/native_testsuite.sh unit_form): the core checks compile against the
             # check tree, one program per library unit, sized from the library's own unit compiles (the store's
-            # peaks.tsv: lib-cpu may still be building); the programs that open the built units link LINK_LIB_DIR's
+            # peaks.tsv: lib-cpu may still be building); the programs that open the built units run beside
+            # LINK_LIB_DIR's units, dealt only once this job's library is ready (lib_ready); NC_TS_LIB_LATER: that
+            # library is built by lib-cpu or libcore-cpu, so the build plans the front form though it is not there yet
             cmd=(env NC_OUT="$RES/native" NC_BIN="$WT/bin" IN_COLUMN=cpu IN_FILTER="$FILTER" IN_FILTER_FILE="$RUN_FILE"
                  NC_TS_CACHE="$TSC" NC_LINK_IN_BUILD=0 NC_TS_UPLOADS="$RES/ts-uploads" MOJOLEARN_LIB_DIR="$LINK_LIB_DIR"
-                 NC_TS_LIB_PEAKS="$LIB_STORE/peaks.tsv" bash "$STEPS" build) ;;
+                 NC_TS_LIB_PEAKS="$LIB_STORE/peaks.tsv"
+                 NC_TS_LIB_LATER="$([ "$LIB_QUEUED" = 1 ] || [ "$LINK_UNIT" = libcore-cpu ] && echo 1 || echo 0)"
+                 bash "$STEPS" build) ;;
         link-cpu)
             # the linked checks (QUEUE note): no build lock, LINK_JOBS one-thread compiles side by side
             cmd=(env NC_OUT="$RES/native" NC_BIN="$WT/bin" IN_COLUMN=cpu IN_FILTER="$FILTER" IN_FILTER_FILE="$RUN_FILE"
@@ -530,8 +534,18 @@ sched_on_done() {  # <name> <rc>: the check slices are queued first once the bui
         # the checks not yet dealt (sched_on_tick dealt those built while the build ran) in one slice per core (each
         # slice runs its checks one by one, like a shard); a tier deals its run list (the planned checks whose verdicts
         # were not reused)
-        local rest=()
+        local rest=() held=0
         mapfile -t rest < <(grep -v -x -F -f "$DEALT" "$RES/plan/run.txt" | grep .)
+        if [ -s "$READY_LIB" ] && ! lib_ready; then
+            # THE UNIT FRONT FOR CHECKS: the built programs that open the units, with no library of this job to open
+            # (lib-cpu or libcore-cpu failed): NOT RUN with that reason (no result row), never dealt to read red
+            # (audit w46-build: the build's end dealt them with the rest)
+            tr ' ' '\n' < "$READY_LIB" | grep . | sort -u > "$RES/plan/held-lib.txt"
+            mapfile -t rest < <(printf '%s\n' ${rest[@]+"${rest[@]}"} | grep . | grep -v -x -F -f "$RES/plan/held-lib.txt")
+            held=$(grep -c -x -F -f "$RES/plan/run.txt" "$RES/plan/held-lib.txt")
+            echo "$held native checks open the built units and this job's library did not build (logs/${LINK_UNIT:-lib-cpu}.log, logs/lib-cpu.log): not run" > "$RES/notrun/front-units"
+            say "$held built checks that open the units are not run: this job's library is not there"
+        fi
         deal_slices "$CORES" ${rest[@]+"${rest[@]}"}
         say "build passed: ${#rest[@]} checks left in up to $CORES slices queued first ($(grep -c . "$DEALT") dealt in all, $SHARD_N slices)"
     else
@@ -551,9 +565,11 @@ DEALT="$RES/plan/dealt.txt"; : > "$DEALT"; SHARD_N=0; READY_SEEN=0
 # libraries is listed in READY_LIB and dealt only once this job's library is there (lib_ready); the rest as before
 READY_LIB="$RES/native/logs/testsuite-ready-lib-cpu.txt"; READY_LIB_SEEN=0
 lib_ready() {
-    if [ "$LIB_QUEUED" = 1 ]; then [ "$(cat "$RES/rc/lib-cpu" 2> /dev/null)" = 0 ]
-    elif [ "$LINK_UNIT" = libcore-cpu ]; then [ -f "$RES/rc/libcore-cpu" ]
-    else [ -f "$LINK_LIB_DIR/libmojolearn_core.so" ] || [ -f "$LINK_LIB_DIR/libmojolearn_core.dylib" ]; fi
+    # lib-cpu passed; or libcore-cpu ended AND left the library (its link step ends rc 0 with red rows when the library
+    # build failed: audit w46-build); or the library was there before the job
+    if [ "$LIB_QUEUED" = 1 ]; then [ "$(cat "$RES/rc/lib-cpu" 2> /dev/null)" = 0 ]; return; fi
+    [ "$LINK_UNIT" != libcore-cpu ] || [ -f "$RES/rc/libcore-cpu" ] || return 1
+    [ -f "$LINK_LIB_DIR/libmojolearn_core.so" ] || [ -f "$LINK_LIB_DIR/libmojolearn_core.dylib" ]
 }
 deal_slices() {  # <slices> <name>...: the names dealt round robin into up to <slices> new slices, queued first
     local s=$1 i k n est t lines=(); shift
@@ -724,6 +740,7 @@ if [ "$DO_NATIVE" = 1 ]; then
                     [ -f "$t" ] || continue; u=$(basename "$t" .tasks)
                     [ -f "$RES/rc/$u" ] || NOTRUN_WHY+=("- native $u ($(wc -w < "$t" | tr -d ' ') checks): $(why_not_run "$u")")
                 done
+                [ ! -s "$RES/notrun/front-units" ] || NOTRUN_WHY+=("- $(cat "$RES/notrun/front-units")")
                 NOTRUN_WHY+=("- $m native checks have no result file or stopped on a full disk in total (native/REPORT.txt lists them)")
             fi
             # the DISK rows (native_checks_report.py disk_full): named here, counted not run, never failed

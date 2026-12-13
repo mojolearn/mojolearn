@@ -456,9 +456,18 @@ build)
     # THE UNIT FRONT FOR CHECKS (header of unit_form): the check tree, staged once per build (seconds: file copies and
     # capi_split.py's own stage, the library build's, which this does not edit), and the library the front programs
     # run beside (front_lib); NC_TS_FORM=core plans every program whole-core as before
+    # A front program that opens the units needs the column's built library at run time: when there is none, none is
+    # built here (NC_LINK_BUILD_LIB=1) and the caller does not build it before the runs (NC_TS_LIB_LATER=1: the CPU box
+    # job's lib-cpu / libcore-cpu units), every program is whole-core as before (audit w46-build: the device column's
+    # job without NC_LINK_BUILD_LIB ran these checks whole-core before the unit front, and would have run none)
     TS_TREE=""
     front_lib "$column"
-    if [ "${NC_TS_FORM:-front}" != core ]; then
+    form=${NC_TS_FORM:-front}
+    if [ "$form" != core ] && [ -z "$LNK_LIB" ] && [ "${NC_LINK_BUILD_LIB:-0}" != 1 ] && [ "${NC_TS_LIB_LATER:-0}" != 1 ]; then
+        echo "testsuite: no lib$LNK_NAME in $LNK_DIR and none is built for this run (NC_LINK_BUILD_LIB=1, NC_TS_LIB_LATER=1): every program whole-core (NC_TS_FORM=core)"
+        form=core
+    fi
+    if [ "$form" != core ]; then
         TS_TREE="$bindir/tsstage"
         $PY tools/ops/check_overlay.py stage --dest "$TS_TREE" > "$out/logs/testsuite-stage-$column.log" 2>&1 \
             || { echo "testsuite: the check tree could not be staged (logs/testsuite-stage-$column.log)"; exit 2; }
@@ -525,7 +534,8 @@ build)
     # (bin/ts/<name>, the group members' wrappers, are written by unit_ready as each program is built; singles are
     # their own binary there already)
     # the front programs that open the units need the column's library at run time, as the linked checks do: built
-    # here when NC_LINK_BUILD_LIB=1 and it is missing (link_prepare), else named (their checks read red without it)
+    # here when NC_LINK_BUILD_LIB=1 and it is missing (link_prepare), else named (their checks read NOT RUN without it:
+    # `run`)
     if grep -q '^units ' "$gen/plan.txt"; then
         link_env "$column"
         if [ -z "$LNK_LIB" ] && [ "${NC_LINK_BUILD_LIB:-0}" = 1 ]; then link_prepare "$column" "$bindir"; link_env "$column"; fi
@@ -598,15 +608,20 @@ one)
             inc=$one_tree; case "$src" in src/*) tsrc="$one_tree/${src#src/}" ;; esac
             $PY tools/ops/check_overlay.py reaches --tree "$one_tree" "$src" && loads=1
         fi
+        export TS_OUT="$work"; mkdir -p "$work/logs"
+        case "$work" in /*) wabs=$work ;; *) wabs="$PWD/$work" ;; esac
+        # it opens the built units: the column's library first (built when NC_LINK_BUILD_LIB=1); with none, the check
+        # runs whole-core, the old form, rather than not at all (audit w46-build: `one` ran every check before the front)
+        if [ "$loads" = 1 ] && ! link_prepare "$column" "$wabs"; then
+            echo "$name: opens the built units and there is no lib$LNK_NAME in $LNK_DIR (NC_LINK_BUILD_LIB=1 builds it): compiled whole-core"
+            inc=src; tsrc=$src; loads=0
+        fi
         if ! pixi run mojo build -j "${MOJOLEARN_COMPILE_JOBS:-1}" $TS_DEFINES $extra $TS_TARGET -I "$inc" -I . -o "$work/$name" "$tsrc" > "$work/build-$name.log" 2>&1; then
             echo "$name: compile failed ($work/build-$name.log)"; grep -m 5 -A 6 'error' "$work/build-$name.log"; worst=1; continue
         fi
         if [ "$loads" = 1 ]; then
-            export TS_OUT="$work"; mkdir -p "$work/logs"
-            case "$work" in /*) wabs=$work ;; *) wabs="$PWD/$work" ;; esac
-            link_prepare "$column" "$wabs" || { echo "$name: opens the built units; no lib$LNK_NAME in $LNK_DIR (NC_LINK_BUILD_LIB=1 builds it)"; worst=2; continue; }
             front_lib "$column"
-            exe=$($PY tools/ops/check_overlay.py rundir --program "$work/$name" --dir "$wabs/tsu/$name" \
+            exe=$($PY tools/ops/check_overlay.py rundir --program "$work/$name" --dir "$wabs/tsu/single_$name" \
                   --lib-dir "$TS_LIB_DIR" --front "$TS_LIB_FRONT") || { echo "$name: no run directory"; worst=2; continue; }
             LD_LIBRARY_PATH="$LNK_DIR:$LNK_RT${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" pixi run "$exe" || worst=1
             continue
