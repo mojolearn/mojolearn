@@ -67,7 +67,7 @@ from core.archive_member_common import (
     ArchiveLoad, ArchiveBlock, archive_block_of, archive_block_count, archive_dtype_word, archive_is_fast,
     archive_saved_mode, archive_saved_text, archive_i64_vector, archive_classes_member, archive_load_classes,
     archive_load_state, archive_f64_at, archive_value_int, archive_value_float, archive_value_bool,
-    archive_value_text,
+    archive_value_text, archive_load_mode_none,
 )
 
 #: The format tag (core/archive_member_entry.mojo `archive_class_format`, `_load_of`).
@@ -610,6 +610,10 @@ def archive_load_module_deliver(members: List[NativeArchiveDecoded], saved: Stri
     blocks: construction, device, mode), then its load_state_dict called with the saved arrays by name, as Python's
     construction and load_state_dict. The state is freed on a refusal."""
     var load = _load_head(members, saved, String("deliver"))
+    # w49-native (wave49-core-causes entry 5: identity.nn-ep-moe / GCNConv / SAGEConv model-file lanes): the w31-bc
+    # numeric_mode None mark, as core/archive_member_entry.mojo `_made_of` applies it to every other format (this form
+    # returns before that hook, so its resave lost the mark). One scan of the member names per load
+    archive_load_mode_none(load, members)
     var listed = archive_saved_text(members, String("names"))
     var names = List[String]()
     var lines = listed.split("\n")
