@@ -468,6 +468,14 @@ def method_data(m):
     # untyped and the core reads it by the method's parameter types; no runtime reads them here)
     if m.get("query") is not None:
         text += ", query = %dL" % m["query"]  # the core's query word (C24); the glue reads it from the core too
+    if r_fit_like(m) and m["public"] not in ("fit", "partial_fit"):
+        # lane w54-r (run ea51e7676f, KalmanFilter.filter: "AttributeError: a KalmanFilter member has no fit"): a fit
+        # under another public name says how it fits, so a generic SHARED with a method that is no fit (seqmc's
+        # particle filter fits, KalmanFilter's filter predicts: one generic `filter_model`) runs each model's own form
+        # (R/model.R `.ml_apply_any`); "model" answers the fitted model, "output" the fit's outputs
+        text += ", fit = %s" % json.dumps("model" if r_fit_returns_model(m) else "output")
+        if m["op"] == "PARTIAL_FIT":
+            text += ", partial = TRUE"
     # lane W2-GEN (features 2, 3): the call form R takes (R/model.R `.ml_call_named`): "result" (every output kept in
     # a RESULT: n_dst 0), "names" (op NAMES: the RESULT's TEXT field "names"). (Lane thin8-g2, core8 g2b J6: no
     # `outputs` order: the core keeps a RESULT's fields in the output order.)
@@ -637,7 +645,7 @@ def r_method_reason(m):
     rule: a method's keywords, several outputs and RESULT outputs (mojolearn_member_call_named: R/model.R
     `.ml_call_named`), methods without X, a rank-3 X (MOJOLEARN_X_STEPS), sparse X, partial_fit (its classes as the
     keyword). What stays out: a c_pending method (the C path's words), an input R has no form for (exog, lengths, a
-    scalar), an in-place call other than partial_fit (no R verb returns the model from it), and outputs of rows the
+    scalar), and outputs of rows the
     core cannot size (mojolearn_member_outputs sizes a method's FIRST output from X's rows: none without X; a second
     output only when the manifest gives it the first's shape)."""
     m = _method_of(m)
@@ -672,9 +680,12 @@ def r_method_reason(m):
         return "takes X of shape %s: the R runtime passes a vector, a matrix or a rank-3 array" % x["shape"]
     form = m["output_form"]
     if form == "self":
-        if m["op"] in ("FIT", "PARTIAL_FIT"):
-            return None
-        return "an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)"
+        # lane w54-r (run ea51e7676f, 19 member cases SKIPPED "Sequential.linear: R offers no function of that name"):
+        # an in-place call answering the model is R's `m <- linear(m, units = 4L)`: R/model.R `.ml_apply` runs it on the
+        # model's state (made from its values when it holds none) and returns the model holding that state, as a rich
+        # method's "self" output and partial_fit already do. Was: "an in-place call returning the model: R has no verb
+        # for it", so Sequential's layer methods (linear, relu, ...) and every other in-place method were not offered
+        return None
     if form in ("result", "scalar") or r_call(m) is not None:
         # lane W2-GEN: several, data-sized, X-less and keyword-sized outputs come back in a RESULT (n_dst 0), op NAMES
         # as its "names" field
@@ -814,12 +825,28 @@ def public_names(e):
     return {m["public"]: m["name"] for m in e["offered_methods"] if m["public"] != m["name"]}
 
 
-def generic_text(name, m, mapped=False, r=None):
+def fit_forms(estimators):
+    """{public name: the set of fit forms of every offered method of that name} (r_fit_like, r_fit_returns_model, the
+    op): a name whose set holds more than one form (a fit and a method that is no fit) gets the generic that runs
+    each model's own form (`generic_text`'s `mixed`)."""
+    forms = {}
+    for e in estimators:
+        for m in e["offered_methods"]:
+            form = (r_fit_like(m), r_fit_like(m) and r_fit_returns_model(m), m["op"] == "PARTIAL_FIT")
+            forms.setdefault(m["public"], set()).add(form)
+    return forms
+
+
+def generic_text(name, m, mapped=False, r=None, mixed=False):
     """A generated generic and its mojolearn_model method: the fitted model's method by its public name (the core
     resolves the operation, its query word and its output; R/model.R `.ml_apply`). `mapped`: some estimator's method
     of this public name has another C name, read through `.ml_public` (one lookup per call, only for such names). A fit
     under another public name (MCMC's run) fits, as fit() does."""
-    target = ".ml_public(model, %s)" % json.dumps(name) if mapped else json.dumps(m["name"])
+    # lane w54-r (run ea51e7676f, p3nbr_radius_neighbors_graph: "no applicable method for 'radius_neighbors_graph'
+    # applied to an object of class "character""): the model is the formal `.model`, which no keyword matches: R matches
+    # a named argument to a formal before `...` by its PREFIX, so scikit-learn's `mode = "distance"` of
+    # kneighbors_graph / radius_neighbors_graph took the formal `model` and the model went into `...`. Was `model`
+    target = ".ml_public(.model, %s)" % json.dumps(name) if mapped else json.dumps(m["name"])
     # one formal list for every estimator's method of this name: X NULL for a method without X (get_depth, sample),
     # y where the core's method takes it, the method's keywords by name in `...` (lane A3-R: kneighbors' n_neighbors,
     # get_feature_names_out's input_features, a splitter's groups), checked by the core in Python's words. Python's
@@ -830,23 +857,25 @@ def generic_text(name, m, mapped=False, r=None):
     note = renamed_note(name, r)
     # every FIT / PARTIAL_FIT method is a fit (audit-w2-gen: AutoARIMA's search, KaplanMeierFitter's
     # fit_right_censoring went through `.ml_apply`, whose mojolearn_member_call refuses those ops): an in-place one
-    # (output self) returns the fitted model; a fit of RESULT outputs (the call form "result") its outputs
-    if r_fit_like(m):
+    # (output self) returns the fitted model; a fit of RESULT outputs (the call form "result") its outputs.
+    # `mixed` (fit_forms: lane w54-r): the name's methods differ in form, so the generic is `.ml_apply_any`'s, which runs
+    # each model's own (the method data's `fit`); was the first-seen method's form for every model
+    if r_fit_like(m) and not mixed:
         partial = ", .partial = TRUE" if m["op"] == "PARTIAL_FIT" else ""
         if r_fit_returns_model(m):
-            body = ("{\n  method <- %s\n  .ml_fitted(.ml_fit(model, method, X, y, sample_weight, ...%s), method)\n}"
+            body = ("{\n  method <- %s\n  .ml_fitted(.ml_fit(.model, method, X, y, sample_weight, ...%s), method)\n}"
                     % (target, partial))
         else:
-            body = "{\n  .ml_fit(model, %s, X, y, sample_weight, ...%s)$output\n}" % (target, partial)
+            body = "{\n  .ml_fit(.model, %s, X, y, sample_weight, ...%s)$output\n}" % (target, partial)
         return ["#' %s: fit a model (the Python method `%s`)%s" % (r, name, note),
-                "%s <- function(model, ...) UseMethod(%s)" % (r, json.dumps(r)), "",
-                "%s.mojolearn_model <- function(model, X = NULL, y = NULL, sample_weight = NULL, ...) %s" % (r, body),
+                "%s <- function(.model, ...) UseMethod(%s)" % (r, json.dumps(r)), "",
+                "%s.mojolearn_model <- function(.model, X = NULL, y = NULL, sample_weight = NULL, ...) %s" % (r, body),
                 ""]
     # lane wire-gen (ABI 13): every argument reaches R/model.R `.ml_apply_any`, which gives a rich method (a typed
     # admission, an array block, C55 outputs: `is_rich`) its Python positions and every other one X, y and keywords
     return ["#' %s of a model (the Python method `%s`)%s" % (r, name, note),
-            "%s <- function(model, ...) UseMethod(%s)" % (r, json.dumps(r)), "",
-            "%s.mojolearn_model <- function(model, ...) .ml_apply_any(model, %s, ...)" % (r, target), ""]
+            "%s <- function(.model, ...) UseMethod(%s)" % (r, json.dumps(r)), "",
+            "%s.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, %s, ...)" % (r, target), ""]
 
 
 def r_fit_like(m):
@@ -1342,8 +1371,9 @@ def generated_r(plans):
     out.append(".ml_generic_names <- %s" % ("c(%s)" % ", ".join("%s = %s" % (json.dumps(n), json.dumps(r))
                                                                 for n, r in renamed) if renamed else "character(0)"))
     out.append("")
+    forms = fit_forms(estimators)
     for name, m in extra_methods(estimators).items():
-        out += generic_text(name, m, name in mapped, generics[name])
+        out += generic_text(name, m, name in mapped, generics[name], len(forms[name]) > 1)
     protocols = [line for e in estimators for line in protocol_text(e)]
     if protocols:
         out.append("# ---- Python's protocol methods as R's (R_PROTOCOL: length, as.list, [[, $call), for their classes "
@@ -1738,17 +1768,18 @@ def man_pages(plans):
     by_name = {e["name"]: e for e in estimators}
     pages = {}
     generics = generic_names(plans)
+    forms = fit_forms(estimators)
     for name, m in extra_methods(estimators).items():
         r = generics[name]
-        if r_fit_like(m):
+        if r_fit_like(m) and len(forms[name]) == 1:
             # a fit under another public name, or another fit method (`generic_text`)
             pages[r] = rd_page(r, "%s: fit a model" % r,
                                "Fits the model (the Python method %s) and returns the fitted one%s.%s" % (
                                    name, "" if r_fit_returns_model(m) else "'s outputs",
                                    renamed_note(name, r)),
-                               [(r, None, "model, ..."),
-                                (r, "mojolearn_model", "model, X = NULL, y = NULL, sample_weight = NULL, ...")],
-                               [("model", "a model."), ("X", "the data, one row per sample (NULL for a fit without X)."),
+                               [(r, None, ".model, ..."),
+                                (r, "mojolearn_model", ".model, X = NULL, y = NULL, sample_weight = NULL, ...")],
+                               [(".model", "a model."), ("X", "the data, one row per sample (NULL for a fit without X)."),
                                 ("y", "the targets or labels, where the fit takes them."),
                                 ("sample_weight", "optional weights, one per row."),
                                 ("...", "the method's keywords, by name.")],
@@ -1757,8 +1788,8 @@ def man_pages(plans):
         pages[r] = rd_page(r, "%s of a fitted model" % r,
                            "The fitted model's %s (the Python method %s): the core runs the operation and gives its "
                            "output.%s" % (r, name, renamed_note(name, r)),
-                           [(r, None, "model, ..."), (r, "mojolearn_model", "model, X = NULL, y = NULL, ...")],
-                           [("model", "a fitted model (an estimator with no fit: the unfitted one)."),
+                           [(r, None, ".model, ..."), (r, "mojolearn_model", ".model, X = NULL, y = NULL, ...")],
+                           [(".model", "a fitted model (an estimator with no fit: the unfitted one)."),
                             ("X", "the data, one row per sample (NULL for a method without X)."),
                             ("y", "the true targets or labels, where the method takes them."),
                             ("...", "the method's keywords, by name.")],
