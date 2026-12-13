@@ -91,6 +91,7 @@ from core.member_abi import (
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_IMPORT_SET  # lane w14-core item 2: an assigned components_
+from core.member_abi import MEMBER_IGNORES_Y  # lane w60-compose: PCA / TruncatedSVD fit reads no y
 from core.member_families import MEMBER_FAMILY_DECOMPOSITION
 from core.native_descriptor_abi import NativeDescriptorError
 from core.entry_table import EntryRef, entry_ref_unresolved
@@ -1233,8 +1234,12 @@ def _decomposition_member(operation: Int, address: Int) raises -> Int:
         # lock word), the kept TSQR factorization (a heap owner per call since lane linalg-owner: the round-4
         # blocker is gone), the arena cache and fold stores (locked), the API tables and contexts (published once;
         # used under the device-work lock). So its C calls take no process lock.
+        # MEMBER_IGNORES_Y (lane w60-compose; box job cpc1-0003, w28_compose case 4): PCA.fit(X, y=None) and
+        # TruncatedSVD.fit(X, y=None) ignore y in scikit-learn and this member's fit reads no y. Without the bit a
+        # Pipeline / FeatureUnion holding PCA counted it as a step that reads y (ensemble/meta_pipeline_run.mojo
+        # `pipe_fit_check`) and refused fit(X) with "estimator requires y to be passed". The xdecomp kinds already say it.
         var mask = (MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_INVERSE_TRANSFORM | MEMBER_CAN_EXPORT
-                    | MEMBER_CAN_IMPORT | rows_bits | MEMBER_GIL_FREE)
+                    | MEMBER_CAN_IMPORT | rows_bits | MEMBER_GIL_FREE | MEMBER_IGNORES_Y)
         # MEMBER_FIT_OUTPUT_HELD on the PCA kind (lane fix-round2b): its fit_transform of a width the fit decides is
         # the fit's own projection, held by that one fit (`_holds_fit_output`). TruncatedSVD's fit_transform is its
         # fit then its transform inside the member (`_fit_tsvd`), so it keeps the C root's general route.
