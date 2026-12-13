@@ -10,7 +10,7 @@ from core.split_unit import (
     SEAM_VERIFY_GENERATION, SEAM_VERIFY_CAUSAL_LM, split_int, split_unit_hello, split_put_text, split_put_plan,
     split_put_result, split_unit_fail, split_with_kind, split_table_at, split_not_here,
 )
-from core.split_unit_map import SPLIT_UNIT_LMCAUSAL
+from core.split_unit_names import SPLIT_UNIT_LMCAUSAL
 from core.split_unit import SPLIT_OP_VERIFY
 from core.verify_table_lmcausal import verify_lmcausal_answer
 from core.split_unit_fn import split_put_function_route

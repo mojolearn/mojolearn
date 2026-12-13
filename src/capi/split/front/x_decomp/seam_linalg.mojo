@@ -12,7 +12,7 @@ from std.atomic import Atomic, Ordering
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.shared_slot import SharedSlot
 from core.split_unit import split_unit_seam, SPLIT_SECTION, SPLIT_SECTIONS
-from core.split_unit_map import SPLIT_UNIT_LINALG
+from core.split_unit_names import SPLIT_UNIT_LINALG
 from core.seam_ids_linalg import (
     SEAM_LINALG_ENTRY, SEAM_LINALG_WORD, SEAM_LINALG_PCA_RANDOMIZED_HOST, SEAM_LINALG_PCA_RANDOMIZED_DEVICE,
     LINALG_ENTRY_XD_TABLE, LINALG_ENTRY_XD_STORE, LINALG_ENTRY_TSVD_DECOMP, LINALG_ENTRY_IPCA, LINALG_ENTRY_NMF,

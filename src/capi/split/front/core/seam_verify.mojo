@@ -8,7 +8,7 @@ elements. Imports no family module: the type is core/meta_iterimp_words.mojo's."
 from core.member_abi import MemberPlan
 from core.meta_iterimp_words import MetaIterImpSteps
 from core.split_unit import split_unit_seam
-from core.split_unit_map import SPLIT_UNIT_META, SPLIT_UNIT_PREP
+from core.split_unit_names import SPLIT_UNIT_META, SPLIT_UNIT_PREP
 from core.seam_ids_verify import SEAM_META_ITERIMP_STEPS, SEAM_CROSS_SOCKET_OPEN
 from core.seam_ids_verify import SEAM_META_ITERIMP_NESTED_PLAN  # lane iterimp-save
 

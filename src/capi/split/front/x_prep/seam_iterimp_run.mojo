@@ -5,7 +5,7 @@ overlay "x_prep/seam_iterimp_run.mojo", for the front and every unit): the same 
 IterativeImputer fit or transform of the META state (the single form's note). Imports no family or stack module; the
 caller keeps the call, its box, the steps and the two words alive past the call."""
 from core.split_unit import split_unit_seam
-from core.split_unit_map import SPLIT_UNIT_PREP
+from core.split_unit_names import SPLIT_UNIT_PREP
 from core.seam_ids_w3 import SEAM_PREP_ITERIMP_RUN
 
 

@@ -15,7 +15,7 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_SEAM, split_int, split_unit_hello, split_unit_fail, split_not_here,
 )
-from core.split_unit_map import SPLIT_UNIT_NNRT
+from core.split_unit_names import SPLIT_UNIT_NNRT
 from core.seam_ids_nnrt import (
     SEAM_NNRT_ENTRY, NNRT_ENTRY_SEQ_MODEL, NNRT_ENTRY_XSEQ_GLUE, NNRT_ENTRY_XCNN, NNRT_ENTRY_MAMBA_STATE,
     NNRT_ENTRY_BYTE_LM_SESSIONS, NNRT_ENTRY_BYTE_LM_TRAINER, NNRT_ENTRY_BYTE_LM_GLUE, NNRT_ENTRY_TRAIN_PRIMITIVE,

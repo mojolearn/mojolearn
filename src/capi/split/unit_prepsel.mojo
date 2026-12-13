@@ -10,7 +10,7 @@ from core.split_unit import (
     split_int, split_unit_hello, split_put_text, split_put_plan, split_put_result, split_unit_fail, split_with_kind,
     split_not_here,
 )
-from core.split_unit_map import SPLIT_UNIT_PREPSEL
+from core.split_unit_names import SPLIT_UNIT_PREPSEL
 from core.split_unit import SPLIT_OP_VERIFY
 from core.verify_table_prepsel import verify_prepsel_answer
 from core.split_unit import SPLIT_OP_SEAM

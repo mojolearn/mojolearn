@@ -5,7 +5,7 @@ overlay "xtrees/seam_ada_fit.mojo", for the front and every unit): the same name
 caller's AdaFitPlan and AdaFitResult BY ADDRESS. Once per AdaBoost fit (the single form's note); the rounds loop runs in
 the unit. Imports no trees module: the caller holds both values and names them again after the call."""
 from core.split_unit import split_unit_seam
-from core.split_unit_map import SPLIT_UNIT_TREES
+from core.split_unit_names import SPLIT_UNIT_TREES
 from core.seam_ids_u3 import SEAM_META_ADA_FIT
 
 

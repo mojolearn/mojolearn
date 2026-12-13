@@ -6,7 +6,7 @@ per IterativeImputer construction (the single form's note). Imports no family or
 keeps points into the prep unit's code, which is never closed."""
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.split_unit import split_unit_seam
-from core.split_unit_map import SPLIT_UNIT_PREP
+from core.split_unit_names import SPLIT_UNIT_PREP
 from core.seam_ids_prep import prep_entry_of
 from core.seam_ids_w3 import SEAM_PREP_ITERIMP_OWNER
 

@@ -7,7 +7,7 @@ from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_FN_ROUTE, split_int, split_unit_hello, split_put_result,
     split_unit_fail, split_table_at, split_not_here,
 )
-from core.split_unit_map import SPLIT_UNIT_EVIDENCE
+from core.split_unit_names import SPLIT_UNIT_EVIDENCE
 from core.split_unit_fn import split_put_function_route
 from autograd.function_rows_custom_evidence import fn_custom_evidence_route_serves, fn_custom_evidence_route
 # the core verify's lanes of this unit, and the multi-GPU evidence test (sub-lane split-verify: seams 350 / 351)

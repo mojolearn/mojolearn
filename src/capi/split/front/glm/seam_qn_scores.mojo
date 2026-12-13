@@ -9,7 +9,7 @@ device buffer crosses an image boundary. Once per fitted nuisance model (the sin
 module."""
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.split_unit import split_unit_seam
-from core.split_unit_map import SPLIT_UNIT_LINEAR
+from core.split_unit_names import SPLIT_UNIT_LINEAR
 from core.seam_ids_meta import SEAM_QN_SCORES_RESIDENT
 
 

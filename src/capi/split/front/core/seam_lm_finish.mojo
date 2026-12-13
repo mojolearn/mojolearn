@@ -4,7 +4,7 @@ tools/ops/capi_split.py): the same name through the lmbyte unit's entry (core/sp
 capi/split/unit_lmbyte.mojo answers with the direct call). Once per ByteLanguageModelConfig construction. Imports no
 byte-LM module."""
 from core.split_unit import split_unit_seam, SEAM_BYTE_LM_CONFIG_FINISH
-from core.split_unit_map import SPLIT_UNIT_LMBYTE
+from core.split_unit_names import SPLIT_UNIT_LMBYTE
 
 
 def seam_byte_lm_config_finish(kind: Int, mut words: List[Float64]) raises:

@@ -3,7 +3,7 @@
 tools/ops/capi_split.py): the same name through the trees unit's entry (core/split_unit.mojo SPLIT_OP_SEAM;
 capi/split/unit_trees.mojo answers with the direct call). Once per DART construction. Imports no trees module."""
 from core.split_unit import split_unit_seam
-from core.split_unit_map import SPLIT_UNIT_TREES
+from core.split_unit_names import SPLIT_UNIT_TREES
 from core.seam_ids_a import SEAM_DART_SCHEMA_FINISH
 
 

@@ -13,7 +13,7 @@ from core.split_unit import (
     split_int, split_unit_hello, split_put_text, split_put_plan, split_put_result,
     split_unit_fail, split_with_kind, split_library_refusal, split_table_at, split_not_here,
 )
-from core.split_unit_map import SPLIT_UNIT_TREES
+from core.split_unit_names import SPLIT_UNIT_TREES
 from core.split_unit import SPLIT_OP_VERIFY
 from core.verify_table_trees import verify_trees_answer
 from xtrees.archive_unit_trees import archive_unit_trees_answer

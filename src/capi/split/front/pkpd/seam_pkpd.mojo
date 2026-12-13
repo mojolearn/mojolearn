@@ -6,7 +6,7 @@ its own compiled table). Once per function plan (the single form's note): one un
 the plan keeps the entry. Imports no pkpd module."""
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.split_unit import split_unit_seam
-from core.split_unit_map import SPLIT_UNIT_STATS
+from core.split_unit_names import SPLIT_UNIT_STATS
 from core.seam_ids_map import SEAM_STATS_PKPD_ENTRY
 
 

@@ -10,7 +10,7 @@ from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_REFUSAL, SPLIT_OP_ROUTE, SPLIT_OP_NEW_KIND, SPLIT_OP_WORDS,
     split_int, split_unit_hello, split_put_text, split_put_plan, split_put_result, split_unit_fail, split_not_here,
 )
-from core.split_unit_map import SPLIT_UNIT_CLUSTER
+from core.split_unit_names import SPLIT_UNIT_CLUSTER
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from cluster.member_route_rows_fam2d import (
     fam2d_route_serves, fam2d_route_refusal, fam2d_route, fam2d_new_kind, fam2d_route_words,

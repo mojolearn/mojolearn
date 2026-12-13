@@ -15,7 +15,7 @@ from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_SEAM, split_int, split_unit_hello, split_put_result, split_unit_fail, split_not_here,
     split_code_of,
 )
-from core.split_unit_map import SPLIT_UNIT_NBR
+from core.split_unit_names import SPLIT_UNIT_NBR
 from core.seam_ids_nbr import (
     SEAM_NBR_ENTRY, SEAM_NBR_OPS_PUBLISHER,
     NBR_TABLE_XN_HOST, NBR_TABLE_XN_DEVICE, NBR_TABLE_ANN_HOST, NBR_TABLE_ANN_DEVICE,

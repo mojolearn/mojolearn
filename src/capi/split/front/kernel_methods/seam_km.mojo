@@ -11,7 +11,7 @@ from std.atomic import Atomic, Ordering
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.shared_slot import SharedSlot
 from core.split_unit import split_unit_seam, SPLIT_SECTIONS, SPLIT_SECTION
-from core.split_unit_map import SPLIT_UNIT_KERNEL
+from core.split_unit_names import SPLIT_UNIT_KERNEL
 from core.seam_ids_map import SEAM_KERNEL_KM_ENTRY
 
 

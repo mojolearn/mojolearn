@@ -10,7 +10,7 @@ from std.atomic import Atomic, Ordering
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.shared_slot import SharedSlot
 from core.split_unit import split_unit_seam, SPLIT_SECTION, SPLIT_SECTIONS
-from core.split_unit_map import SPLIT_UNIT_TREES
+from core.split_unit_names import SPLIT_UNIT_TREES
 from core.seam_ids_meta import SEAM_TREES_GLUE
 
 

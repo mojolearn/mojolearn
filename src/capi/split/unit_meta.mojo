@@ -14,7 +14,7 @@ from core.split_unit import (
     split_int, split_unit_hello, split_put_text, split_put_plan, split_put_result,
     split_unit_fail, split_with_kind, split_table_at, split_not_here,
 )
-from core.split_unit_map import SPLIT_UNIT_META
+from core.split_unit_names import SPLIT_UNIT_META
 from core.split_unit import SPLIT_OP_VERIFY
 from core.verify_table_meta import verify_meta_answer
 from core.split_unit_fn import split_put_function_route

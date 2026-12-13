@@ -3,7 +3,7 @@
 the multi-GPU evidence test's two commands through the evidence unit's entry. Once per command. Imports no family and
 not the lane run."""
 from core.split_unit import split_unit_seam
-from core.split_unit_map import SPLIT_UNIT_EVIDENCE
+from core.split_unit_names import SPLIT_UNIT_EVIDENCE
 from core.split_verify import SEAM_VERIFY_MULTI_GPU, SEAM_VERIFY_MULTI_GPU_ROLE
 
 

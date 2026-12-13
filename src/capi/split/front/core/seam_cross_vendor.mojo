@@ -4,7 +4,7 @@ tools/ops/capi_split.py): the same name through the meta unit's entry (core/spli
 capi/split/unit_meta.mojo answers with the direct call). Once per loopback verify lane run. Imports no cross_vendor
 member."""
 from core.split_unit import split_unit_seam
-from core.split_unit_map import SPLIT_UNIT_META
+from core.split_unit_names import SPLIT_UNIT_META
 from core.seam_ids_a import SEAM_CROSS_VENDOR_PORT_WORD
 
 

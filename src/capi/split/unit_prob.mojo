@@ -11,7 +11,7 @@ from core.split_unit import (
     split_int, split_unit_hello, split_put_text, split_put_plan, split_put_result, split_unit_fail, split_with_kind,
     split_not_here,
 )
-from core.split_unit_map import SPLIT_UNIT_PROB
+from core.split_unit_names import SPLIT_UNIT_PROB
 from core.split_unit import SPLIT_OP_VERIFY, SPLIT_OP_SEAM
 from core.verify_table_prob import verify_prob_answer
 from gaussian_process.member_route_rows_fam2bp import fam2bp_route_serves, fam2bp_route

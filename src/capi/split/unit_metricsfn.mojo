@@ -8,7 +8,7 @@ from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_FN_ROUTE, split_int, split_unit_hello, split_put_result,
     split_unit_fail, split_table_at, split_not_here,
 )
-from core.split_unit_map import SPLIT_UNIT_METRICSFN
+from core.split_unit_names import SPLIT_UNIT_METRICSFN
 from core.split_unit import SPLIT_OP_VERIFY
 from core.verify_table_metricsfn import verify_metricsfn_answer
 from core.split_unit_fn import split_put_function_route
