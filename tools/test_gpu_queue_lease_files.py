@@ -23,7 +23,11 @@ def test_every_lease_file_write_is_whole_and_every_read_is_validated():
     assert [l for l in lines if re.search(r">\s*\$Q/lease\.(last_busy|deadline)\b", l)] == []
     assert [l for l in lines if re.search(r"\bcat\s+\$Q/lease\.(last_busy|deadline)\b", l)] == []
     assert any("putf $Q/lease.deadline" in l for l in lines)
-    assert sum("mark_busy" in l for l in lines) >= 4          # submit, hold start and end, dispatcher start
+    # push_lease (lane w52-lease; was mark_busy, which wrote last_busy only): the definition, submit, hold start and
+    # end, the dispatcher's start, a job's start, every GQ_LEASE_PUSH_SEC while it runs and its end, a deleter's abort,
+    # the backstop with work queued
+    assert sum("push_lease" in l for l in lines) >= 10
+    assert not any("mark_busy" in l for l in lines)
     # a busy pass computes the deadline from its own clock, never from a re-read of the file
     assert any(re.search(r"putf \$Q/lease\.last_busy \$t; lb=\$t", l) for l in lines)
 
