@@ -128,7 +128,12 @@ def _array_check(name: String, spec: SchemaArray, data: Int, rank: Int, word: In
     # them, genfix 2026-12-07): its member refuses every dtype but float32 in the door's words before it writes
     # anything (training/optim_member.mojo `_check_f32`: float16 "MIXED PRECISION IS NOT COVERED", float64 "float32
     # only"), so only its layout is checked here. This clause refused the dtype first and the member's words were
-    # never reached. One more compare per given array (spec.f32_only), once per call.
+    # never reached. One more compare per given array (spec.f32_only), once per call. (audit w60a-optim: the only such
+    # arrays are nn_optim.json bind_params.params and step.grads; a sequence optimizer's step does not refuse an
+    # int32 / int64 / uint8 gradient but casts it ONCE into its own scratch, read-only, as the door's seq_cast
+    # (`_seq_step` / `_cast_f32_into`), so nothing is written as float32 into a buffer of another dtype either way.
+    # The column-major clause stays for every dtype: that cast reads C order, so a column-major gradient would be
+    # read transposed; a column-major float16 array is therefore refused here, not in the member's words.)
     if spec.role == SCHEMA_ARRAY_INOUT and (
             (code != MEMBER_F32 and spec.f32_only()) or (word & MEMBER_LAYOUT_COLUMN_MAJOR) != 0):
         raise Error("TypeError: " + _what(est, method) + ": " + name + " is written in place, so it must be float32 in "
