@@ -200,6 +200,18 @@ mc_field <- function(x) {
     return(list(family = "double", shape = length(x), values = vapply(x, function(t) as.double(t$id), numeric(1)),
                 texts = NULL, raw = x))
   }
+  # lane w54-r (run ea51e7676f: "fit_loop_ / feature_range_: 0 elements, expected 2", "element 0 is outside its 0", "an R
+  # list, expected dtype F64", "shape [] differs from [2]"): a list attribute or tuple R answers as a list of its items
+  # (attribute(): "an R list of its items"), each a number, is read as its elements, as the C and Python runners read
+  # the tuple (a list of equal-length vectors as rows); the list stays the value (`raw`). Was: a list held no elements
+  if (is.list(x) && length(x) > 0L && !is.object(x) &&
+      all(vapply(x, function(e) (is.numeric(e) || is.logical(e)) && !is.object(e) && length(e) > 0L, logical(1)))) {
+    flat <- unlist(lapply(x, mc_flat), use.names = FALSE)
+    lens <- lengths(x)
+    family <- if (is.logical(flat)) "logical" else if (is.integer(flat)) "integer" else "double"
+    return(list(family = family, shape = if (all(lens == 1L)) length(x) else if (all(lens == lens[[1L]]))
+      c(length(x), lens[[1L]]) else length(flat), values = as.double(flat), texts = NULL, raw = x))
+  }
   shape <- if (is.null(dim(x))) length(x) else dim(x)
   if (is.null(x)) return(list(family = "none", shape = integer(0), values = double(0), texts = NULL, raw = x))
   if (is.character(x)) return(list(family = "character", shape = shape, values = double(0),
