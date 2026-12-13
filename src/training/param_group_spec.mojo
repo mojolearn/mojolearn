@@ -11,7 +11,7 @@ receiver's construction, bind or compile (never per step). `params` is read as t
 arrays (a torch-style optimizer's group: the arrays travel in the bind call's array block) or one tensor id (a
 Session), a list of tensor ids (a Session), a list of names (Sequential); `layers` a list of layer indices.
 """
-from core.member_state_table import member_state_find
+from core.member_state_entry import member_state_find
 from core.member_families import MEMBER_FAMILY_NN_OPTIM
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE
 

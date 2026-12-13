@@ -33,7 +33,7 @@ from core.native_descriptor_call import native_descriptor_report
 from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA
 from core.member_meta_archive import meta_model_load
 from core.member_state_ops import member_state_mint_made, member_state_free
-from core.member_state_table import member_state_find
+from core.member_state_entry import member_state_find
 from core.member_host_door import member_host_call_result
 from core.member_schema_types import SchemaValue
 from core.device_route import DEVICE_CPU

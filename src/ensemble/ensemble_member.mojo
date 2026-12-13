@@ -376,9 +376,9 @@ from ensemble.meta_pipeline_run import (
 from core.meta_words import meta_carrier_renews  # lane w24-audit: `meta_plan_nested_carriers`
 # lane fault-arms (2026-12-09; property row 26): Bagging's estimators_ setter (`_set_bag_estimators`) reads the given
 # handles' states and copies each fitted state into its unit by the one walk
-from core.member_state_table import member_state_find
+from core.member_state_entry import member_state_find
 # lane meta-cross (wave 6): THE NESTED META OF THE OTHER LIBRARY (MetaPlanSlot `library` / `foreign`)
-from core.member_state_table import MEMBER_STATE_LIBRARY
+from core.member_state_entry import MEMBER_STATE_LIBRARY
 from core.column_forward import column_forward_clone, column_forward_free
 # lane w49-compile-fix: the copy a member body calls (a state that owns states through the late-bound walk entry; the
 # direct walk here put `ensemble_member_v2`'s own address inside its instantiation: core/meta_fitted_copy.mojo note)

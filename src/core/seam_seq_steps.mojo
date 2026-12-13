@@ -4,7 +4,7 @@ core/member_sequence_steps.mojo's two functions that run sequence/xseq_steps.moj
 (core/sequence_steps_run.mojo, moved unchanged). In the single library the direct calls below; a split build stages
 capi/split/front/core/seam_seq_steps.mojo over this file (the same names through the unit holding SEQUENCE). Once per
 fit / score of a SEQUENCE classifier given lengths."""
-from core.member_labels import MemberLabels
+from core.member_labels_types import MemberLabels
 from sequence.sequence_steps_run import sequence_valid_step_classes, sequence_step_weights
 
 

@@ -10,7 +10,7 @@ the rule; no family module.
 from core.device_route import DEVICE_INSTALL, device_code
 from core.meta_device_rule import meta_member_device
 from core.member_schema_types import SCHEMA_VALUE_TEXT
-from core.member_state_table import member_state_find
+from core.member_state_entry import member_state_find
 
 
 def meta_nested_device_check(outer: String, device: String, handle: Int) raises:

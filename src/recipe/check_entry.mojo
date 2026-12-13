@@ -59,7 +59,7 @@ from core.member_labels import MEMBER_CLASSES_LABELS
 from core.member_host_door import member_host_apply, member_host_outputs_sized, member_host_call
 from core.member_host_door import member_host_call_result  # r2 F7: the fitted-state form's fitting call
 from core.result_store import ResultArray
-from core.member_state_table import member_state_find, MEMBER_STATE_LIBRARY
+from core.member_state_entry import member_state_find, MEMBER_STATE_LIBRARY
 from core.member_state_ops import member_state_fit, member_state_new_named, member_state_free
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_run import schema_method_find

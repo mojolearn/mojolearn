@@ -96,7 +96,7 @@ from core.member_host_door import MemberNamed, member_host_clone, member_host_ne
 from core.member_schema_state import MemberFitKept
 from core.member_schema_types import SchemaValue
 from core.member_schema import schema_find
-from core.member_state_table import member_state_find
+from core.member_state_entry import member_state_find
 from core.member_families import MEMBER_FAMILY_LOGISTIC
 from core.member_notice_text import MemberNoticeTexts, member_notices_render
 from core.result_store import result_notices_append

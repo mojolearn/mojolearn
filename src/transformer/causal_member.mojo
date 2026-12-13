@@ -74,7 +74,7 @@ from core.member_schema_types import (
     SCHEMA_VALUE_ARRAY,
 )
 from core.member_schema_text import schema_float_repr, schema_parse_float
-from core.member_state_table import member_state_at
+from core.member_state_entry import member_state_at
 from tokenizer.tokenizer_text import utf8_decode_into, utf8_policy_code
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from core.member_route_rule import MEMBER_ROUTE_CPU_FORWARD_TEXT  # lane dev-cpu-audit: CausalLM(device='cpu') forwarded

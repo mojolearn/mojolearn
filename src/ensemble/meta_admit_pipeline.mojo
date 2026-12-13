@@ -46,7 +46,7 @@ from ensemble.meta_pipeline_run import PIPE_PASSTHROUGH
 from std.memory import bitcast
 from core.member_abi import MemberMatrix, MEMBER_IGNORES_Y, MEMBER_CAN_CLASSIFIER, MEMBER_I64
 from core.member_labels import MEMBER_CLASSES_LABELS
-from core.member_state_table import MemberStatePtr
+from core.member_state_entry import MemberStatePtr
 from core.meta_words import META_PARAM_COUNT, META_PARAM_KIND_RENEW, META_PARAM_RENEW_LABELS, MetaAdmitFit
 from core.meta_words import META_PARAM_RENEW_NESTED_NAMES, meta_columns_renews
 from ensemble.meta_admit import meta_admit_encode

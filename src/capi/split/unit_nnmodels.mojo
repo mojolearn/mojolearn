@@ -25,7 +25,7 @@ from tsa.member_route_rows_forecast import forecast_route_serves, forecast_route
 from core.member_abi import MemberPlan
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SchemaValue
-from core.result_store import ResultArray
+from core.result_array import ResultArray
 from core.seam_ids_a import SEAM_SEQUENCE_STATE_DICT, SEAM_SEQUENCE_LOAD_STATE_DICT
 from sequence.sequence_state_dict import sequence_state_dict, sequence_load_state_dict
 from tsa.archive_unit_arima import archive_unit_arima_answer

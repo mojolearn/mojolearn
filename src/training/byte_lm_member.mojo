@@ -132,7 +132,7 @@ from core.cluster_member_words import (
     member_words_take_f32, member_words_take_text, member_words_f32_slots, member_words_byte_slots,
 )
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_TEXT
-from core.result_store import ResultArray
+from core.result_array import ResultArray
 from training.byte_lm_trainer_core import (
     ByteCoreData, ByteCoreTrainer, ByteCoreEntries, BYTE_CORE_SCALARS, BYTE_CORE_TOKEN_REFUSAL, BYTE_CORE_MAX_STEP,
     byte_core_require_live, byte_core_is_resident, byte_core_step, byte_core_stateless_step, byte_core_export,
@@ -150,7 +150,9 @@ from std.ffi import c_int, external_call
 from core.admitted_input import admitted_cast_f32
 from core.cast_in import CAST_KIND_UNSIGNED, CAST_KIND_SIGNED, CAST_KIND_FLOAT
 from core.sha256_file import sha256_file
-from x_decomp.linalg_host_impl import from_bf16_host_run, dequantize_int8_host_run
+# lane w58-finish (2026-12-13): the leaf of the two unpacks (was x_decomp/linalg_host_impl.mojo, which made this module's
+# unit compile the Cholesky, QR, SVD, GEMM and int15 host entries for two functions; the same functions, direct calls)
+from x_decomp.lowbit_host_run import from_bf16_host_run, dequantize_int8_host_run
 from training.byte_lm_config import ByteConfig
 from training.byte_lm_host_dispatch import byte_host_operation
 from training.byte_lm_glue_abi import (
@@ -471,6 +473,42 @@ def _trainer(state: Int) raises -> _TrainerPtr:
     if cell[].kind != LM_KIND_TRAINER:
         raise Error("TypeError: the state is not a LanguageModelTrainer")
     return _TrainerPtr(unsafe_from_address=cell[].address)
+
+
+def byte_lm_trainer_state_copy(state_word: Int) raises -> ByteCoreData:
+    """`LanguageModelTrainer.state_dict()` of a trainer state of this family, as a detached typed state: an open
+    resident session downloads its state once (the device keeps it, as the door's export), a closed trainer's host
+    arrays are copied once each. Lane w57-trainer (2026-12-13): this is training/cross_vendor_trainer_member.mojo
+    `cross_lm_state_copy`'s body, moved here word for word (it read this module's cell through `_trainer`, which made
+    the CrossVendor family's unit compile this whole member); that function now asks for it through
+    training/seam_byte_lm_state.mojo, once per ParallelByteLanguageModelTrainer or Worker built from a trainer state."""
+    var c = _trainer(state_word)
+    byte_core_require_live(c[].core)
+    var n = c[].core.data.n_total
+    var tensors = c[].core.data.n_tensors
+    var data = ByteCoreData(c[].core.data.shape.copy(), n, tensors, c[].core.data.has_model_shape,
+                            c[].core.data.profile.copy(), c[].core.data.mode, False)
+    if c[].core.session_open:
+        var kept = c[].core.last_export_step
+        byte_core_export(c[].core, Int(data.parameters.unsafe_ptr()), Int(data.m.unsafe_ptr()), Int(data.v.unsafe_ptr()),
+                         Int(data.flags.unsafe_ptr()), False)
+        c[].core.last_export_step = kept
+    else:
+        if (len(c[].core.data.parameters) != n or len(c[].core.data.m) != n or len(c[].core.data.v) != n
+                or len(c[].core.data.flags) != tensors):
+            raise Error("RuntimeError: Byte-LM trainer holds no host state to export")
+        if n > 0:
+            unsafe_memcpy(dest=data.parameters.unsafe_ptr(), src=c[].core.data.parameters.unsafe_ptr(), count=n)
+            unsafe_memcpy(dest=data.m.unsafe_ptr(), src=c[].core.data.m.unsafe_ptr(), count=n)
+            unsafe_memcpy(dest=data.v.unsafe_ptr(), src=c[].core.data.v.unsafe_ptr(), count=n)
+        if tensors > 0:
+            unsafe_memcpy(dest=data.flags.unsafe_ptr(), src=c[].core.data.flags.unsafe_ptr(), count=tensors)
+    data.completed = c[].core.data.completed
+    data.scalars = c[].core.data.scalars.copy()
+    data.kind = c[].core.data.kind
+    data.nesterov = c[].core.data.nesterov
+    data.schedule = c[].core.data.schedule.copy()
+    return data^
 
 
 def _free(state: Int):

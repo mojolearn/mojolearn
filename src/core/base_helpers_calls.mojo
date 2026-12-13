@@ -21,7 +21,7 @@ from core.base_entry_table import (
     BH_ROW_MEANS_F64, BH_ASSIGN_FOLD_I64, BH_COUNT_FOLD_HITS_I64, BH_MARK_SPLIT_ROLES_F32, BH_GATHER_ROWS_BYTES,
     BH_ALL_FINITE_F32, BH_GATHER_I32,
 )
-from core.hotpath_impl import HpStat
+from core.hotpath_stat import HpStat
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_word, entry_ref_unresolved
 from core.shared_slot import SharedSlot
 

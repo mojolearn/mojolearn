@@ -114,7 +114,7 @@ from ensemble.ensemble_member import (
     META_BAG_BOOTSTRAP_FEATURES, META_BAG_OOB, meta_plan_refuse, meta_plan_bag_targets,
 )
 from core.native_unit_os_threads_run import native_unit_cores
-from core.member_state_table import member_state_find  # lane w22-meta: a nested handle's family before its clone
+from core.member_state_entry import member_state_find  # lane w22-meta: a nested handle's family before its clone
 from core.member_schema_types import SCHEMA_PACK_NONE  # lane w22-meta: a random_state that packs no word
 from ensemble.ensemble_member import meta_plan_bag_params  # lane w22-meta: THE GENERAL BAGGING ROUTE's member seeds
 from xtrees.trees_boost_run import (

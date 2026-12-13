@@ -381,7 +381,7 @@ SKIP_KINDS = {"c_pending": 1, "unrouted": 2, "no_refusal": 3,
 # the most construct values a conformance case passes (capi/tests/capi_smoke.c CONFORMANCE_MAX_NAMED less the case's
 # one value)
 CONSTRUCT_MAX = 8
-CLASSES_LABELS = -1  # core/member_labels.mojo MEMBER_CLASSES_LABELS (`core_words_agree` checks it)
+CLASSES_LABELS = -1  # core/member_labels_types.mojo MEMBER_CLASSES_LABELS (`core_words_agree` checks it)
 ATTR_SOURCES = {"block": 0, "row": 1, "at": 2, "shape": 3, "lead": 4, "labels": 5, "column": 6, "stride": 7,
                 "columns": 8, "block_dim": 9, "constant": 10, "codes_as_labels": 11, "part": 12, "pending": 13,
                 "list_from": 14,
@@ -1235,10 +1235,10 @@ def core_words_agree():
         if core.get(name) != value:
             raise SchemaError("core/member_schema_types.mojo %s = %s, the generator writes %d" % (name, core.get(name),
                                                                                                 value))
-    labels = (SRC / "core" / "member_labels.mojo").read_text()
+    labels = (SRC / "core" / "member_labels_types.mojo").read_text()
     found = re.search(r"^comptime MEMBER_CLASSES_LABELS = (-?\d+)", labels, re.M)
     if not found or int(found.group(1)) != CLASSES_LABELS:
-        raise SchemaError("core/member_labels.mojo MEMBER_CLASSES_LABELS is not %d" % CLASSES_LABELS)
+        raise SchemaError("core/member_labels_types.mojo MEMBER_CLASSES_LABELS is not %d" % CLASSES_LABELS)
 
 
 # ---- "<path>.mojo <name>" references: finish (C18), hook (C16), fit_flag (C19)

@@ -21,7 +21,7 @@ from core.member_schema_types import (
     SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST,
 )
 from core.cast_in import CastIn, CAST_KIND_FLOAT, CAST_KIND_SIGNED, CAST_KIND_UNSIGNED
-from core.result_store import ResultArray
+from core.result_array import ResultArray
 
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _IP = MutPointer[Int, MutUntrackedOrigin]

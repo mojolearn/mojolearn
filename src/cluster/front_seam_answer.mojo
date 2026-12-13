@@ -4,7 +4,7 @@ capi/split/unit_cluster.mojo `_seam`): the split form of core/seam_door_family.m
 outlier_label block here (core/seam_ids_front.mojo layout: addresses [record, classes, the caller's List[Int32]], ints
 [seam, codes_count, outputs]), answered with the direct call the single form makes. Once per such fit."""
 from core.split_unit import split_int
-from core.member_labels import MemberLabels
+from core.member_labels_types import MemberLabels
 from core.member_schema_state import MemberSchemaRecord
 from core.seam_ids_front import SEAM_OUTLIER_LABEL_BLOCK
 from cluster.member_outlier_label import outlier_label_block

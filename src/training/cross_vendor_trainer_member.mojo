@@ -26,6 +26,10 @@ holds the device's work lock around each session call (the record's `work` word,
 `device_work_at`), never around a whole run. The CPU library constructs the same states and refuses at the first
 operation that needs the session in the door's by-design words (`cross_trainer_open`): "no CPU implementation of the
 cooperative multi-GPU driver ...". Every device call sits under `comptime if not MEMBER_ROUTE_COLUMN_HOST`.
+Lane w57-trainer (2026-12-13): this module names the cooperative sessions only through their two entries (the schedule
+table and the session's cell: training/seam_byte_schedule.mojo), asked ONCE at construction and kept, so it imports
+none of training/byte_lm_door_run.mojo; in a split build they are the neural stack unit's, which already compiles the
+GPU byte LM, and the meta unit compiles no session. A step is what it was: one indirect call through the record.
 
 DEVICES IN PARALLEL, STATE PLACED ONCE. The replica / model-pool / offload sessions place every device's replica, layer
 owners and optimizer ranges once at OPEN and keep them for the trainer's life (the door's sessions, unchanged); each
@@ -85,7 +89,7 @@ comptime MEMBER_LAYOUT_COLUMN_MAJOR = 256
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_ESTIMATOR, SCHEMA_DTYPE_TEXT
 from core.member_schema_text import schema_float_repr
 from core.member_result import member_result_array
-from core.member_state_table import member_state_at
+from core.member_state_entry import member_state_at
 from core.result_store import ResultArray
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
@@ -123,15 +127,27 @@ from training.cross_vendor_socket_run import cross_socket_open
 from training.parallel_byte_impl import (
     parallel_require_finite_f32, parallel_require_nonnegative_f32, parallel_require_binary_i32,
 )
-from training.byte_lm_trainer_core import ByteCoreData, byte_core_require_live, byte_core_export
+from training.byte_lm_trainer_core import ByteCoreData
 from training.byte_lm_checkpoint_codec import (
     ByteShape, byte_state_text, byte_shape_of_data, byte_shape_of_doc, byte_state_fields_check, byte_state_from_doc,
     byte_json_checkpoint_write_path, byte_binary_checkpoint_write, byte_value_error, _decoded_array,
 )
 from training.training_state_validation import training_byte_shape_validate
-from training.byte_lm_member import _trainer as _lm_trainer
-from tokenizer.tokenizer_member import tok_member_slot, TokSlotPtr, TOK_KIND_BATCHES, TOK_FAMILY, _request as _tok_request
-from training.byte_lm_door_run import ByteScheduleSession, byte_lm_schedule_v1
+# lane w57-trainer (2026-12-13): a LanguageModelTrainer state's typed copy through its seam (was `_trainer` of
+# training/byte_lm_member.mojo, which made this module's unit compile the whole LmByte member)
+from training.seam_byte_lm_state import byte_lm_state_copy_into
+# lane w58-finish (2026-12-13): the leaf of the TokenBatches state (was tokenizer/tokenizer_member.mojo, which made the
+# meta unit compile the tokenizer member and its GPU entries for a slot lookup and a request; train_step_from makes
+# the same two direct calls per step as before)
+from tokenizer.tokenizer_slot import tok_member_slot, TokSlotPtr, TOK_KIND_BATCHES, TOK_FAMILY, _request as _tok_request
+# lane w57-trainer (2026-12-13): the cooperative sessions (training/byte_lm_door_run.mojo) are reached through their two
+# entries only, asked ONCE per trainer construction (training/seam_byte_schedule.mojo: the direct names in the single
+# library, the neural stack unit's in a split build), so this module and the meta unit compile none of them
+from core.entry_table import entry_ref_call
+from training.seam_byte_schedule import byte_schedule_entry, byte_schedule_cell_entry, byte_schedule_release_entry
+from training.byte_lm_schedule_cell_words import (
+    BYTE_SCHEDULE_CELL_NEW, BYTE_SCHEDULE_CELL_OPERATIONS, ByteScheduleRelease,
+)
 
 # ---- the kinds of this file (core/cross_vendor_member.mojo kinds 0-2 are the member's own)
 comptime CROSS_KIND_WORKER = 3
@@ -350,6 +366,13 @@ def _put_bytes_text(call: _CallPtr, name: String, bytes: List[UInt8]) raises:
 # ================================================================ ParallelByteLanguageModelTrainer (kind 4)
 
 
+def _schedule_release_none(address: Int) abi("C") -> NoneType:
+    """The release entry of a cell that owns no schedule session (the CPU column makes none, and a GPU cell holds
+    this until `cross_trainer_new` asked the real one): nothing to destroy. `cross_trainer_free` calls the cell's
+    release entry only when `schedule_session` is set, so this body is the field's typed empty value, never a path."""
+    pass
+
+
 struct CrossTrainerCell(Movable):
     """One trainer (the door's `ParallelByteOwner` without its Python pins): the typed session, the admitted state's
     metadata and (until the session opens) its four arrays, the schedule session and its descriptor record (GPU
@@ -359,6 +382,12 @@ struct CrossTrainerCell(Movable):
     var shape: ByteShape
     var record: Int
     var schedule_session: Int
+    # OWNERSHIP of `schedule_session` (lane w58-finish; the contract: training/byte_lm_schedule_cell_words.mojo): this
+    # cell is the session's one owner. `cross_trainer_new` asks NEW for it and writes the address here once; every
+    # `parallel_session_*` call borrows it for that call; `cross_trainer_free` releases it exactly once through
+    # `schedule_release` (training/byte_lm_door_run.mojo `byte_lm_schedule_session_release_v1`, which cannot raise),
+    # kept from construction, then destroys this cell. `_schedule_release_none` on the CPU column, which makes none.
+    var schedule_release: ByteScheduleRelease
     var losses: List[Float64]
     var shard_addresses: List[Int]
     var staging: List[Int32]
@@ -381,6 +410,7 @@ struct CrossTrainerCell(Movable):
         self.shape = shape^
         self.record = 0
         self.schedule_session = 0
+        self.schedule_release = _schedule_release_none
         self.losses = List[Float64]()
         self.shard_addresses = List[Int]()
         self.staging = List[Int32]()
@@ -408,33 +438,14 @@ def cross_trainer(address: Int) raises -> CrossTrainerPtr:
 def cross_lm_state_copy(state_word: Int) raises -> ByteCoreData:
     """`LanguageModelTrainer.state_dict()` of a family-71 trainer state of this library (lane LM2's cell), as a
     detached typed state: an open resident session downloads its state once (the device keeps it, as the door's
-    export), a closed trainer's host arrays are copied once each."""
-    var c = _lm_trainer(state_word)
-    byte_core_require_live(c[].core)
-    var n = c[].core.data.n_total
-    var tensors = c[].core.data.n_tensors
-    var data = ByteCoreData(c[].core.data.shape.copy(), n, tensors, c[].core.data.has_model_shape,
-                            c[].core.data.profile.copy(), c[].core.data.mode, False)
-    if c[].core.session_open:
-        var kept = c[].core.last_export_step
-        byte_core_export(c[].core, Int(data.parameters.unsafe_ptr()), Int(data.m.unsafe_ptr()), Int(data.v.unsafe_ptr()),
-                         Int(data.flags.unsafe_ptr()), False)
-        c[].core.last_export_step = kept
-    else:
-        if (len(c[].core.data.parameters) != n or len(c[].core.data.m) != n or len(c[].core.data.v) != n
-                or len(c[].core.data.flags) != tensors):
-            raise Error("RuntimeError: Byte-LM trainer holds no host state to export")
-        if n > 0:
-            unsafe_memcpy(dest=data.parameters.unsafe_ptr(), src=c[].core.data.parameters.unsafe_ptr(), count=n)
-            unsafe_memcpy(dest=data.m.unsafe_ptr(), src=c[].core.data.m.unsafe_ptr(), count=n)
-            unsafe_memcpy(dest=data.v.unsafe_ptr(), src=c[].core.data.v.unsafe_ptr(), count=n)
-        if tensors > 0:
-            unsafe_memcpy(dest=data.flags.unsafe_ptr(), src=c[].core.data.flags.unsafe_ptr(), count=tensors)
-    data.completed = c[].core.data.completed
-    data.scalars = c[].core.data.scalars.copy()
-    data.kind = c[].core.data.kind
-    data.nesterov = c[].core.data.nesterov
-    data.schedule = c[].core.data.schedule.copy()
+    export), a closed trainer's host arrays are copied once each. Lane w57-trainer (2026-12-13): the copy is the LmByte
+    member's own (training/byte_lm_member.mojo `byte_lm_trainer_state_copy`, this function's former body word for
+    word), asked through training/seam_byte_lm_state.mojo: the direct call in the single library, one call of the
+    lmbyte unit in a split build. Once per trainer or Worker built from a trainer state; the empty value below is
+    replaced whole by the answer (its lists hold nothing: one 8-word scalars list is made and dropped)."""
+    var data = ByteCoreData(List[Int](), 0, 0, False, String(""), 0, False)
+    byte_lm_state_copy_into(state_word, Int(UnsafePointer(to=data)))
+    _ = data.n_total  # assigned through its address by the copy
     return data^
 
 
@@ -509,15 +520,27 @@ def cross_trainer_new(var data: ByteCoreData, devices: List[Int], logical_shards
     cell.losses = List[Float64](length=logical_shards, fill=0.0)
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         # the schedule's descriptor record (the door's connected provider, here compiled in) and the lazy schedule
-        # session; the device's work lock is resolved ONCE here and held by each session call
+        # session; the device's work lock is resolved ONCE here and held by each session call.
+        # lane w57-trainer: the schedule table, the session's cell entry and (lane w58-finish) its release entry are
+        # asked ONCE here (training/seam_byte_schedule.mojo): the table is kept in the record, exactly where
+        # `byte_lm_schedule_v1` was written before (every later OPEN / STEP / EXPORT / CLOSE is the same one indirect
+        # call through the record), the cell entry is called once for NEW, the release entry is kept in the cell for
+        # its one free. Everything that can refuse (the three asks, the work lock, NEW last) runs before the session
+        # exists and before the record's allocation, so a refusal leaves nothing behind; nothing after NEW can raise.
+        var schedule_entry = byte_schedule_entry()
+        var schedule_cell = EntryRef(byte_schedule_cell_entry(), entry_ref_word(
+            MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR, BYTE_SCHEDULE_CELL_OPERATIONS))
+        cell.schedule_release = byte_schedule_release_entry()
+        var work = device_work_at(MEMBER_ROUTE_VENDOR)
+        var kind: Array[Int, 1] = [schedule]
+        var held = entry_ref_call(schedule_cell, BYTE_SCHEDULE_CELL_NEW, 0, 0, Int(kind.unsafe_ptr()), 1, 0, 0)
+        _ = kind
         var record = alloc[NeuralDescriptorRecord](1)
-        record.unsafe_write(NeuralDescriptorRecord(String(PARALLEL_SCHEDULE_ABI_NAME), byte_lm_schedule_v1,
+        record.unsafe_write(NeuralDescriptorRecord(String(PARALLEL_SCHEDULE_ABI_NAME), schedule_entry,
                                                    PARALLEL_SCHEDULE_OPERATIONS))
-        record[].work = device_work_at(MEMBER_ROUTE_VENDOR)
-        var held = alloc[ByteScheduleSession](1)
-        held.unsafe_write(ByteScheduleSession(schedule))
+        record[].work = work
         cell.record = Int(record)
-        cell.schedule_session = Int(held)
+        cell.schedule_session = held
         cell.session.provider = Int(record)
     var p = alloc[CrossTrainerCell](1)
     p.unsafe_write(cell^)
@@ -540,9 +563,14 @@ def cross_trainer_free(address: Int):
             work = MutPointer[NeuralDescriptorRecord, MutUntrackedOrigin](unsafe_from_address=c[].record)[].work
         var hold = DeviceWorkHold(work)
         if c[].schedule_session != 0:
-            var held = MutPointer[ByteScheduleSession, MutUntrackedOrigin](unsafe_from_address=c[].schedule_session)
-            held.unsafe_deinit_pointee()
-            held.free()
+            # the session is destroyed and freed by the library that made it, through the release entry kept at
+            # construction (training/byte_lm_door_run.mojo `byte_lm_schedule_session_release_v1`: the
+            # `unsafe_deinit_pointee` + `free` this function made itself before lane w57-trainer, still under the
+            # hold above). The entry cannot raise and answers no status (lane w58-finish: it replaced a descriptor
+            # FREE whose refusal was swallowed here), so nothing is caught or dropped. This cell is the session's
+            # one owner and this is its one release: the cell is destroyed below and the address dies with it.
+            var release = c[].schedule_release
+            release(c[].schedule_session)
         hold.give()
         if c[].record != 0:
             var record = MutPointer[NeuralDescriptorRecord, MutUntrackedOrigin](unsafe_from_address=c[].record)

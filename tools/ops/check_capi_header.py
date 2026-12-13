@@ -21,7 +21,7 @@ differs or is missing, so the header cannot drift:
     MOJOLEARN_VALUE_<N>    == SCHEMA_VALUE_<N>    core/member_schema_types.mojo (ABI 8: every kind has its define)
     MOJOLEARN_INPUT_<N> / _OUTPUT_<N> / _ROLE_<N> == SCHEMA_INPUT_<N> / ... core/member_schema_types.mojo
     MOJOLEARN_LAYOUT_<N>   == MEMBER_LAYOUT_<N>   core/member_host_door.mojo (the cast's layout flag)
-    MOJOLEARN_CLASSES_<N>  == MEMBER_CLASSES_<N>  core/member_labels.mojo (numeric labels the core encodes)
+    MOJOLEARN_CLASSES_<N>  == MEMBER_CLASSES_<N>  core/member_labels_types.mojo (numeric labels the core encodes)
     MOJOLEARN_CORE_ABI_VERSION == CAPI_ABI_VERSION capi/capi_abi.mojo
     MOJOLEARN_QUERY_MASK / _X_STEPS_SHIFT == CAPI_QUERY_MASK / CAPI_X_STEPS_SHIFT capi/capi_abi.mojo (ABI 8: the
                            caller's fields of a fit's / call's flags)
@@ -34,7 +34,7 @@ differs or is missing, so the header cannot drift:
 
     lane P3-W1B: MOJOLEARN_STAGE_<N> / _SCORE_<N> == SCHEMA_STAGE_<N> / SCHEMA_SCORE_<N>; every SCHEMA_OUTPUT_ /
                            _ROLE_ / _STAGE_ / _SCORE_ word has its define (MOJOLEARN_OUTPUT_RESULT was missing);
-                           core/member_labels.mojo MEMBER_LABELS_TEXT == MOJOLEARN_DTYPE_TEXT; and EVERY code of the
+                           core/member_labels_types.mojo MEMBER_LABELS_TEXT == MOJOLEARN_DTYPE_TEXT; and EVERY code of the
                            manifest capi/mojolearn_api.json (value_kinds, estimator_list_words, stages, inputs,
                            outputs, roles, scores, device_codes, mode_codes, classes_labels, abi_version) equals the
                            header define of its name, both ways (`manifest_problems`)
@@ -81,7 +81,7 @@ SOURCES = {
     "capi": "capi/capi_abi.mojo",
     "schema": "core/member_schema_types.mojo",
     "door": "core/member_host_door.mojo",
-    "labels": "core/member_labels.mojo",
+    "labels": "core/member_labels_types.mojo",
     "rule": "core/member_route_rule.mojo",
     "numerics": "checks/numerics.mojo",
     "function": "core/function_call.mojo",
@@ -100,7 +100,7 @@ SOURCES = {
     "result_form": "core/member_result.mojo",
     "tree": "core/member_param_tree.mojo",
     # core-state: the "@nesting_forms" words (MOJOLEARN_NESTING_LIST / _TUPLE == RESULT_FORM_LIST / _TUPLE)
-    "nesting": "core/result_store.mojo",
+    "nesting": "core/result_array.mojo",
     # lane old-python-core r2 F8: THE TABLE X's words (MOJOLEARN_X_TABLE, _TABLE_WORDS, _COLUMN_*, _CELL_*, _FIXED_* ==
     # TABLE_* of core/admission_table.mojo)
     "table": "core/admission_table.mojo",

@@ -32,7 +32,7 @@ from core.member_abi import (
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_NUMBERS
 from core.member_lent import lent_len, lent_f64_ptr
-from core.result_store import ResultArray
+from core.result_array import ResultArray
 from sequence.recurrent_state_run import recurrent_state_layout
 
 # sequence/sequence_member.mojo's blocks and query (by number: that member is not on the host door's import path)

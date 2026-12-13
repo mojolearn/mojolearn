@@ -118,7 +118,7 @@ from core.member_families import MEMBER_FAMILY_CAUSAL
 from core.member_schema_cache import schema_estimator_ref
 from core.member_present import member_present_take_y_matrix, member_present_y_role
 from core.member_present import member_present_take_text_objects  # lane w14-core item 1
-from core.member_labels import MEMBER_CLASSES_GIVEN, MEMBER_CLASSES_LABELS
+from core.member_labels_types import MEMBER_CLASSES_GIVEN, MEMBER_CLASSES_LABELS
 from core.member_schema_types import SCHEMA_INPUT_Y_CODES, SCHEMA_INPUT_Y_LABELS
 # lane old-python-core r2 F1: the column-vector y's DataConversionWarning
 from core.member_schema_types import SCHEMA_INPUT_Y_VECTOR, SCHEMA_INPUT_Y_RAW, SCHEMA_INPUT_Y_SERIES

@@ -47,7 +47,7 @@ from core.native_archive_fields import native_archive_field_index
 from core.native_archive_unicode import archive_text_string
 from core.archive_member_common import archive_members_of, archive_saved_text
 from core.archive_member_entry import archive_model_save
-from core.member_state_table import member_state_find
+from core.member_state_entry import member_state_find
 from core.column_forward import column_forward_owned, column_forward_bytes, COLUMN_FORWARD_MODEL_SAVE_ENTRY
 from core.onnx_proto_writer import (
     OnnxAttr, onnx_tensor_f32, onnx_node, onnx_value_info, onnx_graph, onnx_model, ONNX_DT_FLOAT, ONNX_DT_INT64,

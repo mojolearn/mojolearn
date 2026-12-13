@@ -79,7 +79,7 @@ from optimize.opt_run import (
     opt_min_message,
 )
 from usermodel.lower import um_lower_file, um_lower_record
-from core.member_state_table import member_state_find
+from core.member_state_entry import member_state_find
 from core.member_schema_types import SCHEMA_VALUE_TEXT
 from core.cluster_member_words import member_words_take_f32, member_words_f32_slots
 from bayes.bayes_schema import BAYES_USER_HEAD, bayes_program_record_plan

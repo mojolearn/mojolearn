@@ -32,7 +32,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.native_string import unsafe_string_from_utf8_cstr
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, member_dtype_bytes
-from core.member_state_table import member_state_find, MEMBER_STATE_LIBRARY
+from core.member_state_entry import member_state_find, MEMBER_STATE_LIBRARY
 from core.member_schema_cache import schema_estimator_ref
 from core.member_host_params import member_host_param_value
 from core.member_schema_types import (

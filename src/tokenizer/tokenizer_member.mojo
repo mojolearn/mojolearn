@@ -97,7 +97,6 @@ from core.member_abi import (
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.native_posix_transport_run import posix_errno
-from core.member_store import MemberStore
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.member_schema_text import schema_float_repr
 from core.sha256 import sha256_hex_addr, sha256_hex_text
@@ -112,7 +111,7 @@ from tokenizer.lm_corpus_prepare_run import (
     TOKENS_SCHEMA, SCHEDULE, TokensManifest, tokens_manifest_read, tokens_manifest_sha, tokens_manifest_digest,
     tokens_manifest_payload, tokens_manifest_range,
 )
-from tokenizer.lm_batch_run import LmBatchRequest, lm_batch_dims, lm_batch_run
+from tokenizer.lm_batch_run import lm_batch_dims, lm_batch_run
 from core.cluster_member_words import member_words_byte_slots
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_BYTES, SCHEMA_VALUE_INT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT,
@@ -140,12 +139,16 @@ from core.py_str_repr import py_str_repr
 # tokenizer core reads it without this member); imported back here
 from tokenizer.tokenizer_json_repr import _json_value_repr
 
-# ---- kinds (NEW word 0; core/schema/lm_tokenizer.json "kind")
-comptime TOK_KIND_TOKENIZER = 0
-comptime TOK_KIND_TRAINER = 1
-comptime TOK_KIND_TRAINED = 2
-comptime TOK_KIND_CORPUS = 3
-comptime TOK_KIND_BATCHES = 4
+# lane w58-finish (2026-12-13): the state as a value (the slot struct, its kind and form words, the store, the family
+# number, the slot lookup and a TokenBatches slot's gather request) moved word for word to the leaf
+# tokenizer/tokenizer_slot.mojo, so a module that only reads a TokenBatches state (the cross-vendor trainer's
+# train_step_from) compiles none of this member; imported back, so this file's own uses and every importer of this
+# module find the names where they did
+from tokenizer.tokenizer_slot import (
+    TOK_KIND_TOKENIZER, TOK_KIND_TRAINER, TOK_KIND_TRAINED, TOK_KIND_CORPUS, TOK_KIND_BATCHES,
+    TOK_FORM_NONE, TOK_FORM_RANKS, TOK_FORM_TOKENS, TOK_FORM_FILES,
+    TokSlot, TokSlotPtr, TOK_FAMILY, _STORE, _SlotPtr, tok_member_slot, _request,
+)
 
 # ---- NEW words
 comptime TOK_W_KIND = 0
@@ -153,10 +156,7 @@ comptime TOK_W_FORM = 1          # BpeTokenizer: 0 a rank file, 2 encoder.json +
 comptime TOK_W_PATH_A = 2        # BpeTokenizer: the first path's count word (-bytes)
 comptime TOK_W_PATH_B = 3        # BpeTokenizer: the second path's count word
 comptime TOK_TOKENIZER_WORDS = 4
-comptime TOK_FORM_NONE = -1
-comptime TOK_FORM_RANKS = 0
-comptime TOK_FORM_TOKENS = 1    # lane lm1b: from_token_bytes (and a trained vocabulary's tokenizer): token bytes
-comptime TOK_FORM_FILES = 2
+# (the TOK_FORM_* values of word TOK_W_FORM are the slot's: tokenizer/tokenizer_slot.mojo)
 comptime TOK_W_TOKEN_COUNT = 2   # BpeTokenizer form 1: the item count, their byte count; tails from word 4
 comptime TOK_W_TOKEN_BYTES = 3
 comptime TOK_W_TRAINED_COUNT = 1   # TrainedBpeVocabulary by name: n, token bytes, m merges, stats bytes; tails from 5
@@ -233,8 +233,6 @@ comptime TOK_B_TIES = MEMBER_BLOCK_FAMILY + 18      # I64 1 x 1: TrainedBpeVocab
 comptime TOK_BLOCK_COUNT = 20                       # 19 family blocks and MEMBER_BLOCK_SCALARS (index 19)
 
 comptime _CAPABILITIES = MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_X_AS_GIVEN | MEMBER_Y_AS_GIVEN
-comptime _CHUNK = 256
-comptime _INDEX_SPAN = 16777216
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
@@ -259,124 +257,9 @@ def tok_kind_name(kind: Int) -> String:
 
 
 # ---------------------------------------------------------------- the state store
-
-
-struct TokSlot(Copyable, Movable, Defaultable):
-    var kind: Int
-    # a state a method or a function made (a state output): live in this store but not yet a C state; only its
-    # adoption (`tok_state_mint`, tokenizer/corpus_entry.mojo) reaches it, once (module note "ADOPTION")
-    var pending: Bool
-    # BpeTokenizer: the host handle (alloc'd BpeHandle: its table and Unicode classes), the GPU column's device tables
-    # (bpe_gpu_handle_load's word, 0 on the CPU column), the source text, the identity's digest and rank count
-    var bpe: Int
-    var gpu: Int
-    var source: String
-    var sha: String
-    var n_ranks: Int
-    # lane lm1b: how the BpeTokenizer was made (TOK_FORM_*: a rank file, token bytes, encoder.json + vocab.bpe), for
-    # the real parameters an adopted state answers (tokenizer/corpus_entry.mojo `tok_state_mint`)
-    var form: Int
-    # BpeVocabularyTrainer / TrainedBpeVocabulary
-    var vocab_size: Int
-    var min_frequency: Int
-    var backend: Int
-    var trained: TrainedVocabulary
-    # lane lm1b: a TrainedBpeVocabulary made by name keeps its merges' new ids and its stats (JSON) as given (Python
-    # keeps the three lists / the dict it was given); a trained one has neither (`stats_given` False)
-    var merge_new: List[Int64]
-    var stats: List[UInt8]
-    var stats_given: Bool
-    # lane lm1b (prepare from a cache, Python's N174): the token file prepare mapped and hashed, its size and digest,
-    # which batches() takes instead of hashing it again (`tok_batches_slot`); "" none
-    var verified_file: String
-    var verified_size: Int
-    var verified_sha: String
-    # TokenizedCorpus / TokenBatches
-    var path_a: String
-    var path_b: String
-    var manifest: List[UInt8]
-    var manifest_sha: String
-    var map_address: Int
-    var map_bytes: Int
-    var batch: Int
-    var length: Int
-    var lo: Int
-    var hi: Int
-    var modulus: Int
-    # the output buffers (reused: capacity kept)
-    var ids: List[Int32]
-    var counts: List[Int64]
-    var bytes: List[UInt8]
-    var lengths: List[Int64]
-    var state_out: List[Int64]
-    var text_a: List[UInt8]
-    var text_b: List[UInt8]
-    var json: List[UInt8]
-    var steps: List[Int64]
-    var ties: List[Int64]
-    var merges: List[Int64]
-    var tokens: List[UInt8]
-    var token_lengths: List[Int64]
-    var scalars: List[Float64]
-
-    def __init__(out self):
-        self.kind = 0
-        self.pending = False
-        self.bpe = 0
-        self.gpu = 0
-        self.source = String("")
-        self.sha = String("")
-        self.n_ranks = 0
-        self.form = TOK_FORM_NONE
-        self.vocab_size = 0
-        self.min_frequency = 0
-        self.backend = 0
-        self.trained = TrainedVocabulary()
-        self.merge_new = List[Int64]()
-        self.stats = List[UInt8]()
-        self.stats_given = False
-        self.verified_file = String("")
-        self.verified_size = 0
-        self.verified_sha = String("")
-        self.path_a = String("")
-        self.path_b = String("")
-        self.manifest = List[UInt8]()
-        self.manifest_sha = String("")
-        self.map_address = 0
-        self.map_bytes = 0
-        self.batch = 0
-        self.length = 0
-        self.lo = 0
-        self.hi = 0
-        self.modulus = 0
-        self.ids = List[Int32]()
-        self.counts = List[Int64]()
-        self.bytes = List[UInt8]()
-        self.lengths = List[Int64]()
-        self.state_out = List[Int64](length=2, fill=Int64(0))
-        self.text_a = List[UInt8]()
-        self.text_b = List[UInt8]()
-        self.json = List[UInt8]()
-        self.steps = List[Int64]()
-        self.ties = List[Int64](length=1, fill=Int64(0))
-        self.merges = List[Int64]()
-        self.tokens = List[UInt8]()
-        self.token_lengths = List[Int64]()
-        self.scalars = List[Float64](length=6, fill=0.0)
-
-
-# THE STORE (lane stores-rest, 2026-12-11): core/member_store.mojo, the process this file carried as TokStore /
-# _slot_address / _mint / _lookup and the store half of _release_slot (same lock, same handle words, same refusals,
-# same family word).
-# THE ADOPTION's pending / kind test and its write stay under the store's lock through `hold` (one slot fetch, one
-# lock, as before). V2 / 2: the slot moved (generation / live from the slot to the store's cell; the store became
-# MemberStoreTable[TokSlot]).
-comptime _STORE = MemberStore[TokSlot, "MojolearnLmTokenizerStoreV2", 2, "LM_TOKENIZER", _CHUNK, _INDEX_SPAN]
-comptime _SlotPtr = MutPointer[TokSlot, MutUntrackedOrigin]
-comptime TokSlotPtr = MutPointer[TokSlot, MutUntrackedOrigin]
-#: the family's number (docs/plans/C_LIBRARY_NN_SURFACE.md section 8; core/member_families.mojo
-#: MEMBER_FAMILY_LM_TOKENIZER, which the wiring lane adds with this number: numbers are never reused)
-comptime TOK_FAMILY = 70
+# `TokSlot`, the store (`_STORE`, the process slot MojolearnLmTokenizerStoreV2), `_SlotPtr` / `TokSlotPtr`, TOK_FAMILY
+# and `tok_member_slot` are in the leaf tokenizer/tokenizer_slot.mojo (lane w58-finish), imported at the top of
+# this file; the store's own operations on this family's states follow.
 
 
 def _mint_pending(var slot_in: TokSlot) raises -> Int:
@@ -437,12 +320,6 @@ def _release_slot(handle: Int) raises:
     unlock (lane concurrency's rule, now the store's)."""
     var old = _STORE.release(handle)
     _release_resources(old)
-
-
-def tok_member_slot(handle: Int) raises -> Int:
-    """The slot address of a live member handle of this store, for tokenizer/corpus_entry.mojo (the functions read a
-    BpeTokenizer / TrainedBpeVocabulary state they are given). Once per function call."""
-    return _STORE.lookup(handle)
 
 
 # ---------------------------------------------------------------- words and texts
@@ -1310,13 +1187,6 @@ def _corpus_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         slot[].state_out[1] = Int64(handle)
     else:
         member_unsupported(tok_kind_name(slot[].kind), MEMBER_OP_TRANSFORM)
-
-
-def _request(slot: _SlotPtr) -> LmBatchRequest:
-    var request = LmBatchRequest(slot[].batch, slot[].length, slot[].lo, slot[].modulus)
-    request.source = slot[].map_address
-    request.source_count = slot[].map_bytes // 4
-    return request^
 
 
 def tok_step_base(step: Int, batch: Int, length: Int) raises -> Int:

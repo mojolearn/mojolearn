@@ -29,7 +29,7 @@ SECOND BINARY: no state of its own; a session of the C library is reached only t
 SERIAL BY NATURE: one handle resolution and one tensor registration per call; the numbers are the layers' kernels.
 """
 from std.memory import UnsafePointer
-from core.member_state_table import member_state_find
+from core.member_state_entry import member_state_find
 from sequence.exec_trait import Exec
 from sequence.ops import FP
 from autograd.rankn import ShapeN

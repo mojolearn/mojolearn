@@ -45,7 +45,7 @@ from ensemble.meta_union_run import (
 from core.meta_words import META_PARAM_COUNT, META_PARAM_KIND_RENEW, META_PARAM_RENEW_COLUMNS, MetaAdmitFit
 from core.meta_words import META_PARAM_RENEW_NESTED_NAMES, meta_columns_renews
 from core.meta_words import META_PIPE_CLASSIFIER, META_PIPE_REGRESSOR
-from core.member_state_table import MemberStatePtr
+from core.member_state_entry import MemberStatePtr
 from ensemble.ensemble_member import meta_state_words, meta_state_words_set
 from ensemble.ensemble_member import meta_state_plans, meta_plan_words, meta_plan_words_set  # lane w28-compose
 

@@ -3,7 +3,7 @@
 tools/ops/capi_split.py): the same names, through the entry of the unit that holds SEQUENCE (SPLIT_OP_SEAM with
 SEAM_SEQ_VALID_CLASSES / SEAM_SEQ_STEP_WEIGHTS; the unit answers with core/sequence_steps_run.mojo
 `sequence_steps_run_answer`). Once per fit / score of a SEQUENCE classifier given lengths. Imports no family module."""
-from core.member_labels import MemberLabels
+from core.member_labels_types import MemberLabels
 from core.member_families import MEMBER_FAMILY_SEQUENCE
 from core.split_unit import split_unit_seam
 from core.split_unit_map_families import split_unit_of_family

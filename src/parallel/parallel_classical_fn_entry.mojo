@@ -76,7 +76,7 @@ from core.member_abi import (
     MEMBER_OP_DECISION, MEMBER_OP_TRANSFORM, MEMBER_OP_PREDICT_STD, MEMBER_OP_SCORE_SAMPLES, MEMBER_CAN_CLASSIFIER,
 )
 from core.member_labels import MEMBER_CLASSES_LABELS
-from core.member_state_table import MemberStatePtr, member_state_find
+from core.member_state_entry import MemberStatePtr, member_state_find
 from core.member_state_ops import member_state_fit
 from core.member_host_door import member_host_apply, member_host_call_result, member_host_clone, MemberNamed
 from core.member_abi import (

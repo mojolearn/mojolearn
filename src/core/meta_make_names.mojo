@@ -16,7 +16,7 @@ Pure: no state, no family import. Once per construction of a maker (a scan of a 
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_HANDLE_DROP, SCHEMA_HANDLE_PASSTHROUGH,
 )
-from core.member_state_table import member_state_find
+from core.member_state_entry import member_state_find
 from core.member_schema_types import (
     SchemaNested, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
     SCHEMA_VALUE_ESTIMATOR,

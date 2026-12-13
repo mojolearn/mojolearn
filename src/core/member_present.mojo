@@ -35,7 +35,7 @@ from core.member_abi import (
     MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_CAN_CLASSIFIER, MEMBER_LABEL_TRANSFORMER,
     member_keeps_label_dtype,
 )
-from core.member_labels import MEMBER_CLASSES_GIVEN, MEMBER_CLASSES_LABELS
+from core.member_labels_types import MEMBER_CLASSES_GIVEN, MEMBER_CLASSES_LABELS
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import (
     SchemaEstimator, SCHEMA_INPUT_Y_CODES, SCHEMA_INPUT_Y_LABELS, SCHEMA_ROLE_CLASS_CODES, SCHEMA_DTYPE_TEXT,
@@ -49,7 +49,7 @@ from core.member_schema_run import (
     schema_sentinel_count,
 )
 from core.member_schema_run import schema_attribute_item  # lane r8-core: a multi-output classes_ as one RESULT
-from core.result_store import ResultArray, ResultNesting  # lane r8-core (`member_present_label_list`)
+from core.result_array import ResultArray, ResultNesting  # lane r8-core (`member_present_label_list`)
 from std.memory import unsafe_memcpy  # lane r8-core
 from core.member_abi import MEMBER_BOOL, MEMBER_BOOL32, member_dtype_bytes  # audit r8-core: classes_ in y's dtype
 from core.member_convert import member_convert  # audit r8-core (a leaf: member_abi and the host pool only)

@@ -68,7 +68,7 @@ from core.hotpath_device_run import ordered_fold_f32_device_run
 from core.sha256 import Sha256
 from core.result_store import ResultArray
 from core.fn_entry_kit import FN_F32, FN_SHAPE_WORDS, fn_item_bytes, field_bytes, field_vector, field_text, fields_mint
-from core.member_state_table import member_state_find
+from core.member_state_entry import member_state_find
 from core.member_families import MEMBER_FAMILY_CROSS_VENDOR
 from training.cross_vendor_member import cross_vendor_slot
 from training.cross_vendor_trainer_member import CROSS_KIND_TRAINER, cross_trainer, cross_trainer_open

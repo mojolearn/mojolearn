@@ -94,7 +94,7 @@ from core.member_abi import (
 from core.member_abi import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED  # lane core10 (item 5)
 from core.device_route import DeviceRoute, DEVICE_GPU, DEVICE_CPU
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, member_route_device_refusal
-from core.member_state_table import member_state_find
+from core.member_state_entry import member_state_find
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_DICT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_INT, SCHEMA_VALUE_NUMBERS,
 )
@@ -106,7 +106,7 @@ from core.cluster_member_words import member_words_take_text
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
-from core.result_store import ResultArray
+from core.result_array import ResultArray
 from core.native_json_value import (
     JsonDoc, json_add_null, json_add_int, json_add_float, json_add_string, json_add_array, json_add_object, json_push,
     json_put,

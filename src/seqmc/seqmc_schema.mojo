@@ -32,7 +32,7 @@ from core.member_schema_text import (
     schema_param_index, schema_word_put, schema_hook_refuse, schema_parse_float,
 )
 from core.member_families import MEMBER_FAMILY_SEQMC
-from core.member_state_table import member_state_find
+from core.member_state_entry import member_state_find
 from core.cluster_member_words import member_words_append_text
 from core.seed_u64 import seed_word_of
 from core.seqmc_pf_words import (

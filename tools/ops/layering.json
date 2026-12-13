@@ -80,6 +80,49 @@
    "modules": ["autograd/__init__.mojo"],
    "never": [
     {"module": "autograd/tape.mojo", "reason": "the re-export put the tape and what only it reaches into six units that use no tape (253 file-unit pairs, 79,217 lines x units)"}
+   ]},
+  {"service": "labels-value",
+   "doc": "the labels as a value (lane w57-decls: MemberLabels and its words, moved out of core/member_labels.mojo). A module that holds or names labels imports this and compiles no encoder",
+   "modules": ["core/member_labels_types.mojo"],
+   "never": [
+    {"module": "core/labels_native_host.mojo", "reason": "a unit that carries labels compiles the type, not the encoder's host kernels (ten units, about 26,500 lines x units; lane w57-decls)"}
+   ]},
+  {"service": "result-value",
+   "doc": "a result's fields as values (lane w57-decls: ResultArray, ResultNesting and the result words, moved out of core/result_store.mojo)",
+   "modules": ["core/result_array.mojo"],
+   "never": [
+    {"module": "core/result_store.mojo", "reason": "building a field needs no store (lane w57-decls; lmbyte and nnsession lose the store with lane w58-finish's two import lines)"}
+   ]},
+  {"service": "backward-route",
+   "doc": "the gemm backward routing table (lane w57-decls: moved out of gemm/checks/gemm_backward.mojo); the host oracles import it",
+   "modules": ["gemm/checks/gemm_backward_route.mojo"],
+   "never": [
+    {"module": "gemm/checks/gemm_identical.mojo", "reason": "a host oracle compiles the routing table, not the device kernels (lmbyte: 12,944 lines; lane w57-decls)"}
+   ]},
+  {"service": "state-entry",
+   "doc": "a C state's entry, the table's slot and the two lock-free lookups (lane w58-finish: moved out of core/member_state_table.mojo). A module that only reads a state it is handed imports this",
+   "modules": ["core/member_state_entry.mojo"],
+   "never": [
+    {"module": "core/member_state_table.mojo", "reason": "reading a state needs none of the table's writers (mint, release, holds, the deferred free, the two-state locks)"},
+    {"module": "core/process_lock.mojo", "reason": "only the table's writers take the process lock's words; a reader of an entry reads its lock address as an Int"}
+   ]},
+  {"service": "lowbit-unpack",
+   "doc": "the two low-bit unpacks of the host column (lane w58-finish: moved out of x_decomp/linalg_host_impl.mojo)",
+   "modules": ["x_decomp/lowbit_host_run.mojo"],
+   "never": [
+    {"module": "x_decomp/linalg_host_impl.mojo", "reason": "unpacking packed weights (a byte-LM load_parameters) compiles none of the Cholesky, QR, SVD, GEMM and int15 host entries (lmbyte: about 8,700 lines by hubs.tsv at 684438c419)"}
+   ]},
+  {"service": "call-values",
+   "doc": "reading a member call's Session handle and tensor ids and writing an id or a copied field (lane w58-finish: moved out of sequence/nn_graph_layer_member.mojo)",
+   "modules": ["sequence/nn_call_values.mojo"],
+   "never": [
+    {"module": "sequence/nn_graph_layer_member.mojo", "reason": "a member that only reads and writes tensor ids (training/generator_member.mojo) compiles no graph layer (nnsession: 20 files, 7,270 lines by hubs.tsv at 684438c419)"}
+   ]},
+  {"service": "tokenizer-state",
+   "doc": "the LM_TOKENIZER state as a value: the slot, its words, its store and lookup, a TokenBatches slot's request (lane w58-finish: moved out of tokenizer/tokenizer_member.mojo)",
+   "modules": ["tokenizer/tokenizer_slot.mojo"],
+   "never": [
+    {"module": "tokenizer/tokenizer_member.mojo", "reason": "reading a TokenBatches state per step (the cross-vendor trainer's train_step_from) compiles none of the tokenizer member or its GPU entries (meta: 11 files, 4,848 lines by hubs.tsv at 684438c419)"}
    ]}
  ],
  "stacks": [
@@ -142,6 +185,7 @@
     {"module": "x_decomp/linalg_types.mojo", "reason": "words: op ids, ABI constants, request / result layouts and the typed calls through an entry the caller already holds (the implementation is reached through that entry); imports only the floor and leaves (lane untangle-classical, 2026-12-09)"},
     {"module": "x_decomp/lle_device.mojo", "reason": "DevExec and its device cells (eigh, QR, LU, SVD, TSQR on the GPU): spectral's Lanczos restart and embedding and the gemm linalg table run them on their own context inside their solve (split-stack-linalg R2: a leaf by the rule); device kernels only, imports the floor, checks/, gemm/ and leaves (lane untangle-classical, 2026-12-09)"},
     {"module": "x_decomp/lle_local.mojo", "reason": "DevExec and its device cells (eigh, QR, LU, SVD, TSQR on the GPU): spectral's Lanczos restart and embedding and the gemm linalg table run them on their own context inside their solve (split-stack-linalg R2: a leaf by the rule); device kernels only, imports the floor, checks/, gemm/ and leaves (lane untangle-classical, 2026-12-09)"},
+    {"module": "x_decomp/lowbit_host_run.mojo", "reason": "the two low-bit unpacks of the host column (dequantize_int8_host_run, from_bf16_host_run; moved unchanged out of linalg_host_impl.mojo, which imports them back): a byte-LM load_parameters calls them once per packed tensor; imports only core/hostptr.mojo and gemm/host/gemm_lowbit_oracle.mojo, no state (lane w58-finish, 2026-12-13)"},
     {"module": "x_decomp/lu_fast.mojo", "reason": "DevExec and its device cells (eigh, QR, LU, SVD, TSQR on the GPU): spectral's Lanczos restart and embedding and the gemm linalg table run them on their own context inside their solve (split-stack-linalg R2: a leaf by the rule); device kernels only, imports the floor, checks/, gemm/ and leaves (lane untangle-classical, 2026-12-09)"},
     {"module": "x_decomp/lu_fast_mma.mojo", "reason": "DevExec and its device cells (eigh, QR, LU, SVD, TSQR on the GPU): spectral's Lanczos restart and embedding and the gemm linalg table run them on their own context inside their solve (split-stack-linalg R2: a leaf by the rule); device kernels only, imports the floor, checks/, gemm/ and leaves (lane untangle-classical, 2026-12-09)"},
     {"module": "x_decomp/mani_decomp_run.mojo", "reason": "a typed RUN / admission / plan piece the importing family calls once per operation on buffers it holds (its loops stay inside it); imports only the floor, checks/, gemm/ and leaves (lane untangle-classical, 2026-12-09)"},

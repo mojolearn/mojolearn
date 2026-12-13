@@ -1,6 +1,6 @@
---- a/x_decomp/linalg_host_impl.mojo
-+++ b/x_decomp/linalg_host_impl.mojo
-@@ -100,9 +100,9 @@
+--- a/x_decomp/lowbit_host_run.mojo
++++ b/x_decomp/lowbit_host_run.mojo
+@@ -16,9 +16,9 @@
      var q = read_i8(q_address, rows * cols)
      var e = read_i32(e_address, rows)
      var y = dequantize_rows_int8(Int8Rows(q^, e^, rows, cols))
@@ -10,4 +10,4 @@
      return rows * cols
 
 
- def to_bf16_host_run(dp: MutPointer[UInt16, MutUntrackedOrigin], src_address: Int, count: Int) raises:
+ def from_bf16_host_run(dp: MutPointer[Float32, MutUntrackedOrigin], src_address: Int, count: Int) raises:

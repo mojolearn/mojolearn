@@ -76,14 +76,14 @@ from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
     SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST,
 )
-from core.member_state_table import member_state_find, MemberStatePtr
+from core.member_state_entry import member_state_find, MemberStatePtr
 from core.member_families import MEMBER_FAMILY_NN_OPTIM, MEMBER_FAMILY_NN_SCHEDULE
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError, NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_call_spans
 from core.native_call_output import NativeCallOutput
-from core.result_store import ResultArray
-from core.result_store import ResultNesting  # lane core-state (rows 13, 30): the dotted RESULT's nesting, from core
+from core.result_array import ResultArray
+from core.result_array import ResultNesting  # lane core-state (rows 13, 30): the dotted RESULT's nesting, from core
 from core.member_store import MemberStore
 from sequence.lr_table import LrSpec, lr_spec_value
 from training.optimizer_native_api import (

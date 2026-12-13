@@ -87,7 +87,7 @@ from embedding.checks.embedding_oracle import (
     emb_backward_oracle,
     emb_forward_oracle,
 )
-from gemm.checks.gemm_backward import (
+from gemm.checks.gemm_backward_route import (
     BWD_DC_LEFT,
     gemm_backward_a_call,
     gemm_backward_b_call,

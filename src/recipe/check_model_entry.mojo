@@ -38,7 +38,7 @@ from core.host_file_read import host_file_bytes
 from core.sha256 import sha256_hex
 from core.member_meta_archive import meta_model_load
 from core.member_state_ops import member_state_mint_made, member_state_free
-from core.member_state_table import member_state_find
+from core.member_state_entry import member_state_find
 from core.model_sha256 import model_sha256_hex
 from core.device_route import DEVICE_INSTALL
 from core.native_archive_span import ArchiveSpan

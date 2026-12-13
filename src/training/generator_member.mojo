@@ -73,7 +73,9 @@ from autograd.session_tensor_io import (
 )
 from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
-from sequence.nn_graph_layer_member import nn_put_id, nn_put_copy, _value_handle, _value_id
+# lane w58-finish (2026-12-13): the leaf of the four helpers (was sequence/nn_graph_layer_member.mojo, which made this
+# module's unit compile the graph layers' member for four small functions; the same functions, direct calls)
+from sequence.nn_call_values import nn_put_id, nn_put_copy, _value_handle, _value_id
 
 # ---- kinds and NEW words
 comptime GENERATOR_KIND = 0

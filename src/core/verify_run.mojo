@@ -95,9 +95,9 @@ from core.member_route_resolve import member_route, MEMBER_ROUTE_KIND_ANY
 from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT
 from core.member_state_ops import member_state_publish_late
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
-from core.member_labels import MEMBER_CLASSES_LABELS
+from core.member_labels_types import MEMBER_CLASSES_LABELS
 # lane verify-forms: the fit on a lane's own arrays (VerifyLane.fit_arrays): y as held, a 2-D y's rank bit
-from core.member_labels import MEMBER_CLASSES_GIVEN
+from core.member_labels_types import MEMBER_CLASSES_GIVEN
 from core.member_present import MEMBER_Y_MATRIX
 from core.member_schema import schema_find
 from core.member_schema_cache import schema_estimator_ref
@@ -112,7 +112,7 @@ from core.member_schema_types import (
 )
 from core.member_host_door import member_host_named_refusal, member_host_grid, member_host_call_result
 from core.member_state_ops import member_state_fit, member_state_free, member_state_new_named, member_state_nested_of
-from core.member_state_table import MemberStatePtr, member_state_at, member_state_find
+from core.member_state_entry import MemberStatePtr, member_state_at, member_state_find
 from core.member_digest import member_digest_hex, result_digest_hex, member_settings_digest_hex
 from core.member_digest import member_file_digest, MemberFileDigest  # lane verify-parts: `_roundtrip_check`
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_VENDOR

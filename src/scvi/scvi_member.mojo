@@ -94,7 +94,7 @@ from core.member_schema_types import (
     SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT,
 )
 from core.member_lent import lent_len, lent_f64_ptr
-from core.result_store import ResultArray
+from core.result_array import ResultArray
 from core.cast_in import CastIn, CAST_KIND_SIGNED, CAST_KIND_UNSIGNED, CAST_KIND_FLOAT
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report

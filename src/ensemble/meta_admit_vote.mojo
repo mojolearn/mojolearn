@@ -108,7 +108,7 @@ from ensemble.ensemble_member import (
 from cluster.xneighbors_kinds import XNEIGHBORS_KIND_LABEL_PROPAGATION, XNEIGHBORS_KIND_LABEL_SPREADING, LP_MARKER_WORD  # untangle-series-stats: the words' leaf
 from core.member_abi import MemberMatrix, MEMBER_F64, MEMBER_I64
 from core.member_labels import MemberLabels, MEMBER_CLASSES_LABELS
-from core.member_state_table import MemberStatePtr, member_state_find
+from core.member_state_entry import MemberStatePtr, member_state_find
 from model_selection.msel_split_spec_run import MselSplitSpec, MSEL_SPEC_NONE
 # the SPLIT family's contract (lane N-SPLIT, core/split_member.mojo): a cv given as a SPLIT state handle, as the Python
 # door's strict reader writes its spec (the route set; a random_state=None seed drawn once per read)
