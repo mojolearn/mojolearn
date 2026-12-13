@@ -9,7 +9,7 @@ Independent fixtures run in the native host pool; this is not model identity.
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require as _require
 from core.native_archive_span import ArchiveSpan
-from core.native_archive_unicode_names import archive_unicode_name, archive_unicode_digit
+from core.archive_unicode_lookup import archive_unicode_name, archive_unicode_digit
 
 
 def _name(word: String, minor: Int, expected: Int, micro: Int = 0) raises:
@@ -46,6 +46,11 @@ def _version(unit: Int) raises:
         _require(archive_unicode_digit(UInt32(0x0663), minor) == 3, "Arabic-Indic decimal")
         _require(archive_unicode_digit(UInt32(0x41), minor) == -1, "letter is not digit")
         _require(archive_unicode_digit(UInt32(0xD800), minor) == -1, "surrogate is not digit")
+        # the ASCII digits are answered before the table is read (core/archive_unicode_lookup.mojo): the same values
+        _require(archive_unicode_digit(UInt32(0x30), minor) == 0, "ASCII digit zero")
+        _require(archive_unicode_digit(UInt32(0x39), minor) == 9, "ASCII digit nine")
+        _require(archive_unicode_digit(UInt32(0x2F), minor) == -1, "solidus is not digit")
+        _require(archive_unicode_digit(UInt32(0x3A), minor) == -1, "colon is not digit")
     else:
         _name("HANGUL SYLLABLE GA", minor, 0xAC00)
         _name("HANGUL SYLLABLE HIH", minor, 0xD7A3)

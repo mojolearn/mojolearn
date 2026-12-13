@@ -15,6 +15,11 @@ from formats.function_rows_formats import fn_formats_route_serves, fn_formats_ro
 from formats.function_rows_medimage import fn_medimage_route_serves, fn_medimage_route
 from formats.function_rows_h5ad import fn_h5ad_route_serves, fn_h5ad_route
 from formats.function_rows_single_cell import fn_single_cell_route_serves, fn_single_cell_route
+# lane w55-layers: this unit holds the archive reader's Unicode table for the whole library (core/seam_unicode.mojo,
+# id core/seam_ids_layers.mojo), answered with the direct call the single library makes; once per process
+from core.split_unit import SPLIT_OP_SEAM
+from core.seam_ids_layers import SEAM_UNICODE_TABLE_FILL
+from core.native_archive_unicode_names import archive_unicode_table_fill
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
@@ -36,6 +41,13 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         else:
             raise split_not_here("formats", "the function entry table '" + table[] + "'")
         split_put_result(result, 1)
+    elif operation == SPLIT_OP_SEAM:
+        # after the function routes (once per function per process): this seam is once per process
+        var seam = split_int(pp, np, 0)
+        if seam == SEAM_UNICODE_TABLE_FILL:
+            archive_unicode_table_fill()
+            return
+        raise split_not_here("formats", "seam " + String(seam))
     else:
         raise split_not_here("formats", "operation " + String(operation) + " (it holds no member family)")
 
