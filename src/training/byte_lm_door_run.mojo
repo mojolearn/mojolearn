@@ -10,7 +10,7 @@ result (lane rs-embedding-bytelm, 2026-11-12). The bodies moved unchanged,
 so the bits are unchanged."""
 from std.memory import alloc, bitcast
 from core.hostptr import f32_ptr
-from training.byte_lm_schedule_cell_words import BYTE_SCHEDULE_CELL_NEW, BYTE_SCHEDULE_CELL_FREE
+from training.byte_lm_schedule_cell_words import BYTE_SCHEDULE_CELL_NEW
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from core.shared_slot import SharedSlot
@@ -643,11 +643,12 @@ def byte_lm_schedule_cell_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
                              result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The schedule session's heap cell (lane w57-trainer, 2026-12-13; words training/byte_lm_schedule_cell_words.mojo):
     NEW makes one lazy `ByteScheduleSession` of the kind in ints[0] (no device work until the schedule table's OPEN) and
-    answers its address; FREE destroys the session at addresses[0] and frees its cell. These are the two statements
-    training/cross_vendor_trainer_member.mojo made itself (`alloc` + `unsafe_write` at construction, `unsafe_deinit_pointee`
-    + `free` at its FREE, the caller holding the device-work lock around the FREE as before), moved here unchanged so
-    that only the library that compiles the cooperative sessions names the session type. Once per trainer construction
-    and once per trainer free; never on a step (every step is `byte_lm_schedule_v1` through the trainer's record)."""
+    answers its address. It is the statement training/cross_vendor_trainer_member.mojo made itself (`alloc` +
+    `unsafe_write` at construction), moved here unchanged so that only the library that compiles the cooperative
+    sessions names the session type. Once per trainer construction; never on a step (every step is
+    `byte_lm_schedule_v1` through the trainer's record). The session's destruction is NOT an operation of this entry:
+    a descriptor entry answers a status its caller must read, and a free has nobody to report to
+    (`byte_lm_schedule_session_release_v1` below)."""
     try:
         if result == 0:
             raise Error("byte LM schedule cell: null result span")
@@ -658,14 +659,6 @@ def byte_lm_schedule_cell_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
             var made = alloc[ByteScheduleSession](1)
             made.unsafe_write(ByteScheduleSession(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)[0]))
             answer = Int(made)
-        elif op == BYTE_SCHEDULE_CELL_FREE:
-            if na != 1 or aa == 0:
-                raise Error("byte LM schedule cell: free takes one session address")
-            var address = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)[0]
-            if address != 0:
-                var gone = MutPointer[ByteScheduleSession, MutUntrackedOrigin](unsafe_from_address=address)
-                gone.unsafe_deinit_pointee()
-                gone.free()
         else:
             raise Error("byte LM schedule cell: unknown operation")
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = answer
@@ -673,6 +666,24 @@ def byte_lm_schedule_cell_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
+
+
+def byte_lm_schedule_session_release_v1(address: Int) abi("C") -> NoneType:
+    """THE SCHEDULE SESSION'S DESTRUCTION (lane w58-finish, 2026-12-13; type `ByteScheduleRelease` and the ownership
+    contract: training/byte_lm_schedule_cell_words.mojo). Destroys the session at `address` and frees its heap cell:
+    the two statements training/cross_vendor_trainer_member.mojo `cross_trainer_free` made itself before lane
+    w57-trainer (`unsafe_deinit_pointee` + `free`), unchanged. Address 0 does nothing.
+
+    It does not raise and has no status: the function is not `raises`, so the compiler refuses a body that could, and
+    its caller needs no `try` and swallows nothing. The session's destructor frees device buffers and contexts, so the
+    caller holds the device's work lock around this call, as it did around its own two statements.
+
+    Called by the session's one owner (the trainer cell that asked NEW for it), exactly once, at that cell's free."""
+    if address == 0:
+        return
+    var gone = MutPointer[ByteScheduleSession, MutUntrackedOrigin](unsafe_from_address=address)
+    gone.unsafe_deinit_pointee()
+    gone.free()
 
 
 # (lane lock-fix2, 2026-12-10) ByteLmScheduleTable / BYTE_LM_SCHEDULE_TABLE deleted: a process slot with no accessor
