@@ -522,6 +522,12 @@ static void verify_units_lanes(const char *units) {
     if (owed > 0)
         printf("capi_smoke: verify NOT VERIFIED: %lld lanes of units %s OWED (no reference recorded)\n",
                (long long)owed, units);
+    /* audit w60a-verify-units (2026-12-13): a unit of the library with no verify table (a stack unit: nnrt, linalg,
+       prep, nbr; or recipe / evidence, whose tables hold no lane) selects no lane, and the core's verdict of no lane
+       is exit 0. Said here as no lane run, never read as a pass of these units */
+    int64_t off_column = verify_answer_int(text, "not_on_column");
+    if (matched + differs + owed + refused + unstable + (off_column > 0 ? off_column : 0) == 0)
+        printf("capi_smoke: verify NOT VERIFIED: units %s hold no verify lane: no lane ran (not a pass)\n", units);
     free(text);
     OK(mojolearn_result_free(result));
 }
