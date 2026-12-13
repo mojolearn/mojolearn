@@ -35,7 +35,8 @@ fields train, train_ends, test, test_ends; n_splits).
        search (cv=StratifiedShuffleSplit(2, test_size=8, random_state=0), scoring='r2', refit) over
        MultiOutputClassifier(KNeighborsClassifier) {estimator__n_neighbors: [1, 3]} and over KNeighborsRegressor
        {n_neighbors: [1, 3]} on two-column targets, nested in an outer one-split search {refit: [True]}: the outer
-       best_estimator_'s mean_test_score == the inner search fitted alone
+       best_estimator_'s mean_test_score == the inner search fitted alone; twice: the inner search's base kept alive,
+       and (wave49-core-causes.md entry 6) a base freed before the outer search is made (the search owns its copies)
     8  rows8d `test_cross_val_predict_of_bool_multi_output_labels`: cross_val_predict(MultiOutputClassifier(
        KNeighborsClassifier(3))) of 0 / 1 labels == the per-column cross_val_predict of KNeighborsClassifier(3)
     9  r9d `test_r2_over_predict_log_proba_scores_the_log_of_the_positive_column`: make_scorer(r2_score,
@@ -387,7 +388,20 @@ def _inner(base: Member, grid: SchemaValue, sss: Member) raises -> Member:
     return Member(String("GridSearchCV"), keys^, values^)
 
 
-def _nested_once(regressor: Bool) raises:
+def _base_of(regressor: Bool, knc: Member) raises -> Member:
+    if regressor:
+        return plain(String("KNeighborsRegressor"))
+    return made(String("MultiOutputClassifier"), one_key("estimator"), one_value(knc.estimator_value()))
+
+
+def _inner_freed_base(regressor: Bool, key: String, ks: List[Int], sss: Member, knc: Member) raises -> Member:
+    """The inner search over a base of its own that is FREED when this returns (its last use is the construction: Mojo
+    frees it there, AGENTS.md part 6), before the outer search is made and fitted (wave49-core-causes.md entry 6)."""
+    var base = _base_of(regressor, knc)
+    return _inner(base, grid_ints(key, ks), sss)
+
+
+def _nested_once(regressor: Bool, keep_base: Bool) raises:
     var x = _x(16)
     var y = _multi_target(regressor)
     var sss_keys: List[String] = ["n_splits", "test_size", "random_state"]
@@ -398,14 +412,19 @@ def _nested_once(regressor: Bool) raises:
     var sss = made(String("StratifiedShuffleSplit"), sss_keys, sss_values)
     var ks: List[Int] = [1, 3]
     var knc = plain(String("KNeighborsClassifier"))
-    var base = made(String("MultiOutputClassifier"), one_key("estimator"), one_value(knc.estimator_value()))
-    if regressor:
-        base = plain(String("KNeighborsRegressor"))
+    var base = _base_of(regressor, knc)
     var key = String("n_neighbors") if regressor else String("estimator__n_neighbors")
     var alone = _inner(base, grid_ints(key, ks), sss)
     fit_y(alone, x, 16, 2, y, 16, 2)
     var own = alone.attribute_result(String("cv_results_")).f64(String("mean_test_score"))
-    var inner = _inner(base, grid_ints(key, ks), sss)
+    # keep_base: the inner search's base stays alive to the end, as the old Python test's variable did; else the inner
+    # search is made over a base of its own that is freed before the outer search exists (lane w50-core: the search owns
+    # copies of its base's nested estimators, core/member_state_ops.mojo `_search_base_copies`; the same score either way)
+    var inner: Member
+    if keep_base:
+        inner = _inner(base, grid_ints(key, ks), sss)
+    else:
+        inner = _inner_freed_base(regressor, key, ks, sss, knc)
     var folds = every_fold(16)
     var refits: List[Bool] = [True]
     var outer = _search(inner, grid_bools(String("refit"), refits), folds.value(), named_text("r2"), True, False)
@@ -413,21 +432,19 @@ def _nested_once(regressor: Bool) raises:
     var best = meta_state(outer, String("best_estimator_"), 0)
     var nested = best.attribute_result(String("cv_results_")).f64(String("mean_test_score"))
     require(same_f64(nested, own), ("regressor" if regressor else "classifier")
+            + (" (base kept)" if keep_base else " (inner base freed before the outer search)")
             + ": the nested search's mean_test_score differs from the search fitted alone")
     _ = knc.handle
     _ = sss.handle
     _ = inner.handle
-    # w49-native (job 0104 search row 7, "nested handle ... (estimator) is no live state"): `base` was last named at
-    # the second `_inner`, so Mojo freed the MultiOutputClassifier before the outer fit (AGENTS.md part 6), where the
-    # old test's Python variable still held it; the outer search re-admits the inner from it at its fit. Kept alive as
-    # the old test kept it (the re-admission from settings is owed in model_selection: wave49-core-causes.md)
-    _ = base.handle
+    _ = base.handle  # `alone`'s base (and, with keep_base, the inner's): alive to the end in both forms
     _ = folds.member.handle
 
 
 def _nested_searches() raises:
-    _nested_once(False)
-    _nested_once(True)
+    for keep in range(2):  # small-loop(the two forms: base kept, inner base freed)
+        _nested_once(False, keep == 1)
+        _nested_once(True, keep == 1)
 
 
 def _cvp(estimator: Member, x: List[Float32], y: List[Float64], y_cols: Int, folds: SchemaValue) raises -> List[Float64]:
