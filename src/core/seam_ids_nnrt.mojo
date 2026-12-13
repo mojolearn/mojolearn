@@ -80,8 +80,4 @@ comptime NNRT_ENTRY_BYTE_LM_SCHEDULE = 16
 #: training/byte_lm_door_run.mojo `byte_lm_schedule_cell_v1` (lane w57-trainer: the schedule session's new and free,
 #: once per trainer construction and once per trainer free)
 comptime NNRT_ENTRY_BYTE_LM_SCHEDULE_CELL = 17
-#: training/byte_lm_host_dispatch.mojo `byte_host_lists_v1` (lane w57-trainer: the host byte-LM inference operations
-#: over the caller's own request lists, both columns compile the one entry; asked by training/seam_byte_host.mojo once
-#: per LanguageModelInference construction, then one indirect call a public inference call)
-comptime NNRT_ENTRY_BYTE_LM_HOST_LISTS = 18
-comptime NNRT_ENTRY_COUNT = 19
+comptime NNRT_ENTRY_COUNT = 18

@@ -27,10 +27,6 @@ from core.seam_ids_nnrt import (
 # sessions run on training/byte_lm.mojo, which this unit already compiles for byte_lm_native_v1
 from core.seam_ids_nnrt import NNRT_ENTRY_BYTE_LM_SCHEDULE, NNRT_ENTRY_BYTE_LM_SCHEDULE_CELL
 from training.byte_lm_door_run import byte_lm_schedule_v1, byte_lm_schedule_cell_v1
-# lane w57-trainer: the host byte-LM inference operations' entry, asked once per LanguageModelInference construction by
-# the lmbyte unit (training/seam_byte_host.mojo's split form); this unit already compiles the host execution under it
-from core.seam_ids_nnrt import NNRT_ENTRY_BYTE_LM_HOST_LISTS
-from training.byte_lm_host_dispatch import byte_host_lists_v1
 from autograd.model_verify_entry import model_verify_fn_entry_v1
 from sequence.model_host_dispatch import model_native_v1 as _seq_model_host_v1
 from sequence.model_device_dispatch import model_native_v1 as _seq_model_device_v1
@@ -148,8 +144,6 @@ def _entry(which: Int) raises -> NativeDescriptorCall:
         return byte_lm_schedule_v1
     if which == NNRT_ENTRY_BYTE_LM_SCHEDULE_CELL:
         return byte_lm_schedule_cell_v1
-    if which == NNRT_ENTRY_BYTE_LM_HOST_LISTS:
-        return byte_host_lists_v1
     raise split_not_here("nnrt", "entry " + String(which))
 
 
