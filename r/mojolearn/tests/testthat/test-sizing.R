@@ -12,8 +12,15 @@ test_that("a query method is sized by its own rule: predict_log_proba as predict
   expect_identical(dim(lp), dim(p))
   expect_identical(dim(predict_joint_log_proba(m, x)), dim(p))
   expect_identical(ncol(p), 3L)
-  # transform's width is the core's (n_components: classes - 1), asked with the call's rows
-  expect_identical(dim(transform(m, x)), c(nrow(x), 2L))
+  # transform's width is the core's (n_components: classes - 1), asked with the call's rows.
+  # (lane w51-adapters, job 0105: 12 x 0. On smoke_kmeans_x the within-class scatter is the one direction (1, 1, 1)
+  # and every class mean projects onto it at 0, so the projection's rank is 0 and scikit-learn's transform is (12, 0)
+  # (capi MOJOLEARN_COLS_ZERO_WIDTH), as the core answered. A generic X, whose projection has the full rank 2, checks
+  # the width rule)
+  xg <- x + matrix(sin(seq_len(length(x))), nrow(x)) * 0.1
+  mg <- fit(linear_discriminant_analysis(), xg, y)
+  expect_identical(dim(transform(mg, xg)), c(nrow(x), 2L))
+  expect_identical(dim(transform(m, x)), c(nrow(x), 0L))
 })
 
 test_that("a fit output is sized by asking the unfitted state: KMeans fit_transform has n_clusters columns", {
