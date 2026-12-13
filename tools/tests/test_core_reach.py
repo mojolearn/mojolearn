@@ -50,9 +50,10 @@ def test_the_closure_follows_function_scope_imports_and_package_initializers(tmp
     assert "core/door.mojo" not in got and "beta/rows.mojo" not in got
     assert core_reach.chain(parent, "core/narrow.mojo") == ["capi/split/unit_a.mojo", "alpha/rows.mojo",
                                                             "core/narrow.mojo"]
-    # the verify key's walk (capi_split.closure) reads no function-scope import: the reading names the miss
+    # the verify key's and the seams' walk (capi_split.closure) reads what the stage compiles (it missed the
+    # function-scope import and the initializers before this lane); keys.tsv names any file it still misses
     walked = core_reach.key_walk(tree, ROOTS, 1)
-    assert "core/narrow.mojo" in got - walked["a"]
+    assert walked["a"] == got
     assert core_reach.import_line(tree, "alpha/rows.mojo", "core/narrow.mojo") == 4
     assert core_reach.import_line(tree, "capi/mojolearn_core_capi.mojo", "core/table.mojo") == 2
 

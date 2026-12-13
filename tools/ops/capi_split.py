@@ -78,6 +78,8 @@ REPO = Path(__file__).resolve().parents[2]
 SRC = REPO / "src"
 sys.path.insert(0, str(REPO / "tools" / "ops"))
 sys.path.insert(0, str(REPO / "packaging" / "native"))
+if str(REPO / "tools") not in sys.path:  # bincache (`closure`, as `stage`); last, so tools/ops and stage win a name
+    sys.path.append(str(REPO / "tools"))
 import capi_fanout_check as fanout  # noqa: E402  (the import-graph walk and the host's cores and memory: reused)
 import ptx_contract  # noqa: E402  (identical NVIDIA PTX: the .rn pin and its audit, per library)
 import hip_contract  # noqa: E402  (identical AMD machine code: the approximate-instruction audit, per library)
@@ -372,14 +374,38 @@ def stage(m, dest):
 
 
 def closure(tree, rel):
-    """The staged modules `rel` reaches (capi_fanout_check's import walk), and every import it could not find."""
+    """The staged modules `rel` reaches, read as `stage` stages them (packaging/native/stage.py `sources`: tools/bincache.py
+    parse_imports and resolve, and every package initializer above each file), and every import it could not find
+    (`(file, module)`).
+    AUDIT w53-core-reach (2026-12-13): this walk was capi_fanout_check.imports_of, which reads only imports at the start
+    of a line (none inside a function: src/x_cnn/xcnn_graph_impl.mojo:26 `from core.cast_in import ...`,
+    src/mixture/estimator.mojo:1701 `from checks.numerics import ...`, 35 product files) and no package initializer
+    (`from a.b import c` compiles a/__init__.mojo and a/b/__init__.mojo). The compiler reads both, so the verify key and
+    THE SEAMS digested less than a library compiles: an edit of such a file moved no key, the one defect a reuse key must
+    not have. One directory listing per directory per walk (`listings`)."""
+    import bincache  # tools/ (on the path through packaging/native/stage.py's own insert, and below)
+    tree = Path(tree)
+    listings = {}
     seen, order, missing = {tree / rel}, [tree / rel], []
     at = 0
     while at < len(order):
         here = order[at]
         at += 1
-        for nxt in fanout.imports_of(tree, here):
-            if nxt not in seen:
+        found = []
+        for module, names in bincache.parse_imports(here.read_text(encoding="utf-8", errors="replace")):
+            got = bincache.resolve(module, names, here, [tree], listings)
+            if got is None:
+                missing.append((here.relative_to(tree).as_posix(), module))
+                continue
+            found += sorted(got)
+        parent = here.parent
+        while parent != tree and parent.is_relative_to(tree):
+            init = parent / "__init__.mojo"
+            if init.is_file():
+                found.append(init)
+            parent = parent.parent
+        for nxt in found:
+            if nxt not in seen and nxt.is_relative_to(tree):
                 seen.add(nxt)
                 order.append(nxt)
     return order, missing
