@@ -37,6 +37,10 @@ core's. Old tests: archive/python-tests-disaster-20261209 python_capi/tests/test
     12 lane w52-core (wave51-cross A2; R test-random_forest.R:56, job 0105): RandomForestClassifier fitted on R's 4-byte
        logical labels (MEMBER_BOOL32: FALSE x 6, TRUE x 6) presents classes_ (mojolearn_estimator_attribute_form word 5)
        as MEMBER_BOOL32, and the read in that dtype writes [0, 1] as int32 words (by hand: np.unique of the labels)
+    13 lane w52-core (wave51-cross A3; R test-random_forest.R:121, job 0105): a truncated FLOAT outside int64 (2.0**64)
+       is refused at fit "does not fit the member's int64 word", for a plain number param (RandomForestClassifier
+       random_state, core/member_schema.mojo `_number`) and a union's number form (NMF n_components, `_union`, which
+       packed it into the int64 word before)
 """
 from std.collections import Optional
 from std.math import nan, inf
@@ -55,7 +59,7 @@ from mojo_api.capi_extern import ADMIT_STRIDED_WORDS, MEMBER_LAYOUT_STRIDED, MEM
 from mojo_api.capi_extern import mojolearn_estimator_attribute_form, mojolearn_estimator_attribute
 from mojo_api.capi_pack import capi_check, c_text
 
-comptime PARITY_REFUSALS_CASES = 13
+comptime PARITY_REFUSALS_CASES = 14
 
 
 def _kriging_values() -> Tuple[List[String], List[SchemaValue]]:
@@ -372,6 +376,16 @@ def _forest_bool32_classes() raises:
     _ = len(got)
 
 
+def _float_past_int64() raises:
+    var huge = Float64(18446744073709551616.0)  # 2.0**64: finite, outside [-2**63, 2**63)
+    var words = String("does not fit the member's int64 word")
+    var forest = Member(String("RandomForestClassifier"), one_key("random_state"), one_value(named_float(huge)))
+    expect_words(_fit_refusal(forest, blobs_x(), 12, 2, _codes_f64(blobs_codes())), words,
+                 "RandomForestClassifier(random_state=2.0**64).fit")
+    var nmf = Member(String("NMF"), one_key("n_components"), one_value(named_float(huge)))
+    expect_words(_fit_refusal(nmf, blobs_x(), 12, 2, List[Float64]()), words, "NMF(n_components=2.0**64).fit")
+
+
 def refusals_case(unit: Int) raises:
     if unit == 0:
         _kriging()
@@ -397,8 +411,10 @@ def refusals_case(unit: Int) raises:
         _rfe_no_round()
     elif unit == 11:
         _scaler_vector_x()
-    else:
+    elif unit == 12:
         _forest_bool32_classes()
+    else:
+        _float_past_int64()
 
 
 def run_checks() raises:

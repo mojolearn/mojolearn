@@ -413,6 +413,13 @@ comptime _F32_MAX = 3.4028234663852886e38
 comptime _F32_TINY = 1.1754943508222875e-38      # the smallest normal float32
 
 
+def _int64_overflow(p: SchemaParam, value: SchemaValue) -> String:
+    """THE ONE REFUSAL of a number no int64 word holds (lane w52-core fold: the str read `_numeric_text`, the truncated
+    float of a plain param and of a union's number form each built it). Refusal path only."""
+    return ("OverflowError: mojolearn core: " + p.name + "=" + schema_repr(value)
+        + " does not fit the member's int64 word")
+
+
 def _int64_of(x: Float64) -> Int64:
     """Python's int() of a finite float inside int64 (0 otherwise: a value the caller refused or never reads)."""
     if x == x and x >= -_INT64_BOUND and x < _INT64_BOUND:
@@ -1101,8 +1108,7 @@ def _numeric_text(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals
         _ = _refuse(validate, schema_format_at(p.kind_texts[SCHEMA_VALUE_TEXT], value, e, finals, at))
         return _Read(False, False, value.copy())
     if parsed.overflow:
-        _ = _refuse(validate, "OverflowError: mojolearn core: " + p.name + "=" + schema_repr(value)
-            + " does not fit the member's int64 word")
+        _ = _refuse(validate, _int64_overflow(p, value))
         return _Read(False, False, value.copy())
     if p.text_parsed_text.byte_length() > 0:
         _ = _refuse(validate, schema_format_at(p.text_parsed_text, value, e, finals, at))
@@ -1559,8 +1565,12 @@ def _union(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[
                 return _refuse(validate, "ValueError: cannot convert float NaN to integer")
             if not _finite(x):
                 return _refuse(validate, "OverflowError: cannot convert float infinity to integer")
-            if x >= -_INT64_BOUND and x < _INT64_BOUND:
-                x = Float64(Int(x))
+            if x < -_INT64_BOUND or x >= _INT64_BOUND:
+                # lane w52-core (wave51-cross A3; R test-random_forest.R:121, job 0105): a finite float outside int64
+                # was kept as the float and packed into the int64 slot (Int of it undefined); refused in the words the
+                # plain param's truncation refuses it in (`_int64_overflow`)
+                return _refuse(validate, _int64_overflow(p, value))
+            x = Float64(Int(x))
         if p.forms[i].has_check and _is_number(value):
             if _number_checks(e, p.forms[i].check, value, x, finals, at, validate, range_on, False):
                 return True
@@ -1861,8 +1871,7 @@ def _number(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List
                 return _refuse(validate, "OverflowError: cannot convert float infinity to integer")
         elif x < -_INT64_BOUND or x >= _INT64_BOUND:
             if refusals:
-                return _refuse(validate, "OverflowError: mojolearn core: " + p.name + "=" + schema_repr(value)
-                    + " does not fit the member's int64 word")
+                return _refuse(validate, _int64_overflow(p, value))
         else:
             var whole = Float64(Int(x))
             integer = _int64_of(whole)
