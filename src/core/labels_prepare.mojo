@@ -4,7 +4,7 @@
 Stages depend on the previous class count/status and remain ordered; each
 backend retains its existing encode, cast, unique, finite and reduction kernels.
 """
-from core.hotpath_impl import HpStat
+from core.hotpath_stat import HpStat
 from core.labels_native_api import LabelsPrepareRequest
 from core.labels_admission import labels_prepare_count, labels_prepare_label_count
 
