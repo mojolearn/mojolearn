@@ -115,9 +115,11 @@ from core.member_schema_text import (
     schema_repr_text, schema_text_repr, schema_text_str, schema_text_type, schema_text_fill, schema_text_format,
     schema_infinity, schema_parse_int, schema_parse_float, schema_characters, schema_float_repr, schema_float_fixed,
 )
-from core.member_schema_table import (
-    SCHEMA_ESTIMATOR_COUNT, schema_estimator, schema_estimator_name, schema_finish, schema_hook,
-)
+# lane w55-schema-tables (2026-12-13): the table is packed data. The reader imports the index (the count, the names;
+# no hash: its bytes do not move with an estimator's contents) and the generated dispatch, not
+# core/member_schema_table.mojo (which carries SCHEMA_HASH for its outside importers)
+from core.member_schema_index import SCHEMA_ESTIMATOR_COUNT, schema_name_at
+from core.member_schema_dispatch import schema_finish, schema_hook
 # lane LOOP-SPINE: each estimator built once per binary, read by index (was built at every by-index use)
 from core.member_schema_cache import schema_estimator_ref, schema_find_cached, schema_method_view
 
@@ -193,7 +195,7 @@ def schema_find(name: String) -> Int:
     except:
         pass  # the cache's slot could not be made (never expected): the table's own walk
     for i in range(SCHEMA_ESTIMATOR_COUNT):  # small-loop(the estimators of the table, once per construction)
-        if schema_estimator_name(i) == name:
+        if schema_name_at(i) == name:
             return i
     return -1
 
