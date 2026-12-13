@@ -145,7 +145,7 @@ from tokenizer.tokenizer_slot import tok_member_slot, TokSlotPtr, TOK_KIND_BATCH
 # library, the neural stack unit's in a split build), so this module and the meta unit compile none of them
 from core.entry_table import entry_ref_call
 from training.seam_byte_schedule import byte_schedule_entry, byte_schedule_cell_entry, byte_schedule_release_entry
-from training.byte_lm_schedule_cell_words import (
+from core.byte_lm_schedule_cell_words import (
     BYTE_SCHEDULE_CELL_NEW, BYTE_SCHEDULE_CELL_OPERATIONS, ByteScheduleRelease,
 )
 
@@ -382,7 +382,7 @@ struct CrossTrainerCell(Movable):
     var shape: ByteShape
     var record: Int
     var schedule_session: Int
-    # OWNERSHIP of `schedule_session` (lane w58-finish; the contract: training/byte_lm_schedule_cell_words.mojo): this
+    # OWNERSHIP of `schedule_session` (lane w58-finish; the contract: core/byte_lm_schedule_cell_words.mojo): this
     # cell is the session's one owner. `cross_trainer_new` asks NEW for it and writes the address here once; every
     # `parallel_session_*` call borrows it for that call; `cross_trainer_free` releases it exactly once through
     # `schedule_release` (training/byte_lm_door_run.mojo `byte_lm_schedule_session_release_v1`, which cannot raise),

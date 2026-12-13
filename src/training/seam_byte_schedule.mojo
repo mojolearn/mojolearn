@@ -7,7 +7,7 @@ sessions over training/byte_lm.mojo), and nothing else of them:
   byte_schedule_entry()          the schedule descriptor table `byte_lm_schedule_v1` (15 operations: OPEN, STEP, EXPORT, ...)
   byte_schedule_cell_entry()     `byte_lm_schedule_cell_v1`: the session's heap cell, NEW
   byte_schedule_release_entry()  `byte_lm_schedule_session_release_v1`: the session's destruction, which cannot raise
-                                 (type, words and the ownership contract: training/byte_lm_schedule_cell_words.mojo)
+                                 (type, words and the ownership contract: core/byte_lm_schedule_cell_words.mojo)
 
 In the single library each is the direct name, inlined (@always_inline: the same function pointer the trainer named
 before, no call added). A split build stages capi/split/front/training/seam_byte_schedule.mojo over this file: the same
@@ -27,7 +27,7 @@ from core.native_descriptor_abi import NativeDescriptorCall
 from core.seam_ids_nnrt import (
     SEAM_NNRT_ENTRY, SEAM_NNRT_BYTE_SCHEDULE_RELEASE, NNRT_ENTRY_BYTE_LM_SCHEDULE, NNRT_ENTRY_BYTE_LM_SCHEDULE_CELL,
 )
-from training.byte_lm_schedule_cell_words import ByteScheduleRelease
+from core.byte_lm_schedule_cell_words import ByteScheduleRelease
 from training.byte_lm_door_run import (
     byte_lm_schedule_v1, byte_lm_schedule_cell_v1, byte_lm_schedule_session_release_v1,
 )

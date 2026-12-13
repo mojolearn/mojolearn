@@ -10,7 +10,7 @@ result (lane rs-embedding-bytelm, 2026-11-12). The bodies moved unchanged,
 so the bits are unchanged."""
 from std.memory import alloc, bitcast
 from core.hostptr import f32_ptr
-from training.byte_lm_schedule_cell_words import BYTE_SCHEDULE_CELL_NEW
+from core.byte_lm_schedule_cell_words import BYTE_SCHEDULE_CELL_NEW
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from core.shared_slot import SharedSlot
@@ -641,7 +641,7 @@ def byte_lm_schedule_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf
 
 def byte_lm_schedule_cell_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
                              result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
-    """The schedule session's heap cell (lane w57-trainer, 2026-12-13; words training/byte_lm_schedule_cell_words.mojo):
+    """The schedule session's heap cell (lane w57-trainer, 2026-12-13; words core/byte_lm_schedule_cell_words.mojo):
     NEW makes one lazy `ByteScheduleSession` of the kind in ints[0] (no device work until the schedule table's OPEN) and
     answers its address. It is the statement training/cross_vendor_trainer_member.mojo made itself (`alloc` +
     `unsafe_write` at construction), moved here unchanged so that only the library that compiles the cooperative
@@ -670,7 +670,7 @@ def byte_lm_schedule_cell_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
 
 def byte_lm_schedule_session_release_v1(address: Int) abi("C") -> NoneType:
     """THE SCHEDULE SESSION'S DESTRUCTION (lane w58-finish, 2026-12-13; type `ByteScheduleRelease` and the ownership
-    contract: training/byte_lm_schedule_cell_words.mojo). Destroys the session at `address` and frees its heap cell:
+    contract: core/byte_lm_schedule_cell_words.mojo). Destroys the session at `address` and frees its heap cell:
     the two statements training/cross_vendor_trainer_member.mojo `cross_trainer_free` made itself before lane
     w57-trainer (`unsafe_deinit_pointee` + `free`), unchanged. Address 0 does nothing.
 

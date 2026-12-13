@@ -13,7 +13,7 @@ from core.split_unit_names import SPLIT_UNIT_NNRT
 from core.seam_ids_nnrt import (
     SEAM_NNRT_ENTRY, SEAM_NNRT_BYTE_SCHEDULE_RELEASE, NNRT_ENTRY_BYTE_LM_SCHEDULE, NNRT_ENTRY_BYTE_LM_SCHEDULE_CELL,
 )
-from training.byte_lm_schedule_cell_words import ByteScheduleRelease
+from core.byte_lm_schedule_cell_words import ByteScheduleRelease
 
 
 def _stack_entry(which: Int) raises -> NativeDescriptorCall:

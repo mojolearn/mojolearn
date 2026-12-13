@@ -28,9 +28,9 @@ from core.seam_ids_nnrt import (
 from core.seam_ids_nnrt import NNRT_ENTRY_BYTE_LM_SCHEDULE, NNRT_ENTRY_BYTE_LM_SCHEDULE_CELL
 from training.byte_lm_door_run import byte_lm_schedule_v1, byte_lm_schedule_cell_v1
 # lane w58-finish (2026-12-13): the schedule session's destruction, which cannot raise (its own function type and its
-# own seam: training/byte_lm_schedule_cell_words.mojo); asked once per trainer construction, called once per trainer free
+# own seam: core/byte_lm_schedule_cell_words.mojo); asked once per trainer construction, called once per trainer free
 from core.seam_ids_nnrt import SEAM_NNRT_BYTE_SCHEDULE_RELEASE
-from training.byte_lm_schedule_cell_words import ByteScheduleRelease
+from core.byte_lm_schedule_cell_words import ByteScheduleRelease
 from training.byte_lm_door_run import byte_lm_schedule_session_release_v1
 from autograd.model_verify_entry import model_verify_fn_entry_v1
 from sequence.model_host_dispatch import model_native_v1 as _seq_model_host_v1

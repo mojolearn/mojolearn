@@ -30,7 +30,7 @@ comptime SEAM_NNRT_SOURCE_POSITION_OUT = 107
 #: the byte-LM schedule session's destruction entry (training/byte_lm_door_run.mojo
 #: `byte_lm_schedule_session_release_v1`; lane w58-finish, 2026-12-13): addresses[0] an Int the unit sets to its code
 #: address. Not an NNRT_ENTRY_* word: those are descriptor entries (a status and an error sink); this one takes the
-#: session's address and cannot refuse (training/byte_lm_schedule_cell_words.mojo `ByteScheduleRelease` and the
+#: session's address and cannot refuse (core/byte_lm_schedule_cell_words.mojo `ByteScheduleRelease` and the
 #: ownership contract). Once per ParallelByteLanguageModelTrainer construction; the trainer keeps it for its one free.
 comptime SEAM_NNRT_BYTE_SCHEDULE_RELEASE = 108
 #: the recipe tools' calls into NnSequential (sequence/seam_nn_sequential.mojo), answered by the unit that holds the
