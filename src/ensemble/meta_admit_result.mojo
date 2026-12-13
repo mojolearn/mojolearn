@@ -768,8 +768,12 @@ def _iterimp_result(entry: MemberStatePtr, name: String) raises -> List[ResultAr
                 for c in range(len(steps.classes[s])):  # small-loop(a classifier step's class values)
                     words.append(bitcast[DType.uint64](Float64(steps.classes[s][c])))
                 labels.append(MemberLabels(MEMBER_F64, words^))
-            handles.append(meta_fitted_clone(record.nested_index[0], record.nested_keys[0], record.nested_values[0],
-                                             plan, steps.states[s], labels, -1))  # (float classes: no TEXT form)
+            # lane w62-nested-export: the step's fitted input shape (its neighbour features, one target column, its
+            # classes), kept by a meta-estimator step's clone as `_unit_shape` gives a unit's (a leaf ignores it)
+            var shape: List[Int] = [len(steps.neighbors[s]), 1, plan.classes]
+            handles.append(meta_fitted_clone_shaped(record.nested_index[0], record.nested_keys[0],
+                                                    record.nested_values[0], plan, steps.states[s], labels, shape,
+                                                    -1))  # (float classes: no TEXT form)
             families.append(plan.family)
             feats.append(steps.features[s])
             counts.append(len(steps.neighbors[s]))
