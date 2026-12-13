@@ -592,8 +592,18 @@ def complete(keys: dict, rows: dict, owed_ok: bool) -> tuple[dict, list[str]]:
     return out, problems
 
 
-def readme(sha: str, tier: str, rows: dict) -> str:
-    """docs/tests/latest/README.md, in the reader's voice."""
+def not_planned(repo: Path) -> dict[str, str]:
+    """{check: its marked columns} of the checks no runner plans (native_checks_report.other_columns: marked `apple`
+    only): shown under the table, never a row (never passed, never failed)."""
+    import native_checks_report as ncr
+    return ncr.other_columns(ncr.load_checks(Path(repo)), "cpu")
+
+
+def readme(sha: str, tier: str, rows: dict, elsewhere: dict[str, str] | None = None) -> str:
+    """docs/tests/latest/README.md, in the reader's voice. ELSEWHERE (not_planned): the checks no runner plans, listed
+    as not run on any column so the table never hides them (lane w50-tools; the w48-finish Apple-column rows reached
+    SUMMARY.md only)."""
+    elsewhere = elsewhere or {}
     count = {k: sum(1 for r in rows.values() if r["kind"] == k) for k in ("native", "adapter", "verify")}
     shas = sorted({r["ran_sha"] for r in rows.values()})
     owed = sum(1 for r in rows.values() if r["verdict"] == "owed")
@@ -620,7 +630,11 @@ def readme(sha: str, tier: str, rows: dict) -> str:
         "- an adapter: `AT_ADAPTERS=<name> AT_LIB_DIR=<built library> MOJOLEARN_RESULTS_DIR=out "
         "bash tools/ops/adapter_tests_job.sh`",
         "- a commit's whole table: `tools/cpu_central.sh check <sha> main`, then `tools/cpu_central.sh evidence <id>`",
-        ""]) + "\n"
+        ""] + ([
+        "## Not run on any column", "",
+        f"{len(elsewhere)} checks are marked only for a column no runner plans yet; they are no row of the table "
+        "(neither passed nor failed):", ""] + [f"- `{n}` (marked `{marks}`)" for n, marks in elsewhere.items()] + [""]
+        if elsewhere else [])) + "\n"
 
 
 def write_latest(repo: Path, run: Path, column_reports: dict | None = None) -> tuple[int, str]:
@@ -659,7 +673,7 @@ def write_latest(repo: Path, run: Path, column_reports: dict | None = None) -> t
             (dest / rel).parent.mkdir(parents=True, exist_ok=True)
             (dest / rel).write_text(text)
     write_table(dest, out, sha=sha, tier=tier)
-    (dest / "README.md").write_text(readme(sha, tier, out))
+    (dest / "README.md").write_text(readme(sha, tier, out, not_planned(repo)))
     rc, line = (0, "")
     if column_reports:
         rc, line = add_columns(repo, column_reports, sha)
@@ -695,7 +709,7 @@ def add_columns(repo: Path, reports: dict, sha: str) -> tuple[int, str]:
     for column, path in sorted(reports.items()):
         rows[("verify", column)] = column_row(column, Path(path), sha)
     write_table(dest, rows, sha=sha, tier="release")
-    (dest / "README.md").write_text(readme(sha, "release", rows))
+    (dest / "README.md").write_text(readme(sha, "release", rows, not_planned(repo)))
     bad = [c for c in reports if rows[("verify", c)]["verdict"] != "passed"]
     return 0, f"device columns {','.join(sorted(reports))} joined ({len(bad)} not passed{': ' + ','.join(bad) if bad else ''})"
 

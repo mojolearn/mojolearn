@@ -440,3 +440,17 @@ def test_the_merge_gate_is_main_plus_the_evidence_write():
     tiers = (ROOT / "tools/ops/check_tiers.py").read_text()
     assert 'a.tier in ("release", "main") or not a.since' in tiers
     assert '"$([ "$TIER" = release ] && echo 1)"' in job
+
+
+def test_a_check_no_runner_plans_is_listed_under_the_table_never_a_row(tmp_path):
+    # lane w50-tools: a check marked only for a column no runner plans (`apple`) was named in the job's SUMMARY.md and
+    # nowhere in the repository's evidence: the README lists it, neither passed nor failed, and the table has no row
+    for rel, mark in (("src/checks/native_tests/gemm_int8_apple_chunk.mojo", "apple"),
+                      ("src/checks/native_tests/plain_check.mojo", "cpu gpu")):
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text(f'"""doc."""\n# native-check: {mark}\n')
+    assert VT.not_planned(tmp_path) == {"gemm_int8_apple_chunk": "apple"}
+    text = VT.readme(SHA, "main", {}, VT.not_planned(tmp_path))
+    assert "## Not run on any column" in text and "- `gemm_int8_apple_chunk` (marked `apple`)" in text
+    assert "plain_check" not in text
+    assert "Not run on any column" not in VT.readme(SHA, "main", {})
