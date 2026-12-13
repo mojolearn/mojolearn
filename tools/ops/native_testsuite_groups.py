@@ -531,6 +531,39 @@ def _entries(path: str) -> list[tuple[str, str]]:
     return [tuple(line.split()[:2]) for line in Path(path).read_text().splitlines() if len(line.split()) >= 2]
 
 
+def unaccounted(plan: list[str], names: list[str]) -> list[str]:
+    """THE ACCOUNTING (lane w46-plan, 2026-12-13): one line per planned check that is not in exactly one program of the
+    plan (a `group` member or a `single`), and per program member that is no planned check; [] when every check is
+    planned once. Both forms of plan refuse to write a plan that drops or doubles a check: a check missing from the plan
+    would read as not run in no result at all, never as a failure."""
+    seen: dict[str, int] = {}
+    for line in plan:
+        f = line.split()
+        held = f[2:] if f[:1] == ["group"] else f[1:2] if f[:1] == ["single"] else []
+        for m in held:
+            seen[m] = seen.get(m, 0) + 1
+    wanted: dict[str, int] = {}
+    for n in names:
+        wanted[n] = wanted.get(n, 0) + 1
+    out = [f"{n}: listed {wanted[n]} times" for n in sorted(wanted) if wanted[n] > 1]
+    out += [f"{n}: in no program" for n in sorted(wanted) if n not in seen]
+    out += [f"{n}: in {seen[n]} programs" for n in sorted(seen) if seen[n] > 1]
+    out += [f"{n}: in a program but not a planned check" for n in sorted(seen) if n not in wanted]
+    return out
+
+
+def finish_plan(gen: Path, plan: list[str], names: list[str]) -> int:
+    """Write and print the plan when THE ACCOUNTING holds; else name every check it loses or doubles and fail."""
+    bad = unaccounted(plan, names)
+    if bad:
+        print(f"testsuite plan: REFUSED: {len(bad)} checks not planned exactly once ({len(names)} listed): "
+              + "; ".join(bad[:20]) + (f"; and {len(bad) - 20} more" if len(bad) > 20 else ""), file=sys.stderr)
+        return 3
+    (gen / "plan.txt").write_text("\n".join(plan) + "\n")
+    print("\n".join(plan))
+    return 0
+
+
 def write_program(gen: Path, gid: str, members: list[str], copies: dict[str, str], dirs: dict[str, list[str]],
                   plan: list[str]) -> str:
     """One group program into DIR (its members' copies and its driver) and its `group` line onto `plan`; returns the
@@ -553,19 +586,21 @@ def write_program(gen: Path, gid: str, members: list[str], copies: dict[str, str
 # - ONE PROGRAM PER LIBRARY UNIT (Andrew, 2026-12-13: "split the checks to line up with the library"): a unit's checks
 #   share one program, named after the unit, so the unit's code the checks reach compiles once for all of them and a
 #   change in one unit recompiles that unit's program (and `shared`'s when shared code changed). A unit's program is
-#   split only by MEASUREMENT: when this box's record shows the unit's checks costing more than FRONT_SPLIT_FACTOR x
-#   the unit's own library compile (or TARGET_SECONDS, whichever is more), into as many programs as that takes (at most
-#   one a check), dealt by `deal`. No core-count floor: the 26 unit programs and the light ones fill the cores, and a
+#   split when its ESTIMATE (below; measured or not, lane w46-plan: the big units are split from the first run, never
+#   one 83-minute compile waiting for a measurement) is over FRONT_SPLIT_FACTOR x the unit's own library compile (or
+#   TARGET_SECONDS, whichever is more), into the fewest programs within it (at most one a check), dealt by `deal`
+#   (`front_bins`). No core-count floor: the 26 unit programs and the light ones fill the cores, and a
 #   floor would compile a unit's code once per extra program. The checks of NO library unit (`shared`: they share no
 #   unit's code) are split for wall time as the whole-core plan splits light checks (split_bins: TARGET_SECONDS, at
 #   least the cores the unit programs leave), DEFAULT_CHECK_SECONDS each until measured.
 # - THE ESTIMATES: a program measured before with exactly these members takes its own last runs; otherwise the unit's
 #   library compile (the store's peaks.tsv, --lib-peaks: the closure the unit's program reaches at most) plus
 #   FRONT_MEMBER_SECONDS a member for its own test code, at the unit library's peak; members measured in front
-#   programs on this box add their measured share instead. The record keeps these programs apart from the whole-core
+#   programs on this box add their measured own part instead (their program's seconds beyond the base, over its
+#   members), and once every member is measured their programs' peak replaces the library's. The record keeps these programs apart from the whole-core
 #   ones (column `<column>/front`): the same members cost an order of magnitude less here.
 # - WHOLE_CORE: the checks that cannot run against the built units, each with its reason, compiled alone as before.
-#: a unit program is split when it costs more than this many times its unit's own library compile (measured)
+#: a unit program is split when its estimate is over this many times its unit's own library compile
 FRONT_SPLIT_FACTOR = 2.0
 #: a member's own test code inside a unit program: cpc1-0098's trees program, 157 checks in 3,796 s, about 24 s each
 #: beside the code they share
@@ -608,45 +643,56 @@ def library_costs(path: str) -> dict[str, tuple[float, float]]:
 
 class FrontRecord:
     """The box's record of unit-front programs (read_costs over `<column>/front`): a program measured with exactly
-    some members, and each member's share of the programs it was measured in (seconds over members, the program's
-    peak: a member never peaks above its program)."""
+    some members, and per member the programs it was measured in (seconds, members, peak: a member never peaks above
+    its program). A member's OWN part of a program is the program's seconds beyond its unit's base, over its members
+    (lane w46-plan: the share was the program's seconds over its members, the unit's base included, so a measured
+    member taken into a smaller program carried only a fraction of the base the smaller program compiles again: a
+    third of a unit measured at 5,000 s read 1,667 s instead of the base plus its part)."""
 
     def __init__(self, rows):
         self.program: dict[tuple[str, ...], list[tuple[float, float]]] = {}
-        self.share: dict[str, list[tuple[float, float]]] = {}
+        self.share: dict[str, list[tuple[float, int, float]]] = {}
         for members, secs, peak in rows:
             _keep_recent(self.program.setdefault(members, []), (secs, peak))
             for m in members:
-                _keep_recent(self.share.setdefault(m, []), (secs / len(members), peak))
+                _keep_recent(self.share.setdefault(m, []), (secs, len(members), peak))
 
     def measured(self, m: str) -> bool:
         return m in self.share
 
+    def own(self, m: str, base: float, default: float) -> float:
+        """A member's own seconds beside its unit's `base` (the largest of its recent programs'), else `default`."""
+        got = self.share.get(m)
+        return max(max(0.0, s - base) / n for s, n, _ in got) if got else default
+
     def estimate(self, members, base: tuple[float, float], member: float = FRONT_MEMBER_SECONDS) -> tuple[float, float]:
-        """(seconds, peak kB) of one program of `members` whose unit compiles in `base`, `member` seconds an unmeasured
-        member (THE ESTIMATES above)."""
+        """(seconds, peak kB) of one program of `members` whose unit compiles in `base`: a program measured with
+        exactly these members, its own runs; else the base plus each member's own part (`member` seconds an unmeasured
+        one), at the largest of the base's and the members' programs' peaks (THE ESTIMATES above)."""
         got = self.program.get(tuple(sorted(members)))
         if got:
             return max(s for s, _ in got), max(p for _, p in got)
-        measured = [m for m in members if m in self.share]
-        secs = sum(max(s for s, _ in self.share[m]) for m in measured)
-        secs += (base[0] if not measured else 0.0) + member * (len(members) - len(measured))
-        peak = max([base[1]] + [max(p for _, p in self.share[m]) for m in measured])
+        secs = base[0] + sum(self.own(m, base[0], member) for m in members)
+        # the reservation is the unit library's peak UNTIL MEASURED (lane w46-plan): every member measured, the largest
+        # of their programs' peaks; else that and the library's, whichever is more
+        seen = [max(p for _, _, p in self.share[m]) for m in members if m in self.share]
+        peak = max(seen) if seen and len(seen) == len(members) else max([base[1]] + seen)
         return secs, peak
-
-    def seconds(self, m: str, default: float) -> float:
-        """A member's measured share, else `default`."""
-        return max(s for s, _ in self.share[m]) if m in self.share else default
 
 
 def front_bins(members: list[str], rec: FrontRecord, base: tuple[float, float], target: float) -> list[list[str]]:
-    """A unit's checks in programs (ONE PROGRAM PER LIBRARY UNIT above): one, unless its members were measured here and
-    cost more than max(target, FRONT_SPLIT_FACTOR x the unit's library compile)."""
-    if not any(rec.measured(m) for m in members):
-        return [sorted(members)]
+    """A unit's checks in programs (ONE PROGRAM PER LIBRARY UNIT above): the fewest programs, dealt by `deal`, whose
+    every estimate is within max(target, FRONT_SPLIT_FACTOR x the unit's library compile), measured or not (lane
+    w46-plan: split only after a measurement, the first run compiled trees' 158 checks as one program of about 4,970 s,
+    1,021 s base plus 25 s a check, against a limit of 2,042 s: now four programs of about 2,000 s from the first run);
+    one a check when even that is over. `deal` places each member in exactly one program (THE ACCOUNTING checks it)."""
     limit = max(target, FRONT_SPLIT_FACTOR * base[0])
-    k = max(1, min(len(members), math.ceil(rec.estimate(members, base)[0] / limit)))
-    return deal(members, {m: rec.seconds(m, FRONT_MEMBER_SECONDS) for m in members}, k)
+    secs = {m: rec.own(m, base[0], FRONT_MEMBER_SECONDS) for m in members}
+    for k in range(1, len(members) + 1):
+        bins = [b for b in deal(members, secs, k) if b]
+        if all(rec.estimate(b, base)[0] <= limit for b in bins):
+            return bins
+    return [[m] for m in sorted(members)]
 
 
 def plan_front(a, repo: Path, gen: Path, entries, copies: dict[str, str], grouped: list[str],
@@ -685,7 +731,7 @@ def plan_front(a, repo: Path, gen: Path, entries, copies: dict[str, str], groupe
     if units.get("shared"):
         # the checks of no library unit share no unit's code: split for wall time as the whole-core plan splits its
         # light checks (split_bins: the target, and the cores the unit programs leave)
-        bins["shared"] = split_bins({"shared": units["shared"]}, lambda m: rec.seconds(m, DEFAULT_CHECK_SECONDS),
+        bins["shared"] = split_bins({"shared": units["shared"]}, lambda m: rec.own(m, 0.0, DEFAULT_CHECK_SECONDS),
                                     max(1, a.cores - sum(len(b) for b in bins.values())), a.target_seconds)["shared"]
     programs = name_programs(bins)
     plan, est, progs = [f"tree {tree}"], [], []
@@ -719,9 +765,7 @@ def plan_front(a, repo: Path, gen: Path, entries, copies: dict[str, str], groupe
     budget = budget_kb(a.budget_gib)
     plan.append(f"memory {round(budget)} 0 0 0 {round(simulate(progs, a.cores, budget))}")
     plan += est
-    (gen / "plan.txt").write_text("\n".join(plan) + "\n")
-    print("\n".join(plan))
-    return 0
+    return finish_plan(gen, plan, [n for n, _ in entries])
 
 
 def cmd_plan(a) -> int:
@@ -734,6 +778,7 @@ def cmd_plan(a) -> int:
     gen.mkdir(parents=True, exist_ok=True)
     for old in gen.glob("ts_*.mojo"):
         old.unlink()
+    (gen / "plan.txt").unlink(missing_ok=True)   # a refused plan (finish_plan) leaves none, never the last build's
     grouped: list[str] = []
     copies: dict[str, str] = {}
     singles: list[tuple[str, str]] = []
@@ -781,9 +826,7 @@ def cmd_plan(a) -> int:
     plan.append(f"memory {round(budget)} {round(bound) if bound != math.inf else 0} {n_bound} "
                 f"{sum(len(bins) for bins in heavy.values())} {round(wall)}")
     plan += slow + est
-    (gen / "plan.txt").write_text("\n".join(plan) + "\n")
-    print("\n".join(plan))
-    return 0
+    return finish_plan(gen, plan, [n for n, _ in entries])
 
 
 def plan_estimates(gen: Path) -> tuple[list[str], dict[str, tuple[float, float]], dict[str, list[str]]]:

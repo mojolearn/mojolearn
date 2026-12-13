@@ -489,9 +489,10 @@ def test_the_unit_front_plans_one_program_per_library_unit(tmp_path):
     assert "form resident_one core" in gpu and "resident_one" not in " ".join(_groups(gpu).get("a", []))
 
 
-def test_a_unit_program_is_split_only_by_measurement(tmp_path):
+def test_a_unit_program_is_split_at_twice_its_library_compile(tmp_path):
     # THE UNIT FRONT FOR CHECKS: unit a's program measured at 5,000 s against a library compile of 1,000 s is split at
-    # twice that (ceil(5,000 / 2,000) = 3 programs); unit b, never measured, stays one program at any core count
+    # twice that (each check's own part 4,000 / 3 s: even alone 2,333 s, so one program a check); unit b, never
+    # measured, within twice its base (1,888 + 25 s), stays one program at any core count
     repo = _unit_repo(tmp_path / "repo")
     tree = _front_tree(repo, tmp_path / "tree")
     peaks = tmp_path / "peaks.tsv"
@@ -509,7 +510,41 @@ def test_a_unit_program_is_split_only_by_measurement(tmp_path):
     g = _groups_module()
     rec = g.FrontRecord(g.read_costs(str(costs), "cpu/front"))
     assert rec.estimate(["alpha_one", "alpha_two", "route_one"], (1000.0, 1.0)) == (5000.0, 5000000.0)
-    assert rec.estimate(["alpha_one", "beta_one"], (1000.0, 1.0)) == (5000.0 / 3 + 25.0, 5000000.0)
+    # lane w46-plan: a member's own part is its program's seconds beyond the unit's base, over its members; a smaller
+    # program compiles the base again (was 5,000 / 3 + 25, the base counted by a third)
+    assert rec.estimate(["alpha_one", "beta_one"], (1000.0, 1.0)) == (1000.0 + (4000.0 / 3 + 25.0), 5000000.0)
+    # every member measured: their programs' peak, no longer the library's (the reservation is the library's until
+    # measured)
+    assert rec.estimate(["alpha_one", "alpha_two"], (1000.0, 9e9)) == (1000.0 + 8000.0 / 3, 5000000.0)
+
+
+def test_a_large_unit_is_split_from_its_first_run(tmp_path):
+    # lane w46-plan: never measured, trees' 158 checks were one program of 1,021 + 158 x 25 = 4,971 s, over twice its
+    # library compile (2,042 s); from the first run they are the fewest programs within it, each check in exactly one
+    g = _groups_module()
+    members = [f"trees_{i:03d}" for i in range(158)]
+    rec = g.FrontRecord([])
+    bins = g.front_bins(members, rec, (1021.0, 6.0 * 1048576), 300)
+    assert len(bins) == 4 and sorted(m for b in bins for m in b) == members
+    assert all(rec.estimate(b, (1021.0, 6.0 * 1048576))[0] <= 2042.0 for b in bins)
+    # a small unit stays one program; a unit whose checks alone are over the limit is one program a check
+    assert g.front_bins(members[:5], rec, (1021.0, 1.0), 300) == [members[:5]]
+    slow = g.FrontRecord([((m,), 9000.0, 1.0) for m in members[:3]])
+    assert g.front_bins(members[:3], slow, (1000.0, 1.0), 300) == [[m] for m in members[:3]]
+
+
+def test_a_plan_that_loses_or_doubles_a_check_is_refused(tmp_path):
+    # lane w46-plan, THE ACCOUNTING: every planned check in exactly one program (a group member or a single)
+    g = _groups_module()
+    plan = ["group a x y", "single z why", "why a a -", "est x 1 1"]
+    assert g.unaccounted(plan, ["x", "y", "z"]) == []
+    assert g.unaccounted(plan, ["x", "y", "z", "w"]) == ["w: in no program"]
+    assert g.unaccounted(plan + ["group b y"], ["x", "y", "z"]) == ["y: in 2 programs"]
+    assert g.unaccounted(plan, ["x", "z", "x"]) == ["x: listed 2 times", "y: in a program but not a planned check"]
+    gen = tmp_path / "gen"
+    gen.mkdir()
+    assert g.finish_plan(gen, plan, ["x", "y", "z", "w"]) == 3 and not (gen / "plan.txt").exists()
+    assert g.finish_plan(gen, plan, ["x", "y", "z"]) == 0 and (gen / "plan.txt").read_text().startswith("group a x y\n")
 
 
 def test_split_programs_is_lpt_deterministic_and_bounded():
