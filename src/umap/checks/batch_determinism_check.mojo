@@ -445,7 +445,7 @@ def _floor_still_binds() raises:
         raise Error("the sigma floor is still batch coupled where it binds")
 
 
-def main() raises:
+def run_checks() raises:  # lane w47-orphans: was main(); its TestSuite entry is checks/native_tests/umap_batch_checks.mojo
     print("UMAP transform batch-determinism measurement, CPU host route")
     _arms(5)
     _arms(0)

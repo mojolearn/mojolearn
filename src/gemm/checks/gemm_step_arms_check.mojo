@@ -1655,7 +1655,7 @@ def check_kpack_fold_slot_classes(mut failures: List[String]):
     print("check_kpack_fold_slot_classes OK: FS4/FS8/FS16 cover every P<=1024 and group class")
 
 
-def main() raises:
+def run_checks() raises:  # lane w47-orphans: was main(); its TestSuite entry is checks/native_tests/gemm_step_arms.mojo
     print(
         "== gemm/checks/gemm_step_arms_check.mojo [" + numeric_mode_name() + "] trial="
         + String(GEMM_ARM_TRIAL) + " sabotage: " + gemm_sabotage_name() + " =="

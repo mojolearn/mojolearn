@@ -138,7 +138,7 @@ def optimizer_case(ctx: DeviceContext, n: Int, dimensions: Int, zeros: Bool) rai
             raise Error("Malformed CSR admitted")
 
 
-def main() raises:
+def run_checks() raises:  # lane w47-orphans: was main(); its TestSuite entry is checks/native_tests/umap_device_checks.mojo
     print("UMAP sparse estimator mode", numeric_mode_name())
     var ctx = DeviceContext()
     var x: List[Float32] = [0, 1, 2.2, 4, 6.5, 10, 14.5, 20]

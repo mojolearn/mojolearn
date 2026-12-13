@@ -328,7 +328,7 @@ def fit_option(ctx: DeviceContext) raises:
     print("SPECTRAL_COMPONENTS_PASS fit_option")
 
 
-def main() raises:
+def run_checks() raises:  # lane w47-orphans: was main(); its TestSuite entry is checks/native_tests/umap_device_checks.mojo
     var ctx = DeviceContext()
     many_components_host()
     two_components(ctx)

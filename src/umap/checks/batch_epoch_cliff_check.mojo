@@ -161,7 +161,7 @@ def _cliff(negatives: Int) raises:
     print("SUMMARY", suffix, "control", control, "cliff", cliff, "epochs-by-name", epochs_fired)
 
 
-def main() raises:
+def run_checks() raises:  # lane w47-orphans: was main(); its TestSuite entry is checks/native_tests/umap_batch_checks.mojo
     print("UMAP transform epoch-count cliff at 10,000 queries, CPU host route")
     _cliff(0)
     _cliff(5)
