@@ -417,6 +417,11 @@ def _nested_once(regressor: Bool) raises:
     _ = knc.handle
     _ = sss.handle
     _ = inner.handle
+    # w49-native (job 0104 search row 7, "nested handle ... (estimator) is no live state"): `base` was last named at
+    # the second `_inner`, so Mojo freed the MultiOutputClassifier before the outer fit (AGENTS.md part 6), where the
+    # old test's Python variable still held it; the outer search re-admits the inner from it at its fit. Kept alive as
+    # the old test kept it (the re-admission from settings is owed in model_selection: wave49-core-causes.md)
+    _ = base.handle
     _ = folds.member.handle
 
 
