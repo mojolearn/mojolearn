@@ -757,9 +757,20 @@ mc_or_served <- function(r) !is.null(r) && isTRUE(r$or_served)
 
 # [mc_check_refusal] the error against refusal `r` (match text / prefix / contains / not_contains / any; version 2
 # `contains_all`: every phrase of "also" in the words too)
-mc_check_refusal <- function(c, err, r) {
+# `values`: the call's values or construct entries. lane w51-adapters (job 0105 py46_conformal_folds: "was not refused
+# (expected prefix "TypeError")" for conformal_folds(6.0, ...)): a refusal stated for a WHOLE float the core SERVED (it
+# read R's untyped whole double as the int the parameter takes) is a word R cannot tell apart, SKIPPED with the reason,
+# as the E records' replay does (helper-conformance_cases.R `mlc_whole_float_why`); a refusal the core gives is compared
+mc_check_refusal <- function(c, err, r, values = NULL) {
   want <- r$text
-  if (is.null(err)) return(mc_fail(c, sprintf("was not refused (expected %s \"%s\")", r$match, want)))
+  if (is.null(err)) {
+    for (v in values) {
+      why <- mlc_whole_float_why(v$kind, if (is.null(v$number)) v$value else v$number,
+                                 if (is.null(v$key)) v$param else v$key)
+      if (!is.null(why)) return(mc_word_skip(c, why))
+    }
+    return(mc_fail(c, sprintf("was not refused (expected %s \"%s\")", r$match, want)))
+  }
   got <- conditionMessage(err)
   good <- switch(r$match,
     text = identical(got, want), prefix = startsWith(got, want), contains = grepl(want, got, fixed = TRUE),
@@ -1270,7 +1281,7 @@ mc_call <- function(c, call) {
   refusal <- mc_refusal_here(call$refusal)
   if (is.null(err) && mc_or_served(refusal)) refusal <- NULL  # version 2: served, so checked
   if (!is.null(refusal)) {
-    mc_check_refusal(c, err, refusal)
+    mc_check_refusal(c, err, refusal, c(call$values, call$construct))
   } else if (!is.null(err)) {
     mc_fail(c, sprintf("%s refused: %s", if (nzchar(name)) name else op, conditionMessage(err)))
   } else {
@@ -1338,7 +1349,7 @@ mc_run_case <- function(r) {
       refusal <- mc_refusal_here(r$refusal)
       if (is.null(got$error) && mc_or_served(refusal)) refusal <- NULL  # version 2
       if (!is.null(refusal)) {
-        mc_check_refusal(c, got$error, refusal)
+        mc_check_refusal(c, got$error, refusal, r$construct)
         return(list(case = c, how = "replayed"))
       }
       if (!is.null(got$error)) {
