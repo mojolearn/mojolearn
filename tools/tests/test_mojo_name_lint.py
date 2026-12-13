@@ -145,6 +145,93 @@ def test_tests_native_imports_as_native(tmp_path):
     assert run(tmp_path, files) == [("tests/native/x_check.mojo", 1, "import-missing", "native.kit.kit_gone")]
 
 
+PART6 = [
+    'comptime assert 1 == 1, "module scope"',                     # 1  module-assert
+    "from std.builtin.sort import sort",                          # 2
+    "from std.memory import unsafe_memcpy",                       # 3
+    "",                                                           # 4
+    "def bad_out(out: Int) -> Int:",                              # 5  out in the convention slot
+    "    return 1",                                               # 6
+    "def good_out(mut out: List[Int], out_n: Int):",              # 7  silent: `mut out` compiles
+    "    pass",                                                   # 8
+    "def init_like(out self_like: Int):",                         # 9  silent: the out convention
+    "    pass",                                                   # 10
+    "def bad_case(case: Int, read x: Int):",                      # 11 case; the removed read convention
+    "    var match = 1",                                          # 12
+    "    for fn in range(3):",                                    # 13
+    "        pass",                                               # 14
+    "    var read = 2",                                           # 15
+    "def call_state(handle: Int, method: String) raises -> Int:",  # 16 the parity_c_common.mojo case
+    "    if handle > 0:",                                         # 17
+    "        var method = 3",                                     # 18 silent: a nested block
+    "    var handle = handle + 1",                                # 19 var-redeclare
+    "    def inner(x: Int) -> Int:",                              # 20
+    "        var handle = x",                                     # 21 silent: inner's own local
+    "        return handle",                                      # 22
+    "    return handle",                                          # 23
+    "def lists(n: Int) -> List[Int]:",                            # 24
+    "    var a = List[Int](1, 2)",                                # 25
+    "    var b = List[Int](3)",                                   # 26
+    "    var c = List[Int](length=1, fill=n)",                    # 27 silent
+    "    var d = List[Int]([1, 2])",                              # 28 silent: one list argument
+    "    var e = List[Int](capacity=n)",                          # 29 silent
+    "    var f = List[Int32](Int32(0), Int32(256), __list_literal__=None)",  # 30 chunked_lm_head_check.mojo:46
+    "    return a^",                                              # 31
+    "def copy(dst: UnsafePointer[Int], src: UnsafePointer[Int], n: Int):",  # 32
+    "    unsafe_memcpy(dst, src, n)",                             # 33
+    "    unsafe_memcpy(",                                         # 34 silent: keywords over lines
+    "        dest=dst, src=src, count=n",                         # 35
+    "    )",                                                      # 36
+    "def sorter(mut s: List[Int]):",                              # 37
+    "    sort[_less](s)",                                         # 38
+    "    sort(s, _less)",                                         # 39 silent
+    "def unrolled():",                                            # 40
+    "    @parameter",                                             # 41
+    "    comptime for i in range(2):",                            # 42
+    "        pass",                                               # 43
+    "def py_default(binding: PythonObject = PythonObject(None), k: Int = Int(0)):",  # 44
+    "    pass",                                                   # 45
+    "struct Holder[E: AnyType]:",                                 # 46
+    "    var p: Pointer[Int, MutAnyOrigin]",                      # 47
+    "    var e: List[E]",                                         # 48
+    "    var q: List[Self.E]",                                    # 49 silent
+    "    def method(self, e: E):",                                # 50
+    "        var z: List[E] = []",                                # 51 silent: not a field
+]
+
+
+def test_agents_part6_rules(tmp_path):
+    found = run(tmp_path, {"src/fam/rules.mojo": "\n".join(PART6) + "\n"})
+    assert [(line, rule, name) for _p, line, rule, name in found] == [
+        (1, "module-assert", "<module>"),
+        (5, "reserved-name", "out"),
+        (11, "reserved-name", "case"),
+        (11, "reserved-name", "read"),
+        (12, "reserved-name", "match"),
+        (13, "reserved-name", "fn"),
+        (15, "reserved-name", "read"),
+        (19, "var-redeclare", "call_state/handle"),
+        (25, "list-positional", "lists"),
+        (26, "list-positional", "lists"),
+        (30, "list-literal-keyword", "lists"),
+        (30, "list-positional", "lists"),
+        (33, "memcpy-keywords", "copy"),
+        (38, "sort-parameter", "sorter"),
+        (41, "parameter-decorator", "unrolled"),
+        (44, "default-call", "py_default/binding"),
+        (47, "field-anyorigin", "Holder.p"),
+        (48, "struct-param-unqualified", "Holder.e"),
+    ]
+
+
+def test_main_imported(tmp_path):
+    files = {"tests/native/x_check.mojo": "def run_checks() raises:\n    pass\n\ndef main() raises:\n    run_checks()\n",
+             "tests/native/x_suite.mojo": "def suite_checks() raises:\n    pass\n",
+             "tests/native/all_checks.mojo": ("from native.x_check import run_checks\n"
+                                              "from native.x_suite import suite_checks\n")}
+    assert run(tmp_path, files) == [("tests/native/all_checks.mojo", 1, "main-imported", "native.x_check")]
+
+
 def test_allow_list_matches_reports_stale_and_malformed():
     allow, bad = lint.read_allow("# comment\n"
                                  "fam/u.mojo:unknown-name:FOO  # compiles: proved by job 0110\n"

@@ -440,10 +440,166 @@ def _enclosing(blocks, def_owner, ln):
     return blocks[owner]["name"] if owner is not None else "<module>"
 
 
+#: AGENTS.md part 6 (lane w45-name-lint): the words the parser claims (RESERVED). `out` and `read` fail only in the
+#: convention slot of a parameter (`def f(out: Int)`, `read x: Int`): `mut out: T` compiles (44 files on 2026-12-13)
+#: and so does `mut read: T` (core/function_call.mojo). `fn`, `match` and `case` fail wherever a name stands; `read`
+#: also as a local (AGENTS.md: "Never name a parameter or a local `read`").
+_ANY_RESERVED = ("fn", "match", "case")
+_LOCAL_RESERVED = "|".join(("read",) + _ANY_RESERVED)
+_RES_DECL = re.compile(r"\b(?:var|comptime|alias|let)\s+(" + _LOCAL_RESERVED + r")(?!\w)")
+_RES_AS = re.compile(r"\bas\s+(" + _LOCAL_RESERVED + r")(?!\w)")
+_RES_ASSIGN = re.compile(r"^[ \t]*(" + _LOCAL_RESERVED + r")\s*(?:=(?!=)|:(?!=))", re.M)
+_RES_FOR = re.compile(r"\bfor\s+([^\n]*?)\s+in\b")
+_FN_WORD = re.compile(r"(?<![\w.])fn(?!\w)")
+_PY_DEFAULT = re.compile(r"(?<![\w.])Python(?:Object)?\b[\w.\[\]]*\s*\(")
+_KWARG = re.compile(r"\s*[A-Za-z_]\w*\s*=(?!=)")
+
+
+def _call_args(code, open_paren):
+    """The top-level argument texts of the call whose `(` is at `open_paren`."""
+    return _split_top(code[open_paren + 1:_match_close(code, open_paren)])
+
+
 def _local_rules(info, blocks, use_code, use_lines, lines, stmt, indent, depth, def_owner, struct_owner, header_line,
                  line_of):
-    """The findings one file decides by itself (filled in by the rules below)."""
-    return
+    """The findings one file decides by itself: the rules of AGENTS.md part 6 a reading can check."""
+    seen = set()
+    n = len(use_lines)
+
+    def add(ln, rule, name, message):  # ln 0-based
+        if (ln, rule, name) not in seen:
+            seen.add((ln, rule, name))
+            info["local"].append((ln + 1, rule, name, message))
+
+    def where(ln):
+        return _enclosing(blocks, def_owner, ln)
+
+    # reserved-name: a parameter or a local named a word the parser claims
+    for b in blocks:
+        for conv, name, _d in b["cparams"] + b["rparams"]:
+            if conv == "read":
+                add(b["line"], "reserved-name", "read", "the `read` convention was removed (use `imm`)")
+            if (conv is None and name in ("out", "read")) or name in _ANY_RESERVED:
+                add(b["line"], "reserved-name", name,
+                    f"parameter named `{name}`: a reserved word, \"expected argument name\" (AGENTS.md part 6)")
+    for pat in (_RES_DECL, _RES_AS, _RES_ASSIGN):
+        for m in pat.finditer(use_code):
+            ln = line_of(m.start(1))
+            if not header_line[ln]:  # a parameter (`var read: T`) is judged by its convention slot above
+                add(ln, "reserved-name", m.group(1), f"local named `{m.group(1)}`: a reserved word")
+    for m in _RES_FOR.finditer(use_code):
+        for name in _IDENT.findall(m.group(1)):
+            if name in ("read",) + _ANY_RESERVED:
+                add(line_of(m.start()), "reserved-name", name, f"loop variable named `{name}`: a reserved word")
+    for m in _FN_WORD.finditer(use_code):
+        add(line_of(m.start()), "reserved-name", "fn",
+            "`fn` is a removed keyword: \"'fn' has been removed\" stops the parse of the whole file")
+
+    for b in blocks:
+        if b["kind"] != "def":
+            continue
+        # default-call: a default value that constructs a Python object (evaluated at compile time; the raising
+        # repository callees are judged across files in _check_default_calls)
+        for _conv, name, dflt in b["rparams"]:
+            if not dflt:
+                continue
+            if _PY_DEFAULT.search(dflt):
+                add(b["line"], "default-call", f"{b['name']}/{name}",
+                    "a Python object as a default value (defaults are evaluated at compile time): pass it at the call")
+            for m in _CALL.finditer(dflt):
+                info["default_calls"].append((b["line"] + 1, b["name"], name, m.group(1)))
+        # var-redeclare: `var x` in the function's own top block where x is one of its runtime parameters
+        params = {name for _c, name, _d in b["rparams"]}
+        body_indent = None
+        for ln in range(b["hend"] + 1, b["end"]):
+            if not stmt[ln] or def_owner[ln] != b["id"]:
+                continue
+            if body_indent is None:
+                body_indent = indent[ln]
+            if indent[ln] != body_indent:
+                continue
+            m = re.match(r"[ \t]*var\s+([A-Za-z_]\w*)", use_lines[ln])
+            if m and m.group(1) in params:
+                add(ln, "var-redeclare", f"{b['name']}/{m.group(1)}",
+                    f"`var {m.group(1)}` redeclares the argument of {b['name']} (the compiler refuses the redefinition)")
+
+    # list-positional: List[T](a, b) or List[T](n) (a literal): use a typed literal, length=/fill=, or appends
+    if "List" not in info["top"]:
+        for m in re.finditer(r"(?<![\w.])List\s*", use_code):
+            p = m.end()
+            if p < len(use_code) and use_code[p] == "[":
+                p = _match_close(use_code, p) + 1
+                while p < len(use_code) and use_code[p] in " \t":
+                    p += 1
+            if p >= len(use_code) or use_code[p] != "(":
+                continue
+            positional = [a.strip() for a in _call_args(use_code, p)
+                          if not _KWARG.match(a) and not a.strip().startswith("*")]
+            if len(positional) >= 2 or (len(positional) == 1 and re.fullmatch(r"-?\d+", positional[0])):
+                ln = line_of(m.start())
+                add(ln, "list-positional", where(ln),
+                    "positional List[T](...) is not supported: a typed literal, length=/fill=, or appends")
+    for m in re.finditer(r"__list_literal__\s*=(?!=)", use_code):
+        ln = line_of(m.start())
+        add(ln, "list-literal-keyword", where(ln), "never pass the compiler-internal `__list_literal__` keyword")
+
+    # module-assert: `comptime assert` at module scope (it belongs inside a function body)
+    for ln in range(n):
+        if stmt[ln] and indent[ln] == 0 and re.match(r"comptime\s+assert\b", use_lines[ln]):
+            add(ln, "module-assert", "<module>", "`comptime assert` at module scope: put it inside a function body")
+
+    # memcpy-keywords: unsafe_memcpy takes dest=, src=, count= only
+    if "unsafe_memcpy" not in info["top"]:
+        for m in re.finditer(r"(?<![\w.])unsafe_memcpy\s*(?:\[[^\]\n]*\])?\s*\(", use_code):
+            args = _call_args(use_code, m.end() - 1)
+            if any(not re.match(r"\s*(?:dest|src|count)\s*=(?!=)", a) for a in args):
+                ln = line_of(m.start())
+                add(ln, "memcpy-keywords", where(ln), "unsafe_memcpy requires the dest=, src= and count= keywords")
+
+    # sort-parameter: std sort takes its comparator as a runtime argument, sort(span, comparator)
+    imported_sort = info["imp_map"].get("sort")
+    if imported_sort and _external(imported_sort[0]):
+        for m in re.finditer(r"(?<![\w.])sort\s*\[", use_code):
+            ln = line_of(m.start())
+            add(ln, "sort-parameter", where(ln), "std sort takes its comparator as a runtime argument: sort(span, cmp)")
+
+    # parameter-decorator: `comptime if` / `comptime for` no longer accept @parameter
+    for ln in range(n):
+        if stmt[ln] and use_lines[ln].strip() == "@parameter":
+            k = ln + 1
+            while k < n and not stmt[k]:
+                k += 1
+            if k < n and re.match(r"[ \t]*comptime\s+(?:if|for)\b", use_lines[k]):
+                add(ln, "parameter-decorator", where(ln), "`comptime if` / `comptime for` take no @parameter decorator")
+
+    # field-anyorigin, struct-param-unqualified: a struct field's type
+    for b in blocks:
+        if b["kind"] != "struct":
+            continue
+        sparams = [name for _c, name, _d in b["cparams"]]
+        field_indent = None
+        for ln in range(b["hend"] + 1, b["end"]):
+            if not stmt[ln] or struct_owner[ln] != b["id"] or def_owner[ln] != b["parent"]:
+                continue
+            if field_indent is None:
+                field_indent = indent[ln]
+            if indent[ln] != field_indent:
+                continue
+            j = ln + 1
+            while j < n and depth[j] > 0:
+                j += 1
+            m = re.match(r"\s*var\s+([A-Za-z_]\w*)\s*:\s*(.*)$", " ".join(use_lines[ln:j]), re.S)
+            if not m:
+                continue
+            field = f"{b['name']}.{m.group(1)}"
+            typ = re.split(r"(?<![=<>!])=(?!=)", m.group(2), maxsplit=1)[0]
+            if re.search(r"\b\w*AnyOrigin\b", typ):
+                add(ln, "field-anyorigin", field,
+                    "struct fields cannot expose AnyOrigin: hold the buffer, or the address as an Int")
+            for p in sparams:
+                if re.search(r"(?<![\w.])" + re.escape(p) + r"(?!\w)", typ):
+                    add(ln, "struct-param-unqualified", field,
+                        f"the struct parameter {p} in a field's type must be written Self.{p}")
 
 
 def _external(mod):
@@ -532,10 +688,21 @@ def _check_imports(index, info, found):
         elif status == "module" and not index.answers(mod, name):
             found.append(_finding(info, line, "import-missing", f"{mod}.{name}",
                                   f"{mod} neither defines nor imports {name}"))
+        _check_main_imported(index, info, line, mod, found)
     for line, mod, _alias in info["mod_imports"]:
         if index.status(mod) == "missing":
             found.append(_finding(info, line, "import-missing", mod,
                                   f"module {mod} is in no file of an import root (src/, tests/)"))
+        _check_main_imported(index, info, line, mod, found)
+
+
+def _check_main_imported(index, info, line, mod, found):
+    """main-imported (AGENTS.md part 6): a module containing main() cannot be imported as a package; its reusable
+    bodies belong in a suite module with run_checks()."""
+    target = index.by_mod.get(mod)
+    if target is not None and target["has_main"] and target["path"] != info["path"]:
+        found.append(_finding(info, line, "main-imported", mod,
+                              f"{mod} defines main(): move the imported bodies into a suite module"))
 
 
 def _check_unknown(index, info, found):
