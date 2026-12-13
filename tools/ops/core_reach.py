@@ -4,6 +4,18 @@
 the shared core is and why a narrow edit under src/core rebuilt all 26 library units and every check program).
 
     core_reach.py --out DIR [--checks] [--workers N] [--top K] [--target T --mode M]
+    core_reach.py --budget check | write [--baseline PATH] [--margin PERCENT]
+
+THE BUDGET (lane w55-layers, 2026-12-13: so that what a unit compiles cannot grow silently). `--budget write` writes
+tools/ops/core_reach_budget.tsv: per library (the front and every unit) the lines its closure compiles, src/core and
+the rest. `--budget check` measures the checkout again and exits 1 when a library's lines, or its src/core lines, are
+over its row by more than the file's margin_percent (2), when a library has no row, or a row names a library that is
+no longer built. A growth that is meant is recorded by `--budget write` and committed WITH the change that causes it,
+so the diff of the baseline shows every growth to its reviewer; a library that fell under its row by more than the
+margin is printed (the baseline can be lowered) and is no failure. TRACKED SOURCE ONLY: the modules a build writes and
+git never holds (tools/generated_sources.py: the Unicode tables, the framework tables) are neither staged nor counted,
+so the numbers are the same on a laptop that never ran a generator and on the box, and the check needs no generator
+(stdlib only, nothing compiled; a second or two).
 
 Reads the split build itself, never an approximation of it: the tree is tools/ops/capi_split.py `stage` (the C root's
 and every unit's closure, the front overlay over the originals, the generated unit map and schema-hook forms, the unit
@@ -76,6 +88,9 @@ CORE = "core/"
 #: library is relocated by pack); a library compile needs neither.
 LIBRARY_FREE_STEPS = ("adapters/select/mojolearn_select.c", "tools/ops/capi_wheel.py")
 BUILD_KEY_SCHEMA = "mojolearn.library-build-key.v1"
+#: THE BUDGET's committed baseline and its default margin (module note)
+BUDGET = "tools/ops/core_reach_budget.tsv"
+BUDGET_MARGIN_PERCENT = 2.0
 
 
 # ---------------------------------------------------------------- the import graph of a staged tree
@@ -626,18 +641,146 @@ def summarize(roots, closure_of, lines, core_rows, hub_rows, key_rows, check_par
     return "\n".join(out) + "\n"
 
 
+# ---------------------------------------------------------------- THE BUDGET: the lines each library compiles
+
+def unbuilt_modules() -> tuple[str, ...]:
+    """The modules a build writes into src/ and git never holds (tools/generated_sources.py: the registered generated
+    tables and the build-written modules, less the ones the split stage itself writes), by import name. The budget
+    neither stages nor counts them (module note THE BUDGET)."""
+    import generated_sources as gs
+    return tuple(sorted(set(gs.GENERATED_MODULES) | {mod for mod in gs.BUILD_WRITTEN if not mod.startswith("core.split_")}))
+
+
+def compiled_lines(tree: Path, roots: list[tuple[str, str]], workers: int, skip=()) -> dict[str, tuple[int, int, int]]:
+    """{library: (lines, src/core lines, other lines)} each root of the staged `tree` compiles (its transitive closure
+    by `import_graph`, the build's own walk). `skip`: tree-relative files that are never counted."""
+    tree = Path(tree).resolve()
+    adj = import_graph(tree, [r for _, r in roots], workers)
+    lines = line_counts(tree, set(adj) - set(skip), workers)
+    closures = dict(pool_map(_closure_only, roots, adj, {}, workers))
+    out = {}
+    for name, _root in roots:
+        total = sum(lines.get(f, 0) for f in closures[name])
+        core = sum(lines.get(f, 0) for f in closures[name] if f.startswith(CORE))
+        out[name] = (total, core, total - core)
+    return out
+
+
+def budget_measure(m, workers: int) -> dict[str, tuple[int, int, int]]:
+    """`compiled_lines` of the split stage of this checkout, the unbuilt modules left out (staged once, in a
+    temporary directory)."""
+    unbuilt = unbuilt_modules()
+    work = Path(tempfile.mkdtemp(prefix="core_reach_budget_")).resolve()
+    try:
+        roots = capi_split.stage(m, work, unbuilt=unbuilt)
+        return compiled_lines(work, roots, workers, skip=[mod.replace(".", "/") + ".mojo" for mod in unbuilt])
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def read_budget(path: Path) -> tuple[float, dict[str, tuple[int, int, int]]]:
+    """(the margin in percent, {library: (lines, core lines, other lines)}) of a baseline file."""
+    margin = BUDGET_MARGIN_PERCENT
+    rows = {}
+    for raw in Path(path).read_text().splitlines():
+        cols = raw.split("\t")
+        if raw.startswith("#"):
+            if cols[0].strip() == "# margin_percent" and len(cols) > 1:
+                margin = float(cols[1])
+            continue
+        if len(cols) < 4 or cols[0] == "library":
+            continue
+        rows[cols[0]] = (int(cols[1]), int(cols[2]), int(cols[3]))
+    return margin, rows
+
+
+def budget_text(measured: dict[str, tuple[int, int, int]], margin: float, note: str) -> str:
+    """The baseline file's text: the libraries in the order measured (the front, then the units of the map)."""
+    out = ["# THE LINES EACH LIBRARY OF THE SPLIT C LIBRARY COMPILES (tools/ops/core_reach.py --budget; lane w55-layers).",
+           "# Tracked source only: the transitive closure of each library's root in the split stage, the modules a",
+           "# build writes and git never holds left out. `--budget check` fails when a library's lines or its src/core",
+           "# lines grew by more than margin_percent over its row; a growth that is meant is recorded with",
+           "# `python3 tools/ops/core_reach.py --budget write`, committed WITH the change that causes it.",
+           "# " + note,
+           "# margin_percent\t%g" % margin,
+           "library\tlines\tcore_lines\tother_lines"]
+    out += ["%s\t%d\t%d\t%d" % (name, a, b, c) for name, (a, b, c) in measured.items()]
+    return "\n".join(out) + "\n"
+
+
+def budget_problems(measured: dict, baseline: dict, margin: float) -> tuple[list[str], list[str]]:
+    """(problems, notes) of the measured lines against the baseline rows. A problem: a library the baseline does not
+    name, a baseline row of a library no longer built, lines or src/core lines over the row by more than `margin`
+    percent. A note: a library that fell under its row by more than the margin (the baseline can be lowered)."""
+    problems, notes = [], []
+    for name, (lines, core, _other) in measured.items():
+        if name not in baseline:
+            problems.append("BUDGET %s: %d lines (%d src/core), and no row in the baseline" % (name, lines, core))
+            continue
+        base_lines, base_core, _base_other = baseline[name]
+        for what, now, was in (("lines", lines, base_lines), ("src/core lines", core, base_core)):
+            if now * 100.0 > was * (100.0 + margin):
+                problems.append("BUDGET %s: %d %s, the baseline says %d (+%d, +%.1f%%; margin %g%%)"
+                                % (name, now, what, was, now - was, 100.0 * (now - was) / max(was, 1), margin))
+        if lines * 100.0 < base_lines * (100.0 - margin):
+            notes.append("%s: %d lines, the baseline says %d (%d fewer): the baseline can be lowered"
+                         % (name, lines, base_lines, base_lines - lines))
+    for name in baseline:
+        if name not in measured:
+            problems.append("BUDGET %s: a baseline row of a library that is no longer built" % name)
+    return problems, notes
+
+
+def budget(m, mode: str, path: Path, workers: int, margin: float | None) -> int:
+    """`--budget write`: measure and write the baseline. `--budget check`: measure and compare; 1 on a problem."""
+    measured = budget_measure(m, workers)
+    if mode == "write":
+        kept = read_budget(path)[0] if path.is_file() else BUDGET_MARGIN_PERCENT
+        path.write_text(budget_text(measured, margin if margin is not None else kept,
+                                    "Written by --budget write from the checkout it is committed with."))
+        print("core_reach: budget written to %s (%d libraries, %d lines in all)"
+              % (path, len(measured), sum(v[0] for v in measured.values())))
+        return 0
+    if not path.is_file():
+        print("core_reach: no baseline at %s; write it with --budget write" % path)
+        return 1
+    kept, baseline = read_budget(path)
+    problems, notes = budget_problems(measured, baseline, margin if margin is not None else kept)
+    for line in problems:
+        print(line)
+    for line in notes:
+        print("core_reach: " + line)
+    if problems:
+        print("core_reach: %d budget problems. A library compiles more than its row: find the import that brought the "
+              "lines (core_reach.py --out DIR: chains.tsv, hubs.tsv) and cut it, or, when the growth is meant, run "
+              "`python3 tools/ops/core_reach.py --budget write` and commit the baseline with the change." % len(problems))
+        return 1
+    print("core_reach: budget holds (%d libraries, %d lines in all, baseline %d)"
+          % (len(measured), sum(v[0] for v in measured.values()), sum(v[0] for v in baseline.values())))
+    return 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--out", required=True, help="the directory the tables and summary.md are written to")
+    ap.add_argument("--out", default="", help="the directory the tables and summary.md are written to")
     ap.add_argument("--workers", type=int, default=0, help="0: the allocation's cores")
     ap.add_argument("--top", type=int, default=25)
     ap.add_argument("--checks", action="store_true", help="also the native checks' program and verdict keys (item 4)")
     ap.add_argument("--target", default="host")
     ap.add_argument("--mode", default="identical")
     ap.add_argument("--build-keys", default="", help="also write the library build keys (JSON) here")
+    ap.add_argument("--budget", choices=("check", "write"), default="",
+                    help="the lines each library compiles against the committed baseline (module note THE BUDGET)")
+    ap.add_argument("--baseline", default=str(REPO / BUDGET), help="the baseline file (default %s)" % BUDGET)
+    ap.add_argument("--margin", type=float, default=None,
+                    help="the margin in percent (default: the baseline file's, else %g)" % BUDGET_MARGIN_PERCENT)
     a = ap.parse_args(argv)
     m = capi_split.load_map()
     workers = a.workers or capi_split.fanout.cores_allowed()
+    if a.budget:
+        return budget(m, a.budget, Path(a.baseline), workers, a.margin)
+    if not a.out:
+        ap.error("--out DIR is required (or --budget check | write)")
     got = reach(m, Path(a.out), workers, a.top, a.checks, a.target, a.mode)
     if a.build_keys:
         Path(a.build_keys).write_text(json.dumps(library_build_keys(m, a.target, a.mode, workers=workers),

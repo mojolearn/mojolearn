@@ -385,8 +385,11 @@ def hook_forms(m, text):
     return "\n".join(front) + "\n", units
 
 
-def stage(m, dest):
-    """Stage the split build's tree in `dest` (module note); returns the build roots [(name, root)]."""
+def stage(m, dest, unbuilt=()):
+    """Stage the split build's tree in `dest` (module note); returns the build roots [(name, root)].
+    `unbuilt`: further import names the staging walk does not follow and does not require (tools/ops/core_reach.py
+    THE BUDGET passes the modules a build writes and git never holds, so that the tracked source is staged the same
+    with or without them; a build passes none: it stages what it compiles)."""
     import stage as native_stage  # packaging/native/stage.py
     entries = [ROOT_MODULE]
     for u in m["units"]:
@@ -408,7 +411,7 @@ def stage(m, dest):
     # split build after round 3 stopped here, "unresolved import in core/split_unit.mojo: core.split_unit_map")
     try:
         paths = native_stage.sources(SRC, entries, adapter_tops=set(native_stage.ADAPTER_TOPS) - {"capi"},
-                                     generated=STAGE_GENERATED, also=(REPO,))
+                                     generated=STAGE_GENERATED + tuple(unbuilt), also=(REPO,))
     except ValueError as problem:
         if re.search(r"unresolved import in \S+: %s$" % re.escape(REMOVED_MAP), str(problem)):
             raise ValueError("%s (core/split_unit_map.mojo was removed: import core.split_unit_names for a unit index, "
