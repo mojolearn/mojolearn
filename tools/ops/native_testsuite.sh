@@ -27,9 +27,9 @@
 #                                      box ledger when the build is a box job's unit. The step prepares
 #                                      what the files need itself: the generated sources (tools/generated_sources.py),
 #                                      the fixture packs (tools/fixture_packs.py unpack), the column's defines
-#                                      (NC_DEFINES, default: identical, plus the host column's MOJOLEARN_COLUMN_CPU=1 or
-#                                      the device column's MOJOLEARN_RESIDENT_UPLOAD_COUNT=1) and the wheel's x86-64-v3
-#                                      target (NC_TARGET, default that baseline on x86_64; set empty for none).
+#                                      (NC_DEFINES) and target (NC_TARGET), default the column's C library's own
+#                                      (tools/ops/capi_build.sh --print-flags of its target, identical: column_flags),
+#                                      plus the device column's MOJOLEARN_RESIDENT_UPLOAD_COUNT=1.
 #                                      Exit 0 even when a file failed (its own row is red); 2 on a setup failure.
 #                                      NC_TS_CACHE=<dir> (the box jobs set it) reuses a group program or single
 #                                      whose inputs did not change since an earlier build on the box, and
@@ -98,20 +98,36 @@ prepare() {
     fi
 }
 
+# lib_target <column>: the C library target of the column (tools/ops/capi_build.sh --target): host on the CPU column;
+# on the device column NC_LIB_TARGET, default sm_89 (the L40S) on Linux and metal on macOS. One definition for the
+# check programs' flags (column_flags), the library they link or open (link_env) and the fault runner.
+lib_target() {
+    if [ "$1" = cpu ]; then echo host
+    elif [ "$(uname -s)" = Darwin ]; then echo "${NC_LIB_TARGET:-metal}"
+    else echo "${NC_LIB_TARGET:-sm_89}"; fi
+}
+
 # The column's defines and the target: the caller's NC_DEFINES / NC_TARGET, else the ones the column is checked with.
+# THE C LIBRARY'S OWN FLAGS (audit w46-build, 2026-12-13): a unit-front check program compiles a copy of the front's
+# code and opens the BUILT units (THE UNIT FRONT FOR CHECKS below), so its struct layouts, slot words, device, vendor
+# and mode words must be the library's: the flags are capi_build.sh --print-flags of the column's library target and
+# the identical mode (the one source of a column's flags; it honours MOJOLEARN_LINUX_CPU / _FEATURES and
+# MOJOLEARN_APPLE_ACCELERATOR as the library build does), split into the -D words (TS_DEFINES) and the rest
+# (TS_TARGET). Before, the defines and the x86-64-v3 / apple-m1 pin were copied here, and the device column named no
+# --target-accelerator (the compiler's default device, not the library's NC_LIB_TARGET). The device column adds the
+# checks' own instrumentation define MOJOLEARN_RESIDENT_UPLOAD_COUNT=1 (core/resident_upload_count.mojo: no struct
+# layout or slot word changes with it; its readers stay whole-core, native_testsuite_groups.py whole_core_reason).
 column_flags() {
-    local d="-D MOJOLEARN_NUMERIC_IDENTICAL=1"
-    if [ "$1" = cpu ]; then d="$d -D MOJOLEARN_COLUMN_CPU=1"; else d="$d -D MOJOLEARN_RESIDENT_UPLOAD_COUNT=1"; fi
-    # The wheel's Linux x86-64 baseline (bindings/build_mamba.sh TARGET_FLAGS): without it the binary targets the
-    # build machine's chip and traps on an older one (native_checks_steps.sh build, run 43722561124).
-    local t="--target-cpu x86-64-v3 --target-features +avx,+avx2,+bmi,+bmi2,+cx16,+f16c,+fma,+lzcnt,+movbe,+popcnt,+sahf,+sse3,+sse4.1,+sse4.2,+ssse3,+xsave"
-    # macOS: apple-m1, as the C library (tools/ops/capi_build.sh host and metal; audit of lane lost-mechanisms: every
-    # artifact of a column is built for one CPU); other Linux machines: the host CPU, as the old build scripts
-    case "$(uname -s)/$(uname -m)" in
-        Linux/x86_64) ;;
-        Darwin/*) t="--target-cpu apple-m1" ;;
-        *) t="" ;;
-    esac
+    local f w prev="" d="" t=""
+    f=$(bash tools/ops/capi_build.sh --target "$(lib_target "$1")" --mode identical --print-flags) \
+        || { echo "testsuite: no flags for the $1 column (tools/ops/capi_build.sh --target $(lib_target "$1") --print-flags)" >&2; return 2; }
+    for w in $f; do
+        if [ "$prev" = -D ]; then d="$d -D $w"; prev=""
+        elif [ "$w" = -D ]; then prev=-D
+        else t="${t:+$t }$w"; fi
+    done
+    d=${d# }
+    [ "$1" = cpu ] || d="$d -D MOJOLEARN_RESIDENT_UPLOAD_COUNT=1"
     TS_DEFINES=${NC_DEFINES-$d}; TS_TARGET=${NC_TARGET-$t}
 }
 
@@ -128,7 +144,7 @@ is_linked() { grep -qE '^[[:space:]]*(from|import)[[:space:]]+(mojo_api|native)(
 # LNK_LIB (the library file, empty when absent).
 link_env() {
     local def=mojolearn_core
-    [ "$1" = cpu ] || def="mojolearn_core_${NC_LIB_TARGET:-sm_89}_identical"
+    [ "$1" = cpu ] || def="mojolearn_core_$(lib_target "$1")_identical"
     LNK_DIR=${MOJOLEARN_LIB_DIR:-$PWD/build/capi}
     LNK_NAME=${MOJOLEARN_LIB_NAME:-$def}
     LNK_RT=${MOJOLEARN_RUNTIME_LIB_DIR:-$PWD/.pixi/envs/default/lib}
@@ -143,8 +159,8 @@ link_env() {
 link_prepare() {
     link_env "$1"
     if [ -z "$LNK_LIB" ] && [ "${NC_LINK_BUILD_LIB:-0}" = 1 ]; then
-        local target=host
-        [ "$1" = cpu ] || target=${NC_LIB_TARGET:-sm_89}
+        local target
+        target=$(lib_target "$1")
         echo "testsuite link: no lib$LNK_NAME in $LNK_DIR: building it (tools/ops/capi_build.sh --target $target --split)"
         # (no lock here: on the box the caller's scheduler holds the build lock for this unit, tools/ops/box_mem_sched.sh;
         # NC_LINK_LOCK, a flock taken here while the unit held its ledger entry, deadlocked cpc1, lane w8-boxlock)
@@ -387,7 +403,7 @@ case "$cmd" in
 flags)
     # the compile flags of a column's check programs exactly as `build` passes them (TS_FLAGS: the reuse keys' `args`);
     # tools/ops/cpu_box_checks_job.sh keys the verdicts with them (one definition, column_flags)
-    column_flags "${2:?flags <column>}"
+    column_flags "${2:?flags <column>}" || exit 2
     echo "-j ${MOJOLEARN_COMPILE_JOBS:-1} $TS_DEFINES $TS_TARGET"
     exit 0 ;;
 is)
@@ -403,7 +419,7 @@ build)
     mkdir -p "$bindir/ts" "$bindir/tsg" "$out/results" "$out/logs"
     case "$bindir" in /*) ;; *) bindir="$PWD/$bindir" ;; esac
     prepare "$out/logs" || exit 2
-    column_flags "$column"
+    column_flags "$column" || exit 2
     list="$out/logs/testsuite-$column.txt"
     $PY tools/ops/native_checks_report.py testsuite --column "$column" --filter "${IN_FILTER:-*}" \
         ${IN_FILTER_FILE:+--filter-file "$IN_FILTER_FILE"} > "$list" || exit 2
@@ -526,7 +542,7 @@ link)
     column=${2:?link <column> <bindir> <outdir>}; bindir=${3:?}; out=${4:?}
     mkdir -p "$bindir/ts" "$out/results" "$out/logs"
     case "$bindir" in /*) ;; *) bindir="$PWD/$bindir" ;; esac
-    column_flags "$column"
+    column_flags "$column" || exit 2
     list="$out/logs/testsuite-link-all-$column.txt"
     $PY tools/ops/native_checks_report.py testsuite --column "$column" --filter "${IN_FILTER:-*}" \
         ${IN_FILTER_FILE:+--filter-file "$IN_FILTER_FILE"} > "$list" || exit 2
@@ -543,7 +559,7 @@ one)
     [ "${#names[@]}" -gt 0 ] || { echo "one: name at least one TestSuite file"; exit 2; }
     work=${NC_ONE_DIR:-build/native-one}; mkdir -p "$work"
     prepare "$work" || exit 2
-    column_flags "$column"
+    column_flags "$column" || exit 2
     worst=0
     for name in "${names[@]}"; do
         src=""
