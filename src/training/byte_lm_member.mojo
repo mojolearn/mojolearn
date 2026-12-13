@@ -473,6 +473,42 @@ def _trainer(state: Int) raises -> _TrainerPtr:
     return _TrainerPtr(unsafe_from_address=cell[].address)
 
 
+def byte_lm_trainer_state_copy(state_word: Int) raises -> ByteCoreData:
+    """`LanguageModelTrainer.state_dict()` of a trainer state of this family, as a detached typed state: an open
+    resident session downloads its state once (the device keeps it, as the door's export), a closed trainer's host
+    arrays are copied once each. Lane w57-trainer (2026-12-13): this is training/cross_vendor_trainer_member.mojo
+    `cross_lm_state_copy`'s body, moved here word for word (it read this module's cell through `_trainer`, which made
+    the CrossVendor family's unit compile this whole member); that function now asks for it through
+    training/seam_byte_lm_state.mojo, once per ParallelByteLanguageModelTrainer or Worker built from a trainer state."""
+    var c = _trainer(state_word)
+    byte_core_require_live(c[].core)
+    var n = c[].core.data.n_total
+    var tensors = c[].core.data.n_tensors
+    var data = ByteCoreData(c[].core.data.shape.copy(), n, tensors, c[].core.data.has_model_shape,
+                            c[].core.data.profile.copy(), c[].core.data.mode, False)
+    if c[].core.session_open:
+        var kept = c[].core.last_export_step
+        byte_core_export(c[].core, Int(data.parameters.unsafe_ptr()), Int(data.m.unsafe_ptr()), Int(data.v.unsafe_ptr()),
+                         Int(data.flags.unsafe_ptr()), False)
+        c[].core.last_export_step = kept
+    else:
+        if (len(c[].core.data.parameters) != n or len(c[].core.data.m) != n or len(c[].core.data.v) != n
+                or len(c[].core.data.flags) != tensors):
+            raise Error("RuntimeError: Byte-LM trainer holds no host state to export")
+        if n > 0:
+            unsafe_memcpy(dest=data.parameters.unsafe_ptr(), src=c[].core.data.parameters.unsafe_ptr(), count=n)
+            unsafe_memcpy(dest=data.m.unsafe_ptr(), src=c[].core.data.m.unsafe_ptr(), count=n)
+            unsafe_memcpy(dest=data.v.unsafe_ptr(), src=c[].core.data.v.unsafe_ptr(), count=n)
+        if tensors > 0:
+            unsafe_memcpy(dest=data.flags.unsafe_ptr(), src=c[].core.data.flags.unsafe_ptr(), count=tensors)
+    data.completed = c[].core.data.completed
+    data.scalars = c[].core.data.scalars.copy()
+    data.kind = c[].core.data.kind
+    data.nesterov = c[].core.data.nesterov
+    data.schedule = c[].core.data.schedule.copy()
+    return data^
+
+
 def _free(state: Int):
     var cell = _CellPtr(unsafe_from_address=state)
     if cell[].kind == LM_KIND_TRAINER:

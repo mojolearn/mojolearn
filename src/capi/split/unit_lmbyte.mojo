@@ -30,6 +30,11 @@ from training.function_rows_lm2b import fn_lm2b_route_serves, fn_lm2b_route
 from training.byte_lm_member import byte_lm_model_save, byte_lm_trainer_from_checkpoint_bytes, byte_lm_member_digest
 from core.split_unit import SEAM_BYTE_LM_CONFIG_FINISH
 from training.byte_lm_schema import byte_lm_config_finish
+# lane w57-trainer (2026-12-13): a LanguageModelTrainer state's typed copy for the CrossVendor family's trainers
+# (training/seam_byte_lm_state.mojo's split form; this unit imports the member directly, never that seam module)
+from core.seam_ids_w57 import SEAM_BYTE_LM_STATE_COPY
+from training.byte_lm_trainer_core import ByteCoreData
+from training.byte_lm_member import byte_lm_trainer_state_copy
 
 
 def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
@@ -50,6 +55,10 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
         # the schema table's finish for ByteLanguageModelConfig (core/seam_language.mojo): once per construction
         var words = MutPointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
         byte_lm_config_finish(split_int(pp, np, 1), words[])
+    elif seam == SEAM_BYTE_LM_STATE_COPY:
+        # once per ParallelByteLanguageModelTrainer / cross_vendor.Worker built from a LanguageModelTrainer state
+        MutPointer[ByteCoreData, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = (
+            byte_lm_trainer_state_copy(split_int(pp, np, 1)))
     else:
         if seam == SEAM_SCHEMA_ROWS:  # last: once per estimator per binary, after every per-call seam
             schema_rows_put(schema_rows_lmbyte(split_int(pp, np, 1)), aa, na)

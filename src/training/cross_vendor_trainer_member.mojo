@@ -127,13 +127,15 @@ from training.cross_vendor_socket_run import cross_socket_open
 from training.parallel_byte_impl import (
     parallel_require_finite_f32, parallel_require_nonnegative_f32, parallel_require_binary_i32,
 )
-from training.byte_lm_trainer_core import ByteCoreData, byte_core_require_live, byte_core_export
+from training.byte_lm_trainer_core import ByteCoreData
 from training.byte_lm_checkpoint_codec import (
     ByteShape, byte_state_text, byte_shape_of_data, byte_shape_of_doc, byte_state_fields_check, byte_state_from_doc,
     byte_json_checkpoint_write_path, byte_binary_checkpoint_write, byte_value_error, _decoded_array,
 )
 from training.training_state_validation import training_byte_shape_validate
-from training.byte_lm_member import _trainer as _lm_trainer
+# lane w57-trainer (2026-12-13): a LanguageModelTrainer state's typed copy through its seam (was `_trainer` of
+# training/byte_lm_member.mojo, which made this module's unit compile the whole LmByte member)
+from training.seam_byte_lm_state import byte_lm_state_copy_into
 from tokenizer.tokenizer_member import tok_member_slot, TokSlotPtr, TOK_KIND_BATCHES, TOK_FAMILY, _request as _tok_request
 # lane w57-trainer (2026-12-13): the cooperative sessions (training/byte_lm_door_run.mojo) are reached through their two
 # entries only, asked ONCE per trainer construction (training/seam_byte_schedule.mojo: the direct names in the single
@@ -423,33 +425,14 @@ def cross_trainer(address: Int) raises -> CrossTrainerPtr:
 def cross_lm_state_copy(state_word: Int) raises -> ByteCoreData:
     """`LanguageModelTrainer.state_dict()` of a family-71 trainer state of this library (lane LM2's cell), as a
     detached typed state: an open resident session downloads its state once (the device keeps it, as the door's
-    export), a closed trainer's host arrays are copied once each."""
-    var c = _lm_trainer(state_word)
-    byte_core_require_live(c[].core)
-    var n = c[].core.data.n_total
-    var tensors = c[].core.data.n_tensors
-    var data = ByteCoreData(c[].core.data.shape.copy(), n, tensors, c[].core.data.has_model_shape,
-                            c[].core.data.profile.copy(), c[].core.data.mode, False)
-    if c[].core.session_open:
-        var kept = c[].core.last_export_step
-        byte_core_export(c[].core, Int(data.parameters.unsafe_ptr()), Int(data.m.unsafe_ptr()), Int(data.v.unsafe_ptr()),
-                         Int(data.flags.unsafe_ptr()), False)
-        c[].core.last_export_step = kept
-    else:
-        if (len(c[].core.data.parameters) != n or len(c[].core.data.m) != n or len(c[].core.data.v) != n
-                or len(c[].core.data.flags) != tensors):
-            raise Error("RuntimeError: Byte-LM trainer holds no host state to export")
-        if n > 0:
-            unsafe_memcpy(dest=data.parameters.unsafe_ptr(), src=c[].core.data.parameters.unsafe_ptr(), count=n)
-            unsafe_memcpy(dest=data.m.unsafe_ptr(), src=c[].core.data.m.unsafe_ptr(), count=n)
-            unsafe_memcpy(dest=data.v.unsafe_ptr(), src=c[].core.data.v.unsafe_ptr(), count=n)
-        if tensors > 0:
-            unsafe_memcpy(dest=data.flags.unsafe_ptr(), src=c[].core.data.flags.unsafe_ptr(), count=tensors)
-    data.completed = c[].core.data.completed
-    data.scalars = c[].core.data.scalars.copy()
-    data.kind = c[].core.data.kind
-    data.nesterov = c[].core.data.nesterov
-    data.schedule = c[].core.data.schedule.copy()
+    export), a closed trainer's host arrays are copied once each. Lane w57-trainer (2026-12-13): the copy is the LmByte
+    member's own (training/byte_lm_member.mojo `byte_lm_trainer_state_copy`, this function's former body word for
+    word), asked through training/seam_byte_lm_state.mojo: the direct call in the single library, one call of the
+    lmbyte unit in a split build. Once per trainer or Worker built from a trainer state; the empty value below is
+    replaced whole by the answer (its lists hold nothing: one 8-word scalars list is made and dropped)."""
+    var data = ByteCoreData(List[Int](), 0, 0, False, String(""), 0, False)
+    byte_lm_state_copy_into(state_word, Int(UnsafePointer(to=data)))
+    _ = data.n_total  # assigned through its address by the copy
     return data^
 
 
