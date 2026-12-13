@@ -94,6 +94,10 @@ COLUMNS = ("column", "library", "rc", "wall_s", "share", "peak_gib", "est_gib", 
 #: a unit log is taken for a line's compile when its peak is the line's (the line prints one decimal) and its real
 #: seconds are within the line's seconds (the line's include a compile slot's wait; one second of rounding)
 LOG_PEAK_TOLERANCE_GIB = 0.06
+#: and when it is not newer than the column's library by more than this (the compiler writes the library, then exits
+#: and /usr/bin/time ends the log; the build's later passes only make the library newer). Another column's compile
+#: of the unit ends its log after the rest of this column's build, the next build's staging and that compile itself
+LOG_AFTER_LIBRARY_S = 15.0
 
 
 # ---------------------------------------------------------------- reading what a build left
@@ -204,7 +208,13 @@ def unit_rows(build, lines, build_dir=None, unit_logs=False):
         user, sys_s, real = u["user_s"], u["sys_s"], u["real_s"]
         if unit_logs and build_dir and user < 0:
             log = Path(build_dir) / "logs" / (u["unit"] + ".log")
-            if log.is_file():
+            built = library_file(build_dir, build["target"], build["mode"], u["unit"])
+            # another column built into this directory later writes the same logs/<unit>.log: a log newer than this
+            # column's library is that other compile's (host formats and metal formats of 684438c419: both 22 s, both
+            # 0.9 GiB, so the peak and the seconds alone would have taken one for the other)
+            stale = built is not None and log.is_file() and (
+                log.stat().st_mtime > built.stat().st_mtime + LOG_AFTER_LIBRARY_S)
+            if log.is_file() and not stale:
                 used = compile_sched.usage(log.read_text(errors="replace"))
                 same_peak = u["peak_gib"] >= 0 and abs(used["peak_gib"] - u["peak_gib"]) <= LOG_PEAK_TOLERANCE_GIB
                 if used["user_s"] >= 0 and same_peak and 0 <= used["real_s"] <= u["seconds"] + 1:

@@ -4,7 +4,8 @@
 "generic instantiation: measure first"). No source change and nothing compiled: this reads the unit libraries a
 split build already left.
 
-    instantiation_report.py report --libs DIR [--libs FILE ...] --out DIR [--top K] [--workers N] [--key-regex RE]
+    instantiation_report.py report --libs DIR [--libs FILE ...] --out DIR [--column host] [--top K] [--workers N]
+                                   [--key-regex RE]
     instantiation_report.py flags [--out DIR]
 
 WHAT THE TOOLCHAIN OFFERS, AND WHAT THIS TOOL USES.
@@ -20,15 +21,39 @@ WHAT THE TOOLCHAIN OFFERS, AND WHAT THIS TOOL USES.
     (`nm -S`); a Mach-O symbol has none, so its size is the distance to the next symbol's address in the address
     order (`nm -n`), the usual reading. Only code symbols are counted (types t, T, w, W).
   * The copies of a generic: by symbol NAME. One name per monomorphised copy; the copies of one generic share the
-    name up to their parameters. THE KEY of a symbol is its name with the parameters taken away: a leading Mach-O
-    underscore, a compiler clone suffix (.123, .cold, .llvm.N), everything from the first "(" (the signature and
-    what follows it), every [..] and <..> group before it, and everything from the first ",". Symbols with one key are
-    the copies of one function. The lane could not look at a real symbol (it runs nothing), so the key rule is written
-    to hold for the name forms seen in this repository's notes (`stdlib::...::PythonObject::__getitem__(...)`) and the
-    report prints, per group, two of the raw names it joined: READ THEM FIRST. If the names carry their parameters
-    another way, pass --key-regex (a regular expression whose first group, or whole match, is the key).
+    name up to their parameters. THE KEY of a symbol is its name with the parameters taken away (`generic_key`).
+    THE NAMES, AS THE BUILT LIBRARIES HOLD THEM (lane w58-sched, 2026-12-13: read with grep from the string table of
+    ~/mojolearn-evidence/apple-684438c419/libs/libmojolearn_unit_nnscvi.dylib, a macOS library of Mojo 1.2.0; the
+    local symbols are there, 401 names in that small unit). A Mojo symbol is not mangled; it is the declaration in
+    text, spaces and commas included, hundreds to thousands of characters long:
+        _std::collections::list::List::_realloc(::List[$0],::SIMD[DType.int, 1]){conforms_to($0, ::AnyType &
+            ::Movable)},T=[typevalue<#kgen.instref<core::member_schema_types::SchemaNested>>, struct<(...)>]
+        _std::simd::SIMD::write_to[::Writer & ::AnyType](::SIMD[$0, $1],$2),dtype=index,length=1,writer.T`2x=[...]
+        _core::host_parallel::host_parallelize[##__mojo_closure__##[...] & ::AnyType,...]($0%,::SIMD[DType.int, 1],
+            ::SIMD[DType.int, 1]),FuncType=[typevalue<#kgen.instref<core::sparse_admit::closure$_index32_of[::DType]
+            (...)::task::__storage,...>>, struct<(...)>],func_is_mut`=true_closure_0
+        _scvi::scvi_member::_array(::Pointer[True, MutUntrackedOrigin, ...],::SIMD[DType.int, 1])_REMOVED_ARG
+        _core::sparse_admit::_bound_text(::String)            _mjunit_nnscvi_v1
+    that is: [Mach-O underscore] PATH [DECLARED PARAMETERS in brackets] (SIGNATURE, the parameters as $0, $1)
+    [{a requirement}] [a variant word: _REMOVED_ARG, _REMOVED_ARG_wrapper] [::a nested path: a closure's
+    ::task::__storage] then ",Name=binding" for every parameter (THE PART THAT DIFFERS BETWEEN THE COPIES: the type
+    or value each parameter was bound to, with its layout) and, last, a part word: _closure_0, _closure_1, _resume.
+    A generic struct's parameters are NOT in the path (List::_realloc, not List[T]::_realloc): they are bindings too.
+    So the key is the PATH (through nested paths), the variant word and the part word; the declared parameters, the
+    signature, the requirement and every binding are taken away, as are a compiler clone suffix (.cold.1, .llvm.N)
+    and the Mach-O underscore. Overloads of one path share a key (the two raw names of the group show it).
+    The report prints, per group, two of the raw names it joined: READ THEM FIRST. WHAT TO LOOK FOR in summary.md:
+    (1) the two names of a group differ only after the signature, in a ",T=[typevalue<...>]" binding: then the copies
+    are instantiations; (2) they differ in the signature itself: overloads, not copies; (3) a key ends in
+    _closure_N or _resume: a part of an instantiated function, counted apart from the function; (4) a key that is a
+    long text with brackets in it: a name form this rule does not know; pass --key-regex (a regular expression whose
+    first group, or whole match, is the key) and tell the lane.
     A library built without local symbols shows only its exports: the report says so per library (text symbols
     counted) and the answer is then one unit built with `--emit object` and read the same way (`--libs that.o`).
+  * ONE COLUMN AT A TIME. A build directory can hold several columns of the same units (the Apple build: the host
+    libraries and their _metal_identical twins in one libs/). Read together, every unit would meet its own twin in
+    across.tsv as "the same key in two libraries". `--column` names the one that is read (default host: the files
+    with no target in their name); the report says which other columns the directory holds.
 
 WHAT IT CANNOT SEE. A copy the optimiser inlined everywhere has no symbol: it cost compile time and is not listed.
 Size is code bytes after optimisation, a proxy for the back end's work, not for the front end's (parsing, type
@@ -63,8 +88,14 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 CODE_TYPES = "tTwW"
 _NM_LINE = re.compile(r"^([0-9a-fA-F]{8,16})\s+(?:([0-9a-fA-F]{8,16})\s+)?([A-Za-z?-])\s(.*)$")
-_BRACKETS = re.compile(r"\[[^\[\]]*\]|<[^<>]*>")
 _CLONE = re.compile(r"(?:\.(?:cold|llvm|constprop|isra|part)(?:\.\d+)?|\.\d+)+$")
+#: the part word a Mojo symbol can end with, after its last binding (module note THE NAMES)
+_PART = re.compile(r"((?:_REMOVED_ARG(?:_wrapper)?|_closure_\d+|_resume)+)$")
+#: a split library's file name: the unit (none: the front) and the column's suffix (none: host)
+_LIBRARY = re.compile(r"^libmojolearn_(?:core|unit_([a-z][a-z0-9]*?))(?:_((?:metal|sm_[0-9]+[a-z]*|gfx[0-9a-f]+)_[a-z]+))?"
+                      r"\.(?:so|dylib)$")
+#: the raw names of summary.md are cut to this many characters (instantiations.tsv holds them whole)
+NAME_SHOWN = 240
 _HELP_WORDS = re.compile(r"time|timing|stat|trace|profil|report|size|verbose|dump|emit", re.I)
 
 
@@ -111,21 +142,44 @@ def code_symbols(symbols):
     return out
 
 
+def _past_group(text, at):
+    """The index after the balanced (..), [..] or {..} group that opens at `at` (the end when it never closes)."""
+    depth = 0
+    for i in range(at, len(text)):
+        if text[i] in "([{":
+            depth += 1
+        elif text[i] in ")]}":
+            depth -= 1
+            if depth == 0:
+                return i + 1
+    return len(text)
+
+
 def generic_key(name, macho=False, cut=None):
-    """THE KEY of a symbol name (module note): the name with its parameters taken away."""
+    """THE KEY of a symbol name (module note THE NAMES): its path, through nested paths, with its variant word and its
+    part word; the declared parameters, the signature, the requirement and every binding taken away."""
     text = name[1:] if macho and name.startswith("_") else name
     if cut is not None:
         got = cut.search(text)
         if not got:
             return text
         return got.group(1) if got.groups() and got.group(1) is not None else got.group(0)
-    head = _CLONE.sub("", text).split("(", 1)[0]
-    before = None
-    while before != head:
-        before = head
-        head = _BRACKETS.sub("", head)
-    head = head.split(",", 1)[0].strip()
-    return head or text
+    body = _CLONE.sub("", text)
+    got = _PART.search(body)
+    part = got.group(1) if got else ""
+    body = body[:len(body) - len(part)]
+    key, at, end = [], 0, len(body)
+    while at < end:
+        stop = at
+        while stop < end and body[stop] not in "([{,":
+            stop += 1
+        key.append(body[at:stop])                      # a path, or the variant word after a signature
+        at = stop
+        while at < end and body[at] in "([{":           # declared parameters, signature, requirement
+            at = _past_group(body, at)
+        if at >= end or body[at] == ",":                # the bindings begin (or the name ends): nothing more of the key
+            break
+    return ("".join(key) + part).strip() or text
 
 
 def group(symbols, macho=False, cut=None):
@@ -145,10 +199,18 @@ def group(symbols, macho=False, cut=None):
 def unit_name(path):
     """The library's unit: "front" for libmojolearn_core*, the unit of libmojolearn_unit_<unit>*, else the file name."""
     name = Path(path).name
-    got = re.match(r"^libmojolearn_unit_([a-z]+)", name)
+    got = _LIBRARY.match(name)
     if got:
-        return got.group(1)
-    return "front" if name.startswith("libmojolearn_core") else name
+        return got.group(1) or "front"
+    return name
+
+
+def column_of(path):
+    """The column of a split library by its file name (tools/ops/capi_split.py library_suffix): "host" for
+    libmojolearn_unit_nnrt.dylib, "metal_identical" for libmojolearn_unit_nnrt_metal_identical.dylib; "" for a file
+    that is not a split library."""
+    got = _LIBRARY.match(Path(path).name)
+    return (got.group(2) or "host") if got else ""
 
 
 def nm_command(nm, path, platform=None):
@@ -158,7 +220,8 @@ def nm_command(nm, path, platform=None):
 
 def read_library(nm, path, cut=None):
     """One library: {"unit", "file", "symbols" (code symbols), "bytes", "groups": group(...), "error": "" or why}."""
-    macho = str(path).endswith((".dylib", ".o")) and sys.platform == "darwin"
+    # a .dylib is Mach-O wherever it is read (its names carry the leading underscore); an object file is the host's
+    macho = str(path).endswith(".dylib") or (str(path).endswith(".o") and sys.platform == "darwin")
     row = {"unit": unit_name(path), "file": Path(path).name, "symbols": 0, "bytes": 0, "groups": {}, "error": ""}
     try:
         run = subprocess.run(nm_command(nm, path), capture_output=True, text=True, errors="replace")
@@ -174,18 +237,31 @@ def read_library(nm, path, cut=None):
     return row
 
 
-def libraries_of(paths):
-    """The libraries to read: each file given, and of each directory given its libmojolearn_core* and
-    libmojolearn_unit_* shared libraries (never the selector or the math helper), sorted."""
+def libraries_of(paths, column="host"):
+    """The libraries to read: each file given, and of each directory given the front and the unit libraries of
+    `column` (module note ONE COLUMN AT A TIME; never the selector or the math helper, never another column's twin of
+    a unit), sorted."""
     out = []
     for raw in paths:
         path = Path(raw)
         if path.is_dir():
-            out += sorted(p for p in path.iterdir() if p.is_file() and p.suffix in (".so", ".dylib")
-                          and p.name.startswith(("libmojolearn_core", "libmojolearn_unit_")))
+            out += sorted(p for p in path.iterdir() if p.is_file() and column_of(p) == column)
         elif path.is_file():
             out.append(path)
     return out
+
+
+def columns_in(paths):
+    """The columns the directories among `paths` hold, sorted (host first)."""
+    found = {column_of(p) for raw in paths if Path(raw).is_dir() for p in Path(raw).iterdir() if p.is_file()} - {""}
+    return sorted(found, key=lambda c: (c != "host", c))
+
+
+def shown(name):
+    """A raw symbol name for summary.md: cut to NAME_SHOWN characters (a Mojo symbol runs to thousands) with its whole
+    length, and the two characters that break a Markdown table cell or a code span replaced."""
+    text = name if len(name) <= NAME_SHOWN else "%s ... (%d characters)" % (name[:NAME_SHOWN], len(name))
+    return text.replace("|", "/").replace("`", "'")
 
 
 # ---------------------------------------------------------------- the tables
@@ -222,20 +298,24 @@ def tables(rows, top):
     total = sum(r["bytes"] for r in rows)
     md = ["# Generic instantiation, from the built libraries", "",
           "Written by `tools/ops/instantiation_report.py`. Sizes are code bytes after optimisation; a copy that was "
-          "inlined everywhere has no symbol and is not here. Read two raw names of a group before trusting its key.", "",
+          "inlined everywhere has no symbol and is not here. Read two raw names of a group before trusting its key: "
+          "copies of one generic differ only after the signature, in a `,T=[typevalue<...>]` binding. The names here "
+          "are cut to %d characters, with / for a vertical bar and ' for a backtick; instantiations.tsv holds them "
+          "whole." % NAME_SHOWN, "",
           "- libraries read: %d; code bytes in all: %d" % (len(rows), total)]
     failed = [r for r in rows if r["error"] or not r["symbols"]]
     for r in failed:
         md.append("- NOT READ: %s (%s): %s" % (r["unit"], r["file"], r["error"] or "no code symbol"))
     md += ["", "## The same key in several libraries (top %d by bytes)" % top, "",
            "| key | libraries | copies | bytes |", "|---|---|---|---|"]
-    md += ["| `%s` | %d | %d | %d |" % (k, len(v["units"]), v["copies"], v["bytes"]) for k, v in shared[:top]]
+    md += ["| `%s` | %d | %d | %d |" % (shown(k), len(v["units"]), v["copies"], v["bytes"]) for k, v in shared[:top]]
     for unit in sorted(per_unit_top):
         if not per_unit_top[unit]:
             continue
         md += ["", "## %s: keys with more than one copy (top %d by bytes)" % (unit, top), "",
                "| key | copies | bytes | largest | two raw names |", "|---|---|---|---|---|"]
-        md += ["| `%s` | %d | %d | %d | `%s` |" % (k, g["copies"], g["bytes"], g["largest"], "` , `".join(g["names"]))
+        md += ["| `%s` | %d | %d | %d | %s |" % (shown(k), g["copies"], g["bytes"], g["largest"],
+                                                " <br> ".join(shown(n) for n in g["names"]))
                for k, g in per_unit_top[unit]]
     return "\n".join(units) + "\n", "\n".join(inst) + "\n", "\n".join(across) + "\n", "\n".join(md) + "\n"
 
@@ -245,11 +325,17 @@ def cmd_report(a):
     if not nm:
         print("instantiation_report: no nm or llvm-nm on PATH (pass --nm)")
         return 2
-    libs = libraries_of(a.libs)
+    libs = libraries_of(a.libs, a.column)
+    held = columns_in(a.libs)
     if not libs:
-        print("instantiation_report: no library in %s (libmojolearn_core*, libmojolearn_unit_* .so/.dylib, or files)"
-              % ", ".join(a.libs))
+        print("instantiation_report: no library of column %s in %s (libmojolearn_core*, libmojolearn_unit_* .so/.dylib, "
+              "or files)%s" % (a.column, ", ".join(a.libs),
+                               "; the columns there: %s (pass --column)" % " ".join(held) if held else ""))
         return 2
+    if held:
+        others = [c for c in held if c != a.column]
+        print("instantiation_report: column %s%s" % (a.column, "; not read, the other columns there: %s (one column "
+                                                     "at a time: --column)" % " ".join(others) if others else ""))
     cut = re.compile(a.key_regex) if a.key_regex else None
     workers = max(1, min(a.workers or cores(), len(libs)))
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
@@ -308,6 +394,8 @@ def main(argv=None):
     r = sub.add_parser("report", help="the copies and sizes of generics in built libraries")
     r.add_argument("--libs", action="append", required=True, help="a build directory or a library / object file (repeatable)")
     r.add_argument("--out", required=True)
+    r.add_argument("--column", default="host", help="the column of a directory's libraries that is read: host (the "
+                   "default: no target in the file name) or the name's suffix, e.g. metal_identical, sm_89_identical")
     r.add_argument("--top", type=int, default=40)
     r.add_argument("--workers", type=int, default=0, help="0: the cores this process may use")
     r.add_argument("--key-regex", default="", help="a regular expression whose first group (or match) is a symbol's key")

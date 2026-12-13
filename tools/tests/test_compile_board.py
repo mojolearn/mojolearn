@@ -117,6 +117,71 @@ def test_the_board_of_the_apple_build_with_one_worker_and_a_units_own_time_repor
     assert "- tail: not applicable or not known (no wait recorded; one worker" in md
 
 
+def test_the_board_of_the_apple_build_of_684438c419_from_its_own_log_lines(tmp_path, capsys):
+    # lane w58-sched: the first board from real data. The host column whole (26 libraries, 2,885 s, one worker through
+    # the compile slot) and the metal column as its log stood while it still compiled (20 libraries, no end line)
+    host, metal = DATA / "apple-684438c419-build-host.log", DATA / "apple-684438c419-build-metal-running.log"
+    out = tmp_path / "out"
+    assert board.main(["board", "--log", str(host), "--log", str(metal), "--sha", "684438c419", "--host",
+                       "laptop, 10 cores, 16 GiB", "--reach", str(tmp_path / "no-reach-tables"), "--out", str(out)]) == 0
+    said = capsys.readouterr().out
+    assert "compile_board: host identical: 26 libraries, clean total 2885 s, wall 2885 s, tail - s (nbr)" in said
+    assert "compile_board: metal identical: 20 libraries, clean total 2691 s, wall 2691 s, tail - s (nnsession)" in said
+    rows, figures = board.read_board(out / board.BOARD_TSV)
+    assert len(rows["host identical"]) == 26 and len(rows["metal identical"]) == 20
+    fig = figures["host identical"]
+    assert (fig["status"], fig["workers"], fig["cores"], fig["gib"], fig["peaks"]) == ("PASS", "1", "10", "-2", "estimated")
+    assert fig["critical_path"] == "nbr (started at 2833 s, compiled 52 s)" and fig["wall_from"].startswith("one worker")
+    assert (figures["metal identical"]["status"], figures["metal identical"]["peaks"]) == ("unfinished", "measured")
+    assert figures["metal identical"]["critical_path"] == "nnsession (started at 2515 s, compiled 176 s)"
+    nnrt = rows["host identical"]["nnrt"]
+    assert (nnrt["wall_s"], nnrt["share"], nnrt["peak_gib"], nnrt["est_gib"], nnrt["cpu_s"], nnrt["wait_s"]) == (
+        "564", "0.195", "3.900", "7.100", "-1.000", "-1.000")
+    assert (rows["metal identical"]["nnrt"]["wall_s"], rows["metal identical"]["stats"]["peak_gib"]) == ("736", "4.000")
+    md = (out / board.BOARD_MD).read_text()
+    assert "## host identical: 26 libraries, PASS" in md and "## metal identical: 20 libraries, unfinished" in md
+    assert "| nnrt | 0 | 564 | 19.5% | 3.9 | - | - | - | - | - | - | - |" in md
+    assert "- up to 1 compiles at once, 10 cores allowed, -2 GiB for compiles, peaks estimated" in md
+    order = [line.split("|")[1].strip() for line in md.split("## metal identical")[0].splitlines() if line.startswith("| ")][1:]
+    assert order[:5] == ["nnrt", "series", "meta", "stats", "trees"] and order[-1] == "nnscvi" and len(order) == 26
+    # the same log replayed: one worker pays 2,885 s in any order; the order decides only which library is left last
+    capsys.readouterr()
+    assert board.main(["simulate", "--log", str(host), "--workers", "1,2"]) == 0
+    said = capsys.readouterr().out.splitlines()
+    assert said[0] == ("compile_board simulate: host identical, 26 libraries, 2885 s in all, the longest 564 s; memory for "
+                       "compiles any GiB (the build's own reading was -2 GiB: no memory limit simulated)")
+    table = {(line.split()[0], line.split()[1]): line.split()[2:] for line in said[2:8]}
+    assert table[("1", "duration")] == ["2885", "10", "0", "nnscvi"]
+    assert table[("1", "shortest-first")] == ["2885", "564", "0", "nnrt"]
+    two, worst = int(table[("2", "duration")][0]), int(table[("2", "shortest-first")][0])
+    assert 1443 <= two <= worst < 2885          # two workers: at least half of 2,885 s, and the longest first is best
+
+
+def test_a_unit_log_newer_than_its_columns_library_is_another_columns_compile(tmp_path):
+    # host formats and metal formats of 684438c419: 22 s and 0.9 GiB both. A board of the host log alone, made after
+    # the metal build rewrote libs/logs/formats.log, must not take the metal compile's CPU seconds for the host's
+    import os
+    build = tmp_path / "libs"
+    (build / "logs").mkdir(parents=True)
+    library = build / "libmojolearn_unit_formats.dylib"
+    library.write_bytes(b"x" * 1024)
+    log = build / "logs" / "formats.log"
+    log.write_text("       21.50 real        19.00 user         1.50 sys\n           966367641  maximum resident set size\n")
+    build_log = "\n".join([
+        "capi_split: host identical, 1 libraries, up to 1 at once (10 cores allowed, -2 GiB for compiles, peaks: estimated) -> libs",
+        "capi_split: formats        rc=0    22s peak=0.9 GiB (est 0.8)"])
+    parsed = sched.parse_log(build_log)[0]
+    os.utime(library, (1000.0, 1000.0))
+    os.utime(log, (1002.0, 1002.0))        # the compiler wrote the library, then exited: this compile's log
+    row = board.unit_rows(parsed, {}, build, unit_logs=True)[0]
+    assert (row["user_s"], row["sys_s"], row["cpu_s"], row["lock_s"], row["bytes"]) == (19.0, 1.5, 20.5, 0.5, 1024)
+    os.utime(log, (4000.0, 4000.0))        # rewritten fifty minutes later: the metal column's compile of the unit
+    row = board.unit_rows(parsed, {}, build, unit_logs=True)[0]
+    assert (row["user_s"], row["cpu_s"], row["lock_s"], row["bytes"]) == (-1.0, -1.0, -1.0, 1024)
+    os.utime(library, (5000.0, 5000.0))    # a later pass rewrote the library: the log is older, still this column's
+    assert board.unit_rows(parsed, {}, build, unit_logs=True)[0]["cpu_s"] == 20.5
+
+
 def test_a_build_that_records_its_waits_and_its_wall(tmp_path):
     log = tmp_path / "build.log"
     log.write_text("\n".join([
