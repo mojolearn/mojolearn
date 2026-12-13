@@ -11,7 +11,14 @@ read. Other packed tables that hold these structs (a function's params) read the
 
 COST. Called once per estimator per binary (core/member_schema_cache.mojo keeps the result): a few thousand
 cells, each one bounds-checked read and one compare chain to its field. No state: a second binary compiling
-this file in holds none. Imports no family."""
+this file in holds none. Imports no family.
+
+SIZE (lane w59-specialization, 2026-12-13). A scalar field's branch calls the reader of its type
+(`_schema_set_text(r, v.name)`: the functions below, `@no_inline`, each the one statement the
+branch held: `dst = r.next_text()`, `dst.append(r.next_text())`). The reads were compiled into every
+branch: 305 KB of code in each of the 17 library units that hold rows (schema_unpack_param alone 191 KB),
+for a function that runs once per estimator. The cells read, their order and the fields written are the
+same."""
 from core.packed_rows import PackedReader, PackedText
 from core.member_schema_types import (
     SchemaArray, SchemaAttribute, SchemaCond, SchemaEstimator, SchemaForm, SchemaGate, SchemaMethod, SchemaParam,
@@ -20,6 +27,54 @@ from core.member_schema_types import (
 
 #: the layout's stamp (tools/ops/packed_rows.py `Layout.stamp`): first in every row
 comptime SCHEMA_DECODE_STAMP = 4077427721
+
+
+@no_inline
+def _schema_set_flag(mut r: PackedReader, mut dst: Bool) raises:
+    """One flag cell into a field (a decoder branch's read, compiled once)."""
+    dst = r.next_flag()
+
+
+@no_inline
+def _schema_set_flag_add(mut r: PackedReader, mut dst: List[Bool]) raises:
+    """One flag cell appended to a List field (a decoder branch's read, compiled once)."""
+    dst.append(r.next_flag())
+
+
+@no_inline
+def _schema_set_float(mut r: PackedReader, mut dst: Float64) raises:
+    """One float cell into a field (a decoder branch's read, compiled once)."""
+    dst = r.next_float()
+
+
+@no_inline
+def _schema_set_float_add(mut r: PackedReader, mut dst: List[Float64]) raises:
+    """One float cell appended to a List field (a decoder branch's read, compiled once)."""
+    dst.append(r.next_float())
+
+
+@no_inline
+def _schema_set_int(mut r: PackedReader, mut dst: Int) raises:
+    """One int cell into a field (a decoder branch's read, compiled once)."""
+    dst = r.next_int()
+
+
+@no_inline
+def _schema_set_int_add(mut r: PackedReader, mut dst: List[Int]) raises:
+    """One int cell appended to a List field (a decoder branch's read, compiled once)."""
+    dst.append(r.next_int())
+
+
+@no_inline
+def _schema_set_text(mut r: PackedReader, mut dst: String) raises:
+    """One text cell into a field (a decoder branch's read, compiled once)."""
+    dst = r.next_text()
+
+
+@no_inline
+def _schema_set_text_add(mut r: PackedReader, mut dst: List[String]) raises:
+    """One text cell appended to a List field (a decoder branch's read, compiled once)."""
+    dst.append(r.next_text())
 
 
 def schema_unpack_value(mut r: PackedReader, owner: String) raises -> SchemaValue:
@@ -49,40 +104,40 @@ def schema_unpack_array(mut r: PackedReader, owner: String) raises -> SchemaArra
     while not r.at_end():  # small-loop(the fields one table entry sets, once per entry per binary)
         var f = r.next_int()
         if f == 0:
-            v.name = r.next_text()
+            _schema_set_text(r, v.name)
             continue
         if f == 1:
-            v.role = r.next_int()
+            _schema_set_int(r, v.role)
             continue
         if f == 2:
-            v.dtypes = r.next_int()
+            _schema_set_int(r, v.dtypes)
             continue
         if f == 3:
-            v.rank_lo = r.next_int()
+            _schema_set_int(r, v.rank_lo)
             continue
         if f == 4:
-            v.rank_hi = r.next_int()
+            _schema_set_int(r, v.rank_hi)
             continue
         if f == 5:
-            v.optional = r.next_flag()
+            _schema_set_flag(r, v.optional)
             continue
         if f == 6:
-            v.variadic = r.next_flag()
+            _schema_set_flag(r, v.variadic)
             continue
         if f == 7:
-            v.same_count_as = r.next_int()
+            _schema_set_int(r, v.same_count_as)
             continue
         if f == 8:
-            v.shape_rule = r.next_int()
+            _schema_set_int(r, v.shape_rule)
             continue
         if f == 9:
-            v.shape_of = r.next_int()
+            _schema_set_int(r, v.shape_of)
             continue
         if f == 10:
-            v.shape.append(r.next_text())
+            _schema_set_text_add(r, v.shape)
             continue
         if f == 11:
-            v.rank_text = r.next_text()
+            _schema_set_text(r, v.rank_text)
             continue
         raise Error("mojolearn core: packed rows: SchemaArray has no field " + String(f))
     r.skip_end()
@@ -102,187 +157,187 @@ def schema_unpack_attribute(mut r: PackedReader, owner: String) raises -> Schema
     while not r.at_end():  # small-loop(the fields one table entry sets, once per entry per binary)
         var f = r.next_int()
         if f == 0:
-            v.name = r.next_text()
+            _schema_set_text(r, v.name)
             continue
         if f == 1:
-            v.source = r.next_int()
+            _schema_set_int(r, v.source)
             continue
         if f == 2:
-            v.block = r.next_int()
+            _schema_set_int(r, v.block)
             continue
         if f == 3:
-            v.index = r.next_int()
+            _schema_set_int(r, v.index)
             continue
         if f == 4:
-            v.rank = r.next_int()
+            _schema_set_int(r, v.rank)
             continue
         if f == 5:
-            v.dtype = r.next_int()
+            _schema_set_int(r, v.dtype)
             continue
         if f == 6:
-            v.as_dtype = r.next_int()
+            _schema_set_int(r, v.as_dtype)
             continue
         if f == 7:
-            v.negate = r.next_flag()
+            _schema_set_flag(r, v.negate)
             continue
         if f == 8:
-            v.arg0 = r.next_int()
+            _schema_set_int(r, v.arg0)
             continue
         if f == 9:
-            v.arg1 = r.next_int()
+            _schema_set_int(r, v.arg1)
             continue
         if f == 10:
-            v.text = r.next_text()
+            _schema_set_text(r, v.text)
             continue
         if f == 11:
-            v.constant = r.next_float()
+            _schema_set_float(r, v.constant)
             continue
         if f == 12:
-            v.zero_at = r.next_int()
+            _schema_set_int(r, v.zero_at)
             continue
         if f == 13:
-            v.list_count = r.next_int()
+            _schema_set_int(r, v.list_count)
             continue
         if f == 14:
-            v.list_count_at = r.next_int()
+            _schema_set_int(r, v.list_count_at)
             continue
         if f == 15:
-            v.list_step = r.next_int()
+            _schema_set_int(r, v.list_step)
             continue
         if f == 16:
-            v.list_dtypes.append(r.next_int())
+            _schema_set_int_add(r, v.list_dtypes)
             continue
         if f == 17:
-            v.texts.append(r.next_text())
+            _schema_set_text_add(r, v.texts)
             continue
         if f == 18:
-            v.when_at = r.next_int()
+            _schema_set_int(r, v.when_at)
             continue
         if f == 19:
-            v.when_in.append(r.next_int())
+            _schema_set_int_add(r, v.when_in)
             continue
         if f == 20:
-            v.rank_at = r.next_int()
+            _schema_set_int(r, v.rank_at)
             continue
         if f == 21:
-            v.rank_by.append(r.next_int())
+            _schema_set_int_add(r, v.rank_by)
             continue
         if f == 22:
-            v.dtype_from_block = r.next_flag()
+            _schema_set_flag(r, v.dtype_from_block)
             continue
         if f == 23:
-            v.list_cycle = r.next_flag()
+            _schema_set_flag(r, v.list_cycle)
             continue
         if f == 24:
-            v.state_family = r.next_int()
+            _schema_set_int(r, v.state_family)
             continue
         if f == 25:
-            v.state_fitted = r.next_int()
+            _schema_set_int(r, v.state_fitted)
             continue
         if f == 26:
-            v.ragged_block = r.next_int()
+            _schema_set_int(r, v.ragged_block)
             continue
         if f == 27:
-            v.state_blocks.append(r.next_int())
+            _schema_set_int_add(r, v.state_blocks)
             continue
         if f == 28:
-            v.none_negative = r.next_flag()
+            _schema_set_flag(r, v.none_negative)
             continue
         if f == 29:
-            v.has_none_sentinel = r.next_flag()
+            _schema_set_flag(r, v.has_none_sentinel)
             continue
         if f == 30:
-            v.none_sentinel = r.next_int()
+            _schema_set_int(r, v.none_sentinel)
             continue
         if f == 31:
-            v.present_bits = r.next_int()
+            _schema_set_int(r, v.present_bits)
             continue
         if f == 32:
-            v.rank3_at = r.next_int()
+            _schema_set_int(r, v.rank3_at)
             continue
         if f == 33:
-            v.rank3_kind = r.next_int()
+            _schema_set_int(r, v.rank3_kind)
             continue
         if f == 34:
-            v.when2_at = r.next_int()
+            _schema_set_int(r, v.when2_at)
             continue
         if f == 35:
-            v.when2_in.append(r.next_int())
+            _schema_set_int_add(r, v.when2_in)
             continue
         if f == 36:
-            v.shape_block = r.next_int()
+            _schema_set_int(r, v.shape_block)
             continue
         if f == 37:
-            v.positions = r.next_flag()
+            _schema_set_flag(r, v.positions)
             continue
         if f == 38:
-            v.spelling_of = r.next_text()
+            _schema_set_text(r, v.spelling_of)
             continue
         if f == 39:
-            v.split_values = r.next_text()
+            _schema_set_text(r, v.split_values)
             continue
         if f == 40:
-            v.split_lengths = r.next_text()
+            _schema_set_text(r, v.split_lengths)
             continue
         if f == 41:
-            v.container = r.next_int()
+            _schema_set_int(r, v.container)
             continue
         if f == 42:
-            v.item_types.append(r.next_int())
+            _schema_set_int_add(r, v.item_types)
             continue
         if f == 43:
-            v.container_rows = r.next_flag()
+            _schema_set_flag(r, v.container_rows)
             continue
         if f == 44:
-            v.container_width = r.next_int()
+            _schema_set_int(r, v.container_width)
             continue
         if f == 45:
-            v.csr_rows_at = r.next_int()
+            _schema_set_int(r, v.csr_rows_at)
             continue
         if f == 46:
-            v.csr_cols_at = r.next_int()
+            _schema_set_int(r, v.csr_cols_at)
             continue
         if f == 47:
-            v.item_keys.append(r.next_text())
+            _schema_set_text_add(r, v.item_keys)
             continue
         if f == 48:
-            v.keys_from_at = r.next_int()
+            _schema_set_int(r, v.keys_from_at)
             continue
         if f == 49:
-            v.assignable = r.next_flag()
+            _schema_set_flag(r, v.assignable)
             continue
         if f == 50:
-            v.item_types_of.append(r.next_text())
+            _schema_set_text_add(r, v.item_types_of)
             continue
         if f == 51:
-            v.item_shapes_at = r.next_int()
+            _schema_set_int(r, v.item_shapes_at)
             continue
         if f == 52:
-            v.compose_names.append(r.next_text())
+            _schema_set_text_add(r, v.compose_names)
             continue
         if f == 53:
-            v.compose_sources.append(r.next_text())
+            _schema_set_text_add(r, v.compose_sources)
             continue
         if f == 54:
-            v.compose_params.append(r.next_flag())
+            _schema_set_flag_add(r, v.compose_params)
             continue
         if f == 55:
-            v.compose_class = r.next_text()
+            _schema_set_text(r, v.compose_class)
             continue
         if f == 56:
-            v.text_form = r.next_int()
+            _schema_set_int(r, v.text_form)
             continue
         if f == 57:
-            v.keyed_from_at = r.next_int()
+            _schema_set_int(r, v.keyed_from_at)
             continue
         if f == 58:
-            v.answer_param = r.next_flag()
+            _schema_set_flag(r, v.answer_param)
             continue
         if f == 59:
-            v.class_value = r.next_text()
+            _schema_set_text(r, v.class_value)
             continue
         if f == 60:
-            v.has_class_value = r.next_flag()
+            _schema_set_flag(r, v.has_class_value)
             continue
         raise Error("mojolearn core: packed rows: SchemaAttribute has no field " + String(f))
     r.skip_end()
@@ -298,22 +353,22 @@ def schema_unpack_cond(mut r: PackedReader, owner: String) raises -> SchemaCond:
     while not r.at_end():  # small-loop(the fields one table entry sets, once per entry per binary)
         var f = r.next_int()
         if f == 0:
-            v.op = r.next_int()
+            _schema_set_int(r, v.op)
             continue
         if f == 1:
-            v.param = r.next_int()
+            _schema_set_int(r, v.param)
             continue
         if f == 2:
-            v.other = r.next_int()
+            _schema_set_int(r, v.other)
             continue
         if f == 3:
-            v.texts.append(r.next_text())
+            _schema_set_text_add(r, v.texts)
             continue
         if f == 4:
-            v.numbers.append(r.next_float())
+            _schema_set_float_add(r, v.numbers)
             continue
         if f == 5:
-            v.children.append(r.next_int())
+            _schema_set_int_add(r, v.children)
             continue
         raise Error("mojolearn core: packed rows: SchemaCond has no field " + String(f))
     r.skip_end()
@@ -332,40 +387,40 @@ def schema_unpack_estimator(mut r: PackedReader, owner: String) raises -> Schema
     while not r.at_end():  # small-loop(the fields one table entry sets, once per entry per binary)
         var f = r.next_int()
         if f == 0:
-            v.name = r.next_text()
+            _schema_set_text(r, v.name)
             continue
         if f == 1:
-            v.function = r.next_text()
+            _schema_set_text(r, v.function)
             continue
         if f == 2:
-            v.family = r.next_int()
+            _schema_set_int(r, v.family)
             continue
         if f == 3:
-            v.kind = r.next_int()
+            _schema_set_int(r, v.kind)
             continue
         if f == 4:
-            v.words = r.next_int()
+            _schema_set_int(r, v.words)
             continue
         if f == 5:
-            v.fixed_index.append(r.next_int())
+            _schema_set_int_add(r, v.fixed_index)
             continue
         if f == 6:
-            v.fixed_value.append(r.next_float())
+            _schema_set_float_add(r, v.fixed_value)
             continue
         if f == 7:
-            v.slot_head = r.next_int()
+            _schema_set_int(r, v.slot_head)
             continue
         if f == 8:
-            v.slot_count = r.next_int()
+            _schema_set_int(r, v.slot_count)
             continue
         if f == 9:
-            v.count_word = r.next_int()
+            _schema_set_int(r, v.count_word)
             continue
         if f == 10:
-            v.fixed_slot_index.append(r.next_int())
+            _schema_set_int_add(r, v.fixed_slot_index)
             continue
         if f == 11:
-            v.fixed_slot_value.append(r.next_int())
+            _schema_set_int_add(r, v.fixed_slot_value)
             continue
         if f == 12:
             v.params.append(schema_unpack_param(r, own))
@@ -377,115 +432,115 @@ def schema_unpack_estimator(mut r: PackedReader, owner: String) raises -> Schema
             v.attributes.append(schema_unpack_attribute(r, own))
             continue
         if f == 15:
-            v.mode_word = r.next_int()
+            _schema_set_int(r, v.mode_word)
             continue
         if f == 16:
-            v.mode_identical = r.next_float()
+            _schema_set_float(r, v.mode_identical)
             continue
         if f == 17:
-            v.mode_fast = r.next_float()
+            _schema_set_float(r, v.mode_fast)
             continue
         if f == 18:
-            v.devices = r.next_int()
+            _schema_set_int(r, v.devices)
             continue
         if f == 19:
-            v.modes = r.next_int()
+            _schema_set_int(r, v.modes)
             continue
         if f == 20:
-            v.drops_values = r.next_flag()
+            _schema_set_flag(r, v.drops_values)
             continue
         if f == 21:
-            v.tree_params = r.next_flag()
+            _schema_set_flag(r, v.tree_params)
             continue
         if f == 22:
-            v.unknown_kept = r.next_flag()
+            _schema_set_flag(r, v.unknown_kept)
             continue
         if f == 23:
-            v.unknown_text = r.next_text()
+            _schema_set_text(r, v.unknown_text)
             continue
         if f == 24:
-            v.role = r.next_int()
+            _schema_set_int(r, v.role)
             continue
         if f == 25:
             v.conds.append(schema_unpack_cond(r, own))
             continue
         if f == 26:
-            v.finish = r.next_int()
+            _schema_set_int(r, v.finish)
             continue
         if f == 27:
-            v.fit_flags = r.next_int()
+            _schema_set_int(r, v.fit_flags)
             continue
         if f == 28:
-            v.routed = r.next_flag()
+            _schema_set_flag(r, v.routed)
             continue
         if f == 29:
-            v.c_pending = r.next_text()
+            _schema_set_text(r, v.c_pending)
             continue
         if f == 30:
-            v.closed_text = r.next_text()
+            _schema_set_text(r, v.closed_text)
             continue
         if f == 31:
-            v.route_words.append(r.next_int())
+            _schema_set_int_add(r, v.route_words)
             continue
         if f == 32:
-            v.fixture = r.next_int()
+            _schema_set_int(r, v.fixture)
             continue
         if f == 33:
-            v.fit_options = r.next_int()
+            _schema_set_int(r, v.fit_options)
             continue
         if f == 34:
-            v.call_options = r.next_int()
+            _schema_set_int(r, v.call_options)
             continue
         if f == 35:
-            v.derived_index.append(r.next_int())
+            _schema_set_int_add(r, v.derived_index)
             continue
         if f == 36:
-            v.derived_cond.append(r.next_int())
+            _schema_set_int_add(r, v.derived_cond)
             continue
         if f == 37:
-            v.y_by_param = r.next_int()
+            _schema_set_int(r, v.y_by_param)
             continue
         if f == 38:
-            v.y_labels_spellings.append(r.next_text())
+            _schema_set_text_add(r, v.y_labels_spellings)
             continue
         if f == 39:
-            v.classes_option = r.next_int()
+            _schema_set_int(r, v.classes_option)
             continue
         if f == 40:
-            v.unlabeled = r.next_flag()
+            _schema_set_flag(r, v.unlabeled)
             continue
         if f == 41:
-            v.y_outputs = r.next_flag()
+            _schema_set_flag(r, v.y_outputs)
             continue
         if f == 42:
-            v.aux_lent = r.next_flag()
+            _schema_set_flag(r, v.aux_lent)
             continue
         if f == 43:
-            v.aux_eval_x = r.next_flag()
+            _schema_set_flag(r, v.aux_eval_x)
             continue
         if f == 44:
-            v.requires_fit = r.next_flag()
+            _schema_set_flag(r, v.requires_fit)
             continue
         if f == 45:
-            v.int_words = r.next_int()
+            _schema_set_int(r, v.int_words)
             continue
         if f == 46:
-            v.constructs = r.next_int()
+            _schema_set_int(r, v.constructs)
             continue
         if f == 47:
-            v.admit = r.next_text()
+            _schema_set_text(r, v.admit)
             continue
         if f == 48:
-            v.construct_fit = r.next_int()
+            _schema_set_int(r, v.construct_fit)
             continue
         if f == 49:
-            v.check_fit_method = r.next_int()
+            _schema_set_int(r, v.check_fit_method)
             continue
         if f == 50:
-            v.check_fit_arguments.append(r.next_text())
+            _schema_set_text_add(r, v.check_fit_arguments)
             continue
         if f == 51:
-            v.check_fit_fields.append(r.next_int())
+            _schema_set_int_add(r, v.check_fit_fields)
             continue
         raise Error("mojolearn core: packed rows: SchemaEstimator has no field " + String(f))
     r.skip_end()
@@ -500,16 +555,16 @@ def schema_unpack_form(mut r: PackedReader, owner: String) raises -> SchemaForm:
     while not r.at_end():  # small-loop(the fields one table entry sets, once per entry per binary)
         var f = r.next_int()
         if f == 0:
-            v.accept = r.next_int()
+            _schema_set_int(r, v.accept)
             continue
         if f == 1:
-            v.spellings.append(r.next_text())
+            _schema_set_text_add(r, v.spellings)
             continue
         if f == 2:
-            v.codes.append(r.next_float())
+            _schema_set_float_add(r, v.codes)
             continue
         if f == 3:
-            v.enum_text = r.next_text()
+            _schema_set_text(r, v.enum_text)
             continue
         if f == 4:
             var k = r.next_int()
@@ -518,73 +573,73 @@ def schema_unpack_form(mut r: PackedReader, owner: String) raises -> SchemaForm:
             v.check.kind_texts[k] = r.next_text()
             continue
         if f == 5:
-            v.check.truncate = r.next_flag()
+            _schema_set_flag(r, v.check.truncate)
             continue
         if f == 6:
-            v.check.nan_refused = r.next_flag()
+            _schema_set_flag(r, v.check.nan_refused)
             continue
         if f == 7:
-            v.check.has_low = r.next_flag()
+            _schema_set_flag(r, v.check.has_low)
             continue
         if f == 8:
-            v.check.low = r.next_float()
+            _schema_set_float(r, v.check.low)
             continue
         if f == 9:
-            v.check.low_inclusive = r.next_flag()
+            _schema_set_flag(r, v.check.low_inclusive)
             continue
         if f == 10:
-            v.check.low_text = r.next_text()
+            _schema_set_text(r, v.check.low_text)
             continue
         if f == 11:
-            v.check.has_high = r.next_flag()
+            _schema_set_flag(r, v.check.has_high)
             continue
         if f == 12:
-            v.check.high = r.next_float()
+            _schema_set_float(r, v.check.high)
             continue
         if f == 13:
-            v.check.high_inclusive = r.next_flag()
+            _schema_set_flag(r, v.check.high_inclusive)
             continue
         if f == 14:
-            v.check.high_text = r.next_text()
+            _schema_set_text(r, v.check.high_text)
             continue
         if f == 15:
-            v.check.finite_text = r.next_text()
+            _schema_set_text(r, v.check.finite_text)
             continue
         if f == 16:
-            v.check.nan_text = r.next_text()
+            _schema_set_text(r, v.check.nan_text)
             continue
         if f == 17:
-            v.check.integral_only = r.next_flag()
+            _schema_set_flag(r, v.check.integral_only)
             continue
         if f == 18:
-            v.check.whole_text = r.next_text()
+            _schema_set_text(r, v.check.whole_text)
             continue
         if f == 19:
-            v.check.excluded.append(r.next_float())
+            _schema_set_float_add(r, v.check.excluded)
             continue
         if f == 20:
-            v.check.excluded_text = r.next_text()
+            _schema_set_text(r, v.check.excluded_text)
             continue
         if f == 21:
-            v.has_check = r.next_flag()
+            _schema_set_flag(r, v.has_check)
             continue
         if f == 22:
-            v.word_index.append(r.next_int())
+            _schema_set_int_add(r, v.word_index)
             continue
         if f == 23:
-            v.word_what.append(r.next_int())
+            _schema_set_int_add(r, v.word_what)
             continue
         if f == 24:
-            v.word_const.append(r.next_float())
+            _schema_set_float_add(r, v.word_const)
             continue
         if f == 25:
-            v.text = r.next_text()
+            _schema_set_text(r, v.text)
             continue
         if f == 26:
-            v.fit_flag = r.next_int()
+            _schema_set_int(r, v.fit_flag)
             continue
         if f == 27:
-            v.vector_text = r.next_text()
+            _schema_set_text(r, v.vector_text)
             continue
         raise Error("mojolearn core: packed rows: SchemaForm has no field " + String(f))
     r.skip_end()
@@ -599,7 +654,7 @@ def schema_unpack_gate(mut r: PackedReader, owner: String) raises -> SchemaGate:
     while not r.at_end():  # small-loop(the fields one table entry sets, once per entry per binary)
         var f = r.next_int()
         if f == 0:
-            v.cond = r.next_int()
+            _schema_set_int(r, v.cond)
             continue
         if f == 1:
             var k = r.next_int()
@@ -608,61 +663,61 @@ def schema_unpack_gate(mut r: PackedReader, owner: String) raises -> SchemaGate:
             v.check.kind_texts[k] = r.next_text()
             continue
         if f == 2:
-            v.check.truncate = r.next_flag()
+            _schema_set_flag(r, v.check.truncate)
             continue
         if f == 3:
-            v.check.nan_refused = r.next_flag()
+            _schema_set_flag(r, v.check.nan_refused)
             continue
         if f == 4:
-            v.check.has_low = r.next_flag()
+            _schema_set_flag(r, v.check.has_low)
             continue
         if f == 5:
-            v.check.low = r.next_float()
+            _schema_set_float(r, v.check.low)
             continue
         if f == 6:
-            v.check.low_inclusive = r.next_flag()
+            _schema_set_flag(r, v.check.low_inclusive)
             continue
         if f == 7:
-            v.check.low_text = r.next_text()
+            _schema_set_text(r, v.check.low_text)
             continue
         if f == 8:
-            v.check.has_high = r.next_flag()
+            _schema_set_flag(r, v.check.has_high)
             continue
         if f == 9:
-            v.check.high = r.next_float()
+            _schema_set_float(r, v.check.high)
             continue
         if f == 10:
-            v.check.high_inclusive = r.next_flag()
+            _schema_set_flag(r, v.check.high_inclusive)
             continue
         if f == 11:
-            v.check.high_text = r.next_text()
+            _schema_set_text(r, v.check.high_text)
             continue
         if f == 12:
-            v.check.finite_text = r.next_text()
+            _schema_set_text(r, v.check.finite_text)
             continue
         if f == 13:
-            v.check.nan_text = r.next_text()
+            _schema_set_text(r, v.check.nan_text)
             continue
         if f == 14:
-            v.check.integral_only = r.next_flag()
+            _schema_set_flag(r, v.check.integral_only)
             continue
         if f == 15:
-            v.check.whole_text = r.next_text()
+            _schema_set_text(r, v.check.whole_text)
             continue
         if f == 16:
-            v.check.excluded.append(r.next_float())
+            _schema_set_float_add(r, v.check.excluded)
             continue
         if f == 17:
-            v.check.excluded_text = r.next_text()
+            _schema_set_text(r, v.check.excluded_text)
             continue
         if f == 18:
-            v.words_index.append(r.next_int())
+            _schema_set_int_add(r, v.words_index)
             continue
         if f == 19:
-            v.words_value.append(r.next_float())
+            _schema_set_float_add(r, v.words_value)
             continue
         if f == 20:
-            v.text = r.next_text()
+            _schema_set_text(r, v.text)
             continue
         raise Error("mojolearn core: packed rows: SchemaGate has no field " + String(f))
     r.skip_end()
@@ -683,304 +738,304 @@ def schema_unpack_method(mut r: PackedReader, owner: String) raises -> SchemaMet
     while not r.at_end():  # small-loop(the fields one table entry sets, once per entry per binary)
         var f = r.next_int()
         if f == 0:
-            v.name = r.next_text()
+            _schema_set_text(r, v.name)
             continue
         if f == 1:
-            v.op = r.next_int()
+            _schema_set_int(r, v.op)
             continue
         if f == 2:
-            v.fit_output = r.next_int()
+            _schema_set_int(r, v.fit_output)
             continue
         if f == 3:
-            v.inputs = r.next_int()
+            _schema_set_int(r, v.inputs)
             continue
         if f == 4:
-            v.output = r.next_int()
+            _schema_set_int(r, v.output)
             continue
         if f == 5:
-            v.output_dtype = r.next_int()
+            _schema_set_int(r, v.output_dtype)
             continue
         if f == 6:
-            v.role = r.next_int()
+            _schema_set_int(r, v.role)
             continue
         if f == 7:
             v.params.append(schema_unpack_param(r, owner))
             continue
         if f == 8:
-            v.options = r.next_int()
+            _schema_set_int(r, v.options)
             continue
         if f == 9:
-            v.query = r.next_int()
+            _schema_set_int(r, v.query)
             continue
         if f == 10:
-            v.score = r.next_int()
+            _schema_set_int(r, v.score)
             continue
         if f == 11:
-            v.c_pending = r.next_text()
+            _schema_set_text(r, v.c_pending)
             continue
         if f == 12:
-            v.available_when = r.next_int()
+            _schema_set_int(r, v.available_when)
             continue
         if f == 13:
-            v.available_text = r.next_text()
+            _schema_set_text(r, v.available_text)
             continue
         if f == 14:
-            v.available_kept = r.next_flag()
+            _schema_set_flag(r, v.available_kept)
             continue
         if f == 15:
-            v.rename_block = r.next_int()
+            _schema_set_int(r, v.rename_block)
             continue
         if f == 16:
-            v.out_names.append(r.next_text())
+            _schema_set_text_add(r, v.out_names)
             continue
         if f == 17:
-            v.out_dtypes.append(r.next_int())
+            _schema_set_int_add(r, v.out_dtypes)
             continue
         if f == 18:
-            v.out_ranks.append(r.next_int())
+            _schema_set_int_add(r, v.out_ranks)
             continue
         if f == 19:
-            v.out_blocks.append(r.next_int())
+            _schema_set_int_add(r, v.out_blocks)
             continue
         if f == 20:
-            v.size_rule = r.next_int()
+            _schema_set_int(r, v.size_rule)
             continue
         if f == 21:
-            v.size_op = r.next_int()
+            _schema_set_int(r, v.size_op)
             continue
         if f == 22:
-            v.missing_y = r.next_text()
+            _schema_set_text(r, v.missing_y)
             continue
         if f == 23:
-            v.defined_in = r.next_text()
+            _schema_set_text(r, v.defined_in)
             continue
         if f == 24:
-            v.second_in_weights = r.next_flag()
+            _schema_set_flag(r, v.second_in_weights)
             continue
         if f == 25:
-            v.names_attribute = r.next_int()
+            _schema_set_int(r, v.names_attribute)
             continue
         if f == 26:
-            v.names_axis = r.next_int()
+            _schema_set_int(r, v.names_axis)
             continue
         if f == 27:
-            v.names_prefix = r.next_text()
+            _schema_set_text(r, v.names_prefix)
             continue
         if f == 28:
-            v.sparse_rule = r.next_int()
+            _schema_set_int(r, v.sparse_rule)
             continue
         if f == 29:
-            v.sparse_form = r.next_int()
+            _schema_set_int(r, v.sparse_form)
             continue
         if f == 30:
-            v.sparse_hook = r.next_int()
+            _schema_set_int(r, v.sparse_hook)
             continue
         if f == 31:
-            v.sparse_sorted = r.next_flag()
+            _schema_set_flag(r, v.sparse_sorted)
             continue
         if f == 32:
-            v.sparse_output = r.next_int()
+            _schema_set_int(r, v.sparse_output)
             continue
         if f == 33:
-            v.names_kind = r.next_int()
+            _schema_set_int(r, v.names_kind)
             continue
         if f == 34:
-            v.names_block = r.next_int()
+            _schema_set_int(r, v.names_block)
             continue
         if f == 35:
-            v.names_word = r.next_int()
+            _schema_set_int(r, v.names_word)
             continue
         if f == 36:
-            v.names_unfitted = r.next_flag()
+            _schema_set_flag(r, v.names_unfitted)
             continue
         if f == 37:
-            v.names_ignores_input = r.next_flag()
+            _schema_set_flag(r, v.names_ignores_input)
             continue
         if f == 38:
-            v.admit = r.next_flag()
+            _schema_set_flag(r, v.admit)
             continue
         if f == 39:
             v.arrays.append(schema_unpack_array(r, owner))
             continue
         if f == 40:
-            v.arrays_named = r.next_flag()
+            _schema_set_flag(r, v.arrays_named)
             continue
         if f == 41:
-            v.arrays_unknown_text = r.next_text()
+            _schema_set_text(r, v.arrays_unknown_text)
             continue
         if f == 42:
-            v.out_kinds.append(r.next_int())
+            _schema_set_int_add(r, v.out_kinds)
             continue
         if f == 43:
-            v.out_state_index.append(r.next_int())
+            _schema_set_int_add(r, v.out_state_index)
             continue
         if f == 44:
-            v.out_holds.append(r.next_int())
+            _schema_set_int_add(r, v.out_holds)
             continue
         if f == 45:
-            v.out_hold_params.append(r.next_text())
+            _schema_set_text_add(r, v.out_hold_params)
             continue
         if f == 46:
-            v.out_when.append(r.next_int())
+            _schema_set_int_add(r, v.out_when)
             continue
         if f == 47:
-            v.out_absent_when_empty = r.next_int()
+            _schema_set_int(r, v.out_absent_when_empty)
             continue
         if f == 48:
-            v.out_state_family.append(r.next_int())
+            _schema_set_int_add(r, v.out_state_family)
             continue
         if f == 49:
-            v.settings_param = r.next_int()
+            _schema_set_int(r, v.settings_param)
             continue
         if f == 50:
-            v.out_roles.append(r.next_int())
+            _schema_set_int_add(r, v.out_roles)
             continue
         if f == 51:
-            v.shape_form = r.next_int()
+            _schema_set_int(r, v.shape_form)
             continue
         if f == 52:
-            v.stages_count = r.next_int()
+            _schema_set_int(r, v.stages_count)
             continue
         if f == 53:
-            v.stages_param = r.next_int()
+            _schema_set_int(r, v.stages_param)
             continue
         if f == 54:
-            v.shape_output = r.next_int()
+            _schema_set_int(r, v.shape_output)
             continue
         if f == 55:
-            v.shape_block = r.next_int()
+            _schema_set_int(r, v.shape_block)
             continue
         if f == 56:
-            v.out_none_negative = r.next_int()
+            _schema_set_int(r, v.out_none_negative)
             continue
         if f == 57:
-            v.x_columns.append(r.next_text())
+            _schema_set_text_add(r, v.x_columns)
             continue
         if f == 58:
-            v.list_output = r.next_int()
+            _schema_set_int(r, v.list_output)
             continue
         if f == 59:
-            v.list_sizes_block = r.next_int()
+            _schema_set_int(r, v.list_sizes_block)
             continue
         if f == 60:
-            v.list_by_rows = r.next_flag()
+            _schema_set_flag(r, v.list_by_rows)
             continue
         if f == 61:
-            v.list_attribute = r.next_int()
+            _schema_set_int(r, v.list_attribute)
             continue
         if f == 62:
-            v.nested_separator = r.next_text()
+            _schema_set_text(r, v.nested_separator)
             continue
         if f == 63:
-            v.fold_pairs = r.next_flag()
+            _schema_set_flag(r, v.fold_pairs)
             continue
         if f == 64:
-            v.out_text_string = r.next_int()
+            _schema_set_int(r, v.out_text_string)
             continue
         if f == 65:
-            v.out_text_bool = r.next_int()
+            _schema_set_int(r, v.out_text_bool)
             continue
         if f == 66:
-            v.x_vector = r.next_int()
+            _schema_set_int(r, v.x_vector)
             continue
         if f == 67:
-            v.keyword_sized = r.next_flag()
+            _schema_set_flag(r, v.keyword_sized)
             continue
         if f == 68:
-            v.field_block = r.next_int()
+            _schema_set_int(r, v.field_block)
             continue
         if f == 69:
-            v.ragged_x = r.next_int()
+            _schema_set_int(r, v.ragged_x)
             continue
         if f == 70:
-            v.x_ids = r.next_flag()
+            _schema_set_flag(r, v.x_ids)
             continue
         if f == 71:
-            v.x_table = r.next_flag()
+            _schema_set_flag(r, v.x_table)
             continue
         if f == 72:
-            v.per_output = r.next_text()
+            _schema_set_text(r, v.per_output)
             continue
         if f == 73:
-            v.out_given_at.append(r.next_int())
+            _schema_set_int_add(r, v.out_given_at)
             continue
         if f == 74:
-            v.out_given_param.append(r.next_text())
+            _schema_set_text_add(r, v.out_given_param)
             continue
         if f == 75:
-            v.out_given_text.append(r.next_text())
+            _schema_set_text_add(r, v.out_given_text)
             continue
         if f == 76:
-            v.result_object_class = r.next_text()
+            _schema_set_text(r, v.result_object_class)
             continue
         if f == 77:
-            v.result_object_attributes.append(r.next_text())
+            _schema_set_text_add(r, v.result_object_attributes)
             continue
         if f == 78:
-            v.rows_independent = r.next_flag()
+            _schema_set_flag(r, v.rows_independent)
             continue
         if f == 79:
-            v.grid_candidates = r.next_int()
+            _schema_set_int(r, v.grid_candidates)
             continue
         if f == 80:
-            v.pair_first = r.next_text()
+            _schema_set_text(r, v.pair_first)
             continue
         if f == 81:
-            v.pair_dict.append(r.next_text())
+            _schema_set_text_add(r, v.pair_dict)
             continue
         if f == 82:
-            v.cut_values = r.next_text()
+            _schema_set_text(r, v.cut_values)
             continue
         if f == 83:
-            v.cut_counts = r.next_text()
+            _schema_set_text(r, v.cut_counts)
             continue
         if f == 84:
-            v.container_output = r.next_int()
+            _schema_set_int(r, v.container_output)
             continue
         if f == 85:
-            v.container_form = r.next_int()
+            _schema_set_int(r, v.container_form)
             continue
         if f == 86:
-            v.container_types.append(r.next_int())
+            _schema_set_int_add(r, v.container_types)
             continue
         if f == 87:
-            v.container_rows = r.next_flag()
+            _schema_set_flag(r, v.container_rows)
             continue
         if f == 88:
-            v.flag_names.append(r.next_text())
+            _schema_set_text_add(r, v.flag_names)
             continue
         if f == 89:
-            v.flag_methods.append(r.next_int())
+            _schema_set_int_add(r, v.flag_methods)
             continue
         if f == 90:
-            v.flag_exclusive = r.next_text()
+            _schema_set_text(r, v.flag_exclusive)
             continue
         if f == 91:
-            v.alias_names.append(r.next_text())
+            _schema_set_text_add(r, v.alias_names)
             continue
         if f == 92:
-            v.alias_targets.append(r.next_text())
+            _schema_set_text_add(r, v.alias_targets)
             continue
         if f == 93:
-            v.block_items.append(r.next_text())
+            _schema_set_text_add(r, v.block_items)
             continue
         if f == 94:
-            v.block_flags.append(r.next_text())
+            _schema_set_text_add(r, v.block_flags)
             continue
         if f == 95:
-            v.block_counts.append(r.next_text())
+            _schema_set_text_add(r, v.block_counts)
             continue
         if f == 96:
-            v.fit_keywords_of = r.next_int()
+            _schema_set_int(r, v.fit_keywords_of)
             continue
         if f == 97:
-            v.out_positions = r.next_int()
+            _schema_set_int(r, v.out_positions)
             continue
         if f == 98:
-            v.x_not_features = r.next_flag()
+            _schema_set_flag(r, v.x_not_features)
             continue
         if f == 99:
-            v.unknown_text = r.next_text()
+            _schema_set_text(r, v.unknown_text)
             continue
         raise Error("mojolearn core: packed rows: SchemaMethod has no field " + String(f))
     r.skip_end()
@@ -998,10 +1053,10 @@ def schema_unpack_param(mut r: PackedReader, owner: String) raises -> SchemaPara
     while not r.at_end():  # small-loop(the fields one table entry sets, once per entry per binary)
         var f = r.next_int()
         if f == 0:
-            v.name = r.next_text()
+            _schema_set_text(r, v.name)
             continue
         if f == 1:
-            v.reads = r.next_int()
+            _schema_set_int(r, v.reads)
             continue
         if f == 2:
             v.default_value = schema_unpack_value(r, owner)
@@ -1013,505 +1068,505 @@ def schema_unpack_param(mut r: PackedReader, owner: String) raises -> SchemaPara
             v.kind_texts[k] = r.next_text()
             continue
         if f == 4:
-            v.pack = r.next_int()
+            _schema_set_int(r, v.pack)
             continue
         if f == 5:
-            v.index = r.next_int()
+            _schema_set_int(r, v.index)
             continue
         if f == 6:
-            v.truncate = r.next_flag()
+            _schema_set_flag(r, v.truncate)
             continue
         if f == 7:
-            v.nan_refused = r.next_flag()
+            _schema_set_flag(r, v.nan_refused)
             continue
         if f == 8:
-            v.none_number = r.next_float()
+            _schema_set_float(r, v.none_number)
             continue
         if f == 9:
-            v.has_low = r.next_flag()
+            _schema_set_flag(r, v.has_low)
             continue
         if f == 10:
-            v.low = r.next_float()
+            _schema_set_float(r, v.low)
             continue
         if f == 11:
-            v.low_inclusive = r.next_flag()
+            _schema_set_flag(r, v.low_inclusive)
             continue
         if f == 12:
-            v.low_text = r.next_text()
+            _schema_set_text(r, v.low_text)
             continue
         if f == 13:
-            v.has_high = r.next_flag()
+            _schema_set_flag(r, v.has_high)
             continue
         if f == 14:
-            v.high = r.next_float()
+            _schema_set_float(r, v.high)
             continue
         if f == 15:
-            v.high_inclusive = r.next_flag()
+            _schema_set_flag(r, v.high_inclusive)
             continue
         if f == 16:
-            v.high_text = r.next_text()
+            _schema_set_text(r, v.high_text)
             continue
         if f == 17:
-            v.spellings.append(r.next_text())
+            _schema_set_text_add(r, v.spellings)
             continue
         if f == 18:
-            v.codes.append(r.next_float())
+            _schema_set_float_add(r, v.codes)
             continue
         if f == 19:
-            v.fast_spellings.append(r.next_text())
+            _schema_set_text_add(r, v.fast_spellings)
             continue
         if f == 20:
-            v.fast_codes.append(r.next_float())
+            _schema_set_float_add(r, v.fast_codes)
             continue
         if f == 21:
-            v.refused.append(r.next_text())
+            _schema_set_text_add(r, v.refused)
             continue
         if f == 22:
-            v.refused_texts.append(r.next_text())
+            _schema_set_text_add(r, v.refused_texts)
             continue
         if f == 23:
-            v.enum_text = r.next_text()
+            _schema_set_text(r, v.enum_text)
             continue
         if f == 24:
-            v.refuse_truthy = r.next_flag()
+            _schema_set_flag(r, v.refuse_truthy)
             continue
         if f == 25:
-            v.refuse_text = r.next_text()
+            _schema_set_text(r, v.refuse_text)
             continue
         if f == 26:
-            v.requires = r.next_text()
+            _schema_set_text(r, v.requires)
             continue
         if f == 27:
-            v.requires_text = r.next_text()
+            _schema_set_text(r, v.requires_text)
             continue
         if f == 28:
-            v.stage = r.next_int()
+            _schema_set_int(r, v.stage)
             continue
         if f == 29:
-            v.c_refused.append(r.next_text())
+            _schema_set_text_add(r, v.c_refused)
             continue
         if f == 30:
-            v.c_refused_texts.append(r.next_text())
+            _schema_set_text_add(r, v.c_refused_texts)
             continue
         if f == 31:
-            v.length = r.next_int()
+            _schema_set_int(r, v.length)
             continue
         if f == 32:
-            v.length_text = r.next_text()
+            _schema_set_text(r, v.length_text)
             continue
         if f == 33:
-            v.finite32_text = r.next_text()
+            _schema_set_text(r, v.finite32_text)
             continue
         if f == 34:
-            v.increasing32_text = r.next_text()
+            _schema_set_text(r, v.increasing32_text)
             continue
         if f == 35:
-            v.round32 = r.next_flag()
+            _schema_set_flag(r, v.round32)
             continue
         if f == 36:
-            v.count_text = r.next_text()
+            _schema_set_text(r, v.count_text)
             continue
         if f == 37:
-            v.range_after = r.next_int()
+            _schema_set_int(r, v.range_after)
             continue
         if f == 38:
-            v.text_read = r.next_int()
+            _schema_set_int(r, v.text_read)
             continue
         if f == 39:
-            v.text_parsed_text = r.next_text()
+            _schema_set_text(r, v.text_parsed_text)
             continue
         if f == 40:
-            v.whole_text = r.next_text()
+            _schema_set_text(r, v.whole_text)
             continue
         if f == 41:
-            v.seq_element = r.next_int()
+            _schema_set_int(r, v.seq_element)
             continue
         if f == 42:
-            v.seq_length = r.next_int()
+            _schema_set_int(r, v.seq_length)
             continue
         if f == 43:
-            v.seq_length_text = r.next_text()
+            _schema_set_text(r, v.seq_length_text)
             continue
         if f == 44:
-            v.seq_element_text = r.next_text()
+            _schema_set_text(r, v.seq_element_text)
             continue
         if f == 45:
-            v.seq_then = r.next_int()
+            _schema_set_int(r, v.seq_then)
             continue
         if f == 46:
-            v.finite_text = r.next_text()
+            _schema_set_text(r, v.finite_text)
             continue
         if f == 47:
-            v.nan_text = r.next_text()
+            _schema_set_text(r, v.nan_text)
             continue
         if f == 48:
-            v.float32_finite_text = r.next_text()
+            _schema_set_text(r, v.float32_finite_text)
             continue
         if f == 49:
-            v.subnormal32_text = r.next_text()
+            _schema_set_text(r, v.subnormal32_text)
             continue
         if f == 50:
-            v.integral_only = r.next_flag()
+            _schema_set_flag(r, v.integral_only)
             continue
         if f == 51:
-            v.excluded.append(r.next_float())
+            _schema_set_float_add(r, v.excluded)
             continue
         if f == 52:
-            v.excluded_text = r.next_text()
+            _schema_set_text(r, v.excluded_text)
             continue
         if f == 53:
-            v.has_clamp = r.next_flag()
+            _schema_set_flag(r, v.has_clamp)
             continue
         if f == 54:
-            v.clamp_min = r.next_float()
+            _schema_set_float(r, v.clamp_min)
             continue
         if f == 55:
-            v.relax_cond = r.next_int()
+            _schema_set_int(r, v.relax_cond)
             continue
         if f == 56:
-            v.relax_floor = r.next_float()
+            _schema_set_float(r, v.relax_floor)
             continue
         if f == 57:
-            v.relax_inclusive = r.next_flag()
+            _schema_set_flag(r, v.relax_inclusive)
             continue
         if f == 58:
-            v.fold = r.next_int()
+            _schema_set_int(r, v.fold)
             continue
         if f == 59:
-            v.text_of_any = r.next_flag()
+            _schema_set_flag(r, v.text_of_any)
             continue
         if f == 60:
-            v.int_code = r.next_flag()
+            _schema_set_flag(r, v.int_code)
             continue
         if f == 61:
-            v.has_min_code = r.next_flag()
+            _schema_set_flag(r, v.has_min_code)
             continue
         if f == 62:
-            v.min_code = r.next_float()
+            _schema_set_float(r, v.min_code)
             continue
         if f == 63:
-            v.min_code_text = r.next_text()
+            _schema_set_text(r, v.min_code_text)
             continue
         if f == 64:
-            v.truthy_otherwise = r.next_flag()
+            _schema_set_flag(r, v.truthy_otherwise)
             continue
         if f == 65:
-            v.has_unknown_code = r.next_flag()
+            _schema_set_flag(r, v.has_unknown_code)
             continue
         if f == 66:
-            v.unknown_code = r.next_float()
+            _schema_set_float(r, v.unknown_code)
             continue
         if f == 67:
-            v.falsy_as = r.next_int()
+            _schema_set_int(r, v.falsy_as)
             continue
         if f == 68:
-            v.none_from = r.next_int()
+            _schema_set_int(r, v.none_from)
             continue
         if f == 69:
-            v.value_stage = r.next_int()
+            _schema_set_int(r, v.value_stage)
             continue
         if f == 70:
-            v.truncate_stage = r.next_int()
+            _schema_set_int(r, v.truncate_stage)
             continue
         if f == 71:
-            v.truncate_after = r.next_int()
+            _schema_set_int(r, v.truncate_after)
             continue
         if f == 72:
-            v.read_when = r.next_int()
+            _schema_set_int(r, v.read_when)
             continue
         if f == 73:
-            v.unread_text = r.next_text()
+            _schema_set_text(r, v.unread_text)
             continue
         if f == 74:
-            v.range_when = r.next_int()
+            _schema_set_int(r, v.range_when)
             continue
         if f == 75:
             v.gates.append(schema_unpack_gate(r, owner))
             continue
         if f == 76:
-            v.refuse_conds.append(r.next_int())
+            _schema_set_int_add(r, v.refuse_conds)
             continue
         if f == 77:
-            v.refuse_cond_texts.append(r.next_text())
+            _schema_set_text_add(r, v.refuse_cond_texts)
             continue
         if f == 78:
             v.forms.append(schema_unpack_form(r, owner))
             continue
         if f == 79:
-            v.hook = r.next_int()
+            _schema_set_int(r, v.hook)
             continue
         if f == 80:
-            v.length_rule = r.next_int()
+            _schema_set_int(r, v.length_rule)
             continue
         if f == 81:
-            v.nonnegative_text = r.next_text()
+            _schema_set_text(r, v.nonnegative_text)
             continue
         if f == 82:
-            v.sum_one_text = r.next_text()
+            _schema_set_text(r, v.sum_one_text)
             continue
         if f == 83:
-            v.empty_text = r.next_text()
+            _schema_set_text(r, v.empty_text)
             continue
         if f == 84:
-            v.element_text = r.next_text()
+            _schema_set_text(r, v.element_text)
             continue
         if f == 85:
-            v.element_type_text = r.next_text()
+            _schema_set_text(r, v.element_type_text)
             continue
         if f == 86:
-            v.item_text = r.next_text()
+            _schema_set_text(r, v.item_text)
             continue
         if f == 87:
-            v.undefined_any = r.next_flag()
+            _schema_set_flag(r, v.undefined_any)
             continue
         if f == 88:
-            v.tuple_items = r.next_int()
+            _schema_set_int(r, v.tuple_items)
             continue
         if f == 89:
-            v.list_one_text = r.next_text()
+            _schema_set_text(r, v.list_one_text)
             continue
         if f == 90:
-            v.has_element_min = r.next_flag()
+            _schema_set_flag(r, v.has_element_min)
             continue
         if f == 91:
-            v.element_min = r.next_float()
+            _schema_set_float(r, v.element_min)
             continue
         if f == 92:
-            v.element_min_inclusive = r.next_flag()
+            _schema_set_flag(r, v.element_min_inclusive)
             continue
         if f == 93:
-            v.element_min_text = r.next_text()
+            _schema_set_text(r, v.element_min_text)
             continue
         if f == 94:
-            v.scalar_as_list = r.next_int()
+            _schema_set_int(r, v.scalar_as_list)
             continue
         if f == 95:
-            v.scalar_from_size1 = r.next_flag()
+            _schema_set_flag(r, v.scalar_from_size1)
             continue
         if f == 96:
-            v.also_stage = r.next_int()
+            _schema_set_int(r, v.also_stage)
             continue
         if f == 97:
-            v.cols_word = r.next_int()
+            _schema_set_int(r, v.cols_word)
             continue
         if f == 98:
-            v.datetime_word = r.next_int()
+            _schema_set_int(r, v.datetime_word)
             continue
         if f == 99:
-            v.dict_text_keys = r.next_flag()
+            _schema_set_flag(r, v.dict_text_keys)
             continue
         if f == 100:
-            v.required = r.next_flag()
+            _schema_set_flag(r, v.required)
             continue
         if f == 101:
-            v.positional = r.next_flag()
+            _schema_set_flag(r, v.positional)
             continue
         if f == 102:
-            v.keyword_only = r.next_flag()
+            _schema_set_flag(r, v.keyword_only)
             continue
         if f == 103:
-            v.python_pending = r.next_flag()
+            _schema_set_flag(r, v.python_pending)
             continue
         if f == 104:
-            v.c_refuse_default_text = r.next_text()
+            _schema_set_text(r, v.c_refuse_default_text)
             continue
         if f == 105:
-            v.rows_text = r.next_text()
+            _schema_set_text(r, v.rows_text)
             continue
         if f == 106:
-            v.fitted_rows_text = r.next_text()
+            _schema_set_text(r, v.fitted_rows_text)
             continue
         if f == 107:
-            v.width_text = r.next_text()
+            _schema_set_text(r, v.width_text)
             continue
         if f == 108:
-            v.ndim_text = r.next_text()
+            _schema_set_text(r, v.ndim_text)
             continue
         if f == 109:
-            v.fit_only = r.next_flag()
+            _schema_set_flag(r, v.fit_only)
             continue
         if f == 110:
-            v.call_ops.append(r.next_int())
+            _schema_set_int_add(r, v.call_ops)
             continue
         if f == 111:
-            v.index2 = r.next_int()
+            _schema_set_int(r, v.index2)
             continue
         if f == 112:
-            v.low_bits = r.next_int()
+            _schema_set_int(r, v.low_bits)
             continue
         if f == 113:
-            v.none_flag_word = r.next_int()
+            _schema_set_int(r, v.none_flag_word)
             continue
         if f == 114:
-            v.none_flag_value = r.next_float()
+            _schema_set_float(r, v.none_flag_value)
             continue
         if f == 115:
-            v.none_flag_bit = r.next_int()
+            _schema_set_int(r, v.none_flag_bit)
             continue
         if f == 116:
-            v.fresh_word = r.next_int()
+            _schema_set_int(r, v.fresh_word)
             continue
         if f == 117:
-            v.packs2.append(r.next_int())
+            _schema_set_int_add(r, v.packs2)
             continue
         if f == 118:
-            v.elem_low = r.next_float()
+            _schema_set_float(r, v.elem_low)
             continue
         if f == 119:
-            v.elem_high = r.next_float()
+            _schema_set_float(r, v.elem_high)
             continue
         if f == 120:
-            v.has_elem_range = r.next_flag()
+            _schema_set_flag(r, v.has_elem_range)
             continue
         if f == 121:
-            v.elem_nondecreasing = r.next_flag()
+            _schema_set_flag(r, v.elem_nondecreasing)
             continue
         if f == 122:
-            v.elem_text = r.next_text()
+            _schema_set_text(r, v.elem_text)
             continue
         if f == 123:
-            v.elem_text_no_repr = r.next_text()
+            _schema_set_text(r, v.elem_text_no_repr)
             continue
         if f == 124:
-            v.refuse_falsy = r.next_flag()
+            _schema_set_flag(r, v.refuse_falsy)
             continue
         if f == 125:
-            v.refuse_differs = r.next_flag()
+            _schema_set_flag(r, v.refuse_differs)
             continue
         if f == 126:
-            v.also_word.append(r.next_int())
+            _schema_set_int_add(r, v.also_word)
             continue
         if f == 127:
-            v.also_cond.append(r.next_int())
+            _schema_set_int_add(r, v.also_cond)
             continue
         if f == 128:
-            v.also_int.append(r.next_flag())
+            _schema_set_flag_add(r, v.also_int)
             continue
         if f == 129:
-            v.refuse_first.append(r.next_flag())
+            _schema_set_flag_add(r, v.refuse_first)
             continue
         if f == 130:
-            v.req_param = r.next_int()
+            _schema_set_int(r, v.req_param)
             continue
         if f == 131:
-            v.req_low = r.next_float()
+            _schema_set_float(r, v.req_low)
             continue
         if f == 132:
-            v.req_high = r.next_float()
+            _schema_set_float(r, v.req_high)
             continue
         if f == 133:
-            v.req_increasing = r.next_flag()
+            _schema_set_flag(r, v.req_increasing)
             continue
         if f == 134:
-            v.req_text = r.next_text()
+            _schema_set_text(r, v.req_text)
             continue
         if f == 135:
-            v.alias_fixed = r.next_flag()
+            _schema_set_flag(r, v.alias_fixed)
             continue
         if f == 136:
-            v.hook_default = r.next_flag()
+            _schema_set_flag(r, v.hook_default)
             continue
         if f == 137:
-            v.est_roles.append(r.next_int())
+            _schema_set_int_add(r, v.est_roles)
             continue
         if f == 138:
-            v.est_role_text = r.next_text()
+            _schema_set_text(r, v.est_role_text)
             continue
         if f == 139:
-            v.est_needs.append(r.next_text())
+            _schema_set_text_add(r, v.est_needs)
             continue
         if f == 140:
-            v.est_need_texts.append(r.next_text())
+            _schema_set_text_add(r, v.est_need_texts)
             continue
         if f == 141:
-            v.est_default_name = r.next_text()
+            _schema_set_text(r, v.est_default_name)
             continue
         if f == 142:
-            v.est_default_keys.append(r.next_text())
+            _schema_set_text_add(r, v.est_default_keys)
             continue
         if f == 143:
             v.est_default_values.append(schema_unpack_value(r, owner))
             continue
         if f == 144:
-            v.est_prefit = r.next_flag()
+            _schema_set_flag(r, v.est_prefit)
             continue
         if f == 145:
-            v.est_prefit_when = r.next_int()
+            _schema_set_int(r, v.est_prefit_when)
             continue
         if f == 146:
-            v.est_named = r.next_flag()
+            _schema_set_flag(r, v.est_named)
             continue
         if f == 147:
-            v.est_allow_drop = r.next_flag()
+            _schema_set_flag(r, v.est_allow_drop)
             continue
         if f == 148:
-            v.est_allow_passthrough = r.next_flag()
+            _schema_set_flag(r, v.est_allow_passthrough)
             continue
         if f == 149:
-            v.grid_distributions = r.next_flag()
+            _schema_set_flag(r, v.grid_distributions)
             continue
         if f == 150:
-            v.scorer_multi = r.next_flag()
+            _schema_set_flag(r, v.scorer_multi)
             continue
         if f == 151:
-            v.tensor_list = r.next_flag()
+            _schema_set_flag(r, v.tensor_list)
             continue
         if f == 152:
-            v.tensor_scalar_list = r.next_flag()
+            _schema_set_flag(r, v.tensor_scalar_list)
             continue
         if f == 153:
-            v.est_fitted = r.next_int()
+            _schema_set_int(r, v.est_fitted)
             continue
         if f == 154:
-            v.path = r.next_int()
+            _schema_set_int(r, v.path)
             continue
         if f == 155:
-            v.takes_bytes = r.next_flag()
+            _schema_set_flag(r, v.takes_bytes)
             continue
         if f == 156:
-            v.one_text = r.next_flag()
+            _schema_set_flag(r, v.one_text)
             continue
         if f == 157:
-            v.settable = r.next_flag()
+            _schema_set_flag(r, v.settable)
             continue
         if f == 158:
-            v.state_word = r.next_int()
+            _schema_set_int(r, v.state_word)
             continue
         if f == 159:
-            v.handle_option = r.next_int()
+            _schema_set_int(r, v.handle_option)
             continue
         if f == 160:
-            v.delivered_by = r.next_int()
+            _schema_set_int(r, v.delivered_by)
             continue
         if f == 161:
-            v.est_family = r.next_int()
+            _schema_set_int(r, v.est_family)
             continue
         if f == 162:
-            v.est_kinds.append(r.next_text())
+            _schema_set_text_add(r, v.est_kinds)
             continue
         if f == 163:
-            v.keep_value = r.next_flag()
+            _schema_set_flag(r, v.keep_value)
             continue
         if f == 164:
-            v.json_text = r.next_flag()
+            _schema_set_flag(r, v.json_text)
             continue
         if f == 165:
-            v.tree_structure = r.next_flag()
+            _schema_set_flag(r, v.tree_structure)
             continue
         if f == 166:
-            v.untyped_rule = r.next_int()
+            _schema_set_int(r, v.untyped_rule)
             continue
         if f == 167:
-            v.untyped_parts = r.next_int()
+            _schema_set_int(r, v.untyped_parts)
             continue
         if f == 168:
-            v.dict_lift = r.next_text()
+            _schema_set_text(r, v.dict_lift)
             continue
         if f == 169:
-            v.positions = r.next_flag()
+            _schema_set_flag(r, v.positions)
             continue
         if f == 170:
-            v.numbers_tuple = r.next_flag()
+            _schema_set_flag(r, v.numbers_tuple)
             continue
         if f == 171:
             var entry = r.next_pooled()
