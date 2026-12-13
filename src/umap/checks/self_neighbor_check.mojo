@@ -3,7 +3,7 @@
 from umap.graph import canonicalize_self_neighbors, fuzzy_simplicial_graph
 
 
-def main() raises:
+def run_checks() raises:  # lane w47-orphans: was main(); its TestSuite entry is checks/native_tests/umap_graph_checks.mojo
     var indices: List[UInt32] = [1, 0, 2, 0, 2, 3, 2, 0, 1, 0, 1, 3]
     var distances: List[Float32] = [0, 0.01, 2, 0, 1, 2, 0, 1, 2, 0, 0, 0]
     var rejected = False

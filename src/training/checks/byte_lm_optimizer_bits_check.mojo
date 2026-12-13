@@ -87,7 +87,4 @@ def run_checks() raises:
     if optimizer_words_bits_equal(words, shorter):
         raise Error("host optimizer words of different lengths compared equal")
     print("PASS host-session optimizer admission by bits (signed zero, length)")
-
-
-def main() raises:
-    run_checks()
+# (lane w47-orphans: its main() went; the TestSuite entry is checks/native_tests/byte_lm_optimizer_bits.mojo)

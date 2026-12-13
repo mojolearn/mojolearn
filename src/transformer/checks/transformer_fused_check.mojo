@@ -435,7 +435,7 @@ def run_case(
     return moved
 
 
-def main() raises:
+def run_checks() raises:  # lane w47-orphans: was main(); its TestSuite entry is checks/native_tests/transformer_fused.mojo
     print("=== transformer fused attention vs eager, BITWISE (mode " + numeric_mode_name() + ")")
     # The arm every launch below runs: the column's default on a build
     # without the trial define (it reads no environment), else

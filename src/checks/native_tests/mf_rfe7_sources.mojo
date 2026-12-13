@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: cpu
 """Lane mf-rfe7 (2026-11-23): RFE's importance sources after the door's own rounds (`_fit_clone`) were deleted.
-Written, not run (WRITE CODE ONLY); IN_FILTER=mf_rfe7_sources.
+IN_FILTER=mf_rfe7_sources (registered in the host column by lane w47-orphans, 2026-12-12: it was in no plan).
 
   0 the kernel SVM kind's MEMBER_CAN_COEF (core/kernel_svm_member.mojo, MEMBER_OP_CAPABILITIES from the NEW
     words): set for kernel='linear' (code 0) on SVC and SVR, not for rbf (code 2); the family's union has it.

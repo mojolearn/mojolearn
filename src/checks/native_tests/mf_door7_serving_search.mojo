@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: cpu
 """THE SERVING SEARCH PLAN (lane mf-door7, 2026-11-23): a fitted GridSearchCV held for predict only
 (providers/python/member_ensemble_boundary_door.mojo `_admit_search_serving`: one nested plan, the fitted best's;
 the scoring=None head with cv=None's 5 folds; META_PARAM_SERVING set) and its import (`_search_state`: the best

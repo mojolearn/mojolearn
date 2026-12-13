@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: gpu
 """The sequence executor's process pool (sequence/exec_device.mojo `_SeqPool`)
 under concurrent executors (lane r5-proving, 2026-11-23).
 
@@ -20,7 +21,9 @@ uploaded, downloaded and compared; the executor ends (its leases go back).
 A worker that reads another worker's values, or faults, fails the check.
 Worker count: MOJOLEARN_NATIVE_TEST_WORKERS (the allocation), else the
 logical cores, as checks/device_context_concurrent_repro.mojo.
+(Lane w47-orphans, 2026-12-12: it was in no plan; now one TestSuite test in the device column.)
 """
+from std.testing import TestSuite
 from max.algorithm import sync_parallelize
 from std.sys.info import num_logical_cores
 from std.os import getenv
@@ -60,7 +63,7 @@ def _round(unit: Int, r: Int) raises:
     _ = ex^
 
 
-def main() raises:
+def test_concurrent_executors() raises:
     var configured = getenv("MOJOLEARN_NATIVE_TEST_WORKERS")
     var workers = num_logical_cores() if configured == "" else Int(atol(configured))
     if workers < 2:
@@ -85,3 +88,7 @@ def main() raises:
     if failed:
         raise Error("one or more concurrent executors failed")
     print("PASS sequence pool, concurrent executors; workers", workers)
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

@@ -117,7 +117,7 @@ def fit_paths(ctx: DeviceContext) raises:
             raise Error("default-one model mismatch")
 
 
-def main() raises:
+def run_checks() raises:  # lane w47-orphans: was main(); its TestSuite entry is checks/native_tests/gbdt_feature_sampling.mojo
     print("numeric_mode",numeric_mode_name())
     var ctx = DeviceContext()
     projection(ctx)

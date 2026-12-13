@@ -3,7 +3,7 @@
 """The user-defined target of the Bayesian sampling family (lane nf-usermodels, 2026-12-01): MODEL_USER, a log
 density the caller states as a program (usermodel/words.mojo), sampled by the same random-walk Metropolis, HMC and
 NUTS bodies as the built-in models (bayes/samplers.mojo). The hook in bayes/models.mojo `model_logp_grad` calls
-`user_logp_grad` (bayes/usermodel_hooks.patch); the gradient is the plan's reverse sweep (usermodel/eval.mojo).
+`user_logp_grad`; the gradient is the plan's reverse sweep (usermodel/eval.mojo).
 
 THE MODEL'S WORDS (bayes/models.mojo `ModelView`; the plan words PL_N and PL_P of bayes/samplers.mojo):
     kind   MODEL_USER

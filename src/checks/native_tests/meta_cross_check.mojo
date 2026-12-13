@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: cpu
 """THE NESTED META OF THE OTHER LIBRARY, the parts one library can check (lane meta-cross, wave 6; ensemble/meta_admit.mojo
 module note THE NESTED META OF THE OTHER LIBRARY). Host column, no Python, no second library: what crosses to the other
 library (its mojolearn_estimator_clone and mojolearn_member_free, core/column_forward.mojo) is the box run's (RUN OWED in
@@ -10,8 +11,9 @@ meta-cross-RESULT.md: a GPU Pipeline holding a Pipeline made with device='cpu', 
    release never raises and the entry is gone.
 2. AN ENTRY ANOTHER LIBRARY MINTED IS NEVER COPIED HERE: `meta_plan_clone` of an entry whose `library` word is not this
    library's is refused in META_PLAN_OTHER_LIBRARY's words; with its word restored it is copied.
-3. A MEMBER STATE ANOTHER LIBRARY MINTED IS NEVER READ HERE: `_lookup` of a state whose `library` word is not this
-   library's is refused in META_STATE_OTHER_LIBRARY's words; restored, it is read and released.
+3. A MEMBER STATE ANOTHER LIBRARY MINTED IS NEVER READ HERE: `_held` (the member state store's lookup, then the
+   library word: `_own`) of a state whose `library` word is not this library's is refused in META_STATE_OTHER_LIBRARY's
+   words; restored, it is read, then released through the store (`_STORE.release`, as MEMBER_OP_FREE does).
 4. THE ADMISSION HANDS A MARKED CLONE TO THE ENTRY: `meta_admit_plan` over a nested estimator whose `owned` holds the
    mark (-H) gives the entry the pair (0, H), clears the nested list's words, and the entry's release forgets it.
 5. A FAILED ADMISSION'S CLEANUP: `meta_nested_release` over [-H, E] releases the plan entry E and asks the other
@@ -26,7 +28,7 @@ meta-cross-RESULT.md: a GPU Pipeline holding a Pipeline made with device='cpu', 
    with device='cpu' is refused in core/meta_device_rule.mojo's shared words; naming 'cpu' or no device, it passes.
 
 FAIL-PROOF EDITS (each must make a case fail): drop the `_plan_is_foreign` skip in `_plan_nested_meta` (case 1: two
-pairs); drop the library compare in `_plan_clone_one` (case 2: copied); drop it in `_lookup` (case 3); drop the sign
+pairs); drop the library compare in `_plan_clone_one` (case 2: copied); drop it in `_own` (case 3); drop the sign
 test in `meta_admit_plan` (case 4: no foreign pair, the mark adopted as a plan entry); call `meta_plan_release` for
 every word in `meta_nested_release` (case 5 still passes: a released or made-up handle is ignored; the check is that
 E is released); hand `_FOREIGN_MARK * made` a positive sign (case 4).
@@ -40,10 +42,12 @@ from core.member_schema_types import SchemaValue, SCHEMA_VALUE_ESTIMATOR, SCHEMA
 from core.member_state_ops import member_state_new_named, member_state_nested_of, member_state_free, member_state_clone
 from core.member_state_table import member_state_find, MEMBER_STATE_LIBRARY
 from core.member_host_params import member_host_class
-from core.meta_words import MetaNested, meta_admit_handle
+from core.meta_words import MetaNested, meta_admit_handle, META_VOTE_CLASSIFIER
+# (lane w47-orphans: the member state store became `_STORE` (core/member_store.mojo MemberStore); `_lookup` and
+# `_slot_address` are gone, `_held` is the lookup with the library word, `_plan_lookup` the plan store's locked lookup)
 from ensemble.ensemble_member import (
-    META_VOTE_CLASSIFIER, meta_plan_mint, meta_plan_clone, meta_plan_release, meta_plan_adopt_foreign, meta_plan_foreign,
-    _plan_nested_meta, _PLANS, _PlanSlotPtr, _plan_live_address, _mint, _lookup, _slot_address, _SlotPtr, _INDEX_SPAN,
+    meta_plan_mint, meta_plan_clone, meta_plan_release, meta_plan_adopt_foreign, meta_plan_foreign,
+    _plan_nested_meta, _PlanSlotPtr, _plan_lookup, _mint, _held, _STORE, _SlotPtr,
 )
 from ensemble.meta_admit import meta_admit_plan, meta_admit_release, meta_nested_release
 from core.meta_nested_device import meta_nested_device_check  # (lane final-core: moved from ensemble/meta_admit.mojo)
@@ -99,8 +103,7 @@ def test_plan_store_skips_a_marked_foreign_entry() raises:
 
 def test_plan_clone_refuses_another_librarys_entry() raises:
     var entry = _empty_entry()
-    var store = _PLANS.get_or_create_ptr()
-    var slot = _PlanSlotPtr(unsafe_from_address=_plan_live_address(entry, store[].count))
+    var slot = _PlanSlotPtr(unsafe_from_address=_plan_lookup(entry))
     slot[].library = MEMBER_STATE_LIBRARY + 1  # as if the other library's code had minted it
     var words = String("")
     try:
@@ -117,17 +120,25 @@ def test_plan_clone_refuses_another_librarys_entry() raises:
 
 def test_state_lookup_refuses_another_librarys_state() raises:
     var handle = _mint()
-    var slot = _SlotPtr(unsafe_from_address=_slot_address(handle % _INDEX_SPAN - 1))
+    var address = _STORE.lookup(handle)  # the store's lookup: no library check
+    var slot = _SlotPtr(unsafe_from_address=address)
     require(slot[].library == MEMBER_STATE_LIBRARY, "a minted state carries this library's word")
     slot[].library = MEMBER_STATE_LIBRARY + 1
     var words = String("")
     try:
-        _ = _lookup(handle, False)
+        _ = _held(handle)
     except error:
         words = String(error)
     require(words.find("made by another Mojolearn library") >= 0, "refused in its words, got: " + words)
     slot[].library = MEMBER_STATE_LIBRARY
-    _ = _lookup(handle, True)  # read and released
+    require(_held(handle) == address, "restored, it is read in place")
+    _ = _STORE.release(handle)  # released (MEMBER_OP_FREE's release)
+    var gone = False
+    try:
+        _ = _held(handle)
+    except:
+        gone = True
+    require(gone, "the released state is gone")
 
 
 def test_admission_hands_a_marked_clone_to_the_entry() raises:
@@ -179,8 +190,7 @@ def _check_clone(handle: Int, original: Int) raises:
     var theirs = meta_admit_handle(member_state_find(original)[].plan)
     require(mine != 0 and mine != theirs, "the clone's own plan entry")
     require(len(meta_plan_foreign(mine)) == 0, "no foreign pair in a one-library clone")
-    var store = _PLANS.get_or_create_ptr()
-    var slot = _PlanSlotPtr(unsafe_from_address=_plan_live_address(mine, store[].count))
+    var slot = _PlanSlotPtr(unsafe_from_address=_plan_lookup(mine))
     require(slot[].library == MEMBER_STATE_LIBRARY, "minted by this library")
 
 

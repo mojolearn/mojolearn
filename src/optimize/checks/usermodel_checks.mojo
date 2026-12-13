@@ -1,8 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Native checks of mojolearn.optimize.UserObjective (lane nf-usermodels, 2026-12-01). Suite bodies only
-(`run_checks`); the TestSuite entry is usermodel/checks/usermodel_check.mojo. Needs optimize/usermodel_hooks.patch
-applied.
+(`run_checks`); the TestSuite entry is usermodel/checks/usermodel_check.mojo.
 
     the bowl      f = 1/2 |x - c|^2 with c = (1, -2) (a user program): L-BFGS from (0, 0) reaches c within 1e-4
                   (its gradient is the program's reverse sweep) and Nelder-Mead within 1e-3; status 0 for both

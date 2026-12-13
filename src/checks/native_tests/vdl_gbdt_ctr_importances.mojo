@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+# native-check: cpu gpu
 """THE DEVICE CTR EXPANSION of `feature_importances_` (lane vd-leftovers, 2026-11-24; gbdt/gpu_importance.mojo
 `gbdt_imp_expand_device`), in a process with no Python.
 

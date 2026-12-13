@@ -2,7 +2,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The causal family's device column against its host column, word for word (lane cov-nf-c-gpu-causal, 2026-12-01,
 the GPU-gap round). A suite module: `run_checks()` runs every case on a build with a GPU (the wrapper
-causal/checks/causal_device_check_main.mojo); each case writes one device request (causal/request.mojo), runs it
+checks/native_tests/causal_device_check.mojo); each case writes one device request (causal/request.mojo), runs it
 through causal/device.mojo `run_device` and compares every output word with the host function's.
 
 Fixtures are exact: scores, outcomes and covariates are small multiples of powers of two from integer formulas, so

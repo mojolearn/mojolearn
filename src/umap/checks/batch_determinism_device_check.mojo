@@ -196,7 +196,7 @@ def _tile_arm(ctx: DeviceContext, negatives: Int) raises:
         )
 
 
-def main() raises:
+def run_checks() raises:  # lane w47-orphans: was main(); its TestSuite entry is checks/native_tests/umap_device_checks.mojo
     print("UMAP transform batch-determinism measurement, device route")
     with DeviceContext() as ctx:
         _arms(ctx, 5)

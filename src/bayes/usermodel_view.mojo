@@ -2,8 +2,8 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The model view of ONE chain (lane nf-usermodels, 2026-12-01): `plan_model_at` is bayes/samplers.mojo
 `plan_model` for every built-in model, and for MODEL_USER points `b` at the chain's own scratch, which follows the
-sampler's words in the chain's workspace: the door widens PL_STRIDE by the plan's 2 S scratch words
-(bayes/usermodel_hooks.patch), so chain c's workspace is [w, w + stride) with the sampler's words first.
+sampler's words in the chain's workspace: the request widens PL_STRIDE by the plan's 2 S scratch words
+(bayes/bayes_member.mojo, `user_scratch_words`), so chain c's workspace is [w, w + stride) with the sampler's words first.
 
 The drivers call it once per chain per launch (device: k_init, k_segment; host: the start and segment tasks), where
 they called `plan_model`: one compare per chain and launch, nothing inside a loop (AGENTS.md "Care"). A built-in

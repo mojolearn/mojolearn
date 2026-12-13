@@ -1034,7 +1034,7 @@ comptime META_PLAN_OTHER_LIBRARY = (
     " and is copied only by that library (its mojolearn_estimator_clone); library word "
 )
 #: The words of a META member state another Mojolearn library minted, reached by this library's code (lane meta-cross,
-#: `_lookup`): its member runs in its own library (a nested META of that library is called through that library's
+#: `_held`): its member runs in its own library (a nested META of that library is called through that library's
 #: member entry), so a caller that meets this walked into another library's state.
 comptime META_STATE_OTHER_LIBRARY = (
     "RuntimeError: mojolearn core: this meta-estimator member state was made by another Mojolearn library in this"

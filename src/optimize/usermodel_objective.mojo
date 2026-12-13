@@ -3,7 +3,7 @@
 """The user-defined objective of `mojolearn.optimize.minimize` (lane nf-usermodels, 2026-12-01): OBJ_USER, an
 objective the caller states as a program (usermodel/words.mojo), minimized by the same L-BFGS and Nelder-Mead bodies
 as the built-in families (optimize/min_body.mojo). The hook in optimize/objective_body.mojo `opt_objective` calls
-`user_objective` (optimize/usermodel_hooks.patch); L-BFGS's gradient is the plan's reverse sweep
+`user_objective`; L-BFGS's gradient is the plan's reverse sweep
 (usermodel/eval.mojo).
 
 THE PROBLEM'S WORDS (optimize/words.mojo MW_*):

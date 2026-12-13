@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
 """Exact integer order, duplicates, ragged bounds, dense rows and grid.x scale."""
-from std.sys import argv
 from max.gpu.host import DeviceContext
 from checks.numerics import PIN_CROSS_VENDOR
 from neighbors.checks.ball_cover_canonical_order import rbc_canonicalize_row_order
@@ -71,13 +70,15 @@ def check(ctx: DeviceContext, sizes: List[Int], duplicates: Bool, extremes: Bool
           + " duplicates=" + String(duplicates) + " extremes=" + String(extremes))
 
 
-def main() raises:
+def run_checks(legacy_only: Bool = False) raises:
+    """The cases (lane w47-orphans: was main(); `legacy_only` was "any command-line argument", which the TestSuite
+    runner's own arguments would have set: the legacy equality case alone, then return)."""
     if not PIN_CROSS_VENDOR:
         raise Error("test requires IDENTICAL")
     var ctx = DeviceContext()
     var sizes: List[Int] = [0, 1, 2, 31, 255, 256, 257, 513, 1025]
     check(ctx, sizes, False, False)
-    if len(argv()) > 1:
+    if legacy_only:
         print("CANON_LEGACY_EQUALITY_PASS")
         return
     check(ctx, [0, 1, 2, 31, 255, 256], True, False)
