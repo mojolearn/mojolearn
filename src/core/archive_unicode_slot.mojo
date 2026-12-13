@@ -11,7 +11,7 @@ value was already ONE per process (a named SharedSlot).
 NOW. The slot's value starts EMPTY and is FILLED ONCE per process by the one image that holds the table
 (core/native_archive_unicode_names.mojo `archive_unicode_table_fill`, reached through core/seam_unicode.mojo: a direct
 call in the single library, the formats unit's entry in a split build). The readers (core/archive_unicode_lookup.mojo)
-import this leaf and the seam, never the table. `lock[0]` is the lock word of the fill, `lock[1]` the published word
+take this leaf and the seam, never the table. `lock[0]` is the lock word of the fill, `lock[1]` the published word
 (core/shared_slot.mojo THE PUBLISHED WORD): a reader pays one acquire load once the table is in. The strings are
 written before the word is published and never replaced after.
 

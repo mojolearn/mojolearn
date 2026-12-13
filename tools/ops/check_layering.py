@@ -17,7 +17,33 @@ hook module capi_units.json gives a unit (derived). Every direct import edge is 
   c     a family module sits in core/ (the line names its family): the list must shrink to empty
   d     a seam's split form (capi/split/front/**) imports a family or stack module
   leaf  an allowed leaf imports a non-leaf module of its own group (linking the leaf would pull the stack in)
+  inner    the inner core is not closed, or grew without a reason (THE THREE LAYERS below)
+  service  a declared shared service imports outside what it declares, or reaches a module it never compiles
   map   the data does not hold: a directory in no group, a unit in no family or in two, a stale row
+
+THE THREE LAYERS OF THE FLOOR (lane w55-layers, 2026-12-13; Andrew: "should we have an inner core and outer core?";
+"i think this should be the true core no? [the files every unit compiles]"). The floor is one directory of 500 files;
+which of them a unit compiles is decided by imports, so the layers are DECLARED in the data and CHECKED here (no file
+moves: a move of 500 files would change every import line of the library to state what one list states):
+
+  INNER CORE       layering.json "inner_core": the modules EVERY unit of the split library compiles, each with the
+                   reason every unit needs it. An edit of one rebuilds all 26 libraries, so the list is short and
+                   closed: an inner module imports only inner modules (rule inner, one line per edge), and a floor
+                   module that every unit root's closure reaches without a row is a violation (rule inner: "compiled
+                   into every unit and not in inner_core", with the chain from a unit root): a new file of the inner
+                   core needs its stated reason, or the import that brings it is cut.
+  SHARED SERVICES  every other floor module that is not a family's (the meta-estimator machinery, the model file
+                   reader and writer, the host door, the schema reader): used by several units, not all. A service
+                   the data DECLARES (layering.json "services": a name, its modules, the services it uses) is checked:
+                   "closed": true -> its modules import only the inner core, their own service and the services it
+                   uses; "never": [module, reason] -> none of its modules reaches that module in a split build (a cut
+                   that must stay cut: the chain is printed). The floor modules no row names are the undeclared rest:
+                   rule a still holds for them (nothing in the floor imports a family).
+  PER-UNIT         a family's own code and data: the family and stack directories, family_in_core, the rows files and
+                   hook modules of capi_units.json (rules b, c, leaf).
+
+A module is read as a split build compiles it: a single form with a split form is its split form (`view`).
+Every edge violation is followed by one `  chain:` line, a shortest import chain from a root of the walk to the importer.
 
 A unit root may import its own rows files and hook modules wherever they sit (derived from capi_units.json), and the
 other groups' modules its row lists under "root_serves" (the tables it answers a coarse entry with; lane untangle3)
@@ -32,6 +58,8 @@ not judged; their split forms are (rule d).
 Usage (in the checkout; stdlib only, nothing compiled):
   python3 tools/ops/check_layering.py                       violations, then one summary line; exit 1 if any
   python3 tools/ops/check_layering.py --report              the counts per rule and per group; exit 0
+  python3 tools/ops/check_layering.py --layers layers.tsv   also write every floor module's layer (inner, a declared
+                                                            service, shared, a family) and how many units compile it
   python3 tools/ops/check_layering.py --classes core_classes.tsv
                                                             add the FAMILY / STACK rows of a classification
                                                             (module, class, target path, reason) for this run
@@ -45,6 +73,7 @@ MiB at most), serially only for a level under SERIAL_BELOW files, where starting
 reading. Judging the edges is one pass over a dictionary (well under a second for the ~3,500 modules of the library).
 """
 import argparse
+import collections
 import concurrent.futures
 import json
 import sys
@@ -63,7 +92,9 @@ FRONT_SPLIT = "capi/split/front/"
 #: the Mojo import root under the checkout (2026-12-09, the move under src/): the walk, every module path of the data
 #: and the unit map, and every printed path are relative to it; the data and the map stay at <checkout>/tools/ops
 SRC = "src"
-RULES = ("a", "b", "c", "d", "leaf", "map")
+RULES = ("a", "b", "c", "d", "leaf", "inner", "service", "map")
+#: the rules whose violation is one import edge (importer -> imported): each is printed with its chain
+EDGE_RULES = ("a", "b", "d", "leaf", "inner", "service")
 SERIAL_BELOW = 64  # a BFS level smaller than this is parsed in this process
 
 
@@ -294,6 +325,70 @@ class Layering:
         self.front_root = front.get("root", "capi/mojolearn_core_capi.mojo")
         self.rows = [rel for u in map_units for rel in list(u.get("member_rows", [])) + list(u.get("function_rows", []))]
         self.rows += list(front.get("function_rows", []))
+        self._layers(data)
+
+    def _layers(self, data):
+        """THE THREE LAYERS (module note): the inner core's rows and the declared services, with the data's own
+        problems. A row may say "absent_ok": true for a module a build writes (core/split_unit_names.mojo) or one
+        that arrives with another change: it is declared and need not be in this checkout."""
+        root = self.root
+        inner = data.get("inner_core")
+        self.inner_declared = inner is not None
+        self.inner = {}  # module -> reason
+        for row in (inner or {}).get("modules", []):
+            rel = module_path(row["module"])
+            if rel in self.inner:
+                self.problems.append(("map", rel, "(inner_core: named twice)"))
+                continue
+            if not str(row.get("reason", "")).strip():
+                self.problems.append(("map", rel, "(inner_core row: no reason; a module of the inner core states why "
+                                      "every unit needs it)"))
+            if not (root / rel).is_file():
+                if not row.get("absent_ok"):
+                    self.problems.append(("map", rel, "(inner_core row: no such file; delete the row)"))
+            elif self.place(rel)[0] not in ("floor", "base", "exempt"):
+                self.problems.append(("map", rel, "(inner_core row: a family's, a stack's or the front's module is "
+                                      "never inner core)"))
+            self.inner[rel] = str(row.get("reason", ""))
+        self.services = []  # {"name", "modules": set, "closed": bool, "uses": [names], "allowed": set, "never": [...]}
+        self.service_of = {}
+        by_name = {}
+        for row in data.get("services", []):
+            name = row["service"]
+            if name in by_name:
+                self.problems.append(("map", "service:" + name, "(named twice)"))
+                continue
+            modules = set()
+            for pattern in row.get("modules", []):
+                found = ([p.relative_to(root).as_posix() for p in sorted(root.glob(pattern))] if "*" in pattern
+                         else ([pattern] if (root / pattern).is_file() else []))
+                if not found and not row.get("absent_ok"):
+                    self.problems.append(("map", pattern, "(service %s: no such file; delete the row)" % name))
+                modules.update(found)
+            for rel in sorted(modules):
+                if rel in self.inner:
+                    self.problems.append(("map", rel, "(service %s: the module is inner core)" % name))
+                elif rel in self.service_of:
+                    self.problems.append(("map", rel, "(in services %s and %s)" % (self.service_of[rel], name)))
+                else:
+                    self.service_of[rel] = name
+            never = []
+            for item in row.get("never", []):
+                if not str(item.get("reason", "")).strip():
+                    self.problems.append(("map", "service:" + name, "(never %s: no reason)" % item.get("module")))
+                never.append((module_path(item["module"]), str(item.get("reason", ""))))
+            svc = {"name": name, "modules": modules, "closed": bool(row.get("closed")),
+                   "uses": list(row.get("uses", [])), "never": never}
+            by_name[name] = svc
+            self.services.append(svc)
+        for svc in self.services:
+            allowed = set(svc["modules"])
+            for used in svc["uses"]:
+                if used not in by_name:
+                    self.problems.append(("map", "service:" + svc["name"], "(uses %r, which is no service)" % used))
+                else:
+                    allowed |= by_name[used]["modules"]
+            svc["allowed"] = allowed
 
     def _claim(self, d, group, kind):
         if d in self.group_of_dir:
@@ -334,6 +429,9 @@ class Layering:
         front_dir = self.root / FRONT_SPLIT
         if front_dir.is_dir():
             out += [p.relative_to(self.root).as_posix() for p in sorted(front_dir.rglob("*.mojo"))]
+        # the declared layers' modules are read whether or not a root reaches them by a line-start import (a package
+        # initializer is compiled with every module of its package and is no import of any file)
+        out += sorted(self.inner) + sorted(self.service_of)
         seen = []
         for rel in out:
             if rel not in seen and (self.root / rel).is_file():
@@ -386,9 +484,106 @@ class Layering:
             self.served_by.pop(rel, None)
         return out
 
+    def view(self, edges, rel):
+        """The imports of `rel` as a split build compiles it: its split form's when a split form replaces it (none
+        for a generated single form with no split form in the tree). Nodes keep the single form's path."""
+        if rel in self.exempt:
+            form = self.split_form.get(rel)
+            return edges.get(form, ()) if form else ()
+        return edges.get(rel, ())
+
+    def view_path(self, edges, start, target):
+        """A shortest import chain [start, ..., target] in the split view; [] when `start` does not reach it."""
+        parent = {start: None}
+        queue = collections.deque([start])
+        while queue:
+            rel = queue.popleft()
+            if rel == target:
+                out = []
+                while rel is not None:
+                    out.append(rel)
+                    rel = parent[rel]
+                return out[::-1]
+            for nxt in self.view(edges, rel):
+                if nxt not in parent:
+                    parent[nxt] = rel
+                    queue.append(nxt)
+        return []
+
+    def view_closure(self, edges, start):
+        """Every module `start` reaches in the split view (itself included)."""
+        seen = {start}
+        todo = [start]
+        while todo:
+            for nxt in self.view(edges, todo.pop()):
+                if nxt not in seen:
+                    seen.add(nxt)
+                    todo.append(nxt)
+        return seen
+
+    def units_compiling(self, edges):
+        """{module: the number of unit roots whose split-view closure holds it}, and the number of unit roots read.
+        One in-memory walk per unit root (milliseconds each): serial, as `check_serves`."""
+        roots = [r for r in sorted(self.unit_root) if r in edges]
+        count = collections.Counter()
+        for r in roots:
+            count.update(self.view_closure(edges, r))
+        return count, len(roots)
+
+    def judge_layers(self, edges):
+        """Rules inner and service (module note THE THREE LAYERS)."""
+        out = set()
+        inner = set(self.inner)
+        for src in sorted(inner):
+            for dst in self.view(edges, src):
+                if dst not in inner:
+                    out.add(("inner", src, dst))
+        if self.inner_declared:
+            count, roots = self.units_compiling(edges)
+            first = min((r for r in self.unit_root if r in edges), default=None)
+            for rel in sorted(count):
+                # the measure needs two units to mean anything; a unit root, a family's module still in core/ (rule
+                # c names it) and the modules outside the floor directories (rule b's) are not the floor's layers
+                if (roots < 2 or count[rel] < roots or rel in inner or rel in self.unit_root or rel in self.fam_core
+                        or top_of(rel) not in self.floor_dirs):
+                    continue
+                chain = self.view_path(edges, first, rel)
+                out.add(("inner", rel, "(compiled into every unit and not in inner_core: give it a row with its "
+                         "reason in %s, or cut the import that brings it; e.g. %s)" % (DATA, " > ".join(chain))))
+        for svc in self.services:
+            if svc["closed"]:
+                allowed = inner | svc["allowed"]
+                for src in sorted(svc["modules"]):
+                    for dst in self.view(edges, src):
+                        # a family or stack module is rule a's or b's line, not a second one here
+                        if dst not in allowed and self.place(dst)[0] not in ("group", "unmapped"):
+                            out.add(("service", src, dst))
+            for target, reason in svc["never"]:
+                chains = [self.view_path(edges, src, target) for src in sorted(svc["modules"]) if src != target]
+                chains = [c for c in chains if c]
+                if chains:
+                    chain = min(chains, key=len)  # one line per (service, module it never compiles): the shortest
+                    out.add(("service", chain[0], "(service %s never compiles %s: %s; chain %s)"
+                             % (svc["name"], target, reason, " > ".join(chain))))
+        return out
+
+    def layer_of(self, rel):
+        """The layer of a module, in words: inner, service:<name>, family:<group>, split-form, shared (the undeclared
+        rest of the floor and the base directories)."""
+        if rel in self.inner:
+            return "inner"
+        if rel in self.service_of:
+            return "service:" + self.service_of[rel]
+        kind, groups = self.place(rel)
+        if kind == "group":
+            return "family:" + ",".join(sorted(groups))
+        if kind == "front":
+            return "split-form"
+        return "shared"
+
     def judge(self, edges):
         """The violations of every edge and of the data: sorted (rule, subject, object) triples."""
-        found = set(self.problems) | set(self.check_serves(edges))
+        found = set(self.problems) | set(self.check_serves(edges)) | self.judge_layers(edges)
         unmapped = {}
         for src in sorted(edges):
             ks, gs = self.place(src)
@@ -477,6 +672,53 @@ def line_of(v):
     return "LAYERING %s %s -> %s" % v
 
 
+def chains_to(edges, starts):
+    """{module: the module that first reached it} over the walked edges, breadth first from `starts` in their order
+    (a root: None): the shortest import chain from a root of the walk to any module (`chain_of`). One pass."""
+    parent = {}
+    queue = collections.deque()
+    for rel in starts:
+        if rel in edges and rel not in parent:
+            parent[rel] = None
+            queue.append(rel)
+    while queue:
+        rel = queue.popleft()
+        for nxt in edges.get(rel, ()):
+            if nxt not in parent:
+                parent[nxt] = rel
+                queue.append(nxt)
+    return parent
+
+
+def chain_of(parent, rel):
+    """[root, ..., rel] by `chains_to`'s parents ([rel] for a module no root reaches)."""
+    out = [rel]
+    while parent.get(out[-1]) is not None:
+        out.append(parent[out[-1]])
+    return out[::-1]
+
+
+def chain_line(v, parent):
+    """The `  chain:` line of an edge violation (root > ... > importer > imported), "" for any other violation."""
+    if v[0] not in EDGE_RULES or v[2].startswith("("):
+        return ""
+    return "  chain: " + " > ".join(chain_of(parent, v[1]) + [v[2]])
+
+
+def layers_table(lay, edges):
+    """The floor's modules, one row each: module, layer (`Layering.layer_of`), the number of unit roots whose
+    closure holds it, the unit roots read. Sorted by layer, then units (most first), then path."""
+    count, roots = lay.units_compiling(edges)
+    rows = []
+    for rel in sorted(edges):
+        if top_of(rel) in lay.floor_dirs or rel in lay.inner or rel in lay.service_of:
+            rows.append((lay.layer_of(rel), -count.get(rel, 0), rel))
+    out = ["module\tlayer\tunits\tunit_roots"]
+    for layer, negative, rel in sorted(rows):
+        out.append("%s\t%s\t%d\t%d" % (rel, layer, -negative, roots))
+    return out
+
+
 def counts_of(violations):
     out = {r: 0 for r in RULES}
     for v in violations:
@@ -500,8 +742,13 @@ def report(violations, lay, modules):
         "c": lambda v: v[2],
         "d": lambda v: v[1] + " -> " + group(v[2]),
         "leaf": lambda v: v[1],
+        "inner": lambda v: v[1],
+        "service": lambda v: lay.service_of.get(v[1], v[1]),
         "map": lambda v: v[1],
     }
+    if lay.inner_declared:
+        lines.append("  inner core: %d modules declared; %d declared services over %d modules"
+                     % (len(lay.inner), len(lay.services), len(lay.service_of)))
     for rule in RULES:
         per = {}
         for v in violations:
@@ -562,6 +809,7 @@ def main(argv=None):
     ap.add_argument("--classes", default="", help="a classification TSV whose FAMILY / STACK rows join this run")
     ap.add_argument("--write-classes", default="", help="write a classification TSV's rows into the data and stop")
     ap.add_argument("--workers", type=int, default=0, help="0: the cores this process may use")
+    ap.add_argument("--layers", default="", help="also write every floor module's layer and unit count (TSV)")
     args = ap.parse_args(argv)
     if args.write_classes:
         n = write_classes(args.root, args.write_classes, args.data or None)
@@ -572,11 +820,17 @@ def main(argv=None):
     lay = load(args.root, args.data or None, args.units or None, classes)
     edges = walk(lay.root, lay.starts(), workers)
     violations = lay.judge(edges)
+    if args.layers:
+        Path(args.layers).write_text("\n".join(layers_table(lay, edges)) + "\n")
     if args.report:
         print("\n".join(report(violations, lay, len(edges))))
         return 0
+    parent = chains_to(edges, lay.starts())
     for v in violations:
         print(line_of(v))
+        chain = chain_line(v, parent)
+        if chain:
+            print(chain)
     counts = counts_of(violations)
     print("check_layering: %d violations (%s) over %d modules"
           % (len(violations), " ".join("%s=%d" % (r, counts[r]) for r in RULES), len(edges)))
