@@ -1650,16 +1650,6 @@ POOL_HEADROOM = 20000
 HEX_ARGUMENT = re.compile(r'verify_hex_bytes\(String\("([0-9a-f]*)"\)\)')
 
 
-def has_control(text):
-    """Whether `text` holds a character no string literal of a packed row writes (packed_rows.mojo_literal)."""
-    return any((ord(ch) < 32 and ch not in "\n\t\r") or ord(ch) == 127 for ch in text)
-
-
-def literal_size(text):
-    """The characters of `text` as one Mojo string literal (packed_rows.mojo_literal: five escapes, two quotes)."""
-    return len(text) + sum(text.count(ch) for ch in '\\"\n\t\r') + 2
-
-
 class LanePacking:
     """The verify lanes' packed form: the layout (core/verify_types.mojo's records), its stamp, the row of a lane
     and the decoder module. One per generator run."""
@@ -1706,7 +1696,7 @@ class LanePacking:
             return form("bool") + pr.cell_flag(flag), ("bool", flag)
         if head == "SCHEMA_VALUE_TEXT" and len(args) == 3 and args[1] == "0.0":
             text = ex.text(args[2])
-            if has_control(text):
+            if self.ps.has_control(text):
                 # a control character (the joined TEXTS form's unit separator): no string literal writes it, so the
                 # text travels as its UTF-8 bytes (core/verify_decode.mojo VERIFY_VALUE_TEXT_RAW)
                 return form("text_raw") + pr.cell_bytes(text.encode("utf-8")), ("text", text)
@@ -1827,35 +1817,14 @@ class LanePacking:
         """[(pool text, [row text])] of a table's lanes in order: the lanes packed into GROUPS, each with its own pool,
         so that every row and every pool is one string literal within packed_rows.LITERAL_LIMIT (a lane that does not
         fit the group so far starts the next one; a lane that fits no empty group is refused). At least one group."""
-        pr = self.pr
-        groups = []
-        pool, rows, pool_chars = pr.Pool(), [], 2
-        for lane in lanes:
-            while True:
-                mark, before = pool.mark(), len(pool.parts)
-                try:
-                    row = self.row(lane, pool)
-                except pr.PackedError as problem:
-                    raise TableError("lane %s (the %s table): %s" % (lane["name"], table, problem))
-                if has_control(row) or any(has_control(part) for part in pool.parts[before:]):
-                    raise TableError("lane %s (the %s table): a key, a name or a text field of it holds a control "
-                                     "character, which no packed text cell writes (only a TEXT value may: "
-                                     "LanePacking.value)" % (lane["name"], table))
-                grown = pool_chars + sum(literal_size(part) - 2 for part in pool.parts[before:])
-                if literal_size(row) <= pr.LITERAL_LIMIT and grown <= pr.LITERAL_LIMIT:
-                    pool_chars = grown
-                    rows.append(row)
-                    break
-                pool.rollback(mark)
-                if not rows:
-                    raise TableError("lane %s (the %s table): its packed row (%d characters) and its pool entries do "
-                                     "not fit two string literals of %d characters: shrink its fixture (AGENTS.md "
-                                     "\"Verification has light fixtures\")" % (lane["name"], table, literal_size(row),
-                                                                               pr.LITERAL_LIMIT))
-                groups.append((pool.packed(), rows))
-                pool, rows, pool_chars = pr.Pool(), [], 2
-        if rows or not groups:
-            groups.append((pool.packed(), rows))
+        try:
+            packed = self.ps.packed_groups(lanes, lambda lane, pool: [self.row(lane, pool)],
+                                           lambda lane: "lane %s (the %s table)" % (lane["name"], table))
+        except self.pr.PackedError as problem:
+            # (a lane too large for two literals: shrink its fixture, AGENTS.md "Verification has light fixtures"; a
+            # control character: only a TEXT value may hold one, `value`)
+            raise TableError(str(problem))
+        groups = [(pool_text, [rows[0] for rows in held]) for pool_text, held in packed]
         for pool_text, group_rows in groups:
             for row in group_rows:
                 self.unpacked(row, pool_text)  # every row reads back to its end, by the reader's mirror
@@ -2296,13 +2265,10 @@ def table_text(conformance, function_conformance, manifest, references):
     files[TABLE] = index_text(conformance, lanes, est, rows, units, cover)
     files[COVERAGE_TSV] = coverage_tsv_text(rows, cover, lanes)
     files[FIXTURES_TABLE] = fixtures_text(conformance, fixture_codes)
-    # lane w55-fn-verify-tables: the unit tables are packed rows, read by the one generated decoder; a unit that holds
-    # function schema rows (tools/ops/gen_function_schema.py `function_groups`) answers them through the same entry
+    # lane w55-fn-verify-tables: the unit tables are packed rows, read by the one generated decoder
     packing = LanePacking()
-    with_functions = function_schema_units()
     for t, u in enumerate(units):
-        files[SRC / (UNIT_TABLE % u)] = unit_table_text(u, [l for l in lanes if l["table"] == t], packing,
-                                                        u in with_functions)
+        files[SRC / (UNIT_TABLE % u)] = unit_table_text(u, [l for l in lanes if l["table"] == t], packing)
     files[LANE_DECODER] = packing.decoder_text()
     files[LANES_SINGLE] = lanes_single_text(units)
     files[LANES_SPLIT] = lanes_split_text(units)
@@ -2552,45 +2518,39 @@ def reach_lines(names):
     return out
 
 
-def packed_table_lines(function, groups, word, what, count_name, tag=""):
+def packed_table_lines(function, groups, word, what, count_name):
     """The Mojo lines of a table's packed groups ([(pool text, [row text])]): each group's pool and its rows as string
-    constants (`_P<tag><g>`, `_R<tag><k>`), the dispatch functions (LANES_PER_BLOCK rows a function, as the statement
-    tables were split) and `<function>(at)`, which answers row `at`'s PackedText or refuses a number outside the
-    table. Shared by the function schema tables (tools/ops/gen_function_schema.py: two tables a module, told apart by
-    `tag`)."""
+    constants (`_P<g>`, `_R<k>`), the dispatch functions (LANES_PER_BLOCK rows a function, as the statement tables
+    were split) and `<function>(at)`, which answers row `at`'s PackedText or refuses a number outside the table."""
     pr = packed_tools()[0]
     out = []
     group_of = []
     for g, (pool_text, rows) in enumerate(groups):
-        out.append("comptime _P%s%d: StaticString = %s" % (tag, g, pr.mojo_literal(pool_text)))
+        out.append("comptime _P%d: StaticString = %s" % (g, pr.mojo_literal(pool_text)))
         for row in rows:
-            out.append("comptime _R%s%d: StaticString = %s" % (tag, len(group_of), pr.mojo_literal(row)))
+            out.append("comptime _R%d: StaticString = %s" % (len(group_of), pr.mojo_literal(row)))
             group_of.append(g)
     count = len(group_of)
     blocks = [list(range(b, min(b + LANES_PER_BLOCK, count))) for b in range(0, count, LANES_PER_BLOCK)]
     for b, block in enumerate(blocks):
-        out += ["", "", "def _rows%s_%d(at: Int) raises -> PackedText:" % (tag, b)]
+        out += ["", "", "def _rows_%d(at: Int) raises -> PackedText:" % b]
         for k in block:
-            out += ["    if at == %d:" % k, "        return packed_text(_R%s%d, _P%s%d)" % (tag, k, tag, group_of[k])]
+            out += ["    if at == %d:" % k, "        return packed_text(_R%d, _P%d)" % (k, group_of[k])]
         out.append("    raise verify_no_row(%s, %s, at, %s)" % (mojo_string(word), mojo_string(what), count_name))
     out += ["", "", "def %s(at: Int) raises -> PackedText:" % function,
             '    """Row `at` of this table: the addresses and byte counts of its row and of its group\'s pool (four words;',
             '    nothing is decoded or allocated here)."""']
     for b in range(len(blocks)):
-        out += ["    if at >= 0 and at < %d:" % min((b + 1) * LANES_PER_BLOCK, count),
-                "        return _rows%s_%d(at)" % (tag, b)]
+        out += ["    if at >= 0 and at < %d:" % min((b + 1) * LANES_PER_BLOCK, count), "        return _rows_%d(at)" % b]
     out.append("    raise verify_no_row(%s, %s, at, %s)" % (mojo_string(word), mojo_string(what), count_name))
     return out
 
 
-def unit_table_text(unit, lanes, packing, with_functions=False):
+def unit_table_text(unit, lanes, packing):
     """core/verify_table_<unit>.mojo: the lanes of one unit as PACKED ROWS, numbered 0 .. n - 1 in the order of the
     whole table, and the unit's answer to the front's ask (core/verify_ask.mojo THE REQUEST). A lane's reference is
-    the front's (its index): the table writes none, so recording references never rebuilds a unit. `with_functions`:
-    the unit also holds function schema rows (core/function_schema_<unit>.mojo, tools/ops/gen_function_schema.py),
-    answered through the same entry."""
+    the front's (its index): the table writes none, so recording references never rebuilds a unit."""
     word = unit_word(unit)
-    asks = ["VERIFY_ASK_LANE"] + (["VERIFY_ASK_FUNCTION_LAYOUT", "VERIFY_ASK_FUNCTION_PARAMS"] if with_functions else [])
     reach = sorted({name for k, lane in enumerate(lanes)
                     for name in REACH_NAME_RE.findall("\n".join(lane_lines(k, dict(lane, expected=""))))})
     groups = packing.groups(lanes, word)
@@ -2604,11 +2564,7 @@ def unit_table_text(unit, lanes, packing, with_functions=False):
         "them). Constants and one answer: no state (a second binary compiling this file in holds none).",
         '"""',
         "from core.packed_rows import PackedText, packed_text",
-        "from core.verify_ask import (",
-        "    verify_ask_at, verify_put_packed, verify_no_row, verify_no_ask, %s," % ", ".join(asks),
-        ")"]
-    if with_functions:
-        out.append("from core.function_schema_%s import function_schema_%s_row" % (word, word))
+        "from core.verify_ask import verify_ask_at, verify_put_packed, verify_no_row, verify_no_ask, VERIFY_ASK_LANE"]
     out += [""] + reach_lines(reach) + [
         "",
         "#: the lanes of this table (the front's index numbers them 0 .. count - 1 here)",
@@ -2625,20 +2581,11 @@ def unit_table_text(unit, lanes, packing, with_functions=False):
             "    var op = ask[].op",
             "    var at = ask[].at",
             "    if op == VERIFY_ASK_LANE:",
-            "        verify_put_packed(aa, na, verify_%s_row(at))" % word]
-    if with_functions:
-        out += ["    elif op == VERIFY_ASK_FUNCTION_LAYOUT or op == VERIFY_ASK_FUNCTION_PARAMS:",
-                "        verify_put_packed(aa, na, function_schema_%s_row(at, op == VERIFY_ASK_FUNCTION_PARAMS))" % word]
-    out += ["    else:",
+            "        verify_put_packed(aa, na, verify_%s_row(at))" % word,
+            "    else:",
             "        raise verify_no_ask(%s, op)" % mojo_string(word),
             ""]
     return "\n".join(out) + "\n"
-
-
-def function_schema_units():
-    """The units that hold function schema rows (tools/ops/gen_function_schema.py `function_groups`: the one rule, read
-    from the function schema JSON and the unit map, no manifest needed)."""
-    return set(_tool("gen_function_schema").function_group_units())
 
 
 def lanes_single_text(units):

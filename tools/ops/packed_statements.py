@@ -108,15 +108,72 @@ def shown(value):
     raise PackedError("%r is not a scalar of a statement" % (value,))
 
 
+def has_control(text):
+    """Whether `text` holds a character no string literal of a packed row writes (packed_rows.mojo_literal)."""
+    return any((ord(ch) < 32 and ch not in "\n\t\r") or ord(ch) == 127 for ch in text)
+
+
+def literal_size(text):
+    """The characters of `text` as one Mojo string literal (packed_rows.mojo_literal: five escapes, two quotes)."""
+    return len(text) + sum(text.count(ch) for ch in '\\"\n\t\r') + 2
+
+
+def packed_groups(entries, pack, label):
+    """A table's entries packed into GROUPS, each with its own pool, so that every row and every pool is one string
+    literal within packed_rows.LITERAL_LIMIT: [(pool text, [the rows of each entry, in entry order])].
+
+    pack(entry, pool) -> [row text, ...]   the entry's rows written against `pool` (a verify lane: one; a function:
+                                           its params row and its layout row)
+    label(entry)                           the entry's name for a refusal
+
+    An entry that does not fit the group so far starts the next one (`Pool.rollback`); an entry that fits no empty
+    group is refused, as is one whose rows or pooled texts hold a control character (no packed text cell writes one).
+    At least one group, possibly with no entry. Serial by nature: a group's pool is one stream every entry of the
+    group appends to."""
+    groups = []
+    pool, held, pool_chars = packed_rows.Pool(), [], 2
+    limit = packed_rows.LITERAL_LIMIT
+    for entry in entries:
+        while True:
+            mark, before = pool.mark(), len(pool.parts)
+            try:
+                rows = list(pack(entry, pool))
+            except PackedError as problem:
+                raise PackedError("%s: %s" % (label(entry), problem)) from None
+            added = pool.parts[before:]
+            if any(has_control(text) for text in rows) or any(has_control(text) for text in added):
+                raise PackedError("%s: a key, a name or a text field of it holds a control character, which no packed "
+                                  "text cell writes" % label(entry))
+            grown = pool_chars + sum(literal_size(text) - 2 for text in added)
+            if all(literal_size(row) <= limit for row in rows) and grown <= limit:
+                pool_chars = grown
+                held.append(rows)
+                break
+            pool.rollback(mark)
+            if not held:
+                raise PackedError("%s: its packed rows (%s characters) and its pool entries (%d) do not fit string "
+                                  "literals of %d characters" % (label(entry),
+                                                                 ", ".join(str(literal_size(row)) for row in rows),
+                                                                 grown, limit))
+            groups.append((pool.packed(), held))
+            pool, held, pool_chars = packed_rows.Pool(), [], 2
+    if held or not groups:
+        groups.append((pool.packed(), held))
+    return groups
+
+
 class Expressions:
     """The expressions of the generators' statements as Python values.
 
-    names   {name: value}: the constants an expression may name (a dtype mask word, a pooled text's name)
-    lists   the helper functions whose one argument is the list they return (`_f64`, `_shape`, ...)"""
+    names   {name: value}: the constants an expression may name (a dtype mask word)
+    lists   the helper functions whose one argument is the list they return (`_f64`, `_shape`, ...)
+    named   name -> value for a name `names` does not hold (a pooled text's name, `_T15`), raising when it knows
+            none; None: no such names"""
 
-    def __init__(self, names=None, lists=()):
+    def __init__(self, names=None, lists=(), named=None):
         self.names = dict(names or {})
         self.lists = set(lists)
+        self.named = named
 
     def value(self, text):
         """The value of expression `text`: a text, an int, a bool, a float, `Bits`, `Zeros`, or a list of them."""
@@ -141,6 +198,11 @@ class Expressions:
         elif isinstance(node, ast.Name):
             if node.id in self.names:
                 return self.names[node.id]
+            if self.named is not None:
+                try:
+                    return self.named(node.id)
+                except Exception as problem:  # the resolver's own refusal, in its words
+                    raise PackedError("%s in the expression %s: %s" % (node.id, text[:120], problem)) from None
         elif isinstance(node, ast.List):
             return [self._value(e, text) for e in node.elts]
         elif isinstance(node, ast.Call):

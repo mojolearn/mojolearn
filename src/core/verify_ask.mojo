@@ -1,11 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
-"""THE ASK OF A UNIT'S GENERATED TABLES (lane w55-fn-verify-tables, 2026-12-13; `VerifyAsk`, the ask words and the
+"""THE ASK OF A UNIT'S VERIFY TABLE (lane w55-fn-verify-tables, 2026-12-13; `VerifyAsk`, the ask words and the
 request's address readers moved unchanged out of core/split_verify.mojo): what the FRONT asks of the unit that holds a
-packed table row, and what the unit answers, in either build.
-
-  a verify lane          VERIFY_ASK_LANE: row `at` of the unit's verify table (core/verify_table_<unit>.mojo)
-  a function's layout    VERIFY_ASK_FUNCTION_LAYOUT: row `at` of the unit's function schema table
-  a function's params    VERIFY_ASK_FUNCTION_PARAMS      (core/function_schema_<unit>.mojo)
+verify lane's packed row (VERIFY_ASK_LANE: row `at` of core/verify_table_<unit>.mojo), and what the unit answers, in
+either build.
 
 THE REQUEST (core/split_unit.mojo SPLIT_OP_VERIFY, and the single library's direct call: the same words). addresses:
   [0] a VerifyAsk    (in)   the operation and the row's number in the unit's table (`at`); the other fields are the
@@ -15,14 +12,12 @@ THE REQUEST (core/split_unit.mojo SPLIT_OP_VERIFY, and the single library's dire
                             (core/packed_rows.mojo), constants of the answering library, alive while it is loaded
 The unit DECODES NOTHING: its table is constants and one answer function, and it compiles this module and
 core/packed_rows.mojo only (before: the verify's types, core/split_verify.mojo and 52,000 lines of lane statements
-across 21 units). The front decodes the row with its own decoder (core/verify_lane_decode.mojo,
-core/function_layout_decode.mojo); both sides compile this module from the same source, so the ask has one layout (a
-unit of another build is refused at HELLO, core/split_unit.mojo), and each row starts with its layout's stamp, which the
-decoder checks in words.
+across 21 units). The front decodes the row with its own decoder (core/verify_lane_decode.mojo); both sides compile
+this module from the same source, so the ask has one layout (a unit of another build is refused at HELLO,
+core/split_unit.mojo), and each row starts with its layout's stamp, which the decoder checks in words.
 
-COST. One ask per verify lane per run; one per function's layout and one per its params, per process per library (at
-its plan's build, core/function_route.mojo): a direct call in the single library, one acquire load and one indirect
-call through the unit's entry in the split library. No allocation on the unit's side. No state. Imports no family and
+COST. One ask per verify lane per run: a direct call in the single library, one acquire load and one indirect call
+through the unit's entry in the split library. No allocation on the unit's side. No state. Imports no family and
 nothing of the verify's types."""
 from core.packed_rows import PackedText
 
@@ -37,10 +32,6 @@ comptime VERIFY_ASK_POOL = 2
 comptime VERIFY_ASK_LANE = 3
 #: the lane's input bytes (addresses[2]: a List[UInt8]; core/verify_run.mojo `verify_input_bytes`), the front's own
 comptime VERIFY_ASK_INPUT = 4
-#: a function's packed call layout, row `at` of the unit's function schema table (addresses[2]: a PackedText)
-comptime VERIFY_ASK_FUNCTION_LAYOUT = 5
-#: a function's packed params, row `at` of the unit's function schema table (addresses[2]: a PackedText)
-comptime VERIFY_ASK_FUNCTION_PARAMS = 6
 #: the request's address words
 comptime VERIFY_ASK_ADDRESSES = 3
 
@@ -96,13 +87,10 @@ def verify_put_packed(aa: Int, na: Int, row: PackedText) raises:
 def verify_no_row(table: StaticString, what: StaticString, at: Int, count: Int) -> Error:
     """The refusal of a row number outside a unit's table, in the verify's words (was each generated table's own)."""
     return Error("ValueError: " + _WORDS + String(what) + " " + String(at) + " is not one of the " + String(count)
-        + " of the " + String(table) + " table (run python3 tools/ops/gen_verify_table.py and "
-        + "tools/ops/gen_function_schema.py and rebuild)")
+        + " " + String(what) + "s of the " + String(table) + " table")
 
 
 def verify_no_ask(table: StaticString, op: Int) -> Error:
-    """The refusal of an ask a unit's tables do not answer (the front runs every lane: a unit answers rows only)."""
-    return Error("RuntimeError: " + _WORDS + "the " + String(table) + " unit's tables answer a packed row "
-        + "(VERIFY_ASK_LANE " + String(VERIFY_ASK_LANE) + ", VERIFY_ASK_FUNCTION_LAYOUT "
-        + String(VERIFY_ASK_FUNCTION_LAYOUT) + ", VERIFY_ASK_FUNCTION_PARAMS " + String(VERIFY_ASK_FUNCTION_PARAMS)
-        + "); asked " + String(op))
+    """The refusal of an ask a unit's table does not answer (the front runs every lane: a unit answers rows only)."""
+    return Error("RuntimeError: " + _WORDS + "the " + String(table) + " unit's verify table answers VERIFY_ASK_LANE ("
+        + String(VERIFY_ASK_LANE) + ") only, the front runs the lane; asked " + String(op))
