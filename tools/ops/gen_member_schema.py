@@ -6511,6 +6511,11 @@ def read_kind_texts(reader):
     return {k: entry.next_text() for k in range(VALUE_KIND_COUNT) if (mask >> k) & 1}
 
 
+#: the name prefix of the decoder's shared field readers (tools/ops/packed_rows.py `Layout.setter_lines`; lane
+#: w59-specialization): a scalar field's branch is one call of its type's reader, so the read is compiled once per
+#: module, not once per field (the decoder runs once per estimator per binary: nothing repeated pays the call)
+DECODE_SETTERS = "_schema_set"
+
 #: the decoder's branch of SchemaParam's "@kind_texts" (`Layout.decoder_lines` special_lines)
 KIND_TEXT_LINES = ["var entry = r.next_pooled()",
                    "var mask = entry.next_int()",
@@ -6820,7 +6825,8 @@ def decode_text(layout):
     """core/member_schema_decode.mojo: the decoder of every packed struct of `layout`, its stamp, and
     `schema_decode_estimator`."""
     try:
-        decoders = layout.decoder_lines(unpack_name, {("SchemaParam", "@kind_texts"): KIND_TEXT_LINES})
+        decoders = layout.decoder_lines(unpack_name, {("SchemaParam", "@kind_texts"): KIND_TEXT_LINES},
+                                        setters=DECODE_SETTERS)
     except packed_rows_module().PackedError as problem_text:
         raise SchemaError("the schema decoder: %s" % problem_text)
     out = ["# SPDX-License-Identifier: Apache-2.0",
@@ -6836,7 +6842,14 @@ def decode_text(layout):
            "",
            "COST. Called once per estimator per binary (core/member_schema_cache.mojo keeps the result): a few thousand",
            "cells, each one bounds-checked read and one compare chain to its field. No state: a second binary compiling",
-           'this file in holds none. Imports no family."""',
+           "this file in holds none. Imports no family.",
+           "",
+           "SIZE (lane w59-specialization, 2026-12-13). A scalar field's branch calls the reader of its type",
+           "(`%s_text(r, v.name)`: the functions below, `@no_inline`, each the one statement the" % DECODE_SETTERS,
+           "branch held: `dst = r.next_text()`, `dst.append(r.next_text())`). The reads were compiled into every",
+           "branch: 305 KB of code in each of the 17 library units that hold rows (schema_unpack_param alone 191 KB),",
+           "for a function that runs once per estimator. The cells read, their order and the fields written are the",
+           'same."""',
            "from core.packed_rows import PackedReader, PackedText",
            "from core.member_schema_types import (",
            "    SchemaArray, SchemaAttribute, SchemaCond, SchemaEstimator, SchemaForm, SchemaGate, SchemaMethod, SchemaParam,",
@@ -6845,6 +6858,7 @@ def decode_text(layout):
            "",
            "#: the layout's stamp (tools/ops/packed_rows.py `Layout.stamp`): first in every row",
            "comptime SCHEMA_DECODE_STAMP = %d" % layout.stamp()]
+    out += layout.setter_lines(DECODE_SETTERS)
     out += VALUE_DECODER
     out += decoders
     out += ["", "",
