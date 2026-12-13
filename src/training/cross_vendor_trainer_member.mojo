@@ -26,6 +26,10 @@ holds the device's work lock around each session call (the record's `work` word,
 `device_work_at`), never around a whole run. The CPU library constructs the same states and refuses at the first
 operation that needs the session in the door's by-design words (`cross_trainer_open`): "no CPU implementation of the
 cooperative multi-GPU driver ...". Every device call sits under `comptime if not MEMBER_ROUTE_COLUMN_HOST`.
+Lane w57-trainer (2026-12-13): this module names the cooperative sessions only through their two entries (the schedule
+table and the session's cell: training/seam_byte_schedule.mojo), asked ONCE at construction and kept, so it imports
+none of training/byte_lm_door_run.mojo; in a split build they are the neural stack unit's, which already compiles the
+GPU byte LM, and the meta unit compiles no session. A step is what it was: one indirect call through the record.
 
 DEVICES IN PARALLEL, STATE PLACED ONCE. The replica / model-pool / offload sessions place every device's replica, layer
 owners and optimizer ranges once at OPEN and keep them for the trainer's life (the door's sessions, unchanged); each
@@ -131,7 +135,14 @@ from training.byte_lm_checkpoint_codec import (
 from training.training_state_validation import training_byte_shape_validate
 from training.byte_lm_member import _trainer as _lm_trainer
 from tokenizer.tokenizer_member import tok_member_slot, TokSlotPtr, TOK_KIND_BATCHES, TOK_FAMILY, _request as _tok_request
-from training.byte_lm_door_run import ByteScheduleSession, byte_lm_schedule_v1
+# lane w57-trainer (2026-12-13): the cooperative sessions (training/byte_lm_door_run.mojo) are reached through their two
+# entries only, asked ONCE per trainer construction (training/seam_byte_schedule.mojo: the direct names in the single
+# library, the neural stack unit's in a split build), so this module and the meta unit compile none of them
+from core.entry_table import entry_ref_call, entry_ref_unresolved
+from training.seam_byte_schedule import byte_schedule_entry, byte_schedule_cell_entry
+from training.byte_lm_schedule_cell_words import (
+    BYTE_SCHEDULE_CELL_NEW, BYTE_SCHEDULE_CELL_FREE, BYTE_SCHEDULE_CELL_OPERATIONS,
+)
 
 # ---- the kinds of this file (core/cross_vendor_member.mojo kinds 0-2 are the member's own)
 comptime CROSS_KIND_WORKER = 3
@@ -359,6 +370,9 @@ struct CrossTrainerCell(Movable):
     var shape: ByteShape
     var record: Int
     var schedule_session: Int
+    # lane w57-trainer: the schedule session's cell entry (training/byte_lm_door_run.mojo `byte_lm_schedule_cell_v1`),
+    # kept from construction for the one FREE of `schedule_session`; unresolved on the CPU column, which makes none
+    var schedule_cell: EntryRef
     var losses: List[Float64]
     var shard_addresses: List[Int]
     var staging: List[Int32]
@@ -381,6 +395,7 @@ struct CrossTrainerCell(Movable):
         self.shape = shape^
         self.record = 0
         self.schedule_session = 0
+        self.schedule_cell = entry_ref_unresolved()
         self.losses = List[Float64]()
         self.shard_addresses = List[Int]()
         self.staging = List[Int32]()
@@ -509,15 +524,25 @@ def cross_trainer_new(var data: ByteCoreData, devices: List[Int], logical_shards
     cell.losses = List[Float64](length=logical_shards, fill=0.0)
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         # the schedule's descriptor record (the door's connected provider, here compiled in) and the lazy schedule
-        # session; the device's work lock is resolved ONCE here and held by each session call
+        # session; the device's work lock is resolved ONCE here and held by each session call.
+        # lane w57-trainer: the schedule table and the session's cell entry are asked ONCE here
+        # (training/seam_byte_schedule.mojo) and kept: the table in the record, exactly where `byte_lm_schedule_v1`
+        # was written before (every later OPEN / STEP / EXPORT / CLOSE is the same one indirect call through the
+        # record), the cell entry in the cell for its FREE. Everything that can refuse runs before the record's
+        # allocation, so a refusal leaves nothing behind.
+        var schedule_entry = byte_schedule_entry()
+        cell.schedule_cell = EntryRef(byte_schedule_cell_entry(), entry_ref_word(
+            MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR, BYTE_SCHEDULE_CELL_OPERATIONS))
+        var work = device_work_at(MEMBER_ROUTE_VENDOR)
+        var kind: Array[Int, 1] = [schedule]
+        var held = entry_ref_call(cell.schedule_cell, BYTE_SCHEDULE_CELL_NEW, 0, 0, Int(kind.unsafe_ptr()), 1, 0, 0)
+        _ = kind
         var record = alloc[NeuralDescriptorRecord](1)
-        record.unsafe_write(NeuralDescriptorRecord(String(PARALLEL_SCHEDULE_ABI_NAME), byte_lm_schedule_v1,
+        record.unsafe_write(NeuralDescriptorRecord(String(PARALLEL_SCHEDULE_ABI_NAME), schedule_entry,
                                                    PARALLEL_SCHEDULE_OPERATIONS))
-        record[].work = device_work_at(MEMBER_ROUTE_VENDOR)
-        var held = alloc[ByteScheduleSession](1)
-        held.unsafe_write(ByteScheduleSession(schedule))
+        record[].work = work
         cell.record = Int(record)
-        cell.schedule_session = Int(held)
+        cell.schedule_session = held
         cell.session.provider = Int(record)
     var p = alloc[CrossTrainerCell](1)
     p.unsafe_write(cell^)
@@ -540,9 +565,15 @@ def cross_trainer_free(address: Int):
             work = MutPointer[NeuralDescriptorRecord, MutUntrackedOrigin](unsafe_from_address=c[].record)[].work
         var hold = DeviceWorkHold(work)
         if c[].schedule_session != 0:
-            var held = MutPointer[ByteScheduleSession, MutUntrackedOrigin](unsafe_from_address=c[].schedule_session)
-            held.unsafe_deinit_pointee()
-            held.free()
+            # lane w57-trainer: the session is destroyed and freed by the library that made it, through the cell
+            # entry kept at construction (training/byte_lm_door_run.mojo `byte_lm_schedule_cell_v1` FREE: the
+            # `unsafe_deinit_pointee` + `free` this function made itself before, still under the hold above)
+            var at: Array[Int, 1] = [c[].schedule_session]
+            try:
+                _ = entry_ref_call(c[].schedule_cell, BYTE_SCHEDULE_CELL_FREE, Int(at.unsafe_ptr()), 1, 0, 0, 0, 0)
+            except:
+                pass  # FREE refuses only a malformed request, never this one; a free has no caller to tell
+            _ = at
         hold.give()
         if c[].record != 0:
             var record = MutPointer[NeuralDescriptorRecord, MutUntrackedOrigin](unsafe_from_address=c[].record)

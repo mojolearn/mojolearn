@@ -73,4 +73,11 @@ comptime NNRT_ENTRY_NN1_GRADCHECK = 13
 comptime NNRT_ENTRY_NN1_SEAL = 14
 #: autograd/model_verify_entry.mojo `model_verify_fn_entry_v1` (`mojolearn.model_verify.v1`; both columns)
 comptime NNRT_ENTRY_MODEL_VERIFY = 15
-comptime NNRT_ENTRY_COUNT = 16
+#: training/byte_lm_door_run.mojo `byte_lm_schedule_v1` (lane w57-trainer, 2026-12-13: the cooperative multi-GPU byte-LM
+#: schedule table, both columns compile the one entry; asked by training/seam_byte_schedule.mojo once per
+#: ParallelByteLanguageModelTrainer construction, then called through the trainer's descriptor record as before)
+comptime NNRT_ENTRY_BYTE_LM_SCHEDULE = 16
+#: training/byte_lm_door_run.mojo `byte_lm_schedule_cell_v1` (lane w57-trainer: the schedule session's new and free,
+#: once per trainer construction and once per trainer free)
+comptime NNRT_ENTRY_BYTE_LM_SCHEDULE_CELL = 17
+comptime NNRT_ENTRY_COUNT = 18

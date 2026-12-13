@@ -8,8 +8,9 @@ value, address lists, scalars), calls these with the GIL held exactly as
 before (the GIL is also the native objects' exclusion lock), and packs the
 result (lane rs-embedding-bytelm, 2026-11-12). The bodies moved unchanged,
 so the bits are unchanged."""
-from std.memory import bitcast
+from std.memory import alloc, bitcast
 from core.hostptr import f32_ptr
+from training.byte_lm_schedule_cell_words import BYTE_SCHEDULE_CELL_NEW, BYTE_SCHEDULE_CELL_FREE
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from core.shared_slot import SharedSlot
@@ -632,6 +633,42 @@ def byte_lm_schedule_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf
         for i in range(nf):  # driver-loop: over nf: at most the eight optimizer scalars: reads scalars, no data
             f.append(fp[i])
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = byte_lm_schedule_operation(op, a, p, f)
+        return 0
+    except problem:
+        native_descriptor_report(problem, context, sink)
+        return 1
+
+
+def byte_lm_schedule_cell_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
+                             result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """The schedule session's heap cell (lane w57-trainer, 2026-12-13; words training/byte_lm_schedule_cell_words.mojo):
+    NEW makes one lazy `ByteScheduleSession` of the kind in ints[0] (no device work until the schedule table's OPEN) and
+    answers its address; FREE destroys the session at addresses[0] and frees its cell. These are the two statements
+    training/cross_vendor_trainer_member.mojo made itself (`alloc` + `unsafe_write` at construction, `unsafe_deinit_pointee`
+    + `free` at its FREE, the caller holding the device-work lock around the FREE as before), moved here unchanged so
+    that only the library that compiles the cooperative sessions names the session type. Once per trainer construction
+    and once per trainer free; never on a step (every step is `byte_lm_schedule_v1` through the trainer's record)."""
+    try:
+        if result == 0:
+            raise Error("byte LM schedule cell: null result span")
+        var answer = 0
+        if op == BYTE_SCHEDULE_CELL_NEW:
+            if np != 1 or pp == 0:
+                raise Error("byte LM schedule cell: new takes one schedule kind")
+            var made = alloc[ByteScheduleSession](1)
+            made.unsafe_write(ByteScheduleSession(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)[0]))
+            answer = Int(made)
+        elif op == BYTE_SCHEDULE_CELL_FREE:
+            if na != 1 or aa == 0:
+                raise Error("byte LM schedule cell: free takes one session address")
+            var address = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)[0]
+            if address != 0:
+                var gone = MutPointer[ByteScheduleSession, MutUntrackedOrigin](unsafe_from_address=address)
+                gone.unsafe_deinit_pointee()
+                gone.free()
+        else:
+            raise Error("byte LM schedule cell: unknown operation")
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = answer
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

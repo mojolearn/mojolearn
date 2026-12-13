@@ -22,6 +22,11 @@ from core.seam_ids_nnrt import (
     NNRT_ENTRY_OPTIMIZER, NNRT_ENTRY_NN2B_FN, NNRT_ENTRY_NN2B2_IMPORT, NNRT_ENTRY_HF_CATALOG,
     NNRT_ENTRY_SESSION_MEMBER, NNRT_ENTRY_NN1_GRADCHECK, NNRT_ENTRY_NN1_SEAL, NNRT_ENTRY_MODEL_VERIFY,
 )
+# lane w57-trainer (2026-12-13): the cooperative byte-LM schedule table and its session cell, asked once per
+# ParallelByteLanguageModelTrainer construction by the meta unit (training/seam_byte_schedule.mojo's split form); the
+# sessions run on training/byte_lm.mojo, which this unit already compiles for byte_lm_native_v1
+from core.seam_ids_nnrt import NNRT_ENTRY_BYTE_LM_SCHEDULE, NNRT_ENTRY_BYTE_LM_SCHEDULE_CELL
+from training.byte_lm_door_run import byte_lm_schedule_v1, byte_lm_schedule_cell_v1
 from autograd.model_verify_entry import model_verify_fn_entry_v1
 from sequence.model_host_dispatch import model_native_v1 as _seq_model_host_v1
 from sequence.model_device_dispatch import model_native_v1 as _seq_model_device_v1
@@ -135,6 +140,10 @@ def _entry(which: Int) raises -> NativeDescriptorCall:
         return nn1_seal_entry_v1
     if which == NNRT_ENTRY_MODEL_VERIFY:
         return model_verify_fn_entry_v1
+    if which == NNRT_ENTRY_BYTE_LM_SCHEDULE:
+        return byte_lm_schedule_v1
+    if which == NNRT_ENTRY_BYTE_LM_SCHEDULE_CELL:
+        return byte_lm_schedule_cell_v1
     raise split_not_here("nnrt", "entry " + String(which))
 
 
