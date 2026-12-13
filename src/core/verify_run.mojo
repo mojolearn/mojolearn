@@ -83,9 +83,9 @@ from core.sha256 import sha256_hex_text  # lane verify-in-core: `_refusal_digest
 # sub-lane split-verify: the conformance fixtures (generated beside the per-unit tables), the request's layout and the
 # outcome (core/split_verify.mojo); the lanes themselves are built by the unit's table and handed to `verify_run_lane`
 from core.verify_fixtures import verify_fixture
-from core.split_verify import (
-    VerifyOutcome, VerifyAsk, VerifyAnswer, VERIFY_ASK_RUN, VERIFY_ASK_POOL, VERIFY_ASK_LANE, VERIFY_ASK_INPUT,
-)
+from core.split_verify import VerifyOutcome, VerifyAnswer
+# lane w55-fn-verify-tables: the ask and its words are core/verify_ask.mojo's (a unit's table compiles them alone)
+from core.verify_ask import VerifyAsk, VERIFY_ASK_RUN, VERIFY_ASK_POOL, VERIFY_ASK_LANE, VERIFY_ASK_INPUT
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_GIL_FREE, MEMBER_OP_PARTIAL_FIT,
     MEMBER_OP_FIT, MEMBER_FAMILY_QUERY, MEMBER_CAN_CLASSIFIER, member_call, MEMBER_OP_CAPABILITIES,

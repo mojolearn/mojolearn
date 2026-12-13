@@ -8,13 +8,15 @@ verify is ADDED beside it (a later lane switches Python's to it once it reproduc
 THE FRONT AND THE UNITS (sub-lane split-verify, 2026-12-08). This module is the verify's FRONT: the lane index (names,
 kinds, where each lane's statements live, its reference: core/verify_table.mojo, generated), the RUNNER (the pool and
 the serial pass below, the repeats, the same-run equality, the selections), and the RESULT the report is read from.
-It imports no family. A lane is BUILT by the unit that holds the lane's table (core/verify_table_<unit>.mojo: the lanes
-of that unit's families and function tables), asked once per lane through core/verify_lanes.mojo (core/split_verify.mojo
-THE REQUEST, VERIFY_ASK_LANE): in the single library a direct call, in the split library the unit's entry
-(SPLIT_OP_VERIFY). It is RUN here, in the front, by core/verify_run.mojo (the construction, fit, calls and digest
-described below), through the core hubs every C call goes through (lane verify-parts, 2026-12-09: was run inside the
-unit, so every unit compiled those hubs, about 1,300 modules). The same statements run in both builds: the same lanes,
-coverage, timing record and digests.
+It imports no family. A lane's PACKED ROW is held by the unit that holds the lane's table
+(core/verify_table_<unit>.mojo: the lanes of that unit's families and function tables), asked once per lane through
+core/verify_lanes.mojo (core/verify_ask.mojo THE REQUEST, VERIFY_ASK_LANE): in the single library a direct call, in the
+split library the unit's entry (SPLIT_OP_VERIFY). The row is DECODED here (`_built`: core/verify_lane_decode.mojo, the
+one body that builds a lane; lane w55-fn-verify-tables, 2026-12-13: was 52,000 lines of generated statements compiled
+into the units) and the lane is RUN here, in the front, by core/verify_run.mojo (the construction, fit, calls and
+digest described below), through the core hubs every C call goes through (lane verify-parts, 2026-12-09: was run
+inside the unit, so every unit compiled those hubs, about 1,300 modules). The same rows decode in both builds: the
+same lanes, coverage, timing record and digests.
 
 PARTS (lane verify-parts, 2026-12-09): a run may select UNITS (`verify_select`'s `units`: the lanes of those units'
 tables, answered from the index alone), so one family's fix re-verifies that unit, and a column runs its units as
@@ -110,9 +112,13 @@ from core.verify_types import VERIFY_FLAG_ACTIVITY  # lane verify-in-core round 
 from core.verify_types import VERIFY_FLAGS_KNOWN  # audit verify-parts: the one set of known flags
 from core.launch_log import activity_begin, activity_end
 from core.runtime_fn_entry import runtime_activity_json
-from core.split_verify import (
-    VerifyOutcome, VerifyAsk, VerifyAnswer, VERIFY_ASK_RUN, VERIFY_ASK_POOL, VERIFY_ASK_LANE, VERIFY_ASK_INPUT,
-)
+from core.split_verify import VerifyOutcome, VerifyAnswer
+# lane w55-fn-verify-tables (2026-12-13): the ask and its words (core/verify_ask.mojo: a unit's table compiles them
+# without the verify's types), the packed row a unit answers and the ONE decoder of a lane (generated from the verify's
+# record layout: tools/ops/gen_verify_table.py)
+from core.verify_ask import VerifyAsk, VERIFY_ASK_RUN, VERIFY_ASK_POOL, VERIFY_ASK_LANE, VERIFY_ASK_INPUT
+from core.packed_rows import PackedText
+from core.verify_lane_decode import verify_lane_decode
 from core.member_schema_hash import SCHEMA_HASH  # generated; the table's word (split-verify W6)
 from core.member_route_rule import MEMBER_ROUTE_MODE
 from core.member_abi import MEMBER_I64
@@ -215,15 +221,20 @@ def verify_ready() raises:
 
 
 def _built(which: Int, at: Int) raises -> VerifyLane:
-    """Lane `which` BUILT by the table that holds it (its unit in a split library: VERIFY_ASK_LANE, the only ask a unit
-    answers, core/split_verify.mojo `verify_serve`), number `at` there. Once per lane per run."""
-    var lane = VerifyLane(String(""), VERIFY_KIND_ESTIMATOR, String(""), False)
+    """Lane `which` BUILT from the packed row of the table that holds it (its unit in a split library: VERIFY_ASK_LANE,
+    core/verify_ask.mojo `verify_put_packed`: the unit answers the row's four words), number `at` there, decoded HERE
+    by the one lane decoder (core/verify_lane_decode.mojo; lane w55-fn-verify-tables: was built by the unit from its
+    table's generated statements and moved across). Once per lane per run: one ask and one decode, as one ask and one
+    build before."""
     var ask = VerifyAsk(VERIFY_ASK_LANE, which, at, False, 1, 0, False, String(""))
     var answer = VerifyAnswer()
-    var addresses: List[Int] = [Int(UnsafePointer(to=ask)), Int(UnsafePointer(to=answer)), Int(UnsafePointer(to=lane))]
+    var row = PackedText(0, 0, 0, 0)
+    var addresses: List[Int] = [Int(UnsafePointer(to=ask)), Int(UnsafePointer(to=answer)), Int(UnsafePointer(to=row))]
     verify_lanes_answer(verify_lane_table(which), addresses)
     _ = ask.op  # read through the address by the table's answer
-    _ = answer.kept  # the request's layout (the unit writes the lane only)
+    _ = answer.kept  # the request's layout (the unit writes the row only)
+    var lane = verify_lane_decode(row)
+    _ = row.size  # written through the address by the table's answer, read by the decoder
     return lane^
 
 
