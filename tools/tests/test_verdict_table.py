@@ -197,6 +197,26 @@ def test_the_plan_carries_unchanged_keys_and_runs_only_stale_or_missing_rows(tmp
     assert (tmp_path / "all/run-adapters.txt").read_text().strip() == ",".join(CT.ADAPTERS)
 
 
+def test_the_release_tier_never_carries_an_owed_verify_unit_or_an_unknown_verdict(tmp_path):
+    """lane w46-plan: the release's writer and gate refuse an owed verify row, so the release tier (its keys file's
+    `tier release`) runs an owed unit under its strict verify instead of carrying it; main still carries it. A row of
+    any verdict but passed or owed (a blank cell) is never carried."""
+    table = _table(tmp_path)
+    _, rows = VT.read_table(table)
+    rows[("verify", "cpu/cluster")]["verdict"] = "owed"
+    rows[("native", "ta")]["verdict"] = ""
+    VT.write_table(table, rows, sha=OLD, job="cpuchk-old")
+    (tmp_path / "planned.txt").write_text("ta\n")
+    for tier, units in (("main", "linear"), ("release", "cluster,linear")):
+        keys = tmp_path / f"keys-{tier}.tsv"
+        _write_keys(keys, _keyset(), tier=tier)
+        out = tmp_path / f"ev-{tier}"
+        assert VT.main(["plan", "--keys", str(keys), "--table", str(table), "--out", str(out), "--native",
+                        str(tmp_path / "planned.txt"), "--adapters", "all", "--units", "all"]) == 0
+        assert (out / "run-units.txt").read_text().strip() == units, tier
+        assert (out / "run-native.txt").read_text() == "ta\n", tier
+
+
 def test_the_affected_tier_plans_only_what_it_selected(tmp_path):
     table = _table(tmp_path)
     keys = tmp_path / "keys.tsv"

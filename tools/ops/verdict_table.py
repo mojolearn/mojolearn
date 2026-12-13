@@ -278,12 +278,15 @@ def fallbacks(notes: dict) -> list[str]:
 # ---- the plan: what really runs, what is carried --------------------------------------------------------------------
 
 def plan(keys: dict, rows: dict, table: Path, native=None, adapters=None, units: bool = False,
-         everything: bool = False) -> tuple[dict, list, dict]:
+         everything: bool = False, strict: bool = False) -> tuple[dict, list, dict]:
     """({"native": [...], "adapter": [...], "verify": [units]}, carried rows, {stale, missing, failed, for_verify}) over
     the rows KEYS has, restricted to the NATIVE checks and ADAPTERS given (None: every keyed one) and to the verify units
-    when UNITS. A row is carried when its stored key equals its key now and it did not fail (and, for a native check, its
-    result text is beside the table: the reused result is written from it); otherwise it runs. EVERYTHING carries
-    nothing (`release --all`).
+    when UNITS. A row is carried when its stored key equals its key now and it PASSED, or, for a verify unit outside
+    the release, is owed (and, for a native check, its result text is beside the table: the reused result is written
+    from it); otherwise it runs. EVERYTHING carries nothing (`release --all`). STRICT (the release tier, its keys
+    file's `tier release`; lane w46-plan): an owed verify unit is never carried, it runs under the release's strict
+    verify, since the release's writer and gate refuse an owed row (`complete`, `release_gate`): carried, it could only
+    end the release red without having been run. Any verdict other than passed or owed (a blank or unknown cell) runs.
     A verify unit to run makes the C runner run (its log is the verify's): then the C runner is not carried."""
     run = {"native": [], "adapter": [], "verify": []}
     carried, stale, missing, failed, for_verify = [], 0, 0, 0, 0
@@ -297,7 +300,9 @@ def plan(keys: dict, rows: dict, table: Path, native=None, adapters=None, units:
         row = rows.get((kind, name))
         # a FAILED row always runs again (module note THE ACCUMULATION): its key holds no tooling, so a fix to the
         # machinery that made it fail (an environment, a runner, a box) must be able to turn it green
-        usable = (row is not None and key != NO_KEY and row["key"] == key and row["verdict"] != "failed"
+        good = row is not None and (row["verdict"] == "passed"
+                                    or (row["verdict"] == "owed" and kind == "verify" and not strict))
+        usable = (good and key != NO_KEY and row["key"] == key
                   and (kind != "native" or (table / "logs" / "native" / f"{name}.txt").is_file()))
         if usable and not everything:
             carried.append(row)
@@ -351,7 +356,7 @@ def estimate(run: dict, rows: dict, cores: int) -> int:
 def cmd_plan(a) -> int:
     table, out = Path(a.table), Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    _, keys, notes = read_keys(Path(a.keys))
+    head, keys, notes = read_keys(Path(a.keys))
     _, rows = read_table(table)
     native = None
     if a.native:
@@ -360,7 +365,8 @@ def cmd_plan(a) -> int:
     adapters = None if a.adapters in ("", "all") else {x for x in a.adapters.split(",") if x}
     if a.adapters == "":
         adapters = set()
-    run, carried, counts = plan(keys, rows, table, native, adapters, a.units == "all", a.all)
+    run, carried, counts = plan(keys, rows, table, native, adapters, a.units == "all", a.all,
+                                strict=head.get("tier") == "release")
     if a.results:
         results = Path(a.results)
         results.mkdir(parents=True, exist_ok=True)
