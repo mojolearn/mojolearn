@@ -66,6 +66,7 @@ sys.path.insert(0, str(ROOT / "tools" / "ops"))
 
 from identity_math_lint import import_rel  # noqa: E402  (src/ files named import-root-relative, as every lint)
 from check_single_closure import BUILD_GENERATED  # noqa: E402  (modules the single build writes into its stage)
+from bincache import EXTERNAL_TOP  # noqa: E402  (the toolchain's top-level modules, as the stage's import walk reads them)
 
 ALLOW = "tools/mojo_name_lint_allow.txt"
 UNITS_JSON = "tools/ops/capi_units.json"
@@ -75,7 +76,9 @@ SCOPE = ("src/", "tests/native/")
 #: modules a build writes into its stage, never committed: core.split_unit_map and core.split_hooks_* by the split build
 #: (tools/ops/capi_split.py `stage`, its `generated=` argument), the rest by the single build (check_single_closure.py)
 GENERATED_PREFIXES = ("core.split_unit_map", "core.split_hooks_") + tuple(BUILD_GENERATED)
-EXTERNAL_ROOTS = ("std", "max")
+#: a module whose first component is one of these is the toolchain's: any name (std., max., and the unprefixed
+#: toolchain packages bincache.EXTERNAL_TOP lists: gpu, memory, layout, ...)
+EXTERNAL_ROOTS = frozenset(EXTERNAL_TOP) | {"std", "max"}
 
 #: words that are never a name of the program
 KEYWORDS = frozenset("""
@@ -501,7 +504,7 @@ _LOCAL_RESERVED = "|".join(("read",) + _ANY_RESERVED)
 _RES_DECL = re.compile(r"\b(?:var|comptime|alias|let)\s+(" + _LOCAL_RESERVED + r")(?!\w)")
 _RES_AS = re.compile(r"\bas\s+(" + _LOCAL_RESERVED + r")(?!\w)")
 _RES_ASSIGN = re.compile(r"^[ \t]*(" + _LOCAL_RESERVED + r")\s*(?:=(?!=)|:(?!=))", re.M)
-_RES_FOR = re.compile(r"\bfor\s+([^\n]*?)\s+in\b")
+_RES_FOR = _BINDS[2]  # the loop targets, as the bindings read them
 _FN_WORD = re.compile(r"(?<![\w.])fn(?!\w)")
 _PY_DEFAULT = re.compile(r"(?<![\w.])Python(?:Object)?\b[\w.\[\]]*\s*\(")
 _KWARG = re.compile(r"\s*[A-Za-z_]\w*\s*=(?!=)")
