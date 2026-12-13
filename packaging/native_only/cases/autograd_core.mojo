@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Native tape construction, branching, backward, and consumed gradient oracle.
-from autograd import Tape
+from autograd.tape import Tape
 from sequence.exec_trait import Exec
 
 

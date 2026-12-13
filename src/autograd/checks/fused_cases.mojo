@@ -9,7 +9,7 @@
 # (backward_from_preactivation); a shared input (no epilogue fusion: the
 # dZ is formed in place); l2 and divisor; linear_into; and the gradient /
 # preactivation_gradient contract.
-from autograd import Tape, Tensor
+from autograd.tape import Tape, Tensor
 from autograd.ops import RELU, SIGMOID, TANH, SOFTMAX
 from sequence.exec_trait import Exec
 from autograd.checks.support import check_values
