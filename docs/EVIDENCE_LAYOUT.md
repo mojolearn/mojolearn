@@ -22,7 +22,7 @@ R2 (`measurements/<date>/<job>.tar.gz`, `boards/<box>/<root>.tar.gz`, `measureme
 | Compile and lane receipts | repo `experiments/<scope>/` | `compile.json`, `CHECKPOINT.txt`, `HANDOFF*.txt`; lane handoffs in `experiments/handoffs_<date>/` |
 | Lane briefs | repo `docs/briefs/<date>/` (mirror of `~/mojolearn-evidence/briefs-<date>/`) | `docs/briefs/README.md` |
 | Board and verifier summaries | repo `bench/results/bench_board/main-<box>/` (canonical board), `docs/measurements/latest/auto/`, `docs/tests/latest/` (overwritten in place; dated copies removed 2026-12-13, in git history at a5e8f19730) | config, manifest, controller state, `races.tsv`, summary JSON |
-| Claim files for a merge | repo `bench/results/<topic>-<date>/` | SUMMARY.md, races.txt, digest JSON (`docs/MEASUREMENT_STORAGE.md`) |
+| Claim files for a merge | `~/mojolearn-evidence/<lane-or-run>/` and R2, never a dated directory in the repo (only the latest evidence is in the tree, Andrew 2026-12-13; the push hook refuses new run directories under `bench/results/`) | SUMMARY.md, races.txt, digest JSON (`docs/MEASUREMENT_STORAGE.md`) |
 | A run's results bundle (rows, JSON, log tails; never full logs, binaries, wheels, arrays or source bundles) | `~/mojolearn-evidence/<lane-or-run>/` on the Mac | `box-persist/<tag>/fetched/`, `box-archive/` |
 | Retention of results | R2 `measurements/box-jobs/`, `measurements/box-archive/` (both expire after 30 days, `tools/r2_lifecycle.py`); `pinned/` for what a board, the paper or a release needs | uploaded from the box by `tools/box_persist_run.sh` and `tools/box_archive.sh`; pinned by `tools/box_persist.py pin` |
 | Datasets | R2 bucket `mojolearn-data` (`docs/REMOTE_DATA_R2.md`) | never in git |
