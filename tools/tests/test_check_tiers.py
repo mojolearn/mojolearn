@@ -129,15 +129,26 @@ def test_a_marked_check_no_tier_discovers_fails_the_gate_tiers_and_is_named_in_a
     # (a family's own checks/ directory) is in no plan; main and release refuse, affected names it
     root = _tree(tmp_path / "r")
     assert tiers.undiscovered(root) == []
-    since, sha = _change(root, {"src/fam/checks/lost_check.mojo": HEAD + "from core.shared import shared\n",
-                                "src/fam/checks/helper.mojo": "def h() -> Int:\n    return 1\n"})
-    assert tiers.undiscovered(root) == ["src/fam/checks/lost_check.mojo"]
+    suite = "from std.testing import TestSuite\n\n\ndef test_x() raises:\n    pass\n\n\ndef main() raises:\n    pass\n"
+    since, sha = _change(root, {
+        "src/fam/checks/lost_check.mojo": HEAD + "from core.shared import shared\n",
+        "src/fam/checks/helper.mojo": "def h() -> Int:\n    return 1\n",
+        # discovered directories, no marker: an orphan TestSuite file; one another check imports (a helper); a fault
+        # driver (tools/identity_lanes/native_faults.checks)
+        "src/checks/native_tests/orphan_check.mojo": "# SPDX-License-Identifier: Apache-2.0\n" + suite,
+        "src/checks/native_tests/shared_tests.mojo": "# SPDX-License-Identifier: Apache-2.0\n" + suite,
+        "src/checks/native_tests/tc.mojo": HEAD + "from checks.native_tests.shared_tests import test_x\n",
+        "src/checks/native_tests/fault_driver.mojo": "# SPDX-License-Identifier: Apache-2.0\n" + suite,
+        "tools/identity_lanes/native_faults.checks": "# rows\nchecks/native_tests/fault_driver.mojo\tx.patch\n"})
+    assert tiers.undiscovered(root) == [
+        "src/checks/native_tests/orphan_check.mojo (TestSuite file, no `# native-check:` marker, imported by nothing, "
+        "no fault driver)", "src/fam/checks/lost_check.mojo (marked, outside the discovered directories)"]
     for tier in ("main", "release"):
         assert tiers.main(["--repo", str(root), "select", "--sha", sha, "--tier", tier,
                            "--out", str(tmp_path / tier)]) == 2
     out = tmp_path / "aff"
     assert tiers.main(["--repo", str(root), "select", "--sha", sha, "--since", since, "--out", str(out)]) == 0
-    assert "UNPLANNED: 1 files" in (out / "selection.txt").read_text()
+    assert "UNPLANNED: 2 files" in (out / "selection.txt").read_text()
 
 
 def test_a_shared_core_file_selects_every_check_that_imports_it(tmp_path):

@@ -411,8 +411,8 @@ def test_the_gate_names_a_check_or_unit_the_table_lacks(tmp_path):
     # lane w46-plan: a marked check outside the discovered directories never ran: the gate names it
     (repo / "src/fam/checks").mkdir(parents=True)
     (repo / "src/fam/checks/lost_check.mojo").write_text(HEAD)
-    assert "native src/fam/checks/lost_check.mojo: a `# native-check:` file no tier discovers (never planned, never " \
-           "run)" in VT.release_gate(repo, SHA, ("cpu",))[1]
+    assert ("native src/fam/checks/lost_check.mojo (marked, outside the discovered directories): a check file no tier "
+            "plans (never run)") in VT.release_gate(repo, SHA, ("cpu",))[1]
 
 
 def test_device_columns_join_the_table_admitted_at_the_commit(tmp_path):

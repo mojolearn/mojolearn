@@ -79,6 +79,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -253,13 +254,32 @@ def select_native(repo: Path, column: str, changed: list[str], lib: list[str]) -
 CHECK_ROOTS = ("src", "tests")
 
 
+#: the fault arms' drivers (`<driver>\t<patch>` rows): a TestSuite file there without a marker is run by the fault
+#: runner, never by a tier (tools/ops/native_fault_runner.py)
+FAULT_ROWS = "tools/identity_lanes/native_faults.checks"
+_TEST_FN = re.compile(r"^def test_\w+\(", re.M)
+_MAIN_FN = re.compile(r"^def main\(", re.M)
+
+
+def _import_name(rel: str) -> str:
+    """The dotted module a check file is imported as (under src/ or tests/, the two import roots)."""
+    parts = Path(rel).with_suffix("").parts
+    return ".".join(parts[1:])
+
+
 def undiscovered(repo: Path) -> list[str]:
-    """THE ACCOUNTING OF CHECK FILES (lane w46-plan, 2026-12-13): every .mojo file under CHECK_ROOTS that carries the
-    `# native-check:` marker (native_checks_report._SUITE_MARK, its head) but lies outside the directories the checks
-    are discovered in (native_checks_report.TESTSUITE_DIRS, each read flat), repository-relative. Such a file is in no
-    plan of any tier and no row of the evidence table: it never runs and nothing says so (found: src/causal/checks/
-    causal_device_check_main.mojo, src/ensemble/checks/quantiles_fast_check.mojo, src/survx/checks/
-    run_survx_checks.mojo). The heads are read on a thread pool sized from the cores (independent file reads)."""
+    """THE ACCOUNTING OF CHECK FILES (lane w46-plan, 2026-12-13): the check files no tier can plan, each as
+    `<repository-relative path> (<why>)`. Two kinds, both in no plan and no evidence row, run by nothing and named by
+    nothing until now:
+    - MARKED, NOT DISCOVERED: a .mojo file under CHECK_ROOTS carrying `# native-check:` (native_checks_report.
+      _SUITE_MARK, its head) outside native_checks_report.TESTSUITE_DIRS (each read flat). Found: src/causal/checks/
+      causal_device_check_main.mojo, src/ensemble/checks/quantiles_fast_check.mojo, src/survx/checks/
+      run_survx_checks.mojo.
+    - DISCOVERED, NOT MARKED: a file of TESTSUITE_DIRS with `def main(` and a `def test_*` function but no marker, that
+      no other Mojo file imports (not a helper) and FAULT_ROWS does not name as a driver. Found (the orchestrator named
+      the first, 2026-12-13): src/checks/native_tests/meta_cross_check.mojo, meta_rest_check, mf_door7_serving_search,
+      mf_rfe7_sources, vdf2_gbdtcat_fold, vdl_gbdt_ctr_importances.
+    Every .mojo file of CHECK_ROOTS is read once on a thread pool sized from the cores (independent file reads)."""
     import concurrent.futures
     import native_checks_report as ncr
     import allocation
@@ -268,20 +288,36 @@ def undiscovered(repo: Path) -> list[str]:
     for root in CHECK_ROOTS:
         for top, dirs, names in os.walk(repo / root):
             dirs[:] = [d for d in dirs if not d.startswith(".") and d != "__pycache__"]
-            rel = os.path.relpath(top, repo)
-            if rel not in found:
-                files += [os.path.join(top, n) for n in names if n.endswith(".mojo")]
+            files += [os.path.join(top, n) for n in names if n.endswith(".mojo")]
 
-    def marked(path: str) -> bool:
+    def read(path: str) -> str:
         try:
             with open(path, errors="replace") as f:
-                return bool(ncr._SUITE_MARK.match(f.readline() + f.readline() + f.readline()))
+                return f.read()
         except OSError:
-            return False
+            return ""
     workers = max(1, min(len(files) or 1, allocation.cores()[0]))
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
-        hits = [p for p, m in zip(files, pool.map(marked, files)) if m]
-    return sorted(os.path.relpath(p, repo) for p in hits)
+        texts = dict(zip(files, pool.map(read, files)))
+    rows = (repo / FAULT_ROWS).read_text(errors="replace") if (repo / FAULT_ROWS).is_file() else ""
+    drivers = {Path(ln.split("\t")[0].strip()).stem for ln in rows.splitlines() if ln.strip() and not ln.startswith("#")}
+    out, unmarked = [], []
+    for path, text in texts.items():
+        rel = os.path.relpath(path, repo)
+        marked = bool(ncr._SUITE_MARK.match("".join(text.splitlines(keepends=True)[:3])))
+        discovered = os.path.dirname(rel) in found
+        if marked and not discovered:
+            out.append(f"{rel} (marked, outside the discovered directories)")
+        elif (discovered and not marked and _MAIN_FN.search(text) and _TEST_FN.search(text)
+              and Path(rel).stem not in drivers):
+            unmarked.append(rel)
+    if unmarked:
+        pattern = {r: re.compile(r"\b" + re.escape(_import_name(r)) + r"\b") for r in unmarked}
+        imported = {r for r, pat in pattern.items()
+                    if any(pat.search(t) for p, t in texts.items() if os.path.relpath(p, repo) != r)}
+        out += [f"{r} (TestSuite file, no `# native-check:` marker, imported by nothing, no fault driver)"
+                for r in unmarked if r not in imported]
+    return sorted(out)
 
 
 def select_tools(repo: Path, changed: list[str]) -> dict[str, str]:
