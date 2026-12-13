@@ -410,7 +410,45 @@ def test_the_runner_refuses_a_program_with_an_rpath_outside_the_checkout():
     run = (ROOT / "tools/ops/native_testsuite.sh").read_text()
     run = run[run.index("\nrun)"):]
     assert run.index('LD_LIBRARY_PATH="$PWD/.pixi/envs/default/lib') < run.index("readelf -d \"$prog\"")
-    assert "(RPATH)" in run and "refused: DT_RPATH" in run and "tsg/group_[A-Za-z0-9_]*" in run  # unit-named groups (w9-test-tiers)
+    # unit-named groups (w9-test-tiers) and a front program's run-directory link (w44-unit-checks)
+    assert "(RPATH)" in run and "refused: DT_RPATH" in run and "ts[gu]/[A-Za-z0-9_./-]*" in run
+
+
+def test_a_unit_front_program_is_keyed_from_its_closure_in_the_check_tree(tmp_path):
+    """lane w44-unit-checks (THE UNIT FRONT FOR CHECKS): a front program compiles the check tree's files (the split
+    stage over src/), so its key holds their bytes there and says its form; a whole-core unit of the same plan is keyed
+    from src/ as before."""
+    gen = _tree(tmp_path)
+    tree = tmp_path / "bin/tsstage"
+    for rel in ("checks/__init__.mojo", "checks/native_tests/__init__.mojo", "core/__init__.mojo", "core/shared.mojo",
+                "core/only_b.mojo", "checks/native_tests/ta.mojo", "checks/native_tests/tb.mojo"):
+        (tree / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tree / rel).write_bytes((tmp_path / "src" / rel).read_bytes())
+    (tree / "core/only_a.mojo").write_text("def a() -> Int:\n    return 20  # the front's form\n")
+    (gen / "plan.txt").write_text(f"tree {tree.resolve()}\ngroup 0 ta\nform 0 front\ngroup 1 tb\nform 1 core\n")
+    fields = {ident: f for _, ident, f in cache.unit_fields(tmp_path.resolve(), "cpu", gen.resolve(), FLAGS, ENV)}
+    assert fields["0"]["form"] == "unit-front" and "form" not in fields["1"]
+    assert fields["0"]["source"]["core/only_a.mojo"] == cache.sha256_file(tree / "core/only_a.mojo")
+    assert fields["1"]["source"]["core/only_b.mojo"] == cache.sha256_file(tmp_path / "src/core/only_b.mojo")
+    before = _keys(tmp_path)
+    (tmp_path / "src/core/only_a.mojo").write_text("def a() -> Int:\n    return 7\n")   # the checkout moves, the tree not
+    after = _keys(tmp_path)
+    assert before["group 0"] == after["group 0"]
+    (tmp_path / "src/core/only_b.mojo").write_text("def b() -> Int:\n    return 8\n")
+    assert _keys(tmp_path)["group 1"] != after["group 1"]
+
+
+def test_a_check_reaching_a_front_replaced_module_holds_the_library_key(tmp_path):
+    """lane w44-unit-checks: a core check whose closure holds a module the split stage replaces (capi_units.json's
+    front overlay) runs that part in the built units, so its verdict key holds the library key; the others do not."""
+    _tree(tmp_path)
+    (tmp_path / "tools/ops").mkdir(parents=True)
+    (tmp_path / "tools/ops/capi_units.json").write_text(json.dumps(
+        {"front": {"overlay": {"core/only_a.mojo": "capi/split/front/core/only_a.mojo"}}, "units": []}))
+    rows = dict(cache.check_fields(tmp_path.resolve(), "cpu", ["ta", "tb"], FLAGS, "900", ENV, library="L"))
+    assert rows["ta"]["units"] == "L" and "units" not in rows["tb"]
+    plain = dict(cache.check_fields(tmp_path.resolve(), "cpu", ["ta", "tb"], FLAGS, "900", ENV))
+    assert "units" not in plain["ta"]
 
 
 def test_a_miss_names_the_nearest_stored_key_and_the_first_differing_field(tmp_path):

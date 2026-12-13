@@ -431,6 +431,85 @@ def test_memory_bound_checks_share_a_program_when_memory_is_short(tmp_path):
     assert _groups(roomy) == {"a_0": ["alpha_one"], "a_1": ["alpha_two"], "b": ["beta_one"], "shared": ["plain_one"]}
 
 
+def _front_tree(repo: Path, tree: Path) -> Path:
+    """A check tree for _unit_repo (tools/ops/check_overlay.py stage's layout): src/ copied, then a front resolver that
+    reaches the split runtime (in the checkout it imports every family's rows: here both units')."""
+    (repo / "src/core").mkdir(exist_ok=True)
+    (repo / "src/core/__init__.mojo").write_text("")
+    (repo / "src/core/member_route_resolve.mojo").write_text("from alpha.rows import fa\nfrom beta.rows import fb\n")
+    (repo / "src/checks/native_tests/route_one.mojo").write_text(
+        "# x\n# native-check: cpu\n" + _DISCOVER_MAIN.format(imports="from core.member_route_resolve import fa\n"
+                                                                    "from alpha.rows import fa"))
+    (repo / "src/checks/native_tests/resident_one.mojo").write_text(
+        "# x\n# native-check: gpu\n" + _DISCOVER_MAIN.format(imports="from alpha.rows import fa\n"
+                                                                    "# resident_upload_copies(RUC_KDE)"))
+    with open(repo / "all.txt", "a") as fh:
+        fh.write("route_one src/checks/native_tests/route_one.mojo\n")
+    # the GPU column's list: the same checks and the counter reader
+    (repo / "gpu.txt").write_text((repo / "all.txt").read_text()
+                                  + "resident_one src/checks/native_tests/resident_one.mojo\n")
+    shutil.copytree(repo / "src", tree)
+    (tree / "core/split_unit.mojo").write_text("def split_unit_entry(unit: Int) -> Int:\n    return unit\n")
+    (tree / "core/member_route_resolve.mojo").write_text("from core.split_unit import split_unit_entry\n")
+    return tree
+
+
+def test_the_unit_front_plans_one_program_per_library_unit(tmp_path):
+    # lane w44-unit-checks (THE UNIT FRONT FOR CHECKS): against the check tree a check holds its own imports and the
+    # front's resolver (which reaches the split runtime, never every family); one program per unit whatever the cores,
+    # `units` for a program that opens the built units, the GPU column's counter readers whole-core
+    repo = _unit_repo(tmp_path / "repo")
+    tree = _front_tree(repo, tmp_path / "tree")
+    gib = 1048576
+    peaks = tmp_path / "peaks.tsv"
+    peaks.write_text("unit\tseconds\tpeak_gib\test_gib\trc\na\t1000\t4.00\t4.0\t0\nb\t400\t2.00\t2.0\t0\n"
+                     "front\t900\t6.00\t6.0\t0\n")
+    plan = _plan(repo, tmp_path / "gen", extra=("--cores", "32", "--tree", str(tree), "--lib-peaks", str(peaks)))
+    assert f"tree {tree.resolve()}" in plan
+    # route_one reaches alpha only in the tree (its src/ closure reached both units' rows through the resolver)
+    assert _groups(plan) == {"a": ["alpha_one", "alpha_two", "route_one"], "b": ["beta_one"],
+                             "shared": ["plain_one"]}
+    assert {"form a front", "form b front", "form shared front", "units a"} <= set(plan)
+    assert not any(ln in plan for ln in ("units b", "units shared"))
+    assert all(any(ln.startswith(f"why {g} ") and "unit-front" in ln for ln in plan) for g in _groups(plan))
+    # never measured here: the unit's library compile plus 25 s a member, at the unit library's peak (margin included)
+    assert f"cost a 1075 {round(4 * gib * 1.05)} 0/3" in plan and f"cost b 425 {round(2 * gib * 1.05)} 0/1" in plan
+    assert f"cost shared 925 {round(6 * gib * 1.05)} 0/1" in plan          # checks of no unit: the front's compile
+    # a counter reader on the CPU column runs against the units like the rest (the define is the GPU column's)
+    reader = (repo / "src/checks/native_tests/resident_one.mojo").read_text()
+    g = _groups_module()
+    assert g.whole_core_reason("cpu", "resident_one", reader) == "" and g.whole_core_reason("gpu", "resident_one", reader)
+    gpu = subprocess.run([sys.executable, str(ROOT / "tools/ops/native_testsuite_groups.py"), "plan", "--column", "gpu",
+                          "--list", str(repo / "gpu.txt"), "--repo", str(repo), "--gen", str(tmp_path / "gpu"),
+                          "--budget-gib", "1024", "--tree", str(tree), "--lib-peaks", str(peaks)],
+                         check=True, capture_output=True, text=True).stdout.splitlines()
+    assert any(ln.startswith("single resident_one whole-core:reads_the_resident_upload_counters") for ln in gpu)
+    assert "form resident_one core" in gpu and "resident_one" not in " ".join(_groups(gpu).get("a", []))
+
+
+def test_a_unit_program_is_split_only_by_measurement(tmp_path):
+    # THE UNIT FRONT FOR CHECKS: unit a's program measured at 5,000 s against a library compile of 1,000 s is split at
+    # twice that (ceil(5,000 / 2,000) = 3 programs); unit b, never measured, stays one program at any core count
+    repo = _unit_repo(tmp_path / "repo")
+    tree = _front_tree(repo, tmp_path / "tree")
+    peaks = tmp_path / "peaks.tsv"
+    peaks.write_text("unit\tseconds\tpeak_gib\test_gib\trc\na\t1000\t4.00\t4.0\t0\n")
+    costs = tmp_path / "compile-costs.tsv"
+    costs.write_text("cpu/front\tgroup\ta\t5000\t5000000\talpha_one,alpha_two,route_one\n"
+                     "cpu\tgroup\tb\t9000\t22000000\tbeta_one\n")   # a whole-core row: not the front's record
+    plan = _plan(repo, tmp_path / "gen", extra=("--cores", "1", "--tree", str(tree), "--lib-peaks", str(peaks),
+                                                "--costs", str(costs)))
+    groups = _groups(plan)
+    assert sorted(groups) == ["a_0", "a_1", "a_2", "b", "shared"]
+    assert sorted(m for g in ("a_0", "a_1", "a_2") for m in groups[g]) == ["alpha_one", "alpha_two", "route_one"]
+    # b from the defaults (no library row for it: the most any unit took), never from the whole-core row
+    assert any(ln.startswith("cost b 1913 ") for ln in plan)
+    g = _groups_module()
+    rec = g.FrontRecord(g.read_costs(str(costs), "cpu/front"))
+    assert rec.estimate(["alpha_one", "alpha_two", "route_one"], (1000.0, 1.0)) == (5000.0, 5000000.0)
+    assert rec.estimate(["alpha_one", "beta_one"], (1000.0, 1.0)) == (5000.0 / 3 + 25.0, 5000000.0)
+
+
 def test_split_programs_is_lpt_deterministic_and_bounded():
     g = _groups_module()
     secs = {"p": 250, "q": 200, "r": 120, "s": 60, "t": 30}
@@ -710,7 +789,7 @@ def test_a_built_program_is_runnable_at_once(tmp_path):
     gen.mkdir()
     (bindir / "ts").mkdir(parents=True)
     (gen / "plan.txt").write_text("group u_0 c1 c2\ngroup u_1 c3\nsingle s1 no_main\n")
-    body = _shell_functions("tools/ops/native_testsuite.sh", "unit_ready")
+    body = _shell_functions("tools/ops/native_testsuite.sh", "unit_loads", "write_wrapper", "unit_ready")
     env = {"PATH": "/usr/bin:/bin", "TS_GEN": str(gen), "TS_BIN": str(bindir), "TS_READY": str(tmp_path / "ready")}
     subprocess.run(["bash", "-c", body + "\nunit_ready group u_0; unit_ready single s1"], check=True, env=env)
     assert (tmp_path / "ready").read_text().split("\n") == ["c1 c2 ", "s1", ""]
@@ -719,11 +798,46 @@ def test_a_built_program_is_runnable_at_once(tmp_path):
     text = (ROOT / "tools/ops/native_testsuite.sh").read_text()
     unit = text[text.index("compile_unit() {"):text.index("export -f compile_unit")]
     assert unit.count('unit_ready "$kind" "$id"') == 2          # a reused program and a compiled one
-    assert "is a member of group" not in text[text.index("\nbuild)"):]   # no wrapper loop after the last compile
+    assert "write_wrapper" not in text[text.index("\nbuild)"):]   # no wrapper loop after the last compile
+
+
+def test_a_front_program_that_opens_the_units_runs_from_its_run_directory(tmp_path):
+    # lane w44-unit-checks (THE UNIT FRONT FOR CHECKS): core/split_unit.mojo names the units from its own image's file
+    # (dladdr), so a program that reaches the split runtime runs as the column's front library, beside the units' names
+    gen, bindir, lib = tmp_path / "gen", tmp_path / "bin", tmp_path / "lib"
+    gen.mkdir()
+    lib.mkdir()
+    (bindir / "ts").mkdir(parents=True)
+    (bindir / "tsg").mkdir()
+    (bindir / "tsg/group_trees").write_bytes(b"\x7fELF program")
+    (bindir / "tsg/group_shared").write_bytes(b"\x7fELF other")
+    (gen / "plan.txt").write_text(f"tree {tmp_path}/tree\ngroup trees c1 c2\nform trees front\nunits trees\n"
+                                  "group shared c3\nform shared front\n")
+    body = _shell_functions("tools/ops/native_testsuite.sh", "unit_loads", "write_wrapper", "unit_ready")
+    env = {"PATH": os.environ["PATH"], "TS_GEN": str(gen), "TS_BIN": str(bindir), "TS_TREE": str(tmp_path / "tree"),
+           "TS_READY": str(tmp_path / "ready"), "TS_READY_LIB": str(tmp_path / "ready-lib"), "TS_PY": sys.executable,
+           "TS_LIB_DIR": str(lib), "TS_LIB_FRONT": "libmojolearn_core.so"}
+    subprocess.run(["bash", "-c", body + "\nunit_ready group trees; unit_ready group shared"], check=True, env=env,
+                   cwd=ROOT)
+    assert (tmp_path / "ready-lib").read_text() == "c1 c2 \n" and (tmp_path / "ready").read_text() == "c3 \n"
+    run = bindir / "tsu/trees"
+    assert (run / "libmojolearn_core.so").read_bytes() == b"\x7fELF program"
+    assert os.stat(run / "libmojolearn_core.so").st_ino == os.stat(bindir / "tsg/group_trees").st_ino  # a hard link
+    units = json.loads((ROOT / "tools/ops/capi_units.json").read_text())["units"]
+    for u in units:
+        link = run / f"libmojolearn_unit_{u['unit']}.so"
+        assert link.is_symlink() and Path(os.readlink(link)) == lib.resolve() / link.name
+    wrapper = (bindir / "ts/c2").read_text()
+    assert "MOJOLEARN_TS_FILE=c2" in wrapper and "tsu/trees/libmojolearn_core.so" in wrapper
+    assert "tsg/group_shared" in (bindir / "ts/c3").read_text() and not (bindir / "tsu/shared").exists()
+    # the runner resolves the wrapper to that program for its RPATH check (the same file)
+    text = (ROOT / "tools/ops/native_testsuite.sh").read_text()
+    assert "grep -oE 'ts[gu]/[A-Za-z0-9_./-]*'" in text
 
 
 def test_the_box_job_deals_built_checks_on_the_cores_the_compiles_leave(tmp_path):
-    body = _shell_functions("tools/ops/cpu_box_checks_job.sh", "deal_slices", "active_slices", "sched_on_tick")
+    body = _shell_functions("tools/ops/cpu_box_checks_job.sh", "lib_ready", "deal_slices", "active_slices",
+                            "sched_on_tick")
     (tmp_path / "plan").mkdir()
     (tmp_path / "plan/run.txt").write_text("c1\nc2\nc3\nc4\nc5\nc6\nlinked1\n")
     (tmp_path / "ready").write_text("c1 c2 \nc3\nc4 c5 c6 \n")
@@ -733,6 +847,8 @@ set -u
 declare -A SCHED_PID=([build-cpu]=1 [shard-9]=2)
 QUEUE=()
 RES={tmp_path}; READY={tmp_path}/ready; CSTATE={tmp_path}/state; DEALT={tmp_path}/plan/dealt.txt; : > "$DEALT"
+READY_LIB={tmp_path}/ready-lib; READY_LIB_SEEN=0; LIB_QUEUED=1; LINK_UNIT=link-cpu; LINK_LIB_DIR={tmp_path}/lib
+mkdir -p "$RES/rc"; echo "front1" > "$READY_LIB"
 SHARD_N=0; READY_SEEN=0; CORES=32; GIB=1048576; DISK_RED=""
 say() {{ echo "SAY $*"; }}; peak_of() {{ echo "$2"; }}; disk_tick() {{ :; }}
 sched_front() {{ QUEUE=("$@" ${{QUEUE[@]+"${{QUEUE[@]}}"}}); }}
@@ -741,13 +857,19 @@ sched_on_tick
 echo "QUEUED ${{#QUEUE[@]}} SEEN $READY_SEEN"
 sched_on_tick
 echo "AGAIN ${{#QUEUE[@]}}"
+echo 0 > "$RES/rc/lib-cpu"; echo "running 0 done 40 of 40" > "$CSTATE"
+sched_on_tick
+echo "LIB ${{#QUEUE[@]}} SEEN $READY_LIB_SEEN"
 """
+    (tmp_path / "plan/run.txt").write_text("c1\nc2\nc3\nc4\nc5\nc6\nlinked1\nfront1\n")
     out = subprocess.run(["bash", "-c", script], check=True, capture_output=True, text=True).stdout
-    # 32 cores - 29 compiles - 1 slice running = 2 slices for the 6 built checks; nothing new on the second turn
-    assert "QUEUED 2 SEEN 3" in out and "AGAIN 2" in out
+    # 32 cores - 29 compiles - 1 slice running = 2 slices for the 6 built checks; nothing new on the second turn; the
+    # front program that opens the built units (THE UNIT FRONT FOR CHECKS) waits for the library, then is dealt
+    assert "QUEUED 2 SEEN 3" in out and "AGAIN 2" in out and "LIB 3 SEEN 1" in out
+    assert (tmp_path / "plan/shard-2.tasks").read_text().split() == ["front1"]
     assert (tmp_path / "plan/shard-0.tasks").read_text().split() == ["c1", "c3", "c5"]
     assert (tmp_path / "plan/shard-1.tasks").read_text().split() == ["c2", "c4", "c6"]
-    assert (tmp_path / "plan/dealt.txt").read_text().split() == ["c1", "c2", "c3", "c4", "c5", "c6"]
+    assert (tmp_path / "plan/dealt.txt").read_text().split() == ["c1", "c2", "c3", "c4", "c5", "c6", "front1"]
     job = (ROOT / "tools/ops/cpu_box_checks_job.sh").read_text()
     done = job[job.index("sched_on_done() {"):job.index("\n}\n", job.index("sched_on_done() {"))]
     assert 'grep -v -x -F -f "$DEALT" "$RES/plan/run.txt"' in done   # the build's end deals only what is left

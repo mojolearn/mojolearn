@@ -410,8 +410,12 @@ run_unit() {
             # scheduler took it with the unit's memory; a wait past BUILD_LOCK_WAIT ends the row rc 75 naming the
             # holder). It no longer waits in `flock` here: it did so holding its ledger entry, which deadlocked cpc1
             # on 2026-12-12 (lane w8-boxlock; tools/ops/build_lock_lib.sh THE ORDER)
+            # THE UNIT FRONT FOR CHECKS (tools/ops/native_testsuite.sh unit_form): the core checks compile against the
+            # check tree, one program per library unit, sized from the library's own unit compiles (the store's
+            # peaks.tsv: lib-cpu may still be building); the programs that open the built units link LINK_LIB_DIR's
             cmd=(env NC_OUT="$RES/native" NC_BIN="$WT/bin" IN_COLUMN=cpu IN_FILTER="$FILTER" IN_FILTER_FILE="$RUN_FILE"
-                 NC_TS_CACHE="$TSC" NC_LINK_IN_BUILD=0 NC_TS_UPLOADS="$RES/ts-uploads" bash "$STEPS" build) ;;
+                 NC_TS_CACHE="$TSC" NC_LINK_IN_BUILD=0 NC_TS_UPLOADS="$RES/ts-uploads" MOJOLEARN_LIB_DIR="$LINK_LIB_DIR"
+                 NC_TS_LIB_PEAKS="$LIB_STORE/peaks.tsv" bash "$STEPS" build) ;;
         link-cpu)
             # the linked checks (QUEUE note): no build lock, LINK_JOBS one-thread compiles side by side
             cmd=(env NC_OUT="$RES/native" NC_BIN="$WT/bin" IN_COLUMN=cpu IN_FILTER="$FILTER" IN_FILTER_FILE="$RUN_FILE"
@@ -452,7 +456,7 @@ run_unit() {
                  NC_LINK_JOBS="$LIBCORE_LINK_JOBS" NC_LINK_BUILD_LIB=1 bash "$STEPS" link) ;;
         shard-*)
             cmd=(env TASKS="$(cat "$RES/plan/$name.tasks")" NC_OUT="$RES/native" NC_BIN="$WT/bin" IN_COLUMN=cpu IN_FILTER="$FILTER"
-                 IN_TIMEOUT="${NC_TIMEOUT:-900}" bash "$STEPS" shard) ;;
+                 IN_TIMEOUT="${NC_TIMEOUT:-900}" MOJOLEARN_LIB_DIR="$LINK_LIB_DIR" bash "$STEPS" shard) ;;
         tools)
             # the whole history (tests read git history) and the test env; then the ref's own
             # tools/run_tool_tests.sh with one worker per core
@@ -543,6 +547,14 @@ sched_on_done() {  # <name> <rc>: the check slices are queued first once the bui
 # rest (sched_on_done), the linked checks once their unit is done too.
 READY="$RES/native/logs/testsuite-ready-cpu.txt"; CSTATE="$RES/native/logs/testsuite-compile-state-cpu.txt"
 DEALT="$RES/plan/dealt.txt"; : > "$DEALT"; SHARD_N=0; READY_SEEN=0
+# THE UNIT FRONT FOR CHECKS (tools/ops/native_testsuite.sh unit_ready): a built program that opens the built unit
+# libraries is listed in READY_LIB and dealt only once this job's library is there (lib_ready); the rest as before
+READY_LIB="$RES/native/logs/testsuite-ready-lib-cpu.txt"; READY_LIB_SEEN=0
+lib_ready() {
+    if [ "$LIB_QUEUED" = 1 ]; then [ "$(cat "$RES/rc/lib-cpu" 2> /dev/null)" = 0 ]
+    elif [ "$LINK_UNIT" = libcore-cpu ]; then [ -f "$RES/rc/libcore-cpu" ]
+    else [ -f "$LINK_LIB_DIR/libmojolearn_core.so" ] || [ -f "$LINK_LIB_DIR/libmojolearn_core.dylib" ]; fi
+}
 deal_slices() {  # <slices> <name>...: the names dealt round robin into up to <slices> new slices, queued first
     local s=$1 i k n est t lines=(); shift
     [ $# -gt 0 ] && [ -z "$DISK_RED" ] || return 0   # (under the disk floor nothing more starts: FREE DISK)
@@ -566,18 +578,20 @@ active_slices() {  # slices queued or running
 }
 sched_on_tick() {
     disk_tick
-    [ -s "$READY" ] || return 0
-    local total running=0 free names=()
-    total=$(( $(wc -l < "$READY") ))   # arithmetic: a wc that pads its count still gives a bare number
-    [ "$total" -gt "$READY_SEEN" ] || return 0
+    local total=0 total_lib=0 running=0 free names=()
+    [ -s "$READY" ] && total=$(( $(wc -l < "$READY") ))   # arithmetic: a wc that pads its count still gives a bare number
+    [ -s "$READY_LIB" ] && lib_ready && total_lib=$(( $(wc -l < "$READY_LIB") ))
+    [ "$total" -gt "$READY_SEEN" ] || [ "$total_lib" -gt "$READY_LIB_SEEN" ] || return 0
     [ -f "$CSTATE" ] && [ -n "${SCHED_PID[build-cpu]:-}" ] && read -r _ running _ < "$CSTATE"
     [[ "$running" =~ ^[0-9]+$ ]] || running=0
     free=$(( CORES - running - $(active_slices) ))
     [ "$free" -gt 0 ] || return 0
     # (built, in the run list, and not dealt yet: the build's end may have dealt the rest already, sched_on_done)
-    mapfile -t names < <(sed -n "$(( READY_SEEN + 1 )),${total}p" "$READY" | tr ' ' '\n' | grep . \
-        | grep -x -F -f "$RES/plan/run.txt" | grep -v -x -F -f "$DEALT")
-    READY_SEEN=$total
+    mapfile -t names < <({ [ "$total" -le "$READY_SEEN" ] || sed -n "$(( READY_SEEN + 1 )),${total}p" "$READY"
+                           [ "$total_lib" -le "$READY_LIB_SEEN" ] || sed -n "$(( READY_LIB_SEEN + 1 )),${total_lib}p" "$READY_LIB"; } \
+        | tr ' ' '\n' | grep . | grep -x -F -f "$RES/plan/run.txt" | grep -v -x -F -f "$DEALT")
+    [ "$total" -le "$READY_SEEN" ] || READY_SEEN=$total
+    [ "$total_lib" -le "$READY_LIB_SEEN" ] || READY_LIB_SEEN=$total_lib
     [ ${#names[@]} -gt 0 ] || return 0
     deal_slices "$free" "${names[@]}"
     say "${#names[@]} built checks dealt into $(( free < ${#names[@]} ? free : ${#names[@]} )) slices while $running compiles run"

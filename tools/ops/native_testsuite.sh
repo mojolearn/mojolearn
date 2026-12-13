@@ -263,9 +263,13 @@ split_linked() {
 # program against src/), until the front form is measured on a box.
 
 # unit_form <id>: front or core (plan `form <id> core`, or no check tree: core)
-unit_form() { if [ -n "${TS_TREE:-}" ] && ! grep -qx "form $1 core" "$TS_GEN/plan.txt"; then echo front; else echo core; fi; }
+unit_form() {
+    if [ -n "${TS_TREE:-}" ] && ! grep -qx "form $1 core" "$TS_GEN/plan.txt"; then echo front; else echo core; fi
+}
 # unit_loads <id>: its program opens the built unit libraries at run time (plan `units <id>`)
-unit_loads() { [ -n "${TS_TREE:-}" ] && grep -qx "units $1" "$TS_GEN/plan.txt"; }
+unit_loads() {
+    [ -n "${TS_TREE:-}" ] && grep -qx "units $1" "$TS_GEN/plan.txt"
+}
 # front_lib <column>: TS_LIB_DIR and TS_LIB_FRONT, the built library a front program's run directory links (link_env's
 # library: the linked checks' own) and the front's file name there (core/split_unit.mojo names the units from it)
 front_lib() {
