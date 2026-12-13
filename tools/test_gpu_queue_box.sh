@@ -10,7 +10,10 @@ T=${T:-/tmp/gq-test}
 rm -rf $T; mkdir -p $T/q/bin $T/locks
 cp "$SRC" $T/q/bin/nvq; chmod 755 $T/q/bin/nvq
 export GQ_DIR=$T/q GQ_LOCKD=$T/locks GQ_UNIT=nvqtest
-export GQ_DAEMON_POLL=1 GQ_RUNNER_POLL=1 GQ_KILL_WAIT=1 GQ_BACKSTOP_POLL=1 GQ_MIN_SECONDS=1
+export GQ_DAEMON_POLL=1 GQ_RUNNER_POLL=1 GQ_KILL_WAIT=1 GQ_BACKSTOP_POLL=1 GQ_MIN_SECONDS=1 GQ_LEASE_PUSH_SEC=1
+# the backstop's dispatcher revive is off except where it is tested (below): the tests that kill the dispatcher to stage
+# a container restart need it to stay down until they call ensure
+export GQ_BACKSTOP_REVIVE=0
 Q=$T/q/bin/nvq
 cd $T/q && echo 4 > slots && echo nvidia > vendor && echo plain > mode && echo - > service && echo 30 > default_cap && echo 30 > max_cap
 printf 'POD_ID=fakepod\nIDLE_MIN=30\nGRACE_MIN=15\nIDLE_SEC=12\nGRACE_SEC=6\nFAKE_DELETE=1\n' > lease.conf
@@ -152,15 +155,73 @@ check "before the delete: every active job flushed, then the queue dir archived"
 check "submit refuses once closing" "! $Q submit lane-a 1 20 $EV/j3.sh 2>/dev/null"
 check "ensure refuses once closing" "! $Q ensure 2>/dev/null"
 
-echo "== the backstop deletes the pod when the dispatcher is gone"
+check "the dispatcher's delete recorded who and the idle queue in the archived queue dir" "grep -q 'deleted by the dispatcher' $T/q/DELETED"
+
+# THE LEASE MOVES WITH THE QUEUE (lane w52-lease, 2026-12-13: cpc1 was deleted with job 0106 queued under a deadline
+# frozen at job 0104's end + 120 min). The clock is faked by writing lease.deadline / lease.last_busy / the heartbeat
+# into the past; the queue states are real jobs held queued (no dispatcher) or running.
+reset_lease() { pkill -f "nvq daemon"; pkill -f "nvq backstop"; sleep 1; rm -f $T/q/closing $T/q/lease.deleted_ok $T/q/lease.deleted $T/q/DELETED; }
+
+echo "== submit moves the deadline itself; lease-check is BAD with the dispatcher dead and names the queued job"
+reset_lease
+now0=$(date +%s); echo $(( now0 - 200 )) > $T/q/lease.last_busy; echo $(( now0 - 100 )) > $T/q/lease.deadline   # frozen, long past
+jq1=$($Q submit lane-a 1 20 "$(job q1 'sleep 3')")
+check "submit wrote the deadline now + IDLE_SEC (12)" "[ \$(cat $T/q/lease.deadline) -ge $(( now0 + 11 )) ] && [ \$(cat $T/q/lease.last_busy) -ge $now0 ]"
+check "lease-check BAD, dispatcher=dead, jobs=$jq1:queued" "$Q lease-check | grep -q '^LEASE BAD .*dispatcher=dead .*jobs=$jq1:queued'"
+
+echo "== the backstop never deletes with a job queued (its revive off): it pushes the frozen deadline instead"
+echo $(( $(date +%s) - 100 )) > $T/q/lease.deadline   # frozen again: only the queue can keep the pod now
+GQ_BACKSTOP_REVIVE=0 setsid nohup $Q backstop >> $T/q/lease.log 2>&1 < /dev/null &
+sleep 4
+check "no delete with $jq1 queued; the deadline is in the future again" "! grep -q 'by backstop' $T/q/lease.deleted 2>/dev/null && [ ! -e $T/q/closing ] && [ \$(cat $T/q/lease.deadline) -gt \$(date +%s) ] && [ \"\$(stof $jq1)\" = queued ]"
+pkill -f "nvq backstop"; sleep 1
+
+echo "== the backstop restarts a dead dispatcher, which runs the queued job"
+GQ_BACKSTOP_REVIVE=1 setsid nohup $Q backstop >> $T/q/lease.log 2>&1 < /dev/null &
+waitst $jq1 running 10
+check "the backstop started the dispatcher" "grep -q 'backstop: the dispatcher is not running; starting it' $T/q/lease.log && ! flock -n $T/q/daemon.lock true"
+waitst $jq1 done 15
+check "$jq1 done, nothing deleted while it was queued or running" "[ \"\$(stof $jq1)\" = done ] && ! grep -q 'FAKE DELETE' $T/q/lease.deleted 2>/dev/null"
+
+echo "== a running job moves the deadline by itself each GQ_LEASE_PUSH_SEC (dispatcher and backstop gone) and at its end"
+jr=$($Q submit lane-a 1 20 "$(job r1 'sleep 6')")
+waitst $jr running 10
 pkill -f "nvq daemon"; pkill -f "nvq backstop"; sleep 1
-rm -f $T/q/closing $T/q/lease.deleted_ok $T/q/lease.deleted
+d1=$(cat $T/q/lease.deadline); sleep 3; d2=$(cat $T/q/lease.deadline)
+check "the runner pushed the deadline while the job ran ($d1 -> $d2)" "[ $d2 -gt $d1 ]"
+waitst $jr done 15
+check "the runner pushed it at the job's end" "[ \$(cat $T/q/lease.deadline) -ge \$(( \$(date +%s) + 12 - 3 )) ]"
+
+echo "== a stuck dispatcher (lock held, heartbeat old) is BAD and is replaced by ensure"
+reset_lease
 date +%s > $T/q/lease.last_busy; echo $(( $(date +%s) + 12 )) > $T/q/lease.deadline
-setsid nohup $Q backstop >> $T/q/lease.log 2>&1 < /dev/null &
+( exec 7>$T/q/daemon.lock; flock 7; exec sleep 300 ) & hung=$!
+sleep 1; echo $hung > $T/q/daemon.pid; echo $(( $(date +%s) - 50 )) > $T/q/dispatcher.beat
+check "lease-check BAD, dispatcher=stale" "GQ_STALE_SEC=5 $Q lease-check | grep -q '^LEASE BAD .*dispatcher=stale'"
+GQ_STALE_SEC=5 $Q ensure > /dev/null
+sleep 3
+check "ensure killed the stuck one and started a dispatcher that beats" "! kill -0 $hung 2>/dev/null && ! flock -n $T/q/daemon.lock true && [ \$(( \$(date +%s) - \$(cat $T/q/dispatcher.beat) )) -le 3 ] && grep -q 'ensure: the dispatcher (pid $hung) holds its lock' $T/q/lease.log"
+check "lease-check OK again" "$Q lease-check | grep -q '^LEASE OK .*dispatcher=alive .*jobs=-'"
+
+echo "== a deleter re-reads the queue right before the API call: work that appears during the archive aborts the delete"
+reset_lease
+cp $BOX_PERSIST_ROOT/bin/box_persist_run.sh $T/bp-real.sh
+# the archive step starts a hold (a `hold` taking the activity lock) while the delete is under way
+printf '#!/bin/bash\nif [ "$1" = --flush-all ]; then setsid flock -s %s/activity.lock sleep 8 > /dev/null 2>&1 < /dev/null & sleep 1; fi\nexit 0\n' $T/q > $BOX_PERSIST_ROOT/bin/box_persist_run.sh
+date +%s > $T/q/lease.last_busy; echo $(( $(date +%s) - 20 )) > $T/q/lease.deadline   # past deadline + grace
+GQ_BACKSTOP_REVIVE=0 setsid nohup $Q backstop >> $T/q/lease.log 2>&1 < /dev/null &
+i=0; while [ $i -lt 15 ] && ! grep -q 'delete ABORTED after the archive' $T/q/lease.log; do sleep 1; i=$((i + 1)); done
+check "the delete aborted before the API call, closing lifted, nothing deleted" "grep -q 'backstop: delete ABORTED after the archive, before the API call: the queue is not idle (hold:running' $T/q/lease.log && [ ! -e $T/q/closing ] && [ ! -e $T/q/DELETED ] && ! grep -q 'by backstop' $T/q/lease.deleted 2>/dev/null"
+pkill -f "nvq backstop"; pkill -f 'sleep 8'; cp $T/bp-real.sh $BOX_PERSIST_ROOT/bin/box_persist_run.sh; sleep 1
+
+echo "== the backstop deletes the pod when the dispatcher is gone and the queue is idle (its revive off)"
+reset_lease
+date +%s > $T/q/lease.last_busy; echo $(( $(date +%s) + 12 )) > $T/q/lease.deadline
+GQ_BACKSTOP_REVIVE=0 setsid nohup $Q backstop >> $T/q/lease.log 2>&1 < /dev/null &
 sleep 2
-check "lease-check BAD with no dispatcher? no: OK while the backstop lives and the deadline holds" "$Q lease-check | grep -q '^LEASE OK .*dispatcher=dead'"
+check "lease-check BAD with no dispatcher (the Mac watcher then runs ensure)" "$Q lease-check | grep -q '^LEASE BAD .*dispatcher=dead'"
 i=0; while [ $i -lt 30 ] && ! grep -q 'by backstop' $T/q/lease.deleted 2>/dev/null; do sleep 1; i=$((i + 1)); done
-check "backstop deleted the pod grace seconds past the deadline" "grep -q 'FAKE DELETE fakepod by backstop' $T/q/lease.deleted"
+check "backstop deleted the pod grace seconds past the deadline, and said so in the queue dir" "grep -q 'FAKE DELETE fakepod by backstop' $T/q/lease.deleted && grep -q 'deleted by the backstop' $T/q/DELETED"
 pkill -f "nvq backstop"; sleep 1
 check "lease-check BAD once the backstop is dead" "$Q lease-check | grep -q '^LEASE BAD'"
 
