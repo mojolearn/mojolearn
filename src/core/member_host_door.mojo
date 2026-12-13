@@ -264,7 +264,7 @@ from core.device_route import DEVICE_INSTALL
 from core.member_schema_cache import schema_estimator_ref, schema_method_view_ref, SchemaEstimatorPtr
 from core.member_schema_text import schema_repr_text
 from core.member_route_resolve import member_route, member_route_words
-from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT
+from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT, MEMBER_ROUTE_COLUMN_HOST, member_route_device_refusal
 # lane lack-b2 W6 (lane wire-core2): a leaf of the door (it imports no door, resolver or member module)
 # lane split-seams-a: through core/seam_sequence.mojo (inlined direct calls; the nnmodels unit in a split build)
 from core.seam_sequence import seam_sequence_state_dict, seam_sequence_load_state_dict
@@ -4531,6 +4531,15 @@ def member_host_new_admitted(index: Int, keys: List[String], values: List[Schema
     the plan store entry (`meta_admit_release`) when this raises."""
     ref e = schema_estimator_ref(index)[]  # read in place (lane LOOP-SPINE)
     var packed = schema_words_staged_on(e, keys, values)
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        # w49-native (job 0104 parity_a device row 2): a META's admission routes with the default device
+        # (ensemble/meta_admit.mojo `meta_admit_plan`), so its own device word was never asked of this column and
+        # GridSearchCV(device='gpu') was made on the CPU column. The words every other construction gets from
+        # `member_route` (DEVICE_GPU_ABSENT_TEXT); the GPU column keeps serving device='cpu' (the search's host folds,
+        # model_selection/meta_admit_search.mojo). One compare, once per META construction; the caller releases the plan
+        var refusal = member_route_device_refusal(packed.device)
+        if refusal.byte_length() > 0:
+            raise Error(refusal^)
     var words = plan.params.copy()  # the six admitted words: what NEW reads (never the schema's packed words)
     return _new_made(index, e, keys, values, plan^, words^, packed)
 
