@@ -680,8 +680,12 @@ mc_make <- function(c, cls, construct, framework = NULL) {
   model <- do.call(get(fn, envir = asNamespace("mojolearn")), params)
   # lane fix-convc-audit (the C runner's rule, src/capi/tests/member_cases_run.h `mc_make`): the state is of the class
   # the core answers, always (a named constructor's state is the class it constructs: LanguageModel(config) is a
-  # Sequential, whose methods a later call names); the case's name when the core names none
-  core <- if (inherits(model, "mojolearn_model")) mojolearn:::.ml_state_class(mojolearn:::.state(model)) else NULL
+  # Sequential, whose methods a later call names); the case's name when the core names none.
+  # lane w51-adapters (job 0105: 921 of R's 930 failures): an R constructor makes no state until fit (model$state NULL;
+  # only a construction that makes its state, a named constructor or a construct-with-arrays, holds one), and
+  # `.state()` refuses an unfitted model ("this X is not fitted: call fit() first"): every make of a lazy model failed.
+  # The class is read from a state the model already holds; a model without one is of the case's class
+  core <- if (inherits(model, "mojolearn_model") && !is.null(model$state)) mojolearn:::.ml_state_class(model$state) else NULL
   mc_state(model, if (is.character(core) && length(core) == 1L && nzchar(core)) core else cls)
 }
 
