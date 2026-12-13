@@ -2006,11 +2006,15 @@ set_params <- function(model, ...) {
     out$state <- copy$state
   } else {
     # the core's set_params on a state of the old values (scikit-learn's words for an unknown key; the construct
-    # checks of the new values), then freed: the R model keeps its values, as the constructor's check does
-    out$state <- NULL
+    # checks of the new values); the R model keeps its values too.
+    # lane w54-r (run ea51e7676f, cases2_core_params_nested_voting: "lr__C refused: VotingClassifier.__init__() got an
+    # unexpected keyword argument 'lr__C'"): the state the core set the new values on is KEPT as the new model's own
+    # (the model given is unchanged), so a nested key (`lr__C`, set on the nested estimator by the core) reaches every
+    # later read through that state; was freed here and the key kept only in the values, which a state made from them
+    # later took as a constructor keyword and refused
     st <- .ml_state_new(model)
     .Call(C_ml_set_params, st, v$keys, v$kinds, v$numbers, v$integers, v$bits, v$texts, v$tuples, v$handles)
-    .Call(C_ml_free, st)
+    out$state <- st
   }
   out
 }
