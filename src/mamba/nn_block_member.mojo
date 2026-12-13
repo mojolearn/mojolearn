@@ -1553,6 +1553,15 @@ def _forward(blk: _SlotPtr, call: _CallPtr, step: Bool) raises:
         raise Error("neural block: cached_tokens plus sequence exceeds state capacity or max_positions (cached_tokens "
                     + String(past) + " + " + String(x.l) + " tokens; capacity " + String(st[].max_tokens)
                     + ", max_positions " + String(Int(blk[].config[10])) + ")")
+    if blk[].kind == NNB_TRANSFORMER and st[].max_tokens > Int(blk[].config[10]):
+        # w51-native (job 0105 parity_c_transformer "max_tokens 9000"): a state whose capacity passes the model's
+        # max_positions is refused at its first call on both columns in the device KV cache's words (transformer/impl/
+        # llama/modeling_llama.mojo LlamaKVCache "s_max ... exceeds the absolute-position ceiling"); the host oracle
+        # reached its rope table first and refused it in other words ("declared max_positions", DEVIATION 2933).
+        # One compare per call
+        raise Error("neural block: state max_tokens " + String(st[].max_tokens)
+                    + " exceeds the absolute-position ceiling " + String(Int(blk[].config[10]))
+                    + " (the model's max_positions; allocate the state with max_tokens <= max_positions)")
     var addresses = List[Int]()
     var words = List[Int]()
     var floats = List[Float64]()
