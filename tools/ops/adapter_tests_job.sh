@@ -119,7 +119,11 @@ unit_cmd() {  # <adapter>: the unit's shell command, run with cwd = the tree
             echo "bash tools/ops/capi_smoke.sh" ;;
         python) echo "pixi run -e test test-python" ;;
         cpp) echo "cmake -S cpp -B '$W/cpp' && cmake --build '$W/cpp' -j $CORES && ctest --test-dir '$W/cpp' -j $CORES --output-on-failure" ;;
-        go) echo ". go/mojolearn/mojolearn_env.sh && cd go/mojolearn && go vet ./... && go test ./..." ;;
+        # (lane w51-adapters, wave50-cross C2: `go test ./...` shows no output of a passing package, so TestMain also
+        # writes its CONFORMANCE line to $MOJOLEARN_CONFORMANCE_LINE, printed here after the run, its rc kept)
+        go) echo ". go/mojolearn/mojolearn_env.sh && cd go/mojolearn && go vet ./... && { rm -f '$W/go.conformance';" \
+                 "MOJOLEARN_CONFORMANCE_LINE='$W/go.conformance' go test ./...; rc=\$?; cat '$W/go.conformance' 2> /dev/null;" \
+                 "exit \$rc; }" ;;
         # (audit cicd-eval: rust/README.md's whole gate; was the conformance tests alone, without its build, its
         # clippy -D warnings and its ndarray tests)
         rust) echo "cd rust && export LD_LIBRARY_PATH='$LIB_DIR:$RT_DIR'\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH} CARGO_TARGET_DIR='$W/rust' && cargo build && cargo test --features conformance" \

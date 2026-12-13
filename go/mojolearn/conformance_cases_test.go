@@ -25,8 +25,40 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 )
+
+// THE ONE COMPARABLE UNIT (wave50-cross.md T1 / C2; lane w51-adapters): "CONFORMANCE replayed R failed F", printed once
+// by TestMain for this test binary. R = the shared cases it replayed (an E record by its estimator, an F record by its
+// function, an S record, an M case), each counted once however many tests replay it; F = those whose subtest failed.
+// conformanceCase registers the case on its subtest: at the subtest's end (its parallel children included) a skipped
+// one is not counted. `go test ./...` shows no output of a passing package, so the line is also written to the file
+// $MOJOLEARN_CONFORMANCE_LINE names (tools/ops/adapter_tests_job.sh prints it after the run).
+var conformanceTally = struct {
+	sync.Mutex
+	replayed, failed map[string]bool
+}{replayed: map[string]bool{}, failed: map[string]bool{}}
+
+func conformanceCase(t *testing.T, id string) {
+	t.Cleanup(func() {
+		if t.Skipped() {
+			return
+		}
+		conformanceTally.Lock()
+		defer conformanceTally.Unlock()
+		conformanceTally.replayed[id] = true
+		if t.Failed() {
+			conformanceTally.failed[id] = true
+		}
+	})
+}
+
+func conformanceLine() string {
+	conformanceTally.Lock()
+	defer conformanceTally.Unlock()
+	return fmt.Sprintf("CONFORMANCE replayed %d failed %d\n", len(conformanceTally.replayed), len(conformanceTally.failed))
+}
 
 // caseNode is one JSON value of a record.
 type caseNode struct {
@@ -341,7 +373,16 @@ func TestMain(m *testing.M) {
 		fmt.Fprintf(os.Stderr, "conformance cases: %v\n", err)
 		os.Exit(1)
 	}
-	os.Exit(m.Run())
+	code := m.Run()
+	line := conformanceLine()
+	fmt.Print(line)
+	if p := os.Getenv("MOJOLEARN_CONFORMANCE_LINE"); p != "" {
+		if f, err := os.OpenFile(p, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644); err == nil {
+			_, _ = f.WriteString(line)
+			_ = f.Close()
+		}
+	}
+	os.Exit(code)
 }
 
 // caseFilePath is $MOJOLEARN_CASES, else src/capi/tests/conformance.cases of the repository holding this package.
@@ -1174,9 +1215,10 @@ func listShapes(m *Model, md *methodInfo, x Array) ([][2]int, error) {
 // generated `<Method>Outputs` calls), checking the parts' count and shapes; the one-array form is refused for a fit of
 // several outputs; a one-output fit gives one part, the whole.
 func TestSplitOutputs(t *testing.T) {
-	for _, c := range splitCases {
+	for k, c := range splitCases {
 		est, method := c.field("estimator").text(), c.field("method").text()
 		t.Run(est+"."+method, func(t *testing.T) {
+			conformanceCase(t, fmt.Sprintf("S %d %s.%s", k, est, method)) // (the one comparable unit)
 			info := infoNamed(est)
 			if info == nil || info.fit == nil || info.method(method) == nil {
 				t.Skipf("LEFT: %s.%s: no Go per-output form", est, method)
