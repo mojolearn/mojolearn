@@ -29,6 +29,9 @@ if haskey(ENV, "MOJOLEARN_JL_SHARD")
             include("testsets.jl")
         end
     finally
+        # the one comparable unit, once for this shard (testsets.jl `conf_report`; defined by its include, so called in
+        # the latest world)
+        isdefined(Main, :conf_report) && Base.invokelatest(getfield(Main, :conf_report))
         println(MAXRSS_WORD, " ", Sys.maxrss())
     end
 else
@@ -70,6 +73,7 @@ else
                 include("testsets.jl")
             end
         finally
+            isdefined(Main, :conf_report) && Base.invokelatest(getfield(Main, :conf_report))  # (the one comparable unit)
             record_peak(Sys.maxrss())
         end
     else

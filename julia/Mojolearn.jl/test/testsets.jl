@@ -94,6 +94,35 @@ end
 mine(k::Integer) = (k - 1) % NSHARDS == SHARD
 const LIGHT = SHARD == 0
 
+# THE ONE COMPARABLE UNIT (wave50-cross.md T1 / C2; lane w51-adapters): `CONFORMANCE replayed R failed F`, printed ONCE
+# by each process (runtests.jl, at its end, success or failure; the shards replay disjoint cases, so the summary's sum
+# is the adapter's). R = the shared cases this process replayed (an E record by its estimator, an F record by its
+# function, an S record, an M case), each counted once however many testsets replay it; F = those with a failure.
+# `conf_at(id)` opens a case: it closes the open one (failed when the testset it ran in holds more Fail / Error results
+# than when it opened; the testset object is kept, so a case whose testset ended on an error is closed against it) and
+# notes the testset's count. Counting is per case, never per element.
+const CONF_IDS = Set{String}()
+const CONF_BAD = Set{String}()
+const CONF_OPEN = Ref{Any}(nothing)  # (id, testset, its bad count when the case opened)
+conf_bad_count(ts) = ts isa Test.DefaultTestSet ?
+    sum((conf_bad_count(r) for r in ts.results); init = 0) : Int(ts isa Test.Fail || ts isa Test.Error)
+function conf_close()
+    o = CONF_OPEN[]
+    o === nothing && return
+    conf_bad_count(o[2]) > o[3] && push!(CONF_BAD, o[1])
+    CONF_OPEN[] = nothing
+end
+function conf_at(id::AbstractString)
+    conf_close()
+    ts = Test.get_testset()
+    push!(CONF_IDS, String(id))
+    CONF_OPEN[] = (String(id), ts, conf_bad_count(ts))
+end
+function conf_report()
+    conf_close()
+    println("CONFORMANCE replayed $(length(CONF_IDS)) failed $(length(CONF_BAD))")
+end
+
 # THIS RUNNER'S SKIP RULES (each was a rule of julia_template.py's conformance emitters): the skip kinds of
 # gen_member_schema.py whose estimator has no case (WHOLE_SKIPS: c_pending / unrouted the core refuses by name, spec,
 # nested, own_smoke); an estimator Julia does not offer (julia_offered: no generated constructor); a value Julia cannot
@@ -612,6 +641,7 @@ end
 @testset "every estimator constructs with its defaults and refuses as the core does" begin
     for (unit, case) in enumerate(CASES)
         mine(unit) || continue  # (the parallel plan: this shard's cases)
+        conf_at("E " * String(case.estimator))  # (the one comparable unit, above)
         fx = fixture(case)
         X = case_input_x(case, fx)
         est = case.estimator
@@ -644,6 +674,7 @@ end
 @testset "an unknown fit keyword, numeric labels in the core, a target axis" begin
     for (unit, case) in enumerate(CASES)
         mine(unit) || continue  # (the parallel plan: this shard's cases)
+        conf_at("E " * String(case.estimator))  # (the one comparable unit, above)
         fx = fixture(case)
         X = case_input_x(case, fx)
         est = case.estimator
@@ -703,6 +734,7 @@ end
     labelled = 0
     for (unit, case) in enumerate(CASES)
         mine(unit) || continue  # (the parallel plan: this shard's cases)
+        conf_at("E " * String(case.estimator))  # (the one comparable unit, above)
         (case.labels && !gpu_only_here(case) && get(case, :fit_form, "xy") == "xy") || continue
         labelled += 1
         fx = fixture(case)
@@ -766,6 +798,7 @@ end
     missing_y = r"^TypeError: [A-Za-z_][A-Za-z0-9_]*\.fit\(\) missing 1 required positional argument: '[A-Za-z_][A-Za-z0-9_]*'$"
     for (unit, case) in enumerate(CASES)
         mine(unit) || continue  # (the parallel plan: this shard's cases)
+        conf_at("E " * String(case.estimator))  # (the one comparable unit, above)
         est = case.estimator
         (has_input(est, Mojolearn._INPUT.y) && !has_input(est, y_optional)) || continue
         X = case_input_x(case)
@@ -792,6 +825,7 @@ end
     asked = 0
     for (unit, case) in enumerate(CASES)
         mine(unit) || continue  # (the parallel plan: this shard's cases)
+        conf_at("E " * String(case.estimator))  # (the one comparable unit, above)
         fx = fixture(case)
         X = case_input_x(case, fx)
         est = case.estimator
@@ -894,6 +928,7 @@ end
     @test COLUMN.numeric_mode in (:identical, :fast)
     for (unit, case) in enumerate(CASES)
         mine(unit) || continue  # (the parallel plan: this shard's cases)
+        conf_at("E " * String(case.estimator))  # (the one comparable unit, above)
         fx = fixture(case)
         X = case_input_x(case, fx)
         est = case.estimator
@@ -1521,6 +1556,7 @@ end
             @test_broken !entry.owes_case
             continue
         end
+        conf_at("F " * String(entry.path))  # (the one comparable unit, above)
         for c in entry.cases
             # (wave 2, box job cpc1-0080: an error outside a @test, neighbors_graph's 'no output named distances.indptr',
             # ended the whole testset and no later function was replayed: each case's error is that case's failure)
@@ -1630,6 +1666,8 @@ include("member_cases.jl")
                 other += 1
             elseif how === :replayed
                 replayed += 1
+                conf_at("M $(c.lane).$(c.name)")  # (the one comparable unit, above; closed by the next case)
+                isempty(c.fails) || push!(CONF_BAD, "M $(c.lane).$(c.name)")
                 foreach(msg -> @error(msg), c.fails)
                 @test isempty(c.fails)
             else
@@ -1760,7 +1798,8 @@ end
 # lane adapter-split-key: a fit on rows x outputs labels answers a split method (split_by_attribute) as one (n, k_j)
 # view per output, k_j the core's counts; one output answers the whole (n, k) matrix
 LIGHT && @testset "split outputs: one (n, k_j) array per output (split_by_attribute)" begin
-    for case in SPLIT_CASES
+    for (k, case) in enumerate(SPLIT_CASES)
+        conf_at("S $k $(case.estimator).$(case.method)")  # (the one comparable unit, above)
         X = permutedims(reshape(case.x, case.cols, case.rows))
         Y = permutedims(reshape(case.y, case.outputs, case.rows))
         method = getfield(Mojolearn, Symbol(case.method))
