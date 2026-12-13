@@ -46,7 +46,7 @@ if ~isempty(k) && k < numel(varargin)
     shard = parts(1);
     nshard = parts(2);
 end
-T = struct('passed', 0, 'failed', 0, 'skipped', 0);
+T = struct('passed', 0, 'failed', 0, 'skipped', 0, 'conf_replayed', 0, 'conf_failed', 0, 'conf_open', []);
 % the core's warnings (a small fixture warns as Python does: Nystroem's n_components > n_samples) are not test output
 for w = {'UserWarning', 'RuntimeWarning', 'UndefinedMetricWarning', 'DataConversionWarning', 'DeprecationWarning', ...
          'ComplexWarning', 'NumericProfileSpeedWarning', 'FitFailedWarning', 'Warning'}
@@ -73,14 +73,36 @@ end
 if shard == 1
     T = runtime_tests(T);
 end
-T = replay_estimators(T, shard, nshard, column);
-T = replay_functions(T, shard, nshard);
-T = replay_members(T, shard, nshard, column);
+T = conf_close(replay_estimators(T, shard, nshard, column));
+T = conf_close(replay_functions(T, shard, nshard));
+T = conf_close(replay_members(T, shard, nshard, column));
+% the one comparable unit (wave50-cross.md T1 / C2; lane w51-adapters), once for this process: `conf_at`
+fprintf('CONFORMANCE replayed %d failed %d\n', T.conf_replayed, T.conf_failed);
 fprintf('MATLAB tests: passed %d failed %d skipped %d\n', T.passed, T.failed, T.skipped);
 rc = double(T.failed > 0);
 end
 
 % ---- the harness
+
+function T = conf_at(T)
+% THE ONE COMPARABLE UNIT (wave50-cross.md T1 / C2): a shared case (an E or F record, an M case) opens here; the open
+% one is closed first. A case that ran a test is replayed (one of another column or SKIPPED ran none), failed when it
+% added a failure; each case of this process once
+T = conf_close(T);
+T.conf_open = [T.passed, T.failed];
+end
+
+function T = conf_close(T)
+if ~isempty(T.conf_open)
+    if T.passed + T.failed > sum(T.conf_open)
+        T.conf_replayed = T.conf_replayed + 1;
+        if T.failed > T.conf_open(2)
+            T.conf_failed = T.conf_failed + 1;
+        end
+    end
+    T.conf_open = [];
+end
+end
 
 function T = run_one(T, name, fn)
 % One test: fn() raises on a failure (or mojolearn_test:skip to skip).
@@ -554,6 +576,7 @@ for i = 1:numel(C.cases)
         continue;
     end
     c = C.cases{i};
+    T = conf_at(T);  % (the one comparable unit: this estimator record)
     fx = C.fixtures.(c.fixture);
     name = c.estimator;
     T = run_one(T, [name ': constructs with its defaults'], @() swallow(@() make_case(c, {})));
@@ -834,6 +857,7 @@ for i = 1:numel(F.functions)
         continue;
     end
     f = F.functions{i};
+    T = conf_at(T);  % (the one comparable unit: this function record)
     if ~isempty(f.skip)
         T.skipped = T.skipped + 1;
         fprintf('SKIP %s: %s\n', f.path, one_line(f.skip));
@@ -1268,6 +1292,7 @@ for i = 1:numel(R.M)
         continue;
     end
     r = R.M{i};
+    T = conf_at(T);  % (the one comparable unit: this member case)
     if ~isa(r, 'containers.Map')
         T = run_one(T, sprintf('member case %d', i), @() check(false, 'member cases: an M record is not an object'));
         continue;
