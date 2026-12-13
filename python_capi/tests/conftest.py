@@ -63,3 +63,34 @@ _PACKAGE = _installed()
 if _PACKAGE is not None:
     sys.modules[_SOURCE] = _PACKAGE
     sys.meta_path.insert(0, _InstalledAlias())
+
+
+# THE ONE COMPARABLE UNIT (wave50-cross.md T1 / C2; lane w51-adapters): `CONFORMANCE replayed R failed F`, printed once
+# per pytest process by its terminal summary (the controller's, under xdist: it holds every worker's reports;
+# tools/run_python_tests.py's serial pass prints its own, summed by tools/ops/adapter_tests_job.sh). R = the shared
+# cases test_conformance.py replayed: an E record (every per-case test of an estimator case: its id), an S record, an F
+# record (a function), an M case, each counted once however many tests replay it; F = those with a failed or erroring
+# test. A skipped test replays nothing. Read from the reports once, at the end: nothing is added to any test.
+_CONFORMANCE_KINDS = {
+    "test_constructs_and_refuses_as_the_core_does": "E", "test_unknown_fit_keyword": "E",
+    "test_labels_go_to_the_core_as_they_are": "E", "test_a_target_axis": "E",
+    "test_digest_device_and_numeric_mode": "E", "test_split_outputs": "S", "test_function_cases": "F",
+    "test_member_case": "M",
+}
+
+
+def pytest_terminal_summary(terminalreporter):
+    replayed, failed = set(), set()
+    for outcome in ("passed", "failed", "error"):
+        for rep in terminalreporter.stats.get(outcome, ()):  # small-loop(the run's test reports, once)
+            nodeid = getattr(rep, "nodeid", "") or ""
+            _, sep, test = nodeid.partition("test_conformance.py::")
+            name, bracket, param = test.partition("[")
+            kind = _CONFORMANCE_KINDS.get(name) if sep and bracket else None
+            if kind is None:
+                continue
+            key = "%s %s" % (kind, param[:-1] if param.endswith("]") else param)
+            replayed.add(key)
+            if outcome != "passed":
+                failed.add(key)
+    terminalreporter.write_line("CONFORMANCE replayed %d failed %d" % (len(replayed), len(failed)))
