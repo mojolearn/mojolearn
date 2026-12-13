@@ -183,6 +183,7 @@ from core.member_families import (
     MEMBER_FAMILY_FORECAST_SEQ, MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_SPLIT, MEMBER_FAMILY_GBDT, MEMBER_FAMILY_XDECOMP,
     MEMBER_FAMILY_NAIVE_BAYES, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_TREE, MEMBER_FAMILY_EXTRA_TREES,
     MEMBER_FAMILY_SEQUENCE, MEMBER_FAMILY_NEIGHBORS, MEMBER_FAMILY_MLP, member_family_name,
+    MEMBER_FAMILY_GP,  # w49-native: a fingerprint fit's width in bits is the GP's only
 )
 # lane untangle-front (2026-12-09): the door's four family calls (the outlier label, TargetEncoder's splits and cv
 # capture, Sequential.layers) through core/seam_door_family.mojo: inlined direct calls in the single library, the
@@ -2118,11 +2119,13 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         var features = call.x.cols if call.x.cols > 0 else 0
         if call.x.steps > 0 and features % call.x.steps == 0:
             features = features // call.x.steps
-        if (mask & MEMBER_X_FP_WORDS) != 0:
+        if (mask & MEMBER_X_FP_WORDS) != 0 and plan.family == MEMBER_FAMILY_GP:
             # w31-pa (box run 0098, parity_a tail4 row 25: a GPR(TanimotoKernel) on (32, 8) packed uint8 rows answered
-            # n_features_in_ 8): a fingerprint state reads UNSIGNED words as packed bits, one feature per bit (the GP,
-            # SVM and k-NN fingerprint members' one rule, gaussian_process/gp_member.mojo `_fp_words_in`), so the
-            # fitted width is the bit count; signed words and bools are one feature a column. One compare otherwise
+            # n_features_in_ 8): a GP Tanimoto state reads UNSIGNED words as packed bits, one feature per bit
+            # (gaussian_process/gp_member.mojo `_fp_words_in`), so its fitted width is the bit count; signed words and
+            # bools are one feature a column. w49-native (wave49-core-causes entry 4, job 0104 every adapter):
+            # SVC(kernel='tanimoto') and the k-NN fingerprint metrics keep the PACKED width (n_features_in_ = bytes per
+            # row, as their refusal counts them). Two compares otherwise
             var word = call.x.dtype & 255
             var item = 1 if word == MEMBER_U8 else (2 if word == MEMBER_U16 else (4 if word == MEMBER_U32 else (
                 8 if word == MEMBER_U64 else 0)))
