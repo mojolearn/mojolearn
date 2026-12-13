@@ -102,6 +102,7 @@ from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_HANDLE_DROP,
 )
+from core.member_schema_types import SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL  # lane w62-nested-export: `_unit_shape`
 from core.member_state_table import MemberStatePtr, member_state_mint, member_state_find, member_state_release
 from core.result_store import ResultArray
 from ensemble.ensemble_member import (
@@ -150,13 +151,25 @@ def meta_named_state(index: Int, keys: List[String], values: List[SchemaValue]) 
 
 def meta_fitted_clone(index: Int, keys: List[String], values: List[SchemaValue], src: MemberPlan, src_state: Int,
                       labels: List[MemberLabels], y_dtype: Int) raises -> Int:
+    """`meta_fitted_clone_shaped` with no fitted shape (every caller that does not know the nested state's input shape:
+    a leaf answers its shape from its own blocks; a nested META clone then has none). One call, once per handle read."""
+    return meta_fitted_clone_shaped(index, keys, values, src, src_state, labels, List[Int](), y_dtype)
+
+
+def meta_fitted_clone_shaped(index: Int, keys: List[String], values: List[SchemaValue], src: MemberPlan, src_state: Int,
+                             labels: List[MemberLabels], fitted_shape: List[Int], y_dtype: Int) raises -> Int:
     """A NEW C state of schema estimator `index` made by name with `keys` / `values`, the fitted nested state
     `src_state` (on `src`) copied into it (`meta_fitted_copy`), `labels` kept as its fit's classes (none: a regressor,
     or a classifier answering class codes), minted in the state table: its handle, which the CALLER OWNS (module note).
     `y_dtype` the fit's y word those labels came with (MemberSchemaRecord.y_dtype of the state that kept them; -1
     unknown): kept beside TEXT labels so the clone answers them in the fit's form (core/member_present.mojo
     `member_present_text_form`; lane w15-audit item 2: a best_estimator_ / RFE / calibrated copy dropped it). On a
-    refusal the new state is freed and nothing is minted. Once per handle read."""
+    refusal the new state is freed and nothing is minted. Once per handle read.
+    `fitted_shape` (lane w62-nested-export): [features, outputs, classes] of the input the nested state was fitted on
+    (`_unit_shape`; empty: not known), kept by a nested META clone's record: an ENSEMBLE state has no shape reading of
+    its own (core/member_host_surface.mojo `member_host_shape_from_fit`), so without it the clone refused
+    n_features_in_ "no fitted-shape reading for the Ensemble member family". A leaf clone ignores it (it reads its own
+    blocks; a kept shape would override that reading for the families that have one)."""
     if index < 0:
         raise Error("RuntimeError: mojolearn core C API: a fitted nested estimator was not made by name (no schema "
             + "estimator to clone it from)")
@@ -165,9 +178,10 @@ def meta_fitted_clone(index: Int, keys: List[String], values: List[SchemaValue],
         # best_estimator_ takes (core/member_meta_archive.mojo `meta_fitted_meta_clone`: the class made by name with
         # its nested settings, THE MODEL FILE'S ONE WALK of the fitted state saved and loaded into a new state with
         # its OWN plan store entry, nested states and lent words, minted; the caller owns it, and freeing or refitting
-        # this meta-estimator never reaches it). Its fitted shape comes with the walk (an empty record shape: "none,
-        # or an import replaced it"). Once per read
-        return meta_fitted_meta_clone(index, keys, values, src, src_state, labels, List[Int](), y_dtype)
+        # this meta-estimator never reaches it). Once per read. Lane w62-nested-export: its fitted shape is the caller's
+        # `fitted_shape` (was always empty, so the clone refused n_features_in_: native check nested_meta_exports case
+        # 0, box job cpc1-0004)
+        return meta_fitted_meta_clone(index, keys, values, src, src_state, labels, fitted_shape, y_dtype)
     var made = member_host_new_named(index, keys, values)
     var handle = 0
     try:
@@ -619,6 +633,8 @@ def _clone_unit(record: MemberSchemaRecord, view: MetaStateView, u: Int, foreign
     elif (kind == META_VOTE_CLASSIFIER or kind == META_STACK_CLASSIFIER or kind == META_BAG_CLASSIFIER
           or kind == META_ADA_CLASSIFIER):
         labels = _code_labels(_held(view, u), k)
+    # lane w62-nested-export: the unit's fitted input shape, kept by a nested META clone (`meta_fitted_clone_shaped`)
+    var shape = _unit_shape(record, view, u)
     if (kind == META_BAG_CLASSIFIER or kind == META_BAG_REGRESSOR or kind == META_ADA_CLASSIFIER
             or kind == META_ADA_REGRESSOR):
         var keys = List[String]()
@@ -627,15 +643,64 @@ def _clone_unit(record: MemberSchemaRecord, view: MetaStateView, u: Int, foreign
         var held_seeded = foreign.of(view.plans[u])
         if held_seeded != 0:
             return meta_foreign_fitted_handle(held_seeded, view.plans[u], view.states[u], keys, values, labels,
-                                              List[Int](), record.y_dtype)
-        return meta_fitted_clone(record.nested_index[n], keys, values, view.plans[u], view.states[u], labels,
-                                 record.y_dtype)
+                                              shape, record.y_dtype)
+        return meta_fitted_clone_shaped(record.nested_index[n], keys, values, view.plans[u], view.states[u], labels,
+                                        shape, record.y_dtype)
     var held = foreign.of(view.plans[u])
     if held != 0:
         return meta_foreign_fitted_handle(held, view.plans[u], view.states[u], record.nested_keys[n],
-                                          record.nested_values[n], labels, List[Int](), record.y_dtype)
-    return meta_fitted_clone(record.nested_index[n], record.nested_keys[n], record.nested_values[n], view.plans[u],
-                             view.states[u], labels, record.y_dtype)
+                                          record.nested_values[n], labels, shape, record.y_dtype)
+    return meta_fitted_clone_shaped(record.nested_index[n], record.nested_keys[n], record.nested_values[n],
+                                    view.plans[u], view.states[u], labels, shape, record.y_dtype)
+
+
+def _unit_shape(record: MemberSchemaRecord, view: MetaStateView, u: Int) -> List[Int]:
+    """(lane w62-nested-export) [features, outputs, classes] of the input nested member `u` of the fitted META `view`
+    was fitted on, from the META's own fitted shape (`record.fitted_shape`, kept by its fit; empty when it has none):
+    the units that see the META's X as given: a OneVsRest unit (one binary column: 2 classes), a vote's or a stack's
+    base (not the stack's final estimator: it sees the meta-features), a calibrated pair's base, an AdaBoost's round,
+    a MultiOutput unit (one output; its own class count), a TransformedTargetRegressor's regressor_, and a Bagging's
+    member over its `max_features` columns (scikit-learn's `_BaggingBase` count, as ensemble/ensemble_member.mojo
+    `_bag_count` resolves it: an int as it is, a fraction of the features truncated); a unit holding some classes
+    answers their count. Empty for every unit whose input the META transformed (a Pipeline's later steps, a
+    ColumnTransformer's entries, an RFE's estimator_, the stack's final, the TTR's transformer_): not known here.
+    Only a nested META clone keeps it (`meta_fitted_clone_shaped`). A few compares and one small list, once per
+    handle read."""
+    var out = List[Int]()
+    if len(record.fitted_shape) != 3:
+        return out^
+    var features = record.fitted_shape[0]
+    var outputs = record.fitted_shape[1]
+    var classes = record.fitted_shape[2]
+    var held_count = len(view.held[u]) if u < len(view.held) else 0
+    var kind = view.kind
+    if kind == META_OVR:
+        classes = 2
+    elif kind == META_MULTI_CLASSIFIER or kind == META_MULTI_REGRESSOR:
+        outputs = 1 if outputs > 0 else 0
+        classes = view.plans[u].classes if (kind == META_MULTI_CLASSIFIER and u < len(view.plans)) else 0
+    elif (kind == META_VOTE_CLASSIFIER or kind == META_VOTE_REGRESSOR or kind == META_CALIBRATED
+          or kind == META_ADA_CLASSIFIER or kind == META_ADA_REGRESSOR
+          or ((kind == META_STACK_CLASSIFIER or kind == META_STACK_REGRESSOR) and u < view.bases)):
+        if held_count > 0:
+            classes = held_count
+    elif kind == META_BAG_CLASSIFIER or kind == META_BAG_REGRESSOR:
+        var given = _record_value(record, "max_features")
+        if given.kind == SCHEMA_VALUE_INT:
+            features = Int(given.integer)
+        elif given.kind == SCHEMA_VALUE_FLOAT or given.kind == SCHEMA_VALUE_BOOL:
+            features = Int(given.number * Float64(features))
+        # (absent: the default 1.0, every feature)
+        if held_count > 0:
+            classes = held_count
+    elif kind == META_TTR and u == 0:
+        pass  # the regressor sees X as given
+    else:
+        return out^
+    out.append(features)
+    out.append(outputs)
+    out.append(classes)
+    return out^
 
 
 def _record_value(record: MemberSchemaRecord, name: String) -> SchemaValue:
