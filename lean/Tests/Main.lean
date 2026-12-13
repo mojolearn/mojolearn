@@ -531,6 +531,12 @@ def testVerifyScope (scope : String) (strict : Bool) : IO Unit := do
     let differs := (answerNat text "differs").getD 0
     if differs > 0 then
       IO.println s!"verify RECORD OWED: {differs} lanes of units {scope} differ from a stale reference (not a pass)"
+    -- audit w60a-verify-units (2026-12-13): units with no verify table (a stack unit; or recipe / evidence, whose
+    -- tables hold no lane) select no lane and the core's verdict of no lane is exit 0: said, never read as a pass
+    let ran := ["matched", "differs", "owed", "refused", "unstable", "not_on_column"].foldl
+      (fun n k => n + (answerNat text k).getD 0) 0
+    if ran == 0 then
+      IO.println s!"verify NOT VERIFIED: units {scope} hold no verify lane: no lane ran (not a pass)"
   else
     IO.println "verify scope none: no lane run (the tamper check still runs)"
   let digestOf := fun (v : Value) => match v with | .text s => answerDigest s | _ => []
