@@ -32,11 +32,19 @@ INLINE_TEXT bytes is written in place (`Pool.text`). A reference read as a text 
 reference (the reader follows one step, no recursion); a pool entry of several cells (`Pool.ref` of a group) is read
 through `next_pooled`, and its own text cells may be references.
 
-AS MOJO SOURCE. A row and a pool are each ONE string literal (`mojo_literal`: backslash, quote, newline, tab and
-return escaped; another control character is refused). The tree already compiles string literals of 196,726
+AS MOJO SOURCE. A row and a pool are each ONE string literal (`mojo_literal`: backslash, quote, newline, tab, return
+and the other control characters escaped; a NUL is refused). The tree already compiles string literals of 196,726
 characters (core/verify_table_decomposition.mojo); `LITERAL_LIMIT` keeps every literal this writer makes under that,
 and a table whose pool would pass it is written as several GROUPS, each with its own pool (`Pool.mark` /
-`Pool.rollback`: pack an entry, and when the pool passed the limit, roll back and start a new group with it).
+`Pool.rollback`: pack an entry, and when the pool passed the limit, roll back and start a new group with it). A
+single row longer than the limit (a verify array's hex) is written as CHUNKS (`mojo_literal_chunks`) that the table's
+module joins at first use (`packed_chunk_into`) and reads as one text.
+
+A TABLE'S ROWS BY NUMBER. Each row is its own constant, so a row is reached without reading the rows before it: a
+generated `if index == N: return packed_text(_R<N>, _P<g>)` chain (the estimator schema's rows modules), or, for
+short fixed-width facts, a directory constant read in constant time (core/member_schema_index.mojo: twelve digits an
+entry). The reader never owns the bytes it reads: `PackedText` is two addresses and two byte counts, whoever holds
+the bytes (a string constant of another library unit, a joined List[UInt8]).
 
 THE STATEMENT PACKER. The generators already write each entry as Mojo statements over a few structs
 (`var p0 = SchemaParam("alpha", ...)`, `p0.index = 4`, `p0.spellings.append("auto")`, `e.params.append(p0^)`). Those
@@ -107,6 +115,13 @@ def cell_float(value):
     return "x%016x" % struct.unpack(">Q", struct.pack(">d", x))[0]
 
 
+def cell_float_bits(bits):
+    """A float64 cell from its exact IEEE-754 bits (a NaN's payload and a zero's sign are fixture data)."""
+    if isinstance(bits, bool) or not isinstance(bits, int) or not 0 <= bits < (1 << 64):
+        raise PackedError("a float's bits are an int in [0, 2**64), not %r" % (bits,))
+    return "x%016x" % bits
+
+
 def cell_text(text):
     if not isinstance(text, str):
         raise PackedError("a text cell holds a str, not %r" % (text,))
@@ -136,31 +151,52 @@ def cells_texts(values, pool=None):
     return cell_int(len(values)) + "".join(pool.text(x) if pool is not None else cell_text(x) for x in values)
 
 
-def mojo_literal(text):
-    """`text` as one Mojo string literal (module note, AS MOJO SOURCE)."""
-    out = ['"']
-    for ch in text:
-        if ch == "\\":
-            out.append("\\\\")
-        elif ch == '"':
-            out.append('\\"')
-        elif ch == "\n":
-            out.append("\\n")
-        elif ch == "\t":
-            out.append("\\t")
-        elif ch == "\r":
-            out.append("\\r")
-        elif ord(ch) < 32 or ord(ch) == 127:
-            raise PackedError("a packed text holds the control character %r, which no string literal of the tree "
-                              "writes" % ch)
-        else:
-            out.append(ch)
-    out.append('"')
-    literal = "".join(out)
-    if len(literal) > LITERAL_LIMIT:
-        raise PackedError("a packed literal of %d characters (limit %d): split the entry or its pool into groups"
-                          % (len(literal), LITERAL_LIMIT))
+def _escaped(ch):
+    if ch == "\\":
+        return "\\\\"
+    if ch == '"':
+        return '\\"'
+    if ch == "\n":
+        return "\\n"
+    if ch == "\t":
+        return "\\t"
+    if ch == "\r":
+        return "\\r"
+    if ch == "\x00":
+        raise PackedError("a packed text holds a NUL character")
+    if ord(ch) < 32 or ord(ch) == 127:
+        return "\\x%02x" % ord(ch)  # one byte, the form metrics/metrics_fn_cls.mojo already compiles ("\x1f")
+    return ch
+
+
+def mojo_literal(text, limit=LITERAL_LIMIT):
+    """`text` as one Mojo string literal (module note, AS MOJO SOURCE): backslash, quote, newline, tab, return and
+    the other control characters escaped (a NUL is refused); longer than `limit` characters of source is refused
+    (`mojo_literal_chunks` writes a longer text as several)."""
+    literal = '"' + "".join(_escaped(ch) for ch in text) + '"'
+    if len(literal) > limit:
+        raise PackedError("a packed literal of %d characters (limit %d): split the entry or its pool into groups, or "
+                          "write it in chunks" % (len(literal), limit))
     return literal
+
+
+def mojo_literal_chunks(text, limit=LITERAL_LIMIT):
+    """`text` as several Mojo string literals, each at most `limit` characters of source, whose values joined in
+    order are `text` (a row too long for one literal: a verify array's hex). The reader takes one contiguous text:
+    join the chunks' bytes at first use (src/core/packed_rows.mojo `packed_chunk_into`) and read the joined bytes
+    (`PackedText` of their address and count, kept alive while a reader holds them)."""
+    if limit < 16:
+        raise PackedError("a chunk limit of %d characters" % limit)
+    chunks, current, size = [], [], 2
+    for ch in text:
+        piece = _escaped(ch)
+        if size + len(piece) > limit and current:
+            chunks.append('"' + "".join(current) + '"')
+            current, size = [], 2
+        current.append(piece)
+        size += len(piece)
+    chunks.append('"' + "".join(current) + '"')
+    return chunks
 
 
 class Pool:

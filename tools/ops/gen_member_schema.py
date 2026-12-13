@@ -6835,15 +6835,22 @@ def decode_text(layout):
     out += VALUE_DECODER
     out += decoders
     out += ["", "",
-            "def schema_decode_estimator(text: PackedText) raises -> SchemaEstimator:",
-            '    """The SchemaEstimator of a packed row and its pool (module note)."""',
-            "    var r = PackedReader(text)",
+            "def schema_decode_estimator_at(mut r: PackedReader) raises -> SchemaEstimator:",
+            '    """The SchemaEstimator written at the reader\'s place as tools/ops/gen_member_schema.py `pack_estimator`',
+            '    writes one: the layout\'s stamp (checked), then the record. For a packed table that holds an estimator',
+            '    inside a row of its own (a function\'s params); the reader is left after the record."""',
             "    var stamp = r.next_int()",
             "    if stamp != SCHEMA_DECODE_STAMP:",
             '        raise Error("RuntimeError: mojolearn core: an estimator\'s schema row was written for another reader (row "',
             '            + String(stamp) + ", reader " + String(SCHEMA_DECODE_STAMP)',
             '            + "): install the library\'s units built together")',
             '    var e = %s(r, String(""))' % unpack_name("SchemaEstimator"),
+            "    return e^",
+            "", "",
+            "def schema_decode_estimator(text: PackedText) raises -> SchemaEstimator:",
+            '    """The SchemaEstimator of a packed row and its pool (module note)."""',
+            "    var r = PackedReader(text)",
+            "    var e = schema_decode_estimator_at(r)",
             "    return e^"]
     return "\n".join(out) + "\n"
 

@@ -74,6 +74,17 @@ def packed_text(row: StaticString, pool: StaticString) -> PackedText:
     return PackedText(Int(row.unsafe_ptr()), row.byte_length(), Int(pool.unsafe_ptr()), pool.byte_length())
 
 
+def packed_chunk_into(mut bytes: List[UInt8], chunk: StaticString):
+    """Append one chunk of a row that was written as several string constants (tools/ops/packed_rows.py
+    `mojo_literal_chunks`: a row too long for one literal) to `bytes`. The table's module joins a row's chunks in
+    order at the row's first use, then reads `PackedText(Int(bytes.unsafe_ptr()), len(bytes), pool, pool_size)`
+    while it keeps `bytes` alive (name it again after the last read: a List is freed at its last named use)."""
+    var n = chunk.byte_length()
+    var p = chunk.unsafe_ptr()
+    for k in range(n):  # small-loop(the bytes of one chunk, once per joined row)
+        bytes.append(p[k])
+
+
 @always_inline
 def _hex_digit(c: Int) -> Int:
     """A lower-case hex digit's value, -1 for any other byte."""
