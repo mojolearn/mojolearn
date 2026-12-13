@@ -9,4 +9,4 @@ diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 +            var given = member_state_find(Int(v.handles[0]))  # SABOTAGE fa-bag-set-first-only (lane fault-arms, 2026-12-09): every member gets the first given estimator
              var made = member_new(slot[].plans[u])
              fresh.append(made.state)
-             meta_fitted_copy(given[].plan, given[].state, slot[].plans[u], made.state)
+             meta_fitted_copy_late(given[].plan, given[].state, slot[].plans[u], made.state)
