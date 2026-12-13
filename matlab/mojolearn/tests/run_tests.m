@@ -2322,7 +2322,11 @@ end
 if isnan(want)
     tf = isnan(got);
 elseif tol == 0 && rtol == 0
-    tf = typecast(double(got), 'uint64') == typecast(double(want), 'uint64');  % the same bits
+    % the same bits, of each part (lane w49-adapters, job 0104 fn40_real_sht_* call 10: typecast takes no complex value
+    % (MATLAB refuses it, Octave answered two words), so a complex $a against an answer GNU Octave narrowed to real
+    % (all imaginary parts zero, `mc_stated_complex`) compared one word with two and read "differs from $a")
+    tf = typecast(double(real(got)), 'uint64') == typecast(double(real(want)), 'uint64') ...
+         && typecast(double(imag(got)), 'uint64') == typecast(double(imag(want)), 'uint64');
 elseif isinf(want)
     tf = got == want;
 else

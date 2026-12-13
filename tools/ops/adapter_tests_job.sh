@@ -189,7 +189,12 @@ for a in "${AS[@]}"; do
         124|137) RED=$(( RED + 1 )); LINES+=("- $a: red: stopped at the ${TIMEOUT}s deadline (a hang or a deadlock$count; logs/$a.log)") ;;
         # 128 + a signal 1..31 (a crash: 139 is SIGSEGV; 124/137 above are the deadline's) leaves no error line to quote: name it
         129|1[3-5][0-9]) RED=$(( RED + 1 )); LINES+=("- $a: red: crashed (rc $rc, signal $(( rc - 128 )), ${secs}s$count; logs/$a.log)") ;;
-        *) RED=$(( RED + 1 )); LINES+=("- $a: red (rc $rc, ${secs}s$count): $(grep -m 1 -a -E '^FAILED: ' "$RES/logs/$a.log" || grep -m 1 -a -i -E 'error|fail|panic' "$RES/logs/$a.log" | cut -c1-200)") ;;
+        # the reason quoted: the mojo link build's FAILED line, else each runner's own failure line (lane w49-adapters, job
+        # 0104: the first line holding error / fail quoted an Info's TypeError text for julia, a refusal the C smoke
+        # expected, R's gcc command, a passing rust test and a SKIP line, never the failure), else that first line
+        *) RED=$(( RED + 1 )); LINES+=("- $a: red (rc $rc, ${secs}s$count): $( { grep -m 1 -a -E '^FAILED: ' "$RES/logs/$a.log" \
+               || grep -m 1 -a -E '^(FAILED|FAIL|--- FAIL)[ :]|^(Failure|Error) \(|Some tests did not pass|^test result: FAILED|^\[ FAIL [0-9]|tests failed out of|smoke exited [1-9]|failing case' "$RES/logs/$a.log" \
+               || grep -m 1 -a -i -E 'error|fail|panic' "$RES/logs/$a.log"; } | cut -c1-200)") ;;
     esac
 done
 RESULT=green; [ "$RED" -gt 0 ] && RESULT="red: $RED adapter(s)"
@@ -204,6 +209,10 @@ BUSY=$( { declare -F busy_of > /dev/null && busy_of "$RES/busy_cores.txt"; } || 
     echo
     echo "- $(hostname): busy cores of $CORES: $BUSY; wall $(( $(date +%s) - START ))s"
 } > "$RES/SUMMARY.md"
+# every adapter's log is kept whole (lane w49-adapters, 2026-12-12: box_persist keeps a long log's 200-line tail unless
+# pinned, which left R's 930 failures unnamed in job 0104). This pins them when this job is the box job itself; a job
+# that runs it in a subdirectory pins <subdir>/logs/* in its own list (cpu_box_checks_job.sh, capi_release_build_job.sh)
+printf '%s\n' 'SUMMARY.md' 'logs/*' >> "$RES/persist-keep.txt"
 cat "$RES/SUMMARY.md"
 [ "$BLOCKING" = 1 ] && [ "$RED" -gt 0 ] && exit 1
 exit 0
