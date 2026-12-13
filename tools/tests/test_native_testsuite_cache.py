@@ -506,13 +506,17 @@ def _column_flags(column: str, env: dict) -> list[str]:
     TS_FLAGS="-j $TS_CJ $TS_DEFINES $TS_TARGET" at the default one compiler thread, the string `keys --flags`
     receives), under ENV."""
     text = (ROOT / "tools/ops/native_testsuite.sh").read_text()
-    body = text[text.index("column_flags() {"):]
-    body = body[:body.index("\n}\n") + 3]
+    # (w46-build: column_flags calls lib_target, defined just above it, and runs tools/ops/capi_build.sh --print-flags
+    # by its repository-relative path: from lib_target through the end of column_flags, run from the repository root)
+    start = text.index("lib_target() {") if "lib_target() {" in text else text.index("column_flags() {")
+    body = text[start:]
+    body = body[:body.index("\n}\n", body.index("column_flags() {")) + 3]
     script = body + f'column_flags {column}\nprintf "%s" "-j 1 $TS_DEFINES $TS_TARGET"\n'
     assert 'TS_FLAGS="-j $TS_CJ $TS_DEFINES $TS_TARGET"' in text and "TS_CJ=${MOJOLEARN_COMPILE_JOBS:-1}" in text
     run_env = {k: v for k, v in os.environ.items() if k not in ("NC_DEFINES", "NC_TARGET")}
     run_env.update(env)
-    out = subprocess.run(["bash", "-c", script], capture_output=True, text=True, env=run_env, check=True).stdout
+    out = subprocess.run(["bash", "-c", script], capture_output=True, text=True, env=run_env, check=True,
+                         cwd=ROOT).stdout
     return out.split()
 
 
