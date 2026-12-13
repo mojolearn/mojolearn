@@ -12,7 +12,7 @@ table.
 The wiring lane adds the two dispatch lines to core/function_route.mojo `_rows_route` (WIRING of
 ~/mojolearn-evidence/briefs-20261207/p1b-RESULT.md). No state (a plan holds the row it returns); once per function
 per process, at its plan."""
-from core.function_call import FunctionRoute
+from core.function_route_type import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from parallel.parallel_fn_entry import parallel_fn_entry_v1, PAR_FN_ABI, PAR_FN_OPERATION_COUNT

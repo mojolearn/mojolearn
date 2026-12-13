@@ -6,7 +6,7 @@ family table as the entry's COMPANION (address slot `_*_TABLE_SLOT`): the host i
 device table on a GPU column (`comptime if MEMBER_ROUTE_COLUMN_HOST`), exactly the table the Python door's provider
 selects for device="cpu" / the GPU. The wiring lane adds the two dispatch lines to `_rows_route` (p3-f5-RESULT.md
 WIRING LINES). No state (a plan holds the row it returns)."""
-from core.function_call import FunctionRoute
+from core.function_route_type import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 # astro (core/astro_fn_entry.mojo; the family tables astro/host/native.mojo and astro/native.mojo)

@@ -6,7 +6,7 @@ lombscargle, lombscargle_model, lombscargle_false_alarm_probability). The CPU co
 `comptime if MEMBER_ROUTE_COLUMN_HOST`, so a host build never elaborates the device file. No companion entry and no
 OR words. The wiring lane adds the two dispatch lines to core/function_route.mojo `_rows_route` (WIRING LINES of
 ~/mojolearn-evidence/briefs-20261206/new-signal-RESULT.md). No state (a plan holds the row it returns)."""
-from core.function_call import FunctionRoute
+from core.function_route_type import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from signal.spectral_entry import SIGNAL_SPECTRAL_ABI, SIGNAL_SPECTRAL_OPERATION_COUNT

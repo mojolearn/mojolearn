@@ -13,7 +13,7 @@ core/function_route.mojo are the same file in both builds. The single-unit build
 before the move. A wiring lane adds its import and its two dispatch lines HERE.
 """
 from core.member_route_rule import member_route_column_name
-from core.function_call import FunctionRoute
+from core.function_route_type import FunctionRoute
 # the metrics tables (the template rows, core/function_route.mojo's own before lane split-build moved them to a rows
 # file of their own, unchanged) and the x_metrics program entry of each column
 from metricsfn.function_rows_metrics import fn_metrics_route_serves, fn_metrics_route, FN_METRICS_ROUTE_TABLES

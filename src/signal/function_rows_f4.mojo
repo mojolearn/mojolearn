@@ -20,7 +20,7 @@ core/function_rows_f1.mojo lends the metrics program entry:
 The family tables are the ones the Python doors run (bits: the same program on the same column). The wiring lane adds
 the two dispatch lines to core/function_route.mojo `_rows_route` (p3-f4-RESULT.md WIRING LINES). No state (a plan
 holds the row it returns)."""
-from core.function_call import FunctionRoute
+from core.function_route_type import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from image.fn_entry import image_fn_entry_v1, IMAGE_FN_ABI, IMAGE_FN_OPERATION_COUNT

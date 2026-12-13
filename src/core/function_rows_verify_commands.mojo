@@ -19,7 +19,7 @@ So the row takes its entry from the leaf core/member_late_entry.mojo under the k
 by the C library (capi `_publish_verify_commands`: at mojolearn_function_find / _describe and mojolearn_verify_run,
 before any plan of this table), as the late-bound member families are. No state; once per function per process, at
 its plan."""
-from core.function_call import FunctionRoute
+from core.function_route_type import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from core.member_late_entry import member_late_entry

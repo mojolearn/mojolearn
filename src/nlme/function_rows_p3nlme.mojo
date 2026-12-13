@@ -6,7 +6,7 @@ table `mojolearn.pharmacometrics.nmtran.v1` (nlme/nmtran_entry.mojo), which answ
 has no `comptime if` on the column and no companion (the form of core/function_rows_formats.mojo). The wiring lane
 adds the two dispatch lines to core/function_route.mojo `_rows_route` (RESULT "WIRING LINES"). No state (a plan
 holds the row it returns)."""
-from core.function_call import FunctionRoute
+from core.function_route_type import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from nlme.nmtran_entry import nmtran_entry_v1, NMTRAN_ABI, NMTRAN_OPERATION_COUNT

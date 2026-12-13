@@ -15,7 +15,7 @@ refusals of an outside caller itself, in the door's words.
 from core.entry_table import EntryRef, entry_ref_word
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE
-from core.function_call import FunctionRoute
+from core.function_route_type import FunctionRoute
 from metrics.metrics_reg_entry import (
     metrics_reg_entry_v1, METRICS_REG_ABI, METRICS_REG_OPERATION_COUNT, METRICS_REG_FLAG_RANGES,
     METRICS_REG_FLAG_OUTPUT_RANGES, METRICS_REG_FLAG_STORE,

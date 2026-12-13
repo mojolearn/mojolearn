@@ -5,7 +5,7 @@
 (training/byte_lm_fn_entry.mojo `byte_lm_fn_v1`: a walk over the model's structure, no device work). No companion
 entry. The wiring lane adds the import and the dispatch lines to core/function_route.mojo `_rows_route` (lm2b RESULT
 "WIRING"). No state (a plan holds the row it returns)."""
-from core.function_call import FunctionRoute
+from core.function_route_type import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from training.byte_lm_fn_entry import BYTE_LM_FN_ABI, BYTE_LM_FN_OPERATION_COUNT, byte_lm_fn_v1

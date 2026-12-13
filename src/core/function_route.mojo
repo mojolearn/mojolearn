@@ -26,7 +26,7 @@ core/member_route_resolve.mojo), the companion entries the request names by addr
 function lane writes the rows of its own tables in ITS OWN FILE, core/function_rows_<lane>.mojo, in this form:
 
     # core/function_rows_<lane>.mojo
-    from core.function_call import FunctionRoute
+    from core.function_route_type import FunctionRoute
     from core.entry_table import EntryRef, entry_ref_word, entry_ref_gil_free
     from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
     #: the tables this file routes, for the refusal's words (one line)
@@ -73,8 +73,9 @@ from core.member_schema import schema_words_staged_on
 from core.member_schema import SchemaAt, SchemaGiven  # lane r8-cpp-rust: the sizing's refusal path checks
 from core.member_schema_types import SchemaValue
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.function_route_type import FunctionRoute
 from core.function_call import (
-    FunctionPlan, FunctionLayout, FunctionRoute, FunctionView, function_plan_make, function_call_body,
+    FunctionPlan, FunctionLayout, FunctionView, function_plan_make, function_call_body,
     function_admit_keys, function_absent_views, function_bind_dims, function_dims_from_params, function_output_active,
     function_output_extent, FUNCTION_OUTPUT_DATA, FUNCTION_SIZE_WORDS, FUNCTION_RANK_MAX,
     # the second batch's sizing (W2-CORE's names: audit-p3-f6b SN-SIZE `function_size_call`, audit-p3-f6a N1

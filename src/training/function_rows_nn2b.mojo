@@ -15,7 +15,7 @@ column, lent by address (the plan keeps each `NativeDescriptorCall`):
 These are the tables the Python doors call on the same column (bits: the same operations on the same words). The
 wiring lane adds the two dispatch lines to core/function_route.mojo `_rows_route` (nn2b-RESULT.md WIRING). No state
 (a plan holds the row it returns); once per function per process, at its plan."""
-from core.function_call import FunctionRoute
+from core.function_route_type import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from training.fn_entry_nn2b_words import NN2B_FN_ABI, NN2B_FN_OPERATION_COUNT

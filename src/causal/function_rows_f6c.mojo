@@ -10,7 +10,7 @@ names by address as its companion:
                                                                                              causal/native_entry.mojo causal_native_v1
 
 No state (a plan holds the row it returns)."""
-from core.function_call import FunctionRoute
+from core.function_route_type import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from causal.fn_entry import causal_fn_entry_v1, CAUSAL_FN_ABI, CAUSAL_FN_OPERATION_COUNT

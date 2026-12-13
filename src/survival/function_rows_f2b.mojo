@@ -12,7 +12,7 @@ bindings/prep_scorecard_native_door.mojo `_scorecard_entry`): bits unchanged. A 
 RUN and a CPU build never the device one (`comptime if MEMBER_ROUTE_COLUMN_HOST`). The wiring lane adds the two
 dispatch lines to core/function_route.mojo `_rows_route` (p3-f2b-RESULT.md WIRING LINES). No state (a plan holds the
 row it returns)."""
-from core.function_call import FunctionRoute
+from core.function_route_type import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from survival.host_entry import (

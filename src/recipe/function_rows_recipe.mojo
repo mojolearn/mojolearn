@@ -9,7 +9,7 @@
 
 The wiring lane adds the dispatch lines to core/function_route.mojo `_rows_route` (WIRING of
 ~/mojolearn-evidence/briefs-20261207/recipe-core-RESULT.md). No state; once per function per process, at its plan."""
-from core.function_call import FunctionRoute
+from core.function_route_type import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from recipe.recipe_run_entry import verify_recipe_fn_entry_v1, VERIFY_RECIPE_ABI, VERIFY_RECIPE_OPERATION_COUNT

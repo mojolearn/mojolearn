@@ -6,7 +6,7 @@ it selects its column's corpus bodies at compile time (prepare's GPU route under
 row has no `comptime if` of its own and no companion (the form of core/function_rows_p3nlme.mojo). The wiring lane adds
 the two dispatch lines to core/function_route.mojo `_rows_route` (RESULT "WIRING"). No state (a plan holds the row it
 returns)."""
-from core.function_call import FunctionRoute
+from core.function_route_type import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from tokenizer.corpus_entry import lm_corpus_entry_v1, LM_CORPUS_ABI, LM_CORPUS_OPERATION_COUNT
