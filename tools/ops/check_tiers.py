@@ -79,6 +79,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -215,6 +216,12 @@ def select_native(repo: Path, column: str, changed: list[str], lib: list[str]) -
     mojo = [p for p in changed if p.endswith(".mojo")]
     data_changed = [p for p in changed if not p.endswith(".mojo") and _under(p, [r + "/" for r in ntc.DATA_ROOTS])]
     index = ntc.DataIndex(repo, data_changed) if data_changed else None
+    # THE UNIT FRONT FOR CHECKS (lane w46-plan): a core check reaching a module through which its program asks the built
+    # units (native_testsuite_cache.overlay_targets: the front overlay, the schema hooks, the split runtime) holds the
+    # library key in its verdict, so a library change (a unit's source, the front's forms under src/capi/split/, the
+    # build steps: none of them in its own closure) moves its key; it is selected as a linked check is, or the affected
+    # tier would skip a check whose answer the change reaches
+    front = {(repo / "src" / t).resolve() for t in ntc.overlay_targets(repo)} if lib else set()
     why: dict[str, str] = {}
     named_data: set[str] = set()
     for n in names:
@@ -234,11 +241,83 @@ def select_native(repo: Path, column: str, changed: list[str], lib: list[str]) -
                 continue
         if lib and ntc.is_linked(paths[n]):
             why[n] = f"a linked check, and the library changed ({lib[0]})"
+        elif lib and closure & front:
+            why[n] = f"it runs part of its answer in the built units, and the library changed ({lib[0]})"
     stray = [p for p in data_changed if p not in named_data and p.startswith(("src/checks/", "tests/native/"))]
     if stray:
         for n in names:
             why.setdefault(n, f"checks' data {stray[0]} changed and no check names it: every check")
     return why, names, fallback
+
+
+#: where a check file is looked for besides native_checks_report.TESTSUITE_DIRS (THE ACCOUNTING below)
+CHECK_ROOTS = ("src", "tests")
+
+
+#: the fault arms' drivers (`<driver>\t<patch>` rows): a TestSuite file there without a marker is run by the fault
+#: runner, never by a tier (tools/ops/native_fault_runner.py)
+FAULT_ROWS = "tools/identity_lanes/native_faults.checks"
+_TEST_FN = re.compile(r"^def test_\w+\(", re.M)
+_MAIN_FN = re.compile(r"^def main\(", re.M)
+
+
+def _import_name(rel: str) -> str:
+    """The dotted module a check file is imported as (under src/ or tests/, the two import roots)."""
+    parts = Path(rel).with_suffix("").parts
+    return ".".join(parts[1:])
+
+
+def undiscovered(repo: Path) -> list[str]:
+    """THE ACCOUNTING OF CHECK FILES (lane w46-plan, 2026-12-13): the check files no tier can plan, each as
+    `<repository-relative path> (<why>)`. Two kinds, both in no plan and no evidence row, run by nothing and named by
+    nothing until now:
+    - MARKED, NOT DISCOVERED: a .mojo file under CHECK_ROOTS carrying `# native-check:` (native_checks_report.
+      _SUITE_MARK, its head) outside native_checks_report.TESTSUITE_DIRS (each read flat). Found: src/causal/checks/
+      causal_device_check_main.mojo, src/ensemble/checks/quantiles_fast_check.mojo, src/survx/checks/
+      run_survx_checks.mojo.
+    - DISCOVERED, NOT MARKED: a file of TESTSUITE_DIRS with `def main(` and a `def test_*` function but no marker, that
+      no other Mojo file imports (not a helper) and FAULT_ROWS does not name as a driver. Found (the orchestrator named
+      the first, 2026-12-13): src/checks/native_tests/meta_cross_check.mojo, meta_rest_check, mf_door7_serving_search,
+      mf_rfe7_sources, vdf2_gbdtcat_fold, vdl_gbdt_ctr_importances.
+    Every .mojo file of CHECK_ROOTS is read once on a thread pool sized from the cores (independent file reads)."""
+    import concurrent.futures
+    import native_checks_report as ncr
+    import allocation
+    found = set(ncr.TESTSUITE_DIRS)
+    files = []
+    for root in CHECK_ROOTS:
+        for top, dirs, names in os.walk(repo / root):
+            dirs[:] = [d for d in dirs if not d.startswith(".") and d != "__pycache__"]
+            files += [os.path.join(top, n) for n in names if n.endswith(".mojo")]
+
+    def read(path: str) -> str:
+        try:
+            with open(path, errors="replace") as f:
+                return f.read()
+        except OSError:
+            return ""
+    workers = max(1, min(len(files) or 1, allocation.cores()[0]))
+    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+        texts = dict(zip(files, pool.map(read, files)))
+    rows = (repo / FAULT_ROWS).read_text(errors="replace") if (repo / FAULT_ROWS).is_file() else ""
+    drivers = {Path(ln.split("\t")[0].strip()).stem for ln in rows.splitlines() if ln.strip() and not ln.startswith("#")}
+    out, unmarked = [], []
+    for path, text in texts.items():
+        rel = os.path.relpath(path, repo)
+        marked = bool(ncr._SUITE_MARK.match("".join(text.splitlines(keepends=True)[:3])))
+        discovered = os.path.dirname(rel) in found
+        if marked and not discovered:
+            out.append(f"{rel} (marked, outside the discovered directories)")
+        elif (discovered and not marked and _MAIN_FN.search(text) and _TEST_FN.search(text)
+              and Path(rel).stem not in drivers):
+            unmarked.append(rel)
+    if unmarked:
+        pattern = {r: re.compile(r"\b" + re.escape(_import_name(r)) + r"\b") for r in unmarked}
+        imported = {r for r, pat in pattern.items()
+                    if any(pat.search(t) for p, t in texts.items() if os.path.relpath(p, repo) != r)}
+        out += [f"{r} (TestSuite file, no `# native-check:` marker, imported by nothing, no fault driver)"
+                for r in unmarked if r not in imported]
+    return sorted(out)
 
 
 def select_tools(repo: Path, changed: list[str]) -> dict[str, str]:
@@ -273,6 +352,17 @@ def cmd_select(a) -> int:
     lines: list[str] = []
     since = a.since or ""
     fallback: dict = {}
+    # THE ACCOUNTING OF CHECK FILES (undiscovered): a marked check no tier can plan fails the gate tiers by name, and is
+    # named in every affected selection; it never passes silently
+    lost = undiscovered(repo)
+    if lost:
+        msg = (f"UNPLANNED: {len(lost)} files carry `# native-check:` outside the discovered directories "
+               f"(native_checks_report.TESTSUITE_DIRS), so no tier plans them: {', '.join(lost[:10])}"
+               + (f" and {len(lost) - 10} more" if len(lost) > 10 else ""))
+        if a.tier in ("main", "release"):
+            print(f"check_tiers select: REFUSED: {msg}", file=sys.stderr)
+            return 2
+        lines.append(msg)
     if a.tier in ("release", "main"):
         # every row is considered; the evidence table (tools/ops/verdict_table.py plan) decides which really run
         lines.append(f"TIER {a.tier} at {a.sha[:10]}: every native check, every adapter, every verify unit considered "

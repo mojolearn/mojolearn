@@ -447,8 +447,34 @@ def test_a_check_reaching_a_front_replaced_module_holds_the_library_key(tmp_path
         {"front": {"overlay": {"core/only_a.mojo": "capi/split/front/core/only_a.mojo"}}, "units": []}))
     rows = dict(cache.check_fields(tmp_path.resolve(), "cpu", ["ta", "tb"], FLAGS, "900", ENV, library="L"))
     assert rows["ta"]["units"] == "L" and "units" not in rows["tb"]
+    # lane w46-plan: without the library key such a check gets no key at all (it always runs), never a key that a pass
+    # at another library would match; a check that reaches no such module is keyed as before
     plain = dict(cache.check_fields(tmp_path.resolve(), "cpu", ["ta", "tb"], FLAGS, "900", ENV))
-    assert "units" not in plain["ta"]
+    assert "ta" not in plain and "units" not in plain["tb"]
+    # NC_TS_FORM=core compiles every family into the program and opens no unit: keyed as that form, never the library,
+    # so a pass in one form is not carried into the other
+    core = dict(cache.check_fields(tmp_path.resolve(), "cpu", ["ta", "tb"], FLAGS, "900", dict(ENV, NC_TS_FORM="core"),
+                                   library="L"))
+    assert core["ta"]["form"] == "whole-core" and "units" not in core["ta"] and "form" not in core["tb"]
+    assert cache.key_of(core["tb"]) == cache.key_of(rows["tb"]) and cache.key_of(core["ta"]) != cache.key_of(rows["ta"])
+
+
+def test_a_check_reaching_the_schema_hooks_or_the_split_runtime_holds_the_library_key(tmp_path):
+    """lane w46-plan: capi_split.stage rewrites core/member_schema_hooks.mojo into the front's dispatch (a unit's hooks
+    asked of that unit) and the seam answers import core/split_unit.mojo, so a check reaching either and no overlaid
+    module still runs part of its answer in the units: its verdict holds the library key."""
+    _tree(tmp_path)
+    (tmp_path / "tools/ops").mkdir(parents=True)
+    (tmp_path / "tools/ops/capi_units.json").write_text(json.dumps({"front": {"overlay": {}}, "units": []}))
+    (tmp_path / "src/core/member_schema_hooks.mojo").write_text("def hooks() -> Int:\n    return 4\n")
+    (tmp_path / "src/core/split_unit.mojo").write_text("def su() -> Int:\n    return 5\n")
+    (tmp_path / "src/core/only_a.mojo").write_text("from core.member_schema_hooks import hooks\n\n\ndef a() -> Int:\n"
+                                                   "    return hooks()\n")
+    (tmp_path / "src/core/only_b.mojo").write_text("from core.split_unit import su\n\n\ndef b() -> Int:\n"
+                                                   "    return su()\n")
+    rows = dict(cache.check_fields(tmp_path.resolve(), "cpu", ["ta", "tb"], FLAGS, "900", ENV, library="L"))
+    assert rows["ta"]["units"] == "L" and rows["tb"]["units"] == "L"
+    assert set(cache.overlay_targets(tmp_path)) == {"core/member_schema_hooks.mojo", "core/split_unit.mojo"}
 
 
 def test_a_miss_names_the_nearest_stored_key_and_the_first_differing_field(tmp_path):
@@ -480,13 +506,17 @@ def _column_flags(column: str, env: dict) -> list[str]:
     TS_FLAGS="-j $TS_CJ $TS_DEFINES $TS_TARGET" at the default one compiler thread, the string `keys --flags`
     receives), under ENV."""
     text = (ROOT / "tools/ops/native_testsuite.sh").read_text()
-    body = text[text.index("column_flags() {"):]
-    body = body[:body.index("\n}\n") + 3]
+    # (w46-build: column_flags calls lib_target, defined just above it, and runs tools/ops/capi_build.sh --print-flags
+    # by its repository-relative path: from lib_target through the end of column_flags, run from the repository root)
+    start = text.index("lib_target() {") if "lib_target() {" in text else text.index("column_flags() {")
+    body = text[start:]
+    body = body[:body.index("\n}\n", body.index("column_flags() {")) + 3]
     script = body + f'column_flags {column}\nprintf "%s" "-j 1 $TS_DEFINES $TS_TARGET"\n'
     assert 'TS_FLAGS="-j $TS_CJ $TS_DEFINES $TS_TARGET"' in text and "TS_CJ=${MOJOLEARN_COMPILE_JOBS:-1}" in text
     run_env = {k: v for k, v in os.environ.items() if k not in ("NC_DEFINES", "NC_TARGET")}
     run_env.update(env)
-    out = subprocess.run(["bash", "-c", script], capture_output=True, text=True, env=run_env, check=True).stdout
+    out = subprocess.run(["bash", "-c", script], capture_output=True, text=True, env=run_env, check=True,
+                         cwd=ROOT).stdout
     return out.split()
 
 

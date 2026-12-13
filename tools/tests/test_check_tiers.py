@@ -107,6 +107,50 @@ def test_a_family_file_selects_the_checks_importing_it_and_the_c_runner_only(tmp
     assert adapters == ["c"]  # a core change is replayed once, through the C runner
 
 
+def test_a_library_change_selects_every_check_that_runs_in_the_built_units(tmp_path):
+    # lane w46-plan (THE UNIT FRONT FOR CHECKS): tb reaches a module the split stage replaces with the front's form
+    # (here core/only_b.mojo), so it runs part of its answer in the built units and its verdict holds the library key; a
+    # change to the front's forms (in no check's own closure) moves that key, so the affected tier selects tb (and the
+    # linked tl), never ta
+    root = _tree(tmp_path / "r")
+    (root / "tools/ops").mkdir(parents=True, exist_ok=True)
+    (root / "tools/ops/capi_units.json").write_text(json.dumps(
+        {"front": {"overlay": {"core/only_b.mojo": "capi/split/front/core/only_b.mojo"}}, "units": []}))
+    (root / "src/capi/split/front/core").mkdir(parents=True)
+    (root / "src/capi/split/front/core/only_b.mojo").write_text("def b() -> Int:\n    return 30\n")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-q", "-m", "front")
+    native, _, _ = _select(root, tmp_path, {"src/capi/split/front/core/only_b.mojo": "def b() -> Int:\n    return 31\n"})
+    assert native == ["tb", "tl"]
+
+
+def test_a_marked_check_no_tier_discovers_fails_the_gate_tiers_and_is_named_in_affected(tmp_path):
+    # lane w46-plan, THE ACCOUNTING OF CHECK FILES: a `# native-check:` file outside native_checks_report.TESTSUITE_DIRS
+    # (a family's own checks/ directory) is in no plan; main and release refuse, affected names it
+    root = _tree(tmp_path / "r")
+    assert tiers.undiscovered(root) == []
+    suite = "from std.testing import TestSuite\n\n\ndef test_x() raises:\n    pass\n\n\ndef main() raises:\n    pass\n"
+    since, sha = _change(root, {
+        "src/fam/checks/lost_check.mojo": HEAD + "from core.shared import shared\n",
+        "src/fam/checks/helper.mojo": "def h() -> Int:\n    return 1\n",
+        # discovered directories, no marker: an orphan TestSuite file; one another check imports (a helper); a fault
+        # driver (tools/identity_lanes/native_faults.checks)
+        "src/checks/native_tests/orphan_check.mojo": "# SPDX-License-Identifier: Apache-2.0\n" + suite,
+        "src/checks/native_tests/shared_tests.mojo": "# SPDX-License-Identifier: Apache-2.0\n" + suite,
+        "src/checks/native_tests/tc.mojo": HEAD + "from checks.native_tests.shared_tests import test_x\n",
+        "src/checks/native_tests/fault_driver.mojo": "# SPDX-License-Identifier: Apache-2.0\n" + suite,
+        "tools/identity_lanes/native_faults.checks": "# rows\nchecks/native_tests/fault_driver.mojo\tx.patch\n"})
+    assert tiers.undiscovered(root) == [
+        "src/checks/native_tests/orphan_check.mojo (TestSuite file, no `# native-check:` marker, imported by nothing, "
+        "no fault driver)", "src/fam/checks/lost_check.mojo (marked, outside the discovered directories)"]
+    for tier in ("main", "release"):
+        assert tiers.main(["--repo", str(root), "select", "--sha", sha, "--tier", tier,
+                           "--out", str(tmp_path / tier)]) == 2
+    out = tmp_path / "aff"
+    assert tiers.main(["--repo", str(root), "select", "--sha", sha, "--since", since, "--out", str(out)]) == 0
+    assert "UNPLANNED: 2 files" in (out / "selection.txt").read_text()
+
+
 def test_a_shared_core_file_selects_every_check_that_imports_it(tmp_path):
     root = _tree(tmp_path / "r")
     native, adapters, _ = _select(root, tmp_path, {"src/core/shared.mojo": "def shared() -> Int:\n    return 10\n"})

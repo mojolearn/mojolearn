@@ -197,6 +197,26 @@ def test_the_plan_carries_unchanged_keys_and_runs_only_stale_or_missing_rows(tmp
     assert (tmp_path / "all/run-adapters.txt").read_text().strip() == ",".join(CT.ADAPTERS)
 
 
+def test_the_release_tier_never_carries_an_owed_verify_unit_or_an_unknown_verdict(tmp_path):
+    """lane w46-plan: the release's writer and gate refuse an owed verify row, so the release tier (its keys file's
+    `tier release`) runs an owed unit under its strict verify instead of carrying it; main still carries it. A row of
+    any verdict but passed or owed (a blank cell) is never carried."""
+    table = _table(tmp_path)
+    _, rows = VT.read_table(table)
+    rows[("verify", "cpu/cluster")]["verdict"] = "owed"
+    rows[("native", "ta")]["verdict"] = ""
+    VT.write_table(table, rows, sha=OLD, job="cpuchk-old")
+    (tmp_path / "planned.txt").write_text("ta\n")
+    for tier, units in (("main", "linear"), ("release", "cluster,linear")):
+        keys = tmp_path / f"keys-{tier}.tsv"
+        _write_keys(keys, _keyset(), tier=tier)
+        out = tmp_path / f"ev-{tier}"
+        assert VT.main(["plan", "--keys", str(keys), "--table", str(table), "--out", str(out), "--native",
+                        str(tmp_path / "planned.txt"), "--adapters", "all", "--units", "all"]) == 0
+        assert (out / "run-units.txt").read_text().strip() == units, tier
+        assert (out / "run-native.txt").read_text() == "ta\n", tier
+
+
 def test_the_affected_tier_plans_only_what_it_selected(tmp_path):
     table = _table(tmp_path)
     keys = tmp_path / "keys.tsv"
@@ -254,6 +274,37 @@ def test_an_update_records_only_the_rows_really_run_and_keeps_every_other(tmp_pa
     assert rows[("verify", "cpu/cluster")]["verdict"] == "owed" and rows[("verify", "cpu/linear")]["verdict"] == "owed"
     # the old C log no row names any more is gone: overwritten in place, no pile-up
     assert not (table / "logs/verify/cpu.cpuchk-new.log").exists() and (table / "logs/verify/cpu.cpuchk-n2.log").is_file()
+
+
+def test_a_passed_run_of_fewer_cases_with_its_own_file_unchanged_is_a_failure(tmp_path):
+    """lane w46-plan, CASE COUNTS: the table's copy of a result carries the check file's sha256; a later pass that
+    really ran fewer cases (tests run less skipped) with that file unchanged is failed and the stored result stays the
+    reference; a red run between keeps it too; once the check's own file changes, the new count is taken."""
+    repo = tmp_path / "repo"
+    _tree(repo)
+    table = tmp_path / "table"
+    keys = {("native", "ta"): "K1"}
+
+    def run(tag, cases, skipped=0, rc=0):
+        d = tmp_path / tag
+        (d / "native/results").mkdir(parents=True)
+        (d / "native/results/ta.txt").write_text(f"check: ta\nrc: {rc}\nseconds: 3\ncases: {cases}\nfailed_cases: 0\n"
+                                                 f"skipped: {skipped}\n--- first error ---\n")
+        VT.update(table, keys, d, SHA, tag, "none", repo)
+        return VT.read_table(table)[1][("native", "ta")]
+    assert run("r1", 10)["verdict"] == "passed"
+    assert VT.own_sha((table / "logs/native/ta.txt").read_text()) == VT.bincache_sha(repo / "src/checks/native_tests/ta.mojo")
+    row = run("r2", 10, skipped=3)
+    assert row["verdict"] == "failed" and row["detail"].startswith("CASES DROPPED: ran 7 cases, 10 at")
+    assert ncr.parse_result(table / "logs/native/ta.txt")["skipped"] == 0          # the reference is kept
+    assert run("r3", 4, rc=1)["verdict"] == "failed"
+    assert ncr.parse_result(table / "logs/native/ta.txt")["cases"] == 10           # a red run does not reset it
+    assert run("r4", 9)["verdict"] == "failed"
+    assert run("r5", 10)["verdict"] == "passed"
+    (repo / "src/checks/native_tests/ta.mojo").write_text(HEAD + "from core.a import a\n# one case removed\n")
+    row = run("r6", 8)
+    assert row["verdict"] == "passed" and "its own file changed" in row["detail"]
+    assert run("r7", 8)["verdict"] == "passed"
 
 
 def test_last_names_the_sha_each_check_not_run_last_really_ran_at(tmp_path, capsys):
@@ -357,6 +408,11 @@ def test_the_gate_names_a_check_or_unit_the_table_lacks(tmp_path):
     assert problems == ["native tm: no verdict in the evidence table",
                         "verify cpu/trees: no verdict in the evidence table"]
     assert VT.release_gate(tmp_path / "bare", SHA)[1][0].startswith("no evidence table")
+    # lane w46-plan: a marked check outside the discovered directories never ran: the gate names it
+    (repo / "src/fam/checks").mkdir(parents=True)
+    (repo / "src/fam/checks/lost_check.mojo").write_text(HEAD)
+    assert ("native src/fam/checks/lost_check.mojo (marked, outside the discovered directories): a check file no tier "
+            "plans (never run)") in VT.release_gate(repo, SHA, ("cpu",))[1]
 
 
 def test_device_columns_join_the_table_admitted_at_the_commit(tmp_path):

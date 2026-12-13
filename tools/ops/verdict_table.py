@@ -278,12 +278,15 @@ def fallbacks(notes: dict) -> list[str]:
 # ---- the plan: what really runs, what is carried --------------------------------------------------------------------
 
 def plan(keys: dict, rows: dict, table: Path, native=None, adapters=None, units: bool = False,
-         everything: bool = False) -> tuple[dict, list, dict]:
+         everything: bool = False, strict: bool = False) -> tuple[dict, list, dict]:
     """({"native": [...], "adapter": [...], "verify": [units]}, carried rows, {stale, missing, failed, for_verify}) over
     the rows KEYS has, restricted to the NATIVE checks and ADAPTERS given (None: every keyed one) and to the verify units
-    when UNITS. A row is carried when its stored key equals its key now and it did not fail (and, for a native check, its
-    result text is beside the table: the reused result is written from it); otherwise it runs. EVERYTHING carries
-    nothing (`release --all`).
+    when UNITS. A row is carried when its stored key equals its key now and it PASSED, or, for a verify unit outside
+    the release, is owed (and, for a native check, its result text is beside the table: the reused result is written
+    from it); otherwise it runs. EVERYTHING carries nothing (`release --all`). STRICT (the release tier, its keys
+    file's `tier release`; lane w46-plan): an owed verify unit is never carried, it runs under the release's strict
+    verify, since the release's writer and gate refuse an owed row (`complete`, `release_gate`): carried, it could only
+    end the release red without having been run. Any verdict other than passed or owed (a blank or unknown cell) runs.
     A verify unit to run makes the C runner run (its log is the verify's): then the C runner is not carried."""
     run = {"native": [], "adapter": [], "verify": []}
     carried, stale, missing, failed, for_verify = [], 0, 0, 0, 0
@@ -297,7 +300,9 @@ def plan(keys: dict, rows: dict, table: Path, native=None, adapters=None, units:
         row = rows.get((kind, name))
         # a FAILED row always runs again (module note THE ACCUMULATION): its key holds no tooling, so a fix to the
         # machinery that made it fail (an environment, a runner, a box) must be able to turn it green
-        usable = (row is not None and key != NO_KEY and row["key"] == key and row["verdict"] != "failed"
+        good = row is not None and (row["verdict"] == "passed"
+                                    or (row["verdict"] == "owed" and kind == "verify" and not strict))
+        usable = (good and key != NO_KEY and row["key"] == key
                   and (kind != "native" or (table / "logs" / "native" / f"{name}.txt").is_file()))
         if usable and not everything:
             carried.append(row)
@@ -351,7 +356,7 @@ def estimate(run: dict, rows: dict, cores: int) -> int:
 def cmd_plan(a) -> int:
     table, out = Path(a.table), Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    _, keys, notes = read_keys(Path(a.keys))
+    head, keys, notes = read_keys(Path(a.keys))
     _, rows = read_table(table)
     native = None
     if a.native:
@@ -360,7 +365,8 @@ def cmd_plan(a) -> int:
     adapters = None if a.adapters in ("", "all") else {x for x in a.adapters.split(",") if x}
     if a.adapters == "":
         adapters = set()
-    run, carried, counts = plan(keys, rows, table, native, adapters, a.units == "all", a.all)
+    run, carried, counts = plan(keys, rows, table, native, adapters, a.units == "all", a.all,
+                                strict=head.get("tier") == "release")
     if a.results:
         results = Path(a.results)
         results.mkdir(parents=True, exist_ok=True)
@@ -405,12 +411,54 @@ def _copy_log(src: Path | None, table: Path, rel: str) -> str:
     return rel
 
 
-def ran_rows(keys: dict, run: Path, table: Path, sha: str, job: str, units: str) -> dict:
+#: the line the table's copy of a native result carries: the sha256 of the check's own file when it ran (CASE COUNTS)
+OWN_LINE = "own_sha256:"
+
+
+def executed_cases(result: dict | None) -> int | None:
+    """The cases a result really ran (its TestSuite summary's tests run less skipped), None when it printed none."""
+    if not result or result.get("cases") is None:
+        return None
+    return result["cases"] - (result.get("skipped") or 0)
+
+
+def bincache_sha(path: Path) -> str:
+    """The sha256 of a file (bincache.sha256_file: one implementation), "" when it cannot be read."""
+    import bincache
+    try:
+        return bincache.sha256_file(path)
+    except OSError:
+        return ""
+
+
+def own_sha(text: str) -> str:
+    return next((ln.split(":", 1)[1].strip() for ln in text.splitlines() if ln.startswith(OWN_LINE)), "")
+
+
+def with_own(text: str, sha: str) -> str:
+    """A result's text with its OWN_LINE (after `check:`), the old one dropped."""
+    lines = [ln for ln in text.splitlines() if not ln.startswith(OWN_LINE)]
+    at = 1 if lines and lines[0].startswith("check:") else 0
+    return "\n".join(lines[:at] + ([f"{OWN_LINE} {sha}"] if sha else []) + lines[at:]) + "\n"
+
+
+def ran_rows(keys: dict, run: Path, table: Path, sha: str, job: str, units: str, repo: Path | None = None) -> dict:
     """{(kind, name): row} of every row RUN really ran (the module note THE ACCUMULATION), their logs copied beside
-    TABLE."""
+    TABLE.
+    CASE COUNTS (lane w46-plan, 2026-12-13): a native check that passed while really running FEWER cases (its summary's
+    tests run less skipped) than its stored passed result, with its own file unchanged (the table's copy of each result
+    carries OWN_LINE, the sha256 of the check's file under REPO), is FAILED: a check whose code did not move cannot
+    lose cases on its own (a refusal turned skip, a device path that stopped running), and a passed row must not hide
+    it. The stored result is then kept as the reference, so the row stays red until the count returns or the check's
+    own file changes (a case removed on purpose: the new count is then taken, named in the row's detail)."""
     import native_checks_report as ncr
     date = time.strftime("%Y-%m-%d", time.gmtime())
     out = {}
+    _, before = read_table(table)
+    try:   # (a name in two directories is refused by the discovery: no own-file shas, every drop then only named)
+        paths = {n: p for n, (p, _cols) in ncr.testsuite_paths(Path(repo)).items()} if repo is not None else {}
+    except ValueError:
+        paths = {}
 
     def row(kind, name, verdict, seconds, log, detail):
         out[(kind, name)] = dict(kind=kind, name=name, verdict=verdict, key=keys[(kind, name)], ran_sha=sha,
@@ -426,9 +474,30 @@ def ran_rows(keys: dict, run: Path, table: Path, sha: str, job: str, units: str)
             continue
         log = next((p for p in (native / "logs" / f"{name}.log", native / "logs" / f"build-ts-{name}.log")
                     if p.is_file()), None)
-        _copy_log(native / "results" / f"{name}.txt", table, f"logs/native/{name}.txt")
-        row("native", name, "passed" if r["rc"] == 0 else "failed", r.get("seconds"),
-            _copy_log(log, table, f"logs/native/{name}.log"), r.get("first_error") or "")
+        # CASE COUNTS (docstring): this run's count against the stored passed result's, with the check's own file
+        stored = table / "logs" / "native" / f"{name}.txt"
+        old_text = stored.read_text(errors="replace") if stored.is_file() else ""
+        old = ncr.parse_result(stored) if old_text else None
+        own = bincache_sha(Path(repo) / paths[name]) if name in paths else ""
+        now_n, old_n = executed_cases(r), executed_cases(old)
+        dropped = (r["rc"] == 0 and old is not None and old["rc"] == 0 and now_n is not None and old_n is not None
+                   and now_n < old_n)
+        verdict, detail = ("passed" if r["rc"] == 0 else "failed"), r.get("first_error") or ""
+        if dropped and own and own_sha(old_text) == own:
+            prior = before.get(("native", name), {}).get("ran_sha", "")[:10] or "the stored run"
+            verdict = "failed"
+            detail = (f"CASES DROPPED: ran {now_n} cases, {old_n} at {prior}, its own file unchanged (the stored result "
+                      "is kept as the reference)")
+        else:
+            if dropped:
+                detail = f"ran {now_n} cases, {old_n} before: its own file changed, the new count is the reference"
+            src = native / "results" / f"{name}.txt"
+            # a failure keeps a stored PASSED result as the reference (a red run between two green ones must not
+            # reset the count); otherwise this run's result is stored
+            if src.is_file() and (r["rc"] == 0 or old is None or old["rc"] != 0):
+                stored.parent.mkdir(parents=True, exist_ok=True)
+                stored.write_text(with_own(src.read_text(errors="replace"), own))
+        row("native", name, verdict, r.get("seconds"), _copy_log(log, table, f"logs/native/{name}.log"), detail)
     summary = run / "adapters" / "SUMMARY.md"
     c_ran = False
     for name, word, rest in _ADAPTER_LINE.findall(summary.read_text(errors="replace") if summary.is_file() else ""):
@@ -454,11 +523,12 @@ def ran_rows(keys: dict, run: Path, table: Path, sha: str, job: str, units: str)
     return out
 
 
-def update(table: Path, keys: dict, run: Path, sha: str, job: str, units: str = "none") -> tuple[int, int]:
+def update(table: Path, keys: dict, run: Path, sha: str, job: str, units: str = "none",
+           repo: Path | None = None) -> tuple[int, int]:
     """Merge the rows RUN really ran into TABLE (every other row kept as it is); the logs no row names any more are
-    deleted. (rows updated, rows in the table)."""
+    deleted. (rows updated, rows in the table). REPO: the checkout the run is of (ran_rows CASE COUNTS)."""
     _, rows = read_table(table)
-    new = ran_rows(keys, run, table, sha, job, units)
+    new = ran_rows(keys, run, table, sha, job, units, repo)
     rows.update(new)
     write_table(table, rows, sha=sha, job=job)
     named = {r["log"] for r in rows.values() if r.get("log")} | {f"logs/native/{r['name']}.txt" for r in rows.values()
@@ -474,7 +544,7 @@ def cmd_update(a) -> int:
     if not keys:
         print(f"verdict_table update: no keys in {a.keys}: the table is not updated")
         return 1
-    n, total = update(Path(a.table), keys, Path(a.run), a.sha, a.job, a.units)
+    n, total = update(Path(a.table), keys, Path(a.run), a.sha, a.job, a.units, Path(a.repo).resolve())
     print(f"verdict_table update: {n} rows really ran at {a.sha[:10]} ({a.job}); {total} rows in {a.table}")
     return 0
 
@@ -680,6 +750,8 @@ def release_gate(repo: Path, sha: str, columns=("cpu",)) -> tuple[bool, list[str
             problems.append(f"{kind} {name}: {why} ({row['detail']})")
     for n in sorted(n for n, (_, cols) in ncr.testsuite_paths(Path(repo)).items() if cols[ncr.COLUMNS.index("cpu")]):
         need("native", n)
+    # a marked check outside the discovered directories is in no table: it never ran (check_tiers.undiscovered)
+    problems += [f"native {p}: a check file no tier plans (never run)" for p in CT.undiscovered(Path(repo))]
     for x in CT.ADAPTERS:
         need("adapter", x, lambda r: re.search(r"\bcases all\b", r["detail"]) is not None,
              "passed without every conformance case replayed")
