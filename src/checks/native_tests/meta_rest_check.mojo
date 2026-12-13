@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: cpu
 """THE FOREIGN NESTED META, SAVED, LOADED AND SEARCHED: the parts one library can check (lane meta-rest, wave 6;
 core/member_meta_archive.mojo module note THE FOREIGN CHILD, model_selection/meta_admit_search.mojo `_foreign_base`).
 Host column, no Python, no second library: what crosses to the other library (its mojolearn_state_save / _load and

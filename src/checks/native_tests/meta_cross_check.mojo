@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: cpu
 """THE NESTED META OF THE OTHER LIBRARY, the parts one library can check (lane meta-cross, wave 6; ensemble/meta_admit.mojo
 module note THE NESTED META OF THE OTHER LIBRARY). Host column, no Python, no second library: what crosses to the other
 library (its mojolearn_estimator_clone and mojolearn_member_free, core/column_forward.mojo) is the box run's (RUN OWED in
