@@ -8,7 +8,6 @@ for a reason. `bench/results/` holds boards and measurements only.
 | What `python -m mojolearn verify` ships | `bindings/mojolearn/verify_reference/` (unchanged) | the wheel packers copy it; verify opens it from the installed package |
 | Recorded classical host columns and saved models | `verification/records/classical_host/` | `tools/classical_host_gate.py` (`host_surface.CLASSICAL_GPU_COLUMNS`), `cpu-identity-gate.yml`, `test_host_surface.py`; two files are rows of `verification/records/CELLS_INDEX.tsv` |
 | Recorded forest / GBDT host fixtures | `verification/records/forest_host/` | `tools/forest_host_gate.py`, `forest-host-gate.yml`, `cpu-identity-gate.yml` (`host_surface.FOREST_RECORDED_ROOT`) |
-| Column-shaped records outside the identity columns (CELLS_INDEX rows and their run directories) | `verification/records/cells/{verification_faults,small_training,verify_external}/` | `tools/verify_surface_index.py`, `tools/part_set_census.py` (through `verification/records/CELLS_INDEX.tsv`), `test_verify_small.py` |
 | The dated release records up to 0.8.65 that documents still cite | `verification/records/release_verification/` | `tools/release_evidence_set.py provenance_history` (MOVED_DIR; older ones through git at LEGACY_DIR) |
 | The latest evidence of each column (cpu, nvidia, amd, apple): the `verify --all` report, the record's tables and summary, the proving and GPU smoke summaries, capped logs (`*.log.txt`) and a MANIFEST; always overwritten, git history is the history | `verification/latest/<column>/` | written only by `tools/verification_evidence.py install` (`tools/box_persist.py fetch --extract --evidence`, the release's identity-admit step); staged on the box by the record, verify, proving and GPU smoke jobs |
 | The evidence tests' records (internal, run by hand; not public verify): cross-language identity, custom models, multi-GPU composed models; the index is `verification/EVIDENCE.md` | `verification/records/{cross_language_identity,custom_models,multi_gpu_composed}/latest/` | written by `tools/ops/evidence.py run` (the three tools) and their `compare`; stamp and one-copy rule in `tools/ops/evidence_record.py` |
@@ -16,8 +15,7 @@ for a reason. `bench/results/` holds boards and measurements only.
 | The Mamba reference cases (PyTorch references; not a training corpus) with their generator | `src/checks/native_tests/fixtures/mamba/` (Mamba-1 cases at the top, `mamba2/`, `mamba3/`, README; the generator is `tools/oracle/mamba_gen_corpus.py`) | `mamba/checks/mamba2_check.mojo` / `mamba3_check.mojo` byte gates (every case of their tables), `tools/mamba_corpus_check.py` (pixi `check-mamba*-corpus`), the installed-surface release gates, `neural_fast_quality.py`, the Mamba package tests; export-ignored (their generator is under tools/, which the archive keeps); not in a wheel |
 
 Rules: a record is never edited or moved by hand except with `git mv` of a whole group, together with every reader,
-in one commit; the indexes move with their data and `python3 tools/record_index.py check` stays `listed_ok`, 0
-unlisted. A new `*.log` is not added here (`.gitignore`, `tools/hooks/check_tree_additions.sh`); a tracked log moved
+in one commit. A new `*.log` is not added here (`.gitignore`, `tools/hooks/check_tree_additions.sh`); a tracked log moved
 in with its record stays.
 
 ## Only the latest evidence is in the tree (Andrew, 2026-12-13)
@@ -30,6 +28,9 @@ a5e8f19730 (`git show a5e8f19730:<path>`), in R2 and in `~/mojolearn-evidence/`:
   readers and writers (the old `_verify_reference`, `identity_columns.py`, `verify_surface_index.py`,
   `part_set_census.py`, `admit_identity_columns.sh`, the wheel packers' `host_surface`) were deleted with the old
   package; the core verify reads its references from `src/core/verify_references/`.
+- `verification/records/cells/` (341 files: `verification_faults/2026-10-26-0860`, `small_training/2026-09-18-apple-m4`,
+  `verify_external/2026-09-14_nvidia-h100-outsider`) and `verification/records/CELLS_INDEX.tsv`: their readers
+  (`verification_matrix.py`, `verify_surface_index.py`, `part_set_census.py`, `test_verify_small.py`) no longer exist.
 
 ## Where it was (records and older docs cite the old paths)
 
