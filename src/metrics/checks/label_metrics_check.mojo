@@ -3,8 +3,7 @@
 """Group A gates: accuracy, rand index, adjusted rand index, entropy, mutual
 information, homogeneity / completeness / v-measure.
 
-    pixi run mojo run -I . metrics/checks/label_metrics_check.mojo
-    tools/with_identical_mode.sh pixi run mojo run -I . metrics/checks/label_metrics_check.mojo
+    pixi run check-metrics-labels        (the entry checks/native_tests/label_metrics_check.mojo runs run_checks())
 
 THE SHAPE OF EVERY GATE HERE. The device's product is an INTEGER (a count,
 a contingency matrix, a pair of pair-counts) and is compared EXACTLY, per
@@ -795,7 +794,7 @@ def check_label_epilogue_order_is_visible(ctx: DeviceContext) raises:
     print("  OK")
 
 
-def main() raises:
+def run_checks() raises:  # lane w48-finish: was main(); its TestSuite entry is checks/native_tests/label_metrics_check.mojo
     print("== metrics/checks/label_metrics_check.mojo [" + _mode_name() + "] ==")
     var ctx = DeviceContext()
     check_contingency_matrix_exact(ctx)

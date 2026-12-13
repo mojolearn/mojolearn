@@ -2,9 +2,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The mixture lane's gates. Ten checks and thirteen run-time sabotage arms.
 
-    pixi run check-mixture                                                    # FAST
-    tools/with_build_lock.sh     pixi run mojo run -I . mixture/checks/gmm_check.mojo
-    tools/with_identical_mode.sh pixi run mojo run -I . mixture/checks/gmm_check.mojo
+    pixi run check-mixture      (the entry checks/native_tests/mixture_gmm_check.mojo runs run_checks())
 
 **NOTHING IN THIS FILE HAS BEEN COMPILED OR RUN.** Every expectation below is
 a PREDICTION until a maintainer runs it. Where a prediction could be wrong
@@ -2635,7 +2633,7 @@ def check_chain_workspace_is_leased() raises:
     print("  check_chain_workspace_is_leased: d=300 x2 on one dwork of " + String(gmm_chol_dwork_floats(d)) + " floats: PASS")
 
 
-def main() raises:
+def run_checks() raises:  # lane w48-finish: was main(); its TestSuite entry is checks/native_tests/mixture_gmm_check.mojo
     print(
         "== mixture/checks/gmm_check.mojo ["
         + _mode_name()

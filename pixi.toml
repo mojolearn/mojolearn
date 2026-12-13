@@ -64,7 +64,7 @@ capi-smoke = "bash tools/ops/capi_smoke.sh"
 # Queued split-GEMM workspace growth/reuse, oracle bits and no-wait budget.
 check-gemm-workspace = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_STEP_PHASE_TIMERS=1 -I src -I . src/gemm/checks/gemm_workspace_check.mojo"
 # Host-only runtime byte-model shape/registry checks; no GPU import or context.
-check-byte-lm-config = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I src -I . src/training/checks/byte_lm_config_check.mojo"
+check-byte-lm-config = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I src -I . src/checks/native_tests/byte_lm_config_check.mojo"
 
 # The whole correctness suite, end to end, on the GPU. This is the one command
 # that answers "does it still work". It builds and runs; there is no separate
@@ -1162,7 +1162,7 @@ check-gaussian-process = "mojo run -j 1 -I src -I . src/gaussian_process/checks/
 check-embedding = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I src -I . src/embedding/checks/embedding_check.mojo"
 check-embedding-sabotage = "bash tools/embedding_sabotage_arm.sh /tmp/mojolearn-embedding-sabotage"
 check-kernel-methods = "mojo run -j 1 -I src -I . src/kernel_methods/checks/km_check.mojo"
-check-mixture = "mojo run -j 1 -I src -I . src/mixture/checks/gmm_check.mojo"
+check-mixture = "mojo run -j 1 -I src -I . src/checks/native_tests/mixture_gmm_check.mojo"
 check-svm = "mojo run -j 1 -I src -I . src/svm/svc_main.mojo"
 check-svm-oracle = "mojo run -j 1 -I src -I . src/svm/svc_main.mojo -- oracle"
 # The QN softmax loss (multinomial logistic, DEVIATIONS 705-711) and the six
@@ -1177,7 +1177,7 @@ check-glm-qn-losses = "mojo run -j 1 -I src -I . -D MOJOLEARN_NUMERIC_IDENTICAL=
 # fold walked descending on purpose (MOJOLEARN_SOFTMAX_SABOTAGE); it must
 # FAIL at check_softmax_device_equals_host, and a pass here is the finding.
 check-glm-multinomial-sabotage = "mojo run -j 1 -I src -I . -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_SOFTMAX_SABOTAGE=1 src/glm/checks/multinomial_check.mojo"
-check-metrics-labels = "mojo run -j 1 -I src -I . src/metrics/checks/label_metrics_check.mojo"
+check-metrics-labels = "mojo run -j 1 -I src -I . src/checks/native_tests/label_metrics_check.mojo"
 check-metrics-regression = "mojo run -j 1 -I src -I . src/metrics/checks/regression_metrics_check.mojo"
 check-metrics-silhouette = "mojo run -j 1 -I src -I . src/metrics/checks/silhouette_check.mojo"
 check-metrics-trust = "mojo run -j 1 -I src -I . src/metrics/checks/trustworthiness_check.mojo"
@@ -1188,7 +1188,7 @@ check-mamba3-block = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I src -I .
 # lane fix-mamba3-unfilled-rest: every Mamba-3 output the doors allocate unfilled is written whole (0xFF vs zero-filled outputs, bit for bit)
 # the tape-assembled Mamba-1/2 backward (autograd/rules_mamba.mojo) against the stored Apple/NVIDIA/AMD digests (mamba/checks/mamba_tape_backward_digests.tsv) and, for Mamba-1, the host oracle word for word
 check-mamba-tape-backward = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I src -I . src/mamba/checks/mamba_tape_backward_check.mojo"
-check-moe-backward = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I src -I . src/sequence/checks/moe_backward_check.mojo"
+check-moe-backward = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I src -I . src/checks/native_tests/moe_backward_check.mojo"
 # host only, no GPU: the Mamba-1 host backward oracle against the device VJP (compiled for the host column, core/host_column.mojo) on the 16 corpus cases
 # (lane verify-in-core, 2026-12-08: check-mamba-poison, tools/mamba_poison_gate.sh, ran the old package and
 # tools/identity_break.py and is deleted with them; DEVIATION 2712's poison check is owed as a core verify column.)
@@ -1356,7 +1356,7 @@ arima-card = "mojo run -j 1 -I src -I . src/arima/arima_main.mojo"
 check-spectral = "mojo run -j 1 -I src -I . src/spectral/checks/spectral_check.mojo"
 check-umap-portable-host-math = "bash tools/check_umap_portable_host_math.sh /tmp/mojolearn-umap-portable-host-math"
 check-umap-curve = "mojo run -j 1 -I src -I . src/umap/checks/curve_check.mojo"
-check-umap-finite-params = "mojo run -j 1 -I src -I . src/umap/checks/finite_params_check.mojo"
+check-umap-finite-params = "mojo run -j 1 -I src -I . src/checks/native_tests/umap_finite_params.mojo"
 check-umap-stage-identity = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I src -I . src/umap/checks/identity_check.mojo"
 check-umap-stage-identity-broader = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I src -I . src/umap/checks/identity_broader_check.mojo"
 check-if = "mojo run -j 1 -I src -I . src/isolation_forest/checks/if_check.mojo"

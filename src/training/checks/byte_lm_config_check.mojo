@@ -145,7 +145,7 @@ def check_fixture(fixture_id: Int) raises:
             require(offsets[j + 1] == total, "generalized parameter offset")
 
 
-def main() raises:
+def run_checks() raises:  # lane w48-finish: was main(); its TestSuite entry is checks/native_tests/byte_lm_config_check.mojo
     var failures = List[Int](length=CONFIG_FIXTURES, fill=0)
     var fp = failures.unsafe_ptr()
     def task(fixture_id: Int) {imm fp}:

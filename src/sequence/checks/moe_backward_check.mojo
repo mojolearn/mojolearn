@@ -15,7 +15,7 @@ block):
      the HostExec run word for word. Each tensor's digest (FNV-1a over the
      words) is printed so NVIDIA, AMD and Apple columns can be compared.
 
-    mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . sequence/checks/moe_backward_check.mojo
+    pixi run check-moe-backward   (the entry checks/native_tests/moe_backward_check.mojo runs run_checks())
 """
 from std.math import exp
 from std.memory import bitcast
@@ -423,7 +423,7 @@ def compare_all(tag: String, a: MoeResult, b: MoeResult) raises -> Int:
     return bad
 
 
-def main() raises:
+def run_checks() raises:  # lane w48-finish: was main(); its TestSuite entry is checks/native_tests/moe_backward_check.mojo
     var cases = List[MoeCase]()
     cases.append(MoeCase(5, 8, 6, 4, 2, 1))
     cases.append(MoeCase(17, 16, 12, 8, 2, 1))

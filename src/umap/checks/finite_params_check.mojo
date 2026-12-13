@@ -8,7 +8,7 @@ from umap.graph import fuzzy_simplicial_graph
 from umap.params import UMAPParams
 
 
-def main() raises:
+def run_checks() raises:  # lane w48-finish: was main(); its TestSuite entry is checks/native_tests/umap_finite_params.mojo
     var patterns: List[UInt32] = [0x7FC00001, 0x7F800000, 0xFF800000]
     var idx: List[UInt32] = [0, 1, 1, 0]
     var dist: List[Float32] = [0, 1, 0, 1]
