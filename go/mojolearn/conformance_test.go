@@ -384,7 +384,7 @@ func TestConformanceSchema(t *testing.T) {
 func TestConformanceConstructAndRefuse(t *testing.T) {
 	for _, c := range conformanceCases {
 		t.Run(c.estimator, func(t *testing.T) {
-			conformanceCase(t, "E "+c.estimator) // (the one comparable unit, conformance_cases_test.go)
+			conformanceSeen(t, "E "+c.estimator) // (the one comparable unit, conformance_cases_test.go)
 			info := infoOf(t, c.estimator)
 			fx := fixtureOf(t, c.fixture)
 			mustModel(t, c.estimator, c.construct)
@@ -472,7 +472,7 @@ func TestConformanceRefusedByName(t *testing.T) {
 func TestConformanceKeywordLabelsTargets(t *testing.T) {
 	for _, c := range conformanceCases {
 		t.Run(c.estimator, func(t *testing.T) {
-			conformanceCase(t, "E "+c.estimator) // (the one comparable unit, conformance_cases_test.go)
+			conformanceSeen(t, "E "+c.estimator) // (the one comparable unit, conformance_cases_test.go)
 			info := infoOf(t, c.estimator)
 			fx := fixtureOf(t, c.fixture)
 			if gpuOnlyHere(t, c) {
@@ -641,7 +641,7 @@ func TestConformanceColumnDigestDeviceMode(t *testing.T) {
 	}
 	for _, c := range conformanceCases {
 		t.Run(c.estimator, func(t *testing.T) {
-			conformanceCase(t, "E "+c.estimator) // (the one comparable unit, conformance_cases_test.go)
+			conformanceSeen(t, "E "+c.estimator) // (the one comparable unit, conformance_cases_test.go)
 			info := infoOf(t, c.estimator)
 			fx := fixtureOf(t, c.fixture)
 			if gpuOnlyHere(t, c) {
@@ -786,7 +786,7 @@ func TestFunctionConformance(t *testing.T) {
 	chdirRepositoryRoot(t)
 	for _, fc := range functionCases {
 		t.Run(fc.path, func(t *testing.T) {
-			conformanceCase(t, "F "+fc.path) // (the one comparable unit, conformance_cases_test.go)
+			conformanceSeen(t, "F "+fc.path) // (the one comparable unit, conformance_cases_test.go)
 			if fc.skip != "" {
 				t.Skipf("%s: %s", fc.path, fc.skip)
 			}

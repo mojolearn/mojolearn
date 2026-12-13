@@ -40,7 +40,7 @@ var conformanceTally = struct {
 	replayed, failed map[string]bool
 }{replayed: map[string]bool{}, failed: map[string]bool{}}
 
-func conformanceCase(t *testing.T, id string) {
+func conformanceSeen(t *testing.T, id string) {
 	t.Cleanup(func() {
 		if t.Skipped() {
 			return
@@ -1218,7 +1218,7 @@ func TestSplitOutputs(t *testing.T) {
 	for k, c := range splitCases {
 		est, method := c.field("estimator").text(), c.field("method").text()
 		t.Run(est+"."+method, func(t *testing.T) {
-			conformanceCase(t, fmt.Sprintf("S %d %s.%s", k, est, method)) // (the one comparable unit)
+			conformanceSeen(t, fmt.Sprintf("S %d %s.%s", k, est, method)) // (the one comparable unit)
 			info := infoNamed(est)
 			if info == nil || info.fit == nil || info.method(method) == nil {
 				t.Skipf("LEFT: %s.%s: no Go per-output form", est, method)

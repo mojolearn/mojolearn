@@ -2245,7 +2245,7 @@ func TestMemberCases(t *testing.T) {
 		}
 		t.Run(r.field("lane").text()+"."+r.field("name").text(), func(t *testing.T) {
 			t.Parallel() // (independent units over every core: the parent's chdir holds until they all end)
-			conformanceCase(t, "M "+r.field("lane").text()+"."+r.field("name").text()) // (the one comparable unit)
+			conformanceSeen(t, "M "+r.field("lane").text()+"."+r.field("name").text()) // (the one comparable unit)
 			runMemberCase(t, r, col)
 		})
 	}
