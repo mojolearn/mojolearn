@@ -112,6 +112,7 @@ from core.member_abi import MEMBER_U32  # lane wiring-core (G09 W2): a data outp
 from core.member_abi import MEMBER_U16  # lane w5-jrm: a column-major 2-byte matrix reordered as its words
 from core.member_abi import MEMBER_U64, MEMBER_X_FP_WORDS  # w31-pa: a fingerprint fit's width in bits
 from core.member_abi import MEMBER_NONE  # lane runtime-decisions: an output's "none_negative" field
+from core.member_abi import member_score_lengths_refusal  # w51-native: the one short-y score refusal
 from core.member_families import MEMBER_FAMILY_XLINEAR
 from core.member_class_weight import member_cw_given_family, member_cw_given_wide  # lane core-owed-d: dicts lent
 from core.member_plan_cw import member_plan_cw_option_table  # the one dict table write
@@ -3826,9 +3827,8 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
             raise Error("y and X have different numbers of rows")  # the EllipticEnvelope door's words (:101)
         # w49-native (job 0104 parity_a members row 21): scikit-learn's words, then the old package's score words
         # (216b2387dc bindings/classical_labels_door.mojo:1767 "y_true and y_pred lengths differ", which its forest,
-        # logistic, linear and GP scores raised): both texts callers match on, in one refusal
-        raise Error("ValueError: Found input variables with inconsistent numbers of samples: [" + String(rows) + ", "
-            + String(call.y.rows) + "] (y_true and y_pred lengths differ)")
+        # logistic, linear and GP scores raised): both texts callers match on, in one refusal (core/member_abi.mojo)
+        raise member_score_lengths_refusal(rows, call.y.rows)
     var weights = 0
     var predict = MemberCall(plan.route, call.state)
     predict.x = call.x

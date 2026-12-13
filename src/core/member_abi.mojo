@@ -1705,6 +1705,14 @@ def member_call_from_spans(operation: Int, aa: Int, na: Int, np: Int, nf: Int) r
     return address
 
 
+def member_score_lengths_refusal(rows: Int, got: Int) -> Error:
+    """The one refusal of a score whose y length is not X's rows (w51-native, job 0105 parity_a members row 21: the
+    generic score door and the forest classifier's own score each wrote it): scikit-learn's words, then the old
+    package's score words (216b2387dc bindings/classical_labels_door.mojo:1767), both texts callers match on."""
+    return Error("ValueError: Found input variables with inconsistent numbers of samples: [" + String(rows) + ", "
+                 + String(got) + "] (y_true and y_pred lengths differ)")
+
+
 def member_unsupported(family: String, operation: Int) raises:
     """The words of an operation a family's member does not answer."""
     var name = String("fit") if operation == MEMBER_OP_FIT else (
