@@ -1741,7 +1741,15 @@ def transformer_block_oracle(
             + String(opts.rope_dim_of(hd))
             + " REFUSED"
         )
-    refuse_nonfinite("x", x)
+    # The reference parameter names, the same names the device column's
+    # `llama_refuse_bad_inputs` / `llama_refuse_bad_call` refuse by
+    # (modeling_llama.mojo, `refuse_names()` in transformer_check.mojo), so
+    # the host column (transformer_host_forward, the CPU product route) and
+    # the device column refuse one NaN with one name. This said "x",
+    # "k_cache" and "v_cache" while the device said hidden_states and
+    # past_key_values.*: parity_c_transformer_check's NaN-in-X case failed
+    # on the CPU column only (box job cpc1-0003).
+    refuse_nonfinite("hidden_states", x)
     refuse_bad_weights(w)
     # THE WHOLE ALLOCATION, not just the used prefix. Stricter than the
     # contract asks for (section 8 covers "any input or weight" and the
@@ -1750,8 +1758,8 @@ def transformer_block_oracle(
     # be a card that cannot be compared the moment any implementation reads
     # one slot too far. Cheap, and it turns a class of confusing failure
     # into a named refusal.
-    refuse_nonfinite("k_cache", cache.k)
-    refuse_nonfinite("v_cache", cache.v)
+    refuse_nonfinite("past_key_values.key_cache", cache.k)
+    refuse_nonfinite("past_key_values.value_cache", cache.v)
 
     # `pos0` IS THE ORIGIN OF EVERY POSITION AND EVERY KEY INDEX IN THIS
     # CALL, and it is read BEFORE the append. Contract section 5.5: one
