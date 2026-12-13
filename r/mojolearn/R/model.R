@@ -372,7 +372,9 @@ centers <- function(model, ...) UseMethod("centers")
       stop(sprintf("%s: %s of length %d is not one parameter value (a number, a string, TRUE / FALSE or NULL)",
                    key, paste(class(v), collapse = "/"), length(v)), call. = FALSE)
     }
-    if (is.na(v)) {
+    # lane w51-adapters (job 0105: "power is NA", "dt is NA" for a NaN the case gives): NaN is a double value (Python's
+    # float('nan')), sent as it is; the core refuses it in the parameter's words. Only NA is no value
+    if (is.na(v) && !(is.double(v) && is.nan(v))) {
       stop(sprintf("%s is NA: give a value (NULL for None)", key), call. = FALSE)
     }
     if (is.logical(v)) {
