@@ -713,6 +713,15 @@ print.mojolearn_tensor <- function(x, ...) {
   model <- structure(list(estimator = estimator, params = params, state = NULL, n_features_in = NA_integer_,
                           n_samples_fit = NA_integer_),
                      class = c(.ml_spec(estimator)$r_class, "mojolearn_model"))
+  if (is.null(arrays) && is.null(input) && is.null(held) && is.null(x)) {
+    # lane w54-r (run ea51e7676f, p3nn3_properties_*: "Mamba1Block refused: CausalLM: weight dict mismatch; missing
+    # block tensor norm.weight"): NO block given (weights = NULL, Python's None: the weights come by a later
+    # load_state_dict) is the construction by name, the C make's mojolearn_estimator_new_named. Was: an EMPTY block sent
+    # to mojolearn_estimator_new_with_block, which is Python's weights={} and refused as a mismatch. A given empty list
+    # still goes as the empty block
+    model$state <- .ml_state_new(model)
+    return(model)
+  }
   block <- if (is.null(arrays)) list() else arrays
   if (!is.null(input)) {
     items <- if (is.list(input) && !is.data.frame(input)) unname(input) else list(input)
