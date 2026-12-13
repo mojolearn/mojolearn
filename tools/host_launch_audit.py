@@ -79,10 +79,12 @@ _ALIAS = re.compile(r"^comptime\s+(\w+)\s*=\s*([A-Za-z_]\w*)\s*(?:\[.*\])?\s*$")
 _METHOD = re.compile(r"(?<![\w.])([A-Za-z_]\w*)(\[[^\[\]]*\])?((?:\.\w+)*)\.(\w+)\s*(?:\[[^\[\]]*\])?\s*\(")
 #: a bare name that is not called, not a keyword argument and not a receiver (parameter lists blanked first)
 _VALUE = re.compile(r"(?<![\w.])([A-Za-z_]\w*)\b(?!\s*\()(?!\s*=(?!=))(?!\s*\.\w)")
-#: the names a function binds (its locals: not a def of the module when named)
-_BINDS = (re.compile(r"(?<![\w.])(?:var|ref)\s+(\w+)"), re.compile(r"\bfor\s+([\w\s,]+?)\s+in\b"),
-          re.compile(r"\bexcept\s+(\w+)"), re.compile(r"\bas\s+(\w+)"),
-          re.compile(r"^\s*(?:comptime\s+)?(\w+(?:\s*,\s*\w+)*)\s*(?::[^=]*)?=(?!=)"))
+#: the names a function binds with no written type (`ref r`, `for r in`, `except r`, `as r`), and (_BINDS) every name
+#: it binds: its locals, never a def of the module when named
+_UNTYPED = (re.compile(r"(?<![\w.])ref\s+(\w+)"), re.compile(r"\bfor\s+([\w\s,]+?)\s+in\b"),
+            re.compile(r"\bexcept\s+(\w+)"), re.compile(r"\bas\s+(\w+)"))
+_BINDS = _UNTYPED + (re.compile(r"(?<![\w.])var\s+(\w+)"),
+                     re.compile(r"^\s*(?:comptime\s+)?(\w+(?:\s*,\s*\w+)*)\s*(?::[^=]*)?=(?!=)"))
 #: a local whose type is written: `var x: T`, `var x = T(...)` / `var x = T[...](...)`
 _VAR_TYPED = re.compile(r"(?<![\w.])var\s+(\w+)\s*:\s*([^=]+?)\s*(?:=|$)")
 _VAR_BUILT = re.compile(r"(?<![\w.])var\s+(\w+)\s*=\s*([A-Za-z_]\w*)\s*(?:\[[^\[\]]*\])?\s*\(")
@@ -296,12 +298,18 @@ def parse_file(path, text, guards):
         for name, annotation in _params(sig.get(a, "")):
             loc.add(name)
             env[name] = cname if name == "self" and not annotation else _type_base(annotation, cname)
+        untyped = set()  # names also bound with no written type (`ref r = ...`, `for r in`, `except r`, `as r`)
         for s in own:
             loc |= _binds(s)
+            for rx in _UNTYPED:
+                for m in rx.finditer(s):
+                    untyped.update(re.findall(r"\w+", m.group(1)))
             for rx in (_VAR_TYPED, _VAR_BUILT):
                 for m in rx.finditer(s):
                     t = _type_base(m.group(2), cname)
                     env[m.group(1)] = t if env.get(m.group(1), t) == t else None
+        for name in untyped:  # one name, two bindings: its type is not read
+            env[name] = None
         scope[a] = (loc, env)
     guard_rx = re.compile(r"(?<![\w.])(?:" + "|".join(map(re.escape, sorted(guards["pos"] | {_INLINE}))) + r")\b")
     defs = {}
