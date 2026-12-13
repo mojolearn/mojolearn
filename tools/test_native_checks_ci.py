@@ -256,7 +256,7 @@ def test_steps_script_shape():
     build = (ROOT / "tools/ops/capi_build.sh").read_text()
     assert "capi_build.sh" in ts and "--print-flags" in ts and "MOJOLEARN_COLUMN_CPU=1" in build
     assert "fixture_packs.py unpack" in ts
-    assert "--target-cpu x86-64-v3" in ts or "--target-cpu x86-64-v3" in build
+    assert "--target-cpu ${MOJOLEARN_LINUX_CPU:-x86-64-v3}" in build  # the host pin, in the one place
     run = body("shard")
     assert "set +e" in run and 'native_testsuite.sh run "$IN_COLUMN"' in run
     assert "mojo build" not in run and "mojo run" not in run  # the shards never compile
