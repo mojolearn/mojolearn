@@ -274,6 +274,11 @@ if [ "$TIER" != suite ]; then
     # a new box: the table starts from the commit's committed copy (the last all-green state merged to main)
     ( flock 9; [ -f "$TABLE/verdicts.tsv" ] || [ ! -f docs/tests/latest/verdicts.tsv ] \
         || { mkdir -p "$TABLE" && cp -R docs/tests/latest/. "$TABLE/"; } ) 9> "$TIERS/table.lock"
+    # the keys stage the source closure, so the sources a build writes exist first (2026-12-13, job cpc1-0001 on a new
+    # box: "unresolved import ... core.unicode_printable_generated", no keys and no library). A failure here shows as
+    # the keys' failure below, with its line in logs/build-sources.log.
+    bash tools/ops/write_build_sources.sh cpu_box_checks_job > "$RES/logs/build-sources.log" 2>&1 \
+        || say "the build-written sources failed (logs/build-sources.log)"
     ts_flags=$(bash tools/ops/native_testsuite.sh flags cpu)
     if python3 tools/ops/verdict_table.py keys --sha "$SHA" --tier "$TIER" --names "$RES/plan/planned.txt" \
             --adapters all --flags "$ts_flags" --timeout "${NC_TIMEOUT:-900}" --unit-keys-out "$EV/unit-keys.json" \

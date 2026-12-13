@@ -1210,3 +1210,16 @@ def test_the_adapter_summary_quotes_the_failing_case_and_counts_the_shared_unit(
     assert out[0].startswith(replay), out
     assert out[1] == framework, out
     assert quote in out[2], out
+
+
+def test_the_build_written_sources_exist_before_the_box_job_keys_the_closure():
+    # job cpc1-0001 (2026-12-13, a new box, 1b16fb26e7): `verdict_table.py keys` staged the closure before any build had
+    # written core/unicode_printable_generated.mojo: no keys, no library unit. One copy of the generation, run first.
+    job = (ROOT / "tools/ops/cpu_box_checks_job.sh").read_text()
+    assert 0 < job.index("bash tools/ops/write_build_sources.sh") < job.index("python3 tools/ops/verdict_table.py keys")
+    build = (ROOT / "tools/ops/capi_build.sh").read_text()
+    assert "bash tools/ops/write_build_sources.sh capi_build" in build and "gen_unicode_table.sh" not in build
+    one = (ROOT / "tools/ops/write_build_sources.sh").read_text()
+    for gen in ("tools/tokenizer/gen_unicode_table.sh", "tools/ops/embed_model_catalog.py",
+                "tools/ops/embed_framework_tables.py", "tools/gen_archive_unicode.py"):
+        assert gen in one, gen

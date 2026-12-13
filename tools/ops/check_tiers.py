@@ -145,7 +145,7 @@ MACHINERY = ("tools/ops/native_testsuite_cache.py", "tools/ops/native_checks_rep
              "tools/ops/check_overlay.py")
 #: the library's build inputs besides its Mojo sources
 LIBRARY_BUILD = ("tools/ops/capi_build.sh", "tools/ops/capi_split.py", "tools/ops/capi_units.json",
-                 "tools/ops/host_math.py", "pixi.toml", "pixi.lock")
+                 "tools/ops/host_math.py", "tools/ops/write_build_sources.sh", "pixi.toml", "pixi.lock")
 #: a tool test change of these runs every tool test file
 TOOL_TESTS_ALL = ("tools/run_tool_tests.sh", "tools/conftest.py", "pixi.toml", "pixi.lock")
 

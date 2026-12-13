@@ -182,23 +182,10 @@ if [ "$check" = 0 ] && [ "$mode" = identical ]; then
     hm_py=$(python3 tools/ops/host_math.py require) \
         || { echo "capi_build: REFUSING: no Python with LIEF for the OWNED HOST MATH stage (pixi install --locked -e pkg; or MOJOLEARN_HOST_MATH_PYTHON; tools/ops/host_math.py)" >&2; exit 2; }
 fi
-# The generated sources the closure imports, written before staging (lanes lm3 / lm3b, wired by wire-gen2): the
-# Unicode class and NFC tables of the tokenizers (gitignored, from the pinned unicodedata; tools/generated_sources.py
-# proves them) and the model catalog the core embeds (transformer/model_catalog_data.mojo, written by tools/ops/embed_model_catalog.py). Both
-# are serial by nature (one small file each, seconds): no cores are rented for them.
+# The generated sources the closure imports, written before staging (lanes lm3 / lm3b, wired by wire-gen2): one copy,
+# tools/ops/write_build_sources.sh (2026-12-13: the box job's evidence keys need them too, before any build).
 if [ "$generate" = 1 ]; then
-    sh tools/tokenizer/gen_unicode_table.sh || { echo "capi_build: tools/tokenizer/gen_unicode_table.sh failed"; exit 1; }
-    python3 tools/ops/embed_model_catalog.py || { echo "capi_build: tools/ops/embed_model_catalog.py failed"; exit 1; }
-    # lane extras-into-core: the AnnData / MuData tables the core plans from (formats/framework_tables_data.mojo)
-    python3 tools/ops/embed_framework_tables.py || { echo "capi_build: tools/ops/embed_framework_tables.py failed"; exit 1; }
-    # the native archive reader's Unicode names (core/archive_unicode_names_generated.mojo, gitignored: the C root's
-    # closure reaches core/native_archive_unicode_names.mojo; first found missing at the 2026-12-10 compile check) and
-    # the IDNA tables (core/idna_tables_generated.mojo, committed: --check proves it current)
-    [ -f src/core/archive_unicode_names_generated.mojo ] || python3 tools/gen_archive_unicode.py \
-        || { echo "capi_build: tools/gen_archive_unicode.py failed"; exit 1; }
-    # (no `gen_idna_tables.py --check` here: the table records the generating Python's Unicode version, so the check
-    # failed on the box, whose python3 carries Unicode 13 against the committed table's 16. The committed file is the
-    # source; tools/ops/merge checks run --check on the machine that wrote it.)
+    bash tools/ops/write_build_sources.sh capi_build || exit 1
 fi
 if [ "$split" = 1 ]; then
     [ "$check" = 0 ] || { echo "capi_build: --split builds the libraries; the -O0 check is the single library's (--compile-check)" >&2; exit 2; }
