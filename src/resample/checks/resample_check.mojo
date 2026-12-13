@@ -2759,7 +2759,7 @@ def check_resample_sabotages() raises:
     print("check_resample_sabotages RECORDED [" + _mode_name() + "]: " + lines)
 
 
-def main() raises:
+def run_checks() raises:  # lane w50-core: was main(); its TestSuite entry is checks/native_tests/resample_check.mojo
     print("resample_check mode=" + _mode_name())
     check_resample_refusals()
     check_index_map_is_positional()

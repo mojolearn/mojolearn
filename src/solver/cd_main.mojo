@@ -70,7 +70,7 @@ def _env_f32(name: String, default: Float32) raises -> Float32:
     return Float32(atof(s))
 
 
-def main() raises:
+def run_checks() raises:  # lane w50-core: was main(); its TestSuite entry is checks/native_tests/cd_main_check.mojo
     var mode = _mode_name()
     print("== solver/cd_main.mojo [" + mode + "] ==")
     var n = _env_int("MOJOLEARN_CD_ROWS", 2048)
