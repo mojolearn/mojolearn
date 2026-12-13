@@ -691,10 +691,14 @@ mc_make <- function(c, cls, construct, framework = NULL) {
 
 # expr's answer and its error: list(value, error); a skip or a broken record passes through. The adapter's warnings
 # (the core's notices) are not checked, as the C runner does not read them.
+# lane w51-adapters (job 0105: R cannot pass ... "refused"): ONE error handler that passes a skip or a broken record
+# on. Was three handlers (mc_skip, mc_broken, error): R's tryCatch nests its handlers, the first innermost, and runs a
+# handler in the frame of the tryCatch that caught it, so the `stop(e)` of the mc_skip handler was inside the error
+# handler's tryCatch and came back as the library's refusal (a SKIPPED value read as a failed make or call)
+mc_passes <- function(e) inherits(e, "mc_skip") || inherits(e, "mc_broken")
 mc_try <- function(expr) {
   tryCatch(list(value = suppressWarnings(expr), error = NULL),
-           mc_skip = function(e) stop(e), mc_broken = function(e) stop(e),
-           error = function(e) list(value = NULL, error = e))
+           error = function(e) if (mc_passes(e)) stop(e) else list(value = NULL, error = e))
 }
 
 # [mc_refusal_here] the refusal of this call that applies on this library's column (NULL: none)
@@ -1244,10 +1248,16 @@ mc_run_case <- function(r) {
     }
     for (k in seq_along(r$calls)) {
       c$call <- k - 1L
+      # (one handler: see mc_try; a skip of a call skips the case, a broken record fails naming the call)
       tryCatch(mc_call(c, r$calls[[k]]),
-               mc_skip = function(e) stop(e),
-               error = function(e) mc_fail(c, sprintf("the runner could not make the call: %s", conditionMessage(e))))
+               error = function(e) if (inherits(e, "mc_skip")) stop(e) else
+                 mc_fail(c, sprintf("the runner could not make the call: %s", conditionMessage(e))))
     }
     list(case = c, how = "replayed")
-  }, mc_skip = function(e) list(case = c, how = conditionMessage(e)))
+  }, mc_skip = function(e) list(case = c, how = conditionMessage(e)),
+     # (a record the runner cannot read at the make, which mc_try now passes on: a FAIL naming it, as at a call)
+     mc_broken = function(e) {
+       mc_fail(c, sprintf("the runner could not make the call: %s", conditionMessage(e)))
+       list(case = c, how = "replayed")
+     })
 }
