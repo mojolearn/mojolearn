@@ -9,7 +9,14 @@ from std.testing import TestSuite
 from signal.checks.signal_suite import (
     check_sinpi_cospi, check_bessel_i0, check_windows, check_firwin, check_butter, check_cheby, check_lfilter,
     check_filtfilt, check_upfirdn, check_resample_poly_dc, check_welch, check_stft_istft, check_wavelets, check_changepoints,
+    check_design_programs,
 )
+# lane w48-finish: check_design_programs (the seven designs as SIG_OP_DESIGN programs against the float64-list forms,
+# and the device column against the host column on the GPU build) was in the suite's run_checks() and in no test here.
+
+
+def test_design_programs() raises:
+    check_design_programs()
 
 
 def test_sinpi_cospi() raises:

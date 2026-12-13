@@ -4,7 +4,7 @@
 the tensor and its candidates, the groups against a pairwise comparison of
 the member tuples, the ordered Borders and the FeatureFreq columns against
 an O(n^2) tally, the level driver against the single-column entries, and
-the grid. Host only; `gbdt/checks/tree_ctr_check_main.mojo` runs it."""
+the grid. Host only; `checks/native_tests/gbdt_tree_ctr_statement.mojo` runs it."""
 
 from gbdt.ctrs.ctr import CTR_BORDERS, CTR_FEATURE_FREQ, TCtrConfig, TPrior
 from gbdt.ctrs.ctr_order import ctr_estimation_order_host

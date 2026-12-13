@@ -5,7 +5,10 @@ new-csp, 2026-12-06): the checks are signal/checks/cross_suite.mojo (its module 
 from std.testing import TestSuite
 from signal.checks.cross_suite import (
     check_coherence_identical, check_csd_hermitian, check_tfr_tone, check_jackknife, check_covariances,
+    check_tfr_complex_and_decim, check_tfr_wavelet_length, check_csd_nfft_adaptive,
 )
+# lane w48-finish: the suite's run_checks() runs eight cases; this entry ran five, so the three added to the suite later
+# (complex output and decimation, wavelet length, the adaptive nfft of the CSD) ran in no plan. One test each now.
 
 
 def test_coherence_of_a_signal_with_itself() raises:
@@ -26,6 +29,18 @@ def test_jackknife_interval() raises:
 
 def test_covariances() raises:
     check_covariances()
+
+
+def test_tfr_complex_output_and_decimation() raises:
+    check_tfr_complex_and_decim()
+
+
+def test_tfr_wavelet_length() raises:
+    check_tfr_wavelet_length()
+
+
+def test_csd_adaptive_nfft() raises:
+    check_csd_nfft_adaptive()
 
 
 def main() raises:
