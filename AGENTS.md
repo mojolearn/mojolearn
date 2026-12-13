@@ -305,10 +305,13 @@ Andrew: "i want verifier to be public ONLY ONLY the multi gpu should be internal
 
 - **Public verify** is what any user runs from the installed package: `python -m mojolearn verify`, every verify
   command and function, their schema rows, adapter entries and docs. All of it stays public, whole.
-- An **evidence test** is what we run ad hoc on special hardware or setup (several GPUs, every language toolchain,
-  model files); its stored record in the repository is what people inspect. It is not in CI, the release gate, the
-  adapters or docs-site. The list, one row per test, is `verification/EVIDENCE.md`; the front door is
-  `tools/ops/evidence.py`; the shared stamp and record are `tools/ops/evidence_record.py`.
+- **Maintained evidence experiments (Andrew, 2026-12-13).** Use `tools/ops/evidence.py status` for the experiments
+  in `verification/EVIDENCE.md`. Track the test inputs and provenance. Keep the latest record under
+  `verification/records/`, retaining previous records in Git and raw runs and failures in external evidence storage.
+  Cross-language, custom-model and multi-GPU evidence remain ad hoc. The 128-step byte-LM experiment is required
+  at release publication. At the freeze, reuse a qualifying record or collect missing or changed evidence during
+  the one verification campaign. Check its column keys against the frozen records. Never refresh it merely because
+  of a new date or version. Preserve the small public verification fixtures and development tiers.
 - An evidence test is never a reason to take anything out of public verify. A public verify entry becomes internal
   only on Andrew's explicit word naming that entry. An evidence test's library entry is admitted by name in
   `INTERNAL_EXPORTS` of `tools/ops/check_capi_header.py`, never by weakening that check.

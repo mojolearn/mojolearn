@@ -1,9 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE EVIDENCE RECORD (lane evidence-section, 2026-12-08): the one implementation every evidence test's tool imports
 (tools/ops/xlang_identity.py, tools/ops/custom_model_evidence.py, tools/ops/multi_gpu_evidence.py; the front door
-tools/ops/evidence.py; the index verification/EVIDENCE.md). An evidence test is run by us, ad hoc, on special hardware
-or setup, and its stored record is what people inspect; it is not part of `python -m mojolearn verify`, CI, the release
-gate, the adapters or docs-site, and nothing here is imported by any of them.
+tools/ops/evidence.py; the index verification/EVIDENCE.md). These experiments use special setups.
+They are separate from installed public verification. The byte-LM record gates publication.
 
 What lives here, once:
 - the column's library: `column_library` (MOJOLEARN_LIB_DIR / MOJOLEARN_RUNTIME_LIB_DIR, the file name
@@ -105,9 +104,10 @@ def git(*args):
 
 
 def dirty():
-    """True when tracked files differ from the commit (untracked files do not count)."""
+    """True for tracked changes outside the evidence outputs written during a release."""
     try:
-        p = subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain", "--untracked-files=no"],
+        p = subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain", "--untracked-files=no",
+                            "--", ".", ":(exclude)docs/tests/latest", ":(exclude)verification/records"],
                            capture_output=True, text=True, timeout=120)
     except (OSError, subprocess.TimeoutExpired):
         return None
@@ -271,7 +271,10 @@ def stamp(tool, device, mode, library, rtdir, started=None):
     adds its own fields to the dict it gets."""
     gpu = gpu_probe(device)
     info = library_info(library, rtdir)
-    return dict(tool=tool, argv=list(sys.argv), started=started or now(), date=now(), commit=git("rev-parse", "HEAD"),
+    experiment = {"xlang_identity.py": "xlang", "custom_model_evidence.py": "custom-models",
+                  "multi_gpu_evidence.py": "multi-gpu", "byte_lm_evidence.py": "byte-lm"}.get(
+                      Path(tool.split()[0]).name)
+    return dict(evidence_key=input_key(experiment) if experiment else None, tool=tool, argv=list(sys.argv), started=started or now(), date=now(), commit=git("rev-parse", "HEAD"),
                 dirty=dirty(), device=device, column=column(device), mode=mode, host=socket.gethostname(),
                 os=platform.platform(), cpu=cpu_model(), arch=arch(), gpu=gpu["models"], gpu_count=gpu["count"], driver=gpu["driver"],
                 cores=usable_cores(), library=info, library_version=info.get("version"),
@@ -302,3 +305,31 @@ def write_record(directory, record, lines):
         for ln in lines:
             f.write(json.dumps(ln, sort_keys=True) + "\n")
     return directory
+
+
+def input_key(name):
+    """Hash tracked inputs at HEAD, including paths and deletions, independently of
+    sparse checkout. Results, dates and docs never invalidate the experiment.
+    A single git tree walk supplies object IDs without rehashing file contents.
+    Byte-LM also requires the release's exact lmbyte and nnrt unit keys at publication.
+    """
+    common = ["pixi.toml", "pixi.lock", "packaging/native", "tools/ops/capi_build.sh",
+              "tools/ops/capi_split.py", "tools/ops/capi_units.json", "tools/ops/capi_wheel.py",
+              "tools/ops/evidence.py", "tools/ops/evidence_record.py", "tools/ops/evidence_status.py"]
+    paths = {
+        "xlang": ["src", "tools/ops/xlang_identity.py", "tests/xlang_identity", "python_capi",
+                  "cpp", "go", "lean", "rust", "matlab", "r", "julia"],
+        "custom-models": ["src", "python_capi", "tests/custom_models", "tools/ops/custom_model_evidence.py",
+                          "tools/ops/xlang_identity.py"],
+        "multi-gpu": ["src", "tools/ops/multi_gpu_evidence.py", "tools/ops/native_fault_runner.py"],
+        "byte-lm": ["tools/ops/byte_lm_evidence.py", "python_capi/mojolearn_capi",
+                    "src/training", "src/core", "src/gemm", "src/transformer", "src/autograd",
+                    "src/sequence", "src/parallel", "src/capi/split/unit_nnrt.mojo",
+                    "src/capi/split/unit_lmbyte.mojo", "src/capi/mojolearn_core_capi.mojo"],
+    }[name]
+    tree = subprocess.check_output(["git", "-C", str(ROOT), "ls-tree", "-r", "-z", "HEAD", "--",
+                                    *common, *paths])
+    if not tree:
+        raise ValueError("empty experiment input tree")
+    return hashlib.sha256(name.encode() + b"\0" + b"\0".join(
+        row for row in tree.split(b"\0") if not row.endswith((b".md", b"\tsrc/core/package_version.mojo")))).hexdigest()
