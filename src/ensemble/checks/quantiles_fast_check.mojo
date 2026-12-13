@@ -86,7 +86,7 @@ def _one(ctx: DeviceContext, n_rows: Int, max_n_bins: Int, row_major: Bool, labe
     return bad
 
 
-def main() raises:
+def run_checks() raises:  # lane w47-orphans: was main(); its TestSuite entry is checks/native_tests/quantiles_fast_check.mojo
     var ctx = DeviceContext()
     var bad = 0
     bad += _one(ctx, 1000, 128, False, "fused-pcg")

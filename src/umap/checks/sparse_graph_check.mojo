@@ -125,7 +125,7 @@ def scaling(n: Int) raises -> Int:
     return payload
 
 
-def main() raises:
+def run_checks() raises:  # lane w47-orphans: was main(); its TestSuite entry is checks/native_tests/umap_graph_checks.mojo
     print("UMAP sparse graph mode", numeric_mode_name())
     var idx: List[UInt32] = [0, 1, 2, 1, 0, 2, 2, 1, 0]
     var dist: List[Float32] = [0, 1, 3, 0, 1, 2, 0, 2, 3]
