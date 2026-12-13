@@ -11,7 +11,7 @@ from core.result_store import ResultArray
 from core.seam_front_words import PrepSplitsHeld
 from core.member_families import MEMBER_FAMILY_NEIGHBORS, MEMBER_FAMILY_PREP, MEMBER_FAMILY_NN_SEQUENTIAL
 from core.split_unit import split_unit_seam
-from core.split_unit_map import split_unit_of_family
+from core.split_unit_map_families import split_unit_of_family
 from core.seam_ids_front import (
     SEAM_OUTLIER_LABEL_BLOCK, SEAM_PREP_TARGET_SPLITS, SEAM_PREP_TARGET_CV_CAPTURE, SEAM_SEQUENTIAL_LAYERS,
 )

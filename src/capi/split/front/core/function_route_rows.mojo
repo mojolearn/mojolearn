@@ -10,7 +10,7 @@ from core.function_call import FunctionRoute
 from core.split_unit_fn import split_unit_function_route
 # GENERATED into the split stage by tools/ops/capi_split.py from tools/ops/capi_units.json and the rows files'
 # FN_*_ROUTE_TABLES words: which unit holds a table, and every routed table (the refusal's words)
-from core.split_unit_map import split_unit_of_table, SPLIT_ROUTED_TABLES
+from core.split_unit_map_tables import split_unit_of_table, SPLIT_ROUTED_TABLES
 # the FRONT's own rows (tools/ops/capi_units.json "front" "function_rows"): the verify subcommands' table, whose row
 # imports no entry (its entry is late-bound: core/function_rows_verify_commands.mojo module note)
 from core.function_rows_verify_commands import fn_verify_commands_route_serves, fn_verify_commands_route

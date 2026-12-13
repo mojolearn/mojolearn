@@ -50,8 +50,8 @@ from core.member_route_rule import (
 # GENERATED into the split build's staging directory by tools/ops/capi_split.py from tools/ops/capi_units.json (never
 # committed): the unit count, indexes and names ONLY (lane w55-layers, 2026-12-13: this module is in every unit, and
 # core/split_unit_map.mojo, which it imported, also holds which unit serves each family and table, so moving one
-# family between units re-keyed all 26 libraries; the routing stays in core/split_unit_families.mojo and
-# core/split_unit_tables.mojo, imported only by the split forms that route)
+# family between units re-keyed all 26 libraries; the routing is core/split_unit_map_families.mojo and
+# core/split_unit_map_tables.mojo, imported only by the split forms that route)
 from core.split_unit_names import SPLIT_UNIT_COUNT, split_unit_name
 
 #: The unit entry's layout (bump with any change of the operations or their words).

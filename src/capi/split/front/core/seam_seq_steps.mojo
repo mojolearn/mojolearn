@@ -6,7 +6,7 @@ SEAM_SEQ_VALID_CLASSES / SEAM_SEQ_STEP_WEIGHTS; the unit answers with core/seque
 from core.member_labels import MemberLabels
 from core.member_families import MEMBER_FAMILY_SEQUENCE
 from core.split_unit import split_unit_seam
-from core.split_unit_map import split_unit_of_family
+from core.split_unit_map_families import split_unit_of_family
 from core.seam_ids_b import SEAM_SEQ_VALID_CLASSES, SEAM_SEQ_STEP_WEIGHTS
 
 

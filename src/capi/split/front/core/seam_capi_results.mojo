@@ -9,7 +9,7 @@ from core.member_state_table import MemberStatePtr
 from core.result_store import ResultArray
 from core.member_families import MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_LM_CAUSAL
 from core.split_unit import split_unit_seam
-from core.split_unit_map import split_unit_of_family
+from core.split_unit_map_families import split_unit_of_family
 from core.seam_ids_front import SEAM_CONFORMAL_HELD, SEAM_CAUSAL_BLOCKS
 
 

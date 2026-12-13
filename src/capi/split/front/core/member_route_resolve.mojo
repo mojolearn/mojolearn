@@ -24,7 +24,7 @@ from core.member_route_rule import (
 from core.split_unit import split_unit_refusal, split_unit_route, split_unit_new_kind, split_unit_words
 # GENERATED into the split stage by tools/ops/capi_split.py from tools/ops/capi_units.json: which unit holds a family,
 # and the routed families' words (the single library's MEMBER_ROUTE_FAMILIES, in the units' order)
-from core.split_unit_map import (
+from core.split_unit_map_families import (
     split_unit_of_family, split_unit_kind_family, split_unit_words_family, SPLIT_ROUTED_FAMILIES,
 )
 

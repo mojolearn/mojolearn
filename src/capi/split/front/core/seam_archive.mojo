@@ -11,7 +11,7 @@ from core.member_schema_state import MemberSchemaRecord
 from core.archive_member_common import ArchiveLoad
 from core.archive_words import archive_pending
 from core.split_unit import split_unit_seam
-from core.split_unit_map import split_unit_of_family
+from core.split_unit_map_families import split_unit_of_family
 from core.seam_ids_b import SEAM_ARCHIVE_SAVE, SEAM_ARCHIVE_LOAD
 # lane split-wiring (2026-12-09): the single form's family map; a family with no body is refused here in the single
 # form's words and asks no unit (the first split smoke asked the stats, prepsel and meta units, which hold no model file

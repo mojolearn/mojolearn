@@ -242,43 +242,94 @@ def gen_names(m):
                      + _unit_name_fn(m)) + "\n"
 
 
-def gen_map(m):
-    """core/split_unit_map.mojo: the unit names and indexes, which unit holds a family or a table, the kind and
-    route-word families, and the routed words for the refusals. Compares only; once per question."""
-    words, _routed = routed_families()
-    units = m["units"]
-    out = _GEN_HEAD + ['"""The split C library\'s unit map (core/split_unit.mojo)."""', ""] + _unit_index_lines(m)
-    all_tables = []
+#: THE ROUTING IN TWO MODULES (lane w55-layers, 2026-12-13): which unit serves a FAMILY (and the kind and route-word
+#: families, the routed families' words) and which unit serves a function TABLE are separate questions asked by
+#: separate split forms: the member resolver and the family seams (capi/split/front/core/member_route_resolve.mojo,
+#: seam_archive, seam_admit, seam_door_family, seam_schema_finish, seam_seq_steps, seam_split, seam_capi_results; in
+#: most units) ask the first, capi/split/front/core/function_route_rows.mojo asks the second. One module for both made a
+#: table moved between two function units change a file in every unit that routes a family. Each form imports its half.
+SPLIT_FAMILIES = "core/split_unit_map_families.mojo"
+SPLIT_TABLES = "core/split_unit_map_tables.mojo"
+
+
+def _either(var, values, quote=False):
+    return " or ".join("%s == %s" % (var, json.dumps(v) if quote else int(v)) for v in values)
+
+
+def _routed_tables(m):
+    """Every function entry table of the map, the front's first, in the units' order."""
+    out = []
     for rel in m["front"].get("function_rows", []):
-        all_tables += rows_tables(rel)
-    for u in units:
+        out += rows_tables(rel)
+    for u in m["units"]:
         for rel in u["function_rows"]:
-            all_tables += rows_tables(rel)
-    out.append("comptime SPLIT_ROUTED_FAMILIES = %s" % json.dumps(words))
-    out.append("comptime SPLIT_ROUTED_TABLES = %s" % json.dumps(", ".join(all_tables)))
+            out += rows_tables(rel)
+    return out
 
-    def either(var, values, quote=False):
-        return " or ".join("%s == %s" % (var, json.dumps(v) if quote else int(v)) for v in values)
 
-    out += ["", ""] + _unit_name_fn(m)
-    out += ["", "", "def split_unit_of_family(family: Int) -> Int:",
-            '    """The unit holding `family`\'s route row, -1 when none."""']
+def _family_fns(m):
+    """split_unit_of_family, split_unit_kind_family, split_unit_words_family (the map's and the families module's)."""
+    units = m["units"]
+    out = ["def split_unit_of_family(family: Int) -> Int:",
+           '    """The unit holding `family`\'s route row, -1 when none."""']
     for i, u in enumerate(units):
         if u["families"]:
-            out.append("    if %s:\n        return %d" % (either("family", u["families"]), i))
+            out.append("    if %s:\n        return %d" % (_either("family", u["families"]), i))
     out.append("    return -1")
     for fn, key in (("split_unit_kind_family", "kind_families"), ("split_unit_words_family", "words_families")):
         values = [f for u in units for f in u[key]]
         out += ["", "", "def %s(family: Int) -> Bool:" % fn,
                 '    """Whether `family` is one of the map\'s %s."""' % key,
-                "    return %s" % (either("family", values) if values else "False")]
-    out += ["", "", "def split_unit_of_table(table: String) -> Int:",
-            '    """The unit holding the function entry table `table`\'s rows, -1 when none."""']
-    for i, u in enumerate(units):
+                "    return %s" % (_either("family", values) if values else "False")]
+    return out
+
+
+def _table_fn(m):
+    """split_unit_of_table (the map's and the tables module's)."""
+    out = ["def split_unit_of_table(table: String) -> Int:",
+           '    """The unit holding the function entry table `table`\'s rows, -1 when none."""']
+    for i, u in enumerate(m["units"]):
         tables = [t for rel in u["function_rows"] for t in rows_tables(rel)]
         if tables:
-            out.append("    if %s:\n        return %d" % (either("table", tables, quote=True), i))
+            out.append("    if %s:\n        return %d" % (_either("table", tables, quote=True), i))
     out.append("    return -1")
+    return out
+
+
+def gen_families(m):
+    """core/split_unit_map_families.mojo (SPLIT_FAMILIES): which unit holds a family's route row, the kind and
+    route-word families, and the routed families' words for the refusals. Unit INDEXES, no unit name and no table: its
+    bytes move when a family moves between units or the unit order changes. Compares only; once per question."""
+    words, _routed = routed_families()
+    return "\n".join(_GEN_HEAD + ['"""The split C library\'s routing of the member families (core/split_unit.mojo)."""',
+                                  "", "comptime SPLIT_ROUTED_FAMILIES = %s" % json.dumps(words), "", ""]
+                     + _family_fns(m)) + "\n"
+
+
+def gen_tables(m):
+    """core/split_unit_map_tables.mojo (SPLIT_TABLES): which unit holds a function entry table's rows and the routed
+    tables' words. Its bytes move when a table moves between units or the unit order changes."""
+    return "\n".join(_GEN_HEAD + ['"""The split C library\'s routing of the function entry tables '
+                                  '(core/split_unit.mojo)."""', "",
+                                  "comptime SPLIT_ROUTED_TABLES = %s" % json.dumps(", ".join(_routed_tables(m))), "", ""]
+                     + _table_fn(m)) + "\n"
+
+
+def gen_map(m):
+    """core/split_unit_map.mojo: the names, the family routing and the table routing in one module (the text of before
+    the three modules above; assembled from the same generators).
+    OWED DELETION (lane w55-layers, 2026-12-13; wave55-cross.md): its one importer left is the generated split form of
+    core/verify_lanes.mojo (tools/ops/gen_verify_table.py, lane w55-fn-verify-tables' file), which needs only the
+    SPLIT_UNIT_<U> indexes. When that line imports core.split_unit_names, delete this function, SPLIT_MAP, its write
+    in `stage`, its `generated=` entry and its registrations (tools/generated_sources.py BUILD_WRITTEN,
+    tools/mojo_name_lint.py GENERATED_PREFIXES keeps the prefix for the two modules above)."""
+    words, _routed = routed_families()
+    out = _GEN_HEAD + ['"""The split C library\'s unit map (core/split_unit.mojo)."""', ""] + _unit_index_lines(m)
+    out.append("comptime SPLIT_ROUTED_FAMILIES = %s" % json.dumps(words))
+    out.append("comptime SPLIT_ROUTED_TABLES = %s" % json.dumps(", ".join(_routed_tables(m))))
+    out += ["", ""] + _unit_name_fn(m)
+    out += ["", ""] + _family_fns(m)
+    out += ["", ""] + _table_fn(m)
     return "\n".join(out) + "\n"
 
 
@@ -304,7 +355,9 @@ def hook_forms(m, text):
     cases = [(int(code), fn) for code, fn in HOOK_CASE.findall(text)]
     head = ["# SPDX-License-Identifier: Apache-2.0", "# GENERATED by tools/ops/capi_split.py into the split stage only.",
             "from core.member_schema_types import SchemaEstimator, SchemaValue"]
-    front = head + ["from core.split_unit import split_unit_hook", "from core.split_unit_map import SPLIT_UNIT_COUNT"]
+    # (lane w55-layers: the front's form imported SPLIT_UNIT_COUNT from the routing map and never used it, which put the
+    # map, and so every family and table move, in the closure of every image that admits a schema)
+    front = head + ["from core.split_unit import split_unit_hook"]
     direct = sorted({module_of[fn] for _c, fn in cases if module_of.get(fn) not in owner})
     for module in direct:
         front.append("from %s import %s" % (module, ", ".join(sorted(fn for _c, fn in cases if module_of[fn] == module))))
@@ -363,6 +416,7 @@ def stage(m, dest):
     # the unit roots' imports reach core/split_unit.mojo, which imports the generated map (2026-12-09: the first
     # split build after round 3 stopped here, "unresolved import in core/split_unit.mojo: core.split_unit_map")
     paths = native_stage.sources(SRC, entries, adapter_tops=set(native_stage.ADAPTER_TOPS) - {"capi"},
+                                 # (SPLIT_MAP's dotted name is a prefix of SPLIT_FAMILIES' and SPLIT_TABLES')
                                  generated=(SPLIT_MAP[:-5].replace("/", "."), SPLIT_NAMES[:-5].replace("/", "."),
                                             "core.split_hooks_"), also=(REPO,))
     for p in paths:
@@ -375,6 +429,8 @@ def stage(m, dest):
     shutil.copy2(SRC / SPLIT_RUNTIME, dest / SPLIT_RUNTIME)
     (dest / SPLIT_MAP).write_text(gen_map(m))
     (dest / SPLIT_NAMES).write_text(gen_names(m))
+    (dest / SPLIT_FAMILIES).write_text(gen_families(m))
+    (dest / SPLIT_TABLES).write_text(gen_tables(m))
     # the schema hooks: the front's form over the generated dispatch, and each unit's own hooks
     hooks_file = dest / HOOKS
     if hooks_file.is_file():

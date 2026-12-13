@@ -168,6 +168,48 @@ def test_the_unit_names_module_holds_the_indexes_and_names_and_no_routing():
     assert cs.gen_names(moved) == text
 
 
+def test_the_family_routing_and_the_table_routing_are_two_modules(monkeypatch):
+    # lane w55-layers: a table moved between two function units must leave the module the member resolver and the
+    # family seams import (in most units) byte for byte, and a family moved must leave the tables module
+    tables = {"a/function_rows_one.mojo": ["t_one"], "b/function_rows_two.mojo": ["t_two"]}
+    monkeypatch.setattr(cs, "rows_tables", lambda rel: tables[rel])
+    monkeypatch.setattr(cs, "routed_families", lambda: ("A (3), B (4)", [3, 4]))
+    m = {"front": {"function_rows": []},
+         "units": [{"unit": "alpha", "families": [3], "kind_families": [3], "words_families": [],
+                    "function_rows": ["a/function_rows_one.mojo"]},
+                   {"unit": "beta", "families": [4], "kind_families": [], "words_families": [4],
+                    "function_rows": ["b/function_rows_two.mojo"]}]}
+    families, table_text = cs.gen_families(m), cs.gen_tables(m)
+    assert "def split_unit_of_family(family: Int) -> Int:" in families and "    if family == 4:\n        return 1" in families
+    assert 'comptime SPLIT_ROUTED_FAMILIES = "A (3), B (4)"' in families
+    assert "def split_unit_kind_family" in families and "def split_unit_words_family" in families
+    assert "split_unit_of_table" not in families and "SPLIT_UNIT_" not in families and "t_one" not in families
+    assert 'comptime SPLIT_ROUTED_TABLES = "t_one, t_two"' in table_text
+    assert '    if table == "t_two":\n        return 1' in table_text
+    assert "split_unit_of_family" not in table_text and "SPLIT_UNIT_" not in table_text
+    table_moved = {"front": m["front"], "units": [dict(m["units"][0], function_rows=[]),
+                                                  dict(m["units"][1], function_rows=list(tables))]}
+    assert cs.gen_families(table_moved) == families and cs.gen_tables(table_moved) != table_text
+    family_moved = {"front": m["front"], "units": [dict(m["units"][0], families=[3, 4]),
+                                                   dict(m["units"][1], families=[], words_families=[])]}
+    assert cs.gen_tables(family_moved) == table_text and cs.gen_families(family_moved) != families
+    # the one-module map is the same functions, assembled from the same generators
+    whole = cs.gen_map(m)
+    for part in ("\n".join(cs._family_fns(m)), "\n".join(cs._table_fn(m)), "\n".join(cs._unit_name_fn(m))):
+        assert part in whole
+
+
+def test_the_front_hook_form_does_not_import_the_routing_map():
+    # lane w55-layers: the generated dispatch imported SPLIT_UNIT_COUNT from the map and never used it
+    hooks = ("from x.hooks import x_hook\n\n\n"
+             "def schema_hooks_dispatch(code: Int) raises:\n"
+             "    if code == 1:\n        x_hook(e, at, finals, words, validate)\n")
+    m = {"units": [{"unit": "alpha", "hook_modules": ["x.hooks"]}]}
+    front, units = cs.hook_forms(m, hooks)
+    assert "split_unit_map" not in front and "split_unit_hook(0, code, e, at, finals, words, validate)" in front
+    assert "x_hook(e[], at, finals[], words[], validate)" in units["alpha"]
+
+
 def test_the_closure_reads_function_scope_imports_and_package_initializers(tmp_path):
     # audit w53-core-reach: the walk of the verify key and the seams read imports at the start of a line only and no
     # package initializer; the compiler (and `stage`) reads both
