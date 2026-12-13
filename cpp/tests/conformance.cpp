@@ -1996,16 +1996,35 @@ int main(int argc, char **argv) {
 
     method_words(shard, count);
 
+    // lane w50-core (wave50-cross.md T1): the adapters' one comparable unit, "CONFORMANCE replayed R failed F" (the
+    // records and cases this shard replayed, and how many of them added a failure)
+    std::size_t conf_replayed = 0, conf_failed = 0;
     const std::vector<Fixture> fixtures = fixtures_of(cases.fixtures[0]);
-    for (std::size_t k = shard; k < cases.members.size(); k += count) member_record(cases.members[k], fixtures, col);
+    for (std::size_t k = shard; k < cases.members.size(); k += count) {
+        const int before = check::failures();
+        member_record(cases.members[k], fixtures, col);
+        ++conf_replayed;
+        if (check::failures() > before) ++conf_failed;
+    }
 
     // the functions' inline cases, sharded as the estimators' (each function an independent unit)
-    for (std::size_t k = shard; k < cases.functions.size(); k += count) function_record(cases.functions[k], col);
+    for (std::size_t k = shard; k < cases.functions.size(); k += count) {
+        const int before = check::failures();
+        function_record(cases.functions[k], col);
+        ++conf_replayed;
+        if (check::failures() > before) ++conf_failed;
+    }
 
     // the member cases (M records), sharded as the estimators' (each case an independent unit)
     std::size_t replayed = 0, mine = 0;
     for (std::size_t k = shard; k < cases.member_cases.size(); k += count, ++mine) {
-        replayed += static_cast<std::size_t>(member_case_record(cases.member_cases[k], col));
+        const int before = check::failures();
+        const int ran = member_case_record(cases.member_cases[k], col);
+        replayed += static_cast<std::size_t>(ran);
+        if (ran) {
+            ++conf_replayed;
+            if (check::failures() > before) ++conf_failed;
+        }
     }
     std::printf("member cases: %zu replayed, %zu of another column or skipped\n", replayed, mine - replayed);
     std::printf("function stated refusals LEFT: %zu (each a listed function or another column's)\n", g_refusals_left);
@@ -2013,7 +2032,13 @@ int main(int argc, char **argv) {
 
     // the list form of a method (S records), on the first shard only
     if (shard == 0) {
-        for (const Node &s : cases.splits) split_record(s);
+        for (const Node &s : cases.splits) {
+            const int before = check::failures();
+            split_record(s);
+            ++conf_replayed;
+            if (check::failures() > before) ++conf_failed;
+        }
     }
+    std::printf("CONFORMANCE replayed %zu failed %zu\n", conf_replayed, conf_failed);
     return check::summary("conformance");
 }
