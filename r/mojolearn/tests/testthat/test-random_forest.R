@@ -118,7 +118,11 @@ test_that("an integer above 2**53 reaches the core exact (a whole double, or a b
   x <- smoke_kmeans_x()
   y <- factor(rep(c("low", "high"), each = 6L))
   expect_s3_class(fit(random_forest("classifier", n_estimators = 5L, random_state = 2^60), x, y), "mojolearn_model")
-  expect_error(random_forest("classifier", random_state = 2^64), "is not a whole number an int64 holds", fixed = TRUE)
+  # (lane w51-adapters, job 0105: since core-forms B5 R's double goes UNTYPED and the CORE reads it (the glue's INT
+  # check no longer sees it); random_state is read at fit (its schema stage fit_xy), where the core refuses a whole
+  # double outside int64 in these words: wave51-cross.md A3)
+  expect_error(fit(random_forest("classifier", n_estimators = 5L, random_state = 2^64), x, y),
+               "is not a whole number an int64 holds", fixed = TRUE)
   # max_features = 3 is a count (a whole double above 1 for a parameter taking int and float), as before the
   # wrappers were generated; 0.5 a fraction
   expect_s3_class(fit(random_forest("classifier", n_estimators = 5L, max_features = 3), x, y), "mojolearn_model")
