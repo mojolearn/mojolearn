@@ -2384,6 +2384,19 @@ if isKey(x, 'dtype') && any(strcmp(x('dtype'), {'C64', 'C128'})) && exist('OCTAV
     % wave 32, so this meets only an output read through a nested path)
     f = mc_field(keep_complex(f.raw, true));
 end
+if exist('OCTAVE_VERSION', 'builtin') > 0 && isnumeric(f.raw) && isreal(f.raw) && ...
+        (isKey(x, 'same_as') || isKey(x, 'differs_from'))
+    % (lane w51-adapters, job 0105 fn40_real_sht_* call 10 "its output differs from $a": the second __call__'s answer,
+    % which no expectation states C64, came back narrowed to real by GNU Octave (all imaginary parts 0 for a constant
+    % field) while $a, stated C64 at call 9, was made complex by `mc_stated_complex`: N real values against 2N parts, so
+    % the counts differed before any word was compared (w49's per-part bits compare never ran). The answer is made
+    % complex again when the output it is compared with is complex of its class)
+    if isKey(x, 'same_as'), ref = x('same_as'); else, ref = x('differs_from'); end
+    gf = mc_read_ref(c, ref);
+    if ~isempty(gf) && any(strcmp(gf.dtype, {'C64', 'C128'})) && strcmp(class(f.raw), mc_complex_class(gf.dtype))
+        f = mc_field(keep_complex(f.raw, true));
+    end
+end
 % (wave 17, matlab.log sets / bioequivalent / converged: a U8 field of 0 / 1, Python's bool array, is a MATLAB logical
 % array, the gateway's one form of a U8 and a BOOL field (mojolearn_mex.c ml_result_field): its class 'logical' is the
 % expected 'U8' as much as 'BOOL'; every other dtype is compared exactly)
