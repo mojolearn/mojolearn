@@ -989,7 +989,9 @@ def test_the_build_never_takes_another_form_than_the_job_exported():
     res = run("unset NC_TS_FORM NC_LINK_BUILD_LIB NC_TS_LIB_LATER")
     assert res.returncode == 0 and "FORM=core" in res.stdout and "every program whole-core" in res.stdout
     res = run("export NC_TS_FORM=front; unset NC_LINK_BUILD_LIB NC_TS_LIB_LATER")
-    assert res.returncode == 2 and "REFUSED" in res.stdout and "FORM=" not in res.stdout
+    # (the refusal text itself names NC_TS_FORM=front: the function's own FORM= line must not have been reached)
+    assert res.returncode == 2 and "REFUSED" in res.stdout
+    assert not any(line.startswith("FORM=") for line in res.stdout.splitlines())
     res = run("export NC_TS_FORM=front NC_TS_LIB_LATER=1")
     assert res.returncode == 0 and "FORM=front" in res.stdout and "testsuite: form front" in res.stdout
     res = run("export NC_TS_FORM=core; unset NC_TS_LIB_LATER")
