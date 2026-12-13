@@ -185,7 +185,7 @@ from core.archive_member_entry import archive_model_load_class
 from core.archive_member_entry import archive_model_save
 from core.member_host_door import member_host_clone
 from core.member_host_params import member_host_class
-from core.member_schema_hash import SCHEMA_HASH  # the one-word module (wave 55: not the table, for one word)
+from core.member_schema_table import SCHEMA_HASH
 from core.member_schema_types import SCHEMA_VALUE_TEXT
 from core.archive_member_common import (
     ARCHIVE_DEVICE_GPU, ARCHIVE_DEVICE_CPU, ARCHIVE_DEVICE_DEFAULT, archive_value_text, archive_named_value,
