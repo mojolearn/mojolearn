@@ -130,6 +130,19 @@ def read_plan(gen: Path) -> list[tuple[str, str, list[str]]]:
     return units
 
 
+def plan_form(gen: Path) -> tuple[Path | None, set[str]]:
+    """(the check tree a unit-front plan compiles against, its `tree` line, else None; the ids of its whole-core units,
+    its `form <id> core` lines): tools/ops/native_testsuite_groups.py THE UNIT FRONT FOR CHECKS."""
+    tree, core = None, set()
+    for line in (gen / "plan.txt").read_text().splitlines():
+        parts = line.split()
+        if len(parts) >= 2 and parts[0] == "tree":
+            tree = Path(parts[1])
+        elif len(parts) >= 3 and parts[0] == "form" and parts[2] == "core":
+            core.add(parts[1])
+    return tree, core
+
+
 #: THE IMPORTS THE WALKER COULD NOT FOLLOW (lane w26-evidence, 2026-12-12: the first `affected` run selected 880 of 880
 #: checks; a check with an unresolved import was keyed by the whole tree, so any change reran it). Two forms:
 #: (1) THE LINKED CHECKS' PACKAGE `native` (`from native.parity_a_public import ...`): tools/ops/native_testsuite.sh
@@ -167,12 +180,13 @@ class Sources:
     file replaced by its tracked inputs. Both resolve the two forms above; what is left unresolved is named
     (`<file>: import <module>`)."""
 
-    def __init__(self, repo: Path, roots: list[Path]):
+    def __init__(self, repo: Path, roots: list[Path], src: Path | None = None):
         self.repo = Path(repo).resolve()   # the graph's paths are resolved: compared and made relative against these
         repo = self.repo
         # the Mojo import root (2026-12-09, the move under src/): imports resolve under it, and a file is keyed by its
-        # import-root-relative path, as before the move
-        self.src = repo / "src"
+        # import-root-relative path, as before the move. `src`: another import root laid out as src/ (the check tree of
+        # tools/ops/check_overlay.py, THE UNIT FRONT FOR CHECKS: a unit-front program's closure is walked there)
+        self.src = Path(src).resolve() if src is not None else repo / "src"
         # bench/ at the repository root (-I .); tests/ for the linked checks' package `native` (LINK_ROOTS)
         self.graph = check_sources.SourceGraph(self.src, also=(repo, *(repo / r for r in LINK_ROOTS)))
         self.graph.parse_all(roots)
@@ -256,7 +270,10 @@ class Sources:
             files, unresolved, generated = self._walk(root)
             out = set()
             for path in files:
-                rel = str(path.relative_to(self.repo)) if path.is_relative_to(self.repo) else ""
+                # a file of the import root by its src/-form name (the check tree's copy of a generated file is keyed by
+                # its inputs as the checkout's is), any other by its repository-relative path
+                rel = ("src/" + path.relative_to(self.src).as_posix() if path.is_relative_to(self.src)
+                       else str(path.relative_to(self.repo)) if path.is_relative_to(self.repo) else "")
                 if rel in self.generated:
                     generated |= {rel}
                 else:
@@ -333,24 +350,43 @@ def unit_fields(repo: Path, column: str, gen: Path, flags: list[str], environ=No
     missing = sorted({m for _, _, members in units for m in members} - set(paths))
     if missing:
         raise SystemExit(f"native_testsuite_cache: the plan names files that are not checks: {' '.join(missing[:5])}")
-    sources = Sources(repo, [paths[m] for _, _, members in units for m in members])
-    tree = None
+    # THE UNIT FRONT FOR CHECKS (tools/ops/check_overlay.py): a unit-front program compiles against the check tree, so
+    # its closure is walked there and every file of it (the front's resolver and seams, the generated unit map and
+    # hook forms, the check's own imports) is keyed by its bytes in that tree; `form` tells the two kinds of program
+    # apart (the same members compile other code in each). A whole-core unit (`form <id> core`) is keyed as before.
+    check_tree, whole_core = plan_form(gen)
+    import check_overlay
+
+    def front_path(member):   # the member's file in the check tree
+        return check_overlay.tree_path(check_tree, paths[member], repo / "src")
+    sources = Sources(repo, [paths[m] for kind, ident, members in units for m in members
+                             if check_tree is None or ident in whole_core])
+    front = None
+    if check_tree is not None:
+        front = Sources(repo, [front_path(m) for _, ident, members in units if ident not in whole_core
+                               for m in members], src=check_tree)
+    trees: dict[int, str] = {}
     out = []
     for kind, ident, members in units:
+        on_front = check_tree is not None and ident not in whole_core
+        walk = front if on_front else sources
         files, unresolved = set(), set()
         for member in members:
-            closure, missing_imports = sources.key_closure(paths[member])
+            root = front_path(member) if on_front else paths[member]
+            closure, missing_imports = walk.key_closure(root)
             files |= closure
             unresolved.update(missing_imports)
         generated = {}
         if kind == "group":
             for path in [gen / f"ts_group_{ident}.mojo"] + [gen / f"ts_{m}.mojo" for m in members]:
                 generated[path.name.replace(f"ts_group_{ident}.mojo", "driver")] = sha256_file(path)
-        fields = dict(common, kind=kind, members=members, generated=generated, source=sources.hashes(files),
+        fields = dict(common, kind=kind, members=members, generated=generated, source=walk.hashes(files),
                       unresolved=sorted(unresolved))
+        if on_front:
+            fields["form"] = "unit-front"
         if unresolved:
-            tree = tree or sources.tree()
-            fields["tree"] = tree
+            trees[id(walk)] = trees.get(id(walk)) or walk.tree()
+            fields["tree"] = trees[id(walk)]
         out.append((kind, ident, fields))
     return out
 
@@ -385,6 +421,16 @@ DATA_ROOTS = ("src/checks", "tests/native", "fixtures", "bench")
 _LITERAL = re.compile(r'"([^"\n]{3,240})"')
 # mojo_api directly, or the linked checks' package `native` (tests/native: mojo_api through it; cpc1-0098, lane w30-groups)
 _LINKED = re.compile(r"^[ \t]*(from|import)[ \t]+(mojo_api|native)([.\s]|$)", re.M)
+
+
+def overlay_targets(repo: Path) -> list[str]:
+    """The src-relative modules tools/ops/capi_units.json's front overlay replaces in the split stage ([] without a
+    map or an overlay)."""
+    try:
+        m = json.loads((Path(repo) / "tools" / "ops" / "capi_units.json").read_text())
+    except (OSError, ValueError):
+        return []
+    return sorted((m.get("front") or {}).get("overlay") or {})
 
 
 def is_linked(path: Path) -> bool:
@@ -484,6 +530,13 @@ def check_fields(repo: Path, column: str, names: list[str], flags: list[str], ti
         return []
     import native_testsuite_groups as ntg   # copy_source: the member copy a grouped check is compiled from
     sources = Sources(repo, [paths[n] for n in keyed])
+    # THE UNIT FRONT FOR CHECKS (tools/ops/check_overlay.py): a core check whose closure holds a module the split stage
+    # replaces with the front's form (the resolver, the function dispatch, a seam) runs that part of the product in the
+    # built unit libraries, from the front's code, so its verdict also holds the LIBRARY KEY (`units`: every unit's
+    # verify key, which holds each unit's closure and the front's, the flags and the build steps). Its own source
+    # closure stays keyed as before (the checkout's forms: a superset of the families it can reach). A check that holds
+    # no such module compiles the same code in both forms and is keyed as before.
+    targets = {(repo / "src" / t).resolve() for t in overlay_targets(repo)}
     data = DataIndex(repo, tracked_data(repo))
     data_sha: dict[str, str] = {}
     tree = None
@@ -500,6 +553,8 @@ def check_fields(repo: Path, column: str, names: list[str], flags: list[str], ti
                       copy=None if linked else member_copy_sha(ntg, paths[name]), timeout=str(timeout))
         if linked:
             fields.update(kind="linked-check", library=library)
+        elif library is not None and closure & targets:
+            fields["units"] = library
         if unresolved:
             tree = tree or sources.tree()   # once per call, not once per check
             fields["tree"] = tree

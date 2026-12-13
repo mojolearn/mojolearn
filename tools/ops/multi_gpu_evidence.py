@@ -196,8 +196,11 @@ def one_unit(unit, ctx):
     if kind == "faults":
         # (lane verify-in-core, 2026-12-08: tools/algos_lane_check.py --native-faults is deleted; its native-fault
         # part is tools/ops/native_fault_runner.py, the same rows, flags and verdicts)
+        # --whole-core (lane w44-unit-checks): the runner's front form runs a driver beside the CPU column's built split
+        # library, and this job builds and holds the GPU column's only (MOJOLEARN_LIB_DIR): the dist rows keep the
+        # form they had, every driver against src/
         argv = [sys.executable, str(ROOT / "tools/ops/native_fault_runner.py"), "--rows", FAULT_ROWS,
-                "--column", "cpu", "--out", str(ctx.out / "faults")]
+                "--column", "cpu", "--whole-core", "--out", str(ctx.out / "faults")]
         rc = er.run_cmd(argv, log, env, timeout=ctx.timeout)
         return dict(unit=name, rc=rc, seconds=round(time.time() - t0, 1), doc=None,
                     verdict="MATCH" if rc == 0 else "DIFFER",

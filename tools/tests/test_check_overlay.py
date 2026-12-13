@@ -1,0 +1,135 @@
+"""Tool tests for THE UNIT FRONT FOR CHECKS (lane w44-unit-checks, 2026-12-13): tools/ops/check_overlay.py and the fault
+runner's use of it (tools/ops/native_fault_runner.py). No compiler runs: the trees are temp directories."""
+
+from __future__ import annotations
+
+import os
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools" / "ops"))
+
+import check_overlay  # noqa: E402
+import native_fault_runner  # noqa: E402
+
+
+def _tree(root: Path) -> Path:
+    """A check tree: a front root reaching the split runtime, unit a's root reaching alpha/, unit b's beta/."""
+    files = {
+        "capi/mojolearn_core_capi.mojo": "from core.member_route_resolve import route\n",
+        "core/__init__.mojo": "",
+        "core/member_route_resolve.mojo": "from core.split_unit import split_unit_entry\n",
+        "core/split_unit.mojo": "def split_unit_entry(unit: Int) -> Int:\n    return unit\n",
+        "alpha/__init__.mojo": "",
+        "alpha/rows.mojo": "def fa() -> Int:\n    return 1\n",
+        "beta/__init__.mojo": "",
+        "beta/rows.mojo": "def fb() -> Int:\n    return 2\n",
+        "capi/split/unit_a.mojo": "from alpha.rows import fa\n",
+        "capi/split/unit_b.mojo": "from beta.rows import fb\n",
+        "checks/native_tests/plain_check.mojo": "from alpha.rows import fa\n",
+        "checks/native_tests/route_check.mojo": "from core.member_route_resolve import route\n",
+    }
+    for rel, text in files.items():
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_text(text)
+    return root
+
+
+def test_a_check_opens_the_units_only_when_its_closure_reaches_the_split_runtime(tmp_path):
+    tree = _tree(tmp_path / "tree").resolve()
+    plain, route = (tree / "checks/native_tests" / n for n in ("plain_check.mojo", "route_check.mojo"))
+    reach = check_overlay.closures(tree, [plain, route])
+    assert check_overlay.reaches_units(tree, reach[route]) and not check_overlay.reaches_units(tree, reach[plain])
+    # a check's path in the checkout, repository- or src-relative, maps into the tree
+    assert check_overlay.tree_path(tree, "src/checks/native_tests/plain_check.mojo") == plain
+    assert check_overlay.tree_path(tree, ROOT / "src/core/x.mojo") == tree / "core/x.mojo"
+
+
+def test_the_libraries_a_patch_reaches_are_the_ones_whose_closure_holds_its_files(tmp_path):
+    tree = _tree(tmp_path / "tree").resolve()
+    m = {"units": [{"unit": "a", "root": "capi/split/unit_a.mojo"}, {"unit": "b", "root": "capi/split/unit_b.mojo"},
+                   {"unit": "c", "root": "capi/split/unit_c.mojo"}]}   # c: no root written yet, never built
+    assert check_overlay.holders(tree, ["alpha/rows.mojo"], m) == ["a"]
+    assert check_overlay.holders(tree, ["core/split_unit.mojo"], m) == ["front"]
+    assert check_overlay.holders(tree, ["alpha/rows.mojo", "beta/rows.mojo"], m) == ["a", "b"]
+    assert check_overlay.holders(tree, ["checks/native_tests/plain_check.mojo"], m) == []
+    patch = ("diff --git a/alpha/rows.mojo b/alpha/rows.mojo\n--- a/alpha/rows.mojo\n+++ b/alpha/rows.mojo\n"
+             "@@ -1 +1 @@\n-    return 1\n+    return 2\n--- a/beta/rows.mojo\n+++ b/beta/rows.mojo\n")
+    assert check_overlay.patched_files(patch) == ["alpha/rows.mojo", "beta/rows.mojo"]
+
+
+def test_the_run_directory_names_the_program_as_the_front_beside_the_units(tmp_path):
+    prog = tmp_path / "group_trees"
+    prog.write_bytes(b"program")
+    lib = tmp_path / "lib"
+    run = check_overlay.run_dir(prog, tmp_path / "run", lib, "libmojolearn_core_sm_89_identical.so", ["trees", "meta"])
+    assert run == tmp_path / "run/libmojolearn_core_sm_89_identical.so" and os.access(run, os.X_OK)
+    assert os.stat(run).st_ino == os.stat(prog).st_ino
+    for u in ("trees", "meta"):
+        link = tmp_path / f"run/libmojolearn_unit_{u}_sm_89_identical.so"
+        assert link.is_symlink() and Path(os.readlink(link)) == lib.resolve() / link.name
+    # the owned host math a unit loads from beside itself ($ORIGIN / @loader_path: the run directory), linked too
+    helper = tmp_path / "run" / ("libMojolearnMath.dylib" if sys.platform == "darwin" else "libMojolearnMath.so")
+    assert check_overlay.HELPERS == (helper.name,)
+    assert helper.is_symlink() and Path(os.readlink(helper)) == lib.resolve() / helper.name
+    # made again in place (a program rebuilt into the same tree)
+    prog.unlink()
+    prog.write_bytes(b"rebuilt")
+    assert check_overlay.run_dir(prog, tmp_path / "run", lib, "libmojolearn_core_sm_89_identical.so", ["trees"]
+                                 ).read_bytes() == b"rebuilt"
+    with pytest.raises(ValueError):
+        check_overlay.run_dir(prog, tmp_path / "run", lib, "group_trees", ["trees"])
+
+
+def test_a_sabotaged_row_rebuilds_only_its_libraries_beside_links_to_the_built_ones(tmp_path):
+    base, scratch = tmp_path / "lib", tmp_path / "scratch"
+    base.mkdir()
+    for name in ("libmojolearn_core.so", "libmojolearn_unit_trees.so", "libmojolearn_unit_meta.so",
+                 "libMojolearnMath.so", "units.json", "peaks.tsv"):
+        (base / name).write_text(name)
+    native_fault_runner.scratch_library(base, scratch, ["trees"], "libmojolearn_core.so")
+    assert not (scratch / "libmojolearn_unit_trees.so").exists()            # the build writes it from the patch
+    assert os.stat(scratch / "libmojolearn_unit_meta.so").st_ino == os.stat(base / "libmojolearn_unit_meta.so").st_ino
+    assert os.stat(scratch / "libmojolearn_core.so").st_ino == os.stat(base / "libmojolearn_core.so").st_ino
+    for manifest in ("units.json", "peaks.tsv"):                             # rewritten by the build: copies
+        assert os.stat(scratch / manifest).st_ino != os.stat(base / manifest).st_ino
+        assert (scratch / manifest).read_text() == manifest
+    native_fault_runner.scratch_library(base, tmp_path / "s2", ["front"], "libmojolearn_core.so")
+    assert not (tmp_path / "s2/libmojolearn_core.so").exists() and (tmp_path / "s2/libmojolearn_unit_trees.so").exists()
+
+def test_the_fault_runner_takes_the_checks_flags_and_library_names(monkeypatch):
+    # audit w46-build: one definition (tools/ops/native_testsuite.sh `flags` / `lib`), the column's C library's flags
+    for k in ("NC_DEFINES", "NC_TARGET", "NC_LIB_TARGET", "MOJOLEARN_LIB_NAME", "MOJOLEARN_LIB_DIR"):
+        monkeypatch.delenv(k, raising=False)
+    ext = ".dylib" if sys.platform == "darwin" else ".so"
+    gpu = "metal" if sys.platform == "darwin" else "sm_89"
+    assert native_fault_runner.library_names("cpu") == ("host", "libmojolearn_core" + ext)
+    assert native_fault_runner.library_names("gpu") == (gpu, f"libmojolearn_core_{gpu}_identical" + ext)
+    import subprocess
+    lib = subprocess.run(["bash", "tools/ops/capi_build.sh", "--target", "host", "--mode", "identical",
+                          "--print-flags"], cwd=ROOT, check=True, capture_output=True, text=True).stdout.split()
+    flags = native_fault_runner.native_flags("cpu").split()
+    assert "-j" not in flags and sorted(flags) == sorted(lib)       # the library's words, nothing more or less
+    if sys.platform != "darwin":
+        dev = native_fault_runner.native_flags("gpu")
+        assert "--target-accelerator sm_89" in dev and "-D MOJOLEARN_RESIDENT_UPLOAD_COUNT=1" in dev
+    # a driver the native checks keep whole-core on its column (a reader of the resident upload counters on the GPU)
+    w = native_fault_runner.Worker.__new__(native_fault_runner.Worker)
+    w.whole_core, w.column = False, "gpu"
+    assert w.whole("checks/native_tests/resident_second_call.mojo")
+    w.column = "cpu"
+    assert not w.whole("checks/native_tests/resident_second_call.mojo")
+    # a sabotage of the front's files alone rebuilds nothing (the driver compiles the front code itself)
+    text = (ROOT / "tools/ops/native_fault_runner.py").read_text()
+    assert 'if rebuilt == ["front"]:' in text and "--workers {len(rebuilt)}" in text
+
+
+def test_the_library_build_is_not_edited_by_the_check_tree():
+    # capi_split.py is in the library's build key (capi_split.KEY_BUILD): the check tree calls its stage, it adds nothing
+    text = (ROOT / "tools/ops/check_overlay.py").read_text()
+    assert "capi_split.stage(" in text
+    import capi_split
+    assert "tools/ops/capi_split.py" in capi_split.KEY_BUILD and "tools/ops/check_overlay.py" not in capi_split.KEY_BUILD

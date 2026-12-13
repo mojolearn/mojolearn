@@ -7,6 +7,13 @@ file: the 361 GPU-column files took 4,741 s on the 14-core L40S (job nvc1-0004) 
 members share is compiled once per group.
 
     plan --column C --list LIST [--select SEL] --gen DIR [--costs TSV] [--cores N] [--target-seconds S] [--repo R]
+         [--tree CHECK_TREE --lib-peaks PEAKS_TSV]
+
+With --tree (what tools/ops/native_testsuite.sh build passes unless NC_TS_FORM=core) the plan is THE UNIT FRONT FOR
+CHECKS (block note at `plan_front`; tools/ops/check_overlay.py): every core check compiled against the split stage, one
+program per library unit, the other families from the built unit libraries at run time. Without it, the whole-core plan
+below (every module of the checkout, every family compiled into a program that reaches the resolver), kept behind that
+switch until the front form is measured on a box (AGENTS.md "remove what a change made unnecessary").
 
 LIST is `native_checks_report.py testsuite` output (`<name> <path>` per line) of the core-compiled checks this run
 runs; SEL (same form, default LIST) narrows it. ONLY THE SELECTED CHECKS ARE PLANNED (lane w30-groups, 2026-12-12):
@@ -418,19 +425,23 @@ def copy_source(src: str) -> tuple[str | None, str]:
     return src[:m.start()] + "\n".join(lines) + src[m.end():], ""
 
 
-def unit_roots(repo: Path) -> list[tuple[str, Path]]:
+def unit_roots(repo: Path, src: Path | None = None) -> list[tuple[str, Path]]:
+    """[(unit, its root file)] of tools/ops/capi_units.json under the import root `src` (default src/; the check tree
+    of THE UNIT FRONT FOR CHECKS, where a root's closure is the one its library compiles)."""
+    src = Path(src) if src is not None else repo / "src"
     m = json.loads((repo / "tools" / "ops" / "capi_units.json").read_text())
-    return [(u["unit"], repo / "src" / u["root"]) for u in m.get("units", []) if (repo / "src" / u["root"]).is_file()]
+    return [(u["unit"], src / u["root"]) for u in m.get("units", []) if (src / u["root"]).is_file()]
 
 
-def unit_owned_dirs(repo: Path, sources=None) -> dict[str, str]:
+def unit_owned_dirs(repo: Path, sources=None, src: Path | None = None) -> dict[str, str]:
     """{top-level source directory under src/: the C library unit that OWNS it} (module note GROUPS BY PRODUCT UNIT):
     the directories of a unit's rows and hook modules (tools/ops/capi_units.json), and the directories exactly one
     unit root's import closure reaches (the same walk as the program keys: native_testsuite_cache.Sources). A
-    directory two units claim belongs to neither (shared)."""
+    directory two units claim belongs to neither (shared). `src`: the import root walked (the check tree: each root's
+    closure through the front's resolver, the library unit's own)."""
     import native_testsuite_cache as ntc
     m = json.loads((repo / "tools" / "ops" / "capi_units.json").read_text())
-    src = repo / "src"
+    src = Path(src).resolve() if src is not None else repo / "src"
     claims: dict[str, set[str]] = {}
     for u in m.get("units", []):
         own = {r.split("/", 1)[0] for r in u.get("member_rows", []) + u.get("function_rows", [])}
@@ -438,11 +449,11 @@ def unit_owned_dirs(repo: Path, sources=None) -> dict[str, str]:
         for d in own:
             claims.setdefault(d, set()).add(u["unit"])
     explicit = {d: next(iter(us)) for d, us in claims.items() if len(us) == 1}
-    roots = unit_roots(repo)
+    roots = unit_roots(repo, src)
     reach: dict[str, set[str]] = {}
     if roots:
         # one parse of the graph for the unit roots and the checks (check_units passes it)
-        sources = sources or ntc.Sources(repo, [r for _, r in roots])
+        sources = sources or ntc.Sources(repo, [r for _, r in roots], src=src)
         for unit, root in roots:
             files, _ = sources.closure(root)
             for f in files:
@@ -455,17 +466,28 @@ def unit_owned_dirs(repo: Path, sources=None) -> dict[str, str]:
     return out
 
 
-def check_units(repo: Path, entries: list[tuple[str, str]]) -> tuple[dict[str, str], dict[str, list[str]]]:
-    """({check: its unit or "shared"}, {check: the core directories its closure reaches, most files first}), from
-    each check's import closure: the unit owning most of its files (ties: the unit name)."""
+def check_units(repo: Path, entries: list[tuple[str, str]], tree: Path | None = None
+                ) -> tuple[dict[str, str], dict[str, list[str]], set[str]]:
+    """({check: its unit or "shared"}, {check: the core directories its closure reaches, most files first}, {the
+    checks whose closure reaches the split runtime, core/split_unit.mojo}), from each check's import closure: the unit
+    owning most of its files (ties: the unit name). `tree`: walk the closures in the check tree (THE UNIT FRONT FOR
+    CHECKS: what the program compiles there; a check that reaches the split runtime opens unit libraries at run time);
+    without it, in src/ (the third set is then empty)."""
     import native_testsuite_cache as ntc
-    roots = unit_roots(repo) if (repo / "tools" / "ops" / "capi_units.json").is_file() else []
-    sources = ntc.Sources(repo, [r for _, r in roots] + [repo / p for _, p in entries])
-    owned = unit_owned_dirs(repo, sources) if roots else {}
-    src = repo / "src"
-    units, dirs = {}, {}
+    src = Path(tree).resolve() if tree is not None else repo / "src"
+
+    def where(path: str) -> Path:   # a check's file under the walked import root
+        return src / Path(path).relative_to("src") if tree is not None and Path(path).parts[:1] == ("src",) \
+            else repo / path
+    roots = unit_roots(repo, src) if (repo / "tools" / "ops" / "capi_units.json").is_file() else []
+    sources = ntc.Sources(repo, [r for _, r in roots] + [where(p) for _, p in entries], src=src)
+    owned = unit_owned_dirs(repo, sources, src) if roots else {}
+    runtime = (src / "core" / "split_unit.mojo").resolve()
+    units, dirs, reach = {}, {}, set()
     for name, path in entries:
-        files, _ = sources.closure(repo / path)
+        files, _ = sources.closure(where(path))
+        if tree is not None and runtime in files:
+            reach.add(name)
         per_unit: dict[str, int] = {}
         per_dir: dict[str, int] = {}
         for f in files:
@@ -479,7 +501,7 @@ def check_units(repo: Path, entries: list[tuple[str, str]]) -> tuple[dict[str, s
                 per_unit[owned[rel[0]]] = per_unit.get(owned[rel[0]], 0) + 1
         units[name] = min(per_unit, key=lambda u: (-per_unit[u], u)) if per_unit else "shared"
         dirs[name] = sorted(per_dir, key=lambda d: (-per_dir[d], d))
-    return units, dirs
+    return units, dirs, reach
 
 
 def unit_groups(names: list[str], unit_of: dict[str, str]) -> dict[str, list[str]]:
@@ -509,6 +531,199 @@ def _entries(path: str) -> list[tuple[str, str]]:
     return [tuple(line.split()[:2]) for line in Path(path).read_text().splitlines() if len(line.split()) >= 2]
 
 
+def write_program(gen: Path, gid: str, members: list[str], copies: dict[str, str], dirs: dict[str, list[str]],
+                  plan: list[str]) -> str:
+    """One group program into DIR (its members' copies and its driver) and its `group` line onto `plan`; returns the
+    top directories its members reach, for its `why` line (both forms of plan)."""
+    reach: dict[str, int] = {}
+    for m in members:
+        (gen / f"ts_{m}.mojo").write_text(copies[m])
+        for d in dirs.get(m, [])[:3]:
+            reach[d] = reach.get(d, 0) + 1
+    (gen / f"ts_group_{gid}.mojo").write_text(driver(members))
+    plan.append(f"group {gid} " + " ".join(members))
+    return ",".join(sorted(reach, key=lambda d: (-reach[d], d))[:4]) or "-"
+
+
+# ---- THE UNIT FRONT FOR CHECKS (lane w44-unit-checks, 2026-12-13; tools/ops/check_overlay.py) -----------------------
+# With --tree (the check tree native_testsuite.sh build stages), a core check is compiled against the split stage: its
+# own imports and the front's resolver and seams, never every family (the other families run in the built unit
+# libraries). Measured before, box job cpc1-0101: about 30 checks that make or fit a state by name compiled at 19.6 to
+# 25.4 GB for 1,580 to 3,840 s each, the native programs 160,000 core-seconds against the library's 17,268. So:
+# - ONE PROGRAM PER LIBRARY UNIT (Andrew, 2026-12-13: "split the checks to line up with the library"): a unit's checks
+#   share one program, named after the unit, so the unit's code the checks reach compiles once for all of them and a
+#   change in one unit recompiles that unit's program (and `shared`'s when shared code changed). A unit's program is
+#   split only by MEASUREMENT: when this box's record shows the unit's checks costing more than FRONT_SPLIT_FACTOR x
+#   the unit's own library compile (or TARGET_SECONDS, whichever is more), into as many programs as that takes (at most
+#   one a check), dealt by `deal`. No core-count floor: the 26 unit programs and the light ones fill the cores, and a
+#   floor would compile a unit's code once per extra program. The checks of NO library unit (`shared`: they share no
+#   unit's code) are split for wall time as the whole-core plan splits light checks (split_bins: TARGET_SECONDS, at
+#   least the cores the unit programs leave), DEFAULT_CHECK_SECONDS each until measured.
+# - THE ESTIMATES: a program measured before with exactly these members takes its own last runs; otherwise the unit's
+#   library compile (the store's peaks.tsv, --lib-peaks: the closure the unit's program reaches at most) plus
+#   FRONT_MEMBER_SECONDS a member for its own test code, at the unit library's peak; members measured in front
+#   programs on this box add their measured share instead. The record keeps these programs apart from the whole-core
+#   ones (column `<column>/front`): the same members cost an order of magnitude less here.
+# - WHOLE_CORE: the checks that cannot run against the built units, each with its reason, compiled alone as before.
+#: a unit program is split when it costs more than this many times its unit's own library compile (measured)
+FRONT_SPLIT_FACTOR = 2.0
+#: a member's own test code inside a unit program: cpc1-0098's trees program, 157 checks in 3,796 s, about 24 s each
+#: beside the code they share
+FRONT_MEMBER_SECONDS = 25.0
+#: a unit with no library measurement: the longest and the largest unit compile of box job cpc1-0101 (nnrt 1,888 s;
+#: prep 12.0 GiB), so an unmeasured program is admitted with the most any unit took
+FRONT_DEFAULT = (1888.0, 12.0 * 1048576)
+#: the checks that stay whole-core, with the reason (by name; the define readers are found by `whole_core_reason`)
+WHOLE_CORE: dict[str, str] = {}
+
+
+def whole_core_reason(column: str, name: str, text: str) -> str:
+    """Why check `name` (source `text`) cannot run against the built units on `column`, "" when it can: a WHOLE_CORE
+    name, or, on the GPU column, a reader of the resident upload counters (core/resident_upload_count.mojo: compiled
+    only under -D MOJOLEARN_RESIDENT_UPLOAD_COUNT=1, the native checks' GPU define; the library units are built without
+    it and note nothing, so the counters would read 0 around a fit that ran in a unit)."""
+    if name in WHOLE_CORE:
+        return WHOLE_CORE[name]
+    if column == "gpu" and "resident_upload_copies" in text:
+        return "reads_the_resident_upload_counters:_the_built_units_are_compiled_without_MOJOLEARN_RESIDENT_UPLOAD_COUNT"
+    return ""
+
+
+def library_costs(path: str) -> dict[str, tuple[float, float]]:
+    """{library unit ("front" included): (compile seconds, peak kB)} from a split build's peaks.tsv (tools/ops/
+    capi_split.py: `unit seconds peak_gib est_gib rc`; a failed compile's peak is a lower bound, kept as one); {} when
+    there is none."""
+    p = Path(path) if path else None
+    if p is None or not p.is_file():
+        return {}
+    out = {}
+    for line in p.read_text(errors="replace").splitlines()[1:]:
+        f = line.split("\t")
+        try:
+            out[f[0]] = (float(f[1]), float(f[2]) * 1048576)
+        except (IndexError, ValueError):
+            continue
+    return out
+
+
+class FrontRecord:
+    """The box's record of unit-front programs (read_costs over `<column>/front`): a program measured with exactly
+    some members, and each member's share of the programs it was measured in (seconds over members, the program's
+    peak: a member never peaks above its program)."""
+
+    def __init__(self, rows):
+        self.program: dict[tuple[str, ...], list[tuple[float, float]]] = {}
+        self.share: dict[str, list[tuple[float, float]]] = {}
+        for members, secs, peak in rows:
+            _keep_recent(self.program.setdefault(members, []), (secs, peak))
+            for m in members:
+                _keep_recent(self.share.setdefault(m, []), (secs / len(members), peak))
+
+    def measured(self, m: str) -> bool:
+        return m in self.share
+
+    def estimate(self, members, base: tuple[float, float], member: float = FRONT_MEMBER_SECONDS) -> tuple[float, float]:
+        """(seconds, peak kB) of one program of `members` whose unit compiles in `base`, `member` seconds an unmeasured
+        member (THE ESTIMATES above)."""
+        got = self.program.get(tuple(sorted(members)))
+        if got:
+            return max(s for s, _ in got), max(p for _, p in got)
+        measured = [m for m in members if m in self.share]
+        secs = sum(max(s for s, _ in self.share[m]) for m in measured)
+        secs += (base[0] if not measured else 0.0) + member * (len(members) - len(measured))
+        peak = max([base[1]] + [max(p for _, p in self.share[m]) for m in measured])
+        return secs, peak
+
+    def seconds(self, m: str, default: float) -> float:
+        """A member's measured share, else `default`."""
+        return max(s for s, _ in self.share[m]) if m in self.share else default
+
+
+def front_bins(members: list[str], rec: FrontRecord, base: tuple[float, float], target: float) -> list[list[str]]:
+    """A unit's checks in programs (ONE PROGRAM PER LIBRARY UNIT above): one, unless its members were measured here and
+    cost more than max(target, FRONT_SPLIT_FACTOR x the unit's library compile)."""
+    if not any(rec.measured(m) for m in members):
+        return [sorted(members)]
+    limit = max(target, FRONT_SPLIT_FACTOR * base[0])
+    k = max(1, min(len(members), math.ceil(rec.estimate(members, base)[0] / limit)))
+    return deal(members, {m: rec.seconds(m, FRONT_MEMBER_SECONDS) for m in members}, k)
+
+
+def plan_front(a, repo: Path, gen: Path, entries, copies: dict[str, str], grouped: list[str],
+               singles: list[tuple[str, str]], tree: Path) -> int:
+    """The plan of THE UNIT FRONT FOR CHECKS (block note above). Lines beside the core plan's: `tree <dir>` (the import
+    root every front program compiles against), `form <id> front|core` per program and single, `units <id>` for a
+    program a member of which reaches the split runtime (it runs from its run directory, beside the built units:
+    tools/ops/check_overlay.py THE RUN DIRECTORY; native_testsuite.sh unit_ready)."""
+    paths = dict(entries)
+    core_only = {}
+    for n, p in entries:
+        why = whole_core_reason(a.column, n, copies.get(n) or (repo / p).read_text(errors="replace"))
+        if why:
+            core_only[n] = why
+    grouped = [n for n in grouped if n not in core_only]
+    front_singles = [(n, why) for n, why in singles if n not in core_only]
+    walked = grouped + [n for n, _ in front_singles]
+    unit_of, dirs, reach = check_units(repo, [(n, paths[n]) for n in walked], tree) if walked else ({}, {}, set())
+    lib = library_costs(a.lib_peaks)
+
+    rec = FrontRecord(read_costs(a.costs, f"{a.column}/front"))
+    light_peak = DEFAULT_CHECK_PEAK_MB[a.column] * 1024
+
+    def base(u: str, members=()) -> tuple[float, float]:
+        """A program's base: a unit's own library compile; a `shared` program none (its members are light checks of no
+        unit, DEFAULT_CHECK_SECONDS each), at the front library's peak when a member reaches the front's code"""
+        if u == "shared":
+            front = lib.get("front", FRONT_DEFAULT)[1]
+            return 0.0, front if any(m in reach for m in members) else light_peak
+        return lib.get(u) or FRONT_DEFAULT
+
+    def estimate(u: str, members) -> tuple[float, float]:
+        return rec.estimate(members, base(u, members), DEFAULT_CHECK_SECONDS if u == "shared" else FRONT_MEMBER_SECONDS)
+    units = unit_groups(grouped, unit_of)
+    bins = {u: front_bins(ms, rec, base(u), a.target_seconds) for u, ms in units.items() if u != "shared"}
+    if units.get("shared"):
+        # the checks of no library unit share no unit's code: split for wall time as the whole-core plan splits its
+        # light checks (split_bins: the target, and the cores the unit programs leave)
+        bins["shared"] = split_bins({"shared": units["shared"]}, lambda m: rec.seconds(m, DEFAULT_CHECK_SECONDS),
+                                    max(1, a.cores - sum(len(b) for b in bins.values())), a.target_seconds)["shared"]
+    programs = name_programs(bins)
+    plan, est, progs = [f"tree {tree}"], [], []
+    for gid, members in programs.items():
+        u = unit_of.get(members[0], "shared")
+        for m in members:
+            secs, peak = with_margin(estimate(u, [m]))
+            est.append(f"est {m} {round(secs)} {round(peak)}")
+        top = write_program(gen, gid, members, copies, dirs, plan)
+        plan.append(f"form {gid} front")
+        if any(m in reach for m in members):
+            plan.append(f"units {gid}")
+        plan.append(f"why {gid} {u} unit-front:_its_members'_own_imports_({top})_and_the_front's_resolver,_the_other"
+                    f"_families_from_the_built_unit_libraries")
+        secs, peak = with_margin(estimate(u, members))
+        progs.append((secs, peak))
+        plan.append(f"cost {gid} {round(secs)} {round(peak)} {sum(rec.measured(m) for m in members)}/{len(members)}")
+    for n, why in front_singles:
+        u = unit_of.get(n, "shared")
+        plan += [f"single {n} {why.replace(' ', '_')}", f"form {n} front"] + ([f"units {n}"] if n in reach else [])
+        secs, peak = with_margin(estimate(u, [n]))
+        progs.append((secs, peak))
+        est.append(f"est {n} {round(secs)} {round(peak)}")
+    # the whole-core checks (WHOLE_CORE): alone, from the record of whole-core compiles, as the core plan sizes them
+    core = Estimates(read_costs(a.costs, a.column), DEFAULT_CHECK_PEAK_MB[a.column] * 1024)
+    for n in sorted(core_only):
+        plan += [f"single {n} whole-core:{core_only[n]}", f"form {n} core"]
+        secs, peak = with_margin(core.check(n))
+        progs.append((secs, peak))
+        est.append(f"est {n} {round(secs)} {round(peak)}")
+    budget = budget_kb(a.budget_gib)
+    plan.append(f"memory {round(budget)} 0 0 0 {round(simulate(progs, a.cores, budget))}")
+    plan += est
+    (gen / "plan.txt").write_text("\n".join(plan) + "\n")
+    print("\n".join(plan))
+    return 0
+
+
 def cmd_plan(a) -> int:
     entries = _entries(a.list)
     if a.select:  # only the selected checks are planned (module note ONLY THE SELECTED CHECKS ARE PLANNED)
@@ -532,7 +747,9 @@ def cmd_plan(a) -> int:
             continue
         copies[name] = text
         grouped.append(name)
-    unit_of, dirs = check_units(repo, [(n, p) for n, p in entries if n in copies]) if grouped else ({}, {})
+    if a.tree:
+        return plan_front(a, repo, gen, entries, copies, grouped, singles, Path(a.tree).resolve())
+    unit_of, dirs, _ = check_units(repo, [(n, p) for n, p in entries if n in copies]) if grouped else ({}, {}, set())
     # the estimates (module note THE ESTIMATES): the box's record, else the defaults; a check whose peak is above the
     # memory per core is memory-bound (module note MEMORY-BOUND CHECKS)
     budget = budget_kb(a.budget_gib)
@@ -548,16 +765,9 @@ def cmd_plan(a) -> int:
     plan, est = [], []
     for gid, members in programs.items():
         for m in members:
-            (gen / f"ts_{m}.mojo").write_text(copies[m])
             secs, peak = with_margin(ests.check(m))
             est.append(f"est {m} {round(secs)} {round(peak)}")
-        (gen / f"ts_group_{gid}.mojo").write_text(driver(members))
-        plan.append(f"group {gid} " + " ".join(members))
-        reach: dict[str, int] = {}
-        for m in members:
-            for d in dirs.get(m, [])[:3]:
-                reach[d] = reach.get(d, 0) + 1
-        top = ",".join(sorted(reach, key=lambda d: (-reach[d], d))[:4]) or "-"
+        top = write_program(gen, gid, members, copies, dirs, plan)
         plan.append(f"why {gid} {unit_of.get(members[0], 'shared')} core-compiled:_its_members_import_the_core's_own"
                     f"_modules_({top}),_not_only_the_C_library's_public_surface")
         # the program's estimate and the peak it is admitted with (module note THE ESTIMATES)
@@ -839,7 +1049,19 @@ def main() -> int:
     pl.add_argument("--target-seconds", type=float, default=TARGET_SECONDS)
     pl.add_argument("--budget-gib", type=float, default=0.0,
                     help="memory the compiles fit in (default: SCHED_BUDGET_KB, else the allocation's available memory)")
+    pl.add_argument("--tree", default="",
+                    help="the check tree (tools/ops/check_overlay.py stage): plan THE UNIT FRONT FOR CHECKS against it")
+    pl.add_argument("--lib-peaks", default="",
+                    help="the split library's peaks.tsv (each unit's compile seconds and peak: the front programs' base)")
+    w = sub.add_parser("whole-core", help="exit 0 and print the reason when a check stays whole-core (WHOLE_CORE)")
+    w.add_argument("--column", required=True, choices=("cpu", "gpu"))
+    w.add_argument("--name", required=True)
+    w.add_argument("--file", required=True)
     a = p.parse_args()
+    if a.cmd == "whole-core":   # tools/ops/native_testsuite.sh one: the plan's rule, one source
+        why = whole_core_reason(a.column, a.name, Path(a.file).read_text(errors="replace"))
+        print(why)
+        return 0 if why else 1
     return cmd_compile(a) if a.cmd == "compile" else cmd_plan(a)
 
 
