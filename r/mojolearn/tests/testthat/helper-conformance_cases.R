@@ -191,8 +191,17 @@ mlc_fn <- function(name) {
   fn <- sub("^mojolearn_", "", spec$r_class)
   # lane fix-julia-r: an estimator whose snake name is a function of R's attached packages is constructed by name +
   # "_model" (r_template.py r_name: ARIMA's arima_model, the Sum kernel's sum_model); it was skipped as "not offered"
-  for (name in c(fn, paste0(fn, "_model"))) {
-    if (exists(name, envir = asNamespace("mojolearn"), inherits = FALSE)) return(name)
+  ns <- asNamespace("mojolearn")
+  for (cand in c(fn, paste0(fn, "_model"))) {
+    if (exists(cand, envir = ns, inherits = FALSE)) return(cand)
+  }
+  # lane w51-adapters (job 0105: "estimator UNet / LanguageModel is not offered in R"): a module-level maker of another
+  # class (C56: UNet and LanguageModel make a Sequential) is R's `<class>_<maker>` (r_template.py constructor_name:
+  # sequential_UNet), the function whose construction is by that entry's name
+  want <- sprintf(".ml_construct_named(\"%s\"", name)
+  for (cand in ls(ns, pattern = sprintf("_%s$", name))) {
+    f <- get(cand, envir = ns)
+    if (is.function(f) && any(grepl(want, deparse(body(f)), fixed = TRUE))) return(cand)
   }
   NULL
 }

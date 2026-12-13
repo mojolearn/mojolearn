@@ -658,8 +658,12 @@ def r_method_reason(m):
     if other:
         return "takes %s: the R runtime has no form for it yet" % ", ".join(other)
     x = next((i for i in m["inputs"] if i["name"] == "X"), None)
-    if x is not None and x["shape"] and x["shape"].count(",") not in (1, 2):
-        return "takes X of shape %s: the R runtime passes a matrix or a rank-3 array" % x["shape"]
+    # lane w51-adapters (job 0105: "estimator ProphetForecaster is not offered in R"): R passes a VECTOR X too, rank 1
+    # (R/model.R `.check_x`, thin4-g2: the glue's one rank-1 descriptor, MOJOLEARN_FEATURES_VECTOR), so a rank-1 X
+    # ([o]: ProphetForecaster's fit) is served. Was: refused as "the R runtime passes a matrix or a rank-3 array", a
+    # rule left from before R's vector X
+    if x is not None and x["shape"] and x["shape"].count(",") not in (0, 1, 2):
+        return "takes X of shape %s: the R runtime passes a vector, a matrix or a rank-3 array" % x["shape"]
     form = m["output_form"]
     if form == "self":
         if m["op"] in ("FIT", "PARTIAL_FIT"):

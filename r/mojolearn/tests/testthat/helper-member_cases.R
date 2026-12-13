@@ -650,13 +650,15 @@ mc_get_param <- function(on, key) {
 
 # the formals of a generated constructor with no default that carry the construction's array block (R/model.R
 # `.ml_construct`'s arrays, input or x; the generator's rich_constructor / constructor), read from its body
-mc_block_formals <- function(ctor) {
+mc_bare_formals <- function(ctor) {
   f <- formals(ctor)
-  bare <- names(f)[vapply(f, function(v) is.symbol(v) && !nzchar(as.character(v)), logical(1))]
+  setdiff(names(f)[vapply(f, function(v) is.symbol(v) && !nzchar(as.character(v)), logical(1))], "...")
+}
+mc_block_formals <- function(ctor) {
+  bare <- mc_bare_formals(ctor)
   text <- paste(deparse(body(ctor)), collapse = " ")
-  bare[vapply(bare, function(p) p != "..." &&
-                grepl(sprintf("\\b(arrays|input|x) = (\\.ml_named_arrays\\()?%s\\b", p), text, perl = TRUE),
-              logical(1))]
+  bare[vapply(bare, function(p) grepl(sprintf("\\b(arrays|input|x|held) = (\\.ml_named_arrays\\()?%s\\b", p), text,
+                                      perl = TRUE), logical(1))]
 }
 
 # [mc_make] a model of `cls` by its constructor function; construct values as the E records' (positions from 1).
@@ -696,7 +698,11 @@ mc_make <- function(c, cls, construct, framework = NULL) {
   # NULL, an empty block, as the Python runner's make gives None (test_conformance.py `make`). A VALUE formal the case
   # does not give is never filled (it would be sent as None)
   for (p in mc_block_formals(ctor)) if (!(p %in% names(params))) params[p] <- list(NULL)
-  model <- do.call(ctor, params)
+  # a required VALUE the case does not give (HostForest by name with no values, p3trees_pending_case_host_forest:
+  # refused in the core's words): R's function cannot be called without it, so the model is made by name through the
+  # core, as the C's make (R/model.R `.ml_model`: the core's construction and its refusal)
+  model <- if (length(setdiff(mc_bare_formals(ctor), names(params))) > 0L) mojolearn:::.ml_model(cls, params) else
+    do.call(ctor, params)
   # lane fix-convc-audit (the C runner's rule, src/capi/tests/member_cases_run.h `mc_make`): the state is of the class
   # the core answers, always (a named constructor's state is the class it constructs: LanguageModel(config) is a
   # Sequential, whose methods a later call names); the case's name when the core names none.
