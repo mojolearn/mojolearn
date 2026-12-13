@@ -540,6 +540,23 @@ mc_method <- function(c, on, method, call) {
     v <- mc_array(c, a)
     switch(a$to, x = { X <- v }, y = { y <- v }, weights = { w <- v }, { kw[a$key] <- list(v) })
   }
+  rg <- meth$rich$ragged
+  if (!is.null(rg) && !is.null(X) && !is.null(y) && identical(unname(rg[["X"]]), "y")) {
+    # lane w51-adapters (job 0105: "BpeTokenizer: the items' lengths are the core's (from the array list): give no y",
+    # encode_batch / decode_batch / train): a RAGGED X (the manifest's ragged {X: y}; core/member_call_forms.mojo
+    # `member_call_ragged`) is the C's items joined with their lengths as y; R's form is ONE list of items (R/model.R
+    # `.ml_call_rich`: raw bytes for U8, id vectors otherwise), as the Python runner cuts it (test_conformance.py
+    # `python_inputs`). Was: the joined X and y sent as they were, X read as one item per element beside a y
+    flat <- mc_flat(X)
+    ends <- cumsum(as.integer(mc_flat(y)))
+    starts <- c(0L, ends[-length(ends)])
+    u8 <- identical(meth$rich$x_dtype, "U8")
+    X <- lapply(seq_along(ends), function(k) {  # driver-loop: over the ragged input's items
+      part <- flat[seq_len(ends[[k]] - starts[[k]]) + starts[[k]]]
+      if (u8) as.raw(part) else part
+    })
+    y <- NULL
+  }
   if (!is.null(y)) kw["y"] <- list(y)
   if (!is.null(w)) kw["sample_weight"] <- list(w)
   if (!is.null(meth$rich)) {
