@@ -213,6 +213,16 @@ class Worker:
         with _GIT:
             subprocess.run(["git", "worktree", "remove", "--force", str(self.tree)], cwd=ROOT, capture_output=True)
 
+    def whole(self, driver):
+        """Whether `driver` compiles whole-core: --whole-core, or a driver the native checks keep whole-core on this
+        column (native_testsuite_groups.py whole_core_reason: a reader of the resident upload counters on the device
+        column, which the built units never note; audit w46-build: the runner ran such a driver in the front form)."""
+        if self.whole_core:
+            return True
+        import native_testsuite_groups as ntg   # tools/ops (this file's directory is on the path when run as a script)
+        text = (ROOT / "src" / driver).read_text(errors="replace")
+        return bool(ntg.whole_core_reason(self.column, Path(driver).stem, text))
+
     def driver(self, driver, log, why, lib_dir=None, staged=False):
         """(status, why): PASS, FAIL (built, ran, exited nonzero) or BROKEN (no build, or a signal). THE UNIT FRONT
         (module note): compiled against the check tree (staged now unless `staged`), run from its run directory beside
@@ -225,8 +235,8 @@ class Worker:
             fh.write(f"\n[{why}]\n")
         # the import root (src/, or the check tree), then the repository root (bench/); the driver and the patch are
         # import-root-relative
-        root, run = "src", exe
-        if not self.whole_core:
+        root, run, whole = "src", exe, self.whole(driver)
+        if not whole:
             if not staged:
                 self.staged(log)
             root = str(self.stage)
@@ -235,7 +245,7 @@ class Worker:
                      f"-o {shlex.quote(str(exe))} {src_driver}", log, env)
         if rc:
             return "BROKEN", f"did not build (exit {rc})"
-        if not self.whole_core and self.loads_units(driver, log):
+        if not whole and self.loads_units(driver, log):
             lib = Path(lib_dir or self.lib_dir)
             if not (lib / self.front).is_file():
                 return "BROKEN", f"opens the built unit libraries and {lib} has no {self.front} (--lib-dir)"
@@ -264,7 +274,8 @@ class Worker:
         scratch = self.dir / f"lib-{n}"
         try:
             lib = None
-            if not self.whole_core:
+            whole = self.whole(driver)
+            if not whole:
                 # THE UNIT FRONT (module note): the patched tree's check tree; a driver that opens the units runs beside
                 # the built library with exactly the libraries holding a patched file rebuilt from this tree
                 self.staged(log)
@@ -286,7 +297,7 @@ class Worker:
                     if rc:
                         return "BROKEN-ARM", f"the patched libraries ({' '.join(rebuilt)}) did not build (exit {rc})"
                     lib = scratch
-            sab, sab_why = self.driver(driver, log, f"sabotaged by {patch}", lib, staged=not self.whole_core)
+            sab, sab_why = self.driver(driver, log, f"sabotaged by {patch}", lib, staged=not whole)
         finally:
             shutil.rmtree(scratch, ignore_errors=True)
             reversed_ok = self.sh(f"git apply --directory=src -R {p} && git diff --quiet", log) == 0

@@ -116,6 +116,12 @@ def test_the_fault_runner_takes_the_checks_flags_and_library_names(monkeypatch):
     if sys.platform != "darwin":
         dev = native_fault_runner.native_flags("gpu")
         assert "--target-accelerator sm_89" in dev and "-D MOJOLEARN_RESIDENT_UPLOAD_COUNT=1" in dev
+    # a driver the native checks keep whole-core on its column (a reader of the resident upload counters on the GPU)
+    w = native_fault_runner.Worker.__new__(native_fault_runner.Worker)
+    w.whole_core, w.column = False, "gpu"
+    assert w.whole("checks/native_tests/resident_second_call.mojo")
+    w.column = "cpu"
+    assert not w.whole("checks/native_tests/resident_second_call.mojo")
     # a sabotage of the front's files alone rebuilds nothing (the driver compiles the front code itself)
     text = (ROOT / "tools/ops/native_fault_runner.py").read_text()
     assert 'if rebuilt == ["front"]:' in text and "--workers {len(rebuilt)}" in text
