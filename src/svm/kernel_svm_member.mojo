@@ -167,7 +167,7 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_X_FP_WORDS  # w2-core-b: a tanimoto state takes fingerprint words by pointer
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT  # THE DEVICE HAND-OFF (lane w29-device-io)
-from core.member_device_io import member_is_handoff
+from core.member_device_io import member_is_handoff, member_handoff_enter
 from core.admitted_refusals import admitted_finite_refuse, door_rows_refuse
 from core.host_finite_scan import host_all_finite_f32_strided
 from core.host_helpers_impl import argmax_rows_f64
