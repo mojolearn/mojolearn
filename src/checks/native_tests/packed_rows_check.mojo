@@ -27,6 +27,7 @@ from core.member_schema_index import (
 )
 from core.member_schema_cache import schema_estimator_ref, schema_find_cached
 from core.member_schema_decode import schema_decode_estimator
+from core.member_schema_types import SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT
 
 comptime _ROW: StaticString = "i-12;i1;d4;x3fe0000000000000s3:fitt0;h2:00ffi2;d1;xbff8000000000000."
 comptime _POOL: StaticString = "s11:pooled text"
@@ -119,8 +120,13 @@ def test_one_estimator_in_depth() raises:
     var e = schema_estimator_ref(at)
     require(len(e[].params) > 0 and e[].params[0].name == "n_lists", "IVFPQIndex's first parameter is not n_lists")
     require(e[].params[0].required, "n_lists is not required")
-    var text = e[].params[0].kind_texts[0].copy()
-    require(text.byte_length() > 0, "n_lists has no kind text for an int")
+    # n_lists is an int parameter: an int is accepted (its kind text is "", src/core/schema/ann.json since the table
+    # was written), and a float is refused with the pooled "{@E}: {@P} must be an int" text, the one read in depth.
+    # (w60-packed-rows: this test read kind_texts[0], the INT slot, and so asserted a refusal for the accepted kind.)
+    require(e[].params[0].kind_texts[SCHEMA_VALUE_INT].byte_length() == 0, "n_lists refuses an int: "
+            + e[].params[0].kind_texts[SCHEMA_VALUE_INT])
+    var text = e[].params[0].kind_texts[SCHEMA_VALUE_FLOAT].copy()
+    require(text.byte_length() > 0, "n_lists has no kind text for a float")
     require(not ("{@" in text), "a kind text kept a slot: " + text)
     require("IVFPQIndex" in text and "n_lists" in text, "the kind text's slots are not the estimator's and the "
             + "parameter's names: " + text)
