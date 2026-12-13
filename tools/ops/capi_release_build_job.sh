@@ -272,6 +272,17 @@ for line in ${SPLIT_LINES[@]+"${SPLIT_LINES[@]}"}; do
 done
 kill "$SAMPLER" 2> /dev/null
 
+# THE COMPILATION BOARD of this job's split libraries (tools/ops/compile_board.py, lane w57-board): one build per
+# column, read from each library's own log; stored with the results (compile-board/compile_board.tsv and .md). A
+# record of the builds, never a gate: it fails soft. Under a second, nothing compiled
+if [ "$FORM" = split ]; then
+    board_logs=()
+    for f in "$RES"/logs/capi-*.log; do [ -s "$f" ] && board_logs+=(--log "$f"); done
+    [ ${#board_logs[@]} -eq 0 ] || python3 "$TOOLS/tools/ops/compile_board.py" board "${board_logs[@]}" --build build/capi \
+        --reach tools/ops/core_reach_budget.tsv --sha "$SHA" --host "$(hostname), $CORES cores, $(( TOTAL_KB / GIB )) GiB" --out "$RES/compile-board" \
+        > "$RES/logs/compile-board.log" 2>&1 || say "the compilation board was not written (logs/compile-board.log)"
+fi
+
 for t in "$RES"/time/*.txt; do
     [ -f "$t" ] || continue
     name=$(basename "$t" .txt); kb=$(awk -F': *' '/Maximum resident set size/ {print $2}' "$t")

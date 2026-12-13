@@ -519,8 +519,8 @@ sched_on_done() {  # <name> <rc>: the check slices are queued first once the bui
         # read from the stage's own log, its /usr/bin/time report and the busy cores so far; stored with the job's
         # results (compile-board/). A record of the build, never a gate: it fails soft, and a stage that compiled
         # nothing (no library's key moved) writes none. Under a second, nothing compiled
-        python3 tools/ops/compile_board.py board --log "$RES/logs/lib-cpu.log" --job "$RES" --build "$LIB_STORE" \
-            --sha "$SHA" --host "$(hostname), $CORES cores, $(( TOTAL_KB / GIB )) GiB" \
+        python3 "$TOOLS/tools/ops/compile_board.py" board --log "$RES/logs/lib-cpu.log" --job "$RES" --build "$LIB_STORE" \
+            --reach tools/ops/core_reach_budget.tsv --sha "$SHA" --host "$(hostname), $CORES cores, $(( TOTAL_KB / GIB )) GiB" \
             --stage-end-s "$(( $(date +%s) - START ))" --out "$RES/compile-board" \
             > "$RES/logs/compile-board.log" 2>&1 || say "the compilation board was not written (logs/compile-board.log)"
         # THE TIERS' LIBRARY is ready (or failed): the linked checks and the adapters follow it

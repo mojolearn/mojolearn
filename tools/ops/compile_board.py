@@ -20,8 +20,9 @@ NO SECOND MEASUREMENT. The board measures nothing itself. It reads what a finish
   * --job DIR, a box job's results: busy_cores.txt (the job's busy cores every 60 s), time/<stage>.txt (the stage's
     wall, user and system seconds and peak, /usr/bin/time -v), command.log (the stage's wait for memory or the build
     lock, when the kept part of the log still holds its start line), notes.txt and SUMMARY.md (the box, the commit);
-  * the lines each library compiles: --reach DIR/units.tsv (tools/ops/core_reach.py --out DIR), else the committed
-    tools/ops/core_reach_budget.tsv (the tracked lines of the checkout the board tool runs in).
+  * the lines each library compiles: --reach DIR/units.tsv (tools/ops/core_reach.py --out DIR) or --reach FILE (a
+    checkout's committed tools/ops/core_reach_budget.tsv: the box jobs pass the one of the source they built), else
+    the budget baseline of the checkout this tool is in (tracked lines).
 
 `board` writes DIR/compile_board.tsv and DIR/compile_board.md: per library its wall seconds, peak memory, compiler
 CPU seconds and utilisation (CPU over the compiler's real seconds), the seconds it waited for its turn, memory or a
@@ -460,7 +461,10 @@ def cmd_board(a):
         print("compile_board: no split build in %s (no `capi_split: <unit> rc=` line: nothing was compiled); no board "
               "written" % ", ".join(str(p) for p in logs))
         return 0
-    lines_path = str(Path(a.reach) / "units.tsv") if a.reach else str(REPO / BUDGET)
+    # --reach: a core_reach.py --out directory (its units.tsv) or one such table (a checkout's budget baseline)
+    lines_path = str(REPO / BUDGET)
+    if a.reach:
+        lines_path = str(Path(a.reach) / "units.tsv") if Path(a.reach).is_dir() else a.reach
     lines = read_lines(lines_path)
     job = read_job(a.job, a.stage) if a.job else {}
     meta = {"sha": a.sha or job.get("sha", ""), "host": a.host or job.get("host", ""),
@@ -676,7 +680,8 @@ def main(argv=None):
     b.add_argument("--stage", default="lib-cpu", help="the job's library stage (time/<stage>.txt)")
     b.add_argument("--stage-end-s", type=int, default=-1,
                    help="seconds from the job's start to the stage's end (places the stage in the busy series)")
-    b.add_argument("--reach", default="", help="a core_reach.py --out directory (units.tsv); default the budget baseline")
+    b.add_argument("--reach", default="", help="a core_reach.py --out directory (its units.tsv) or one such table; "
+                   "default this checkout's budget baseline (%s)" % BUDGET)
     b.add_argument("--sha", default="")
     b.add_argument("--host", default="")
     b.add_argument("--out", required=True, help="the directory compile_board.tsv and compile_board.md are written to")
