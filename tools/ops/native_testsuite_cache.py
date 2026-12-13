@@ -568,6 +568,14 @@ def check_fields(repo: Path, column: str, names: list[str], flags: list[str], ti
                 # it runs part of its answer in the built units: without their key it gets none and always runs (as a
                 # linked check does), never a key that a carried pass at another library would match (lane w46-plan)
                 continue
+            # EVERY UNIT, NOT A PER-CHECK SET (lane w48-finish, w46-plan doubt 1, decided by reading): the units a front
+            # program opens are chosen at run time, not by its imports. The front's resolver and dispatch route by the
+            # family number of the state in hand (core/split_unit.mojo), and that state is minted from a class or
+            # function NAME the check passes at run time: parity_c_common2.method_call reads the class from the
+            # handle's schema row (schema_estimator_ref), meta and compose checks name member estimators in strings,
+            # and fixture-driven checks read them from data files. A set read from the closure (capi_split's
+            # _class_units / _function_units over the check's literals) would miss names built or read at run time,
+            # and a missed unit would carry a pass over a change to that unit. So the key holds the whole library key.
             fields["units"] = library
         if unresolved:
             tree = tree or sources.tree()   # once per call, not once per check
