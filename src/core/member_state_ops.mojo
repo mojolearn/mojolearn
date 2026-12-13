@@ -93,7 +93,9 @@ from core.meta_words import meta_iterimp_renews  # lane w35-core: an IterativeIm
 from core.member_route_resolve import member_route
 from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT
 from core.seam_trees import seam_explain_publish_late
-from core.member_schema_table import SCHEMA_ESTIMATOR_COUNT
+# lane w55-schema-tables (2026-12-13): the count and each estimator's family and kind from the index
+# (`member_state_schema_of` decodes only the estimators of the family and kind it looks for)
+from core.member_schema_index import SCHEMA_ESTIMATOR_COUNT, schema_family_at, schema_kind_at
 from core.seam_lm_tok import seam_tok_state_mint  # lane split-build round 2 (tokenizer/corpus_entry.mojo)
 from core.member_host_params import member_host_named_state, member_host_spec_nested_fit, member_host_lend_specs
 from core.member_host_params import member_host_nested_clones
@@ -824,8 +826,10 @@ def member_state_schema_of(family: Int, kind: Int) raises -> Int:
     """The schema estimator of `family` and `kind` that is not a named constructor (C56), -1 none: what a function's
     "state" output makes when the generator gave no index. A scan of the schema table, once per such state output."""
     for i in range(SCHEMA_ESTIMATOR_COUNT):  # small-loop(the schema's estimators, once per function state output)
+        if schema_family_at(i) != family or schema_kind_at(i) != kind:  # the index's words: nothing is decoded
+            continue
         ref e = schema_estimator_ref(i)[]
-        if e.family == family and e.kind == kind and e.constructs < 0:
+        if e.constructs < 0:
             return i
     return -1
 

@@ -22,7 +22,9 @@ Independent tests, run by TestSuite.
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from core.packed_rows import PackedReader, packed_text
-from core.member_schema_index import SCHEMA_ESTIMATOR_COUNT, schema_name_at, schema_family_at, schema_estimator_at
+from core.member_schema_index import (
+    SCHEMA_ESTIMATOR_COUNT, schema_name_at, schema_family_at, schema_kind_at, schema_estimator_at,
+)
 from core.member_schema_cache import schema_estimator_ref, schema_find_cached
 from core.member_schema_decode import schema_decode_estimator
 
@@ -103,10 +105,12 @@ def test_every_estimator_decodes_from_its_row() raises:
         var name = schema_name_at(i)
         require(e.name == name, "estimator " + String(i) + " decodes as '" + e.name + "', the index names '" + name + "'")
         require(e.family == schema_family_at(i), name + ": the decoded family is not the index's")
+        require(e.kind == schema_kind_at(i), name + ": the decoded kind is not the index's")
         require(schema_find_cached(name) == i, name + ": the cache does not find it at its index")
     require(schema_name_at(-1) == "" and schema_name_at(SCHEMA_ESTIMATOR_COUNT) == "",
             "a name outside the table is not empty")
-    require(schema_family_at(SCHEMA_ESTIMATOR_COUNT) == -1, "a family outside the table is not -1")
+    require(schema_family_at(SCHEMA_ESTIMATOR_COUNT) == -1 and schema_kind_at(-1) == -1,
+            "a family or a kind outside the table is not -1")
 
 
 def test_one_estimator_in_depth() raises:

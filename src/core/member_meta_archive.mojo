@@ -158,7 +158,9 @@ from core.member_host_door import MemberNamed, member_host_nested, member_host_n
 from core.member_host_params import member_host_named_state, member_host_spec_nested_fit
 from core.member_schema import schema_find
 from core.member_schema_cache import schema_estimator_ref
-from core.member_schema_table import SCHEMA_ESTIMATOR_COUNT
+# lane w55-schema-tables (2026-12-13): the count and each estimator's name, family and kind from the index (`_class_of`
+# decodes nothing)
+from core.member_schema_index import SCHEMA_ESTIMATOR_COUNT, schema_family_at, schema_kind_at, schema_name_at
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import (
     SchemaValue, SchemaNested, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_HANDLE_DROP,
@@ -185,7 +187,7 @@ from core.archive_member_entry import archive_model_load_class
 from core.archive_member_entry import archive_model_save
 from core.member_host_door import member_host_clone
 from core.member_host_params import member_host_class
-from core.member_schema_table import SCHEMA_HASH
+from core.member_schema_hash import SCHEMA_HASH  # (lane w55-schema-tables: the one-word module, not the table)
 from core.member_schema_types import SCHEMA_VALUE_TEXT
 from core.archive_member_common import (
     ARCHIVE_DEVICE_GPU, ARCHIVE_DEVICE_CPU, ARCHIVE_DEVICE_DEFAULT, archive_value_text, archive_named_value,
@@ -1472,9 +1474,8 @@ def _class_of(family: Int, kind: Int) raises -> String:
     it (an internal kind). One pass over the schema per distinct (family, kind) per save (`_Writer.class_of` keeps the
     last answer)."""
     for i in range(SCHEMA_ESTIMATOR_COUNT):  # small-loop(the schema's estimators, once per distinct family and kind)
-        ref c = schema_estimator_ref(i)[]
-        if c.family == family and c.kind == kind:
-            return c.name.copy()
+        if schema_family_at(i) == family and schema_kind_at(i) == kind:
+            return schema_name_at(i)  # the estimator's own name (the index holds the constructor's)
     return String("")
 
 

@@ -6735,35 +6735,39 @@ def rows_index_text(owners, count):
 
 
 def index_text(estimators):
-    """core/member_schema_index.mojo: the count, the names and families as one fixed-width directory (12 digits an
-    estimator: its name's byte offset in the names text, 6; its byte count, 3; its family, 3) and
-    `schema_estimator_at`."""
+    """core/member_schema_index.mojo: the count, the names, families and kinds as one fixed-width directory (16
+    digits an estimator: its name's byte offset in the names text, 6; its byte count, 3; its family, 3; its kind, 4)
+    and `schema_estimator_at`."""
     directory, names, offset = [], [], 0
     for e in estimators:
         raw = e["name"].encode("utf-8")
-        family = e.get("_family")
-        if not _is_int(family) or not 0 <= family <= 999 or not 0 < len(raw) <= 999 or offset > 999999:
-            raise SchemaError("%s: its name (%d bytes at %d) or family (%r) does not fit the index's directory"
-                              % (e["name"], len(raw), offset, family))
-        directory.append("%06d%03d%03d" % (offset, len(raw), family))
+        family, kind = e.get("_family"), e.get("kind")
+        if (not _is_int(family) or not 0 <= family <= 999 or not _is_int(kind) or not 0 <= kind <= 9999
+                or not 0 < len(raw) <= 999 or offset > 999999):
+            raise SchemaError("%s: its name (%d bytes at %d), family (%r) or kind (%r) does not fit the index's "
+                              "directory" % (e["name"], len(raw), offset, family, kind))
+        directory.append("%06d%03d%03d%04d" % (offset, len(raw), family, kind))
         names.append(e["name"])
         offset += len(raw)
     out = ["# SPDX-License-Identifier: Apache-2.0", GENERATED_LINE,
            '"""THE ESTIMATOR SCHEMA\'S INDEX (lane w55-schema-tables): how many estimators the table holds, each one\'s',
-           "name and member family, and `schema_estimator_at`, the estimator built from its packed row",
-           "(core/member_schema_rows.mojo gives the row, core/member_schema_decode.mojo reads it). The names and families",
-           "are ONE directory constant read in constant time (12 digits an estimator: its name's byte offset in `_NAMES`,",
-           "its byte count, its family); no if-chain, no String but the one returned. This module's bytes move only when",
-           "the LIST of estimators moves (a name, the order, a family): an edit of an estimator's contents changes its",
-           "unit's rows module and nothing here. The schema's own readers (core/member_schema.mojo,",
-           'core/member_schema_cache.mojo) import this module, never the hash. Pure functions: no state."""',
+           "name, member family and kind, and `schema_estimator_at`, the estimator built from its packed row",
+           "(core/member_schema_rows.mojo gives the row, core/member_schema_decode.mojo reads it). The names, families",
+           "and kinds are ONE directory constant read in constant time (16 digits an estimator: its name's byte offset in",
+           "`_NAMES`, its byte count, its family, its kind); no if-chain, no String but the one returned. A SCAN of the",
+           "table for a (family, kind) or a name reads this directory and decodes nothing: in a split library a decoded",
+           "estimator is asked of the unit that owns it, and a scan that decoded every estimator would open every unit.",
+           "This module's bytes move only when the LIST of estimators moves (a name, the order, a family, a kind): an",
+           "edit of an estimator's contents changes its unit's rows module and nothing here. The schema's own readers",
+           "(core/member_schema.mojo, core/member_schema_cache.mojo) import this module, never the hash. Pure functions:",
+           'no state."""',
            "from core.member_schema_types import SchemaEstimator",
            "from core.member_schema_decode import schema_decode_estimator",
            "from core.member_schema_rows import schema_packed_row",
            "",
            "comptime SCHEMA_ESTIMATOR_COUNT = %d" % len(estimators),
-           "#: one directory slot's digits: offset 6, byte count 3, family 3",
-           "comptime _SLOT = 12",
+           "#: one directory slot's digits: offset 6, byte count 3, family 3, kind 4",
+           "comptime _SLOT = 16",
            "comptime _DIRECTORY: StaticString = %s" % _literal("".join(directory), "the index's directory"),
            "comptime _NAMES: StaticString = %s" % _literal("".join(names), "the index's names"),
            "comptime _ByteP = MutPointer[UInt8, MutUntrackedOrigin]",
@@ -6792,6 +6796,12 @@ def index_text(estimators):
            "    if index < 0 or index >= SCHEMA_ESTIMATOR_COUNT:",
            "        return -1",
            "    return _digits(_DIRECTORY, index * _SLOT + 9, 3)",
+           "", "",
+           "def schema_kind_at(index: Int) -> Int:",
+           '    """The member kind of estimator `index` (SchemaEstimator.kind; -1 outside the table)."""',
+           "    if index < 0 or index >= SCHEMA_ESTIMATOR_COUNT:",
+           "        return -1",
+           "    return _digits(_DIRECTORY, index * _SLOT + 12, 4)",
            "", "",
            "def schema_estimator_at(index: Int) raises -> SchemaEstimator:",
            '    """Estimator `index`, BUILT from its packed row (a few thousand cells read once): the callers keep it',

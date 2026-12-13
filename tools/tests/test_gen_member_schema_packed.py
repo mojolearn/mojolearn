@@ -318,11 +318,14 @@ def test_modules_agree():
     index = outputs[gen.INDEX_OUT]
     directory = json.loads(re.search(r"^comptime _DIRECTORY: StaticString = (%s)$" % LIT, index, re.M).group(1))
     names = json.loads(re.search(r"^comptime _NAMES: StaticString = (%s)$" % LIT, index, re.M).group(1)).encode()
-    assert len(directory) == 12 * len(estimators) and "comptime SCHEMA_ESTIMATOR_COUNT = %d\n" % len(estimators) in index
+    assert len(directory) == 16 * len(estimators) and "comptime SCHEMA_ESTIMATOR_COUNT = %d\n" % len(estimators) in index
+    assert "comptime _SLOT = 16\n" in index
     for i, e in enumerate(estimators):
-        slot = directory[12 * i:12 * i + 12]
-        start, count, family = int(slot[:6]), int(slot[6:9]), int(slot[9:])
-        assert names[start:start + count].decode() == e["name"] and family == e["_family"]
+        slot = directory[16 * i:16 * i + 16]
+        start, count, family, kind = int(slot[:6]), int(slot[6:9]), int(slot[9:12]), int(slot[12:])
+        assert names[start:start + count].decode() == e["name"] and family == e["_family"] and kind == e["kind"]
+    for name in ("schema_name_at", "schema_family_at", "schema_kind_at", "schema_estimator_at"):
+        assert "\ndef %s(index: Int)" % name in index
     # the table's public words are what its outside importers name
     table = outputs[gen.MOJO_OUT]
     assert "comptime SCHEMA_HASH = %d\n" % digest in table and "comptime SCHEMA_ESTIMATOR_COUNT = %d\n" % len(

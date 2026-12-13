@@ -254,7 +254,9 @@ from core.member_schema_types import (
 from core.class_weight_plan import class_weight_dict_refused, class_weight_absent_words
 from core.outlier_label_decode import outlier_label_given, outlier_decode_labels, outlier_score_codes  # doors-meta D4
 from core.member_schema_text import schema_float_repr, schema_param_index
-from core.member_schema_table import schema_estimator, SCHEMA_ESTIMATOR_COUNT
+# lane w55-schema-tables (2026-12-13): the count, and each estimator's family and kind WITHOUT decoding it, from the
+# index (a scan of the table that decoded every estimator would, in a split library, ask every unit for its rows)
+from core.member_schema_index import SCHEMA_ESTIMATOR_COUNT, schema_family_at, schema_kind_at
 # lane wire-core3 (lack-b3 W-SEQ-*): a recurrent classifier's steps in the label and score paths (a leaf over
 # sequence/xseq_neural_run.mojo, which the schema table above already imports)
 from core.member_sequence_steps import (
@@ -2691,9 +2693,9 @@ def member_host_no_method(index: Int, operation: Int, query: Int) raises -> Stri
     while step <= 1 and name.byte_length() == 0:  # small-loop(the two directions)
         var i = index + step
         while i >= 0 and i < SCHEMA_ESTIMATOR_COUNT:  # small-loop(the family's classes beside this one: a dozen)
-            ref o = schema_estimator_ref(i)[]
-            if o.family != e.family:
+            if schema_family_at(i) != e.family:  # the index's word: the neighbour of another family is not decoded
                 break
+            ref o = schema_estimator_ref(i)[]
             for k in range(len(o.methods)):  # small-loop(that class's methods)
                 if (o.methods[k].op == operation and operation != MEMBER_OP_FIT and o.methods[k].query == query
                         and query >= 0):
@@ -4311,8 +4313,7 @@ def member_host_attribute_state(plan: MemberPlan, record: MemberSchemaRecord, st
     # the schema estimator of (family, kind): the class the new state is (one pass over the kept table, once per read)
     var found = -1
     for i in range(SCHEMA_ESTIMATOR_COUNT):  # small-loop(the schema's estimators, once per read)
-        ref c = schema_estimator_ref(i)[]
-        if c.family == family and c.kind == kind:
+        if schema_family_at(i) == family and schema_kind_at(i) == kind:  # the index's words: nothing is decoded
             found = i
             break
     if found < 0:
