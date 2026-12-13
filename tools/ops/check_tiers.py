@@ -56,9 +56,10 @@ kept in every scope where any unit changed (a miss would skip a case the change 
         the tool test files alone, by the same selection (select_tools; .github/workflows/tool-tests.yml): FILE one a
         line, empty when none; --all or no --since: every file
     lib --store DIR --out-dir DIR [--target host] [--mode identical] [--all] [--unit-keys FILE]
-        the column's split library with only its changed units rebuilt (a lock unit's body: the caller holds the box's
-        build lock); OUT/changed-units.txt the units rebuilt ("all" / "none" / a comma list); --unit-keys: the unit
-        keys verdict_table.py keys already computed for this checkout (not computed twice)
+        the column's split library with only its changed libraries rebuilt, by their BUILD keys (plan_build; a lock
+        unit's body: the caller holds the box's build lock); OUT/changed-units.txt the units rebuilt ("all" / "none" /
+        a comma list; "all" when the front was rebuilt); --unit-keys: the unit (verify) keys verdict_table.py keys
+        already computed for this checkout (not computed twice)
     since --store DIR [--set SHA --tier T]        the last recorded release run on this box (one small file)
 (`ran` and `last`, a ledger of every check's runs on the box that only grew, and `latest` and `gate`, a table written
 from release runs only, went with THE EVIDENCE TABLE, lane w26-evidence 2026-12-12: tools/ops/verdict_table.py
@@ -640,6 +641,35 @@ def plan_units(now: dict[str, str], before: dict[str, str]) -> str:
     return ",".join(moved)
 
 
+# THE REBUILD IS DECIDED BY THE LIBRARY BUILD KEY (lane w53-core-reach, 2026-12-13; Andrew: why does a narrow core edit
+# rebuild all 26 units?). Measured cause: `lib` compared capi_split.verify_keys, the VERIFY's reuse key, and every unit's
+# verify key holds the FRONT's whole closure (the front runs every lane, so the verify's verdict needs it), less only the
+# verify index. Any edit of a file the C root reaches (nearly all of src/core) therefore moved all 26 keys and plan_units
+# answered "all", although a unit's compile reads only its own closure. tools/ops/core_reach.py library_build_keys keys
+# each library by what decides ITS bytes: its own staged closure, a unit's seam with the front (the digest capi_split
+# build --units checks a kept unit against), the flags, environment, C compiler, toolchain pin and the byte-changing build
+# steps. The verify keys stay as they were: the record's "units" (what check_overlay.library_keys_problem compares) and
+# the verdicts and verify rows that hold them do not change.
+def plan_build(now: dict[str, str], before: dict[str, str]) -> str:
+    """The libraries to rebuild by their build keys ({"front" and each unit: key}): "all" (no record, or every library
+    moved), "none", or a comma list ("front" first when the front moved; a unit only when its own key moved)."""
+    if not before:
+        return "all"
+    moved = sorted(u for u in now if before.get(u) != now[u])
+    if not moved:
+        return "none"
+    if len(moved) == len(now):
+        return "all"
+    return ",".join((["front"] if "front" in moved else []) + [u for u in moved if u != "front"])
+
+
+def changed_scope(plan: str) -> str:
+    """What changed-units.txt says for a build `plan` (the verify lanes and C runner records that follow it,
+    cpu_box_checks_job.sh VERIFY_UNITS and `cases --units`): "all" when the front was rebuilt (every lane runs through
+    the front, as when the front's move re-keyed every unit), else the plan itself."""
+    return "all" if "front" in plan.split(",") else plan
+
+
 #: the peak of a library unit never measured in the store, GiB: box job cpc1-0101's largest library compile (lib-cpu,
 #: 12.6 GB)
 LIB_UNIT_DEFAULT_GIB = 12.0
@@ -688,11 +718,26 @@ def cmd_lib(a) -> int:
     # the keys verdict_table.py keys computed for this checkout and this target (host identical), never walked twice
     now = (json.loads(given.read_text()) if given is not None and given.is_file() and (a.target, a.mode) == ("host", "identical")
            else unit_keys(repo, a.target, a.mode))
-    before = {} if a.all or not record.is_file() else json.loads(record.read_text()).get("units", {})
+    try:
+        kept = {} if a.all or not record.is_file() else json.loads(record.read_text())
+    except ValueError:
+        kept = {}
+    before = kept.get("units", {})
     have = any(store.glob("libmojolearn_core*"))
-    plan = "all" if not have else plan_units(now, before)
+    # THE REBUILD BY THE LIBRARY BUILD KEY (above plan_build); a record written before it (no "build") decides by the
+    # verify keys once, as before
+    import core_reach
+    import capi_split
+    built = core_reach.library_build_keys(capi_split.load_map(), a.target, a.mode)
+    if not have:
+        plan = "all"
+    elif "build" in kept:
+        plan = plan_build(built, kept.get("build") or {})
+    else:
+        plan = plan_units(now, before)
     t0 = time.time()
-    print(f"check_tiers lib: {a.target} {a.mode}: units to build: {plan} ({len(now)} units keyed; store {store})")
+    print(f"check_tiers lib: {a.target} {a.mode}: libraries to build: {plan} ({len(built)} libraries keyed by their "
+          f"build keys; store {store})")
     if plan != "none":
         record.unlink(missing_ok=True)  # a failed or partial build leaves no record: the next build is whole
         cmd = ["pixi", "run", "bash", "tools/ops/capi_build.sh", "--target", a.target, "--mode", a.mode, "--split",
@@ -704,12 +749,18 @@ def cmd_lib(a) -> int:
         if rc != 0:
             print(f"check_tiers lib: the build failed (rc {rc}) after {int(time.time() - t0)}s")
             return rc
-        record.write_text(json.dumps({"target": a.target, "mode": a.mode, "units": now}, sort_keys=True, indent=1))
+        record.write_text(json.dumps({"target": a.target, "mode": a.mode, "units": now, "build": built},
+                                     sort_keys=True, indent=1))
+    elif "build" not in kept:
+        # nothing rebuilt by the verify keys: the record gains the build keys (no build needed to know them)
+        record.write_text(json.dumps({"target": a.target, "mode": a.mode, "units": now, "build": built},
+                                     sort_keys=True, indent=1))
     if out.resolve() != store.resolve():
         shutil.rmtree(out, ignore_errors=True)
         shutil.copytree(store, out, symlinks=True)
-    (out / "changed-units.txt").write_text(plan + "\n")
-    print(f"check_tiers lib: ready in {out} after {int(time.time() - t0)}s (rebuilt: {plan})")
+    (out / "changed-units.txt").write_text(changed_scope(plan) + "\n")
+    print(f"check_tiers lib: ready in {out} after {int(time.time() - t0)}s (rebuilt: {plan}; scope of the verify lanes "
+          f"and C records that follow: {changed_scope(plan)})")
     return 0
 
 

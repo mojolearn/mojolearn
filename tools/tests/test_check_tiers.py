@@ -314,6 +314,20 @@ def test_only_the_changed_units_are_rebuilt():
     assert tiers.plan_units({"a": "8", "b": "9", "c": "7"}, before) == "all"  # the front's closure moved
 
 
+def test_the_library_is_rebuilt_by_its_build_keys_the_front_alone_when_only_it_moved():
+    # lane w53-core-reach: by the build keys a front-only edit rebuilds the front, a narrow file its holders only
+    before = {"front": "f", "a": "1", "b": "2", "c": "3"}
+    assert tiers.plan_build(before, {}) == "all"
+    assert tiers.plan_build(before, before) == "none"
+    assert tiers.plan_build(dict(before, front="F"), before) == "front"
+    assert tiers.plan_build(dict(before, front="F", b="9"), before) == "front,b"
+    assert tiers.plan_build(dict(before, c="9", a="8"), before) == "a,c"
+    assert tiers.plan_build({"front": "F", "a": "8", "b": "9", "c": "7"}, before) == "all"
+    # what follows the build: every verify lane when the front was rebuilt, else the rebuilt units'
+    assert tiers.changed_scope("front,b") == "all" and tiers.changed_scope("a,c") == "a,c"
+    assert tiers.changed_scope("none") == "none" and tiers.changed_scope("all") == "all"
+
+
 def test_the_library_build_claims_its_units_memory_while_it_runs(tmp_path, capsys):
     # lane w38-tools (cpc1-0102: the checks' compiles held 195.7 GiB while lib-cpu ran 3 units): the library's build
     # claims its units' measured peaks on the box while it runs (native_testsuite_groups.py LIBRARY FIRST)
