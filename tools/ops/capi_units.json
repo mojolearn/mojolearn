@@ -64,7 +64,8 @@
    "core/seam_scorer.mojo": "capi/split/front/core/seam_scorer.mojo",
    "kernel_methods/seam_km.mojo": "capi/split/front/kernel_methods/seam_km.mojo",
    "core/seam_unicode.mojo": "capi/split/front/core/seam_unicode.mojo",
-   "core/member_schema_rows.mojo": "capi/split/front/core/member_schema_rows.mojo"
+   "core/member_schema_rows.mojo": "capi/split/front/core/member_schema_rows.mojo",
+   "core/function_schema_rows.mojo": "capi/split/front/core/function_schema_rows.mojo"
   },
   "function_rows": ["core/function_rows_verify_commands.mojo"]
  },

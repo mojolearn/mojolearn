@@ -19,6 +19,10 @@ from core.split_unit_names import SPLIT_UNIT_META
 # (core/member_schema_rows_meta.mojo, generated), answered to SEAM_SCHEMA_ROWS once per estimator per asking binary
 from core.member_schema_seam import SEAM_SCHEMA_ROWS, schema_rows_put
 from core.member_schema_rows_meta import schema_rows_meta
+# wave 55 (lane w55-fn-verify-tables' seam, wired by lane w55-layers): this unit's functions' packed layout and params
+# rows (core/function_schema_rows_meta.mojo, generated), answered twice per function per process (its plan's build)
+from core.seam_ids_function import SEAM_FUNCTION_SCHEMA_ROWS
+from core.function_schema_rows_meta import function_schema_rows_meta
 from core.split_unit import SPLIT_OP_VERIFY
 from core.verify_table_meta import verify_meta_answer
 from core.split_unit_fn import split_put_function_route
@@ -174,6 +178,9 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     elif not meta_iterimp_seam_answer(seam, aa, na, pp, np):  # lane untangle3 (606-607): after every per-call seam
         if seam == SEAM_SCHEMA_ROWS:  # last: once per estimator per binary, after every per-call seam
             schema_rows_put(schema_rows_meta(split_int(pp, np, 1)), aa, na)
+            return
+        if seam == SEAM_FUNCTION_SCHEMA_ROWS:  # twice per function per process (its plan's build)
+            schema_rows_put(function_schema_rows_meta(split_int(pp, np, 1), split_int(pp, np, 2) != 0), aa, na)
             return
         raise split_not_here("meta", "seam " + String(seam))
 

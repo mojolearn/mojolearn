@@ -8,6 +8,11 @@ from core.split_unit import (
     split_unit_fail, split_table_at, split_not_here,
 )
 from core.split_unit_names import SPLIT_UNIT_EVIDENCE
+# wave 55 (lane w55-fn-verify-tables' seam, wired by lane w55-layers): this unit's functions' packed layout and params
+# rows (core/function_schema_rows_evidence.mojo, generated), answered twice per function per process (its plan's build)
+from core.seam_ids_function import SEAM_FUNCTION_SCHEMA_ROWS
+from core.member_schema_seam import schema_rows_put
+from core.function_schema_rows_evidence import function_schema_rows_evidence
 from core.split_unit_fn import split_put_function_route
 from autograd.function_rows_custom_evidence import fn_custom_evidence_route_serves, fn_custom_evidence_route
 # the core verify's lanes of this unit, and the multi-GPU evidence test (sub-lane split-verify: seams 350 / 351)
@@ -32,6 +37,9 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
             MutPointer[Bool, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 2))[] = multi_gpu_evidence_role(
                 out_path[], MutPointer[String, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))[])
         else:
+            if seam == SEAM_FUNCTION_SCHEMA_ROWS:  # twice per function per process (its plan's build)
+                schema_rows_put(function_schema_rows_evidence(split_int(pp, np, 1), split_int(pp, np, 2) != 0), aa, na)
+                return
             raise split_not_here("evidence", "seam " + String(seam))
         return
     if operation == SPLIT_OP_HELLO:

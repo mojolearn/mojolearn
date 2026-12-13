@@ -13,6 +13,12 @@ from core.verify_table_recipe import verify_recipe_answer
 from core.split_unit_fn import split_put_function_route
 from recipe.function_rows_misc_b import fn_misc_b_route_serves, fn_misc_b_route
 from recipe.function_rows_recipe import fn_recipe_route_serves, fn_recipe_route
+# wave 55 (lane w55-fn-verify-tables' seam, wired by lane w55-layers): this unit's functions' packed layout and params
+# rows (core/function_schema_rows_recipe.mojo, generated), answered twice per function per process (its plan's build)
+from core.split_unit import SPLIT_OP_SEAM
+from core.seam_ids_function import SEAM_FUNCTION_SCHEMA_ROWS
+from core.member_schema_seam import schema_rows_put
+from core.function_schema_rows_recipe import function_schema_rows_recipe
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
@@ -30,6 +36,12 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         else:
             raise split_not_here("recipe", "the function entry table '" + table[] + "'")
         split_put_result(result, 1)
+    elif operation == SPLIT_OP_SEAM:
+        var seam = split_int(pp, np, 0)
+        if seam == SEAM_FUNCTION_SCHEMA_ROWS:  # twice per function per process (its plan's build)
+            schema_rows_put(function_schema_rows_recipe(split_int(pp, np, 1), split_int(pp, np, 2) != 0), aa, na)
+            return
+        raise split_not_here("recipe", "seam " + String(seam))
     else:
         raise split_not_here("recipe", "operation " + String(operation) + " (it holds no member family)")
 
