@@ -63,7 +63,8 @@ GENERATED = {UNICODE_TABLE: (UNICODE_GENERATOR, UNICODE_PIN),
 #: (tools/ops/embed_framework_tables.py) and the split build's unit map and per-unit hooks (tools/ops/capi_split.py,
 #: core/split_hooks_<unit>: a prefix). Source audits (check_generation_native_boundary.unbuilt_generated) read an
 #: absent one as not yet written, never as a missing source.
-BUILD_WRITTEN = ("core.unicode_printable_generated", "formats.framework_tables_data", "core.split_unit_map")
+BUILD_WRITTEN = ("core.unicode_printable_generated", "formats.framework_tables_data", "core.split_unit_map",
+                 "core.split_unit_names")
 BUILD_WRITTEN_PREFIXES = ("core.split_hooks_",)
 #: GENERATED's tables by import name (a repository path src/a/b.mojo imports as a.b)
 GENERATED_MODULES = {rel[len("src/"):-len(".mojo")].replace("/", "."): rel for rel in GENERATED if rel.startswith("src/")}

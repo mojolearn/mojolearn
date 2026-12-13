@@ -157,6 +157,36 @@ def test_seam_digests_hash_only_the_code_both_sides_reach(tmp_path, monkeypatch)
     assert cs.seam_digests(tmp_path, [("trees", "unit.mojo")], 4) == {}
 
 
+def test_the_unit_names_module_holds_the_indexes_and_names_and_no_routing():
+    # audit w53-core-reach: the part of the unit map every unit needs, whose bytes a table moved between units leaves
+    m = {"units": [{"unit": "alpha", "families": [3], "function_rows": []},
+                   {"unit": "beta", "families": [4], "function_rows": []}]}
+    text = cs.gen_names(m)
+    assert "comptime SPLIT_UNIT_COUNT = 2\ncomptime SPLIT_UNIT_ALPHA = 0\ncomptime SPLIT_UNIT_BETA = 1\n" in text
+    assert 'if unit == 1:\n        return "beta"' in text and "split_unit_of_family" not in text
+    moved = {"units": [dict(m["units"][0], families=[3, 4]), dict(m["units"][1], families=[])]}
+    assert cs.gen_names(moved) == text
+
+
+def test_the_closure_reads_function_scope_imports_and_package_initializers(tmp_path):
+    # audit w53-core-reach: the walk of the verify key and the seams read imports at the start of a line only and no
+    # package initializer; the compiler (and `stage`) reads both
+    files = {"root.mojo": "from pkg.rows import f\n", "pkg/__init__.mojo": "from base.init_only import k\n",
+             "pkg/rows.mojo": '"""from ghost import g"""\n\ndef f() -> Int:\n    from base.inner import h\n    return h()\n',
+             "base/__init__.mojo": "", "base/inner.mojo": "def h() -> Int:\n    return 1\n",
+             "base/init_only.mojo": "comptime k = 2\n", "ghost.mojo": "def g() -> Int:\n    return 3\n"}
+    for rel, text in files.items():
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text(text)
+    order, missing = cs.closure(tmp_path, "root.mojo")
+    got = {p.relative_to(tmp_path).as_posix() for p in order}
+    assert got == {"root.mojo", "pkg/__init__.mojo", "pkg/rows.mojo", "base/__init__.mojo", "base/inner.mojo",
+                   "base/init_only.mojo"} and missing == []   # a docstring's import is not compiled
+    first = cs._closure_digest(tmp_path, "root.mojo")
+    (tmp_path / "base/inner.mojo").write_text("def h() -> Int:\n    return 9\n")
+    assert cs._closure_digest(tmp_path, "root.mojo") != first   # the function-scope import moves the key
+
+
 # ---- the verify reuse key's reading of its inputs (audit cicd-eval, 2026-12-10)
 def test_the_key_reads_pixi_toml_without_task_tables_only():
     text = (b"[dependencies]\nmojo = \"==1.2\"\n[tasks]\nbuild = \"x\"\n[tasks.t2]\ncmd = \"y\"\n"

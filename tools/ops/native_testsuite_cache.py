@@ -522,52 +522,73 @@ class DataIndex:
 
 
 def check_fields(repo: Path, column: str, names: list[str], flags: list[str], timeout: str = "900",
-                 environ=None, library: str | None = None) -> list[tuple[str, dict]]:
+                 environ=None, library: str | None = None, units: str | None = None,
+                 check_tree: Path | None = None) -> list[tuple[str, dict]]:
     """[(name, fields)] of the verdict key of every named check (module note THE VERDICT KEY); [] when the build
     must not use the cache. A linked check is keyed only with LIBRARY (the library key); without it, and for a name
-    that is not a check, it is left out (it runs)."""
+    that is not a check, it is left out (it runs). UNITS: the key of the built units a unit-front check opens (default
+    LIBRARY). CHECK_TREE: the check tree (tools/ops/check_overlay.py stage_tree) a unit-front check's source is read
+    in; without one it is read in the checkout (a superset of what its program compiles)."""
     ctx = key_context(repo, column, flags, environ)
     if ctx is None:
         return []
     common, paths = ctx
+    units = library if units is None else units
     keyed = [n for n in names if n in paths and (library is not None or not is_linked(paths[n]))]
     if not keyed:
         return []
     import native_testsuite_groups as ntg   # copy_source: the member copy a grouped check is compiled from
     sources = Sources(repo, [paths[n] for n in keyed])
-    # THE UNIT FRONT FOR CHECKS (tools/ops/check_overlay.py): a core check whose closure holds a module the split stage
-    # replaces with the front's form (the resolver, the function dispatch, a seam) runs that part of the product in the
-    # built unit libraries, from the front's code, so its verdict also holds the LIBRARY KEY (`units`: every unit's
-    # verify key, which holds each unit's closure and the front's, the flags and the build steps). Its own source
-    # closure stays keyed as before (the checkout's forms: a superset of the families it can reach). A check that holds
-    # no such module compiles the same code in both forms and is keyed as before.
     targets = {(repo / "src" / t).resolve() for t in overlay_targets(repo)}
     whole_core = (os.environ if environ is None else environ).get("NC_TS_FORM", "front") == "core"
+    # THE UNIT-FRONT CHECKS' OWN SOURCES (lane w53-core-reach, 2026-12-13): such a check's program compiles its closure
+    # in the CHECK TREE (tools/ops/check_overlay.py: the front's light resolver and seams, never every family), and the
+    # families it reaches run in the built units (`units`). Its verdict held its CHECKOUT closure instead, which through
+    # core/member_route_resolve.mojo reaches every family's rows and most of src/: an edit anywhere re-ran it although
+    # its program and the units it opens did not change. Now its `source`, `data` and `unresolved` are read in the
+    # check tree, exactly the program's compile inputs (native_testsuite_cache.unit_fields keys the program the same
+    # way). The caller stages the tree once (tools/ops/verdict_table.py cmd_keys).
+    front_names = [] if whole_core or units is None or check_tree is None else [
+        n for n in keyed if not is_linked(paths[n]) and sources.key_closure(paths[n])[0] & targets]
+    front = None
+    if front_names:
+        import check_overlay
+        tree = Path(check_tree).resolve()
+        files = {n: check_overlay.tree_path(tree, paths[n], repo / "src") for n in front_names}
+        front = (tree, files, Sources(repo, list(files.values()), src=tree))
+    return _check_rows(repo, common, paths, keyed, sources, targets, whole_core, library, units, front, timeout, ntg)
+
+
+def _check_rows(repo, common, paths, keyed, sources, targets, whole_core, library, units, front, timeout, ntg):
+    """check_fields' rows (FRONT: (check tree, {name: its file there}, Sources over the tree) or None)."""
+    # THE UNIT FRONT FOR CHECKS (tools/ops/check_overlay.py): a core check whose closure holds a module the split stage
+    # replaces with the front's form (the resolver, the function dispatch, a seam) runs that part of the product in the
+    # built unit libraries, from the front's code, so its verdict also holds the UNITS' KEY (`units`: the built units'
+    # build keys, tools/ops/verdict_table.py units_build_key; the verify keys' library key without them). Its own source
+    # closure is the program's: read in the check tree (check_fields, lane w53-core-reach). A check that holds no such
+    # module compiles the same code in both forms and is keyed by its checkout closure.
     data = DataIndex(repo, tracked_data(repo))
     data_sha: dict[str, str] = {}
-    tree = None
+    trees: dict[int, str] = {}
     out = []
     for name in keyed:
+        walk = sources
         closure, unresolved = sources.key_closure(paths[name])
+        on_front = front is not None and name in front[1]
+        if on_front:
+            walk = front[2]
+            closure, unresolved = walk.key_closure(front[1][name])
         refs = sorted(data.named(f for f in closure if f.suffix == ".mojo"))
         for rel in refs:
             if rel not in data_sha:
                 data_sha[rel] = sha256_file(repo / rel) if (repo / rel).is_file() else None
         linked = is_linked(paths[name])
-        fields = dict(common, kind="check", members=[name], source=sources.hashes(closure),
+        fields = dict(common, kind="check", members=[name], source=walk.hashes(closure),
                       unresolved=sorted(unresolved), data={rel: data_sha[rel] for rel in refs},
                       copy=None if linked else member_copy_sha(ntg, paths[name]), timeout=str(timeout))
         if linked:
             fields.update(kind="linked-check", library=library)
-        elif closure & targets and whole_core:
-            # NC_TS_FORM=core (tools/ops/native_testsuite.sh): every family compiled into the program from its own
-            # closure, no unit opened; said in the key so a pass in one form is never carried into the other
-            fields["form"] = "whole-core"
-        elif closure & targets:
-            if library is None:
-                # it runs part of its answer in the built units: without their key it gets none and always runs (as a
-                # linked check does), never a key that a carried pass at another library would match (lane w46-plan)
-                continue
+        elif on_front:
             # EVERY UNIT, NOT A PER-CHECK SET (lane w48-finish, w46-plan doubt 1, decided by reading): the units a front
             # program opens are chosen at run time, not by its imports. The front's resolver and dispatch route by the
             # family number of the state in hand (core/split_unit.mojo), and that state is minted from a class or
@@ -575,11 +596,23 @@ def check_fields(repo: Path, column: str, names: list[str], flags: list[str], ti
             # handle's schema row (schema_estimator_ref), meta and compose checks name member estimators in strings,
             # and fixture-driven checks read them from data files. A set read from the closure (capi_split's
             # _class_units / _function_units over the check's literals) would miss names built or read at run time,
-            # and a missed unit would carry a pass over a change to that unit. So the key holds the whole library key.
-            fields["units"] = library
+            # and a missed unit would carry a pass over a change to that unit. So the key holds every unit's key.
+            # `form` tells this source (the check tree's) from the checkout's.
+            fields.update(form="unit-front", units=units)
+        elif closure & targets and whole_core:
+            # NC_TS_FORM=core (tools/ops/native_testsuite.sh): every family compiled into the program from its own
+            # closure, no unit opened; said in the key so a pass in one form is never carried into the other
+            fields["form"] = "whole-core"
+        elif closure & targets:
+            if units is None:
+                # it runs part of its answer in the built units: without their key it gets none and always runs (as a
+                # linked check does), never a key that a carried pass at another library would match (lane w46-plan)
+                continue
+            # no check tree given: its checkout closure (a superset of the families it can reach) and every unit's key
+            fields["units"] = units
         if unresolved:
-            tree = tree or sources.tree()   # once per call, not once per check
-            fields["tree"] = tree
+            trees[id(walk)] = trees.get(id(walk)) or walk.tree()   # once per call and tree, not once per check
+            fields["tree"] = trees[id(walk)]
         out.append((name, fields))
     return out
 
