@@ -1,5 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
-"""THE CORE WITH NO PYTHON (lane w7-MOVE-PREP, 2026-12-05): one Mojo-only executable that calls core member entries
+"""THE CASES OF core/tests/core_member_smoke.mojo (lane w48-finish, 2026-12-12: split from that driver so a registered
+entry, checks/native_tests/core_member_smoke_cases.mojo, runs them in the CPU plan; before, only a full
+tools/ops/core_only_build.sh run and the release fault arms ran them). `run_checks()` runs every case; the driver's
+main calls it. The original note follows.
+
+THE CORE WITH NO PYTHON (lane w7-MOVE-PREP, 2026-12-05): one Mojo-only executable that calls core member entries
 directly, the way the public boundary's member owner does on the host column, with no binding image, no Python
 module and no Python library in the process.
 
@@ -222,7 +227,7 @@ def kmeans_case() raises:
         raise Error(failure)
 
 
-def main() raises:
+def run_checks() raises:  # lane w48-finish: was core_member_smoke's main(); the driver main is core_member_smoke.mojo
     scaler_case()
     kmeans_case()
     # the schema reader's cases (lane SCHEMA-READER: docs/plans/SCHEMA_READER_SPEC.md 3.3 step 7)
@@ -233,4 +238,3 @@ def main() raises:
     sparse_admit_checks()
     # the presented form decided in core (lane core-labels-out: docs/plans/NOT_IN_CORE_2026-12-07.md rows 4-9, 24, 25)
     labels_out_checks()
-    print("core_member_smoke: PASS")
