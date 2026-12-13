@@ -128,6 +128,14 @@ _BINDS = (
     re.compile(r"\bdef\s*\(([^)\n]*)\)"),  # a function type's argument names
 )
 _TRY = re.compile(r"^[ \t]*try\s*:\s*$")
+#: stdlib calls that raise, by their spelling: (pattern, label, the name a file could define for itself). The real case
+#: (2026-12-12, job cpc1-0099): String(from_utf8=) in model_selection/meta_admit_search.mojo `_label_set`, no `raises`.
+RAISING_STD = (
+    (re.compile(r"(?<![\w.])String\s*\(\s*from_utf8\s*="), "String(from_utf8=)", "String"),
+    (re.compile(r"(?<![\w.])atol\s*\("), "atol", "atol"),
+    (re.compile(r"(?<![\w.])atof\s*\("), "atof", "atof"),
+    (re.compile(r"(?<![\w.])DeviceContext\s*\("), "DeviceContext()", "DeviceContext"),
+)
 _TOP_DEF = re.compile(r"^(def|struct|trait|comptime|alias|var|fn)\s+([A-Za-z_]\w*)")
 
 
@@ -426,6 +434,16 @@ def parse(path, text):
         b["calls_all"].add(name)
         if try_owner[ln] != owner:
             b["calls_free"].append((name, ln + 1))
+    # the stdlib forms that raise (RAISING_STD), unless the file defines or imports its own name
+    for pat, label, base in RAISING_STD:
+        own = base in info["top"] or (base in info["imp_map"] and not _external(info["imp_map"][base][0]))
+        if own:
+            continue
+        for m in pat.finditer(use_code):
+            ln = line_of(m.start())
+            owner = def_owner[ln]
+            if owner is not None and not header_line[ln] and try_owner[ln] != owner:
+                blocks[owner]["calls_free"].append(("std:" + label, ln + 1))
 
     info["funcs"] = [{"name": b["name"], "line": b["line"] + 1, "raises": b["raises"], "top": b["indent"] == 0,
                       "kind": b["kind"], "locals": b["locals"], "calls_free": b["calls_free"]}
@@ -675,7 +693,63 @@ def check(infos, overlay=None):
             found.append(_finding(info, line, rule, name, message))
         _check_imports(index, info, found)
         _check_unknown(index, info, found)
+        _check_raises(index, info, found)
     return sorted(set(found), key=lambda f: (f[0], f[1], f[2], f[3]))
+
+
+def _targets(index, info, name, hops=1):
+    """[(module summary, name)] of the top-level functions a bare call `name(` in `info` reaches: the file's own, or
+    the imported module's (an overlay pair: both files'), following a re-export `hops` levels. [] when the name is
+    the file's struct or constant, or resolves to nothing the reading can see."""
+    if name in info["top"]:
+        return [(info, name)] if name in info["top_defs"] else []
+    imp = info["imp_map"].get(name)
+    if not imp:
+        return []
+    mod, orig = imp
+    out = []
+    for m in (mod, index.overlay.get(mod)):
+        mi = index.by_mod.get(m) if m else None
+        if mi is None:
+            continue
+        if orig in mi["top_defs"]:
+            out.append((mi, orig))
+        elif orig not in mi["top"] and hops > 0 and orig in mi["imp_map"]:
+            out += _targets(index, mi, orig, hops - 1)
+    return out
+
+
+def _all_raise(targets):
+    """Whether every definition of every target is declared raises (an overload that does not raise: not sure)."""
+    return bool(targets) and all(all(mi["top_defs"][nm]) for mi, nm in targets)
+
+
+def _check_raises(index, info, found):
+    """raises: a function without `raises` calling, outside a try suite of its own, a function whose every definition
+    raises (same file, or imported one hop), or a raising stdlib form; default-call: a parameter default that calls a
+    raising function."""
+    for f in info["funcs"]:
+        if f["raises"]:
+            continue
+        reported = set()
+        for callee, line in f["calls_free"]:
+            if callee in reported:
+                continue
+            if callee.startswith("std:"):
+                label = callee[4:]
+            elif callee in f["locals"] or not _all_raise(_targets(index, info, callee)):
+                continue
+            else:
+                label = callee
+            reported.add(callee)
+            found.append(_finding(info, line, "raises", f"{f['name']}/{label}",
+                                  f"{f['name']} does not raise but calls {label} (declared raises) outside a try: "
+                                  f"declare {f['name']} raises or catch it"))
+    for line, fname, pname, callee in info["default_calls"]:
+        if _all_raise(_targets(index, info, callee)):
+            found.append(_finding(info, line, "default-call", f"{fname}/{pname}",
+                                  f"the default of {pname} calls {callee}, which raises (defaults are evaluated at "
+                                  f"compile time): pass the value at the call site"))
 
 
 def _check_imports(index, info, found):

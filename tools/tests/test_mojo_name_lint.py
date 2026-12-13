@@ -232,6 +232,72 @@ def test_main_imported(tmp_path):
     assert run(tmp_path, files) == [("tests/native/all_checks.mojo", 1, "main-imported", "native.x_check")]
 
 
+WORDS = ("def word_raise(n: Int) raises -> Int:\n    return n\n"
+         "def word_safe(n: Int) -> Int:\n    return n\n"
+         "def word_mixed(n: Int) raises -> Int:\n    return n\n"
+         "def word_mixed(n: Float64) -> Int:\n    return 0\n")
+RAISES = [
+    "from core.words import word_raise, word_safe, word_mixed",   # 1
+    "from core.reexport import word_raise as wr",                 # 2
+    "def _helper_raises(n: Int) raises -> Int:",                  # 3
+    "    return n",                                               # 4
+    "",                                                           # 5
+    "def _label_set(mut dst: List[String], labels: Span[Byte], one_output: Bool):",  # 6 the meta_admit_search case
+    "    var text = String(from_utf8=labels)",                    # 7
+    "    dst.append(text)",                                       # 8
+    "",                                                           # 9
+    "def local_call(n: Int) -> Int:",                             # 10
+    "    return _helper_raises(n)",                               # 11
+    "",                                                           # 12
+    "def imported_call(n: Int) -> Int:",                          # 13
+    "    var a = word_safe(n)",                                   # 14 silent
+    "    var b = word_mixed(n)",                                  # 15 silent: one overload does not raise
+    "    return word_raise(n) + a + b",                           # 16
+    "",                                                           # 17
+    "def in_try(n: Int) -> Int:",                                 # 18
+    "    try:",                                                   # 19
+    "        return _helper_raises(n)",                           # 20 silent
+    "    except e:",                                              # 21
+    "        return word_raise(0)",                               # 22 the except suite is not protected
+    "",                                                           # 23
+    "def declared(n: Int) raises -> Int:",                        # 24
+    "    return _helper_raises(n) + word_raise(n)",               # 25 silent
+    "",                                                           # 26
+    "def closure_inside(n: Int) raises:",                         # 27
+    "    def task(i: Int):",                                      # 28
+    "        _ = _helper_raises(i)",                              # 29 the closure does not raise
+    "    try:",                                                   # 30
+    "        def task2(i: Int):",                                 # 31
+    "            _ = _helper_raises(i)",                          # 32 the outer try is not the closure's
+    "        task2(1)",                                           # 33
+    "    except:",                                                # 34
+    "        pass",                                               # 35
+    "",                                                           # 36
+    "def shadow(word_raise: Int) -> Int:",                        # 37
+    "    return word_raise(1)",                                   # 38 silent: a parameter
+    "def raising_default(k: Int = _helper_raises(1)) raises:",    # 39 default-call
+    "    pass",                                                   # 40
+    "def via_reexport() -> Int:",                                 # 41
+    "    return wr(1)",                                           # 42 re-exported one level
+]
+
+
+def test_raises(tmp_path):
+    files = {"src/core/words.mojo": WORDS, "src/core/reexport.mojo": "from core.words import word_raise\n",
+             "src/model_selection/meta_admit_search.mojo": "\n".join(RAISES) + "\n"}
+    found = run(tmp_path, files)
+    assert [(line, rule, name) for _p, line, rule, name in found] == [
+        (7, "raises", "_label_set/String(from_utf8=)"),
+        (11, "raises", "local_call/_helper_raises"),
+        (16, "raises", "imported_call/word_raise"),
+        (22, "raises", "in_try/word_raise"),
+        (29, "raises", "task/_helper_raises"),
+        (32, "raises", "task2/_helper_raises"),
+        (39, "default-call", "raising_default/k"),
+        (42, "raises", "via_reexport/wr"),
+    ]
+
+
 def test_allow_list_matches_reports_stale_and_malformed():
     allow, bad = lint.read_allow("# comment\n"
                                  "fam/u.mojo:unknown-name:FOO  # compiles: proved by job 0110\n"
