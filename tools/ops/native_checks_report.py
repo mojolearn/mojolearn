@@ -65,13 +65,18 @@ _SUITE_LINE = re.compile(r"^Summary \[ *[\d.]+ *\] (\d+) tests run: (\d+) passed
 # src/capi/tests (lane w13-ci, 2026-12-12): the C layer's own Mojo checks, core-compiled, which may import capi/
 # (nothing outside src/capi may: tools/ops/check_python_only_in_adapter.py --adapter-imports)
 TESTSUITE_DIRS = ("src/checks/native_tests", "src/checks", "tests/native", "src/capi/tests")
-_SUITE_MARK = re.compile(r"\A[^\n]*\n(?:# Copyright[^\n]*\n)?# native-check:((?: (?:cpu|gpu))+)[ \t]*\n")
+# THE MARKED COLUMNS (lane w48-finish, 2026-12-12): COLUMNS are the columns a runner plans (cpu: the CPU box job, gpu:
+# the device job); `apple` marks a check that only the Apple Metal column can run (the int8 exact-chunk gate raises on
+# any other column by design). No runner plans the apple column yet, so such a check is listed by the cpu and gpu plans
+# and summaries as NOT RUN ON THIS COLUMN (other_columns) instead of being invisible.
+MARK_COLUMNS = COLUMNS + ("apple",)
+_SUITE_MARK = re.compile(r"\A[^\n]*\n(?:# Copyright[^\n]*\n)?# native-check:((?: (?:cpu|gpu|apple))+)[ \t]*\n")
 
 
-def testsuite_paths(root: Path) -> dict[str, tuple[str, tuple[bool, bool]]]:
-    """{name: (repo-relative path, (cpu, gpu))} of every TestSuite check file (second line `# native-check: <columns>`)
-    in TESTSUITE_DIRS. A name marked in two directories is refused."""
-    out: dict[str, tuple[str, tuple[bool, bool]]] = {}
+def testsuite_paths(root: Path) -> dict[str, tuple[str, tuple[bool, ...]]]:
+    """{name: (repo-relative path, (cpu, gpu, apple))} of every TestSuite check file (second line `# native-check:
+    <columns>`) in TESTSUITE_DIRS, the flags in MARK_COLUMNS order. A name marked in two directories is refused."""
+    out: dict[str, tuple[str, tuple[bool, ...]]] = {}
     for d in TESTSUITE_DIRS:
         for path in sorted((Path(root) / d).glob("*.mojo")):
             with path.open(errors="replace") as f:
@@ -81,25 +86,36 @@ def testsuite_paths(root: Path) -> dict[str, tuple[str, tuple[bool, bool]]]:
                 if path.stem in out:
                     raise ValueError(f"{path.stem}: a TestSuite file in both {out[path.stem][0]} and {d}/")
                 cols = m.group(1).split()
-                out[path.stem] = (f"{d}/{path.name}", ("cpu" in cols, "gpu" in cols))
+                out[path.stem] = (f"{d}/{path.name}", tuple(c in cols for c in MARK_COLUMNS))
     return out
 
 
-def testsuite_checks(root: Path) -> dict[str, tuple[bool, bool]]:
-    """{name: (cpu, gpu)} of every TestSuite check file (its second line `# native-check: <columns>`)."""
+def testsuite_checks(root: Path) -> dict[str, tuple[bool, ...]]:
+    """{name: (cpu, gpu, apple)} of every TestSuite check file (its second line `# native-check: <columns>`)."""
     return {name: cols for name, (_, cols) in testsuite_paths(root).items()}
 
 
-def load_checks(root: Path) -> dict[str, tuple[bool, bool]]:
-    """{name: (cpu, gpu)} of every check: the TestSuite files."""
+def load_checks(root: Path) -> dict[str, tuple[bool, ...]]:
+    """{name: (cpu, gpu, apple)} of every check: the TestSuite files."""
     return testsuite_checks(Path(root))
 
 
-def column_names(checks: dict[str, tuple[bool, bool]], column: str) -> list[str]:
+def column_names(checks: dict[str, tuple[bool, ...]], column: str) -> list[str]:
     if column not in COLUMNS:
         raise ValueError(f"column must be one of {COLUMNS}, not {column!r}")
     i = COLUMNS.index(column)
     return sorted(n for n, cols in checks.items() if cols[i])
+
+
+def other_columns(checks: dict[str, tuple[bool, ...]], column: str) -> dict[str, str]:
+    """{name: its marked columns} of the checks no runner plans (marked for none of COLUMNS, e.g. `apple` only): what
+    the `column` plan lists as NOT RUN ON THIS COLUMN. A check on the other runnable column is not listed (its own
+    job runs it)."""
+    if column not in COLUMNS:
+        raise ValueError(f"column must be one of {COLUMNS}, not {column!r}")
+    run = len(COLUMNS)
+    return {n: " ".join(c for c, on in zip(MARK_COLUMNS, cols) if on)
+            for n, cols in sorted(checks.items()) if not any(cols[:run])}
 
 
 def select(tasks: list[str], filters: str) -> list[str]:
@@ -196,8 +212,11 @@ def failed(result: dict) -> bool:
     return result["rc"] != 0 and not disk_full(result)
 
 
-def summarize(results: list[dict], planned: list[str] | None = None, notes: list[str] | None = None) -> tuple[str, int]:
-    """SUMMARY.md text and the number of failing tasks (a planned task without a result counts as MISSING)."""
+def summarize(results: list[dict], planned: list[str] | None = None, notes: list[str] | None = None,
+              elsewhere: dict[str, str] | None = None, column: str = "") -> tuple[str, int]:
+    """SUMMARY.md text and the number of failing tasks (a planned task without a result counts as MISSING). ELSEWHERE
+    ({name: marked columns}, other_columns) is listed as NOT RUN ON THIS COLUMN rows: never passed, never failed."""
+    elsewhere = elsewhere or {}
     seen = {r["task"] for r in results}
     missing = sorted(set(planned or []) - seen)
     bad = [r for r in results if failed(r)]
@@ -208,7 +227,8 @@ def summarize(results: list[dict], planned: list[str] | None = None, notes: list
         "# Native checks",
         "",
         f"checks: {len(results) + len(missing)}  passed: {len(results) - len(bad) - len(disk)}  failed: {len(bad)}"
-        f"  missing: {len(missing) + len(disk)}  reused: {len(reused)}",
+        f"  missing: {len(missing) + len(disk)}  reused: {len(reused)}"
+        + (f"  not run on this column: {len(elsewhere)}" if elsewhere else ""),
         "",
     ]
     notes = list(notes or [])
@@ -236,6 +256,9 @@ def summarize(results: list[dict], planned: list[str] | None = None, notes: list
                      f" | {msg} |")
     for name in missing:
         lines.append(f"| {name} | MISSING |  |  |  | no result file (the build failed, or the shard died or never ran it) |")
+    for name, marks in elsewhere.items():
+        lines.append(f"| {name} | NOT RUN ON THIS COLUMN |  |  |  | marked `{marks}` only; this job runs the "
+                     f"{column or 'other'} column and no runner plans `{marks}` yet |")
     return "\n".join(lines) + "\n", len(bad) + len(missing) + len(disk)
 
 
@@ -292,12 +315,22 @@ def _cmd_testsuite(a) -> int:
     return 0
 
 
+def _cmd_elsewhere(a) -> int:
+    """One line naming the checks no runner plans (other_columns), for the plan's log; nothing when there are none."""
+    other = other_columns(load_checks(Path(a.root)), a.column)
+    if other:
+        print(f"{len(other)} checks not run on this column (no runner plans their column): "
+              + ", ".join(f"{n} ({marks})" for n, marks in other.items()))
+    return 0
+
+
 def _cmd_summary(a) -> int:
     planned = None
     if a.planned:
         planned = [ln.strip() for ln in Path(a.planned).read_text().splitlines() if ln.strip()]
     notes = [ln.rstrip() for ln in Path(a.notes).read_text().splitlines() if ln.strip()] if a.notes else None
-    text, n_bad = summarize(read_results(Path(a.results_dir)), planned, notes)
+    elsewhere = other_columns(load_checks(Path(a.root)), a.column) if a.column else None
+    text, n_bad = summarize(read_results(Path(a.results_dir)), planned, notes, elsewhere, a.column or "")
     Path(a.out).write_text(text)
     print(text.splitlines()[2])
     return 1 if n_bad else 0
@@ -342,7 +375,7 @@ def _cmd_report(a) -> int:
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = p.add_subparsers(dest="cmd", required=True)
-    for name in ("list", "testsuite"):
+    for name in ("list", "testsuite", "elsewhere"):
         s = sub.add_parser(name)
         s.add_argument("--root", default=".", help="repository root (holds src/checks/native_tests/)")
         s.add_argument("--column", default="cpu", choices=COLUMNS)
@@ -354,6 +387,9 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--out", default="SUMMARY.md")
     s.add_argument("--planned", help="file of planned check names; a planned check without a result is MISSING")
     s.add_argument("--notes", help="file of lines to list under the counts (host, cores, memory, peak RSS)")
+    s.add_argument("--column", choices=COLUMNS, default="",
+                   help="the job's column: list the checks no runner plans (other_columns) as NOT RUN ON THIS COLUMN")
+    s.add_argument("--root", default=".", help="repository root, read with --column")
     s = sub.add_parser("result")
     s.add_argument("check")
     s.add_argument("--log", required=True)
@@ -364,7 +400,7 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("report")
     s.add_argument("results_dir")
     a = p.parse_args(argv)
-    cmds = {"testsuite": _cmd_testsuite, "list": _cmd_list, "summary": _cmd_summary, "result": _cmd_result, "report": _cmd_report}
+    cmds = {"testsuite": _cmd_testsuite, "list": _cmd_list, "elsewhere": _cmd_elsewhere, "summary": _cmd_summary, "result": _cmd_result, "report": _cmd_report}
     return cmds[a.cmd](a)
 
 

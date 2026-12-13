@@ -164,12 +164,10 @@ extratrees/checks/borrowed_upload_check.mojo:main-imported:extratrees.checks.bes
 extratrees/checks/shared_score_fingerprint.mojo:main-imported:extratrees.checks.bestfirst_fingerprint  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
 gemm/checks/gemm_gather_ftz_check.mojo:main-imported:gemm.checks.gemm_device_check  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
 gemm/checks/gemm_int8_apple_chunk_check.mojo:main-imported:gemm.checks.gemm_lowbit_check  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
-gemm/checks/gemm_int8_mma_amd_check.mojo:main-imported:gemm.checks.gemm_int8_apple_chunk_check  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
 gemm/checks/gemm_int8_mma_amd_check.mojo:main-imported:gemm.checks.gemm_int8_mma_tuned_check  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
 gemm/checks/gemm_int8_mma_amd_check.mojo:main-imported:gemm.checks.gemm_int8_pieces_tuned_check  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
 gemm/checks/gemm_int8_mma_amd_check.mojo:main-imported:gemm.checks.gemm_lowbit_check  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
 gemm/checks/gemm_int8_mma_amd_check.mojo:main-imported:gemm.checks.quantize_int8_par_check  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
-gemm/checks/gemm_int8_mma_tuned_check.mojo:main-imported:gemm.checks.gemm_int8_apple_chunk_check  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
 gemm/checks/gemm_int8_mma_tuned_check.mojo:main-imported:gemm.checks.gemm_lowbit_check  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
 gemm/checks/gemm_int8_mma_tuned_check.mojo:main-imported:gemm.checks.quantize_int8_par_check  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
 gemm/checks/gemm_int8_pieces_tuned_check.mojo:main-imported:gemm.checks.gemm_int8_mma_tuned_check  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these

@@ -3,9 +3,12 @@
 """The gate of the Apple exact-chunk probe: int8 codes held as float32 on
 Metal's float matrix unit, against the flat int8 kernel and the host oracle.
 
-    pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . gemm/checks/gemm_int8_apple_chunk_check.mojo
-    pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT8_APPLE_CHUNK_SABOTAGE=1 -I . gemm/checks/gemm_int8_apple_chunk_check.mojo
-    pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_LOWBIT_SABOTAGE=1 -I . gemm/checks/gemm_int8_apple_chunk_check.mojo
+    pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I src -I . src/checks/native_tests/gemm_int8_apple_chunk.mojo
+    pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT8_APPLE_CHUNK_SABOTAGE=1 -I src -I . src/checks/native_tests/gemm_int8_apple_chunk.mojo
+    pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_LOWBIT_SABOTAGE=1 -I src -I . src/checks/native_tests/gemm_int8_apple_chunk.mojo
+
+(`run_checks()` here; its TestSuite entry, marked `# native-check: apple`, is listed by the cpu and gpu plans as not
+run on their column: no Apple runner of the native checks exists yet.)
 
 The first must pass every gate. The second removes the chunk boundary and
 must FAIL `check_apple_chunk_planted_worst_cases`; the third flips every
@@ -391,7 +394,7 @@ def check_apple_chunk_planted_worst_cases(ctx: DeviceContext) raises:
         raise Error(String(failed) + " of " + String(cases) + " planted cases differ; first: " + first)
 
 
-def main() raises:
+def run_checks() raises:  # lane w48-finish: was main(); its TestSuite entry is checks/native_tests/gemm_int8_apple_chunk.mojo (apple)
     print(
         "== gemm/checks/gemm_int8_apple_chunk_check.mojo [" + numeric_mode_name()
         + "]  sabotage: " + int8_apple_chunk_sabotage_name() + " =="

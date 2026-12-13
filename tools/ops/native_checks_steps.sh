@@ -34,6 +34,8 @@ step_plan() {
     python3 tools/ops/native_checks_report.py list --column "$IN_COLUMN" --filter "$IN_FILTER" \
         ${IN_FILTER_FILE:+--filter-file "$IN_FILTER_FILE"} > planned.txt
     echo "$(grep -c . planned.txt) checks planned"
+    # the checks no runner plans (native_checks_report.other_columns: marked `apple` only), named, never invisible
+    python3 tools/ops/native_checks_report.py elsewhere --column "$IN_COLUMN"
 }
 
 step_build() {
@@ -90,8 +92,9 @@ step_summary() {
     local merged=${MERGED:-merged}
     printf 'source: %s\n' "${SOURCE_SHA:-unknown}" > notes.txt
     [ -z "${SUMMARY_NOTES:-}" ] || cat "$SUMMARY_NOTES" >> notes.txt
+    # --column: the checks no runner plans (marked `apple` only) are rows NOT RUN ON THIS COLUMN, never invisible
     python3 tools/ops/native_checks_report.py summary "$merged/results" --planned "$merged/planned.txt" \
-        --notes notes.txt --out SUMMARY.md
+        --notes notes.txt --column "${IN_COLUMN:-cpu}" --out SUMMARY.md
     rc=$?
     python3 tools/ops/native_checks_report.py report "$merged/results" > REPORT.txt || true
     head -n 60 REPORT.txt

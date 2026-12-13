@@ -91,6 +91,8 @@ $PY tools/ops/native_checks_report.py list --column gpu --filter "$FILTER" > "$R
     || { say "check listing failed"; exit 2; }
 n=$(grep -c . "$RES/planned.txt")
 [ "$n" -gt 0 ] || { say "no check matches $FILTER"; exit 2; }
+# the checks no runner plans (marked `apple` only): named here and as NOT RUN ON THIS COLUMN rows in SUMMARY.md
+other=$($PY tools/ops/native_checks_report.py elsewhere --column gpu); [ -z "$other" ] || say "$other"
 
 # The gitignored generated modules the checks import (archive Unicode table, tokenizer table), as the binding
 # builds write them (bindings/merged_build.sh).
@@ -189,7 +191,7 @@ say "BUSY build: $bbusy of $cores cores; checks: $busy of $cores cores"
     fi
 } > "$RES/notes.txt"
 $PY tools/ops/native_checks_report.py summary "$RES/results" --planned "$RES/planned.txt" --notes "$RES/notes.txt" \
-    --out "$RES/SUMMARY.md"
+    --column gpu --out "$RES/SUMMARY.md"
 rc=$?
 $PY tools/ops/native_checks_report.py report "$RES/results" > "$RES/REPORT.txt"
 cat "$RES/notes.txt"; head -n 40 "$RES/REPORT.txt"

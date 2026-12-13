@@ -38,7 +38,7 @@ def _suites(root: Path, checks: dict[str, tuple[bool, bool]]) -> None:
 def test_select_and_list(tmp_path, capsys):
     _suites(tmp_path, {"a_both": (True, True), "b_host": (True, False), "c_device": (False, True)})
     checks = ncr.load_checks(tmp_path)
-    assert checks == {"a_both": (True, True), "b_host": (True, False), "c_device": (False, True)}
+    assert checks == {"a_both": (True, True, False), "b_host": (True, False, False), "c_device": (False, True, False)}
     assert ncr.column_names(checks, "cpu") == ["a_both", "b_host"]
     assert ncr.column_names(checks, "gpu") == ["a_both", "c_device"]
     assert ncr.select(ncr.column_names(checks, "gpu"), "c_%,zzz") == ["c_device"]
@@ -64,7 +64,7 @@ def test_the_c_layers_own_checks_are_cpu_checks_in_the_release_set():
     # lane w13-ci: core9_check lost the pure string cases of capi_error_classed when it was linked (only src/capi may
     # import capi); they are a check of src/capi/tests, listed like every check, so the release tier runs it
     paths = ncr.testsuite_paths(ROOT)
-    assert paths["capi_error_check"] == ("src/capi/tests/capi_error_check.mojo", (True, False))
+    assert paths["capi_error_check"] == ("src/capi/tests/capi_error_check.mojo", (True, False, False))
     assert "capi_error_check" in ncr.column_names(ncr.load_checks(ROOT), "cpu")
     text = (ROOT / "src/capi/tests/capi_error_check.mojo").read_text()
     for case in ('String("")', '"ValueError:no space"', '"CausalLM: state arithmetic profile differs"'):
@@ -109,16 +109,41 @@ def test_testsuite_files_are_checks_by_their_marker(tmp_path, capsys):
     (nt / "helper.mojo").write_text("# SPDX-License-Identifier: Apache-2.0\n# native-check is not on this line\n")
     (nt / "late.mojo").write_text("# SPDX\n\n# native-check: cpu\n")  # only the second line marks a check
     checks = ncr.load_checks(tmp_path)
-    assert checks == {"ts_both": (True, True), "ts_host": (True, False)}
+    assert checks == {"ts_both": (True, True, False), "ts_host": (True, False, False)}
     assert ncr.main(["testsuite", "--root", str(tmp_path), "--column", "gpu"]) == 0
     assert capsys.readouterr().out.split() == ["ts_both", "src/checks/native_tests/ts_both.mojo"]
+
+
+def test_an_apple_only_check_is_listed_not_run_on_the_cpu_and_gpu_columns(tmp_path, capsys):
+    # lane w48-finish: `# native-check: apple` is a check no runner plans; it is in neither column's list and is named by
+    # `elsewhere` and as a NOT RUN ON THIS COLUMN row of the summary (never failed, never passed, never invisible)
+    _suites(tmp_path, {"a_both": (True, True)})
+    (tmp_path / "src/checks/native_tests/m_apple.mojo").write_text("# SPDX-License-Identifier: Apache-2.0\n"
+                                                                   "# native-check: apple\n")
+    checks = ncr.load_checks(tmp_path)
+    assert checks["m_apple"] == (False, False, True)
+    assert ncr.column_names(checks, "cpu") == ncr.column_names(checks, "gpu") == ["a_both"]
+    assert ncr.other_columns(checks, "cpu") == ncr.other_columns(checks, "gpu") == {"m_apple": "apple"}
+    assert ncr.main(["elsewhere", "--root", str(tmp_path), "--column", "gpu"]) == 0
+    assert "1 checks not run on this column" in capsys.readouterr().out
+    res = tmp_path / "results"
+    _write(res, "a_both", 0)
+    out = tmp_path / "SUMMARY.md"
+    assert ncr.main(["summary", str(res), "--root", str(tmp_path), "--column", "cpu", "--out", str(out)]) == 0
+    text = out.read_text()
+    assert "not run on this column: 1" in text and "| m_apple | NOT RUN ON THIS COLUMN |" in text
+    assert "checks: 1  passed: 1  failed: 0  missing: 0" in text
+    # the repository's one Apple-only gate is such a check, and its family file is no longer a main()
+    repo = ncr.load_checks(ROOT)
+    assert repo["gemm_int8_apple_chunk"] == (False, False, True)
+    assert "def main(" not in (ROOT / "src/gemm/checks/gemm_int8_apple_chunk_check.mojo").read_text()
 
 
 def test_testsuite_files_at_the_top_of_checks(tmp_path, capsys):
     # lane ts-b9 (2026-11-22): the standalone checks at the top of checks/ are TestSuite files in place
     (tmp_path / "src/checks/native_tests").mkdir(parents=True)
     (tmp_path / "src/checks/top_gpu.mojo").write_text("# SPDX-License-Identifier: Apache-2.0\n# native-check: gpu\n")
-    assert ncr.load_checks(tmp_path) == {"top_gpu": (False, True)}
+    assert ncr.load_checks(tmp_path) == {"top_gpu": (False, True, False)}
     assert ncr.main(["testsuite", "--root", str(tmp_path), "--column", "gpu"]) == 0
     assert capsys.readouterr().out.split() == ["top_gpu", "src/checks/top_gpu.mojo"]
     (tmp_path / "src/checks/native_tests/top_gpu.mojo").write_text("# SPDX\n# native-check: cpu\n")
