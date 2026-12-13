@@ -615,6 +615,12 @@ LONG TIME"; "maybe the full ad hoc is also done at the release only"; "per chang
 
 - On the laptop, before any box job: `bash tools/ops/adapter_forms.sh` (every adapter against the stub C library,
   under a minute) and the tool tests (`tools/run_tool_tests.sh`).
+- **Use the laptop for adapter work (Andrew, 2026-12-13: "add this as rule to agents.md. Use the laptop for adapter
+  work.").** An adapter fix is run on the laptop against the macOS host library the last Apple build left
+  (`AT_ADAPTERS=<list> AT_LIB_DIR=<the Apple build's libs> bash tools/ops/adapter_tests_job.sh`; measured
+  2026-12-13: R 42 s, MATLAB 108 s), with no box. Orchestrator only, one job at a time, as every laptop job; a lane
+  fixes by reading and the orchestrator runs it. The box's adapter stage stays the gate for a merge to main and a
+  release.
 - `affected` (the default, per change): `tools/cpu_central.sh check <sha>` rebuilds only the library units whose
   sources changed and runs only the native checks, adapters and verify units the change reaches; a row whose key
   did not change is carried, not rerun.
