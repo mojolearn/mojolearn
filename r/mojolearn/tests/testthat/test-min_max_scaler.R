@@ -12,7 +12,10 @@ test_that("MinMaxScaler maps each column onto feature_range (a tuple value) and 
                "feature_range must have lower < upper after Float32 conversion", fixed = TRUE)
   expect_error(fit(min_max_scaler(feature_range = c(0, 1, 2)), x),
                "feature_range must contain two numeric endpoints", fixed = TRUE)
+  # (lane w51-adapters, job 0105: R's 0.5 is a vector of one, sent UNTYPED (core-forms B5), which the core reads as
+  # the tuple the parameter takes: refused as one endpoint, in the core's words. Python's "must be a reusable tuple"
+  # is for a Python float, a form R does not have)
   expect_error(fit(min_max_scaler(feature_range = 0.5), x),
-               "feature_range must be a reusable tuple, list or 1D array", fixed = TRUE)
+               "feature_range must contain two numeric endpoints", fixed = TRUE)
   expect_error(fit(min_max_scaler(clip = 1L), x), "clip must be a bool", fixed = TRUE)
 })

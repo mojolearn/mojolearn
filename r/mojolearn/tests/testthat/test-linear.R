@@ -46,7 +46,10 @@ test_that("linear argument checks: R types here, values and lengths in the libra
   # alpha is checked at fit, after X and y, as Python's Ridge.fit does (core/schema/linear.json stage fit_xy)
   expect_error(fit(ridge(alpha = -1), X, c(1, 2, 3, 4)), "alpha must be non-negative, got -1.0", fixed = TRUE)
   expect_error(fit(linear_regression(), X, 1:3), "X and y have different numbers of rows")
-  expect_error(fit(linear_regression(), X, letters[1:4]), "y must be a numeric vector")
+  # (lane w51-adapters, job 0105: R's own "y must be a numeric vector" check is gone, the core admits y: a text y is
+  # the core's labels form, refused by a regressor in the core's words)
+  expect_error(fit(linear_regression(), X, letters[1:4]), "a LinearRegression member reads y as a dense host float32 view",
+               fixed = TRUE)
 })
 
 test_that("a LinearRegression saved and restored predicts the same (also through saveRDS)", {
