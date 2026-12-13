@@ -5,7 +5,7 @@
 # program compiled the whole member route (trees_44 of job 0101: 3,633 s, 21.8 GB); every step is now the C entry
 # (native.parity_b_common: made by name, fit, mojolearn_estimator_result for the exports, an export's fitted state
 # read as its n_features_in_, which an unfitted state refuses). Same two cases and assertions; the cases run on the
-# runtime's pool (testsuite_base.mojo `check_cases_threads`).
+# own pthreads (testsuite_base.mojo `check_cases_threads`; w51-native: on the runtime's pool they hung, job 0105).
 """THE NESTED EXPORTS nested-meta AUDIT I served (2026-12-09), each read through the core's RESULT reader
 (mojolearn_estimator_result: ensemble/meta_admit_named.mojo `meta_admit_result`, the body it runs) on a fitted
 meta-estimator made by name, then the meta-estimator FREED while the export lives: the export owns its storage (a

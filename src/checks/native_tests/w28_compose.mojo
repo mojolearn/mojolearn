@@ -1091,8 +1091,12 @@ def test_compose_cases() raises:
     comptime cases = 14
     var failed = List[UInt8](length=cases, fill=UInt8(0))
     var failed_at = Int(failed.unsafe_ptr())
+    # w51-native (job 0105: case 4 failed "verdict 2" with its cause swallowed): a raising case keeps its error's
+    # words, and each verdict below carries them
+    var messages = List[String](length=cases, fill=String(""))
+    var mp = messages.unsafe_ptr()
 
-    def one_case(c: Int) {imm failed_at}:
+    def one_case(c: Int) {imm failed_at, imm mp}:
         var verdict = UInt8(0)
         try:
             var ok = False
@@ -1126,40 +1130,44 @@ def test_compose_cases() raises:
                 ok = _case_iterimp_nested_plan()
             if not ok:
                 verdict = UInt8(1)
-        except:
+        except problem:
             verdict = UInt8(2)
+            mp[unsafe_offset=c] = String(problem)
         MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=failed_at)[c] = verdict
 
     host_parallelize(one_case, cases)
+    var said = List[String](capacity=cases)
+    for c in range(cases):  # small-loop(the cases' verdicts, with a raised case's words)
+        said.append(String(Int(failed[c])) + (": " + messages[c] if messages[c].byte_length() > 0 else String("")))
     require(failed[0] == UInt8(0), "HalvingGridSearchCV over a parameter resource equals GridSearchCV per iteration "
-            + "with the best half kept by hand (verdict " + String(Int(failed[0])) + ")")
+            + "with the best half kept by hand (verdict " + String(String(said[0])) + ")")
     require(failed[1] == UInt8(0), "HalvingGridSearchCV over n_samples: scikit-learn's schedule and cv_results_ iter "
-            + "/ n_resources (verdict " + String(Int(failed[1])) + ")")
-    require(failed[2] == UInt8(0), "the halving refusals in scikit-learn's words (verdict " + String(Int(failed[2]))
+            + "/ n_resources (verdict " + String(String(said[1])) + ")")
+    require(failed[2] == UInt8(0), "the halving refusals in scikit-learn's words (verdict " + String(String(said[2]))
             + ")")
     require(failed[3] == UInt8(0), "make_pipeline / make_union name their entries as scikit-learn does and answer as "
-            + "the steps by hand (verdict " + String(Int(failed[3])) + ")")
+            + "the steps by hand (verdict " + String(String(said[3])) + ")")
     require(failed[4] == UInt8(0), "get_feature_names_out of Pipeline / FeatureUnion / ColumnTransformer as "
-            + "scikit-learn names them (verdict " + String(Int(failed[4])) + ")")
+            + "scikit-learn names them (verdict " + String(String(said[4])) + ")")
     require(failed[5] == UInt8(0), "ColumnTransformer given as (name, transformer, columns) entries with columns by "
-            + "name equals the entries by hand (verdict " + String(Int(failed[5])) + ")")
+            + "name equals the entries by hand (verdict " + String(String(said[5])) + ")")
     require(failed[6] == UInt8(0), "a classifier Pipeline's step that reads y as numbers gets the labels' values "
-            + "(verdict " + String(Int(failed[6])) + ")")
+            + "(verdict " + String(String(said[6])) + ")")
     require(failed[7] == UInt8(0), "TransformedTargetRegressor's check_inverse warning (verdict "
-            + String(Int(failed[7])) + ")")
+            + String(String(said[7])) + ")")
     require(failed[8] == UInt8(0), "a search inside a Pipeline and a Pipeline inside VotingRegressor answer as the "
-            + "steps by hand (verdict " + String(Int(failed[8])) + ")")
+            + "steps by hand (verdict " + String(String(said[8])) + ")")
     require(failed[9] == UInt8(0), "save / load, pickle and clone of Pipeline, FeatureUnion, TransformedTargetRegressor "
-            + "and HalvingGridSearchCV answer as the fitted state (verdict " + String(Int(failed[9])) + ")")
+            + "and HalvingGridSearchCV answer as the fitted state (verdict " + String(String(said[9])) + ")")
     require(failed[10] == UInt8(0), "a ColumnTransformer by name nested in a Pipeline that also nests a search "
-            + "answers as the steps by hand (verdict " + String(Int(failed[10])) + ")")
+            + "answers as the steps by hand (verdict " + String(String(said[10])) + ")")
     require(failed[11] == UInt8(0), "a Pipeline inside cross_val_score, StackingRegressor and BaggingRegressor answers "
-            + "as by hand (verdict " + String(Int(failed[11])) + ")")
+            + "as by hand (verdict " + String(String(said[11])) + ")")
     require(failed[12] == UInt8(0), "an empty ColumnTransformer selection is left unfitted with no column (transform, "
             + "names, state blob by hand), repeated names without prefixes and a halving schedule with no iteration "
-            + "are refused with their causes (verdict " + String(Int(failed[12])) + ")")
+            + "are refused with their causes (verdict " + String(String(said[12])) + ")")
     require(failed[13] == UInt8(0), "an IterativeImputer plan over a Pipeline is taken as a nested plan with its own "
-            + "copy of the Pipeline's entry (verdict " + String(Int(failed[13])) + ")")
+            + "copy of the Pipeline's entry (verdict " + String(String(said[13])) + ")")
     _ = len(failed)
 
 

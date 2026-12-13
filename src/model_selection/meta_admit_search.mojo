@@ -252,7 +252,7 @@ comptime _META_GRID_PENDING = (_PENDING + "a parameter grid over this meta-estim
     + "its nested estimator with a leaf base")
 # (lane w50-core, wave49-core-causes.md entry 6: _META_GRID_FREED, "keep the nested handles until the search's fit", is
 # gone with its check: the search owns copies of its META base's nested estimators, core/member_state_ops.mojo
-# `_search_base_copies`, and a freed nested handle is read from the base's construction copies, `_meta_candidate_made`;
+# `_meta_nested_copies`, and a freed nested handle is read from the base's construction copies, `_meta_candidate_made`;
 # what neither can read is refused in the settings hand-over's own words, core/member_meta_archive.mojo `_save_template`)
 
 
@@ -908,7 +908,7 @@ def _nested_set_kept(mut values: List[SchemaValue], key: String, value: SchemaVa
                      j: Int, base: Int, handle: Int) raises:
     """`_nested_set` for a nested estimator whose handle `handle` (handle `j` of value `at`) is FREED (lane w50-core,
     wave49-core-causes.md entry 6: a META made by a load or a clone names the children its construction made and
-    freed; a search owns copies of such a base, core/member_state_ops.mojo `_search_base_copies`): its settings are the
+    freed; a search owns copies of such a base, core/member_state_ops.mojo `_meta_nested_copies`): its settings are the
     construction copy the base state `base` kept of it (core/member_meta_archive.mojo `meta_kept_copy`, read live or
     held), made again by name with the key set (`meta_named_state`) in this library, its handle and description put in
     its place. With no base or no copy, refused in the words a freed handle always had. Once per such key."""
@@ -1873,7 +1873,7 @@ def _search_candidate(ne: SchemaEstimator, index: Int, keys: List[String], value
     scikit-learn's clone of the inner search with the candidate's set_params, fitted per fold): the candidate's search
     made by name when its nested handles are live (`_named_lent`: its record then names live states, which its own
     nested keys read; the usual case, the search owning copies of its base's nested estimators:
-    core/member_state_ops.mojo `_search_base_copies`), else from its settings (`_settings_made`: construction copies
+    core/member_state_ops.mojo `_meta_nested_copies`), else from its settings (`_settings_made`: construction copies
     for a freed handle), with the base search's grid and listed folds either way (its record, never a named value;
     `base` the search's estimator, which this search holds: `member_state_hold_callers`), admitted for THIS fit with the y the outer
     search hands it (`meta_search_fresh_plan`, the body the no-grid search base's renew takes, its labels answer dropped

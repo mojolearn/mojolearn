@@ -119,6 +119,9 @@ def _field_case() raises:
     _require(field.dtype == MEMBER_I64 and field.rows == 3, "numeric labels keep the field's shape in their dtype")
     var got = _I64P(unsafe_from_address=Int(field.data.unsafe_ptr()))
     _require(got[0] == 20 and got[1] == 10 and got[2] == 30, "numeric labels of a class-coded field")
+    # w51-native (job 0105 core_member_smoke_cases): `got` reads field's words through their address; `field` was
+    # last named in `field.data.unsafe_ptr()`, so Mojo freed it before the read. Named again after it (AGENTS.md part 6)
+    _ = len(field.data)
     var text = List[MemberLabels]()
     text.append(_text_classes("a|b|c|"))
     var as_text = member_result_labels(ResultArray(String("labels"), MEMBER_I32, 1, 3, 0, bytes^), text)
@@ -285,6 +288,7 @@ def _sparse_case() raises:
     _require(result[2].rows == 3 and ip[0] == 0 and ip[1] == 2 and ip[2] == 3, "X's pointers from 0")
     var lay = _I64P(unsafe_from_address=Int(result[4].data.unsafe_ptr()))
     _require(lay[0] == Int64(SPARSE_CSC), "X's layout")
+    _ = len(result)  # w51-native: the field words above are read through their addresses (freed at last use)
 
 
 def run_checks() raises:

@@ -129,6 +129,11 @@ def forms_case() raises:
     # the COO triples form keeps the caller's stored order
     var tri = sparse_coo_triples(d4, String("Suite"))
     _require(tri.block[3] == _NNZ and _I32P(unsafe_from_address=tri.block[0])[0] == 5, "COO triples keep stored order")
+    # w51-native: `held`, `t` and `tri` own the words read through their addresses above (block, pos): named again
+    # after the reads, as Mojo frees a local at its last named use (AGENTS.md part 6)
+    _ = len(held.block)
+    _ = len(t.pos)
+    _ = len(tri.block)
     _ = len(p)
     _ = len(i)
     _ = len(v)
@@ -256,6 +261,10 @@ def result_case() raises:
     for r in range(_N + 1):  # small-loop(the fixture's offsets)
         _require(dp[r] == Int64(p[r]), "indptr[" + String(r) + "]")
     _require(ds[0] == Int64(_N) and ds[1] == Int64(_D), "shape")
+    # w51-native (job 0105 core_member_smoke_cases "data[0]"): dv, di, dp and ds read the result list's fields through
+    # their addresses; `sink` was last named at `ds` above, so Mojo freed the list (and every field's words) before
+    # the reads. Named again here, after the last read (AGENTS.md part 6)
+    _ = len(sink)
     _ = len(p)
     _ = len(i)
     _ = len(v)

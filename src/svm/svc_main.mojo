@@ -239,32 +239,54 @@ def emit_card() raises:
     print("card written to " + path + " [" + _mode_name() + "] n_support=" + String(run.model.n_support))
 
 
-def run_checks(what: String) raises:
-    """The gates of mode `what` ("oracle", "svr-oracle", "card" or anything else: every gate). Lane w50-core
-    (wave50-cross.md T2): was main() reading argv; the command line is svm/svc_cli_main.mojo's now, and the TestSuite
-    entries are checks/native_tests/svc_oracle_check.mojo ("oracle", host) and svc_check.mojo (every gate, device)."""
+def _banner(what: String):
     print("== svm/svc_main.mojo [" + _mode_name() + "] " + what + " ==")
     print(
         "C-SVC certified Apple M4, NVIDIA H100 and AMD MI325X at a0a0eee"
         " (E3 round 13, 2026-08-28); SVR gated 2026-08-31 (fea6becc, 44 of 44)"
         " and not yet in a cross-vendor round."
     )
-    var ran = 0
-    var failed = 0
-    if what == "card":
-        emit_card()
-        return
-    if what == "svr-oracle":
-        run_svr_oracle_gates(ran, failed)
-    else:
-        run_oracle_gates(ran, failed)
-        run_svr_oracle_gates(ran, failed)
-        if what != "oracle":
-            run_device_gates(ran, failed)
-            run_svr_device_gates(ran, failed)
+
+
+def _verdict(ran: Int, failed: Int) raises:
     print(
         "== svm/svc_main.mojo [" + _mode_name() + "] " + String(ran - failed)
         + "/" + String(ran) + " gates passed =="
     )
     if failed > 0:
         raise Error(String(failed) + " gate(s) FAILED")
+
+
+def run_host_checks(what: String) raises:
+    """The HOST gates only ("svr-oracle": the regression half; anything else: classification and regression). No
+    device function is reachable from here, so a CPU-only build compiles it (w51-native, job 0105 svc_oracle_check:
+    `run_checks`' runtime mode string kept the device gates and the card reachable, and the CPU build refused their
+    kernels: "target 'unknown' is not supported by this build")."""
+    _banner(what)
+    var ran = 0
+    var failed = 0
+    if what != "svr-oracle":
+        run_oracle_gates(ran, failed)
+    run_svr_oracle_gates(ran, failed)
+    _verdict(ran, failed)
+
+
+def run_checks(what: String) raises:
+    """The gates of mode `what` ("oracle", "svr-oracle", "card" or anything else: every gate). Lane w50-core
+    (wave50-cross.md T2): was main() reading argv; the command line is svm/svc_cli_main.mojo's now, and the TestSuite
+    entries are checks/native_tests/svc_oracle_check.mojo (`run_host_checks("oracle")`, host) and svc_check.mojo
+    (every gate, device)."""
+    if what == "oracle" or what == "svr-oracle":
+        run_host_checks(what)
+        return
+    _banner(what)
+    if what == "card":
+        emit_card()
+        return
+    var ran = 0
+    var failed = 0
+    run_oracle_gates(ran, failed)
+    run_svr_oracle_gates(ran, failed)
+    run_device_gates(ran, failed)
+    run_svr_device_gates(ran, failed)
+    _verdict(ran, failed)

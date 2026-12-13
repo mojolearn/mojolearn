@@ -187,7 +187,7 @@ from core.member_abi import (
     MEMBER_CAN_IMPORT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_IMPORTANCES, MEMBER_CAN_NOTICES,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FEATURE_IMPORTANCES, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     MEMBER_BLOCK_NOTICES, member_unsupported, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS,
-    MEMBER_OP_TRANSFORM, MEMBER_CAN_TRANSFORM, MEMBER_NONE,
+    MEMBER_OP_TRANSFORM, MEMBER_CAN_TRANSFORM, MEMBER_NONE, member_score_lengths_refusal,
 )
 from xtrees.ops import tree_shape
 from xtrees.glue_calls import xt_forest_auxiliary, xt_apply
@@ -2106,7 +2106,10 @@ def _score(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], est
         _ = len(q.x_fold)
         _ = len(q.wide)
         return
-    if call[].y.rows != call[].x.rows or call[].y.cols != 1:
+    if call[].y.rows != call[].x.rows:
+        # w51-native (job 0105 parity_a members row 21): the one score refusal (core/member_abi.mojo)
+        raise member_score_lengths_refusal(call[].x.rows, call[].y.rows)
+    if call[].y.cols != 1:
         raise Error("ValueError: Found input variables with inconsistent numbers of samples")
     # Under a row index y is the base's column, read through the same rows.
     var y_fold = List[Int32]()

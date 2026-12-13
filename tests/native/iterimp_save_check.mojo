@@ -6,7 +6,8 @@
 # bodies serve (the Mojo adapter's Member): mojolearn_state_save / _state_load (`meta_state_save_into` over
 # `meta_state_bytes` / `meta_state_load`), mojolearn_model_save / _model_load_as (the model file), the fit and the
 # transform. Same four cases and assertions; "the loaded state is fitted" is read as its n_features_in_ (3), which an
-# unfitted state refuses. The cases run on the runtime's pool (testsuite_base.mojo `check_cases_threads`).
+# unfitted state refuses. The cases run each on its own pthread (testsuite_base.mojo `check_cases_threads`; w51-native:
+# on the runtime's pool they hung, job 0105: the process lock's waiters blocked pool workers the library's split needed).
 """THE ITERATIVEIMPUTER SAVE NATIVE CHECK (lane iterimp-save, 2026-12-10): a fitted IterativeImputer saved by the C
 library's entries (the state blob every adapter's pickle, copy and deepcopy holds; the model file) and loaded back
 transforms to the saved state's bits (x_prep/meta_iterimp_owner.mojo section THE SAVE), on the host column:
@@ -25,7 +26,7 @@ transforms to the saved state's bits (x_prep/meta_iterimp_owner.mojo section THE
 
 Input: the 10 x 3 of capi/tests/smoke_p3select.h sel_iterimp_case (x0 = i + 1, x1 = 7 i mod 5, x2 = x0 + x1; NaN at
 (1, 0), (4, 2), (7, 2)). Every expectation is the library's own answer before the save: nothing is computed here.
-PARALLEL PLAN: the four cases are independent units on the runtime's pool, each with its own states.
+PARALLEL PLAN: the four cases are independent units, each on its own pthread with its own states.
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import check_cases_threads, require

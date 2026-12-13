@@ -16,7 +16,7 @@ give what one thread gives. What one case does: each of two seeds' inputs is mad
 or SCORE_SAMPLES into a dst the case sizes; with keywords by name when the case gives them: a forecaster's
 predict(h)) and freed ONCE on the calling thread first (the single-thread reference: the dst words and the fitted
 state's blob, mojolearn_state_save, whose inner bytes are the state's hand-over bytes the in-place harness hashed);
-the reference must have written its dst and given a blob; then 8 units run at once on the runtime's pool
+the reference must have written its dst and given a blob; then 8 units run at once, each on its own pthread
 (testsuite_base.mojo `check_cases_threads`), unit u on seed u % 2, each on its OWN state (one state, one thread stays
 the caller's rule), and every unit's dst words and blob bytes must equal its seed's reference bit for bit; the kind
 must carry MOJOLEARN_GIL_FREE (mojolearn_member_capabilities' mask). A kind that is not fitted (`fit = False`: an

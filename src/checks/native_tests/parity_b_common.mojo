@@ -50,7 +50,7 @@ from core.archive_member_common import ARCHIVE_DEVICE_DEFAULT
 from core.device_route import DEVICE_INSTALL, DEVICE_CPU
 from core.member_used import member_used
 from core.member_host_params import member_host_set_params, member_host_param_value
-from core.result_store import ResultArray
+from core.result_store import ResultArray, result_item_bytes
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
 from core.member_labels import MEMBER_CLASSES_LABELS, MEMBER_LABELS_TEXT
 from core.member_array_block import MemberArrayBlock, member_array_block, member_array_block_into
@@ -889,8 +889,17 @@ def _widen(data: Int, dtype: Int, n: Int) -> List[Float64]:
 
 
 def f64s(r: ResultArray) -> List[Float64]:
-    """A result field's values widened to float64 (float32 / float64 / int32 / int64 / uint8 words)."""
-    return _widen(Int(r.data.unsafe_ptr()), r.dtype, count_of(r))
+    """A result field's values widened to float64 (float32 / float64 / int32 / int64 / uint8 words), never past its
+    bytes (w51-native: the linked copy, tests/native/parity_b_common.mojo, read a None field's one element through the
+    empty list's null address, job 0105 parity_c_optim_check SIGSEGV; the same bound here)."""
+    var size = result_item_bytes(r.dtype & 255)
+    var unit = size if size > 0 else 1  # a word with no numeric form is read as its bytes (`_widen`)
+    var n = count_of(r)
+    if n * unit > len(r.data):
+        n = len(r.data) // unit
+    var out = _widen(Int(r.data.unsafe_ptr()), r.dtype, n)
+    _ = len(r.data)  # read through its address above (AGENTS.md part 6)
+    return out^
 
 
 def texts_of(r: ResultArray) -> List[String]:

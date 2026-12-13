@@ -395,7 +395,7 @@ static void ps_grid_n_estimators(int64_t state) {
  * fitted on every row, bit for bit (scikit-learn's refit fits the best candidate's clone on all the data: the same
  * admission, the same member, the same seed). A nested 'estimator__max_depth' key is served (lane parity-large-c G17;
  * test updated by lane rt2); a nested handle
- * freed before the search's fit is refused in words (each candidate is admitted from the base's nested handles). */
+ * freed before the search's fit is served (lane w50-core: the search owns copies of the base's nested settings). */
 static void ps_meta_grid_case(void) {
     int64_t tree_family = -1;
     int64_t tree = ps_tree(&tree_family);
@@ -471,14 +471,43 @@ static void ps_meta_grid_case(void) {
         }
     }
     OK(mojolearn_member_free(family, search));
-    /* the nested handle freed before the fit: refused in words, never a stale read */
+    /* the nested handle freed before the fit: SERVED (lane w50-core: the search owns copies of its base's nested
+       settings, as scikit-learn's GridSearchCV holds the estimator object itself; w51-native, job 0105 c smoke :480
+       still asserted the refusal of before). By hand: param_n_estimators is [2 3] (the values given), best_index_ the
+       larger mean (the first among ties), and refit predicts as BaggingRegressor(DecisionTreeRegressor(),
+       n_estimators=<best>) fitted on every row from a fresh tree of the same parameters, bit for bit (the refit is
+       independent of cv). */
     bag = ps_bagging(tree, 0, 0, &bag_family);
     search = ps_search(MOJOLEARN_EST_GRIDSEARCHCV, bag, 0, NULL, NULL, NULL, NULL, NULL, &family);
     OK(mojolearn_member_free(bag_family, bag));
     OK(mojolearn_member_free(tree_family, tree));
     ps_grid_n_estimators(search);
-    REFUSED(ps_fit(family, search), "a grid over a META base whose nested handle was freed");
-    CHECK(strstr(last_error(), "is no live state") != NULL, "the freed nested handle words: %s", last_error());
+    OK(ps_fit(family, search));
+    {
+        double freed_at[2] = {-1.0, -1.0}, freed_means[2] = {0.0, 0.0}, freed_best[1] = {-1.0};
+        CHECK(ps_read(search, "cv_results_", "param_n_estimators", freed_at, 2) == 2 && freed_at[0] == 2.0
+                  && freed_at[1] == 3.0,
+              "freed nested handle: param_n_estimators [%g %g], expected [2 3]: %s", freed_at[0], freed_at[1],
+              last_error());
+        CHECK(ps_read(search, "cv_results_", "mean_test_score", freed_means, 2) == 2, "freed nested handle: "
+              "mean_test_score: %s", last_error());
+        int freed_pick = freed_means[1] > freed_means[0] ? 1 : 0;
+        CHECK(ps_read(search, "best_index_", "best_index_", freed_best, 1) == 1 && freed_best[0] == (double)freed_pick,
+              "freed nested handle: best_index_ %g, expected %d", freed_best[0], freed_pick);
+        int64_t fresh_family = -1, again_family = -1;
+        int64_t fresh = ps_tree(&fresh_family);
+        int64_t again = ps_bagging(fresh, freed_pick ? 3 : 2, 1, &again_family);
+        OK(ps_fit(again_family, again));
+        double fa[PSN], fb[PSN];
+        OK(mojolearn_member_call(family, search, MOJOLEARN_OP_PREDICT, PS_X, PSN, PSD, MOJOLEARN_DTYPE_F32, NULL, 0, 0,
+                                 0, NULL, 0, MOJOLEARN_DTYPE_F32, fa, PSN, 1, MOJOLEARN_DTYPE_F64, 0, NULL));
+        OK(mojolearn_member_call(again_family, again, MOJOLEARN_OP_PREDICT, PS_X, PSN, PSD, MOJOLEARN_DTYPE_F32, NULL,
+                                 0, 0, 0, NULL, 0, MOJOLEARN_DTYPE_F32, fb, PSN, 1, MOJOLEARN_DTYPE_F64, 0, NULL));
+        CHECK(memcmp(fa, fb, sizeof fa) == 0, "freed nested handle: the search's predict differs from "
+              "BaggingRegressor(n_estimators=%d) fitted on every row", freed_pick ? 3 : 2);
+        OK(mojolearn_member_free(again_family, again));
+        OK(mojolearn_member_free(fresh_family, fresh));
+    }
     OK(mojolearn_member_free(family, search));
 }
 #endif

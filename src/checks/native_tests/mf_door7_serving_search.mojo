@@ -12,8 +12,9 @@ Cases (LogisticRegression best, C = 0.1, fitted directly on the fixture; N = 60 
 1. The same state's predict (codes) == the best's own predict.
 2. The serving plan's capability mask (`member_kind_capabilities`) has PREDICT, PREDICT_PROBA and CLASSIFIER
    (what a SHAP or meta caller asks of it), as the best's mask has them.
-3. The import with the best's ORIGINAL index (1, as `best_index_` reads for the second of three candidates)
-   is refused ("best candidate is not one of its candidates"): why `_search_state` writes 0 for a serving plan.
+3. The import with the best's ORIGINAL index (1, as `best_index_` reads for the second of three candidates) is
+   taken as it is (lane META-SAVE: a one-candidate plan serves its one candidate) and predicts the best's own codes;
+   an import at index -1 is refused ("best candidate is not one of its candidates").
 
 Fail-proof edits (each makes the named case fail):
 - core/ensemble_member.mojo, the import of META_BLOCK_SEARCH: leave `slot[].plans` empty instead of
@@ -21,7 +22,8 @@ Fail-proof edits (each makes the named case fail):
 - drop `msel_scorer_group_words` from `_serving_words` (cases 0-2: NEW refuses "a search member needs ...").
 - write folds 0 in `_serving_plan` (as the first draft of `_admit_search_serving` did; cases 0-2: NEW refuses
   "cv >= 2").
-- in case 3 write index 0 (case 3: the import is accepted).
+- in `_import_search` drop the one-candidate rule `at = 0` (case 3: index 1 is refused); drop `best < 0` from its
+  refusal (case 3: index -1 is accepted).
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
@@ -207,14 +209,26 @@ def check_case(which: Int) raises:
         return
     var fitted = _fit(best, x, y)
     if which == 3:
-        # The best's own index among three candidates: the serving plan holds one.
+        # The best's own index among three candidates (1): the serving plan holds one candidate, and since lane
+        # META-SAVE (ensemble/ensemble_member.mojo `_import_search`, A ONE-CANDIDATE plan) it takes the fit's index
+        # as it is (best_index_ and cv_results_ keep it) and serves its one candidate: the served codes are the
+        # best's own codes (w51-native, job 0105 row 3: this case still expected the refusal of before). A negative
+        # index names no candidate and stays refused.
+        var want = _labels(best, fitted, x)
+        var kept = _imported(serving, fitted, 1)
+        var got = _labels(serving.plan, kept, x)
+        for i in range(N):  # small-loop(check: every code)
+            require(got[i] == want[i], "index 1 of a one-candidate serving plan: code " + String(i) + " served "
+                    + String(got[i]) + " != best " + String(want[i]))
+        _free(serving.plan, kept)
+        var again = _fit(best, x, y)
         var refused = False
         try:
-            var state = _imported(serving, fitted, 1)
+            var state = _imported(serving, again, -1)
             _free(serving.plan, state)
         except e:
             refused = "not one of its candidates" in String(e)
-        require(refused, "an import at index 1 of a one-candidate serving plan is refused")
+        require(refused, "an import at index -1 of a one-candidate serving plan is refused")
         serving.close()
         _ = y^
         _ = x^
