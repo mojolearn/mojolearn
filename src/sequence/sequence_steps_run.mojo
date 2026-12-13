@@ -5,7 +5,7 @@ two functions of core/member_sequence_steps.mojo that run the sequence family's 
 unchanged. core/member_sequence_steps.mojo asks them through core/seam_seq_steps.mojo (the direct calls in the single
 library, the nnmodels unit in a split build: `sequence_steps_run_answer`). Family code (SEQUENCE's). Once per fit /
 score of a SEQUENCE classifier given lengths."""
-from core.member_labels import MemberLabels, MEMBER_LABELS_TEXT
+from core.member_labels_types import MemberLabels, MEMBER_LABELS_TEXT
 from sequence.xseq_steps import xseq_run_class_counts, xseq_run_remap_codes, xseq_run_step_weights
 from core.seam_words import seam_word
 from core.seam_ids_b import SEAM_SEQ_VALID_CLASSES, SEAM_SEQ_STEP_WEIGHTS

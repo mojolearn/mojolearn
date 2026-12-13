@@ -104,7 +104,7 @@ from core.member_notices import member_notices_take
 # fitted by that library (core/column_forward.mojo), the state read from the process-wide state table
 from core.column_forward import column_forward_clone, column_forward_fit, column_forward_free
 from core.member_state_table import member_state_find
-from core.member_labels import MEMBER_CLASSES_LABELS
+from core.member_labels_types import MEMBER_CLASSES_LABELS
 from x_prep.preprocessing_program import prep_program_stage as _stage
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]

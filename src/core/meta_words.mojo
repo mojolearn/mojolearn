@@ -11,7 +11,7 @@ META members through core/seam_meta.mojo (the meta unit). Imports no member and 
 """
 from core.member_abi import MemberPlan, MemberMatrix, MEMBER_CAN_CLASSIFIER, MEMBER_I32, MEMBER_I64, MEMBER_BLOCK_FAMILY
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
-from core.member_labels import MemberLabels
+from core.member_labels_types import MemberLabels
 from core.member_schema_types import SchemaValue, SchemaEstimator
 from core.meta_iterimp_words import II_OWNER_RENEW  # lane w35-core: `meta_iterimp_renews` (a words leaf)
 

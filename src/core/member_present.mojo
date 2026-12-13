@@ -35,7 +35,7 @@ from core.member_abi import (
     MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_CAN_CLASSIFIER, MEMBER_LABEL_TRANSFORMER,
     member_keeps_label_dtype,
 )
-from core.member_labels import MEMBER_CLASSES_GIVEN, MEMBER_CLASSES_LABELS
+from core.member_labels_types import MEMBER_CLASSES_GIVEN, MEMBER_CLASSES_LABELS
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import (
     SchemaEstimator, SCHEMA_INPUT_Y_CODES, SCHEMA_INPUT_Y_LABELS, SCHEMA_ROLE_CLASS_CODES, SCHEMA_DTYPE_TEXT,

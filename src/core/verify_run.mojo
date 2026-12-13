@@ -95,9 +95,9 @@ from core.member_route_resolve import member_route, MEMBER_ROUTE_KIND_ANY
 from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT
 from core.member_state_ops import member_state_publish_late
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
-from core.member_labels import MEMBER_CLASSES_LABELS
+from core.member_labels_types import MEMBER_CLASSES_LABELS
 # lane verify-forms: the fit on a lane's own arrays (VerifyLane.fit_arrays): y as held, a 2-D y's rank bit
-from core.member_labels import MEMBER_CLASSES_GIVEN
+from core.member_labels_types import MEMBER_CLASSES_GIVEN
 from core.member_present import MEMBER_Y_MATRIX
 from core.member_schema import schema_find
 from core.member_schema_cache import schema_estimator_ref

@@ -17,7 +17,7 @@ Cost: once per fit of a RadiusNeighborsClassifier given a label: a scan of its n
 classes (metadata); nothing for any other state.
 """
 from std.memory import bitcast
-from core.member_labels import MemberLabels, MEMBER_LABELS_TEXT
+from core.member_labels_types import MemberLabels, MEMBER_LABELS_TEXT
 from core.member_abi import MEMBER_F64
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import (

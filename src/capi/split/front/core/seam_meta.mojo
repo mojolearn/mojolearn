@@ -7,7 +7,7 @@ and kept, then each call is one acquire load and one indirect call. The calls ev
 construction makes ask a model-free question first (core/meta_words.mojo `meta_admit_handle`, the family word), so a state of another family never opens the meta unit. Imports no META
 member: the words and types are core/meta_words.mojo's."""
 from core.member_abi import MemberPlan, MemberMatrix
-from core.member_labels import MemberLabels
+from core.member_labels_types import MemberLabels
 from core.member_schema_types import SchemaValue, SchemaEstimator
 from core.member_state_table import MemberStatePtr
 from core.member_families import MEMBER_FAMILY_CAUSAL
