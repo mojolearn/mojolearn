@@ -1117,8 +1117,10 @@ mc_expect <- function(c, s, x) {
     }
   }
   if (!is.null(x$range)) {
-    lo <- mc_num(x$range[[1L]])
-    hi <- mc_num(x$range[[2L]])
+    # (lane w51-adapters, as Julia's wave 17: a positions output's range is from 1 too, as its values and sets; fn444
+    # resample_indices' [0, 4999] and scrublet's [0, 119] failed on the last position, 5000 / 120)
+    lo <- want_of(x$range[[1L]])
+    hi <- want_of(x$range[[2L]])
     i <- which(!(v >= lo & v <= hi))
     if (length(i) > 0L) mc_fail(c, sprintf("%s[%d] = %.17g is outside [%g, %g]", what, i[[1L]] - 1L, v[[i[[1L]]]],
                                            lo, hi))
