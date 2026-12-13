@@ -1006,7 +1006,8 @@ static void ml_named_of(SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP
             SEXP dim = Rf_getAttrib(tv, R_DimSymbol);
             /* lane del-g2 (core12: an INTEGERS value given float64 is read element by element as whole numbers): a
              * VECTOR (no dim) is described too, rank 1 (R/model.R's bools_mask positions, R's doubles as they are) */
-            int vector = Rf_isNull(dim);
+            /* lane w51-adapters: a 1-d array (R/model.R: `array(x, 1)`, a value of one element) is a vector too */
+            int vector = Rf_isNull(dim) || (TYPEOF(dim) == INTSXP && XLENGTH(dim) == 1);
             if ((TYPEOF(tv) != REALSXP && TYPEOF(tv) != INTSXP && TYPEOF(tv) != LGLSXP) ||
                 (!vector && (TYPEOF(dim) != INTSXP || XLENGTH(dim) != 2))) {
                 Rf_error("mojolearn: %s: a described value is a double, integer or logical vector or matrix",

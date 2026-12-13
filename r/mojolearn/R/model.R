@@ -327,14 +327,18 @@ centers <- function(model, ...) UseMethod("centers")
       # ARRAY (rank 1 a vector, rank 2 a matrix), a tuple / list's NUMBERS, positions as whole numbers, refused in the
       # parameter's words otherwise. (Deleted: the manifest's value type read here to choose ARRAY, NUMBERS, INTEGERS
       # or a BOOLS mask, the bools_mask / integers / array / tuple branches.) A rank above 2 is no parameter value.
-      if (!is.null(dim(v)) && length(dim(v)) != 2L) {
+      # lane w51-adapters: a 1-d array (`array(x, 1)`) is a vector, R's way to give an array, tuple or list of ONE
+      # element (a plain length-1 vector is one number, below); the glue describes it rank 1. Was refused with a rank-2
+      # check, so no value of one element could be sent (GaussianMixture's weights_init, NLME's sigma, a one-item
+      # cat_features / groups / continuous_cols)
+      if (!is.null(dim(v)) && length(dim(v)) > 2L) {
         stop(sprintf("%s: a numeric parameter is a vector or a matrix, not of %d dimensions", key, length(dim(v))),
              call. = FALSE)
       }
       kinds[i] <- bitwOr(as.integer(.ml_value_kinds[["tuple"]]), 64L + 1024L)
       tuples[[i]] <- if (inherits(v, "integer64")) unclass(v) else v
       bits[i] <- inherits(v, "integer64")
-      numbers[i] <- if (is.null(dim(v))) 0 else ncol(v)
+      numbers[i] <- if (length(dim(v)) == 2L) ncol(v) else 0
       integers[i] <- length(v)
       next
     }

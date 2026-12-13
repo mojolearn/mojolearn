@@ -102,6 +102,8 @@ mlc_whole_skips <- c("c_pending", "unrouted", "spec", "nested", "own_smoke")
 mlc_skipped <- 0L
 mlc_num <- function(v) if (is.list(v)) vapply(v, function(x) as.double(x), numeric(1)) else as.double(v)
 mlc_int <- function(v) if (is.list(v)) vapply(v, function(x) as.integer(x), integer(1)) else as.integer(v)
+# a value of one element as a 1-d array (R/model.R `.ml_values` sends a plain length-1 vector as one number)
+mlc_one <- function(v) if (length(v) == 1L && is.null(dim(v))) array(v, dim = 1L) else v
 
 # r_template.stated_r (plan.stated_value then R's form): list(value = <R value>) or list(why = <reason>);
 # `positions`: a position parameter's value given from 1 (r_template.r_positions_value)
@@ -135,30 +137,27 @@ mlc_stated <- function(kind, value, positions = FALSE) {
     return(no("the stated value is no bool"))
   }
   if (kind == "str") return(if (is.character(value)) list(value = value) else no("the stated value of kind str is no text"))
-  if (kind == "numbers") {
-    if (length(value) == 1L) return(no("R cannot pass a tuple of one number (`.ml_values` reads it as one number)"))
-    return(list(value = plus(mlc_num(value))))
-  }
+  # lane w51-adapters: a tuple / list / array of ONE element goes as a 1-d array (`mlc_one`), which R/model.R
+  # `.ml_values` sends as a vector of one (was SKIPPED: "R cannot pass a tuple of one number")
+  if (kind == "numbers") return(list(value = mlc_one(plus(mlc_num(value)))))
   # (wave 27, box job cpc1-0097, pharmacometrics.simulate terms = ["michaelis_menten"]: a list of ONE text went as a
   # plain text, Python's str, whose 16 characters the core counted as 16 terms, "at most 8 terms are supported"; the
   # list is marked as the runtime marks its own lists of texts (R/model.R `.ml_texts`), sent as TEXTS even of one)
   if (kind == "texts") return(list(value = if (length(value) == 0L) character(0)
                                            else mojolearn:::.ml_texts(vapply(value, as.character, ""))))
   if (kind == "integers") {
-    if (length(value) == 1L) return(no("R cannot pass a list of one integer (`.ml_values` reads it as one int)"))
     v <- plus(mlc_num(value))
     if (any(abs(v) > 2147483647)) return(no("an integer beyond R's int32 (bit64::integer64 is optional, no literal)"))
-    return(list(value = if (length(v) == 0L) integer(0) else as.integer(v)))
+    return(list(value = if (length(v) == 0L) integer(0) else mlc_one(as.integer(v))))
   }
   if (kind == "array") {
     if (length(value) > 0L && is.list(value[[1L]])) {
+      # (a matrix holds its dim even of one element: sent as a matrix)
       rows <- length(value)
       flat <- plus(unlist(lapply(value, mlc_num)))
-      if (length(flat) == 1L) return(no("R cannot pass an array of one element (`.ml_values` reads it as one number)"))
       return(list(value = matrix(flat, nrow = rows, byrow = TRUE)))
     }
-    if (length(value) == 1L) return(no("R cannot pass an array of one element (`.ml_values` reads it as one number)"))
-    return(list(value = plus(mlc_num(value))))
+    return(list(value = mlc_one(plus(mlc_num(value)))))
   }
   no(sprintf("a value of kind %s, which this adapter's case form does not have", kind))
 }
@@ -320,9 +319,9 @@ mlc_case_value <- function(v, positions = FALSE) {
   kind <- v$kind
   if (kind == "numbers") {
     t <- if (is.null(v$tuple)) list() else v$tuple
-    if (length(t) == 1L) return(list(why = sprintf("R cannot pass the value %s as a tuple of one number", v$key)))
+    # (lane w51-adapters: a tuple of one number as a 1-d array, `mlc_one`; was SKIPPED)
     t <- vapply(t, mlc_elem, numeric(1))
-    return(list(value = if (positions) ifelse(t >= 0, t + 1, t) else t))
+    return(list(value = mlc_one(if (positions) ifelse(t >= 0, t + 1, t) else t)))
   }
   field <- switch(kind, int = "integer", float = "number", bool = "integer", str = "text", texts = "texts",
                   integers = "integers", NULL)

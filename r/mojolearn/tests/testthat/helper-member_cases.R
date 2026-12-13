@@ -29,8 +29,8 @@
 #
 # What R cannot run is SKIPPED with the case's name and the reason (testthat's skip), never passed:
 # - an estimator, a method or a public function R does not offer (no constructor / no function of that name);
-# - a value R cannot pass as its kind (mlc_stated's reasons: a tuple, an integer list or an array of one element, an
-#   integer beyond int32), an array of dtype BF16 (R has no 16-bit float), an I64 / U32 word beyond 2^53 given as
+# - a value R cannot pass as its kind (mlc_stated's reasons: an integer beyond int32; a tuple, integer list or array
+#   of one element goes as a 1-d array, `mlc_one`), an array of dtype BF16 (R has no 16-bit float), an I64 / U32 word beyond 2^53 given as
 #   bits (R's double holds it inexactly);
 # - a fit's `classes` word other than "none" / "labels" (R's fit sends the class word itself);
 # - a state taken from an output of bare int64 words (R adopts a state only as the glue hands it, an external
@@ -322,8 +322,8 @@ mc_dict <- function(v) {
 # version 2 `array_value`: MOJOLEARN_VALUE_ARRAY's row-major elements as an R matrix (cols > 0) or vector (cols 0)
 mc_array_value <- function(key, tuple, cols) {
   data <- mc_nums(tuple)
-  if (length(data) == 1L) mc_skip(sprintf("R cannot pass the value %s: an array of one element (`.ml_values` reads it as one number)", key))
-  if (is.null(cols) || cols == 0) return(data)
+  # (lane w51-adapters: one element as a 1-d array, `mlc_one`; was SKIPPED)
+  if (is.null(cols) || cols == 0) return(mlc_one(data))
   matrix(data, ncol = cols, byrow = TRUE)
 }
 
@@ -338,9 +338,9 @@ mc_from <- function(c, v) {
     return(lapply(f$values, function(id) mojolearn:::.ml_tensor(NULL, id)))
   }
   if (identical(v$kind, "integers")) {
-    if (length(f$values) == 1L) mc_skip(sprintf("R cannot pass the value %s: a list of one integer (`.ml_values` reads it as one int)", v$key))
-    if (any(abs(f$values) > 2147483647)) return(f$values)
-    return(as.integer(f$values))
+    # (lane w51-adapters: one element as a 1-d array, `mlc_one`; was SKIPPED)
+    if (any(abs(f$values) > 2147483647)) return(mlc_one(f$values))
+    return(mlc_one(as.integer(f$values)))
   }
   if (length(f$values) == 0L) mc_broken(sprintf("value %s: %s holds no element", v$key, v$from))
   if (identical(v$kind, "int")) {
