@@ -2342,8 +2342,22 @@ def verify_units(manifest, lanes):
     return names
 
 
+def library_units():
+    """Every unit of tools/ops/capi_units.json, in its order (lane w60-verify-units, 2026-12-13): the names a verify
+    `units` selection may give. The stack units (nnrt, linalg, prep, nbr) hold no family and no function table, so no
+    verify table and no lane: the core answers them with no lane, never "no unit named" (box job cpc1-0003: the C smoke
+    and the Lean adapter pass the job's rebuilt library units, stack units included, and were refused). A name that is
+    no unit of the library is still refused in words."""
+    doc = json.loads(UNITS.read_text())
+    return [unit_word(u["unit"]) for u in doc["units"]]
+
+
 def index_text(conformance, lanes, est, rows, units, cover):
     """core/verify_table.mojo: THE FRONT'S INDEX (core/core_verify.mojo reads it): no lane, no fixture."""
+    library = library_units()
+    for u in units:
+        if u not in library:
+            raise TableError("verify table %s is of no unit of tools/ops/capi_units.json" % u)
     names = [l["name"] for l in lanes]
     places = "".join("%02d%05d" % (l["table"], l["at"]) for l in lanes)
     references = ""
@@ -2371,6 +2385,9 @@ def index_text(conformance, lanes, est, rows, units, cover):
         "#: the tables, one a line, in table order (core/verify_lanes.mojo asks table t of unit t's line)",
         "comptime VERIFY_TABLE_COUNT = %d" % len(units),
         "comptime VERIFY_TABLE_UNITS: StaticString = %s" % mojo_string("\n".join(units)),
+        "#: every unit of the library's map (tools/ops/capi_units.json), one a line: a `units` selection may name any;",
+        "#: one with no table above (a stack unit) selects no lane",
+        "comptime VERIFY_LIBRARY_UNITS: StaticString = %s" % mojo_string("\n".join(library)),
         "#: per lane %d digits: its table (2) and its number in that table (5)" % PLACE_WIDTH,
         "comptime VERIFY_LANE_PLACES: StaticString = %s" % mojo_string(places),
         "#: per lane %d characters: its recorded reference, all '-' when OWED" % REFERENCE_WIDTH,

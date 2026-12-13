@@ -102,7 +102,7 @@ from core.verify_types import (
 from core.verify_table import (
     VERIFY_TABLE_SCHEMA_HASH, VERIFY_LANE_COUNT, VERIFY_ESTIMATOR_LANES, VERIFY_LANE_NAMES, VERIFY_COVERAGE_COUNT,
     VERIFY_COVERAGE_NAMES, VERIFY_COVERAGE_FLAGS, VERIFY_COVERAGE_WHY, VERIFY_COVERAGE_BY, verify_lane_table, verify_lane_at,
-    verify_lane_expected, verify_lane_family, VERIFY_TABLE_UNITS,
+    verify_lane_expected, verify_lane_family, VERIFY_TABLE_UNITS, VERIFY_LIBRARY_UNITS,
 )
 # the ask of a lane's table (generated: the single library's direct calls; a split build stages the unit-entry form)
 from core.verify_lanes import verify_lanes_answer
@@ -544,9 +544,13 @@ def verify_unit_names() -> List[String]:
 
 
 def _unit_tables(units: List[String]) raises -> List[Bool]:
-    """Per table: whether `units` names its unit; an unknown unit refused in words, naming the units (lane
-    verify-parts). Once per selection."""
+    """Per table: whether `units` names its unit; a name that is no unit of the library refused in words, naming the
+    units (lane verify-parts). A library unit with no verify table (a stack unit: nnrt, linalg, prep, nbr; no family
+    and no function table, so no lane) selects no lane (lane w60-verify-units, 2026-12-13: box job cpc1-0003, the
+    C smoke and the Lean adapter pass the job's rebuilt library units, stack units included, and were refused "no unit
+    named 'linalg'"). Once per selection."""
     var known = verify_unit_names()
+    var library = _lines(VERIFY_LIBRARY_UNITS)
     var wanted = List[Bool](length=len(known), fill=False)
     for i in range(len(units)):  # small-loop(the units asked for)
         var found = False
@@ -555,9 +559,13 @@ def _unit_tables(units: List[String]) raises -> List[Bool]:
                 wanted[t] = True
                 found = True
         if not found:
+            for t in range(len(library)):  # small-loop(the library's units, about 25)
+                if library[t] == units[i]:
+                    found = True  # a unit with no table: no lane of it
+        if not found:
             var listing = String("")
-            for t in range(len(known)):  # small-loop(the verify's units, for the refusal's words)
-                listing += (", " if t > 0 else "") + known[t]
+            for t in range(len(library)):  # small-loop(the library's units, for the refusal's words)
+                listing += (", " if t > 0 else "") + library[t]
             raise Error("ValueError: " + _WORDS + "no unit named '" + units[i] + "' (the units: " + listing + ")")
     return wanted^
 
