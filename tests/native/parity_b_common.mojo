@@ -1028,12 +1028,19 @@ def _widen_bytes(bytes: List[UInt8], dtype: Int) -> List[Float64]:
 
 
 def f64s(r: ResultArray) -> List[Float64]:
-    """A result field's values widened to float64."""
+    """A result field's values widened to float64 (never past its bytes: a field the RESULT holds no bytes for, a
+    None, gives none)."""
+    # w51-native (job 0105 parity_c_optim_check test_schedules SIGSEGV in `_widen`): a word with no numeric form
+    # (dtype_bytes 0) is read as its bytes, one per element, and was not bounded: a rank-0 field with no bytes (a
+    # config() value of None) read one byte through the empty list's null address
     var size = dtype_bytes(r.dtype)
+    var unit = size if size > 0 else 1
     var n = count_of(r)
-    if size > 0 and n * size > len(r.data):
-        n = len(r.data) // size
-    return _widen(Int(r.data.unsafe_ptr()), r.dtype, n)
+    if n * unit > len(r.data):
+        n = len(r.data) // unit
+    var out = _widen(Int(r.data.unsafe_ptr()), r.dtype, n)
+    _ = len(r.data)  # read through its address above (AGENTS.md part 6)
+    return out^
 
 
 def texts_of(r: ResultArray) -> List[String]:
