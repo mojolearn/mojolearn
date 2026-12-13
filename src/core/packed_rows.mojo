@@ -146,14 +146,13 @@ struct PackedReader(ImplicitlyCopyable, Movable):
             var c = Int(p[k])
             if c < 48 or c > 57:
                 break
-            value = value * 10 + (c - 48)
+            # (a negative number is built downward, so -2^63, which has no positive Int, is read exactly)
+            value = value * 10 - (c - 48) if negative else value * 10 + (c - 48)
             digits += 1
             k += 1
         if digits == 0 or digits > 19 or k >= self.size or Int(p[k]) != stop:
             raise self._refusal("a number is not ended")
         self.at = k + 1
-        if negative:
-            return -value
         return value
 
     def at_end(self) raises -> Bool:

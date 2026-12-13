@@ -94,7 +94,7 @@ class PackedError(Exception):
 def cell_int(value):
     if isinstance(value, bool) or not isinstance(value, int):
         raise PackedError("an integer cell holds an int, not %r" % (value,))
-    if not -(1 << 63) < value < (1 << 63):
+    if not -(1 << 63) <= value < (1 << 63):  # -2^63 included: the reader builds a negative number downward
         raise PackedError("an integer cell holds a 64-bit value, not %d" % value)
     return "i%d;" % value
 
