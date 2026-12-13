@@ -1131,24 +1131,70 @@ fn report(mut failures: Vec<String>) {
 /// e.g. 4 on a laptop), each worker taking the next case; the core's process lock serializes the calls of every kind
 /// that is not free-threaded (header "THREADS"; construction and the schema reads take none). Returns every failure.
 fn each_case(check: impl Fn(&'static Case, &mut Vec<String>) + Sync) -> Vec<String> {
-    each(&cases().cases, check)
+    each(&cases().cases, Some("E"), check)
 }
 
-fn each<T: Sync>(items: &'static [T], check: impl Fn(&'static T, &mut Vec<String>) + Sync) -> Vec<String> {
+// THE ONE COMPARABLE UNIT (wave50-cross.md T1 / C2; lane w51-adapters): "CONFORMANCE replayed R failed F" for this
+// test binary. R = the shared cases it replayed (an E record, an F record, an S record, an M case), each counted once
+// however many tests replay it; F = those with a failure. libtest has no end-of-binary hook and runs the tests in
+// parallel, so every test that replays cases prints what ITS cases ADDED to the binary's two sets (`conf_note`): the
+// lines of all tests sum to the binary's distinct counts (tools/ops/adapter_tests_job.sh sums them), on success and on
+// failure alike (`conf_line` writes to stdout itself: libtest captures a passing test's print!).
+static CONF: std::sync::Mutex<(std::collections::BTreeSet<String>, std::collections::BTreeSet<String>)> =
+    std::sync::Mutex::new((std::collections::BTreeSet::new(), std::collections::BTreeSet::new()));
+
+thread_local! {
+    /// Set by a check that did not replay its case (SKIPPED, a function's skip): `each` counts that case nowhere.
+    static CONF_NOT_REPLAYED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// The case this check is on was not replayed (SKIPPED, of another column).
+fn conf_not_replayed() {
+    CONF_NOT_REPLAYED.with(|c| c.set(true));
+}
+
+/// Case `id` replayed (`failed`: with a failure) in this binary's sets: what it added to each (0 or 1).
+fn conf_note(id: String, failed: bool) -> (usize, usize) {
+    let mut sets = CONF.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let replayed = usize::from(sets.0.insert(id.clone()));
+    let added_failed = if failed { usize::from(sets.1.insert(id)) } else { 0 };
+    (replayed, added_failed)
+}
+
+fn conf_line(replayed: usize, failed: usize) {
+    use std::io::Write;
+    let _ = writeln!(std::io::stdout().lock(), "CONFORMANCE replayed {replayed} failed {failed}");
+}
+
+/// `unit`: the record kind the items are ("E", "F", "M"), counted for the one comparable unit by their index; None for
+/// items that are no shared case (a specification's construction, a refusal by name).
+fn each<T: Sync>(items: &'static [T], unit: Option<&str>, check: impl Fn(&'static T, &mut Vec<String>) + Sync) -> Vec<String> {
     let workers = std::env::var("MOJOLEARN_TEST_WORKERS")
         .ok()
         .and_then(|v| v.parse::<usize>().ok())
         .unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |n| n.get()))
         .clamp(1, items.len().max(1));
     let next = AtomicUsize::new(0);
+    let (added, added_failed) = (AtomicUsize::new(0), AtomicUsize::new(0));
     let mut failures = Vec::new();
     std::thread::scope(|s| {
         let running: Vec<_> = (0..workers)
             .map(|_| {
                 s.spawn(|| {
                     let mut out = Vec::new();
-                    while let Some(item) = items.get(next.fetch_add(1, Ordering::Relaxed)) {
+                    loop {
+                        let k = next.fetch_add(1, Ordering::Relaxed);
+                        let Some(item) = items.get(k) else { break };
+                        let before = out.len();
+                        CONF_NOT_REPLAYED.with(|c| c.set(false));
                         check(item, &mut out);
+                        if let Some(u) = unit {
+                            if !CONF_NOT_REPLAYED.with(std::cell::Cell::get) {
+                                let (r, f) = conf_note(format!("{u} {k}"), out.len() > before);
+                                added.fetch_add(r, Ordering::Relaxed);
+                                added_failed.fetch_add(f, Ordering::Relaxed);
+                            }
+                        }
                     }
                     out
                 })
@@ -1161,6 +1207,9 @@ fn each<T: Sync>(items: &'static [T], check: impl Fn(&'static T, &mut Vec<String
             }
         }
     });
+    if unit.is_some() {
+        conf_line(added.load(Ordering::Relaxed), added_failed.load(Ordering::Relaxed));
+    }
     failures
 }
 
@@ -1200,7 +1249,7 @@ fn every_estimator_constructs_and_refuses_as_the_core_does() {
 #[test]
 fn every_specification_constructs_with_its_defaults() {
     // the record's "skip": spec (a GP kernel, a scorer: no fit): what the runner can replay is the construction
-    report(each(&cases().construct_only, |(name, construct), failures| {
+    report(each(&cases().construct_only, None, |(name, construct), failures| {
         if let Err(e) = Estimator::new(name, &construct_params(construct)) {
             failures.push(format!("{name}: its construct values are refused: {e}"));
         }
@@ -1210,7 +1259,7 @@ fn every_specification_constructs_with_its_defaults() {
 #[test]
 fn an_estimator_the_c_path_does_not_serve_is_refused_by_name() {
     // the record's "skip": c_pending or unrouted: mojolearn_estimator_new_named refuses it before any parameter
-    report(each(&cases().refused_by_name, |name, failures| {
+    report(each(&cases().refused_by_name, None, |name, failures| {
         if Estimator::new(name, &Params::new()).is_ok() {
             failures.push(format!("{name}: made, and the library should refuse it by name"));
         }
@@ -1722,8 +1771,9 @@ fn every_served_function_replays_its_cases_refusals_and_unknown_keyword() {
     // same call twice gives the same outputs; the schema's refusal and the unknown keyword in the function's words,
     // with the first case's arrays where the function requires arrays (a function with required arrays and no case
     // owes one: owes_case, its C smoke covers it)
-    let failures = each(&cases().functions, |f, failures| {
+    let failures = each(&cases().functions, Some("F"), |f, failures| {
         if f.skip.is_some() {
+            conf_not_replayed();
             return;
         }
         // lane r8-cpp-rust: a case of another column is not replayed (the C runner's case_skip: "gpu" cases on a CPU
@@ -1888,13 +1938,22 @@ fn every_served_function_replays_its_cases_refusals_and_unknown_keyword() {
 #[test]
 fn a_split_method_answers_one_view_per_output() {
     let mut failures = Vec::new();
-    for s in &cases().splits {
+    // (the one comparable unit: the S records this test replayed)
+    let (added, added_failed) = (std::cell::Cell::new(0usize), std::cell::Cell::new(0usize));
+    let note = |id: String, failed: bool| {
+        let (r, f) = conf_note(id, failed);
+        added.set(added.get() + r);
+        added_failed.set(added_failed.get() + f);
+    };
+    for (k, s) in cases().splits.iter().enumerate() {
         let (est, method) = (s.get("estimator").str_or(""), s.get("method").str_or(""));
         let what = format!("{est}.{method}");
         let Some(call) = registry::SPLITS.iter().find(|c| c.estimator == est && c.method == method) else {
             println!("LEFT: {what}: no Rust per-output form");
             continue;
         };
+        let id = format!("S {k}");
+        let before = failures.len();
         let (rows, cols, t) = (s.get("rows").usize(), s.get("cols").usize(), s.get("outputs").usize());
         let (Some(x), Some(y), Some(counts)) = (
             numbers_of(s.get("x"), false),
@@ -1902,10 +1961,12 @@ fn a_split_method_answers_one_view_per_output() {
             s.get("counts").items().iter().map(|c| c.int().and_then(|c| usize::try_from(c).ok())).collect::<Option<Vec<_>>>(),
         ) else {
             failures.push(format!("{what}: the S record's x, y or counts are no numbers"));
+            note(id, true);
             continue;
         };
         if t == 0 || x.len() != rows * cols || y.len() != rows * t || counts.len() != t {
             failures.push(format!("{what}: the S record's x, y and counts do not match its rows, cols and outputs"));
+            note(id, true);
             continue;
         }
         let first: Vec<f64> = (0..rows).map(|i| y[i * t]).collect();
@@ -1945,6 +2006,8 @@ fn a_split_method_answers_one_view_per_output() {
             Ok(bad) => failures.extend(bad),
             Err(e) => failures.push(format!("{what}: {e}")),
         }
+        note(id, failures.len() > before);
     }
+    conf_line(added.get(), added_failed.get());
     report(failures);
 }

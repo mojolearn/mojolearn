@@ -1875,7 +1875,10 @@ fn run_case(r: &Node, col: &mojolearn::Column, failures: &mut Vec<String>) -> Re
                 c.fail(format!("a column word {} this runner does not know", r.get("column").str_or("")));
                 return Ok(());
             }
-            Some(false) => return Ok(()),
+            Some(false) => {
+                conf_not_replayed(); // (of another column: not replayed, the one comparable unit)
+                return Ok(());
+            }
             Some(true) => {}
         }
         // version 2: every word the case uses must be one this runner implements (a partly updated runner never passes
@@ -1933,8 +1936,9 @@ fn run_case(r: &Node, col: &mojolearn::Column, failures: &mut Vec<String>) -> Re
 fn the_member_cases() {
     let col = column().expect("the library's column");
     let skips = std::sync::Mutex::new(Vec::new());
-    let failures = each(&cases().member_cases, |r, out| {
+    let failures = each(&cases().member_cases, Some("M"), |r, out| {
         if let Err(why) = run_case(r, &col, out) {
+            conf_not_replayed(); // (SKIPPED or of another column: no replay of the one comparable unit)
             skips.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(why);
         }
     });
