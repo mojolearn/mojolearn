@@ -949,7 +949,23 @@ held_params <- function(model) if (is.null(model$held)) NULL else model$held$par
 # The generated generics' entry: a method of the rich form (`.ml_call_rich`) takes every argument as R gives it; any
 # other method keeps `.ml_apply`'s X, y and keywords.
 .ml_apply_any <- function(model, method, ...) {
-  meth <- .ml_spec(model$estimator)$methods[[method]]
+  spec <- .ml_spec(model$estimator)
+  pub <- spec$public
+  if (!is.null(pub) && ...length() > 0L) {
+    # lane w51-adapters (job 0105: LayerNorm / MoEBlock "forward refused: x = -0.25 is not a whole number an int64
+    # holds"): a public name that is ALSO the class's own C method (a layer's forward / backward on data, beside its
+    # forward_tensor / backward_tensor on session tensors, both "forward" in Python's words) is that C method unless
+    # the first argument is a session tensor (or a list of them): one class test per call. Was: always the tensor form,
+    # so a layer's forward of a matrix sent the data as a tensor id and was refused, and the data form had no R name
+    own <- names(pub)[pub == method]
+    if (length(own) == 1L && !is.null(spec$methods[[own]])) {
+      a <- ..1
+      if (!(inherits(a, "mojolearn_tensor") || (is.list(a) && length(a) > 0L && inherits(a[[1L]], "mojolearn_tensor")))) {
+        method <- own
+      }
+    }
+  }
+  meth <- spec$methods[[method]]
   # (thin3-g2: a method answered lazily, the manifest's "iterated": `.ml_windows`)
   if (!is.null(meth$iterated)) return(.ml_windows(model, meth$iterated, ...))
   if (!is.null(meth$rich)) return(.ml_call_rich(model, method, list(...)))
