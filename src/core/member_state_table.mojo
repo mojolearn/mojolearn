@@ -535,15 +535,48 @@ def member_state_keep_owned(handle: Int, held: Int) raises:
     holder) frees it, and until then its handle resolves (a clone of the holder copies it again). Once per owned
     state, at the holder's construction."""
     member_state_keep(handle, held)
-    var table = _TABLE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](table[].lock.unsafe_ptr())
-    shared_slot_lock(lock)
+    member_state_mark_owned(held)
+
+
+def member_state_mark_owned(held: Int):
+    """The second half of `member_state_keep_owned` (lane w50-core: one body for it and for a holder that has its entry
+    but not its handle, core/member_state_ops.mojo `member_state_hold_callers`): `held`, already held, is marked
+    free-pending while it stays live, so its last holder's release frees it. Never raises; a handle that is neither live
+    nor pending is left alone. One locked update, once per owned state."""
     try:
-        var address = _entry_address(held)
-        if address != 0:
-            MemberStatePtr(unsafe_from_address=address)[].free_pending = True
-    finally:
-        shared_slot_unlock(lock)
+        var table = _TABLE.get_or_create_ptr()
+        var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](table[].lock.unsafe_ptr())
+        shared_slot_lock(lock)
+        try:
+            var address = _entry_address(held)
+            if address != 0:
+                MemberStatePtr(unsafe_from_address=address)[].free_pending = True
+        finally:
+            shared_slot_unlock(lock)
+    except:
+        pass
+
+
+def member_state_owns(entry: MemberStatePtr, handle: Int) -> Bool:
+    """Whether the state at `entry` HOLDS AND OWNS `handle` (lane w50-core): `handle` is among the states it holds and
+    is a live state marked free-pending (`member_state_mark_owned`; a caller's held state whose C free was deferred is
+    not live). One locked scan of the few held handles; once per nested handle of a construction or set_params."""
+    var owns = False
+    try:
+        var table = _TABLE.get_or_create_ptr()
+        var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](table[].lock.unsafe_ptr())
+        shared_slot_lock(lock)
+        try:
+            if _has_int(entry[].held, handle):
+                var address = _entry_address(handle)
+                if address != 0:
+                    var held = MemberStatePtr(unsafe_from_address=address)
+                    owns = held[].live and held[].free_pending
+        finally:
+            shared_slot_unlock(lock)
+    except:
+        owns = False
+    return owns
 
 
 def member_state_hold(handle: Int) raises:
