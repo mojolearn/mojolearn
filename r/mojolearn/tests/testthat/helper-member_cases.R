@@ -595,7 +595,16 @@ mc_result <- function(on, name) {
   # (lane adopt-r-matlab, core-forms B1: the glue's present, whose answer of states holds the same handles and families;
   # was its attribute_states, deleted)
   r <- mojolearn:::.ml_classed(.Call(mojolearn:::C_ml_present, mojolearn:::.state(on$model), name, 0L))
-  if (!is.null(attr(r, "ml_form"))) stop(sprintf("%s is not a handle-valued attribute: its answer holds no states", name))
+  # lane w54-r (run ea51e7676f, owed_core.classes_per_output_* and p3vote_multi_case: "classes_ is not a handle-valued
+  # attribute: its answer holds no states"): the C runner's `result` reads mojolearn_estimator_result of ANY attribute,
+  # a list attribute's items as its fields "0", "1", ... (a multi-output classes_); an answer of no states is read as
+  # `present` reads it (mc_present_answer), its items by index. Was: refused here
+  if (!is.null(attr(r, "ml_form"))) {
+    value <- mojolearn:::.ml_result_value(r)
+    # (an unnamed list: its items read by index, mc_read's walk of "0", "1")
+    if (is.list(value) && is.null(names(value))) return(list(kind = "answer", value = value))
+    return(mc_present_answer(on, name, r))
+  }
   models <- lapply(r$states, function(state) {
     cls <- mojolearn:::.ml_state_class(state)
     .Call(mojolearn:::C_ml_name_state, state, cls)
@@ -611,8 +620,10 @@ mc_result <- function(on, name) {
 # `present`: an attribute's answer whole, the glue's present (mojolearn_estimator_present), read by the one nested
 # reader (an answer of states: the models, as `result` reads them); the RESULT's paths are its fields
 mc_present <- function(on, name) {
-  state <- mojolearn:::.state(on$model)
-  r <- .Call(mojolearn:::C_ml_present, state, name, 0L)
+  mc_present_answer(on, name, .Call(mojolearn:::C_ml_present, mojolearn:::.state(on$model), name, 0L))
+}
+# the glue's present answer `r` as the case's slot (`present`, and `result` of an answer holding no states)
+mc_present_answer <- function(on, name, r) {
   if (is.null(attr(r, "ml_form"))) return(list(kind = "answer", value = mojolearn:::.ml_attribute_models(on$model, r)))
   value <- mojolearn:::.ml_result_value(r)
   if (is.list(value) && !is.null(names(value))) return(list(kind = "answer", value = value))
