@@ -1335,7 +1335,7 @@ def meta_kept_copy(record: MemberSchemaRecord, values: List[SchemaValue], at: In
     that class in `values`, in order (the admission keeps its clones in the order it reads them); -1 when the value
     names no class or no such copy was kept. For a reader of a FREED nested handle (a META made by a load or a clone
     names the children its construction made and freed): a search's own copies (core/member_state_ops.mojo
-    `_search_base_copies`), a candidate's nested key (model_selection/meta_admit_search.mojo `_nested_set`). A scan of
+    `_meta_nested_copies`), a candidate's nested key (model_selection/meta_admit_search.mojo `_nested_set`). A scan of
     a handful of values, once per freed handle read."""
     if at < 0 or at >= len(values) or j < 0 or j >= len(values[at].nested):
         return -1

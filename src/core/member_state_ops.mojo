@@ -106,7 +106,7 @@ from core.member_state_table import member_state_keep_owned
 # lane wire6: a conformal class / explainer holds the caller's nested estimators
 from core.member_state_table import member_state_hold_set
 from core.member_host_params import member_host_caller_handles
-# lane w50-core: a search over a META base owns copies of the base's nested estimators (`_search_base_copies`)
+# lane w50-core: a search over a META base owns copies of the base's nested estimators (`_meta_nested_copies`)
 from core.member_state_table import member_state_mark_owned, member_state_owns, member_state_find_held
 from core.member_meta_archive import meta_kept_copy
 from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR_LIST
@@ -229,26 +229,38 @@ def member_state_hold_callers(entry: MemberStatePtr):
         # imputation step from the caller's state: core/meta_words.mojo `meta_iterimp_renews`)
         var renews = (meta_rfe_renews(entry[].plan) or meta_carrier_renews(entry[].plan)
                       or meta_iterimp_renews(entry[].plan))
-        var meta_base = False
         if meta_search_renews(entry[].plan) and len(entry[].record.nested_index) == 1:
             var base = entry[].record.nested_index[0]
             try:
                 if base >= 0:
-                    ref base_e = schema_estimator_ref(base)[]
-                    renews = renews or meta_admit_search_serves(base_e)
-                    meta_base = base_e.family == MEMBER_FAMILY_ENSEMBLE
+                    renews = renews or meta_admit_search_serves(schema_estimator_ref(base)[])
             except:
-                meta_base = False
+                pass
+        # w51-native (job 0105 iterimp_meta_check units 1, 2, 4, 5, 7, 8): EVERY meta-estimator whose nested estimator
+        # is itself a meta-estimator (IterativeImputer(Pipeline), IterativeImputer(GridSearchCV(LinearRegression())),
+        # Pipeline(Pipeline(...))) owns copies of that nested meta-estimator's own nested estimators, as w50-core made a
+        # search over a META base own them: its record kept the nested meta-estimator's named values, whose handles
+        # were the CALLER's, so a clone or a save after the caller freed them was refused ("was freed and the
+        # meta-estimator kept no copy of its settings"). The positions of the nested meta-estimators; a scan of the
+        # handful of nested estimators, once per construction or set_params
+        var metas = List[Int]()
+        for u in range(len(entry[].record.nested_index)):  # small-loop(the nested estimators of one META)
+            var nested_at = entry[].record.nested_index[u]
+            try:
+                if nested_at >= 0 and schema_estimator_ref(nested_at)[].family == MEMBER_FAMILY_ENSEMBLE:
+                    metas.append(u)
+            except:
+                pass
         var want = member_host_caller_handles(entry[].record) if renews else List[Int]()
         # lane w50-core (wave49-core-causes.md entry 6; job 0104 parity_a search row 7): a search over a META base
         # admits that META again per candidate from the base's named values (model_selection/meta_admit_search.mojo
         # `_meta_candidate`), whose nested handles were the CALLER's: a caller that freed them before the fit (capi
         # THREADS: "once the construction returns it shares no state with the handles it was given") broke the fit.
-        # The search now OWNS a copy of each (`_search_base_copies`: held and owned, freed with it; one owner), and its
+        # The search now OWNS a copy of each (`_meta_nested_copies`: held and owned, freed with it; one owner), and its
         # record's base values name the copies. Once per construction or set_params of such a search; nothing per fit
         var made = List[Int]()
-        if meta_base:
-            made = _search_base_copies(entry, want)
+        if len(metas) > 0:
+            made = _meta_nested_copies(entry, want, metas)
         member_state_hold_set(entry, want)
         for c in range(len(made)):  # small-loop(the copies made now: the base's nested estimators, one to three)
             member_state_mark_owned(made[c])
@@ -260,63 +272,67 @@ def member_state_hold_callers(entry: MemberStatePtr):
     member_state_hold_set(entry, member_host_caller_handles(entry[].record))
 
 
-def _search_base_copies(entry: MemberStatePtr, mut want: List[Int]) -> List[Int]:
-    """THE SEARCH'S OWN COPIES OF ITS META BASE'S NESTED ESTIMATORS (lane w50-core; `member_state_hold_callers`): each
-    nested handle of the base's named values (`record.nested_values[0]`) that the search does not already own is copied
-    (`_base_copy`), the record's value set to the copy (its handle word, the value's int and its nested description),
-    and the copy appended to `want` (the states the search holds); a handle it already owns is kept and appended. A
-    handle that cannot be copied (freed, another library's, not made by name, a family made again with holders) is
-    left as given: the fit then refuses it in its words, as before. Answers the copies made now (the caller marks them
-    owned after the hold). Never raises. Once per construction or set_params; one to three nested estimators."""
+def _meta_nested_copies(entry: MemberStatePtr, mut want: List[Int], metas: List[Int]) -> List[Int]:
+    """THE META'S OWN COPIES OF ITS NESTED META-ESTIMATORS' NESTED ESTIMATORS (lane w50-core for a search's META base;
+    w51-native for every nested meta-estimator, `member_state_hold_callers`): for each position `u` of `metas`, each
+    nested handle of that nested meta-estimator's named values (`record.nested_values[u]`) that the state does not
+    already own is copied (`_base_copy`), the record's value set to the copy (its handle word, the value's int and its
+    nested description), and the copy appended to `want` (the states it holds); a handle it already owns is kept and
+    appended. A handle that cannot be copied (freed, another library's, not made by name, a family made again with
+    holders) is left as given: the fit, clone or save then refuses it in its words, as before. Answers the copies made
+    now (the caller marks them owned after the hold). Never raises. Once per construction or set_params; a handful of
+    nested estimators."""
     var made = List[Int]()
-    if len(entry[].record.nested_values) != 1:
-        return made^
-    # the base state the search was given (its "estimator" value, live at a construction), whose construction copies
-    # make a nested estimator its maker already freed (`_kept_base_copy`); 0 when it cannot be read
+    # a state with ONE nested estimator (a search, an IterativeImputer): the state it was given (its "estimator" value,
+    # live at a construction), whose construction copies make a nested estimator its maker already freed
+    # (`_kept_base_copy`); 0 when it cannot be read or there are several nested estimators
     var base_at = 0
-    for k in range(len(entry[].record.keys)):  # small-loop(the search's named values)
-        if entry[].record.keys[k] == "estimator" and entry[].record.values[k].kind == SCHEMA_VALUE_ESTIMATOR:
-            try:
-                base_at = Int(member_state_find_held(Int(entry[].record.values[k].integer)))
-            except:
-                base_at = 0
-    for k in range(len(entry[].record.nested_values[0])):  # small-loop(the base's named values)
-        var kind = entry[].record.nested_values[0][k].kind
-        if kind != SCHEMA_VALUE_ESTIMATOR and kind != SCHEMA_VALUE_ESTIMATOR_LIST:
-            continue
-        for j in range(len(entry[].record.nested_values[0][k].handles)):  # small-loop(one value's nested states)
-            var h = Int(entry[].record.nested_values[0][k].handles[j])
-            if h <= 0:
-                continue  # None, 'drop', 'passthrough'
-            if member_state_owns(entry, h):
-                want.append(h)
+    if len(entry[].record.nested_values) == 1:
+        for k in range(len(entry[].record.keys)):  # small-loop(the state's named values)
+            if entry[].record.keys[k] == "estimator" and entry[].record.values[k].kind == SCHEMA_VALUE_ESTIMATOR:
+                try:
+                    base_at = Int(member_state_find_held(Int(entry[].record.values[k].integer)))
+                except:
+                    base_at = 0
+    for m in range(len(metas)):  # small-loop(the nested meta-estimators of one META)
+        var u = metas[m]
+        for k in range(len(entry[].record.nested_values[u])):  # small-loop(the nested meta-estimator's named values)
+            var kind = entry[].record.nested_values[u][k].kind
+            if kind != SCHEMA_VALUE_ESTIMATOR and kind != SCHEMA_VALUE_ESTIMATOR_LIST:
                 continue
-            var live = True
-            try:
-                _ = member_state_find(h)
-            except:
-                live = False
-            # a live handle copied; a freed one (job 0104 parity_a search row 7: the base's own nested estimator freed
-            # before this search was made) made by name from the base state's construction copy of it
-            var copy = 0
-            if live:
-                copy = _base_copy(h)
-            elif base_at != 0:
-                copy = _kept_base_copy(MemberStatePtr(unsafe_from_address=base_at), entry, k, j)
-            if copy == 0:
-                continue
-            made.append(copy)
-            want.append(copy)
-            entry[].record.nested_values[0][k].handles[j] = Int64(copy)
-            if j == 0:
-                entry[].record.nested_values[0][k].integer = Int64(copy)
-            if j < len(entry[].record.nested_values[0][k].nested):
-                entry[].record.nested_values[0][k].nested[j].handle = Int64(copy)
+            for j in range(len(entry[].record.nested_values[u][k].handles)):  # small-loop(one value's nested states)
+                var h = Int(entry[].record.nested_values[u][k].handles[j])
+                if h <= 0:
+                    continue  # None, 'drop', 'passthrough'
+                if member_state_owns(entry, h):
+                    want.append(h)
+                    continue
+                var live = True
+                try:
+                    _ = member_state_find(h)
+                except:
+                    live = False
+                # a live handle copied; a freed one (job 0104 parity_a search row 7: the base's own nested estimator
+                # freed before this search was made) made by name from the base state's construction copy of it
+                var copy = 0
+                if live:
+                    copy = _base_copy(h)
+                elif base_at != 0:
+                    copy = _kept_base_copy(MemberStatePtr(unsafe_from_address=base_at), entry, k, j)
+                if copy == 0:
+                    continue
+                made.append(copy)
+                want.append(copy)
+                entry[].record.nested_values[u][k].handles[j] = Int64(copy)
+                if j == 0:
+                    entry[].record.nested_values[u][k].integer = Int64(copy)
+                if j < len(entry[].record.nested_values[u][k].nested):
+                    entry[].record.nested_values[u][k].nested[j].handle = Int64(copy)
     return made^
 
 
 def _base_copy(handle: Int) -> Int:
-    """One nested estimator of a search's META base copied for the search (`_search_base_copies`): a fitted state by
+    """One nested estimator of a search's META base copied for the search (`_meta_nested_copies`): a fitted state by
     its fitted copy (core/seam_meta.mojo `seam_meta_fitted_clone`: what the admission read from the caller's fitted
     handle stays), an unfitted one by the settings hand-over (core/member_meta_archive.mojo `meta_clone`, minted: the
     body `_clone_of` runs for these families; a waiting set_params replacement's newest values, as `member_state_clone`).
@@ -346,7 +362,7 @@ def _kept_base_copy(base: MemberStatePtr, entry: MemberStatePtr, k: Int, j: Int)
     """A FREED nested handle of a search's META base (handle `j` of the base's value `k`, `entry`'s
     `record.nested_values[0]`) made by name from the construction copy the base state kept of it
     (core/member_meta_archive.mojo `meta_kept_copy`; core/member_host_params.mojo `member_host_named_state`, a META by
-    its admission), minted: the search's own unfitted copy (`_search_base_copies`). 0 when there is no such copy, its
+    its admission), minted: the search's own unfitted copy (`_meta_nested_copies`). 0 when there is no such copy, its
     class is one `_base_copy` leaves as given, or its construction refuses. Never raises; once per freed handle."""
     try:
         var u = meta_kept_copy(base[].record, entry[].record.nested_values[0], k, j)
