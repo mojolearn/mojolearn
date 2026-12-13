@@ -63,10 +63,10 @@ and keeps the old spelling. Read it through this map:
 Record sidecars that cite an old path (for example the run scripts `identity_break/2026-09-15_arima-exog/cpu_cmd.sh`
 and `2026-09-15_ties-sabotage/leg_*.sh`, which name `bench/results/classical_host/...`) are the record of how that run
 was made and are not edited. So are ledgers citing them (`tools/identity_lanes/coverage_sabotage_proven.tsv` cites
-`bench/results/verification_faults/...`; no tool opens those citations) and the dated release waivers in `docs/release/`. Readers that meet an old spelling in a record map it: the admission
-READMEs under `bench/results/reference_admissions/` cite `bench/results/identity_break/retained/...`, which
-`tools/release_requirements_retained.py` and `tools/release_identity_reference.py` read at the new root, and a git
-revision older than the move is read at the old root (`LEGACY_IDENTITY_BREAK`, `identity_at_freeze.RECORD_OUTPUTS`).
+`bench/results/verification_faults/...`; no tool opens those citations) and the dated release waivers in `docs/release/`.
+(The admission records under `bench/results/reference_admissions/`, whose readers `release_requirements_retained.py`
+and `release_identity_reference.py` were deleted with the old package, were removed from the tree on 2026-12-13 with
+the identity records they cited; both are in git history at a5e8f19730.)
 The Mamba schema name `mojolearn.mamba.corpus.hash.v1`, the `MOJOLEARN_MAMBA_CORPUS_*` variables and `gen_corpus.py`'s own
 text are names, not paths, and are unchanged. Experiment records under `experiments/` (catalogs, registrations whose
 sha256 is pinned) cite `mamba/corpus/gen_corpus.py` and are not edited. Comments in Mojo and product modules that cite a record path are citations, not readers, and keep the old spelling.
