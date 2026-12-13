@@ -226,7 +226,7 @@ What this promises is only what has been measured. The forest lanes of the core
 verify run on every column against one reference, and on a GPU machine
 `python -m mojolearn verify --cross-check` compares the GPU column with the CPU
 library of the same installation. The earlier recordings of host against GPU
-predictions are kept under `verification/records/forest_host/`.
+predictions are in git history (`verification/records/forest_host/` at a5e8f19730).
 
 ### Host threads (lane/infer-speed-trees, 2026-09-17)
 

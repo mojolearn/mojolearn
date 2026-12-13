@@ -6,7 +6,6 @@ for a reason. `bench/results/` holds boards and measurements only.
 | What | Where | Who reads or writes it |
 |---|---|---|
 | What `python -m mojolearn verify` ships | `bindings/mojolearn/verify_reference/` (unchanged) | the wheel packers copy it; verify opens it from the installed package |
-| Recorded forest / GBDT host fixtures | `verification/records/forest_host/` | `tools/forest_host_gate.py`, `forest-host-gate.yml`, `cpu-identity-gate.yml` (`host_surface.FOREST_RECORDED_ROOT`) |
 | The dated release records up to 0.8.65 that documents still cite | `verification/records/release_verification/` | `tools/release_evidence_set.py provenance_history` (MOVED_DIR; older ones through git at LEGACY_DIR) |
 | The latest evidence of each column (cpu, nvidia, amd, apple): the `verify --all` report, the record's tables and summary, the proving and GPU smoke summaries, capped logs (`*.log.txt`) and a MANIFEST; always overwritten, git history is the history | `verification/latest/<column>/` | written only by `tools/verification_evidence.py install` (`tools/box_persist.py fetch --extract --evidence`, the release's identity-admit step); staged on the box by the record, verify, proving and GPU smoke jobs |
 | The evidence tests' records (internal, run by hand; not public verify): cross-language identity, custom models, multi-GPU composed models; the index is `verification/EVIDENCE.md` | `verification/records/{cross_language_identity,custom_models,multi_gpu_composed}/latest/` | written by `tools/ops/evidence.py run` (the three tools) and their `compare`; stamp and one-copy rule in `tools/ops/evidence_record.py` |
@@ -33,6 +32,9 @@ a5e8f19730 (`git show a5e8f19730:<path>`), in R2 and in `~/mojolearn-evidence/`:
 - `verification/records/classical_host/` (23 packed cases, 73 MB: the September 2026 classical host columns and saved
   models): its readers (`classical_host_gate.py`, `cpu-identity-gate.yml`, `test_host_surface.py`) no longer exist;
   it was a pack root of `tools/fixture_packs.py` only so that its cases were unpacked, and no check opened them.
+- `verification/records/forest_host/` (9 files: three 2026-09-13 AMD forest / GBDT host fixtures): its readers
+  (`forest_host_gate.py`, `forest-host-gate.yml`, `cpu-identity-gate.yml`, `host_surface.FOREST_RECORDED_ROOT`) no
+  longer exist.
 
 ## Where it was (records and older docs cite the old paths)
 
