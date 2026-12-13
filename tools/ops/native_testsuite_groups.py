@@ -1031,7 +1031,15 @@ def main() -> int:
                     help="the check tree (tools/ops/check_overlay.py stage): plan THE UNIT FRONT FOR CHECKS against it")
     pl.add_argument("--lib-peaks", default="",
                     help="the split library's peaks.tsv (each unit's compile seconds and peak: the front programs' base)")
+    w = sub.add_parser("whole-core", help="exit 0 and print the reason when a check stays whole-core (WHOLE_CORE)")
+    w.add_argument("--column", required=True, choices=("cpu", "gpu"))
+    w.add_argument("--name", required=True)
+    w.add_argument("--file", required=True)
     a = p.parse_args()
+    if a.cmd == "whole-core":   # tools/ops/native_testsuite.sh one: the plan's rule, one source
+        why = whole_core_reason(a.column, a.name, Path(a.file).read_text(errors="replace"))
+        print(why)
+        return 0 if why else 1
     return cmd_compile(a) if a.cmd == "compile" else cmd_plan(a)
 
 

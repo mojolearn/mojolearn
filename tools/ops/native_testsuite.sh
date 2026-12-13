@@ -254,33 +254,70 @@ split_linked() {
     mv "$1.core" "$1"
 }
 
+# ---- THE UNIT FRONT FOR CHECKS (lane w44-unit-checks, 2026-12-13; tools/ops/check_overlay.py, native_testsuite_groups.py
+# plan_front). `build` stages the check tree ($bindir/tsstage: src/'s Mojo files with the split library's stage written
+# over them) and every core check compiles against it (-I $TS_TREE): its own imports and the front's resolver and seams,
+# never every family; a program that reaches the split runtime (plan `units <id>`) runs from its run directory
+# ($TS_BIN/tsu/<id>/: the program under the column's front library name beside links to the built units), so the other
+# families run in the unit libraries the library build compiled. NC_TS_FORM=core keeps the whole-core form (every
+# program against src/), until the front form is measured on a box.
+
+# unit_form <id>: front or core (plan `form <id> core`, or no check tree: core)
+unit_form() { if [ -n "${TS_TREE:-}" ] && ! grep -qx "form $1 core" "$TS_GEN/plan.txt"; then echo front; else echo core; fi; }
+# unit_loads <id>: its program opens the built unit libraries at run time (plan `units <id>`)
+unit_loads() { [ -n "${TS_TREE:-}" ] && grep -qx "units $1" "$TS_GEN/plan.txt"; }
+# front_lib <column>: TS_LIB_DIR and TS_LIB_FRONT, the built library a front program's run directory links (link_env's
+# library: the linked checks' own) and the front's file name there (core/split_unit.mojo names the units from it)
+front_lib() {
+    link_env "$1"
+    local ext=so; [ "$(uname -s)" = Darwin ] && ext=dylib
+    TS_LIB_DIR=$LNK_DIR; TS_LIB_FRONT=lib$LNK_NAME.$ext
+    export TS_LIB_DIR TS_LIB_FRONT
+}
+# write_wrapper <name> <program relative to bin/> <group id>: bin/ts/<name>, a two-line wrapper running the program
+write_wrapper() {
+    printf '#!/bin/sh\n# %s runs program %s (tools/ops/native_testsuite_groups.py)\nexport MOJOLEARN_TS_FILE=%s\nexec "$(dirname "$0")/../%s" "$@"\n' \
+        "$1" "$3" "$1" "$2" > "$TS_BIN/ts/$1"
+    chmod +x "$TS_BIN/ts/$1"
+}
+export -f unit_form unit_loads write_wrapper
+
 # unit_ready <kind> <id>: a program that is built (compiled or copied from the cache) is runnable AT ONCE (lane
 # w32-tools-audit, 2026-12-12; tools/ops/cpu_box_checks_job.sh THE CHECKS RUN AS THEIR PROGRAMS ARE BUILT): a group's
 # members get their wrapper bin/ts/<name> now, and every name it serves is appended to TS_READY (one short line per
 # program, an O_APPEND write: whole lines from compiles side by side). Before, the wrappers were written after the last
 # compile and the box job dealt no check until build-cpu had ended: cpc1-0101 sat at 11 busy cores of 32 for its last
 # programs with every built check waiting.
+# A program that opens the built units (unit_loads) gets its run directory here, once, and its names go to
+# TS_READY_LIB instead: they are runnable once the library is (the box job deals them when its library unit is done).
 unit_ready() {
-    local kind=$1 id=$2 members m
+    local kind=$1 id=$2 members m exe ready=${TS_READY:-}
+    exe=tsg/group_$id
+    if unit_loads "$id"; then
+        [ "$kind" = group ] || exe=tsg/single_$id
+        $TS_PY tools/ops/check_overlay.py rundir --program "$TS_BIN/$exe" --dir "$TS_BIN/tsu/$id" \
+            --lib-dir "$TS_LIB_DIR" --front "$TS_LIB_FRONT" > /dev/null \
+            || { echo "testsuite: the run directory of $kind $id could not be made (tools/ops/check_overlay.py rundir)"; return 1; }
+        exe=tsu/$id/$TS_LIB_FRONT
+        ready=${TS_READY_LIB:-}
+    fi
     if [ "$kind" = group ]; then
         members=$(awk -v i="$id" '$1 == "group" && $2 == i {for (k = 3; k <= NF; k++) printf "%s ", $k}' "$TS_GEN/plan.txt")
-        for m in $members; do
-            printf '#!/bin/sh\n# %s is a member of group %s (tools/ops/native_testsuite_groups.py)\nexport MOJOLEARN_TS_FILE=%s\nexec "$(dirname "$0")/../tsg/group_%s" "$@"\n' \
-                "$m" "$id" "$m" "$id" > "$TS_BIN/ts/$m"
-            chmod +x "$TS_BIN/ts/$m"
-        done
+        for m in $members; do write_wrapper "$m" "$exe" "$id"; done
     else
         members=$id
+        unit_loads "$id" && write_wrapper "$id" "$exe" "$id"
     fi
-    [ -z "${TS_READY:-}" ] || echo "$members" >> "$TS_READY"
+    [ -z "$ready" ] || echo "$members" >> "$ready"
 }
 export -f unit_ready
 
 # One compile of the build: `group <k>` (the generated driver of group k) or `single <name>` (the file alone). A
 # single that fails writes its result row now. Run by native_testsuite_groups.py compile, so exported.
 compile_unit() {
-    local kind=$1 id=$2 log src dst t0 rc tm key miss=
+    local kind=$1 id=$2 log src dst t0 rc tm key miss= form inc=src column=$TS_COLUMN
     t0=$(date +%s)
+    form=$(unit_form "$id")
     if [ "$kind" = group ]; then
         log="$TS_OUT/logs/build-ts-group-$id.log"; dst="$TS_BIN/tsg/group_$id"; src="$TS_GEN/ts_group_$id.mojo"
     else
@@ -288,7 +325,13 @@ compile_unit() {
         src="src/checks/native_tests/$id.mojo"; [ -f "$src" ] || src="src/checks/$id.mojo"
         [ -f "$src" ] || src="tests/native/$id.mojo"   # adapter-side native checks (lane SPLIT, 2026-12-05)
         [ -f "$src" ] || src="src/capi/tests/$id.mojo"   # the C layer's own checks (only src/capi imports capi)
+        # a front single compiles its copy in the check tree; one that opens the units is linked into its run directory
+        [ "$form" = front ] && case "$src" in src/*) src="$TS_TREE/${src#src/}" ;; esac
+        unit_loads "$id" && dst="$TS_BIN/tsg/single_$id"
     fi
+    # THE UNIT FRONT FOR CHECKS (above): the check tree is the import root; its compiles are recorded apart (the same
+    # members cost far less than whole-core: native_testsuite_groups.py FrontRecord)
+    [ "$form" = front ] && inc=$TS_TREE && column=$TS_COLUMN/front
     tm="$log.time"
     # a program whose inputs did not change is copied from NC_TS_CACHE (tools/ops/native_testsuite_cache.py: the key
     # is every source file it imports, the flags and the toolchain); TS_KEYS is empty when there is no cache
@@ -305,9 +348,9 @@ compile_unit() {
     local t1 kb members
     t1=$(date +%s)
     if [ -x /usr/bin/time ]; then
-        /usr/bin/time -v -o "$tm" pixi run mojo build $TS_FLAGS -I src -I . -I "$TS_GEN" -o "$dst" "$src" > "$log" 2>&1
+        /usr/bin/time -v -o "$tm" pixi run mojo build $TS_FLAGS -I "$inc" -I . -I "$TS_GEN" -o "$dst" "$src" > "$log" 2>&1
     else
-        pixi run mojo build $TS_FLAGS -I src -I . -I "$TS_GEN" -o "$dst" "$src" > "$log" 2>&1
+        pixi run mojo build $TS_FLAGS -I "$inc" -I . -I "$TS_GEN" -o "$dst" "$src" > "$log" 2>&1
     fi
     rc=$?
     # THE RECORD OF COMPILES (tools/ops/native_testsuite_groups.py PROGRAMS SIZED FOR WALL TIME): a program that
@@ -317,7 +360,7 @@ compile_unit() {
         kb=$(awk -F': *' '/Maximum resident/ {print $2}' "$tm" 2> /dev/null)
         members=$id
         [ "$kind" = group ] && members=$(awk -v i="$id" '$1 == "group" && $2 == i {for (k = 3; k <= NF; k++) printf "%s%s", (k > 3 ? "," : ""), $k}' "$TS_GEN/plan.txt")
-        [ -n "$kb" ] && [ -n "$members" ] && printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$TS_COLUMN" "$kind" "$id" \
+        [ -n "$kb" ] && [ -n "$members" ] && printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$column" "$kind" "$id" \
             "$(( $(date +%s) - t1 ))" "$kb" "$members" >> "$TS_COSTS"
     fi
     # the lookup's lines (the miss report: the nearest stored key and the first differing field) stay in the log
@@ -381,8 +424,20 @@ build)
     # so it outlives the job; NC_TS_COSTS= (empty) plans from the defaults and records nothing
     export TS_COSTS=${NC_TS_COSTS-${NC_TS_CACHE:+$NC_TS_CACHE/compile-costs.tsv}} TS_COLUMN=$column
     [ -z "$TS_COSTS" ] || mkdir -p "$(dirname "$TS_COSTS")"
+    # THE UNIT FRONT FOR CHECKS (header of unit_form): the check tree, staged once per build (seconds: file copies and
+    # capi_split.py's own stage, the library build's, which this does not edit), and the library the front programs
+    # run beside (front_lib); NC_TS_FORM=core plans every program whole-core as before
+    TS_TREE=""
+    front_lib "$column"
+    if [ "${NC_TS_FORM:-front}" != core ]; then
+        TS_TREE="$bindir/tsstage"
+        $PY tools/ops/check_overlay.py stage --dest "$TS_TREE" > "$out/logs/testsuite-stage-$column.log" 2>&1 \
+            || { echo "testsuite: the check tree could not be staged (logs/testsuite-stage-$column.log)"; exit 2; }
+    fi
+    export TS_TREE
     $PY tools/ops/native_testsuite_groups.py plan --column "$column" --list "$list" --gen "$gen" \
-        --costs "$TS_COSTS" --cores "$cores" > "$out/logs/testsuite-plan-$column.txt" || { echo "testsuite: group plan failed"; exit 2; }
+        --costs "$TS_COSTS" --cores "$cores" ${TS_TREE:+--tree "$TS_TREE" --lib-peaks "${NC_TS_LIB_PEAKS:-$TS_LIB_DIR/peaks.tsv}"} \
+        > "$out/logs/testsuite-plan-$column.txt" || { echo "testsuite: group plan failed"; exit 2; }
     ng=$(grep -c '^group ' "$gen/plan.txt"); ns=$(grep -c '^single ' "$gen/plan.txt")
     echo "testsuite: building $n selected files on the $column column as $ng group programs (by product unit, each under $(grep -m 1 -o 'TARGET_SECONDS = [0-9]*' tools/ops/native_testsuite_groups.py | grep -o '[0-9]*$') s estimated, selected checks only) and $ns single files, up to $jobs compiles at once ($cores cores), each admitted by its measured peak"
     # the memory plan (native_testsuite_groups.py MEMORY-BOUND CHECKS): the checks whose peak is above the memory per core
@@ -403,6 +458,11 @@ build)
     # the names whose program is built, as each is (unit_ready), and the compiles' running count (cmd_compile --state):
     # read by tools/ops/cpu_box_checks_job.sh, which runs those checks while the rest compile
     export TS_READY="$out/logs/testsuite-ready-$column.txt"; : > "$TS_READY"
+    # the programs that open the built units: runnable once the library is (unit_ready)
+    export TS_READY_LIB="$out/logs/testsuite-ready-lib-$column.txt"; : > "$TS_READY_LIB"
+    if [ -n "$TS_TREE" ]; then
+        echo "testsuite: THE UNIT FRONT: $(grep -c '^form .* front$' "$gen/plan.txt") programs against the check tree $TS_TREE ($(grep -c '^units ' "$gen/plan.txt") of them run beside the built units in $TS_LIB_DIR as $TS_LIB_FRONT), $(grep -c '^form .* core$' "$gen/plan.txt") whole-core: $(grep '^single .* whole-core:' "$gen/plan.txt" | cut -d' ' -f2 | tr '\n' ' ')"
+    fi
     TS_STATE="$out/logs/testsuite-compile-state-$column.txt"
     # NC_TS_CACHE (a directory on the box; unset = every program compiles): one key per planned unit. A failure to
     # key is not a build failure: the units compile.
@@ -435,6 +495,13 @@ build)
     : > "$out/logs/testsuite-units-regroup-$column.txt"
     # (bin/ts/<name>, the group members' wrappers, are written by unit_ready as each program is built; singles are
     # their own binary there already)
+    # the front programs that open the units need the column's library at run time, as the linked checks do: built
+    # here when NC_LINK_BUILD_LIB=1 and it is missing (link_prepare), else named (their checks read red without it)
+    if grep -q '^units ' "$gen/plan.txt"; then
+        link_env "$column"
+        if [ -z "$LNK_LIB" ] && [ "${NC_LINK_BUILD_LIB:-0}" = 1 ]; then link_prepare "$column" "$bindir"; link_env "$column"; fi
+        [ -n "$LNK_LIB" ] || echo "testsuite: no lib$LNK_NAME in $LNK_DIR yet: the $(grep -c '^units ' "$gen/plan.txt") front programs that open the built units run once it is there"
+    fi
     link_after
     failed=$(awk '{print $1}' "$list" | while read -r x; do [ -x "$bindir/ts/$x" ] || printf '%s ' "$x"; done)
     regrouped=$(awk '{print $2}' "$out/logs/testsuite-regroup-$column.txt" | wc -l)
@@ -488,10 +555,34 @@ one)
             LD_LIBRARY_PATH="$LNK_DIR:$LNK_RT${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" pixi run "$work/$name" || worst=1
             continue
         fi
-        if ! pixi run mojo build -j "${MOJOLEARN_COMPILE_JOBS:-1}" $TS_DEFINES $extra $TS_TARGET -I src -I . -o "$work/$name" "$src" > "$work/build-$name.log" 2>&1; then
+        # THE UNIT FRONT FOR CHECKS (header of unit_form): against the check tree, beside the column's built units when
+        # it opens them; whole-core with a -D define (a define reaches the program, never the built units), with
+        # NC_TS_FORM=core, or for a check native_testsuite_groups.py names whole-core on this column
+        inc=src; tsrc=$src; exe="$work/$name"; loads=0
+        if [ -z "$extra" ] && [ "${NC_TS_FORM:-front}" != core ] \
+                && ! $PY tools/ops/native_testsuite_groups.py whole-core --column "$column" --name "$name" --file "$src" > /dev/null; then
+            if [ -z "${one_tree:-}" ]; then
+                one_tree="$work/tsstage"
+                $PY tools/ops/check_overlay.py stage --dest "$one_tree" > "$work/stage.log" 2>&1 \
+                    || { echo "one: the check tree could not be staged ($work/stage.log)"; exit 2; }
+            fi
+            inc=$one_tree; case "$src" in src/*) tsrc="$one_tree/${src#src/}" ;; esac
+            $PY tools/ops/check_overlay.py reaches --tree "$one_tree" "$src" && loads=1
+        fi
+        if ! pixi run mojo build -j "${MOJOLEARN_COMPILE_JOBS:-1}" $TS_DEFINES $extra $TS_TARGET -I "$inc" -I . -o "$work/$name" "$tsrc" > "$work/build-$name.log" 2>&1; then
             echo "$name: compile failed ($work/build-$name.log)"; grep -m 5 -A 6 'error' "$work/build-$name.log"; worst=1; continue
         fi
-        pixi run "$work/$name" || worst=1
+        if [ "$loads" = 1 ]; then
+            export TS_OUT="$work"; mkdir -p "$work/logs"
+            case "$work" in /*) wabs=$work ;; *) wabs="$PWD/$work" ;; esac
+            link_prepare "$column" "$wabs" || { echo "$name: opens the built units; no lib$LNK_NAME in $LNK_DIR (NC_LINK_BUILD_LIB=1 builds it)"; worst=2; continue; }
+            front_lib "$column"
+            exe=$($PY tools/ops/check_overlay.py rundir --program "$work/$name" --dir "$wabs/tsu/$name" \
+                  --lib-dir "$TS_LIB_DIR" --front "$TS_LIB_FRONT") || { echo "$name: no run directory"; worst=2; continue; }
+            LD_LIBRARY_PATH="$LNK_DIR:$LNK_RT${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" pixi run "$exe" || worst=1
+            continue
+        fi
+        pixi run "$exe" || worst=1
     done
     exit "$worst" ;;
 run)
@@ -502,7 +593,7 @@ run)
     log="$out/logs/$name.log"
     # a program copied or downloaded without its exec bits (an R2 or cache copy): restore them, the wrapper's group too
     if [ -f "$bin" ] && [ ! -x "$bin" ]; then
-        chmod +x "$bin" "$(dirname "$bin")"/../tsg/group_* 2> /dev/null
+        chmod +x "$bin" "$(dirname "$bin")"/../tsg/* 2> /dev/null   # (a run directory's program is a hard link of one)
     fi
     if [ ! -x "$bin" ]; then
         # the build wrote this check's result (its compile errors); without one the check reads MISSING
@@ -529,7 +620,8 @@ run)
     # program) is refused here rather than run against another checkout's libraries.
     prog=$bin
     if head -c 2 "$prog" 2> /dev/null | grep -q '^#!'; then
-        g=$(grep -o 'tsg/group_[A-Za-z0-9_]*' "$prog" | head -n 1); [ -n "$g" ] && prog="$(dirname "$bin")/../$g"
+        # the group program, or a front program's run-directory link (THE UNIT FRONT FOR CHECKS: tsu/<id>/<front name>)
+        g=$(grep -oE 'ts[gu]/[A-Za-z0-9_./-]*' "$prog" | head -n 1); [ -n "$g" ] && prog="$(dirname "$bin")/../$g"
     fi
     if command -v readelf > /dev/null 2>&1; then
         rpath=$(readelf -d "$prog" 2> /dev/null | sed -n 's/.*(RPATH).*\[\(.*\)\]/\1/p')
