@@ -43,7 +43,7 @@ def run_checks() raises:
     for i in range(vocab * width):
         # Wide exponent inputs make a chunk-local normalization visibly wrong.
         weight.append(Float32((i * 37) % 101 - 50) / Float32(19.0))
-    var targets = List[Int32](Int32(0), Int32(256), Int32(512), __list_literal__=None)
+    var targets: List[Int32] = [Int32(0), Int32(256), Int32(512)]
 
     var first = chunked_lm_head_v2_oracle(hidden, weight, targets, rows, vocab, width)
     var second = chunked_lm_head_v2_oracle(hidden, weight, targets, rows, vocab, width)

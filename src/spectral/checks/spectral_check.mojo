@@ -116,6 +116,7 @@ from gemm.checks.gemm_oracle import OP_NT, gemm_oracle
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, numeric_mode_name
 from x_decomp.jacobi_eigh import jacobi_eigh
 from spectral.checks.device_io import download_f32, upload_f32, upload_i32
+from spectral.spmv_order import IDN_SPMV_LANES  # used by the lane-kernel case (GPU builds); was never imported
 from spectral.checks.spectral_fixture import (
     blobs_fixture,
     closed_form_path_normalized,

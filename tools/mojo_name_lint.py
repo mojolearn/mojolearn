@@ -884,6 +884,24 @@ def _check_unknown(index, info, found):
 _ALLOW_LINE = re.compile(r"^([^:#\s]+):([a-z][a-z-]*):(\S+)\s+#\s*\S")
 
 
+def _join_continued(text):
+    """Lines ending in a backslash joined into one logical line (a multi-line import), the lines they
+    took left empty so every later line keeps its number."""
+    out, held, taken = [], "", 0
+    for line in text.split("\n"):
+        if line.rstrip().endswith("\\"):
+            held += line.rstrip()[:-1] + " "
+            taken += 1
+            continue
+        out.append(held + line)
+        out.extend([""] * taken)
+        held, taken = "", 0
+    if held:
+        out.append(held)
+    return "\n".join(out)
+
+
+
 def read_allow(text):
     """({(path, rule, name): line}, [malformed lines])."""
     allow, bad = {}, []
@@ -928,7 +946,7 @@ def tracked(root):
 
 def _parse_job(job):
     root, path = job
-    return parse(path, (Path(root) / path).read_text(errors="replace"))
+    return parse(path, _join_continued((Path(root) / path).read_text(errors="replace")))
 
 
 def parse_all(root, paths, workers=None):
