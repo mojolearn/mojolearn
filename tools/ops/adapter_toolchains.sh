@@ -14,12 +14,13 @@
 #                                  Go, Rust, Julia and Lean side by side (independent downloads). One install at a time on
 #                                  the box ($TC/.install.lock: two jobs' apt-get calls would fight over apt's lock).
 #                                  Exit status 0 always: an adapter whose toolchain did not install reports it in its
-#                                  own row. Go and Julia are downloaded for THIS machine's system and CPU (2026-12-13:
-#                                  the URLs were fixed to linux x86_64, so on the macOS laptop the Linux binaries were
-#                                  unpacked into $TC, could not run, and stood first on PATH in front of the system Go
-#                                  and Julia: neither adapter ran locally). The same pinned versions everywhere. Where
-#                                  apt-get does not exist (macOS) the system packages are not installed: a missing
-#                                  one is named and its adapter reports it. flock is used where it exists.
+#                                  own row. Go and Julia are downloaded on Linux only, for the box's CPU. On macOS
+#                                  (the laptop) NOTHING is downloaded: the Go and Julia already on PATH are used
+#                                  (Andrew, 2026-12-13; the URLs were fixed to linux x86_64, so on the laptop the Linux
+#                                  binaries were unpacked into $TC, could not run, and stood first on PATH in front
+#                                  of the system Go and Julia: neither adapter ran locally). Where apt-get does not
+#                                  exist the system packages are not installed: a missing one is named and its
+#                                  adapter reports it. flock is used where it exists.
 #   env AT_TOOLCHAINS (default /root/.cache/mojolearn-toolchains), AT_GO_VERSION (1.23.4), AT_JULIA_VERSION (1.11.2),
 #       AT_RUST_VERSION (1.83.0: rust/Cargo.toml rust-version is 1.77, the floor; this is the version tested)
 at_toolchains_env() {
@@ -30,18 +31,21 @@ at_toolchains_env() {
     export RUSTUP_HOME="$TC/rustup" CARGO_HOME="$TC/cargo" ELAN_HOME="$TC/elan" JULIA_DEPOT_PATH="$TC/julia-depot"
     export GOPATH="$TC/gopath" GOMODCACHE="$TC/gopath/pkg/mod" GOCACHE="$TC/gocache"
     export RUSTUP_TOOLCHAIN="$RUST_VERSION"   # cargo / rustc through rustup run the pinned toolchain
-    export PATH="$TC/go-$GO_VERSION/bin:$CARGO_HOME/bin:$ELAN_HOME/bin:$TC/julia-$JULIA_VERSION/bin:$PATH"
+    at_platform
+    if [ -n "$AT_GO_PLAT" ]; then
+        export PATH="$TC/go-$GO_VERSION/bin:$CARGO_HOME/bin:$ELAN_HOME/bin:$TC/julia-$JULIA_VERSION/bin:$PATH"
+    else   # not Linux: the system Go and Julia, never a $TC copy (a Linux one may be left there from before)
+        export PATH="$CARGO_HOME/bin:$ELAN_HOME/bin:$PATH"
+    fi
 }
 
 # at_platform: sets AT_GO_PLAT (go.dev's <system>-<cpu>) and AT_JULIA_PATH / AT_JULIA_PLAT (julialang.org's directory
-# and file suffix) for the machine it runs on; empty when the machine is not one of the four below.
+# and file suffix) on Linux; empty anywhere else, where the Go and Julia on PATH are used and nothing is downloaded.
 at_platform() {
     AT_GO_PLAT="" AT_JULIA_PATH="" AT_JULIA_PLAT=""
     case "$(uname -s)-$(uname -m)" in
         Linux-x86_64)                AT_GO_PLAT=linux-amd64;  AT_JULIA_PATH=linux/x64;     AT_JULIA_PLAT=linux-x86_64 ;;
         Linux-aarch64 | Linux-arm64) AT_GO_PLAT=linux-arm64;  AT_JULIA_PATH=linux/aarch64; AT_JULIA_PLAT=linux-aarch64 ;;
-        Darwin-arm64)                AT_GO_PLAT=darwin-arm64; AT_JULIA_PATH=mac/aarch64;   AT_JULIA_PLAT=macaarch64 ;;
-        Darwin-x86_64)               AT_GO_PLAT=darwin-amd64; AT_JULIA_PATH=mac/x64;       AT_JULIA_PLAT=mac64 ;;
     esac
 }
 
@@ -65,7 +69,7 @@ at_toolchains_install() {
             || echo "[toolchains] apt-get install ${pkgs[*]} failed ($log): those adapters will report it"
     fi
     if [ -z "$AT_GO_PLAT" ]; then
-        echo "[toolchains] no Go or Julia download for $(uname -s) $(uname -m): the ones on PATH are used"
+        echo "[toolchains] $(uname -s): no Go or Julia download; on PATH: $(command -v go || echo 'no go') $(command -v julia || echo 'no julia')"
     fi
     if at_wanted go && [ -n "$AT_GO_PLAT" ] && ! "$TC/go-$GO_VERSION/bin/go" version > /dev/null 2>&1; then
         ( curl -fsSL "https://go.dev/dl/go$GO_VERSION.$AT_GO_PLAT.tar.gz" -o "$TC/go-$GO_VERSION.tgz" \
