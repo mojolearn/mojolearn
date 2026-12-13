@@ -424,13 +424,18 @@ _LINKED = re.compile(r"^[ \t]*(from|import)[ \t]+(mojo_api|native)([.\s]|$)", re
 
 
 def overlay_targets(repo: Path) -> list[str]:
-    """The src-relative modules tools/ops/capi_units.json's front overlay replaces in the split stage ([] without a
-    map or an overlay)."""
+    """The src-relative modules through which a check's program reaches the built unit libraries in the split stage
+    ([] without a map): every module tools/ops/capi_units.json's front overlay replaces, the schema hooks
+    (core/member_schema_hooks.mojo: capi_split.stage rewrites it into the front's dispatch, whose hooks of a unit's
+    modules ask that unit, `split_unit_hook`) and the split runtime itself (core/split_unit.mojo: the seam answers import
+    it). Lane w46-plan, 2026-12-13: the overlay alone left out a check that reaches the schema hooks (through
+    core/member_schema_table.mojo) and no resolver, which runs those hooks in the units with no library key."""
     try:
         m = json.loads((Path(repo) / "tools" / "ops" / "capi_units.json").read_text())
     except (OSError, ValueError):
         return []
-    return sorted((m.get("front") or {}).get("overlay") or {})
+    import capi_split   # the stage's own module names (one source)
+    return sorted(set((m.get("front") or {}).get("overlay") or {}) | {capi_split.HOOKS, capi_split.SPLIT_RUNTIME})
 
 
 def is_linked(path: Path) -> bool:
@@ -553,7 +558,11 @@ def check_fields(repo: Path, column: str, names: list[str], flags: list[str], ti
                       copy=None if linked else member_copy_sha(ntg, paths[name]), timeout=str(timeout))
         if linked:
             fields.update(kind="linked-check", library=library)
-        elif library is not None and closure & targets:
+        elif closure & targets:
+            if library is None:
+                # it runs part of its answer in the built units: without their key it gets none and always runs (as a
+                # linked check does), never a key that a carried pass at another library would match (lane w46-plan)
+                continue
             fields["units"] = library
         if unresolved:
             tree = tree or sources.tree()   # once per call, not once per check

@@ -447,8 +447,28 @@ def test_a_check_reaching_a_front_replaced_module_holds_the_library_key(tmp_path
         {"front": {"overlay": {"core/only_a.mojo": "capi/split/front/core/only_a.mojo"}}, "units": []}))
     rows = dict(cache.check_fields(tmp_path.resolve(), "cpu", ["ta", "tb"], FLAGS, "900", ENV, library="L"))
     assert rows["ta"]["units"] == "L" and "units" not in rows["tb"]
+    # lane w46-plan: without the library key such a check gets no key at all (it always runs), never a key that a pass
+    # at another library would match; a check that reaches no such module is keyed as before
     plain = dict(cache.check_fields(tmp_path.resolve(), "cpu", ["ta", "tb"], FLAGS, "900", ENV))
-    assert "units" not in plain["ta"]
+    assert "ta" not in plain and "units" not in plain["tb"]
+
+
+def test_a_check_reaching_the_schema_hooks_or_the_split_runtime_holds_the_library_key(tmp_path):
+    """lane w46-plan: capi_split.stage rewrites core/member_schema_hooks.mojo into the front's dispatch (a unit's hooks
+    asked of that unit) and the seam answers import core/split_unit.mojo, so a check reaching either and no overlaid
+    module still runs part of its answer in the units: its verdict holds the library key."""
+    _tree(tmp_path)
+    (tmp_path / "tools/ops").mkdir(parents=True)
+    (tmp_path / "tools/ops/capi_units.json").write_text(json.dumps({"front": {"overlay": {}}, "units": []}))
+    (tmp_path / "src/core/member_schema_hooks.mojo").write_text("def hooks() -> Int:\n    return 4\n")
+    (tmp_path / "src/core/split_unit.mojo").write_text("def su() -> Int:\n    return 5\n")
+    (tmp_path / "src/core/only_a.mojo").write_text("from core.member_schema_hooks import hooks\n\n\ndef a() -> Int:\n"
+                                                   "    return hooks()\n")
+    (tmp_path / "src/core/only_b.mojo").write_text("from core.split_unit import su\n\n\ndef b() -> Int:\n"
+                                                   "    return su()\n")
+    rows = dict(cache.check_fields(tmp_path.resolve(), "cpu", ["ta", "tb"], FLAGS, "900", ENV, library="L"))
+    assert rows["ta"]["units"] == "L" and rows["tb"]["units"] == "L"
+    assert set(cache.overlay_targets(tmp_path)) == {"core/member_schema_hooks.mojo", "core/split_unit.mojo"}
 
 
 def test_a_miss_names_the_nearest_stored_key_and_the_first_differing_field(tmp_path):
