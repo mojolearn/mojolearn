@@ -76,7 +76,7 @@ def exercise[absolute: Bool, root: Bool](ctx: DeviceContext, y: List[Float32], p
     _ = dp^
 
 
-def main() raises:
+def run_checks() raises:  # lane w48-finish: was main() (run by nothing); its TestSuite entry is checks/native_tests/metrics_regression_errors_check.mojo
     print("numeric_mode", numeric_mode_name())
     var ctx = DeviceContext()
     var y: List[Float32] = [1,-2,3,-4]

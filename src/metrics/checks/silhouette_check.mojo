@@ -2,8 +2,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Group C gates: silhouette_score / silhouette_samples (the batched path).
 
-    pixi run mojo run -I . metrics/checks/silhouette_check.mojo
-    tools/with_identical_mode.sh pixi run mojo run -I . metrics/checks/silhouette_check.mojo
+    pixi run check-metrics-silhouette    (the entry checks/native_tests/metrics_silhouette_check.mojo runs run_checks())
 
 DEVIATION 654. The oracle (`_oracle_silhouette`) is the host model of the
 row kernel: for every row i and cluster c, the terms `d(i,j)/denom_c` over
@@ -675,7 +674,7 @@ def check_silhouette_launch_invariant(ctx: DeviceContext) raises:
     print("  OK")
 
 
-def main() raises:
+def run_checks() raises:  # lane w48-finish: was main(); its TestSuite entry is checks/native_tests/metrics_silhouette_check.mojo
     print("== metrics/checks/silhouette_check.mojo [" + _mode_name() + "] ==")
     var ctx = DeviceContext()
     check_silhouette_matches_oracle(ctx)

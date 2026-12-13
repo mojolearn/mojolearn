@@ -2,8 +2,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The HDBSCAN gates.
 
-    tools/with_build_lock.sh     pixi run mojo run -I . hdbscan/checks/hdbscan_check.mojo
-    tools/with_identical_mode.sh pixi run mojo run -I . hdbscan/checks/hdbscan_check.mojo
+    pixi run check-hdbscan      (the entry checks/native_tests/hdbscan_gates.mojo runs run_checks())
 
 Every check prints the mode this binary COMPILED in. Under IDENTICAL the
 distance-derived gates are ASSERTIONS (the device must equal the host
@@ -2008,7 +2007,7 @@ def check_hdbscan_sabotages() raises:
     )
 
 
-def main() raises:
+def run_checks() raises:  # lane w48-finish: was main(); its TestSuite entry is checks/native_tests/hdbscan_gates.mojo
     print("hdbscan_check mode=" + _mode_name())
     check_hdbscan_refusals()
     check_core_distances_vs_oracle()

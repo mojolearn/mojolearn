@@ -1152,7 +1152,7 @@ linkage-main = "mojo run -j 1 -I src -I . src/hierarchy/linkage_main.mojo"
 check-ivf = "mojo run -j 1 -I src -I . src/ivf/checks/ivf_check.mojo"
 check-cholesky = "mojo run -j 1 -I src -I . src/cholesky/checks/cholesky_check.mojo"
 check-resample = "mojo run -j 1 -I src -I . src/resample/checks/resample_check.mojo"
-check-hdbscan = "mojo run -j 1 -I src -I . src/hdbscan/checks/hdbscan_check.mojo"
+check-hdbscan = "mojo run -j 1 -I src -I . src/checks/native_tests/hdbscan_gates.mojo"
 check-gaussian-process = "mojo run -j 1 -I src -I . src/gaussian_process/checks/gp_check.mojo"
 # THE EMBEDDING LANE (workstream D, 2026-09-14). `check-embedding` is the
 # clean gate, clause (a) on Apple and AMD so far and NO NVIDIA leg;
@@ -1178,8 +1178,8 @@ check-glm-qn-losses = "mojo run -j 1 -I src -I . -D MOJOLEARN_NUMERIC_IDENTICAL=
 # FAIL at check_softmax_device_equals_host, and a pass here is the finding.
 check-glm-multinomial-sabotage = "mojo run -j 1 -I src -I . -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_SOFTMAX_SABOTAGE=1 src/glm/checks/multinomial_check.mojo"
 check-metrics-labels = "mojo run -j 1 -I src -I . src/checks/native_tests/label_metrics_check.mojo"
-check-metrics-regression = "mojo run -j 1 -I src -I . src/metrics/checks/regression_metrics_check.mojo"
-check-metrics-silhouette = "mojo run -j 1 -I src -I . src/metrics/checks/silhouette_check.mojo"
+check-metrics-regression = "mojo run -j 1 -I src -I . src/checks/native_tests/metrics_regression_check.mojo"
+check-metrics-silhouette = "mojo run -j 1 -I src -I . src/checks/native_tests/metrics_silhouette_check.mojo"
 check-metrics-trust = "mojo run -j 1 -I src -I . src/metrics/checks/trustworthiness_check.mojo"
 check-holtwinters = "mojo run -j 1 -I src -I . src/holtwinters/checks/hw_check.mojo"
 check-mamba-block = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I src -I . src/mamba/checks/mamba_check.mojo"
@@ -1287,7 +1287,7 @@ check-transformer-backward = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I 
 # The fused attention path (transformer/impl/.../fused_attention.mojo) against
 # the eager stage kernels, bit for bit, at shapes the fixture gate does not
 # reach, plus its two refusals (the regime bound and the -0.0 corner).
-check-transformer-options = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I src -I . src/transformer/checks/transformer_options_check.mojo"
+check-transformer-options = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I src -I . src/checks/native_tests/transformer_options_gate.mojo"
 # lane/lowbit-blocks (2026-09-29): the block under numeric_profile="fixed15_v1"
 # against the host oracle, decode == prefill, batch invariance; the sabotage
 # build MUST report failures in every profile phase.

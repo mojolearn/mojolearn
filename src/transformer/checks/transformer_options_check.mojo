@@ -6,8 +6,7 @@ qkv_bias, o_bias, norm, norm_eps, norm_bias, mlp, mlp_bias, qk_norm,
 attn_softcap)`, device against host oracle, BITWISE, at every one of
 contract section 9's thirty stages, for every option axis.
 
-    pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . \\
-        transformer/checks/transformer_options_check.mojo
+    pixi run check-transformer-options   (the entry checks/native_tests/transformer_options_gate.mojo runs run_checks())
 
 **NOTHING IN THIS FILE HAS BEEN RUN.** Written on a box that may not run
 it (`[[no-heavy-local-compute]]`); it compiled as an object. Every
@@ -607,7 +606,7 @@ def expect_refusal(name: String, got: Bool, needle: String) raises:
     print("  " + name + ": refused by name")
 
 
-def main() raises:
+def run_checks() raises:  # lane w48-finish: was main(); its TestSuite entry is checks/native_tests/transformer_options_gate.mojo
     print("=== transformer block OPTIONS gate (lane/block-options), mode " + numeric_mode_name())
     var ctx = DeviceContext()
     var sh = gate_shape()

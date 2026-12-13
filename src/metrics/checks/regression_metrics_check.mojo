@@ -2,8 +2,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Group B gates: r2_score and kl_divergence, the float reductions over n.
 
-    pixi run mojo run -I . metrics/checks/regression_metrics_check.mojo
-    tools/with_identical_mode.sh pixi run mojo run -I . metrics/checks/regression_metrics_check.mojo
+    pixi run check-metrics-regression    (the entry checks/native_tests/metrics_regression_check.mojo runs run_checks())
 
 DEVIATION 653. The device sum is `virtual_block_sum` (`pinned_sum.mojo`):
 a PINNED_SUM_W slab tree per chunk, the chunk totals folded ascending on
@@ -652,7 +651,7 @@ def check_kl_launch_invariant(ctx: DeviceContext) raises:
     print("  OK")
 
 
-def main() raises:
+def run_checks() raises:  # lane w48-finish: was main(); its TestSuite entry is checks/native_tests/metrics_regression_check.mojo
     print(
         "== metrics/checks/regression_metrics_check.mojo ["
         + _mode_name()
