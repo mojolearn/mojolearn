@@ -993,11 +993,15 @@ mc_expect <- function(c, s, x) {
   for (key in c("contains", "not_contains")) {
     if (is.null(x[[key]])) next
     neg <- key == "not_contains"
+    json <- is.null(f$texts) && mc_is_json(f$raw)
     t <- if (!is.null(f$texts)) paste0(paste(f$texts, collapse = "\n"), "\n") else
-         if (mc_is_json(f$raw)) paste0(mc_json(f$raw), "\n") else NULL
+         if (json) paste0(mc_json(f$raw), "\n") else NULL
     for (p in x[[key]]) {
       p <- mc_text(p)
       has <- !is.null(t) && grepl(p, t, fixed = TRUE)
+      # (a decoded JSON output holds no layout of the core's indented text, '"a",\n    "f32"': the phrase is matched
+      # outside the whitespace of either, as the Python runner does)
+      if (!has && json) has <- grepl(gsub("[[:space:]]", "", p), gsub("[[:space:]]", "", t), fixed = TRUE)
       if (has == neg) mc_fail(c, sprintf("%s: the text %s \"%s\": %s", what, if (neg) "holds" else "lacks", p,
                                          if (is.null(t)) "(no text)" else substr(t, 1L, 600L)))
     }
