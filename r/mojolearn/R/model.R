@@ -823,12 +823,21 @@ held_params <- function(model) if (is.null(model$held)) NULL else model$held$par
     stop(sprintf("%s() takes %d positional arguments (%d given)", method, length(rich$order), length(pos)),
          call. = FALSE)
   }
-  X <- given[["X"]]
+  # lane w56-r (run 2: Sequential.train_step / train_steps / evaluate / loss_and_grads "missing 1 required positional
+  # argument: 'X'", SplitConformalRegressor.predict_interval and Tree/KernelExplainer.shap_values "missing required
+  # argument: 'X'", SCVI.get_latent_representation / get_elbo "X is required", Conv2d / BatchNorm2d.transform: about 30
+  # calls): an X the method DECLARES among its arrays is the block's entry "X" in its declared place (the members read
+  # it as block array 0: src/sequence/sequential_member.mojo seq_array(call, 0), conformal_member.mojo `_array`), as
+  # Python's `_block_arrays`, the C runner and Julia (runtime.jl `x_in_block`, wave 17) send it; it was taken here as
+  # the call's X. A ragged X keeps its items. One scan of the declared arrays (a handful) per call
+  x_in_block <- is.null(rich$ragged) && length(rich$arrays) > 0L &&
+    "X" %in% vapply(rich$arrays, function(a) a$name, character(1))
+  X <- if (x_in_block) NULL else given[["X"]]
   sample_weight <- given[["sample_weight"]]
   # (lane mlb-fix: y is taken as the call's y after the declared arrays, below: a method whose array is named "y" (THE
   # LABEL SETS, MultiLabelBinarizer: one block entry "y" per sample) has its value in the block. Was: taken here
   # first, so the sets went as one y and the block was empty)
-  given[intersect(names(given), c("X", "sample_weight"))] <- NULL
+  given[intersect(names(given), c(if (!x_in_block) "X", "sample_weight"))] <- NULL
   steps <- 0
   # thin4-g2 (thin3-core row 31, core/member_call_forms.mojo member_call_ragged): a RAGGED X (lm1 G4: a list of texts,
   # byte strings or id vectors) is the array block's entries named "X", one vector per item (raw bytes "u8", or ids as
@@ -888,16 +897,35 @@ held_params <- function(model) if (is.null(model$held)) NULL else model$held$par
       # lane fix-julia-r audit (fix-cpp-args finding, as C++ / Rust / Go): a REQUIRED declared array not given keeps
       # its slot as the one None form (.ml_none_item: no data, rank 0): the core reads some blocks by POSITION
       # (conformal X_train, y_train, X_conformalize, y_conformalize), so leaving it out put the next array in its slot,
-      # read as the wrong argument; a None slot is the core's "missing required argument" in its words. (X and
-      # sample_weight go as the call's X and weights, never in the block; an absent OPTIONAL one is still not given)
-      if (!isTRUE(a$optional) && !isTRUE(a$variadic) && !(a$name %in% c("X", "sample_weight"))) {
+      # read as the wrong argument; a None slot is the core's "missing required argument" in its words. (sample_weight,
+      # and an X the method does not declare, go as the call's X and weights, never in the block; an absent OPTIONAL
+      # one is still not given)
+      if (!isTRUE(a$optional) && !isTRUE(a$variadic) && (a$name != "X" || x_in_block) && a$name != "sample_weight") {
         keys <- c(keys, a$name)
         arrays <- c(arrays, list(.ml_function_array(.ml_none_item)))
       }
       next
     }
+    if (a$name %in% rich$inout) {
+      # lane w56-r (run 2, test-second-wave.R:28 SGD step: "grads is written in place, so it must be float32 in C
+      # order (the core writes it without a cast)"): an array the core writes in place that is not the model's held
+      # one (step's grads, clipped in place by max_norm) goes as the held arrays go, the glue's "f32io" form (narrowed
+      # once to float32, written back after the call), on the call's OWN copy so the caller's vector is never written
+      # (R values are copy-on-modify). The core narrowed R's doubles once before too (and then refused them)
+      items <- if (is.list(v) && !is.data.frame(v)) unname(v) else list(v)
+      keys <- c(keys, rep(a$name, length(items)))
+      arrays <- c(arrays, lapply(items, function(p) {
+        .ml_held_array(if (inherits(p, "mojolearn_float")) .ml_float_array(p) else p * 1.0)
+      }))
+      next
+    }
     if (isTRUE(rich$arrays_named) && is.list(v)) {
-      keys <- c(keys, names(v))
+      # (lane w56-r, run 2 py153 LanguageModel.load_registry(parameters = <array>): "the call's arrays are malformed":
+      # a list without names gave no key for its items, so the keys and the arrays differed in length. An item
+      # without a name goes under the declared array's own name, as Julia's)
+      nm <- names(v)
+      if (is.null(nm)) nm <- rep(a$name, length(v)) else nm[is.na(nm) | !nzchar(nm)] <- a$name
+      keys <- c(keys, nm)
       arrays <- c(arrays, lapply(unname(v), .ml_rich_array, a$dtypes))
     } else if (isTRUE(a$variadic) || (isTRUE(a$tuple) && is.list(v))) {
       # (lane wire-gen2, lack-a2 W10: a fit's tuple keyword, eval_set = list(X_val, y_val) or a list of such lists:
@@ -915,11 +943,7 @@ held_params <- function(model) if (is.null(model$held)) NULL else model$held$par
   y <- given[["y"]]
   given[["y"]] <- NULL
   if (!is.null(y)) y <- .ml_y(y)
-  kw <- NULL
-  if (length(given) > 0L) {
-    v <- .ml_values(model$estimator, given, readings = rich$readings)
-    kw <- unname(v[c("keys", "kinds", "numbers", "integers", "bits", "texts", "tuples", "handles")])
-  }
+  kw <- if (length(given) > 0L) .ml_value_parts(model$estimator, given, rich$readings) else NULL
   outs <- rich$outputs
   kinds <- vapply(outs, function(o) if (o$kind %in% c("tensor", "int")) 1L else if (o$kind == "state") 3L else 0L,
                   integer(1))
@@ -927,11 +951,20 @@ held_params <- function(model) if (is.null(model$held)) NULL else model$held$par
   # (a rows / array output of a rich method is kept in the RESULT too: n_dst covers the int64 outputs only)
   want <- any(vapply(outs, function(o) o$kind %in% c("tensors", "data", "array"), logical(1)))
   raw <- unlist(lapply(outs, function(o) if (isTRUE(o$raw)) o$name))
-  flags <- (if (m[[7L]] >= 0L) m[[7L]] + 1 else 0) + steps * 65536
+  flags <- .ml_call_flags(m, steps)
   r <- .ml_noticed(.ml_na_words(.Call(C_ml_call_rich, state, m[[1L]], X, y, sample_weight, kw, flags, keys, arrays,
                                       as.integer(kinds), classes, want, if (is.null(raw)) character(0) else raw),
                                 newdata = X, y = y, sample_weight = sample_weight), state)
-  if (!is.null(r$fields)) .ml_warn_result(r$fields)
+  fields <- r$fields
+  if (!is.null(fields)) {
+    .ml_warn_result(fields)
+    # lane w56-r (run 2, p3nn1b_control_case_load_control: Program.run "the call answers no output"): an output the
+    # core answers NESTED (run's list of output arrays: the fields "outputs.0", "outputs.1" and their "@nesting") has
+    # no field of its own name; the fields are read by the one nested reader once, so `fields[[name]]` is the output
+    # whole. One attribute read per call; a flat RESULT is read as before
+    form <- attr(fields, "ml_form")
+    if (length(form) >= 2L && form[[2L]] != 0L) fields <- .ml_result_read(fields)
+  }
   values <- list()
   for (i in seq_along(outs)) {
     o <- outs[[i]]
@@ -939,17 +972,24 @@ held_params <- function(model) if (is.null(model$held)) NULL else model$held$par
       tensor = if (isTRUE(o$when) && identical(r$dsts[[i]], 0)) NULL else .ml_tensor(model, r$dsts[[i]]),
       int = r$dsts[[i]],
       state = if (is.null(r$dsts[[i]])) NULL else .ml_new_state_model(r$dsts[[i]], o$cls),
-      tensors = if (is.null(r$fields[[o$name]])) NULL
-                else lapply(as.vector(r$fields[[o$name]]), function(id) .ml_tensor(model, id)),
-      data = .ml_text_value(r$fields[[o$name]], o$text),
+      tensors = if (is.null(fields[[o$name]])) NULL
+                else lapply(as.vector(fields[[o$name]]), function(id) .ml_tensor(model, id)),
+      data = .ml_text_value(fields[[o$name]], o$text),
       scalar = r$value,
-      array = r$fields[[o$name]],
+      array = fields[[o$name]],
       NULL)
     if (o$kind %in% c("self", "none")) next
     if (!is.null(val)) values[[o$name]] <- val
   }
   if (length(values) == 0L) {
-    if (any(vapply(outs, function(o) o$kind == "self", logical(1)))) return(invisible(model))
+    if (any(vapply(outs, function(o) o$kind == "self", logical(1)))) {
+      # lane w56-r: the model answered holds the state the call changed (one made for this call when it had none,
+      # `.state`), and an in-place method other than a fit (load_state_dict, set_weights) marks it built: its fit runs
+      # on this state (`.ml_fit`). Was: the model as given, so a model without a state lost the change
+      model$state <- state
+      if (m[[1L]] != .ml_op_fit) model$built <- TRUE
+      return(invisible(model))
+    }
     return(invisible(NULL))
   }
   if (length(values) == 1L && length(Filter(function(o) !(o$kind %in% c("self", "none")), outs)) == 1L) values[[1L]]
@@ -962,7 +1002,13 @@ held_params <- function(model) if (is.null(model$held)) NULL else model$held$par
 # 'kneighbors'"): the method's name is the formal `.method`, never a name a caller's keyword can take: a keyword
 # `method` in `...` matched the formal `method` by name, so the call went to the method the keyword named and the
 # generated "query" fell into `...`. Same for `.ml_apply_xy`
-.ml_apply_any <- function(model, .method, ...) {
+# lane w56-r (run 2 at 7764edaa35, p3nbr_radius_neighbors_graph mode = "weights" / p3rand_qmc_sobol random_base2(m =
+# 2): "$ operator is invalid for atomic vectors"): R matches a named argument to a formal before `...` by PREFIX, so a
+# keyword `mode` or `m` took the formal `model` (the generated generic's `.model` went to `.method`, the method name
+# into `...`). These entries' first formal is `.model` too, as the generated generics' (w54-r), and `.ml_windows`'
+# second `.it`: no caller's keyword is a prefix of a dotted name
+.ml_apply_any <- function(.model, .method, ...) {
+  model <- .model
   method <- .method
   spec <- .ml_spec(model$estimator)
   pub <- spec$public
@@ -990,12 +1036,12 @@ held_params <- function(model) if (is.null(model$held)) NULL else model$held$par
   .ml_apply_xy(model, method, ...)
 }
 
-.ml_apply_xy <- function(model, .method, X = NULL, y = NULL, ...) .ml_apply(model, .method, X, y, keywords = list(...))
+.ml_apply_xy <- function(.model, .method, X = NULL, y = NULL, ...) .ml_apply(.model, .method, X, y, keywords = list(...))
 
 # A fit-like method by its method data's `fit` ("model": the fitted model, as `.ml_fitted`; "output": the fit's outputs)
 # and `partial`: the body a generic of that method alone has (r_template.py generic_text)
-.ml_fit_any <- function(model, .method, .meth, X = NULL, y = NULL, sample_weight = NULL, ...) {
-  fitted <- .ml_fit(model, .method, X, y, sample_weight, ..., .partial = isTRUE(.meth$partial))
+.ml_fit_any <- function(.model, .method, .meth, X = NULL, y = NULL, sample_weight = NULL, ...) {
+  fitted <- .ml_fit(.model, .method, X, y, sample_weight, ..., .partial = isTRUE(.meth$partial))
   if (identical(.meth$fit, "model")) .ml_fitted(fitted, .method) else fitted$output
 }
 
@@ -1043,6 +1089,14 @@ is_live <- function(model) {
   # it, read value by value by the glue (`ml_text`); the core refuses a value that is no string among the labels in
   # np.unique's words. A data frame is no list of labels.
   if (is.list(y) && !is.data.frame(y) && is.null(dim(y))) return(y)
+  if ((is.numeric(y) || is.logical(y)) && length(dim(y)) > 2L) {
+    # lane w56-r (run 2, p3nn3_properties_fixed15_cpu: TransformerBlock.backward(x, dy of (2, 3, 8)): got R's "y must be
+    # a numeric or logical vector or matrix", want the core's refusal): a y of rank 3 or more is the C caller's
+    # (rows, the rest) block in row-major order, the matrix whose row i holds y[i, ...] with the last axis fastest (one
+    # copy, on this path only); was refused here, an adapter check
+    d <- dim(y)
+    y <- t(matrix(aperm(y, rev(seq_along(d))), nrow = prod(d[-1L])))
+  }
   if (!(is.numeric(y) || is.logical(y)) || (!is.null(dim(y)) && length(dim(y)) != 2L)) {
     stop("y must be a numeric or logical vector or matrix, a character vector, a factor or a list of strings",
          call. = FALSE)
@@ -1184,7 +1238,8 @@ is_live <- function(model) {
 # The fit method's keywords (`...` of fit, fit_predict, fit_transform; the manifest's "params" of the estimator's fit
 # method): NULL when none are given, else the named values the glue hands the core (its checks and words: an unknown
 # name is refused in Python's words). An unnamed one is a positional value fit does not take.
-.ml_keywords <- function(model, .method, ..., .classes = NULL, .names = NULL) {
+.ml_keywords <- function(.model, .method, ..., .classes = NULL, .names = NULL) {
+  model <- .model  # (lane w56-r: a keyword `mode` / `m` never matches the model formal, `.ml_apply_any`'s rule)
   method <- .method  # (lane w54-r: a keyword `method` in `...` never matches the method's name, `.ml_fit`'s rule)
   extra <- list(...)
   # partial_fit's `classes` (ABI 10: the labels of the first call travel as the keyword `classes`: numbers as an
@@ -1206,10 +1261,26 @@ is_live <- function(model) {
   # (the method's own position keywords go from 1, unmarked: the core takes them from the state's base, lane last-g2.
   # Lane adopt-r-matlab, core-forms B5: no value type is read here; deleted: the fit method's types merged with
   # classes "array|list" and feature_names_by_name "texts")
-  v <- .ml_values(model$estimator, extra)
   # (lane thin8-g2: the nested models' states too, the 8th part: a fit given models as keywords goes through
   # mojolearn_member_call_named, the entry that carries handles; mojolearn_member_fit takes the first 7)
-  unname(v[c("keys", "kinds", "numbers", "integers", "bits", "texts", "tuples", "handles")])
+  .ml_value_parts(model$estimator, extra, .ml_spec(model$estimator)$readings)
+}
+
+# The glue's 8-part keyword list (keys, kinds, numbers, integers, bits, texts, tuples, handles) of named values
+# (`.ml_values`). Lane w56-r: ONE body for the four call sites that each built it (`.ml_keywords`, `.ml_call_rich`,
+# `.ml_call_named`, `.ml_sparse_answer`); once per call given keywords, as before
+.ml_value_parts <- function(estimator, values, readings = NULL) {
+  unname(.ml_values(estimator, values, readings = readings)[c("keys", "kinds", "numbers", "integers", "bits", "texts",
+                                                               "tuples", "handles")])
+}
+
+# A member call's flags word: the query field and the step count (<< 16). The query field of a FIT-op method called
+# by name is its FIT OUTPUT (m[[2L]], what `.ml_fit` sends: CrostonClassic.forecast, a FIT whose fit output is its
+# PREDICT; the core sizes and writes that output), else the method's query + 1 (0: none). Lane w56-r: ONE body for the
+# three call sites (`.ml_call_rich`, `.ml_call_named`, `.ml_sparse_answer`), which each sent query + 1, so a FIT
+# method under another name was refused "a FIT without a fit output (its query field) writes no output to size"
+.ml_call_flags <- function(m, steps) {
+  (if (m[[1L]] == .ml_op_fit) m[[2L]] else if (m[[7L]] >= 0L) m[[7L]] + 1 else 0) + steps * 65536
 }
 
 # FIT by method name ("fit", "fit_predict", "fit_transform"): a new native state from the named values (refusals
@@ -1220,17 +1291,63 @@ is_live <- function(model) {
 # training rows' output of a fit method (sized by the core: the glue asks the unfitted state).
 # (lane w54-r: the method's name is the formal `.method`, which no fit keyword can match: a keyword `method` (a
 # statsmodels-style fit's) in `...` was matched to it, as at `.ml_apply_any`)
-.ml_fit <- function(model, .method, X, y, sample_weight, ..., .partial = FALSE, .classes = NULL) {
+.ml_fit <- function(.model, .method, X, y, sample_weight, ..., .partial = FALSE, .classes = NULL) {
+  model <- .model  # (lane w56-r: a fit keyword `mode` / `m` never matches the model formal, `.ml_apply_any`'s rule)
   method <- .method
   m <- .ml_method(model, method)
-  inputs <- m[[3L]]
-  # ABI 10 (lane A3-R): a fit WITHOUT X (a forecaster's series, a label transformer's labels: MOJOLEARN_INPUT_NO_X)
-  # passes none; a rank-3 X (a sequence model) goes as the X3 form with its step count
-  if (.ml_bit(inputs, .ml_inputs[["no_x"]]) && is.null(X)) {
-    x3 <- list(X = NULL, steps = 0)
+  meth <- .ml_spec(model$estimator)$methods[[method]]
+  live <- !is.null(model$state) && isTRUE(.Call(C_ml_is_live, model$state))
+  state <- if ((.partial || isTRUE(model$in_place) || isTRUE(model$built)) && live) {
+    # partial_fit: one more batch over the SAME state (Python's in-place update; the model shares it). A fit AFTER an
+    # in-place step runs on that state too, as Python's fit runs on the object the step changed (AutoARIMA's search,
+    # then fit: the search is the fit's first stage; capi/tests/capi_smoke.c case_fit_call `before_fit`; lane
+    # audit-w2-gen: a clone here dropped the search). Lane w56-r: also a model an in-place method BUILT (Sequential's
+    # linear / relu / compile, Prophet's add_seasonality: an answer of the "self" form sets `built`, kept for the model's
+    # life), whose layers and settings live in that state only: the core's clone remakes a state from the named values
+    # alone (core/member_host_door.mojo member_host_clone), so the fit after them was refused "add at least one layer
+    # before fit" (18 member cases of run 2) and Prophet's weekly seasonality was dropped; every later fit of such a
+    # model runs on its state, as Python's refit of the same object
+    model$state
+  } else if (live && !("param_grid" %in% .ml_spec(model$estimator)$readings) &&
+             !identical(.ml_spec(model$estimator)$family, "ENSEMBLE")) {
+    # ABI 10 (decision (e)): a refit of a fitted model's settings is the core's clone of its state (no named values
+    # re-sorted, no nested state remade); an estimator with nested readings (a search's grid) is remade from its values,
+    # and so is a meta-estimator (family ENSEMBLE: the core refuses its clone, core/member_host_door.mojo
+    # member_host_clone "is made by the META core"; audit-a3-r)
+    .Call(C_ml_clone, model$state)
   } else {
-    x3 <- .ml_x3(.check_x(X))
+    .ml_state_new(model)
   }
+  # lane w56-r (run 2: BatchFeed.fit(batches = rank-4 int32) "batches must have 1 or 2 dimensions, got 4", p1c2_worker
+  # and p1c_feed_rank3; MultiLabelBinarizer.fit / fit_transform of label sets "X must be a numeric matrix ...; got
+  # NULL", p3prep_multilabel and lack_b2_mlb; GradientBoosting's eval_set pairs sent as one keyword value, core10
+  # eval_set_two_pairs): a fit whose declared array block holds an array the call gives (BatchFeed's batches, a GBDT's
+  # eval_set: `rich_kw`), its y (the label sets) or its X, is the RICH call on the chosen state, as `.ml_apply`'s
+  # `rich_kw` branch makes it for a fit called by name; was: X and y checked as the plain fit's and every other array
+  # sent as a keyword VALUE (refused by the value admission, or by R's own X check before the core)
+  dots <- list(...)
+  rich <- if (!is.null(meth$rich_kw) && any(names(dots) %in% meth$array_kw & !vapply(dots, is.null, logical(1)))) {
+    meth$rich_kw
+  } else if (!is.null(meth$rich) && length(meth$rich$arrays) > 0L) {
+    block <- vapply(meth$rich$arrays, function(a) a$name, character(1))
+    if (any(names(dots) %in% block) || "y" %in% block || (is.null(meth$rich$ragged) && "X" %in% block)) meth$rich
+  }
+  if (!is.null(rich)) {
+    model$state <- state
+    given <- list(X = X, y = y, sample_weight = sample_weight,
+                  classes = if (is.factor(.classes) || is.character(.classes)) .ml_texts(.classes) else .classes)
+    out <- .ml_call_rich(model, method, c(given[!vapply(given, is.null, logical(1))], dots), rich)
+    model$in_place <- .partial
+    model$n_samples_fit <- NA_integer_
+    model$n_features_in <- tryCatch(.Call(C_ml_shape, state)[[1L]], error = function(e) NA_integer_)
+    return(list(model = model, output = if (inherits(out, "mojolearn_model")) NULL else out))
+  }
+  # ABI 10 (lane A3-R): a fit WITHOUT X (a forecaster's series, a label transformer's labels) passes none; a rank-3 X (a
+  # sequence model) goes as the X3 form with its step count. Lane w56-r (run 2, py194 TLearner.fit(y, T) with no X: got
+  # R's "X must be a numeric matrix ...; got NULL", want the core's "ValueError ... X is required"): no X given goes as
+  # none for EVERY fit, and the core refuses a missing required X in its words (was: R's own refusal, an adapter
+  # check, for a fit whose inputs lack MOJOLEARN_INPUT_NO_X)
+  x3 <- if (is.null(X)) list(X = NULL, steps = 0) else .ml_x3(.check_x(X))
   X <- x3$X
   # ABI 14 (core-labels-out row 4; lane adapters2): y AS R HOLDS IT (`.ml_y`: R's types only), with classes
   # MOJOLEARN_CLASSES_GIVEN (the glue's ml_fit): the core routes it by the method's schema (labels encoded, targets
@@ -1243,25 +1360,7 @@ is_live <- function(model) {
   # without a training-rows output; a fit_predict / fit_transform is taken by position
   names_in <- if (is.null(X) || isS4(X) || m[[2L]] != 0L || length(dim(X)) != 2L) NULL else .ml_feature_names(X)
   keywords <- .ml_keywords(model, method, ..., .classes = .classes, .names = names_in)
-  live <- !is.null(model$state) && isTRUE(.Call(C_ml_is_live, model$state))
-  state <- if ((.partial || isTRUE(model$in_place)) && live) {
-    # partial_fit: one more batch over the SAME state (Python's in-place update; the model shares it). A fit AFTER an
-    # in-place step runs on that state too, as Python's fit runs on the object the step changed (AutoARIMA's search,
-    # then fit: the search is the fit's first stage; capi/tests/capi_smoke.c case_fit_call `before_fit`; lane
-    # audit-w2-gen: a clone here dropped the search)
-    model$state
-  } else if (live && !("param_grid" %in% .ml_spec(model$estimator)$readings) &&
-             !identical(.ml_spec(model$estimator)$family, "ENSEMBLE")) {
-    # ABI 10 (decision (e)): a refit of a fitted model's settings is the core's clone of its state (no named values
-    # re-sorted, no nested state remade); an estimator with nested readings (a search's grid) is remade from its values,
-    # and so is a meta-estimator (family ENSEMBLE: the core refuses its clone, core/member_host_door.mojo
-    # member_host_clone "is made by the META core"; audit-a3-r)
-    .Call(C_ml_clone, model$state)
-  } else {
-    .ml_state_new(model)
-  }
   flags <- (if (.partial) .ml_op_partial_fit else 0) + x3$steps * 65536
-  meth <- .ml_spec(model$estimator)$methods[[method]]
   # (lane adopt-r-matlab, core-forms B2: a fit whose Python method returns a result object, the manifest's
   # "result_object" (STL's DecomposeResult), answers it in the same call's RESULT: one call, no attribute reads after)
   if ((m[[4L]] == .ml_outputs[["result"]] || identical(meth$call, "result") || !is.null(meth$result_object)) &&
@@ -1518,6 +1617,7 @@ is_live <- function(model) {
     # this call, `.state`), R's `m <- linear(m, units = 4L)`. One call, as before for every other method
     .ml_call_named(model, state, method, m, outs, X, y, sample_weight, keywords, x3$steps)
     model$state <- state
+    model$built <- TRUE  # (lane w56-r: its fit runs on this state, `.ml_fit`)
     return(invisible(model))
   }
   if (length(keywords) > 0L || is.null(X) || form == .ml_outputs[["result"]] || outs$n > 1L || !is.null(meth$call)) {
@@ -1549,7 +1649,9 @@ is_live <- function(model) {
 # (positions from 1: the state's index base, as every R position output), and NULL past the end; the count read once
 # (`total`), the window method called once per `chunk` pairs as they are asked (nothing cut or shifted here). The
 # method asked by name (`.ml_apply(model, "split", ...)`) keeps its whole answer.
-.ml_windows <- function(model, it, X = NULL, y = NULL, ...) {
+.ml_windows <- function(.model, .it, X = NULL, y = NULL, ...) {
+  model <- .model  # (lane w56-r: a split keyword never matches these formals by prefix, `.ml_apply_any`'s rule)
+  it <- .it
   keywords <- list(...)
   total <- .ml_apply(model, it$total, X, y, keywords = keywords)
   n <- as.integer(if (length(total) > 0L) total[[1L]] else 0L)
@@ -1574,12 +1676,8 @@ is_live <- function(model) {
 # (`indptr`, `indices`, `shape`): a dgRMatrix. Decoding, never computing.
 .ml_sparse_answer <- function(model, state, method, m, X, keywords, steps) {
   meth <- .ml_spec(model$estimator)$methods[[method]]
-  kw <- NULL
-  if (length(keywords) > 0L) {
-    v <- .ml_values(model$estimator, keywords, readings = NULL)
-    kw <- unname(v[c("keys", "kinds", "numbers", "integers", "bits", "texts", "tuples", "handles")])
-  }
-  flags <- (if (m[[7L]] >= 0L) m[[7L]] + 1 else 0) + steps * 65536
+  kw <- if (length(keywords) > 0L) .ml_value_parts(model$estimator, keywords) else NULL
+  flags <- .ml_call_flags(m, steps)
   r <- .ml_noticed(.ml_na_words(.Call(C_ml_call_named, state, m[[1L]], X, NULL, NULL, kw, flags, 0L, integer(0),
                                       integer(0), TRUE), newdata = X), state)
   .ml_warn_result(r$fields)
@@ -1610,11 +1708,12 @@ is_live <- function(model) {
     # (lane adopt-r-matlab, core-forms B5: no value type read here: one text goes untyped and the core makes it a list
     # of one where the parameter takes texts, get_feature_names_out's input_features (was the "names" call's own
     # "texts|None" type); the reserved names keyword is marked by `.ml_apply`, `.ml_texts`)
-    v <- .ml_values(model$estimator, keywords, readings = NULL)
-    kw <- unname(v[c("keys", "kinds", "numbers", "integers", "bits", "texts", "tuples", "handles")])
+    kw <- .ml_value_parts(model$estimator, keywords)
   }
   form <- m[[4L]]
-  flags <- (if (m[[7L]] >= 0L) m[[7L]] + 1 else 0) + steps * 65536
+  # (lane w56-r, run 2 CrostonClassic.forecast(y, h = 4): "a FIT without a fit output (its query field) writes no
+  # output to size": a FIT-op method's query field is its fit output, `.ml_call_flags`)
+  flags <- .ml_call_flags(m, steps)
   # lane W2-GEN (features 2, 3): the template's call form "result" (several, data-sized, X-less or keyword-sized
   # outputs) and "names" (op NAMES) take every output from a RESULT, n_dst 0 (ABI 11: mojolearn_member_call_named
   # keeps every output of a rows method in the RESULT); "rows" keeps the sized dsts
@@ -1737,11 +1836,14 @@ fit.mojolearn_model <- function(model, X = NULL, y = NULL, sample_weight = NULL,
   out
 }
 
-fit_predict.mojolearn_model <- function(model, X, y = NULL, sample_weight = NULL, ...) {
+# (lane w56-r, run 2 p3prep_multilabel: "fit_transform refused: argument "X" is missing, with no default": a fit with no
+# X, MultiLabelBinarizer's label sets given as y, as `fit` takes it: X defaults to NULL, the core refuses a missing
+# required X in its words)
+fit_predict.mojolearn_model <- function(model, X = NULL, y = NULL, sample_weight = NULL, ...) {
   .ml_fitted_output(.ml_fit(model, "fit_predict", X, y, sample_weight, ...))
 }
 
-fit_transform.mojolearn_model <- function(model, X, y = NULL, sample_weight = NULL, ...) {
+fit_transform.mojolearn_model <- function(model, X = NULL, y = NULL, sample_weight = NULL, ...) {
   .ml_fitted_output(.ml_fit(model, "fit_transform", X, y, sample_weight, ...))
 }
 
@@ -1761,15 +1863,19 @@ inverse_transform.mojolearn_model <- function(model, X = NULL, y = NULL, ...) {
   .ml_apply(model, "inverse_transform", X, y, keywords = list(...))
 }
 
+# (lane w56-r: `...`, the method's keywords by name, reach the core, as predict's; they were dropped here and at score)
 predict_proba.mojolearn_model <- function(model, X, ...) {
-  out <- .ml_apply(model, "predict_proba", X)
+  out <- .ml_apply(model, "predict_proba", X, keywords = list(...))
   classes <- .ml_classes(model)
   if (is.matrix(out) && !is.null(classes) && ncol(out) == length(classes)) colnames(out) <- classes
   out
 }
 
+# (lane w56-r, run 2 p3seqss_hmm_lengths_case / _empty: GaussianHMM.score(X, lengths = c(6, 6)) answered the whole
+# series' score and score(X, lengths = numeric(0)) was not refused: `...` (lengths) was dropped here; it reaches the
+# core as the method's keywords, which reads or refuses them in its words)
 score.mojolearn_model <- function(model, X, y = NULL, sample_weight = NULL, ...) {
-  .ml_apply(model, "score", X, y, sample_weight)
+  .ml_apply(model, "score", X, y, sample_weight, keywords = list(...))
 }
 
 # ABI 10 (lane A3-R): Python's partial_fit: one more batch over the model's state. The first call (an unfitted model)
