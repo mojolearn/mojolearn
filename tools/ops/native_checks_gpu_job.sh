@@ -24,6 +24,10 @@
 # mojolearn_core_<NC_LIB_TARGET, default sm_89: the L40S>_identical), MOJOLEARN_RUNTIME_LIB_DIR (default the pixi
 # env's lib); [--env NC_LINK_BUILD_LIB=1] builds that library first when it is missing (else each linked check is a
 # red row naming it). They compile side by side up to the cores and memory and run in the same xargs as every check.
+# THE UNIT FRONT FOR CHECKS (lane w44-unit-checks, 2026-12-13; tools/ops/native_testsuite.sh unit_form): the core checks
+# compile against the check tree, one program per library unit, and a program that reaches the split runtime runs
+# beside that same library's units, so it is needed by those checks too (built by the same NC_LINK_BUILD_LIB=1); the
+# readers of the resident upload counters stay whole-core (the units are built without that define).
 #
 # Exit status: 0 when every check passed, 1 when any failed or timed out (rc 124) or the build failed, 2 on a setup
 # failure.
@@ -126,7 +130,7 @@ export NC_TS_UPLOADS="$RES/ts-uploads"
 # compile, at least as many programs as the pod's cores while there are that many checks, compiled side by side, each
 # admitted by its measured peak (the pod's record of compiles beside NC_TS_CACHE); one program per unit left the box
 # at one busy core. A pod of another size plans other programs, so its R2 programs hit only for equal member sets.
-say "device column: each library unit's checks in programs sized for wall time on $(alloc_cores 2> /dev/null || echo '?') cores"
+say "device column: each library unit's checks in one program against the check tree (the unit front; NC_TS_FORM=core: programs sized for wall time, whole-core) on $(alloc_cores 2> /dev/null || echo '?') cores"
 IN_FILTER="$FILTER" bash tools/ops/native_testsuite.sh build gpu "$BIN_DIR" "$RES" > "$RES/logs/build-gpu.log" 2>&1
 brc=$?
 say "$(grep -m 1 '^testsuite: .* files built' "$RES/logs/build-gpu.log")"

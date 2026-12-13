@@ -278,9 +278,11 @@ front_lib() {
     TS_LIB_DIR=$LNK_DIR; TS_LIB_FRONT=lib$LNK_NAME.$ext
     export TS_LIB_DIR TS_LIB_FRONT
 }
-# write_wrapper <name> <program relative to bin/> <group id>: bin/ts/<name>, a two-line wrapper running the program
+# write_wrapper <name> <program relative to bin/> <group id>: bin/ts/<name>, a two-line wrapper running the program by
+# its absolute path (a front program finds the units in the directory of the path it was started by, argv[0]: a path
+# relative to a working directory a runner may change would lose them)
 write_wrapper() {
-    printf '#!/bin/sh\n# %s runs program %s (tools/ops/native_testsuite_groups.py)\nexport MOJOLEARN_TS_FILE=%s\nexec "$(dirname "$0")/../%s" "$@"\n' \
+    printf '#!/bin/sh\n# %s runs program %s (tools/ops/native_testsuite_groups.py)\nexport MOJOLEARN_TS_FILE=%s\nexec "$(cd "$(dirname "$0")/.." && pwd)/%s" "$@"\n' \
         "$1" "$3" "$1" "$2" > "$TS_BIN/ts/$1"
     chmod +x "$TS_BIN/ts/$1"
 }

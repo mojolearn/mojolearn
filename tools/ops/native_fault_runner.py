@@ -146,7 +146,9 @@ class Worker:
 
     def __init__(self, k, out, head, column, lib_dir=None, whole_core=False):
         self.k, self.column = k, column
-        self.dir = Path(out) / f"worker-{k}"
+        # absolute: every command runs after `cd` into the worker's tree, and a front driver finds the units from the
+        # path it was started by
+        self.dir = (Path(out) / f"worker-{k}").resolve()
         self.tree = self.dir / "tree"
         self.stage = self.dir / "tsstage"    # the check tree of this worker's tree as it stands (THE UNIT FRONT)
         self.log = self.dir / "worker.log"
