@@ -106,7 +106,13 @@ struct _Words(Movable):
 
     def shape(mut self, xi: List[Int64], what: String, role: String) raises -> UmShape:
         var nd = self.take(xi, what)
-        if nd < 1 or nd > 2:
+        # A rank-0 record shape (a scalar: autograd's sum_n / mean_n over every axis with keepdims 0, or a scalar
+        # parameter) is one element, read as (1,): the value the reduce lowering below gives that node (UmShape(1, 1,
+        # 1)), so a log-density ending in such a sum lowers (w60a-small; was refused "has 0 dimensions", the record's
+        # output shape disagreeing with the lowering's own). Once per shape word, at lowering.
+        if nd == 0:
+            return UmShape(1, 1, 1)
+        if nd < 0 or nd > 2:
             raise Error("ValueError: " + what + ": " + role + " has " + String(nd) + " dimensions; a user model's "
                         + "tensors have one or two")
         var d0 = self.take(xi, what)
