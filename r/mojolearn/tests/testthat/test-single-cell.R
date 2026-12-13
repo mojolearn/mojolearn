@@ -5,7 +5,13 @@
 # with them.
 
 test_that("sce_run called without SingleCellExperiment says how to install it", {
-  local_mocked_bindings(.sce_has = function(pkg) FALSE)
+  # (lane w51-adapters, job 0105: "could not find function local_mocked_bindings": the box's testthat is older than
+  # 3.1.7. Where it has no mocking, the case runs as it is when SingleCellExperiment is truly absent, as on the box)
+  if (exists("local_mocked_bindings", envir = asNamespace("testthat"), inherits = FALSE)) {
+    testthat::local_mocked_bindings(.sce_has = function(pkg) FALSE)
+  } else if (requireNamespace("SingleCellExperiment", quietly = TRUE)) {
+    skip("SingleCellExperiment is installed and this testthat (< 3.1.7) cannot mock its absence")
+  }
   expect_error(sce_run(NULL, "pp.pca"), "BiocManager::install(\"SingleCellExperiment\")", fixed = TRUE)
   expect_error(sce_pp$pca(NULL), "BiocManager::install(\"SingleCellExperiment\")", fixed = TRUE)
 })
