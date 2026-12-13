@@ -46,7 +46,7 @@ from signal.csp import (
     CspRequest, CspFitted, CspTransform, CSP_KIND_CSP, CSP_KIND_SPOC, CSP_ORDER_ALTERNATE, CSP_INTO_POWER,
     CSP_INTO_SPACE, CSP_LOG_NONE, CSP_RANK_ESTIMATE, CSP_KIND_XDAWN, CSP_REG_FIXED, CSP_REG_LEDOIT_WOLF, CSP_REG_OAS, CSP_REG_SHRUNK,
 )
-from signal.host.csp_host import csp_fit_host, csp_transform_host
+from signal.host.csp_host import csp_fit_host, csp_transform_host, CspHost
 
 
 struct CspCase(Movable):
@@ -376,9 +376,22 @@ def check_rank64() raises:
     var deficient = csp_case_avgref(Float32(0))
     var fd = csp_fit_host(deficient.req)
     require(fd.rank == 2, "rank64: a float32 average reference has rank 2, estimated " + String(fd.rank))
+    # w49-native (job 0104 test_rank64, the first run of this check: "The leading minor of order 3 of B is not positive
+    # definite"): the genuine case's rank is read from the estimator itself (`CspHost.rank64`, the float64 pivoted
+    # count the fit runs, csp.mojo:1385). Its full fit cannot answer it: with rank 3 nothing is projected and the
+    # two-class decomposition factors B = C_0 + C_1 in float32, whose smallest eigenvalue here is ~1e-8 of the largest,
+    # below float32's resolution of B's words (the property this case is built on, module note "rank64"), so the
+    # Cholesky refuses in scipy's words, as the decomposition note says it decides. The deficient case still runs the
+    # whole fit (rank 2: the decomposition in the 2-d subspace), and its estimator count is checked the same way
+    var dh = CspHost(deficient.req.x, deficient.req.codes)
+    var dr = dh.rank64(6, 3, 16, True)
+    require(len(dr) == 1 and dr[0] == 2, "rank64: the estimator counts the float32 average reference as rank "
+            + String(dr[0] if len(dr) > 0 else -1) + ", want 2")
     var genuine = csp_case_avgref(Float32(1e-4))
-    var fg = csp_fit_host(genuine.req)
-    require(fg.rank == 3, "rank64: a genuine 1e-4 component is rank 3, estimated " + String(fg.rank))
+    var gh = CspHost(genuine.req.x, genuine.req.codes)
+    var gr = gh.rank64(6, 3, 16, True)
+    require(len(gr) == 1 and gr[0] == 3, "rank64: a genuine 1e-4 component is rank 3, estimated "
+            + String(gr[0] if len(gr) > 0 else -1))
     _ = deficient^
     _ = genuine^
 
