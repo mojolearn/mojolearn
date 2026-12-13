@@ -1544,6 +1544,15 @@ def _forward(blk: _SlotPtr, call: _CallPtr, step: Bool) raises:
         raise Error("CausalLM: state buffer " + _piece_names(blk[].kind)[0] + " has shape for batch_size "
                     + String(st[].batch) + ", not x's B = " + String(x.b) + " (allocate the state with batch_size "
                     + String(x.b) + ")")
+    if blk[].kind == NNB_TRANSFORMER and (st[].cached + x.l > st[].max_tokens
+                                          or st[].cached + x.l > Int(blk[].config[10])):
+        # w49-native (job 0104 parity_c_transformer row "a step past capacity"): the old door's admission before any
+        # state work (216b2387dc bindings/neural_block_public_door.mojo:1066, its words), here for both columns before
+        # any kernel runs; the host oracle's later "KV slots" refusal named no capacity. Two compares per call
+        var past = st[].cached
+        raise Error("neural block: cached_tokens plus sequence exceeds state capacity or max_positions (cached_tokens "
+                    + String(past) + " + " + String(x.l) + " tokens; capacity " + String(st[].max_tokens)
+                    + ", max_positions " + String(Int(blk[].config[10])) + ")")
     var addresses = List[Int]()
     var words = List[Int]()
     var floats = List[Float64]()
