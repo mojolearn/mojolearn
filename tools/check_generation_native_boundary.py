@@ -45,11 +45,9 @@ def unbuilt_generated(problems, root=ROOT):
     import sys
     sys.path.insert(0, str(ROOT / "tools"))
     try:
-        from generated_sources import BUILD_WRITTEN, BUILD_WRITTEN_PREFIXES, GENERATED
+        from generated_sources import BUILD_WRITTEN, BUILD_WRITTEN_PREFIXES, GENERATED, GENERATED_MODULES as registered
     finally:
         sys.path.pop(0)
-    # GENERATED names repository paths (src/...); a module name is import-root-relative
-    registered = {rel[len("src/"):-len(".mojo")].replace("/", "."): rel for rel in GENERATED if rel.startswith("src/")}
 
     def unbuilt(module):
         if module in registered:

@@ -9,8 +9,11 @@ import argparse
 import json
 from pathlib import Path
 import re
+import sys
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+from generated_sources import build_written  # noqa: E402  (modules a build writes before it compiles)
 SRC = ROOT / "src"  # the Mojo import root (2026-12-09): audit resolves modules against it
 NATIVE_ROOTS = (
     'core.cast_in', 'autograd.program_io',  # (transformer.generation_metadata deleted, lane caps-behind-c)
@@ -50,6 +53,10 @@ def audit(root=SRC, roots=NATIVE_ROOTS):
             local = root.joinpath(*imported.split('.')).with_suffix('.mojo')
             if local.is_file():
                 pending.append((imported, chain + [imported]))
+            elif build_written(imported):
+                # job 0104 (wave49-core-causes entry 7): core.unicode_printable_generated is written by the build
+                # (gitignored), absent from a tools-only checkout; a present one is audited above like any source
+                continue
             elif imported.split('.')[0] in {'core', 'autograd', 'sequence', 'training', 'checks', 'gemm', 'mamba'}:
                 failures.append({'chain': chain + [imported], 'reason': 'unresolved repository dependency'})
     return {'schema': 'mojolearn.neural-native-dependencies.v1', 'roots': list(roots),
