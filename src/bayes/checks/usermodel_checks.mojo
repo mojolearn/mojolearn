@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Native checks of mojolearn.bayes.UserModel (lane nf-usermodels, 2026-12-01). Suite bodies only (`run_checks`);
-the TestSuite entry is usermodel/checks/usermodel_check.mojo. Needs bayes/usermodel_hooks.patch applied.
+the TestSuite entry is usermodel/checks/usermodel_check.mojo.
 
 THE INVARIANT (derived here, no oracle): the user program -1/2 sum((x - m)^2) (usermodel/checks/usermodel_suite.mojo
 `gauss_record`) and the built-in MODEL_MVN with loc m and the identity covariance give the same log density and the
@@ -29,7 +29,7 @@ from usermodel.lower import um_lower_record
 
 def run_user(algo: Int, plan: List[Float32], d: Int, chains: Int, warmup: Int, samples: Int, seed: Int,
              device: Bool) raises -> Outputs:
-    """One request as the MCMC door writes it for a UserModel (bayes/usermodel_hooks.patch), with every sampler
+    """One request as bayes/bayes_member.mojo writes it for a UserModel, with every sampler
     setting of bayes/checks/sampler_checks.mojo `run_case`, on the host or the device column."""
     var depth = 8 if algo == ALGO_NUTS else 0
     var a = Int(plan.unsafe_ptr())
