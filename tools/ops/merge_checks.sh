@@ -67,6 +67,11 @@
 #   mathlint  tools/identity_math_lint.py   count = MATHLINT FAIL lines (a raw std.math call or a float-exponent `**`
 #             under src/ outside checks/numerics.mojo's seams and the allow list tools/identity_math_lint_allow.txt,
 #             a stale or malformed allow line; lane mathlint, 2026-12-09)
+#   budget    tools/ops/core_reach.py --budget check   count = BUDGET lines (a library of the split C library whose
+#             tracked lines, or src/core lines, grew over the margin of its row in tools/ops/core_reach_budget.tsv, a
+#             library with no row, a row of a library no longer built; it stages the split tree and compiles nothing;
+#             a growth that is meant is recorded with --budget write in the change that causes it; lanes w55-layers
+#             and w58-sched, 2026-12-13)
 set -u
 
 if [ $# -ne 1 ]; then
@@ -78,7 +83,7 @@ logdir=$(cd "$1" && pwd)
 root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root" || exit 2
 
-names=(pyfree imports names hand adapter core capi pypi schema formats layering versions guards pipes srconly unicode mathlint)
+names=(pyfree imports names hand adapter core capi pypi schema formats layering versions guards pipes srconly unicode mathlint budget)
 script_of() {
     # no associative arrays: macOS /bin/bash is 3.2
     case $1 in
@@ -99,6 +104,7 @@ script_of() {
         srconly) echo tools/ops/check_src_mojo_only.py ;;
         unicode) echo tools/tokenizer/gen_unicode_table.sh ;;
         mathlint) echo tools/identity_math_lint.py ;;
+        budget) echo tools/ops/core_reach.py ;;
     esac
 }
 imports_base=tools/ops/check_imports_defined.base.txt
@@ -126,6 +132,7 @@ run_one() {
         srconly) python3 tools/ops/check_src_mojo_only.py ;;
         unicode) sh tools/tokenizer/gen_unicode_table.sh --check ;;
         mathlint) python3 tools/identity_math_lint.py ;;
+        budget) python3 tools/ops/core_reach.py --budget check ;;
     esac > "$log" 2>&1
     rc=$?
     echo "$rc" > "$logdir/$name.rc"
@@ -174,6 +181,7 @@ for name in "${names[@]}"; do
         pipes) count=$(grep -c '^PIPEFAIL ' "$log") ;;
         srconly) count=$(grep -c '^SRC_NOT_MOJO ' "$log") ;;
         mathlint) count=$(grep -c '^MATHLINT FAIL ' "$log") ;;
+        budget) count=$(grep -c '^BUDGET ' "$log") ;;
         # a SKIP (no Python with the pinned unicodedata) is shown, never read as a pass
         unicode) if grep '^SKIP ' "$log" > /dev/null; then extra=" SKIPPED(nothing-compared)"; fi ;;
     esac
