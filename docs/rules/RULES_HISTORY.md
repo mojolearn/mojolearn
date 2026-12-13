@@ -1336,3 +1336,11 @@ latest release run only" in AGENTS.md. The text as it stood:
   experiments, verification and module folders alike). Design docs and contracts state what is pinned and why,
   never which runs agreed.
 - A check's result is what `python -m mojolearn verify` prints when someone runs it, nothing else.
+
+## Replaced 2026-12-13: "Preserve historical tables, raw failures and provenance"
+
+Andrew, 2026-12-13: "i only care about what is in mojolearn itself. i want the latest evidence and only the latest
+evidence in mojolearn." The rule it replaces, as it stood in AGENTS.md part 2 (Identity and bits):
+
+- Preserve historical tables, raw failures and provenance. Fresh reference hashes are not independent correctness
+  evidence and not a speed claim (2026-10-29).

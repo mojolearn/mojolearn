@@ -185,8 +185,16 @@ that is already queued or running is left to finish: never cancel a job without 
   contract sentence stays about the three GPU vendors.
 - Never accept a vendor-specific reference column to hide a disagreement, and never regenerate expected hashes from
   a failing vendor to make it pass (Andrew, 2026-10-29). A mismatch is a bug to fix in code.
-- Preserve historical tables, raw failures and provenance. Fresh reference hashes are not independent correctness
-  evidence and not a speed claim (2026-10-29).
+- **Only the latest evidence is in the repository (Andrew, 2026-12-13: "i only care about what is in mojolearn
+  itself. i want the latest evidence and only the latest evidence in mojolearn.").** Replaces "Preserve historical
+  tables, raw failures and provenance" (2026-10-29; text in docs/rules/RULES_HISTORY.md) for what the repository
+  keeps. Evidence in the repository is the newest run's, written in place by its tool and overwritten by the next
+  run: never a dated or sha-named directory, no pile-up, and nothing that says failed (the writers refuse a red,
+  missing or stale row, as `docs/tests/latest/` does). Older runs, raw failures and provenance are kept OUTSIDE the
+  repository (git history at the commit that removed them, R2, `~/mojolearn-evidence/`). Fixtures and references
+  that a check, a test or verify reads as input are not evidence and stay; `experiments/removed/`,
+  `docs/TOMBSTONES.md` and `docs/apple-fast/EXPERIMENTS.md` stay (PERMANENT RECORD). Fresh reference hashes are not
+  independent correctness evidence and not a speed claim (2026-10-29).
 - **`fast` needs no identical anything (Andrew, 2026-10-04).** Not the same bits across vendors, runs or arms. `fast`
   is judged on speed and on quality that does not go down: no material drop against `fast` main, and at least as
   good as the best opponent. A `fast` candidate is never held for different bits or a noise-level metric change.
