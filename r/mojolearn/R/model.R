@@ -1689,6 +1689,14 @@ is_live <- function(model) {
 # a fit without X (ABI 10: a forecaster's series, a label transformer's labels, given as y); elsewhere the core
 # refuses the missing X in its words.
 fit.mojolearn_model <- function(model, X = NULL, y = NULL, sample_weight = NULL, ...) {
+  # lane w54-r (run ea51e7676f, p1c2_distributed_part: "fit refused: DistributedProgram is not made by its constructor"):
+  # a class whose `fit` is NO fit of the core's (DistributedProgram.fit, a training loop over its own state: op
+  # PREDICT, a rich call) is called as its method, on the model's own state; a fit made a clone or a new state by
+  # name, which such a state refuses. One cached read of the core's op word per fit (`.ml_method`)
+  if (!(.ml_method(model, "fit")[[1L]] %in% c(.ml_op_fit, .ml_op_partial_fit))) {
+    given <- list(X = X, y = y, sample_weight = sample_weight)
+    return(do.call(.ml_apply_any, c(list(model, "fit"), given[!vapply(given, is.null, logical(1))], list(...))))
+  }
   .ml_fitted(.ml_fit(model, "fit", X, y, sample_weight, ...), "fit")
 }
 
