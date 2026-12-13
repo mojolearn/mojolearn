@@ -67,7 +67,7 @@ from core.member_route_rule import (
     MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE, member_route_mode_refusal,
 )
 from core.member_used import member_used_mode_name, member_used_vendor_name
-from core.member_schema_table import SCHEMA_HASH
+from core.member_schema_hash import SCHEMA_HASH  # the one-word module (wave 55: not the table, for one word)
 from core.package_version_read import package_version  # audit changed-only D1: the version, read at run time
 from core.fitted_digest import fitted_digest_hex
 from core.runtime_digest_value import runtime_digest_value

@@ -42,7 +42,7 @@ from core.sha256 import sha256_hex, sha256_hex_addr, sha256_hex_text, Sha256
 from core.member_abi import MEMBER_I64
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from core.member_used import member_used_mode_name, member_used_vendor_name
-from core.member_schema_table import SCHEMA_HASH
+from core.member_schema_hash import SCHEMA_HASH  # the one-word module (wave 55: not the table, for one word)
 from core.package_version_read import package_version  # audit changed-only D1: the version, read at run time
 from core.verify_scratch import verify_scratch_dir
 from core.native_json_value import (

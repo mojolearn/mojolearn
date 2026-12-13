@@ -58,7 +58,7 @@ from core.device_route import DEVICE_CPU, VENDOR_CPU
 from core.member_route_rule import (
     MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE, member_route_column_name,
 )
-from core.member_schema_table import SCHEMA_HASH
+from core.member_schema_hash import SCHEMA_HASH  # the one-word module (wave 55: not the table, for one word)
 # lane meta-cross (wave 6): the process-wide last-refusal slot, read by `column_forward_clone` / `column_forward_free`
 # below (a nested META of the other library, ensemble/meta_admit.mojo). Lane final-core: core imports nothing from the
 # C layer: the slot moved to core/last_error.mojo, and the C interface's version is COLUMN_FORWARD_ABI_VERSION below
