@@ -199,6 +199,7 @@ retire() {  # <key> <why>
     local d="$STATE_ROOT/$1" p
     p=$(cat "$d/deadman.pid" 2>/dev/null || true)
     [ -z "$p" ] || { pkill -P "$p" 2>/dev/null || true; kill "$p" 2>/dev/null || true; }
+    echo "$(date -u +%FT%TZ) $2 (found by reconcile on the Mac)" > "$d/GONE"   # read by cpu_central.sh status / summary
     mv "$d" "$d.down-$(date -u +%Y%m%dT%H%M%SZ)"
     say "shared pod $1 retired ($2)"
 }
@@ -260,7 +261,10 @@ sys.exit(0 if ok and all(p.get("id") != sys.argv[2] for p in pods) else 1)' "$W/
     fi
     return 1
 }
-retire() { [ -d "@D@" ] && mv "@D@" "@D@.down-$(date -u +%Y%m%dT%H%M%SZ)"; log "state retired: $1"; exit 0; }
+# the reason is logged and written to GONE BEFORE the state dir moves (lane w52-lease: the log line written after the
+# move went nowhere, so cpc1's end on 2026-12-13 left no reason); GONE and last_lease.txt (the pod's last lease-check
+# answer: its deadline and the jobs it had) are what `cpu_central.sh status` / `summary` print for a lost box
+retire() { log "state retired: $1"; [ -d "@D@" ] && { echo "$(date -u +%FT%TZ) $1" > "@D@/GONE"; mv "@D@" "@D@.down-$(date -u +%Y%m%dT%H%M%SZ)"; }; exit 0; }
 delete_pod() {
     log "DELETING @POD@: $1"
     if [ "@FAKE@" = 1 ]; then log "FAKE DELETE @POD@"; exit 0; fi
@@ -281,26 +285,35 @@ delete_pod() {
 }
 check() { tmo 90 ssh @SSH_OPTS@ @TARGET@ "@NVQ@ lease-check" 2>> "$W/watch.log" | tail -1; }
 log "watcher up for @POD@ (@KEY@), every @SECS@s"
-fails=0
+fails=0; bad=0
+# the jobs a lease-check answer names (gpu_queue_box.sh busy_jobs): empty when none
+jobs_of() { local j; j=$(sed -n 's/.* jobs=\([^ ]*\).*/\1/p' <<< "$1"); [ "$j" = - ] || printf '%s' "$j"; }
+last() { case "$1" in "LEASE "*) echo "$(date -u +%FT%TZ) $1" > "$W/last_lease.txt" ;; esac; }
 while :; do
     sleep @SECS@
-    api_gone && retire "gone per the RunPod API"
-    out=$(check)
+    api_gone && retire "gone per the RunPod API (not deleted by this watcher; the pod's own lease writes DELETED into its R2 queue archive; last lease answer: $(cat "$W/last_lease.txt" 2>/dev/null || echo none))"
+    out=$(check); last "$out"
     case "$out" in
-    "LEASE OK"*) fails=0 ;;
+    "LEASE OK"*) fails=0; bad=0 ;;
     "LEASE BAD"*)
         log "$out; running ensure once"
         tmo 90 ssh @SSH_OPTS@ @TARGET@ "@NVQ@ ensure" >> "$W/watch.log" 2>&1
-        out=$(check)
-        case "$out" in "LEASE OK"*) fails=0; log "lease OK after ensure" ;; *) delete_pod "lease not OK: $out" ;; esac ;;
+        out=$(check); last "$out"
+        case "$out" in
+        "LEASE OK"*) fails=0; bad=0; log "lease OK after ensure" ;;
+        *)  # lane w52-lease: never delete a pod that answers with work in its queue; only after @BADMAX@ rounds of it
+            bad=$((bad + 1)); j=$(jobs_of "$out")
+            if [ -n "$j" ] && [ $bad -lt @BADMAX@ ]; then log "lease not OK ($bad/@BADMAX@) but the queue has work ($j): not deleting; ensure again next round"
+            else delete_pod "lease not OK: $out"; fi ;;
+        esac ;;
     *)
         fails=$((fails + 1)); log "no lease answer ($fails/3): ${out:-nothing}"
-        [ $fails -lt 3 ] || delete_pod "the pod did not answer 3 checks in a row" ;;
+        [ $fails -lt 3 ] || delete_pod "the pod did not answer 3 checks in a row (last lease answer: $(cat "$W/last_lease.txt" 2>/dev/null || echo none))" ;;
     esac
 done
 WATCH
     sed -i.bak -e "s|@RP@|$RP|g" -e "s|@RPV2@|$RP_V2|g" -e "s|@POD@|$POD_ID|g" -e "s|@KEY@|$k|g" -e "s|@D@|$d|g" \
-        -e "s|@SECS@|$NVC_WATCH_SECONDS|g" -e "s|@NVQ@|$NVQ|g" -e "s|@SSH_OPTS@|$SSH_OPTS|g" -e "s|@TARGET@|$SSH_TARGET|g" \
+        -e "s|@SECS@|$NVC_WATCH_SECONDS|g" -e "s|@BADMAX@|${NVC_WATCH_BAD_MAX:-12}|g" -e "s|@NVQ@|$NVQ|g" -e "s|@SSH_OPTS@|$SSH_OPTS|g" -e "s|@TARGET@|$SSH_TARGET|g" \
         -e "s|@NO_API@|$NO_API|g" -e "s|@FAKE@|${MOJOLEARN_NVC_WATCH_FAKE_DELETE:-0}|g" "$w/watch.sh"
     rm -f "$w/watch.sh.bak"
     ! grep -q '@[A-Z_]*@' "$w/watch.sh" && bash -n "$w/watch.sh" || die "the watcher did not compose ($w/watch.sh)"

@@ -590,6 +590,7 @@ down)
     verify_gone "$POD_ID" || die "$POD_ID NOT CONFIRMED GONE; the Mac dead-man stays armed"
     _p=$(cat "$D/deadman.pid" 2>/dev/null || true)
     [ -z "$_p" ] || { pkill -P "$_p" 2>/dev/null || true; kill "$_p" 2>/dev/null || true; }
+    echo "$(date -u +%FT%TZ) taken down by dev_pod.sh down (archived first)" > "$D/GONE"   # tools/cpu_central.sh status / summary
     mv "$D" "$D.down-$(date -u +%Y%m%dT%H%M%SZ)"
     say "$KEY box $POD_ID down"
     ;;

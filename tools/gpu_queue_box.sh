@@ -69,10 +69,14 @@
 # deadline the dispatcher marks the queue closing (submit refuses from then
 # on) and DELETEs the pod through the RunPod API (the key is the 0600
 # /tmp/mojolearn-lease.curlrc tools/runpod_guard.sh put on the pod). The
-# backstop, a separate process, deletes the pod GRACE_MIN (15) after the
-# deadline if the dispatcher did not (the dispatcher died), and the Mac
-# watcher (tools/nvidia_central.sh) deletes it when the backstop is not alive
-# or the pod stops answering. So a pod ends by itself whoever goes away.
+# backstop, a separate process, restarts a dead or stuck dispatcher, moves the
+# deadline itself while the queue has work, and deletes the pod GRACE_MIN (15)
+# after the deadline only with the queue idle; the Mac watcher
+# (tools/nvidia_central.sh) runs ensure when lease-check is BAD (backstop or
+# dispatcher not alive) and deletes the pod when the pod stops answering, or
+# when the lease stays BAD with no work in the queue. Every deleter re-reads
+# the queue right before it deletes (THE LEASE MOVES WITH THE QUEUE below).
+# So a pod ends by itself whoever goes away, and never under a queued job.
 set -uo pipefail
 SELF=$(readlink -f "$0")
 # the queue dir is the one this script is installed in (<dir>/bin/<name>): /root/amd-queue, /root/gpu-queue
@@ -101,7 +105,23 @@ setst() { echo "$2" > "$Q/$1/status.tmp" && mv -f "$Q/$1/status.tmp" "$Q/$1/stat
 # deadline 0 + IDLE_SEC, and the pod was judged idle since 1970. A missing or torn value now means "busy now".
 putf() { echo "$2" > "$1.tmp.$$" && mv -f "$1.tmp.$$" "$1"; }
 numf() { local v; v=$(cat "$1" 2>/dev/null) || v=''; [[ "$v" =~ ^[0-9]+$ ]] && printf '%s' "$v" || printf '%s' "$2"; }  # <file> <fallback>
-mark_busy() { ! leased || putf $Q/lease.last_busy "$(date +%s)"; }
+# THE LEASE MOVES WITH THE QUEUE (lane w52-lease, 2026-12-13). cpc1 was deleted between 04:26:44Z (job 0106 queued;
+# nothing of it reached R2) and 04:45:15Z (the Mac watcher found it gone) after `status` had shown the deadline
+# 04:22:29Z, job 0104's end + 120 min; the backstop's moment for that frozen deadline is 04:37:29Z. Before, only the
+# dispatcher's loop wrote lease.deadline (submit and hold wrote lease.last_busy alone), the backstop deleted from lease.deadline without looking at the queue, and lease-check
+# answered OK with the dispatcher dead or stuck, so the Mac watcher never revived it: a dispatcher that stopped turning
+# left a frozen deadline that the backstop executed GRACE_MIN later over a queued or running job. Now every writer of
+# "busy" moves the deadline itself (push_lease: submit, hold, a job's start, every GQ_LEASE_PUSH_SEC (60 s) while it
+# runs, its end, and the dispatcher's busy pass); every deleter re-reads the queue (busy_jobs) immediately before the
+# delete and never deletes with a job queued, starting or running; the dispatcher writes a heartbeat each pass and a
+# dead or stuck one is restarted (revive_dispatcher: ensure, the backstop, the watcher through lease-check BAD).
+push_lease() {  # last_busy = now, deadline = now + IDLE_SEC (written whole); no-op on an unleased queue
+    leased || return 0
+    lease_conf
+    local t; t=$(date +%s)
+    putf $Q/lease.last_busy $t
+    putf $Q/lease.deadline $(( t + IDLE_SEC ))
+}
 ids() { ls -1 $Q 2>/dev/null | grep -E '^[0-9]{4,}$' | sort; }
 field() { (. "$Q/$1/job.env"; eval "printf '%s' \"\${$2:-}\""); }
 slot_free() { flock -n "$LOCKD/gpu$1.lock" true 2>/dev/null; }
@@ -128,9 +148,61 @@ lease_conf() { IDLE_MIN=60; GRACE_MIN=15; POD_ID=''; CURLRC=/tmp/mojolearn-lease
     # unless it names GRAPHQL_URL too)
     [ -n "$DELETE_URLS" ] || { DELETE_URLS="https://rest.runpod.io/v1/pods/$POD_ID https://api.runpod.io/v2/pods/$POD_ID"
         [ -n "$GRAPHQL_URL" ] || GRAPHQL_URL=https://api.runpod.io/graphql; }; }
-# DELETE this pod through the RunPod API (lease.conf's key file); 0 when the API took it
+# the queue's live work, one word each: "<id>:queued|starting|running", "slot<g>:held" (a `run`), "hold:running";
+# empty when idle. Read by every deleter right before it deletes, and by lease-check for the Mac watcher.
+held_work() {  # the slots and holds part of busy_jobs (the dispatcher's pass scans the jobs itself)
+    local g out=''
+    for g in $(seq 0 $((SLOTS - 1))); do slot_free $g || out="$out slot$g:held"; done
+    lock_free $Q/activity.lock || out="$out hold:running"
+    printf '%s' "${out# }"
+}
+busy_jobs() {
+    local id s out=''
+    for id in $(ids); do s=$(st $id); case "$s" in queued|starting|running) out="$out $id:$s" ;; esac; done
+    out="$out $(held_work)"; out="${out# }"
+    printf '%s' "${out% }"
+}
+# the dispatcher: alive (its lock held and its heartbeat younger than GQ_STALE_SEC, 600 s: it beats every pass of
+# GQ_DAEMON_POLL seconds; 600 is above its longest pass, a delete's flush, archive and API calls, about 7 minutes),
+# stale (lock held, no beat: stuck), dead (no lock)
+dispatcher_state() {
+    lock_free $Q/daemon.lock && { echo dead; return; }
+    local b; b=$(numf $Q/dispatcher.beat 0)
+    [ $(( $(date +%s) - b )) -le "${GQ_STALE_SEC:-600}" ] && echo alive || echo stale
+}
+# start the dispatcher when dead, replace it when stuck (TERM, then KILL, the pid it wrote at start); <who> for the log
+revive_dispatcher() {  # <who>
+    local ds p i; ds=$(dispatcher_state)
+    [ "$ds" != alive ] || return 0
+    if [ "$ds" = stale ]; then
+        p=$(numf $Q/daemon.pid '')
+        echo "$(now) $1: the dispatcher${p:+ (pid $p)} holds its lock but has not beaten for over ${GQ_STALE_SEC:-600}s; replacing it" >> $Q/lease.log
+        [ -z "$p" ] || { kill "$p" 2>/dev/null; i=0; while [ $i -lt 10 ] && kill -0 "$p" 2>/dev/null; do sleep 1; i=$((i + 1)); done
+                         kill -KILL "$p" 2>/dev/null; }
+    else
+        echo "$(now) $1: the dispatcher is not running; starting it" >> $Q/lease.log
+    fi
+    ( start_plain daemon $Q/daemon.lock $Q/dispatcher.log ) >> $Q/lease.log 2>&1
+}
+# DELETE this pod through the RunPod API (lease.conf's key file); 0 when the API took it, 1 when it did not, 2 when the
+# queue was not idle (nothing deleted, closing lifted, the deadline pushed): the queue is re-read before anything else
+# and again immediately before the API call, under the queue lock
+lease_idle_or_abort() {  # <who> <moment>: 0 idle; else abort (closing lifted, deadline pushed), 1
+    local busy
+    qlock; busy=$(busy_jobs)
+    if [ -n "$busy" ]; then
+        rm -f $Q/closing; push_lease; qunlock
+        echo "$(now) $1: delete ABORTED $2: the queue is not idle ($busy); closing lifted, deadline pushed to $(date -u -d @"$(numf $Q/lease.deadline 0)" +%FT%TZ 2>/dev/null)" >> $Q/lease.log
+        return 1
+    fi
+    qunlock
+}
 lease_delete() {  # <who>
     lease_conf
+    lease_idle_or_abort "$1" "before the archive" || return 2
+    local last; last=$(ids | tail -n 1)
+    # who deleted, when, and the queue at that moment: into the queue dir before its archive, so the pod's R2 archive says it
+    echo "$(now) pod $POD_ID deleted by the $1 (idle since $(date -u -d @"$(numf $Q/lease.last_busy 0)" +%FT%TZ 2>/dev/null)); the queue idle${last:+, last job $last $(st $last) ended $(cat $Q/$last/ended 2>/dev/null || echo -)}" > $Q/DELETED
     echo "$(now) $1: DELETING pod $POD_ID (idle since $(date -u -d @"$(numf $Q/lease.last_busy 0)" +%FT%TZ 2>/dev/null))" >> $Q/lease.log
     # every box-persisted job's results to R2 first (tools/box_persist_run.sh; bounded at 120 s)
     local bp=${BOX_PERSIST_ROOT:-/root/box-persist}/bin/box_persist_run.sh
@@ -140,6 +212,7 @@ lease_delete() {  # <who>
         echo "$(now) $1: archiving $Q to R2 before the delete" >> $Q/lease.log
         PERSIST_FINAL_PUT_MAX_SEC=120 bash "$bp" --snapshot "$(cat $Q/pod_persist)" $Q final >> $Q/lease.log 2>&1 || true
     fi
+    lease_idle_or_abort "$1" "after the archive, before the API call" || { rm -f $Q/DELETED; return 2; }
     if [ "$FAKE_DELETE" = 1 ]; then echo "$(now) FAKE DELETE $POD_ID by $1" >> $Q/lease.deleted; return 0; fi
     [ -s "$CURLRC" ] || { echo "$(now) $1: NO KEY FILE $CURLRC; cannot delete" >> $Q/lease.log; return 1; }
     local u c any4=''
@@ -194,7 +267,7 @@ submit)
     } > "$d/job.env"
     [ "${GQ_FRONT:-0}" != 1 ] || : > "$d/front"
     : > "$d/log"; setst $id queued
-    mark_busy
+    push_lease   # under the queue lock: every deleter decides under it too, so none sees this job with an old deadline
     qunlock
     echo "$id"
     ;;
@@ -216,10 +289,11 @@ queue)
     for g in $(seq 0 $((SLOTS - 1))); do
         if slot_free $g; then echo "slot $g: free"; else echo "slot $g: BUSY $(cat $LOCKD/gpu$g.owner 2>/dev/null)"; fi
     done
-    dispatcher_active && echo "dispatcher: active" || echo "dispatcher: NOT RUNNING"
-    if leased; then
+    if ! leased; then dispatcher_active && echo "dispatcher: active" || echo "dispatcher: NOT RUNNING"
+    else
+        case "$(dispatcher_state)" in alive) echo "dispatcher: active" ;; stale) echo "dispatcher: STUCK (no heartbeat; the backstop replaces it)" ;; *) echo "dispatcher: NOT RUNNING (the backstop restarts it)" ;; esac
         dl=$(numf $Q/lease.deadline 0)
-        echo "lease: idle deadline $(date -u -d @"$dl" +%FT%TZ) ($(( (dl - $(date +%s)) / 60 )) min; pushed forward while busy)$( [ -e $Q/closing ] && echo '; CLOSING')"
+        echo "lease: idle deadline $(date -u -d @"$dl" +%FT%TZ) ($(( (dl - $(date +%s)) / 60 )) min; moved at every submit, job start and end, each minute a job runs, each busy dispatcher pass)$( [ -e $Q/closing ] && echo '; CLOSING')"
     fi
     ;;
 status)
@@ -246,7 +320,7 @@ cancel)
 ensure)
     if [ "$MODE" = systemd ]; then dispatcher_active || systemctl restart "$SERVICE"; exit; fi
     [ ! -e $Q/closing ] || die "this pod is going down (idle past its lease: $(cat $Q/closing))"
-    start_plain daemon $Q/daemon.lock $Q/dispatcher.log
+    if leased; then revive_dispatcher ensure; else start_plain daemon $Q/daemon.lock $Q/dispatcher.log; fi   # leased: a stuck one too
     ! leased || start_plain backstop $Q/backstop.lock $Q/lease.log
     echo "gpuq: dispatcher up$(leased && echo ', lease backstop up')"
     ;;
@@ -254,9 +328,9 @@ hold)
     [ $# -gt 0 ] || die "hold needs a command"
     [ ! -e $Q/closing ] || die "this pod is going down (idle past its lease: $(cat $Q/closing))"
     exec 9>$Q/activity.lock; flock -s 9
-    mark_busy
+    push_lease
     bash -c "$*" 9>&-; rc=$?
-    mark_busy
+    push_lease
     exit $rc
     ;;
 lease-check)
@@ -264,9 +338,13 @@ lease-check)
     lease_conf
     t=$(date +%s); dl=$(numf $Q/lease.deadline $t)   # torn or missing: not past due (the dispatcher rewrites it)
     bs=dead; lock_free $Q/backstop.lock || bs=alive
-    dp=dead; lock_free $Q/daemon.lock || dp=alive
-    ok=OK; [ $bs = alive ] || ok=BAD; [ "$t" -le $(( dl + GRACE_SEC )) ] || ok=BAD
-    echo "LEASE $ok deadline=$dl now=$t grace=$GRACE_MIN backstop=$bs dispatcher=$dp closing=$( [ -e $Q/closing ] && echo yes || echo no)"
+    dp=$(dispatcher_state)
+    # a dead or stuck dispatcher is BAD too (lane w52-lease): it starts nothing and moves no deadline, and BAD makes the
+    # Mac watcher run `ensure`, which restarts or replaces it. jobs=: the queue's live work (busy_jobs), which the
+    # watcher keeps beside the pod's state so a lost box still says what it was doing
+    jobs=$(busy_jobs | tr ' ' ,)
+    ok=OK; [ $bs = alive ] || ok=BAD; [ "$dp" = alive ] || ok=BAD; [ "$t" -le $(( dl + GRACE_SEC )) ] || ok=BAD
+    echo "LEASE $ok deadline=$dl now=$t grace=$GRACE_MIN backstop=$bs dispatcher=$dp closing=$( [ -e $Q/closing ] && echo yes || echo no) jobs=${jobs:--}"
     ;;
 backstop)
     exec 7>$Q/backstop.lock; flock -n 7 || die "a backstop is already running"
@@ -274,9 +352,15 @@ backstop)
     echo "$(now) backstop up: deletes pod $POD_ID ${GRACE_MIN} min past the idle deadline if the dispatcher has not"
     while :; do
         lease_conf
+        # THE BACKSTOP LOOKS AT THE QUEUE (lane w52-lease): a job queued, starting or running (or a held slot, a hold)
+        # moves the deadline here too, whoever else has stopped; a dead or stuck dispatcher is restarted (not while a
+        # delete is closing the queue: that pass is the dispatcher's). GQ_BACKSTOP_REVIVE=0: tests of its own delete only.
+        busy=$(busy_jobs)
+        [ -z "$busy" ] || push_lease
+        [ -e $Q/closing ] || [ "${GQ_BACKSTOP_REVIVE:-1}" = 0 ] || revive_dispatcher backstop
         dl=$(numf $Q/lease.deadline $(( t0 + IDLE_SEC )))
-        if [ "$(date +%s)" -ge $(( dl + GRACE_SEC )) ]; then
-            echo "$(now) backstop: $GRACE_MIN min past the deadline $(date -u -d @"$dl" +%FT%TZ) and the pod is still here"
+        if [ -z "$busy" ] && [ "$(date +%s)" -ge $(( dl + GRACE_SEC )) ]; then
+            echo "$(now) backstop: $GRACE_MIN min past the deadline $(date -u -d @"$dl" +%FT%TZ), the queue idle, and the pod is still here"
             touch $Q/closing
             lease_delete backstop && { echo "$(now) backstop: pod deleted"; sleep 3600 7>&-; exit 0; }
         fi
@@ -301,6 +385,7 @@ runner)
     done
     echo "$got" > $d/gpus; now > $d/started; rm -f $d/exit $d/ended
     qlock; setst $id running; qunlock
+    push_lease; pushed=$(date +%s)   # THE LEASE MOVES WITH THE QUEUE: at the job's start, each GQ_LEASE_PUSH_SEC while it runs, at its end
     start=$(date +%s); deadline=$(( start + CAP_MIN * ${GQ_MIN_SECONDS:-60} ))   # GQ_MIN_SECONDS: tests only
     token="$id-$(od -An -N8 -tx8 /dev/urandom | tr -d ' \n')"
     # OTHERS = every process of the job but the runner
@@ -363,6 +448,7 @@ runner)
             fi
         fi
         if [ "$(date +%s)" -ge $deadline ]; then reason=timeout; killall_job; break; fi
+        if [ $(( $(date +%s) - pushed )) -ge "${GQ_LEASE_PUSH_SEC:-60}" ]; then push_lease; pushed=$(date +%s); fi
         sleep "${GQ_RUNNER_POLL:-5}"
     done
     if [ -z "$rc" ]; then kill -0 $cpid 2>/dev/null && kill -KILL $cpid 2>/dev/null; wait $cpid; rc=$?; fi
@@ -372,10 +458,12 @@ runner)
         *) [ "$rc" = 0 ] && s=done || s=failed ;;
     esac
     echo "gpuq: job $id $s exit=$rc at $(now) after $(( $(date +%s) - start ))s" >> $d/log
-    qlock; setst $id $s; qunlock
+    qlock; setst $id $s; push_lease; qunlock
     ;;
 daemon)
     if [ "$MODE" = plain ]; then exec 7>$Q/daemon.lock; flock -n 7 || die "a dispatcher is already running"; fi
+    # its pid and a first heartbeat (revive_dispatcher replaces a dispatcher that holds the lock and stops beating)
+    ! leased || { putf $Q/daemon.pid $$; putf $Q/dispatcher.beat "$(date +%s)"; }
     echo "gpuq dispatcher up $(now), $SLOTS $VENDOR slots, $MODE mode$(leased && echo ', leased')"
     # a job that was running when the box (or systemd, or the container) went down: back to the head once
     qlock
@@ -392,7 +480,7 @@ daemon)
         esac
     done
     qunlock
-    if leased; then lease_conf; [ -n "$(numf $Q/lease.last_busy '')" ] || mark_busy; fi
+    if leased; then lease_conf; [ -n "$(numf $Q/lease.last_busy '')" ] || push_lease; fi
     starting_since=0
     while :; do
         qlock
@@ -438,9 +526,9 @@ daemon)
         if leased; then
             lease_conf   # re-read each pass: an IDLE_MIN edited in lease.conf applies to a live pod
             t=$(date +%s)
-            held=0; for g in $(seq 0 $((SLOTS - 1))); do slot_free $g || held=1; done
-            lock_free $Q/activity.lock || held=1
-            if [ $npend -gt 0 ] || [ $active = 1 ] || [ $held = 1 ]; then putf $Q/lease.last_busy $t; lb=$t
+            putf $Q/dispatcher.beat $t   # the heartbeat (dispatcher_state)
+            held=$(held_work)
+            if [ $npend -gt 0 ] || [ $active = 1 ] || [ -n "$held" ]; then putf $Q/lease.last_busy $t; lb=$t
             else lb=$(numf $Q/lease.last_busy $t); fi   # busy: now, never a re-read another writer can tear
             dl=$(( lb + IDLE_SEC ))
             putf $Q/lease.deadline $dl
