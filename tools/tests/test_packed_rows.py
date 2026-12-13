@@ -6,6 +6,7 @@ Python mirror `Reader` these tests read with). Pure functions, no build, no core
 
 The cases are independent: pytest-xdist splits them (`-n auto`) when it is installed.
 """
+import json
 import math
 import sys
 from pathlib import Path
@@ -185,10 +186,24 @@ def test_pool_references_offsets_and_rollback():
 
 def test_mojo_literal_escapes_and_limit():
     assert pr.mojo_literal('a "b" \\ c\n\t') == '"a \\"b\\" \\\\ c\\n\\t"'
+    assert pr.mojo_literal("a\x1fb\x7f") == '"a\\x1fb\\x7f"'  # a control character as one escaped byte
     with pytest.raises(pr.PackedError):
-        pr.mojo_literal("a\x1fb")
+        pr.mojo_literal("a\x00b")
     with pytest.raises(pr.PackedError):
         pr.mojo_literal("x" * (pr.LITERAL_LIMIT + 1))
+    assert pr.mojo_literal("x" * 40, limit=42) == '"' + "x" * 40 + '"'
+    with pytest.raises(pr.PackedError):
+        pr.mojo_literal("x" * 41, limit=42)
+    # a text too long for one literal, in chunks: each within the limit, no escape cut in two, the values joined
+    # are the text
+    text = 'ab"c\\dé\n' * 9
+    chunks = pr.mojo_literal_chunks(text, limit=20)
+    assert len(chunks) > 3 and all(len(c) <= 20 and c[0] == c[-1] == '"' for c in chunks)
+    assert "".join(json.loads(c) for c in chunks) == text
+    assert pr.mojo_literal_chunks("", limit=20) == ['""']
+    assert pr.cell_float_bits(0x7ff8000000000001) == "x7ff8000000000001"
+    with pytest.raises(pr.PackedError):
+        pr.cell_float_bits(-1)
 
 
 def test_parse_structs_reads_fields_only():

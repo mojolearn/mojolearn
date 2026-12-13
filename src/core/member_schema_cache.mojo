@@ -158,7 +158,7 @@ def schema_estimator_ref(index: Int) raises -> SchemaEstimatorPtr:
     # FIRST USE in this binary. The row is asked for BEFORE the lock (lane w55-schema-tables): in a split library the
     # ask may open the owning unit (a dlopen and its HELLO under core/split_unit.mojo's own lock, milliseconds), and
     # this lock is a spin lock every other first use waits on. Two threads at one first use both ask (four words
-    # each, no allocation); one decodes, under the lock, as before.
+    # each); one decodes, under the lock, as the builder ran under it before.
     var text = schema_packed_row(index, schema_family_at(index))
     var cache = _CACHE.get_or_create_ptr()
     var lock = rebind[_WordPtr](cache[].lock.unsafe_ptr())

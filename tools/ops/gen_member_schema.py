@@ -15,10 +15,10 @@ section 1 (one name per capability, C1 .. C37); this file is its implementation.
                                           unit owns an estimator's family), core/member_schema_rows_front.mojo the rest
     core/member_schema_rows.mojo          the single library's form of `schema_packed_row` (every rows module)
     core/member_schema_decode.mojo        the one decoder (written from core/member_schema_types.mojo's fields)
-    core/member_schema_index.mojo         the count, the names and families, `schema_estimator_at`
+    core/member_schema_index.mojo         the count, the names, families and kinds, SCHEMA_INDEX_*, `schema_estimator_at`
     core/member_schema_dispatch.mojo      the generated `schema_finish` / `schema_hook` dispatch (C16, C18)
-    core/member_schema_table.mojo         the count, SCHEMA_HASH, the SCHEMA_FIT_FLAG_* constants (C19), SCHEMA_INDEX_*
-                                          and the two forwarding functions the outside importers name
+    core/member_schema_table.mojo         the count, SCHEMA_HASH, the SCHEMA_FIT_FLAG_* constants (C19) and the two
+                                          forwarding functions the C root and the checks name
     capi/mojolearn_estimators.h       the C section: one #define set per estimator, and its parameters,
                                       methods and attributes as a comment table (included by mojolearn_core.h)
     capi/mojolearn_api.json           THE MANIFEST: the adapter-facing view every language's wrappers are generated
@@ -6389,14 +6389,15 @@ def statements_text(estimators, digest):
 #                                        written from the same `Layout` that packs the rows (they cannot drift) and
 #                                        from the struct fields of core/member_schema_types.mojo as declared (a new
 #                                        field is packed and decoded with no edit here)
-#   core/member_schema_index.mojo        the count, each estimator's name and family (one directory constant, read in
-#                                        constant time) and `schema_estimator_at(index)`: its bytes move only when
+#   core/member_schema_index.mojo        the count, each estimator's name, family and kind (one directory constant,
+#                                        read in constant time: a scan of the table decodes nothing), SCHEMA_INDEX_*
+#                                        and `schema_estimator_at(index)`: its bytes move only when
 #                                        the LIST of estimators moves, never with an estimator's contents
 #   core/member_schema_dispatch.mojo     `schema_finish` / `schema_hook` (C16, C18), out of the table: only the
 #                                        reader (core/member_schema.mojo) reaches the finishes and hooks now
-#   core/member_schema_table.mojo        what the importers outside the schema's own modules still name: the count,
-#                                        SCHEMA_HASH, SCHEMA_FIT_FLAG_*, SCHEMA_INDEX_*, `schema_estimator_name`,
-#                                        `schema_estimator` (forwarding to the index)
+#   core/member_schema_table.mojo        what the C root and the checks still name: the count, SCHEMA_HASH,
+#                                        SCHEMA_FIT_FLAG_*, `schema_estimator_name`, `schema_estimator` (forwarding
+#                                        to the index). Compiled into the front only.
 #
 # WHAT A CHANGE REBUILDS. An edit of one estimator's JSON changes its unit's rows module, and (when it is visible to an
 # adapter) SCHEMA_HASH in core/member_schema_table.mojo and core/member_schema_hash.mojo; the schema's own modules
@@ -6735,39 +6736,45 @@ def rows_index_text(owners, count):
 
 
 def index_text(estimators):
-    """core/member_schema_index.mojo: the count, the names and families as one fixed-width directory (12 digits an
-    estimator: its name's byte offset in the names text, 6; its byte count, 3; its family, 3) and
-    `schema_estimator_at`."""
+    """core/member_schema_index.mojo: the count, the names, families and kinds as one fixed-width directory (16
+    digits an estimator: its name's byte offset in the names text, 6; its byte count, 3; its family, 3; its kind, 4)
+    and `schema_estimator_at`."""
     directory, names, offset = [], [], 0
     for e in estimators:
         raw = e["name"].encode("utf-8")
-        family = e.get("_family")
-        if not _is_int(family) or not 0 <= family <= 999 or not 0 < len(raw) <= 999 or offset > 999999:
-            raise SchemaError("%s: its name (%d bytes at %d) or family (%r) does not fit the index's directory"
-                              % (e["name"], len(raw), offset, family))
-        directory.append("%06d%03d%03d" % (offset, len(raw), family))
+        family, kind = e.get("_family"), e.get("kind")
+        if (not _is_int(family) or not 0 <= family <= 999 or not _is_int(kind) or not 0 <= kind <= 9999
+                or not 0 < len(raw) <= 999 or offset > 999999):
+            raise SchemaError("%s: its name (%d bytes at %d), family (%r) or kind (%r) does not fit the index's "
+                              "directory" % (e["name"], len(raw), offset, family, kind))
+        directory.append("%06d%03d%03d%04d" % (offset, len(raw), family, kind))
         names.append(e["name"])
         offset += len(raw)
     out = ["# SPDX-License-Identifier: Apache-2.0", GENERATED_LINE,
            '"""THE ESTIMATOR SCHEMA\'S INDEX (lane w55-schema-tables): how many estimators the table holds, each one\'s',
-           "name and member family, and `schema_estimator_at`, the estimator built from its packed row",
-           "(core/member_schema_rows.mojo gives the row, core/member_schema_decode.mojo reads it). The names and families",
-           "are ONE directory constant read in constant time (12 digits an estimator: its name's byte offset in `_NAMES`,",
-           "its byte count, its family); no if-chain, no String but the one returned. This module's bytes move only when",
-           "the LIST of estimators moves (a name, the order, a family): an edit of an estimator's contents changes its",
-           "unit's rows module and nothing here. The schema's own readers (core/member_schema.mojo,",
-           'core/member_schema_cache.mojo) import this module, never the hash. Pure functions: no state."""',
+           "name, member family and kind, and `schema_estimator_at`, the estimator built from its packed row",
+           "(core/member_schema_rows.mojo gives the row, core/member_schema_decode.mojo reads it). The names, families",
+           "and kinds are ONE directory constant read in constant time (16 digits an estimator: its name's byte offset in",
+           "`_NAMES`, its byte count, its family, its kind); no if-chain, no String but the one returned. A SCAN of the",
+           "table for a (family, kind) or a name reads this directory and decodes nothing: in a split library a decoded",
+           "estimator is asked of the unit that owns it, and a scan that decoded every estimator would open every unit.",
+           "This module's bytes move only when the LIST of estimators moves (a name, the order, a family, a kind): an",
+           "edit of an estimator's contents changes its unit's rows module and nothing here. The schema's own readers",
+           "(core/member_schema.mojo, core/member_schema_cache.mojo) import this module, never the hash. Pure functions:",
+           'no state."""',
            "from core.member_schema_types import SchemaEstimator",
            "from core.member_schema_decode import schema_decode_estimator",
            "from core.member_schema_rows import schema_packed_row",
            "",
            "comptime SCHEMA_ESTIMATOR_COUNT = %d" % len(estimators),
-           "#: one directory slot's digits: offset 6, byte count 3, family 3",
-           "comptime _SLOT = 12",
+           "#: one directory slot's digits: offset 6, byte count 3, family 3, kind 4",
+           "comptime _SLOT = 16",
            "comptime _DIRECTORY: StaticString = %s" % _literal("".join(directory), "the index's directory"),
            "comptime _NAMES: StaticString = %s" % _literal("".join(names), "the index's names"),
            "comptime _ByteP = MutPointer[UInt8, MutUntrackedOrigin]",
-           "", "",
+           "# The table index of each estimator (a door names its estimator by it: no name search)."]
+    out += ["comptime SCHEMA_INDEX_%s = %d" % (c_name(e["name"]), i) for i, e in enumerate(estimators)]
+    out += ["", "",
            "def _digits(text: StaticString, at: Int, count: Int) -> Int:",
            '    """`count` decimal digits of `text` from byte `at` (the generator wrote them: digits only)."""',
            "    var p = text.unsafe_ptr()",
@@ -6792,6 +6799,12 @@ def index_text(estimators):
            "    if index < 0 or index >= SCHEMA_ESTIMATOR_COUNT:",
            "        return -1",
            "    return _digits(_DIRECTORY, index * _SLOT + 9, 3)",
+           "", "",
+           "def schema_kind_at(index: Int) -> Int:",
+           '    """The member kind of estimator `index` (SchemaEstimator.kind; -1 outside the table)."""',
+           "    if index < 0 or index >= SCHEMA_ESTIMATOR_COUNT:",
+           "        return -1",
+           "    return _digits(_DIRECTORY, index * _SLOT + 12, 4)",
            "", "",
            "def schema_estimator_at(index: Int) raises -> SchemaEstimator:",
            '    """Estimator `index`, BUILT from its packed row (a few thousand cells read once): the callers keep it',
@@ -6835,15 +6848,22 @@ def decode_text(layout):
     out += VALUE_DECODER
     out += decoders
     out += ["", "",
-            "def schema_decode_estimator(text: PackedText) raises -> SchemaEstimator:",
-            '    """The SchemaEstimator of a packed row and its pool (module note)."""',
-            "    var r = PackedReader(text)",
+            "def schema_decode_estimator_at(mut r: PackedReader) raises -> SchemaEstimator:",
+            '    """The SchemaEstimator written at the reader\'s place as tools/ops/gen_member_schema.py `pack_estimator`',
+            '    writes one: the layout\'s stamp (checked), then the record. For a packed table that holds an estimator',
+            '    inside a row of its own (a function\'s params); the reader is left after the record."""',
             "    var stamp = r.next_int()",
             "    if stamp != SCHEMA_DECODE_STAMP:",
             '        raise Error("RuntimeError: mojolearn core: an estimator\'s schema row was written for another reader (row "',
             '            + String(stamp) + ", reader " + String(SCHEMA_DECODE_STAMP)',
             '            + "): install the library\'s units built together")',
             '    var e = %s(r, String(""))' % unpack_name("SchemaEstimator"),
+            "    return e^",
+            "", "",
+            "def schema_decode_estimator(text: PackedText) raises -> SchemaEstimator:",
+            '    """The SchemaEstimator of a packed row and its pool (module note)."""',
+            "    var r = PackedReader(text)",
+            "    var e = schema_decode_estimator_at(r)",
             "    return e^"]
     return "\n".join(out) + "\n"
 
@@ -6870,9 +6890,9 @@ def dispatch_text(finishes, hooks):
 
 
 def mojo_text(estimators, digest):
-    """core/member_schema_table.mojo: the names the importers outside the schema's own modules use (the count, the
-    hash, the fit flags, each estimator's index, `schema_estimator_name`, `schema_estimator`). The table itself is
-    the rows modules (`packed_outputs`)."""
+    """core/member_schema_table.mojo: the names the C root and the checks use (the count, the hash, the fit flags,
+    `schema_estimator_name`, `schema_estimator`). The table itself is the rows modules (`packed_outputs`); each
+    estimator's SCHEMA_INDEX_* is the index module's."""
     flags = fit_flag_refs(estimators)
     out = ["# SPDX-License-Identifier: Apache-2.0", GENERATED_LINE,
            '"""The estimator schema table\'s public words (core/member_schema_types.mojo; read by core/member_schema.mojo).',
@@ -6892,9 +6912,8 @@ def mojo_text(estimators, digest):
            "# files the JSON names (the rows carry their values)."]
     for name in sorted(flags):
         out.append("comptime SCHEMA_FIT_FLAG_%s = %d" % (name, flags[name]))
-    out.append("# The table index of each estimator (a door names its estimator by it: no name search).")
-    for i, e in enumerate(estimators):
-        out.append("comptime SCHEMA_INDEX_%s = %d" % (c_name(e["name"]), i))
+    # (SCHEMA_INDEX_<ESTIMATOR> is core/member_schema_index.mojo's: a door that names its estimator by index compiles
+    # the index, whose bytes move with the LIST of estimators, not this module and its hash)
     out += ["", "",
             "@always_inline",
             "def schema_estimator_name(index: Int) -> String:",
