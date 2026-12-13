@@ -74,6 +74,8 @@
 #   tools/cpu_central.sh cancel <id>           cancel a queued or running check
 #   tools/cpu_central.sh sh <command>          a command on the box (keeps the lease busy while it runs)
 #   tools/cpu_central.sh tools <sha>           ORCHESTRATOR ONLY: move the box's tools tree to <sha>
+#   tools/cpu_central.sh restore [--dry-run]   ORCHESTRATOR ONLY (up does it): the evidence table, the last release record
+#                                              and the measured peaks from the newest persisted jobs (R2) onto the box
 #   tools/cpu_central.sh down [--force]        ORCHESTRATOR ONLY: archive the box home and to R2, then delete it
 #                                              (refuses while checks are queued or running unless --force)
 #
@@ -245,6 +247,49 @@ pick_instance() {  # -> PICK_FLAVORS PICK_VCPU, from the catalog (GraphQL cpuFla
     if [ -s "$cat" ] && grep -q cpuFlavors "$cat"; then PICK_FROM="RunPod's CPU catalog"; else PICK_FROM="the fallback order (no catalog)"; fi
 }
 
+# WHAT A LOST BOX TAKES WITH IT, AND WHAT `up` BRINGS BACK (lane w52-lease, 2026-12-13). The box disk holds, under
+# $CPC_HOME_BOX: the source repo and job trees (reseeded per job from git), each job worktree's pixi environment
+# (reinstalled per job), the tiers' library store lib/host-identical and lib/sm_89-* (NOT persisted anywhere: the first
+# job on a new box rebuilds every unit, lib-cpu "units to build: all"), ts-cache/ (the box's copy of the compiled check
+# programs; every job also GETs any box's programs from R2 by key, NC_TS_URLS, so these come back per job, not cold),
+# peaks.tsv (the measured unit peaks), and tiers/ (table/: the evidence table; last-release.json: the affected tier's
+# <since>). Every job's results carry a copy of the last three (peaks.tsv, verdict-table/table/, and a release job's
+# tiers/last-release.json) to R2; restore_pick finds the newest of each among this lane's newest CPC_RESTORE_JOBS (12)
+# persisted jobs (fetched once into $NVC_HOME/restore/<tag>) and `up` ships them to the new box before any job, so a
+# new box carries rows by key instead of re-running them and starts from measured peaks. A restored table is safe: a
+# row is carried only while its key is unchanged (tools/ops/verdict_table.py).
+restore_pick() {  # prints "<what> <path>" for table, release and peaks (each the newest found); fetches what it lacks
+    local ph=${MOJOLEARN_PERSIST_HOME:-$HOME/mojolearn-evidence/box-persist} j tag d p tbl='' rel='' pk=''
+    mkdir -p "$NVC_HOME/restore"
+    for j in $(ls -t "$ph"/nvc-"$CPC_LANE"-*/job.txt 2> /dev/null | sed -n "1,${CPC_RESTORE_JOBS:-12}p"); do
+        tag=$(basename "$(dirname "$j")"); d=$NVC_HOME/restore/$tag
+        if [ ! -d "$d" ]; then
+            if ! python3 "$ROOT/tools/box_persist.py" fetch --tag "$tag" --dest "$d" --extract > "$d.log" 2>&1; then
+                rm -rf "$d"; continue
+            fi
+        fi
+        if [ -z "$tbl" ]; then p=$(ls -d "$d"/*/verdict-table/table 2> /dev/null | sed -n 1p) || p=''; [ ! -f "$p/verdicts.tsv" ] || tbl=$p; fi
+        if [ -z "$rel" ]; then p=$(ls "$d"/*/tiers/last-release.json 2> /dev/null | sed -n 1p) || p=''; [ ! -s "$p" ] || rel=$p; fi
+        if [ -z "$pk" ]; then p=$(ls "$d"/*/peaks.tsv 2> /dev/null | sed -n 1p) || p=''; [ ! -s "$p" ] || pk=$p; fi
+        [ -z "$tbl" ] || [ -z "$rel" ] || [ -z "$pk" ] || break
+    done
+    echo "table ${tbl:--}"; echo "release ${rel:--}"; echo "peaks ${pk:--}"
+}
+restore_ship() {  # the box is up (pod_env): the restore_pick files into $CPC_HOME_BOX; one line of what came back
+    local what p got=''
+    while read -r what p; do
+        [ "$p" != - ] || continue
+        case "$what" in
+            table) tar -C "$(dirname "$p")" -cf - table | BOX_TIMEOUT=300 box "mkdir -p $CPC_HOME_BOX/tiers && rm -rf $CPC_HOME_BOX/tiers/table && tar -C $CPC_HOME_BOX/tiers -xf -" \
+                       && got="$got evidence table ($(grep -c . "$p/verdicts.tsv") rows, $p)," ;;
+            release) BOX_TIMEOUT=120 box "mkdir -p $CPC_HOME_BOX/tiers && cat > $CPC_HOME_BOX/tiers/last-release.json" < "$p" \
+                       && got="$got last release record ($p)," ;;
+            peaks) BOX_TIMEOUT=120 box "mkdir -p $CPC_HOME_BOX && cat > $CPC_HOME_BOX/peaks.tsv" < "$p" && got="$got unit peaks ($p)," ;;
+        esac
+    done < <(restore_pick)
+    say "restored from R2:${got:- nothing (no persisted job of lane $CPC_LANE carried them)}; cold: the library store (every unit rebuilt by the first job), the pixi environments, the tools seed; per job from R2: the compiled check programs (NC_TS_URLS)"
+}
+
 summary_verdict() {  # <id> <summary output>: prints the RESULT line; exit 0 green, 1 red, 2 pending or no summary
     local id=$1 f=$2 st head res
     # first match by `sed -n 1p` (reads all its input), never `head -n 1`: under set -e + pipefail a SIGPIPE'd writer
@@ -276,7 +321,7 @@ summary_verdict() {  # <id> <summary output>: prints the RESULT line; exit 0 gre
 }
 
 cmd="${1:-}"; shift || true
-case "$cmd" in up|tools|down)
+case "$cmd" in up|tools|down|restore)
     [ "${MOJOLEARN_ORCHESTRATOR:-0}" = 1 ] || die "only the orchestrator provisions or changes the box: '$cmd' needs MOJOLEARN_ORCHESTRATOR=1. A lane may only 'check' on a box that is up." ;;
 esac
 case "$cmd" in
@@ -321,6 +366,7 @@ git config --global --add safe.directory '*'
 echo BOX nproc=\$(nproc) mem_gib=\$(awk '/MemTotal/ {print int(\$2/1048576)}' /proc/meminfo) cpu=\"\$(grep -m 1 'model name' /proc/cpuinfo | cut -d: -f2 | sed 's/^ *//')\"" \
         < /dev/null > "$TMPD/box.txt" 2>&1 || { cat "$TMPD/box.txt" >&2; die "box setup failed; the box is up (tools/cpu_central.sh down to delete it)"; }
     mkdir -p "$NVC_HOME/lanes/$CPC_LANE"; echo "$CPC_KEY" > "$NVC_HOME/lanes/$CPC_LANE/pod"
+    restore_ship || say "restore from R2 failed (above); the box starts cold"   # WHAT A LOST BOX TAKES WITH IT
     boxline=$(grep '^BOX ' "$TMPD/box.txt" | tail -n 1)
     per=$(awk -v c="$COST_HR" -v n="$(printf '%s' "$boxline" | sed -n 's/.*nproc=\([0-9]*\).*/\1/p')" 'BEGIN{if (c+0 > 0 && n+0 > 0) printf "%.4f", c/n; else print "?"}')
     slots=$(BOX_TIMEOUT=60 box "cat $QD/slots" < /dev/null 2> /dev/null | tr -dc 0-9 || true)
@@ -487,6 +533,11 @@ sh)
     need_box
     BOX_TIMEOUT=14400 box "$NVQ hold $(sq "export PATH=/root/.pixi/bin:\$PATH; cd /root/mojolearn && bash -c $(sq "$*")")"
     ;;
+restore)
+    # what `up` ships to a new box from R2 (WHAT A LOST BOX TAKES WITH IT); --dry-run: the pick only, no box
+    case "${1:-}" in --dry-run) restore_pick; exit 0 ;; '') ;; *) die "restore [--dry-run]" ;; esac
+    need_box; restore_ship
+    ;;
 tools)
     sha=$(git -C "$ROOT" rev-parse --verify -q "${1:?tools <sha>}^{commit}") || die "no commit $1 in this checkout"
     need_box
@@ -505,5 +556,5 @@ down)
     MOJOLEARN_NVC_DOWN=1 "$DEVPOD" down "$CPC_KEY"
     rm -f "$NVC_HOME/lanes/$CPC_LANE/pod"
     ;;
-*) sed -n 2,75p "$0"; exit 2 ;;
+*) sed -n 2,80p "$0"; exit 2 ;;
 esac

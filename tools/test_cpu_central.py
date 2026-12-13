@@ -49,7 +49,7 @@ def test_usage_and_unknown_command(tmp_path):
     assert got.returncode == 2
 
 
-@pytest.mark.parametrize("cmd", [["up"], ["down"], ["tools", "HEAD"]])
+@pytest.mark.parametrize("cmd", [["up"], ["down"], ["tools", "HEAD"], ["restore", "--dry-run"]])
 def test_provisioning_is_orchestrator_only(tmp_path, cmd):
     got = run(tmp_path, *cmd)
     assert got.returncode != 0 and "only the orchestrator" in got.stderr
@@ -588,3 +588,31 @@ def test_the_watcher_records_its_reason_before_the_move_and_the_last_lease_answe
     assert 'last "$out"' in body and "last_lease.txt" in body
     # a pod that answers with work in its queue is not deleted for a BAD lease until @BADMAX@ rounds
     assert "the queue has work" in body and "@BADMAX@" in body
+
+
+def test_restore_picks_the_newest_persisted_table_release_record_and_peaks(tmp_path):
+    # lane w52-lease: what a lost box took with it comes back at `up` from the newest persisted jobs (already fetched
+    # here into $NVC_HOME/restore/<tag>, so no R2 call): the newest job with each part wins, a job without it is skipped
+    tags = ["nvc-cpuchk-20261213T042644Z-4a0bf6", "nvc-cpuchk-20261213T033433Z-f27754",
+            "nvc-cpuchk-20261212T235034Z-f11019", "nvc-cpuchk2-20261213T050000Z-aaaaaa"]
+    for age, tag in enumerate(tags):
+        p = tmp_path / "persist" / tag
+        p.mkdir(parents=True)
+        (p / "job.txt").write_text(f"x\t{tag.split('-')[1]}\tjob\t/r\n")
+        os.utime(p / "job.txt", (2_000_000_000 - age * 60, 2_000_000_000 - age * 60))
+        (tmp_path / "cpc" / "restore" / tag / "final").mkdir(parents=True)
+    newest, middle, oldest, other_lane = (tmp_path / "cpc" / "restore" / t / "final" for t in tags)
+    (middle / "verdict-table" / "table").mkdir(parents=True)
+    (middle / "verdict-table" / "table" / "verdicts.tsv").write_text("name\tkey\tverdict\nx\tk\tpass\n")
+    (middle / "peaks.tsv").write_text("lib-cpu\t13000000\n")
+    (oldest / "tiers").mkdir()
+    (oldest / "tiers" / "last-release.json").write_text('{"sha": "db8f6e070a"}')
+    (oldest / "peaks.tsv").write_text("older\t1\n")
+    (other_lane / "peaks.tsv").write_text("cpc2's\t1\n")   # another box's lane is never taken
+    got = run(tmp_path, "restore", "--dry-run", MOJOLEARN_ORCHESTRATOR="1")
+    assert got.returncode == 0, got.stderr
+    assert got.stdout.splitlines() == [f"table {middle}/verdict-table/table", f"release {oldest}/tiers/last-release.json",
+                                       f"peaks {middle}/peaks.tsv"], got.stdout
+    # nothing persisted: every part says so
+    got = run(tmp_path, "restore", "--dry-run", MOJOLEARN_ORCHESTRATOR="1", MOJOLEARN_PERSIST_HOME=str(tmp_path / "none"))
+    assert got.returncode == 0 and got.stdout.splitlines() == ["table -", "release -", "peaks -"], got.stdout
