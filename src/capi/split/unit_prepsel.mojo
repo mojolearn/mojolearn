@@ -10,7 +10,15 @@ from core.split_unit import (
     split_int, split_unit_hello, split_put_text, split_put_plan, split_put_result, split_unit_fail, split_with_kind,
     split_not_here,
 )
-from core.split_unit_map import SPLIT_UNIT_PREPSEL
+from core.split_unit_names import SPLIT_UNIT_PREPSEL
+# wave 55 (lane w55-schema-tables' seam, wired by lane w55-layers): this unit's estimators' packed schema rows
+# (core/member_schema_rows_prepsel.mojo, generated), answered to SEAM_SCHEMA_ROWS once per estimator per asking binary
+from core.member_schema_seam import SEAM_SCHEMA_ROWS, schema_rows_put
+from core.member_schema_rows_prepsel import schema_rows_prepsel
+# lane w55-layers: this unit's schema hooks (tools/ops/capi_units.json hook_modules: x_prep.prep_schema_hooks), which
+# the front and every other unit compiled directly; core/split_hooks_prepsel.mojo is generated into the split stage
+from core.split_unit import SEAM_SCHEMA_HOOK
+from core.split_hooks_prepsel import split_hooks_answer
 from core.split_unit import SPLIT_OP_VERIFY
 from core.verify_table_prepsel import verify_prepsel_answer
 from core.split_unit import SPLIT_OP_SEAM
@@ -26,6 +34,12 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         if member_admit_prepsel_answer(seam, aa, na, pp, np):
             return
         if front_seam_prepsel_answer(seam, aa, na, pp, np):  # lane untangle-front: core/seam_door_family.mojo
+            return
+        if seam == SEAM_SCHEMA_HOOK:  # once per hooked param of a construction (the encoders' categories, spline knots)
+            split_hooks_answer(aa, na, pp, np)  # this unit's param hooks (generated: core/split_hooks_prepsel.mojo)
+            return
+        if seam == SEAM_SCHEMA_ROWS:  # last: once per estimator per binary, after every per-call seam
+            schema_rows_put(schema_rows_prepsel(split_int(pp, np, 1)), aa, na)
             return
         raise split_not_here("prepsel", "seam " + String(seam))
     if operation == SPLIT_OP_VERIFY:

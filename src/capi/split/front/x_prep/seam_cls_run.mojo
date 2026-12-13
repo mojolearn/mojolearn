@@ -5,7 +5,7 @@ overlay "x_prep/seam_cls_run.mojo"): the same name, the whole classifier program
 with the direct call on the caller's values, read and written in place). One unit call with two small request lists
 per program run (the single form's note). Imports no prep-stack module."""
 from core.split_unit import split_unit_seam
-from core.split_unit_map import SPLIT_UNIT_PREP
+from core.split_unit_names import SPLIT_UNIT_PREP
 from core.seam_ids_map import SEAM_PREP_CLS_RUN
 
 

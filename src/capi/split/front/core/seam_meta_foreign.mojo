@@ -7,7 +7,7 @@ Imports no META member."""
 from core.member_abi import MemberPlan
 from core.meta_words import meta_admit_handle
 from core.split_unit import split_unit_seam
-from core.split_unit_map import SPLIT_UNIT_META
+from core.split_unit_names import SPLIT_UNIT_META
 from core.seam_ids_foreign import SEAM_META_PLAN_FOREIGN
 
 

@@ -12,7 +12,15 @@ from core.split_unit import (
     split_int, split_unit_hello, split_put_text, split_put_plan, split_put_result,
     split_unit_fail, split_with_kind, split_table_at, split_not_here,
 )
-from core.split_unit_map import SPLIT_UNIT_SERIES
+from core.split_unit_names import SPLIT_UNIT_SERIES
+# wave 55 (lane w55-schema-tables' seam, wired by lane w55-layers): this unit's estimators' packed schema rows
+# (core/member_schema_rows_series.mojo, generated), answered to SEAM_SCHEMA_ROWS once per estimator per asking binary
+from core.member_schema_seam import SEAM_SCHEMA_ROWS, schema_rows_put
+from core.member_schema_rows_series import schema_rows_series
+# wave 55 (lane w55-fn-verify-tables' seam, wired by lane w55-layers): this unit's functions' packed layout and params
+# rows (core/function_schema_rows_series.mojo, generated), answered twice per function per process (its plan's build)
+from core.seam_ids_function import SEAM_FUNCTION_SCHEMA_ROWS
+from core.function_schema_rows_series import function_schema_rows_series
 from core.split_unit_fn import split_put_function_route
 from core.split_unit import SPLIT_OP_SEAM, SEAM_SCHEMA_HOOK
 from core.split_hooks_series import split_hooks_answer  # generated into the split stage by tools/ops/capi_split.py
@@ -40,6 +48,12 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
         split_hooks_answer(aa, na, pp, np)  # this unit's param hooks (generated: core/split_hooks_series.mojo)
         return
     if archive_unit_series_answer(seam, aa, na, pp, np):
+        return
+    if seam == SEAM_SCHEMA_ROWS:  # last: once per estimator per binary, after every per-call seam
+        schema_rows_put(schema_rows_series(split_int(pp, np, 1)), aa, na)
+        return
+    if seam == SEAM_FUNCTION_SCHEMA_ROWS:  # twice per function per process (its plan's build)
+        schema_rows_put(function_schema_rows_series(split_int(pp, np, 1), split_int(pp, np, 2) != 0), aa, na)
         return
     raise split_not_here("series", "seam " + String(seam))
 

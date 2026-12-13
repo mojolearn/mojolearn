@@ -3,7 +3,7 @@
 calls through the neural session unit's entry (SEAM_OPTIM_DEVICE_SET; SEAM_SCHEDULE_CONFIG_DEVICE, lane core10). Once
 per NN_OPTIM construction / per schedule from_config. Imports no neural module."""
 from core.split_unit import split_unit_seam, SEAM_OPTIM_DEVICE_SET, SEAM_SCHEDULE_CONFIG_DEVICE
-from core.split_unit_map import SPLIT_UNIT_NNSESSION
+from core.split_unit_names import SPLIT_UNIT_NNSESSION
 from core.member_schema_types import SchemaValue
 
 

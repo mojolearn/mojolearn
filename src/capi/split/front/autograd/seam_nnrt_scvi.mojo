@@ -6,7 +6,7 @@ call: the arguments cross by address (the counts, codes and parameter buffers st
 answer is written into this caller's value. Imports no tape, session or kernel module."""
 from core.cast_in import CastIn
 from core.split_unit import split_unit_seam
-from core.split_unit_map import SPLIT_UNIT_NNRT
+from core.split_unit_names import SPLIT_UNIT_NNRT
 from core.seam_ids_nnrt import SEAM_NNRT_SCVI_FIT, SEAM_NNRT_SCVI_INFER
 from core.scvi_types import ScviConfig, ScviFitOptions, ScviInferOptions, ScviFitResult, ScviCounts
 

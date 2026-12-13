@@ -375,7 +375,10 @@ def test_main_exit_codes_and_report(tmp_path, capsys):
     mod(tmp_path, "core/words.mojo", "fa.model")
     assert lay.main(["--root", str(tmp_path), "--workers", "1"]) == 1
     out = capsys.readouterr().out
-    assert "LAYERING a core/words.mojo -> fa/model.mojo" in out and "a=1 b=0 c=0 d=0 leaf=0 map=0" in out
+    assert "LAYERING a core/words.mojo -> fa/model.mojo" in out
+    assert "a=1 b=0 c=0 d=0 leaf=0 inner=0 service=0 map=0" in out
+    # every edge violation is followed by its chain from a root of the walk (lane w55-layers)
+    assert "\n  chain: capi/split/unit_alpha.mojo > core/words.mojo > fa/model.mojo\n" in out
     assert lay.main(["--root", str(tmp_path), "--workers", "1", "--report"]) == 0
     out = capsys.readouterr().out
     assert out.startswith("check_layering report: a=1 b=0") and "floor -> fa" in out
@@ -392,6 +395,174 @@ def test_an_allowed_leaf_that_is_a_registered_generated_table_absent_from_the_ch
     assert [p for p in layering.problems if "allowed leaf" in p[2]] == [
         ("map", "stk/gone.mojo", "(allowed leaf of stk: no such file)")]
     assert layering.leaves["stk/table_generated.mojo"] == "stk"
+
+
+# ---- the three layers of the floor (lane w55-layers): the inner core and the declared services
+
+
+def add_layers(root, inner=None, services=()):
+    """Add "inner_core" (a list of (module, reason) or of whole rows; None: no key) and "services" to the test data."""
+    path = root / "tools" / "ops" / "layering.json"
+    data = json.loads(path.read_text())
+    if inner is not None:
+        data["inner_core"] = {"modules": [row if isinstance(row, dict) else {"module": row[0], "reason": row[1]}
+                                          for row in inner]}
+    data["services"] = list(services)
+    path.write_text(json.dumps(data, indent=1) + "\n")
+
+
+def test_inner_a_floor_module_every_unit_compiles_needs_its_row(tmp_path):
+    clean_tree(tmp_path)  # core/words.mojo is in the closure of all three unit roots
+    assert lines(tmp_path) == []  # data without "inner_core": the layers are not judged
+    add_layers(tmp_path, inner=[])
+    found = lines(tmp_path)
+    assert len(found) == 1 and found[0].startswith(
+        "LAYERING inner core/words.mojo -> (compiled into every unit and not in inner_core"), found
+    assert "e.g. capi/split/unit_alpha.mojo > core/words.mojo)" in found[0]
+    add_layers(tmp_path, inner=[("core/words.mojo", "the words every unit reads")])
+    assert lines(tmp_path) == []
+    # a module only some units compile is not inner core, declared or not
+    mod(tmp_path, "core/some.mojo")
+    mod(tmp_path, "fb/model.mojo", "core.words", "core.some")
+    assert lines(tmp_path) == []
+
+
+def test_inner_the_inner_core_imports_only_itself(tmp_path):
+    clean_tree(tmp_path)
+    mod(tmp_path, "core/other.mojo")
+    mod(tmp_path, "core/words.mojo", "core.other")
+    add_layers(tmp_path, inner=[("core/words.mojo", "the words every unit reads")])
+    found = lines(tmp_path)
+    assert "LAYERING inner core/words.mojo -> core/other.mojo" in found
+    # core/other.mojo is now in every unit too: the same file is also named as undeclared, with its chain
+    assert any(line.startswith("LAYERING inner core/other.mojo -> (compiled into every unit") for line in found), found
+    add_layers(tmp_path, inner=[("core/words.mojo", "the words"), ("core/other.mojo", "the other words")])
+    assert lines(tmp_path) == []
+
+
+def test_inner_an_inner_module_is_read_as_its_split_form(tmp_path):
+    # the single form of an overlay imports the families; a split build compiles its split form, which is what is judged
+    clean_tree(tmp_path)
+    mod(tmp_path, "capi/split/unit_alpha.mojo", "fa.rows_alpha", "core.words", "core.resolve")
+    mod(tmp_path, "capi/split/unit_beta.mojo", "fb.rows_beta", "core.resolve")
+    mod(tmp_path, "capi/split/unit_stk.mojo", "stk.inner", "core.resolve")
+    add_layers(tmp_path, inner=[("core/words.mojo", "the words"), ("core/resolve.mojo", "the resolver every unit asks")])
+    assert lines(tmp_path) == []
+    mod(tmp_path, "core/extra.mojo")
+    mod(tmp_path, "capi/split/front/core/resolve.mojo", "core.words", "core.extra")
+    assert "LAYERING inner core/resolve.mojo -> core/extra.mojo" in lines(tmp_path)
+
+
+def test_inner_rows_state_a_reason_and_name_a_file(tmp_path):
+    clean_tree(tmp_path)
+    add_layers(tmp_path, inner=[("core/words.mojo", ""), ("core/gone.mojo", "was here"), ("fa/model.mojo", "a family's"),
+                                {"module": "core/written_by_the_build.mojo", "reason": "generated", "absent_ok": True}])
+    found = lines(tmp_path)
+    assert "LAYERING map core/words.mojo -> (inner_core row: no reason; a module of the inner core states why every " \
+           "unit needs it)" in found
+    assert "LAYERING map core/gone.mojo -> (inner_core row: no such file; delete the row)" in found
+    assert any(line.startswith("LAYERING map fa/model.mojo -> (inner_core row: a family's") for line in found), found
+    assert not any("written_by_the_build" in line for line in found), found
+
+
+def test_service_closed_imports_only_the_inner_core_itself_and_what_it_uses(tmp_path):
+    clean_tree(tmp_path)
+    mod(tmp_path, "core/codec.mojo", "core.words", "core.codec_text", "core.helper")
+    mod(tmp_path, "core/codec_text.mojo", "core.words")
+    mod(tmp_path, "core/helper.mojo", "core.door")
+    mod(tmp_path, "core/door.mojo", "core.words")
+    mod(tmp_path, "core/entry.mojo", "core.resolve", "core.words", "core.codec")
+    inner = [("core/words.mojo", "the words")]
+    codec = {"service": "codec", "closed": True, "modules": ["core/codec*.mojo"]}
+    add_layers(tmp_path, inner=inner, services=[codec])
+    assert lines(tmp_path) == ["LAYERING service core/codec.mojo -> core/helper.mojo"]
+    helpers = {"service": "helpers", "modules": ["core/helper.mojo"]}
+    add_layers(tmp_path, inner=inner, services=[dict(codec, uses=["helpers"]), helpers])
+    assert lines(tmp_path) == []
+    # a service the closed one does not name, an unknown one, a module in two services, a pattern with no file
+    add_layers(tmp_path, inner=inner, services=[dict(codec, uses=["nowhere"]), helpers,
+                                                {"service": "twice", "modules": ["core/helper.mojo", "core/none.mojo"]}])
+    found = lines(tmp_path)
+    assert "LAYERING service core/codec.mojo -> core/helper.mojo" in found
+    assert "LAYERING map service:codec -> (uses 'nowhere', which is no service)" in found
+    assert "LAYERING map core/helper.mojo -> (in services helpers and twice)" in found
+    assert "LAYERING map core/none.mojo -> (service twice: no such file; delete the row)" in found
+
+
+def test_service_never_reaches_a_module_it_does_not_compile_with_the_chain(tmp_path):
+    clean_tree(tmp_path)
+    mod(tmp_path, "core/codec.mojo", "core.words", "core.helper")
+    mod(tmp_path, "core/helper.mojo", "core.door")
+    mod(tmp_path, "core/door.mojo", "core.words")
+    mod(tmp_path, "core/entry.mojo", "core.resolve", "core.words", "core.codec")
+    inner = [("core/words.mojo", "the words")]
+    never = {"service": "codec", "modules": ["core/codec.mojo"],
+             "never": [{"module": "core/door.mojo", "reason": "reading bytes needs no door"}]}
+    add_layers(tmp_path, inner=inner, services=[never])
+    assert lines(tmp_path) == ["LAYERING service core/codec.mojo -> (service codec never compiles core/door.mojo: "
+                               "reading bytes needs no door; chain core/codec.mojo > core/helper.mojo > core/door.mojo)"]
+    mod(tmp_path, "core/helper.mojo")  # the edge is cut
+    assert lines(tmp_path) == []
+    # the split view: core/entry.mojo imports the resolver's single form, whose family imports a split build never
+    # compiles; its split form imports core/words.mojo only
+    seam = {"service": "entry", "modules": ["core/entry.mojo"],
+            "never": [{"module": "fa/rows_alpha.mojo", "reason": "the resolver's rows are the units'"}]}
+    add_layers(tmp_path, inner=inner, services=[seam])
+    assert lines(tmp_path) == []
+    mod(tmp_path, "capi/split/front/core/resolve.mojo", "core.words", "fa.rows_alpha")
+    found = lines(tmp_path)
+    assert any("service entry never compiles fa/rows_alpha.mojo" in line
+               and "chain core/entry.mojo > core/resolve.mojo > fa/rows_alpha.mojo" in line for line in found), found
+
+
+def test_service_a_package_initializer_no_file_imports_is_read(tmp_path):
+    # a package initializer is compiled with its package and is the import of no file: a declared one is a root of the walk
+    clean_tree(tmp_path)
+    mod(tmp_path, "stk/__init__.mojo", "stk.inner")
+    init = {"service": "initializers", "modules": ["stk/__init__.mojo"],
+            "never": [{"module": "stk/inner.mojo", "reason": "an initializer re-exports nothing heavy"}]}
+    add_layers(tmp_path, inner=[("core/words.mojo", "the words")], services=[init])
+    found = lines(tmp_path)
+    assert len(found) == 1 and "service initializers never compiles stk/inner.mojo" in found[0], found
+    mod(tmp_path, "stk/__init__.mojo")
+    assert lines(tmp_path) == []
+
+
+def test_layers_table_and_report(tmp_path, capsys):
+    clean_tree(tmp_path)
+    mod(tmp_path, "core/codec.mojo", "core.words")
+    mod(tmp_path, "core/entry.mojo", "core.resolve", "core.words", "core.codec")
+    add_layers(tmp_path, inner=[("core/words.mojo", "the words")],
+               services=[{"service": "codec", "modules": ["core/codec.mojo"]}])
+    out_path = tmp_path / "layers.tsv"
+    assert lay.main(["--root", str(tmp_path), "--workers", "1", "--layers", str(out_path)]) == 0
+    capsys.readouterr()
+    rows = [line.split("\t") for line in out_path.read_text().splitlines()]
+    assert rows[0] == ["module", "layer", "units", "unit_roots"]
+    by_module = {r[0]: r[1:] for r in rows[1:]}
+    assert by_module["core/words.mojo"] == ["inner", "3", "3"]
+    assert by_module["core/codec.mojo"] == ["service:codec", "0", "3"]
+    assert by_module["core/entry.mojo"] == ["shared", "0", "3"]
+    assert by_module["capi/split/unit_alpha.mojo"][0] == "family:fa"
+    assert "fa/model.mojo" not in by_module  # the table is the floor's
+    assert lay.main(["--root", str(tmp_path), "--workers", "1", "--report"]) == 0
+    assert "inner core: 1 modules declared; 1 declared services over 1 modules" in capsys.readouterr().out
+
+
+def test_the_repository_layers_data_holds(tmp_path):
+    # the checked-in inner core and services: every row states its reason and names a file of this checkout (or says
+    # absent_ok), no module is in two layers, every used service exists
+    layering = lay.load(ROOT)
+    bad = [p for p in layering.problems if "inner_core" in p[2] or "service" in p[1] + p[2] or "never" in p[2]]
+    assert not bad, bad
+    assert layering.inner_declared and len(layering.inner) >= 26
+    assert "core/split_unit.mojo" in layering.inner and "core/member_host_door.mojo" not in layering.inner
+    assert layering.service_of["core/archive_member_common.mojo"] == "model-file"
+    data = json.loads((ROOT / lay.DATA).read_text())
+    assert list(data)[-1] == "family_in_core"  # write_classes rewrites the data's last key in place
+    for row in data["services"]:
+        for item in row.get("never", []):
+            assert item["reason"], item
 
 
 def test_the_repository_data_holds_its_own_shape():

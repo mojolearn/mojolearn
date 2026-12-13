@@ -18,7 +18,7 @@ from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_SEAM, SPLIT_OP_NEW_KIND, SPLIT_OP_WORDS,
     split_int, split_unit_hello, split_put_result, split_unit_fail, split_not_here,
 )
-from core.split_unit_map import SPLIT_UNIT_PREP
+from core.split_unit_names import SPLIT_UNIT_PREP
 from core.seam_ids_prep import (
     SEAM_PREP_ENTRY, SEAM_PREP_SCALER_DIRECT,
     SEAM_PREP_SCRUBLET_PUBLISH,

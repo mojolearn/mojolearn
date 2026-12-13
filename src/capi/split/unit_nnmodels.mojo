@@ -11,7 +11,11 @@ from core.split_unit import (
     split_int, split_unit_hello, split_put_text, split_put_plan, split_put_result, split_unit_fail, split_with_kind,
     split_not_here,
 )
-from core.split_unit_map import SPLIT_UNIT_NNMODELS
+from core.split_unit_names import SPLIT_UNIT_NNMODELS
+# wave 55 (lane w55-schema-tables' seam, wired by lane w55-layers): this unit's estimators' packed schema rows
+# (core/member_schema_rows_nnmodels.mojo, generated), answered to SEAM_SCHEMA_ROWS once per estimator per asking binary
+from core.member_schema_seam import SEAM_SCHEMA_ROWS, schema_rows_put
+from core.member_schema_rows_nnmodels import schema_rows_nnmodels
 from core.split_unit import SPLIT_OP_VERIFY
 from core.verify_table_nnmodels import verify_nnmodels_answer
 from core.split_hooks_nnmodels import split_hooks_answer  # generated into the split stage by tools/ops/capi_split.py
@@ -55,6 +59,9 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         elif seam == SEAM_SCHEMA_HOOK:
             split_hooks_answer(aa, na, pp, np)
         elif not archive_unit_arima_answer(seam, aa, na, pp, np):  # split-seams-b: core/seam_archive.mojo
+            if seam == SEAM_SCHEMA_ROWS:  # last: once per estimator per binary, after every per-call seam
+                schema_rows_put(schema_rows_nnmodels(split_int(pp, np, 1)), aa, na)
+                return
             raise split_not_here("nnmodels", "seam " + String(seam))
         return
     if operation == SPLIT_OP_VERIFY:

@@ -16,7 +16,7 @@
 #     accumulating backward into leaves never written before.
 # Every comparison prints its digest.
 from std.memory import bitcast
-from autograd import Tape, Tensor
+from autograd.tape import Tape, Tensor
 from autograd.model import parse_model, model_forward
 # TOMBSTONE: MOJOLEARN_AUTOGRAD_MODEL_UNFUSED (unmeasured opt-in arm) use deleted 2026-11-15 by lane/expdel2-23-neural (non-owner, the read is autograd/model.mojo); code recoverable at 6524e3b41e.
 # Restore: git apply experiments/removed/MOJOLEARN_AUTOGRAD_MODEL_UNFUSED.expdel2-23-neural.patch; record in docs/TOMBSTONES.md.

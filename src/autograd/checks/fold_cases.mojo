@@ -15,7 +15,7 @@
 # TOMBSTONE: MOJOLEARN_AUTOGRAD_FOLD_V2_OFF (old path, no A/B recorded) uses deleted 2026-11-15 by lane/expdel2-23-neural (non-owner); code recoverable at afaee1c189.
 # Restore: git apply experiments/removed/MOJOLEARN_AUTOGRAD_FOLD_V2_OFF.expdel2-23-neural.patch; record in docs/TOMBSTONES.md.
 from std.memory import bitcast
-from autograd import Tape, Tensor
+from autograd.tape import Tape, Tensor
 from sequence.exec_trait import Exec
 from sequence.ops import FP, mul
 from autograd.ops import AXIS_ALL, AXIS_ROWS, AXIS_COLS

@@ -8,7 +8,7 @@ caller's own `coo.rows.copy()` did) while the caller still holds them, so no buf
 Once per UMAP fit's spectral start. Imports no family or stack module."""
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.split_unit import split_unit_seam
-from core.split_unit_map import SPLIT_UNIT_CLUSTER
+from core.split_unit_names import SPLIT_UNIT_CLUSTER
 from core.seam_ids_u3 import (
     SEAM_UMAP_SPECTRAL_COO, SEAM_UMAP_SPECTRAL_COO_REPORT, SEAM_UMAP_SPECTRAL_WHOLE_HOST, SEAM_UMAP_SPECTRAL_REPORT_HOST,
 )

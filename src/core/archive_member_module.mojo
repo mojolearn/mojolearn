@@ -66,9 +66,10 @@ from core.result_store import ResultArray
 from core.archive_member_common import (
     ArchiveLoad, ArchiveBlock, archive_block_of, archive_block_count, archive_dtype_word, archive_is_fast,
     archive_saved_mode, archive_saved_text, archive_i64_vector, archive_classes_member, archive_load_classes,
-    archive_load_state, archive_f64_at, archive_value_int, archive_value_float, archive_value_bool,
+    archive_f64_at, archive_value_int, archive_value_float, archive_value_bool,
     archive_value_text, archive_load_mode_none,
 )
+from core.archive_load_state import archive_load_state  # the one load tail (lane w55-layers: its own module)
 
 #: The format tag (core/archive_member_entry.mojo `archive_class_format`, `_load_of`).
 comptime ARCHIVE_MODULE_FORMAT = "mojolearn-module-1"

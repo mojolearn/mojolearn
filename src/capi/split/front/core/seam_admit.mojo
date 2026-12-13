@@ -15,7 +15,7 @@ from core.member_families import (
 )
 from core.shared_slot import SharedSlot
 from core.split_unit import split_unit_seam, SPLIT_SECTIONS, SPLIT_SECTION
-from core.split_unit_map import split_unit_of_family
+from core.split_unit_map_families import split_unit_of_family
 # lane split-wiring (2026-12-09): the single form's family map, so a unit is asked exactly when the single form calls
 # family code (core/seam_family_map.mojo note); a family the map names no module for is answered here as the single
 # form answers it (no call)

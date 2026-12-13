@@ -4,7 +4,7 @@
 # check prints PASS with a digest of the executor's result; the digests must
 # be equal on the host, Metal, NVIDIA and AMD.
 from std.memory import bitcast
-from autograd import Tape
+from autograd.tape import Tape
 from autograd.data import permutation, epoch_order, gather_rows
 from autograd.checks.support import check_values
 from core.philox_neural import neural_unit_at

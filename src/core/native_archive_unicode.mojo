@@ -7,7 +7,7 @@ Unicode database capsule, or user callback is involved. Literal surrogates
 remain scalar values until descriptor admission, as in unicode_escape.
 """
 from core.native_archive_span import ArchiveSpan
-from core.native_archive_unicode_names import archive_unicode_name
+from core.archive_unicode_lookup import archive_unicode_name
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 

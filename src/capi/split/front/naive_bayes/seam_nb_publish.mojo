@@ -4,7 +4,7 @@ tools/ops/capi_split.py, overlay "naive_bayes/seam_nb_publish.mojo"): the same n
 prob unit (capi/split/unit_prob.mojo answers SEAM_PROB_NB_PUBLISH / SEAM_PROB_DA_PUBLISH with the direct call).
 Once per transport publication. Imports no NaiveBayes or Discriminant module."""
 from core.split_unit import split_unit_seam
-from core.split_unit_map import SPLIT_UNIT_PROB
+from core.split_unit_names import SPLIT_UNIT_PROB
 from core.seam_ids_prob import SEAM_PROB_NB_PUBLISH, SEAM_PROB_DA_PUBLISH
 
 

@@ -16,7 +16,7 @@
 #   (c) the printed digests are the oracle's, so HostExec, Metal, NVIDIA and
 #       AMD print the same ORDER lines (diff the cpu and gpu outputs).
 from std.memory import bitcast
-from autograd import Tape, Tensor
+from autograd.tape import Tape, Tensor
 from sequence.exec_trait import Exec
 from sequence.ops import add, mul
 from autograd.checks.lifecycle import run_alias_checks

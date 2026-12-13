@@ -7,7 +7,7 @@ place). Imports no Sequential and no autograd model."""
 from core.native_json_value import JsonDoc
 from core.device_route import DeviceRoute
 from core.split_unit import split_unit_seam
-from core.split_unit_map import SPLIT_UNIT_NNLAYER
+from core.split_unit_names import SPLIT_UNIT_NNLAYER
 from core.seam_ids_nnrt import SEAM_NN_SEQ_RECIPE_INTO, SEAM_NN_SEQ_RECIPE_LOAD, SEAM_NN_SEQ_FILE_REPORT
 from core.model_verify_report import VerifyGiven
 

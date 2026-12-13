@@ -86,6 +86,77 @@ def test_the_build_key_of_a_library_moves_only_with_its_own_closure(tmp_path):
     assert core_reach.keys_from_tree(tree, ROOTS, b"other column", 1)["b"]["key"] != k3["b"]
 
 
+# ---- THE BUDGET (lane w55-layers): the lines each library compiles against the committed baseline
+
+
+def test_compiled_lines_are_each_librarys_closure_core_and_other(tmp_path):
+    tree = _tree(tmp_path / "t")
+    got = core_reach.compiled_lines(tree, ROOTS, 1)
+    # the front: its root (2), core/__init__ (0), door (2), table (4), leaf (2)
+    assert got["front"] == (10, 8, 2)
+    # unit a: its root (1), alpha/__init__ (1), alpha/rows (5), then core: __init__ 0, table 4, leaf 2, narrow 2
+    assert got["a"] == (15, 8, 7)
+    assert got["b"] == (3, 0, 3)   # its root (1), beta/__init__ (0), beta/rows (2)
+    # a file that is never counted (a build-written table that happens to be in the tree)
+    skipped = core_reach.compiled_lines(tree, ROOTS, 1, skip=["core/table.mojo"])
+    assert skipped["a"] == (11, 4, 7) and skipped["front"] == (6, 4, 2) and skipped["b"] == got["b"]
+
+
+def test_the_budget_fails_on_growth_over_the_margin_and_names_what_can_be_lowered():
+    baseline = {"front": (1000, 900, 100), "a": (2000, 1000, 1000), "b": (500, 100, 400), "gone": (10, 5, 5)}
+    measured = {"front": (1020, 900, 120),     # +2.0%: within the margin
+                "a": (2030, 1021, 1009),       # lines +1.5% within, src/core lines +2.1% over
+                "b": (400, 100, 300),          # 20% fewer: a note, no problem
+                "new": (50, 10, 40)}           # no row
+    problems, notes = core_reach.budget_problems(measured, baseline, 2.0)
+    assert problems == [
+        "BUDGET a: 1021 src/core lines, the baseline says 1000 (+21, +2.1%; margin 2%)",
+        "BUDGET new: 50 lines (10 src/core), and no row in the baseline",
+        "BUDGET gone: a baseline row of a library that is no longer built"]
+    assert notes == ["b: 400 lines, the baseline says 500 (100 fewer): the baseline can be lowered"]
+    assert core_reach.budget_problems({"front": (1021, 900, 121)}, {"front": (1000, 900, 100)}, 2.0)[0] == [
+        "BUDGET front: 1021 lines, the baseline says 1000 (+21, +2.1%; margin 2%)"]
+    assert core_reach.budget_problems(baseline, baseline, 0.0) == ([], [])
+
+
+def test_the_budget_file_round_trips_and_the_command_checks_and_writes(tmp_path, monkeypatch, capsys):
+    measured = {"front": (10, 8, 2), "a": (15, 8, 7)}
+    path = tmp_path / "budget.tsv"
+    path.write_text(core_reach.budget_text(measured, 5.0, "a note"))
+    assert core_reach.read_budget(path) == (5.0, measured)
+    assert path.read_text().splitlines()[-3:] == ["library\tlines\tcore_lines\tother_lines", "front\t10\t8\t2",
+                                                  "a\t15\t8\t7"]
+    now = dict(measured)
+    monkeypatch.setattr(core_reach, "budget_measure", lambda m, workers: dict(now))
+    assert core_reach.budget({}, "check", path, 1, None) == 0
+    assert "budget holds (2 libraries, 25 lines in all, baseline 25)" in capsys.readouterr().out
+    now["a"] = (16, 9, 7)                                   # +6.7% lines, +12.5% src/core lines: over the file's 5%
+    assert core_reach.budget({}, "check", path, 1, None) == 1
+    out = capsys.readouterr().out
+    assert "BUDGET a: 16 lines, the baseline says 15" in out and "BUDGET a: 9 src/core lines" in out
+    assert "--budget write" in out
+    assert core_reach.budget({}, "check", path, 1, 20.0) == 0    # a margin given on the command line
+    capsys.readouterr()
+    assert core_reach.budget({}, "write", path, 1, None) == 0     # the growth recorded; the file's margin is kept
+    assert core_reach.read_budget(path) == (5.0, now)
+    assert core_reach.budget({}, "check", path, 1, None) == 0
+    assert core_reach.budget({}, "check", tmp_path / "none.tsv", 1, None) == 1
+
+
+def test_the_committed_budget_names_the_front_and_every_unit_of_the_map():
+    margin, rows = core_reach.read_budget(ROOT / core_reach.BUDGET)
+    units = [u["unit"] for u in core_reach.capi_split.load_map()["units"]]
+    assert margin == core_reach.BUDGET_MARGIN_PERCENT and list(rows) == ["front"] + units
+    for name, (lines, core, other) in rows.items():
+        assert lines == core + other and lines > 0, name
+
+
+def test_the_unbuilt_modules_are_the_gitignored_tables_and_no_split_module():
+    unbuilt = core_reach.unbuilt_modules()
+    assert "core.archive_unicode_names_generated" in unbuilt and "core.unicode_printable_generated" in unbuilt
+    assert not [mod for mod in unbuilt if mod.startswith("core.split_")]
+
+
 def test_the_build_steps_leave_out_the_selector_and_the_packer_only():
     steps = core_reach.build_steps()
     assert "tools/ops/capi_split.py" in steps and "tools/ops/host_math.py" in steps

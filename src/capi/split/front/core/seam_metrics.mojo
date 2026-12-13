@@ -4,7 +4,7 @@ tools/ops/capi_split.py): the same names through the metricsfn unit's entry (cor
 capi/split/unit_metricsfn.mojo answers with the direct call). Once per score call; the buffers cross by address (the
 caller keeps them alive past the call). Imports no metrics program."""
 from core.split_unit import split_unit_seam
-from core.split_unit_map import SPLIT_UNIT_METRICSFN
+from core.split_unit_names import SPLIT_UNIT_METRICSFN
 from core.seam_ids_a import (
     SEAM_SCORE_ACCURACY, SEAM_SCORE_ACCURACY_WEIGHTED, SEAM_SCORE_R2, SEAM_SCORE_R2_WEIGHTED,
 )

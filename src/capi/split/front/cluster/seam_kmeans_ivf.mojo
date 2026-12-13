@@ -7,7 +7,7 @@ DeviceContext, device buffers, k-means parameters, trace and words: nothing is c
 Once per IVF-Flat index build or extend (the single form's note): one unit call with two small request lists. Imports
 no cluster module."""
 from core.split_unit import split_unit_seam
-from core.split_unit_map import SPLIT_UNIT_CLUSTER
+from core.split_unit_names import SPLIT_UNIT_CLUSTER
 from core.seam_ids_map import SEAM_CLUSTER_KMEANS_FIT_TRACED, SEAM_CLUSTER_KMEANS_PREDICT, SEAM_CLUSTER_PLAN_SUM_SCALE
 
 

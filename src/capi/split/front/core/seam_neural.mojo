@@ -11,7 +11,7 @@ from core.split_unit import (
     split_unit_seam, SEAM_SCVI_SETTINGS, SEAM_SCVI_DEVICE_SET, SEAM_SCVI_FILE_BYTES, SEAM_SCVI_ARCHIVE_LOAD,
     SEAM_SEQUENTIAL_MODEL_BYTES,
 )
-from core.split_unit_map import SPLIT_UNIT_NNSCVI, SPLIT_UNIT_NNLAYER
+from core.split_unit_names import SPLIT_UNIT_NNSCVI, SPLIT_UNIT_NNLAYER
 
 
 def seam_scvi_publish_late() raises:

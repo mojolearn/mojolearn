@@ -17,7 +17,7 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_SEAM, split_int, split_unit_hello, split_unit_fail, split_not_here,
 )
-from core.split_unit_map import SPLIT_UNIT_LINALG
+from core.split_unit_names import SPLIT_UNIT_LINALG
 from core.seam_ids_linalg import (
     SEAM_LINALG_ENTRY, SEAM_LINALG_WORD, SEAM_LINALG_PCA_RANDOMIZED_HOST, SEAM_LINALG_PCA_RANDOMIZED_DEVICE,
     LINALG_ENTRY_XD_TABLE, LINALG_ENTRY_XD_STORE, LINALG_ENTRY_TSVD_DECOMP, LINALG_ENTRY_IPCA, LINALG_ENTRY_NMF,

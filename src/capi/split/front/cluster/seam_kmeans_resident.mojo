@@ -6,7 +6,7 @@ caller's DeviceContext, its device buffers and its centroid words BY ADDRESS (th
 caller's named slot: nothing is created, copied or synchronized here). Once per HMM fit. Imports no cluster module."""
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.split_unit import split_unit_seam
-from core.split_unit_map import SPLIT_UNIT_CLUSTER
+from core.split_unit_names import SPLIT_UNIT_CLUSTER
 from core.seam_ids_meta import SEAM_KMEANS_ROWS_RESIDENT
 
 

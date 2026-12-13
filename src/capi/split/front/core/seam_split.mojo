@@ -10,7 +10,7 @@ from core.msel_split_words import MselSplitSpec  # lane untangle-front (rule d: 
 from core.msel_split_words import StResample  # lane seams: the resampling words' type (a core word module)
 from core.member_families import MEMBER_FAMILY_SPLIT
 from core.split_unit import split_unit_seam
-from core.split_unit_map import split_unit_of_family
+from core.split_unit_map_families import split_unit_of_family
 from core.seam_ids_b import SEAM_SPLIT_SPEC
 from core.seam_ids_w3 import SEAM_SPLIT_RESAMPLE
 

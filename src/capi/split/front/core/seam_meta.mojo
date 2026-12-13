@@ -14,7 +14,7 @@ from core.member_families import MEMBER_FAMILY_CAUSAL
 from core.result_store import ResultArray
 from core.meta_words import MetaNested, MetaAdmitFit, MetaStateView, meta_admit_handle
 from core.split_unit import split_unit_seam
-from core.split_unit_map import SPLIT_UNIT_META
+from core.split_unit_names import SPLIT_UNIT_META
 from core.seam_ids_a import (
     SEAM_META_ADMIT_NAMED, SEAM_META_ADMIT_RENEW, SEAM_META_ADMIT_RESULT, SEAM_META_ADMIT_RELEASE,
     SEAM_META_CAUSAL_RELEASE, SEAM_META_FITTED_CLONE, SEAM_META_STATE_VIEW, SEAM_META_STATE_NESTED_PLAN,

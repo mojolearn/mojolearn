@@ -8,7 +8,7 @@
 # gradient equals the fused first-order path bit for bit (information, not a gate).
 from std.math import tanh
 from std.memory import bitcast
-from autograd import Tape, Tensor
+from autograd.tape import Tape, Tensor
 from autograd.higher import backward_recorded, backward_scalar_recorded
 from autograd.layers import layer_norm
 from autograd.ops import RELU, SIGMOID, TANH, SOFTMAX

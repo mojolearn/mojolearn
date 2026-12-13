@@ -34,8 +34,9 @@ from core.arena_cache_run import (
     arena_cache_free,
 )
 
-#: `route.flags` bit: `route.fifth` is the image's member device store.
-comptime SEQ_ROUTE_STORE = 1048576
+# `route.flags` bit: `route.fifth` is the image's member device store. Defined in the leaf core/seq_route_words.mojo
+# (lane w55-layers: the scaler's route words name it without compiling this module) and named here as before.
+from core.seq_route_words import SEQ_ROUTE_STORE
 #: The scope cache's family prefix of the x_sequence members.
 comptime SEQ_STORE_PREFIX = "x_sequence"
 

@@ -17,7 +17,7 @@ from core.native_descriptor_call import native_descriptor_call
 from core.shared_slot import SharedSlot
 from core.seam_ids_prep import PREP_METRICS_OP_R2, PREP_METRICS_OP_R2_WEIGHTED  # = MR_R2 / MR_R2_WEIGHTED (asserted in unit_prep)
 from core.split_unit import split_unit_seam, SPLIT_SECTIONS, SPLIT_SECTION
-from core.split_unit_map import SPLIT_UNIT_PREP
+from core.split_unit_names import SPLIT_UNIT_PREP
 from core.seam_ids_prep import (
     SEAM_PREP_ENTRY, SEAM_PREP_SCALER_DIRECT,
     SEAM_PREP_SCRUBLET_PUBLISH,

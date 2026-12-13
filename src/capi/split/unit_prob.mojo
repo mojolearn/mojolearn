@@ -11,7 +11,15 @@ from core.split_unit import (
     split_int, split_unit_hello, split_put_text, split_put_plan, split_put_result, split_unit_fail, split_with_kind,
     split_not_here,
 )
-from core.split_unit_map import SPLIT_UNIT_PROB
+from core.split_unit_names import SPLIT_UNIT_PROB
+# wave 55 (lane w55-schema-tables' seam, wired by lane w55-layers): this unit's estimators' packed schema rows
+# (core/member_schema_rows_prob.mojo, generated), answered to SEAM_SCHEMA_ROWS once per estimator per asking binary
+from core.member_schema_seam import SEAM_SCHEMA_ROWS, schema_rows_put
+from core.member_schema_rows_prob import schema_rows_prob
+# lane w55-layers: this unit's schema hooks (tools/ops/capi_units.json hook_modules: gaussian_process.gp_schema), which
+# the front and every other unit compiled directly; core/split_hooks_prob.mojo is generated into the split stage
+from core.split_unit import SEAM_SCHEMA_HOOK
+from core.split_hooks_prob import split_hooks_answer
 from core.split_unit import SPLIT_OP_VERIFY, SPLIT_OP_SEAM
 from core.verify_table_prob import verify_prob_answer
 from gaussian_process.member_route_rows_fam2bp import fam2bp_route_serves, fam2bp_route
@@ -57,6 +65,12 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
         discriminant_member_publish(split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3))
         split_put_result(result, 0)
     else:
+        if seam == SEAM_SCHEMA_HOOK:  # once per hooked param of a construction (the GP kernels' bounds)
+            split_hooks_answer(aa, na, pp, np)  # this unit's param hooks (generated: core/split_hooks_prob.mojo)
+            return
+        if seam == SEAM_SCHEMA_ROWS:  # last: once per estimator per binary, after every per-call seam
+            schema_rows_put(schema_rows_prob(split_int(pp, np, 1)), aa, na)
+            return
         raise split_not_here("prob", "seam " + String(seam))
 
 

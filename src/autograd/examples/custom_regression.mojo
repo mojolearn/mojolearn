@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # A user-defined model and loss trained entirely in native Mojo.
-from autograd import Tape
+from autograd.tape import Tape
 from sequence.exec import HostExec
 from sequence.ops import FP, Args, OP_OPT, OPT_SGD
 

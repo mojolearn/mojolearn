@@ -9,7 +9,7 @@ from core.member_families import (
     MEMBER_FAMILY_TREE,
 )
 from core.split_unit import split_unit_seam
-from core.split_unit_map import split_unit_of_family
+from core.split_unit_map_families import split_unit_of_family
 from core.seam_ids_front import (
     SEAM_FINISH_GP_KERNEL, SEAM_FINISH_GP, SEAM_FINISH_LINEAR_SVM, SEAM_FINISH_LOGISTIC, SEAM_FINISH_SGD,
     SEAM_FINISH_XLINEAR, SEAM_FINISH_TREE,

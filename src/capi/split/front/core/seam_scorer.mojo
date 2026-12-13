@@ -8,7 +8,7 @@ from core.arena_prog_run import MetricRoute
 from core.entry_table import EntryRef
 from core.msel_scorer_words import MselScorer
 from core.split_unit import split_unit_seam
-from core.split_unit_map import SPLIT_UNIT_METRICSFN
+from core.split_unit_names import SPLIT_UNIT_METRICSFN
 from core.seam_ids_w3 import SEAM_MSEL_SCORER_VALUE
 
 

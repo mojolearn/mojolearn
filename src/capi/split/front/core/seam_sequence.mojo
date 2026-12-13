@@ -8,7 +8,7 @@ from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SchemaValue
 from core.result_store import ResultArray
 from core.split_unit import split_unit_seam
-from core.split_unit_map import SPLIT_UNIT_NNMODELS
+from core.split_unit_names import SPLIT_UNIT_NNMODELS
 from core.seam_ids_a import SEAM_SEQUENCE_STATE_DICT, SEAM_SEQUENCE_LOAD_STATE_DICT
 
 

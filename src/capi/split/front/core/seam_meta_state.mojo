@@ -7,7 +7,7 @@ from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SchemaValue
 from core.par_twin_cache import par_twin_held
 from core.split_unit import split_unit_seam
-from core.split_unit_map import SPLIT_UNIT_META
+from core.split_unit_names import SPLIT_UNIT_META
 from core.seam_ids_a import SEAM_PARALLEL_MEMBER_ATTACH, SEAM_PAR_TWIN_RELEASE
 
 

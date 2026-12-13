@@ -7,7 +7,7 @@ construction that finds the table unpublished; the entry points into the decompo
 closed. Imports no PCA module."""
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.split_unit import split_unit_seam
-from core.split_unit_map import SPLIT_UNIT_DECOMPOSITION
+from core.split_unit_names import SPLIT_UNIT_DECOMPOSITION
 from core.seam_ids_decomp import SEAM_DECOMP_PCA_OPS_ENTRY, SEAM_DECOMP_PCA_OPS_PUBLISHER
 
 

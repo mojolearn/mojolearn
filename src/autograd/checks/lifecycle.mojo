@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-from autograd import Tape, Tensor, BackwardRules
+from autograd.tape import Tape, Tensor, BackwardRules
 from sequence.exec_trait import Exec
 from sequence.ops import Args, FP, OP_COPY
 from autograd.ops import ADD, TANH

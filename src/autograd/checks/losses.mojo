@@ -6,7 +6,7 @@
 # runs can be compared digest for digest.
 from std.math import exp, log, log1p, sqrt
 from std.memory import bitcast
-from autograd import Tape, Tensor
+from autograd.tape import Tape, Tensor
 from autograd.losses import (
     mse, mae, huber, binary_cross_entropy_with_logits, cross_entropy, REDUCTION_MEAN,
     REDUCTION_SUM, loss_scratch, release_loss_scratch, loss_value_into,

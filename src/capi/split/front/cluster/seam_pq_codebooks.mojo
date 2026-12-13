@@ -5,7 +5,7 @@ of the cluster unit (capi/split/unit_cluster.mojo answers SEAM_PQ_CODEBOOKS with
 values by address. Once per IVF-PQ build (the single form's note); the subspace loop runs in the unit. Imports no
 cluster or nbr module: the caller holds every value and names it again after the call."""
 from core.split_unit import split_unit_seam
-from core.split_unit_map import SPLIT_UNIT_CLUSTER
+from core.split_unit_names import SPLIT_UNIT_CLUSTER
 from core.seam_ids_u3 import SEAM_PQ_CODEBOOKS
 
 

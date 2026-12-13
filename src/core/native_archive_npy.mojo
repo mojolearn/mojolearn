@@ -7,7 +7,7 @@ until PACK makes the one writable public owner; no arithmetic/casting is added.
 """
 from core.native_archive_span import ArchiveSpan
 from core.native_archive_unicode import archive_decode_literal, archive_text_equal
-from core.native_archive_unicode_names import archive_unicode_digit
+from core.archive_unicode_lookup import archive_unicode_digit
 
 
 @fieldwise_init

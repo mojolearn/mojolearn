@@ -7,7 +7,7 @@ from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_FN_ROUTE, split_int, split_unit_hello, split_put_result,
     split_unit_fail, split_table_at, split_not_here,
 )
-from core.split_unit_map import SPLIT_UNIT_FORMATS
+from core.split_unit_names import SPLIT_UNIT_FORMATS
 from core.split_unit import SPLIT_OP_VERIFY
 from core.verify_table_formats import verify_formats_answer
 from core.split_unit_fn import split_put_function_route
@@ -15,6 +15,16 @@ from formats.function_rows_formats import fn_formats_route_serves, fn_formats_ro
 from formats.function_rows_medimage import fn_medimage_route_serves, fn_medimage_route
 from formats.function_rows_h5ad import fn_h5ad_route_serves, fn_h5ad_route
 from formats.function_rows_single_cell import fn_single_cell_route_serves, fn_single_cell_route
+# lane w55-layers: this unit holds the archive reader's Unicode table for the whole library (core/seam_unicode.mojo,
+# id core/seam_ids_layers.mojo), answered with the direct call the single library makes; once per process
+from core.split_unit import SPLIT_OP_SEAM
+from core.seam_ids_layers import SEAM_UNICODE_TABLE_FILL
+from core.native_archive_unicode_names import archive_unicode_table_fill
+# wave 55 (lane w55-fn-verify-tables' seam, wired by lane w55-layers): this unit's functions' packed layout and params
+# rows (core/function_schema_rows_formats.mojo, generated), answered twice per function per process (its plan's build)
+from core.seam_ids_function import SEAM_FUNCTION_SCHEMA_ROWS
+from core.member_schema_seam import schema_rows_put
+from core.function_schema_rows_formats import function_schema_rows_formats
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
@@ -36,6 +46,16 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         else:
             raise split_not_here("formats", "the function entry table '" + table[] + "'")
         split_put_result(result, 1)
+    elif operation == SPLIT_OP_SEAM:
+        # after the function routes (once per function per process): this seam is once per process
+        var seam = split_int(pp, np, 0)
+        if seam == SEAM_UNICODE_TABLE_FILL:
+            archive_unicode_table_fill()
+            return
+        if seam == SEAM_FUNCTION_SCHEMA_ROWS:  # twice per function per process (its plan's build)
+            schema_rows_put(function_schema_rows_formats(split_int(pp, np, 1), split_int(pp, np, 2) != 0), aa, na)
+            return
+        raise split_not_here("formats", "seam " + String(seam))
     else:
         raise split_not_here("formats", "operation " + String(operation) + " (it holds no member family)")
 

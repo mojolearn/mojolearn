@@ -6,7 +6,7 @@ each. The BatchSource store is a named shared slot (one value per process, which
 kept-source addresses the unit answers are this process's own; the caller reads the source through them by pointer
 (autograd/batch_source.mojo, a leaf). Imports no session runtime."""
 from core.split_unit import split_unit_seam
-from core.split_unit_map import SPLIT_UNIT_NNRT
+from core.split_unit_names import SPLIT_UNIT_NNRT
 from core.seam_ids_nnrt import (
     SEAM_NNRT_SOURCE_OPEN, SEAM_NNRT_SOURCE_MOVED, SEAM_NNRT_SOURCE_SPEC, SEAM_NNRT_SOURCE_OPEN_AT,
     SEAM_NNRT_SOURCE_POSITION_OUT,
