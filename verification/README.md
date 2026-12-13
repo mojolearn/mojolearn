@@ -38,6 +38,9 @@ a5e8f19730 (`git show a5e8f19730:<path>`), in R2 and in `~/mojolearn-evidence/`:
   `2026-10-26_pypi_0860`): `tools/release_evidence_set.py provenance_history` reads them through git only (MOVED_DIR,
   at the parent of the commit that removed them, as it already did for LEGACY_DIR); the current release evidence is
   the one overwritten set at `bench/results/release_evidence/`.
+- `verification/training_columns/` (3 files: the old Python verify's training reference columns for amd, apple and
+  nvidia): no code, test, workflow or packaging line names the path (the `_quantize_training_columns` hits in
+  `src/gbdt/` are a function name); its reader went with the old package.
 
 ## Where it was (records and older docs cite the old paths)
 
