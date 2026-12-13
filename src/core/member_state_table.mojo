@@ -413,6 +413,29 @@ def member_state_mark_owned(held: Int):
         pass
 
 
+def member_state_orphaned(handle: Int) -> Bool:
+    """Whether `handle` is a live state marked owned (`member_state_mark_owned`) that no state holds yet (lane
+    w60a-live-state): a nested state a LOAD made and kept for the meta-estimator it is making
+    (core/member_meta_archive.mojo `_construct`), which that state holds once it is minted (`meta_children_adopt`) or
+    which is freed with the made state on a refusal (`_free_made`). Every other owned state is held before it is marked,
+    so it never answers True. One locked read; once per nested handle of a META's mint. Never raises."""
+    var orphan = False
+    try:
+        var table = _TABLE.get_or_create_ptr()
+        var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](table[].lock.unsafe_ptr())
+        shared_slot_lock(lock)
+        try:
+            var address = _entry_address(handle)
+            if address != 0:
+                var entry = MemberStatePtr(unsafe_from_address=address)
+                orphan = entry[].live and entry[].free_pending and entry[].holders == 0
+        finally:
+            shared_slot_unlock(lock)
+    except:
+        orphan = False
+    return orphan
+
+
 def member_state_owns(entry: MemberStatePtr, handle: Int) -> Bool:
     """Whether the state at `entry` HOLDS AND OWNS `handle` (lane w50-core): `handle` is among the states it holds and
     is a live state marked free-pending (`member_state_mark_owned`; a caller's held state whose C free was deferred is
