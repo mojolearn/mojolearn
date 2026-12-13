@@ -1253,6 +1253,12 @@ mc_call <- function(c, call) {
   got <- switch(op,
     method = mc_try({
       v <- mc_method(c, on, name, call)
+      # lane w54-r (run ea51e7676f, py4_batch_source_open_reports_the_stream: "no output state (the call answers format,
+      # epoch, ...)"): a rich method of ONE output answers it as itself (R/model.R `.ml_call_rich`), so a decoded JSON
+      # output (state_dict's "state", a named list) read as the call's several outputs; such an answer is that output,
+      # under its name, as the C runner reads it
+      outs <- Filter(function(o) !(o$kind %in% c("self", "none")), mojolearn:::.ml_spec(on$cls)$methods[[name]]$rich$outputs)
+      if (length(outs) == 1L && mc_is_outputs(v)) v <- stats::setNames(list(v), outs[[1L]]$name)
       # (core-forms B2 `named_fit`: the fit's result object answers its Python class as "@result_class", R's attr)
       if (isTRUE(call$named_fit) && is.list(v)) v[["@result_class"]] <- attr(v, "python_class")
       list(kind = "answer", value = v)

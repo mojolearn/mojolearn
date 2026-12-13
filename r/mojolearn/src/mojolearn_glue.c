@@ -580,12 +580,18 @@ static const void *ml_x(SEXP X, ml_sparse_counted *sp, int64_t *rows, int64_t *c
      * longer refusing it) */
     int ints = TYPEOF(X) == INTSXP || TYPEOF(X) == LGLSXP;
     int cplx = TYPEOF(X) == CPLXSXP;
-    if (!ints && !cplx && TYPEOF(X) != REALSXP) Rf_error("mojolearn: X must be numeric (R/model.R checks it)");
+    /* lane w54-r (run ea51e7676f, py110 / py111 / p3svm_tanimoto: "X must be numeric ...; got storage mode 'raw'"): a
+     * RAW X (R's bytes: packed fingerprint bits, Python's uint8 X) is R's uint8, described as MOJOLEARN_DTYPE_U8 by
+     * pointer; the core takes it where the method takes byte words (the fingerprint members) and refuses it, in its
+     * words, elsewhere. Was refused by R/model.R `.check_x` */
+    int bytes = TYPEOF(X) == RAWSXP;
+    if (!ints && !cplx && !bytes && TYPEOF(X) != REALSXP) Rf_error("mojolearn: X must be numeric (R/model.R checks it)");
     const void *xd = ints ? (const void *)(TYPEOF(X) == LGLSXP ? LOGICAL(X) : INTEGER(X))
-                          : cplx ? (const void *)COMPLEX(X) : (const void *)REAL(X);
-    int64_t xcode = ints ? MOJOLEARN_DTYPE_I32 : cplx ? MOJOLEARN_DTYPE_C128 : MOJOLEARN_DTYPE_F64;
+                          : cplx ? (const void *)COMPLEX(X) : bytes ? (const void *)RAW(X) : (const void *)REAL(X);
+    int64_t xcode = ints ? MOJOLEARN_DTYPE_I32 : cplx ? MOJOLEARN_DTYPE_C128 : bytes ? MOJOLEARN_DTYPE_U8
+                                                                                    : MOJOLEARN_DTYPE_F64;
     int64_t xflags = ints ? MOJOLEARN_STRIDED_INT_NA : 0;
-    int64_t xitem = ints ? (int64_t)sizeof(int) : cplx ? (int64_t)sizeof(Rcomplex) : (int64_t)sizeof(double);
+    int64_t xitem = ints ? (int64_t)sizeof(int) : cplx ? (int64_t)sizeof(Rcomplex) : bytes ? 1 : (int64_t)sizeof(double);
     if (TYPEOF(dim) == INTSXP && XLENGTH(dim) >= 3) {
         /* AN ARRAY X OF RANK 3 .. 8 (R's column-major array; rank 3 a sequence model's rows x steps x features): ONE
          * strided descriptor of R's own doubles or int32 (ABI 14, capi/mojolearn_core.h "A STRIDED ARRAY"); the core

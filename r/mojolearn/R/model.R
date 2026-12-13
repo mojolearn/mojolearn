@@ -99,7 +99,7 @@ centers <- function(model, ...) UseMethod("centers")
     # MOJOLEARN_FEATURES_VECTOR); the core reads it in the method's vector form (one row or one column) and refuses
     # it, in its words, for a method that takes none, as Python's 1-D X. (Deleted: R's own refusal of every vector X,
     # a difference from Python the inventory found.)
-    if ((is.double(X) || is.integer(X) || is.logical(X) || is.complex(X)) && is.null(dim(X)) &&
+    if ((is.double(X) || is.integer(X) || is.logical(X) || is.complex(X) || is.raw(X)) && is.null(dim(X)) &&
         !inherits(X, "integer64") &&
         !is.factor(X)) {
       return(X)
@@ -112,8 +112,10 @@ centers <- function(model, ...) UseMethod("centers")
   }
   # (lane last-g2: a complex X goes too, R's Rcomplex pairs described as C128 by the glue; the core takes it for a
   # method of complex X and refuses it for any other in its words. Was refused here for every estimator)
-  if (!(is.double(X) || is.integer(X) || is.logical(X) || is.complex(X))) {
-    stop(sprintf("%s must be numeric (double, integer, logical or complex); got storage mode '%s'%s",
+  # lane w54-r (run ea51e7676f, the tanimoto fingerprint cases: "got storage mode 'raw'"): a raw matrix is R's bytes,
+  # passed as uint8 (the glue's ml_x), Python's uint8 X; the core takes or refuses it in its words
+  if (!(is.double(X) || is.integer(X) || is.logical(X) || is.complex(X) || is.raw(X))) {
+    stop(sprintf("%s must be numeric (double, integer, logical, complex or raw); got storage mode '%s'%s",
                  arg, storage.mode(X), if (is.character(X)) ": encode text as numbers first" else ""), call. = FALSE)
   }
   # the core takes R's column-major doubles as they are (one cast in the core, ABI 5), and an integer or logical
