@@ -153,10 +153,17 @@ def _entry(which: Int) raises -> NativeDescriptorCall:
         return nn1_seal_entry_v1
     if which == NNRT_ENTRY_MODEL_VERIFY:
         return model_verify_fn_entry_v1
-    if which == NNRT_ENTRY_BYTE_LM_SCHEDULE:
-        return byte_lm_schedule_v1
-    if which == NNRT_ENTRY_BYTE_LM_SCHEDULE_CELL:
-        return byte_lm_schedule_cell_v1
+    # The cooperative schedule's sessions are GPU byte-LM code (device launches in training/byte_lm_parallel.mojo,
+    # byte_lm_offload.mojo and the pools): they are named on a GPU column only, as training/
+    # cross_vendor_trainer_member.mojo named `byte_lm_schedule_v1` before lane w57-trainer and still asks for them
+    # (`comptime if not MEMBER_ROUTE_COLUMN_HOST`). Named on every column, the host build elaborated the device
+    # kernels: box job cpc1-0002 (2026-12-13, Linux CPU, no GPU target), "target 'unknown' is not supported by this
+    # build", the unit did not build. The host column refuses (split_not_here); it never asks.
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if which == NNRT_ENTRY_BYTE_LM_SCHEDULE:
+            return byte_lm_schedule_v1
+        if which == NNRT_ENTRY_BYTE_LM_SCHEDULE_CELL:
+            return byte_lm_schedule_cell_v1
     raise split_not_here("nnrt", "entry " + String(which))
 
 
@@ -208,8 +215,12 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = _address_of(
             _entry(split_int(pp, np, 1)))
     elif seam == SEAM_NNRT_BYTE_SCHEDULE_RELEASE:
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = _release_address_of(
-            byte_lm_schedule_session_release_v1)
+        # a GPU column only (the schedule entries in `_entry` above say why)
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            raise split_not_here("nnrt", "seam " + String(seam))
+        else:
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = _release_address_of(
+                byte_lm_schedule_session_release_v1)
     else:
         raise split_not_here("nnrt", "seam " + String(seam))
 
