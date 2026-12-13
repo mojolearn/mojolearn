@@ -885,6 +885,49 @@ mc_other_side <- function(c, x, ref, what) {
 # element i of a side, a one-element side broadcast
 mc_at <- function(v, i) v[[if (length(v) == 1L) 1L else i]]
 
+# lane w51-adapters (job 0105: "the text lacks ""exit": 0": (no text)", HFConfig.get's "(no text)" against 32, x against
+# "x"): an output of form "json" the R runtime decoded (R/model.R `.ml_text_value`, jsonlite's lists) is checked as the
+# Python runner checks its decoded value (test_conformance.py `_expect_text` / the re-encoded text): `contains` searches
+# its text re-encoded with Python's separators (", " and ": "), `text` compares the decoded values
+mc_is_json <- function(v) is.list(v) && identical(class(v), "list")
+mc_json_str <- function(s) {
+  s <- gsub("\\", "\\\\", s, fixed = TRUE)
+  s <- gsub("\"", "\\\"", s, fixed = TRUE)
+  s <- gsub("\n", "\\n", s, fixed = TRUE)
+  s <- gsub("\r", "\\r", s, fixed = TRUE)
+  paste0("\"", gsub("\t", "\\t", s, fixed = TRUE), "\"")
+}
+mc_json <- function(v) {
+  if (is.null(v)) return("null")
+  if (is.list(v)) {
+    if (length(v) == 0L) return(if (is.null(names(v))) "[]" else "{}")
+    items <- vapply(v, mc_json, "")
+    if (!is.null(names(v))) return(paste0("{", paste(paste0(mc_json_str(names(v)), ": ", items), collapse = ", "), "}"))
+    return(paste0("[", paste(items, collapse = ", "), "]"))
+  }
+  if (length(v) != 1L) return(mc_json(as.list(v)))
+  if (is.na(v) && !(is.double(v) && is.nan(v))) return("null")
+  if (is.logical(v)) return(if (v) "true" else "false")
+  if (is.character(v)) return(mc_json_str(v))
+  if (is.integer(v)) return(as.character(v))
+  if (!is.finite(v)) return(if (is.nan(v)) "NaN" else if (v > 0) "Infinity" else "-Infinity")
+  short <- sprintf("%.15g", v)
+  if (as.double(short) != v) short <- sprintf("%.17g", v)
+  short
+}
+mc_expect_text <- function(f, want) {
+  if (length(f$texts) > 0L && identical(f$texts[[1L]], want)) return(TRUE)
+  if (!requireNamespace("jsonlite", quietly = TRUE)) return(FALSE)
+  d <- tryCatch(list(value = jsonlite::fromJSON(want, simplifyVector = FALSE)), error = function(e) NULL)
+  if (is.null(d)) return(FALSE)
+  d <- d$value
+  if (is.character(d) && length(d) == 1L) return(length(f$texts) > 0L && identical(f$texts[[1L]], d))
+  if (is.numeric(d) && length(d) == 1L) {
+    return(length(f$texts) == 0L && f$family %in% c("double", "integer") && length(f$values) == 1L && f$values[[1L]] == d)
+  }
+  mc_is_json(f$raw) && identical(f$raw, d)
+}
+
 # [mc_expect] one expectation `x` of the call's output (slot s)
 mc_expect <- function(c, s, x) {
   here <- mc_column(x$column)
@@ -942,7 +985,7 @@ mc_expect <- function(c, s, x) {
   }
   if (!is.null(x$text)) {
     want <- mc_text(x$text)  # (version 2 `case_dir_expect`)
-    if (is.null(f$texts) || length(f$texts) == 0L || !identical(f$texts[[1L]], want)) {
+    if (!mc_expect_text(f, want)) {
       mc_fail(c, sprintf("%s: text\n  got:  %s\n  want: %s", what,
                          if (is.null(f$texts) || length(f$texts) == 0L) "(no text)" else f$texts[[1L]], want))
     }
@@ -950,7 +993,8 @@ mc_expect <- function(c, s, x) {
   for (key in c("contains", "not_contains")) {
     if (is.null(x[[key]])) next
     neg <- key == "not_contains"
-    t <- if (is.null(f$texts)) NULL else paste0(paste(f$texts, collapse = "\n"), "\n")
+    t <- if (!is.null(f$texts)) paste0(paste(f$texts, collapse = "\n"), "\n") else
+         if (mc_is_json(f$raw)) paste0(mc_json(f$raw), "\n") else NULL
     for (p in x[[key]]) {
       p <- mc_text(p)
       has <- !is.null(t) && grepl(p, t, fixed = TRUE)
