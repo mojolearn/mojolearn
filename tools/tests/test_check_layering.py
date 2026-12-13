@@ -381,6 +381,19 @@ def test_main_exit_codes_and_report(tmp_path, capsys):
     assert out.startswith("check_layering report: a=1 b=0") and "floor -> fa" in out
 
 
+def test_an_allowed_leaf_that_is_a_registered_generated_table_absent_from_the_checkout_is_kept(tmp_path, monkeypatch):
+    # job 0104: tokenizer/impl/unicode_{nfc,table}_generated.mojo (generated, never committed) read as stale rows
+    clean_tree(tmp_path)
+    monkeypatch.setitem(lay.GENERATED, "src/stk/table_generated.mojo", ("tools/gen.py", "src/stk/pin.mojo"))
+    write_data(tmp_path, leaves=[{"module": "stk/leaf.mojo", "reason": "r"},
+                                 {"module": "stk/table_generated.mojo", "reason": "a generated table"},
+                                 {"module": "stk/gone.mojo", "reason": "unregistered and absent"}])
+    layering = lay.load(tmp_path)
+    assert [p for p in layering.problems if "allowed leaf" in p[2]] == [
+        ("map", "stk/gone.mojo", "(allowed leaf of stk: no such file)")]
+    assert layering.leaves["stk/table_generated.mojo"] == "stk"
+
+
 def test_the_repository_data_holds_its_own_shape():
     # the checked-in data and unit map load, every unit of the map has one family or stack, every leaf exists
     layering = lay.load(ROOT)

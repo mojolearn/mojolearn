@@ -54,6 +54,8 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 import capi_fanout_check as fanout  # noqa: E402  (the import-graph walk: `imports_of`, `module_file`, the cores)
+sys.path.insert(0, str(REPO / "tools"))
+from generated_sources import GENERATED  # noqa: E402  (the registered generated tables, repository paths)
 
 DATA = "tools/ops/layering.json"
 UNITS = "tools/ops/capi_units.json"
@@ -151,7 +153,9 @@ class Layering:
             group = row.get("family") or row["dir"]
             for leaf in row.get("leaves", []):
                 rel = leaf["module"]
-                if not (root / rel).is_file():
+                # job 0104 (wave49-core-causes entry 8): a registered generated table (tools/generated_sources.py
+                # GENERATED: written by the build, gitignored) is a leaf whether or not this checkout has built it
+                if not (root / rel).is_file() and (SRC + "/" + rel) not in GENERATED:
                     self.problems.append(("map", rel, "(allowed leaf of %s: no such file)" % group))
                 elif self.group_of_dir.get(top_of(rel)) != group:
                     self.problems.append(("map", rel, "(allowed leaf of %s: not in that group's directories)" % group))
