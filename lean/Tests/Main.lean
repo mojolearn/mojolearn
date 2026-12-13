@@ -2612,6 +2612,8 @@ def main (args : List String) : IO UInt32 := do
   let mut read : Array (Char × Nat) := #[]
   let mut replayed : Array (Char × Nat) := #[]
   let mut skippedN := 0
+  let mut confReplayed := 0
+  let mut confFailed := 0
   let mut k := 0
   -- (thin-g3 audit: `entry`, not `rec`, which `let rec` claims as a token)
   for (kind, entry) in file.records do
@@ -2634,12 +2636,19 @@ def main (args : List String) : IO UInt32 := do
       continue
     k := k + 1
     if k % nshard != shard - 1 then continue
+    let before ← t.get
     if kind == 'E' then replayCase t entry fixtures column
     else if kind == 'S' then
       runOne t s!"{(entry.get "estimator").text}.{(entry.get "method").text}: one array per output (the list form)"
         (testSplit entry)
     else if kind == 'M' then mcRunCase t column entry
     else if kind == 'X' then replayFunction t entry column
+    -- the one comparable unit (wave50-cross.md T1 / C2; lane w51-adapters): a record that ran a check is replayed
+    -- (one of another column or SKIPPED ran none), failed when it added a failure; each record once in this process
+    let after ← t.get
+    if after.passed + after.failed > before.passed + before.failed then
+      confReplayed := confReplayed + 1
+      if after.failed > before.failed then confFailed := confFailed + 1
     replayed := match replayed.findIdx? (·.1 == kind) with
       | some i => replayed.modify i fun (c, n) => (c, n + 1)
       | none => replayed.push (kind, 1)
@@ -2652,5 +2661,6 @@ def main (args : List String) : IO UInt32 := do
       let got := ((read.find? (·.1 == kind)).map (·.2)).getD 0
       check (got == n) s!"read {got} records of kind {kind}, the header counts {n}"
   let s ← t.get
+  IO.println s!"CONFORMANCE replayed {confReplayed} failed {confFailed}"
   IO.println s!"Lean tests: passed {s.passed} failed {s.failed} skipped {s.skipped}"
   return if s.failed == 0 then 0 else 1
