@@ -133,6 +133,15 @@ def test_the_history_prefers_its_toolchain_then_its_target_and_mode_then_its_tar
         "compiler seconds of host fast mojo-1.2.0, longest first; 2 never measured first: trees lmbyte; "
         "2 from another mode: nnrt front; 1 by elapsed seconds of rows without the compiler's own: front")
 
+    # the memory plan takes a unit's peak from its own target and mode only (another toolchain's still; another
+    # mode's and another target's never), and the order can be given the rows already read
+    assert sched.target_peaks(sched.history_for("host", "identical", libs, repo, env={})) == {"front": 2.2, "nnrt": 3.9}
+    assert sched.target_peaks(sched.history_for("host", "identical", libs, bumped, env={})) == {"front": 2.2, "nnrt": 3.9}
+    assert sched.target_peaks(sched.history_for("host", "fast", libs, repo, env={})) == {}
+    assert sched.history_for("metal", "identical", libs, repo, env={}) == {}
+    read = sched.history_for("host", "identical", libs, repo, env={})
+    assert sched.plan_order(names, NEED, "host", "identical", tmp_path / "elsewhere", repo, env={}, got=read)[0] == sequence
+
     def row(target, mode, unit, tool, seconds, when):
         return {"target": target, "mode": mode, "unit": unit, "toolchain": tool, "compiler_s": seconds, "when": when}
 
@@ -252,6 +261,10 @@ def test_the_build_ranks_by_the_history_of_its_target_and_writes_it():
     src = (ROOT / "tools" / "ops" / "capi_split.py").read_text()
     assert "compile_sched.plan_order([r[0] for r in roots], need, args.target, args.mode, out_dir, REPO," in src
     assert "compile_sched.record(out_dir, args.target, args.mode, REPO, jobs," in src
+    # the memory plan: this target's own peaks before a peaks.tsv of unknown column, unless --peaks names one
+    assert "measured = compile_sched.history_for(args.target, args.mode, out_dir, REPO, peaks_path)" in src
+    assert "        if not args.peaks:\n            peaks.update(compile_sched.target_peaks(measured))\n" in src
+    assert "peaks_path, got=measured)" in src
     assert "durations" not in src and not hasattr(sched, "durations") and not hasattr(sched, "history")
     assert src.index("compile_sched.plan_order(") < src.index("threads = [threading.Thread(") < src.index("compile_sched.record(")
 

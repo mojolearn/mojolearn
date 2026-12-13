@@ -57,7 +57,9 @@ build's seconds. Now the seconds that rank a build come only from `compile_histo
 per unit, the best row of: (0) its target, its mode and its toolchain; (1) its target and mode, another toolchain;
 (2) its target, another mode; the newest row within a rank. NEVER a row of another target: with none of the three, the
 unit counts as never measured, and with no row at all the build falls back to the memory order. peaks.tsv keeps its
-five columns and its readers (the MEMORY plan); it ranks nothing any more. A build writes its rows into its out
+five columns and its readers (the MEMORY plan); it ranks nothing any more, and for the memory plan too a unit's
+peak of this target and mode in the history comes before a peaks.tsv that does not say which column wrote it
+(`target_peaks`; an explicit --peaks is taken as given). A build writes its rows into its out
 directory's compile_history.tsv and, when MOJOLEARN_COMPILE_HISTORY names a file, into that file too (the laptop's
 Apple builds go into a new directory per commit: the variable is what carries their history from one to the next);
 a build reads both, the history beside a --peaks file, and every compile_history.tsv under the checkout's build/.
@@ -360,12 +362,28 @@ def order_text(sequence, got, target, mode, tool):
     return "; ".join(parts)
 
 
-def plan_order(names, need, target, mode, out_dir=None, repo=REPO, peaks_path="", env=None, more=()):
-    """(the start order of the units `names`, how it was decided in words) for a build of (`target`, `mode`): `order`
-    over the compiler seconds THE HISTORY holds for that target (`history_files`, `match`); `need`: {unit: GiB}."""
-    tool = toolchain(repo)
+def history_for(target, mode, out_dir=None, repo=REPO, peaks_path="", env=None, more=()):
+    """{unit: its best history row} for a build of (`target`, `mode`) of the checkout `repo`: `match` over every row
+    of `history_files`. Read once per build."""
     rows = [row for path in history_files(out_dir, repo, peaks_path, env, more) for row in read_history(path)]
-    got = match(rows, target, mode, tool)
+    return match(rows, target, mode, toolchain(repo))
+
+
+def target_peaks(got):
+    """{unit: the measured peak GiB of its last good compile of THIS target and mode} from `history_for`'s rows (a row
+    of another mode is left out: other flags, other memory). The build plans a unit's memory from it before the
+    out directory's peaks.tsv, which does not say which column wrote it: the Apple metal build of 684438c419 was
+    planned from the host build's peaks (stats: 2.7 GiB planned, 4.0 GiB used)."""
+    return {unit: row["peak_gib"] for unit, row in got.items() if row["tier"] <= 1 and row.get("peak_gib", -1.0) > 0}
+
+
+def plan_order(names, need, target, mode, out_dir=None, repo=REPO, peaks_path="", env=None, more=(), got=None):
+    """(the start order of the units `names`, how it was decided in words) for a build of (`target`, `mode`): `order`
+    over the compiler seconds THE HISTORY holds for that target (`got`: `history_for`'s rows when the caller has read
+    them already, else read here); `need`: {unit: GiB}."""
+    tool = toolchain(repo)
+    if got is None:
+        got = history_for(target, mode, out_dir, repo, peaks_path, env, more)
     names = list(names)
     sequence = order(names, need, {n: got[n]["compiler_s"] for n in names if n in got})
     return sequence, order_text(sequence, got, target, mode, tool)

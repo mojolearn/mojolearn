@@ -920,13 +920,19 @@ def build(m, args):
         own_peaks = out_dir / "peaks.tsv"
         peaks_path = args.peaks or (str(own_peaks) if own_peaks.is_file() else newest_peaks())
         peaks = read_peaks(peaks_path)
+        # this target's own history (compile_sched: compile_history.tsv, keyed by target, mode and unit). A peaks.tsv
+        # does not say which column wrote it (two columns built into one directory share it: the Apple metal build was
+        # planned from the host build's peaks), so without an explicit --peaks a unit's peak of THIS target comes first
+        measured = compile_sched.history_for(args.target, args.mode, out_dir, REPO, peaks_path)
+        if not args.peaks:
+            peaks.update(compile_sched.target_peaks(measured))
         rows, _seams = plan(m, tree, roots, peaks)
         need = {r["unit"]: (peaks.get(r["unit"]) or r["est_gib"]) for r in rows}
         # THE ORDER (module note): the compiler seconds of each unit's last good compile OF THIS TARGET, longest first;
         # a unit never measured first; with none the largest memory first. The threads start in it and `turn` keeps it.
-        # (peaks.tsv plans the memory only: it does not say which column wrote it, so it ranks nothing)
+        # (peaks.tsv ranks nothing)
         sequence, how = compile_sched.plan_order([r[0] for r in roots], need, args.target, args.mode, out_dir, REPO,
-                                                 peaks_path)
+                                                 peaks_path, got=measured)
         roots.sort(key=lambda r: sequence.index(r[0]))
         turn = compile_sched.Turn(sequence)
         jobs = int(os.environ.get("MOJOLEARN_COMPILE_JOBS", "1"))
