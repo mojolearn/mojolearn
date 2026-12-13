@@ -2222,6 +2222,12 @@ def _mint_kept(var made: MemberNamed) raises -> Int:
     return handle
 
 
+def meta_children_free(children: List[Int]):
+    """The nested states a load kept (`meta_children_orphaned`) freed with a made state the table refused (lane
+    w60a-live-state; core/member_state_ops.mojo `member_state_mint_made`). Never raises; nothing for an empty list."""
+    _free_handles(children)
+
+
 def meta_children_adopt(handle: Int, children: List[Int]):
     """The minted state `handle` HOLDS the nested states its load kept for it (`meta_children_orphaned`, read before
     the mint): each gains it as its holder (core/member_state_table.mojo `member_state_keep`), so the state's release
