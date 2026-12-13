@@ -331,8 +331,11 @@ struct _Reader(Movable):
 
     def shape(mut self, xi: List[Int64], what: String) raises -> ShapeN:
         var nd = self.take(xi, what)
-        if nd < 1 or nd > RN_MAX_RANK:
-            raise Error(what + ": a program shape has 1 to 8 dimensions")
+        # A rank-0 shape (a scalar: ShapeN.scalar, rn_shape of no dims) is a tape shape `_put_shape` writes, e.g. a
+        # loss summed over every axis with keepdims 0 (ops_api `_reduce_n`); refusing it made every program with a
+        # scalar output unloadable (box job cpc1-0003, native check batch_source row 1).
+        if nd < 0 or nd > RN_MAX_RANK:
+            raise Error(what + ": a program shape has 0 to 8 dimensions")
         var dims = List[Int](capacity=nd)
         for _ in range(nd):  # small-loop(ndim: tensor rank, at most 8): shape words, no data
             dims.append(self.take(xi, what))
