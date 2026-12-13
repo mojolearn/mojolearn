@@ -4,26 +4,6 @@
 # python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang r.
 #
 # NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/plan.py; the manifest lists them):
-#   ProphetForecaster.add_seasonality: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   SmallByteLanguageModelTrainer.close: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   LanguageModelTrainer.close: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Mamba1Block.to: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Mamba2Block.to: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Mamba3Block.to: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   TransformerBlock.to: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Mamba1DecodeSession.sync_state: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Mamba1DecodeSession.load_state: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Mamba1DecodeSession.close: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Mamba2DecodeSession.sync_state: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Mamba2DecodeSession.load_state: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Mamba2DecodeSession.close: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Mamba3DecodeSession.sync_state: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Mamba3DecodeSession.load_state: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Mamba3DecodeSession.close: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   TransformerDecodeSession.sync_state: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   TransformerDecodeSession.load_state: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   TransformerDecodeSession.close: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   TransformerDecodeSession.discard: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
 #   SGD.bind_params: writes params in place: R writes no caller's array in place
 #   SGD.zero_grad: writes grads in place: R writes no caller's array in place
 #   SGD.grads_to_host: writes grads in place: R writes no caller's array in place
@@ -42,118 +22,8 @@
 #   NAdam.bind_params: writes params in place: R writes no caller's array in place
 #   GradScaler.unscale_: writes grads in place: R writes no caller's array in place
 #   GradScaler.step: writes params, grads in place: R writes no caller's array in place
-#   Sequential.linear: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.relu: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.sigmoid: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.tanh: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.softmax: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.log_softmax: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.layer_norm: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.dropout: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.residual: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.reshape: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.permute: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.flatten: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.conv2d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.max_pool2d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.avg_pool2d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.conv1d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.max_pool1d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.avg_pool1d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.adaptive_avg_pool1d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.conv3d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.max_pool3d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.avg_pool3d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.adaptive_avg_pool3d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.conv_transpose3d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.upsample3d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.batch_norm3d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.instance_norm3d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.branch: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.concat: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.silu: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.gelu: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.softplus: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.identity: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.leaky_relu: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.elu: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.prelu: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.mish: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.hardswish: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.hardsigmoid: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.relu6: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.hardtanh: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.selu: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.celu: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.softsign: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.tanhshrink: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.logsigmoid: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.hardshrink: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.softshrink: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.threshold: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.softmin: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.glu: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.rms_norm: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.rotary: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.multiply: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.narrow: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.embedding: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.attention: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.lstm: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.gru: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.rnn: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.batch_norm1d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.batch_norm2d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.group_norm: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.instance_norm1d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.instance_norm2d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.flip: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.afno2d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.selective_scan: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.ssd_scan: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.trapezoid_scan: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.lm_head: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.mamba1_block: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.mamba2_block: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.mamba3_block: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.transformer_block: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.moe: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.gcn_conv: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.sage_conv: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.gat_conv: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.gin_conv: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.spectral_conv1d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.multihead_attention: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.positional_encoding: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.transformer_encoder_layer: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.transformer_decoder_layer: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.conv_transpose1d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.conv_transpose2d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.adaptive_avg_pool2d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.adaptive_max_pool2d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.adaptive_max_pool1d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.global_max_pool: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.zero_pad1d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.zero_pad2d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.constant_pad1d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.constant_pad2d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.reflection_pad1d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.reflection_pad2d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.replication_pad1d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.replication_pad2d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.upsample: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.pixel_shuffle: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.pixel_unshuffle: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.compile: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   Sequential.add: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
 #   HostStandardScaler: an alias of StandardScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
 #   HostMinMaxScaler: an alias of MinMaxScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
-#   LSTMRegressor.load_state_dict: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   LSTMClassifier.load_state_dict: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   GRURegressor.load_state_dict: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   GRUClassifier.load_state_dict: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   RNNRegressor.load_state_dict: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   RNNClassifier.load_state_dict: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
 #   chem.morgan_fingerprint.atom_ptr: LEFT: a C-only part of molecules: R passes molecules whole and the core reads no separate atom_ptr from R
 #   chem.morgan_fingerprint.atomic_num: LEFT: a C-only part of molecules: R passes molecules whole and the core reads no separate atomic_num from R
 #   chem.morgan_fingerprint.formal_charge: LEFT: a C-only part of molecules: R passes molecules whole and the core reads no separate formal_charge from R
@@ -340,6 +210,7 @@
 # LEFT: AutoARIMA.forecast: Python's positional keywords (nsteps, level) are given by name in R
 # LEFT: ProphetForecaster.fit: Python's positional keywords (holidays) are given by name in R
 # LEFT: ProphetForecaster.predict: Python's positional keywords (holidays) are given by name in R
+# LEFT: ProphetForecaster.add_seasonality: Python's positional keywords (name, period, fourier_order, prior_scale) are given by name in R
 # LEFT: GradientBoosting.fit: Python's positional keywords (eval_set, group_id, subgroup_id, pairs, pairs_weight) are given by name in R
 # LEFT: GradientBoostingClassifier.fit: Python's positional keywords (eval_set) are given by name in R
 # LEFT: GradientBoostingRegressor.fit: Python's positional keywords (eval_set) are given by name in R
@@ -406,21 +277,25 @@
 # LEFT: Mamba1Block.load_state_dict: Python's positional keywords (strict) are given by name in R
 # LEFT: Mamba1Block.allocate_state: Python's positional keywords (batch_size) are given by name in R
 # LEFT: Mamba1Block.decode_session: Python's positional keywords (state) are given by name in R
+# LEFT: Mamba1Block.to: Python's positional keywords (device, dtype) are given by name in R
 # LEFT: Mamba2Block.forward: Python's positional keywords (state) are given by name in R
 # LEFT: Mamba2Block.step: Python's positional keywords (state) are given by name in R
 # LEFT: Mamba2Block.load_state_dict: Python's positional keywords (strict) are given by name in R
 # LEFT: Mamba2Block.allocate_state: Python's positional keywords (batch_size) are given by name in R
 # LEFT: Mamba2Block.decode_session: Python's positional keywords (state) are given by name in R
+# LEFT: Mamba2Block.to: Python's positional keywords (device, dtype) are given by name in R
 # LEFT: Mamba3Block.forward: Python's positional keywords (state) are given by name in R
 # LEFT: Mamba3Block.step: Python's positional keywords (state) are given by name in R
 # LEFT: Mamba3Block.load_state_dict: Python's positional keywords (strict) are given by name in R
 # LEFT: Mamba3Block.allocate_state: Python's positional keywords (batch_size) are given by name in R
 # LEFT: Mamba3Block.decode_session: Python's positional keywords (state) are given by name in R
+# LEFT: Mamba3Block.to: Python's positional keywords (device, dtype) are given by name in R
 # LEFT: TransformerBlock.forward: Python's positional keywords (state) are given by name in R
 # LEFT: TransformerBlock.step: Python's positional keywords (state) are given by name in R
 # LEFT: TransformerBlock.load_state_dict: Python's positional keywords (strict) are given by name in R
 # LEFT: TransformerBlock.allocate_state: Python's positional keywords (batch_size, max_tokens) are given by name in R
 # LEFT: TransformerBlock.decode_session: Python's positional keywords (state) are given by name in R
+# LEFT: TransformerBlock.to: Python's positional keywords (device, dtype) are given by name in R
 # LEFT: Generator.uniform: Python's positional keywords (shape, low, high) are given by name in R
 # LEFT: Generator.normal: Python's positional keywords (shape, mean, std) are given by name in R
 # LEFT: Generator.kaiming_uniform: Python's positional keywords (shape, fan_in, a) are given by name in R
@@ -503,12 +378,97 @@
 # LEFT: SCVI.get_normalized_expression: Python's positional keywords (X, batch, labels, indices, transform_batch, gene_list, library_size, n_samples, n_samples_overall, weights, batch_size, return_mean, return_numpy, silent, dataloader) are given by name in R
 # LEFT: SCVI.posterior_predictive_sample: Python's positional keywords (X, batch, labels, indices, n_samples, gene_list, batch_size, dataloader) are given by name in R
 # LEFT: SCVI.set_state: Python's positional keywords (state) are given by name in R
+# LEFT: Sequential.linear: Python's positional keywords (units, bias) are given by name in R
+# LEFT: Sequential.log_softmax: Python's positional keywords (dim) are given by name in R
+# LEFT: Sequential.layer_norm: Python's positional keywords (eps) are given by name in R
+# LEFT: Sequential.dropout: Python's positional keywords (p) are given by name in R
+# LEFT: Sequential.residual: Python's positional keywords (source) are given by name in R
+# LEFT: Sequential.reshape: Python's positional keywords (shape) are given by name in R
+# LEFT: Sequential.permute: Python's positional keywords (axes) are given by name in R
+# LEFT: Sequential.conv2d: Python's positional keywords (out_channels, kernel_size, stride, padding, bias, groups) are given by name in R
+# LEFT: Sequential.max_pool2d: Python's positional keywords (kernel_size, stride) are given by name in R
+# LEFT: Sequential.avg_pool2d: Python's positional keywords (kernel_size, stride) are given by name in R
+# LEFT: Sequential.conv1d: Python's positional keywords (out_channels, kernel_size, stride, padding, bias, groups) are given by name in R
+# LEFT: Sequential.max_pool1d: Python's positional keywords (kernel_size, stride, padding) are given by name in R
+# LEFT: Sequential.avg_pool1d: Python's positional keywords (kernel_size, stride, padding) are given by name in R
+# LEFT: Sequential.adaptive_avg_pool1d: Python's positional keywords (output_size) are given by name in R
+# LEFT: Sequential.conv3d: Python's positional keywords (out_channels, kernel_size, stride, padding, dilation, groups, bias) are given by name in R
+# LEFT: Sequential.max_pool3d: Python's positional keywords (kernel_size, stride, padding, dilation, return_indices, ceil_mode) are given by name in R
+# LEFT: Sequential.avg_pool3d: Python's positional keywords (kernel_size, stride, padding, ceil_mode, count_include_pad, divisor_override) are given by name in R
+# LEFT: Sequential.adaptive_avg_pool3d: Python's positional keywords (output_size) are given by name in R
+# LEFT: Sequential.conv_transpose3d: Python's positional keywords (out_channels, kernel_size, stride, padding, output_padding, groups, bias, dilation) are given by name in R
+# LEFT: Sequential.upsample3d: Python's positional keywords (size, scale_factor, mode, align_corners) are given by name in R
+# LEFT: Sequential.batch_norm3d: Python's positional keywords (num_features, eps, momentum, affine, track_running_stats) are given by name in R
+# LEFT: Sequential.instance_norm3d: Python's positional keywords (num_features, eps, momentum, affine, track_running_stats) are given by name in R
+# LEFT: Sequential.branch: Python's positional keywords (source) are given by name in R
+# LEFT: Sequential.concat: Python's positional keywords (sources, axis) are given by name in R
 # LEFT: Sequential.residual_block: Python's positional keywords (body, shortcut) are given by name in R
+# LEFT: Sequential.gelu: Python's positional keywords (approximate) are given by name in R
+# LEFT: Sequential.leaky_relu: Python's positional keywords (negative_slope) are given by name in R
+# LEFT: Sequential.elu: Python's positional keywords (alpha) are given by name in R
+# LEFT: Sequential.prelu: Python's positional keywords (num_parameters, init) are given by name in R
+# LEFT: Sequential.hardtanh: Python's positional keywords (min_val, max_val) are given by name in R
+# LEFT: Sequential.celu: Python's positional keywords (alpha) are given by name in R
+# LEFT: Sequential.hardshrink: Python's positional keywords (lambd) are given by name in R
+# LEFT: Sequential.softshrink: Python's positional keywords (lambd) are given by name in R
+# LEFT: Sequential.threshold: Python's positional keywords (threshold, value) are given by name in R
+# LEFT: Sequential.softmin: Python's positional keywords (dim) are given by name in R
+# LEFT: Sequential.glu: Python's positional keywords (dim) are given by name in R
+# LEFT: Sequential.rms_norm: Python's positional keywords (eps) are given by name in R
+# LEFT: Sequential.rotary: Python's positional keywords (head_dim, theta) are given by name in R
+# LEFT: Sequential.multiply: Python's positional keywords (source) are given by name in R
+# LEFT: Sequential.narrow: Python's positional keywords (axis, start, length) are given by name in R
+# LEFT: Sequential.embedding: Python's positional keywords (num_embeddings, embedding_dim) are given by name in R
+# LEFT: Sequential.attention: Python's positional keywords (heads, kv_heads, rotary, theta, window, causal) are given by name in R
+# LEFT: Sequential.lstm: Python's positional keywords (hidden_size, num_layers) are given by name in R
+# LEFT: Sequential.gru: Python's positional keywords (hidden_size, num_layers) are given by name in R
+# LEFT: Sequential.rnn: Python's positional keywords (hidden_size, num_layers) are given by name in R
+# LEFT: Sequential.batch_norm1d: Python's positional keywords (num_features, eps, momentum, affine, track_running_stats) are given by name in R
+# LEFT: Sequential.batch_norm2d: Python's positional keywords (num_features, eps, momentum, affine, track_running_stats) are given by name in R
+# LEFT: Sequential.group_norm: Python's positional keywords (num_groups, num_channels, eps, affine) are given by name in R
+# LEFT: Sequential.instance_norm1d: Python's positional keywords (num_features, eps, momentum, affine, track_running_stats) are given by name in R
+# LEFT: Sequential.instance_norm2d: Python's positional keywords (num_features, eps, momentum, affine, track_running_stats) are given by name in R
+# LEFT: Sequential.flip: Python's positional keywords (dims) are given by name in R
+# LEFT: Sequential.afno2d: Python's positional keywords (hidden_size, num_blocks, sparsity_threshold, hard_thresholding_fraction, hidden_size_factor) are given by name in R
+# LEFT: Sequential.selective_scan: Python's positional keywords (d_state) are given by name in R
+# LEFT: Sequential.ssd_scan: Python's positional keywords (heads) are given by name in R
+# LEFT: Sequential.trapezoid_scan: Python's positional keywords (heads, d_state) are given by name in R
+# LEFT: Sequential.lm_head: Python's positional keywords (vocab, tie) are given by name in R
+# LEFT: Sequential.mamba2_block: Python's positional keywords (dt_limit) are given by name in R
+# LEFT: Sequential.transformer_block: Python's positional keywords (n_heads, intermediate_size, n_kv_heads, window, rope_theta, rope_dim, rope_scaling, qkv_bias, o_bias, norm, norm_eps, norm_bias, mlp, mlp_bias, qk_norm, attn_softcap) are given by name in R
+# LEFT: Sequential.moe: Python's positional keywords (intermediate_size, num_experts, top_k, norm_topk_prob, hidden_act) are given by name in R
+# LEFT: Sequential.gcn_conv: Python's positional keywords (out_channels) are given by name in R
+# LEFT: Sequential.sage_conv: Python's positional keywords (out_channels) are given by name in R
+# LEFT: Sequential.gat_conv: Python's positional keywords (out_channels) are given by name in R
+# LEFT: Sequential.gin_conv: Python's positional keywords (hidden_channels, out_channels) are given by name in R
+# LEFT: Sequential.spectral_conv1d: Python's positional keywords (out_channels, modes) are given by name in R
 # LEFT: Sequential.gated: Python's positional keywords (gate, up) are given by name in R
+# LEFT: Sequential.multihead_attention: Python's positional keywords (embed_dim, num_heads, dropout, bias, add_bias_kv, add_zero_attn, kdim, vdim, batch_first) are given by name in R
+# LEFT: Sequential.positional_encoding: Python's positional keywords (d_model, dropout, max_len) are given by name in R
+# LEFT: Sequential.transformer_encoder_layer: Python's positional keywords (d_model, nhead, dim_feedforward, dropout, activation, layer_norm_eps, batch_first, norm_first, bias) are given by name in R
+# LEFT: Sequential.transformer_decoder_layer: Python's positional keywords (d_model, nhead, dim_feedforward, dropout, activation, layer_norm_eps, batch_first, norm_first, bias) are given by name in R
 # LEFT: Sequential.transformer_encoder: Python's positional keywords (encoder_layer, num_layers, norm) are given by name in R
 # LEFT: Sequential.transformer_decoder: Python's positional keywords (decoder_layer, num_layers, memory, norm) are given by name in R
+# LEFT: Sequential.conv_transpose1d: Python's positional keywords (out_channels, kernel_size, stride, padding, output_padding, groups, bias, dilation) are given by name in R
+# LEFT: Sequential.conv_transpose2d: Python's positional keywords (out_channels, kernel_size, stride, padding, output_padding, groups, bias, dilation) are given by name in R
+# LEFT: Sequential.adaptive_avg_pool2d: Python's positional keywords (output_size) are given by name in R
+# LEFT: Sequential.adaptive_max_pool2d: Python's positional keywords (output_size) are given by name in R
+# LEFT: Sequential.adaptive_max_pool1d: Python's positional keywords (output_size) are given by name in R
+# LEFT: Sequential.zero_pad1d: Python's positional keywords (padding) are given by name in R
+# LEFT: Sequential.zero_pad2d: Python's positional keywords (padding) are given by name in R
+# LEFT: Sequential.constant_pad1d: Python's positional keywords (padding, value) are given by name in R
+# LEFT: Sequential.constant_pad2d: Python's positional keywords (padding, value) are given by name in R
+# LEFT: Sequential.reflection_pad1d: Python's positional keywords (padding) are given by name in R
+# LEFT: Sequential.reflection_pad2d: Python's positional keywords (padding) are given by name in R
+# LEFT: Sequential.replication_pad1d: Python's positional keywords (padding) are given by name in R
+# LEFT: Sequential.replication_pad2d: Python's positional keywords (padding) are given by name in R
+# LEFT: Sequential.upsample: Python's positional keywords (size, scale_factor, mode, align_corners) are given by name in R
+# LEFT: Sequential.pixel_shuffle: Python's positional keywords (upscale_factor) are given by name in R
+# LEFT: Sequential.pixel_unshuffle: Python's positional keywords (downscale_factor) are given by name in R
+# LEFT: Sequential.compile: Python's positional keywords (loss, optimizer, lr) are given by name in R
 # LEFT: Sequential.predict: Python's positional keywords (lengths, dtype, graph) are given by name in R
 # LEFT: Sequential.predict_proba: Python's positional keywords (lengths, dtype, graph) are given by name in R
+# LEFT: Sequential.add: Python's positional keywords (kind) are given by name in R
 # LEFT: Sequential.train_step: Python's positional keywords (X, y) are given by name in R
 # LEFT: Sequential.train_steps: Python's positional keywords (X, y) are given by name in R
 # LEFT: Sequential.loss_and_grads: Python's positional keywords (X, y) are given by name in R
@@ -608,6 +568,7 @@
 # LEFT: LSTMRegressor.score: Python's positional keywords (lengths) are given by name in R
 # LEFT: LSTMRegressor.hidden_sequence: Python's positional keywords (lengths, h_0, c_0) are given by name in R
 # LEFT: LSTMRegressor.step: Python's positional keywords (state, lengths) are given by name in R
+# LEFT: LSTMRegressor.load_state_dict: Python's positional keywords (state) are given by name in R
 # LEFT: LSTMClassifier.fit: Python's positional keywords (X, y, lengths, sample_weight, h_0, c_0, validation_data, restore_best) are given by name in R
 # LEFT: LSTMClassifier.partial_fit: Python's positional keywords (X, y, lengths, sample_weight, h_0, c_0) are given by name in R
 # LEFT: LSTMClassifier.predict: Python's positional keywords (lengths, h_0, c_0) are given by name in R
@@ -615,12 +576,14 @@
 # LEFT: LSTMClassifier.score: Python's positional keywords (lengths) are given by name in R
 # LEFT: LSTMClassifier.hidden_sequence: Python's positional keywords (lengths, h_0, c_0) are given by name in R
 # LEFT: LSTMClassifier.step: Python's positional keywords (state, lengths) are given by name in R
+# LEFT: LSTMClassifier.load_state_dict: Python's positional keywords (state) are given by name in R
 # LEFT: GRURegressor.fit: Python's positional keywords (X, y, lengths, sample_weight, h_0, c_0, validation_data, restore_best) are given by name in R
 # LEFT: GRURegressor.partial_fit: Python's positional keywords (X, y, lengths, sample_weight, h_0, c_0) are given by name in R
 # LEFT: GRURegressor.predict: Python's positional keywords (lengths, h_0, c_0) are given by name in R
 # LEFT: GRURegressor.score: Python's positional keywords (lengths) are given by name in R
 # LEFT: GRURegressor.hidden_sequence: Python's positional keywords (lengths, h_0, c_0) are given by name in R
 # LEFT: GRURegressor.step: Python's positional keywords (state, lengths) are given by name in R
+# LEFT: GRURegressor.load_state_dict: Python's positional keywords (state) are given by name in R
 # LEFT: GRUClassifier.fit: Python's positional keywords (X, y, lengths, sample_weight, h_0, c_0, validation_data, restore_best) are given by name in R
 # LEFT: GRUClassifier.partial_fit: Python's positional keywords (X, y, lengths, sample_weight, h_0, c_0) are given by name in R
 # LEFT: GRUClassifier.predict: Python's positional keywords (lengths, h_0, c_0) are given by name in R
@@ -628,12 +591,14 @@
 # LEFT: GRUClassifier.score: Python's positional keywords (lengths) are given by name in R
 # LEFT: GRUClassifier.hidden_sequence: Python's positional keywords (lengths, h_0, c_0) are given by name in R
 # LEFT: GRUClassifier.step: Python's positional keywords (state, lengths) are given by name in R
+# LEFT: GRUClassifier.load_state_dict: Python's positional keywords (state) are given by name in R
 # LEFT: RNNRegressor.fit: Python's positional keywords (X, y, lengths, sample_weight, h_0, c_0, validation_data, restore_best) are given by name in R
 # LEFT: RNNRegressor.partial_fit: Python's positional keywords (X, y, lengths, sample_weight, h_0, c_0) are given by name in R
 # LEFT: RNNRegressor.predict: Python's positional keywords (lengths, h_0, c_0) are given by name in R
 # LEFT: RNNRegressor.score: Python's positional keywords (lengths) are given by name in R
 # LEFT: RNNRegressor.hidden_sequence: Python's positional keywords (lengths, h_0, c_0) are given by name in R
 # LEFT: RNNRegressor.step: Python's positional keywords (state, lengths) are given by name in R
+# LEFT: RNNRegressor.load_state_dict: Python's positional keywords (state) are given by name in R
 # LEFT: RNNClassifier.fit: Python's positional keywords (X, y, lengths, sample_weight, h_0, c_0, validation_data, restore_best) are given by name in R
 # LEFT: RNNClassifier.partial_fit: Python's positional keywords (X, y, lengths, sample_weight, h_0, c_0) are given by name in R
 # LEFT: RNNClassifier.predict: Python's positional keywords (lengths, h_0, c_0) are given by name in R
@@ -641,6 +606,7 @@
 # LEFT: RNNClassifier.score: Python's positional keywords (lengths) are given by name in R
 # LEFT: RNNClassifier.hidden_sequence: Python's positional keywords (lengths, h_0, c_0) are given by name in R
 # LEFT: RNNClassifier.step: Python's positional keywords (state, lengths) are given by name in R
+# LEFT: RNNClassifier.load_state_dict: Python's positional keywords (state) are given by name in R
 # LEFT: Pelt.predict: Python's positional keywords (pen) are given by name in R
 # LEFT: Pelt.fit_predict: Python's positional keywords (pen) are given by name in R
 # LEFT: WaveletPacket.get_level: Python's positional keywords (level, order, decompose) are given by name in R
@@ -781,7 +747,7 @@
     methods = list(fit = list(output = "self", shape = NULL), search = list(output = "rows", shape = "[n,k]", query = 5L, call = "result", rich = list(order = c("X", "filter"), arrays = list(list(name = "filter", dtypes = c("U8"), optional = TRUE, variadic = FALSE)), aliases = c(queries = "X"), outputs = list(list(name = "distances", kind = "array"), list(name = "indices", kind = "array"))))),
     attributes = c("n_features_in_", "dataset_", "graph_", "n_rows_", "graph_degree_")),
   MCMC = list(r_class = "mojolearn_mcmc", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "BAYES",
-    methods = list(fit = list(output = "self", shape = NULL), get_samples = list(output = "result", shape = "member", query = 1L, call = "result"), get_extra_fields = list(output = "result", shape = "member", query = 2L, call = "result"), summary = list(output = "result", shape = "member", query = 3L, call = "result")),
+    methods = list(fit = list(output = "self", shape = NULL, fit = "model"), get_samples = list(output = "result", shape = "member", query = 1L, call = "result"), get_extra_fields = list(output = "result", shape = "member", query = 2L, call = "result"), summary = list(output = "result", shape = "member", query = 3L, call = "result")),
     attributes = c("last_state", "draws_x_", "draws_coef_", "draws_intercept_", "draws_sigma_", "draws_mu_", "draws_tau_", "draws_theta_", "draws_eta_", "draws_theta_0_", "draws_theta_1_", "draws_theta_2_", "draws_theta_3_", "extra_diverging_", "extra_accept_prob_", "extra_potential_energy_", "extra_num_steps_", "extra_tree_depth_"),
     readings = c(sampler = "estimator"),
     public = c("run" = "fit")),
@@ -819,10 +785,10 @@
     methods = list(fit = list(output = "self", shape = NULL), fit_transform = list(output = "rows", shape = "[n,d]"), transform = list(output = "rows", shape = "[n,d]")),
     attributes = c("n_features_", "n_batches_", "n_iter_", "mean_only_", "site_covariate_r2_", "site_covariate_column_", "batches_", "var_pooled_", "grand_mean_", "B_hat_", "gamma_star_", "delta_star_", "gamma_hat_", "delta_hat_", "gamma_bar_", "t2_", "a_prior_", "b_prior_", "feature_columns_", "categorical_levels_", "categorical_level_counts_", "mod_mean_")),
   LogisticRegressionPropensityModel = list(r_class = "mojolearn_logistic_regression_propensity_model", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "CAUSAL",
-    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "result", shape = NULL, call = "result"), fit_predict = list(output = "result", shape = NULL, call = "result")),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "result", shape = NULL, call = "result"), fit_predict = list(output = "result", shape = NULL, fit = "output", call = "result")),
     attributes = c("coef_", "intercept_", "n_iter_", "n_features_in_")),
   IPWEstimator = list(r_class = "mojolearn_ipw_estimator", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "CAUSAL",
-    methods = list(fit = list(output = "self", shape = NULL), estimate_ate = list(output = "result", shape = NULL, call = "result"), conf_int = list(output = "result", shape = NULL, query = 1L, call = "result")),
+    methods = list(fit = list(output = "self", shape = NULL), estimate_ate = list(output = "result", shape = NULL, fit = "output", call = "result"), conf_int = list(output = "result", shape = NULL, query = 1L, call = "result")),
     attributes = c("effect_", "stderr_", "pvalue_", "mu1_", "mu0_", "n_kept_", "n_iter_", "propensity_", "weights_", "kept_", "conf_int_", "trim_bounds_"),
     readings = c(propensity_model = "hook")),
   DRLearner = list(r_class = "mojolearn_dr_learner", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "CAUSAL",
@@ -1147,10 +1113,10 @@
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[t,s]", call = "result"), forecast = list(output = "rows", shape = "[h,s]", query = 1L, call = "result"), score = list(output = "rows", shape = "[s]", query = 2L, call = "result"), get_level = list(output = "rows", shape = "[t,s]", query = 3L, call = "result"), get_trend = list(output = "rows", shape = "[t,s]", query = 4L, call = "result"), get_season = list(output = "rows", shape = "[t,s]", query = 5L, call = "result")),
     attributes = c("level_", "trend_", "season_", "sse_", "alpha_", "beta_", "gamma_", "n_iter_", "criterion_")),
   AutoARIMA = list(r_class = "mojolearn_auto_arima", role = "forecaster", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "FORECAST_X",
-    methods = list(search = list(output = "self", shape = NULL), fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[s,t]", call = "result"), forecast = list(output = "rows", shape = "[s,h]", query = 1L, call = "result")),
+    methods = list(search = list(output = "self", shape = NULL, fit = "model", partial = TRUE), fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[s,t]", call = "result"), forecast = list(output = "rows", shape = "[s,h]", query = 1L, call = "result")),
     attributes = c("d_", "order_", "ic_", "models_state_", "models")),
   ProphetForecaster = list(r_class = "mojolearn_prophet_forecaster", role = "forecaster", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "FORECAST_X",
-    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[s,m]")),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[s,m]"), add_seasonality = list(output = "self", shape = NULL, query = 1L)),
     attributes = c("seasonalities", "changepoints_t_", "params_", "objective_", "n_iter_", "trend_", "info_", "y_scale_", "start_", "t_scale_")),
   RandomForestClassifier = list(r_class = "mojolearn_random_forest_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "FOREST",
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL), apply = list(output = "rows", shape = "[n,k]", query = 76L), staged_predict = list(output = "rows", shape = "[n,t*o]", query = 77L), predict_with_leaves = list(output = "rows", shape = "[n,o]", query = 78L, call = "result")),
@@ -1291,11 +1257,11 @@
     methods = list(to_dict = list(output = "result", shape = NULL, query = 30L, call = "result"), parameter_registry = list(output = "result", shape = NULL, query = 31L, call = "result")),
     attributes = c("n_tensors", "n_total", "native_shape", "profile", "parameter_names", "offsets", "parameter_shapes", "_parameter_shape_ends")),
   SmallByteLanguageModelTrainer = list(r_class = "mojolearn_small_byte_language_model_trainer", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "LM_BYTE", persistent = TRUE,
-    methods = list(train_step = list(output = "result", shape = NULL, query = 1L, call = "result"), train_steps = list(output = "result", shape = NULL, query = 2L, call = "result"), evaluate = list(output = "scalar", shape = NULL, query = 3L), logits = list(output = "result", shape = "member", query = 4L, call = "result"), next_bytes = list(output = "result", shape = NULL, query = 5L, call = "result"), export_gradients = list(output = "result", shape = NULL, query = 6L, call = "result"), export_state = list(output = "result", shape = NULL, query = 7L, call = "result"), state_dict = list(output = "result", shape = NULL, query = 7L, call = "result"), attention_stage_report = list(output = "result", shape = NULL, query = 9L, call = "result"), run_metadata = list(output = "result", shape = NULL, query = 10L, call = "result"), load_parameters = list(output = "result", shape = NULL, query = 14L, rich = list(order = c(), arrays_named = TRUE, outputs = list(list(name = "self", kind = "self")))), load_state_dict = list(output = "result", shape = NULL, query = 11L, rich = list(order = c("parameters", "m", "v", "flags", "state"), arrays = list(list(name = "parameters", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "m", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "v", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "flags", dtypes = c("I32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "self", kind = "self")))), save_checkpoint = list(output = "result", shape = NULL, query = 12L, rich = list(order = c("path"), outputs = list(list(name = "result", kind = "none")))), export_checkpoint = list(output = "result", shape = NULL, query = 12L, rich = list(order = c("path"), outputs = list(list(name = "result", kind = "none")))), export_checkpoint_binary = list(output = "result", shape = NULL, query = 13L, rich = list(order = c("path"), outputs = list(list(name = "sha256", kind = "data", text = "utf8", raw = TRUE))))),
+    methods = list(train_step = list(output = "result", shape = NULL, query = 1L, call = "result"), train_steps = list(output = "result", shape = NULL, query = 2L, call = "result"), evaluate = list(output = "scalar", shape = NULL, query = 3L), logits = list(output = "result", shape = "member", query = 4L, call = "result"), next_bytes = list(output = "result", shape = NULL, query = 5L, call = "result"), export_gradients = list(output = "result", shape = NULL, query = 6L, call = "result"), export_state = list(output = "result", shape = NULL, query = 7L, call = "result"), state_dict = list(output = "result", shape = NULL, query = 7L, call = "result"), close = list(output = "self", shape = NULL, query = 8L), attention_stage_report = list(output = "result", shape = NULL, query = 9L, call = "result"), run_metadata = list(output = "result", shape = NULL, query = 10L, call = "result"), load_parameters = list(output = "result", shape = NULL, query = 14L, rich = list(order = c(), arrays_named = TRUE, outputs = list(list(name = "self", kind = "self")))), load_state_dict = list(output = "result", shape = NULL, query = 11L, rich = list(order = c("parameters", "m", "v", "flags", "state"), arrays = list(list(name = "parameters", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "m", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "v", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "flags", dtypes = c("I32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "self", kind = "self")))), save_checkpoint = list(output = "result", shape = NULL, query = 12L, rich = list(order = c("path"), outputs = list(list(name = "result", kind = "none")))), export_checkpoint = list(output = "result", shape = NULL, query = 12L, rich = list(order = c("path"), outputs = list(list(name = "result", kind = "none")))), export_checkpoint_binary = list(output = "result", shape = NULL, query = 13L, rich = list(order = c("path"), outputs = list(list(name = "sha256", kind = "data", text = "utf8", raw = TRUE))))),
     attributes = c("step_", "parameters_", "data_schedule"),
     texts = list("data_schedule" = "json")),
   LanguageModelTrainer = list(r_class = "mojolearn_language_model_trainer", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "LM_BYTE", persistent = TRUE,
-    methods = list(train_step = list(output = "result", shape = NULL, query = 1L, call = "result"), train_steps = list(output = "result", shape = NULL, query = 2L, call = "result"), evaluate = list(output = "scalar", shape = NULL, query = 3L), logits = list(output = "result", shape = "member", query = 4L, call = "result"), next_bytes = list(output = "result", shape = NULL, query = 5L, call = "result"), export_gradients = list(output = "result", shape = NULL, query = 6L, call = "result"), export_state = list(output = "result", shape = NULL, query = 7L, call = "result"), state_dict = list(output = "result", shape = NULL, query = 7L, call = "result"), attention_stage_report = list(output = "result", shape = NULL, query = 9L, call = "result"), run_metadata = list(output = "result", shape = NULL, query = 10L, call = "result"), load_parameters = list(output = "result", shape = NULL, query = 14L, rich = list(order = c(), arrays_named = TRUE, outputs = list(list(name = "self", kind = "self")))), load_state_dict = list(output = "result", shape = NULL, query = 11L, rich = list(order = c("parameters", "m", "v", "flags", "state"), arrays = list(list(name = "parameters", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "m", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "v", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "flags", dtypes = c("I32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "self", kind = "self")))), save_checkpoint = list(output = "result", shape = NULL, query = 12L, rich = list(order = c("path"), outputs = list(list(name = "result", kind = "none")))), export_checkpoint = list(output = "result", shape = NULL, query = 12L, rich = list(order = c("path"), outputs = list(list(name = "result", kind = "none")))), export_checkpoint_binary = list(output = "result", shape = NULL, query = 13L, rich = list(order = c("path"), outputs = list(list(name = "sha256", kind = "data", text = "utf8", raw = TRUE))))),
+    methods = list(train_step = list(output = "result", shape = NULL, query = 1L, call = "result"), train_steps = list(output = "result", shape = NULL, query = 2L, call = "result"), evaluate = list(output = "scalar", shape = NULL, query = 3L), logits = list(output = "result", shape = "member", query = 4L, call = "result"), next_bytes = list(output = "result", shape = NULL, query = 5L, call = "result"), export_gradients = list(output = "result", shape = NULL, query = 6L, call = "result"), export_state = list(output = "result", shape = NULL, query = 7L, call = "result"), state_dict = list(output = "result", shape = NULL, query = 7L, call = "result"), close = list(output = "self", shape = NULL, query = 8L), attention_stage_report = list(output = "result", shape = NULL, query = 9L, call = "result"), run_metadata = list(output = "result", shape = NULL, query = 10L, call = "result"), load_parameters = list(output = "result", shape = NULL, query = 14L, rich = list(order = c(), arrays_named = TRUE, outputs = list(list(name = "self", kind = "self")))), load_state_dict = list(output = "result", shape = NULL, query = 11L, rich = list(order = c("parameters", "m", "v", "flags", "state"), arrays = list(list(name = "parameters", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "m", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "v", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "flags", dtypes = c("I32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "self", kind = "self")))), save_checkpoint = list(output = "result", shape = NULL, query = 12L, rich = list(order = c("path"), outputs = list(list(name = "result", kind = "none")))), export_checkpoint = list(output = "result", shape = NULL, query = 12L, rich = list(order = c("path"), outputs = list(list(name = "result", kind = "none")))), export_checkpoint_binary = list(output = "result", shape = NULL, query = 13L, rich = list(order = c("path"), outputs = list(list(name = "sha256", kind = "data", text = "utf8", raw = TRUE))))),
     attributes = c("step_", "parameters_", "data_schedule"),
     texts = list("data_schedule" = "json")),
   SmallByteLanguageModelTrainer.from_checkpoint = list(r_class = "mojolearn_small_byte_language_model_trainer.from_checkpoint", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "LM_BYTE", persistent = TRUE,
@@ -1486,7 +1452,7 @@
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n,t]"), score = list(output = "scalar", shape = NULL), radius_neighbors = list(output = "result", shape = NULL, query = 8L, call = "result"), radius_neighbors_graph = list(output = "result", shape = NULL, query = 9L, call = "result")),
     attributes = c("n_samples_fit_", "_fit_X", "_y", "n_features_in_", "effective_metric_", "effective_metric_params_", "outputs_2d_")),
   IVFIndex = list(r_class = "mojolearn_ivf_index", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NEIGHBORS",
-    methods = list(fit = list(output = "self", shape = NULL), search = list(output = "rows", shape = "[n,k]", query = 5L, call = "result", rich = list(order = c("X", "filter"), arrays = list(list(name = "filter", dtypes = c("U8"), optional = TRUE, variadic = FALSE)), aliases = c(queries = "X"), outputs = list(list(name = "distances", kind = "array"), list(name = "indices", kind = "array")))), extend = list(output = "self", shape = NULL)),
+    methods = list(fit = list(output = "self", shape = NULL), search = list(output = "rows", shape = "[n,k]", query = 5L, call = "result", rich = list(order = c("X", "filter"), arrays = list(list(name = "filter", dtypes = c("U8"), optional = TRUE, variadic = FALSE)), aliases = c(queries = "X"), outputs = list(list(name = "distances", kind = "array"), list(name = "indices", kind = "array")))), extend = list(output = "self", shape = NULL, fit = "model", partial = TRUE)),
     attributes = c("n_features_in_", "centers_", "center_norms_", "list_offsets_", "list_indices_", "list_data_", "n_rows_", "n_lists_", "metric_code_", "n_candidates_", "extend_labels_")),
   NonlinearMixedEffects = list(r_class = "mojolearn_nonlinear_mixed_effects", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NLME",
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), simulate = list(output = "rows", shape = "[r,n]", query = 0L), to_nmtran = list(output = "result", shape = NULL, query = 1L, call = "result")),
@@ -1496,35 +1462,35 @@
     methods = list(),
     attributes = c()),
   Mamba1Block = list(r_class = "mojolearn_mamba1_block", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_BLOCK", persistent = TRUE,
-    methods = list(forward = list(output = "rows", shape = "[n,t,f]", query = 0L), step = list(output = "rows", shape = "[n,t,f]", query = 1L), backward = list(output = "result", shape = NULL, query = 2L, call = "result"), state_dict = list(output = "result", shape = NULL, query = 3L, call = "result"), parameters = list(output = "result", shape = NULL, query = 3L, call = "result"), named_parameters = list(output = "result", shape = NULL, query = 3L, call = "result"), load_state_dict = list(output = "self", shape = NULL, query = 4L, rich = list(order = c("strict"), arrays = list(list(name = "norm.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "in_proj.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "conv1d.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "conv1d.bias", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "x_proj.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "dt_proj.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "dt_proj.bias", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "A_log", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "D", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "out_proj.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), arrays_named = TRUE, outputs = list(list(name = "load_state_dict", kind = "self")))), allocate_state = list(output = "result", shape = NULL, query = 5L, call = "result", rich = list(order = c("batch_size"), outputs = list(list(name = "state", kind = "state", cls = "Mamba1State")))), decode_session = list(output = "result", shape = NULL, query = 6L, call = "result", rich = list(order = c("state"), outputs = list(list(name = "session", kind = "state", cls = "Mamba1DecodeSession"))))),
+    methods = list(forward = list(output = "rows", shape = "[n,t,f]", query = 0L), step = list(output = "rows", shape = "[n,t,f]", query = 1L), backward = list(output = "result", shape = NULL, query = 2L, call = "result"), state_dict = list(output = "result", shape = NULL, query = 3L, call = "result"), parameters = list(output = "result", shape = NULL, query = 3L, call = "result"), named_parameters = list(output = "result", shape = NULL, query = 3L, call = "result"), load_state_dict = list(output = "self", shape = NULL, query = 4L, rich = list(order = c("strict"), arrays = list(list(name = "norm.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "in_proj.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "conv1d.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "conv1d.bias", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "x_proj.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "dt_proj.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "dt_proj.bias", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "A_log", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "D", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "out_proj.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), arrays_named = TRUE, outputs = list(list(name = "load_state_dict", kind = "self")))), allocate_state = list(output = "result", shape = NULL, query = 5L, call = "result", rich = list(order = c("batch_size"), outputs = list(list(name = "state", kind = "state", cls = "Mamba1State")))), decode_session = list(output = "result", shape = NULL, query = 6L, call = "result", rich = list(order = c("state"), outputs = list(list(name = "session", kind = "state", cls = "Mamba1DecodeSession")))), to = list(output = "self", shape = NULL, query = 7L)),
     attributes = c("d_model", "d_inner", "weights_", "dt_rank", "weight_format"),
     readings = c(weights = "named_arrays")),
   Mamba2Block = list(r_class = "mojolearn_mamba2_block", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_BLOCK", persistent = TRUE,
-    methods = list(forward = list(output = "rows", shape = "[n,t,f]", query = 0L), step = list(output = "rows", shape = "[n,t,f]", query = 1L), backward = list(output = "result", shape = NULL, query = 2L, call = "result"), state_dict = list(output = "result", shape = NULL, query = 3L, call = "result"), parameters = list(output = "result", shape = NULL, query = 3L, call = "result"), named_parameters = list(output = "result", shape = NULL, query = 3L, call = "result"), load_state_dict = list(output = "self", shape = NULL, query = 4L, rich = list(order = c("strict"), arrays = list(list(name = "block_norm.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "in_proj.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "conv1d.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "conv1d.bias", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "dt_bias", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "A_log", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "D", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "norm.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "out_proj.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), arrays_named = TRUE, outputs = list(list(name = "load_state_dict", kind = "self")))), allocate_state = list(output = "result", shape = NULL, query = 5L, call = "result", rich = list(order = c("batch_size"), outputs = list(list(name = "state", kind = "state", cls = "Mamba2State")))), decode_session = list(output = "result", shape = NULL, query = 6L, call = "result", rich = list(order = c("state"), outputs = list(list(name = "session", kind = "state", cls = "Mamba2DecodeSession"))))),
+    methods = list(forward = list(output = "rows", shape = "[n,t,f]", query = 0L), step = list(output = "rows", shape = "[n,t,f]", query = 1L), backward = list(output = "result", shape = NULL, query = 2L, call = "result"), state_dict = list(output = "result", shape = NULL, query = 3L, call = "result"), parameters = list(output = "result", shape = NULL, query = 3L, call = "result"), named_parameters = list(output = "result", shape = NULL, query = 3L, call = "result"), load_state_dict = list(output = "self", shape = NULL, query = 4L, rich = list(order = c("strict"), arrays = list(list(name = "block_norm.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "in_proj.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "conv1d.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "conv1d.bias", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "dt_bias", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "A_log", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "D", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "norm.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "out_proj.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), arrays_named = TRUE, outputs = list(list(name = "load_state_dict", kind = "self")))), allocate_state = list(output = "result", shape = NULL, query = 5L, call = "result", rich = list(order = c("batch_size"), outputs = list(list(name = "state", kind = "state", cls = "Mamba2State")))), decode_session = list(output = "result", shape = NULL, query = 6L, call = "result", rich = list(order = c("state"), outputs = list(list(name = "session", kind = "state", cls = "Mamba2DecodeSession")))), to = list(output = "self", shape = NULL, query = 7L)),
     attributes = c("d_model", "weights_", "h_last_", "weight_format"),
     readings = c(weights = "named_arrays")),
   Mamba3Block = list(r_class = "mojolearn_mamba3_block", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_BLOCK", persistent = TRUE,
-    methods = list(forward = list(output = "rows", shape = "[n,t,f]", query = 0L), step = list(output = "rows", shape = "[n,t,f]", query = 1L), backward = list(output = "result", shape = NULL, query = 2L, call = "result"), state_dict = list(output = "result", shape = NULL, query = 3L, call = "result"), parameters = list(output = "result", shape = NULL, query = 3L, call = "result"), named_parameters = list(output = "result", shape = NULL, query = 3L, call = "result"), load_state_dict = list(output = "self", shape = NULL, query = 4L, rich = list(order = c("strict"), arrays = list(list(name = "block_norm.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "in_proj.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "dt_bias", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "B_norm.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "C_norm.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "B_bias", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "C_bias", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "D", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "out_proj.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), arrays_named = TRUE, outputs = list(list(name = "load_state_dict", kind = "self")))), allocate_state = list(output = "result", shape = NULL, query = 5L, call = "result", rich = list(order = c("batch_size"), outputs = list(list(name = "state", kind = "state", cls = "Mamba3State")))), decode_session = list(output = "result", shape = NULL, query = 6L, call = "result", rich = list(order = c("state"), outputs = list(list(name = "session", kind = "state", cls = "Mamba3DecodeSession")))), session_info = list(output = "result", shape = NULL, query = 8L, call = "result")),
+    methods = list(forward = list(output = "rows", shape = "[n,t,f]", query = 0L), step = list(output = "rows", shape = "[n,t,f]", query = 1L), backward = list(output = "result", shape = NULL, query = 2L, call = "result"), state_dict = list(output = "result", shape = NULL, query = 3L, call = "result"), parameters = list(output = "result", shape = NULL, query = 3L, call = "result"), named_parameters = list(output = "result", shape = NULL, query = 3L, call = "result"), load_state_dict = list(output = "self", shape = NULL, query = 4L, rich = list(order = c("strict"), arrays = list(list(name = "block_norm.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "in_proj.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "dt_bias", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "B_norm.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "C_norm.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "B_bias", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "C_bias", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "D", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "out_proj.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), arrays_named = TRUE, outputs = list(list(name = "load_state_dict", kind = "self")))), allocate_state = list(output = "result", shape = NULL, query = 5L, call = "result", rich = list(order = c("batch_size"), outputs = list(list(name = "state", kind = "state", cls = "Mamba3State")))), decode_session = list(output = "result", shape = NULL, query = 6L, call = "result", rich = list(order = c("state"), outputs = list(list(name = "session", kind = "state", cls = "Mamba3DecodeSession")))), to = list(output = "self", shape = NULL, query = 7L), session_info = list(output = "result", shape = NULL, query = 8L, call = "result")),
     attributes = c("d_model", "weights_", "h_last_", "k_last_", "v_last_", "theta_last_", "weight_format"),
     readings = c(weights = "named_arrays")),
   TransformerBlock = list(r_class = "mojolearn_transformer_block", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_BLOCK", persistent = TRUE,
-    methods = list(forward = list(output = "rows", shape = "[n,t,f]", query = 0L), step = list(output = "rows", shape = "[n,t,f]", query = 1L), backward = list(output = "result", shape = NULL, query = 2L, call = "result"), state_dict = list(output = "result", shape = NULL, query = 3L, call = "result"), parameters = list(output = "result", shape = NULL, query = 3L, call = "result"), named_parameters = list(output = "result", shape = NULL, query = 3L, call = "result"), load_state_dict = list(output = "self", shape = NULL, query = 4L, rich = list(order = c("strict"), arrays = list(list(name = "input_layernorm.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "post_attention_layernorm.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "q_proj.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "k_proj.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "v_proj.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "o_proj.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "gate_proj.weight", dtypes = c("F32"), optional = TRUE, variadic = FALSE), list(name = "up_proj.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "down_proj.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "q_proj.bias", dtypes = c("F32"), optional = TRUE, variadic = FALSE), list(name = "k_proj.bias", dtypes = c("F32"), optional = TRUE, variadic = FALSE), list(name = "v_proj.bias", dtypes = c("F32"), optional = TRUE, variadic = FALSE), list(name = "o_proj.bias", dtypes = c("F32"), optional = TRUE, variadic = FALSE), list(name = "input_layernorm.bias", dtypes = c("F32"), optional = TRUE, variadic = FALSE), list(name = "post_attention_layernorm.bias", dtypes = c("F32"), optional = TRUE, variadic = FALSE), list(name = "up_proj.bias", dtypes = c("F32"), optional = TRUE, variadic = FALSE), list(name = "down_proj.bias", dtypes = c("F32"), optional = TRUE, variadic = FALSE), list(name = "gate_proj.bias", dtypes = c("F32"), optional = TRUE, variadic = FALSE), list(name = "q_norm.weight", dtypes = c("F32"), optional = TRUE, variadic = FALSE), list(name = "k_norm.weight", dtypes = c("F32"), optional = TRUE, variadic = FALSE)), arrays_named = TRUE, outputs = list(list(name = "load_state_dict", kind = "self")))), allocate_state = list(output = "result", shape = NULL, query = 5L, call = "result", rich = list(order = c("batch_size", "max_tokens"), outputs = list(list(name = "state", kind = "state", cls = "TransformerState")))), decode_session = list(output = "result", shape = NULL, query = 6L, call = "result", rich = list(order = c("state"), outputs = list(list(name = "session", kind = "state", cls = "TransformerDecodeSession"))))),
+    methods = list(forward = list(output = "rows", shape = "[n,t,f]", query = 0L), step = list(output = "rows", shape = "[n,t,f]", query = 1L), backward = list(output = "result", shape = NULL, query = 2L, call = "result"), state_dict = list(output = "result", shape = NULL, query = 3L, call = "result"), parameters = list(output = "result", shape = NULL, query = 3L, call = "result"), named_parameters = list(output = "result", shape = NULL, query = 3L, call = "result"), load_state_dict = list(output = "self", shape = NULL, query = 4L, rich = list(order = c("strict"), arrays = list(list(name = "input_layernorm.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "post_attention_layernorm.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "q_proj.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "k_proj.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "v_proj.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "o_proj.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "gate_proj.weight", dtypes = c("F32"), optional = TRUE, variadic = FALSE), list(name = "up_proj.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "down_proj.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "q_proj.bias", dtypes = c("F32"), optional = TRUE, variadic = FALSE), list(name = "k_proj.bias", dtypes = c("F32"), optional = TRUE, variadic = FALSE), list(name = "v_proj.bias", dtypes = c("F32"), optional = TRUE, variadic = FALSE), list(name = "o_proj.bias", dtypes = c("F32"), optional = TRUE, variadic = FALSE), list(name = "input_layernorm.bias", dtypes = c("F32"), optional = TRUE, variadic = FALSE), list(name = "post_attention_layernorm.bias", dtypes = c("F32"), optional = TRUE, variadic = FALSE), list(name = "up_proj.bias", dtypes = c("F32"), optional = TRUE, variadic = FALSE), list(name = "down_proj.bias", dtypes = c("F32"), optional = TRUE, variadic = FALSE), list(name = "gate_proj.bias", dtypes = c("F32"), optional = TRUE, variadic = FALSE), list(name = "q_norm.weight", dtypes = c("F32"), optional = TRUE, variadic = FALSE), list(name = "k_norm.weight", dtypes = c("F32"), optional = TRUE, variadic = FALSE)), arrays_named = TRUE, outputs = list(list(name = "load_state_dict", kind = "self")))), allocate_state = list(output = "result", shape = NULL, query = 5L, call = "result", rich = list(order = c("batch_size", "max_tokens"), outputs = list(list(name = "state", kind = "state", cls = "TransformerState")))), decode_session = list(output = "result", shape = NULL, query = 6L, call = "result", rich = list(order = c("state"), outputs = list(list(name = "session", kind = "state", cls = "TransformerDecodeSession")))), to = list(output = "self", shape = NULL, query = 7L)),
     attributes = c("d_model", "n_kv_heads_", "head_dim_", "weights_", "intermediate"),
     readings = c(weights = "named_arrays")),
   Mamba1DecodeSession = list(r_class = "mojolearn_mamba1_decode_session", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_BLOCK",
-    methods = list(step = list(output = "rows", shape = "[n,t,f]", query = 0L), decode = list(output = "rows", shape = "[n,t,f]", query = 1L)),
+    methods = list(step = list(output = "rows", shape = "[n,t,f]", query = 0L), decode = list(output = "rows", shape = "[n,t,f]", query = 1L), sync_state = list(output = "self", shape = NULL, query = 3L), load_state = list(output = "self", shape = NULL, query = 4L), close = list(output = "self", shape = NULL, query = 5L)),
     attributes = c("state", "is_open"),
     readings = c(block = "estimator", state = "estimator")),
   Mamba2DecodeSession = list(r_class = "mojolearn_mamba2_decode_session", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_BLOCK",
-    methods = list(step = list(output = "rows", shape = "[n,t,f]", query = 0L), decode = list(output = "rows", shape = "[n,t,f]", query = 1L)),
+    methods = list(step = list(output = "rows", shape = "[n,t,f]", query = 0L), decode = list(output = "rows", shape = "[n,t,f]", query = 1L), sync_state = list(output = "self", shape = NULL, query = 3L), load_state = list(output = "self", shape = NULL, query = 4L), close = list(output = "self", shape = NULL, query = 5L)),
     attributes = c("state", "is_open"),
     readings = c(block = "estimator", state = "estimator")),
   Mamba3DecodeSession = list(r_class = "mojolearn_mamba3_decode_session", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_BLOCK",
-    methods = list(step = list(output = "rows", shape = "[n,t,f]", query = 0L), decode = list(output = "rows", shape = "[n,t,f]", query = 1L)),
+    methods = list(step = list(output = "rows", shape = "[n,t,f]", query = 0L), decode = list(output = "rows", shape = "[n,t,f]", query = 1L), sync_state = list(output = "self", shape = NULL, query = 3L), load_state = list(output = "self", shape = NULL, query = 4L), close = list(output = "self", shape = NULL, query = 5L)),
     attributes = c("state", "is_open"),
     readings = c(block = "estimator", state = "estimator")),
   TransformerDecodeSession = list(r_class = "mojolearn_transformer_decode_session", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_BLOCK",
-    methods = list(step = list(output = "rows", shape = "[n,t,f]", query = 0L), decode = list(output = "rows", shape = "[n,t,f]", query = 1L), forward = list(output = "rows", shape = "[n,t,f]", query = 2L)),
+    methods = list(step = list(output = "rows", shape = "[n,t,f]", query = 0L), decode = list(output = "rows", shape = "[n,t,f]", query = 1L), forward = list(output = "rows", shape = "[n,t,f]", query = 2L), sync_state = list(output = "self", shape = NULL, query = 3L), load_state = list(output = "self", shape = NULL, query = 4L), close = list(output = "self", shape = NULL, query = 5L), discard = list(output = "self", shape = NULL, query = 6L)),
     attributes = c("state", "is_open"),
     readings = c(block = "estimator", state = "estimator")),
   Mamba1State = list(r_class = "mojolearn_mamba1_state", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_BLOCK",
@@ -1714,7 +1680,7 @@
     methods = list(),
     attributes = c()),
   Sequential = list(r_class = "mojolearn_sequential", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_SEQUENTIAL",
-    methods = list(residual_block = list(output = "result", shape = NULL, query = 29L, rich = list(order = c("body", "shortcut"), outputs = list(list(name = "self", kind = "self")))), parallel = list(output = "result", shape = NULL, query = 30L, rich = list(order = c("branches"), outputs = list(list(name = "self", kind = "self")))), gated = list(output = "result", shape = NULL, query = 83L, rich = list(order = c("gate", "up"), outputs = list(list(name = "self", kind = "self")))), transformer_encoder = list(output = "result", shape = NULL, query = 88L, rich = list(order = c("encoder_layer", "num_layers", "norm"), outputs = list(list(name = "self", kind = "self")))), transformer_decoder = list(output = "result", shape = NULL, query = 89L, rich = list(order = c("decoder_layer", "num_layers", "memory", "norm"), outputs = list(list(name = "self", kind = "self")))), layers = list(output = "result", shape = NULL, query = 107L, call = "result"), fit = list(output = "self", shape = NULL, rich = list(order = c("X", "y"), arrays = list(list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = TRUE, variadic = FALSE), list(name = "target_lengths", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = TRUE, variadic = FALSE), list(name = "graph", dtypes = c("I32", "I64", "U8", "U32", "I8"), optional = TRUE, variadic = FALSE), list(name = "graph_weight", dtypes = c("F32", "F64", "F16"), optional = TRUE, variadic = FALSE), list(name = "validation_data", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = TRUE, variadic = TRUE)), outputs = list(list(name = "fit", kind = "self")))), predict = list(output = "rows", shape = "[n,o]", rich = list(order = c("X", "lengths", "dtype", "graph"), arrays = list(list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = TRUE, variadic = FALSE), list(name = "graph", dtypes = c("I32", "I64", "U8", "U32", "I8"), optional = TRUE, variadic = FALSE), list(name = "graph_weight", dtypes = c("F32", "F64", "F16"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "predict", kind = "array")))), predict_proba = list(output = "rows", shape = "[n,c]", rich = list(order = c("X", "lengths", "dtype", "graph"), arrays = list(list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = TRUE, variadic = FALSE), list(name = "graph", dtypes = c("I32", "I64", "U8", "U32", "I8"), optional = TRUE, variadic = FALSE), list(name = "graph_weight", dtypes = c("F32", "F64", "F16"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "predict_proba", kind = "array")))), train_step = list(output = "result", shape = NULL, query = 122L, rich = list(order = c("X", "y", "lengths", "target_lengths"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = FALSE, variadic = FALSE), list(name = "y", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = FALSE, variadic = FALSE), list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = TRUE, variadic = FALSE), list(name = "target_lengths", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "loss", kind = "scalar")))), train_steps = list(output = "result", shape = NULL, query = 123L, rich = list(order = c("X", "y", "lengths", "target_lengths"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = FALSE, variadic = FALSE), list(name = "y", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = FALSE, variadic = FALSE), list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = TRUE, variadic = FALSE), list(name = "target_lengths", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "losses", kind = "data")))), loss_and_grads = list(output = "result", shape = NULL, query = 124L, rich = list(order = c("X", "y", "lengths", "target_lengths"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = FALSE, variadic = FALSE), list(name = "y", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = FALSE, variadic = FALSE), list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = TRUE, variadic = FALSE), list(name = "target_lengths", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "loss", kind = "scalar"), list(name = "grads", kind = "data")))), apply_gradients = list(output = "result", shape = NULL, query = 110L, rich = list(order = c("grads"), arrays = list(list(name = "grads", dtypes = c("F32", "F64", "F16"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "self", kind = "self")))), forward = list(output = "result", shape = NULL, query = 111L, rich = list(order = c("X", "lengths"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = FALSE, variadic = FALSE), list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "output", kind = "data")))), evaluate = list(output = "result", shape = NULL, query = 112L, rich = list(order = c("X", "y", "lengths", "target_lengths"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = FALSE, variadic = FALSE), list(name = "y", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = FALSE, variadic = FALSE), list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = TRUE, variadic = FALSE), list(name = "target_lengths", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "loss", kind = "scalar")))), check = list(output = "result", shape = NULL, query = 127L, rich = list(order = c("X"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "value", kind = "data", text = "json", raw = TRUE)))), next_tokens = list(output = "result", shape = NULL, query = 113L, rich = list(order = c("X", "lengths"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = FALSE, variadic = FALSE), list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "tokens", kind = "data")))), predict_labels = list(output = "result", shape = NULL, query = 126L, rich = list(order = c("X", "dtype"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "labels", kind = "data")))), state_dict = list(output = "result", shape = NULL, query = 114L, rich = list(order = c(), outputs = list(list(name = "state", kind = "data")))), load_state_dict = list(output = "result", shape = NULL, query = 115L, rich = list(order = c("state", "state"), arrays = list(list(name = "state", dtypes = c("F32", "F64", "F16", "BF16"), optional = TRUE, variadic = TRUE)), arrays_named = TRUE, outputs = list(list(name = "self", kind = "self")))), load_registry = list(output = "result", shape = NULL, query = 125L, rich = list(order = c(), arrays = list(list(name = "parameters", dtypes = c("F32", "F64", "F16", "BF16"), optional = FALSE, variadic = TRUE)), arrays_named = TRUE, outputs = list(list(name = "self", kind = "self")))), parameters = list(output = "result", shape = NULL, query = 116L, rich = list(order = c(), outputs = list(list(name = "state", kind = "data")))), named_parameters = list(output = "result", shape = NULL, query = 117L, rich = list(order = c(), outputs = list(list(name = "state", kind = "data")))), to = list(output = "result", shape = NULL, query = 118L, rich = list(order = c("device", "dtype"), outputs = list(list(name = "self", kind = "self")))), save_checkpoint = list(output = "result", shape = NULL, query = 119L, rich = list(order = c("path"), outputs = list(list(name = "result", kind = "none")))), export = list(output = "result", shape = NULL, query = 120L, rich = list(order = c("path"), outputs = list(list(name = "result", kind = "none")))), sliding_window_inference = list(output = "result", shape = NULL, query = 121L, rich = list(order = c("X", "roi_weight_map", "roi_size", "sw_batch_size", "overlap", "mode", "sigma_scale", "padding_mode", "cval", "mirror_axes", "dtype"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = FALSE, variadic = FALSE), list(name = "roi_weight_map", dtypes = c("F32", "F64", "F16"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "output", kind = "data"))))),
+    methods = list(linear = list(output = "self", shape = NULL, query = 0L), relu = list(output = "self", shape = NULL, query = 1L), sigmoid = list(output = "self", shape = NULL, query = 2L), tanh = list(output = "self", shape = NULL, query = 3L), softmax = list(output = "self", shape = NULL, query = 4L), log_softmax = list(output = "self", shape = NULL, query = 5L), layer_norm = list(output = "self", shape = NULL, query = 6L), dropout = list(output = "self", shape = NULL, query = 7L), residual = list(output = "self", shape = NULL, query = 8L), reshape = list(output = "self", shape = NULL, query = 9L), permute = list(output = "self", shape = NULL, query = 10L), flatten = list(output = "self", shape = NULL, query = 11L), conv2d = list(output = "self", shape = NULL, query = 12L), max_pool2d = list(output = "self", shape = NULL, query = 13L), avg_pool2d = list(output = "self", shape = NULL, query = 14L), conv1d = list(output = "self", shape = NULL, query = 15L), max_pool1d = list(output = "self", shape = NULL, query = 16L), avg_pool1d = list(output = "self", shape = NULL, query = 17L), adaptive_avg_pool1d = list(output = "self", shape = NULL, query = 18L), conv3d = list(output = "self", shape = NULL, query = 19L), max_pool3d = list(output = "self", shape = NULL, query = 20L), avg_pool3d = list(output = "self", shape = NULL, query = 21L), adaptive_avg_pool3d = list(output = "self", shape = NULL, query = 22L), conv_transpose3d = list(output = "self", shape = NULL, query = 23L), upsample3d = list(output = "self", shape = NULL, query = 24L), batch_norm3d = list(output = "self", shape = NULL, query = 25L), instance_norm3d = list(output = "self", shape = NULL, query = 26L), branch = list(output = "self", shape = NULL, query = 27L), concat = list(output = "self", shape = NULL, query = 28L), residual_block = list(output = "result", shape = NULL, query = 29L, rich = list(order = c("body", "shortcut"), outputs = list(list(name = "self", kind = "self")))), parallel = list(output = "result", shape = NULL, query = 30L, rich = list(order = c("branches"), outputs = list(list(name = "self", kind = "self")))), silu = list(output = "self", shape = NULL, query = 31L), gelu = list(output = "self", shape = NULL, query = 32L), softplus = list(output = "self", shape = NULL, query = 33L), identity = list(output = "self", shape = NULL, query = 34L), leaky_relu = list(output = "self", shape = NULL, query = 35L), elu = list(output = "self", shape = NULL, query = 36L), prelu = list(output = "self", shape = NULL, query = 37L), mish = list(output = "self", shape = NULL, query = 38L), hardswish = list(output = "self", shape = NULL, query = 39L), hardsigmoid = list(output = "self", shape = NULL, query = 40L), relu6 = list(output = "self", shape = NULL, query = 41L), hardtanh = list(output = "self", shape = NULL, query = 42L), selu = list(output = "self", shape = NULL, query = 43L), celu = list(output = "self", shape = NULL, query = 44L), softsign = list(output = "self", shape = NULL, query = 45L), tanhshrink = list(output = "self", shape = NULL, query = 46L), logsigmoid = list(output = "self", shape = NULL, query = 47L), hardshrink = list(output = "self", shape = NULL, query = 48L), softshrink = list(output = "self", shape = NULL, query = 49L), threshold = list(output = "self", shape = NULL, query = 50L), softmin = list(output = "self", shape = NULL, query = 51L), glu = list(output = "self", shape = NULL, query = 52L), rms_norm = list(output = "self", shape = NULL, query = 53L), rotary = list(output = "self", shape = NULL, query = 54L), multiply = list(output = "self", shape = NULL, query = 55L), narrow = list(output = "self", shape = NULL, query = 56L), embedding = list(output = "self", shape = NULL, query = 57L), attention = list(output = "self", shape = NULL, query = 58L), lstm = list(output = "self", shape = NULL, query = 59L), gru = list(output = "self", shape = NULL, query = 60L), rnn = list(output = "self", shape = NULL, query = 61L), batch_norm1d = list(output = "self", shape = NULL, query = 62L), batch_norm2d = list(output = "self", shape = NULL, query = 63L), group_norm = list(output = "self", shape = NULL, query = 64L), instance_norm1d = list(output = "self", shape = NULL, query = 65L), instance_norm2d = list(output = "self", shape = NULL, query = 66L), flip = list(output = "self", shape = NULL, query = 67L), afno2d = list(output = "self", shape = NULL, query = 68L), selective_scan = list(output = "self", shape = NULL, query = 69L), ssd_scan = list(output = "self", shape = NULL, query = 70L), trapezoid_scan = list(output = "self", shape = NULL, query = 71L), lm_head = list(output = "self", shape = NULL, query = 72L), mamba1_block = list(output = "self", shape = NULL, query = 73L), mamba2_block = list(output = "self", shape = NULL, query = 74L), mamba3_block = list(output = "self", shape = NULL, query = 75L), transformer_block = list(output = "self", shape = NULL, query = 76L), moe = list(output = "self", shape = NULL, query = 77L), gcn_conv = list(output = "self", shape = NULL, query = 78L), sage_conv = list(output = "self", shape = NULL, query = 79L), gat_conv = list(output = "self", shape = NULL, query = 80L), gin_conv = list(output = "self", shape = NULL, query = 81L), spectral_conv1d = list(output = "self", shape = NULL, query = 82L), gated = list(output = "result", shape = NULL, query = 83L, rich = list(order = c("gate", "up"), outputs = list(list(name = "self", kind = "self")))), multihead_attention = list(output = "self", shape = NULL, query = 84L), positional_encoding = list(output = "self", shape = NULL, query = 85L), transformer_encoder_layer = list(output = "self", shape = NULL, query = 86L), transformer_decoder_layer = list(output = "self", shape = NULL, query = 87L), transformer_encoder = list(output = "result", shape = NULL, query = 88L, rich = list(order = c("encoder_layer", "num_layers", "norm"), outputs = list(list(name = "self", kind = "self")))), transformer_decoder = list(output = "result", shape = NULL, query = 89L, rich = list(order = c("decoder_layer", "num_layers", "memory", "norm"), outputs = list(list(name = "self", kind = "self")))), conv_transpose1d = list(output = "self", shape = NULL, query = 90L), conv_transpose2d = list(output = "self", shape = NULL, query = 91L), adaptive_avg_pool2d = list(output = "self", shape = NULL, query = 92L), adaptive_max_pool2d = list(output = "self", shape = NULL, query = 93L), adaptive_max_pool1d = list(output = "self", shape = NULL, query = 94L), global_max_pool = list(output = "self", shape = NULL, query = 95L), zero_pad1d = list(output = "self", shape = NULL, query = 96L), zero_pad2d = list(output = "self", shape = NULL, query = 97L), constant_pad1d = list(output = "self", shape = NULL, query = 98L), constant_pad2d = list(output = "self", shape = NULL, query = 99L), reflection_pad1d = list(output = "self", shape = NULL, query = 100L), reflection_pad2d = list(output = "self", shape = NULL, query = 101L), replication_pad1d = list(output = "self", shape = NULL, query = 102L), replication_pad2d = list(output = "self", shape = NULL, query = 103L), upsample = list(output = "self", shape = NULL, query = 104L), pixel_shuffle = list(output = "self", shape = NULL, query = 105L), pixel_unshuffle = list(output = "self", shape = NULL, query = 106L), layers = list(output = "result", shape = NULL, query = 107L, call = "result"), compile = list(output = "self", shape = NULL, query = 108L), fit = list(output = "self", shape = NULL, rich = list(order = c("X", "y"), arrays = list(list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = TRUE, variadic = FALSE), list(name = "target_lengths", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = TRUE, variadic = FALSE), list(name = "graph", dtypes = c("I32", "I64", "U8", "U32", "I8"), optional = TRUE, variadic = FALSE), list(name = "graph_weight", dtypes = c("F32", "F64", "F16"), optional = TRUE, variadic = FALSE), list(name = "validation_data", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = TRUE, variadic = TRUE)), outputs = list(list(name = "fit", kind = "self")))), predict = list(output = "rows", shape = "[n,o]", rich = list(order = c("X", "lengths", "dtype", "graph"), arrays = list(list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = TRUE, variadic = FALSE), list(name = "graph", dtypes = c("I32", "I64", "U8", "U32", "I8"), optional = TRUE, variadic = FALSE), list(name = "graph_weight", dtypes = c("F32", "F64", "F16"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "predict", kind = "array")))), predict_proba = list(output = "rows", shape = "[n,c]", rich = list(order = c("X", "lengths", "dtype", "graph"), arrays = list(list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = TRUE, variadic = FALSE), list(name = "graph", dtypes = c("I32", "I64", "U8", "U32", "I8"), optional = TRUE, variadic = FALSE), list(name = "graph_weight", dtypes = c("F32", "F64", "F16"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "predict_proba", kind = "array")))), add = list(output = "self", shape = NULL, query = 109L), train_step = list(output = "result", shape = NULL, query = 122L, rich = list(order = c("X", "y", "lengths", "target_lengths"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = FALSE, variadic = FALSE), list(name = "y", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = FALSE, variadic = FALSE), list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = TRUE, variadic = FALSE), list(name = "target_lengths", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "loss", kind = "scalar")))), train_steps = list(output = "result", shape = NULL, query = 123L, rich = list(order = c("X", "y", "lengths", "target_lengths"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = FALSE, variadic = FALSE), list(name = "y", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = FALSE, variadic = FALSE), list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = TRUE, variadic = FALSE), list(name = "target_lengths", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "losses", kind = "data")))), loss_and_grads = list(output = "result", shape = NULL, query = 124L, rich = list(order = c("X", "y", "lengths", "target_lengths"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = FALSE, variadic = FALSE), list(name = "y", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = FALSE, variadic = FALSE), list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = TRUE, variadic = FALSE), list(name = "target_lengths", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "loss", kind = "scalar"), list(name = "grads", kind = "data")))), apply_gradients = list(output = "result", shape = NULL, query = 110L, rich = list(order = c("grads"), arrays = list(list(name = "grads", dtypes = c("F32", "F64", "F16"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "self", kind = "self")))), forward = list(output = "result", shape = NULL, query = 111L, rich = list(order = c("X", "lengths"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = FALSE, variadic = FALSE), list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "output", kind = "data")))), evaluate = list(output = "result", shape = NULL, query = 112L, rich = list(order = c("X", "y", "lengths", "target_lengths"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = FALSE, variadic = FALSE), list(name = "y", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = FALSE, variadic = FALSE), list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = TRUE, variadic = FALSE), list(name = "target_lengths", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "loss", kind = "scalar")))), check = list(output = "result", shape = NULL, query = 127L, rich = list(order = c("X"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "value", kind = "data", text = "json", raw = TRUE)))), next_tokens = list(output = "result", shape = NULL, query = 113L, rich = list(order = c("X", "lengths"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = FALSE, variadic = FALSE), list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "tokens", kind = "data")))), predict_labels = list(output = "result", shape = NULL, query = 126L, rich = list(order = c("X", "dtype"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "labels", kind = "data")))), state_dict = list(output = "result", shape = NULL, query = 114L, rich = list(order = c(), outputs = list(list(name = "state", kind = "data")))), load_state_dict = list(output = "result", shape = NULL, query = 115L, rich = list(order = c("state", "state"), arrays = list(list(name = "state", dtypes = c("F32", "F64", "F16", "BF16"), optional = TRUE, variadic = TRUE)), arrays_named = TRUE, outputs = list(list(name = "self", kind = "self")))), load_registry = list(output = "result", shape = NULL, query = 125L, rich = list(order = c(), arrays = list(list(name = "parameters", dtypes = c("F32", "F64", "F16", "BF16"), optional = FALSE, variadic = TRUE)), arrays_named = TRUE, outputs = list(list(name = "self", kind = "self")))), parameters = list(output = "result", shape = NULL, query = 116L, rich = list(order = c(), outputs = list(list(name = "state", kind = "data")))), named_parameters = list(output = "result", shape = NULL, query = 117L, rich = list(order = c(), outputs = list(list(name = "state", kind = "data")))), to = list(output = "result", shape = NULL, query = 118L, rich = list(order = c("device", "dtype"), outputs = list(list(name = "self", kind = "self")))), save_checkpoint = list(output = "result", shape = NULL, query = 119L, rich = list(order = c("path"), outputs = list(list(name = "result", kind = "none")))), export = list(output = "result", shape = NULL, query = 120L, rich = list(order = c("path"), outputs = list(list(name = "result", kind = "none")))), sliding_window_inference = list(output = "result", shape = NULL, query = 121L, rich = list(order = c("X", "roi_weight_map", "roi_size", "sw_batch_size", "overlap", "mode", "sigma_scale", "padding_mode", "cval", "mirror_axes", "dtype"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = FALSE, variadic = FALSE), list(name = "roi_weight_map", dtypes = c("F32", "F64", "F16"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "output", kind = "data"))))),
     attributes = c("params_", "loss_curve_", "optimizer_m_", "optimizer_v_", "optimizer_w_", "classes_", "fit_loop_", "n_iter_", "n_features_in_", "n_outputs_", "epochs_run_", "best_epoch_", "validation_loss_curve_", "grad_scaler_state_", "layers_", "fit_form_")),
   Sequential.from_checkpoint = list(r_class = "mojolearn_sequential.from_checkpoint", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_SEQUENTIAL", persistent = TRUE,
     methods = list(),
@@ -1789,13 +1755,13 @@
     attributes = c(),
     readings = c(transformers = "estimator_list")),
   PLSRegression = list(r_class = "mojolearn_pls_regression", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "PLS",
-    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n,t]"), transform = list(output = "rows", shape = "[n,c]", call = "result"), inverse_transform = list(output = "rows", shape = "[n,d]", call = "result"), score = list(output = "scalar", shape = NULL), fit_transform = list(output = "rows", shape = "[n,c]", call = "result"), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n,t]"), transform = list(output = "rows", shape = "[n,c]", call = "result"), inverse_transform = list(output = "rows", shape = "[n,d]", call = "result"), score = list(output = "scalar", shape = NULL), fit_transform = list(output = "rows", shape = "[n,c]", fit = "output", call = "result"), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
     attributes = c("coef_", "intercept_", "x_weights_", "y_weights_", "x_loadings_", "y_loadings_", "x_rotations_", "_x_mean", "_x_std", "_y_std", "y_rotations_", "x_scores_", "y_scores_", "n_iter_", "n_features_in_")),
   PLSCanonical = list(r_class = "mojolearn_pls_canonical", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "PLS",
-    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n,t]"), transform = list(output = "rows", shape = "[n,c]", call = "result"), inverse_transform = list(output = "rows", shape = "[n,d]", call = "result"), score = list(output = "scalar", shape = NULL), fit_transform = list(output = "rows", shape = "[n,c]", call = "result"), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n,t]"), transform = list(output = "rows", shape = "[n,c]", call = "result"), inverse_transform = list(output = "rows", shape = "[n,d]", call = "result"), score = list(output = "scalar", shape = NULL), fit_transform = list(output = "rows", shape = "[n,c]", fit = "output", call = "result"), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
     attributes = c("coef_", "intercept_", "x_weights_", "y_weights_", "x_loadings_", "y_loadings_", "x_rotations_", "_x_mean", "_x_std", "_y_std", "y_rotations_", "n_iter_", "n_features_in_")),
   CCA = list(r_class = "mojolearn_cca", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "PLS",
-    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n,t]"), transform = list(output = "rows", shape = "[n,c]", call = "result"), inverse_transform = list(output = "rows", shape = "[n,d]", call = "result"), score = list(output = "scalar", shape = NULL), fit_transform = list(output = "rows", shape = "[n,c]", call = "result"), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n,t]"), transform = list(output = "rows", shape = "[n,c]", call = "result"), inverse_transform = list(output = "rows", shape = "[n,d]", call = "result"), score = list(output = "scalar", shape = NULL), fit_transform = list(output = "rows", shape = "[n,c]", fit = "output", call = "result"), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
     attributes = c("coef_", "intercept_", "x_weights_", "y_weights_", "x_loadings_", "y_loadings_", "x_rotations_", "_x_mean", "_x_std", "_y_std", "y_rotations_", "n_iter_", "n_features_in_")),
   RobustScaler = list(r_class = "mojolearn_robust_scaler", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "PREP",
     methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,d]"), fit_transform = list(output = "rows", shape = "[n,d]"), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
@@ -1900,7 +1866,7 @@
     attributes = c("startprob_", "transmat_", "means_", "covars_", "n_features", "monitor_history_", "monitor_iter_", "monitor_converged_", "monitor_"),
     composes = list("monitor_" = list(fields = c("history" = "monitor_history_", "iter" = "monitor_iter_", "converged" = "monitor_converged_"), params = c("tol" = "tol", "n_iter" = "n_iter", "verbose" = "verbose")))),
   ParticleFilter = list(r_class = "mojolearn_particle_filter", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SEQMC",
-    methods = list(filter = list(output = "self", shape = NULL)),
+    methods = list(filter = list(output = "self", shape = NULL, fit = "model")),
     attributes = c("logLt_", "logLts_", "ESSs_", "rs_flags_", "means_", "vars_", "X_", "lw_"),
     readings = c(model = "estimator")),
   LinearGauss = list(r_class = "mojolearn_linear_gauss", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SEQMC",
@@ -1920,27 +1886,27 @@
     attributes = c(),
     readings = c(transition = "program", observation = "program")),
   LSTMRegressor = list(r_class = "mojolearn_lstm_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SEQUENCE",
-    methods = list(fit = list(output = "self", shape = NULL, rich = list(order = c("X", "y", "lengths", "sample_weight", "h_0", "c_0", "restore_best"), arrays = list(list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE), list(name = "h_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "c_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "validation_data", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "fit", kind = "self")))), partial_fit = list(output = "self", shape = NULL, rich = list(order = c("X", "y", "lengths", "sample_weight", "h_0", "c_0"), arrays = list(list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE), list(name = "h_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "c_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "validation_data", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "partial_fit", kind = "self")))), predict = list(output = "rows", shape = "[n,o]"), score = list(output = "scalar", shape = NULL), hidden_sequence = list(output = "result", shape = "member", query = 1L, call = "result"), step = list(output = "result", shape = "member", query = 2L, call = "result"), state_dict = list(output = "result", shape = "member", query = 3L, call = "result")),
+    methods = list(fit = list(output = "self", shape = NULL, rich = list(order = c("X", "y", "lengths", "sample_weight", "h_0", "c_0", "restore_best"), arrays = list(list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE), list(name = "h_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "c_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "validation_data", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "fit", kind = "self")))), partial_fit = list(output = "self", shape = NULL, rich = list(order = c("X", "y", "lengths", "sample_weight", "h_0", "c_0"), arrays = list(list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE), list(name = "h_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "c_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "validation_data", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "partial_fit", kind = "self")))), predict = list(output = "rows", shape = "[n,o]"), score = list(output = "scalar", shape = NULL), hidden_sequence = list(output = "result", shape = "member", query = 1L, call = "result"), step = list(output = "result", shape = "member", query = 2L, call = "result"), state_dict = list(output = "result", shape = "member", query = 3L, call = "result"), load_state_dict = list(output = "self", shape = NULL, query = 4L)),
     attributes = c("n_iter_", "n_timesteps_", "params_", "loss_curve_", "validation_loss_", "best_epoch_", "fit_loop_", "n_outputs_", "n_features_in_"),
     readings = c(lr_schedule = "hook")),
   LSTMClassifier = list(r_class = "mojolearn_lstm_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SEQUENCE",
-    methods = list(fit = list(output = "self", shape = NULL, rich = list(order = c("X", "y", "lengths", "sample_weight", "h_0", "c_0", "restore_best"), arrays = list(list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE), list(name = "h_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "c_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "validation_data", dtypes = c("F32", "F64", "I32", "I64", "TEXT"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "fit", kind = "self")))), partial_fit = list(output = "self", shape = NULL, rich = list(order = c("X", "y", "lengths", "sample_weight", "h_0", "c_0"), arrays = list(list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE), list(name = "h_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "c_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "validation_data", dtypes = c("F32", "F64", "I32", "I64", "TEXT"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "partial_fit", kind = "self")))), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL), hidden_sequence = list(output = "result", shape = "member", query = 1L, call = "result"), step = list(output = "result", shape = "member", query = 2L, call = "result"), state_dict = list(output = "result", shape = "member", query = 3L, call = "result")),
+    methods = list(fit = list(output = "self", shape = NULL, rich = list(order = c("X", "y", "lengths", "sample_weight", "h_0", "c_0", "restore_best"), arrays = list(list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE), list(name = "h_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "c_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "validation_data", dtypes = c("F32", "F64", "I32", "I64", "TEXT"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "fit", kind = "self")))), partial_fit = list(output = "self", shape = NULL, rich = list(order = c("X", "y", "lengths", "sample_weight", "h_0", "c_0"), arrays = list(list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE), list(name = "h_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "c_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "validation_data", dtypes = c("F32", "F64", "I32", "I64", "TEXT"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "partial_fit", kind = "self")))), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL), hidden_sequence = list(output = "result", shape = "member", query = 1L, call = "result"), step = list(output = "result", shape = "member", query = 2L, call = "result"), state_dict = list(output = "result", shape = "member", query = 3L, call = "result"), load_state_dict = list(output = "self", shape = NULL, query = 4L)),
     attributes = c("classes_", "n_iter_", "n_timesteps_", "params_", "loss_curve_", "validation_loss_", "best_epoch_", "fit_loop_", "n_outputs_", "n_features_in_"),
     readings = c(lr_schedule = "hook")),
   GRURegressor = list(r_class = "mojolearn_gru_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SEQUENCE",
-    methods = list(fit = list(output = "self", shape = NULL, rich = list(order = c("X", "y", "lengths", "sample_weight", "h_0", "c_0", "restore_best"), arrays = list(list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE), list(name = "h_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "c_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "validation_data", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "fit", kind = "self")))), partial_fit = list(output = "self", shape = NULL, rich = list(order = c("X", "y", "lengths", "sample_weight", "h_0", "c_0"), arrays = list(list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE), list(name = "h_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "c_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "validation_data", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "partial_fit", kind = "self")))), predict = list(output = "rows", shape = "[n,o]"), score = list(output = "scalar", shape = NULL), hidden_sequence = list(output = "result", shape = "member", query = 1L, call = "result"), step = list(output = "result", shape = "member", query = 2L, call = "result"), state_dict = list(output = "result", shape = "member", query = 3L, call = "result")),
+    methods = list(fit = list(output = "self", shape = NULL, rich = list(order = c("X", "y", "lengths", "sample_weight", "h_0", "c_0", "restore_best"), arrays = list(list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE), list(name = "h_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "c_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "validation_data", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "fit", kind = "self")))), partial_fit = list(output = "self", shape = NULL, rich = list(order = c("X", "y", "lengths", "sample_weight", "h_0", "c_0"), arrays = list(list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE), list(name = "h_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "c_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "validation_data", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "partial_fit", kind = "self")))), predict = list(output = "rows", shape = "[n,o]"), score = list(output = "scalar", shape = NULL), hidden_sequence = list(output = "result", shape = "member", query = 1L, call = "result"), step = list(output = "result", shape = "member", query = 2L, call = "result"), state_dict = list(output = "result", shape = "member", query = 3L, call = "result"), load_state_dict = list(output = "self", shape = NULL, query = 4L)),
     attributes = c("n_iter_", "n_timesteps_", "params_", "loss_curve_", "validation_loss_", "best_epoch_", "fit_loop_", "n_outputs_", "n_features_in_"),
     readings = c(lr_schedule = "hook")),
   GRUClassifier = list(r_class = "mojolearn_gru_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SEQUENCE",
-    methods = list(fit = list(output = "self", shape = NULL, rich = list(order = c("X", "y", "lengths", "sample_weight", "h_0", "c_0", "restore_best"), arrays = list(list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE), list(name = "h_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "c_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "validation_data", dtypes = c("F32", "F64", "I32", "I64", "TEXT"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "fit", kind = "self")))), partial_fit = list(output = "self", shape = NULL, rich = list(order = c("X", "y", "lengths", "sample_weight", "h_0", "c_0"), arrays = list(list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE), list(name = "h_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "c_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "validation_data", dtypes = c("F32", "F64", "I32", "I64", "TEXT"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "partial_fit", kind = "self")))), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL), hidden_sequence = list(output = "result", shape = "member", query = 1L, call = "result"), step = list(output = "result", shape = "member", query = 2L, call = "result"), state_dict = list(output = "result", shape = "member", query = 3L, call = "result")),
+    methods = list(fit = list(output = "self", shape = NULL, rich = list(order = c("X", "y", "lengths", "sample_weight", "h_0", "c_0", "restore_best"), arrays = list(list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE), list(name = "h_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "c_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "validation_data", dtypes = c("F32", "F64", "I32", "I64", "TEXT"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "fit", kind = "self")))), partial_fit = list(output = "self", shape = NULL, rich = list(order = c("X", "y", "lengths", "sample_weight", "h_0", "c_0"), arrays = list(list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE), list(name = "h_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "c_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "validation_data", dtypes = c("F32", "F64", "I32", "I64", "TEXT"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "partial_fit", kind = "self")))), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL), hidden_sequence = list(output = "result", shape = "member", query = 1L, call = "result"), step = list(output = "result", shape = "member", query = 2L, call = "result"), state_dict = list(output = "result", shape = "member", query = 3L, call = "result"), load_state_dict = list(output = "self", shape = NULL, query = 4L)),
     attributes = c("classes_", "n_iter_", "n_timesteps_", "params_", "loss_curve_", "validation_loss_", "best_epoch_", "fit_loop_", "n_outputs_", "n_features_in_"),
     readings = c(lr_schedule = "hook")),
   RNNRegressor = list(r_class = "mojolearn_rnn_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SEQUENCE",
-    methods = list(fit = list(output = "self", shape = NULL, rich = list(order = c("X", "y", "lengths", "sample_weight", "h_0", "c_0", "restore_best"), arrays = list(list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE), list(name = "h_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "c_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "validation_data", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "fit", kind = "self")))), partial_fit = list(output = "self", shape = NULL, rich = list(order = c("X", "y", "lengths", "sample_weight", "h_0", "c_0"), arrays = list(list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE), list(name = "h_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "c_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "validation_data", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "partial_fit", kind = "self")))), predict = list(output = "rows", shape = "[n,o]"), score = list(output = "scalar", shape = NULL), hidden_sequence = list(output = "result", shape = "member", query = 1L, call = "result"), step = list(output = "result", shape = "member", query = 2L, call = "result"), state_dict = list(output = "result", shape = "member", query = 3L, call = "result")),
+    methods = list(fit = list(output = "self", shape = NULL, rich = list(order = c("X", "y", "lengths", "sample_weight", "h_0", "c_0", "restore_best"), arrays = list(list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE), list(name = "h_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "c_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "validation_data", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "fit", kind = "self")))), partial_fit = list(output = "self", shape = NULL, rich = list(order = c("X", "y", "lengths", "sample_weight", "h_0", "c_0"), arrays = list(list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE), list(name = "h_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "c_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "validation_data", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "partial_fit", kind = "self")))), predict = list(output = "rows", shape = "[n,o]"), score = list(output = "scalar", shape = NULL), hidden_sequence = list(output = "result", shape = "member", query = 1L, call = "result"), step = list(output = "result", shape = "member", query = 2L, call = "result"), state_dict = list(output = "result", shape = "member", query = 3L, call = "result"), load_state_dict = list(output = "self", shape = NULL, query = 4L)),
     attributes = c("n_iter_", "n_timesteps_", "params_", "loss_curve_", "validation_loss_", "best_epoch_", "fit_loop_", "n_outputs_", "n_features_in_"),
     readings = c(lr_schedule = "hook")),
   RNNClassifier = list(r_class = "mojolearn_rnn_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SEQUENCE",
-    methods = list(fit = list(output = "self", shape = NULL, rich = list(order = c("X", "y", "lengths", "sample_weight", "h_0", "c_0", "restore_best"), arrays = list(list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE), list(name = "h_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "c_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "validation_data", dtypes = c("F32", "F64", "I32", "I64", "TEXT"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "fit", kind = "self")))), partial_fit = list(output = "self", shape = NULL, rich = list(order = c("X", "y", "lengths", "sample_weight", "h_0", "c_0"), arrays = list(list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE), list(name = "h_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "c_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "validation_data", dtypes = c("F32", "F64", "I32", "I64", "TEXT"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "partial_fit", kind = "self")))), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL), hidden_sequence = list(output = "result", shape = "member", query = 1L, call = "result"), step = list(output = "result", shape = "member", query = 2L, call = "result"), state_dict = list(output = "result", shape = "member", query = 3L, call = "result")),
+    methods = list(fit = list(output = "self", shape = NULL, rich = list(order = c("X", "y", "lengths", "sample_weight", "h_0", "c_0", "restore_best"), arrays = list(list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE), list(name = "h_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "c_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "validation_data", dtypes = c("F32", "F64", "I32", "I64", "TEXT"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "fit", kind = "self")))), partial_fit = list(output = "self", shape = NULL, rich = list(order = c("X", "y", "lengths", "sample_weight", "h_0", "c_0"), arrays = list(list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE), list(name = "h_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "c_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "validation_data", dtypes = c("F32", "F64", "I32", "I64", "TEXT"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "partial_fit", kind = "self")))), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL), hidden_sequence = list(output = "result", shape = "member", query = 1L, call = "result"), step = list(output = "result", shape = "member", query = 2L, call = "result"), state_dict = list(output = "result", shape = "member", query = 3L, call = "result"), load_state_dict = list(output = "self", shape = NULL, query = 4L)),
     attributes = c("classes_", "n_iter_", "n_timesteps_", "params_", "loss_curve_", "validation_loss_", "best_epoch_", "fit_loop_", "n_outputs_", "n_features_in_"),
     readings = c(lr_schedule = "hook")),
   SGDClassifier = list(r_class = "mojolearn_sgd_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SGD",
@@ -1962,7 +1928,7 @@
     methods = list(fit = list(output = "self", shape = NULL), decision_function = list(output = "rows", shape = "[n]"), score_samples = list(output = "rows", shape = "[n]"), predict = list(output = "rows", shape = "[n]")),
     attributes = c("coef_", "offset_", "n_iter_", "t_", "fit_loop_", "n_features_in_")),
   Pelt = list(r_class = "mojolearn_pelt", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SIGNAL",
-    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "result", shape = NULL, call = "result"), fit_predict = list(output = "result", shape = NULL, call = "result")),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "result", shape = NULL, call = "result"), fit_predict = list(output = "result", shape = NULL, fit = "output", call = "result")),
     attributes = c("_signal")),
   WaveletPacket = list(r_class = "mojolearn_wavelet_packet", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SIGNAL",
     methods = list(fit = list(output = "self", shape = NULL, xform = TRUE), get_level = list(output = "result", shape = "[n,k]", query = 80L, call = "result"), "__getitem__" = list(output = "result", shape = "member", query = 81L, call = "result"), reconstruct = list(output = "result", shape = NULL, query = 82L, call = "result"), "__setitem__" = list(output = "result", shape = NULL, query = 83L, call = "result")),
@@ -2052,7 +2018,7 @@
     attributes = c("params", "param_names", "llf", "aic", "bic", "nobs_effective", "mle_retvals", "nobs", "smoothed_state", "smoothed_state_cov", "model"),
     selves = c("model")),
   KaplanMeierFitter = list(r_class = "mojolearn_kaplan_meier_fitter", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SURVIVAL",
-    methods = list(fit = list(output = "self", shape = NULL), fit_right_censoring = list(output = "self", shape = NULL), predict = list(output = "result", shape = NULL, call = "result", xform = TRUE), survival_function_at_times = list(output = "result", shape = NULL, query = 1L, call = "result", xform = TRUE), cumulative_density_at_times = list(output = "result", shape = NULL, query = 2L, call = "result", xform = TRUE), percentile = list(output = "result", shape = NULL, query = 3L, call = "result", xform = TRUE), at_risk_counts = list(output = "result", shape = "[t,3]", query = 4L, call = "result", xform = TRUE)),
+    methods = list(fit = list(output = "self", shape = NULL), fit_right_censoring = list(output = "self", shape = NULL, fit = "model"), predict = list(output = "result", shape = NULL, call = "result", xform = TRUE), survival_function_at_times = list(output = "result", shape = NULL, query = 1L, call = "result", xform = TRUE), cumulative_density_at_times = list(output = "result", shape = NULL, query = 2L, call = "result", xform = TRUE), percentile = list(output = "result", shape = NULL, query = 3L, call = "result", xform = TRUE), at_risk_counts = list(output = "result", shape = "[t,3]", query = 4L, call = "result", xform = TRUE)),
     attributes = c("timeline_", "timeline", "survival_function_", "cumulative_density_", "variance_", "confidence_interval_", "confidence_interval_survival_function_", "confidence_interval_cumulative_density_", "event_table_", "event_table", "median_confidence_interval_", "median_survival_time_", "alpha_", "n_samples_", "label_", "ci_labels_")),
   CoxPHFitter = list(r_class = "mojolearn_cox_ph_fitter", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SURVIVAL",
     methods = list(fit = list(output = "self", shape = NULL), predict_partial_hazard = list(output = "result", shape = NULL, call = "result"), predict_log_partial_hazard = list(output = "result", shape = NULL, query = 1L, call = "result"), predict_cumulative_hazard = list(output = "result", shape = "[t,n]", query = 2L, call = "result"), predict_survival_function = list(output = "result", shape = "[t,n]", query = 3L, call = "result"), predict_median = list(output = "result", shape = NULL, query = 4L, call = "result"), predict_percentile = list(output = "result", shape = NULL, query = 5L, call = "result"), predict_expectation = list(output = "result", shape = NULL, query = 6L, call = "result"), log_likelihood_ratio_test = list(output = "result", shape = NULL, query = 7L, call = "result")),
@@ -2090,7 +2056,7 @@
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n,t]"), score = list(output = "scalar", shape = NULL), apply = list(output = "rows", shape = "[n,t]", query = 76L), staged_predict = list(output = "rows", shape = "[n,t*o]", query = 77L), predict_with_leaves = list(output = "rows", shape = "[n,o]", query = 78L, call = "result"), get_depth = list(output = "scalar", shape = NULL, query = 79L), get_n_leaves = list(output = "scalar", shape = NULL, query = 80L)),
     attributes = c("_offsets", "_colid", "_quesval", "_left_child", "_leaves", "n_features_in_", "fit_loop_", "inference_engine_", "feature_importances_", "oob_score_", "oob_prediction_")),
   RandomTreesEmbedding = list(r_class = "mojolearn_random_trees_embedding", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "EXTRA_TREES",
-    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,w]"), fit_transform = list(output = "result", shape = "[n,w]", call = "result"), apply = list(output = "rows", shape = "[n,t]", query = 76L), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,w]"), fit_transform = list(output = "result", shape = "[n,w]", fit = "output", call = "result"), apply = list(output = "rows", shape = "[n,t]", query = 76L), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
     attributes = c("n_features_in_", "n_trees_", "n_output_features_", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_node_col", "_tree_base", "forest_"),
     states = c("forest_")),
   HostForest = list(r_class = "mojolearn_host_forest", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "EXTRA_TREES", persistent = TRUE,
@@ -4489,2616 +4455,2880 @@ svgp <- function(n_inducing = 32, ..., inducing_points = NULL, kernel_variance =
 
 # ---- the methods the runtime has no generic for (their Python names; R_METHOD_NAMES where base R has one)
 
-.ml_generic_names <- c("search" = "search_index", "summary" = "summary_model", "match" = "match_model", "solve" = "solve_model", "pdf" = "pdf_model", "mahalanobis" = "mahalanobis_model", "checkpoint" = "checkpoint_method", "close" = "close_model", "sample" = "sample_model", "apply" = "apply_model", "simulate" = "simulate_model", "covariance" = "covariance_method", "step" = "step_model", "check" = "check_method", "names" = "names_model", "__contains__" = "n__contains__", "get" = "get_model", "tokenizer" = "tokenizer_method", "describe" = "describe_model", "radius_neighbors" = "radius_neighbors_method", "eval" = "eval_model", "scale" = "scale_model", "update" = "update_model", "save" = "save_model_method", "detach" = "detach_model", "matmul" = "matmul_method", "sub" = "sub_model", "tanh" = "tanh_model", "exp" = "exp_model", "log" = "log_model", "sqrt" = "sqrt_model", "reshape" = "reshape_model", "sum" = "sum_model_method", "mean" = "mean_model", "max" = "max_model", "split" = "split_model", "conv2d" = "conv2d_method", "max_pool2d" = "max_pool2d_method", "avg_pool2d" = "avg_pool2d_method", "clip" = "clip_model", "abs" = "abs_model", "floor" = "floor_model", "round" = "round_model", "sin" = "sin_model", "cos" = "cos_model", "sign" = "sign_model", "any" = "any_model", "all" = "all_model", "cumsum" = "cumsum_model", "layer_norm" = "layer_norm_method", "embedding" = "embedding_method", "cross_entropy" = "cross_entropy_method", "scan" = "scan_model", "conv1d" = "conv1d_method", "conv3d" = "conv3d_method", "conv_transpose2d" = "conv_transpose2d_method", "conv_transpose3d" = "conv_transpose3d_method", "max_pool1d" = "max_pool1d_method", "avg_pool1d" = "avg_pool1d_method", "adaptive_avg_pool2d" = "adaptive_avg_pool2d_method", "adaptive_max_pool2d" = "adaptive_max_pool2d_method", "stack" = "stack_model", "repeat" = "repeat_model", "min" = "min_model", "var" = "var_model_method", "sort" = "sort_model", "cumprod" = "cumprod_model", "cummax" = "cummax_model", "cummin" = "cummin_model", "outer" = "outer_model", "lgamma" = "lgamma_model", "digamma" = "digamma_model", "fft" = "fft_model", "profile" = "profile_model", "gamma" = "gamma_model", "filter" = "filter_model", "__setitem__" = "set_item", "smooth" = "smooth_model")
+.ml_generic_names <- c("search" = "search_index", "summary" = "summary_model", "match" = "match_model", "solve" = "solve_model", "pdf" = "pdf_model", "mahalanobis" = "mahalanobis_model", "checkpoint" = "checkpoint_method", "close" = "close_model", "sample" = "sample_model", "apply" = "apply_model", "simulate" = "simulate_model", "covariance" = "covariance_method", "step" = "step_model", "check" = "check_method", "names" = "names_model", "__contains__" = "n__contains__", "get" = "get_model", "tokenizer" = "tokenizer_method", "describe" = "describe_model", "radius_neighbors" = "radius_neighbors_method", "eval" = "eval_model", "scale" = "scale_model", "update" = "update_model", "save" = "save_model_method", "tanh" = "tanh_model", "layer_norm" = "layer_norm_method", "reshape" = "reshape_model", "conv2d" = "conv2d_method", "max_pool2d" = "max_pool2d_method", "avg_pool2d" = "avg_pool2d_method", "conv1d" = "conv1d_method", "max_pool1d" = "max_pool1d_method", "avg_pool1d" = "avg_pool1d_method", "conv3d" = "conv3d_method", "conv_transpose3d" = "conv_transpose3d_method", "identity" = "identity_model", "embedding" = "embedding_method", "batch_norm1d" = "batch_norm1d_method", "batch_norm2d" = "batch_norm2d_method", "mamba1_block" = "mamba1_block_method", "mamba2_block" = "mamba2_block_method", "mamba3_block" = "mamba3_block_method", "transformer_block" = "transformer_block_method", "gcn_conv" = "gcn_conv_method", "sage_conv" = "sage_conv_method", "conv_transpose2d" = "conv_transpose2d_method", "adaptive_avg_pool2d" = "adaptive_avg_pool2d_method", "adaptive_max_pool2d" = "adaptive_max_pool2d_method", "upsample" = "upsample_method", "detach" = "detach_model", "matmul" = "matmul_method", "sub" = "sub_model", "exp" = "exp_model", "log" = "log_model", "sqrt" = "sqrt_model", "sum" = "sum_model_method", "mean" = "mean_model", "max" = "max_model", "split" = "split_model", "clip" = "clip_model", "abs" = "abs_model", "floor" = "floor_model", "round" = "round_model", "sin" = "sin_model", "cos" = "cos_model", "sign" = "sign_model", "any" = "any_model", "all" = "all_model", "cumsum" = "cumsum_model", "cross_entropy" = "cross_entropy_method", "scan" = "scan_model", "stack" = "stack_model", "repeat" = "repeat_model", "min" = "min_model", "var" = "var_model_method", "sort" = "sort_model", "cumprod" = "cumprod_model", "cummax" = "cummax_model", "cummin" = "cummin_model", "outer" = "outer_model", "lgamma" = "lgamma_model", "digamma" = "digamma_model", "fft" = "fft_model", "profile" = "profile_model", "gamma" = "gamma_model", "filter" = "filter_model", "__setitem__" = "set_item", "smooth" = "smooth_model")
 
 #' search_index of a model (the Python method `search`) Its core name is `search`.
-search_index <- function(model, ...) UseMethod("search_index")
+search_index <- function(.model, ...) UseMethod("search_index")
 
-search_index.mojolearn_model <- function(model, ...) .ml_apply_any(model, "search", ...)
+search_index.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "search", ...)
 
-#' run: fit a model (the Python method `run`)
-run <- function(model, ...) UseMethod("run")
+#' run of a model (the Python method `run`)
+run <- function(.model, ...) UseMethod("run")
 
-run.mojolearn_model <- function(model, X = NULL, y = NULL, sample_weight = NULL, ...) {
-  method <- .ml_public(model, "run")
-  .ml_fitted(.ml_fit(model, method, X, y, sample_weight, ...), method)
-}
+run.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, .ml_public(.model, "run"), ...)
 
 #' get_samples of a model (the Python method `get_samples`)
-get_samples <- function(model, ...) UseMethod("get_samples")
+get_samples <- function(.model, ...) UseMethod("get_samples")
 
-get_samples.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get_samples", ...)
+get_samples.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "get_samples", ...)
 
 #' get_extra_fields of a model (the Python method `get_extra_fields`)
-get_extra_fields <- function(model, ...) UseMethod("get_extra_fields")
+get_extra_fields <- function(.model, ...) UseMethod("get_extra_fields")
 
-get_extra_fields.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get_extra_fields", ...)
+get_extra_fields.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "get_extra_fields", ...)
 
 #' summary_model of a model (the Python method `summary`) Its core name is `summary`.
-summary_model <- function(model, ...) UseMethod("summary_model")
+summary_model <- function(.model, ...) UseMethod("summary_model")
 
-summary_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "summary", ...)
+summary_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "summary", ...)
 
 #' predict_partial_hazard of a model (the Python method `predict_partial_hazard`)
-predict_partial_hazard <- function(model, ...) UseMethod("predict_partial_hazard")
+predict_partial_hazard <- function(.model, ...) UseMethod("predict_partial_hazard")
 
-predict_partial_hazard.mojolearn_model <- function(model, ...) .ml_apply_any(model, "predict_partial_hazard", ...)
+predict_partial_hazard.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "predict_partial_hazard", ...)
 
 #' predict_log_partial_hazard of a model (the Python method `predict_log_partial_hazard`)
-predict_log_partial_hazard <- function(model, ...) UseMethod("predict_log_partial_hazard")
+predict_log_partial_hazard <- function(.model, ...) UseMethod("predict_log_partial_hazard")
 
-predict_log_partial_hazard.mojolearn_model <- function(model, ...) .ml_apply_any(model, "predict_log_partial_hazard", ...)
+predict_log_partial_hazard.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "predict_log_partial_hazard", ...)
 
 #' estimate_ate: fit a model (the Python method `estimate_ate`)
-estimate_ate <- function(model, ...) UseMethod("estimate_ate")
+estimate_ate <- function(.model, ...) UseMethod("estimate_ate")
 
-estimate_ate.mojolearn_model <- function(model, X = NULL, y = NULL, sample_weight = NULL, ...) {
-  .ml_fit(model, "estimate_ate", X, y, sample_weight, ...)$output
+estimate_ate.mojolearn_model <- function(.model, X = NULL, y = NULL, sample_weight = NULL, ...) {
+  .ml_fit(.model, "estimate_ate", X, y, sample_weight, ...)$output
 }
 
 #' conf_int of a model (the Python method `conf_int`)
-conf_int <- function(model, ...) UseMethod("conf_int")
+conf_int <- function(.model, ...) UseMethod("conf_int")
 
-conf_int.mojolearn_model <- function(model, ...) .ml_apply_any(model, "conf_int", ...)
+conf_int.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "conf_int", ...)
 
 #' effect of a model (the Python method `effect`)
-effect <- function(model, ...) UseMethod("effect")
+effect <- function(.model, ...) UseMethod("effect")
 
-effect.mojolearn_model <- function(model, ...) .ml_apply_any(model, "effect", ...)
+effect.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "effect", ...)
 
 #' ate of a model (the Python method `ate`)
-ate <- function(model, ...) UseMethod("ate")
+ate <- function(.model, ...) UseMethod("ate")
 
-ate.mojolearn_model <- function(model, ...) .ml_apply_any(model, "ate", ...)
+ate.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "ate", ...)
 
 #' ate_interval of a model (the Python method `ate_interval`)
-ate_interval <- function(model, ...) UseMethod("ate_interval")
+ate_interval <- function(.model, ...) UseMethod("ate_interval")
 
-ate_interval.mojolearn_model <- function(model, ...) .ml_apply_any(model, "ate_interval", ...)
+ate_interval.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "ate_interval", ...)
 
 #' att_interval of a model (the Python method `att_interval`)
-att_interval <- function(model, ...) UseMethod("att_interval")
+att_interval <- function(.model, ...) UseMethod("att_interval")
 
-att_interval.mojolearn_model <- function(model, ...) .ml_apply_any(model, "att_interval", ...)
+att_interval.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "att_interval", ...)
 
 #' match_model of a model (the Python method `match`) Its core name is `match`.
-match_model <- function(model, ...) UseMethod("match_model")
+match_model <- function(.model, ...) UseMethod("match_model")
 
-match_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "match", ...)
+match_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "match", ...)
 
 #' estimate_att of a model (the Python method `estimate_att`)
-estimate_att <- function(model, ...) UseMethod("estimate_att")
+estimate_att <- function(.model, ...) UseMethod("estimate_att")
 
-estimate_att.mojolearn_model <- function(model, ...) .ml_apply_any(model, "estimate_att", ...)
+estimate_att.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "estimate_att", ...)
 
 #' solve_model of a model (the Python method `solve`) Its core name is `solve`.
-solve_model <- function(model, ...) UseMethod("solve_model")
+solve_model <- function(.model, ...) UseMethod("solve_model")
 
-solve_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "solve", ...)
+solve_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "solve", ...)
 
 #' profile_jitter of a model (the Python method `profile_jitter`)
-profile_jitter <- function(model, ...) UseMethod("profile_jitter")
+profile_jitter <- function(.model, ...) UseMethod("profile_jitter")
 
-profile_jitter.mojolearn_model <- function(model, ...) .ml_apply_any(model, "profile_jitter", ...)
+profile_jitter.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "profile_jitter", ...)
 
 #' get_feature_names_out of a model (the Python method `get_feature_names_out`)
-get_feature_names_out <- function(model, ...) UseMethod("get_feature_names_out")
+get_feature_names_out <- function(.model, ...) UseMethod("get_feature_names_out")
 
-get_feature_names_out.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get_feature_names_out", ...)
+get_feature_names_out.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "get_feature_names_out", ...)
 
 #' conformalize of a model (the Python method `conformalize`)
-conformalize <- function(model, ...) UseMethod("conformalize")
+conformalize <- function(.model, ...) UseMethod("conformalize")
 
-conformalize.mojolearn_model <- function(model, ...) .ml_apply_any(model, "conformalize", ...)
+conformalize.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "conformalize", ...)
 
 #' predict_interval of a model (the Python method `predict_interval`)
-predict_interval <- function(model, ...) UseMethod("predict_interval")
+predict_interval <- function(.model, ...) UseMethod("predict_interval")
 
-predict_interval.mojolearn_model <- function(model, ...) .ml_apply_any(model, "predict_interval", ...)
+predict_interval.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "predict_interval", ...)
 
 #' predict_set of a model (the Python method `predict_set`)
-predict_set <- function(model, ...) UseMethod("predict_set")
+predict_set <- function(.model, ...) UseMethod("predict_set")
 
-predict_set.mojolearn_model <- function(model, ...) .ml_apply_any(model, "predict_set", ...)
+predict_set.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "predict_set", ...)
 
 #' fit_conformalize of a model (the Python method `fit_conformalize`)
-fit_conformalize <- function(model, ...) UseMethod("fit_conformalize")
+fit_conformalize <- function(.model, ...) UseMethod("fit_conformalize")
 
-fit_conformalize.mojolearn_model <- function(model, ...) .ml_apply_any(model, "fit_conformalize", ...)
+fit_conformalize.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "fit_conformalize", ...)
 
 #' rvs of a model (the Python method `rvs`)
-rvs <- function(model, ...) UseMethod("rvs")
+rvs <- function(.model, ...) UseMethod("rvs")
 
-rvs.mojolearn_model <- function(model, ...) .ml_apply_any(model, "rvs", ...)
+rvs.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "rvs", ...)
 
 #' logpdf of a model (the Python method `logpdf`)
-logpdf <- function(model, ...) UseMethod("logpdf")
+logpdf <- function(.model, ...) UseMethod("logpdf")
 
-logpdf.mojolearn_model <- function(model, ...) .ml_apply_any(model, "logpdf", ...)
+logpdf.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "logpdf", ...)
 
 #' pdf_model of a model (the Python method `pdf`) Its core name is `pdf`.
-pdf_model <- function(model, ...) UseMethod("pdf_model")
+pdf_model <- function(.model, ...) UseMethod("pdf_model")
 
-pdf_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "pdf", ...)
+pdf_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "pdf", ...)
 
 #' fit_corr_param of a model (the Python method `fit_corr_param`)
-fit_corr_param <- function(model, ...) UseMethod("fit_corr_param")
+fit_corr_param <- function(.model, ...) UseMethod("fit_corr_param")
 
-fit_corr_param.mojolearn_model <- function(model, ...) .ml_apply_any(model, "fit_corr_param", ...)
+fit_corr_param.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "fit_corr_param", ...)
 
 #' cdf of a model (the Python method `cdf`)
-cdf <- function(model, ...) UseMethod("cdf")
+cdf <- function(.model, ...) UseMethod("cdf")
 
-cdf.mojolearn_model <- function(model, ...) .ml_apply_any(model, "cdf", ...)
+cdf.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "cdf", ...)
 
 #' mahalanobis_model of a model (the Python method `mahalanobis`) Its core name is `mahalanobis`.
-mahalanobis_model <- function(model, ...) UseMethod("mahalanobis_model")
+mahalanobis_model <- function(.model, ...) UseMethod("mahalanobis_model")
 
-mahalanobis_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "mahalanobis", ...)
+mahalanobis_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "mahalanobis", ...)
 
 #' error_norm of a model (the Python method `error_norm`)
-error_norm <- function(model, ...) UseMethod("error_norm")
+error_norm <- function(.model, ...) UseMethod("error_norm")
 
-error_norm.mojolearn_model <- function(model, ...) .ml_apply_any(model, "error_norm", ...)
+error_norm.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "error_norm", ...)
 
 #' get_precision of a model (the Python method `get_precision`)
-get_precision <- function(model, ...) UseMethod("get_precision")
+get_precision <- function(.model, ...) UseMethod("get_precision")
 
-get_precision.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get_precision", ...)
+get_precision.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "get_precision", ...)
 
 #' drain_events of a model (the Python method `drain_events`)
-drain_events <- function(model, ...) UseMethod("drain_events")
+drain_events <- function(.model, ...) UseMethod("drain_events")
 
-drain_events.mojolearn_model <- function(model, ...) .ml_apply_any(model, "drain_events", ...)
+drain_events.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "drain_events", ...)
 
 #' train_step of a model (the Python method `train_step`)
-train_step <- function(model, ...) UseMethod("train_step")
+train_step <- function(.model, ...) UseMethod("train_step")
 
-train_step.mojolearn_model <- function(model, ...) .ml_apply_any(model, "train_step", ...)
+train_step.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "train_step", ...)
 
 #' train_step_from of a model (the Python method `train_step_from`)
-train_step_from <- function(model, ...) UseMethod("train_step_from")
+train_step_from <- function(.model, ...) UseMethod("train_step_from")
 
-train_step_from.mojolearn_model <- function(model, ...) .ml_apply_any(model, "train_step_from", ...)
+train_step_from.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "train_step_from", ...)
 
 #' state_dict of a model (the Python method `state_dict`)
-state_dict <- function(model, ...) UseMethod("state_dict")
+state_dict <- function(.model, ...) UseMethod("state_dict")
 
-state_dict.mojolearn_model <- function(model, ...) .ml_apply_any(model, "state_dict", ...)
+state_dict.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "state_dict", ...)
 
 #' export_raw of a model (the Python method `export_raw`)
-export_raw <- function(model, ...) UseMethod("export_raw")
+export_raw <- function(.model, ...) UseMethod("export_raw")
 
-export_raw.mojolearn_model <- function(model, ...) .ml_apply_any(model, "export_raw", ...)
+export_raw.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "export_raw", ...)
 
 #' set_lr of a model (the Python method `set_lr`)
-set_lr <- function(model, ...) UseMethod("set_lr")
+set_lr <- function(.model, ...) UseMethod("set_lr")
 
-set_lr.mojolearn_model <- function(model, ...) .ml_apply_any(model, "set_lr", ...)
+set_lr.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "set_lr", ...)
 
 #' export_gradients of a model (the Python method `export_gradients`)
-export_gradients <- function(model, ...) UseMethod("export_gradients")
+export_gradients <- function(.model, ...) UseMethod("export_gradients")
 
-export_gradients.mojolearn_model <- function(model, ...) .ml_apply_any(model, "export_gradients", ...)
+export_gradients.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "export_gradients", ...)
 
 #' shard_gradient of a model (the Python method `shard_gradient`)
-shard_gradient <- function(model, ...) UseMethod("shard_gradient")
+shard_gradient <- function(.model, ...) UseMethod("shard_gradient")
 
-shard_gradient.mojolearn_model <- function(model, ...) .ml_apply_any(model, "shard_gradient", ...)
+shard_gradient.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "shard_gradient", ...)
 
 #' apply_gradient of a model (the Python method `apply_gradient`)
-apply_gradient <- function(model, ...) UseMethod("apply_gradient")
+apply_gradient <- function(.model, ...) UseMethod("apply_gradient")
 
-apply_gradient.mojolearn_model <- function(model, ...) .ml_apply_any(model, "apply_gradient", ...)
+apply_gradient.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "apply_gradient", ...)
 
 #' fold_reset of a model (the Python method `fold_reset`)
-fold_reset <- function(model, ...) UseMethod("fold_reset")
+fold_reset <- function(.model, ...) UseMethod("fold_reset")
 
-fold_reset.mojolearn_model <- function(model, ...) .ml_apply_any(model, "fold_reset", ...)
+fold_reset.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "fold_reset", ...)
 
 #' shard_gradient_fold of a model (the Python method `shard_gradient_fold`)
-shard_gradient_fold <- function(model, ...) UseMethod("shard_gradient_fold")
+shard_gradient_fold <- function(.model, ...) UseMethod("shard_gradient_fold")
 
-shard_gradient_fold.mojolearn_model <- function(model, ...) .ml_apply_any(model, "shard_gradient_fold", ...)
+shard_gradient_fold.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "shard_gradient_fold", ...)
 
 #' fold_add of a model (the Python method `fold_add`)
-fold_add <- function(model, ...) UseMethod("fold_add")
+fold_add <- function(.model, ...) UseMethod("fold_add")
 
-fold_add.mojolearn_model <- function(model, ...) .ml_apply_any(model, "fold_add", ...)
+fold_add.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "fold_add", ...)
 
 #' fold_export of a model (the Python method `fold_export`)
-fold_export <- function(model, ...) UseMethod("fold_export")
+fold_export <- function(.model, ...) UseMethod("fold_export")
 
-fold_export.mojolearn_model <- function(model, ...) .ml_apply_any(model, "fold_export", ...)
+fold_export.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "fold_export", ...)
 
 #' optimizer_ownership of a model (the Python method `optimizer_ownership`)
-optimizer_ownership <- function(model, ...) UseMethod("optimizer_ownership")
+optimizer_ownership <- function(.model, ...) UseMethod("optimizer_ownership")
 
-optimizer_ownership.mojolearn_model <- function(model, ...) .ml_apply_any(model, "optimizer_ownership", ...)
+optimizer_ownership.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "optimizer_ownership", ...)
 
 #' model_ownership of a model (the Python method `model_ownership`)
-model_ownership <- function(model, ...) UseMethod("model_ownership")
+model_ownership <- function(.model, ...) UseMethod("model_ownership")
 
-model_ownership.mojolearn_model <- function(model, ...) .ml_apply_any(model, "model_ownership", ...)
+model_ownership.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "model_ownership", ...)
 
 #' checkpoint_method of a model (the Python method `checkpoint`) Its core name is `checkpoint`.
-checkpoint_method <- function(model, ...) UseMethod("checkpoint_method")
+checkpoint_method <- function(.model, ...) UseMethod("checkpoint_method")
 
-checkpoint_method.mojolearn_model <- function(model, ...) .ml_apply_any(model, "checkpoint", ...)
+checkpoint_method.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "checkpoint", ...)
 
 #' close_model of a model (the Python method `close`) Its core name is `close`.
-close_model <- function(model, ...) UseMethod("close_model")
+close_model <- function(.model, ...) UseMethod("close_model")
 
-close_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "close", ...)
+close_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "close", ...)
 
 #' decision_function of a model (the Python method `decision_function`)
-decision_function <- function(model, ...) UseMethod("decision_function")
+decision_function <- function(.model, ...) UseMethod("decision_function")
 
-decision_function.mojolearn_model <- function(model, ...) .ml_apply_any(model, "decision_function", ...)
+decision_function.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "decision_function", ...)
 
 #' score_samples of a model (the Python method `score_samples`)
-score_samples <- function(model, ...) UseMethod("score_samples")
+score_samples <- function(.model, ...) UseMethod("score_samples")
 
-score_samples.mojolearn_model <- function(model, ...) .ml_apply_any(model, "score_samples", ...)
+score_samples.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "score_samples", ...)
 
 #' sample_model of a model (the Python method `sample`) Its core name is `sample`.
-sample_model <- function(model, ...) UseMethod("sample_model")
+sample_model <- function(.model, ...) UseMethod("sample_model")
 
-sample_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "sample", ...)
+sample_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "sample", ...)
 
 #' predict_log_proba of a model (the Python method `predict_log_proba`)
-predict_log_proba <- function(model, ...) UseMethod("predict_log_proba")
+predict_log_proba <- function(.model, ...) UseMethod("predict_log_proba")
 
-predict_log_proba.mojolearn_model <- function(model, ...) .ml_apply_any(model, "predict_log_proba", ...)
+predict_log_proba.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "predict_log_proba", ...)
 
 #' predict_joint_log_proba of a model (the Python method `predict_joint_log_proba`)
-predict_joint_log_proba <- function(model, ...) UseMethod("predict_joint_log_proba")
+predict_joint_log_proba <- function(.model, ...) UseMethod("predict_joint_log_proba")
 
-predict_joint_log_proba.mojolearn_model <- function(model, ...) .ml_apply_any(model, "predict_joint_log_proba", ...)
+predict_joint_log_proba.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "predict_joint_log_proba", ...)
 
 #' set_estimators of a model (the Python method `set_estimators`)
-set_estimators <- function(model, ...) UseMethod("set_estimators")
+set_estimators <- function(.model, ...) UseMethod("set_estimators")
 
-set_estimators.mojolearn_model <- function(model, ...) .ml_apply_any(model, "set_estimators", ...)
+set_estimators.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "set_estimators", ...)
 
 #' get_support of a model (the Python method `get_support`)
-get_support <- function(model, ...) UseMethod("get_support")
+get_support <- function(.model, ...) UseMethod("get_support")
 
-get_support.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get_support", ...)
+get_support.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "get_support", ...)
 
 #' get_support_indices of a model (the Python method `get_support_indices`)
-get_support_indices <- function(model, ...) UseMethod("get_support_indices")
+get_support_indices <- function(.model, ...) UseMethod("get_support_indices")
 
-get_support_indices.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get_support_indices", ...)
+get_support_indices.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "get_support_indices", ...)
 
 #' shap_values of a model (the Python method `shap_values`)
-shap_values <- function(model, ...) UseMethod("shap_values")
+shap_values <- function(.model, ...) UseMethod("shap_values")
 
-shap_values.mojolearn_model <- function(model, ...) .ml_apply_any(model, "shap_values", ...)
+shap_values.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "shap_values", ...)
 
 #' shap_interaction_values of a model (the Python method `shap_interaction_values`)
-shap_interaction_values <- function(model, ...) UseMethod("shap_interaction_values")
+shap_interaction_values <- function(.model, ...) UseMethod("shap_interaction_values")
 
-shap_interaction_values.mojolearn_model <- function(model, ...) .ml_apply_any(model, "shap_interaction_values", ...)
+shap_interaction_values.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "shap_interaction_values", ...)
 
 #' apply_model of a model (the Python method `apply`) Its core name is `apply`.
-apply_model <- function(model, ...) UseMethod("apply_model")
+apply_model <- function(.model, ...) UseMethod("apply_model")
 
-apply_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "apply", ...)
+apply_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "apply", ...)
 
 #' staged_predict of a model (the Python method `staged_predict`)
-staged_predict <- function(model, ...) UseMethod("staged_predict")
+staged_predict <- function(.model, ...) UseMethod("staged_predict")
 
-staged_predict.mojolearn_model <- function(model, ...) .ml_apply_any(model, "staged_predict", ...)
+staged_predict.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "staged_predict", ...)
 
 #' predict_with_leaves of a model (the Python method `predict_with_leaves`)
-predict_with_leaves <- function(model, ...) UseMethod("predict_with_leaves")
+predict_with_leaves <- function(.model, ...) UseMethod("predict_with_leaves")
 
-predict_with_leaves.mojolearn_model <- function(model, ...) .ml_apply_any(model, "predict_with_leaves", ...)
+predict_with_leaves.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "predict_with_leaves", ...)
 
 #' forecast of a model (the Python method `forecast`)
-forecast <- function(model, ...) UseMethod("forecast")
+forecast <- function(.model, ...) UseMethod("forecast")
 
-forecast.mojolearn_model <- function(model, ...) .ml_apply_any(model, "forecast", ...)
+forecast.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "forecast", ...)
 
 #' simulate_model of a model (the Python method `simulate`) Its core name is `simulate`.
-simulate_model <- function(model, ...) UseMethod("simulate_model")
+simulate_model <- function(.model, ...) UseMethod("simulate_model")
 
-simulate_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "simulate", ...)
+simulate_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "simulate", ...)
 
 #' get_level of a model (the Python method `get_level`)
-get_level <- function(model, ...) UseMethod("get_level")
+get_level <- function(.model, ...) UseMethod("get_level")
 
-get_level.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get_level", ...)
+get_level.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "get_level", ...)
 
 #' get_trend of a model (the Python method `get_trend`)
-get_trend <- function(model, ...) UseMethod("get_trend")
+get_trend <- function(.model, ...) UseMethod("get_trend")
 
-get_trend.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get_trend", ...)
+get_trend.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "get_trend", ...)
 
 #' get_season of a model (the Python method `get_season`)
-get_season <- function(model, ...) UseMethod("get_season")
+get_season <- function(.model, ...) UseMethod("get_season")
 
-get_season.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get_season", ...)
+get_season.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "get_season", ...)
+
+#' add_seasonality of a model (the Python method `add_seasonality`)
+add_seasonality <- function(.model, ...) UseMethod("add_seasonality")
+
+add_seasonality.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "add_seasonality", ...)
 
 #' predict_classes of a model (the Python method `predict_classes`)
-predict_classes <- function(model, ...) UseMethod("predict_classes")
+predict_classes <- function(.model, ...) UseMethod("predict_classes")
 
-predict_classes.mojolearn_model <- function(model, ...) .ml_apply_any(model, "predict_classes", ...)
+predict_classes.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "predict_classes", ...)
 
 #' get_tree_leaf_counts of a model (the Python method `get_tree_leaf_counts`)
-get_tree_leaf_counts <- function(model, ...) UseMethod("get_tree_leaf_counts")
+get_tree_leaf_counts <- function(.model, ...) UseMethod("get_tree_leaf_counts")
 
-get_tree_leaf_counts.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get_tree_leaf_counts", ...)
+get_tree_leaf_counts.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "get_tree_leaf_counts", ...)
 
 #' get_leaf_values of a model (the Python method `get_leaf_values`)
-get_leaf_values <- function(model, ...) UseMethod("get_leaf_values")
+get_leaf_values <- function(.model, ...) UseMethod("get_leaf_values")
 
-get_leaf_values.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get_leaf_values", ...)
+get_leaf_values.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "get_leaf_values", ...)
 
 #' variogram of a model (the Python method `variogram`)
-variogram <- function(model, ...) UseMethod("variogram")
+variogram <- function(.model, ...) UseMethod("variogram")
 
-variogram.mojolearn_model <- function(model, ...) .ml_apply_any(model, "variogram", ...)
+variogram.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "variogram", ...)
 
 #' covariance_method of a model (the Python method `covariance`) Its core name is `covariance`.
-covariance_method <- function(model, ...) UseMethod("covariance_method")
+covariance_method <- function(.model, ...) UseMethod("covariance_method")
 
-covariance_method.mojolearn_model <- function(model, ...) .ml_apply_any(model, "covariance", ...)
+covariance_method.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "covariance", ...)
 
 #' execute of a model (the Python method `execute`)
-execute <- function(model, ...) UseMethod("execute")
+execute <- function(.model, ...) UseMethod("execute")
 
-execute.mojolearn_model <- function(model, ...) .ml_apply_any(model, "execute", ...)
+execute.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "execute", ...)
 
 #' predict_std of a model (the Python method `predict_std`)
-predict_std <- function(model, ...) UseMethod("predict_std")
+predict_std <- function(.model, ...) UseMethod("predict_std")
 
-predict_std.mojolearn_model <- function(model, ...) .ml_apply_any(model, "predict_std", ...)
+predict_std.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "predict_std", ...)
 
 #' predict_cov of a model (the Python method `predict_cov`)
-predict_cov <- function(model, ...) UseMethod("predict_cov")
+predict_cov <- function(.model, ...) UseMethod("predict_cov")
 
-predict_cov.mojolearn_model <- function(model, ...) .ml_apply_any(model, "predict_cov", ...)
+predict_cov.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "predict_cov", ...)
 
 #' sample_y of a model (the Python method `sample_y`)
-sample_y <- function(model, ...) UseMethod("sample_y")
+sample_y <- function(.model, ...) UseMethod("sample_y")
 
-sample_y.mojolearn_model <- function(model, ...) .ml_apply_any(model, "sample_y", ...)
+sample_y.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "sample_y", ...)
 
 #' log_marginal_likelihood of a model (the Python method `log_marginal_likelihood`)
-log_marginal_likelihood <- function(model, ...) UseMethod("log_marginal_likelihood")
+log_marginal_likelihood <- function(.model, ...) UseMethod("log_marginal_likelihood")
 
-log_marginal_likelihood.mojolearn_model <- function(model, ...) .ml_apply_any(model, "log_marginal_likelihood", ...)
+log_marginal_likelihood.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "log_marginal_likelihood", ...)
 
 #' latent_mean_and_variance of a model (the Python method `latent_mean_and_variance`)
-latent_mean_and_variance <- function(model, ...) UseMethod("latent_mean_and_variance")
+latent_mean_and_variance <- function(.model, ...) UseMethod("latent_mean_and_variance")
 
-latent_mean_and_variance.mojolearn_model <- function(model, ...) .ml_apply_any(model, "latent_mean_and_variance", ...)
+latent_mean_and_variance.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "latent_mean_and_variance", ...)
 
 #' approximate_predict of a model (the Python method `approximate_predict`)
-approximate_predict <- function(model, ...) UseMethod("approximate_predict")
+approximate_predict <- function(.model, ...) UseMethod("approximate_predict")
 
-approximate_predict.mojolearn_model <- function(model, ...) .ml_apply_any(model, "approximate_predict", ...)
+approximate_predict.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "approximate_predict", ...)
 
 #' membership_vector of a model (the Python method `membership_vector`)
-membership_vector <- function(model, ...) UseMethod("membership_vector")
+membership_vector <- function(.model, ...) UseMethod("membership_vector")
 
-membership_vector.mojolearn_model <- function(model, ...) .ml_apply_any(model, "membership_vector", ...)
+membership_vector.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "membership_vector", ...)
 
 #' all_points_membership_vectors of a model (the Python method `all_points_membership_vectors`)
-all_points_membership_vectors <- function(model, ...) UseMethod("all_points_membership_vectors")
+all_points_membership_vectors <- function(.model, ...) UseMethod("all_points_membership_vectors")
 
-all_points_membership_vectors.mojolearn_model <- function(model, ...) .ml_apply_any(model, "all_points_membership_vectors", ...)
+all_points_membership_vectors.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "all_points_membership_vectors", ...)
 
 #' to_dict of a model (the Python method `to_dict`)
-to_dict <- function(model, ...) UseMethod("to_dict")
+to_dict <- function(.model, ...) UseMethod("to_dict")
 
-to_dict.mojolearn_model <- function(model, ...) .ml_apply_any(model, "to_dict", ...)
+to_dict.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "to_dict", ...)
 
 #' parameter_registry of a model (the Python method `parameter_registry`)
-parameter_registry <- function(model, ...) UseMethod("parameter_registry")
+parameter_registry <- function(.model, ...) UseMethod("parameter_registry")
 
-parameter_registry.mojolearn_model <- function(model, ...) .ml_apply_any(model, "parameter_registry", ...)
+parameter_registry.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "parameter_registry", ...)
 
 #' train_steps of a model (the Python method `train_steps`)
-train_steps <- function(model, ...) UseMethod("train_steps")
+train_steps <- function(.model, ...) UseMethod("train_steps")
 
-train_steps.mojolearn_model <- function(model, ...) .ml_apply_any(model, "train_steps", ...)
+train_steps.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "train_steps", ...)
 
 #' evaluate of a model (the Python method `evaluate`)
-evaluate <- function(model, ...) UseMethod("evaluate")
+evaluate <- function(.model, ...) UseMethod("evaluate")
 
-evaluate.mojolearn_model <- function(model, ...) .ml_apply_any(model, "evaluate", ...)
+evaluate.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "evaluate", ...)
 
 #' logits of a model (the Python method `logits`)
-logits <- function(model, ...) UseMethod("logits")
+logits <- function(.model, ...) UseMethod("logits")
 
-logits.mojolearn_model <- function(model, ...) .ml_apply_any(model, "logits", ...)
+logits.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "logits", ...)
 
 #' next_bytes of a model (the Python method `next_bytes`)
-next_bytes <- function(model, ...) UseMethod("next_bytes")
+next_bytes <- function(.model, ...) UseMethod("next_bytes")
 
-next_bytes.mojolearn_model <- function(model, ...) .ml_apply_any(model, "next_bytes", ...)
+next_bytes.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "next_bytes", ...)
 
 #' export_state of a model (the Python method `export_state`)
-export_state <- function(model, ...) UseMethod("export_state")
+export_state <- function(.model, ...) UseMethod("export_state")
 
-export_state.mojolearn_model <- function(model, ...) .ml_apply_any(model, "export_state", ...)
+export_state.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "export_state", ...)
 
 #' attention_stage_report of a model (the Python method `attention_stage_report`)
-attention_stage_report <- function(model, ...) UseMethod("attention_stage_report")
+attention_stage_report <- function(.model, ...) UseMethod("attention_stage_report")
 
-attention_stage_report.mojolearn_model <- function(model, ...) .ml_apply_any(model, "attention_stage_report", ...)
+attention_stage_report.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "attention_stage_report", ...)
 
 #' run_metadata of a model (the Python method `run_metadata`)
-run_metadata <- function(model, ...) UseMethod("run_metadata")
+run_metadata <- function(.model, ...) UseMethod("run_metadata")
 
-run_metadata.mojolearn_model <- function(model, ...) .ml_apply_any(model, "run_metadata", ...)
+run_metadata.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "run_metadata", ...)
 
 #' load_parameters of a model (the Python method `load_parameters`)
-load_parameters <- function(model, ...) UseMethod("load_parameters")
+load_parameters <- function(.model, ...) UseMethod("load_parameters")
 
-load_parameters.mojolearn_model <- function(model, ...) .ml_apply_any(model, "load_parameters", ...)
+load_parameters.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "load_parameters", ...)
 
 #' load_state_dict of a model (the Python method `load_state_dict`)
-load_state_dict <- function(model, ...) UseMethod("load_state_dict")
+load_state_dict <- function(.model, ...) UseMethod("load_state_dict")
 
-load_state_dict.mojolearn_model <- function(model, ...) .ml_apply_any(model, "load_state_dict", ...)
+load_state_dict.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "load_state_dict", ...)
 
 #' save_checkpoint of a model (the Python method `save_checkpoint`)
-save_checkpoint <- function(model, ...) UseMethod("save_checkpoint")
+save_checkpoint <- function(.model, ...) UseMethod("save_checkpoint")
 
-save_checkpoint.mojolearn_model <- function(model, ...) .ml_apply_any(model, "save_checkpoint", ...)
+save_checkpoint.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "save_checkpoint", ...)
 
 #' export_checkpoint of a model (the Python method `export_checkpoint`)
-export_checkpoint <- function(model, ...) UseMethod("export_checkpoint")
+export_checkpoint <- function(.model, ...) UseMethod("export_checkpoint")
 
-export_checkpoint.mojolearn_model <- function(model, ...) .ml_apply_any(model, "export_checkpoint", ...)
+export_checkpoint.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "export_checkpoint", ...)
 
 #' export_checkpoint_binary of a model (the Python method `export_checkpoint_binary`)
-export_checkpoint_binary <- function(model, ...) UseMethod("export_checkpoint_binary")
+export_checkpoint_binary <- function(.model, ...) UseMethod("export_checkpoint_binary")
 
-export_checkpoint_binary.mojolearn_model <- function(model, ...) .ml_apply_any(model, "export_checkpoint_binary", ...)
+export_checkpoint_binary.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "export_checkpoint_binary", ...)
 
 #' loss_bits of a model (the Python method `loss_bits`)
-loss_bits <- function(model, ...) UseMethod("loss_bits")
+loss_bits <- function(.model, ...) UseMethod("loss_bits")
 
-loss_bits.mojolearn_model <- function(model, ...) .ml_apply_any(model, "loss_bits", ...)
+loss_bits.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "loss_bits", ...)
 
 #' loss of a model (the Python method `loss`)
-loss <- function(model, ...) UseMethod("loss")
+loss <- function(.model, ...) UseMethod("loss")
 
-loss.mojolearn_model <- function(model, ...) .ml_apply_any(model, "loss", ...)
+loss.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "loss", ...)
 
 #' parameters_sha256 of a model (the Python method `parameters_sha256`)
-parameters_sha256 <- function(model, ...) UseMethod("parameters_sha256")
+parameters_sha256 <- function(.model, ...) UseMethod("parameters_sha256")
 
-parameters_sha256.mojolearn_model <- function(model, ...) .ml_apply_any(model, "parameters_sha256", ...)
+parameters_sha256.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "parameters_sha256", ...)
 
 #' forward of a model (the Python method `forward`)
-forward <- function(model, ...) UseMethod("forward")
+forward <- function(.model, ...) UseMethod("forward")
 
-forward.mojolearn_model <- function(model, ...) .ml_apply_any(model, .ml_public(model, "forward"), ...)
+forward.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, .ml_public(.model, "forward"), ...)
 
 #' step_model of a model (the Python method `step`) Its core name is `step`.
-step_model <- function(model, ...) UseMethod("step_model")
+step_model <- function(.model, ...) UseMethod("step_model")
 
-step_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "step", ...)
+step_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "step", ...)
 
 #' allocate_state of a model (the Python method `allocate_state`)
-allocate_state <- function(model, ...) UseMethod("allocate_state")
+allocate_state <- function(.model, ...) UseMethod("allocate_state")
 
-allocate_state.mojolearn_model <- function(model, ...) .ml_apply_any(model, "allocate_state", ...)
+allocate_state.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "allocate_state", ...)
 
 #' reset_state of a model (the Python method `reset_state`)
-reset_state <- function(model, ...) UseMethod("reset_state")
+reset_state <- function(.model, ...) UseMethod("reset_state")
 
-reset_state.mojolearn_model <- function(model, ...) .ml_apply_any(model, "reset_state", ...)
+reset_state.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "reset_state", ...)
 
 #' generate of a model (the Python method `generate`)
-generate <- function(model, ...) UseMethod("generate")
+generate <- function(.model, ...) UseMethod("generate")
 
-generate.mojolearn_model <- function(model, ...) .ml_apply_any(model, "generate", ...)
+generate.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "generate", ...)
 
 #' stream of a model (the Python method `stream`)
-stream <- function(model, ...) UseMethod("stream")
+stream <- function(.model, ...) UseMethod("stream")
 
-stream.mojolearn_model <- function(model, ...) .ml_apply_any(model, "stream", ...)
+stream.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "stream", ...)
 
 #' generate_text of a model (the Python method `generate_text`)
-generate_text <- function(model, ...) UseMethod("generate_text")
+generate_text <- function(.model, ...) UseMethod("generate_text")
 
-generate_text.mojolearn_model <- function(model, ...) .ml_apply_any(model, "generate_text", ...)
+generate_text.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "generate_text", ...)
 
 #' stream_text of a model (the Python method `stream_text`)
-stream_text <- function(model, ...) UseMethod("stream_text")
+stream_text <- function(.model, ...) UseMethod("stream_text")
 
-stream_text.mojolearn_model <- function(model, ...) .ml_apply_any(model, "stream_text", ...)
+stream_text.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "stream_text", ...)
 
 #' resume_generation of a model (the Python method `resume_generation`)
-resume_generation <- function(model, ...) UseMethod("resume_generation")
+resume_generation <- function(.model, ...) UseMethod("resume_generation")
 
-resume_generation.mojolearn_model <- function(model, ...) .ml_apply_any(model, "resume_generation", ...)
+resume_generation.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "resume_generation", ...)
 
 #' parameters of a model (the Python method `parameters`)
-parameters <- function(model, ...) UseMethod("parameters")
+parameters <- function(.model, ...) UseMethod("parameters")
 
-parameters.mojolearn_model <- function(model, ...) .ml_apply_any(model, "parameters", ...)
+parameters.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "parameters", ...)
 
 #' named_parameters of a model (the Python method `named_parameters`)
-named_parameters <- function(model, ...) UseMethod("named_parameters")
+named_parameters <- function(.model, ...) UseMethod("named_parameters")
 
-named_parameters.mojolearn_model <- function(model, ...) .ml_apply_any(model, "named_parameters", ...)
+named_parameters.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "named_parameters", ...)
 
 #' check_method of a model (the Python method `check`) Its core name is `check`.
-check_method <- function(model, ...) UseMethod("check_method")
+check_method <- function(.model, ...) UseMethod("check_method")
 
-check_method.mojolearn_model <- function(model, ...) .ml_apply_any(model, "check", ...)
+check_method.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "check", ...)
 
 #' blocks of a model (the Python method `blocks`)
-blocks <- function(model, ...) UseMethod("blocks")
+blocks <- function(.model, ...) UseMethod("blocks")
 
-blocks.mojolearn_model <- function(model, ...) .ml_apply_any(model, "blocks", ...)
+blocks.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "blocks", ...)
 
 #' load_layers of a model (the Python method `load_layers`)
-load_layers <- function(model, ...) UseMethod("load_layers")
+load_layers <- function(.model, ...) UseMethod("load_layers")
 
-load_layers.mojolearn_model <- function(model, ...) .ml_apply_any(model, "load_layers", ...)
+load_layers.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "load_layers", ...)
 
 #' layer_state of a model (the Python method `layer_state`)
-layer_state <- function(model, ...) UseMethod("layer_state")
+layer_state <- function(.model, ...) UseMethod("layer_state")
 
-layer_state.mojolearn_model <- function(model, ...) .ml_apply_any(model, "layer_state", ...)
+layer_state.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "layer_state", ...)
 
 #' set_layer_state of a model (the Python method `set_layer_state`)
-set_layer_state <- function(model, ...) UseMethod("set_layer_state")
+set_layer_state <- function(.model, ...) UseMethod("set_layer_state")
 
-set_layer_state.mojolearn_model <- function(model, ...) .ml_apply_any(model, "set_layer_state", ...)
+set_layer_state.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "set_layer_state", ...)
 
 #' read of a model (the Python method `read`)
-read <- function(model, ...) UseMethod("read")
+read <- function(.model, ...) UseMethod("read")
 
-read.mojolearn_model <- function(model, ...) .ml_apply_any(model, "read", ...)
+read.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "read", ...)
 
 #' info of a model (the Python method `info`)
-info <- function(model, ...) UseMethod("info")
+info <- function(.model, ...) UseMethod("info")
 
-info.mojolearn_model <- function(model, ...) .ml_apply_any(model, "info", ...)
+info.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "info", ...)
 
 #' names_model of a model (the Python method `names`) Its core name is `names`.
-names_model <- function(model, ...) UseMethod("names_model")
+names_model <- function(.model, ...) UseMethod("names_model")
 
-names_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "names", ...)
+names_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "names", ...)
 
 #' n__contains__ of a model (the Python method `__contains__`) Its core name is `__contains__`.
-n__contains__ <- function(model, ...) UseMethod("n__contains__")
+n__contains__ <- function(.model, ...) UseMethod("n__contains__")
 
-n__contains__.mojolearn_model <- function(model, ...) .ml_apply_any(model, .ml_public(model, "__contains__"), ...)
+n__contains__.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, .ml_public(.model, "__contains__"), ...)
 
 #' encode of a model (the Python method `encode`)
-encode <- function(model, ...) UseMethod("encode")
+encode <- function(.model, ...) UseMethod("encode")
 
-encode.mojolearn_model <- function(model, ...) .ml_apply_any(model, "encode", ...)
+encode.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "encode", ...)
 
 #' encode_bytes of a model (the Python method `encode_bytes`)
-encode_bytes <- function(model, ...) UseMethod("encode_bytes")
+encode_bytes <- function(.model, ...) UseMethod("encode_bytes")
 
-encode_bytes.mojolearn_model <- function(model, ...) .ml_apply_any(model, "encode_bytes", ...)
+encode_bytes.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "encode_bytes", ...)
 
 #' decode of a model (the Python method `decode`)
-decode <- function(model, ...) UseMethod("decode")
+decode <- function(.model, ...) UseMethod("decode")
 
-decode.mojolearn_model <- function(model, ...) .ml_apply_any(model, "decode", ...)
+decode.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "decode", ...)
 
 #' decode_bytes of a model (the Python method `decode_bytes`)
-decode_bytes <- function(model, ...) UseMethod("decode_bytes")
+decode_bytes <- function(.model, ...) UseMethod("decode_bytes")
 
-decode_bytes.mojolearn_model <- function(model, ...) .ml_apply_any(model, "decode_bytes", ...)
+decode_bytes.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "decode_bytes", ...)
 
 #' pretokenize of a model (the Python method `pretokenize`)
-pretokenize <- function(model, ...) UseMethod("pretokenize")
+pretokenize <- function(.model, ...) UseMethod("pretokenize")
 
-pretokenize.mojolearn_model <- function(model, ...) .ml_apply_any(model, "pretokenize", ...)
+pretokenize.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "pretokenize", ...)
 
 #' get_model of a model (the Python method `get`) Its core name is `get`.
-get_model <- function(model, ...) UseMethod("get_model")
+get_model <- function(.model, ...) UseMethod("get_model")
 
-get_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get", ...)
+get_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "get", ...)
 
 #' keys of a model (the Python method `keys`)
-keys <- function(model, ...) UseMethod("keys")
+keys <- function(.model, ...) UseMethod("keys")
 
-keys.mojolearn_model <- function(model, ...) .ml_apply_any(model, "keys", ...)
+keys.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "keys", ...)
 
 #' layer_weights of a model (the Python method `layer_weights`)
-layer_weights <- function(model, ...) UseMethod("layer_weights")
+layer_weights <- function(.model, ...) UseMethod("layer_weights")
 
-layer_weights.mojolearn_model <- function(model, ...) .ml_apply_any(model, "layer_weights", ...)
+layer_weights.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "layer_weights", ...)
 
 #' checkpoint_names of a model (the Python method `checkpoint_names`)
-checkpoint_names <- function(model, ...) UseMethod("checkpoint_names")
+checkpoint_names <- function(.model, ...) UseMethod("checkpoint_names")
 
-checkpoint_names.mojolearn_model <- function(model, ...) .ml_apply_any(model, "checkpoint_names", ...)
+checkpoint_names.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "checkpoint_names", ...)
 
 #' encode_batch of a model (the Python method `encode_batch`)
-encode_batch <- function(model, ...) UseMethod("encode_batch")
+encode_batch <- function(.model, ...) UseMethod("encode_batch")
 
-encode_batch.mojolearn_model <- function(model, ...) .ml_apply_any(model, "encode_batch", ...)
+encode_batch.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "encode_batch", ...)
 
 #' decode_bytes_batch of a model (the Python method `decode_bytes_batch`)
-decode_bytes_batch <- function(model, ...) UseMethod("decode_bytes_batch")
+decode_bytes_batch <- function(.model, ...) UseMethod("decode_bytes_batch")
 
-decode_bytes_batch.mojolearn_model <- function(model, ...) .ml_apply_any(model, "decode_bytes_batch", ...)
+decode_bytes_batch.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "decode_bytes_batch", ...)
 
 #' decode_batch of a model (the Python method `decode_batch`)
-decode_batch <- function(model, ...) UseMethod("decode_batch")
+decode_batch <- function(.model, ...) UseMethod("decode_batch")
 
-decode_batch.mojolearn_model <- function(model, ...) .ml_apply_any(model, "decode_batch", ...)
+decode_batch.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "decode_batch", ...)
 
 #' train of a model (the Python method `train`)
-train <- function(model, ...) UseMethod("train")
+train <- function(.model, ...) UseMethod("train")
 
-train.mojolearn_model <- function(model, ...) .ml_apply_any(model, "train", ...)
+train.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "train", ...)
 
 #' render_ranks of a model (the Python method `render_ranks`)
-render_ranks <- function(model, ...) UseMethod("render_ranks")
+render_ranks <- function(.model, ...) UseMethod("render_ranks")
 
-render_ranks.mojolearn_model <- function(model, ...) .ml_apply_any(model, "render_ranks", ...)
+render_ranks.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "render_ranks", ...)
 
 #' render_tokenizer_json of a model (the Python method `render_tokenizer_json`)
-render_tokenizer_json <- function(model, ...) UseMethod("render_tokenizer_json")
+render_tokenizer_json <- function(.model, ...) UseMethod("render_tokenizer_json")
 
-render_tokenizer_json.mojolearn_model <- function(model, ...) .ml_apply_any(model, "render_tokenizer_json", ...)
+render_tokenizer_json.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "render_tokenizer_json", ...)
 
 #' write_ranks of a model (the Python method `write_ranks`)
-write_ranks <- function(model, ...) UseMethod("write_ranks")
+write_ranks <- function(.model, ...) UseMethod("write_ranks")
 
-write_ranks.mojolearn_model <- function(model, ...) .ml_apply_any(model, "write_ranks", ...)
+write_ranks.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "write_ranks", ...)
 
 #' write_tokenizer_json of a model (the Python method `write_tokenizer_json`)
-write_tokenizer_json <- function(model, ...) UseMethod("write_tokenizer_json")
+write_tokenizer_json <- function(.model, ...) UseMethod("write_tokenizer_json")
 
-write_tokenizer_json.mojolearn_model <- function(model, ...) .ml_apply_any(model, "write_tokenizer_json", ...)
+write_tokenizer_json.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "write_tokenizer_json", ...)
 
 #' tokenizer_method of a model (the Python method `tokenizer`) Its core name is `tokenizer`.
-tokenizer_method <- function(model, ...) UseMethod("tokenizer_method")
+tokenizer_method <- function(.model, ...) UseMethod("tokenizer_method")
 
-tokenizer_method.mojolearn_model <- function(model, ...) .ml_apply_any(model, "tokenizer", ...)
+tokenizer_method.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "tokenizer", ...)
 
 #' batches of a model (the Python method `batches`)
-batches <- function(model, ...) UseMethod("batches")
+batches <- function(.model, ...) UseMethod("batches")
 
-batches.mojolearn_model <- function(model, ...) .ml_apply_any(model, "batches", ...)
+batches.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "batches", ...)
 
 #' ids of a model (the Python method `ids`)
-ids <- function(model, ...) UseMethod("ids")
+ids <- function(.model, ...) UseMethod("ids")
 
-ids.mojolearn_model <- function(model, ...) .ml_apply_any(model, "ids", ...)
+ids.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "ids", ...)
 
 #' prefetch of a model (the Python method `prefetch`)
-prefetch <- function(model, ...) UseMethod("prefetch")
+prefetch <- function(.model, ...) UseMethod("prefetch")
 
-prefetch.mojolearn_model <- function(model, ...) .ml_apply_any(model, "prefetch", ...)
+prefetch.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "prefetch", ...)
 
 #' describe_model of a model (the Python method `describe`) Its core name is `describe`.
-describe_model <- function(model, ...) UseMethod("describe_model")
+describe_model <- function(.model, ...) UseMethod("describe_model")
 
-describe_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "describe", ...)
+describe_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "describe", ...)
 
 #' data_schedule of a model (the Python method `data_schedule`)
-data_schedule <- function(model, ...) UseMethod("data_schedule")
+data_schedule <- function(.model, ...) UseMethod("data_schedule")
 
-data_schedule.mojolearn_model <- function(model, ...) .ml_apply_any(model, "data_schedule", ...)
+data_schedule.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "data_schedule", ...)
 
 #' cov_params of a model (the Python method `cov_params`)
-cov_params <- function(model, ...) UseMethod("cov_params")
+cov_params <- function(.model, ...) UseMethod("cov_params")
 
-cov_params.mojolearn_model <- function(model, ...) .ml_apply_any(model, "cov_params", ...)
+cov_params.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "cov_params", ...)
 
 #' bic of a model (the Python method `bic`)
-bic <- function(model, ...) UseMethod("bic")
+bic <- function(.model, ...) UseMethod("bic")
 
-bic.mojolearn_model <- function(model, ...) .ml_apply_any(model, "bic", ...)
+bic.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "bic", ...)
 
 #' aic of a model (the Python method `aic`)
-aic <- function(model, ...) UseMethod("aic")
+aic <- function(.model, ...) UseMethod("aic")
 
-aic.mojolearn_model <- function(model, ...) .ml_apply_any(model, "aic", ...)
+aic.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "aic", ...)
 
 #' kneighbors of a model (the Python method `kneighbors`)
-kneighbors <- function(model, ...) UseMethod("kneighbors")
+kneighbors <- function(.model, ...) UseMethod("kneighbors")
 
-kneighbors.mojolearn_model <- function(model, ...) .ml_apply_any(model, "kneighbors", ...)
+kneighbors.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "kneighbors", ...)
 
 #' radius_neighbors_method of a model (the Python method `radius_neighbors`) Its core name is `radius_neighbors`.
-radius_neighbors_method <- function(model, ...) UseMethod("radius_neighbors_method")
+radius_neighbors_method <- function(.model, ...) UseMethod("radius_neighbors_method")
 
-radius_neighbors_method.mojolearn_model <- function(model, ...) .ml_apply_any(model, "radius_neighbors", ...)
+radius_neighbors_method.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "radius_neighbors", ...)
 
 #' radius_neighbors_graph of a model (the Python method `radius_neighbors_graph`)
-radius_neighbors_graph <- function(model, ...) UseMethod("radius_neighbors_graph")
+radius_neighbors_graph <- function(.model, ...) UseMethod("radius_neighbors_graph")
 
-radius_neighbors_graph.mojolearn_model <- function(model, ...) .ml_apply_any(model, "radius_neighbors_graph", ...)
+radius_neighbors_graph.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "radius_neighbors_graph", ...)
 
 #' extend: fit a model (the Python method `extend`)
-extend <- function(model, ...) UseMethod("extend")
+extend <- function(.model, ...) UseMethod("extend")
 
-extend.mojolearn_model <- function(model, X = NULL, y = NULL, sample_weight = NULL, ...) {
+extend.mojolearn_model <- function(.model, X = NULL, y = NULL, sample_weight = NULL, ...) {
   method <- "extend"
-  .ml_fitted(.ml_fit(model, method, X, y, sample_weight, ..., .partial = TRUE), method)
+  .ml_fitted(.ml_fit(.model, method, X, y, sample_weight, ..., .partial = TRUE), method)
 }
 
 #' to_nmtran of a model (the Python method `to_nmtran`)
-to_nmtran <- function(model, ...) UseMethod("to_nmtran")
+to_nmtran <- function(.model, ...) UseMethod("to_nmtran")
 
-to_nmtran.mojolearn_model <- function(model, ...) .ml_apply_any(model, "to_nmtran", ...)
+to_nmtran.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "to_nmtran", ...)
 
 #' backward of a model (the Python method `backward`)
-backward <- function(model, ...) UseMethod("backward")
+backward <- function(.model, ...) UseMethod("backward")
 
-backward.mojolearn_model <- function(model, ...) .ml_apply_any(model, .ml_public(model, "backward"), ...)
+backward.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, .ml_public(.model, "backward"), ...)
 
 #' decode_session of a model (the Python method `decode_session`)
-decode_session <- function(model, ...) UseMethod("decode_session")
+decode_session <- function(.model, ...) UseMethod("decode_session")
 
-decode_session.mojolearn_model <- function(model, ...) .ml_apply_any(model, "decode_session", ...)
-
-#' session_info of a model (the Python method `session_info`)
-session_info <- function(model, ...) UseMethod("session_info")
-
-session_info.mojolearn_model <- function(model, ...) .ml_apply_any(model, "session_info", ...)
-
-#' set_input_states of a model (the Python method `set_input_states`)
-set_input_states <- function(model, ...) UseMethod("set_input_states")
-
-set_input_states.mojolearn_model <- function(model, ...) .ml_apply_any(model, "set_input_states", ...)
-
-#' values of a model (the Python method `values`)
-values <- function(model, ...) UseMethod("values")
-
-values.mojolearn_model <- function(model, ...) .ml_apply_any(model, "values", ...)
-
-#' set_weights of a model (the Python method `set_weights`)
-set_weights <- function(model, ...) UseMethod("set_weights")
-
-set_weights.mojolearn_model <- function(model, ...) .ml_apply_any(model, "set_weights", ...)
-
-#' pin_weights of a model (the Python method `pin_weights`)
-pin_weights <- function(model, ...) UseMethod("pin_weights")
-
-pin_weights.mojolearn_model <- function(model, ...) .ml_apply_any(model, "pin_weights", ...)
-
-#' unpin_weights of a model (the Python method `unpin_weights`)
-unpin_weights <- function(model, ...) UseMethod("unpin_weights")
-
-unpin_weights.mojolearn_model <- function(model, ...) .ml_apply_any(model, "unpin_weights", ...)
-
-#' set_indices of a model (the Python method `set_indices`)
-set_indices <- function(model, ...) UseMethod("set_indices")
-
-set_indices.mojolearn_model <- function(model, ...) .ml_apply_any(model, "set_indices", ...)
-
-#' eval_model of a model (the Python method `eval`) Its core name is `eval`.
-eval_model <- function(model, ...) UseMethod("eval_model")
-
-eval_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "eval", ...)
-
-#' uniform of a model (the Python method `uniform`)
-uniform <- function(model, ...) UseMethod("uniform")
-
-uniform.mojolearn_model <- function(model, ...) .ml_apply_any(model, "uniform", ...)
-
-#' normal of a model (the Python method `normal`)
-normal <- function(model, ...) UseMethod("normal")
-
-normal.mojolearn_model <- function(model, ...) .ml_apply_any(model, "normal", ...)
-
-#' kaiming_uniform of a model (the Python method `kaiming_uniform`)
-kaiming_uniform <- function(model, ...) UseMethod("kaiming_uniform")
-
-kaiming_uniform.mojolearn_model <- function(model, ...) .ml_apply_any(model, "kaiming_uniform", ...)
-
-#' xavier_uniform of a model (the Python method `xavier_uniform`)
-xavier_uniform <- function(model, ...) UseMethod("xavier_uniform")
-
-xavier_uniform.mojolearn_model <- function(model, ...) .ml_apply_any(model, "xavier_uniform", ...)
-
-#' kaiming_normal of a model (the Python method `kaiming_normal`)
-kaiming_normal <- function(model, ...) UseMethod("kaiming_normal")
-
-kaiming_normal.mojolearn_model <- function(model, ...) .ml_apply_any(model, "kaiming_normal", ...)
-
-#' xavier_normal of a model (the Python method `xavier_normal`)
-xavier_normal <- function(model, ...) UseMethod("xavier_normal")
-
-xavier_normal.mojolearn_model <- function(model, ...) .ml_apply_any(model, "xavier_normal", ...)
-
-#' dropout of a model (the Python method `dropout`)
-dropout <- function(model, ...) UseMethod("dropout")
-
-dropout.mojolearn_model <- function(model, ...) .ml_apply_any(model, "dropout", ...)
-
-#' dropout_backward of a model (the Python method `dropout_backward`)
-dropout_backward <- function(model, ...) UseMethod("dropout_backward")
-
-dropout_backward.mojolearn_model <- function(model, ...) .ml_apply_any(model, "dropout_backward", ...)
-
-#' dropout_tensor of a model (the Python method `dropout_tensor`)
-dropout_tensor <- function(model, ...) UseMethod("dropout_tensor")
-
-dropout_tensor.mojolearn_model <- function(model, ...) .ml_apply_any(model, "dropout_tensor", ...)
-
-#' dropout_backward_tensor of a model (the Python method `dropout_backward_tensor`)
-dropout_backward_tensor <- function(model, ...) UseMethod("dropout_backward_tensor")
-
-dropout_backward_tensor.mojolearn_model <- function(model, ...) .ml_apply_any(model, "dropout_backward_tensor", ...)
-
-#' next_stream of a model (the Python method `next_stream`)
-next_stream <- function(model, ...) UseMethod("next_stream")
-
-next_stream.mojolearn_model <- function(model, ...) .ml_apply_any(model, "next_stream", ...)
-
-#' set_cached of a model (the Python method `set_cached`)
-set_cached <- function(model, ...) UseMethod("set_cached")
-
-set_cached.mojolearn_model <- function(model, ...) .ml_apply_any(model, "set_cached", ...)
-
-#' to_device of a model (the Python method `to_device`)
-to_device <- function(model, ...) UseMethod("to_device")
-
-to_device.mojolearn_model <- function(model, ...) .ml_apply_any(model, "to_device", ...)
-
-#' step_accumulated of a model (the Python method `step_accumulated`)
-step_accumulated <- function(model, ...) UseMethod("step_accumulated")
-
-step_accumulated.mojolearn_model <- function(model, ...) .ml_apply_any(model, "step_accumulated", ...)
-
-#' params_resident_available of a model (the Python method `params_resident_available`)
-params_resident_available <- function(model, ...) UseMethod("params_resident_available")
-
-params_resident_available.mojolearn_model <- function(model, ...) .ml_apply_any(model, "params_resident_available", ...)
-
-#' params_to_device of a model (the Python method `params_to_device`)
-params_to_device <- function(model, ...) UseMethod("params_to_device")
-
-params_to_device.mojolearn_model <- function(model, ...) .ml_apply_any(model, "params_to_device", ...)
-
-#' params_to_host of a model (the Python method `params_to_host`)
-params_to_host <- function(model, ...) UseMethod("params_to_host")
-
-params_to_host.mojolearn_model <- function(model, ...) .ml_apply_any(model, "params_to_host", ...)
-
-#' grads_to_device of a model (the Python method `grads_to_device`)
-grads_to_device <- function(model, ...) UseMethod("grads_to_device")
-
-grads_to_device.mojolearn_model <- function(model, ...) .ml_apply_any(model, "grads_to_device", ...)
-
-#' step_device of a model (the Python method `step_device`)
-step_device <- function(model, ...) UseMethod("step_device")
-
-step_device.mojolearn_model <- function(model, ...) .ml_apply_any(model, "step_device", ...)
-
-#' set_lr_schedule of a model (the Python method `set_lr_schedule`)
-set_lr_schedule <- function(model, ...) UseMethod("set_lr_schedule")
-
-set_lr_schedule.mojolearn_model <- function(model, ...) .ml_apply_any(model, "set_lr_schedule", ...)
-
-#' set_t of a model (the Python method `set_t`)
-set_t <- function(model, ...) UseMethod("set_t")
-
-set_t.mojolearn_model <- function(model, ...) .ml_apply_any(model, "set_t", ...)
-
-#' set_exp_avg of a model (the Python method `set_exp_avg`)
-set_exp_avg <- function(model, ...) UseMethod("set_exp_avg")
-
-set_exp_avg.mojolearn_model <- function(model, ...) .ml_apply_any(model, "set_exp_avg", ...)
-
-#' set_exp_avg_sq of a model (the Python method `set_exp_avg_sq`)
-set_exp_avg_sq <- function(model, ...) UseMethod("set_exp_avg_sq")
-
-set_exp_avg_sq.mojolearn_model <- function(model, ...) .ml_apply_any(model, "set_exp_avg_sq", ...)
-
-#' param_device of a model (the Python method `param_device`)
-param_device <- function(model, ...) UseMethod("param_device")
-
-param_device.mojolearn_model <- function(model, ...) .ml_apply_any(model, "param_device", ...)
-
-#' step_all_reduce of a model (the Python method `step_all_reduce`)
-step_all_reduce <- function(model, ...) UseMethod("step_all_reduce")
-
-step_all_reduce.mojolearn_model <- function(model, ...) .ml_apply_any(model, "step_all_reduce", ...)
-
-#' join of a model (the Python method `join`)
-join <- function(model, ...) UseMethod("join")
-
-join.mojolearn_model <- function(model, ...) .ml_apply_any(model, "join", ...)
-
-#' leave of a model (the Python method `leave`)
-leave <- function(model, ...) UseMethod("leave")
-
-leave.mojolearn_model <- function(model, ...) .ml_apply_any(model, "leave", ...)
-
-#' set_state of a model (the Python method `set_state`)
-set_state <- function(model, ...) UseMethod("set_state")
-
-set_state.mojolearn_model <- function(model, ...) .ml_apply_any(model, "set_state", ...)
-
-#' set_flags of a model (the Python method `set_flags`)
-set_flags <- function(model, ...) UseMethod("set_flags")
-
-set_flags.mojolearn_model <- function(model, ...) .ml_apply_any(model, "set_flags", ...)
-
-#' scale_model of a model (the Python method `scale`) Its core name is `scale`.
-scale_model <- function(model, ...) UseMethod("scale_model")
-
-scale_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "scale", ...)
-
-#' update_model of a model (the Python method `update`) Its core name is `update`.
-update_model <- function(model, ...) UseMethod("update_model")
-
-update_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "update", ...)
-
-#' get_scale of a model (the Python method `get_scale`)
-get_scale <- function(model, ...) UseMethod("get_scale")
-
-get_scale.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get_scale", ...)
-
-#' get_growth_factor of a model (the Python method `get_growth_factor`)
-get_growth_factor <- function(model, ...) UseMethod("get_growth_factor")
-
-get_growth_factor.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get_growth_factor", ...)
-
-#' get_backoff_factor of a model (the Python method `get_backoff_factor`)
-get_backoff_factor <- function(model, ...) UseMethod("get_backoff_factor")
-
-get_backoff_factor.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get_backoff_factor", ...)
-
-#' get_growth_interval of a model (the Python method `get_growth_interval`)
-get_growth_interval <- function(model, ...) UseMethod("get_growth_interval")
-
-get_growth_interval.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get_growth_interval", ...)
-
-#' is_enabled of a model (the Python method `is_enabled`)
-is_enabled <- function(model, ...) UseMethod("is_enabled")
-
-is_enabled.mojolearn_model <- function(model, ...) .ml_apply_any(model, "is_enabled", ...)
-
-#' set_growth_factor of a model (the Python method `set_growth_factor`)
-set_growth_factor <- function(model, ...) UseMethod("set_growth_factor")
-
-set_growth_factor.mojolearn_model <- function(model, ...) .ml_apply_any(model, "set_growth_factor", ...)
-
-#' set_backoff_factor of a model (the Python method `set_backoff_factor`)
-set_backoff_factor <- function(model, ...) UseMethod("set_backoff_factor")
-
-set_backoff_factor.mojolearn_model <- function(model, ...) .ml_apply_any(model, "set_backoff_factor", ...)
-
-#' set_growth_interval of a model (the Python method `set_growth_interval`)
-set_growth_interval <- function(model, ...) UseMethod("set_growth_interval")
-
-set_growth_interval.mojolearn_model <- function(model, ...) .ml_apply_any(model, "set_growth_interval", ...)
-
-#' lr_at of a model (the Python method `lr_at`)
-lr_at <- function(model, ...) UseMethod("lr_at")
-
-lr_at.mojolearn_model <- function(model, ...) .ml_apply_any(model, "lr_at", ...)
-
-#' lr_values of a model (the Python method `lr_values`)
-lr_values <- function(model, ...) UseMethod("lr_values")
-
-lr_values.mojolearn_model <- function(model, ...) .ml_apply_any(model, "lr_values", ...)
-
-#' bits_at of a model (the Python method `bits_at`)
-bits_at <- function(model, ...) UseMethod("bits_at")
-
-bits_at.mojolearn_model <- function(model, ...) .ml_apply_any(model, "bits_at", ...)
-
-#' lrs of a model (the Python method `lrs`)
-lrs <- function(model, ...) UseMethod("lrs")
-
-lrs.mojolearn_model <- function(model, ...) .ml_apply_any(model, "lrs", ...)
-
-#' config of a model (the Python method `config`)
-config <- function(model, ...) UseMethod("config")
-
-config.mojolearn_model <- function(model, ...) .ml_apply_any(model, "config", ...)
-
-#' get_latent_representation of a model (the Python method `get_latent_representation`)
-get_latent_representation <- function(model, ...) UseMethod("get_latent_representation")
-
-get_latent_representation.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get_latent_representation", ...)
-
-#' get_normalized_expression of a model (the Python method `get_normalized_expression`)
-get_normalized_expression <- function(model, ...) UseMethod("get_normalized_expression")
-
-get_normalized_expression.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get_normalized_expression", ...)
-
-#' posterior_predictive_sample of a model (the Python method `posterior_predictive_sample`)
-posterior_predictive_sample <- function(model, ...) UseMethod("posterior_predictive_sample")
-
-posterior_predictive_sample.mojolearn_model <- function(model, ...) .ml_apply_any(model, "posterior_predictive_sample", ...)
-
-#' get_elbo of a model (the Python method `get_elbo`)
-get_elbo <- function(model, ...) UseMethod("get_elbo")
-
-get_elbo.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get_elbo", ...)
-
-#' get_reconstruction_error of a model (the Python method `get_reconstruction_error`)
-get_reconstruction_error <- function(model, ...) UseMethod("get_reconstruction_error")
-
-get_reconstruction_error.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get_reconstruction_error", ...)
-
-#' get_marginal_ll of a model (the Python method `get_marginal_ll`)
-get_marginal_ll <- function(model, ...) UseMethod("get_marginal_ll")
-
-get_marginal_ll.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get_marginal_ll", ...)
-
-#' get_state of a model (the Python method `get_state`)
-get_state <- function(model, ...) UseMethod("get_state")
-
-get_state.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get_state", ...)
-
-#' save_model_method of a model (the Python method `save`) Its core name is `save`.
-save_model_method <- function(model, ...) UseMethod("save_model_method")
-
-save_model_method.mojolearn_model <- function(model, ...) .ml_apply_any(model, "save", ...)
-
-#' residual_block of a model (the Python method `residual_block`)
-residual_block <- function(model, ...) UseMethod("residual_block")
-
-residual_block.mojolearn_model <- function(model, ...) .ml_apply_any(model, "residual_block", ...)
-
-#' parallel of a model (the Python method `parallel`)
-parallel <- function(model, ...) UseMethod("parallel")
-
-parallel.mojolearn_model <- function(model, ...) .ml_apply_any(model, "parallel", ...)
-
-#' gated of a model (the Python method `gated`)
-gated <- function(model, ...) UseMethod("gated")
-
-gated.mojolearn_model <- function(model, ...) .ml_apply_any(model, "gated", ...)
-
-#' transformer_encoder of a model (the Python method `transformer_encoder`)
-transformer_encoder <- function(model, ...) UseMethod("transformer_encoder")
-
-transformer_encoder.mojolearn_model <- function(model, ...) .ml_apply_any(model, "transformer_encoder", ...)
-
-#' transformer_decoder of a model (the Python method `transformer_decoder`)
-transformer_decoder <- function(model, ...) UseMethod("transformer_decoder")
-
-transformer_decoder.mojolearn_model <- function(model, ...) .ml_apply_any(model, "transformer_decoder", ...)
-
-#' layers of a model (the Python method `layers`)
-layers <- function(model, ...) UseMethod("layers")
-
-layers.mojolearn_model <- function(model, ...) .ml_apply_any(model, "layers", ...)
-
-#' loss_and_grads of a model (the Python method `loss_and_grads`)
-loss_and_grads <- function(model, ...) UseMethod("loss_and_grads")
-
-loss_and_grads.mojolearn_model <- function(model, ...) .ml_apply_any(model, "loss_and_grads", ...)
-
-#' apply_gradients of a model (the Python method `apply_gradients`)
-apply_gradients <- function(model, ...) UseMethod("apply_gradients")
-
-apply_gradients.mojolearn_model <- function(model, ...) .ml_apply_any(model, "apply_gradients", ...)
-
-#' next_tokens of a model (the Python method `next_tokens`)
-next_tokens <- function(model, ...) UseMethod("next_tokens")
-
-next_tokens.mojolearn_model <- function(model, ...) .ml_apply_any(model, "next_tokens", ...)
-
-#' predict_labels of a model (the Python method `predict_labels`)
-predict_labels <- function(model, ...) UseMethod("predict_labels")
-
-predict_labels.mojolearn_model <- function(model, ...) .ml_apply_any(model, "predict_labels", ...)
-
-#' load_registry of a model (the Python method `load_registry`)
-load_registry <- function(model, ...) UseMethod("load_registry")
-
-load_registry.mojolearn_model <- function(model, ...) .ml_apply_any(model, "load_registry", ...)
+decode_session.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "decode_session", ...)
 
 #' to of a model (the Python method `to`)
-to <- function(model, ...) UseMethod("to")
+to <- function(.model, ...) UseMethod("to")
 
-to.mojolearn_model <- function(model, ...) .ml_apply_any(model, "to", ...)
+to.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "to", ...)
 
-#' export of a model (the Python method `export`)
-export <- function(model, ...) UseMethod("export")
+#' session_info of a model (the Python method `session_info`)
+session_info <- function(.model, ...) UseMethod("session_info")
 
-export.mojolearn_model <- function(model, ...) .ml_apply_any(model, "export", ...)
+session_info.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "session_info", ...)
 
-#' sliding_window_inference of a model (the Python method `sliding_window_inference`)
-sliding_window_inference <- function(model, ...) UseMethod("sliding_window_inference")
+#' sync_state of a model (the Python method `sync_state`)
+sync_state <- function(.model, ...) UseMethod("sync_state")
 
-sliding_window_inference.mojolearn_model <- function(model, ...) .ml_apply_any(model, "sliding_window_inference", ...)
-
-#' reset of a model (the Python method `reset`)
-reset <- function(model, ...) UseMethod("reset")
-
-reset.mojolearn_model <- function(model, ...) .ml_apply_any(model, "reset", ...)
-
-#' free of a model (the Python method `free`)
-free <- function(model, ...) UseMethod("free")
-
-free.mojolearn_model <- function(model, ...) .ml_apply_any(model, "free", ...)
-
-#' gradient_report of a model (the Python method `gradient_report`)
-gradient_report <- function(model, ...) UseMethod("gradient_report")
-
-gradient_report.mojolearn_model <- function(model, ...) .ml_apply_any(model, "gradient_report", ...)
-
-#' execution_profile_begin of a model (the Python method `execution_profile_begin`)
-execution_profile_begin <- function(model, ...) UseMethod("execution_profile_begin")
-
-execution_profile_begin.mojolearn_model <- function(model, ...) .ml_apply_any(model, "execution_profile_begin", ...)
-
-#' execution_profile_end of a model (the Python method `execution_profile_end`)
-execution_profile_end <- function(model, ...) UseMethod("execution_profile_end")
-
-execution_profile_end.mojolearn_model <- function(model, ...) .ml_apply_any(model, "execution_profile_end", ...)
-
-#' profile_reset of a model (the Python method `profile_reset`)
-profile_reset <- function(model, ...) UseMethod("profile_reset")
-
-profile_reset.mojolearn_model <- function(model, ...) .ml_apply_any(model, "profile_reset", ...)
-
-#' profile_report of a model (the Python method `profile_report`)
-profile_report <- function(model, ...) UseMethod("profile_report")
-
-profile_report.mojolearn_model <- function(model, ...) .ml_apply_any(model, "profile_report", ...)
-
-#' tensor of a model (the Python method `tensor`)
-tensor <- function(model, ...) UseMethod("tensor")
-
-tensor.mojolearn_model <- function(model, ...) .ml_apply_any(model, "tensor", ...)
-
-#' upload of a model (the Python method `upload`)
-upload <- function(model, ...) UseMethod("upload")
-
-upload.mojolearn_model <- function(model, ...) .ml_apply_any(model, "upload", ...)
-
-#' state of a model (the Python method `state`)
-state <- function(model, ...) UseMethod("state")
-
-state.mojolearn_model <- function(model, ...) .ml_apply_any(model, "state", ...)
-
-#' shape of a model (the Python method `shape`)
-shape <- function(model, ...) UseMethod("shape")
-
-shape.mojolearn_model <- function(model, ...) .ml_apply_any(model, "shape", ...)
-
-#' numpy of a model (the Python method `numpy`)
-numpy <- function(model, ...) UseMethod("numpy")
-
-numpy.mojolearn_model <- function(model, ...) .ml_apply_any(model, "numpy", ...)
-
-#' scalar of a model (the Python method `scalar`)
-scalar <- function(model, ...) UseMethod("scalar")
-
-scalar.mojolearn_model <- function(model, ...) .ml_apply_any(model, "scalar", ...)
-
-#' full of a model (the Python method `full`)
-full <- function(model, ...) UseMethod("full")
-
-full.mojolearn_model <- function(model, ...) .ml_apply_any(model, "full", ...)
-
-#' copy of a model (the Python method `copy`)
-copy <- function(model, ...) UseMethod("copy")
-
-copy.mojolearn_model <- function(model, ...) .ml_apply_any(model, "copy", ...)
-
-#' detach_model of a model (the Python method `detach`) Its core name is `detach`.
-detach_model <- function(model, ...) UseMethod("detach_model")
-
-detach_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "detach", ...)
-
-#' matmul_method of a model (the Python method `matmul`) Its core name is `matmul`.
-matmul_method <- function(model, ...) UseMethod("matmul_method")
-
-matmul_method.mojolearn_model <- function(model, ...) .ml_apply_any(model, "matmul", ...)
-
-#' add of a model (the Python method `add`)
-add <- function(model, ...) UseMethod("add")
-
-add.mojolearn_model <- function(model, ...) .ml_apply_any(model, "add", ...)
-
-#' sub_model of a model (the Python method `sub`) Its core name is `sub`.
-sub_model <- function(model, ...) UseMethod("sub_model")
-
-sub_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "sub", ...)
-
-#' mul of a model (the Python method `mul`)
-mul <- function(model, ...) UseMethod("mul")
-
-mul.mojolearn_model <- function(model, ...) .ml_apply_any(model, "mul", ...)
-
-#' div of a model (the Python method `div`)
-div <- function(model, ...) UseMethod("div")
-
-div.mojolearn_model <- function(model, ...) .ml_apply_any(model, "div", ...)
-
-#' relu of a model (the Python method `relu`)
-relu <- function(model, ...) UseMethod("relu")
-
-relu.mojolearn_model <- function(model, ...) .ml_apply_any(model, "relu", ...)
-
-#' sigmoid of a model (the Python method `sigmoid`)
-sigmoid <- function(model, ...) UseMethod("sigmoid")
-
-sigmoid.mojolearn_model <- function(model, ...) .ml_apply_any(model, "sigmoid", ...)
-
-#' tanh_model of a model (the Python method `tanh`) Its core name is `tanh`.
-tanh_model <- function(model, ...) UseMethod("tanh_model")
-
-tanh_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "tanh", ...)
-
-#' exp_model of a model (the Python method `exp`) Its core name is `exp`.
-exp_model <- function(model, ...) UseMethod("exp_model")
-
-exp_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "exp", ...)
-
-#' log_model of a model (the Python method `log`) Its core name is `log`.
-log_model <- function(model, ...) UseMethod("log_model")
-
-log_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "log", ...)
-
-#' sqrt_model of a model (the Python method `sqrt`) Its core name is `sqrt`.
-sqrt_model <- function(model, ...) UseMethod("sqrt_model")
-
-sqrt_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "sqrt", ...)
-
-#' transpose of a model (the Python method `transpose`)
-transpose <- function(model, ...) UseMethod("transpose")
-
-transpose.mojolearn_model <- function(model, ...) .ml_apply_any(model, "transpose", ...)
-
-#' permute of a model (the Python method `permute`)
-permute <- function(model, ...) UseMethod("permute")
-
-permute.mojolearn_model <- function(model, ...) .ml_apply_any(model, "permute", ...)
-
-#' reshape_model of a model (the Python method `reshape`) Its core name is `reshape`.
-reshape_model <- function(model, ...) UseMethod("reshape_model")
-
-reshape_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "reshape", ...)
-
-#' flatten of a model (the Python method `flatten`)
-flatten <- function(model, ...) UseMethod("flatten")
-
-flatten.mojolearn_model <- function(model, ...) .ml_apply_any(model, "flatten", ...)
-
-#' squeeze of a model (the Python method `squeeze`)
-squeeze <- function(model, ...) UseMethod("squeeze")
-
-squeeze.mojolearn_model <- function(model, ...) .ml_apply_any(model, "squeeze", ...)
-
-#' unsqueeze of a model (the Python method `unsqueeze`)
-unsqueeze <- function(model, ...) UseMethod("unsqueeze")
-
-unsqueeze.mojolearn_model <- function(model, ...) .ml_apply_any(model, "unsqueeze", ...)
-
-#' sum_model_method of a model (the Python method `sum`) Its core name is `sum`.
-sum_model_method <- function(model, ...) UseMethod("sum_model_method")
-
-sum_model_method.mojolearn_model <- function(model, ...) .ml_apply_any(model, "sum", ...)
-
-#' mean_model of a model (the Python method `mean`) Its core name is `mean`.
-mean_model <- function(model, ...) UseMethod("mean_model")
-
-mean_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "mean", ...)
-
-#' max_model of a model (the Python method `max`) Its core name is `max`.
-max_model <- function(model, ...) UseMethod("max_model")
-
-max_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "max", ...)
-
-#' softmax of a model (the Python method `softmax`)
-softmax <- function(model, ...) UseMethod("softmax")
-
-softmax.mojolearn_model <- function(model, ...) .ml_apply_any(model, "softmax", ...)
-
-#' log_softmax of a model (the Python method `log_softmax`)
-log_softmax <- function(model, ...) UseMethod("log_softmax")
-
-log_softmax.mojolearn_model <- function(model, ...) .ml_apply_any(model, "log_softmax", ...)
-
-#' concat of a model (the Python method `concat`)
-concat <- function(model, ...) UseMethod("concat")
-
-concat.mojolearn_model <- function(model, ...) .ml_apply_any(model, "concat", ...)
-
-#' split_model of a model (the Python method `split`) Its core name is `split`.
-split_model <- function(model, ...) UseMethod("split_model")
-
-split_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "split", ...)
-
-#' take of a model (the Python method `take`)
-take <- function(model, ...) UseMethod("take")
-
-take.mojolearn_model <- function(model, ...) .ml_apply_any(model, "take", ...)
-
-#' conv2d_method of a model (the Python method `conv2d`) Its core name is `conv2d`.
-conv2d_method <- function(model, ...) UseMethod("conv2d_method")
-
-conv2d_method.mojolearn_model <- function(model, ...) .ml_apply_any(model, "conv2d", ...)
-
-#' max_pool2d_method of a model (the Python method `max_pool2d`) Its core name is `max_pool2d`.
-max_pool2d_method <- function(model, ...) UseMethod("max_pool2d_method")
-
-max_pool2d_method.mojolearn_model <- function(model, ...) .ml_apply_any(model, "max_pool2d", ...)
-
-#' avg_pool2d_method of a model (the Python method `avg_pool2d`) Its core name is `avg_pool2d`.
-avg_pool2d_method <- function(model, ...) UseMethod("avg_pool2d_method")
-
-avg_pool2d_method.mojolearn_model <- function(model, ...) .ml_apply_any(model, "avg_pool2d", ...)
-
-#' erf of a model (the Python method `erf`)
-erf <- function(model, ...) UseMethod("erf")
-
-erf.mojolearn_model <- function(model, ...) .ml_apply_any(model, "erf", ...)
-
-#' gelu of a model (the Python method `gelu`)
-gelu <- function(model, ...) UseMethod("gelu")
-
-gelu.mojolearn_model <- function(model, ...) .ml_apply_any(model, "gelu", ...)
-
-#' softplus of a model (the Python method `softplus`)
-softplus <- function(model, ...) UseMethod("softplus")
-
-softplus.mojolearn_model <- function(model, ...) .ml_apply_any(model, "softplus", ...)
-
-#' silu of a model (the Python method `silu`)
-silu <- function(model, ...) UseMethod("silu")
-
-silu.mojolearn_model <- function(model, ...) .ml_apply_any(model, "silu", ...)
-
-#' leaky_relu of a model (the Python method `leaky_relu`)
-leaky_relu <- function(model, ...) UseMethod("leaky_relu")
-
-leaky_relu.mojolearn_model <- function(model, ...) .ml_apply_any(model, "leaky_relu", ...)
-
-#' elu of a model (the Python method `elu`)
-elu <- function(model, ...) UseMethod("elu")
-
-elu.mojolearn_model <- function(model, ...) .ml_apply_any(model, "elu", ...)
-
-#' hard_sigmoid of a model (the Python method `hard_sigmoid`)
-hard_sigmoid <- function(model, ...) UseMethod("hard_sigmoid")
-
-hard_sigmoid.mojolearn_model <- function(model, ...) .ml_apply_any(model, "hard_sigmoid", ...)
-
-#' hard_swish of a model (the Python method `hard_swish`)
-hard_swish <- function(model, ...) UseMethod("hard_swish")
-
-hard_swish.mojolearn_model <- function(model, ...) .ml_apply_any(model, "hard_swish", ...)
-
-#' clip_model of a model (the Python method `clip`) Its core name is `clip`.
-clip_model <- function(model, ...) UseMethod("clip_model")
-
-clip_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "clip", ...)
-
-#' abs_model of a model (the Python method `abs`) Its core name is `abs`.
-abs_model <- function(model, ...) UseMethod("abs_model")
-
-abs_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "abs", ...)
-
-#' floor_model of a model (the Python method `floor`) Its core name is `floor`.
-floor_model <- function(model, ...) UseMethod("floor_model")
-
-floor_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "floor", ...)
-
-#' ceil of a model (the Python method `ceil`)
-ceil <- function(model, ...) UseMethod("ceil")
-
-ceil.mojolearn_model <- function(model, ...) .ml_apply_any(model, "ceil", ...)
-
-#' round_model of a model (the Python method `round`) Its core name is `round`.
-round_model <- function(model, ...) UseMethod("round_model")
-
-round_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "round", ...)
-
-#' sin_model of a model (the Python method `sin`) Its core name is `sin`.
-sin_model <- function(model, ...) UseMethod("sin_model")
-
-sin_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "sin", ...)
-
-#' cos_model of a model (the Python method `cos`) Its core name is `cos`.
-cos_model <- function(model, ...) UseMethod("cos_model")
-
-cos_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "cos", ...)
-
-#' sign_model of a model (the Python method `sign`) Its core name is `sign`.
-sign_model <- function(model, ...) UseMethod("sign_model")
-
-sign_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "sign", ...)
-
-#' reciprocal of a model (the Python method `reciprocal`)
-reciprocal <- function(model, ...) UseMethod("reciprocal")
-
-reciprocal.mojolearn_model <- function(model, ...) .ml_apply_any(model, "reciprocal", ...)
-
-#' pow of a model (the Python method `pow`)
-pow <- function(model, ...) UseMethod("pow")
-
-pow.mojolearn_model <- function(model, ...) .ml_apply_any(model, "pow", ...)
-
-#' pow_scalar of a model (the Python method `pow_scalar`)
-pow_scalar <- function(model, ...) UseMethod("pow_scalar")
-
-pow_scalar.mojolearn_model <- function(model, ...) .ml_apply_any(model, "pow_scalar", ...)
-
-#' minimum of a model (the Python method `minimum`)
-minimum <- function(model, ...) UseMethod("minimum")
-
-minimum.mojolearn_model <- function(model, ...) .ml_apply_any(model, "minimum", ...)
-
-#' maximum of a model (the Python method `maximum`)
-maximum <- function(model, ...) UseMethod("maximum")
-
-maximum.mojolearn_model <- function(model, ...) .ml_apply_any(model, "maximum", ...)
-
-#' where of a model (the Python method `where`)
-where <- function(model, ...) UseMethod("where")
-
-where.mojolearn_model <- function(model, ...) .ml_apply_any(model, "where", ...)
-
-#' equal of a model (the Python method `equal`)
-equal <- function(model, ...) UseMethod("equal")
-
-equal.mojolearn_model <- function(model, ...) .ml_apply_any(model, "equal", ...)
-
-#' not_equal of a model (the Python method `not_equal`)
-not_equal <- function(model, ...) UseMethod("not_equal")
-
-not_equal.mojolearn_model <- function(model, ...) .ml_apply_any(model, "not_equal", ...)
-
-#' greater of a model (the Python method `greater`)
-greater <- function(model, ...) UseMethod("greater")
-
-greater.mojolearn_model <- function(model, ...) .ml_apply_any(model, "greater", ...)
-
-#' greater_equal of a model (the Python method `greater_equal`)
-greater_equal <- function(model, ...) UseMethod("greater_equal")
-
-greater_equal.mojolearn_model <- function(model, ...) .ml_apply_any(model, "greater_equal", ...)
-
-#' less of a model (the Python method `less`)
-less <- function(model, ...) UseMethod("less")
-
-less.mojolearn_model <- function(model, ...) .ml_apply_any(model, "less", ...)
-
-#' less_equal of a model (the Python method `less_equal`)
-less_equal <- function(model, ...) UseMethod("less_equal")
-
-less_equal.mojolearn_model <- function(model, ...) .ml_apply_any(model, "less_equal", ...)
-
-#' logical_not of a model (the Python method `logical_not`)
-logical_not <- function(model, ...) UseMethod("logical_not")
-
-logical_not.mojolearn_model <- function(model, ...) .ml_apply_any(model, "logical_not", ...)
-
-#' logical_and of a model (the Python method `logical_and`)
-logical_and <- function(model, ...) UseMethod("logical_and")
-
-logical_and.mojolearn_model <- function(model, ...) .ml_apply_any(model, "logical_and", ...)
-
-#' logical_or of a model (the Python method `logical_or`)
-logical_or <- function(model, ...) UseMethod("logical_or")
-
-logical_or.mojolearn_model <- function(model, ...) .ml_apply_any(model, "logical_or", ...)
-
-#' expand of a model (the Python method `expand`)
-expand <- function(model, ...) UseMethod("expand")
-
-expand.mojolearn_model <- function(model, ...) .ml_apply_any(model, "expand", ...)
-
-#' argmax of a model (the Python method `argmax`)
-argmax <- function(model, ...) UseMethod("argmax")
-
-argmax.mojolearn_model <- function(model, ...) .ml_apply_any(model, "argmax", ...)
-
-#' pad of a model (the Python method `pad`)
-pad <- function(model, ...) UseMethod("pad")
-
-pad.mojolearn_model <- function(model, ...) .ml_apply_any(model, "pad", ...)
-
-#' any_model of a model (the Python method `any`) Its core name is `any`.
-any_model <- function(model, ...) UseMethod("any_model")
-
-any_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "any", ...)
-
-#' all_model of a model (the Python method `all`) Its core name is `all`.
-all_model <- function(model, ...) UseMethod("all_model")
-
-all_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "all", ...)
-
-#' cumsum_model of a model (the Python method `cumsum`) Its core name is `cumsum`.
-cumsum_model <- function(model, ...) UseMethod("cumsum_model")
-
-cumsum_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "cumsum", ...)
-
-#' index of a model (the Python method `index`)
-index <- function(model, ...) UseMethod("index")
-
-index.mojolearn_model <- function(model, ...) .ml_apply_any(model, "index", ...)
-
-#' linear of a model (the Python method `linear`)
-linear <- function(model, ...) UseMethod("linear")
-
-linear.mojolearn_model <- function(model, ...) .ml_apply_any(model, "linear", ...)
-
-#' layer_norm_method of a model (the Python method `layer_norm`) Its core name is `layer_norm`.
-layer_norm_method <- function(model, ...) UseMethod("layer_norm_method")
-
-layer_norm_method.mojolearn_model <- function(model, ...) .ml_apply_any(model, "layer_norm", ...)
-
-#' rms_norm of a model (the Python method `rms_norm`)
-rms_norm <- function(model, ...) UseMethod("rms_norm")
-
-rms_norm.mojolearn_model <- function(model, ...) .ml_apply_any(model, "rms_norm", ...)
-
-#' rotary of a model (the Python method `rotary`)
-rotary <- function(model, ...) UseMethod("rotary")
-
-rotary.mojolearn_model <- function(model, ...) .ml_apply_any(model, "rotary", ...)
-
-#' mamba_block of a model (the Python method `mamba_block`)
-mamba_block <- function(model, ...) UseMethod("mamba_block")
-
-mamba_block.mojolearn_model <- function(model, ...) .ml_apply_any(model, "mamba_block", ...)
-
-#' mamba_step of a model (the Python method `mamba_step`)
-mamba_step <- function(model, ...) UseMethod("mamba_step")
-
-mamba_step.mojolearn_model <- function(model, ...) .ml_apply_any(model, "mamba_step", ...)
-
-#' attention_block of a model (the Python method `attention_block`)
-attention_block <- function(model, ...) UseMethod("attention_block")
-
-attention_block.mojolearn_model <- function(model, ...) .ml_apply_any(model, "attention_block", ...)
-
-#' attention_step of a model (the Python method `attention_step`)
-attention_step <- function(model, ...) UseMethod("attention_step")
-
-attention_step.mojolearn_model <- function(model, ...) .ml_apply_any(model, "attention_step", ...)
-
-#' small_mlp of a model (the Python method `small_mlp`)
-small_mlp <- function(model, ...) UseMethod("small_mlp")
-
-small_mlp.mojolearn_model <- function(model, ...) .ml_apply_any(model, "small_mlp", ...)
-
-#' lm_head_loss of a model (the Python method `lm_head_loss`)
-lm_head_loss <- function(model, ...) UseMethod("lm_head_loss")
-
-lm_head_loss.mojolearn_model <- function(model, ...) .ml_apply_any(model, "lm_head_loss", ...)
-
-#' lstm of a model (the Python method `lstm`)
-lstm <- function(model, ...) UseMethod("lstm")
-
-lstm.mojolearn_model <- function(model, ...) .ml_apply_any(model, "lstm", ...)
-
-#' gru of a model (the Python method `gru`)
-gru <- function(model, ...) UseMethod("gru")
-
-gru.mojolearn_model <- function(model, ...) .ml_apply_any(model, "gru", ...)
-
-#' rnn of a model (the Python method `rnn`)
-rnn <- function(model, ...) UseMethod("rnn")
-
-rnn.mojolearn_model <- function(model, ...) .ml_apply_any(model, "rnn", ...)
-
-#' conv_block of a model (the Python method `conv_block`)
-conv_block <- function(model, ...) UseMethod("conv_block")
-
-conv_block.mojolearn_model <- function(model, ...) .ml_apply_any(model, "conv_block", ...)
-
-#' conv_linear of a model (the Python method `conv_linear`)
-conv_linear <- function(model, ...) UseMethod("conv_linear")
-
-conv_linear.mojolearn_model <- function(model, ...) .ml_apply_any(model, "conv_linear", ...)
-
-#' lm_embedding of a model (the Python method `lm_embedding`)
-lm_embedding <- function(model, ...) UseMethod("lm_embedding")
-
-lm_embedding.mojolearn_model <- function(model, ...) .ml_apply_any(model, "lm_embedding", ...)
-
-#' lm_rows of a model (the Python method `lm_rows`)
-lm_rows <- function(model, ...) UseMethod("lm_rows")
-
-lm_rows.mojolearn_model <- function(model, ...) .ml_apply_any(model, "lm_rows", ...)
-
-#' lm_pick of a model (the Python method `lm_pick`)
-lm_pick <- function(model, ...) UseMethod("lm_pick")
-
-lm_pick.mojolearn_model <- function(model, ...) .ml_apply_any(model, "lm_pick", ...)
-
-#' lm_alive of a model (the Python method `lm_alive`)
-lm_alive <- function(model, ...) UseMethod("lm_alive")
-
-lm_alive.mojolearn_model <- function(model, ...) .ml_apply_any(model, "lm_alive", ...)
-
-#' permutation of a model (the Python method `permutation`)
-permutation <- function(model, ...) UseMethod("permutation")
-
-permutation.mojolearn_model <- function(model, ...) .ml_apply_any(model, "permutation", ...)
-
-#' gather_rows of a model (the Python method `gather_rows`)
-gather_rows <- function(model, ...) UseMethod("gather_rows")
-
-gather_rows.mojolearn_model <- function(model, ...) .ml_apply_any(model, "gather_rows", ...)
-
-#' embedding_method of a model (the Python method `embedding`) Its core name is `embedding`.
-embedding_method <- function(model, ...) UseMethod("embedding_method")
-
-embedding_method.mojolearn_model <- function(model, ...) .ml_apply_any(model, "embedding", ...)
-
-#' mse of a model (the Python method `mse`)
-mse <- function(model, ...) UseMethod("mse")
-
-mse.mojolearn_model <- function(model, ...) .ml_apply_any(model, "mse", ...)
-
-#' mae of a model (the Python method `mae`)
-mae <- function(model, ...) UseMethod("mae")
-
-mae.mojolearn_model <- function(model, ...) .ml_apply_any(model, "mae", ...)
-
-#' huber of a model (the Python method `huber`)
-huber <- function(model, ...) UseMethod("huber")
-
-huber.mojolearn_model <- function(model, ...) .ml_apply_any(model, "huber", ...)
-
-#' bce_with_logits of a model (the Python method `bce_with_logits`)
-bce_with_logits <- function(model, ...) UseMethod("bce_with_logits")
-
-bce_with_logits.mojolearn_model <- function(model, ...) .ml_apply_any(model, "bce_with_logits", ...)
-
-#' cross_entropy_method of a model (the Python method `cross_entropy`) Its core name is `cross_entropy`.
-cross_entropy_method <- function(model, ...) UseMethod("cross_entropy_method")
-
-cross_entropy_method.mojolearn_model <- function(model, ...) .ml_apply_any(model, "cross_entropy", ...)
-
-#' accuracy of a model (the Python method `accuracy`)
-accuracy <- function(model, ...) UseMethod("accuracy")
-
-accuracy.mojolearn_model <- function(model, ...) .ml_apply_any(model, "accuracy", ...)
-
-#' log_loss of a model (the Python method `log_loss`)
-log_loss <- function(model, ...) UseMethod("log_loss")
-
-log_loss.mojolearn_model <- function(model, ...) .ml_apply_any(model, "log_loss", ...)
-
-#' roc_auc of a model (the Python method `roc_auc`)
-roc_auc <- function(model, ...) UseMethod("roc_auc")
-
-roc_auc.mojolearn_model <- function(model, ...) .ml_apply_any(model, "roc_auc", ...)
-
-#' grad of a model (the Python method `grad`)
-grad <- function(model, ...) UseMethod("grad")
-
-grad.mojolearn_model <- function(model, ...) .ml_apply_any(model, "grad", ...)
-
-#' grad_tensor of a model (the Python method `grad_tensor`)
-grad_tensor <- function(model, ...) UseMethod("grad_tensor")
-
-grad_tensor.mojolearn_model <- function(model, ...) .ml_apply_any(model, "grad_tensor", ...)
-
-#' vjp of a model (the Python method `vjp`)
-vjp <- function(model, ...) UseMethod("vjp")
-
-vjp.mojolearn_model <- function(model, ...) .ml_apply_any(model, "vjp", ...)
-
-#' jvp of a model (the Python method `jvp`)
-jvp <- function(model, ...) UseMethod("jvp")
-
-jvp.mojolearn_model <- function(model, ...) .ml_apply_any(model, "jvp", ...)
-
-#' hvp of a model (the Python method `hvp`)
-hvp <- function(model, ...) UseMethod("hvp")
-
-hvp.mojolearn_model <- function(model, ...) .ml_apply_any(model, "hvp", ...)
-
-#' capture of a model (the Python method `capture`)
-capture <- function(model, ...) UseMethod("capture")
-
-capture.mojolearn_model <- function(model, ...) .ml_apply_any(model, "capture", ...)
-
-#' scan_model of a model (the Python method `scan`) Its core name is `scan`.
-scan_model <- function(model, ...) UseMethod("scan_model")
-
-scan_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "scan", ...)
-
-#' load_control of a model (the Python method `load_control`)
-load_control <- function(model, ...) UseMethod("load_control")
-
-load_control.mojolearn_model <- function(model, ...) .ml_apply_any(model, "load_control", ...)
-
-#' load_training of a model (the Python method `load_training`)
-load_training <- function(model, ...) UseMethod("load_training")
-
-load_training.mojolearn_model <- function(model, ...) .ml_apply_any(model, "load_training", ...)
-
-#' load_program of a model (the Python method `load_program`)
-load_program <- function(model, ...) UseMethod("load_program")
-
-load_program.mojolearn_model <- function(model, ...) .ml_apply_any(model, "load_program", ...)
-
-#' load_partitioned of a model (the Python method `load_partitioned`)
-load_partitioned <- function(model, ...) UseMethod("load_partitioned")
-
-load_partitioned.mojolearn_model <- function(model, ...) .ml_apply_any(model, "load_partitioned", ...)
-
-#' load_distributed of a model (the Python method `load_distributed`)
-load_distributed <- function(model, ...) UseMethod("load_distributed")
-
-load_distributed.mojolearn_model <- function(model, ...) .ml_apply_any(model, "load_distributed", ...)
-
-#' save_state of a model (the Python method `save_state`)
-save_state <- function(model, ...) UseMethod("save_state")
-
-save_state.mojolearn_model <- function(model, ...) .ml_apply_any(model, "save_state", ...)
+sync_state.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "sync_state", ...)
 
 #' load_state of a model (the Python method `load_state`)
-load_state <- function(model, ...) UseMethod("load_state")
+load_state <- function(.model, ...) UseMethod("load_state")
 
-load_state.mojolearn_model <- function(model, ...) .ml_apply_any(model, "load_state", ...)
+load_state.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "load_state", ...)
 
-#' load_weights of a model (the Python method `load_weights`)
-load_weights <- function(model, ...) UseMethod("load_weights")
+#' discard of a model (the Python method `discard`)
+discard <- function(.model, ...) UseMethod("discard")
 
-load_weights.mojolearn_model <- function(model, ...) .ml_apply_any(model, "load_weights", ...)
+discard.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "discard", ...)
 
-#' zero_grad of a model (the Python method `zero_grad`)
-zero_grad <- function(model, ...) UseMethod("zero_grad")
+#' set_input_states of a model (the Python method `set_input_states`)
+set_input_states <- function(.model, ...) UseMethod("set_input_states")
 
-zero_grad.mojolearn_model <- function(model, ...) .ml_apply_any(model, "zero_grad", ...)
+set_input_states.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "set_input_states", ...)
 
-#' optimizer of a model (the Python method `optimizer`)
-optimizer <- function(model, ...) UseMethod("optimizer")
+#' values of a model (the Python method `values`)
+values <- function(.model, ...) UseMethod("values")
 
-optimizer.mojolearn_model <- function(model, ...) .ml_apply_any(model, "optimizer", ...)
+values.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "values", ...)
 
-#' scheduler_step of a model (the Python method `scheduler_step`)
-scheduler_step <- function(model, ...) UseMethod("scheduler_step")
+#' set_weights of a model (the Python method `set_weights`)
+set_weights <- function(.model, ...) UseMethod("set_weights")
 
-scheduler_step.mojolearn_model <- function(model, ...) .ml_apply_any(model, "scheduler_step", ...)
+set_weights.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "set_weights", ...)
 
-#' learning_rate of a model (the Python method `learning_rate`)
-learning_rate <- function(model, ...) UseMethod("learning_rate")
+#' pin_weights of a model (the Python method `pin_weights`)
+pin_weights <- function(.model, ...) UseMethod("pin_weights")
 
-learning_rate.mojolearn_model <- function(model, ...) .ml_apply_any(model, "learning_rate", ...)
+pin_weights.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "pin_weights", ...)
 
-#' optimizer_state of a model (the Python method `optimizer_state`)
-optimizer_state <- function(model, ...) UseMethod("optimizer_state")
+#' unpin_weights of a model (the Python method `unpin_weights`)
+unpin_weights <- function(.model, ...) UseMethod("unpin_weights")
 
-optimizer_state.mojolearn_model <- function(model, ...) .ml_apply_any(model, "optimizer_state", ...)
+unpin_weights.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "unpin_weights", ...)
 
-#' load_optimizer_state of a model (the Python method `load_optimizer_state`)
-load_optimizer_state <- function(model, ...) UseMethod("load_optimizer_state")
+#' set_indices of a model (the Python method `set_indices`)
+set_indices <- function(.model, ...) UseMethod("set_indices")
 
-load_optimizer_state.mojolearn_model <- function(model, ...) .ml_apply_any(model, "load_optimizer_state", ...)
+set_indices.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "set_indices", ...)
 
-#' attention of a model (the Python method `attention`)
-attention <- function(model, ...) UseMethod("attention")
+#' eval_model of a model (the Python method `eval`) Its core name is `eval`.
+eval_model <- function(.model, ...) UseMethod("eval_model")
 
-attention.mojolearn_model <- function(model, ...) .ml_apply_any(model, "attention", ...)
+eval_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "eval", ...)
 
-#' param_group_optimizer of a model (the Python method `param_group_optimizer`)
-param_group_optimizer <- function(model, ...) UseMethod("param_group_optimizer")
+#' uniform of a model (the Python method `uniform`)
+uniform <- function(.model, ...) UseMethod("uniform")
 
-param_group_optimizer.mojolearn_model <- function(model, ...) .ml_apply_any(model, "param_group_optimizer", ...)
+uniform.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "uniform", ...)
 
-#' learning_rates of a model (the Python method `learning_rates`)
-learning_rates <- function(model, ...) UseMethod("learning_rates")
+#' normal of a model (the Python method `normal`)
+normal <- function(.model, ...) UseMethod("normal")
 
-learning_rates.mojolearn_model <- function(model, ...) .ml_apply_any(model, "learning_rates", ...)
+normal.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "normal", ...)
 
-#' optimizer_state_dict of a model (the Python method `optimizer_state_dict`)
-optimizer_state_dict <- function(model, ...) UseMethod("optimizer_state_dict")
+#' kaiming_uniform of a model (the Python method `kaiming_uniform`)
+kaiming_uniform <- function(.model, ...) UseMethod("kaiming_uniform")
 
-optimizer_state_dict.mojolearn_model <- function(model, ...) .ml_apply_any(model, "optimizer_state_dict", ...)
+kaiming_uniform.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "kaiming_uniform", ...)
 
-#' load_optimizer_state_dict of a model (the Python method `load_optimizer_state_dict`)
-load_optimizer_state_dict <- function(model, ...) UseMethod("load_optimizer_state_dict")
+#' xavier_uniform of a model (the Python method `xavier_uniform`)
+xavier_uniform <- function(.model, ...) UseMethod("xavier_uniform")
 
-load_optimizer_state_dict.mojolearn_model <- function(model, ...) .ml_apply_any(model, "load_optimizer_state_dict", ...)
+xavier_uniform.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "xavier_uniform", ...)
 
-#' scatter_add of a model (the Python method `scatter_add`)
-scatter_add <- function(model, ...) UseMethod("scatter_add")
+#' kaiming_normal of a model (the Python method `kaiming_normal`)
+kaiming_normal <- function(.model, ...) UseMethod("kaiming_normal")
 
-scatter_add.mojolearn_model <- function(model, ...) .ml_apply_any(model, "scatter_add", ...)
+kaiming_normal.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "kaiming_normal", ...)
 
-#' segment_sum of a model (the Python method `segment_sum`)
-segment_sum <- function(model, ...) UseMethod("segment_sum")
+#' xavier_normal of a model (the Python method `xavier_normal`)
+xavier_normal <- function(.model, ...) UseMethod("xavier_normal")
 
-segment_sum.mojolearn_model <- function(model, ...) .ml_apply_any(model, "segment_sum", ...)
+xavier_normal.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "xavier_normal", ...)
 
-#' segment_mean of a model (the Python method `segment_mean`)
-segment_mean <- function(model, ...) UseMethod("segment_mean")
+#' dropout of a model (the Python method `dropout`)
+dropout <- function(.model, ...) UseMethod("dropout")
 
-segment_mean.mojolearn_model <- function(model, ...) .ml_apply_any(model, "segment_mean", ...)
+dropout.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "dropout", ...)
 
-#' segment_max of a model (the Python method `segment_max`)
-segment_max <- function(model, ...) UseMethod("segment_max")
+#' dropout_backward of a model (the Python method `dropout_backward`)
+dropout_backward <- function(.model, ...) UseMethod("dropout_backward")
 
-segment_max.mojolearn_model <- function(model, ...) .ml_apply_any(model, "segment_max", ...)
+dropout_backward.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "dropout_backward", ...)
 
-#' custom_op of a model (the Python method `custom_op`)
-custom_op <- function(model, ...) UseMethod("custom_op")
+#' dropout_tensor of a model (the Python method `dropout_tensor`)
+dropout_tensor <- function(.model, ...) UseMethod("dropout_tensor")
 
-custom_op.mojolearn_model <- function(model, ...) .ml_apply_any(model, "custom_op", ...)
+dropout_tensor.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "dropout_tensor", ...)
 
-#' custom of a model (the Python method `custom`)
-custom <- function(model, ...) UseMethod("custom")
+#' dropout_backward_tensor of a model (the Python method `dropout_backward_tensor`)
+dropout_backward_tensor <- function(.model, ...) UseMethod("dropout_backward_tensor")
 
-custom.mojolearn_model <- function(model, ...) .ml_apply_any(model, "custom", ...)
+dropout_backward_tensor.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "dropout_backward_tensor", ...)
 
-#' interpolate of a model (the Python method `interpolate`)
-interpolate <- function(model, ...) UseMethod("interpolate")
+#' next_stream of a model (the Python method `next_stream`)
+next_stream <- function(.model, ...) UseMethod("next_stream")
 
-interpolate.mojolearn_model <- function(model, ...) .ml_apply_any(model, "interpolate", ...)
+next_stream.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "next_stream", ...)
 
-#' pixel_shuffle of a model (the Python method `pixel_shuffle`)
-pixel_shuffle <- function(model, ...) UseMethod("pixel_shuffle")
+#' set_cached of a model (the Python method `set_cached`)
+set_cached <- function(.model, ...) UseMethod("set_cached")
 
-pixel_shuffle.mojolearn_model <- function(model, ...) .ml_apply_any(model, "pixel_shuffle", ...)
+set_cached.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "set_cached", ...)
 
-#' pixel_unshuffle of a model (the Python method `pixel_unshuffle`)
-pixel_unshuffle <- function(model, ...) UseMethod("pixel_unshuffle")
+#' to_device of a model (the Python method `to_device`)
+to_device <- function(.model, ...) UseMethod("to_device")
 
-pixel_unshuffle.mojolearn_model <- function(model, ...) .ml_apply_any(model, "pixel_unshuffle", ...)
+to_device.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "to_device", ...)
+
+#' step_accumulated of a model (the Python method `step_accumulated`)
+step_accumulated <- function(.model, ...) UseMethod("step_accumulated")
+
+step_accumulated.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "step_accumulated", ...)
+
+#' params_resident_available of a model (the Python method `params_resident_available`)
+params_resident_available <- function(.model, ...) UseMethod("params_resident_available")
+
+params_resident_available.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "params_resident_available", ...)
+
+#' params_to_device of a model (the Python method `params_to_device`)
+params_to_device <- function(.model, ...) UseMethod("params_to_device")
+
+params_to_device.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "params_to_device", ...)
+
+#' params_to_host of a model (the Python method `params_to_host`)
+params_to_host <- function(.model, ...) UseMethod("params_to_host")
+
+params_to_host.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "params_to_host", ...)
+
+#' grads_to_device of a model (the Python method `grads_to_device`)
+grads_to_device <- function(.model, ...) UseMethod("grads_to_device")
+
+grads_to_device.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "grads_to_device", ...)
+
+#' step_device of a model (the Python method `step_device`)
+step_device <- function(.model, ...) UseMethod("step_device")
+
+step_device.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "step_device", ...)
+
+#' set_lr_schedule of a model (the Python method `set_lr_schedule`)
+set_lr_schedule <- function(.model, ...) UseMethod("set_lr_schedule")
+
+set_lr_schedule.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "set_lr_schedule", ...)
+
+#' set_t of a model (the Python method `set_t`)
+set_t <- function(.model, ...) UseMethod("set_t")
+
+set_t.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "set_t", ...)
+
+#' set_exp_avg of a model (the Python method `set_exp_avg`)
+set_exp_avg <- function(.model, ...) UseMethod("set_exp_avg")
+
+set_exp_avg.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "set_exp_avg", ...)
+
+#' set_exp_avg_sq of a model (the Python method `set_exp_avg_sq`)
+set_exp_avg_sq <- function(.model, ...) UseMethod("set_exp_avg_sq")
+
+set_exp_avg_sq.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "set_exp_avg_sq", ...)
+
+#' param_device of a model (the Python method `param_device`)
+param_device <- function(.model, ...) UseMethod("param_device")
+
+param_device.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "param_device", ...)
+
+#' step_all_reduce of a model (the Python method `step_all_reduce`)
+step_all_reduce <- function(.model, ...) UseMethod("step_all_reduce")
+
+step_all_reduce.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "step_all_reduce", ...)
+
+#' join of a model (the Python method `join`)
+join <- function(.model, ...) UseMethod("join")
+
+join.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "join", ...)
+
+#' leave of a model (the Python method `leave`)
+leave <- function(.model, ...) UseMethod("leave")
+
+leave.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "leave", ...)
+
+#' set_state of a model (the Python method `set_state`)
+set_state <- function(.model, ...) UseMethod("set_state")
+
+set_state.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "set_state", ...)
+
+#' set_flags of a model (the Python method `set_flags`)
+set_flags <- function(.model, ...) UseMethod("set_flags")
+
+set_flags.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "set_flags", ...)
+
+#' scale_model of a model (the Python method `scale`) Its core name is `scale`.
+scale_model <- function(.model, ...) UseMethod("scale_model")
+
+scale_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "scale", ...)
+
+#' update_model of a model (the Python method `update`) Its core name is `update`.
+update_model <- function(.model, ...) UseMethod("update_model")
+
+update_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "update", ...)
+
+#' get_scale of a model (the Python method `get_scale`)
+get_scale <- function(.model, ...) UseMethod("get_scale")
+
+get_scale.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "get_scale", ...)
+
+#' get_growth_factor of a model (the Python method `get_growth_factor`)
+get_growth_factor <- function(.model, ...) UseMethod("get_growth_factor")
+
+get_growth_factor.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "get_growth_factor", ...)
+
+#' get_backoff_factor of a model (the Python method `get_backoff_factor`)
+get_backoff_factor <- function(.model, ...) UseMethod("get_backoff_factor")
+
+get_backoff_factor.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "get_backoff_factor", ...)
+
+#' get_growth_interval of a model (the Python method `get_growth_interval`)
+get_growth_interval <- function(.model, ...) UseMethod("get_growth_interval")
+
+get_growth_interval.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "get_growth_interval", ...)
+
+#' is_enabled of a model (the Python method `is_enabled`)
+is_enabled <- function(.model, ...) UseMethod("is_enabled")
+
+is_enabled.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "is_enabled", ...)
+
+#' set_growth_factor of a model (the Python method `set_growth_factor`)
+set_growth_factor <- function(.model, ...) UseMethod("set_growth_factor")
+
+set_growth_factor.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "set_growth_factor", ...)
+
+#' set_backoff_factor of a model (the Python method `set_backoff_factor`)
+set_backoff_factor <- function(.model, ...) UseMethod("set_backoff_factor")
+
+set_backoff_factor.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "set_backoff_factor", ...)
+
+#' set_growth_interval of a model (the Python method `set_growth_interval`)
+set_growth_interval <- function(.model, ...) UseMethod("set_growth_interval")
+
+set_growth_interval.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "set_growth_interval", ...)
+
+#' lr_at of a model (the Python method `lr_at`)
+lr_at <- function(.model, ...) UseMethod("lr_at")
+
+lr_at.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "lr_at", ...)
+
+#' lr_values of a model (the Python method `lr_values`)
+lr_values <- function(.model, ...) UseMethod("lr_values")
+
+lr_values.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "lr_values", ...)
+
+#' bits_at of a model (the Python method `bits_at`)
+bits_at <- function(.model, ...) UseMethod("bits_at")
+
+bits_at.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "bits_at", ...)
+
+#' lrs of a model (the Python method `lrs`)
+lrs <- function(.model, ...) UseMethod("lrs")
+
+lrs.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "lrs", ...)
+
+#' config of a model (the Python method `config`)
+config <- function(.model, ...) UseMethod("config")
+
+config.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "config", ...)
+
+#' get_latent_representation of a model (the Python method `get_latent_representation`)
+get_latent_representation <- function(.model, ...) UseMethod("get_latent_representation")
+
+get_latent_representation.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "get_latent_representation", ...)
+
+#' get_normalized_expression of a model (the Python method `get_normalized_expression`)
+get_normalized_expression <- function(.model, ...) UseMethod("get_normalized_expression")
+
+get_normalized_expression.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "get_normalized_expression", ...)
+
+#' posterior_predictive_sample of a model (the Python method `posterior_predictive_sample`)
+posterior_predictive_sample <- function(.model, ...) UseMethod("posterior_predictive_sample")
+
+posterior_predictive_sample.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "posterior_predictive_sample", ...)
+
+#' get_elbo of a model (the Python method `get_elbo`)
+get_elbo <- function(.model, ...) UseMethod("get_elbo")
+
+get_elbo.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "get_elbo", ...)
+
+#' get_reconstruction_error of a model (the Python method `get_reconstruction_error`)
+get_reconstruction_error <- function(.model, ...) UseMethod("get_reconstruction_error")
+
+get_reconstruction_error.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "get_reconstruction_error", ...)
+
+#' get_marginal_ll of a model (the Python method `get_marginal_ll`)
+get_marginal_ll <- function(.model, ...) UseMethod("get_marginal_ll")
+
+get_marginal_ll.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "get_marginal_ll", ...)
+
+#' get_state of a model (the Python method `get_state`)
+get_state <- function(.model, ...) UseMethod("get_state")
+
+get_state.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "get_state", ...)
+
+#' save_model_method of a model (the Python method `save`) Its core name is `save`.
+save_model_method <- function(.model, ...) UseMethod("save_model_method")
+
+save_model_method.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "save", ...)
+
+#' linear of a model (the Python method `linear`)
+linear <- function(.model, ...) UseMethod("linear")
+
+linear.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "linear", ...)
+
+#' relu of a model (the Python method `relu`)
+relu <- function(.model, ...) UseMethod("relu")
+
+relu.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "relu", ...)
+
+#' sigmoid of a model (the Python method `sigmoid`)
+sigmoid <- function(.model, ...) UseMethod("sigmoid")
+
+sigmoid.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "sigmoid", ...)
+
+#' tanh_model of a model (the Python method `tanh`) Its core name is `tanh`.
+tanh_model <- function(.model, ...) UseMethod("tanh_model")
+
+tanh_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "tanh", ...)
+
+#' softmax of a model (the Python method `softmax`)
+softmax <- function(.model, ...) UseMethod("softmax")
+
+softmax.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "softmax", ...)
+
+#' log_softmax of a model (the Python method `log_softmax`)
+log_softmax <- function(.model, ...) UseMethod("log_softmax")
+
+log_softmax.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "log_softmax", ...)
+
+#' layer_norm_method of a model (the Python method `layer_norm`) Its core name is `layer_norm`.
+layer_norm_method <- function(.model, ...) UseMethod("layer_norm_method")
+
+layer_norm_method.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "layer_norm", ...)
+
+#' residual of a model (the Python method `residual`)
+residual <- function(.model, ...) UseMethod("residual")
+
+residual.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "residual", ...)
+
+#' reshape_model of a model (the Python method `reshape`) Its core name is `reshape`.
+reshape_model <- function(.model, ...) UseMethod("reshape_model")
+
+reshape_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "reshape", ...)
+
+#' permute of a model (the Python method `permute`)
+permute <- function(.model, ...) UseMethod("permute")
+
+permute.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "permute", ...)
+
+#' flatten of a model (the Python method `flatten`)
+flatten <- function(.model, ...) UseMethod("flatten")
+
+flatten.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "flatten", ...)
+
+#' conv2d_method of a model (the Python method `conv2d`) Its core name is `conv2d`.
+conv2d_method <- function(.model, ...) UseMethod("conv2d_method")
+
+conv2d_method.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "conv2d", ...)
+
+#' max_pool2d_method of a model (the Python method `max_pool2d`) Its core name is `max_pool2d`.
+max_pool2d_method <- function(.model, ...) UseMethod("max_pool2d_method")
+
+max_pool2d_method.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "max_pool2d", ...)
+
+#' avg_pool2d_method of a model (the Python method `avg_pool2d`) Its core name is `avg_pool2d`.
+avg_pool2d_method <- function(.model, ...) UseMethod("avg_pool2d_method")
+
+avg_pool2d_method.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "avg_pool2d", ...)
 
 #' conv1d_method of a model (the Python method `conv1d`) Its core name is `conv1d`.
-conv1d_method <- function(model, ...) UseMethod("conv1d_method")
+conv1d_method <- function(.model, ...) UseMethod("conv1d_method")
 
-conv1d_method.mojolearn_model <- function(model, ...) .ml_apply_any(model, "conv1d", ...)
-
-#' conv3d_method of a model (the Python method `conv3d`) Its core name is `conv3d`.
-conv3d_method <- function(model, ...) UseMethod("conv3d_method")
-
-conv3d_method.mojolearn_model <- function(model, ...) .ml_apply_any(model, "conv3d", ...)
-
-#' conv_transpose1d of a model (the Python method `conv_transpose1d`)
-conv_transpose1d <- function(model, ...) UseMethod("conv_transpose1d")
-
-conv_transpose1d.mojolearn_model <- function(model, ...) .ml_apply_any(model, "conv_transpose1d", ...)
-
-#' conv_transpose2d_method of a model (the Python method `conv_transpose2d`) Its core name is `conv_transpose2d`.
-conv_transpose2d_method <- function(model, ...) UseMethod("conv_transpose2d_method")
-
-conv_transpose2d_method.mojolearn_model <- function(model, ...) .ml_apply_any(model, "conv_transpose2d", ...)
-
-#' conv_transpose3d_method of a model (the Python method `conv_transpose3d`) Its core name is `conv_transpose3d`.
-conv_transpose3d_method <- function(model, ...) UseMethod("conv_transpose3d_method")
-
-conv_transpose3d_method.mojolearn_model <- function(model, ...) .ml_apply_any(model, "conv_transpose3d", ...)
+conv1d_method.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "conv1d", ...)
 
 #' max_pool1d_method of a model (the Python method `max_pool1d`) Its core name is `max_pool1d`.
-max_pool1d_method <- function(model, ...) UseMethod("max_pool1d_method")
+max_pool1d_method <- function(.model, ...) UseMethod("max_pool1d_method")
 
-max_pool1d_method.mojolearn_model <- function(model, ...) .ml_apply_any(model, "max_pool1d", ...)
+max_pool1d_method.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "max_pool1d", ...)
 
 #' avg_pool1d_method of a model (the Python method `avg_pool1d`) Its core name is `avg_pool1d`.
-avg_pool1d_method <- function(model, ...) UseMethod("avg_pool1d_method")
+avg_pool1d_method <- function(.model, ...) UseMethod("avg_pool1d_method")
 
-avg_pool1d_method.mojolearn_model <- function(model, ...) .ml_apply_any(model, "avg_pool1d", ...)
-
-#' max_pool3d of a model (the Python method `max_pool3d`)
-max_pool3d <- function(model, ...) UseMethod("max_pool3d")
-
-max_pool3d.mojolearn_model <- function(model, ...) .ml_apply_any(model, "max_pool3d", ...)
-
-#' avg_pool3d of a model (the Python method `avg_pool3d`)
-avg_pool3d <- function(model, ...) UseMethod("avg_pool3d")
-
-avg_pool3d.mojolearn_model <- function(model, ...) .ml_apply_any(model, "avg_pool3d", ...)
+avg_pool1d_method.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "avg_pool1d", ...)
 
 #' adaptive_avg_pool1d of a model (the Python method `adaptive_avg_pool1d`)
-adaptive_avg_pool1d <- function(model, ...) UseMethod("adaptive_avg_pool1d")
+adaptive_avg_pool1d <- function(.model, ...) UseMethod("adaptive_avg_pool1d")
 
-adaptive_avg_pool1d.mojolearn_model <- function(model, ...) .ml_apply_any(model, "adaptive_avg_pool1d", ...)
+adaptive_avg_pool1d.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "adaptive_avg_pool1d", ...)
 
-#' adaptive_avg_pool2d_method of a model (the Python method `adaptive_avg_pool2d`) Its core name is `adaptive_avg_pool2d`.
-adaptive_avg_pool2d_method <- function(model, ...) UseMethod("adaptive_avg_pool2d_method")
+#' conv3d_method of a model (the Python method `conv3d`) Its core name is `conv3d`.
+conv3d_method <- function(.model, ...) UseMethod("conv3d_method")
 
-adaptive_avg_pool2d_method.mojolearn_model <- function(model, ...) .ml_apply_any(model, "adaptive_avg_pool2d", ...)
+conv3d_method.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "conv3d", ...)
+
+#' max_pool3d of a model (the Python method `max_pool3d`)
+max_pool3d <- function(.model, ...) UseMethod("max_pool3d")
+
+max_pool3d.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "max_pool3d", ...)
+
+#' avg_pool3d of a model (the Python method `avg_pool3d`)
+avg_pool3d <- function(.model, ...) UseMethod("avg_pool3d")
+
+avg_pool3d.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "avg_pool3d", ...)
 
 #' adaptive_avg_pool3d of a model (the Python method `adaptive_avg_pool3d`)
-adaptive_avg_pool3d <- function(model, ...) UseMethod("adaptive_avg_pool3d")
+adaptive_avg_pool3d <- function(.model, ...) UseMethod("adaptive_avg_pool3d")
 
-adaptive_avg_pool3d.mojolearn_model <- function(model, ...) .ml_apply_any(model, "adaptive_avg_pool3d", ...)
+adaptive_avg_pool3d.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "adaptive_avg_pool3d", ...)
 
-#' adaptive_max_pool1d of a model (the Python method `adaptive_max_pool1d`)
-adaptive_max_pool1d <- function(model, ...) UseMethod("adaptive_max_pool1d")
+#' conv_transpose3d_method of a model (the Python method `conv_transpose3d`) Its core name is `conv_transpose3d`.
+conv_transpose3d_method <- function(.model, ...) UseMethod("conv_transpose3d_method")
 
-adaptive_max_pool1d.mojolearn_model <- function(model, ...) .ml_apply_any(model, "adaptive_max_pool1d", ...)
+conv_transpose3d_method.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "conv_transpose3d", ...)
 
-#' adaptive_max_pool2d_method of a model (the Python method `adaptive_max_pool2d`) Its core name is `adaptive_max_pool2d`.
-adaptive_max_pool2d_method <- function(model, ...) UseMethod("adaptive_max_pool2d_method")
+#' upsample3d of a model (the Python method `upsample3d`)
+upsample3d <- function(.model, ...) UseMethod("upsample3d")
 
-adaptive_max_pool2d_method.mojolearn_model <- function(model, ...) .ml_apply_any(model, "adaptive_max_pool2d", ...)
+upsample3d.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "upsample3d", ...)
 
-#' sequence_mask of a model (the Python method `sequence_mask`)
-sequence_mask <- function(model, ...) UseMethod("sequence_mask")
+#' batch_norm3d of a model (the Python method `batch_norm3d`)
+batch_norm3d <- function(.model, ...) UseMethod("batch_norm3d")
 
-sequence_mask.mojolearn_model <- function(model, ...) .ml_apply_any(model, "sequence_mask", ...)
+batch_norm3d.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "batch_norm3d", ...)
 
-#' topk of a model (the Python method `topk`)
-topk <- function(model, ...) UseMethod("topk")
+#' instance_norm3d of a model (the Python method `instance_norm3d`)
+instance_norm3d <- function(.model, ...) UseMethod("instance_norm3d")
 
-topk.mojolearn_model <- function(model, ...) .ml_apply_any(model, "topk", ...)
+instance_norm3d.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "instance_norm3d", ...)
 
-#' gather of a model (the Python method `gather`)
-gather <- function(model, ...) UseMethod("gather")
+#' branch of a model (the Python method `branch`)
+branch <- function(.model, ...) UseMethod("branch")
 
-gather.mojolearn_model <- function(model, ...) .ml_apply_any(model, "gather", ...)
+branch.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "branch", ...)
 
-#' logsumexp of a model (the Python method `logsumexp`)
-logsumexp <- function(model, ...) UseMethod("logsumexp")
+#' concat of a model (the Python method `concat`)
+concat <- function(.model, ...) UseMethod("concat")
 
-logsumexp.mojolearn_model <- function(model, ...) .ml_apply_any(model, "logsumexp", ...)
+concat.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "concat", ...)
 
-#' flip of a model (the Python method `flip`)
-flip <- function(model, ...) UseMethod("flip")
+#' residual_block of a model (the Python method `residual_block`)
+residual_block <- function(.model, ...) UseMethod("residual_block")
 
-flip.mojolearn_model <- function(model, ...) .ml_apply_any(model, "flip", ...)
+residual_block.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "residual_block", ...)
 
-#' einsum of a model (the Python method `einsum`)
-einsum <- function(model, ...) UseMethod("einsum")
+#' parallel of a model (the Python method `parallel`)
+parallel <- function(.model, ...) UseMethod("parallel")
 
-einsum.mojolearn_model <- function(model, ...) .ml_apply_any(model, "einsum", ...)
+parallel.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "parallel", ...)
 
-#' stack_model of a model (the Python method `stack`) Its core name is `stack`.
-stack_model <- function(model, ...) UseMethod("stack_model")
+#' silu of a model (the Python method `silu`)
+silu <- function(.model, ...) UseMethod("silu")
 
-stack_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "stack", ...)
+silu.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "silu", ...)
 
-#' slice of a model (the Python method `slice`)
-slice <- function(model, ...) UseMethod("slice")
+#' gelu of a model (the Python method `gelu`)
+gelu <- function(.model, ...) UseMethod("gelu")
 
-slice.mojolearn_model <- function(model, ...) .ml_apply_any(model, "slice", ...)
+gelu.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "gelu", ...)
 
-#' index_select of a model (the Python method `index_select`)
-index_select <- function(model, ...) UseMethod("index_select")
+#' softplus of a model (the Python method `softplus`)
+softplus <- function(.model, ...) UseMethod("softplus")
 
-index_select.mojolearn_model <- function(model, ...) .ml_apply_any(model, "index_select", ...)
+softplus.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "softplus", ...)
 
-#' roll of a model (the Python method `roll`)
-roll <- function(model, ...) UseMethod("roll")
+#' identity_model of a model (the Python method `identity`) Its core name is `identity`.
+identity_model <- function(.model, ...) UseMethod("identity_model")
 
-roll.mojolearn_model <- function(model, ...) .ml_apply_any(model, "roll", ...)
+identity_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "identity", ...)
 
-#' tile of a model (the Python method `tile`)
-tile <- function(model, ...) UseMethod("tile")
+#' leaky_relu of a model (the Python method `leaky_relu`)
+leaky_relu <- function(.model, ...) UseMethod("leaky_relu")
 
-tile.mojolearn_model <- function(model, ...) .ml_apply_any(model, "tile", ...)
+leaky_relu.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "leaky_relu", ...)
 
-#' repeat_model of a model (the Python method `repeat`) Its core name is `repeat`.
-repeat_model <- function(model, ...) UseMethod("repeat_model")
+#' elu of a model (the Python method `elu`)
+elu <- function(.model, ...) UseMethod("elu")
 
-repeat_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "repeat", ...)
-
-#' repeat_interleave of a model (the Python method `repeat_interleave`)
-repeat_interleave <- function(model, ...) UseMethod("repeat_interleave")
-
-repeat_interleave.mojolearn_model <- function(model, ...) .ml_apply_any(model, "repeat_interleave", ...)
-
-#' tril of a model (the Python method `tril`)
-tril <- function(model, ...) UseMethod("tril")
-
-tril.mojolearn_model <- function(model, ...) .ml_apply_any(model, "tril", ...)
-
-#' triu of a model (the Python method `triu`)
-triu <- function(model, ...) UseMethod("triu")
-
-triu.mojolearn_model <- function(model, ...) .ml_apply_any(model, "triu", ...)
-
-#' masked_fill of a model (the Python method `masked_fill`)
-masked_fill <- function(model, ...) UseMethod("masked_fill")
-
-masked_fill.mojolearn_model <- function(model, ...) .ml_apply_any(model, "masked_fill", ...)
-
-#' clamp of a model (the Python method `clamp`)
-clamp <- function(model, ...) UseMethod("clamp")
-
-clamp.mojolearn_model <- function(model, ...) .ml_apply_any(model, "clamp", ...)
-
-#' logical_xor of a model (the Python method `logical_xor`)
-logical_xor <- function(model, ...) UseMethod("logical_xor")
-
-logical_xor.mojolearn_model <- function(model, ...) .ml_apply_any(model, "logical_xor", ...)
-
-#' one_hot of a model (the Python method `one_hot`)
-one_hot <- function(model, ...) UseMethod("one_hot")
-
-one_hot.mojolearn_model <- function(model, ...) .ml_apply_any(model, "one_hot", ...)
-
-#' min_model of a model (the Python method `min`) Its core name is `min`.
-min_model <- function(model, ...) UseMethod("min_model")
-
-min_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "min", ...)
-
-#' argmin of a model (the Python method `argmin`)
-argmin <- function(model, ...) UseMethod("argmin")
-
-argmin.mojolearn_model <- function(model, ...) .ml_apply_any(model, "argmin", ...)
-
-#' var_model_method of a model (the Python method `var`) Its core name is `var`.
-var_model_method <- function(model, ...) UseMethod("var_model_method")
-
-var_model_method.mojolearn_model <- function(model, ...) .ml_apply_any(model, "var", ...)
-
-#' std of a model (the Python method `std`)
-std <- function(model, ...) UseMethod("std")
-
-std.mojolearn_model <- function(model, ...) .ml_apply_any(model, "std", ...)
-
-#' sort_model of a model (the Python method `sort`) Its core name is `sort`.
-sort_model <- function(model, ...) UseMethod("sort_model")
-
-sort_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "sort", ...)
-
-#' argsort of a model (the Python method `argsort`)
-argsort <- function(model, ...) UseMethod("argsort")
-
-argsort.mojolearn_model <- function(model, ...) .ml_apply_any(model, "argsort", ...)
-
-#' cumprod_model of a model (the Python method `cumprod`) Its core name is `cumprod`.
-cumprod_model <- function(model, ...) UseMethod("cumprod_model")
-
-cumprod_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "cumprod", ...)
-
-#' cummax_model of a model (the Python method `cummax`) Its core name is `cummax`.
-cummax_model <- function(model, ...) UseMethod("cummax_model")
-
-cummax_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "cummax", ...)
-
-#' cummin_model of a model (the Python method `cummin`) Its core name is `cummin`.
-cummin_model <- function(model, ...) UseMethod("cummin_model")
-
-cummin_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "cummin", ...)
-
-#' scatter of a model (the Python method `scatter`)
-scatter <- function(model, ...) UseMethod("scatter")
-
-scatter.mojolearn_model <- function(model, ...) .ml_apply_any(model, "scatter", ...)
-
-#' scatter_reduce of a model (the Python method `scatter_reduce`)
-scatter_reduce <- function(model, ...) UseMethod("scatter_reduce")
-
-scatter_reduce.mojolearn_model <- function(model, ...) .ml_apply_any(model, "scatter_reduce", ...)
-
-#' neg of a model (the Python method `neg`)
-neg <- function(model, ...) UseMethod("neg")
-
-neg.mojolearn_model <- function(model, ...) .ml_apply_any(model, "neg", ...)
-
-#' square of a model (the Python method `square`)
-square <- function(model, ...) UseMethod("square")
-
-square.mojolearn_model <- function(model, ...) .ml_apply_any(model, "square", ...)
-
-#' rsqrt of a model (the Python method `rsqrt`)
-rsqrt <- function(model, ...) UseMethod("rsqrt")
-
-rsqrt.mojolearn_model <- function(model, ...) .ml_apply_any(model, "rsqrt", ...)
-
-#' outer_model of a model (the Python method `outer`) Its core name is `outer`.
-outer_model <- function(model, ...) UseMethod("outer_model")
-
-outer_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "outer", ...)
-
-#' arange of a model (the Python method `arange`)
-arange <- function(model, ...) UseMethod("arange")
-
-arange.mojolearn_model <- function(model, ...) .ml_apply_any(model, "arange", ...)
-
-#' eye of a model (the Python method `eye`)
-eye <- function(model, ...) UseMethod("eye")
-
-eye.mojolearn_model <- function(model, ...) .ml_apply_any(model, "eye", ...)
-
-#' scatter_nd of a model (the Python method `scatter_nd`)
-scatter_nd <- function(model, ...) UseMethod("scatter_nd")
-
-scatter_nd.mojolearn_model <- function(model, ...) .ml_apply_any(model, "scatter_nd", ...)
-
-#' non_max_suppression of a model (the Python method `non_max_suppression`)
-non_max_suppression <- function(model, ...) UseMethod("non_max_suppression")
-
-non_max_suppression.mojolearn_model <- function(model, ...) .ml_apply_any(model, "non_max_suppression", ...)
-
-#' lgamma_model of a model (the Python method `lgamma`) Its core name is `lgamma`.
-lgamma_model <- function(model, ...) UseMethod("lgamma_model")
-
-lgamma_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "lgamma", ...)
-
-#' digamma_model of a model (the Python method `digamma`) Its core name is `digamma`.
-digamma_model <- function(model, ...) UseMethod("digamma_model")
-
-digamma_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "digamma", ...)
-
-#' randn_like of a model (the Python method `randn_like`)
-randn_like <- function(model, ...) UseMethod("randn_like")
-
-randn_like.mojolearn_model <- function(model, ...) .ml_apply_any(model, "randn_like", ...)
-
-#' nb_log_prob of a model (the Python method `nb_log_prob`)
-nb_log_prob <- function(model, ...) UseMethod("nb_log_prob")
-
-nb_log_prob.mojolearn_model <- function(model, ...) .ml_apply_any(model, "nb_log_prob", ...)
-
-#' zinb_log_prob of a model (the Python method `zinb_log_prob`)
-zinb_log_prob <- function(model, ...) UseMethod("zinb_log_prob")
-
-zinb_log_prob.mojolearn_model <- function(model, ...) .ml_apply_any(model, "zinb_log_prob", ...)
-
-#' poisson_log_prob of a model (the Python method `poisson_log_prob`)
-poisson_log_prob <- function(model, ...) UseMethod("poisson_log_prob")
-
-poisson_log_prob.mojolearn_model <- function(model, ...) .ml_apply_any(model, "poisson_log_prob", ...)
-
-#' gamma_sample of a model (the Python method `gamma_sample`)
-gamma_sample <- function(model, ...) UseMethod("gamma_sample")
-
-gamma_sample.mojolearn_model <- function(model, ...) .ml_apply_any(model, "gamma_sample", ...)
-
-#' poisson_sample of a model (the Python method `poisson_sample`)
-poisson_sample <- function(model, ...) UseMethod("poisson_sample")
-
-poisson_sample.mojolearn_model <- function(model, ...) .ml_apply_any(model, "poisson_sample", ...)
-
-#' fft_model of a model (the Python method `fft`) Its core name is `fft`.
-fft_model <- function(model, ...) UseMethod("fft_model")
-
-fft_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "fft", ...)
-
-#' ifft of a model (the Python method `ifft`)
-ifft <- function(model, ...) UseMethod("ifft")
-
-ifft.mojolearn_model <- function(model, ...) .ml_apply_any(model, "ifft", ...)
-
-#' rfft of a model (the Python method `rfft`)
-rfft <- function(model, ...) UseMethod("rfft")
-
-rfft.mojolearn_model <- function(model, ...) .ml_apply_any(model, "rfft", ...)
-
-#' irfft of a model (the Python method `irfft`)
-irfft <- function(model, ...) UseMethod("irfft")
-
-irfft.mojolearn_model <- function(model, ...) .ml_apply_any(model, "irfft", ...)
-
-#' fftn of a model (the Python method `fftn`)
-fftn <- function(model, ...) UseMethod("fftn")
-
-fftn.mojolearn_model <- function(model, ...) .ml_apply_any(model, "fftn", ...)
-
-#' ifftn of a model (the Python method `ifftn`)
-ifftn <- function(model, ...) UseMethod("ifftn")
-
-ifftn.mojolearn_model <- function(model, ...) .ml_apply_any(model, "ifftn", ...)
-
-#' rfftn of a model (the Python method `rfftn`)
-rfftn <- function(model, ...) UseMethod("rfftn")
-
-rfftn.mojolearn_model <- function(model, ...) .ml_apply_any(model, "rfftn", ...)
-
-#' irfftn of a model (the Python method `irfftn`)
-irfftn <- function(model, ...) UseMethod("irfftn")
-
-irfftn.mojolearn_model <- function(model, ...) .ml_apply_any(model, "irfftn", ...)
-
-#' fft2 of a model (the Python method `fft2`)
-fft2 <- function(model, ...) UseMethod("fft2")
-
-fft2.mojolearn_model <- function(model, ...) .ml_apply_any(model, "fft2", ...)
-
-#' ifft2 of a model (the Python method `ifft2`)
-ifft2 <- function(model, ...) UseMethod("ifft2")
-
-ifft2.mojolearn_model <- function(model, ...) .ml_apply_any(model, "ifft2", ...)
-
-#' rfft2 of a model (the Python method `rfft2`)
-rfft2 <- function(model, ...) UseMethod("rfft2")
-
-rfft2.mojolearn_model <- function(model, ...) .ml_apply_any(model, "rfft2", ...)
-
-#' irfft2 of a model (the Python method `irfft2`)
-irfft2 <- function(model, ...) UseMethod("irfft2")
-
-irfft2.mojolearn_model <- function(model, ...) .ml_apply_any(model, "irfft2", ...)
-
-#' afno2d of a model (the Python method `afno2d`)
-afno2d <- function(model, ...) UseMethod("afno2d")
-
-afno2d.mojolearn_model <- function(model, ...) .ml_apply_any(model, "afno2d", ...)
-
-#' batch_norm of a model (the Python method `batch_norm`)
-batch_norm <- function(model, ...) UseMethod("batch_norm")
-
-batch_norm.mojolearn_model <- function(model, ...) .ml_apply_any(model, "batch_norm", ...)
-
-#' group_norm of a model (the Python method `group_norm`)
-group_norm <- function(model, ...) UseMethod("group_norm")
-
-group_norm.mojolearn_model <- function(model, ...) .ml_apply_any(model, "group_norm", ...)
-
-#' instance_norm of a model (the Python method `instance_norm`)
-instance_norm <- function(model, ...) UseMethod("instance_norm")
-
-instance_norm.mojolearn_model <- function(model, ...) .ml_apply_any(model, "instance_norm", ...)
+elu.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "elu", ...)
 
 #' prelu of a model (the Python method `prelu`)
-prelu <- function(model, ...) UseMethod("prelu")
+prelu <- function(.model, ...) UseMethod("prelu")
 
-prelu.mojolearn_model <- function(model, ...) .ml_apply_any(model, "prelu", ...)
+prelu.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "prelu", ...)
 
 #' mish of a model (the Python method `mish`)
-mish <- function(model, ...) UseMethod("mish")
+mish <- function(.model, ...) UseMethod("mish")
 
-mish.mojolearn_model <- function(model, ...) .ml_apply_any(model, "mish", ...)
+mish.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "mish", ...)
 
-#' multi_head_attention of a model (the Python method `multi_head_attention`)
-multi_head_attention <- function(model, ...) UseMethod("multi_head_attention")
+#' hardswish of a model (the Python method `hardswish`)
+hardswish <- function(.model, ...) UseMethod("hardswish")
 
-multi_head_attention.mojolearn_model <- function(model, ...) .ml_apply_any(model, "multi_head_attention", ...)
+hardswish.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "hardswish", ...)
 
-#' positional_encoding of a model (the Python method `positional_encoding`)
-positional_encoding <- function(model, ...) UseMethod("positional_encoding")
+#' hardsigmoid of a model (the Python method `hardsigmoid`)
+hardsigmoid <- function(.model, ...) UseMethod("hardsigmoid")
 
-positional_encoding.mojolearn_model <- function(model, ...) .ml_apply_any(model, "positional_encoding", ...)
+hardsigmoid.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "hardsigmoid", ...)
 
-#' smooth_l1_loss of a model (the Python method `smooth_l1_loss`)
-smooth_l1_loss <- function(model, ...) UseMethod("smooth_l1_loss")
+#' relu6 of a model (the Python method `relu6`)
+relu6 <- function(.model, ...) UseMethod("relu6")
 
-smooth_l1_loss.mojolearn_model <- function(model, ...) .ml_apply_any(model, "smooth_l1_loss", ...)
+relu6.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "relu6", ...)
 
-#' nll_loss of a model (the Python method `nll_loss`)
-nll_loss <- function(model, ...) UseMethod("nll_loss")
+#' hardtanh of a model (the Python method `hardtanh`)
+hardtanh <- function(.model, ...) UseMethod("hardtanh")
 
-nll_loss.mojolearn_model <- function(model, ...) .ml_apply_any(model, "nll_loss", ...)
+hardtanh.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "hardtanh", ...)
 
-#' kl_div of a model (the Python method `kl_div`)
-kl_div <- function(model, ...) UseMethod("kl_div")
+#' selu of a model (the Python method `selu`)
+selu <- function(.model, ...) UseMethod("selu")
 
-kl_div.mojolearn_model <- function(model, ...) .ml_apply_any(model, "kl_div", ...)
+selu.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "selu", ...)
 
-#' binary_cross_entropy_with_logits of a model (the Python method `binary_cross_entropy_with_logits`)
-binary_cross_entropy_with_logits <- function(model, ...) UseMethod("binary_cross_entropy_with_logits")
+#' celu of a model (the Python method `celu`)
+celu <- function(.model, ...) UseMethod("celu")
 
-binary_cross_entropy_with_logits.mojolearn_model <- function(model, ...) .ml_apply_any(model, "binary_cross_entropy_with_logits", ...)
+celu.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "celu", ...)
 
-#' ctc_loss of a model (the Python method `ctc_loss`)
-ctc_loss <- function(model, ...) UseMethod("ctc_loss")
+#' softsign of a model (the Python method `softsign`)
+softsign <- function(.model, ...) UseMethod("softsign")
 
-ctc_loss.mojolearn_model <- function(model, ...) .ml_apply_any(model, "ctc_loss", ...)
+softsign.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "softsign", ...)
+
+#' tanhshrink of a model (the Python method `tanhshrink`)
+tanhshrink <- function(.model, ...) UseMethod("tanhshrink")
+
+tanhshrink.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "tanhshrink", ...)
+
+#' logsigmoid of a model (the Python method `logsigmoid`)
+logsigmoid <- function(.model, ...) UseMethod("logsigmoid")
+
+logsigmoid.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "logsigmoid", ...)
+
+#' hardshrink of a model (the Python method `hardshrink`)
+hardshrink <- function(.model, ...) UseMethod("hardshrink")
+
+hardshrink.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "hardshrink", ...)
+
+#' softshrink of a model (the Python method `softshrink`)
+softshrink <- function(.model, ...) UseMethod("softshrink")
+
+softshrink.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "softshrink", ...)
+
+#' threshold of a model (the Python method `threshold`)
+threshold <- function(.model, ...) UseMethod("threshold")
+
+threshold.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "threshold", ...)
+
+#' softmin of a model (the Python method `softmin`)
+softmin <- function(.model, ...) UseMethod("softmin")
+
+softmin.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "softmin", ...)
+
+#' glu of a model (the Python method `glu`)
+glu <- function(.model, ...) UseMethod("glu")
+
+glu.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "glu", ...)
+
+#' rms_norm of a model (the Python method `rms_norm`)
+rms_norm <- function(.model, ...) UseMethod("rms_norm")
+
+rms_norm.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "rms_norm", ...)
+
+#' rotary of a model (the Python method `rotary`)
+rotary <- function(.model, ...) UseMethod("rotary")
+
+rotary.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "rotary", ...)
+
+#' multiply of a model (the Python method `multiply`)
+multiply <- function(.model, ...) UseMethod("multiply")
+
+multiply.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "multiply", ...)
+
+#' narrow of a model (the Python method `narrow`)
+narrow <- function(.model, ...) UseMethod("narrow")
+
+narrow.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "narrow", ...)
+
+#' embedding_method of a model (the Python method `embedding`) Its core name is `embedding`.
+embedding_method <- function(.model, ...) UseMethod("embedding_method")
+
+embedding_method.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "embedding", ...)
+
+#' attention of a model (the Python method `attention`)
+attention <- function(.model, ...) UseMethod("attention")
+
+attention.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "attention", ...)
+
+#' lstm of a model (the Python method `lstm`)
+lstm <- function(.model, ...) UseMethod("lstm")
+
+lstm.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "lstm", ...)
+
+#' gru of a model (the Python method `gru`)
+gru <- function(.model, ...) UseMethod("gru")
+
+gru.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "gru", ...)
+
+#' rnn of a model (the Python method `rnn`)
+rnn <- function(.model, ...) UseMethod("rnn")
+
+rnn.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "rnn", ...)
+
+#' batch_norm1d_method of a model (the Python method `batch_norm1d`) Its core name is `batch_norm1d`.
+batch_norm1d_method <- function(.model, ...) UseMethod("batch_norm1d_method")
+
+batch_norm1d_method.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "batch_norm1d", ...)
+
+#' batch_norm2d_method of a model (the Python method `batch_norm2d`) Its core name is `batch_norm2d`.
+batch_norm2d_method <- function(.model, ...) UseMethod("batch_norm2d_method")
+
+batch_norm2d_method.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "batch_norm2d", ...)
+
+#' group_norm of a model (the Python method `group_norm`)
+group_norm <- function(.model, ...) UseMethod("group_norm")
+
+group_norm.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "group_norm", ...)
+
+#' instance_norm1d of a model (the Python method `instance_norm1d`)
+instance_norm1d <- function(.model, ...) UseMethod("instance_norm1d")
+
+instance_norm1d.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "instance_norm1d", ...)
+
+#' instance_norm2d of a model (the Python method `instance_norm2d`)
+instance_norm2d <- function(.model, ...) UseMethod("instance_norm2d")
+
+instance_norm2d.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "instance_norm2d", ...)
+
+#' flip of a model (the Python method `flip`)
+flip <- function(.model, ...) UseMethod("flip")
+
+flip.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "flip", ...)
+
+#' afno2d of a model (the Python method `afno2d`)
+afno2d <- function(.model, ...) UseMethod("afno2d")
+
+afno2d.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "afno2d", ...)
 
 #' selective_scan of a model (the Python method `selective_scan`)
-selective_scan <- function(model, ...) UseMethod("selective_scan")
+selective_scan <- function(.model, ...) UseMethod("selective_scan")
 
-selective_scan.mojolearn_model <- function(model, ...) .ml_apply_any(model, "selective_scan", ...)
+selective_scan.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "selective_scan", ...)
 
 #' ssd_scan of a model (the Python method `ssd_scan`)
-ssd_scan <- function(model, ...) UseMethod("ssd_scan")
+ssd_scan <- function(.model, ...) UseMethod("ssd_scan")
 
-ssd_scan.mojolearn_model <- function(model, ...) .ml_apply_any(model, "ssd_scan", ...)
+ssd_scan.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "ssd_scan", ...)
 
 #' trapezoid_scan of a model (the Python method `trapezoid_scan`)
-trapezoid_scan <- function(model, ...) UseMethod("trapezoid_scan")
+trapezoid_scan <- function(.model, ...) UseMethod("trapezoid_scan")
 
-trapezoid_scan.mojolearn_model <- function(model, ...) .ml_apply_any(model, "trapezoid_scan", ...)
+trapezoid_scan.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "trapezoid_scan", ...)
+
+#' lm_head of a model (the Python method `lm_head`)
+lm_head <- function(.model, ...) UseMethod("lm_head")
+
+lm_head.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "lm_head", ...)
+
+#' mamba1_block_method of a model (the Python method `mamba1_block`) Its core name is `mamba1_block`.
+mamba1_block_method <- function(.model, ...) UseMethod("mamba1_block_method")
+
+mamba1_block_method.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "mamba1_block", ...)
+
+#' mamba2_block_method of a model (the Python method `mamba2_block`) Its core name is `mamba2_block`.
+mamba2_block_method <- function(.model, ...) UseMethod("mamba2_block_method")
+
+mamba2_block_method.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "mamba2_block", ...)
+
+#' mamba3_block_method of a model (the Python method `mamba3_block`) Its core name is `mamba3_block`.
+mamba3_block_method <- function(.model, ...) UseMethod("mamba3_block_method")
+
+mamba3_block_method.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "mamba3_block", ...)
+
+#' transformer_block_method of a model (the Python method `transformer_block`) Its core name is `transformer_block`.
+transformer_block_method <- function(.model, ...) UseMethod("transformer_block_method")
+
+transformer_block_method.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "transformer_block", ...)
+
+#' moe of a model (the Python method `moe`)
+moe <- function(.model, ...) UseMethod("moe")
+
+moe.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "moe", ...)
+
+#' gcn_conv_method of a model (the Python method `gcn_conv`) Its core name is `gcn_conv`.
+gcn_conv_method <- function(.model, ...) UseMethod("gcn_conv_method")
+
+gcn_conv_method.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "gcn_conv", ...)
+
+#' sage_conv_method of a model (the Python method `sage_conv`) Its core name is `sage_conv`.
+sage_conv_method <- function(.model, ...) UseMethod("sage_conv_method")
+
+sage_conv_method.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "sage_conv", ...)
+
+#' gat_conv of a model (the Python method `gat_conv`)
+gat_conv <- function(.model, ...) UseMethod("gat_conv")
+
+gat_conv.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "gat_conv", ...)
+
+#' gin_conv of a model (the Python method `gin_conv`)
+gin_conv <- function(.model, ...) UseMethod("gin_conv")
+
+gin_conv.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "gin_conv", ...)
+
+#' spectral_conv1d of a model (the Python method `spectral_conv1d`)
+spectral_conv1d <- function(.model, ...) UseMethod("spectral_conv1d")
+
+spectral_conv1d.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "spectral_conv1d", ...)
+
+#' gated of a model (the Python method `gated`)
+gated <- function(.model, ...) UseMethod("gated")
+
+gated.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "gated", ...)
+
+#' multihead_attention of a model (the Python method `multihead_attention`)
+multihead_attention <- function(.model, ...) UseMethod("multihead_attention")
+
+multihead_attention.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "multihead_attention", ...)
+
+#' positional_encoding of a model (the Python method `positional_encoding`)
+positional_encoding <- function(.model, ...) UseMethod("positional_encoding")
+
+positional_encoding.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "positional_encoding", ...)
+
+#' transformer_encoder_layer of a model (the Python method `transformer_encoder_layer`)
+transformer_encoder_layer <- function(.model, ...) UseMethod("transformer_encoder_layer")
+
+transformer_encoder_layer.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "transformer_encoder_layer", ...)
+
+#' transformer_decoder_layer of a model (the Python method `transformer_decoder_layer`)
+transformer_decoder_layer <- function(.model, ...) UseMethod("transformer_decoder_layer")
+
+transformer_decoder_layer.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "transformer_decoder_layer", ...)
+
+#' transformer_encoder of a model (the Python method `transformer_encoder`)
+transformer_encoder <- function(.model, ...) UseMethod("transformer_encoder")
+
+transformer_encoder.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "transformer_encoder", ...)
+
+#' transformer_decoder of a model (the Python method `transformer_decoder`)
+transformer_decoder <- function(.model, ...) UseMethod("transformer_decoder")
+
+transformer_decoder.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "transformer_decoder", ...)
+
+#' conv_transpose1d of a model (the Python method `conv_transpose1d`)
+conv_transpose1d <- function(.model, ...) UseMethod("conv_transpose1d")
+
+conv_transpose1d.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "conv_transpose1d", ...)
+
+#' conv_transpose2d_method of a model (the Python method `conv_transpose2d`) Its core name is `conv_transpose2d`.
+conv_transpose2d_method <- function(.model, ...) UseMethod("conv_transpose2d_method")
+
+conv_transpose2d_method.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "conv_transpose2d", ...)
+
+#' adaptive_avg_pool2d_method of a model (the Python method `adaptive_avg_pool2d`) Its core name is `adaptive_avg_pool2d`.
+adaptive_avg_pool2d_method <- function(.model, ...) UseMethod("adaptive_avg_pool2d_method")
+
+adaptive_avg_pool2d_method.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "adaptive_avg_pool2d", ...)
+
+#' adaptive_max_pool2d_method of a model (the Python method `adaptive_max_pool2d`) Its core name is `adaptive_max_pool2d`.
+adaptive_max_pool2d_method <- function(.model, ...) UseMethod("adaptive_max_pool2d_method")
+
+adaptive_max_pool2d_method.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "adaptive_max_pool2d", ...)
+
+#' adaptive_max_pool1d of a model (the Python method `adaptive_max_pool1d`)
+adaptive_max_pool1d <- function(.model, ...) UseMethod("adaptive_max_pool1d")
+
+adaptive_max_pool1d.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "adaptive_max_pool1d", ...)
+
+#' global_max_pool of a model (the Python method `global_max_pool`)
+global_max_pool <- function(.model, ...) UseMethod("global_max_pool")
+
+global_max_pool.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "global_max_pool", ...)
+
+#' zero_pad1d of a model (the Python method `zero_pad1d`)
+zero_pad1d <- function(.model, ...) UseMethod("zero_pad1d")
+
+zero_pad1d.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "zero_pad1d", ...)
+
+#' zero_pad2d of a model (the Python method `zero_pad2d`)
+zero_pad2d <- function(.model, ...) UseMethod("zero_pad2d")
+
+zero_pad2d.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "zero_pad2d", ...)
+
+#' constant_pad1d of a model (the Python method `constant_pad1d`)
+constant_pad1d <- function(.model, ...) UseMethod("constant_pad1d")
+
+constant_pad1d.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "constant_pad1d", ...)
+
+#' constant_pad2d of a model (the Python method `constant_pad2d`)
+constant_pad2d <- function(.model, ...) UseMethod("constant_pad2d")
+
+constant_pad2d.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "constant_pad2d", ...)
+
+#' reflection_pad1d of a model (the Python method `reflection_pad1d`)
+reflection_pad1d <- function(.model, ...) UseMethod("reflection_pad1d")
+
+reflection_pad1d.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "reflection_pad1d", ...)
+
+#' reflection_pad2d of a model (the Python method `reflection_pad2d`)
+reflection_pad2d <- function(.model, ...) UseMethod("reflection_pad2d")
+
+reflection_pad2d.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "reflection_pad2d", ...)
+
+#' replication_pad1d of a model (the Python method `replication_pad1d`)
+replication_pad1d <- function(.model, ...) UseMethod("replication_pad1d")
+
+replication_pad1d.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "replication_pad1d", ...)
+
+#' replication_pad2d of a model (the Python method `replication_pad2d`)
+replication_pad2d <- function(.model, ...) UseMethod("replication_pad2d")
+
+replication_pad2d.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "replication_pad2d", ...)
+
+#' upsample_method of a model (the Python method `upsample`) Its core name is `upsample`.
+upsample_method <- function(.model, ...) UseMethod("upsample_method")
+
+upsample_method.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "upsample", ...)
+
+#' pixel_shuffle of a model (the Python method `pixel_shuffle`)
+pixel_shuffle <- function(.model, ...) UseMethod("pixel_shuffle")
+
+pixel_shuffle.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "pixel_shuffle", ...)
+
+#' pixel_unshuffle of a model (the Python method `pixel_unshuffle`)
+pixel_unshuffle <- function(.model, ...) UseMethod("pixel_unshuffle")
+
+pixel_unshuffle.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "pixel_unshuffle", ...)
+
+#' layers of a model (the Python method `layers`)
+layers <- function(.model, ...) UseMethod("layers")
+
+layers.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "layers", ...)
+
+#' compile of a model (the Python method `compile`)
+compile <- function(.model, ...) UseMethod("compile")
+
+compile.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "compile", ...)
+
+#' add of a model (the Python method `add`)
+add <- function(.model, ...) UseMethod("add")
+
+add.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "add", ...)
+
+#' loss_and_grads of a model (the Python method `loss_and_grads`)
+loss_and_grads <- function(.model, ...) UseMethod("loss_and_grads")
+
+loss_and_grads.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "loss_and_grads", ...)
+
+#' apply_gradients of a model (the Python method `apply_gradients`)
+apply_gradients <- function(.model, ...) UseMethod("apply_gradients")
+
+apply_gradients.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "apply_gradients", ...)
+
+#' next_tokens of a model (the Python method `next_tokens`)
+next_tokens <- function(.model, ...) UseMethod("next_tokens")
+
+next_tokens.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "next_tokens", ...)
+
+#' predict_labels of a model (the Python method `predict_labels`)
+predict_labels <- function(.model, ...) UseMethod("predict_labels")
+
+predict_labels.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "predict_labels", ...)
+
+#' load_registry of a model (the Python method `load_registry`)
+load_registry <- function(.model, ...) UseMethod("load_registry")
+
+load_registry.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "load_registry", ...)
+
+#' export of a model (the Python method `export`)
+export <- function(.model, ...) UseMethod("export")
+
+export.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "export", ...)
+
+#' sliding_window_inference of a model (the Python method `sliding_window_inference`)
+sliding_window_inference <- function(.model, ...) UseMethod("sliding_window_inference")
+
+sliding_window_inference.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "sliding_window_inference", ...)
+
+#' reset of a model (the Python method `reset`)
+reset <- function(.model, ...) UseMethod("reset")
+
+reset.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "reset", ...)
+
+#' free of a model (the Python method `free`)
+free <- function(.model, ...) UseMethod("free")
+
+free.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "free", ...)
+
+#' gradient_report of a model (the Python method `gradient_report`)
+gradient_report <- function(.model, ...) UseMethod("gradient_report")
+
+gradient_report.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "gradient_report", ...)
+
+#' execution_profile_begin of a model (the Python method `execution_profile_begin`)
+execution_profile_begin <- function(.model, ...) UseMethod("execution_profile_begin")
+
+execution_profile_begin.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "execution_profile_begin", ...)
+
+#' execution_profile_end of a model (the Python method `execution_profile_end`)
+execution_profile_end <- function(.model, ...) UseMethod("execution_profile_end")
+
+execution_profile_end.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "execution_profile_end", ...)
+
+#' profile_reset of a model (the Python method `profile_reset`)
+profile_reset <- function(.model, ...) UseMethod("profile_reset")
+
+profile_reset.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "profile_reset", ...)
+
+#' profile_report of a model (the Python method `profile_report`)
+profile_report <- function(.model, ...) UseMethod("profile_report")
+
+profile_report.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "profile_report", ...)
+
+#' tensor of a model (the Python method `tensor`)
+tensor <- function(.model, ...) UseMethod("tensor")
+
+tensor.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "tensor", ...)
+
+#' upload of a model (the Python method `upload`)
+upload <- function(.model, ...) UseMethod("upload")
+
+upload.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "upload", ...)
+
+#' state of a model (the Python method `state`)
+state <- function(.model, ...) UseMethod("state")
+
+state.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "state", ...)
+
+#' shape of a model (the Python method `shape`)
+shape <- function(.model, ...) UseMethod("shape")
+
+shape.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "shape", ...)
+
+#' numpy of a model (the Python method `numpy`)
+numpy <- function(.model, ...) UseMethod("numpy")
+
+numpy.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "numpy", ...)
+
+#' scalar of a model (the Python method `scalar`)
+scalar <- function(.model, ...) UseMethod("scalar")
+
+scalar.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "scalar", ...)
+
+#' full of a model (the Python method `full`)
+full <- function(.model, ...) UseMethod("full")
+
+full.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "full", ...)
+
+#' copy of a model (the Python method `copy`)
+copy <- function(.model, ...) UseMethod("copy")
+
+copy.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "copy", ...)
+
+#' detach_model of a model (the Python method `detach`) Its core name is `detach`.
+detach_model <- function(.model, ...) UseMethod("detach_model")
+
+detach_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "detach", ...)
+
+#' matmul_method of a model (the Python method `matmul`) Its core name is `matmul`.
+matmul_method <- function(.model, ...) UseMethod("matmul_method")
+
+matmul_method.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "matmul", ...)
+
+#' sub_model of a model (the Python method `sub`) Its core name is `sub`.
+sub_model <- function(.model, ...) UseMethod("sub_model")
+
+sub_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "sub", ...)
+
+#' mul of a model (the Python method `mul`)
+mul <- function(.model, ...) UseMethod("mul")
+
+mul.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "mul", ...)
+
+#' div of a model (the Python method `div`)
+div <- function(.model, ...) UseMethod("div")
+
+div.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "div", ...)
+
+#' exp_model of a model (the Python method `exp`) Its core name is `exp`.
+exp_model <- function(.model, ...) UseMethod("exp_model")
+
+exp_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "exp", ...)
+
+#' log_model of a model (the Python method `log`) Its core name is `log`.
+log_model <- function(.model, ...) UseMethod("log_model")
+
+log_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "log", ...)
+
+#' sqrt_model of a model (the Python method `sqrt`) Its core name is `sqrt`.
+sqrt_model <- function(.model, ...) UseMethod("sqrt_model")
+
+sqrt_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "sqrt", ...)
+
+#' transpose of a model (the Python method `transpose`)
+transpose <- function(.model, ...) UseMethod("transpose")
+
+transpose.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "transpose", ...)
+
+#' squeeze of a model (the Python method `squeeze`)
+squeeze <- function(.model, ...) UseMethod("squeeze")
+
+squeeze.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "squeeze", ...)
+
+#' unsqueeze of a model (the Python method `unsqueeze`)
+unsqueeze <- function(.model, ...) UseMethod("unsqueeze")
+
+unsqueeze.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "unsqueeze", ...)
+
+#' sum_model_method of a model (the Python method `sum`) Its core name is `sum`.
+sum_model_method <- function(.model, ...) UseMethod("sum_model_method")
+
+sum_model_method.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "sum", ...)
+
+#' mean_model of a model (the Python method `mean`) Its core name is `mean`.
+mean_model <- function(.model, ...) UseMethod("mean_model")
+
+mean_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "mean", ...)
+
+#' max_model of a model (the Python method `max`) Its core name is `max`.
+max_model <- function(.model, ...) UseMethod("max_model")
+
+max_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "max", ...)
+
+#' split_model of a model (the Python method `split`) Its core name is `split`.
+split_model <- function(.model, ...) UseMethod("split_model")
+
+split_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "split", ...)
+
+#' take of a model (the Python method `take`)
+take <- function(.model, ...) UseMethod("take")
+
+take.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "take", ...)
+
+#' erf of a model (the Python method `erf`)
+erf <- function(.model, ...) UseMethod("erf")
+
+erf.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "erf", ...)
+
+#' hard_sigmoid of a model (the Python method `hard_sigmoid`)
+hard_sigmoid <- function(.model, ...) UseMethod("hard_sigmoid")
+
+hard_sigmoid.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "hard_sigmoid", ...)
+
+#' hard_swish of a model (the Python method `hard_swish`)
+hard_swish <- function(.model, ...) UseMethod("hard_swish")
+
+hard_swish.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "hard_swish", ...)
+
+#' clip_model of a model (the Python method `clip`) Its core name is `clip`.
+clip_model <- function(.model, ...) UseMethod("clip_model")
+
+clip_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "clip", ...)
+
+#' abs_model of a model (the Python method `abs`) Its core name is `abs`.
+abs_model <- function(.model, ...) UseMethod("abs_model")
+
+abs_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "abs", ...)
+
+#' floor_model of a model (the Python method `floor`) Its core name is `floor`.
+floor_model <- function(.model, ...) UseMethod("floor_model")
+
+floor_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "floor", ...)
+
+#' ceil of a model (the Python method `ceil`)
+ceil <- function(.model, ...) UseMethod("ceil")
+
+ceil.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "ceil", ...)
+
+#' round_model of a model (the Python method `round`) Its core name is `round`.
+round_model <- function(.model, ...) UseMethod("round_model")
+
+round_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "round", ...)
+
+#' sin_model of a model (the Python method `sin`) Its core name is `sin`.
+sin_model <- function(.model, ...) UseMethod("sin_model")
+
+sin_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "sin", ...)
+
+#' cos_model of a model (the Python method `cos`) Its core name is `cos`.
+cos_model <- function(.model, ...) UseMethod("cos_model")
+
+cos_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "cos", ...)
+
+#' sign_model of a model (the Python method `sign`) Its core name is `sign`.
+sign_model <- function(.model, ...) UseMethod("sign_model")
+
+sign_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "sign", ...)
+
+#' reciprocal of a model (the Python method `reciprocal`)
+reciprocal <- function(.model, ...) UseMethod("reciprocal")
+
+reciprocal.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "reciprocal", ...)
+
+#' pow of a model (the Python method `pow`)
+pow <- function(.model, ...) UseMethod("pow")
+
+pow.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "pow", ...)
+
+#' pow_scalar of a model (the Python method `pow_scalar`)
+pow_scalar <- function(.model, ...) UseMethod("pow_scalar")
+
+pow_scalar.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "pow_scalar", ...)
+
+#' minimum of a model (the Python method `minimum`)
+minimum <- function(.model, ...) UseMethod("minimum")
+
+minimum.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "minimum", ...)
+
+#' maximum of a model (the Python method `maximum`)
+maximum <- function(.model, ...) UseMethod("maximum")
+
+maximum.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "maximum", ...)
+
+#' where of a model (the Python method `where`)
+where <- function(.model, ...) UseMethod("where")
+
+where.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "where", ...)
+
+#' equal of a model (the Python method `equal`)
+equal <- function(.model, ...) UseMethod("equal")
+
+equal.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "equal", ...)
+
+#' not_equal of a model (the Python method `not_equal`)
+not_equal <- function(.model, ...) UseMethod("not_equal")
+
+not_equal.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "not_equal", ...)
+
+#' greater of a model (the Python method `greater`)
+greater <- function(.model, ...) UseMethod("greater")
+
+greater.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "greater", ...)
+
+#' greater_equal of a model (the Python method `greater_equal`)
+greater_equal <- function(.model, ...) UseMethod("greater_equal")
+
+greater_equal.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "greater_equal", ...)
+
+#' less of a model (the Python method `less`)
+less <- function(.model, ...) UseMethod("less")
+
+less.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "less", ...)
+
+#' less_equal of a model (the Python method `less_equal`)
+less_equal <- function(.model, ...) UseMethod("less_equal")
+
+less_equal.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "less_equal", ...)
+
+#' logical_not of a model (the Python method `logical_not`)
+logical_not <- function(.model, ...) UseMethod("logical_not")
+
+logical_not.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "logical_not", ...)
+
+#' logical_and of a model (the Python method `logical_and`)
+logical_and <- function(.model, ...) UseMethod("logical_and")
+
+logical_and.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "logical_and", ...)
+
+#' logical_or of a model (the Python method `logical_or`)
+logical_or <- function(.model, ...) UseMethod("logical_or")
+
+logical_or.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "logical_or", ...)
+
+#' expand of a model (the Python method `expand`)
+expand <- function(.model, ...) UseMethod("expand")
+
+expand.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "expand", ...)
+
+#' argmax of a model (the Python method `argmax`)
+argmax <- function(.model, ...) UseMethod("argmax")
+
+argmax.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "argmax", ...)
+
+#' pad of a model (the Python method `pad`)
+pad <- function(.model, ...) UseMethod("pad")
+
+pad.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "pad", ...)
+
+#' any_model of a model (the Python method `any`) Its core name is `any`.
+any_model <- function(.model, ...) UseMethod("any_model")
+
+any_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "any", ...)
+
+#' all_model of a model (the Python method `all`) Its core name is `all`.
+all_model <- function(.model, ...) UseMethod("all_model")
+
+all_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "all", ...)
+
+#' cumsum_model of a model (the Python method `cumsum`) Its core name is `cumsum`.
+cumsum_model <- function(.model, ...) UseMethod("cumsum_model")
+
+cumsum_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "cumsum", ...)
+
+#' index of a model (the Python method `index`)
+index <- function(.model, ...) UseMethod("index")
+
+index.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "index", ...)
+
+#' mamba_block of a model (the Python method `mamba_block`)
+mamba_block <- function(.model, ...) UseMethod("mamba_block")
+
+mamba_block.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "mamba_block", ...)
+
+#' mamba_step of a model (the Python method `mamba_step`)
+mamba_step <- function(.model, ...) UseMethod("mamba_step")
+
+mamba_step.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "mamba_step", ...)
+
+#' attention_block of a model (the Python method `attention_block`)
+attention_block <- function(.model, ...) UseMethod("attention_block")
+
+attention_block.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "attention_block", ...)
+
+#' attention_step of a model (the Python method `attention_step`)
+attention_step <- function(.model, ...) UseMethod("attention_step")
+
+attention_step.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "attention_step", ...)
+
+#' small_mlp of a model (the Python method `small_mlp`)
+small_mlp <- function(.model, ...) UseMethod("small_mlp")
+
+small_mlp.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "small_mlp", ...)
+
+#' lm_head_loss of a model (the Python method `lm_head_loss`)
+lm_head_loss <- function(.model, ...) UseMethod("lm_head_loss")
+
+lm_head_loss.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "lm_head_loss", ...)
+
+#' conv_block of a model (the Python method `conv_block`)
+conv_block <- function(.model, ...) UseMethod("conv_block")
+
+conv_block.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "conv_block", ...)
+
+#' conv_linear of a model (the Python method `conv_linear`)
+conv_linear <- function(.model, ...) UseMethod("conv_linear")
+
+conv_linear.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "conv_linear", ...)
+
+#' lm_embedding of a model (the Python method `lm_embedding`)
+lm_embedding <- function(.model, ...) UseMethod("lm_embedding")
+
+lm_embedding.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "lm_embedding", ...)
+
+#' lm_rows of a model (the Python method `lm_rows`)
+lm_rows <- function(.model, ...) UseMethod("lm_rows")
+
+lm_rows.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "lm_rows", ...)
+
+#' lm_pick of a model (the Python method `lm_pick`)
+lm_pick <- function(.model, ...) UseMethod("lm_pick")
+
+lm_pick.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "lm_pick", ...)
+
+#' lm_alive of a model (the Python method `lm_alive`)
+lm_alive <- function(.model, ...) UseMethod("lm_alive")
+
+lm_alive.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "lm_alive", ...)
+
+#' permutation of a model (the Python method `permutation`)
+permutation <- function(.model, ...) UseMethod("permutation")
+
+permutation.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "permutation", ...)
+
+#' gather_rows of a model (the Python method `gather_rows`)
+gather_rows <- function(.model, ...) UseMethod("gather_rows")
+
+gather_rows.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "gather_rows", ...)
+
+#' mse of a model (the Python method `mse`)
+mse <- function(.model, ...) UseMethod("mse")
+
+mse.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "mse", ...)
+
+#' mae of a model (the Python method `mae`)
+mae <- function(.model, ...) UseMethod("mae")
+
+mae.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "mae", ...)
+
+#' huber of a model (the Python method `huber`)
+huber <- function(.model, ...) UseMethod("huber")
+
+huber.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "huber", ...)
+
+#' bce_with_logits of a model (the Python method `bce_with_logits`)
+bce_with_logits <- function(.model, ...) UseMethod("bce_with_logits")
+
+bce_with_logits.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "bce_with_logits", ...)
+
+#' cross_entropy_method of a model (the Python method `cross_entropy`) Its core name is `cross_entropy`.
+cross_entropy_method <- function(.model, ...) UseMethod("cross_entropy_method")
+
+cross_entropy_method.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "cross_entropy", ...)
+
+#' accuracy of a model (the Python method `accuracy`)
+accuracy <- function(.model, ...) UseMethod("accuracy")
+
+accuracy.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "accuracy", ...)
+
+#' log_loss of a model (the Python method `log_loss`)
+log_loss <- function(.model, ...) UseMethod("log_loss")
+
+log_loss.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "log_loss", ...)
+
+#' roc_auc of a model (the Python method `roc_auc`)
+roc_auc <- function(.model, ...) UseMethod("roc_auc")
+
+roc_auc.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "roc_auc", ...)
+
+#' grad of a model (the Python method `grad`)
+grad <- function(.model, ...) UseMethod("grad")
+
+grad.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "grad", ...)
+
+#' grad_tensor of a model (the Python method `grad_tensor`)
+grad_tensor <- function(.model, ...) UseMethod("grad_tensor")
+
+grad_tensor.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "grad_tensor", ...)
+
+#' vjp of a model (the Python method `vjp`)
+vjp <- function(.model, ...) UseMethod("vjp")
+
+vjp.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "vjp", ...)
+
+#' jvp of a model (the Python method `jvp`)
+jvp <- function(.model, ...) UseMethod("jvp")
+
+jvp.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "jvp", ...)
+
+#' hvp of a model (the Python method `hvp`)
+hvp <- function(.model, ...) UseMethod("hvp")
+
+hvp.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "hvp", ...)
+
+#' capture of a model (the Python method `capture`)
+capture <- function(.model, ...) UseMethod("capture")
+
+capture.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "capture", ...)
+
+#' scan_model of a model (the Python method `scan`) Its core name is `scan`.
+scan_model <- function(.model, ...) UseMethod("scan_model")
+
+scan_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "scan", ...)
+
+#' load_control of a model (the Python method `load_control`)
+load_control <- function(.model, ...) UseMethod("load_control")
+
+load_control.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "load_control", ...)
+
+#' load_training of a model (the Python method `load_training`)
+load_training <- function(.model, ...) UseMethod("load_training")
+
+load_training.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "load_training", ...)
+
+#' load_program of a model (the Python method `load_program`)
+load_program <- function(.model, ...) UseMethod("load_program")
+
+load_program.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "load_program", ...)
+
+#' load_partitioned of a model (the Python method `load_partitioned`)
+load_partitioned <- function(.model, ...) UseMethod("load_partitioned")
+
+load_partitioned.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "load_partitioned", ...)
+
+#' load_distributed of a model (the Python method `load_distributed`)
+load_distributed <- function(.model, ...) UseMethod("load_distributed")
+
+load_distributed.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "load_distributed", ...)
+
+#' save_state of a model (the Python method `save_state`)
+save_state <- function(.model, ...) UseMethod("save_state")
+
+save_state.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "save_state", ...)
+
+#' load_weights of a model (the Python method `load_weights`)
+load_weights <- function(.model, ...) UseMethod("load_weights")
+
+load_weights.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "load_weights", ...)
+
+#' zero_grad of a model (the Python method `zero_grad`)
+zero_grad <- function(.model, ...) UseMethod("zero_grad")
+
+zero_grad.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "zero_grad", ...)
+
+#' optimizer of a model (the Python method `optimizer`)
+optimizer <- function(.model, ...) UseMethod("optimizer")
+
+optimizer.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "optimizer", ...)
+
+#' scheduler_step of a model (the Python method `scheduler_step`)
+scheduler_step <- function(.model, ...) UseMethod("scheduler_step")
+
+scheduler_step.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "scheduler_step", ...)
+
+#' learning_rate of a model (the Python method `learning_rate`)
+learning_rate <- function(.model, ...) UseMethod("learning_rate")
+
+learning_rate.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "learning_rate", ...)
+
+#' optimizer_state of a model (the Python method `optimizer_state`)
+optimizer_state <- function(.model, ...) UseMethod("optimizer_state")
+
+optimizer_state.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "optimizer_state", ...)
+
+#' load_optimizer_state of a model (the Python method `load_optimizer_state`)
+load_optimizer_state <- function(.model, ...) UseMethod("load_optimizer_state")
+
+load_optimizer_state.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "load_optimizer_state", ...)
+
+#' param_group_optimizer of a model (the Python method `param_group_optimizer`)
+param_group_optimizer <- function(.model, ...) UseMethod("param_group_optimizer")
+
+param_group_optimizer.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "param_group_optimizer", ...)
+
+#' learning_rates of a model (the Python method `learning_rates`)
+learning_rates <- function(.model, ...) UseMethod("learning_rates")
+
+learning_rates.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "learning_rates", ...)
+
+#' optimizer_state_dict of a model (the Python method `optimizer_state_dict`)
+optimizer_state_dict <- function(.model, ...) UseMethod("optimizer_state_dict")
+
+optimizer_state_dict.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "optimizer_state_dict", ...)
+
+#' load_optimizer_state_dict of a model (the Python method `load_optimizer_state_dict`)
+load_optimizer_state_dict <- function(.model, ...) UseMethod("load_optimizer_state_dict")
+
+load_optimizer_state_dict.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "load_optimizer_state_dict", ...)
+
+#' scatter_add of a model (the Python method `scatter_add`)
+scatter_add <- function(.model, ...) UseMethod("scatter_add")
+
+scatter_add.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "scatter_add", ...)
+
+#' segment_sum of a model (the Python method `segment_sum`)
+segment_sum <- function(.model, ...) UseMethod("segment_sum")
+
+segment_sum.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "segment_sum", ...)
+
+#' segment_mean of a model (the Python method `segment_mean`)
+segment_mean <- function(.model, ...) UseMethod("segment_mean")
+
+segment_mean.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "segment_mean", ...)
+
+#' segment_max of a model (the Python method `segment_max`)
+segment_max <- function(.model, ...) UseMethod("segment_max")
+
+segment_max.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "segment_max", ...)
+
+#' custom_op of a model (the Python method `custom_op`)
+custom_op <- function(.model, ...) UseMethod("custom_op")
+
+custom_op.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "custom_op", ...)
+
+#' custom of a model (the Python method `custom`)
+custom <- function(.model, ...) UseMethod("custom")
+
+custom.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "custom", ...)
+
+#' interpolate of a model (the Python method `interpolate`)
+interpolate <- function(.model, ...) UseMethod("interpolate")
+
+interpolate.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "interpolate", ...)
+
+#' sequence_mask of a model (the Python method `sequence_mask`)
+sequence_mask <- function(.model, ...) UseMethod("sequence_mask")
+
+sequence_mask.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "sequence_mask", ...)
+
+#' topk of a model (the Python method `topk`)
+topk <- function(.model, ...) UseMethod("topk")
+
+topk.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "topk", ...)
+
+#' gather of a model (the Python method `gather`)
+gather <- function(.model, ...) UseMethod("gather")
+
+gather.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "gather", ...)
+
+#' logsumexp of a model (the Python method `logsumexp`)
+logsumexp <- function(.model, ...) UseMethod("logsumexp")
+
+logsumexp.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "logsumexp", ...)
+
+#' einsum of a model (the Python method `einsum`)
+einsum <- function(.model, ...) UseMethod("einsum")
+
+einsum.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "einsum", ...)
+
+#' stack_model of a model (the Python method `stack`) Its core name is `stack`.
+stack_model <- function(.model, ...) UseMethod("stack_model")
+
+stack_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "stack", ...)
+
+#' slice of a model (the Python method `slice`)
+slice <- function(.model, ...) UseMethod("slice")
+
+slice.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "slice", ...)
+
+#' index_select of a model (the Python method `index_select`)
+index_select <- function(.model, ...) UseMethod("index_select")
+
+index_select.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "index_select", ...)
+
+#' roll of a model (the Python method `roll`)
+roll <- function(.model, ...) UseMethod("roll")
+
+roll.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "roll", ...)
+
+#' tile of a model (the Python method `tile`)
+tile <- function(.model, ...) UseMethod("tile")
+
+tile.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "tile", ...)
+
+#' repeat_model of a model (the Python method `repeat`) Its core name is `repeat`.
+repeat_model <- function(.model, ...) UseMethod("repeat_model")
+
+repeat_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "repeat", ...)
+
+#' repeat_interleave of a model (the Python method `repeat_interleave`)
+repeat_interleave <- function(.model, ...) UseMethod("repeat_interleave")
+
+repeat_interleave.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "repeat_interleave", ...)
+
+#' tril of a model (the Python method `tril`)
+tril <- function(.model, ...) UseMethod("tril")
+
+tril.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "tril", ...)
+
+#' triu of a model (the Python method `triu`)
+triu <- function(.model, ...) UseMethod("triu")
+
+triu.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "triu", ...)
+
+#' masked_fill of a model (the Python method `masked_fill`)
+masked_fill <- function(.model, ...) UseMethod("masked_fill")
+
+masked_fill.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "masked_fill", ...)
+
+#' clamp of a model (the Python method `clamp`)
+clamp <- function(.model, ...) UseMethod("clamp")
+
+clamp.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "clamp", ...)
+
+#' logical_xor of a model (the Python method `logical_xor`)
+logical_xor <- function(.model, ...) UseMethod("logical_xor")
+
+logical_xor.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "logical_xor", ...)
+
+#' one_hot of a model (the Python method `one_hot`)
+one_hot <- function(.model, ...) UseMethod("one_hot")
+
+one_hot.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "one_hot", ...)
+
+#' min_model of a model (the Python method `min`) Its core name is `min`.
+min_model <- function(.model, ...) UseMethod("min_model")
+
+min_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "min", ...)
+
+#' argmin of a model (the Python method `argmin`)
+argmin <- function(.model, ...) UseMethod("argmin")
+
+argmin.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "argmin", ...)
+
+#' var_model_method of a model (the Python method `var`) Its core name is `var`.
+var_model_method <- function(.model, ...) UseMethod("var_model_method")
+
+var_model_method.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "var", ...)
+
+#' std of a model (the Python method `std`)
+std <- function(.model, ...) UseMethod("std")
+
+std.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "std", ...)
+
+#' sort_model of a model (the Python method `sort`) Its core name is `sort`.
+sort_model <- function(.model, ...) UseMethod("sort_model")
+
+sort_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "sort", ...)
+
+#' argsort of a model (the Python method `argsort`)
+argsort <- function(.model, ...) UseMethod("argsort")
+
+argsort.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "argsort", ...)
+
+#' cumprod_model of a model (the Python method `cumprod`) Its core name is `cumprod`.
+cumprod_model <- function(.model, ...) UseMethod("cumprod_model")
+
+cumprod_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "cumprod", ...)
+
+#' cummax_model of a model (the Python method `cummax`) Its core name is `cummax`.
+cummax_model <- function(.model, ...) UseMethod("cummax_model")
+
+cummax_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "cummax", ...)
+
+#' cummin_model of a model (the Python method `cummin`) Its core name is `cummin`.
+cummin_model <- function(.model, ...) UseMethod("cummin_model")
+
+cummin_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "cummin", ...)
+
+#' scatter of a model (the Python method `scatter`)
+scatter <- function(.model, ...) UseMethod("scatter")
+
+scatter.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "scatter", ...)
+
+#' scatter_reduce of a model (the Python method `scatter_reduce`)
+scatter_reduce <- function(.model, ...) UseMethod("scatter_reduce")
+
+scatter_reduce.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "scatter_reduce", ...)
+
+#' neg of a model (the Python method `neg`)
+neg <- function(.model, ...) UseMethod("neg")
+
+neg.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "neg", ...)
+
+#' square of a model (the Python method `square`)
+square <- function(.model, ...) UseMethod("square")
+
+square.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "square", ...)
+
+#' rsqrt of a model (the Python method `rsqrt`)
+rsqrt <- function(.model, ...) UseMethod("rsqrt")
+
+rsqrt.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "rsqrt", ...)
+
+#' outer_model of a model (the Python method `outer`) Its core name is `outer`.
+outer_model <- function(.model, ...) UseMethod("outer_model")
+
+outer_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "outer", ...)
+
+#' arange of a model (the Python method `arange`)
+arange <- function(.model, ...) UseMethod("arange")
+
+arange.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "arange", ...)
+
+#' eye of a model (the Python method `eye`)
+eye <- function(.model, ...) UseMethod("eye")
+
+eye.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "eye", ...)
+
+#' scatter_nd of a model (the Python method `scatter_nd`)
+scatter_nd <- function(.model, ...) UseMethod("scatter_nd")
+
+scatter_nd.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "scatter_nd", ...)
+
+#' non_max_suppression of a model (the Python method `non_max_suppression`)
+non_max_suppression <- function(.model, ...) UseMethod("non_max_suppression")
+
+non_max_suppression.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "non_max_suppression", ...)
+
+#' lgamma_model of a model (the Python method `lgamma`) Its core name is `lgamma`.
+lgamma_model <- function(.model, ...) UseMethod("lgamma_model")
+
+lgamma_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "lgamma", ...)
+
+#' digamma_model of a model (the Python method `digamma`) Its core name is `digamma`.
+digamma_model <- function(.model, ...) UseMethod("digamma_model")
+
+digamma_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "digamma", ...)
+
+#' randn_like of a model (the Python method `randn_like`)
+randn_like <- function(.model, ...) UseMethod("randn_like")
+
+randn_like.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "randn_like", ...)
+
+#' nb_log_prob of a model (the Python method `nb_log_prob`)
+nb_log_prob <- function(.model, ...) UseMethod("nb_log_prob")
+
+nb_log_prob.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "nb_log_prob", ...)
+
+#' zinb_log_prob of a model (the Python method `zinb_log_prob`)
+zinb_log_prob <- function(.model, ...) UseMethod("zinb_log_prob")
+
+zinb_log_prob.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "zinb_log_prob", ...)
+
+#' poisson_log_prob of a model (the Python method `poisson_log_prob`)
+poisson_log_prob <- function(.model, ...) UseMethod("poisson_log_prob")
+
+poisson_log_prob.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "poisson_log_prob", ...)
+
+#' gamma_sample of a model (the Python method `gamma_sample`)
+gamma_sample <- function(.model, ...) UseMethod("gamma_sample")
+
+gamma_sample.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "gamma_sample", ...)
+
+#' poisson_sample of a model (the Python method `poisson_sample`)
+poisson_sample <- function(.model, ...) UseMethod("poisson_sample")
+
+poisson_sample.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "poisson_sample", ...)
+
+#' fft_model of a model (the Python method `fft`) Its core name is `fft`.
+fft_model <- function(.model, ...) UseMethod("fft_model")
+
+fft_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "fft", ...)
+
+#' ifft of a model (the Python method `ifft`)
+ifft <- function(.model, ...) UseMethod("ifft")
+
+ifft.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "ifft", ...)
+
+#' rfft of a model (the Python method `rfft`)
+rfft <- function(.model, ...) UseMethod("rfft")
+
+rfft.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "rfft", ...)
+
+#' irfft of a model (the Python method `irfft`)
+irfft <- function(.model, ...) UseMethod("irfft")
+
+irfft.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "irfft", ...)
+
+#' fftn of a model (the Python method `fftn`)
+fftn <- function(.model, ...) UseMethod("fftn")
+
+fftn.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "fftn", ...)
+
+#' ifftn of a model (the Python method `ifftn`)
+ifftn <- function(.model, ...) UseMethod("ifftn")
+
+ifftn.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "ifftn", ...)
+
+#' rfftn of a model (the Python method `rfftn`)
+rfftn <- function(.model, ...) UseMethod("rfftn")
+
+rfftn.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "rfftn", ...)
+
+#' irfftn of a model (the Python method `irfftn`)
+irfftn <- function(.model, ...) UseMethod("irfftn")
+
+irfftn.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "irfftn", ...)
+
+#' fft2 of a model (the Python method `fft2`)
+fft2 <- function(.model, ...) UseMethod("fft2")
+
+fft2.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "fft2", ...)
+
+#' ifft2 of a model (the Python method `ifft2`)
+ifft2 <- function(.model, ...) UseMethod("ifft2")
+
+ifft2.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "ifft2", ...)
+
+#' rfft2 of a model (the Python method `rfft2`)
+rfft2 <- function(.model, ...) UseMethod("rfft2")
+
+rfft2.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "rfft2", ...)
+
+#' irfft2 of a model (the Python method `irfft2`)
+irfft2 <- function(.model, ...) UseMethod("irfft2")
+
+irfft2.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "irfft2", ...)
+
+#' batch_norm of a model (the Python method `batch_norm`)
+batch_norm <- function(.model, ...) UseMethod("batch_norm")
+
+batch_norm.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "batch_norm", ...)
+
+#' instance_norm of a model (the Python method `instance_norm`)
+instance_norm <- function(.model, ...) UseMethod("instance_norm")
+
+instance_norm.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "instance_norm", ...)
+
+#' multi_head_attention of a model (the Python method `multi_head_attention`)
+multi_head_attention <- function(.model, ...) UseMethod("multi_head_attention")
+
+multi_head_attention.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "multi_head_attention", ...)
+
+#' smooth_l1_loss of a model (the Python method `smooth_l1_loss`)
+smooth_l1_loss <- function(.model, ...) UseMethod("smooth_l1_loss")
+
+smooth_l1_loss.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "smooth_l1_loss", ...)
+
+#' nll_loss of a model (the Python method `nll_loss`)
+nll_loss <- function(.model, ...) UseMethod("nll_loss")
+
+nll_loss.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "nll_loss", ...)
+
+#' kl_div of a model (the Python method `kl_div`)
+kl_div <- function(.model, ...) UseMethod("kl_div")
+
+kl_div.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "kl_div", ...)
+
+#' binary_cross_entropy_with_logits of a model (the Python method `binary_cross_entropy_with_logits`)
+binary_cross_entropy_with_logits <- function(.model, ...) UseMethod("binary_cross_entropy_with_logits")
+
+binary_cross_entropy_with_logits.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "binary_cross_entropy_with_logits", ...)
+
+#' ctc_loss of a model (the Python method `ctc_loss`)
+ctc_loss <- function(.model, ...) UseMethod("ctc_loss")
+
+ctc_loss.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "ctc_loss", ...)
 
 #' nn_conv of a model (the Python method `nn_conv`)
-nn_conv <- function(model, ...) UseMethod("nn_conv")
+nn_conv <- function(.model, ...) UseMethod("nn_conv")
 
-nn_conv.mojolearn_model <- function(model, ...) .ml_apply_any(model, "nn_conv", ...)
+nn_conv.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "nn_conv", ...)
 
 #' dmpnn of a model (the Python method `dmpnn`)
-dmpnn <- function(model, ...) UseMethod("dmpnn")
+dmpnn <- function(.model, ...) UseMethod("dmpnn")
 
-dmpnn.mojolearn_model <- function(model, ...) .ml_apply_any(model, "dmpnn", ...)
+dmpnn.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "dmpnn", ...)
 
 #' mesh_block of a model (the Python method `mesh_block`)
-mesh_block <- function(model, ...) UseMethod("mesh_block")
+mesh_block <- function(.model, ...) UseMethod("mesh_block")
 
-mesh_block.mojolearn_model <- function(model, ...) .ml_apply_any(model, "mesh_block", ...)
+mesh_block.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "mesh_block", ...)
 
 #' inspect of a model (the Python method `inspect`)
-inspect <- function(model, ...) UseMethod("inspect")
+inspect <- function(.model, ...) UseMethod("inspect")
 
-inspect.mojolearn_model <- function(model, ...) .ml_apply_any(model, "inspect", ...)
+inspect.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "inspect", ...)
 
 #' profile_model of a model (the Python method `profile`) Its core name is `profile`.
-profile_model <- function(model, ...) UseMethod("profile_model")
+profile_model <- function(.model, ...) UseMethod("profile_model")
 
-profile_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "profile", ...)
+profile_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "profile", ...)
 
 #' run_if of a model (the Python method `run_if`)
-run_if <- function(model, ...) UseMethod("run_if")
+run_if <- function(.model, ...) UseMethod("run_if")
 
-run_if.mojolearn_model <- function(model, ...) .ml_apply_any(model, "run_if", ...)
+run_if.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "run_if", ...)
 
 #' run_dynamic of a model (the Python method `run_dynamic`)
-run_dynamic <- function(model, ...) UseMethod("run_dynamic")
+run_dynamic <- function(.model, ...) UseMethod("run_dynamic")
 
-run_dynamic.mojolearn_model <- function(model, ...) .ml_apply_any(model, "run_dynamic", ...)
+run_dynamic.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "run_dynamic", ...)
 
 #' vjp_if of a model (the Python method `vjp_if`)
-vjp_if <- function(model, ...) UseMethod("vjp_if")
+vjp_if <- function(.model, ...) UseMethod("vjp_if")
 
-vjp_if.mojolearn_model <- function(model, ...) .ml_apply_any(model, "vjp_if", ...)
+vjp_if.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "vjp_if", ...)
 
 #' vjp_while of a model (the Python method `vjp_while`)
-vjp_while <- function(model, ...) UseMethod("vjp_while")
+vjp_while <- function(.model, ...) UseMethod("vjp_while")
 
-vjp_while.mojolearn_model <- function(model, ...) .ml_apply_any(model, "vjp_while", ...)
+vjp_while.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "vjp_while", ...)
 
 #' while_loop of a model (the Python method `while_loop`)
-while_loop <- function(model, ...) UseMethod("while_loop")
+while_loop <- function(.model, ...) UseMethod("while_loop")
 
-while_loop.mojolearn_model <- function(model, ...) .ml_apply_any(model, "while_loop", ...)
+while_loop.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "while_loop", ...)
 
 #' fit_if of a model (the Python method `fit_if`)
-fit_if <- function(model, ...) UseMethod("fit_if")
+fit_if <- function(.model, ...) UseMethod("fit_if")
 
-fit_if.mojolearn_model <- function(model, ...) .ml_apply_any(model, "fit_if", ...)
+fit_if.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "fit_if", ...)
 
 #' partition of a model (the Python method `partition`)
-partition <- function(model, ...) UseMethod("partition")
+partition <- function(.model, ...) UseMethod("partition")
 
-partition.mojolearn_model <- function(model, ...) .ml_apply_any(model, "partition", ...)
+partition.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "partition", ...)
 
 #' distribute of a model (the Python method `distribute`)
-distribute <- function(model, ...) UseMethod("distribute")
+distribute <- function(.model, ...) UseMethod("distribute")
 
-distribute.mojolearn_model <- function(model, ...) .ml_apply_any(model, "distribute", ...)
+distribute.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "distribute", ...)
 
 #' save_control of a model (the Python method `save_control`)
-save_control <- function(model, ...) UseMethod("save_control")
+save_control <- function(.model, ...) UseMethod("save_control")
 
-save_control.mojolearn_model <- function(model, ...) .ml_apply_any(model, "save_control", ...)
+save_control.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "save_control", ...)
 
 #' save_training of a model (the Python method `save_training`)
-save_training <- function(model, ...) UseMethod("save_training")
+save_training <- function(.model, ...) UseMethod("save_training")
 
-save_training.mojolearn_model <- function(model, ...) .ml_apply_any(model, "save_training", ...)
+save_training.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "save_training", ...)
 
 #' run_torch of a model (the Python method `run_torch`)
-run_torch <- function(model, ...) UseMethod("run_torch")
+run_torch <- function(.model, ...) UseMethod("run_torch")
 
-run_torch.mojolearn_model <- function(model, ...) .ml_apply_any(model, "run_torch", ...)
+run_torch.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "run_torch", ...)
 
 #' data_bytes of a model (the Python method `data_bytes`)
-data_bytes <- function(model, ...) UseMethod("data_bytes")
+data_bytes <- function(.model, ...) UseMethod("data_bytes")
 
-data_bytes.mojolearn_model <- function(model, ...) .ml_apply_any(model, "data_bytes", ...)
+data_bytes.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "data_bytes", ...)
 
 #' residency of a model (the Python method `residency`)
-residency <- function(model, ...) UseMethod("residency")
+residency <- function(.model, ...) UseMethod("residency")
 
-residency.mojolearn_model <- function(model, ...) .ml_apply_any(model, "residency", ...)
+residency.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "residency", ...)
 
 #' next_records of a model (the Python method `next_records`)
-next_records <- function(model, ...) UseMethod("next_records")
+next_records <- function(.model, ...) UseMethod("next_records")
 
-next_records.mojolearn_model <- function(model, ...) .ml_apply_any(model, "next_records", ...)
+next_records.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "next_records", ...)
 
 #' query of a model (the Python method `query`)
-query <- function(model, ...) UseMethod("query")
+query <- function(.model, ...) UseMethod("query")
 
-query.mojolearn_model <- function(model, ...) .ml_apply_any(model, "query", ...)
+query.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "query", ...)
 
 #' random of a model (the Python method `random`)
-random <- function(model, ...) UseMethod("random")
+random <- function(.model, ...) UseMethod("random")
 
-random.mojolearn_model <- function(model, ...) .ml_apply_any(model, "random", ...)
+random.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "random", ...)
 
 #' standard_normal of a model (the Python method `standard_normal`)
-standard_normal <- function(model, ...) UseMethod("standard_normal")
+standard_normal <- function(.model, ...) UseMethod("standard_normal")
 
-standard_normal.mojolearn_model <- function(model, ...) .ml_apply_any(model, "standard_normal", ...)
+standard_normal.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "standard_normal", ...)
 
 #' exponential of a model (the Python method `exponential`)
-exponential <- function(model, ...) UseMethod("exponential")
+exponential <- function(.model, ...) UseMethod("exponential")
 
-exponential.mojolearn_model <- function(model, ...) .ml_apply_any(model, "exponential", ...)
+exponential.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "exponential", ...)
 
 #' standard_exponential of a model (the Python method `standard_exponential`)
-standard_exponential <- function(model, ...) UseMethod("standard_exponential")
+standard_exponential <- function(.model, ...) UseMethod("standard_exponential")
 
-standard_exponential.mojolearn_model <- function(model, ...) .ml_apply_any(model, "standard_exponential", ...)
+standard_exponential.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "standard_exponential", ...)
 
 #' gamma_model of a model (the Python method `gamma`) Its core name is `gamma`.
-gamma_model <- function(model, ...) UseMethod("gamma_model")
+gamma_model <- function(.model, ...) UseMethod("gamma_model")
 
-gamma_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "gamma", ...)
+gamma_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "gamma", ...)
 
 #' standard_gamma of a model (the Python method `standard_gamma`)
-standard_gamma <- function(model, ...) UseMethod("standard_gamma")
+standard_gamma <- function(.model, ...) UseMethod("standard_gamma")
 
-standard_gamma.mojolearn_model <- function(model, ...) .ml_apply_any(model, "standard_gamma", ...)
+standard_gamma.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "standard_gamma", ...)
 
 #' integers of a model (the Python method `integers`)
-integers <- function(model, ...) UseMethod("integers")
+integers <- function(.model, ...) UseMethod("integers")
 
-integers.mojolearn_model <- function(model, ...) .ml_apply_any(model, "integers", ...)
+integers.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "integers", ...)
 
 #' random_base2 of a model (the Python method `random_base2`)
-random_base2 <- function(model, ...) UseMethod("random_base2")
+random_base2 <- function(.model, ...) UseMethod("random_base2")
 
-random_base2.mojolearn_model <- function(model, ...) .ml_apply_any(model, "random_base2", ...)
+random_base2.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "random_base2", ...)
 
 #' fast_forward of a model (the Python method `fast_forward`)
-fast_forward <- function(model, ...) UseMethod("fast_forward")
+fast_forward <- function(.model, ...) UseMethod("fast_forward")
 
-fast_forward.mojolearn_model <- function(model, ...) .ml_apply_any(model, "fast_forward", ...)
+fast_forward.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "fast_forward", ...)
 
-#' filter_model: fit a model (the Python method `filter`) Its core name is `filter`.
-filter_model <- function(model, ...) UseMethod("filter_model")
+#' filter_model of a model (the Python method `filter`) Its core name is `filter`.
+filter_model <- function(.model, ...) UseMethod("filter_model")
 
-filter_model.mojolearn_model <- function(model, X = NULL, y = NULL, sample_weight = NULL, ...) {
-  method <- "filter"
-  .ml_fitted(.ml_fit(model, method, X, y, sample_weight, ...), method)
-}
+filter_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "filter", ...)
 
 #' hidden_sequence of a model (the Python method `hidden_sequence`)
-hidden_sequence <- function(model, ...) UseMethod("hidden_sequence")
+hidden_sequence <- function(.model, ...) UseMethod("hidden_sequence")
 
-hidden_sequence.mojolearn_model <- function(model, ...) .ml_apply_any(model, "hidden_sequence", ...)
+hidden_sequence.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "hidden_sequence", ...)
 
 #' reconstruct of a model (the Python method `reconstruct`)
-reconstruct <- function(model, ...) UseMethod("reconstruct")
+reconstruct <- function(.model, ...) UseMethod("reconstruct")
 
-reconstruct.mojolearn_model <- function(model, ...) .ml_apply_any(model, "reconstruct", ...)
+reconstruct.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "reconstruct", ...)
 
 #' set_item of a model (the Python method `__setitem__`) Its core name is `__setitem__`.
-set_item <- function(model, ...) UseMethod("set_item")
+set_item <- function(.model, ...) UseMethod("set_item")
 
-set_item.mojolearn_model <- function(model, ...) .ml_apply_any(model, "__setitem__", ...)
+set_item.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "__setitem__", ...)
 
 #' pseudotime of a model (the Python method `pseudotime`)
-pseudotime <- function(model, ...) UseMethod("pseudotime")
+pseudotime <- function(.model, ...) UseMethod("pseudotime")
 
-pseudotime.mojolearn_model <- function(model, ...) .ml_apply_any(model, "pseudotime", ...)
+pseudotime.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "pseudotime", ...)
 
 #' get_n_splits of a model (the Python method `get_n_splits`)
-get_n_splits <- function(model, ...) UseMethod("get_n_splits")
+get_n_splits <- function(.model, ...) UseMethod("get_n_splits")
 
-get_n_splits.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get_n_splits", ...)
+get_n_splits.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "get_n_splits", ...)
 
 #' split_window of a model (the Python method `split_window`)
-split_window <- function(model, ...) UseMethod("split_window")
+split_window <- function(.model, ...) UseMethod("split_window")
 
-split_window.mojolearn_model <- function(model, ...) .ml_apply_any(model, "split_window", ...)
+split_window.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "split_window", ...)
 
 #' smooth_model of a model (the Python method `smooth`) Its core name is `smooth`.
-smooth_model <- function(model, ...) UseMethod("smooth_model")
+smooth_model <- function(.model, ...) UseMethod("smooth_model")
 
-smooth_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "smooth", ...)
+smooth_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "smooth", ...)
 
 #' loglikelihood of a model (the Python method `loglikelihood`)
-loglikelihood <- function(model, ...) UseMethod("loglikelihood")
+loglikelihood <- function(.model, ...) UseMethod("loglikelihood")
 
-loglikelihood.mojolearn_model <- function(model, ...) .ml_apply_any(model, "loglikelihood", ...)
+loglikelihood.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "loglikelihood", ...)
 
 #' filter_information of a model (the Python method `filter_information`)
-filter_information <- function(model, ...) UseMethod("filter_information")
+filter_information <- function(.model, ...) UseMethod("filter_information")
 
-filter_information.mojolearn_model <- function(model, ...) .ml_apply_any(model, "filter_information", ...)
+filter_information.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "filter_information", ...)
 
 #' fit_right_censoring: fit a model (the Python method `fit_right_censoring`)
-fit_right_censoring <- function(model, ...) UseMethod("fit_right_censoring")
+fit_right_censoring <- function(.model, ...) UseMethod("fit_right_censoring")
 
-fit_right_censoring.mojolearn_model <- function(model, X = NULL, y = NULL, sample_weight = NULL, ...) {
+fit_right_censoring.mojolearn_model <- function(.model, X = NULL, y = NULL, sample_weight = NULL, ...) {
   method <- "fit_right_censoring"
-  .ml_fitted(.ml_fit(model, method, X, y, sample_weight, ...), method)
+  .ml_fitted(.ml_fit(.model, method, X, y, sample_weight, ...), method)
 }
 
 #' survival_function_at_times of a model (the Python method `survival_function_at_times`)
-survival_function_at_times <- function(model, ...) UseMethod("survival_function_at_times")
+survival_function_at_times <- function(.model, ...) UseMethod("survival_function_at_times")
 
-survival_function_at_times.mojolearn_model <- function(model, ...) .ml_apply_any(model, "survival_function_at_times", ...)
+survival_function_at_times.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "survival_function_at_times", ...)
 
 #' cumulative_density_at_times of a model (the Python method `cumulative_density_at_times`)
-cumulative_density_at_times <- function(model, ...) UseMethod("cumulative_density_at_times")
+cumulative_density_at_times <- function(.model, ...) UseMethod("cumulative_density_at_times")
 
-cumulative_density_at_times.mojolearn_model <- function(model, ...) .ml_apply_any(model, "cumulative_density_at_times", ...)
+cumulative_density_at_times.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "cumulative_density_at_times", ...)
 
 #' percentile of a model (the Python method `percentile`)
-percentile <- function(model, ...) UseMethod("percentile")
+percentile <- function(.model, ...) UseMethod("percentile")
 
-percentile.mojolearn_model <- function(model, ...) .ml_apply_any(model, "percentile", ...)
+percentile.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "percentile", ...)
 
 #' at_risk_counts of a model (the Python method `at_risk_counts`)
-at_risk_counts <- function(model, ...) UseMethod("at_risk_counts")
+at_risk_counts <- function(.model, ...) UseMethod("at_risk_counts")
 
-at_risk_counts.mojolearn_model <- function(model, ...) .ml_apply_any(model, "at_risk_counts", ...)
+at_risk_counts.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "at_risk_counts", ...)
 
 #' predict_cumulative_hazard of a model (the Python method `predict_cumulative_hazard`)
-predict_cumulative_hazard <- function(model, ...) UseMethod("predict_cumulative_hazard")
+predict_cumulative_hazard <- function(.model, ...) UseMethod("predict_cumulative_hazard")
 
-predict_cumulative_hazard.mojolearn_model <- function(model, ...) .ml_apply_any(model, "predict_cumulative_hazard", ...)
+predict_cumulative_hazard.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "predict_cumulative_hazard", ...)
 
 #' predict_survival_function of a model (the Python method `predict_survival_function`)
-predict_survival_function <- function(model, ...) UseMethod("predict_survival_function")
+predict_survival_function <- function(.model, ...) UseMethod("predict_survival_function")
 
-predict_survival_function.mojolearn_model <- function(model, ...) .ml_apply_any(model, "predict_survival_function", ...)
+predict_survival_function.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "predict_survival_function", ...)
 
 #' predict_median of a model (the Python method `predict_median`)
-predict_median <- function(model, ...) UseMethod("predict_median")
+predict_median <- function(.model, ...) UseMethod("predict_median")
 
-predict_median.mojolearn_model <- function(model, ...) .ml_apply_any(model, "predict_median", ...)
+predict_median.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "predict_median", ...)
 
 #' predict_percentile of a model (the Python method `predict_percentile`)
-predict_percentile <- function(model, ...) UseMethod("predict_percentile")
+predict_percentile <- function(.model, ...) UseMethod("predict_percentile")
 
-predict_percentile.mojolearn_model <- function(model, ...) .ml_apply_any(model, "predict_percentile", ...)
+predict_percentile.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "predict_percentile", ...)
 
 #' predict_expectation of a model (the Python method `predict_expectation`)
-predict_expectation <- function(model, ...) UseMethod("predict_expectation")
+predict_expectation <- function(.model, ...) UseMethod("predict_expectation")
 
-predict_expectation.mojolearn_model <- function(model, ...) .ml_apply_any(model, "predict_expectation", ...)
+predict_expectation.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "predict_expectation", ...)
 
 #' log_likelihood_ratio_test of a model (the Python method `log_likelihood_ratio_test`)
-log_likelihood_ratio_test <- function(model, ...) UseMethod("log_likelihood_ratio_test")
+log_likelihood_ratio_test <- function(.model, ...) UseMethod("log_likelihood_ratio_test")
 
-log_likelihood_ratio_test.mojolearn_model <- function(model, ...) .ml_apply_any(model, "log_likelihood_ratio_test", ...)
+log_likelihood_ratio_test.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "log_likelihood_ratio_test", ...)
 
 #' predict_cumulative_incidence of a model (the Python method `predict_cumulative_incidence`)
-predict_cumulative_incidence <- function(model, ...) UseMethod("predict_cumulative_incidence")
+predict_cumulative_incidence <- function(.model, ...) UseMethod("predict_cumulative_incidence")
 
-predict_cumulative_incidence.mojolearn_model <- function(model, ...) .ml_apply_any(model, "predict_cumulative_incidence", ...)
+predict_cumulative_incidence.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "predict_cumulative_incidence", ...)
 
 #' predict_cumulative_hazard_function of a model (the Python method `predict_cumulative_hazard_function`)
-predict_cumulative_hazard_function <- function(model, ...) UseMethod("predict_cumulative_hazard_function")
+predict_cumulative_hazard_function <- function(.model, ...) UseMethod("predict_cumulative_hazard_function")
 
-predict_cumulative_hazard_function.mojolearn_model <- function(model, ...) .ml_apply_any(model, "predict_cumulative_hazard_function", ...)
+predict_cumulative_hazard_function.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "predict_cumulative_hazard_function", ...)
 
 #' get_depth of a model (the Python method `get_depth`)
-get_depth <- function(model, ...) UseMethod("get_depth")
+get_depth <- function(.model, ...) UseMethod("get_depth")
 
-get_depth.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get_depth", ...)
+get_depth.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "get_depth", ...)
 
 #' get_n_leaves of a model (the Python method `get_n_leaves`)
-get_n_leaves <- function(model, ...) UseMethod("get_n_leaves")
+get_n_leaves <- function(.model, ...) UseMethod("get_n_leaves")
 
-get_n_leaves.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get_n_leaves", ...)
+get_n_leaves.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "get_n_leaves", ...)
 
 #' get_covariance of a model (the Python method `get_covariance`)
-get_covariance <- function(model, ...) UseMethod("get_covariance")
+get_covariance <- function(.model, ...) UseMethod("get_covariance")
 
-get_covariance.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get_covariance", ...)
+get_covariance.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "get_covariance", ...)
 
 #' perplexity of a model (the Python method `perplexity`)
-perplexity <- function(model, ...) UseMethod("perplexity")
+perplexity <- function(.model, ...) UseMethod("perplexity")
 
-perplexity.mojolearn_model <- function(model, ...) .ml_apply_any(model, "perplexity", ...)
+perplexity.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "perplexity", ...)
 
 #' reconstruction_error of a model (the Python method `reconstruction_error`)
-reconstruction_error <- function(model, ...) UseMethod("reconstruction_error")
+reconstruction_error <- function(.model, ...) UseMethod("reconstruction_error")
 
-reconstruction_error.mojolearn_model <- function(model, ...) .ml_apply_any(model, "reconstruction_error", ...)
+reconstruction_error.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "reconstruction_error", ...)
 
 #' recommend of a model (the Python method `recommend`)
-recommend <- function(model, ...) UseMethod("recommend")
+recommend <- function(.model, ...) UseMethod("recommend")
 
-recommend.mojolearn_model <- function(model, ...) .ml_apply_any(model, "recommend", ...)
+recommend.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "recommend", ...)
 
 #' similar_items of a model (the Python method `similar_items`)
-similar_items <- function(model, ...) UseMethod("similar_items")
+similar_items <- function(.model, ...) UseMethod("similar_items")
 
-similar_items.mojolearn_model <- function(model, ...) .ml_apply_any(model, "similar_items", ...)
+similar_items.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "similar_items", ...)
 
 #' predict_f of a model (the Python method `predict_f`)
-predict_f <- function(model, ...) UseMethod("predict_f")
+predict_f <- function(.model, ...) UseMethod("predict_f")
 
-predict_f.mojolearn_model <- function(model, ...) .ml_apply_any(model, "predict_f", ...)
+predict_f.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "predict_f", ...)
 
 #' predict_y of a model (the Python method `predict_y`)
-predict_y <- function(model, ...) UseMethod("predict_y")
+predict_y <- function(.model, ...) UseMethod("predict_y")
 
-predict_y.mojolearn_model <- function(model, ...) .ml_apply_any(model, "predict_y", ...)
+predict_y.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "predict_y", ...)
 
 # ---- Python's protocol methods as R's (R_PROTOCOL: length, as.list, [[, $call), for their classes only
 

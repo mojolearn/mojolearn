@@ -5,11 +5,11 @@
 \title{checkpoint_method of a fitted model}
 \description{The fitted model's checkpoint_method (the Python method checkpoint): the core runs the operation and gives its output. Its core name is `checkpoint`.}
 \usage{
-checkpoint_method(model, ...)
-\method{checkpoint_method}{mojolearn_model}(model, X = NULL, y = NULL, ...)
+checkpoint_method(.model, ...)
+\method{checkpoint_method}{mojolearn_model}(.model, X = NULL, y = NULL, ...)
 }
 \arguments{
-\item{model}{a fitted model (an estimator with no fit: the unfitted one).}
+\item{.model}{a fitted model (an estimator with no fit: the unfitted one).}
 \item{X}{the data, one row per sample (NULL for a method without X).}
 \item{y}{the true targets or labels, where the method takes them.}
 \item{...}{the method's keywords, by name.}

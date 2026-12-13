@@ -35,9 +35,10 @@
 # - a fit's `classes` word other than "none" / "labels" (R's fit sends the class word itself);
 # - a state taken from an output of bare int64 words (R adopts a state only as the glue hands it, an external
 #   pointer: the glue adopts every state output itself, so such an output is a model already);
-# - per WORD, the case still running every other check: `dtype` of a number output beyond its R type family (R holds
-#   float32 and float64 alike as double, int64 / uint32 as double: F32 vs F64 and the integer widths cannot be told
-#   apart; the family is checked: double, integer, complex, raw, logical, character).
+# - per WORD, the case still running every other check: an int64 `bits` word past 2^53 (R's double holds it inexactly).
+# A `dtype` of a number output is checked by its R type family (R holds float32 and float64 alike as double, int64 /
+# uint32 as double: the family is the check R makes: double, integer, complex, raw, logical, character), counted as a
+# note, not a skip (lane w54-r).
 # Shapes: R holds a scalar as a vector of one, so an expected shape [] and [1] both match a vector of length one.
 # Refusals: R's condition does not tell the core's refusal from the adapter's stop(); any error's message is compared.
 # A handle attribute's RESULT (version 2 `result`): the handles field and "family" are the core's words, as the glue's
@@ -77,6 +78,8 @@ mc_new_case <- function(r) {
   c$slots <- list()
   c$fails <- character(0)
   c$word_skips <- character(0)
+  c$made <- list()  # (each state's construct values by its name: mc_check_refusal's whole-float reading)
+  c$notes <- character(0)  # (a dtype checked by its R type family: counted, mc_expect)
   c
 }
 
@@ -159,6 +162,14 @@ mc_word_value <- function(word, dtype) {
     },
     NA_real_)
 }
+# the double nearest an int64 word's value (its bytes summed in double: past 2^53 R's best, never NA)
+mc_int64_near <- function(word) {
+  b <- mc_word_bytes(word)
+  v <- 0
+  for (k in rev(seq_along(b))) v <- v * 256 + as.integer(b[[k]])  # small-loop(a word's 8 bytes)
+  if (as.integer(b[[length(b)]]) >= 128L) v <- v - 2^64
+  v
+}
 # the stored word of element x of an R output read with words of `size` bytes: a double as float64 (8) or float32
 # (4) or bfloat16 (2, its float32's top half); an integer as int32 (4) or a byte (1); NULL when R cannot tell
 mc_stored_words <- function(x, family, size) {
@@ -199,6 +210,18 @@ mc_field <- function(x) {
   if (is.list(x) && length(x) > 0L && all(vapply(x, inherits, logical(1), "mojolearn_tensor"))) {
     return(list(family = "double", shape = length(x), values = vapply(x, function(t) as.double(t$id), numeric(1)),
                 texts = NULL, raw = x))
+  }
+  # lane w54-r (run ea51e7676f: "fit_loop_ / feature_range_: 0 elements, expected 2", "element 0 is outside its 0", "an R
+  # list, expected dtype F64", "shape [] differs from [2]"): a list attribute or tuple R answers as a list of its items
+  # (attribute(): "an R list of its items"), each a number, is read as its elements, as the C and Python runners read
+  # the tuple (a list of equal-length vectors as rows); the list stays the value (`raw`). Was: a list held no elements
+  if (is.list(x) && length(x) > 0L && !is.object(x) &&
+      all(vapply(x, function(e) (is.numeric(e) || is.logical(e)) && !is.object(e) && length(e) > 0L, logical(1)))) {
+    flat <- unlist(lapply(x, mc_flat), use.names = FALSE)
+    lens <- lengths(x)
+    family <- if (is.logical(flat)) "logical" else if (is.integer(flat)) "integer" else "double"
+    return(list(family = family, shape = if (all(lens == 1L)) length(x) else if (all(lens == lens[[1L]]))
+      c(length(x), lens[[1L]]) else length(flat), values = as.double(flat), texts = NULL, raw = x))
   }
   shape <- if (is.null(dim(x))) length(x) else dim(x)
   if (is.null(x)) return(list(family = "none", shape = integer(0), values = double(0), texts = NULL, raw = x))
@@ -560,6 +583,14 @@ mc_method <- function(c, on, method, call) {
     })
     y <- NULL
   }
+  # lane w54-r (run ea51e7676f, p3split_rows_leave_p_out_3_of_3: "was not refused (expected ValueError: p=3 must be
+  # strictly less than the number of samples=3)"): a method R answers lazily (the manifest's "iterated": split's
+  # iterator function, R/model.R `.ml_windows`) asks the core only for its count until iterated, so the call's refusal
+  # and its whole answer were never reached; the case calls it BY NAME, which keeps its whole answer (`.ml_apply`), as
+  # the C runner's one call
+  if (!is.null(meth$iterated)) {
+    return(mojolearn:::.ml_apply(on$model, method, X, y, sample_weight = w, keywords = kw))
+  }
   if (!is.null(y)) kw["y"] <- list(y)
   if (!is.null(w)) kw["sample_weight"] <- list(w)
   if (!is.null(meth$rich)) {
@@ -595,7 +626,16 @@ mc_result <- function(on, name) {
   # (lane adopt-r-matlab, core-forms B1: the glue's present, whose answer of states holds the same handles and families;
   # was its attribute_states, deleted)
   r <- mojolearn:::.ml_classed(.Call(mojolearn:::C_ml_present, mojolearn:::.state(on$model), name, 0L))
-  if (!is.null(attr(r, "ml_form"))) stop(sprintf("%s is not a handle-valued attribute: its answer holds no states", name))
+  # lane w54-r (run ea51e7676f, owed_core.classes_per_output_* and p3vote_multi_case: "classes_ is not a handle-valued
+  # attribute: its answer holds no states"): the C runner's `result` reads mojolearn_estimator_result of ANY attribute,
+  # a list attribute's items as its fields "0", "1", ... (a multi-output classes_); an answer of no states is read as
+  # `present` reads it (mc_present_answer), its items by index. Was: refused here
+  if (!is.null(attr(r, "ml_form"))) {
+    value <- mojolearn:::.ml_result_value(r)
+    # (an unnamed list: its items read by index, mc_read's walk of "0", "1")
+    if (is.list(value) && is.null(names(value))) return(list(kind = "answer", value = value))
+    return(mc_present_answer(on, name, r))
+  }
   models <- lapply(r$states, function(state) {
     cls <- mojolearn:::.ml_state_class(state)
     .Call(mojolearn:::C_ml_name_state, state, cls)
@@ -611,8 +651,10 @@ mc_result <- function(on, name) {
 # `present`: an attribute's answer whole, the glue's present (mojolearn_estimator_present), read by the one nested
 # reader (an answer of states: the models, as `result` reads them); the RESULT's paths are its fields
 mc_present <- function(on, name) {
-  state <- mojolearn:::.state(on$model)
-  r <- .Call(mojolearn:::C_ml_present, state, name, 0L)
+  mc_present_answer(on, name, .Call(mojolearn:::C_ml_present, mojolearn:::.state(on$model), name, 0L))
+}
+# the glue's present answer `r` as the case's slot (`present`, and `result` of an answer holding no states)
+mc_present_answer <- function(on, name, r) {
   if (is.null(attr(r, "ml_form"))) return(list(kind = "answer", value = mojolearn:::.ml_attribute_models(on$model, r)))
   value <- mojolearn:::.ml_result_value(r)
   if (is.list(value) && !is.null(names(value))) return(list(kind = "answer", value = value))
@@ -730,6 +772,13 @@ mc_make <- function(c, cls, construct, framework = NULL) {
   # only a construction that makes its state, a named constructor or a construct-with-arrays, holds one), and
   # `.state()` refuses an unfitted model ("this X is not fitted: call fit() first"): every make of a lazy model failed.
   # The class is read from a state the model already holds; a model without one is of the case's class
+  # lane w54-r (run ea51e7676f, fn264 / fn275 fit_forest: "classes_ refused: this RandomForestClassifier is not fitted"
+  # after parallel_ensemble.fit_forest fitted $par): the C runner's make holds a LIVE state from the make on, which a
+  # later call changes in place (a function that fits the estimator it is given, Python's in-place fit). A lazy R model
+  # sent its values as a fresh state each time (`.ml_nested_state`), fitted and dropped, so $par stayed unfitted. The
+  # model now holds the state the make makes (`.ml_state_new`, as a persistent model's construction), so every later
+  # call reaches the same state, as in the C runner
+  if (inherits(model, "mojolearn_model") && is.null(model$state)) model$state <- mojolearn:::.ml_state_new(model)
   core <- if (inherits(model, "mojolearn_model") && !is.null(model$state)) mojolearn:::.ml_state_class(model$state) else NULL
   mc_state(model, if (is.character(core) && length(core) == 1L && nzchar(core)) core else cls)
 }
@@ -964,8 +1013,11 @@ mc_expect <- function(c, s, x) {
       mc_fail(c, sprintf("%s: an R %s, expected dtype %s (R's %s)", what, f$family, x$dtype,
                          paste(families, collapse = " / ")))
     } else if (!isTRUE(mc_dtype_exact[x$dtype])) {
-      mc_word_skip(c, sprintf("dtype %s of %s: checked as R's %s only (R holds float32 and float64 alike as double, int64 and uint32 as double)",
-                              x$dtype, what, f$family))
+      # lane w54-r (decided; run ea51e7676f: 38 cases SKIPPED only for this): the R type family IS the whole dtype
+      # check R can make (R holds float32 and float64 alike as double, int64 and uint32 as double: one R type for
+      # each family, by design), and it was made above, so it is a NOTE counted by test-member-cases.R, never a skip
+      # of a case whose every check ran. A family that differs is still a failure
+      c$notes <- c(c$notes, sprintf("dtype %s of %s: checked as R's %s family", x$dtype, what, f$family))
     }
   }
   if (!is.null(x$shape)) {
@@ -1040,6 +1092,16 @@ mc_expect <- function(c, s, x) {
     raw <- f$values[w$idx + 1L]
     stored <- mc_stored_words(raw, f$family, size)
     for (i in seq_len(min(n, length(words)))) {
+      if (!identical(stored[[i]], words[[i]]) && size == 8L && identical(f$family, "double") && is.finite(raw[[i]]) &&
+          abs(raw[[i]]) >= 2^53 && is.na(mc_word_value(words[[i]], "I64")) &&
+          abs(raw[[i]] - mc_int64_near(words[[i]])) <= 1e-15 * abs(raw[[i]])) {
+        # lane w54-r (run ea51e7676f, cases2_p3split_leave_p_out_exact_count: n_splits "stored word 43d90c23fa46b93a
+        # differs from 64308fe91ae4e60c"): an int64 word past 2^53, which R holds as a double inexactly (the header's
+        # rule for bits input words, mc_word_value), is a word R cannot tell apart: SKIPPED with the reason
+        mc_word_skip(c, sprintf("bits of %s[%d]: the int64 word %s is past 2^53, which R's double holds inexactly",
+                                what, i - 1L, words[[i]]))
+        next
+      }
       good <- identical(stored[[i]], words[[i]]) ||
         (size == 8L && identical(f$family, "double") && is.finite(raw[[i]]) && raw[[i]] == round(raw[[i]]) &&
            abs(raw[[i]]) < 2^53 && identical(mc_int64_word(raw[[i]]), words[[i]]))
@@ -1223,6 +1285,12 @@ mc_call <- function(c, call) {
   got <- switch(op,
     method = mc_try({
       v <- mc_method(c, on, name, call)
+      # lane w54-r (run ea51e7676f, py4_batch_source_open_reports_the_stream: "no output state (the call answers format,
+      # epoch, ...)"): a rich method of ONE output answers it as itself (R/model.R `.ml_call_rich`), so a decoded JSON
+      # output (state_dict's "state", a named list) read as the call's several outputs; such an answer is that output,
+      # under its name, as the C runner reads it
+      outs <- Filter(function(o) !(o$kind %in% c("self", "none")), mojolearn:::.ml_spec(on$cls)$methods[[name]]$rich$outputs)
+      if (length(outs) == 1L && mc_is_outputs(v)) v <- stats::setNames(list(v), outs[[1L]]$name)
       # (core-forms B2 `named_fit`: the fit's result object answers its Python class as "@result_class", R's attr)
       if (isTRUE(call$named_fit) && is.list(v)) v[["@result_class"]] <- attr(v, "python_class")
       list(kind = "answer", value = v)
@@ -1267,6 +1335,7 @@ mc_call <- function(c, call) {
     if (identical(answer$kind, "state")) {
       if (op == "set_params") c$slots[[call$on]] <- answer
       else c$slots[[if (nzchar(as)) as else sprintf("#%d", c$call)]] <- answer
+      if (op == "make" && nzchar(as)) c$made[[as]] <- call$construct
     } else if (identical(answer$kind, "answer") && op == "method") {
       v <- answer$value
       model <- if (inherits(v, "mojolearn_model")) v else attr(v, "model")
@@ -1281,7 +1350,12 @@ mc_call <- function(c, call) {
   refusal <- mc_refusal_here(call$refusal)
   if (is.null(err) && mc_or_served(refusal)) refusal <- NULL  # version 2: served, so checked
   if (!is.null(refusal)) {
-    mc_check_refusal(c, err, refusal, c(call$values, call$construct))
+    # lane w54-r (run ea51e7676f, p3split_stored_values_leave_p_out_float / cases2_p3split_leave_p_out_float_p: "was not
+    # refused (expected text "TypeError: 'float' object cannot be interpreted as an integer")"): the whole float the
+    # refusal is stated for may be a value of the state's own construction (LeavePOut(p=3.0), refused at split), so the
+    # construct values of the state the call is on are read too
+    mc_check_refusal(c, err, refusal, c(call$values, call$construct,
+                                        if (nzchar(call$on)) c$made[[call$on]] else NULL))
   } else if (!is.null(err)) {
     mc_fail(c, sprintf("%s refused: %s", if (nzchar(name)) name else op, conditionMessage(err)))
   } else {
@@ -1346,6 +1420,7 @@ mc_run_case <- function(r) {
     if (!is.null(est)) {
       got <- mc_try(mc_make(c, est, r$construct))
       if (!is.null(got$value)) c$slots[["$self"]] <- got$value
+      c$made[["$self"]] <- r$construct
       refusal <- mc_refusal_here(r$refusal)
       if (is.null(got$error) && mc_or_served(refusal)) refusal <- NULL  # version 2
       if (!is.null(refusal)) {

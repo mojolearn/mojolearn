@@ -5,11 +5,11 @@
 \title{estimate_ate: fit a model}
 \description{Fits the model (the Python method estimate_ate) and returns the fitted one's outputs.}
 \usage{
-estimate_ate(model, ...)
-\method{estimate_ate}{mojolearn_model}(model, X = NULL, y = NULL, sample_weight = NULL, ...)
+estimate_ate(.model, ...)
+\method{estimate_ate}{mojolearn_model}(.model, X = NULL, y = NULL, sample_weight = NULL, ...)
 }
 \arguments{
-\item{model}{a model.}
+\item{.model}{a model.}
 \item{X}{the data, one row per sample (NULL for a fit without X).}
 \item{y}{the targets or labels, where the fit takes them.}
 \item{sample_weight}{optional weights, one per row.}

@@ -9,6 +9,7 @@ if (!is.null(mlc_file)) {
   mc_counts$replayed <- 0L
   mc_counts$other <- 0L
   mc_counts$skipped <- 0L
+  mc_counts$notes <- 0L  # (dtype expectations checked by R type family, helper-member_cases.R mc_expect)
   for (r in mlc_file$records$M) local({
     r <- r
     test_that(sprintf("member case %s.%s", if (is.list(r)) r$lane else "?", if (is.list(r)) r$name else "?"), {
@@ -30,6 +31,7 @@ if (!is.null(mlc_file)) {
         skip(sprintf("SKIPPED member case %s.%s: %s", c$lane, c$name, out$how))
       }
       mc_counts$replayed <- mc_counts$replayed + 1L
+      mc_counts$notes <- mc_counts$notes + length(c$notes)
       # (the one comparable unit, helper-conformance_cases.R: this case replayed, failed when it holds a failure)
       id <- sprintf("M %s.%s", c$lane, c$name)
       assign(id, TRUE, envir = mlc_conf$ids)
@@ -40,8 +42,8 @@ if (!is.null(mlc_file)) {
     })
   })
   test_that("member cases: the count", {
-    cat(sprintf("member cases: %d replayed, %d of another column, %d skipped\n", mc_counts$replayed, mc_counts$other,
-                mc_counts$skipped))
+    cat(sprintf("member cases: %d replayed, %d of another column, %d skipped; %d dtype expectations checked by R type family\n",
+                mc_counts$replayed, mc_counts$other, mc_counts$skipped, mc_counts$notes))
     expect_identical(mc_counts$replayed + mc_counts$other + mc_counts$skipped, length(mlc_file$records$M))
   })
 }

@@ -5,11 +5,11 @@
 \title{poisson_log_prob of a fitted model}
 \description{The fitted model's poisson_log_prob (the Python method poisson_log_prob): the core runs the operation and gives its output.}
 \usage{
-poisson_log_prob(model, ...)
-\method{poisson_log_prob}{mojolearn_model}(model, X = NULL, y = NULL, ...)
+poisson_log_prob(.model, ...)
+\method{poisson_log_prob}{mojolearn_model}(.model, X = NULL, y = NULL, ...)
 }
 \arguments{
-\item{model}{a fitted model (an estimator with no fit: the unfitted one).}
+\item{.model}{a fitted model (an estimator with no fit: the unfitted one).}
 \item{X}{the data, one row per sample (NULL for a method without X).}
 \item{y}{the true targets or labels, where the method takes them.}
 \item{...}{the method's keywords, by name.}

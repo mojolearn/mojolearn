@@ -5,11 +5,11 @@
 \title{train_step_from of a fitted model}
 \description{The fitted model's train_step_from (the Python method train_step_from): the core runs the operation and gives its output.}
 \usage{
-train_step_from(model, ...)
-\method{train_step_from}{mojolearn_model}(model, X = NULL, y = NULL, ...)
+train_step_from(.model, ...)
+\method{train_step_from}{mojolearn_model}(.model, X = NULL, y = NULL, ...)
 }
 \arguments{
-\item{model}{a fitted model (an estimator with no fit: the unfitted one).}
+\item{.model}{a fitted model (an estimator with no fit: the unfitted one).}
 \item{X}{the data, one row per sample (NULL for a method without X).}
 \item{y}{the true targets or labels, where the method takes them.}
 \item{...}{the method's keywords, by name.}

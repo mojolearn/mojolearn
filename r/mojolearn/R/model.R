@@ -99,7 +99,7 @@ centers <- function(model, ...) UseMethod("centers")
     # MOJOLEARN_FEATURES_VECTOR); the core reads it in the method's vector form (one row or one column) and refuses
     # it, in its words, for a method that takes none, as Python's 1-D X. (Deleted: R's own refusal of every vector X,
     # a difference from Python the inventory found.)
-    if ((is.double(X) || is.integer(X) || is.logical(X) || is.complex(X)) && is.null(dim(X)) &&
+    if ((is.double(X) || is.integer(X) || is.logical(X) || is.complex(X) || is.raw(X)) && is.null(dim(X)) &&
         !inherits(X, "integer64") &&
         !is.factor(X)) {
       return(X)
@@ -112,8 +112,10 @@ centers <- function(model, ...) UseMethod("centers")
   }
   # (lane last-g2: a complex X goes too, R's Rcomplex pairs described as C128 by the glue; the core takes it for a
   # method of complex X and refuses it for any other in its words. Was refused here for every estimator)
-  if (!(is.double(X) || is.integer(X) || is.logical(X) || is.complex(X))) {
-    stop(sprintf("%s must be numeric (double, integer, logical or complex); got storage mode '%s'%s",
+  # lane w54-r (run ea51e7676f, the tanimoto fingerprint cases: "got storage mode 'raw'"): a raw matrix is R's bytes,
+  # passed as uint8 (the glue's ml_x), Python's uint8 X; the core takes or refuses it in its words
+  if (!(is.double(X) || is.integer(X) || is.logical(X) || is.complex(X) || is.raw(X))) {
+    stop(sprintf("%s must be numeric (double, integer, logical, complex or raw); got storage mode '%s'%s",
                  arg, storage.mode(X), if (is.character(X)) ": encode text as numbers first" else ""), call. = FALSE)
   }
   # the core takes R's column-major doubles as they are (one cast in the core, ABI 5), and an integer or logical
@@ -326,15 +328,14 @@ centers <- function(model, ...) UseMethod("centers")
       # it by the parameter's stated type: a mask (INTEGERS | BOOLS) from logicals, exact INTEGERS from integers, an
       # ARRAY (rank 1 a vector, rank 2 a matrix), a tuple / list's NUMBERS, positions as whole numbers, refused in the
       # parameter's words otherwise. (Deleted: the manifest's value type read here to choose ARRAY, NUMBERS, INTEGERS
-      # or a BOOLS mask, the bools_mask / integers / array / tuple branches.) A rank above 2 is no parameter value.
+      # or a BOOLS mask, the bools_mask / integers / array / tuple branches.)
       # lane w51-adapters: a 1-d array (`array(x, 1)`) is a vector, R's way to give an array, tuple or list of ONE
       # element (a plain length-1 vector is one number, below); the glue describes it rank 1. Was refused with a rank-2
       # check, so no value of one element could be sent (GaussianMixture's weights_init, NLME's sigma, a one-item
       # cat_features / groups / continuous_cols)
-      if (!is.null(dim(v)) && length(dim(v)) > 2L) {
-        stop(sprintf("%s: a numeric parameter is a vector or a matrix, not of %d dimensions", key, length(dim(v))),
-             call. = FALSE)
-      }
+      # lane w54-r (run ea51e7676f, BatchFeed's rank-4 batches): an array of rank 3 .. 8 goes too, one descriptor of its
+      # rank (the glue); the core takes the rank the parameter takes and refuses another in its words. Deleted: R's own
+      # refusal of a rank above 2, an adapter check
       kinds[i] <- bitwOr(as.integer(.ml_value_kinds[["tuple"]]), 64L + 1024L)
       tuples[[i]] <- if (inherits(v, "integer64")) unclass(v) else v
       bits[i] <- inherits(v, "integer64")
@@ -713,6 +714,15 @@ print.mojolearn_tensor <- function(x, ...) {
   model <- structure(list(estimator = estimator, params = params, state = NULL, n_features_in = NA_integer_,
                           n_samples_fit = NA_integer_),
                      class = c(.ml_spec(estimator)$r_class, "mojolearn_model"))
+  if (is.null(arrays) && is.null(input) && is.null(held) && is.null(x)) {
+    # lane w54-r (run ea51e7676f, p3nn3_properties_*: "Mamba1Block refused: CausalLM: weight dict mismatch; missing
+    # block tensor norm.weight"): NO block given (weights = NULL, Python's None: the weights come by a later
+    # load_state_dict) is the construction by name, the C make's mojolearn_estimator_new_named. Was: an EMPTY block sent
+    # to mojolearn_estimator_new_with_block, which is Python's weights={} and refused as a mismatch. A given empty list
+    # still goes as the empty block
+    model$state <- .ml_state_new(model)
+    return(model)
+  }
   block <- if (is.null(arrays)) list() else arrays
   if (!is.null(input)) {
     items <- if (is.list(input) && !is.data.frame(input)) unname(input) else list(input)
@@ -948,7 +958,12 @@ held_params <- function(model) if (is.null(model$held)) NULL else model$held$par
 
 # The generated generics' entry: a method of the rich form (`.ml_call_rich`) takes every argument as R gives it; any
 # other method keeps `.ml_apply`'s X, y and keywords.
-.ml_apply_any <- function(model, method, ...) {
+# lane w54-r (run ea51e7676f, ParallelQueries.query(method = "kneighbors"): "'ParallelQueries' object has no attribute
+# 'kneighbors'"): the method's name is the formal `.method`, never a name a caller's keyword can take: a keyword
+# `method` in `...` matched the formal `method` by name, so the call went to the method the keyword named and the
+# generated "query" fell into `...`. Same for `.ml_apply_xy`
+.ml_apply_any <- function(model, .method, ...) {
+  method <- .method
   spec <- .ml_spec(model$estimator)
   pub <- spec$public
   if (!is.null(pub) && ...length() > 0L) {
@@ -966,25 +981,38 @@ held_params <- function(model) if (is.null(model$held)) NULL else model$held$par
     }
   }
   meth <- spec$methods[[method]]
+  # lane w54-r (r_template.py `fit_forms`): a fit under another public name, reached by a generic its name shares with a
+  # method that is no fit (seqmc's filter fits, KalmanFilter's filter predicts), fits as its own generic would
+  if (!is.null(meth$fit)) return(.ml_fit_any(model, method, meth, ...))
   # (thin3-g2: a method answered lazily, the manifest's "iterated": `.ml_windows`)
   if (!is.null(meth$iterated)) return(.ml_windows(model, meth$iterated, ...))
   if (!is.null(meth$rich)) return(.ml_call_rich(model, method, list(...)))
   .ml_apply_xy(model, method, ...)
 }
 
-.ml_apply_xy <- function(model, method, X = NULL, y = NULL, ...) .ml_apply(model, method, X, y, keywords = list(...))
+.ml_apply_xy <- function(model, .method, X = NULL, y = NULL, ...) .ml_apply(model, .method, X, y, keywords = list(...))
+
+# A fit-like method by its method data's `fit` ("model": the fitted model, as `.ml_fitted`; "output": the fit's outputs)
+# and `partial`: the body a generic of that method alone has (r_template.py generic_text)
+.ml_fit_any <- function(model, .method, .meth, X = NULL, y = NULL, sample_weight = NULL, ...) {
+  fitted <- .ml_fit(model, .method, X, y, sample_weight, ..., .partial = isTRUE(.meth$partial))
+  if (identical(.meth$fit, "model")) .ml_fitted(fitted, .method) else fitted$output
+}
 
 # ---- the native state ----------------------------------------------------------------------------------------
 
 # `model$state` is an R external pointer holding the core's member handle. The glue registers a finalizer that
 # frees the handle exactly once when the pointer is garbage collected (or at R exit). A pointer restored by
 # readRDS() / load() has a NULL address: every glue entry refuses it with a clear error.
+# A model with no state yet (an unfitted lazy model) is read through a state made from its values for this call (freed
+# by its finalizer): the CORE answers it, a read an unfitted state serves (a kernel's n_dims, a parameter-shaped answer)
+# or its own refusal in Python's words (NotFittedError, the member's "call fit() before forecast", ...), as Python's
+# object, which holds its state from construction, is answered.
+# lane w54-r (run ea51e7676f: about 60 member-case calls "refused with got: this X is not fitted: call fit() first,
+# want: <the core's words>"): was R's own refusal here, an adapter check the core makes in its words
 .state <- function(model) {
   s <- model$state
-  if (is.null(s)) {
-    stop(sprintf("this %s is not fitted: call fit() first", model$estimator), call. = FALSE)
-  }
-  s
+  if (is.null(s)) .ml_state_new(model) else s
 }
 
 #' Is the model's native state usable in this session?
@@ -1007,7 +1035,7 @@ is_live <- function(model) {
 # Any y (a fit's, a score's) in the R type the glue passes, nothing routed (ABI 14, lane adapters2: the core routes y
 # by the method's schema, MOJOLEARN_CLASSES_GIVEN): character labels as they are (the glue packs them once into one
 # UTF-8 TEXT buffer); a factor as its labels (as.character: classes_ is the core's sorted order); a logical vector as
-# R holds it (BOOL32: classes_ and predictions come back logical); numbers, a vector or a matrix, as doubles (a matrix keeps its rank: the glue's MOJOLEARN_LAYOUT_Y_MATRIX). Shapes are the core's to refuse.
+# R holds it (BOOL32: classes_ and predictions come back logical); integers as R holds them (int32); other numbers, a vector or a matrix, as doubles (a matrix keeps its rank: the glue's MOJOLEARN_LAYOUT_Y_MATRIX). Shapes are the core's to refuse.
 .ml_y <- function(y) {
   if (is.factor(y)) return(as.character(y))
   if (is.character(y)) return(y)
@@ -1024,6 +1052,12 @@ is_live <- function(model) {
   # cast to 0 / 1 by the core, an NA is refused in the core's words. (Was: a double copy, and the logical answer mapped
   # back here, `logical_labels`.)
   if (is.logical(y)) return(y)
+  # lane w54-r (run ea51e7676f: 54 member cases refused "a MultinomialNB member reads y as one host int32 or int64
+  # column of class codes", and the MLP / NB refusals printed the label 5 as 5.0): an integer y goes as R holds it,
+  # int32 by pointer (the glue's ml_y, no copy), as Python and Julia send an integer y; the core encodes or casts it.
+  # One with an NA goes as doubles, so the core refuses the NaN in its words (int32 has no NA word). Was: every
+  # integer y copied to doubles here
+  if (is.integer(y) && !anyNA(y)) return(y)
   storage.mode(y) <- "double"
   y
 }
@@ -1100,11 +1134,8 @@ is_live <- function(model) {
 
 # The state a method runs on: the fitted one; for an estimator with no fit (a splitter, a ParameterGrid: role "spec" /
 # "splitter") a state made from its named values for this call (freed by its finalizer, as `.ml_model`'s).
-.ml_live_state <- function(model) {
-  if (!is.null(model$state)) return(model$state)
-  if (.ml_spec(model$estimator)$role %in% c("spec", "splitter")) return(.ml_state_new(model))
-  .state(model)
-}
+# (lane w54-r: the spec / splitter branch folded into `.state`, which makes that state for every model without one)
+.ml_live_state <- function(model) .state(model)
 
 # An output as R gives it, in the core's presented form (ABI 14 mojolearn_member_output_form: its rank, a vector or a
 # matrix, and its dtype; lane adapters2): a classifier's predictions (the class role) of a fit on text labels -> a
@@ -1153,7 +1184,8 @@ is_live <- function(model) {
 # The fit method's keywords (`...` of fit, fit_predict, fit_transform; the manifest's "params" of the estimator's fit
 # method): NULL when none are given, else the named values the glue hands the core (its checks and words: an unknown
 # name is refused in Python's words). An unnamed one is a positional value fit does not take.
-.ml_keywords <- function(model, method, ..., .classes = NULL, .names = NULL) {
+.ml_keywords <- function(model, .method, ..., .classes = NULL, .names = NULL) {
+  method <- .method  # (lane w54-r: a keyword `method` in `...` never matches the method's name, `.ml_fit`'s rule)
   extra <- list(...)
   # partial_fit's `classes` (ABI 10: the labels of the first call travel as the keyword `classes`: numbers as an
   # array, R integers or bit64::integer64 as INTEGERS, characters as TEXTS)
@@ -1186,7 +1218,10 @@ is_live <- function(model) {
 # a missing required y in Python's words, ABI 9 amended, and fits without an optional one, HighlyVariableGenes'
 # batches; a y given to an estimator that takes none is ignored, scikit-learn's convention), the fit keywords, and the
 # training rows' output of a fit method (sized by the core: the glue asks the unfitted state).
-.ml_fit <- function(model, method, X, y, sample_weight, ..., .partial = FALSE, .classes = NULL) {
+# (lane w54-r: the method's name is the formal `.method`, which no fit keyword can match: a keyword `method` (a
+# statsmodels-style fit's) in `...` was matched to it, as at `.ml_apply_any`)
+.ml_fit <- function(model, .method, X, y, sample_weight, ..., .partial = FALSE, .classes = NULL) {
+  method <- .method
   m <- .ml_method(model, method)
   inputs <- m[[3L]]
   # ABI 10 (lane A3-R): a fit WITHOUT X (a forecaster's series, a label transformer's labels: MOJOLEARN_INPUT_NO_X)
@@ -1477,6 +1512,14 @@ is_live <- function(model) {
     # lane wire-gen2 (C60 "output" "same" / "csr", contract A3.6): the answer kept in a RESULT, returned sparse
     return(.ml_sparse_answer(model, state, method, m, X, keywords, x3$steps))
   }
+  if (form == .ml_outputs[["self"]]) {
+    # lane w54-r (r_template.py r_method_reason: an in-place method answering the model, Sequential's linear / relu /
+    # ...): the call changes `state`, and the model returned holds it (a model with no state yet gets the one made for
+    # this call, `.state`), R's `m <- linear(m, units = 4L)`. One call, as before for every other method
+    .ml_call_named(model, state, method, m, outs, X, y, sample_weight, keywords, x3$steps)
+    model$state <- state
+    return(invisible(model))
+  }
   if (length(keywords) > 0L || is.null(X) || form == .ml_outputs[["result"]] || outs$n > 1L || !is.null(meth$call)) {
     # (lane adopt-r-matlab, core-forms B2: a method returning Python's result object, the manifest's "result_object",
     # is a FIT, answered by the core in its RESULT through `.ml_fit` / `.ml_fitted`; the schema states it for no other
@@ -1648,6 +1691,14 @@ is_live <- function(model) {
 # a fit without X (ABI 10: a forecaster's series, a label transformer's labels, given as y); elsewhere the core
 # refuses the missing X in its words.
 fit.mojolearn_model <- function(model, X = NULL, y = NULL, sample_weight = NULL, ...) {
+  # lane w54-r (run ea51e7676f, p1c2_distributed_part: "fit refused: DistributedProgram is not made by its constructor"):
+  # a class whose `fit` is NO fit of the core's (DistributedProgram.fit, a training loop over its own state: op
+  # PREDICT, a rich call) is called as its method, on the model's own state; a fit made a clone or a new state by
+  # name, which such a state refuses. One cached read of the core's op word per fit (`.ml_method`)
+  if (!(.ml_method(model, "fit")[[1L]] %in% c(.ml_op_fit, .ml_op_partial_fit))) {
+    given <- list(X = X, y = y, sample_weight = sample_weight)
+    return(do.call(.ml_apply_any, c(list(model, "fit"), given[!vapply(given, is.null, logical(1))], list(...))))
+  }
   .ml_fitted(.ml_fit(model, "fit", X, y, sample_weight, ...), "fit")
 }
 
@@ -1878,10 +1929,9 @@ numeric_mode_used <- function(model) .Call(C_ml_used, .ml_used_state(model))$num
 #' The vendor a model runs on ("cpu", "metal", "cuda" or "hip"; Python's vendor_used())
 vendor_used <- function(model) .Call(C_ml_used, .ml_used_state(model))$vendor
 
-# The state mojolearn_member_used reads (it needs no fit): the model's own, else one made from its values.
-.ml_used_state <- function(model) {
-  if (!is.null(model$state) && isTRUE(.Call(C_ml_is_live, model$state))) model$state else .ml_state_new(model)
-}
+# The state mojolearn_member_used reads (it needs no fit): the model's own live one, else one made from its values.
+# (lane w54-r fold: the same body as `.ml_nested_state`, which it now is)
+.ml_used_state <- .ml_nested_state
 
 # (Deleted, lane adopt-r-matlab (core-forms B4): `.ml_param_value`, get_param's answer decoded kind by kind into R's
 # value: the core answers every parameter whole, `.ml_get_params`.)
@@ -1956,11 +2006,15 @@ set_params <- function(model, ...) {
     out$state <- copy$state
   } else {
     # the core's set_params on a state of the old values (scikit-learn's words for an unknown key; the construct
-    # checks of the new values), then freed: the R model keeps its values, as the constructor's check does
-    out$state <- NULL
+    # checks of the new values); the R model keeps its values too.
+    # lane w54-r (run ea51e7676f, cases2_core_params_nested_voting: "lr__C refused: VotingClassifier.__init__() got an
+    # unexpected keyword argument 'lr__C'"): the state the core set the new values on is KEPT as the new model's own
+    # (the model given is unchanged), so a nested key (`lr__C`, set on the nested estimator by the core) reaches every
+    # later read through that state; was freed here and the key kept only in the values, which a state made from them
+    # later took as a constructor keyword and refused
     st <- .ml_state_new(model)
     .Call(C_ml_set_params, st, v$keys, v$kinds, v$numbers, v$integers, v$bits, v$texts, v$tuples, v$handles)
-    .Call(C_ml_free, st)
+    out$state <- st
   }
   out
 }

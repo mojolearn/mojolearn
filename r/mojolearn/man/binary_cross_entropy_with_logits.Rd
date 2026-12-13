@@ -5,11 +5,11 @@
 \title{binary_cross_entropy_with_logits of a fitted model}
 \description{The fitted model's binary_cross_entropy_with_logits (the Python method binary_cross_entropy_with_logits): the core runs the operation and gives its output.}
 \usage{
-binary_cross_entropy_with_logits(model, ...)
-\method{binary_cross_entropy_with_logits}{mojolearn_model}(model, X = NULL, y = NULL, ...)
+binary_cross_entropy_with_logits(.model, ...)
+\method{binary_cross_entropy_with_logits}{mojolearn_model}(.model, X = NULL, y = NULL, ...)
 }
 \arguments{
-\item{model}{a fitted model (an estimator with no fit: the unfitted one).}
+\item{.model}{a fitted model (an estimator with no fit: the unfitted one).}
 \item{X}{the data, one row per sample (NULL for a method without X).}
 \item{y}{the true targets or labels, where the method takes them.}
 \item{...}{the method's keywords, by name.}

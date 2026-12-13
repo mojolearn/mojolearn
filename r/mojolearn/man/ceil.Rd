@@ -5,11 +5,11 @@
 \title{ceil of a fitted model}
 \description{The fitted model's ceil (the Python method ceil): the core runs the operation and gives its output.}
 \usage{
-ceil(model, ...)
-\method{ceil}{mojolearn_model}(model, X = NULL, y = NULL, ...)
+ceil(.model, ...)
+\method{ceil}{mojolearn_model}(.model, X = NULL, y = NULL, ...)
 }
 \arguments{
-\item{model}{a fitted model (an estimator with no fit: the unfitted one).}
+\item{.model}{a fitted model (an estimator with no fit: the unfitted one).}
 \item{X}{the data, one row per sample (NULL for a method without X).}
 \item{y}{the true targets or labels, where the method takes them.}
 \item{...}{the method's keywords, by name.}

@@ -5,11 +5,11 @@
 \title{save_training of a fitted model}
 \description{The fitted model's save_training (the Python method save_training): the core runs the operation and gives its output.}
 \usage{
-save_training(model, ...)
-\method{save_training}{mojolearn_model}(model, X = NULL, y = NULL, ...)
+save_training(.model, ...)
+\method{save_training}{mojolearn_model}(.model, X = NULL, y = NULL, ...)
 }
 \arguments{
-\item{model}{a fitted model (an estimator with no fit: the unfitted one).}
+\item{.model}{a fitted model (an estimator with no fit: the unfitted one).}
 \item{X}{the data, one row per sample (NULL for a method without X).}
 \item{y}{the true targets or labels, where the method takes them.}
 \item{...}{the method's keywords, by name.}

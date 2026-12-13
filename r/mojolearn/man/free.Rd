@@ -5,11 +5,11 @@
 \title{free of a fitted model}
 \description{The fitted model's free (the Python method free): the core runs the operation and gives its output.}
 \usage{
-free(model, ...)
-\method{free}{mojolearn_model}(model, X = NULL, y = NULL, ...)
+free(.model, ...)
+\method{free}{mojolearn_model}(.model, X = NULL, y = NULL, ...)
 }
 \arguments{
-\item{model}{a fitted model (an estimator with no fit: the unfitted one).}
+\item{.model}{a fitted model (an estimator with no fit: the unfitted one).}
 \item{X}{the data, one row per sample (NULL for a method without X).}
 \item{y}{the true targets or labels, where the method takes them.}
 \item{...}{the method's keywords, by name.}

@@ -5,11 +5,11 @@
 \title{set_item of a fitted model}
 \description{The fitted model's set_item (the Python method __setitem__): the core runs the operation and gives its output. Its core name is `__setitem__`.}
 \usage{
-set_item(model, ...)
-\method{set_item}{mojolearn_model}(model, X = NULL, y = NULL, ...)
+set_item(.model, ...)
+\method{set_item}{mojolearn_model}(.model, X = NULL, y = NULL, ...)
 }
 \arguments{
-\item{model}{a fitted model (an estimator with no fit: the unfitted one).}
+\item{.model}{a fitted model (an estimator with no fit: the unfitted one).}
 \item{X}{the data, one row per sample (NULL for a method without X).}
 \item{y}{the true targets or labels, where the method takes them.}
 \item{...}{the method's keywords, by name.}

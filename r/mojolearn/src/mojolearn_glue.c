@@ -580,12 +580,18 @@ static const void *ml_x(SEXP X, ml_sparse_counted *sp, int64_t *rows, int64_t *c
      * longer refusing it) */
     int ints = TYPEOF(X) == INTSXP || TYPEOF(X) == LGLSXP;
     int cplx = TYPEOF(X) == CPLXSXP;
-    if (!ints && !cplx && TYPEOF(X) != REALSXP) Rf_error("mojolearn: X must be numeric (R/model.R checks it)");
+    /* lane w54-r (run ea51e7676f, py110 / py111 / p3svm_tanimoto: "X must be numeric ...; got storage mode 'raw'"): a
+     * RAW X (R's bytes: packed fingerprint bits, Python's uint8 X) is R's uint8, described as MOJOLEARN_DTYPE_U8 by
+     * pointer; the core takes it where the method takes byte words (the fingerprint members) and refuses it, in its
+     * words, elsewhere. Was refused by R/model.R `.check_x` */
+    int bytes = TYPEOF(X) == RAWSXP;
+    if (!ints && !cplx && !bytes && TYPEOF(X) != REALSXP) Rf_error("mojolearn: X must be numeric (R/model.R checks it)");
     const void *xd = ints ? (const void *)(TYPEOF(X) == LGLSXP ? LOGICAL(X) : INTEGER(X))
-                          : cplx ? (const void *)COMPLEX(X) : (const void *)REAL(X);
-    int64_t xcode = ints ? MOJOLEARN_DTYPE_I32 : cplx ? MOJOLEARN_DTYPE_C128 : MOJOLEARN_DTYPE_F64;
+                          : cplx ? (const void *)COMPLEX(X) : bytes ? (const void *)RAW(X) : (const void *)REAL(X);
+    int64_t xcode = ints ? MOJOLEARN_DTYPE_I32 : cplx ? MOJOLEARN_DTYPE_C128 : bytes ? MOJOLEARN_DTYPE_U8
+                                                                                    : MOJOLEARN_DTYPE_F64;
     int64_t xflags = ints ? MOJOLEARN_STRIDED_INT_NA : 0;
-    int64_t xitem = ints ? (int64_t)sizeof(int) : cplx ? (int64_t)sizeof(Rcomplex) : (int64_t)sizeof(double);
+    int64_t xitem = ints ? (int64_t)sizeof(int) : cplx ? (int64_t)sizeof(Rcomplex) : bytes ? 1 : (int64_t)sizeof(double);
     if (TYPEOF(dim) == INTSXP && XLENGTH(dim) >= 3) {
         /* AN ARRAY X OF RANK 3 .. 8 (R's column-major array; rank 3 a sequence model's rows x steps x features): ONE
          * strided descriptor of R's own doubles or int32 (ABI 14, capi/mojolearn_core.h "A STRIDED ARRAY"); the core
@@ -734,8 +740,8 @@ static const void *ml_y(SEXP y, int64_t *n, int64_t *cols, int64_t *dtype) {
         *dtype = MOJOLEARN_DTYPE_TEXT;
         return ml_text(y, "y", n);
     }
-    if (TYPEOF(y) != REALSXP && TYPEOF(y) != LGLSXP) {
-        Rf_error("mojolearn: y must be a double or logical vector or matrix (R/model.R converts it)");
+    if (TYPEOF(y) != REALSXP && TYPEOF(y) != LGLSXP && TYPEOF(y) != INTSXP) {
+        Rf_error("mojolearn: y must be a double, integer or logical vector or matrix (R/model.R converts it)");
     }
     SEXP dim = Rf_getAttrib(y, R_DimSymbol);
     if (TYPEOF(dim) == INTSXP && XLENGTH(dim) == 2) {
@@ -752,6 +758,20 @@ static const void *ml_y(SEXP y, int64_t *n, int64_t *cols, int64_t *dtype) {
             return (const void *)&ml_no_labels;
         }
         return (const void *)LOGICAL(y);
+    }
+    if (TYPEOF(y) == INTSXP) {
+        /* lane w54-r (run ea51e7676f, 54 member cases "a MultinomialNB member reads y as one host int32 or int64
+         * column of class codes"): R's integer AS R HOLDS IT, its int32 storage by pointer (no copy), as Python and
+         * Julia send an integer y: class codes given with a class count reach the member as int32, labels keep their
+         * integer type (classes_ answers integers, refusals print 5 and not 5.0), targets are cast once by the core.
+         * Was: R/model.R `.ml_y` copied it to doubles, which a class-code member refuses. An integer y holding NA goes
+         * as doubles (`.ml_y`), so the core refuses its NaN in its words; INT_MIN never reaches here as a label */
+        *dtype = ML_R_INTEGERS;
+        if (*n == 0) {
+            static const int ml_no_codes = 0;
+            return (const void *)&ml_no_codes;
+        }
+        return (const void *)INTEGER(y);
     }
     *dtype = ML_R_MATRIX; /* a vector's layout is the same either way */
     /* A GIVEN EMPTY y (numeric(0): Python's y=[]) is passed as a non-NULL pointer with 0 rows, so the core can tell it
@@ -1008,19 +1028,24 @@ static void ml_named_of(SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP
              * VECTOR (no dim) is described too, rank 1 (R/model.R's bools_mask positions, R's doubles as they are) */
             /* lane w51-adapters: a 1-d array (R/model.R: `array(x, 1)`, a value of one element) is a vector too */
             int vector = Rf_isNull(dim) || (TYPEOF(dim) == INTSXP && XLENGTH(dim) == 1);
-            if ((TYPEOF(tv) != REALSXP && TYPEOF(tv) != INTSXP && TYPEOF(tv) != LGLSXP) ||
-                (!vector && (TYPEOF(dim) != INTSXP || XLENGTH(dim) != 2))) {
-                Rf_error("mojolearn: %s: a described value is a double, integer or logical vector or matrix",
-                         out->keys[i]);
+            /* lane w54-r (run ea51e7676f, BatchFeed batches int32[steps, shards, batch, length + 1]: "batches: a
+             * numeric parameter is a vector or a matrix, not of 4 dimensions"): an R ARRAY of rank 3 .. 8 is described
+             * too, one column-major descriptor of its rank (as ml_x describes an array X); the core takes the rank the
+             * parameter's type takes and refuses any other in its words. Was: rank 1 or 2 only, R/model.R refusing more */
+            int rank = vector ? 1 : (TYPEOF(dim) == INTSXP ? (int)XLENGTH(dim) : 0);
+            if ((TYPEOF(tv) != REALSXP && TYPEOF(tv) != INTSXP && TYPEOF(tv) != LGLSXP) || rank < 1 || rank > 8) {
+                Rf_error("mojolearn: %s: a described value is a double, integer or logical vector, matrix or array of "
+                         "rank 8 or less", out->keys[i]);
             }
             int ints = TYPEOF(tv) == INTSXP, bools = TYPEOF(tv) == LGLSXP;
-            int64_t ext[2] = {vector ? (int64_t)XLENGTH(tv) : INTEGER(dim)[0], vector ? 1 : INTEGER(dim)[1]};
+            int64_t ext[8] = {vector ? (int64_t)XLENGTH(tv) : INTEGER(dim)[0], 1, 1, 1, 1, 1, 1, 1};
+            for (int a = 1; a < rank; a++) ext[a] = INTEGER(dim)[a];  /* driver-loop: over the value's axes (<= 8) */
             mojolearn_strided *d = ml_strided(ints ? (const void *)INTEGER(tv)
                                                    : bools ? (const void *)LOGICAL(tv) : (const void *)REAL(tv),
                                               ints ? MOJOLEARN_DTYPE_I32
                                                    : bools ? MOJOLEARN_DTYPE_BOOL32
                                                    : (LOGICAL(bits)[i] == TRUE ? MOJOLEARN_DTYPE_I64 : MOJOLEARN_DTYPE_F64),
-                                              ints ? MOJOLEARN_STRIDED_INT_NA : 0, vector ? 1 : 2, ext,
+                                              ints ? MOJOLEARN_STRIDED_INT_NA : 0, rank, ext,
                                               (ints || bools) ? (int64_t)sizeof(int) : (int64_t)sizeof(double), 1);
             out->tuples[i] = (const double *)(const void *)d;
             out->integers[i] = (int64_t)XLENGTH(tv);

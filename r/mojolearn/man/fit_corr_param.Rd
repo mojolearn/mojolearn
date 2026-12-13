@@ -5,11 +5,11 @@
 \title{fit_corr_param of a fitted model}
 \description{The fitted model's fit_corr_param (the Python method fit_corr_param): the core runs the operation and gives its output.}
 \usage{
-fit_corr_param(model, ...)
-\method{fit_corr_param}{mojolearn_model}(model, X = NULL, y = NULL, ...)
+fit_corr_param(.model, ...)
+\method{fit_corr_param}{mojolearn_model}(.model, X = NULL, y = NULL, ...)
 }
 \arguments{
-\item{model}{a fitted model (an estimator with no fit: the unfitted one).}
+\item{.model}{a fitted model (an estimator with no fit: the unfitted one).}
 \item{X}{the data, one row per sample (NULL for a method without X).}
 \item{y}{the true targets or labels, where the method takes them.}
 \item{...}{the method's keywords, by name.}

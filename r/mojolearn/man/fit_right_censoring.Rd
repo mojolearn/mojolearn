@@ -5,11 +5,11 @@
 \title{fit_right_censoring: fit a model}
 \description{Fits the model (the Python method fit_right_censoring) and returns the fitted one.}
 \usage{
-fit_right_censoring(model, ...)
-\method{fit_right_censoring}{mojolearn_model}(model, X = NULL, y = NULL, sample_weight = NULL, ...)
+fit_right_censoring(.model, ...)
+\method{fit_right_censoring}{mojolearn_model}(.model, X = NULL, y = NULL, sample_weight = NULL, ...)
 }
 \arguments{
-\item{model}{a model.}
+\item{.model}{a model.}
 \item{X}{the data, one row per sample (NULL for a fit without X).}
 \item{y}{the targets or labels, where the fit takes them.}
 \item{sample_weight}{optional weights, one per row.}

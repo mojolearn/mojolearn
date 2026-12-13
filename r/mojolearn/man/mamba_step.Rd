@@ -5,11 +5,11 @@
 \title{mamba_step of a fitted model}
 \description{The fitted model's mamba_step (the Python method mamba_step): the core runs the operation and gives its output.}
 \usage{
-mamba_step(model, ...)
-\method{mamba_step}{mojolearn_model}(model, X = NULL, y = NULL, ...)
+mamba_step(.model, ...)
+\method{mamba_step}{mojolearn_model}(.model, X = NULL, y = NULL, ...)
 }
 \arguments{
-\item{model}{a fitted model (an estimator with no fit: the unfitted one).}
+\item{.model}{a fitted model (an estimator with no fit: the unfitted one).}
 \item{X}{the data, one row per sample (NULL for a method without X).}
 \item{y}{the true targets or labels, where the method takes them.}
 \item{...}{the method's keywords, by name.}

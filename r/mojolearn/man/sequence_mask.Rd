@@ -5,11 +5,11 @@
 \title{sequence_mask of a fitted model}
 \description{The fitted model's sequence_mask (the Python method sequence_mask): the core runs the operation and gives its output.}
 \usage{
-sequence_mask(model, ...)
-\method{sequence_mask}{mojolearn_model}(model, X = NULL, y = NULL, ...)
+sequence_mask(.model, ...)
+\method{sequence_mask}{mojolearn_model}(.model, X = NULL, y = NULL, ...)
 }
 \arguments{
-\item{model}{a fitted model (an estimator with no fit: the unfitted one).}
+\item{.model}{a fitted model (an estimator with no fit: the unfitted one).}
 \item{X}{the data, one row per sample (NULL for a method without X).}
 \item{y}{the true targets or labels, where the method takes them.}
 \item{...}{the method's keywords, by name.}

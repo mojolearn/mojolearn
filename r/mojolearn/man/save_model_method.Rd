@@ -5,11 +5,11 @@
 \title{save_model_method of a fitted model}
 \description{The fitted model's save_model_method (the Python method save): the core runs the operation and gives its output. Its core name is `save`.}
 \usage{
-save_model_method(model, ...)
-\method{save_model_method}{mojolearn_model}(model, X = NULL, y = NULL, ...)
+save_model_method(.model, ...)
+\method{save_model_method}{mojolearn_model}(.model, X = NULL, y = NULL, ...)
 }
 \arguments{
-\item{model}{a fitted model (an estimator with no fit: the unfitted one).}
+\item{.model}{a fitted model (an estimator with no fit: the unfitted one).}
 \item{X}{the data, one row per sample (NULL for a method without X).}
 \item{y}{the true targets or labels, where the method takes them.}
 \item{...}{the method's keywords, by name.}

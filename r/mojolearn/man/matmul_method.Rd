@@ -5,11 +5,11 @@
 \title{matmul_method of a fitted model}
 \description{The fitted model's matmul_method (the Python method matmul): the core runs the operation and gives its output. Its core name is `matmul`.}
 \usage{
-matmul_method(model, ...)
-\method{matmul_method}{mojolearn_model}(model, X = NULL, y = NULL, ...)
+matmul_method(.model, ...)
+\method{matmul_method}{mojolearn_model}(.model, X = NULL, y = NULL, ...)
 }
 \arguments{
-\item{model}{a fitted model (an estimator with no fit: the unfitted one).}
+\item{.model}{a fitted model (an estimator with no fit: the unfitted one).}
 \item{X}{the data, one row per sample (NULL for a method without X).}
 \item{y}{the true targets or labels, where the method takes them.}
 \item{...}{the method's keywords, by name.}
