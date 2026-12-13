@@ -132,7 +132,7 @@ from core.cluster_member_words import (
     member_words_take_f32, member_words_take_text, member_words_f32_slots, member_words_byte_slots,
 )
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_TEXT
-from core.result_store import ResultArray
+from core.result_array import ResultArray
 from training.byte_lm_trainer_core import (
     ByteCoreData, ByteCoreTrainer, ByteCoreEntries, BYTE_CORE_SCALARS, BYTE_CORE_TOKEN_REFUSAL, BYTE_CORE_MAX_STEP,
     byte_core_require_live, byte_core_is_resident, byte_core_step, byte_core_stateless_step, byte_core_export,

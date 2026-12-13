@@ -82,8 +82,8 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError, NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_call_spans
 from core.native_call_output import NativeCallOutput
-from core.result_store import ResultArray
-from core.result_store import ResultNesting  # lane core-state (rows 13, 30): the dotted RESULT's nesting, from core
+from core.result_array import ResultArray
+from core.result_array import ResultNesting  # lane core-state (rows 13, 30): the dotted RESULT's nesting, from core
 from core.member_store import MemberStore
 from sequence.lr_table import LrSpec, lr_spec_value
 from training.optimizer_native_api import (

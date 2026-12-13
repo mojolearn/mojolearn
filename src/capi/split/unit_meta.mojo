@@ -54,11 +54,11 @@ from core.seam_ids_a import (
     SEAM_PARALLEL_MEMBER_ATTACH, SEAM_PAR_TWIN_RELEASE,
 )
 from core.member_abi import MemberMatrix
-from core.member_labels import MemberLabels
+from core.member_labels_types import MemberLabels
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SchemaValue, SchemaEstimator
 from core.member_state_table import MemberStatePtr
-from core.result_store import ResultArray
+from core.result_array import ResultArray
 from core.meta_words import MetaNested, MetaAdmitFit, MetaStateView
 from training.cross_vendor_member import cross_vendor_port_word
 from ensemble.meta_admit_named import meta_admit_named, meta_admit_renew, meta_admit_result
