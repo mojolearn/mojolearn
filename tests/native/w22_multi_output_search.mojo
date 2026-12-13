@@ -3,7 +3,7 @@
 # LINKED (lane w40-heavy-import, 2026-12-12): was checks/native_tests/w22_multi_output_search.mojo over the in-place
 # checks/native_tests/parity_b_common.mojo, which compiled the whole member route in (job 0101: 1,940 s, 19.7 GB alone);
 # the steps are native.parity_b_common's over the built C library (the grid by mojolearn_estimator_grid), same cases
-# and assertions; the cases run on the runtime's pool (testsuite_base.mojo `check_cases_threads`).
+# and assertions; the cases run each on its own pthread (testsuite_base.mojo `check_cases_threads`).
 """MULTI-OUTPUT TARGETS IN A SEARCH (lane w22-meta, 2026-12-12): a GridSearchCV over an estimator that takes a 2-D y
 standalone, fitted on a two-column labelled y (was refused: "a GridSearchCV member fits one target column", the one-
 column encode of model_selection/meta_admit_search.mojo `_fit_labels`; each output is now encoded on its own and the

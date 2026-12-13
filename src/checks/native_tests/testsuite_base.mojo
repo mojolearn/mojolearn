@@ -9,8 +9,8 @@ here, and testsuite_cases.mojo calls these bodies (no second copy):
 - `require(ok, message)`: raise `message` when `ok` is false.
 - `check_cases_serial(label, n, body)`: a case table in order on the calling thread; every failing row named in the one
   raised error (`raise_failures`, which testsuite_cases.mojo's parallel tables use too).
-- `check_cases_threads(label, n, body)`: the n cases at once on the runtime's pool, for a linked check whose units each
-  call the library from their own thread.
+- `check_cases_threads(label, n, body)`: the n cases at once, each on its own pthread, for a linked check whose units
+  each call the library from their own thread.
 - `FIXTURE_ROOT`, `fixture_path(family, name)`, `read_fixture_bytes(path)`: the stored fixtures' directory and bytes.
 - `fixture_values[dt](path, count)`: a stored little-endian vector of `count` elements of `dt` (negative: the file's
   length), the extent checked; one copy of the bytes into the list (every column this runs on is little-endian: x86-64
@@ -20,7 +20,7 @@ No `main()` here: a shared helper module, not a test file.
 """
 from std.memory import unsafe_memcpy
 from std.sys import size_of
-from max.algorithm import sync_parallelize  # `check_cases_threads` (the runtime's pool; no core module)
+from std.ffi import c_int, external_call  # `check_cases_threads` (one pthread per unit; no core module)
 
 # How many failing rows one error message lists (the count is always exact).
 comptime _LISTED_FAILURES = 20
@@ -66,28 +66,81 @@ def check_cases_serial[F: def(Int) raises -> None](label: String, n: Int, ref bo
     raise_failures(label, n, failed, messages, List[String]())
 
 
+comptime _ThreadMain = def(Int) thin abi("C") -> Int
+
+
+struct _ThreadsJob(Movable):
+    """One unit of `check_cases_threads`: its index, the body's address and the two result lists' element addresses."""
+
+    var unit: Int
+    var body_at: Int
+    var failed_at: Int
+    var messages_at: Int
+
+    def __init__(out self, unit: Int, body_at: Int, failed_at: Int, messages_at: Int):
+        self.unit = unit
+        self.body_at = body_at
+        self.failed_at = failed_at
+        self.messages_at = messages_at
+
+
+def _threads_unit[F: def(Int) raises -> None](arg: Int) abi("C") -> Int:
+    """A unit's own pthread (`check_cases_threads`): runs the body on its unit and records a failure's words."""
+    var job = UnsafePointer[_ThreadsJob, MutAnyOrigin](unsafe_from_address=arg)
+    var body = UnsafePointer[F, MutAnyOrigin](unsafe_from_address=job[].body_at)
+    var fp = UnsafePointer[Int, MutAnyOrigin](unsafe_from_address=job[].failed_at)
+    var mp = UnsafePointer[String, MutAnyOrigin](unsafe_from_address=job[].messages_at)
+    var unit = job[].unit
+    try:
+        body[](unit)
+    except problem:
+        mp[unsafe_offset=unit] = String(problem)
+        fp.unsafe_store(unit, 1)
+    return 0
+
+
 def check_cases_threads[F: def(Int) raises -> None](label: String, n: Int, ref body: F) raises:
-    """Run `body(0) ... body(n - 1)` at once on `n` threads of the runtime's pool (`max.algorithm.sync_parallelize`),
-    for a LINKED check (lane w40-heavy-import): the thread cases of tests/native/lock_device_threads.mojo and the
-    linked search checks, whose units each own their states and call the library's C entries from their own thread
-    (capi/mojolearn_core.h THREADS). testsuite_cases.mojo `check_cases` is the core-compiled form: it splits through
-    core/host_parallel.mojo, which a linked program may not compile (module note). Raise one error naming every failing
-    row."""
+    """Run `body(0) ... body(n - 1)` at once, each on its OWN pthread, for a LINKED check (lane w40-heavy-import): the
+    thread cases of tests/native/lock_device_threads.mojo and the linked search and meta checks, whose units each own
+    their states and call the library's C entries from their own thread (capi/mojolearn_core.h THREADS), as a Rust,
+    Go or Julia caller's threads do (checks/native_tests/lock_foreign_threads_check.mojo). testsuite_cases.mojo
+    `check_cases` is the core-compiled form: it splits through core/host_parallel.mojo, which a linked program may not
+    compile (module note). Raise one error naming every failing row.
+
+    w51-native (job 0105 iterimp_save_check and nested_meta_exports, rc 124: both hung): the units ran as TASKS of the
+    runtime's pool (`sync_parallelize`), the pool the library's own host splits use. A unit of a kind without
+    MOJOLEARN_GIL_FREE (IterativeImputer, the meta-estimators) holds the process lock across its call; the others
+    BLOCK in pthread_mutex_lock on pool workers, and the holder's host split (core/host_parallel.mojo, after the pool
+    gate) queues its items on the same pool and waits in the runtime's join: with every worker either parked in that
+    join or blocked on the process lock, no worker was left to run the items (core/process_lock.mojo R1: a task never
+    waits for the process lock; here the waiters were pool workers). On their own pthreads the units' waits park
+    their own threads only, and the library's splits keep the whole pool."""
     var failed = List[Int](length=n, fill=0)
     var messages = List[String](length=n, fill=String(""))
-    var fp = failed.unsafe_ptr()
-    var mp = messages.unsafe_ptr()
-
-    def task(unit: Int) {imm fp, imm mp, imm body}:
-        try:
-            body(unit)
-        except problem:
-            mp[unsafe_offset=unit] = String(problem)
-            fp.unsafe_store(unit, 1)
-
     if n > 0:
-        sync_parallelize(task, n)
-    _ = len(failed)  # (written through `fp` / `mp` by the tasks until the join: AGENTS.md part 6)
+        var body_at = Int(UnsafePointer(to=body))
+        var jobs = List[_ThreadsJob](capacity=n)
+        for u in range(n):  # driver-loop: the units' jobs, made before any thread starts (the list never moves after)
+            jobs.append(_ThreadsJob(u, body_at, Int(failed.unsafe_ptr()), Int(messages.unsafe_ptr())))
+        var tids = List[Int64](length=n, fill=Int64(0))
+        var started = List[Bool](length=n, fill=False)
+        var start: _ThreadMain = _threads_unit[F]
+        var code = UnsafePointer(to=start).bitcast[Int]()[]
+        _ = start
+        for u in range(n):  # driver-loop: one pthread per unit
+            var rc = external_call["pthread_create", c_int](Int(tids.unsafe_ptr()) + u * 8, 0, code,
+                                                            Int(jobs.unsafe_ptr()) + u * size_of[_ThreadsJob]())
+            if rc == 0:
+                started[u] = True
+            else:
+                messages[u] = String("pthread_create failed (rc ") + String(Int(rc)) + ")"
+                failed[u] = 1
+        for u in range(n):  # driver-loop: join the started threads
+            if started[u]:
+                _ = external_call["pthread_join", c_int](Int(tids[u]), 0)
+        _ = len(jobs)  # read by the threads through their addresses until the joins (AGENTS.md part 6)
+        _ = len(tids)
+    _ = len(failed)  # (written through the jobs' addresses by the threads until the join: AGENTS.md part 6)
     _ = len(messages)
     raise_failures(label, n, failed, messages, List[String]())
 

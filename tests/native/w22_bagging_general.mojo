@@ -6,7 +6,7 @@
 # library: made by name, fit, predict / predict_proba / decision_function by method name, and `estimators_samples_`
 # item u read as the attribute item (mojolearn_estimator_attribute_item: the same export block,
 # ensemble/ensemble_member.mojo META_BLOCK_BAG_SAMPLES + u, core/schema/ensemble_boost.json). Same cases, assertions
-# and tolerance; the cases run on the runtime's pool (testsuite_base.mojo `check_cases_threads`).
+# and tolerance; the cases run each on its own pthread (testsuite_base.mojo `check_cases_threads`).
 """THE GENERAL BAGGING ROUTE (lane w22-meta, 2026-12-12): a BaggingClassifier / BaggingRegressor over an estimator
 that is not a tree, forest or extra-trees member (scikit-learn bags any estimator; the C admission refused every
 other base: ensemble/meta_admit_boost.mojo `_require_tree`), made by name, fitted and asked through the C entries,

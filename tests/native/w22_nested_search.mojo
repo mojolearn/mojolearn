@@ -3,7 +3,7 @@
 # LINKED (lane w40-heavy-import, 2026-12-12): was checks/native_tests/w22_nested_search.mojo over the in-place
 # checks/native_tests/parity_b_common.mojo, which compiled the whole member route in (trees_5 of job 0101: 4,645 s,
 # 21.7 GB); the steps are native.parity_b_common's over the built C library (the grid by mojolearn_estimator_grid),
-# same cases, same assertions and tolerance; the cases run on the runtime's pool (testsuite_base.mojo
+# same cases, same assertions and tolerance; the cases run each on its own pthread (testsuite_base.mojo
 # `check_cases_threads`).
 """THE NESTED SEARCH RENEW (lane w22-meta, 2026-12-12): a GridSearchCV nested in a meta-estimator other than an RFE
 (was refused at construction: "a search is taken as the nested estimator of an RFE; this meta-estimator admits
