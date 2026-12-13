@@ -128,6 +128,12 @@ _BINDS = (
     re.compile(r"\bdef\s*\(([^)\n]*)\)"),  # a function type's argument names
 )
 _TRY = re.compile(r"^[ \t]*try\s*:\s*$")
+_TAKE_ASSIGN = re.compile(r"^[ \t]*(?:(?:var|comptime|alias|ref)\s+)?[A-Za-z_]\w*\s*(?::[^=\n]+)?=\s*([A-Za-z_]\w*)\s*$")
+_TAKE_VALUE = (re.compile(r"(?<![\w.])bitcast\s*\[[^\]\n]*\]\s*\(\s*([A-Za-z_]\w*)\s*\)"),
+               re.compile(r"(?<![\w.])UnsafePointer\s*\(\s*to\s*=\s*([A-Za-z_]\w*)\s*\)"))
+#: the bounds of the address-cycle search (a reach deeper than this is not reported: conservative)
+CYCLE_DEPTH = 40
+CYCLE_NODES = 50000
 #: stdlib calls that raise, by their spelling: (pattern, label, the name a file could define for itself). The real case
 #: (2026-12-12, job cpc1-0099): String(from_utf8=) in model_selection/meta_admit_search.mojo `_label_set`, no `raises`.
 RAISING_STD = (
@@ -445,6 +451,34 @@ def parse(path, text):
             if owner is not None and not header_line[ln] and try_owner[ln] != owner:
                 blocks[owner]["calls_free"].append(("std:" + label, ln + 1))
 
+    # THE CALL GRAPH (address-cycle): a top-level function's bare callees, its closures' included (they are
+    # instantiated with it); a method is no node (calls through `self.` / `Type.` are not followed)
+    for b in blocks:
+        if b["kind"] != "def":
+            continue
+        t = b
+        while t["parent"] is not None:
+            t = blocks[t["parent"]]
+        b["top_name"] = t["name"] if t["indent"] == 0 and t["kind"] == "def" else None
+        if b["top_name"] is not None:
+            info["graph"].setdefault(b["top_name"], set()).update(c for c in b["calls_all"] if c not in b["locals"])
+    # FUNCTION VALUES TAKEN: `[var] x[: T] = f` alone on its line, `bitcast[...](f)`, `UnsafePointer(to=f)`
+    def take(ln, name):
+        owner = def_owner[ln]
+        if owner is None or header_line[ln]:
+            return
+        b = blocks[owner]
+        if b.get("top_name") and name not in b["locals"] and name not in KEYWORDS:
+            info["takes"].append((b["top_name"], name, ln + 1))
+    for ln in range(n):
+        if stmt[ln]:
+            m = _TAKE_ASSIGN.match(use_lines[ln])
+            if m:
+                take(ln, m.group(1))
+    for pat in _TAKE_VALUE:
+        for m in pat.finditer(use_code):
+            take(line_of(m.start()), m.group(1))
+
     info["funcs"] = [{"name": b["name"], "line": b["line"] + 1, "raises": b["raises"], "top": b["indent"] == 0,
                       "kind": b["kind"], "locals": b["locals"], "calls_free": b["calls_free"]}
                      for b in blocks if b["kind"] == "def"]
@@ -694,7 +728,55 @@ def check(infos, overlay=None):
         _check_imports(index, info, found)
         _check_unknown(index, info, found)
         _check_raises(index, info, found)
+    _check_cycles(index, infos, found)
     return sorted(set(found), key=lambda f: (f[0], f[1], f[2], f[3]))
+
+
+def _check_cycles(index, infos, found):
+    """address-cycle: a function f whose value is taken inside a top-level function g that f reaches through at
+    least one bare call (the compiler refuses the instantiation that recursively requires itself; job 0102,
+    meta_iterimp_renew_address taking meta_iterimp_renew_v1's address inside the admission's own cycle). Breadth
+    first, bounded by CYCLE_DEPTH and CYCLE_NODES."""
+    by_path = {info["path"]: info for info in infos}
+
+    def neighbors(node):
+        info = by_path[node[0]]
+        for callee in sorted(info["graph"].get(node[1], ())):
+            for mi, nm in _targets(index, info, callee):
+                yield (mi["path"], nm)
+
+    for info in infos:
+        for taker, name, line in info["takes"]:
+            targets = _targets(index, info, name)
+            if len(targets) != 1:
+                continue
+            start, goal = (targets[0][0]["path"], targets[0][1]), (info["path"], taker)
+            parent, frontier, hit = {start: None}, [start], None  # hit: the node whose call reaches the taker
+            for _depth in range(CYCLE_DEPTH):
+                nxt = []
+                for node in frontier:
+                    for other in neighbors(node):
+                        if other == goal:
+                            hit = node
+                            break
+                        if other not in parent and len(parent) < CYCLE_NODES:
+                            parent[other] = node
+                            nxt.append(other)
+                    if hit:
+                        break
+                if hit or not nxt:
+                    break
+                frontier = nxt
+            if not hit:
+                continue
+            chain, node = [], hit
+            while node is not None:
+                chain.append(node[1])
+                node = parent[node]
+            chain = list(reversed(chain)) + [taker]
+            found.append(_finding(info, line, "address-cycle", name,
+                                  f"{name}'s address is taken in {taker}, which {name} reaches: {' -> '.join(chain)} "
+                                  f"(the instantiation would require itself): publish it by key or flag instead"))
 
 
 def _targets(index, info, name, hops=1):

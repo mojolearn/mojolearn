@@ -298,6 +298,52 @@ def test_raises(tmp_path):
     ]
 
 
+SEARCH = [
+    "from core.native_descriptor_abi import NativeDescriptorCall",       # 1
+    "from model_selection.meta_admit_select import meta_admit_select",   # 2
+    "",                                                                  # 3
+    "def meta_iterimp_renew_v1(code: Int) raises -> Int:",               # 4
+    "    return meta_admit_select(code)",                                # 5
+    "",                                                                  # 6
+    "def meta_iterimp_renew_address() -> Int:",                          # 7 the b7ffdccac3^ case (job 0102)
+    "    var entry: NativeDescriptorCall = meta_iterimp_renew_v1",       # 8
+    "    return Int(UnsafePointer(to=entry).bitcast[Int]()[])",          # 9 silent: entry is a local
+    "",                                                                  # 10
+    "def leaf_entry(code: Int) raises -> Int:",                          # 11
+    "    return code",                                                   # 12
+    "",                                                                  # 13
+    "def leaf_address() -> Int:",                                        # 14
+    "    var entry: NativeDescriptorCall = leaf_entry",                  # 15 silent: leaf_entry reaches nothing
+    "    var local_value = 3",                                           # 16
+    "    var copy = local_value",                                        # 17 silent: a local
+    "    return Int(UnsafePointer(to=entry).bitcast[Int]()[])",          # 18
+    "",                                                                  # 19
+    "def cast_address() -> Int:",                                        # 20
+    "    return Int(bitcast[DType.int64](meta_iterimp_renew_v1))",       # 21 the bitcast form
+]
+SELECT = ("from model_selection.meta_admit_search import meta_iterimp_renew_address, cast_address\n"
+          "\n"
+          "def meta_admit_select(code: Int) raises -> Int:\n"
+          "    return _admit_iterimp(code)\n"
+          "\n"
+          "def _admit_iterimp(code: Int) raises -> Int:\n"
+          "    return meta_iterimp_renew_address() + cast_address() + code\n")
+
+
+def test_address_taken_inside_its_own_call_cycle(tmp_path):
+    files = {"src/core/native_descriptor_abi.mojo": "comptime NativeDescriptorCall = def(Int) raises -> Int\n",
+             "src/model_selection/meta_admit_search.mojo": "\n".join(SEARCH) + "\n",
+             "src/model_selection/meta_admit_select.mojo": SELECT}
+    for rel, text in files.items():
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text(text)
+    infos = [lint.parse(rel, text) for rel, text in sorted(files.items())]
+    found = [f for f in lint.check(infos) if f[2] == "address-cycle"]
+    assert [(f[1], f[3]) for f in found] == [(8, "meta_iterimp_renew_v1"), (21, "meta_iterimp_renew_v1")]
+    assert "meta_iterimp_renew_v1 -> meta_admit_select -> _admit_iterimp -> meta_iterimp_renew_address" in found[0][4]
+    assert lint.check(infos) == found  # nothing else in these files is reported
+
+
 def test_allow_list_matches_reports_stale_and_malformed():
     allow, bad = lint.read_allow("# comment\n"
                                  "fam/u.mojo:unknown-name:FOO  # compiles: proved by job 0110\n"
