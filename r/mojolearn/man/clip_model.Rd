@@ -5,11 +5,11 @@
 \title{clip_model of a fitted model}
 \description{The fitted model's clip_model (the Python method clip): the core runs the operation and gives its output. Its core name is `clip`.}
 \usage{
-clip_model(model, ...)
-\method{clip_model}{mojolearn_model}(model, X = NULL, y = NULL, ...)
+clip_model(.model, ...)
+\method{clip_model}{mojolearn_model}(.model, X = NULL, y = NULL, ...)
 }
 \arguments{
-\item{model}{a fitted model (an estimator with no fit: the unfitted one).}
+\item{.model}{a fitted model (an estimator with no fit: the unfitted one).}
 \item{X}{the data, one row per sample (NULL for a method without X).}
 \item{y}{the true targets or labels, where the method takes them.}
 \item{...}{the method's keywords, by name.}

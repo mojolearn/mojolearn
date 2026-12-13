@@ -5,11 +5,11 @@
 \title{profile_jitter of a fitted model}
 \description{The fitted model's profile_jitter (the Python method profile_jitter): the core runs the operation and gives its output.}
 \usage{
-profile_jitter(model, ...)
-\method{profile_jitter}{mojolearn_model}(model, X = NULL, y = NULL, ...)
+profile_jitter(.model, ...)
+\method{profile_jitter}{mojolearn_model}(.model, X = NULL, y = NULL, ...)
 }
 \arguments{
-\item{model}{a fitted model (an estimator with no fit: the unfitted one).}
+\item{.model}{a fitted model (an estimator with no fit: the unfitted one).}
 \item{X}{the data, one row per sample (NULL for a method without X).}
 \item{y}{the true targets or labels, where the method takes them.}
 \item{...}{the method's keywords, by name.}

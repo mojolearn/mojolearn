@@ -124,8 +124,8 @@ def test_none_compose_model_file_and_public_names():
     assert "model_file = " not in text  # thin6-g2: the core refuses a model file of the class, in its words
     assert 'public = c("run" = "fit")' in text
     # the fit under its public name fits; its positional keyword is given by name
-    assert "run.mojolearn_model <- function(model, X = NULL, y = NULL, sample_weight = NULL, ...)" in text
-    assert ".ml_fitted(.ml_fit(model, method, X, y, sample_weight, ...), method)" in text
+    assert "run.mojolearn_model <- function(.model, X = NULL, y = NULL, sample_weight = NULL, ...) {" in text
+    assert ".ml_fitted(.ml_fit(.model, method, X, y, sample_weight, ...), method)" in text
     assert "# LEFT: Est.run: Python's positional keywords (rng_key) are given by name in R" in text
 
 
@@ -243,8 +243,8 @@ def test_reserved_method_seed_repeat():
     text = files["r/mojolearn/R/estimators_generated.R"]
     assert '"repeat" = list(output = ' in text
     assert "\n    methods = list(" in text and " repeat = list(" not in text
-    assert 'repeat_model <- function(model, ...) UseMethod("repeat_model")' in text
-    assert 'repeat_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "repeat", ...)' in text
+    assert 'repeat_model <- function(.model, ...) UseMethod("repeat_model")' in text
+    assert 'repeat_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "repeat", ...)' in text
     assert "\nrepeat <- function" not in text
     assert "Its core name is `repeat`." in text
     ns = files["r/mojolearn/NAMESPACE"]
@@ -284,8 +284,8 @@ def test_generic_meeting_a_constructor_takes_method():
     files = render(manifest([estimator(name="Conv1d"), seq]))
     text = files["r/mojolearn/R/estimators_generated.R"]
     assert "\nconv1d <- function(alpha = 1.0) {" in text
-    assert 'conv1d_method <- function(model, ...) UseMethod("conv1d_method")' in text
-    assert 'conv1d_method.mojolearn_model <- function(model, ...) .ml_apply_any(model, "conv1d", ...)' in text
+    assert 'conv1d_method <- function(.model, ...) UseMethod("conv1d_method")' in text
+    assert 'conv1d_method.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "conv1d", ...)' in text
     assert "UseMethod(\"vendor_used\")" not in text
 
 

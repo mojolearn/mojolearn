@@ -5,11 +5,11 @@
 \title{segment_mean of a fitted model}
 \description{The fitted model's segment_mean (the Python method segment_mean): the core runs the operation and gives its output.}
 \usage{
-segment_mean(model, ...)
-\method{segment_mean}{mojolearn_model}(model, X = NULL, y = NULL, ...)
+segment_mean(.model, ...)
+\method{segment_mean}{mojolearn_model}(.model, X = NULL, y = NULL, ...)
 }
 \arguments{
-\item{model}{a fitted model (an estimator with no fit: the unfitted one).}
+\item{.model}{a fitted model (an estimator with no fit: the unfitted one).}
 \item{X}{the data, one row per sample (NULL for a method without X).}
 \item{y}{the true targets or labels, where the method takes them.}
 \item{...}{the method's keywords, by name.}

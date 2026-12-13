@@ -5,11 +5,11 @@
 \title{predict_log_partial_hazard of a fitted model}
 \description{The fitted model's predict_log_partial_hazard (the Python method predict_log_partial_hazard): the core runs the operation and gives its output.}
 \usage{
-predict_log_partial_hazard(model, ...)
-\method{predict_log_partial_hazard}{mojolearn_model}(model, X = NULL, y = NULL, ...)
+predict_log_partial_hazard(.model, ...)
+\method{predict_log_partial_hazard}{mojolearn_model}(.model, X = NULL, y = NULL, ...)
 }
 \arguments{
-\item{model}{a fitted model (an estimator with no fit: the unfitted one).}
+\item{.model}{a fitted model (an estimator with no fit: the unfitted one).}
 \item{X}{the data, one row per sample (NULL for a method without X).}
 \item{y}{the true targets or labels, where the method takes them.}
 \item{...}{the method's keywords, by name.}

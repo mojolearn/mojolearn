@@ -5,11 +5,11 @@
 \title{smooth_l1_loss of a fitted model}
 \description{The fitted model's smooth_l1_loss (the Python method smooth_l1_loss): the core runs the operation and gives its output.}
 \usage{
-smooth_l1_loss(model, ...)
-\method{smooth_l1_loss}{mojolearn_model}(model, X = NULL, y = NULL, ...)
+smooth_l1_loss(.model, ...)
+\method{smooth_l1_loss}{mojolearn_model}(.model, X = NULL, y = NULL, ...)
 }
 \arguments{
-\item{model}{a fitted model (an estimator with no fit: the unfitted one).}
+\item{.model}{a fitted model (an estimator with no fit: the unfitted one).}
 \item{X}{the data, one row per sample (NULL for a method without X).}
 \item{y}{the true targets or labels, where the method takes them.}
 \item{...}{the method's keywords, by name.}

@@ -5,11 +5,11 @@
 \title{ate_interval of a fitted model}
 \description{The fitted model's ate_interval (the Python method ate_interval): the core runs the operation and gives its output.}
 \usage{
-ate_interval(model, ...)
-\method{ate_interval}{mojolearn_model}(model, X = NULL, y = NULL, ...)
+ate_interval(.model, ...)
+\method{ate_interval}{mojolearn_model}(.model, X = NULL, y = NULL, ...)
 }
 \arguments{
-\item{model}{a fitted model (an estimator with no fit: the unfitted one).}
+\item{.model}{a fitted model (an estimator with no fit: the unfitted one).}
 \item{X}{the data, one row per sample (NULL for a method without X).}
 \item{y}{the true targets or labels, where the method takes them.}
 \item{...}{the method's keywords, by name.}

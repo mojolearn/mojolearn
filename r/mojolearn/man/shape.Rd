@@ -5,11 +5,11 @@
 \title{shape of a fitted model}
 \description{The fitted model's shape (the Python method shape): the core runs the operation and gives its output.}
 \usage{
-shape(model, ...)
-\method{shape}{mojolearn_model}(model, X = NULL, y = NULL, ...)
+shape(.model, ...)
+\method{shape}{mojolearn_model}(.model, X = NULL, y = NULL, ...)
 }
 \arguments{
-\item{model}{a fitted model (an estimator with no fit: the unfitted one).}
+\item{.model}{a fitted model (an estimator with no fit: the unfitted one).}
 \item{X}{the data, one row per sample (NULL for a method without X).}
 \item{y}{the true targets or labels, where the method takes them.}
 \item{...}{the method's keywords, by name.}

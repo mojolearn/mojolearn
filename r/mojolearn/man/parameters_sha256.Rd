@@ -5,11 +5,11 @@
 \title{parameters_sha256 of a fitted model}
 \description{The fitted model's parameters_sha256 (the Python method parameters_sha256): the core runs the operation and gives its output.}
 \usage{
-parameters_sha256(model, ...)
-\method{parameters_sha256}{mojolearn_model}(model, X = NULL, y = NULL, ...)
+parameters_sha256(.model, ...)
+\method{parameters_sha256}{mojolearn_model}(.model, X = NULL, y = NULL, ...)
 }
 \arguments{
-\item{model}{a fitted model (an estimator with no fit: the unfitted one).}
+\item{.model}{a fitted model (an estimator with no fit: the unfitted one).}
 \item{X}{the data, one row per sample (NULL for a method without X).}
 \item{y}{the true targets or labels, where the method takes them.}
 \item{...}{the method's keywords, by name.}

@@ -5,11 +5,11 @@
 \title{export_gradients of a fitted model}
 \description{The fitted model's export_gradients (the Python method export_gradients): the core runs the operation and gives its output.}
 \usage{
-export_gradients(model, ...)
-\method{export_gradients}{mojolearn_model}(model, X = NULL, y = NULL, ...)
+export_gradients(.model, ...)
+\method{export_gradients}{mojolearn_model}(.model, X = NULL, y = NULL, ...)
 }
 \arguments{
-\item{model}{a fitted model (an estimator with no fit: the unfitted one).}
+\item{.model}{a fitted model (an estimator with no fit: the unfitted one).}
 \item{X}{the data, one row per sample (NULL for a method without X).}
 \item{y}{the true targets or labels, where the method takes them.}
 \item{...}{the method's keywords, by name.}

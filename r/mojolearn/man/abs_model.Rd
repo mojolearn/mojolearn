@@ -5,11 +5,11 @@
 \title{abs_model of a fitted model}
 \description{The fitted model's abs_model (the Python method abs): the core runs the operation and gives its output. Its core name is `abs`.}
 \usage{
-abs_model(model, ...)
-\method{abs_model}{mojolearn_model}(model, X = NULL, y = NULL, ...)
+abs_model(.model, ...)
+\method{abs_model}{mojolearn_model}(.model, X = NULL, y = NULL, ...)
 }
 \arguments{
-\item{model}{a fitted model (an estimator with no fit: the unfitted one).}
+\item{.model}{a fitted model (an estimator with no fit: the unfitted one).}
 \item{X}{the data, one row per sample (NULL for a method without X).}
 \item{y}{the true targets or labels, where the method takes them.}
 \item{...}{the method's keywords, by name.}

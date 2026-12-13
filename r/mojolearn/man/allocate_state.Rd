@@ -5,11 +5,11 @@
 \title{allocate_state of a fitted model}
 \description{The fitted model's allocate_state (the Python method allocate_state): the core runs the operation and gives its output.}
 \usage{
-allocate_state(model, ...)
-\method{allocate_state}{mojolearn_model}(model, X = NULL, y = NULL, ...)
+allocate_state(.model, ...)
+\method{allocate_state}{mojolearn_model}(.model, X = NULL, y = NULL, ...)
 }
 \arguments{
-\item{model}{a fitted model (an estimator with no fit: the unfitted one).}
+\item{.model}{a fitted model (an estimator with no fit: the unfitted one).}
 \item{X}{the data, one row per sample (NULL for a method without X).}
 \item{y}{the true targets or labels, where the method takes them.}
 \item{...}{the method's keywords, by name.}

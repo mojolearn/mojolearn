@@ -5,11 +5,11 @@
 \title{n__contains__ of a fitted model}
 \description{The fitted model's n__contains__ (the Python method __contains__): the core runs the operation and gives its output. Its core name is `__contains__`.}
 \usage{
-n__contains__(model, ...)
-\method{n__contains__}{mojolearn_model}(model, X = NULL, y = NULL, ...)
+n__contains__(.model, ...)
+\method{n__contains__}{mojolearn_model}(.model, X = NULL, y = NULL, ...)
 }
 \arguments{
-\item{model}{a fitted model (an estimator with no fit: the unfitted one).}
+\item{.model}{a fitted model (an estimator with no fit: the unfitted one).}
 \item{X}{the data, one row per sample (NULL for a method without X).}
 \item{y}{the true targets or labels, where the method takes them.}
 \item{...}{the method's keywords, by name.}

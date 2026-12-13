@@ -2,17 +2,16 @@
 \name{run}
 \alias{run}
 \alias{run.mojolearn_model}
-\title{run: fit a model}
-\description{Fits the model (the Python method run) and returns the fitted one.}
+\title{run of a fitted model}
+\description{The fitted model's run (the Python method run): the core runs the operation and gives its output.}
 \usage{
-run(model, ...)
-\method{run}{mojolearn_model}(model, X = NULL, y = NULL, sample_weight = NULL, ...)
+run(.model, ...)
+\method{run}{mojolearn_model}(.model, X = NULL, y = NULL, ...)
 }
 \arguments{
-\item{model}{a model.}
-\item{X}{the data, one row per sample (NULL for a fit without X).}
-\item{y}{the targets or labels, where the fit takes them.}
-\item{sample_weight}{optional weights, one per row.}
+\item{.model}{a fitted model (an estimator with no fit: the unfitted one).}
+\item{X}{the data, one row per sample (NULL for a method without X).}
+\item{y}{the true targets or labels, where the method takes them.}
 \item{...}{the method's keywords, by name.}
 }
-\value{the fitted model.}
+\value{a vector, a matrix or one number, as the method's output; several outputs as a named list.}

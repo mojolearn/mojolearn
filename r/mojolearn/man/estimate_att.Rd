@@ -5,11 +5,11 @@
 \title{estimate_att of a fitted model}
 \description{The fitted model's estimate_att (the Python method estimate_att): the core runs the operation and gives its output.}
 \usage{
-estimate_att(model, ...)
-\method{estimate_att}{mojolearn_model}(model, X = NULL, y = NULL, ...)
+estimate_att(.model, ...)
+\method{estimate_att}{mojolearn_model}(.model, X = NULL, y = NULL, ...)
 }
 \arguments{
-\item{model}{a fitted model (an estimator with no fit: the unfitted one).}
+\item{.model}{a fitted model (an estimator with no fit: the unfitted one).}
 \item{X}{the data, one row per sample (NULL for a method without X).}
 \item{y}{the true targets or labels, where the method takes them.}
 \item{...}{the method's keywords, by name.}

@@ -5,11 +5,11 @@
 \title{scatter_nd of a fitted model}
 \description{The fitted model's scatter_nd (the Python method scatter_nd): the core runs the operation and gives its output.}
 \usage{
-scatter_nd(model, ...)
-\method{scatter_nd}{mojolearn_model}(model, X = NULL, y = NULL, ...)
+scatter_nd(.model, ...)
+\method{scatter_nd}{mojolearn_model}(.model, X = NULL, y = NULL, ...)
 }
 \arguments{
-\item{model}{a fitted model (an estimator with no fit: the unfitted one).}
+\item{.model}{a fitted model (an estimator with no fit: the unfitted one).}
 \item{X}{the data, one row per sample (NULL for a method without X).}
 \item{y}{the true targets or labels, where the method takes them.}
 \item{...}{the method's keywords, by name.}

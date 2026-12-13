@@ -5,11 +5,11 @@
 \title{logical_or of a fitted model}
 \description{The fitted model's logical_or (the Python method logical_or): the core runs the operation and gives its output.}
 \usage{
-logical_or(model, ...)
-\method{logical_or}{mojolearn_model}(model, X = NULL, y = NULL, ...)
+logical_or(.model, ...)
+\method{logical_or}{mojolearn_model}(.model, X = NULL, y = NULL, ...)
 }
 \arguments{
-\item{model}{a fitted model (an estimator with no fit: the unfitted one).}
+\item{.model}{a fitted model (an estimator with no fit: the unfitted one).}
 \item{X}{the data, one row per sample (NULL for a method without X).}
 \item{y}{the true targets or labels, where the method takes them.}
 \item{...}{the method's keywords, by name.}

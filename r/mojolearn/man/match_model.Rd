@@ -5,11 +5,11 @@
 \title{match_model of a fitted model}
 \description{The fitted model's match_model (the Python method match): the core runs the operation and gives its output. Its core name is `match`.}
 \usage{
-match_model(model, ...)
-\method{match_model}{mojolearn_model}(model, X = NULL, y = NULL, ...)
+match_model(.model, ...)
+\method{match_model}{mojolearn_model}(.model, X = NULL, y = NULL, ...)
 }
 \arguments{
-\item{model}{a fitted model (an estimator with no fit: the unfitted one).}
+\item{.model}{a fitted model (an estimator with no fit: the unfitted one).}
 \item{X}{the data, one row per sample (NULL for a method without X).}
 \item{y}{the true targets or labels, where the method takes them.}
 \item{...}{the method's keywords, by name.}

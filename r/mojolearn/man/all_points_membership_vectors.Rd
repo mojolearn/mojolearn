@@ -5,11 +5,11 @@
 \title{all_points_membership_vectors of a fitted model}
 \description{The fitted model's all_points_membership_vectors (the Python method all_points_membership_vectors): the core runs the operation and gives its output.}
 \usage{
-all_points_membership_vectors(model, ...)
-\method{all_points_membership_vectors}{mojolearn_model}(model, X = NULL, y = NULL, ...)
+all_points_membership_vectors(.model, ...)
+\method{all_points_membership_vectors}{mojolearn_model}(.model, X = NULL, y = NULL, ...)
 }
 \arguments{
-\item{model}{a fitted model (an estimator with no fit: the unfitted one).}
+\item{.model}{a fitted model (an estimator with no fit: the unfitted one).}
 \item{X}{the data, one row per sample (NULL for a method without X).}
 \item{y}{the true targets or labels, where the method takes them.}
 \item{...}{the method's keywords, by name.}

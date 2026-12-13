@@ -5,11 +5,11 @@
 \title{shap_interaction_values of a fitted model}
 \description{The fitted model's shap_interaction_values (the Python method shap_interaction_values): the core runs the operation and gives its output.}
 \usage{
-shap_interaction_values(model, ...)
-\method{shap_interaction_values}{mojolearn_model}(model, X = NULL, y = NULL, ...)
+shap_interaction_values(.model, ...)
+\method{shap_interaction_values}{mojolearn_model}(.model, X = NULL, y = NULL, ...)
 }
 \arguments{
-\item{model}{a fitted model (an estimator with no fit: the unfitted one).}
+\item{.model}{a fitted model (an estimator with no fit: the unfitted one).}
 \item{X}{the data, one row per sample (NULL for a method without X).}
 \item{y}{the true targets or labels, where the method takes them.}
 \item{...}{the method's keywords, by name.}
