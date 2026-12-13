@@ -652,6 +652,19 @@ run)
         # the group program, or a front program's run-directory link (THE UNIT FRONT FOR CHECKS: tsu/<id>/<front name>)
         g=$(grep -oE 'ts[gu]/[A-Za-z0-9_./-]*' "$prog" | head -n 1); [ -n "$g" ] && prog="$(dirname "$bin")/../$g"
     fi
+    # A program that opens the built units (its run directory, tsu/) runs only beside them: a unit link whose library
+    # is not there (the column's library not built, or its build failed) leaves the check NOT RUN with the reason in
+    # its log and no result row (it reads MISSING: never red as a failure of the check, never green; audit w46-build)
+    case "$prog" in
+        */tsu/*)
+            nolib=""
+            for l in "$(dirname "$prog")"/libmojolearn_unit_*; do [ -e "$l" ] || nolib="$nolib ${l##*/}"; done
+            if [ -n "$nolib" ]; then
+                echo "$name: NOT RUN: it opens the built unit libraries and these are not built in $LNK_DIR:$nolib" > "$log"
+                echo "$name not run (the built units are missing in $LNK_DIR)"
+                exit 0
+            fi ;;
+    esac
     if command -v readelf > /dev/null 2>&1; then
         rpath=$(readelf -d "$prog" 2> /dev/null | sed -n 's/.*(RPATH).*\[\(.*\)\]/\1/p')
         outside=$(tr ':' '\n' <<< "$rpath" | grep -v '^$' | grep -v -e "^$PWD/" -e '^\$ORIGIN' \
