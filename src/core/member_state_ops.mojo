@@ -246,6 +246,10 @@ def member_state_hold_callers(entry: MemberStatePtr):
         var metas = List[Int]()
         for u in range(len(entry[].record.nested_index)):  # small-loop(the nested estimators of one META)
             var nested_at = entry[].record.nested_index[u]
+            # (lane w52-core audit: `_meta_nested_copies` indexes record.nested_values[u]; the two lists are appended
+            # together, and w50-core's form checked the length before reading, so the bound stays: one compare)
+            if u >= len(entry[].record.nested_values):
+                continue
             try:
                 if nested_at >= 0 and schema_estimator_ref(nested_at)[].family == MEMBER_FAMILY_ENSEMBLE:
                     metas.append(u)
